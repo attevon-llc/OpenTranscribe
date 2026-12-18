@@ -282,7 +282,9 @@
         disabled={busy !== null}
         onclick={() => onpromote?.()}
       >
-        {busy === 'promote' ? $t('tags.manager.action.promoting') : $t('tags.manager.action.promote')}
+        {busy === 'promote'
+          ? $t('tags.manager.action.promoting')
+          : $t('tags.manager.action.promote')}
       </button>
     {/if}
     {#if tag.can_write}

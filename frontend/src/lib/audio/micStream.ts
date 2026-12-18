@@ -1,7 +1,7 @@
 /**
  * The one place that asks the browser for the microphone and gives it back.
  *
- * Both recorders (`$stores/recording`, the file recorder, and `$lib/live/capture`, the live
+ * Both recorders (`$stores/live/recording`, the file recorder, and `$lib/live/capture`, the live
  * transcription capture) open the device through here so the constraint rules and the hardware
  * release exist once.
  *

@@ -16,7 +16,10 @@
   export let userProvidersCap = true;
   export let modelSelectionCap = true;
 
-  const asr = createAsrSettingsState({ userProviders: userProvidersCap, modelSelection: modelSelectionCap });
+  const asr = createAsrSettingsState({
+    userProviders: userProvidersCap,
+    modelSelection: modelSelectionCap,
+  });
 
   $: tabs = transcriptionTabs({
     isAdmin,

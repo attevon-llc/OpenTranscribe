@@ -22,7 +22,7 @@ vi.mock('$stores/locale', () => ({
   },
 }));
 
-vi.mock('$stores/audioPlaybackStore', async () => {
+vi.mock('$stores/speakers/audioPlaybackStore', async () => {
   const { writable } = await import('svelte/store');
   return { audioPlaybackStore: writable({ activeSpeakerUuid: null, isPlaying: false }) };
 });

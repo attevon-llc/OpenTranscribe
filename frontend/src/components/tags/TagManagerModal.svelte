@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { t } from '$stores/locale';
-  import { user } from '$stores/auth';
+  import { user } from '$stores/auth/auth';
   import { capabilities } from '$stores/capabilities';
   import { clampTagNameInput } from '$lib/utils/tagName';
   import { canWriteSystemTags } from '$lib/types/tag';
@@ -147,7 +147,8 @@
         <select
           class="sort-select"
           value={manager.sort}
-          onchange={(event) => (manager.sort = event.currentTarget.value === 'name' ? 'name' : 'usage')}
+          onchange={(event) =>
+            (manager.sort = event.currentTarget.value === 'name' ? 'name' : 'usage')}
         >
           <option value="usage">{$t('tags.manager.sort.usage')}</option>
           <option value="name">{$t('tags.manager.sort.name')}</option>
@@ -176,11 +177,7 @@
           </button>
         </div>
       {:else if manager.libraryEmpty}
-        <EmptyState
-          icon="tag"
-          title={$t(emptyCopy.title)}
-          description={$t(emptyCopy.body)}
-        />
+        <EmptyState icon="tag" title={$t(emptyCopy.title)} description={$t(emptyCopy.body)} />
       {:else if manager.noMatch}
         <EmptyState title={$t('tags.manager.empty.noMatchTitle', { query: manager.search.trim() })}>
           <svg

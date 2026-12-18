@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
-import type { LLMStatusState } from '$stores/llmStatus';
+import type { LLMStatusState } from '$stores/app/llmStatus';
 
 vi.mock('$lib/axios', async () => (await import('$testMocks/serviceMocks')).axiosInstanceMock());
 
@@ -28,14 +28,16 @@ const llmState = writable<LLMStatusState>({
   checking: false,
   lastChecked: new Date(),
 });
-vi.mock('$stores/llmStatus', () => ({
+vi.mock('$stores/app/llmStatus', () => ({
   llmStatusStore: {
     subscribe: (run: (value: LLMStatusState) => void) => llmState.subscribe(run),
     initialize: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
-vi.mock('$stores/speakerAttributePrefs', () => ({ refreshSpeakerAttributePrefs: vi.fn() }));
+vi.mock('$stores/speakers/speakerAttributePrefs', () => ({
+  refreshSpeakerAttributePrefs: vi.fn(),
+}));
 
 vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 
@@ -52,7 +54,7 @@ import {
   getSpeakerAttributeSettings,
   updateSpeakerAttributeSettings,
 } from '$lib/api/speakerAttributeSettings';
-import { refreshSpeakerAttributePrefs } from '$stores/speakerAttributePrefs';
+import { refreshSpeakerAttributePrefs } from '$stores/speakers/speakerAttributePrefs';
 import { PrivacyApi } from '$lib/api/privacy';
 import SpeakerAttributeSettings from './SpeakerAttributeSettings.svelte';
 

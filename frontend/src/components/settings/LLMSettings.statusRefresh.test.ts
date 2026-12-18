@@ -59,7 +59,7 @@ vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).e
 
 import LLMSettings from './LLMSettings.svelte';
 import FileActionButtons from '$components/fileDetail/FileActionButtons.svelte';
-import { isLLMAvailable, llmStatusStore } from '$stores/llmStatus';
+import { isLLMAvailable, llmStatusStore } from '$stores/app/llmStatus';
 
 const SAVED = {
   uuid: 'cfg-1',

@@ -24,7 +24,7 @@
   import { PrivacyRightsApi } from '$lib/api/privacyRights';
   import { isNoticeOutdated, privacyDataErrorKey } from '$lib/settings/privacyDataErrors';
   import { getErrorStatus } from '$lib/utils/apiError';
-  import { resetEffectivePrivacy } from '$stores/privacyPolicy';
+  import { resetEffectivePrivacy } from '$stores/privacy/privacyPolicy';
   import { formatDateTime } from '$lib/utils/formatting';
   import { locale, t } from '$stores/locale';
   import { toastStore } from '$stores/toast';
@@ -142,13 +142,21 @@
   {#if loading}
     <SettingsSkeleton variant="rows" count={2} label={$t('common.loading')} />
   {:else if unavailable}
-    <p class="meta" data-testid="profile-consent-unavailable">{$t('privacyData.profile.unavailable')}</p>
+    <p class="meta" data-testid="profile-consent-unavailable">
+      {$t('privacyData.profile.unavailable')}
+    </p>
   {:else if loadFailed || !consent}
     <p class="error" role="alert">{$t('privacyData.profile.loadError')}</p>
     <button class="btn btn-secondary" type="button" on:click={load}>{$t('common.retry')}</button>
   {:else}
     <div class="status">
-      <Badge variant={consent.state === 'granted' ? 'success' : consent.state === 'withdrawn' ? 'warning' : 'default'}>
+      <Badge
+        variant={consent.state === 'granted'
+          ? 'success'
+          : consent.state === 'withdrawn'
+            ? 'warning'
+            : 'default'}
+      >
         <span data-testid="profile-consent-state">{$t(STATE_KEY[consent.state])}</span>
       </Badge>
       {#if consent.restricted}
@@ -187,7 +195,9 @@
           <span>{$t('privacyData.profile.method')}</span>
           <select bind:value={method}>
             <option value="subject_self">{$t('privacyData.profile.methodSelf')}</option>
-            <option value="written_release_on_file">{$t('privacyData.profile.methodRelease')}</option>
+            <option value="written_release_on_file">
+              {$t('privacyData.profile.methodRelease')}
+            </option>
             <option value="admin_recorded">{$t('privacyData.profile.methodAdmin')}</option>
           </select>
         </label>
@@ -218,14 +228,34 @@
 
     <div class="actions">
       {#if consent.state === 'granted'}
-        <button class="btn btn-danger-outline" type="button" data-testid="profile-withdraw-open" disabled={busy} on:click={() => (withdrawing = true)}>
+        <button
+          class="btn btn-danger-outline"
+          type="button"
+          data-testid="profile-withdraw-open"
+          disabled={busy}
+          on:click={() => (withdrawing = true)}
+        >
           {$t('privacyData.profile.withdraw')}
         </button>
       {/if}
-      <button class="btn btn-secondary" type="button" disabled={busy} data-testid="profile-restrict" on:click={() => restrict(!consent?.restricted)}>
-        {consent.restricted ? $t('privacyData.profile.unrestrict') : $t('privacyData.profile.restrict')}
+      <button
+        class="btn btn-secondary"
+        type="button"
+        disabled={busy}
+        data-testid="profile-restrict"
+        on:click={() => restrict(!consent?.restricted)}
+      >
+        {consent.restricted
+          ? $t('privacyData.profile.unrestrict')
+          : $t('privacyData.profile.restrict')}
       </button>
-      <button class="btn btn-secondary" type="button" disabled={busy} data-testid="profile-export" on:click={exportProfile}>
+      <button
+        class="btn btn-secondary"
+        type="button"
+        disabled={busy}
+        data-testid="profile-export"
+        on:click={exportProfile}
+      >
         {$t('privacyData.profile.export')}
       </button>
     </div>

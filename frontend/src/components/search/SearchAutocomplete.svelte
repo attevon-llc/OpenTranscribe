@@ -207,9 +207,12 @@
 
   function getSuggestionIcon(type: string): string {
     switch (type) {
-      case 'title': return 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z';
-      case 'speaker': return 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2';
-      default: return 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z';
+      case 'title':
+        return 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z';
+      case 'speaker':
+        return 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2';
+      default:
+        return 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z';
     }
   }
 </script>
@@ -234,8 +237,23 @@
   />
 
   {#if value.length > 0}
-    <button class="clear-btn" on:mousedown|preventDefault={handleClear} title={$t('search.clearSearch')} aria-label={$t('search.clearSearch')}>
-      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <button
+      class="clear-btn"
+      on:mousedown|preventDefault={handleClear}
+      title={$t('search.clearSearch')}
+      aria-label={$t('search.clearSearch')}
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
         <circle cx="12" cy="12" r="10"></circle>
         <line x1="15" y1="9" x2="9" y2="15"></line>
         <line x1="9" y1="9" x2="15" y2="15"></line>
@@ -258,14 +276,24 @@
           role="option"
           aria-selected={i === selectedIndex}
         >
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <path d={getSuggestionIcon(suggestion.type || 'content')}></path>
           </svg>
           <span class="suggestion-text">{suggestion.text || suggestion.title || suggestion}</span>
           {#if suggestion.type}
-            <span class="suggestion-type"
-              >{labelFor($t, SEARCH_SUGGESTION_TYPE_KEYS, suggestion.type)}</span
-            >
+            <span class="suggestion-type">
+              {labelFor($t, SEARCH_SUGGESTION_TYPE_KEYS, suggestion.type)}
+            </span>
           {/if}
         </button>
       {/each}
@@ -277,16 +305,20 @@
             on:mousedown|preventDefault={() => {
               clearRecentSearches();
               openRecent();
-            }}>{$t('search.recent.clear')}</button
+            }}
           >
+            {$t('search.recent.clear')}
+          </button>
           <button
             type="button"
             class="recent-action"
             on:mousedown|preventDefault={() => {
               setRecentSearchesEnabled(false);
               openRecent();
-            }}>{$t('search.recent.turnOff')}</button
+            }}
           >
+            {$t('search.recent.turnOff')}
+          </button>
         </div>
       {/if}
     </div>
@@ -335,7 +367,9 @@
     background: none;
     color: var(--text-secondary);
     cursor: pointer;
-    transition: color var(--duration-fast), background-color var(--duration-fast);
+    transition:
+      color var(--duration-fast),
+      background-color var(--duration-fast);
   }
 
   .clear-btn:hover {

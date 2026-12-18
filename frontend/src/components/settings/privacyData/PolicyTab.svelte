@@ -60,8 +60,16 @@
       <InstancePrivacyCard />
     {/key}
 
-    <SettingsCard title={$t('privacyData.policy.title')} description={$t('privacyData.policy.intro')}>
-      <PolicyFieldsForm {policy} fields={POLICY_FIELDS} formId="policy" on:saved={(e) => (policy = e.detail)} />
+    <SettingsCard
+      title={$t('privacyData.policy.title')}
+      description={$t('privacyData.policy.intro')}
+    >
+      <PolicyFieldsForm
+        {policy}
+        fields={POLICY_FIELDS}
+        formId="policy"
+        on:saved={(e) => (policy = e.detail)}
+      />
     </SettingsCard>
 
     <NoticeEditor />

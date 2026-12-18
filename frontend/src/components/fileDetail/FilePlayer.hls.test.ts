@@ -15,7 +15,7 @@ vi.mock('$lib/player/videojsPlayer', async () =>
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
-vi.mock('$components/WaveformPlayer.svelte', () => ({ default: () => {} }));
+vi.mock('$components/player/WaveformPlayer.svelte', () => ({ default: () => {} }));
 
 const hls = vi.hoisted(() => ({ attachments: [] as HlsAttachment[] }));
 vi.mock('$lib/player/hlsSource', async () =>

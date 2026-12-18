@@ -29,7 +29,12 @@
         : String(value);
 </script>
 
-<BaseModal {isOpen} {onClose} size="lg" title={$t('privacyData.preset.diffTitle', { name: presetLabel })}>
+<BaseModal
+  {isOpen}
+  {onClose}
+  size="lg"
+  title={$t('privacyData.preset.diffTitle', { name: presetLabel })}
+>
   {#if preset}
     <div class="diff" data-testid="preset-diff">
       {#if preset.diff.length === 0}
@@ -82,7 +87,9 @@
   {/if}
 
   <svelte:fragment slot="footer">
-    <button class="btn btn-secondary" type="button" on:click={onClose}>{$t('common.cancel')}</button>
+    <button class="btn btn-secondary" type="button" on:click={onClose}>
+      {$t('common.cancel')}
+    </button>
     <button
       class="btn btn-primary"
       type="button"

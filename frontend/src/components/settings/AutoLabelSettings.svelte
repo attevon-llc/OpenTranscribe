@@ -7,7 +7,7 @@
   import { settingsModalStore } from '$stores/settingsModalStore';
   import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { llmStatusStore } from '$stores/llmStatus';
+  import { llmStatusStore } from '$stores/app/llmStatus';
   import LiveProgressCard from '$components/ui/LiveProgressCard.svelte';
   import RangeSlider from '$components/ui/RangeSlider.svelte';
 
@@ -40,7 +40,8 @@
   $: noProvider =
     !$llmStatusStore.checking && $llmStatusStore.lastChecked !== null && !$llmStatusStore.available;
 
-  $: hasChanges = autoTopicExtraction !== originalAutoTopicExtraction ||
+  $: hasChanges =
+    autoTopicExtraction !== originalAutoTopicExtraction ||
     enabled !== originalEnabled ||
     confidenceThreshold !== originalThreshold ||
     tagsEnabled !== originalTagsEnabled ||
@@ -188,7 +189,9 @@
       <!-- Automatic AI suggestions after transcription (sends transcript text to the AI provider) -->
       <div class="setting-row">
         <div class="setting-info">
-          <label for="auto-topic-extraction" class="setting-label">{$t('autoLabel.autoSuggestLabel')}</label>
+          <label for="auto-topic-extraction" class="setting-label">
+            {$t('autoLabel.autoSuggestLabel')}
+          </label>
           <span class="setting-help">{$t('autoLabel.autoSuggestHelp')}</span>
           {#if noProvider}
             <span class="setting-note" data-testid="auto-suggest-no-provider">
@@ -196,13 +199,20 @@
             </span>
           {/if}
         </div>
-        <Toggle id="auto-topic-extraction" checked={autoTopicExtraction} onchange={(next) => (autoTopicExtraction = next)} disabled={noProvider} />
+        <Toggle
+          id="auto-topic-extraction"
+          checked={autoTopicExtraction}
+          onchange={(next) => (autoTopicExtraction = next)}
+          disabled={noProvider}
+        />
       </div>
 
       <!-- Master Toggle -->
       <div class="setting-row">
         <div class="setting-info">
-          <label for="auto-label-enabled" class="setting-label">{$t('autoLabel.enableLabel')}</label>
+          <label for="auto-label-enabled" class="setting-label">
+            {$t('autoLabel.enableLabel')}
+          </label>
           <span class="setting-help">{$t('autoLabel.enableHelp')}</span>
         </div>
         <Toggle id="auto-label-enabled" checked={enabled} onchange={(next) => (enabled = next)} />
@@ -229,25 +239,41 @@
             <label for="auto-label-tags" class="setting-label">{$t('autoLabel.tagsLabel')}</label>
             <span class="setting-help">{$t('autoLabel.tagsHelp')}</span>
           </div>
-          <Toggle id="auto-label-tags" checked={tagsEnabled} onchange={(next) => (tagsEnabled = next)} />
+          <Toggle
+            id="auto-label-tags"
+            checked={tagsEnabled}
+            onchange={(next) => (tagsEnabled = next)}
+          />
         </div>
 
         <!-- Collections Toggle -->
         <div class="setting-row">
           <div class="setting-info">
-            <label for="auto-label-collections" class="setting-label">{$t('autoLabel.collectionsLabel')}</label>
+            <label for="auto-label-collections" class="setting-label">
+              {$t('autoLabel.collectionsLabel')}
+            </label>
             <span class="setting-help">{$t('autoLabel.collectionsHelp')}</span>
           </div>
-          <Toggle id="auto-label-collections" checked={collectionsEnabled} onchange={(next) => (collectionsEnabled = next)} />
+          <Toggle
+            id="auto-label-collections"
+            checked={collectionsEnabled}
+            onchange={(next) => (collectionsEnabled = next)}
+          />
         </div>
 
         <!-- Bulk Grouping Toggle -->
         <div class="setting-row">
           <div class="setting-info">
-            <label for="auto-label-bulk" class="setting-label">{$t('autoLabel.bulkGroupingLabel')}</label>
+            <label for="auto-label-bulk" class="setting-label">
+              {$t('autoLabel.bulkGroupingLabel')}
+            </label>
             <span class="setting-help">{$t('autoLabel.bulkGroupingHelp')}</span>
           </div>
-          <Toggle id="auto-label-bulk" checked={bulkGroupingEnabled} onchange={(next) => (bulkGroupingEnabled = next)} />
+          <Toggle
+            id="auto-label-bulk"
+            checked={bulkGroupingEnabled}
+            onchange={(next) => (bulkGroupingEnabled = next)}
+          />
         </div>
       {/if}
     </div>
@@ -255,11 +281,7 @@
     <!-- Save Button -->
     {#if hasChanges}
       <div class="save-section">
-        <button
-          class="btn btn-primary btn-save"
-          on:click={saveSettings}
-          disabled={saving}
-        >
+        <button class="btn btn-primary btn-save" on:click={saveSettings} disabled={saving}>
           {saving ? $t('autoLabel.saving') : $t('autoLabel.saveSettings')}
         </button>
       </div>
@@ -285,10 +307,14 @@
             state={retroactiveTotal === 0 ? 'starting' : 'running'}
             done={retroactiveProcessed}
             total={retroactiveTotal}
-            percent={retroactiveTotal === 0 ? null : (retroactiveProcessed / retroactiveTotal) * 100}
+            percent={retroactiveTotal === 0
+              ? null
+              : (retroactiveProcessed / retroactiveTotal) * 100}
             etaSeconds={retroactiveEtaSeconds}
             remainingLabel={$t('common.remaining')}
-            message={retroactiveTotal === 0 ? retroactiveMessage || $t('autoLabel.retroactiveQueued') : ''}
+            message={retroactiveTotal === 0
+              ? retroactiveMessage || $t('autoLabel.retroactiveQueued')
+              : ''}
             barLabel={$t('autoLabel.progressBar')}
           />
         </div>

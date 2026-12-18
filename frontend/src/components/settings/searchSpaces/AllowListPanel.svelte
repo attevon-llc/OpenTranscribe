@@ -69,7 +69,12 @@
     {/each}
   </fieldset>
   <div class="ss-actions">
-    <button type="button" class="btn btn-primary btn-sm" disabled={!dirty || saving} on:click={save}>
+    <button
+      type="button"
+      class="btn btn-primary btn-sm"
+      disabled={!dirty || saving}
+      on:click={save}
+    >
       {#if saving}<Spinner size="small" />{/if}
       {$t('common.save')}
     </button>

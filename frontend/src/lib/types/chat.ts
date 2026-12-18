@@ -424,7 +424,7 @@ type StreamStage = 'rewriting' | 'retrieving' | 'reranking' | 'planning' | 'gene
  * them yet, but the code must exist here before one can, or the first turn
  * that emits one is silently dropped.
  *
- * ⚠️ A code missing from this union is silently discarded by `stores/chat.ts`,
+ * ⚠️ A code missing from this union is silently discarded by `stores/chat/chat.ts`,
  * so the server can emit a warning nobody ever sees. Widen both together.
  */
 export type ChatWarningCode =
@@ -604,7 +604,7 @@ export type StreamStatus =
   | 'submitting'
   | 'retrieving'
   // #403: a turn-1 standalone planner call is in flight (`stage:
-  // 'planning'`). `stores/chat.ts`'s `status` fold maps the SSE `stage` onto
+  // 'planning'`). `stores/chat/chat.ts`'s `status` fold maps the SSE `stage` onto
   // this — see that file's `case 'status':` for the current mapping; a code
   // owner outside this lane still needs to add `event.stage === 'planning'`
   // there for the live indicator to actually reach this value, the same way

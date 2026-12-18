@@ -38,7 +38,9 @@
   $: model = view ? buildPipelineSteps(view) : null;
   $: vendors = view ? audioVendors(view) : [];
   // Presentational list joining ("A and B") in the active language.
-  $: vendorList = new Intl.ListFormat($locale, { style: 'long', type: 'conjunction' }).format(vendors);
+  $: vendorList = new Intl.ListFormat($locale, { style: 'long', type: 'conjunction' }).format(
+    vendors
+  );
 
   async function load() {
     // A retry after a failure goes back to the skeleton; a refresh behind a shown view does not.
@@ -91,7 +93,9 @@
             class="connector"
             class:off={!step.enabled}
             class:boundary={step.enabled && step.where === 'cloud'}
-            class:caution={step.enabled && step.where !== 'cloud' && step.issues.some((i) => i.severity !== 'info')}
+            class:caution={step.enabled &&
+              step.where !== 'cloud' &&
+              step.issues.some((i) => i.severity !== 'info')}
             data-testid="pipeline-connector"
             aria-hidden="true"
           >
@@ -128,7 +132,7 @@
             {#if step.enabled}
               <p class="engine-line">
                 <span class="engine-name">
-                  {step.engineLabelKey ? $t(step.engineLabelKey) : (step.engineText ?? '')}
+                  {step.engineLabelKey ? $t(step.engineLabelKey) : step.engineText ?? ''}
                 </span>
                 {#if step.model}<code class="engine-model">{step.model}</code>{/if}
               </p>

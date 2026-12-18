@@ -22,7 +22,9 @@
   {#if view.kind === 'error'}
     <Badge variant="error" size="md">{$t('llm.connections.health.error')}</Badge>
     <span class="meta">
-      {errorKey ? $t(errorKey) : $t('llm.connections.healthError.provider_error')}{at ? ` · ${at}` : ''}
+      {errorKey ? $t(errorKey) : $t('llm.connections.healthError.provider_error')}{at
+        ? ` · ${at}`
+        : ''}
     </span>
   {:else if view.kind === 'healthy'}
     <Badge variant="success" size="md">{$t('llm.connections.health.healthy')}</Badge>

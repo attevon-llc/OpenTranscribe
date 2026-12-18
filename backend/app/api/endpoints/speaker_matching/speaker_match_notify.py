@@ -16,7 +16,7 @@ def send_bulk_update_notification(
     transaction just to render a notification.
 
     ``speakers_bulk_updated`` has no dedicated frontend handler (issue #603) — it is
-    absent from ``NotificationType`` in ``frontend/src/stores/websocket.ts``, so it
+    absent from ``NotificationType`` in ``frontend/src/stores/websocket/websocket.ts``, so it
     falls through the generic unmatched-type path and is stored in
     ``$ws.notifications`` without a targeted UI reaction. Harmless (the per-speaker
     ``speaker_processing_complete``/``speaker_updated`` events already drive the

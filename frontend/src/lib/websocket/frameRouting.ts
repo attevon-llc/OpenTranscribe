@@ -102,7 +102,7 @@ function dispatch(name: string, detail: unknown): void {
 }
 
 function invalidate(scopes: readonly string[]): void {
-  import('$lib/apiCache')
+  import('$lib/api/apiCache')
     .then(({ apiCache }) => {
       for (const scope of scopes) apiCache.invalidateByScope(scope);
     })

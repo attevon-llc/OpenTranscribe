@@ -185,7 +185,7 @@ async function endExpiredSessionOnce(reason: IdleReason): Promise<void> {
       /* fall through to a plain sign-out */
     }
   }
-  const { logout } = await import('$stores/auth');
+  const { logout } = await import('$stores/auth/auth');
   await logout(reason === 'idle' ? 'idle_timeout' : 'absolute_timeout');
   try {
     localStorage.removeItem(FIRST_SEEN_KEY);
@@ -201,7 +201,7 @@ async function endExpiredSessionOnce(reason: IdleReason): Promise<void> {
  */
 export async function loadSessionTimeoutConfig(): Promise<SessionTimeoutConfig | null> {
   try {
-    const { getAuthMethods } = await import('$stores/auth');
+    const { getAuthMethods } = await import('$stores/auth/auth');
     const methods = await getAuthMethods();
     let authTimeSeconds: number | null = null;
     try {

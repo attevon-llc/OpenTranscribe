@@ -6,9 +6,9 @@
  * once from the result. `createNotificationBatcher` owns the dedupe, the 250 ms debounce and the
  * upload-store watcher; `createThrottledRefresher` the keyed, trailing refetch.
  */
-import { websocketStore } from '$stores/websocket';
-import { uploadsStore } from '$stores/uploads';
-import { apiCache } from '$lib/apiCache';
+import { websocketStore } from '$stores/websocket/websocket';
+import { uploadsStore } from '$stores/upload/uploads';
+import { apiCache } from '$lib/api/apiCache';
 import { markHeld } from '$lib/legalHold/summary';
 import type { MediaFile } from '$lib/types/media';
 

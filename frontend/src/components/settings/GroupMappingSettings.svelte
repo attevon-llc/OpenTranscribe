@@ -7,11 +7,15 @@
   import { getErrorMessage } from '$lib/utils/apiError';
   import { GroupsApi } from '$lib/api/groups';
   import type { Group } from '$lib/types/groups';
-  import { GroupMappingsApi, type GroupMapping, type GroupMappingSource } from '$lib/api/groupMappings';
+  import {
+    GroupMappingsApi,
+    type GroupMapping,
+    type GroupMappingSource,
+  } from '$lib/api/groupMappings';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import Badge from '$components/ui/Badge.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import GroupMappingForm from './GroupMappingForm.svelte';
   import GroupMappingTester from './GroupMappingTester.svelte';
 
@@ -149,12 +153,8 @@
           stroke-linejoin="round"
           aria-hidden="true"
         >
-          <path
-            d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"
-          />
-          <path
-            d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"
-          />
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
         </svg>
       </svelte:fragment>
     </EmptyState>
@@ -197,10 +197,18 @@
               </td>
               <td class="numeric">{mapping.member_count}</td>
               <td class="actions-col">
-                <button type="button" class="btn btn-secondary btn-sm btn-row" on:click={() => openEdit(mapping)}>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm btn-row"
+                  on:click={() => openEdit(mapping)}
+                >
                   {$t('common.edit')}
                 </button>
-                <button type="button" class="btn btn-danger btn-sm btn-row" on:click={() => askDelete(mapping)}>
+                <button
+                  type="button"
+                  class="btn btn-danger btn-sm btn-row"
+                  on:click={() => askDelete(mapping)}
+                >
                   {$t('common.delete')}
                 </button>
               </td>

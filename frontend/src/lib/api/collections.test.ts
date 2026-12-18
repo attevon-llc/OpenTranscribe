@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockInstance = vi.hoisted(() => ({ patch: vi.fn(), get: vi.fn() }));
 
-vi.mock('../axios', () => ({ default: mockInstance }));
+vi.mock('$lib/axios', () => ({ default: mockInstance }));
 
 import { CollectionsApi } from './collections';
 

@@ -4,7 +4,7 @@
   import type { SpeakerCluster, SpeakerClusterMember } from '$lib/types/speakerCluster';
   import type { OutlierAnalysisResponse, MinorityAnalysisItem } from '$lib/types/speakerCluster';
   import { analyzeClusterOutliers } from '$lib/api/speakerClusters';
-  import { audioPlaybackStore } from '$stores/audioPlaybackStore';
+  import { audioPlaybackStore } from '$stores/speakers/audioPlaybackStore';
   import { t } from '$stores/locale';
   import GenderBadge from './GenderBadge.svelte';
 
@@ -33,17 +33,15 @@
   $: hasGenderConflict = cluster.gender_composition?.has_gender_conflict ?? false;
   $: dominantGender = cluster.gender_composition?.dominant_gender ?? null;
 
-  $: majorityMembers = hasGenderConflict && dominantGender
-    ? members.filter(
-        (m) => !m.predicted_gender || m.predicted_gender === dominantGender
-      )
-    : members;
+  $: majorityMembers =
+    hasGenderConflict && dominantGender
+      ? members.filter((m) => !m.predicted_gender || m.predicted_gender === dominantGender)
+      : members;
 
-  $: minorityMembers = hasGenderConflict && dominantGender
-    ? members.filter(
-        (m) => m.predicted_gender != null && m.predicted_gender !== dominantGender
-      )
-    : [];
+  $: minorityMembers =
+    hasGenderConflict && dominantGender
+      ? members.filter((m) => m.predicted_gender != null && m.predicted_gender !== dominantGender)
+      : [];
 
   // Check if this cluster is the active split/unassign target
   $: isSplitTarget = splitMode && splitTargetUuid === cluster.uuid;
@@ -116,70 +114,116 @@
 <!-- Action buttons at TOP for split mode -->
 {#if isSplitTarget}
   <div class="mode-banner">
-    <span>{$t('speakers.split.selectMembersCount', { selected: splitSelectedMembers.size, total: members.length })}</span>
+    <span>
+      {$t('speakers.split.selectMembersCount', {
+        selected: splitSelectedMembers.size,
+        total: members.length,
+      })}
+    </span>
   </div>
   <div class="mode-actions">
-    <button class="btn-cancel" on:click={() => dispatch('cancelSplit')}>{$t('modal.cancel')}</button>
-    <button class="btn-confirm" on:click={() => dispatch('confirmSplit')} disabled={splitSelectedMembers.size === 0 || splitSelectedMembers.size === members.length}>{$t('speakers.split.confirm', { count: splitSelectedMembers.size })}</button>
+    <button class="btn-cancel" on:click={() => dispatch('cancelSplit')}>
+      {$t('modal.cancel')}
+    </button>
+    <button
+      class="btn-confirm"
+      on:click={() => dispatch('confirmSplit')}
+      disabled={splitSelectedMembers.size === 0 || splitSelectedMembers.size === members.length}
+    >
+      {$t('speakers.split.confirm', { count: splitSelectedMembers.size })}
+    </button>
   </div>
 {/if}
 
 {#snippet memberRow(member: SpeakerClusterMember, showOutlier: boolean)}
-    {#if isSelectable}
-      <input type="checkbox" checked={isChecked(member.speaker_uuid)} on:change={() => handleToggleMember(member.speaker_uuid)} />
-    {/if}
-    {#if member.has_audio_clip}
-      <button
-        class="member-play-btn"
-        class:playing={$audioPlaybackStore.activeSpeakerUuid === member.speaker_uuid && $audioPlaybackStore.isPlaying}
-        on:click|stopPropagation={() => dispatch('preview', { speaker_uuid: member.speaker_uuid })}
-        on:mouseenter={() => dispatch('prefetch', { speaker_uuid: member.speaker_uuid })}
-        title={$t('speakers.audioClip.play')}
-      >
-        {#if $audioPlaybackStore.activeSpeakerUuid === member.speaker_uuid && $audioPlaybackStore.isPlaying}
-          <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="2" width="4" height="12" rx="1" /><rect x="9" y="2" width="4" height="12" rx="1" /></svg>
-        {:else}
-          <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2l10 6-10 6V2z" /></svg>
-        {/if}
-      </button>
-    {/if}
-    <span class="member-name">{translateSpeakerLabel(member.display_name || member.speaker_name)}</span>
-    <span class="member-file">{member.media_file_title || ''}</span>
-    <span class="member-confidence">{member.confidence != null && !isNaN(member.confidence) ? (member.confidence * 100).toFixed(0) + '%' : '\u2014'}</span>
-    <GenderBadge
-      gender={member.predicted_gender}
-      confidence={member.gender_confidence}
-      confirmed={member.gender_confirmed_by_user}
+  {#if isSelectable}
+    <input
+      type="checkbox"
+      checked={isChecked(member.speaker_uuid)}
+      on:change={() => handleToggleMember(member.speaker_uuid)}
     />
-      {#if showOutlier && outlierMap.has(member.speaker_uuid)}
-        {@const analysis = outlierMap.get(member.speaker_uuid)}
-        {#if analysis}
-          <span class="outlier-badge {badgeClass(analysis.recommendation)}" title={`Centroid sim: ${(analysis.sim_to_centroid * 100).toFixed(0)}%, Avg to majority: ${(analysis.avg_sim_to_majority * 100).toFixed(0)}%`}>
-            {badgeLabel(analysis)}
-          </span>
-        {/if}
+  {/if}
+  {#if member.has_audio_clip}
+    <button
+      class="member-play-btn"
+      class:playing={$audioPlaybackStore.activeSpeakerUuid === member.speaker_uuid &&
+        $audioPlaybackStore.isPlaying}
+      on:click|stopPropagation={() => dispatch('preview', { speaker_uuid: member.speaker_uuid })}
+      on:mouseenter={() => dispatch('prefetch', { speaker_uuid: member.speaker_uuid })}
+      title={$t('speakers.audioClip.play')}
+    >
+      {#if $audioPlaybackStore.activeSpeakerUuid === member.speaker_uuid && $audioPlaybackStore.isPlaying}
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+          <rect x="3" y="2" width="4" height="12" rx="1" /><rect
+            x="9"
+            y="2"
+            width="4"
+            height="12"
+            rx="1"
+          />
+        </svg>
+      {:else}
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M4 2l10 6-10 6V2z" />
+        </svg>
       {/if}
-    {#if member.verified}<span class="verified-badge">{$t('speakers.verified')}</span>{/if}
+    </button>
+  {/if}
+  <span class="member-name">
+    {translateSpeakerLabel(member.display_name || member.speaker_name)}
+  </span>
+  <span class="member-file">{member.media_file_title || ''}</span>
+  <span class="member-confidence">
+    {member.confidence != null && !isNaN(member.confidence)
+      ? (member.confidence * 100).toFixed(0) + '%'
+      : '\u2014'}
+  </span>
+  <GenderBadge
+    gender={member.predicted_gender}
+    confidence={member.gender_confidence}
+    confirmed={member.gender_confirmed_by_user}
+  />
+  {#if showOutlier && outlierMap.has(member.speaker_uuid)}
+    {@const analysis = outlierMap.get(member.speaker_uuid)}
+    {#if analysis}
+      <span
+        class="outlier-badge {badgeClass(analysis.recommendation)}"
+        title={`Centroid sim: ${(analysis.sim_to_centroid * 100).toFixed(0)}%, Avg to majority: ${(
+          analysis.avg_sim_to_majority * 100
+        ).toFixed(0)}%`}
+      >
+        {badgeLabel(analysis)}
+      </span>
+    {/if}
+  {/if}
+  {#if member.verified}<span class="verified-badge">{$t('speakers.verified')}</span>{/if}
 {/snippet}
-
 
 <!-- Member list -->
 <div class="member-list">
   {#if minorityMembers.length > 0}
     <div class="gender-separator">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-        <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+      >
+        <path
+          d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
+        />
+        <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
       </svg>
       <span>{$t('speakers.cluster.genderMismatchGroup', { count: minorityMembers.length })}</span>
-      <span class="separator-hint" title={$t('speakers.cluster.genderMismatchHint')}>{$t('speakers.cluster.genderMismatchHint')}</span>
+      <span class="separator-hint" title={$t('speakers.cluster.genderMismatchHint')}>
+        {$t('speakers.cluster.genderMismatchHint')}
+      </span>
     </div>
 
     {#each minorityMembers as member (member.speaker_uuid)}
-      <div
-        class="member-row gender-outlier"
-        class:split-selectable={isSelectable}
-      >
+      <div class="member-row gender-outlier" class:split-selectable={isSelectable}>
         {@render memberRow(member, true)}
       </div>
     {/each}
@@ -190,10 +234,7 @@
   {/if}
 
   {#each majorityMembers as member (member.speaker_uuid)}
-    <div
-      class="member-row"
-      class:split-selectable={isSelectable}
-    >
+    <div class="member-row" class:split-selectable={isSelectable}>
       {@render memberRow(member, false)}
     </div>
   {/each}
@@ -269,7 +310,7 @@
     background: var(--hover-color);
   }
 
-  .split-selectable input[type="checkbox"] {
+  .split-selectable input[type='checkbox'] {
     accent-color: var(--primary-color);
     width: 16px;
     height: 16px;

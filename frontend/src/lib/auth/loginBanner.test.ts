@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { get } from 'svelte/store';
-import type { AuthMethods } from '$stores/auth';
+import type { AuthMethods } from '$stores/auth/auth';
 
 const ack = vi.hoisted(() => vi.fn());
 const logoutFn = vi.hoisted(() => vi.fn());
 const toastInfo = vi.hoisted(() => vi.fn());
-vi.mock('$stores/auth', () => ({ acknowledgeBanner: ack, logout: logoutFn }));
+vi.mock('$stores/auth/auth', () => ({ acknowledgeBanner: ack, logout: logoutFn }));
 vi.mock('$stores/toast', () => ({ toastStore: { info: toastInfo } }));
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 

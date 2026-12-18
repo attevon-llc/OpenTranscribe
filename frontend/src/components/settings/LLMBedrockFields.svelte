@@ -12,10 +12,7 @@
    */
   import { onMount } from 'svelte';
   import { t } from '$stores/locale';
-  import {
-    LLMSettingsApi,
-    type BedrockServerCredentialStatus
-  } from '$lib/api/llmSettings';
+  import { LLMSettingsApi, type BedrockServerCredentialStatus } from '$lib/api/llmSettings';
   import InfoTip from '$components/settings/transcription/InfoTip.svelte';
 
   export let region = '';
@@ -49,7 +46,7 @@
     assumed_role: 'llm.bedrock.source.assumedRole',
     instance_role: 'llm.bedrock.source.instanceRole',
     container_role: 'llm.bedrock.source.containerRole',
-    other: 'llm.bedrock.source.other'
+    other: 'llm.bedrock.source.other',
   };
 
   $: entering = Boolean(accessKeyId.trim() || secretAccessKey.trim());
@@ -62,7 +59,7 @@
     isAdmin && usingServer && serverStatus
       ? serverStatus.found
         ? $t('llm.bedrock.statusServerFound', {
-            source: $t(SOURCE_KEYS[serverStatus.source ?? 'other'] ?? 'llm.bedrock.source.other')
+            source: $t(SOURCE_KEYS[serverStatus.source ?? 'other'] ?? 'llm.bedrock.source.other'),
           })
         : $t('llm.bedrock.statusServerMissing')
       : '';
@@ -98,59 +95,63 @@
   </p>
 
   <div class="form-stack">
-  <FormField id="bedrock-region" label={$t('llm.bedrock.region')} labelSize="base">
-    <select id="bedrock-region" class="form-control" bind:value={region} {disabled} dir="ltr">
-      <option value="">{$t('llm.bedrock.regionServerDefault')}</option>
-      {#each regionOptions as option (option)}
-        <option value={option}>{option}</option>
-      {/each}
-    </select>
-  </FormField>
+    <FormField id="bedrock-region" label={$t('llm.bedrock.region')} labelSize="base">
+      <select id="bedrock-region" class="form-control" bind:value={region} {disabled} dir="ltr">
+        <option value="">{$t('llm.bedrock.regionServerDefault')}</option>
+        {#each regionOptions as option (option)}
+          <option value={option}>{option}</option>
+        {/each}
+      </select>
+    </FormField>
 
-  <FormField id="bedrock-access-key-id" label={$t('llm.bedrock.accessKeyId')} labelSize="base">
-    <input
-      type="text"
-      id="bedrock-access-key-id"
-      class="form-control"
-      bind:value={accessKeyId}
-      {disabled}
-      autocomplete="off"
-      autocapitalize="off"
-      spellcheck="false"
-      dir="ltr"
-      placeholder={hasSavedCredentials ? $t('llm.bedrock.savedHint') : ''}
-    />
-  </FormField>
+    <FormField id="bedrock-access-key-id" label={$t('llm.bedrock.accessKeyId')} labelSize="base">
+      <input
+        type="text"
+        id="bedrock-access-key-id"
+        class="form-control"
+        bind:value={accessKeyId}
+        {disabled}
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        dir="ltr"
+        placeholder={hasSavedCredentials ? $t('llm.bedrock.savedHint') : ''}
+      />
+    </FormField>
 
-  <FormField id="bedrock-secret-access-key" label={$t('llm.bedrock.secretAccessKey')} labelSize="base">
-    <input
-      type="password"
+    <FormField
       id="bedrock-secret-access-key"
-      class="form-control"
-      bind:value={secretAccessKey}
-      {disabled}
-      autocomplete="new-password"
-      spellcheck="false"
-      dir="ltr"
-      placeholder={hasSavedCredentials ? $t('llm.bedrock.savedHint') : ''}
-    />
-    {#if pairIncomplete}
-      <p class="field-error" role="alert">{$t('llm.bedrock.pairRequired')}</p>
-    {/if}
-  </FormField>
+      label={$t('llm.bedrock.secretAccessKey')}
+      labelSize="base"
+    >
+      <input
+        type="password"
+        id="bedrock-secret-access-key"
+        class="form-control"
+        bind:value={secretAccessKey}
+        {disabled}
+        autocomplete="new-password"
+        spellcheck="false"
+        dir="ltr"
+        placeholder={hasSavedCredentials ? $t('llm.bedrock.savedHint') : ''}
+      />
+      {#if pairIncomplete}
+        <p class="field-error" role="alert">{$t('llm.bedrock.pairRequired')}</p>
+      {/if}
+    </FormField>
 
-  <FormField id="bedrock-session-token" label={$t('llm.bedrock.sessionToken')} labelSize="base">
-    <input
-      type="password"
-      id="bedrock-session-token"
-      class="form-control"
-      bind:value={sessionToken}
-      {disabled}
-      autocomplete="new-password"
-      spellcheck="false"
-      dir="ltr"
-    />
-  </FormField>
+    <FormField id="bedrock-session-token" label={$t('llm.bedrock.sessionToken')} labelSize="base">
+      <input
+        type="password"
+        id="bedrock-session-token"
+        class="form-control"
+        bind:value={sessionToken}
+        {disabled}
+        autocomplete="new-password"
+        spellcheck="false"
+        dir="ltr"
+      />
+    </FormField>
   </div>
 
   {#if hasSavedCredentials}
@@ -215,8 +216,6 @@
   .status-detail {
     color: var(--text-secondary);
   }
-
-
 
   .form-control {
     width: 100%;

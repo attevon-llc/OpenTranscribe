@@ -19,7 +19,8 @@
       return $t('settings.searchSpaces.memoryUnmeasured');
     }
     const parts: string[] = [];
-    if (slot.ram_mb_cpu != null) parts.push($t('settings.searchSpaces.ramMb', { mb: slot.ram_mb_cpu }));
+    if (slot.ram_mb_cpu != null)
+      parts.push($t('settings.searchSpaces.ramMb', { mb: slot.ram_mb_cpu }));
     const vram = slot.dtype_class === 'fp16' ? slot.vram_mb_fp16 : slot.vram_mb_fp32;
     if (vram != null) parts.push($t('settings.searchSpaces.vramMb', { mb: vram }));
     return parts.join(' · ');

@@ -72,7 +72,9 @@
           </p>
         {:else}
           <p class="figure" data-testid="llm-usage-today">
-            {$t('settings.llmUsage.usedUnlimited', { used: formatTokens(budget.used_today, $locale) })}
+            {$t('settings.llmUsage.usedUnlimited', {
+              used: formatTokens(budget.used_today, $locale),
+            })}
           </p>
         {/if}
         {#if budget.instance_limit_reached}

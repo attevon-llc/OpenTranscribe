@@ -18,7 +18,7 @@ vi.mock('$stores/locale', () => ({
 }));
 vi.mock('$stores/toast', () => ({ toastStore: { info: h.info, warning: h.warning } }));
 vi.mock('$stores/settingsModalStore', () => ({ settingsModalStore: { open: h.open } }));
-vi.mock('$stores/supportSession', async () => {
+vi.mock('$stores/supportAccess/supportSession', async () => {
   const { readable } = await import('svelte/store');
   return {
     supportSession: {

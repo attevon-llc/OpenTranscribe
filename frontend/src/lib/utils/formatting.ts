@@ -1,6 +1,6 @@
 /**
  * Single home for display formatting (dates, sizes, durations, relative time, subtitle
- * timestamps). A convention test (`components/formatters.convention.test.ts`) fails on a
+ * timestamps). A convention test (`conventions/formatters.convention.test.ts`) fails on a
  * same-named copy elsewhere; a component needing a different shape names its function for
  * what it does.
  *

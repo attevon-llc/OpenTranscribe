@@ -5,7 +5,7 @@ vi.mock('$lib/axios', () => ({ default: mockAxios }));
 
 const mockToast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
-vi.mock('$stores/transcriptStore', () => ({
+vi.mock('$stores/transcript/transcriptStore', () => ({
   transcriptStore: { loadTranscriptData: vi.fn(), updateSpeakerName: vi.fn() },
 }));
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());

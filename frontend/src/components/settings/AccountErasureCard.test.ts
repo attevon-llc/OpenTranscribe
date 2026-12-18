@@ -22,7 +22,7 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('$stores/toast', () => ({ toastStore: toast }));
 
 import AccountErasureCard from './AccountErasureCard.svelte';
-import { openErasureRequest } from '$stores/selfErasure';
+import { openErasureRequest } from '$stores/privacy/selfErasure';
 
 const HOUR = 3_600_000;
 const receipt = (scheduledInMs: number) => ({

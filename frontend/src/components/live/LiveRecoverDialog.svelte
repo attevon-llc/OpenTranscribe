@@ -12,7 +12,7 @@
   import Button from '$components/ui/Button.svelte';
   import type { RecoverOutcome } from '$lib/live/recoverBackup';
   import { failureCopy } from '$lib/live/failureCopy';
-  import type { LiveFailure } from '$stores/liveSession';
+  import type { LiveFailure } from '$stores/live/liveSession';
 
   export let backup: Blob | null;
   export let uploading = false;
@@ -24,8 +24,16 @@
   const dispatch = createEventDispatcher<{ upload: void; download: void; close: void }>();
 </script>
 
-<BaseModal isOpen={true} title={$t(failure ? failureCopy(failure).titleKey : 'live.recover.title')} role="alertdialog" size="sm" onClose={() => dispatch('close')}>
-  {#if failure?.kind === 'engine_error'}<p data-testid="live-recover-reason">{failure.message}</p>{/if}
+<BaseModal
+  isOpen={true}
+  title={$t(failure ? failureCopy(failure).titleKey : 'live.recover.title')}
+  role="alertdialog"
+  size="sm"
+  onClose={() => dispatch('close')}
+>
+  {#if failure?.kind === 'engine_error'}<p data-testid="live-recover-reason">
+      {failure.message}
+    </p>{/if}
   <p>{$t('live.recover.body')}</p>
   {#if !backup}
     <p data-testid="live-recover-nobackup">{$t('live.recover.noBackup')}</p>
@@ -37,7 +45,10 @@
   <div aria-live="polite" role="status" data-testid="live-recover-status">
     {#if outcome?.kind === 'recovered'}
       <p>{$t('live.recover.done')}</p>
-      <a href={resolve('/files/[id]', { id: outcome.fileUuid })} data-testid="live-recover-file-link">
+      <a
+        href={resolve('/files/[id]', { id: outcome.fileUuid })}
+        data-testid="live-recover-file-link"
+      >
         {$t('live.recover.openFile')}
       </a>
     {:else if outcome?.kind === 'fallback'}
@@ -55,7 +66,13 @@
       <Button variant="secondary" disabled={!backup} on:click={() => dispatch('download')}>
         {$t('live.recover.download')}
       </Button>
-      <Button variant="primary" disabled={!backup} busy={uploading} on:click={() => dispatch('upload')} data-testid="live-recover-upload">
+      <Button
+        variant="primary"
+        disabled={!backup}
+        busy={uploading}
+        on:click={() => dispatch('upload')}
+        data-testid="live-recover-upload"
+      >
         {$t('live.recover.upload')}
       </Button>
     {/if}

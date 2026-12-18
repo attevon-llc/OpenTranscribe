@@ -53,7 +53,8 @@
   /** Same empty-admits-everyone semantics as OIDC/Proxy admission control. */
   $: allowListOpen = (formData.saml_allowed_groups ?? '').trim() === '';
 
-  const metadataUrl = typeof window !== 'undefined' ? `${window.location.origin}/api/auth/saml/metadata` : '';
+  const metadataUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}/api/auth/saml/metadata` : '';
 
   function buildPayload(): Record<string, unknown> {
     const payload: Record<string, unknown> = { ...formData };
@@ -98,10 +99,17 @@
 
   <div class="section" class:disabled={!formData.saml_enabled}>
     <SettingsCard title={$t('settings.saml.spIdentity')}>
-
-      <FormField size="lg" id="saml_sp_entity_id" label={$t('settings.saml.spEntityId')} hint={$t('settings.saml.spEntityIdHelp')} let:describedby>
-        <input dir="ltr"
-          id="saml_sp_entity_id" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="saml_sp_entity_id"
+        label={$t('settings.saml.spEntityId')}
+        hint={$t('settings.saml.spEntityIdHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="saml_sp_entity_id"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.saml_sp_entity_id}
           on:input={handleChange}
@@ -110,9 +118,17 @@
         />
       </FormField>
 
-      <FormField size="lg" id="saml_sp_acs_url" label={$t('settings.saml.spAcsUrl')} hint={$t('settings.saml.spAcsUrlHelp')} let:describedby>
-        <input dir="ltr"
-          id="saml_sp_acs_url" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="saml_sp_acs_url"
+        label={$t('settings.saml.spAcsUrl')}
+        hint={$t('settings.saml.spAcsUrlHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="saml_sp_acs_url"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.saml_sp_acs_url}
           on:input={handleChange}
@@ -121,9 +137,17 @@
         />
       </FormField>
 
-      <FormField size="lg" id="saml_sp_sls_url" label={$t('settings.saml.spSlsUrl')} hint={$t('settings.saml.spSlsUrlHelp')} let:describedby>
-        <input dir="ltr"
-          id="saml_sp_sls_url" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="saml_sp_sls_url"
+        label={$t('settings.saml.spSlsUrl')}
+        hint={$t('settings.saml.spSlsUrlHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="saml_sp_sls_url"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.saml_sp_sls_url}
           on:input={handleChange}
@@ -132,9 +156,22 @@
         />
       </FormField>
 
-      <FormField size="lg" id="saml_metadata_url" label={$t('settings.saml.metadataUrl')} hint={$t('settings.saml.metadataUrlHelp')} let:describedby>
+      <FormField
+        size="lg"
+        id="saml_metadata_url"
+        label={$t('settings.saml.metadataUrl')}
+        hint={$t('settings.saml.metadataUrlHelp')}
+        let:describedby
+      >
         <div class="input-with-button">
-          <input dir="ltr" id="saml_metadata_url" aria-describedby={describedby} type="text" value={metadataUrl} readonly />
+          <input
+            dir="ltr"
+            id="saml_metadata_url"
+            aria-describedby={describedby}
+            type="text"
+            value={metadataUrl}
+            readonly
+          />
           <button type="button" class="btn btn-secondary btn-sm" on:click={copyMetadataUrl}>
             {$t('settings.saml.copy')}
           </button>
@@ -145,23 +182,38 @@
 
   <div class="section" class:disabled={!formData.saml_enabled}>
     <SettingsCard title={$t('settings.saml.spCertificate')}>
-
-      <FormField size="lg" id="saml_sp_x509_cert" label={$t('settings.saml.spX509Cert')} hint={$t('settings.saml.spX509CertHelp')} let:describedby>
-        <textarea dir="ltr"
-          id="saml_sp_x509_cert" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="saml_sp_x509_cert"
+        label={$t('settings.saml.spX509Cert')}
+        hint={$t('settings.saml.spX509CertHelp')}
+        let:describedby
+      >
+        <textarea
+          dir="ltr"
+          id="saml_sp_x509_cert"
+          aria-describedby={describedby}
           bind:value={formData.saml_sp_x509_cert}
           on:input={handleChange}
           placeholder="-----BEGIN CERTIFICATE-----"
           rows="4"
-          disabled={!formData.saml_enabled}
-        ></textarea>
+          disabled={!formData.saml_enabled}></textarea>
       </FormField>
 
-      <FormField size="lg" id="saml_sp_private_key" label={$t('settings.saml.spPrivateKey')} hint={privateKeySet ? $t('settings.saml.spPrivateKeySetHelp') : $t('settings.saml.spPrivateKeyHelp')} let:describedby>
+      <FormField
+        size="lg"
+        id="saml_sp_private_key"
+        label={$t('settings.saml.spPrivateKey')}
+        hint={privateKeySet
+          ? $t('settings.saml.spPrivateKeySetHelp')
+          : $t('settings.saml.spPrivateKeyHelp')}
+        let:describedby
+      >
         <div class="input-with-toggle">
-          <input dir="ltr"
+          <input
+            dir="ltr"
             id="saml_sp_private_key"
-          aria-describedby={describedby}
+            aria-describedby={describedby}
             type={showPrivateKey ? 'text' : 'password'}
             bind:value={privateKeyInput}
             on:input={handleChange}
@@ -186,10 +238,17 @@
 
   <div class="section" class:disabled={!formData.saml_enabled}>
     <SettingsCard title={$t('settings.saml.idpIdentity')}>
-
-      <FormField size="lg" id="saml_idp_entity_id" label={$t('settings.saml.idpEntityId')} hint={$t('settings.saml.idpEntityIdHelp')} let:describedby>
-        <input dir="ltr"
-          id="saml_idp_entity_id" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="saml_idp_entity_id"
+        label={$t('settings.saml.idpEntityId')}
+        hint={$t('settings.saml.idpEntityIdHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="saml_idp_entity_id"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.saml_idp_entity_id}
           on:input={handleChange}
@@ -198,9 +257,17 @@
         />
       </FormField>
 
-      <FormField size="lg" id="saml_idp_sso_url" label={$t('settings.saml.idpSsoUrl')} hint={$t('settings.saml.idpSsoUrlHelp')} let:describedby>
-        <input dir="ltr"
-          id="saml_idp_sso_url" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="saml_idp_sso_url"
+        label={$t('settings.saml.idpSsoUrl')}
+        hint={$t('settings.saml.idpSsoUrlHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="saml_idp_sso_url"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.saml_idp_sso_url}
           on:input={handleChange}
@@ -209,9 +276,17 @@
         />
       </FormField>
 
-      <FormField size="lg" id="saml_idp_slo_url" label={$t('settings.saml.idpSloUrl')} hint={$t('settings.saml.idpSloUrlHelp')} let:describedby>
-        <input dir="ltr"
-          id="saml_idp_slo_url" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="saml_idp_slo_url"
+        label={$t('settings.saml.idpSloUrl')}
+        hint={$t('settings.saml.idpSloUrlHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="saml_idp_slo_url"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.saml_idp_slo_url}
           on:input={handleChange}
@@ -220,22 +295,28 @@
         />
       </FormField>
 
-      <FormField size="lg" id="saml_idp_x509_cert" label={$t('settings.saml.idpX509Cert')} hint={$t('settings.saml.idpX509CertHelp')} let:describedby>
-        <textarea dir="ltr"
-          id="saml_idp_x509_cert" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="saml_idp_x509_cert"
+        label={$t('settings.saml.idpX509Cert')}
+        hint={$t('settings.saml.idpX509CertHelp')}
+        let:describedby
+      >
+        <textarea
+          dir="ltr"
+          id="saml_idp_x509_cert"
+          aria-describedby={describedby}
           bind:value={formData.saml_idp_x509_cert}
           on:input={handleChange}
           placeholder="-----BEGIN CERTIFICATE-----"
           rows="4"
-          disabled={!formData.saml_enabled}
-        ></textarea>
+          disabled={!formData.saml_enabled}></textarea>
       </FormField>
     </SettingsCard>
   </div>
 
   <div class="section" class:disabled={!formData.saml_enabled}>
     <SettingsCard title={$t('settings.saml.securityPosture')}>
-
       <label class="checkbox-label">
         <input
           type="checkbox"
@@ -273,10 +354,17 @@
 
   <div class="section" class:disabled={!formData.saml_enabled}>
     <SettingsCard title={$t('settings.saml.attributeMapping')}>
-
-      <FormField size="lg" id="saml_email_attribute" label={$t('settings.saml.emailAttribute')} hint={$t('settings.saml.emailAttributeHelp')} let:describedby>
-        <input dir="ltr"
-          id="saml_email_attribute" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="saml_email_attribute"
+        label={$t('settings.saml.emailAttribute')}
+        hint={$t('settings.saml.emailAttributeHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="saml_email_attribute"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.saml_email_attribute}
           on:input={handleChange}
@@ -284,9 +372,17 @@
         />
       </FormField>
 
-      <FormField size="lg" id="saml_name_attribute" label={$t('settings.saml.nameAttribute')} hint={$t('settings.saml.nameAttributeHelp')} let:describedby>
-        <input dir="ltr"
-          id="saml_name_attribute" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="saml_name_attribute"
+        label={$t('settings.saml.nameAttribute')}
+        hint={$t('settings.saml.nameAttributeHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="saml_name_attribute"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.saml_name_attribute}
           on:input={handleChange}
@@ -294,9 +390,17 @@
         />
       </FormField>
 
-      <FormField size="lg" id="saml_groups_attribute" label={$t('settings.saml.groupsAttribute')} hint={$t('settings.saml.groupsAttributeHelp')} let:describedby>
-        <input dir="ltr"
-          id="saml_groups_attribute" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="saml_groups_attribute"
+        label={$t('settings.saml.groupsAttribute')}
+        hint={$t('settings.saml.groupsAttributeHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="saml_groups_attribute"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.saml_groups_attribute}
           on:input={handleChange}
@@ -308,10 +412,17 @@
 
   <div class="section" class:disabled={!formData.saml_enabled}>
     <SettingsCard title={$t('settings.saml.admissionControl')}>
-
-      <FormField size="lg" id="saml_admin_group" label={$t('settings.saml.adminGroup')} hint={$t('settings.saml.adminGroupHelp')} let:describedby>
-        <input dir="ltr"
-          id="saml_admin_group" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="saml_admin_group"
+        label={$t('settings.saml.adminGroup')}
+        hint={$t('settings.saml.adminGroupHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="saml_admin_group"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.saml_admin_group}
           on:input={handleChange}
@@ -319,8 +430,15 @@
         />
       </FormField>
 
-      <FormField size="lg" id="saml_allowed_groups" label={$t('settings.saml.allowedGroups')} hint={$t('settings.saml.allowedGroupsHelp')} let:describedby>
-        <input dir="ltr"
+      <FormField
+        size="lg"
+        id="saml_allowed_groups"
+        label={$t('settings.saml.allowedGroups')}
+        hint={$t('settings.saml.allowedGroupsHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
           id="saml_allowed_groups"
           aria-describedby={describedby}
           type="text"
@@ -332,13 +450,22 @@
         <svelte:fragment slot="after-hint">
           <p class="form-field-hint">{$t('settings.saml.groupsSemicolonHelp')}</p>
           {#if allowListOpen}
-            <p class="admission-warning" role="status">{$t('settings.saml.allowedGroupsEmptyWarning')}</p>
+            <p class="admission-warning" role="status">
+              {$t('settings.saml.allowedGroupsEmptyWarning')}
+            </p>
           {/if}
         </svelte:fragment>
       </FormField>
 
-      <FormField size="lg" id="saml_blocked_groups" label={$t('settings.saml.blockedGroups')} hint={$t('settings.saml.blockedGroupsHelp')} let:describedby>
-        <input dir="ltr"
+      <FormField
+        size="lg"
+        id="saml_blocked_groups"
+        label={$t('settings.saml.blockedGroups')}
+        hint={$t('settings.saml.blockedGroupsHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
           id="saml_blocked_groups"
           aria-describedby={describedby}
           type="text"
@@ -362,14 +489,13 @@
 </div>
 
 <style>
-
   .section :global(.form-field) {
     flex: 1;
     margin-bottom: var(--space-4);
   }
 
-  .section :global(.form-field input[type="text"]),
-  .section :global(.form-field input[type="password"]),
+  .section :global(.form-field input[type='text']),
+  .section :global(.form-field input[type='password']),
   .section :global(.form-field textarea) {
     width: 100%;
   }

@@ -77,7 +77,7 @@ const selectedCount = writable(0);
 const galleryState = writable({ isSelecting: true, selectedFiles: new Set<string>() });
 
 /**
- * `$stores/gallery` with spies for the triggers and writable selection stores.
+ * `$stores/gallery/gallery` with spies for the triggers and writable selection stores.
  * The real store imports `$app/environment`, which vitest cannot resolve, and
  * the double lets a test set the selection directly.
  */

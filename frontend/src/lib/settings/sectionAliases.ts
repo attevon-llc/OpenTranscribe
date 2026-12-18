@@ -70,6 +70,11 @@ export function aliasIdsOf(row: SettingsSection): SettingsSection[] {
   );
 }
 
+/** A row is dirty when it, or any legacy id that now opens one of its tabs, has unsaved edits. */
+export function rowDirty(dirty: Record<string, boolean>, row: SettingsSection): boolean {
+  return !!dirty[row] || aliasIdsOf(row).some((id) => !!dirty[id]);
+}
+
 // Sections that fold into another section without a tab of their own.
 const ROW_ONLY_ALIASES: Partial<Record<SettingsSection, SettingsSection>> = {
   'redaction-policy': 'content-redaction',

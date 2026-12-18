@@ -9,12 +9,12 @@ const h = vi.hoisted(() => ({
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const svelteStore = await import('svelte/store');
   return { user: svelteStore.writable<{ role: string } | null>({ role: 'admin' }) };
 });
 vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
-vi.mock('$stores/supportSession', async () => {
+vi.mock('$stores/supportAccess/supportSession', async () => {
   const svelteStore = await import('svelte/store');
   const store = svelteStore.readable({ grantUuid: null as string | null });
   return {
@@ -34,7 +34,7 @@ vi.mock('$lib/api/supportAccess', () => ({
 vi.mock('$lib/api/admin', () => ({ AdminApi: { searchUsers: vi.fn() } }));
 
 import SupportAccessStaffPanel from './SupportAccessStaffPanel.svelte';
-import { user as mockUser } from '$stores/auth';
+import { user as mockUser } from '$stores/auth/auth';
 import type { SupportGrant } from '$lib/api/supportAccess';
 
 function setRole(role: 'admin' | 'super_admin') {

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockInstance = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock('../axios', () => ({ default: mockInstance }));
+vi.mock('$lib/axios', () => ({ default: mockInstance }));
 
 import { getPipelineView } from './pipeline';
 import { fullLocalView } from '$lib/settings/pipelineViewFixtures';

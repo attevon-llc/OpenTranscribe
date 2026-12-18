@@ -41,7 +41,7 @@ const INITIAL: SessionState = vi.hoisted(() => ({
   remainingSeconds: 1800,
 }));
 
-vi.mock('$stores/supportSession', async () => {
+vi.mock('$stores/supportAccess/supportSession', async () => {
   const svelteStore = await import('svelte/store');
   const store = svelteStore.writable<SessionState>({ ...INITIAL });
   h.session = store;

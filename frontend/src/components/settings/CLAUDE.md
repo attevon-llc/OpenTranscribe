@@ -51,7 +51,7 @@ AdminTaskHealthPanel).
   `SettingsModalShell` is the one allowed exception (it paints before anything else is loaded).
 - **Every tab strip is `<Tabs sticky>`** (`ui/Tabs.svelte`; `wrap` for many tabs). Hand-rolled
   `role="tablist"` / `.tabs` rows fail `settingsTabsSticky.test.ts`.
-- `../SettingsModal.svelte` — the **shell/router**: vertical sidebar nav + `{#if activeSection}`
+- `./SettingsModal.svelte` — the **shell/router**: vertical sidebar nav + `{#if activeSection}`
   routing to one panel at a time. Owns `activeSection` (from `settingsModalStore`) and shared
   modals (ConfirmationModal, ProcessingDetailsModal).
 - `UserProfileSettings.svelte` — account/profile section.
@@ -351,7 +351,7 @@ The three Transcription forms and their shared `transcription/` pieces: `transcr
   the server decides what a hold may name and what stays held after a release. The reason is shown in this panel and nowhere else. The "Legal hold" pill on a file
   header, a gallery card and a collection card is `ui/HoldBadge.svelte` over the server's `hold`
   field (who holds it, never why), and a refusal is translated by `getErrorMessage` from
-  `held_by` (`HOLD_REFUSAL_KEYS` in `lib/i18n/keyMaps.ts`). See `components/legal-hold/CLAUDE.md`.
+  `held_by` (`HOLD_REFUSAL_KEYS` in `lib/i18n/keyMaps.ts`). See `components/legalHold/CLAUDE.md`.
 - **Embedding models (#978 phase 2)** have one path, a tenant move. `SearchSettings` mounts
   `searchSpaces/SearchSpacesSection` (platform admin; one read of `GET /search/spaces`, handed to
   `ServedModelsPanel`, `SpacesPanel`, `PersonalModelPanel`, `AllowListPanel` and the cursor-paged

@@ -12,7 +12,7 @@ const api = vi.hoisted(() => ({ getEffective: vi.fn() }));
 vi.mock('$lib/api/privacy', () => ({ PrivacyApi: api }));
 
 import SpeakerPrivacyNotice from './SpeakerPrivacyNotice.svelte';
-import { resetEffectivePrivacy } from '$stores/privacyPolicy';
+import { resetEffectivePrivacy } from '$stores/privacy/privacyPolicy';
 import { settingsModalStore } from '$stores/settingsModalStore';
 import { get } from 'svelte/store';
 

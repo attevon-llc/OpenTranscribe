@@ -20,4 +20,10 @@
   fire = (time) => dispatch('seek', { time });
 </script>
 
-<div data-testid="timeline" data-turns={timeline.turns.length} data-time={currentTime} data-l={labelFor(1)} data-c={colorFor(1)}></div>
+<div
+  data-testid="timeline"
+  data-turns={timeline.turns.length}
+  data-time={currentTime}
+  data-l={labelFor(1)}
+  data-c={colorFor(1)}
+></div>

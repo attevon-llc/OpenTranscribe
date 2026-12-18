@@ -4,13 +4,13 @@
  * router, or the notification list, and rebuild the progress cards of tasks already running.
  */
 import { get } from 'svelte/store';
-import { downloadStore, type DownloadState } from '$stores/downloads';
+import { downloadStore, type DownloadState } from '$stores/export/downloads';
 import { t } from '$stores/locale';
 import axiosInstance from '$lib/axios';
 import { routeFrame } from '$lib/websocket/frameRouting';
 import { frameKind, progressFields } from '$lib/notifications/progressFrame';
 import { recoverTask, type ActiveTask } from '$lib/notifications/activeTaskRecovery';
-import type { createNotificationActions } from '$stores/websocketNotifications';
+import type { createNotificationActions } from '$stores/notifications/websocketNotifications';
 
 type NotificationActions = ReturnType<typeof createNotificationActions>;
 

@@ -5,7 +5,7 @@ const h = vi.hoisted(() => ({
   store: {} as Record<string, ReturnType<typeof vi.fn>>,
 }));
 vi.mock('$stores/toast', () => ({ toastStore: h.toast }));
-vi.mock('$stores/gallery', () => {
+vi.mock('$stores/gallery/gallery', () => {
   const names = [
     'onUploadTrigger',
     'onCollectionsTrigger',

@@ -2,7 +2,7 @@
   import FormField from '$components/ui/FormField.svelte';
   import EyeIcon from '$components/ui/EyeIcon.svelte';
   import { onMount } from 'svelte';
-  import { user as userStore, authStore, fetchUserInfo } from '$stores/auth';
+  import { user as userStore, authStore, fetchUserInfo } from '$stores/auth/auth';
   import { settingsModalStore } from '$stores/settingsModalStore';
   import { toastStore } from '$stores/toast';
   import axiosInstance from '$lib/axios';
@@ -14,7 +14,7 @@
     buildPasswordRequirements,
     FALLBACK_PASSWORD_POLICY,
     type PasswordPolicy,
-  } from '$lib/passwordPolicy';
+  } from '$lib/auth/passwordPolicy';
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import LanguageSettings from '$components/settings/LanguageSettings.svelte';
   import SecuritySettings from '$components/settings/SecuritySettings.svelte';
@@ -93,7 +93,7 @@
 
     try {
       const response = await axiosInstance.put('/users/me', {
-        full_name: fullName
+        full_name: fullName,
       });
 
       authStore.setUser(response.data);
@@ -139,7 +139,7 @@
     try {
       await axiosInstance.put('/users/me', {
         password: newPassword,
-        current_password: currentPassword
+        current_password: currentPassword,
       });
 
       toastStore.success($t('settings.toast.passwordUpdated'));
@@ -172,10 +172,17 @@
     <!-- Left Column: Profile Info + Language -->
     <SettingsCard title={$t('settings.profile.accountInfo')}>
       <form on:submit|preventDefault={updateProfile} class="settings-form">
-        <FormField id="email" label={$t('auth.email')} hint={$t('settings.profile.emailCannotChange')} let:describedby>
-          <input dir="ltr"
+        <FormField
+          id="email"
+          label={$t('auth.email')}
+          hint={$t('settings.profile.emailCannotChange')}
+          let:describedby
+        >
+          <input
+            dir="ltr"
             type="email"
-            id="email" aria-describedby={describedby}
+            id="email"
+            aria-describedby={describedby}
             class="form-control"
             value={email}
             disabled
@@ -183,13 +190,7 @@
         </FormField>
 
         <FormField id="fullName" label={$t('settings.profile.fullName')}>
-          <input
-            type="text"
-            id="fullName"
-            class="form-control"
-            bind:value={fullName}
-            required
-          />
+          <input type="text" id="fullName" class="form-control" bind:value={fullName} required />
         </FormField>
 
         <div class="form-actions">
@@ -209,94 +210,94 @@
 
     <!-- Right Column: hosted account portal link (cloud) OR local password change -->
     {#if isCloudEdition}
-    <SettingsCard title={$t('settings.profile.accountSecurity')}>
-      <p class="form-text">
-        {$t('settings.profile.externalManaged')}
-      </p>
-      <div class="form-actions">
-        <button type="button" class="btn btn-primary" on:click={openHostedAccountPortal}>
-          {$t('settings.profile.manageAccount')}
-        </button>
-      </div>
-    </SettingsCard>
-    {:else if isLocalUser}
-    <SettingsCard title={$t('settings.profile.changePassword')}>
-      <form on:submit|preventDefault={updatePassword} class="settings-form">
-        <FormField id="currentPassword" label={$t('settings.profile.currentPassword')}>
-          <svelte:fragment slot="label-after">
-            <button
-              type="button"
-              class="settings-toggle-password"
-              on:click={() => showCurrentPassword = !showCurrentPassword}
-              aria-label={showCurrentPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
-            >
-              <EyeIcon visible={showCurrentPassword} />
-            </button>
-          </svelte:fragment>
-          <input
-            type={showCurrentPassword ? 'text' : 'password'}
-            id="currentPassword"
-            class="form-control"
-            bind:value={currentPassword}
-          />
-        </FormField>
-
-        <FormField id="newPassword" label={$t('settings.profile.newPassword')}>
-          <svelte:fragment slot="label-after">
-            <button
-              type="button"
-              class="settings-toggle-password"
-              on:click={() => showNewPassword = !showNewPassword}
-              aria-label={showNewPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
-            >
-              <EyeIcon visible={showNewPassword} />
-            </button>
-          </svelte:fragment>
-          <input
-            type={showNewPassword ? 'text' : 'password'}
-            id="newPassword"
-            class="form-control"
-            bind:value={newPassword}
-          />
-          <small class="form-text" data-testid="password-requirements"
-            >{passwordRequirements.map((r) => $t(r.key, r.params)).join(' · ')}</small
-          >
-        </FormField>
-
-        <FormField id="confirmPassword" label={$t('settings.profile.confirmNewPassword')}>
-          <svelte:fragment slot="label-after">
-            <button
-              type="button"
-              class="settings-toggle-password"
-              on:click={() => showConfirmPassword = !showConfirmPassword}
-              aria-label={showConfirmPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
-            >
-              <EyeIcon visible={showConfirmPassword} />
-            </button>
-          </svelte:fragment>
-          <input
-            type={showConfirmPassword ? 'text' : 'password'}
-            id="confirmPassword"
-            class="form-control"
-            bind:value={confirmPassword}
-          />
-        </FormField>
-
-        {#if passwordError}
-          <p class="form-text password-error" role="alert">{passwordError}</p>
-        {/if}
-
+      <SettingsCard title={$t('settings.profile.accountSecurity')}>
+        <p class="form-text">
+          {$t('settings.profile.externalManaged')}
+        </p>
         <div class="form-actions">
-          <button
-            type="submit"
-            class="btn btn-primary"
-            disabled={!passwordChanged || passwordLoading}
-          >
-            {passwordLoading ? $t('common.updating') : $t('settings.profile.updatePassword')}
+          <button type="button" class="btn btn-primary" on:click={openHostedAccountPortal}>
+            {$t('settings.profile.manageAccount')}
           </button>
         </div>
-      </form>
-    </SettingsCard>
+      </SettingsCard>
+    {:else if isLocalUser}
+      <SettingsCard title={$t('settings.profile.changePassword')}>
+        <form on:submit|preventDefault={updatePassword} class="settings-form">
+          <FormField id="currentPassword" label={$t('settings.profile.currentPassword')}>
+            <svelte:fragment slot="label-after">
+              <button
+                type="button"
+                class="settings-toggle-password"
+                on:click={() => (showCurrentPassword = !showCurrentPassword)}
+                aria-label={showCurrentPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
+              >
+                <EyeIcon visible={showCurrentPassword} />
+              </button>
+            </svelte:fragment>
+            <input
+              type={showCurrentPassword ? 'text' : 'password'}
+              id="currentPassword"
+              class="form-control"
+              bind:value={currentPassword}
+            />
+          </FormField>
+
+          <FormField id="newPassword" label={$t('settings.profile.newPassword')}>
+            <svelte:fragment slot="label-after">
+              <button
+                type="button"
+                class="settings-toggle-password"
+                on:click={() => (showNewPassword = !showNewPassword)}
+                aria-label={showNewPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
+              >
+                <EyeIcon visible={showNewPassword} />
+              </button>
+            </svelte:fragment>
+            <input
+              type={showNewPassword ? 'text' : 'password'}
+              id="newPassword"
+              class="form-control"
+              bind:value={newPassword}
+            />
+            <small class="form-text" data-testid="password-requirements">
+              {passwordRequirements.map((r) => $t(r.key, r.params)).join(' · ')}
+            </small>
+          </FormField>
+
+          <FormField id="confirmPassword" label={$t('settings.profile.confirmNewPassword')}>
+            <svelte:fragment slot="label-after">
+              <button
+                type="button"
+                class="settings-toggle-password"
+                on:click={() => (showConfirmPassword = !showConfirmPassword)}
+                aria-label={showConfirmPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
+              >
+                <EyeIcon visible={showConfirmPassword} />
+              </button>
+            </svelte:fragment>
+            <input
+              type={showConfirmPassword ? 'text' : 'password'}
+              id="confirmPassword"
+              class="form-control"
+              bind:value={confirmPassword}
+            />
+          </FormField>
+
+          {#if passwordError}
+            <p class="form-text password-error" role="alert">{passwordError}</p>
+          {/if}
+
+          <div class="form-actions">
+            <button
+              type="submit"
+              class="btn btn-primary"
+              disabled={!passwordChanged || passwordLoading}
+            >
+              {passwordLoading ? $t('common.updating') : $t('settings.profile.updatePassword')}
+            </button>
+          </div>
+        </form>
+      </SettingsCard>
     {/if}
   </div>
 
@@ -304,17 +305,16 @@
        MFA in the hosted account portal (linked above), so the local MFA panel
        is hidden. Community users keep the local UserMFA flow. -->
   {#if !isCloudEdition}
-  <div class="mfa-card">
-    <SecuritySettings />
-  </div>
+    <div class="mfa-card">
+      <SecuritySettings />
+    </div>
 
-  <!-- Active sessions — same edition gate as the MFA card: in the managed
+    <!-- Active sessions — same edition gate as the MFA card: in the managed
        edition the hosted IdP owns the session, and signing out everywhere is
        done from its account portal (linked above). -->
-  <div class="stacked">
-    <ActiveSessionsPanel />
-  </div>
-
+    <div class="stacked">
+      <ActiveSessionsPanel />
+    </div>
   {/if}
 </div>
 
@@ -373,7 +373,6 @@
     gap: var(--space-4);
   }
 
-
   .form-control:disabled {
     opacity: 0.6;
     cursor: not-allowed;
@@ -384,7 +383,6 @@
     color: var(--text-secondary);
     margin-top: var(--space-0-5);
   }
-
 
   .form-actions {
     display: flex;

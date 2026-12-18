@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { renderLegalMarkdown, stripCounselMarkers, unwrapParagraphs } from './renderLegalMarkdown';
 
 const COMPONENTS = [
-  'src/components/FirstRunWizard.svelte',
+  'src/components/settings/FirstRunWizard.svelte',
   'src/components/legal/LegalDocumentViewer.svelte',
 ];
 

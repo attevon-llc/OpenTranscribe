@@ -31,7 +31,8 @@
 
   $: rules = parseRuleLines(text);
   $: limits = loaded?.limits;
-  $: dirty = loaded !== null && (enabled !== loaded.enabled || rules.join('\n') !== loaded.rules.join('\n'));
+  $: dirty =
+    loaded !== null && (enabled !== loaded.enabled || rules.join('\n') !== loaded.rules.join('\n'));
   $: overLimit = limits !== undefined && rules.length > limits.max_rules;
 
   function adopt(state: SearchSynonyms) {
@@ -56,7 +57,8 @@
       toastStore.success($t('settings.search.synonymsSaved'));
     } catch (error) {
       refusal = synonymsRefusal(error) ?? null;
-      if (!refusal) toastStore.error(getErrorMessage(error, $t('settings.search.synonymsSaveFailed')));
+      if (!refusal)
+        toastStore.error(getErrorMessage(error, $t('settings.search.synonymsSaveFailed')));
     } finally {
       saving = false;
     }
@@ -105,8 +107,7 @@
           rows="8"
           spellcheck="false"
           dir="ltr"
-          placeholder={$t('settings.search.synonymsPlaceholder')}
-        ></textarea>
+          placeholder={$t('settings.search.synonymsPlaceholder')}></textarea>
       </FormField>
 
       {#if refusal}

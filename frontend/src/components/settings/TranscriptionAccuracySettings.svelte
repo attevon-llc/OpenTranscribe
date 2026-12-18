@@ -7,12 +7,12 @@
     getTranscriptionSystemDefaults,
     type TranscriptionSettings,
     type TranscriptionSettingsUpdate,
-    type TranscriptionSystemDefaults
+    type TranscriptionSystemDefaults,
   } from '$lib/api/transcriptionSettings';
   import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
-  import { user } from '$stores/auth';
+  import { user } from '$stores/auth/auth';
   import Spinner from '$components/ui/Spinner.svelte';
   import TranscriptionDefaultsCard from './TranscriptionDefaultsCard.svelte';
   import SettingsCard from './transcription/SettingsCard.svelte';
@@ -137,7 +137,7 @@
     try {
       const update: TranscriptionSettingsUpdate = {
         garbage_cleanup_enabled: garbageCleanupEnabled,
-        garbage_cleanup_threshold: garbageCleanupThreshold
+        garbage_cleanup_threshold: garbageCleanupThreshold,
       };
       if (advancedEnabled) {
         Object.assign(update, {
@@ -146,7 +146,7 @@
           vad_min_speech_ms: vadMinSpeechMs,
           vad_speech_pad_ms: vadSpeechPadMs,
           hallucination_silence_threshold: hallucinationSilenceThreshold,
-          repetition_penalty: repetitionPenalty
+          repetition_penalty: repetitionPenalty,
         });
       }
       applySettings(await updateTranscriptionSettings(update));
@@ -215,7 +215,9 @@
 
         {#if systemDefaults}
           <div class="defaults-info">
-            <span class="defaults-label">{$t('settings.transcription.systemDefaultThreshold')}</span>
+            <span class="defaults-label">
+              {$t('settings.transcription.systemDefaultThreshold')}
+            </span>
             <span class="defaults-value">
               {systemDefaults.garbage_cleanup_threshold}
               {$t('settings.transcription.chars')}

@@ -19,7 +19,11 @@ import {
   type RetentionSetting,
 } from './retention';
 import { NOTIFICATION_RETENTION_KEYS } from '$lib/i18n/keyMaps';
-import { NOTIFICATION_TYPES, type Notification, type NotificationType } from '$stores/websocket';
+import {
+  NOTIFICATION_TYPES,
+  type Notification,
+  type NotificationType,
+} from '$stores/websocket/websocket';
 
 const NOW = Date.UTC(2026, 9, 11, 12, 0, 0);
 const HOUR = 3_600_000;

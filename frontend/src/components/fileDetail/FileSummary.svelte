@@ -8,13 +8,13 @@
    * `summaryGenerating` the job running. `file` is bound so a restart can clear its summary.
    * The page calls `show()` / `generate()` through `bind:this`.
    */
-  import SummaryModal from '$components/SummaryModal.svelte';
+  import SummaryModal from '$components/summary/SummaryModal.svelte';
   import type { SummarizeOptions } from '$lib/api/summarize';
   import { opensSummaryView } from '$lib/fileDetail/deepLinks';
   import { fetchSummaryData, startSummary } from '$lib/fileDetail/summaryActions';
   import { restoreAfterFailedRegenerate, saveSummaryState } from '$lib/summary/regenerateFailure';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { isLLMAvailable } from '$stores/llmStatus';
+  import { isLLMAvailable } from '$stores/app/llmStatus';
   import { t } from '$stores/locale';
   import { toastStore } from '$stores/toast';
 
@@ -67,7 +67,10 @@
       await startSummary(file.uuid, options);
     } catch (error) {
       console.error(failureLog, error);
-      toastStore.error(getErrorMessage(error, $t('fileDetail.failedToStartSummaryReprocess')), 5000);
+      toastStore.error(
+        getErrorMessage(error, $t('fileDetail.failedToStartSummaryReprocess')),
+        5000
+      );
       if (file) file = restoreAfterFailedRegenerate(file, savedSummary);
       summaryGenerating = false;
     }
@@ -89,7 +92,8 @@
   fileId={file.uuid}
   fileName={file?.filename || 'Unknown File'}
   on:close={() => (showSummaryModal = false)}
-  on:reprocessSummary={() => restartSummary({ forceRegenerate: true }, 'Failed to start reprocess:')}
+  on:reprocessSummary={() =>
+    restartSummary({ forceRegenerate: true }, 'Failed to start reprocess:')}
   on:regenerateWithPrompt={(event) =>
     restartSummary(
       { forceRegenerate: true, promptUuid: event.detail.promptUuid },

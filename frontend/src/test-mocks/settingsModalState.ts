@@ -1,6 +1,6 @@
 /**
  * Per-test reset for the `SettingsModal.*` suites. Kept apart from `settingsModalMocks.ts`: that
- * module is imported from inside `vi.mock` factories for `$stores/auth`, and importing the real
+ * module is imported from inside `vi.mock` factories for `$stores/auth/auth`, and importing the real
  * stores from there would wait on the very mock being built and hang the run.
  */
 import { vi } from 'vitest';

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { get } from 'svelte/store';
-import { searchStore, SEARCH_SOURCES } from '$stores/search';
+import { searchStore, SEARCH_SOURCES } from '$stores/search/search';
 import {
   applyFilterDetail,
   buildApiParams,

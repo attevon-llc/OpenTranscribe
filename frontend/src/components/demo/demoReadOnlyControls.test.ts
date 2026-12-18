@@ -10,11 +10,11 @@ import type { MediaFileDetail } from '$lib/types/media';
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
-vi.mock('$stores/supportSession', async () => {
+vi.mock('$stores/supportAccess/supportSession', async () => {
   const svelteStore = await import('svelte/store');
   return { supportSessionGate: svelteStore.writable({ active: false, readOnly: false }) };
 });
-vi.mock('$stores/gallery', async () => {
+vi.mock('$stores/gallery/gallery', async () => {
   const svelteStore = await import('svelte/store');
   return {
     galleryStore: new Proxy({}, { get: () => () => {} }),
@@ -24,7 +24,7 @@ vi.mock('$stores/gallery', async () => {
 
 import GalleryPrimaryActions from '$components/gallery/GalleryPrimaryActions.svelte';
 import FileActionButtons from '$components/fileDetail/FileActionButtons.svelte';
-import { demoMode } from '$stores/demo';
+import { demoMode } from '$stores/demo/demo';
 
 const file = {
   uuid: 'f1',

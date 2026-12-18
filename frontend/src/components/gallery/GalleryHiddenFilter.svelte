@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import FilterChipButton from '$components/ui/FilterChipButton.svelte';
-  import { galleryState, galleryStore } from '$stores/gallery';
+  import { galleryState, galleryStore } from '$stores/gallery/gallery';
   import { t } from '$stores/locale';
   import type { HiddenMode } from '$lib/api/hiddenMedia';
 

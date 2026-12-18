@@ -5,7 +5,7 @@
  */
 import type { Translate } from '$lib/i18n';
 import type { SpeakerProfileSuggestion } from '$lib/types/speaker';
-import type { SpeakerInfo } from '$stores/transcriptStore';
+import type { SpeakerInfo } from '$stores/transcript/transcriptStore';
 
 /** A speaker as the page holds it: the backend row plus UI-only flags. */
 export interface SpeakerItem extends SpeakerInfo {

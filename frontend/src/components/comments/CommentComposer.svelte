@@ -1,7 +1,7 @@
 <script lang="ts">
   import { domId } from '$lib/utils/domId';
   import { t } from '$stores/locale';
-  import { demoMode } from '$stores/demo';
+  import { demoMode } from '$stores/demo/demo';
   import { formatClock } from '$lib/utils/formatting';
   import CommentKindHelp from './CommentKindHelp.svelte';
   import CommentTimeField from './CommentTimeField.svelte';
@@ -91,8 +91,7 @@
     placeholder={$t('comments.placeholder')}
     rows="2"
     aria-invalid={showEmptyError}
-    aria-describedby="{id}-summary {id}-keys{showEmptyError ? ` ${id}-error` : ''}"
-  ></textarea>
+    aria-describedby="{id}-summary {id}-keys{showEmptyError ? ` ${id}-error` : ''}"></textarea>
   {#if showEmptyError}
     <p id="{id}-error" class="form-error" role="alert">{$t('comments.emptyTextError')}</p>
   {/if}

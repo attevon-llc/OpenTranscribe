@@ -43,7 +43,9 @@
       <ul class="tracks-list" aria-label={$t('audioTracks.listLabel')}>
         {#each tracks as track (track.index)}
           <li class="track" class:active={track.index === active}>
-            <span class="track-number">{$t('audioTracks.trackNumber', { number: track.index + 1 })}</span>
+            <span class="track-number">
+              {$t('audioTracks.trackNumber', { number: track.index + 1 })}
+            </span>
             <span class="track-desc">{describeTrack(track, $t, $locale)}</span>
             {#if track.index === active}
               <span class="track-badge">{$t('audioTracks.transcribed')}</span>

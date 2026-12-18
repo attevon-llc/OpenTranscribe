@@ -97,10 +97,10 @@ viewing/editing/export UI and dispatch intent back up.
 
 ## How it connects
 
-- Parents: `$components/TranscriptDisplay.svelte` (segment list + search, still coordinates
+- Parents: `$components/transcript/TranscriptDisplay.svelte` (segment list + search, still coordinates
   those two) and `routes/files/[id]/+page.svelte` directly (`TranscriptActionsBar`,
   `SpeakerEditorPanel`, issue #748), both rendered on `/files/[id]`.
-- Stores: `$stores/downloads`, `$stores/toast`, `$stores/locale`. API: `$lib/api/transcripts`.
+- Stores: `$stores/export/downloads`, `$stores/toast`, `$stores/locale`. API: `$lib/api/transcripts`.
 
 ## Gotchas
 

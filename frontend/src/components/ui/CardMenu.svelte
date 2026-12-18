@@ -39,7 +39,9 @@
   $: if (disabled) open = false;
 
   function enabledItems(): HTMLButtonElement[] {
-    return Array.from(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []);
+    return Array.from(
+      menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []
+    );
   }
 
   async function openMenu() {

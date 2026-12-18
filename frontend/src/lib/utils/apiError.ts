@@ -7,7 +7,7 @@ import {
   holdAuthorityKey,
 } from '$lib/i18n/keyMaps';
 import { SUPPORT_ERROR_TOAST, supportGrantErrorCode } from '$lib/supportAccess/errors';
-import { readAccountLifecycle } from '$stores/auth';
+import { readAccountLifecycle } from '$stores/auth/auth';
 import { toastStore } from '$stores/toast';
 import { t } from '$stores/locale';
 
@@ -163,7 +163,7 @@ export function getErrorMessage(
  * otherwise surfaces a toast. Returns the resolved message so callers can also use it inline.
  *
  * Account-lifecycle refusals are ignored for the same reason as cancellations: the app is
- * already handling them somewhere else. `$stores/auth` renders them as a **blocking screen**,
+ * already handling them somewhere else. `$stores/auth/auth` renders them as a **blocking screen**,
  * and no route is exempt from the approval gate — so every in-flight request answers 403 and
  * a toast per request would stack up in front of the very screen that explains the situation.
  */

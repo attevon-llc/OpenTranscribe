@@ -3,12 +3,12 @@
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
   import Spinner from '$components/ui/Spinner.svelte';
-  import { supportSessionGate } from '$stores/supportSession';
-  import { demoMode } from '$stores/demo';
+  import { supportSessionGate } from '$stores/supportAccess/supportSession';
+  import { demoMode } from '$stores/demo/demo';
   import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { anchoredPanel } from '$lib/actions/anchoredPanel';
-  import FrozenNote from '$components/legal-hold/FrozenNote.svelte';
+  import FrozenNote from '$components/legalHold/FrozenNote.svelte';
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';
 
   export let file: MediaFileDetail | null = null;
@@ -84,115 +84,180 @@
 </script>
 
 <!-- Close dropdowns on outside click -->
-<svelte:window on:click={() => { closeExportDropdown(); closeDownloadDropdown(); }} on:keydown={onWindowKeydown} />
+<svelte:window
+  on:click={() => {
+    closeExportDropdown();
+    closeDownloadDropdown();
+  }}
+  on:keydown={onWindowKeydown}
+/>
 
 <div class="transcript-actions">
   <!-- A support session cannot export (the server refuses it, and so does the UI). -->
   {#if !$supportSessionGate.active}
-  <div class="export-dropdown" class:open={showExportDropdown}>
-    <button
-      bind:this={exportButton}
-      class="export-transcript-button"
-      title={$t('transcript.exportTitle')}
-      on:click={toggleExportDropdown}
-    >
-      <MenuIcon name="export-file" size={16} />
-      {#if documentBusy}{$t('documentExport.preparing')}{:else}{$t('transcript.export')}{/if}
-      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="6 9 12 15 18 9"></polyline>
-      </svg>
-    </button>
-    {#if showExportDropdown}
-      <div
-        role="presentation"
-        class="export-dropdown-content"
-        data-testid="export-menu"
-        use:anchoredPanel={{ anchor: exportButton, width: 'content' }}
-        on:click|stopPropagation
+    <div class="export-dropdown" class:open={showExportDropdown}>
+      <button
+        bind:this={exportButton}
+        class="export-transcript-button"
+        title={$t('transcript.exportTitle')}
+        on:click={toggleExportDropdown}
       >
-        <button
-          on:click={() => { exportTranscript('txt'); closeExportDropdown(); }}
-          title={$t('transcript.exportTextTitle')}
+        <MenuIcon name="export-file" size={16} />
+        {#if documentBusy}{$t('documentExport.preparing')}{:else}{$t('transcript.export')}{/if}
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
         >
-          <MenuIcon name="format-txt" size={16} />
-          {$t('transcript.exportText')}
-        </button>
-        <button
-          on:click={() => { exportTranscript('json'); closeExportDropdown(); }}
-          title={$t('transcript.exportJsonTitle')}
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+      {#if showExportDropdown}
+        <div
+          role="presentation"
+          class="export-dropdown-content"
+          data-testid="export-menu"
+          use:anchoredPanel={{ anchor: exportButton, width: 'content' }}
+          on:click|stopPropagation
         >
-          <MenuIcon name="format-json" size={16} />
-          {$t('transcript.exportJson')}
-        </button>
-        <button
-          on:click={() => { exportTranscript('csv'); closeExportDropdown(); }}
-          title={$t('transcript.exportCsvTitle')}
-        >
-          <MenuIcon name="format-csv" size={16} />
-          {$t('transcript.exportCsv')}
-        </button>
-        <button
-          on:click={() => { exportTranscript('srt'); closeExportDropdown(); }}
-          title={$t('transcript.exportSrtTitle')}
-        >
-          <MenuIcon name="format-srt" size={16} />
-          {$t('transcript.exportSrt')}
-        </button>
-        <button
-          on:click={() => { exportTranscript('vtt'); closeExportDropdown(); }}
-          title={$t('transcript.exportVttTitle')}
-        >
-          <MenuIcon name="format-vtt" size={16} />
-          {$t('transcript.exportVtt')}
-        </button>
-        <button
-          on:click={() => { exportTranscript('md'); closeExportDropdown(); }}
-          title={$t('transcript.exportMarkdownTitle')}
-        >
-          <MenuIcon name="format-md" size={16} />
-          {$t('transcript.exportMarkdown')}
-        </button>
-        {#if documentsEnabled}
           <button
-            disabled={documentBusy}
-            on:click={() => { exportTranscript('docx'); closeExportDropdown(); }}
-            title={$t('transcript.exportDocxTitle')}
+            on:click={() => {
+              exportTranscript('txt');
+              closeExportDropdown();
+            }}
+            title={$t('transcript.exportTextTitle')}
           >
-            <MenuIcon name="format-docx" size={16} />
-            {$t('transcript.exportDocx')}
+            <MenuIcon name="format-txt" size={16} />
+            {$t('transcript.exportText')}
           </button>
           <button
-            disabled={documentBusy}
-            on:click={() => { exportTranscript('pdf'); closeExportDropdown(); }}
-            title={$t('transcript.exportPdfTitle')}
+            on:click={() => {
+              exportTranscript('json');
+              closeExportDropdown();
+            }}
+            title={$t('transcript.exportJsonTitle')}
           >
-            <MenuIcon name="format-pdf" size={16} />
-            {$t('transcript.exportPdf')}
+            <MenuIcon name="format-json" size={16} />
+            {$t('transcript.exportJson')}
           </button>
-        {/if}
-      </div>
-    {/if}
-  </div>
+          <button
+            on:click={() => {
+              exportTranscript('csv');
+              closeExportDropdown();
+            }}
+            title={$t('transcript.exportCsvTitle')}
+          >
+            <MenuIcon name="format-csv" size={16} />
+            {$t('transcript.exportCsv')}
+          </button>
+          <button
+            on:click={() => {
+              exportTranscript('srt');
+              closeExportDropdown();
+            }}
+            title={$t('transcript.exportSrtTitle')}
+          >
+            <MenuIcon name="format-srt" size={16} />
+            {$t('transcript.exportSrt')}
+          </button>
+          <button
+            on:click={() => {
+              exportTranscript('vtt');
+              closeExportDropdown();
+            }}
+            title={$t('transcript.exportVttTitle')}
+          >
+            <MenuIcon name="format-vtt" size={16} />
+            {$t('transcript.exportVtt')}
+          </button>
+          <button
+            on:click={() => {
+              exportTranscript('md');
+              closeExportDropdown();
+            }}
+            title={$t('transcript.exportMarkdownTitle')}
+          >
+            <MenuIcon name="format-md" size={16} />
+            {$t('transcript.exportMarkdown')}
+          </button>
+          {#if documentsEnabled}
+            <button
+              disabled={documentBusy}
+              on:click={() => {
+                exportTranscript('docx');
+                closeExportDropdown();
+              }}
+              title={$t('transcript.exportDocxTitle')}
+            >
+              <MenuIcon name="format-docx" size={16} />
+              {$t('transcript.exportDocx')}
+            </button>
+            <button
+              disabled={documentBusy}
+              on:click={() => {
+                exportTranscript('pdf');
+                closeExportDropdown();
+              }}
+              title={$t('transcript.exportPdfTitle')}
+            >
+              <MenuIcon name="format-pdf" size={16} />
+              {$t('transcript.exportPdf')}
+            </button>
+          {/if}
+        </div>
+      {/if}
+    </div>
   {/if}
 
   {#if !diarizationDisabled && !$supportSessionGate.readOnly}
-  <button
-    class="edit-speakers-button"
-    on:click={toggleSpeakerEditor}
-    disabled={$demoMode || ($frozen && !isEditingSpeakers)}
-    aria-describedby={$frozen ? 'transcript-actions-frozen-note' : undefined}
-    title={$demoMode ? $t('demo.readOnlyTooltip') : $frozen ? $t('holds.frozenControl') : $t('transcript.editSpeakersTitle')}
-  >
-    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 20h9"></path>
-      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-    </svg>
-    {isEditingSpeakers ? $t('transcript.hideSpeakerEditor') : $t('transcript.editSpeakers')}
-    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-      <circle cx="12" cy="7" r="4"></circle>
-    </svg>
-  </button>
+    <button
+      class="edit-speakers-button"
+      on:click={toggleSpeakerEditor}
+      disabled={$demoMode || ($frozen && !isEditingSpeakers)}
+      aria-describedby={$frozen ? 'transcript-actions-frozen-note' : undefined}
+      title={$demoMode
+        ? $t('demo.readOnlyTooltip')
+        : $frozen
+          ? $t('holds.frozenControl')
+          : $t('transcript.editSpeakersTitle')}
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M12 20h9"></path>
+        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+      </svg>
+      {isEditingSpeakers ? $t('transcript.hideSpeakerEditor') : $t('transcript.editSpeakers')}
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+        <circle cx="12" cy="7" r="4"></circle>
+      </svg>
+    </button>
   {/if}
 
   {#if file && file.download_url && !$supportSessionGate.active}
@@ -208,15 +273,37 @@
       >
         {#if isDownloading}
           <Spinner size="inline" color="currentColor" />
-          {currentDownload?.status === 'preparing' ? $t('transcript.preparing') : $t('transcript.processing')}
+          {currentDownload?.status === 'preparing'
+            ? $t('transcript.preparing')
+            : $t('transcript.processing')}
         {:else}
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="7 10 12 15 17 10"></polyline>
             <line x1="12" y1="15" x2="12" y2="3"></line>
           </svg>
           {$t('transcript.download')}
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <polyline points="6 9 12 15 18 9"></polyline>
           </svg>
         {/if}
@@ -243,22 +330,21 @@
           {/if}
           <div class="download-dropdown-label">{$t('transcript.downloadAudio')}</div>
           <button on:click={() => selectDownload('audio_mp3')}>
-              <MenuIcon name="audio-mp3" size={16} />
-              {$t('transcript.downloadAudioMp3')}
-            </button>
+            <MenuIcon name="audio-mp3" size={16} />
+            {$t('transcript.downloadAudioMp3')}
+          </button>
           <button on:click={() => selectDownload('audio_wav')}>
-              <MenuIcon name="audio-wav" size={16} />
-              {$t('transcript.downloadAudioWav')}
-            </button>
+            <MenuIcon name="audio-wav" size={16} />
+            {$t('transcript.downloadAudioWav')}
+          </button>
           <button on:click={() => selectDownload('audio_original')}>
-              <MenuIcon name="audio-original" size={16} />
-              {$t('transcript.downloadAudioOriginal')}
-            </button>
+            <MenuIcon name="audio-original" size={16} />
+            {$t('transcript.downloadAudioOriginal')}
+          </button>
         </div>
       {/if}
     </div>
   {/if}
-
 </div>
 {#if $frozen && !diarizationDisabled && !$supportSessionGate.readOnly}
   <FrozenNote id="transcript-actions-frozen-note" />
@@ -344,7 +430,6 @@
   .export-dropdown-content button:last-child {
     border-radius: 0 0 var(--radius-md) var(--radius-md);
   }
-
 
   .download-dropdown-label {
     padding: var(--space-2) var(--space-4) var(--space-1);

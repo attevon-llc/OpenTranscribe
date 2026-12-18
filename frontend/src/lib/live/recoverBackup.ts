@@ -7,7 +7,7 @@
  * already gone (404) falls back to the normal recording upload, so the audio is never dropped.
  */
 import { describeLiveFailure, LiveApi } from '$lib/api/live';
-import { uploadsStore } from '$stores/uploads';
+import { uploadsStore } from '$stores/upload/uploads';
 
 /** Well inside the server's 120 s default, leaving room for the upload itself. */
 export const RECOVER_AUTO_AFTER_MS = 60_000;

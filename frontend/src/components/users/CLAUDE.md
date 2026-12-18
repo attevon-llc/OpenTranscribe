@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Children of `components/UserManagementTable.svelte` (the coordinator). Currently
+Children of `components/users/UserManagementTable.svelte` (the coordinator). Currently
 `PasswordResetModal.svelte`: an admin setting a new local password on another account
 (`PUT /users/{uuid}`), mounted only while open so every open starts with empty fields.
 

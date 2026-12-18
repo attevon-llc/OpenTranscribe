@@ -1,14 +1,10 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { onMount, onDestroy, createEventDispatcher, tick } from 'svelte';
-  import { cachedThumbnail } from '$lib/thumbnailCache';
+  import { cachedThumbnail } from '$lib/gallery/thumbnailCache';
   import { locale, t } from '$stores/locale';
-  import {
-    activateFileRow,
-    prefetchOnMouseDown,
-    uploadDate,
-  } from '$lib/gallery/fileRowActions';
-  import { prefetchFileDetails, cancelPrefetch } from '$lib/prefetch';
+  import { activateFileRow, prefetchOnMouseDown, uploadDate } from '$lib/gallery/fileRowActions';
+  import { prefetchFileDetails, cancelPrefetch } from '$lib/gallery/prefetch';
   import FileSelectCheckbox from './FileSelectCheckbox.svelte';
   import FileRowStatus from './FileRowStatus.svelte';
   import HiddenBadge from './HiddenBadge.svelte';
@@ -175,12 +171,7 @@
   }
 </script>
 
-<div
-  bind:this={gridContainerEl}
-  class="virtual-grid-wrapper"
-  role="grid"
-  aria-rowcount={totalRows}
->
+<div bind:this={gridContainerEl} class="virtual-grid-wrapper" role="grid" aria-rowcount={totalRows}>
   <div
     bind:this={virtualContainerEl}
     class="virtual-grid-container"
@@ -195,7 +186,15 @@
         <div class="grid-row" role="row" aria-rowindex={rowGroup.rowIndex + 1}>
           {#each rowGroup.files as file (file.uuid)}
             <div
-              class="file-card {selectedFiles.has(file.uuid) ? 'selected' : ''} {pendingNewFiles.has(file.uuid) ? 'new-file' : ''} {pendingDeletions.has(file.uuid) ? 'deleting' : ''} {isSelecting ? 'selecting-mode' : ''} {navigatingTo === file.uuid ? 'navigating' : ''}"
+              class="file-card {selectedFiles.has(file.uuid)
+                ? 'selected'
+                : ''} {pendingNewFiles.has(file.uuid) ? 'new-file' : ''} {pendingDeletions.has(
+                file.uuid
+              )
+                ? 'deleting'
+                : ''} {isSelecting ? 'selecting-mode' : ''} {navigatingTo === file.uuid
+                ? 'navigating'
+                : ''}"
               role="gridcell"
             >
               {#if isSelecting}
@@ -222,14 +221,34 @@
                     />
                   {:else if file.content_type && file.content_type.startsWith('video/')}
                     <div class="placeholder video-placeholder">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="32"
+                        height="32"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
                         <polygon points="23 7 16 12 23 17 23 7"></polygon>
                         <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
                       </svg>
                     </div>
                   {:else if file.content_type && file.content_type.startsWith('audio/')}
                     <div class="placeholder audio-placeholder">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="32"
+                        height="32"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
                         <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
                         <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
                         <line x1="12" y1="19" x2="12" y2="23"></line>
@@ -238,7 +257,17 @@
                     </div>
                   {:else}
                     <div class="placeholder file-placeholder">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="32"
+                        height="32"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                         <polyline points="14 2 14 8 20 8"></polyline>
                       </svg>
@@ -249,12 +278,28 @@
                   {#if file.content_type}
                     <div class="type-badge">
                       {#if file.content_type.startsWith('video/')}
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
                           <polygon points="23 7 16 12 23 17 23 7"></polygon>
                           <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
                         </svg>
                       {:else}
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
                           <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
                           <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
                         </svg>
@@ -278,11 +323,17 @@
                     <span class="meta-text">
                       <span>{uploadDate(file, $locale)}</span>
                       {#if file.formatted_file_size}
-                        <span class="meta-size"><span class="meta-dot">&middot;</span><span dir="ltr">{file.formatted_file_size}</span></span>
+                        <span class="meta-size">
+                          <span class="meta-dot">&middot;</span><span dir="ltr">
+                            {file.formatted_file_size}
+                          </span>
+                        </span>
                       {/if}
                       {#if file.speaker_summary && file.speaker_summary.count > 0}
                         <span class="meta-dot">&middot;</span>
-                        <span>{$t('gallery.speakerCountShort', { count: file.speaker_summary.count })}</span>
+                        <span>
+                          {$t('gallery.speakerCountShort', { count: file.speaker_summary.count })}
+                        </span>
                       {/if}
                     </span>
                     <HoldBadge hold={file.hold} />
@@ -339,7 +390,10 @@
     border: 1px solid var(--border-color);
     background-color: var(--surface-color);
     border-radius: var(--radius-2xl);
-    transition: transform var(--duration-base) ease, box-shadow var(--duration-base) ease, border-color var(--duration-base) ease;
+    transition:
+      transform var(--duration-base) ease,
+      box-shadow var(--duration-base) ease,
+      border-color var(--duration-base) ease;
     cursor: pointer;
     overflow: hidden;
     display: flex;
@@ -376,7 +430,9 @@
   .file-card.navigating .file-card-link {
     opacity: 0.72;
     transform: scale(0.985);
-    transition: opacity var(--duration-fast) ease, transform var(--duration-fast) ease;
+    transition:
+      opacity var(--duration-fast) ease,
+      transform var(--duration-fast) ease;
   }
 
   @keyframes new-file-glow {

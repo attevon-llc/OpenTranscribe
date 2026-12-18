@@ -13,7 +13,7 @@
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
   import Tabs from '$components/ui/Tabs.svelte';
-  import { firstRunWizardStore } from '$stores/firstRunWizardStore';
+  import { firstRunWizardStore } from '$stores/settings/firstRunWizardStore';
   import LazySection from './LazySection.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import { authTabLoaders } from '$lib/settings/sectionLoaders';
@@ -58,7 +58,7 @@
       'local_enabled',
       'allow_registration',
       'require_email_verification',
-      'require_account_approval'
+      'require_account_approval',
     ],
     password_policy: [
       'password_min_length',
@@ -72,7 +72,7 @@
       'password_max_length',
       'password_min_age_hours',
       'password_blocklist_enabled',
-      'password_hibp_enabled'
+      'password_hibp_enabled',
     ],
     mfa: [
       'mfa_enabled',
@@ -80,19 +80,19 @@
       'mfa_required_for_admins',
       'mfa_issuer_name',
       'mfa_backup_code_count',
-      'mfa_token_expire_minutes'
+      'mfa_token_expire_minutes',
     ],
     lockout: [
       'account_lockout_enabled',
       'account_lockout_threshold',
       'account_lockout_duration_minutes',
       'account_lockout_progressive',
-      'account_lockout_max_duration_minutes'
+      'account_lockout_max_duration_minutes',
     ],
     // FedRAMP AC-8 — enforced at login (`get_current_active_user` refuses until
     // acknowledged), not just displayed, so it belongs beside the other controls
     // that gate access rather than off in its own tab for 3 fields.
-    banner: ['login_banner_enabled', 'login_banner_text', 'login_banner_classification']
+    banner: ['login_banner_enabled', 'login_banner_text', 'login_banner_classification'],
   };
 
   /**
@@ -150,12 +150,13 @@
       id: 'mail',
       label: $t('settings.authentication.tab.mail'),
       // Only a definite "cannot be delivered" raises the dot; an unreadable answer is not an alarm.
-      attention: mailReadiness?.deliverable === false ? $t('authMailNotice.tabAttention') : undefined,
+      attention:
+        mailReadiness?.deliverable === false ? $t('authMailNotice.tabAttention') : undefined,
     },
     // Reads auth_config_audit (Postgres) — a different source from the "Audit
     // Log" section, which streams security events out of OpenSearch and carries
     // no configuration changes.
-    { id: 'audit', label: $t('settings.authentication.tab.audit') }
+    { id: 'audit', label: $t('settings.authentication.tab.audit') },
   ];
 
   /**
@@ -336,7 +337,6 @@
       return { success: false, message: $t('settings.authentication.connectionTestFailed') };
     }
   }
-
 </script>
 
 <div class="auth-settings">
@@ -344,133 +344,171 @@
     <h4>{$t('settings.authentication.heading')}</h4>
     <!-- HANDOFF #28: the guided first-run flow must be re-runnable from here
          for a super_admin who skipped it. -->
-    <button class="btn btn-secondary rerun-wizard-button" on:click={() => firstRunWizardStore.requestReopen()}>
+    <button
+      class="btn btn-secondary rerun-wizard-button"
+      on:click={() => firstRunWizardStore.requestReopen()}
+    >
       {$t('settings.authentication.rerunWizardButton')}
     </button>
   </div>
 
-    <Tabs
-      sticky
-      wrap
-      tabs={tabs}
-      bind:activeId={activeTab}
-      ariaLabel={$t('settings.authentication.title')}
-    />
+  <Tabs
+    sticky
+    wrap
+    {tabs}
+    bind:activeId={activeTab}
+    ariaLabel={$t('settings.authentication.title')}
+  />
 
-    <div class="tab-content">
-      <!-- The panel chunk and the configuration load in parallel; a panel that takes config
+  <div class="tab-content">
+    <!-- The panel chunk and the configuration load in parallel; a panel that takes config
            waits for it behind the skeleton, a self-contained one renders as soon as it lands. -->
-      {#if activeTab === 'local'}
-        <LazySection load={authTabLoaders.local} let:Component>
-          {#if configsReady}
-            <Component
-              config={localTabConfig}
-              refreshKey={policyRefresh}
-              on:save={(e: CustomEvent<AuthConfigValues>) => handleLocalSave(e.detail)}
-            />
-          {:else}
-            <SettingsSkeleton variant="form" count={5} label={$t('settings.authentication.loadingConfig')} />
-          {/if}
-        </LazySection>
-      {:else if activeTab === 'ldap'}
-        <LazySection load={authTabLoaders.ldap} let:Component>
-          {#if configsReady}
-            <Component
-              config={configs.ldap || {}}
-              on:save={(e: CustomEvent<AuthConfigValues>) => handleSave('ldap', e.detail)}
-              on:test={(e: CustomEvent<AuthConfigValues>) => handleTestConnection('ldap', e.detail)}
-            />
-          {:else}
-            <SettingsSkeleton variant="form" count={5} label={$t('settings.authentication.loadingConfig')} />
-          {/if}
-        </LazySection>
-      {:else if activeTab === 'oidc'}
-        <LazySection load={authTabLoaders.oidc} let:Component>
-          {#if configsReady}
-            <Component
-              config={configs.oidc || {}}
-              secretIsSet={configs.oidc?.oidc_client_secret_is_set}
-              testResult={oidcTestResult}
-              on:save={(e: CustomEvent<AuthConfigValues>) => handleSave('oidc', e.detail)}
-              on:test={(e: CustomEvent<AuthConfigValues>) => handleTestConnection('oidc', e.detail)}
-            />
-          {:else}
-            <SettingsSkeleton variant="form" count={5} label={$t('settings.authentication.loadingConfig')} />
-          {/if}
-        </LazySection>
-      {:else if activeTab === 'pki'}
-        <LazySection load={authTabLoaders.pki} let:Component>
-          {#if configsReady}
-            <Component
-              config={configs.pki || {}}
-              on:save={(e: CustomEvent<AuthConfigValues>) => handleSave('pki', e.detail)}
-            />
-          {:else}
-            <SettingsSkeleton variant="form" count={4} label={$t('settings.authentication.loadingConfig')} />
-          {/if}
-        </LazySection>
-      {:else if activeTab === 'proxy'}
-        <LazySection load={authTabLoaders.proxy} let:Component>
-          {#if configsReady}
-            <Component
-              config={configs.proxy || {}}
-              sharedSecretIsSet={configs.proxy?.proxy_shared_secret_is_set}
-              on:save={(e: CustomEvent<AuthConfigValues>) => handleSave('proxy', e.detail)}
-            />
-          {:else}
-            <SettingsSkeleton variant="form" count={4} label={$t('settings.authentication.loadingConfig')} />
-          {/if}
-        </LazySection>
-      {:else if activeTab === 'saml'}
-        <LazySection load={authTabLoaders.saml} let:Component>
-          {#if configsReady}
-            <Component
-              config={configs.saml || {}}
-              privateKeyIsSet={configs.saml?.saml_sp_private_key_is_set}
-              on:save={(e: CustomEvent<AuthConfigValues>) => handleSave('saml', e.detail)}
-            />
-          {:else}
-            <SettingsSkeleton variant="form" count={5} label={$t('settings.authentication.loadingConfig')} />
-          {/if}
-        </LazySection>
-      {:else if activeTab === 'mappings'}
-        <!-- Self-contained: it owns its own load/save against
+    {#if activeTab === 'local'}
+      <LazySection load={authTabLoaders.local} let:Component>
+        {#if configsReady}
+          <Component
+            config={localTabConfig}
+            refreshKey={policyRefresh}
+            on:save={(e: CustomEvent<AuthConfigValues>) => handleLocalSave(e.detail)}
+          />
+        {:else}
+          <SettingsSkeleton
+            variant="form"
+            count={5}
+            label={$t('settings.authentication.loadingConfig')}
+          />
+        {/if}
+      </LazySection>
+    {:else if activeTab === 'ldap'}
+      <LazySection load={authTabLoaders.ldap} let:Component>
+        {#if configsReady}
+          <Component
+            config={configs.ldap || {}}
+            on:save={(e: CustomEvent<AuthConfigValues>) => handleSave('ldap', e.detail)}
+            on:test={(e: CustomEvent<AuthConfigValues>) => handleTestConnection('ldap', e.detail)}
+          />
+        {:else}
+          <SettingsSkeleton
+            variant="form"
+            count={5}
+            label={$t('settings.authentication.loadingConfig')}
+          />
+        {/if}
+      </LazySection>
+    {:else if activeTab === 'oidc'}
+      <LazySection load={authTabLoaders.oidc} let:Component>
+        {#if configsReady}
+          <Component
+            config={configs.oidc || {}}
+            secretIsSet={configs.oidc?.oidc_client_secret_is_set}
+            testResult={oidcTestResult}
+            on:save={(e: CustomEvent<AuthConfigValues>) => handleSave('oidc', e.detail)}
+            on:test={(e: CustomEvent<AuthConfigValues>) => handleTestConnection('oidc', e.detail)}
+          />
+        {:else}
+          <SettingsSkeleton
+            variant="form"
+            count={5}
+            label={$t('settings.authentication.loadingConfig')}
+          />
+        {/if}
+      </LazySection>
+    {:else if activeTab === 'pki'}
+      <LazySection load={authTabLoaders.pki} let:Component>
+        {#if configsReady}
+          <Component
+            config={configs.pki || {}}
+            on:save={(e: CustomEvent<AuthConfigValues>) => handleSave('pki', e.detail)}
+          />
+        {:else}
+          <SettingsSkeleton
+            variant="form"
+            count={4}
+            label={$t('settings.authentication.loadingConfig')}
+          />
+        {/if}
+      </LazySection>
+    {:else if activeTab === 'proxy'}
+      <LazySection load={authTabLoaders.proxy} let:Component>
+        {#if configsReady}
+          <Component
+            config={configs.proxy || {}}
+            sharedSecretIsSet={configs.proxy?.proxy_shared_secret_is_set}
+            on:save={(e: CustomEvent<AuthConfigValues>) => handleSave('proxy', e.detail)}
+          />
+        {:else}
+          <SettingsSkeleton
+            variant="form"
+            count={4}
+            label={$t('settings.authentication.loadingConfig')}
+          />
+        {/if}
+      </LazySection>
+    {:else if activeTab === 'saml'}
+      <LazySection load={authTabLoaders.saml} let:Component>
+        {#if configsReady}
+          <Component
+            config={configs.saml || {}}
+            privateKeyIsSet={configs.saml?.saml_sp_private_key_is_set}
+            on:save={(e: CustomEvent<AuthConfigValues>) => handleSave('saml', e.detail)}
+          />
+        {:else}
+          <SettingsSkeleton
+            variant="form"
+            count={5}
+            label={$t('settings.authentication.loadingConfig')}
+          />
+        {/if}
+      </LazySection>
+    {:else if activeTab === 'mappings'}
+      <!-- Self-contained: it owns its own load/save against
              /admin/group-mappings and does not share the auth-config payload. -->
-        <LazySection load={authTabLoaders.mappings} let:Component><Component /></LazySection>
-      {:else if activeTab === 'scim'}
-        <!-- Self-contained CRUD over /admin/scim-tokens; not part of the
+      <LazySection load={authTabLoaders.mappings} let:Component><Component /></LazySection>
+    {:else if activeTab === 'scim'}
+      <!-- Self-contained CRUD over /admin/scim-tokens; not part of the
              auth-config payload. -->
-        <LazySection load={authTabLoaders.scim} let:Component><Component /></LazySection>
-      {:else if activeTab === 'serviceTokens'}
-        <!-- Self-contained CRUD over /admin/service-accounts (#1393). -->
-        <LazySection load={authTabLoaders.serviceTokens} let:Component><Component /></LazySection>
-      {:else if activeTab === 'directorySync'}
-        <!-- Self-contained: it owns its own load/save against
+      <LazySection load={authTabLoaders.scim} let:Component><Component /></LazySection>
+    {:else if activeTab === 'serviceTokens'}
+      <!-- Self-contained CRUD over /admin/service-accounts (#1393). -->
+      <LazySection load={authTabLoaders.serviceTokens} let:Component><Component /></LazySection>
+    {:else if activeTab === 'directorySync'}
+      <!-- Self-contained: it owns its own load/save against
              /admin/directory-sync and does not share the auth-config payload. -->
-        <LazySection load={authTabLoaders.directorySync} let:Component><Component /></LazySection>
-      {:else if activeTab === 'session'}
-        <LazySection load={authTabLoaders.session} let:Component>
-          {#if configsReady}
-            <Component
-              config={configs.session || {}}
-              on:save={(e: CustomEvent<AuthConfigValues>) => handleSave('session', e.detail)}
-            />
-          {:else}
-            <SettingsSkeleton variant="form" count={3} label={$t('settings.authentication.loadingConfig')} />
-          {/if}
-        </LazySection>
-      {:else if activeTab === 'mail'}
-        <LazySection load={authTabLoaders.mail} let:Component>
-          {#if emailConfigsLoaded}
-            <Component configs={emailConfigs} on:change={(e: CustomEvent<AuthMailDesignation>) => (mailReadiness = e.detail)} />
-          {:else}
-            <SettingsSkeleton variant="form" count={2} label={$t('settings.authentication.loadingConfig')} />
-          {/if}
-        </LazySection>
-      {:else if activeTab === 'audit'}
-        <LazySection load={authTabLoaders.audit} let:Component><Component /></LazySection>
-      {/if}
-    </div>
+      <LazySection load={authTabLoaders.directorySync} let:Component><Component /></LazySection>
+    {:else if activeTab === 'session'}
+      <LazySection load={authTabLoaders.session} let:Component>
+        {#if configsReady}
+          <Component
+            config={configs.session || {}}
+            on:save={(e: CustomEvent<AuthConfigValues>) => handleSave('session', e.detail)}
+          />
+        {:else}
+          <SettingsSkeleton
+            variant="form"
+            count={3}
+            label={$t('settings.authentication.loadingConfig')}
+          />
+        {/if}
+      </LazySection>
+    {:else if activeTab === 'mail'}
+      <LazySection load={authTabLoaders.mail} let:Component>
+        {#if emailConfigsLoaded}
+          <Component
+            configs={emailConfigs}
+            on:change={(e: CustomEvent<AuthMailDesignation>) => (mailReadiness = e.detail)}
+          />
+        {:else}
+          <SettingsSkeleton
+            variant="form"
+            count={2}
+            label={$t('settings.authentication.loadingConfig')}
+          />
+        {/if}
+      </LazySection>
+    {:else if activeTab === 'audit'}
+      <LazySection load={authTabLoaders.audit} let:Component><Component /></LazySection>
+    {/if}
+  </div>
 </div>
 
 <style>

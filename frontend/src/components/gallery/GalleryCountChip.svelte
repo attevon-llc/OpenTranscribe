@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { galleryState } from '$stores/gallery';
+  import { galleryState } from '$stores/gallery/gallery';
   import { t } from '$stores/locale';
   import { fade, scale } from 'svelte/transition';
 

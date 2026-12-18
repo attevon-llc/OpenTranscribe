@@ -35,11 +35,7 @@
     <p class="hint">{$t('chat.warnings.largeSelectionHint')}</p>
 
     <div class="warning-actions">
-      <button
-        type="button"
-        class="btn btn-lg btn-secondary"
-        on:click={() => dispatch('cancel')}
-      >
+      <button type="button" class="btn btn-lg btn-secondary" on:click={() => dispatch('cancel')}>
         {$t('common.cancel')}
       </button>
       <button

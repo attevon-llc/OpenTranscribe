@@ -47,8 +47,7 @@
       dir="ltr"
       rows="4"
       spellcheck="false"
-      bind:value={text}
-    ></textarea>
+      bind:value={text}></textarea>
     <small>{$t('settings.mediaSources.privateHosts.hint')}</small>
   </label>
   <div class="actions">

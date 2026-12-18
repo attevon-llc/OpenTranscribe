@@ -10,6 +10,7 @@
  */
 import fs from 'fs';
 import { describe, it, expect } from 'vitest';
+import { withoutWhitespace } from '$testMocks/svelteAst';
 import { SRC, styleOf, atEveryWidth, declarations } from './sourceTree';
 
 const style = (file: string) => styleOf(fs.readFileSync(`${SRC}/${file}`, 'utf8'));
@@ -73,8 +74,8 @@ describe('gallery card meta line', () => {
   });
 
   it('puts the file size and its separator in the shrinking slot', () => {
-    expect(markup).toMatch(
-      /<span class="meta-size"><span class="meta-dot">&middot;<\/span><span dir="ltr">\{file\.formatted_file_size\}<\/span><\/span>/
+    expect(withoutWhitespace(markup)).toContain(
+      '<spanclass="meta-size"><spanclass="meta-dot">&middot;</span><spandir="ltr">{file.formatted_file_size}</span></span>'
     );
   });
 });

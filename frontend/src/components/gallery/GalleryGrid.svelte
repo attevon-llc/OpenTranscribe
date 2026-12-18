@@ -2,7 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import { fade } from 'svelte/transition';
   import { t } from '$stores/locale';
-  import { hasMoreFiles, isLoadingMore, galleryViewMode } from '$stores/gallery';
+  import { hasMoreFiles, isLoadingMore, galleryViewMode } from '$stores/gallery/gallery';
   import CardGridSkeleton from '$components/ui/CardGridSkeleton.svelte';
   import FileListSkeleton from './FileListSkeleton.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
@@ -54,7 +54,9 @@
       class="btn btn-primary retry-button"
       on:click={() => dispatch('retry')}
       title={$t('gallery.retryTooltip')}
-    >{$t('gallery.retry')}</button>
+    >
+      {$t('gallery.retry')}
+    </button>
   </div>
 {:else if files.length === 0}
   <EmptyState

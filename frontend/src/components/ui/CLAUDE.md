@@ -11,13 +11,13 @@ supports light/dark via CSS custom properties and most ship with a colocated `*.
 ## Catalog
 
 Everything below lives directly under `src/components/ui/`. Note `ConfirmationModal.svelte`
-does **not** — it lives at `src/components/ConfirmationModal.svelte`, one level up, alongside
+does **not** — it lives at `src/components/ui/ConfirmationModal.svelte`, one level up, alongside
 the other feature components; it's listed here anyway since it's a shared confirm/cancel
 primitive in the same spirit as this folder.
 
 - `BaseModal.svelte` — **the one modal chrome** (backdrop, header with title + close, body, footer
   slot, scroll lock, focus trap, Escape, full-screen under 768px). Every dialog is built on it; a
-  component that draws its own dimmed fixed overlay fails `components/modalChrome.convention.test.ts`
+  component that draws its own dimmed fixed overlay fails `conventions/modalChrome.convention.test.ts`
   (its `ALLOWED` list holds the only exceptions, each with a reason: the settings shell, the two
   consent banners, drawer/popover scrims). Width is `size="sm|md|lg|xl|2xl"` (480/600/720/960/1200),
   not a pixel prop; `titleId` is only for a caller that needs a stable `aria-labelledby`. The footer
@@ -52,13 +52,13 @@ primitive in the same spirit as this folder.
 - `MenuIcon.svelte` — the icon in front of a menu item or button label (glyph data in
   `$lib/ui/menuIcons.ts`: Feather/Lucide shapes, 14px default, 2px round `currentColor` strokes,
   `aria-hidden`). **Every `.dropdown-item` carries an icon** (gallery Organize/Process set the
-  convention; `components/menuIcons.convention.test.ts` scans all markup and fails on a bare one).
+  convention; `conventions/menuIcons.convention.test.ts` scans all markup and fails on a bare one).
   One distinct glyph per transcript export format. Add a glyph to `MENU_ICONS`; do not paste SVG.
   It is also **the one inline status icon** (upload rows, toasts, issue rows, unsaved dots, tab
   markers, `EmptyState`'s `icon` name): `size` is pixels or a token (`xs|sm|md|lg|xl` =
   `--icon-size-*`), `spin` respects reduced motion, `RTL_MIRRORED` glyphs flip in RTL. **No emoji
   and no emoji-like text glyph (check, cross, warning, hourglass, gear, padlock, dot, triangle,
-  arrow) is ever rendered or put in a locale string**: `components/noEmoji.convention.test.ts`
+  arrow) is ever rendered or put in a locale string**: `conventions/noEmoji.convention.test.ts`
   scans every component, script, stylesheet and locale value (escapes decoded, comments and
   tests ignored); its `ALLOWLIST` may only hold never-rendered text, each with a reason.
   `Tabs` takes `marker: { icon: 'dot' | 'lock', label }` for a glyph after a tab label.
@@ -108,7 +108,7 @@ min max step disabled hint decimals unit format valueText defaultValue class`; e
 - `DateRangePicker.svelte` — the ONE date-range control (gallery filter sidebar and File Status
   filters). A field-styled trigger opens a **popover**: a `position: fixed` layer portaled to
   `<body>` (so it never grows the card it sits in and a scrolling sidebar cannot clip it), placed by
-  `$lib/popoverPosition.ts` (below the trigger, flips above when it does not fit, clamps to the
+  `$lib/actions/popoverPosition.ts` (below the trigger, flips above when it does not fit, clamps to the
   viewport, aligns to the trigger's end edge in RTL, becomes a bottom sheet under 560px). It holds
   the typed From/To `type="date"` fields (the keyboard path) and the calendar; Escape, an outside
   click or completing a range closes it and focus returns to the trigger. Wraps
@@ -149,14 +149,20 @@ min max step disabled hint decimals unit format valueText defaultValue class`; e
 ## Floating panels flip and clamp: use the `anchoredPanel` action
 
 Every dropdown, menu, popover and suggestion list is placed by `$lib/actions/anchoredPanel`
-(geometry: `$lib/popoverPosition.ts`). A hand-rolled `position: absolute; top: 100%` panel opens
+(geometry: `$lib/actions/popoverPosition.ts`). A hand-rolled `position: absolute; top: 100%` panel opens
 downward whatever the room, leaves the viewport (the owner filter in the scrolling sidebar did) and is
 clipped by any `overflow: auto` ancestor.
 
 ```svelte
 <button bind:this={triggerEl} on:click={toggle}>...</button>
 {#if open}
-  <div class="menu" bind:this={panelEl} use:anchoredPanel={{ anchor: triggerEl, width: 'content', edge: 'end' }}>...</div>
+  <div
+    class="menu"
+    bind:this={panelEl}
+    use:anchoredPanel={{ anchor: triggerEl, width: 'content', edge: 'end' }}
+  >
+    ...
+  </div>
 {/if}
 ```
 
@@ -177,7 +183,7 @@ clipped by any `overflow: auto` ancestor.
   (`use:clickOutside={{ ignore: [panelEl ?? null] }}`, or `panelEl.contains(target)`), and tests find it with
   `document.querySelector`, not `container`.
 - A native `<select>` is exempt (the browser flips it). The guard
-  `components/floatingPanel.convention.test.ts` fails on a `.svelte` file that styles a
+  `conventions/floatingPanel.convention.test.ts` fails on a `.svelte` file that styles a
   dropdown/menu/popover/listbox/suggestion/panel `position: absolute|fixed` without the action; its
   `ALLOWED` map holds the only exceptions, each with a written reason (viewport-pinned drawers, hover-only
   tooltips, `DateRangePicker`'s own bottom-sheet placement).

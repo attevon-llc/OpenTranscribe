@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import { t } from '$stores/locale';
 import { toastStore } from '$stores/toast';
-import { uploadsStore } from '$stores/uploads';
+import { uploadsStore } from '$stores/upload/uploads';
 import type { UploadTranscriptionParams } from '$lib/services/uploadService';
 
 /** Collections and tags the wizard chose; forwarded to every extracted-audio upload. */

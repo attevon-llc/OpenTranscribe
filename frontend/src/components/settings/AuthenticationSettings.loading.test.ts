@@ -21,7 +21,7 @@ vi.mock('$lib/api/authConfig', () => ({
   },
 }));
 
-vi.mock('$lib/passwordPolicy', () => ({
+vi.mock('$lib/auth/passwordPolicy', () => ({
   fetchPasswordPolicy: vi.fn().mockRejectedValue(new Error('offline')),
 }));
 
@@ -30,7 +30,7 @@ vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).t
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import { AuthConfigApi } from '$lib/api/authConfig';
-import { fetchPasswordPolicy } from '$lib/passwordPolicy';
+import { fetchPasswordPolicy } from '$lib/auth/passwordPolicy';
 import AuthenticationSettings from './AuthenticationSettings.svelte';
 import { clearSectionData, setSectionData, SectionDataKey } from '$lib/settings/sectionData';
 import { authTabLoaders } from '$lib/settings/sectionLoaders';

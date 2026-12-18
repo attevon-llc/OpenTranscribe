@@ -3,10 +3,10 @@
   import { onDestroy } from 'svelte';
   import { locale, t } from '$stores/locale';
   import { toastStore } from '$stores/toast';
-  import { supportSession } from '$stores/supportSession';
+  import { supportSession } from '$stores/supportAccess/supportSession';
   import StatusChip from './StatusChip.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import { SupportAccessApi } from '$lib/api/supportAccess';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { formatClock, formatTimeOfDay } from '$lib/utils/formatting';
@@ -110,7 +110,9 @@
         {$t('supportAccess.banner.personal', { name: s.targetLabel })}
       {/if}
     </span>
-    {#if breakGlass}<StatusChip tone="error">{$t('supportAccess.mode.break_glass')}</StatusChip>{/if}
+    {#if breakGlass}<StatusChip tone="error">
+        {$t('supportAccess.mode.break_glass')}
+      </StatusChip>{/if}
     <StatusChip tone={s.level === 'read' ? 'warning' : 'info'}>
       {$t(SUPPORT_LEVEL_KEYS[s.level])}
     </StatusChip>
@@ -130,12 +132,7 @@
     <button type="button" class="btn btn-secondary" on:click={() => supportSession.end('user')}>
       {$t('supportAccess.action.endSession')}
     </button>
-    <button
-      type="button"
-      class="btn btn-danger"
-      disabled={revoking}
-      on:click={askRevoke}
-    >
+    <button type="button" class="btn btn-danger" disabled={revoking} on:click={askRevoke}>
       {$t('supportAccess.action.revoke')}
     </button>
   </div>
@@ -144,7 +141,9 @@
     data-testid="support-announcer"
     aria-live={breakGlass ? 'assertive' : 'polite'}
     aria-atomic="true"
-  >{announcement}</div>
+  >
+    {announcement}
+  </div>
 </section>
 
 <ConfirmationModal

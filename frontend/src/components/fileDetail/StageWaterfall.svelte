@@ -13,8 +13,8 @@
     deviceLabelKey,
     formatStageMs,
     stageLabelKey,
-    type WaterfallRow
-  } from '$lib/stageWaterfall';
+    type WaterfallRow,
+  } from '$lib/fileDetail/stageWaterfall';
 
   export let fileUuid: string;
 
@@ -51,7 +51,9 @@
           <th scope="col">{$t('fileProcessing.waterfall.colDuration')}</th>
           <th scope="col">{$t('fileProcessing.waterfall.colResult')}</th>
           <th scope="col">{$t('fileProcessing.waterfall.colDevice')}</th>
-          <th scope="col"><span class="sr-only">{$t('fileProcessing.waterfall.colTimeline')}</span></th>
+          <th scope="col">
+            <span class="sr-only">{$t('fileProcessing.waterfall.colTimeline')}</span>
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -63,16 +65,22 @@
             <td dir="ltr">
               {formatStageMs(row.durationMs)}
               <span class="kind">
-                {$t(row.isQueueWait ? 'fileProcessing.waterfall.kindWait' : 'fileProcessing.waterfall.kindRun')}
+                {$t(
+                  row.isQueueWait
+                    ? 'fileProcessing.waterfall.kindWait'
+                    : 'fileProcessing.waterfall.kindRun'
+                )}
               </span>
             </td>
             <td>
               {$t(row.failed ? 'fileProcessing.waterfall.failed' : 'fileProcessing.waterfall.done')}
               {#if row.attempt > 1}
-                <span class="retry">{$t('fileProcessing.waterfall.retry', { n: row.attempt })}</span>
+                <span class="retry">
+                  {$t('fileProcessing.waterfall.retry', { n: row.attempt })}
+                </span>
               {/if}
             </td>
-            <td>{deviceKey ? $t(deviceKey) : (row.device ?? '—')}</td>
+            <td>{deviceKey ? $t(deviceKey) : row.device ?? '—'}</td>
             <td class="bar-cell" aria-hidden="true">
               <div class="track" dir="ltr">
                 <div

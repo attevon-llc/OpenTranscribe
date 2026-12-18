@@ -1,5 +1,5 @@
 import { get, writable } from 'svelte/store';
-import { acknowledgeBanner, logout, type AuthMethods } from '$stores/auth';
+import { acknowledgeBanner, logout, type AuthMethods } from '$stores/auth/auth';
 import { toastStore } from '$stores/toast';
 import { t } from '$stores/locale';
 

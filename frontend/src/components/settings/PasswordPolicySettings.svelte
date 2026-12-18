@@ -2,7 +2,7 @@
   import FormField from '$components/ui/FormField.svelte';
   import { createEventDispatcher, onMount } from 'svelte';
   import { t } from '$stores/locale';
-  import { fetchPasswordPolicy, type PasswordPolicy } from '$lib/passwordPolicy';
+  import { fetchPasswordPolicy, type PasswordPolicy } from '$lib/auth/passwordPolicy';
   import {
     PASSWORD_TIERS,
     effectiveRules,
@@ -11,7 +11,7 @@
     type PasswordTier,
     type PasswordPolicyFormData,
     type PolicyValues,
-  } from '$lib/passwordPolicyTiers';
+  } from '$lib/auth/passwordPolicyTiers';
 
   /** The form object owned by LocalAuthSettings; this panel edits the password_* keys. */
   export let data: PasswordPolicyFormData;
@@ -59,7 +59,8 @@
   $: preset = isPreset(tier);
   $: editable = tier === 'custom' && !disabled;
   $: rules = effectiveRules(tier, data as PolicyValues);
-  $: lengthConflict = data.password_max_length > 0 && data.password_max_length < data.password_min_length;
+  $: lengthConflict =
+    data.password_max_length > 0 && data.password_max_length < data.password_min_length;
 
   // Without an installed list the check is skipped, so the preview must not promise it.
   $: listMissing = serverPolicy?.blocklist_status?.installed === false;
@@ -89,7 +90,8 @@
           })
         : $t('settings.passwordTier.rule.minLength', { min: r.minLength })
     );
-    if (r.maxLength > 0) lines.push($t('settings.passwordTier.rule.maxLength', { max: r.maxLength }));
+    if (r.maxLength > 0)
+      lines.push($t('settings.passwordTier.rule.maxLength', { max: r.maxLength }));
     const composition = r.uppercase || r.lowercase || r.digit || r.special;
     lines.push(
       composition
@@ -182,89 +184,133 @@
   {/if}
 
   {#if !preset}
-  <fieldset class="values" disabled={!editable}>
-    <div class="form-row">
-      <FormField size="lg" id="password_min_length" label={$t('settings.localAuth.minPasswordLength')}>
-        <input
+    <fieldset class="values" disabled={!editable}>
+      <div class="form-row">
+        <FormField
+          size="lg"
           id="password_min_length"
-          type="number"
-          bind:value={data.password_min_length}
-          on:input={changed}
-          min="8"
-          max="128"
-        />
-      </FormField>
-      <FormField size="lg" id="password_max_length" label={$t('settings.passwordTier.maxLength')} hint={$t('settings.passwordTier.maxLengthHelp')} let:describedby>
-        <input
-          id="password_max_length" aria-describedby={describedby}
-          type="number"
-          bind:value={data.password_max_length}
-          on:input={changed}
-          min="0"
-          max="1024"
-        />
-      </FormField>
-    </div>
-    {#if lengthConflict}
-      <p class="field-error" role="alert">{$t('settings.passwordTier.lengthConflict')}</p>
-    {/if}
+          label={$t('settings.localAuth.minPasswordLength')}
+        >
+          <input
+            id="password_min_length"
+            type="number"
+            bind:value={data.password_min_length}
+            on:input={changed}
+            min="8"
+            max="128"
+          />
+        </FormField>
+        <FormField
+          size="lg"
+          id="password_max_length"
+          label={$t('settings.passwordTier.maxLength')}
+          hint={$t('settings.passwordTier.maxLengthHelp')}
+          let:describedby
+        >
+          <input
+            id="password_max_length"
+            aria-describedby={describedby}
+            type="number"
+            bind:value={data.password_max_length}
+            on:input={changed}
+            min="0"
+            max="1024"
+          />
+        </FormField>
+      </div>
+      {#if lengthConflict}
+        <p class="field-error" role="alert">{$t('settings.passwordTier.lengthConflict')}</p>
+      {/if}
 
-    <div class="checkbox-grid">
-      <label class="checkbox-label">
-        <input type="checkbox" bind:checked={data.password_require_uppercase} on:change={changed} />
-        <span>{$t('settings.localAuth.requireUppercase')}</span>
-      </label>
-      <label class="checkbox-label">
-        <input type="checkbox" bind:checked={data.password_require_lowercase} on:change={changed} />
-        <span>{$t('settings.localAuth.requireLowercase')}</span>
-      </label>
-      <label class="checkbox-label">
-        <input type="checkbox" bind:checked={data.password_require_digit} on:change={changed} />
-        <span>{$t('settings.localAuth.requireNumbers')}</span>
-      </label>
-      <label class="checkbox-label">
-        <input type="checkbox" bind:checked={data.password_require_special} on:change={changed} />
-        <span>{$t('settings.localAuth.requireSpecial')}</span>
-      </label>
-    </div>
+      <div class="checkbox-grid">
+        <label class="checkbox-label">
+          <input
+            type="checkbox"
+            bind:checked={data.password_require_uppercase}
+            on:change={changed}
+          />
+          <span>{$t('settings.localAuth.requireUppercase')}</span>
+        </label>
+        <label class="checkbox-label">
+          <input
+            type="checkbox"
+            bind:checked={data.password_require_lowercase}
+            on:change={changed}
+          />
+          <span>{$t('settings.localAuth.requireLowercase')}</span>
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" bind:checked={data.password_require_digit} on:change={changed} />
+          <span>{$t('settings.localAuth.requireNumbers')}</span>
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" bind:checked={data.password_require_special} on:change={changed} />
+          <span>{$t('settings.localAuth.requireSpecial')}</span>
+        </label>
+      </div>
 
-    <div class="form-row">
-      <FormField size="lg" id="password_max_age_days" label={$t('settings.localAuth.passwordExpiry')} hint={$t('settings.localAuth.passwordExpiryHelp')} let:describedby>
-        <input
-          id="password_max_age_days" aria-describedby={describedby}
-          type="number"
-          bind:value={data.password_max_age_days}
-          on:input={changed}
-          min="0"
-          max="3650"
-        />
-      </FormField>
-      <FormField size="lg" id="password_history_count" label={$t('settings.localAuth.passwordHistoryCount')} hint={$t('settings.localAuth.passwordHistoryHelp')} let:describedby>
-        <input
-          id="password_history_count" aria-describedby={describedby}
-          type="number"
-          bind:value={data.password_history_count}
-          on:input={changed}
-          min="0"
-          max="100"
-        />
-      </FormField>
-      <FormField size="lg" id="password_min_age_hours" label={$t('settings.passwordTier.minAge')} hint={$t('settings.passwordTier.minAgeHelp')} let:describedby>
-        <input
-          id="password_min_age_hours" aria-describedby={describedby}
-          type="number"
-          bind:value={data.password_min_age_hours}
-          on:input={changed}
-          min="0"
-          max="8760"
-        />
-      </FormField>
-    </div>
-  </fieldset>
+      <div class="form-row">
+        <FormField
+          size="lg"
+          id="password_max_age_days"
+          label={$t('settings.localAuth.passwordExpiry')}
+          hint={$t('settings.localAuth.passwordExpiryHelp')}
+          let:describedby
+        >
+          <input
+            id="password_max_age_days"
+            aria-describedby={describedby}
+            type="number"
+            bind:value={data.password_max_age_days}
+            on:input={changed}
+            min="0"
+            max="3650"
+          />
+        </FormField>
+        <FormField
+          size="lg"
+          id="password_history_count"
+          label={$t('settings.localAuth.passwordHistoryCount')}
+          hint={$t('settings.localAuth.passwordHistoryHelp')}
+          let:describedby
+        >
+          <input
+            id="password_history_count"
+            aria-describedby={describedby}
+            type="number"
+            bind:value={data.password_history_count}
+            on:input={changed}
+            min="0"
+            max="100"
+          />
+        </FormField>
+        <FormField
+          size="lg"
+          id="password_min_age_hours"
+          label={$t('settings.passwordTier.minAge')}
+          hint={$t('settings.passwordTier.minAgeHelp')}
+          let:describedby
+        >
+          <input
+            id="password_min_age_hours"
+            aria-describedby={describedby}
+            type="number"
+            bind:value={data.password_min_age_hours}
+            on:input={changed}
+            min="0"
+            max="8760"
+          />
+        </FormField>
+      </div>
+    </fieldset>
   {/if}
 
   <div class="screening">
-    <FormField size="lg" id="password_blocklist_enabled" label={$t('settings.passwordTier.blocklistLabel')}>
+    <FormField
+      size="lg"
+      id="password_blocklist_enabled"
+      label={$t('settings.passwordTier.blocklistLabel')}
+    >
       <select
         id="password_blocklist_enabled"
         bind:value={data.password_blocklist_enabled}
@@ -290,7 +336,9 @@
                 entries: status.entries.toLocaleString(),
                 date: status.retrieved,
               })
-            : $t('settings.passwordTier.listInstalled', { entries: status.entries.toLocaleString() })}
+            : $t('settings.passwordTier.listInstalled', {
+                entries: status.entries.toLocaleString(),
+              })}
           {#if status.source === 'custom'}
             {$t('settings.passwordTier.listCustom')}
           {/if}

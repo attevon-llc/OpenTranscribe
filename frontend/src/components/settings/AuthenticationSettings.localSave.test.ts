@@ -12,7 +12,7 @@ vi.mock('$lib/api/authConfig', () => ({
 }));
 
 // The password panel asks the server what it enforces; no network in unit tests.
-vi.mock('$lib/passwordPolicy', () => ({
+vi.mock('$lib/auth/passwordPolicy', () => ({
   fetchPasswordPolicy: vi.fn().mockRejectedValue(new Error('offline')),
 }));
 

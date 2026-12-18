@@ -106,6 +106,17 @@ def test_frontend_and_tests_rules() -> None:
                 "frontend/src/app.html",
                 "frontend/src/stray.test.ts",
                 "frontend/stray.json",
+                # Contract C20: the overlay imports these by alias, so they stay flat.
+                "frontend/src/lib/axios.ts",
+                "frontend/src/lib/axios.serverBusy.test.ts",
+                "frontend/src/lib/edition.ts",
+                "frontend/src/stores/toast.ts",
+                "frontend/src/stores/toast.test.ts",
+                "frontend/src/stores/settingsModalStore.ts",
+                # Not the contract: another name, or the right name in the wrong layer.
+                "frontend/src/lib/axiosHelpers.ts",
+                "frontend/src/stores/axios.ts",
+                "frontend/src/components/toast.ts",
             ]
         )
     ) == {
@@ -113,6 +124,9 @@ def test_frontend_and_tests_rules() -> None:
         "frontend/src/components/legal-hold",
         "frontend/src/stray.test.ts",
         "frontend/stray.json",
+        "frontend/src/lib/axiosHelpers.ts",
+        "frontend/src/stores/axios.ts",
+        "frontend/src/components/toast.ts",
     }
     assert set(
         guard.rule_tests(

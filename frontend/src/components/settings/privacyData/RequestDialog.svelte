@@ -5,7 +5,13 @@
 -->
 <script lang="ts">
   import BaseModal from '$components/ui/BaseModal.svelte';
-  import { PrivacyRightsApi, type AdminDsrCreate, type DsrKind, type DsrOut, type RightsScope } from '$lib/api/privacyRights';
+  import {
+    PrivacyRightsApi,
+    type AdminDsrCreate,
+    type DsrKind,
+    type DsrOut,
+    type RightsScope,
+  } from '$lib/api/privacyRights';
   import { privacyDataErrorKey } from '$lib/settings/privacyDataErrors';
   import { DSR_KINDS } from '$lib/settings/privacyRequestView';
   import { t } from '$stores/locale';
@@ -94,7 +100,9 @@
   </form>
 
   <svelte:fragment slot="footer">
-    <button class="btn btn-secondary" type="button" on:click={onClose}>{$t('common.cancel')}</button>
+    <button class="btn btn-secondary" type="button" on:click={onClose}>
+      {$t('common.cancel')}
+    </button>
     <button class="btn btn-primary" type="submit" form="record-request-form" disabled={!canSave}>
       {$t('privacyData.requests.record')}
     </button>

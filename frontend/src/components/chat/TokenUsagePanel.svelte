@@ -18,7 +18,8 @@
 
   let expanded = false;
 
-  $: pct = contextWindow > 0 && usage ? Math.min(100, (usage.total_tokens / contextWindow) * 100) : 0;
+  $: pct =
+    contextWindow > 0 && usage ? Math.min(100, (usage.total_tokens / contextWindow) * 100) : 0;
   $: level = pct >= 90 ? 'over' : pct >= 70 ? 'near' : 'ok';
 </script>
 

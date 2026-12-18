@@ -4,7 +4,7 @@ const mockAxios = vi.hoisted(() => ({ put: vi.fn(), delete: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios }));
 
 const mockStore = vi.hoisted(() => ({ updateSpeakerName: vi.fn(), loadTranscriptData: vi.fn() }));
-vi.mock('$stores/transcriptStore', () => ({ transcriptStore: mockStore }));
+vi.mock('$stores/transcript/transcriptStore', () => ({ transcriptStore: mockStore }));
 
 const mockToast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock('$stores/toast', () => ({ toastStore: mockToast }));

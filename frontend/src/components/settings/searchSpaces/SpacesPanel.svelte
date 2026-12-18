@@ -53,7 +53,9 @@
               </td>
               <td>{row.tenants}</td>
               <td>{row.doc_count ?? $t('common.unknown')}</td>
-              <td>{row.size_bytes == null ? $t('common.unknown') : formatFileSize(row.size_bytes)}</td>
+              <td>
+                {row.size_bytes == null ? $t('common.unknown') : formatFileSize(row.size_bytes)}
+              </td>
             </tr>
           {/each}
         </tbody>

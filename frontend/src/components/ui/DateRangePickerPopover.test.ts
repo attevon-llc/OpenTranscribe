@@ -1,7 +1,7 @@
 /**
  * Owner review (#1244 6c/6d): the date range picker must be an overlay anchored to its
  * trigger, not something that expands the card it sits in. These cover the open/close
- * contract; the geometry (flip/clamp/sheet) is in `$lib/popoverPosition.test.ts`.
+ * contract; the geometry (flip/clamp/sheet) is in `$lib/actions/popoverPosition.test.ts`.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent, waitFor, screen } from '@testing-library/svelte';

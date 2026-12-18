@@ -10,7 +10,7 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
 const mockAxiosInstance = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock('../axios', () => ({ default: mockAxiosInstance }));
+vi.mock('$lib/axios', () => ({ default: mockAxiosInstance }));
 
 import {
   loadProtectedMediaAuthConfig,

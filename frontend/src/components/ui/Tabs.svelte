@@ -77,7 +77,8 @@
     const pos = enabled.findIndex(({ i }) => i === index);
     let nextPos: number;
     // Left/Right follow the visual order, which a right-to-left layout reverses.
-    const rtl = (event.currentTarget as HTMLElement).closest('[dir]')?.getAttribute('dir') === 'rtl';
+    const rtl =
+      (event.currentTarget as HTMLElement).closest('[dir]')?.getAttribute('dir') === 'rtl';
     const key =
       rtl && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
         ? event.key === 'ArrowLeft'
@@ -111,14 +112,7 @@
 </script>
 
 {#if sticky}<div class="tabs-sentinel" bind:this={sentinel} aria-hidden="true"></div>{/if}
-<div
-  class="tabs"
-  class:sticky
-  class:stuck
-  class:wrap
-  role="tablist"
-  aria-label={resolvedAriaLabel}
->
+<div class="tabs" class:sticky class:stuck class:wrap role="tablist" aria-label={resolvedAriaLabel}>
   {#each tabs as tab, i (tab.id)}
     <button
       bind:this={tabEls[i]}

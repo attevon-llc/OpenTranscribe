@@ -32,7 +32,9 @@
         class="stepper-step"
         data-state={states[i]}
         data-done={step.done}
-        data-line={i > 0 && states[i - 1] === 'complete' && states[i] !== 'upcoming' ? 'complete' : undefined}
+        data-line={i > 0 && states[i - 1] === 'complete' && states[i] !== 'upcoming'
+          ? 'complete'
+          : undefined}
         aria-current={i === current ? 'step' : undefined}
       >
         <span class="stepper-dot" aria-hidden="true">

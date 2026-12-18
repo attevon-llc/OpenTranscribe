@@ -71,9 +71,9 @@ describe('nothing is heavier than semibold', () => {
   // Bold, which is most of why pages read as all-bold (owner review item 12).
   const HEAVY = /font-weight:\s*(?:[789]00|bold(?:er)?)\b/g;
   const ALLOW: Record<string, string> = {
-    'components/LoginBanner.svelte':
+    'components/auth/LoginBanner.svelte':
       'classification marking: security banners are bold-caps by regulation convention, not UI emphasis',
-    'lib/components/ClassificationBanner.svelte':
+    'components/auth/ClassificationBanner.svelte':
       'classification marking: security banners are bold-caps by regulation convention, not UI emphasis',
   };
   const SRC = path.resolve(FRONTEND, 'src');

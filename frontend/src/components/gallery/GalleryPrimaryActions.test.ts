@@ -6,7 +6,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 
-vi.mock('$stores/supportSession', async () => {
+vi.mock('$stores/supportAccess/supportSession', async () => {
   const { readable } = await import('svelte/store');
   return { supportSessionGate: readable({ active: false, readOnly: false }) };
 });
@@ -19,7 +19,7 @@ vi.mock('$components/import/ImportTranscriptDialog.svelte', async () => ({
 }));
 
 import GalleryPrimaryActions from './GalleryPrimaryActions.svelte';
-import { galleryStore } from '$stores/gallery';
+import { galleryStore } from '$stores/gallery/gallery';
 
 describe('GalleryPrimaryActions', () => {
   it('orders the buttons Tags, Collections, Import transcript, Add media', () => {

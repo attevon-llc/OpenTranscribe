@@ -9,12 +9,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, basename } from 'node:path';
 
 const dir = __dirname;
-const files = [
-  ...readdirSync(dir)
-    .filter((f) => f.endsWith('.svelte'))
-    .map((f) => join(dir, f)),
-  join(dir, '..', 'NotificationsPanel.svelte'),
-];
+const files = readdirSync(dir)
+  .filter((f) => f.endsWith('.svelte'))
+  .map((f) => join(dir, f));
 
 function problems(source: string): string[] {
   const style = source.slice(Math.max(0, source.indexOf('<style')));

@@ -16,7 +16,7 @@ import { hasSectionPrefetch, prefetchSectionData } from '$lib/settings/sectionDa
 export type ComponentLoader = () => Promise<{ default: Component<never> }>;
 
 /** Resolves to an inert component: the community build ships no cloud panels (see `cloudSection`). */
-const emptySection: ComponentLoader = () => import('$lib/settings/EmptySection.svelte');
+const emptySection: ComponentLoader = () => import('$components/settings/EmptySection.svelte');
 
 /**
  * Cloud-only sections. `__CLOUD_EDITION__` is a build-time literal (vite `define`), so the
@@ -45,7 +45,7 @@ export const sectionLoaders = {
   groups: () => import('$components/settings/GroupsSettings.svelte'),
   accountStatus: () => import('$components/settings/AccountStatusDashboard.svelte'),
   pendingApprovals: () => import('$components/settings/PendingApprovalsPanel.svelte'),
-  userTable: () => import('$components/UserManagementTable.svelte'),
+  userTable: () => import('$components/users/UserManagementTable.svelte'),
   lockedAccounts: () => import('$components/settings/LockedAccountsPanel.svelte'),
   quarantine: () => import('$components/settings/QuarantinePanel.svelte'),
   orgTakedown: () => import('$components/settings/QuarantinePanel.svelte'),

@@ -7,7 +7,7 @@ import { vi } from 'vitest';
 import { readable, writable } from 'svelte/store';
 import { capabilities } from '$stores/capabilities';
 
-/** The one gate instance behind the mocked `$stores/supportSession`; tests drive it directly. */
+/** The one gate instance behind the mocked `$stores/supportAccess/supportSession`; tests drive it directly. */
 export const supportGate = writable({ active: false, readOnly: false });
 
 export const supportSessionMock = () => ({ supportSessionGate: supportGate });
@@ -36,7 +36,7 @@ export const pageState = { url: new URL('http://localhost/') };
 
 export const appStateMock = () => ({ page: pageState });
 
-/** The one availability flag behind the mocked `$stores/liveAvailability`; tests drive it directly. */
+/** The one availability flag behind the mocked `$stores/live/liveAvailability`; tests drive it directly. */
 export const liveAvailableFlag = writable(false);
 
 export const liveAvailabilityMock = () => ({

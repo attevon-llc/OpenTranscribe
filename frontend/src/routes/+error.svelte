@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { pageStore } from '$stores/pageStore';
+  import { pageStore } from '$stores/app/pageStore';
   import { t } from '$stores/locale';
 
   // SvelteKit renders this on load/navigation errors and for unmatched routes.
@@ -10,7 +10,8 @@
 
   $: heading = isNotFound ? $t('errorPage.notFoundTitle') : $t('errorPage.title');
   // Prefer the framework-provided message; fall back to a friendly translated one.
-  $: body = errorMessage || (isNotFound ? $t('errorPage.notFoundMessage') : $t('errorPage.genericMessage'));
+  $: body =
+    errorMessage || (isNotFound ? $t('errorPage.notFoundMessage') : $t('errorPage.genericMessage'));
 
   function reload() {
     if (typeof window !== 'undefined') window.location.reload();
@@ -99,7 +100,9 @@
     font-weight: var(--font-weight-semibold);
     font-size: var(--font-size-base);
     cursor: pointer;
-    transition: background-color var(--duration-base) ease, transform var(--duration-base) ease;
+    transition:
+      background-color var(--duration-base) ease,
+      transform var(--duration-base) ease;
   }
 
   /* Primary action — "Go home". */

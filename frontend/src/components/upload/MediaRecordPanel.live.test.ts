@@ -11,7 +11,7 @@ vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import MediaRecordPanel from './MediaRecordPanel.svelte';
-import { liveAvailable } from '$stores/liveAvailability';
+import { liveAvailable } from '$stores/live/liveAvailability';
 
 beforeEach(() => {
   goto.mockClear();

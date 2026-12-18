@@ -278,7 +278,4 @@
   .error {
     color: var(--error-text);
   }
-
-
-
 </style>

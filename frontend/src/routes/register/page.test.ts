@@ -10,7 +10,7 @@ import { render, fireEvent, waitFor } from '@testing-library/svelte';
 const mockRegister = vi.hoisted(() => vi.fn());
 const mockGetAuthMethods = vi.hoisted(() => vi.fn());
 
-vi.mock('$stores/auth', () => ({
+vi.mock('$stores/auth/auth', () => ({
   register: mockRegister,
   login: vi.fn(),
   getAuthMethods: mockGetAuthMethods,
@@ -21,7 +21,7 @@ vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
-vi.mock('$lib/passwordPolicy', async () =>
+vi.mock('$lib/auth/passwordPolicy', async () =>
   (await import('$testMocks/passwordPolicyMocks')).passwordPolicyMock()
 );
 

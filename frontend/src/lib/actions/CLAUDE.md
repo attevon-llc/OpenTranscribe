@@ -13,7 +13,7 @@ Reusable `use:` actions for DOM behaviors that don't belong in a component. Impo
 
 - `anchoredPanel.ts` — places every dropdown/menu/popover panel (portal to `<body>`, fixed, flips above,
   caps height, clamps, RTL, `data-side`). It also marks the panel `data-floating-panel`, which
-  `styles/form-elements.css` uses to keep rows inside it flat (no global button shadow). Built on `$lib/popoverPosition.ts`; rule and usage in
+  `styles/form-elements.css` uses to keep rows inside it flat (no global button shadow). Built on `$lib/actions/popoverPosition.ts`; rule and usage in
   `components/ui/CLAUDE.md`. `portal.ts` is the bare portal it generalises.
 
 ## Conventions / patterns

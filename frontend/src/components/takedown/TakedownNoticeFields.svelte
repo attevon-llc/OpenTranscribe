@@ -13,7 +13,7 @@
     REFERENCE_MAX_LENGTH,
     todayLocal,
     type NoticeDraft,
-  } from '$lib/takedownBasis';
+  } from '$lib/takedown/takedownBasis';
 
   export let draft: NoticeDraft;
   export let disabled = false;
@@ -63,8 +63,7 @@
       bind:value={draft.basis}
       maxlength={BASIS_MAX_LENGTH}
       rows="3"
-      {disabled}
-    ></textarea>
+      {disabled}></textarea>
     <span class="help">{$t('takedown.fields.basisHelp')}</span>
   </label>
 </div>

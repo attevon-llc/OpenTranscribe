@@ -58,7 +58,7 @@
       const { data } = await axiosInstance.get('/speakers', {
         params: { for_filter: true, q: q.trim() || undefined, limit: PAGE_SIZE },
       });
-      const rows: PickerSpeaker[] = Array.isArray(data) ? data : (data?.items ?? []);
+      const rows: PickerSpeaker[] = Array.isArray(data) ? data : data?.items ?? [];
       speakers = rows.filter((s) => s.display_name);
     } catch {
       speakers = [];

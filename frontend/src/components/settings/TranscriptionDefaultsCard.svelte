@@ -2,7 +2,11 @@
   import { onMount } from 'svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
-  import { getVadDefaults, updateVadDefaults, type VadDefaults } from '$lib/api/transcriptionDefaults';
+  import {
+    getVadDefaults,
+    updateVadDefaults,
+    type VadDefaults,
+  } from '$lib/api/transcriptionDefaults';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';

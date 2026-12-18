@@ -84,7 +84,9 @@
                 ? $t('orgErasures.wholeOrganization')
                 : $t('orgErasures.oneMember')}
             </strong>
-            <span class="meta">{$t('orgErasures.runsAt')}: {formatDateTime(item.scheduled_for, '', $locale)}</span>
+            <span class="meta">
+              {$t('orgErasures.runsAt')}: {formatDateTime(item.scheduled_for, '', $locale)}
+            </span>
             <span class="meta">
               {$t('orgErasures.requestedBy')}: {item.requested_by ?? $t('orgErasures.formerMember')}
             </span>

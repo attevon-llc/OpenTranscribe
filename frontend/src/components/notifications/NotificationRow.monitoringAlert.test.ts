@@ -9,7 +9,7 @@ import { render } from '@testing-library/svelte';
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import NotificationRow from './NotificationRow.svelte';
-import type { Notification } from '$stores/websocket';
+import type { Notification } from '$stores/websocket/websocket';
 
 function row(type: string): Notification {
   return {

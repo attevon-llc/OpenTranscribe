@@ -12,9 +12,14 @@
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import Badge from '$components/ui/Badge.svelte';
   import PresetDiffDialog from './PresetDiffDialog.svelte';
-  import { PrivacyApi, type PresetName, type PresetOut, type PrivacyPolicyAdmin } from '$lib/api/privacy';
+  import {
+    PrivacyApi,
+    type PresetName,
+    type PresetOut,
+    type PrivacyPolicyAdmin,
+  } from '$lib/api/privacy';
   import { privacyDataErrorKey } from '$lib/settings/privacyDataErrors';
-  import { resetEffectivePrivacy } from '$stores/privacyPolicy';
+  import { resetEffectivePrivacy } from '$stores/privacy/privacyPolicy';
   import { t } from '$stores/locale';
   import { toastStore } from '$stores/toast';
 

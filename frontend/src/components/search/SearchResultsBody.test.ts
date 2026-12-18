@@ -12,8 +12,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent, within } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () => (await import('./searchTestFixtures')).enLocaleMock());
-vi.mock('$lib/prefetch', () => ({ prefetchFileDetails: vi.fn(), cancelPrefetch: vi.fn() }));
-vi.mock('$components/RetrievalQualityNotice.svelte', () => ({ default: () => {} }));
+vi.mock('$lib/gallery/prefetch', () => ({ prefetchFileDetails: vi.fn(), cancelPrefetch: vi.fn() }));
+vi.mock('$components/search/RetrievalQualityNotice.svelte', () => ({ default: () => {} }));
 // jsdom's animate() stub never fires `finish`, so a collapsing section's slide outro would
 // keep the content mounted forever; a zero-length transition completes synchronously.
 vi.mock('svelte/transition', async (importOriginal) => ({
@@ -23,7 +23,7 @@ vi.mock('svelte/transition', async (importOriginal) => ({
 
 import SearchResultsBody, { DEFAULT_OPEN_RESULTS } from './SearchResultsBody.svelte';
 import { searchHit } from './searchTestFixtures';
-import type { SummaryHit } from '$stores/search';
+import type { SummaryHit } from '$stores/search/search';
 
 const hits = [
   searchHit({ file_uuid: 'a', title: 'Alpha meeting', speakers: ['Ann'] }),

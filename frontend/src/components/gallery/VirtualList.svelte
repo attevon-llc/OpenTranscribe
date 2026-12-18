@@ -6,12 +6,8 @@
   import './file-list-grid.css';
   import { onMount, onDestroy, createEventDispatcher } from 'svelte';
   import { locale, t } from '$stores/locale';
-  import {
-    activateFileRow,
-    prefetchOnMouseDown,
-    uploadDate,
-  } from '$lib/gallery/fileRowActions';
-  import { prefetchFileDetails, cancelPrefetch } from '$lib/prefetch';
+  import { activateFileRow, prefetchOnMouseDown, uploadDate } from '$lib/gallery/fileRowActions';
+  import { prefetchFileDetails, cancelPrefetch } from '$lib/gallery/prefetch';
   import FileSelectCheckbox from './FileSelectCheckbox.svelte';
   import FileRowStatus from './FileRowStatus.svelte';
   import HiddenBadge from './HiddenBadge.svelte';
@@ -149,8 +145,12 @@
     {/if}
     <div class="list-cell list-cell-type" role="columnheader">{$t('gallery.columnType')}</div>
     <div class="list-cell list-cell-title" role="columnheader">{$t('gallery.columnTitle')}</div>
-    <div class="list-cell list-cell-speakers" role="columnheader">{$t('gallery.columnSpeakers')}</div>
-    <div class="list-cell list-cell-duration" role="columnheader">{$t('gallery.columnDuration')}</div>
+    <div class="list-cell list-cell-speakers" role="columnheader">
+      {$t('gallery.columnSpeakers')}
+    </div>
+    <div class="list-cell list-cell-duration" role="columnheader">
+      {$t('gallery.columnDuration')}
+    </div>
     <div class="list-cell list-cell-date" role="columnheader">{$t('gallery.columnDate')}</div>
     <div class="list-cell list-cell-size" role="columnheader">{$t('gallery.columnSize')}</div>
     <div class="list-cell list-cell-status" role="columnheader">{$t('gallery.columnStatus')}</div>
@@ -169,14 +169,24 @@
     {#each visibleItems as file, i (file.uuid)}
       {@const globalIndex = visibleStart + i}
       <div
-        class="file-list-row {selectedFiles.has(file.uuid) ? 'selected' : ''} {pendingNewFiles.has(file.uuid) ? 'new-file' : ''} {pendingDeletions.has(file.uuid) ? 'deleting' : ''} {isSelecting ? 'selecting-mode' : ''} {navigatingTo === file.uuid ? 'navigating' : ''}"
+        class="file-list-row {selectedFiles.has(file.uuid) ? 'selected' : ''} {pendingNewFiles.has(
+          file.uuid
+        )
+          ? 'new-file'
+          : ''} {pendingDeletions.has(file.uuid) ? 'deleting' : ''} {isSelecting
+          ? 'selecting-mode'
+          : ''} {navigatingTo === file.uuid ? 'navigating' : ''}"
         style="height: {ROW_HEIGHT}px;"
         role="row"
         aria-rowindex={globalIndex + 1}
         aria-busy={navigatingTo === file.uuid}
       >
         {#if isSelecting}
-          <FileSelectCheckbox fileId={file.uuid} checked={selectedFiles.has(file.uuid)} variant="row" />
+          <FileSelectCheckbox
+            fileId={file.uuid}
+            checked={selectedFiles.has(file.uuid)}
+            variant="row"
+          />
         {/if}
 
         <a
@@ -190,19 +200,52 @@
           <!-- Type Icon -->
           <div class="list-cell list-cell-type">
             {#if file.content_type && file.content_type.startsWith('video/')}
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="type-icon video">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="type-icon video"
+              >
                 <polygon points="23 7 16 12 23 17 23 7"></polygon>
                 <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
               </svg>
             {:else if file.content_type && file.content_type.startsWith('audio/')}
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="type-icon audio">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="type-icon audio"
+              >
                 <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
                 <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
                 <line x1="12" y1="19" x2="12" y2="23"></line>
                 <line x1="8" y1="23" x2="16" y2="23"></line>
               </svg>
             {:else}
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="type-icon">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="type-icon"
+              >
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                 <polyline points="14 2 14 8 20 8"></polyline>
               </svg>
@@ -219,9 +262,14 @@
           <!-- Speakers -->
           <div class="list-cell list-cell-speakers">
             {#if file.diarization_disabled}
-              <span class="monologue-label" title={$t('gallery.diarizationDisabledTooltip')}>{$t('gallery.monologue')}</span>
+              <span class="monologue-label" title={$t('gallery.diarizationDisabledTooltip')}>
+                {$t('gallery.monologue')}
+              </span>
             {:else if file.speaker_summary && file.speaker_summary.count > 0}
-              <span class="speaker-names" title={speakerNames(file.speaker_summary.primary_speakers)}>
+              <span
+                class="speaker-names"
+                title={speakerNames(file.speaker_summary.primary_speakers)}
+              >
                 {speakerNames(file.speaker_summary.primary_speakers)}
               </span>
               <span class="speaker-count">{file.speaker_summary.count}</span>
@@ -355,8 +403,12 @@
   }
 
   @keyframes list-new-file-glow {
-    0% { background-color: rgba(var(--accent-rgb), 0.15); }
-    100% { background-color: transparent; }
+    0% {
+      background-color: rgba(var(--accent-rgb), 0.15);
+    }
+    100% {
+      background-color: transparent;
+    }
   }
 
   .file-list-row.deleting {

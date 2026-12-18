@@ -7,7 +7,8 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { get } from 'svelte/store';
-import { downloadStore } from '$stores/downloads';
+import { downloadStore } from '$stores/export/downloads';
+import { toastStore } from '$stores/toast';
 
 vi.mock('$lib/axios', () => ({
   default: { post: vi.fn() },
@@ -110,5 +111,22 @@ describe('createDownloadStreamManager', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('requestDownload() refuses a second download while one is busy, and says so', async () => {
+    const warning = vi.spyOn(toastStore, 'warning').mockImplementation(() => '');
+    const manager = createDownloadStreamManager();
+    await manager.requestDownload({ uuid: 'file-6', filename: 'f.mp3' }, 'audio_mp3', true);
+    expect(warning).toHaveBeenCalledTimes(1);
+    expect(axiosInstance.post).not.toHaveBeenCalled();
+  });
+
+  it('requestDownload() starts the download when idle and toasts a failure to start', async () => {
+    const error = vi.spyOn(toastStore, 'error').mockImplementation(() => '');
+    vi.mocked(axiosInstance.post).mockResolvedValue({ data: { status: 'processing' } } as never);
+    const manager = createDownloadStreamManager();
+    await manager.requestDownload(null, 'audio_mp3', false);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(axiosInstance.post).not.toHaveBeenCalled();
   });
 });

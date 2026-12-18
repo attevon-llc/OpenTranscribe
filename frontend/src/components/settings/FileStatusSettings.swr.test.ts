@@ -8,7 +8,7 @@ const getMock = vi.hoisted(() => vi.fn());
 vi.mock('$lib/axios', () => ({ default: { get: getMock } }));
 
 import FileStatusSettings from './FileStatusSettings.svelte';
-import { apiCache } from '$lib/apiCache';
+import { apiCache } from '$lib/api/apiCache';
 import { clearSectionData, setSectionData, SectionDataKey } from '$lib/settings/sectionData';
 
 const payload = (total: number) => ({

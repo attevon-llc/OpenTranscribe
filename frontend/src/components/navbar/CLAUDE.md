@@ -10,7 +10,7 @@ Thin presentational children of `Navbar.svelte` (the coordinator), split out of 
 - `UserDropdown.svelte` — the signed-in user menu (settings, Flower link, logout). Exports a
   module-context `NavbarUser` interface; dispatches `open` / `openSettings` / `logout`.
 
-- `../Navbar.svelte` has **no sub-navigation tabs** (issue #1243). The old "All files" / "File
+- `./Navbar.svelte` has **no sub-navigation tabs** (issue #1243). The old "All files" / "File
   Status" pair duplicated the Gallery link and a second copy of File Status; the gallery is just
   the gallery now (`galleryStore` has no `activeTab`) and File Status lives in Settings → System
   (`settings/FileStatusSettings.svelte`) with an "Open full screen" link to `/file-status`. Do not
@@ -25,7 +25,7 @@ Thin presentational children of `Navbar.svelte` (the coordinator), split out of 
 
 ## How it connects
 
-- Parent: `$components/Navbar.svelte`. Flower URL via `$lib/utils/url`.
+- Parent: `$components/navbar/Navbar.svelte`. Flower URL via `$lib/utils/url`.
 
 ## Gotchas
 

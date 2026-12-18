@@ -4,9 +4,9 @@
   import { slide } from 'svelte/transition';
   import { t, locale } from '$stores/locale';
   import { formatClock, formatDate } from '$lib/utils/formatting';
-  import TruncatedText from '$components/TruncatedText.svelte';
+  import TruncatedText from '$components/ui/TruncatedText.svelte';
   import CommentTimeField from './CommentTimeField.svelte';
-  import FrozenNote from '$components/legal-hold/FrozenNote.svelte';
+  import FrozenNote from '$components/legalHold/FrozenNote.svelte';
 
   export let comment: {
     uuid: string;
@@ -69,9 +69,9 @@
     <div class="comment-user">{author}</div>
     <div class="comment-meta">
       {#if isGeneral}
-        <span class="general-label" title={$t('comments.generalLabelHint')}
-          >{$t('comments.generalLabel')}</span
-        >
+        <span class="general-label" title={$t('comments.generalLabelHint')}>
+          {$t('comments.generalLabel')}
+        </span>
       {:else}
         <button
           type="button"
@@ -93,8 +93,7 @@
         bind:value={draftText}
         rows="2"
         aria-label={$t('comments.editHint')}
-        aria-describedby="{id}-summary"
-      ></textarea>
+        aria-describedby="{id}-summary"></textarea>
       <div class="edit-row">
         <label class="timestamp-toggle">
           <input
@@ -125,7 +124,11 @@
         >
           {$t('comments.cancel')}
         </button>
-        <button type="submit" class="btn btn-primary save-button" title={$t('comments.saveChangesHint')}>
+        <button
+          type="submit"
+          class="btn btn-primary save-button"
+          title={$t('comments.saveChangesHint')}
+        >
           {$t('common.save')}
         </button>
       </div>

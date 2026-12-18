@@ -13,7 +13,7 @@
   import { onDestroy, onMount } from 'svelte';
   import Badge from '$components/ui/Badge.svelte';
   import Banner from '$components/ui/Banner.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import FormField from '$components/ui/FormField.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
@@ -22,7 +22,7 @@
     type LanguageMix,
     type TenantSearchModel,
   } from '$lib/api/searchSpaces';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import { embeddingModelText } from '$lib/i18n/backendLabels';
   import { moveErrorMessage, runStateLabel } from '$lib/settings/searchSpaces';
   import { getErrorStatus } from '$lib/utils/apiError';
@@ -147,7 +147,10 @@
     {/if}
 
     {#if open}
-      <Banner tone={open.state === 'failed' ? 'error' : 'info'} title={$t('orgSearchModel.runTitle')}>
+      <Banner
+        tone={open.state === 'failed' ? 'error' : 'info'}
+        title={$t('orgSearchModel.runTitle')}
+      >
         <div data-testid="org-open-run">
           {$t('orgSearchModel.runLine', {
             model: open.target_space?.model ?? '—',
@@ -168,7 +171,11 @@
               class="btn btn-secondary btn-sm"
               disabled={busy}
               on:click={() =>
-                run(OrgSearchModelApi.cancel, 'settings.searchSpaces.cancelled', 'settings.searchSpaces.actionFailed')}
+                run(
+                  OrgSearchModelApi.cancel,
+                  'settings.searchSpaces.cancelled',
+                  'settings.searchSpaces.actionFailed'
+                )}
             >
               {$t('settings.searchSpaces.cancelRun')}
             </button>
@@ -179,7 +186,11 @@
               class="btn btn-secondary btn-sm"
               disabled={busy}
               on:click={() =>
-                run(OrgSearchModelApi.rollback, 'settings.searchSpaces.rollbackQueued', 'settings.searchSpaces.actionFailed')}
+                run(
+                  OrgSearchModelApi.rollback,
+                  'settings.searchSpaces.rollbackQueued',
+                  'settings.searchSpaces.actionFailed'
+                )}
             >
               {$t('settings.searchSpaces.rollbackRun')}
             </button>
@@ -190,7 +201,12 @@
       <Banner tone="neutral">{$t('orgSearchModel.noChoices')}</Banner>
     {:else}
       <FormField id="org-search-model-select" label={$t('orgSearchModel.choicesLabel')}>
-        <select id="org-search-model-select" class="form-control" bind:value={selected} disabled={busy}>
+        <select
+          id="org-search-model-select"
+          class="form-control"
+          bind:value={selected}
+          disabled={busy}
+        >
           {#each choices as id (id)}
             <option value={id}>{name(id)}</option>
           {/each}

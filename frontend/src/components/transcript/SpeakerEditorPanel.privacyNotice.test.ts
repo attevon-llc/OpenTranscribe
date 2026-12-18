@@ -13,7 +13,7 @@ vi.mock('$lib/api/privacy', () => ({ PrivacyApi: api }));
 
 import SpeakerEditorPanel from './SpeakerEditorPanel.svelte';
 import type { SpeakerEditorEntry } from '$lib/types/speaker';
-import { loadEffectivePrivacy, resetEffectivePrivacy } from '$stores/privacyPolicy';
+import { loadEffectivePrivacy, resetEffectivePrivacy } from '$stores/privacy/privacyPolicy';
 
 const ON = { enabled: true, locked_by: null };
 const effective = (voiceOn: boolean, genderOn: boolean) => ({

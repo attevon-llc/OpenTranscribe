@@ -8,7 +8,7 @@
  * finished run staying pinned (or a running one becoming clearable).
  */
 import { describe, it, expect } from 'vitest';
-import type { Notification } from '$stores/websocket';
+import type { Notification } from '$stores/websocket/websocket';
 import {
   mergePostProcessing,
   postProcessingOutstanding,

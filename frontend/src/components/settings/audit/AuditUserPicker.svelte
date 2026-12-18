@@ -77,7 +77,10 @@
       on:input={onInput}
     />
     {#if results.length > 0 || searching}
-      <ul class="results" use:anchoredPanel={{ anchor: inputElement ?? null, width: 'anchor', minWidth: 224 }}>
+      <ul
+        class="results"
+        use:anchoredPanel={{ anchor: inputElement ?? null, width: 'anchor', minWidth: 224 }}
+      >
         {#if searching}
           <li class="hint">{$t('settings.auditLog.loadingShort')}</li>
         {/if}

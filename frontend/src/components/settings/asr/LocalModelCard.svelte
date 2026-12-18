@@ -38,10 +38,21 @@
       {#if info}
         <div class="model-capabilities">
           {#if capability}
-            <CapabilityBadges returnsSpeakers={capability.returnsSpeakers} timing={capability.timing} />
+            <CapabilityBadges
+              returnsSpeakers={capability.returnsSpeakers}
+              timing={capability.timing}
+            />
           {/if}
-          <span class="cap-badge" class:cap-yes={info.supports_translation} class:cap-no={!info.supports_translation}>
-            <span class="cap-mark" role="img" aria-label={$t(info.supports_translation ? 'common.yes' : 'common.no')}>
+          <span
+            class="cap-badge"
+            class:cap-yes={info.supports_translation}
+            class:cap-no={!info.supports_translation}
+          >
+            <span
+              class="cap-mark"
+              role="img"
+              aria-label={$t(info.supports_translation ? 'common.yes' : 'common.no')}
+            >
               <MenuIcon name={info.supports_translation ? 'check' : 'x'} size="xs" />
             </span>
             {$t('settings.asrProvider.capTranslation')}

@@ -1,6 +1,6 @@
 /** The session, the `ready` frame and the steps into a live session that the view's tests share. */
 import type { LiveSessionCreated } from '$lib/api/live';
-import { dispatchLive } from '$stores/liveSession';
+import { dispatchLive } from '$stores/live/liveSession';
 
 export const session: LiveSessionCreated = {
   session_uuid: 's-1',

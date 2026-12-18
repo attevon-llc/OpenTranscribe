@@ -1,8 +1,8 @@
 import { resolve } from '$app/paths';
 import { goto } from '$app/navigation';
-import { galleryStore } from '$stores/gallery';
+import { galleryStore } from '$stores/gallery/gallery';
 import { formatDate } from '$lib/utils/formatting';
-import { prefetchFileDetails } from '$lib/prefetch';
+import { prefetchFileDetails } from '$lib/gallery/prefetch';
 import type { MediaFile } from '$lib/types/media';
 
 /** The server's `formatted_upload_date` is English-only; format the date in the app language. */

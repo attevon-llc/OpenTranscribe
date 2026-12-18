@@ -104,102 +104,127 @@
 </script>
 
 <div class="voiceprint-upgrade" data-testid="voiceprint-upgrade">
-  <SettingsCard title={$t('voiceprintUpgrade.title')} description={$t('voiceprintUpgrade.description')}>
+  <SettingsCard
+    title={$t('voiceprintUpgrade.title')}
+    description={$t('voiceprintUpgrade.description')}
+  >
     <div class="voiceprint-upgrade-body">
+      {#if locked}
+        <div class="locked" data-testid="voiceprint-upgrade-locked">
+          <p>{$t('voiceprintUpgrade.superAdminRequired')}</p>
+        </div>
+      {:else if loading}
+        <SettingsSkeleton variant="dashboard" />
+      {:else if status}
+        <div class="state-row">
+          <Badge
+            variant={status.state === 'failed'
+              ? 'error'
+              : status.state === 'complete'
+                ? 'success'
+                : status.state === 'paused'
+                  ? 'warning'
+                  : 'info'}
+            size="md"
+          >
+            {labelFor($t, VOICEPRINT_UPGRADE_STATE_KEYS, status.state)}
+          </Badge>
+          <span class="percent" data-testid="voiceprint-upgrade-percent" dir="ltr">
+            {status.percent}%
+          </span>
+          {#if status.eta_display}
+            <span class="muted">{$t('voiceprintUpgrade.eta', { eta: status.eta_display })}</span>
+          {/if}
+          {#if status.rate_display}
+            <span class="muted">{$t('voiceprintUpgrade.rate', { rate: status.rate_display })}</span>
+          {/if}
+        </div>
 
-  {#if locked}
-    <div class="locked" data-testid="voiceprint-upgrade-locked">
-      <p>{$t('voiceprintUpgrade.superAdminRequired')}</p>
-    </div>
-  {:else if loading}
-    <SettingsSkeleton variant="dashboard" />
-  {:else if status}
-    <div class="state-row">
-      <Badge variant={status.state === 'failed' ? 'error' : status.state === 'complete' ? 'success' : status.state === 'paused' ? 'warning' : 'info'} size="md">
-        {labelFor($t, VOICEPRINT_UPGRADE_STATE_KEYS, status.state)}
-      </Badge>
-      <span class="percent" data-testid="voiceprint-upgrade-percent" dir="ltr">{status.percent}%</span>
-      {#if status.eta_display}
-        <span class="muted">{$t('voiceprintUpgrade.eta', { eta: status.eta_display })}</span>
-      {/if}
-      {#if status.rate_display}
-        <span class="muted">{$t('voiceprintUpgrade.rate', { rate: status.rate_display })}</span>
-      {/if}
-    </div>
+        {#if pauseKey}
+          <p class="notice" role="status">{$t(pauseKey)}</p>
+        {/if}
 
-    {#if pauseKey}
-      <p class="notice" role="status">{$t(pauseKey)}</p>
-    {/if}
+        <ProgressBar percent={status.percent} ariaLabel={$t('voiceprintUpgrade.overall')} />
 
-    <ProgressBar percent={status.percent} ariaLabel={$t('voiceprintUpgrade.overall')} />
-
-    {#if status.phases?.length}
-      <div class="phases">
-        {#each status.phases as phase (phase.phase)}
-          <ProgressBar
-            percent={phase.percent}
-            label={`${labelFor($t, VOICEPRINT_UPGRADE_PHASE_KEYS, String(phase.phase))} (${phase.done}/${phase.total})`}
-          />
-        {/each}
-      </div>
-    {/if}
-
-    <dl class="counts">
-      {#each Object.keys(VOICEPRINT_UPGRADE_COUNT_KEYS) as key (key)}
-        {#if key in counts}
-          <div>
-            <dt>{labelFor($t, VOICEPRINT_UPGRADE_COUNT_KEYS, key)}</dt>
-            <dd dir="ltr">{counts[key]}</dd>
+        {#if status.phases?.length}
+          <div class="phases">
+            {#each status.phases as phase (phase.phase)}
+              <ProgressBar
+                percent={phase.percent}
+                label={`${labelFor($t, VOICEPRINT_UPGRADE_PHASE_KEYS, String(phase.phase))} (${
+                  phase.done
+                }/${phase.total})`}
+              />
+            {/each}
           </div>
         {/if}
-      {/each}
-      {#if 'total' in counts}
-        <div>
-          <dt>{$t('voiceprintUpgrade.counts.total')}</dt>
-          <dd dir="ltr">{counts.total}</dd>
-        </div>
+
+        <dl class="counts">
+          {#each Object.keys(VOICEPRINT_UPGRADE_COUNT_KEYS) as key (key)}
+            {#if key in counts}
+              <div>
+                <dt>{labelFor($t, VOICEPRINT_UPGRADE_COUNT_KEYS, key)}</dt>
+                <dd dir="ltr">{counts[key]}</dd>
+              </div>
+            {/if}
+          {/each}
+          {#if 'total' in counts}
+            <div>
+              <dt>{$t('voiceprintUpgrade.counts.total')}</dt>
+              <dd dir="ltr">{counts.total}</dd>
+            </div>
+          {/if}
+        </dl>
+
+        {#if status.can_operate}
+          <div class="controls">
+            {#if actions.includes('pause')}
+              <button class="btn btn-secondary" disabled={busy} on:click={() => run(pauseUpgrade)}>
+                {$t('voiceprintUpgrade.pause')}
+              </button>
+            {/if}
+            {#if actions.includes('resume')}
+              <button class="btn btn-primary" disabled={busy} on:click={() => run(resumeUpgrade)}>
+                {$t('voiceprintUpgrade.resume')}
+              </button>
+            {/if}
+            {#if actions.includes('stop')}
+              <button class="btn btn-secondary" disabled={busy} on:click={() => run(stopUpgrade)}>
+                {$t('voiceprintUpgrade.stop')}
+              </button>
+            {/if}
+          </div>
+
+          <RangeSlider
+            id="voiceprint-upgrade-throttle"
+            label={$t('voiceprintUpgrade.throttle')}
+            hint={$t('voiceprintUpgrade.throttleHint')}
+            bind:value={throttle}
+            min={5}
+            max={100}
+            step={5}
+            disabled={busy}
+            format={(v) => `${v}%`}
+            on:change={() => run(() => setUpgradeThrottle(throttle))}
+          />
+
+          <div class="exports">
+            <button class="btn btn-secondary" on:click={() => download('skipped')}>
+              {$t('voiceprintUpgrade.exportSkipped')}
+            </button>
+            <button class="btn btn-secondary" on:click={() => download('review')}>
+              {$t('voiceprintUpgrade.exportReview')}
+            </button>
+          </div>
+        {/if}
+
+        {#if status.engine_fingerprint}
+          <details class="fingerprint">
+            <summary>{$t('voiceprintUpgrade.engine')}</summary>
+            <pre dir="ltr">{JSON.stringify(status.engine_fingerprint, null, 2)}</pre>
+          </details>
+        {/if}
       {/if}
-    </dl>
-
-    {#if status.can_operate}
-      <div class="controls">
-        {#if actions.includes('pause')}
-          <button class="btn btn-secondary" disabled={busy} on:click={() => run(pauseUpgrade)}>{$t('voiceprintUpgrade.pause')}</button>
-        {/if}
-        {#if actions.includes('resume')}
-          <button class="btn btn-primary" disabled={busy} on:click={() => run(resumeUpgrade)}>{$t('voiceprintUpgrade.resume')}</button>
-        {/if}
-        {#if actions.includes('stop')}
-          <button class="btn btn-secondary" disabled={busy} on:click={() => run(stopUpgrade)}>{$t('voiceprintUpgrade.stop')}</button>
-        {/if}
-      </div>
-
-      <RangeSlider
-        id="voiceprint-upgrade-throttle"
-        label={$t('voiceprintUpgrade.throttle')}
-        hint={$t('voiceprintUpgrade.throttleHint')}
-        bind:value={throttle}
-        min={5}
-        max={100}
-        step={5}
-        disabled={busy}
-        format={(v) => `${v}%`}
-        on:change={() => run(() => setUpgradeThrottle(throttle))}
-      />
-
-      <div class="exports">
-        <button class="btn btn-secondary" on:click={() => download('skipped')}>{$t('voiceprintUpgrade.exportSkipped')}</button>
-        <button class="btn btn-secondary" on:click={() => download('review')}>{$t('voiceprintUpgrade.exportReview')}</button>
-      </div>
-    {/if}
-
-    {#if status.engine_fingerprint}
-      <details class="fingerprint">
-        <summary>{$t('voiceprintUpgrade.engine')}</summary>
-        <pre dir="ltr">{JSON.stringify(status.engine_fingerprint, null, 2)}</pre>
-      </details>
-    {/if}
-  {/if}
     </div>
   </SettingsCard>
 </div>

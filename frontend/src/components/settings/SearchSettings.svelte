@@ -7,10 +7,10 @@
   import { getErrorMessage } from '$lib/utils/apiError';
   import { createPoller } from '$lib/utils/poller';
   import { toastStore } from '$stores/toast';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import SearchChunkingProvenance, { type ChunkingReport } from './SearchChunkingProvenance.svelte';
   import SearchChunkingSettings from './SearchChunkingSettings.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import StatusChip from './StatusChip.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import ProgressBar from '$components/ui/ProgressBar.svelte';
@@ -307,7 +307,7 @@
 
   // Derive overall health status for the chip
   $: hasRedIndices = indexHealth
-    ? Object.values(indexHealth).some(i => i.status === 'red')
+    ? Object.values(indexHealth).some((i) => i.status === 'red')
     : false;
 </script>
 
@@ -329,13 +329,17 @@
       />
       <StatusChip
         label={$t('settings.search.chipHealth')}
-        value={hasRedIndices ? $t('settings.search.chipHealthNeedsRepair') : $t('settings.search.chipHealthOk')}
+        value={hasRedIndices
+          ? $t('settings.search.chipHealthNeedsRepair')
+          : $t('settings.search.chipHealthOk')}
         status={hasRedIndices ? 'red' : 'green'}
       />
       {#if indexStatus.pending_files > 0}
         <StatusChip
           label={$t('settings.search.chipPending')}
-          value={indexStatus.pending_files !== 1 ? $t('settings.search.chipFileCountPlural', { count: indexStatus.pending_files }) : $t('settings.search.chipFileCount', { count: indexStatus.pending_files })}
+          value={indexStatus.pending_files !== 1
+            ? $t('settings.search.chipFileCountPlural', { count: indexStatus.pending_files })
+            : $t('settings.search.chipFileCount', { count: indexStatus.pending_files })}
           status="yellow"
         />
       {/if}
@@ -376,7 +380,9 @@
       <div class="progress-bar-slot">
         <ProgressBar percent={progressPercent} ariaLabel={$t('search.reindexProgressBar')} />
       </div>
-      <span class="progress-text">{$t('settings.search.percentIndexed', { percent: progressPercent })}</span>
+      <span class="progress-text">
+        {$t('settings.search.percentIndexed', { percent: progressPercent })}
+      </span>
     </div>
   {/if}
 
@@ -385,10 +391,15 @@
     <div class="reindex-stats">
       <div class="stats-header">
         <span class="stats-label">{$t('settings.search.lastReindex')}</span>
-        <button class="btn-dismiss" on:click={() => lastReindexStats = null}>&times;</button>
+        <button class="btn-dismiss" on:click={() => (lastReindexStats = null)}>&times;</button>
       </div>
       <div class="stats-row">
-        <span>{$t('settings.search.filesIndexed', { indexed: lastReindexStats.indexed_files, total: lastReindexStats.total_files })}</span>
+        <span>
+          {$t('settings.search.filesIndexed', {
+            indexed: lastReindexStats.indexed_files,
+            total: lastReindexStats.total_files,
+          })}
+        </span>
         <span>{$t('settings.search.chunksCount', { count: lastReindexStats.total_chunks })}</span>
         <span class="stats-mode {lastReindexStats.mode || 'cpu'}">
           {(lastReindexStats.mode || 'cpu').toUpperCase()}
@@ -415,12 +426,16 @@
       {/if}
       {#if bootstrapStatus.retry_at}
         <div class="banner-detail">
-          {$t('settings.search.bootstrapRetryAt', { time: formatDateTime(bootstrapStatus.retry_at, '', $locale) })}
+          {$t('settings.search.bootstrapRetryAt', {
+            time: formatDateTime(bootstrapStatus.retry_at, '', $locale),
+          })}
         </div>
       {/if}
       {#if (bootstrapStatus.text_only_chunk_files ?? 0) > 0}
         <div class="banner-detail">
-          {$t('settings.search.bootstrapTextOnlyFiles', { count: bootstrapStatus.text_only_chunk_files ?? 0 })}
+          {$t('settings.search.bootstrapTextOnlyFiles', {
+            count: bootstrapStatus.text_only_chunk_files ?? 0,
+          })}
         </div>
       {/if}
     </Banner>
@@ -465,7 +480,7 @@
           on:click={handleReindexAll}
           disabled={isReindexing || statusUnknown}
         >
-          {isReindexing ? ($t('search.reindexing')) : ($t('search.reindexAll'))}
+          {isReindexing ? $t('search.reindexing') : $t('search.reindexAll')}
         </button>
       {/if}
     </div>
@@ -490,7 +505,6 @@
 />
 
 <style>
-
   .subsection-header {
     display: flex;
     align-items: center;
@@ -640,7 +654,6 @@
       flex: 1;
       min-height: 44px;
     }
-
   }
 
   .reindex-card {

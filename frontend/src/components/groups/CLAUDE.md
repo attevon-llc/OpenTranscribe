@@ -9,7 +9,7 @@ are the group-typed share targets used by `$components/sharing/*`.
 
 - `GroupsOverview.svelte` — the coordinator: loads `GroupsApi.fetchGroups()` into `groupsStore`,
   switches between the grid and the detail panel, and reloads on the `group-member-added` /
-  `group-member-removed` **window events** dispatched by `$stores/websocket`.
+  `group-member-removed` **window events** dispatched by `$stores/websocket/websocket`.
 - `GroupDetailPanel.svelte` — sub-coordinator for one group: inline name/description edit, delete,
   and `refreshGroup()` (a full `fetchGroupDetail`) after any member mutation. Derives
   `canEdit` / `canDelete` / `canAddMembers` from `group.my_role`.
@@ -25,13 +25,13 @@ are the group-typed share targets used by `$components/sharing/*`.
 - Two-level ownership: `GroupsOverview` owns the group _list_ (in `groupsStore`);
   `GroupDetailPanel` owns the _selected group_ object and re-fetches it after children mutate.
   The member children call `GroupsApi` directly and dispatch — don't lift member state into the store.
-- `my_role` drives every affordance; `$stores/groups` derives `myGroups` (owner) vs `memberGroups`.
+- `my_role` drives every affordance; `$stores/groups/groups` derives `myGroups` (owner) vs `memberGroups`.
 - i18n via `$t`; toasts via `toastStore` + `getErrorMessage` on every failed call.
 
 ## How it connects
 
 - Mounted by `$components/settings/GroupsSettings.svelte` (Settings → Groups).
-- API: `$lib/api/groups`. Types: `$lib/types/groups`. Stores: `$stores/groups`, `$stores/auth`
+- API: `$lib/api/groups`. Types: `$lib/types/groups`. Stores: `$stores/groups/groups`, `$stores/auth/auth`
   (self-detection in the member list), `$stores/toast`.
 
 ## Gotchas

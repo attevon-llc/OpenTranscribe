@@ -77,14 +77,24 @@
         />
       </label>
     {/if}
-    <button class="btn btn-primary btn-sm btn-apply" disabled={resourceInvalid} on:click={() => dispatch('apply')}>
+    <button
+      class="btn btn-primary btn-sm btn-apply"
+      disabled={resourceInvalid}
+      on:click={() => dispatch('apply')}
+    >
       {$t('settings.auditLog.apply')}
     </button>
-    <button class="btn btn-secondary btn-sm btn-clear" on:click={clear}>{$t('common.clear')}</button>
+    <button class="btn btn-secondary btn-sm btn-clear" on:click={clear}>
+      {$t('common.clear')}
+    </button>
     {#if canExport}
       <div class="export-actions">
-        <button class="btn btn-secondary btn-sm" on:click={() => dispatch('export', 'csv')}>CSV</button>
-        <button class="btn btn-secondary btn-sm" on:click={() => dispatch('export', 'json')}>JSON</button>
+        <button class="btn btn-secondary btn-sm" on:click={() => dispatch('export', 'csv')}>
+          CSV
+        </button>
+        <button class="btn btn-secondary btn-sm" on:click={() => dispatch('export', 'json')}>
+          JSON
+        </button>
       </div>
     {/if}
   </div>

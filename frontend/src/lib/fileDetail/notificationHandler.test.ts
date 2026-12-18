@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { handleFileNotification, type FileNotificationContext } from './notificationHandler';
-import type { Notification } from '$stores/websocket';
+import type { Notification } from '$stores/websocket/websocket';
 
 function notification(overrides: Partial<Notification> = {}): Notification {
   return {

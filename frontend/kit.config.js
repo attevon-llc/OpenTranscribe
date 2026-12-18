@@ -4,7 +4,7 @@ import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 /**
  * SvelteKit 3 no longer reads `svelte.config.js`: this object is the argument to the
  * `sveltekit()` plugin in vite.config.ts (migration guide, "svelte.config.js no longer
- * supported"). It is a standalone module so eslint and csp.test.ts can import it too.
+ * supported"). It is a standalone module so eslint and build-checks/csp.test.ts can import it too.
  *
  * @type {import('@sveltejs/kit').Config}
  */

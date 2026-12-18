@@ -20,7 +20,7 @@
     type SpeakerReviewItem,
   } from '$lib/api/voiceprintUpgrade';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { audioPlaybackStore } from '$stores/audioPlaybackStore';
+  import { audioPlaybackStore } from '$stores/speakers/audioPlaybackStore';
   import { t } from '$stores/locale';
   import { toastStore } from '$stores/toast';
 
@@ -86,8 +86,16 @@
               on:click={() => dispatch('preview', { speaker_uuid: item.speaker_uuid })}
               on:mouseenter={() => dispatch('prefetch', { speaker_uuid: item.speaker_uuid })}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11.04-6.86a1 1 0 0 0 0-1.72L9.5 4.28a1 1 0 0 0-1.5.86z" />
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11.04-6.86a1 1 0 0 0 0-1.72L9.5 4.28a1 1 0 0 0-1.5.86z"
+                />
               </svg>
             </button>
           {/if}
@@ -102,7 +110,9 @@
               {#if item.candidate_profile_name}
                 <span>
                   {$t('speakers.review.candidate', { name: item.candidate_profile_name })}
-                  {#if item.confidence_display}<bdi dir="ltr" class="confidence">{item.confidence_display}</bdi>{/if}
+                  {#if item.confidence_display}<bdi dir="ltr" class="confidence">
+                      {item.confidence_display}
+                    </bdi>{/if}
                 </span>
               {/if}
             </div>
@@ -127,7 +137,12 @@
       {/each}
     </ul>
     {#if nextCursor}
-      <button type="button" class="btn btn-secondary more" disabled={loadingMore} on:click={() => load(nextCursor)}>
+      <button
+        type="button"
+        class="btn btn-secondary more"
+        disabled={loadingMore}
+        on:click={() => load(nextCursor)}
+      >
         {$t('speakers.review.loadMore')}
       </button>
     {/if}

@@ -1,9 +1,9 @@
 /**
  * `search/+page.svelte` issues `GET /search` from `performSearch`, called
  * automatically from `onMount` when the URL carries a `q` param. Before issue
- * #904 unit 6, it ALSO called `prefetchNextSearchPage` (`$lib/prefetch`),
+ * #904 unit 6, it ALSO called `prefetchNextSearchPage` (`$lib/gallery/prefetch`),
  * which set a 1-second `setTimeout` to silently issue a second `GET /search`
- * for the next page — a request nothing ever read (`$lib/apiCache`'s
+ * for the next page — a request nothing ever read (`$lib/api/apiCache`'s
  * `search:...:page:N` key had no reader), so every result page cost two
  * backend hits. That function and its call site are now deleted; this test
  * pins the fix by asserting exactly one `/search` call, using fake timers to
@@ -50,12 +50,12 @@ vi.mock('$components/search/SearchResultCard.svelte', () => ({ default: noopComp
 vi.mock('$components/transcript/TranscriptViewModal.svelte', () => ({ default: noopComponent() }));
 vi.mock('$components/search/SearchPagination.svelte', () => ({ default: noopComponent() }));
 vi.mock('$components/search/SummaryResultCard.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/SummaryModal.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/FilterSidebar.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/summary/SummaryModal.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/gallery/FilterSidebar.svelte', () => ({ default: noopComponent() }));
 vi.mock('$components/search/SearchAutocomplete.svelte', () => ({ default: noopComponent() }));
 vi.mock('$components/ui/SortDropdown.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/FloatingPreviewPlayer.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/RetrievalQualityNotice.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/player/FloatingPreviewPlayer.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/search/RetrievalQualityNotice.svelte', () => ({ default: noopComponent() }));
 // Imported by relative path in the component, not the $components alias —
 // vi.mock keys on the specifier as written in the import statement.
 vi.mock('../../components/ui/CardGridSkeleton.svelte', () => ({ default: noopComponent() }));

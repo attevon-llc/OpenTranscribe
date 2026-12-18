@@ -17,7 +17,7 @@ import type {
 } from '$lib/types/audioExtraction';
 import { DEFAULT_EXTRACTION_CONFIG } from '$lib/types/audioExtraction';
 import { calculateCompressionRatio } from '$lib/utils/metadataMapper';
-import { websocketStore } from '$stores/websocket';
+import { websocketStore } from '$stores/websocket/websocket';
 import { get } from 'svelte/store';
 // Hashing runs in a Web Worker so the UI stays responsive. Audio extraction runs on
 // VIDEO files — the largest inputs the app accepts (15 GB limit) — and the previous

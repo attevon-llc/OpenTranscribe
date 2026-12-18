@@ -3,7 +3,7 @@
  * row and toast draws the same icon at the same size: Feather/Lucide geometry on a 24-unit
  * grid, 2px round strokes, `currentColor`, which is the convention the gallery selection menus
  * (Organize / Process) established. The app renders no emoji or text glyph as an icon
- * (`components/noEmoji.convention.test.ts`); add a shape here instead.
+ * (`conventions/noEmoji.convention.test.ts`); add a shape here instead.
  *
  * Shapes are tuples rather than markup strings so `MenuIcon.svelte` renders them with
  * `<svelte:element>` instead of `{@html}`.

@@ -151,8 +151,10 @@ that edits a moved file should merge the phase branch before it continues.
   files that name a source path (`vite.config.ts`, `knip.json`, `eslint.config.js`,
   `frontend/scripts/`), the path-keyed baselines (`nuia`, `eslint`, `style_literals`,
   `duplicates`, the unused-CSS allowlist), backend tests and docs that name a frontend path.
-  `src/routes/` does not move. `lib/edition.ts` does not move either: the managed-edition
-  overlay imports `$lib/edition` (contract C20); its ledger row is `keep`. For the format
+  `src/routes/` does not move. Six modules do not move either, because the managed-edition
+  overlay imports them by alias (contract C20): `lib/edition.ts`, `lib/axios.ts`,
+  `stores/locale.ts`, `stores/capabilities.ts`, `stores/toast.ts` and
+  `stores/settingsModalStore.ts`; their ledger rows are `keep`. For the format
   commit (step 4): every `.svelte` file under
   `frontend/src` (format only), `frontend/.prettierrc`, `frontend/package.json` and
   `frontend/package-lock.json` (one dev dependency), the `prettier` hook stanza in

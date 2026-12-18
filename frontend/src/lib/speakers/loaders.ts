@@ -1,4 +1,4 @@
-import { apiCache } from '$lib/apiCache';
+import { apiCache } from '$lib/api/apiCache';
 import { listClusters, listProfiles, getUnverifiedSpeakers } from '$lib/api/speakerClusters';
 import type { SpeakerProfile } from '$lib/types/speakerCluster';
 import { CLUSTER_PAGE_SIZE } from './pageHelpers';

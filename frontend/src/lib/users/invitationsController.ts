@@ -21,7 +21,7 @@ import {
   type AuthType,
   type Invitation,
 } from '$lib/api/invitations';
-import type { ConfirmDialog } from '$lib/confirmDialog';
+import type { ConfirmDialog } from '$lib/ui/confirmDialog';
 import { getErrorMessage, getErrorStatus } from '$lib/utils/apiError';
 import { t } from '$stores/locale';
 import { toastStore } from '$stores/toast';

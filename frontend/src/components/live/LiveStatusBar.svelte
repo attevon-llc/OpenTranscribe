@@ -13,7 +13,7 @@
   import type { LiveEngineName } from '$lib/api/live';
   import { engineLabelKey } from '$lib/live/engineChoices';
   import { formatDuration } from '$lib/utils/formatting';
-  import type { LivePhase } from '$stores/liveSession';
+  import type { LivePhase } from '$stores/live/liveSession';
 
   export let phase: LivePhase;
   /** Engine kind the session resolved to (`parakeet`...), for the connection pill. */
@@ -87,11 +87,21 @@
 
   <span class="actions">
     {#if !afterSession}
-      <Button size="sm" variant="ghost" on:click={() => dispatch('opencaptions')} data-testid="live-captions-open">
+      <Button
+        size="sm"
+        variant="ghost"
+        on:click={() => dispatch('opencaptions')}
+        data-testid="live-captions-open"
+      >
         {$t('live.captions.open')}
       </Button>
     {/if}
-    <Button size="sm" variant="ghost" on:click={() => dispatch('togglefollow')} data-testid="live-follow-toggle">
+    <Button
+      size="sm"
+      variant="ghost"
+      on:click={() => dispatch('togglefollow')}
+      data-testid="live-follow-toggle"
+    >
       {following ? $t('live.status.pause') : $t('live.status.resume')}
     </Button>
     <label class="aloud">

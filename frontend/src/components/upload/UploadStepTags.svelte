@@ -1,11 +1,11 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
-  import SearchableMultiSelect from '$components/SearchableMultiSelect.svelte';
+  import SearchableMultiSelect from '$components/ui/SearchableMultiSelect.svelte';
   import './upload-shared.css';
 
   export let selectedTags: string[] = [];
-  export let availableTags: Array<{uuid: string; name: string; usage_count: number}> = [];
+  export let availableTags: Array<{ uuid: string; name: string; usage_count: number }> = [];
   export let hasPrevious = false;
 
   const dispatch = createEventDispatcher<{
@@ -55,7 +55,7 @@
   }
 
   function removeTag(name: string) {
-    selectedTags = selectedTags.filter(t => t !== name);
+    selectedTags = selectedTags.filter((t) => t !== name);
     dispatch('tagsChange', { tags: selectedTags });
   }
 </script>
@@ -66,7 +66,11 @@
   {#if hasPrevious && selectedTags.length > 0}
     <div class="previous-banner">
       <span class="previous-banner-text">{$t('uploader.usingPrevious')}</span>
-      <button type="button" class="previous-banner-clear" on:click={() => dispatch('clearPrevious')}>
+      <button
+        type="button"
+        class="previous-banner-clear"
+        on:click={() => dispatch('clearPrevious')}
+      >
         {$t('uploader.clearPrevious')}
       </button>
     </div>
@@ -78,7 +82,14 @@
       {#each selectedTags as tag (tag)}
         <span class="chip tag-chip">
           {tag}
-          <button type="button" class="chip-remove" on:click={() => removeTag(tag)} title={$t('uploader.removeItem')}>×</button>
+          <button
+            type="button"
+            class="chip-remove"
+            on:click={() => removeTag(tag)}
+            title={$t('uploader.removeItem')}
+          >
+            ×
+          </button>
         </span>
       {/each}
     </div>
@@ -107,13 +118,18 @@
       bind:value={newTagName}
       on:keydown={handleCreateKeydown}
     />
-    <button
-      type="button"
-      class="create-btn"
-      on:click={createTag}
-      disabled={!newTagName.trim()}
-    >
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <button type="button" class="create-btn" on:click={createTag} disabled={!newTagName.trim()}>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
         <line x1="12" y1="5" x2="12" y2="19"></line>
         <line x1="5" y1="12" x2="19" y2="12"></line>
       </svg>

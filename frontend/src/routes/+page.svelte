@@ -17,21 +17,31 @@
   import { get } from 'svelte/store';
 
   import { toastStore } from '$stores/toast';
-  import { isAuthenticated } from '$stores/auth';
-  import { galleryStore, galleryState, hasMoreFiles, isLoadingMore } from '$stores/gallery';
+  import { isAuthenticated } from '$stores/auth/auth';
+  import { galleryStore, galleryState, hasMoreFiles, isLoadingMore } from '$stores/gallery/gallery';
   import { t } from '$stores/locale';
   import { getErrorCode } from '$lib/utils/apiError';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import { trashConfirmMessage, trashSelection } from '$lib/trash/galleryTrash';
-  import SelectiveReprocessModal from '$components/SelectiveReprocessModal.svelte';
+  import SelectiveReprocessModal from '$components/reprocess/SelectiveReprocessModal.svelte';
   import GalleryFilterPanel from '$components/gallery/GalleryFilterPanel.svelte';
   import GalleryHeader from '$components/gallery/GalleryHeader.svelte';
   import GalleryGrid from '$components/gallery/GalleryGrid.svelte';
   import TagSelectionDialog, { type BulkTagApplied } from '$components/gallery/BulkTagModal.svelte';
   import QuarantineModal from '$components/gallery/QuarantineModal.svelte';
   import GalleryLegalHold from '$components/gallery/GalleryLegalHold.svelte';
-  import { buildGalleryQuery, hasActiveFilters, type FilterPanelDetail } from '$lib/gallery/galleryQuery';
+  import {
+    buildGalleryQuery,
+    hasActiveFilters,
+    type FilterPanelDetail,
+  } from '$lib/gallery/galleryQuery';
+  import {
+    emptyFilters,
+    filtersFromState,
+    filtersWithPanelDetail,
+    type GalleryFilters,
+  } from '$lib/gallery/galleryFilters';
   import { showFileErrorToast } from '$lib/gallery/fileErrorToast';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import type { MediaFile } from '$lib/types/media';
@@ -60,7 +70,13 @@
   let bulkReprocessFiles: MediaFile[] = [];
   let bulkReprocessing = false;
 
-  import { BULK_ACTIONS, BulkExporter, eligibleFiles, runBulkAction, type BulkActionSpec } from '$lib/gallery/bulkActions';
+  import {
+    BULK_ACTIONS,
+    BulkExporter,
+    eligibleFiles,
+    runBulkAction,
+    type BulkActionSpec,
+  } from '$lib/gallery/bulkActions';
   import { fetchFilesPage, pageMeta } from '$lib/gallery/filesPage';
   import {
     applyNotificationBatch,
@@ -73,13 +89,17 @@
     type GalleryNotification,
   } from '$lib/gallery/fileMapUpdates';
   import { listenForUploadRequests } from '$lib/gallery/uploadModalEvents';
-  import { createInfiniteScrollObserver, createScrollSaver, restoreScrollTop } from '$lib/gallery/galleryScroll';
+  import {
+    createInfiniteScrollObserver,
+    createScrollSaver,
+    restoreScrollTop,
+  } from '$lib/gallery/galleryScroll';
   import { bindGalleryTriggers, listenForTrashEvents } from '$lib/gallery/galleryTriggers';
 
   // Import components
-  import FileUploader from '$components/FileUploader.svelte';
-  import { supportSessionGate } from '$stores/supportSession';
-  import CollectionsPanel from '$components/CollectionsPanel.svelte';
+  import FileUploader from '$components/upload/FileUploader.svelte';
+  import { supportSessionGate } from '$stores/supportAccess/supportSession';
+  import CollectionsPanel from '$components/collections/CollectionsPanel.svelte';
   import TagManagerModal from '$components/tags/TagManagerModal.svelte';
 
   // Media files state
@@ -100,7 +120,10 @@
   let scrollableContentEl: HTMLElement | null = null;
 
   // Continuously save scroll position for back-nav restoration
-  const scrollSaver = createScrollSaver(() => scrollableContentEl, (top) => galleryStore.setScrollTop(top));
+  const scrollSaver = createScrollSaver(
+    () => scrollableContentEl,
+    (top) => galleryStore.setScrollTop(top)
+  );
   const onGalleryScroll = scrollSaver.onScroll;
 
   // Infinite scroll state
@@ -108,7 +131,6 @@
   let intersectionObserver: IntersectionObserver | null = null;
 
   // View state — restore from gallery store for navigation persistence
-  let selectedCollectionId: string | null = $galleryState.filterSelectedCollectionId;
   let showCollectionsModal = false;
   let showTagManagerModal = false;
 
@@ -123,26 +145,15 @@
   let stopRealtime: (() => void) | undefined;
   const bulkExporter = new BulkExporter();
 
-  // Filter state — restore from gallery store for navigation persistence
-  let searchQuery: string = $galleryState.filterSearchQuery;
-  let selectedTags: string[] = [...$galleryState.filterSelectedTags];
-  let selectedSpeakers: string[] = [...$galleryState.filterSelectedSpeakers];
-  let dateRange = { ...$galleryState.filterDateRange };
-  let durationRange = { ...$galleryState.filterDurationRange };
-  let selectedFileTypes: string[] = [...$galleryState.filterSelectedFileTypes];
-  let selectedStatuses: string[] = [...$galleryState.filterSelectedStatuses];
-  let ownershipFilter: 'all' | 'mine' | 'shared' = $galleryState.filterOwnershipFilter;
-  let selectedOwners: string[] = [...$galleryState.filterSelectedOwners];
+  // Filter and sort state — restore from gallery store for navigation persistence
+  let filters: GalleryFilters = filtersFromState($galleryState);
   $: showFilters = $galleryState.showFilters;
 
   $: filtersActive = hasActiveFilters({
-    searchQuery, selectedTags, selectedSpeakers, dateRange, durationRange, selectedFileTypes,
-    selectedStatuses, ownershipFilter, hiddenMode: $galleryState.filterHiddenMode, held: $galleryState.filterHeld,
+    ...filters,
+    hiddenMode: $galleryState.filterHiddenMode,
+    held: $galleryState.filterHeld,
   });
-
-  // Sort state — restore from gallery store
-  let sortBy: string = $galleryState.filterSortBy;
-  let sortOrder: 'asc' | 'desc' = $galleryState.filterSortOrder;
 
   // Observe the sentinel element when it becomes available (after files load)
   $: if (infiniteScrollSentinel && intersectionObserver) {
@@ -152,9 +163,10 @@
   // Build query parameters for API calls ($lib/gallery/galleryQuery owns the mapping)
   function buildQueryParams(cursor: string | null = null): URLSearchParams {
     return buildGalleryQuery({
-      cursor, pageSize: $galleryState.pageSize, sortBy, sortOrder, searchQuery, selectedTags,
-      selectedSpeakers, dateRange, durationRange, selectedFileTypes, selectedStatuses,
-      ownershipFilter, selectedOwners, hiddenMode: $galleryState.filterHiddenMode,
+      ...filters,
+      cursor,
+      pageSize: $galleryState.pageSize,
+      hiddenMode: $galleryState.filterHiddenMode,
       held: $galleryState.filterHeld,
     });
   }
@@ -170,18 +182,23 @@
     error = null;
 
     try {
-      const page = await fetchFilesPage(selectedCollectionId, buildQueryParams(null));
+      const page = await fetchFilesPage(filters.selectedCollectionId, buildQueryParams(null));
       files = page.items;
       galleryStore.setFiles(page.items);
       const len = page.items.length;
-      const meta = pageMeta(page, { page: 1, pageSize: len, total: len, hasMore: false, nextCursor: null });
+      const meta = pageMeta(page, {
+        page: 1,
+        pageSize: len,
+        total: len,
+        hasMore: false,
+        nextCursor: null,
+      });
       if (meta) galleryStore.appendFiles(page.items, meta);
 
       updateFileMap();
 
       // Note: scroll position restoration for back-nav is handled in onMount
       // before fetchFiles is called, using the cached files from the store.
-
     } catch (err: unknown) {
       console.error('Error fetching files:', err);
       if (getErrorCode(err) === 'ECONNABORTED') {
@@ -202,13 +219,22 @@
 
     try {
       const nextPage = $galleryState.currentPage + 1;
-      const page = await fetchFilesPage(selectedCollectionId, buildQueryParams($galleryState.nextCursor));
+      const page = await fetchFilesPage(
+        filters.selectedCollectionId,
+        buildQueryParams($galleryState.nextCursor)
+      );
       // Deduplicate: only add files not already loaded (prevents duplicate key errors)
       files = [...files, ...page.items.filter((f) => !fileMap.has(f.uuid))];
       galleryStore.setFiles(files);
       const meta = pageMeta(
         page,
-        { page: nextPage, pageSize: page.items.length, total: null, hasMore: false, nextCursor: null },
+        {
+          page: nextPage,
+          pageSize: page.items.length,
+          total: null,
+          hasMore: false,
+          nextCursor: null,
+        },
         false
       );
       if (meta) galleryStore.appendFiles(page.items, meta);
@@ -225,7 +251,7 @@
   // Update file map for efficient lookups
   function updateFileMap() {
     fileMap.clear();
-    files.forEach(file => {
+    files.forEach((file) => {
       fileMap.set(file.uuid, file);
     });
   }
@@ -235,7 +261,7 @@
     // Check if file already exists
     if (fileMap.has(newFile.uuid)) {
       // Update existing file
-      files = files.map(f => f.uuid === newFile.uuid ? newFile : f);
+      files = files.map((f) => (f.uuid === newFile.uuid ? newFile : f));
       fileMap.set(newFile.uuid, newFile);
       return;
     }
@@ -265,16 +291,16 @@
   // Remove files smoothly with animation
   function removeFilesSmooth(fileIds: string[]) {
     // Mark files for deletion animation
-    const actualDeletions = fileIds.filter(id => fileMap.has(id));
-    actualDeletions.forEach(id => {
+    const actualDeletions = fileIds.filter((id) => fileMap.has(id));
+    actualDeletions.forEach((id) => {
       pendingDeletions.add(id);
     });
     pendingDeletions = new SvelteSet(pendingDeletions);
 
     // Wait for exit animation to complete, then remove from array
     setTimeout(() => {
-      files = files.filter(file => !fileIds.includes(file.uuid));
-      fileIds.forEach(id => {
+      files = files.filter((file) => !fileIds.includes(file.uuid));
+      fileIds.forEach((id) => {
         fileMap.delete(id);
         pendingDeletions.delete(id);
       });
@@ -294,22 +320,10 @@
 
   // Handle filter changes
   function applyFilters(event: { detail: FilterPanelDetail }) {
-    const { search, tags, speaker, collectionId, dates, durationRange: duration, fileTypes, statuses, ownership, owners } = event.detail;
-
-    searchQuery = search;
-    selectedTags = tags;
-    selectedSpeakers = speaker;
-    selectedCollectionId = collectionId;
-    if (collectionId !== null && $galleryState.filterHeld) galleryStore.setHeldFilter(false, false);
-    dateRange = dates;
-
-    // Handle advanced filters if provided
-    if (duration !== undefined) durationRange = duration;
-    if (fileTypes !== undefined) selectedFileTypes = fileTypes;
-    if (statuses !== undefined) selectedStatuses = statuses;
-    if (ownership !== undefined) ownershipFilter = ownership;
-    if (owners !== undefined) selectedOwners = owners;
-
+    filters = filtersWithPanelDetail(filters, event.detail);
+    if (filters.selectedCollectionId !== null && $galleryState.filterHeld) {
+      galleryStore.setHeldFilter(false, false);
+    }
     void fetchFiles();
   }
 
@@ -317,14 +331,14 @@
   // filter sidebar into GalleryHeader). Debouncing is owned by the shared
   // `SearchBar` primitive GalleryHeader renders, not duplicated here.
   function handleToolbarSearch(event: CustomEvent<{ value: string }>) {
-    searchQuery = event.detail.value;
+    filters.searchQuery = event.detail.value;
     void fetchFiles();
   }
 
   // Handle sort change
   function handleSortChange(event: CustomEvent<{ sortBy: string; sortOrder: 'asc' | 'desc' }>) {
-    sortBy = event.detail.sortBy;
-    sortOrder = event.detail.sortOrder;
+    filters.sortBy = event.detail.sortBy;
+    filters.sortOrder = event.detail.sortOrder;
     void fetchFiles();
   }
 
@@ -349,18 +363,7 @@
 
   // Reset all filters
   function resetFilters() {
-    searchQuery = '';
-    selectedTags = [];
-    selectedSpeakers = [];
-    selectedCollectionId = null;
-    dateRange = { from: null, to: null };
-    durationRange = { min: null, max: null };
-    selectedFileTypes = [];
-    selectedStatuses = [];
-    ownershipFilter = 'all';
-    selectedOwners = [];
-    sortBy = 'upload_time';
-    sortOrder = 'desc';
+    filters = emptyFilters();
 
     // Clear persisted filter state in the store
     galleryStore.resetFilters();
@@ -438,13 +441,15 @@
   }
 
   // A hold placed from the selection: badge the rows now (legal-hold design notes).
-  function handleHoldPlaced(event: CustomEvent<{ uuids: string[]; authority: 'organization' | 'platform' }>) {
+  function handleHoldPlaced(
+    event: CustomEvent<{ uuids: string[]; authority: 'organization' | 'platform' }>
+  ) {
     files = markHeldRows(files, event.detail.uuids, event.detail.authority);
   }
 
   // Rows carry no tags, so only an active tag filter can change; a refetch resets pagination.
   const refreshAfterBulkTag = ({ changed }: BulkTagApplied) => {
-    const tagFilterActive = selectedTags.length > 0;
+    const tagFilterActive = filters.selectedTags.length > 0;
     if (changed > 0 && tagFilterActive) throttledRefresh('bulk-tag', 300);
   };
 
@@ -544,20 +549,7 @@
     // detached and it returns 0, overwriting the saved value.
 
     // Save filter state for back navigation restoration
-    galleryStore.saveFilters({
-      searchQuery,
-      selectedTags,
-      selectedSpeakers,
-      selectedCollectionId,
-      dateRange,
-      durationRange,
-      selectedFileTypes,
-      selectedStatuses,
-      ownershipFilter,
-      selectedOwners,
-      sortBy,
-      sortOrder,
-    });
+    galleryStore.saveFilters(filters);
 
     stopRealtime?.();
 
@@ -583,7 +575,7 @@
       hiddenChanged: refetchFiles,
       // The computed "Legal hold" collection replaces a selected real one (the store cleared its copy).
       heldChanged: (held) => {
-        if (held) selectedCollectionId = null;
+        if (held) filters.selectedCollectionId = null;
         void fetchFiles();
       },
       deleteSelected: () => void deleteSelectedFiles(),
@@ -605,16 +597,16 @@
     <GalleryFilterPanel
       bind:this={filterPanelRef}
       {showFilters}
-      {searchQuery}
-      {selectedTags}
-      {selectedSpeakers}
-      {selectedCollectionId}
-      {dateRange}
-      {durationRange}
-      {selectedFileTypes}
-      {selectedStatuses}
-      {ownershipFilter}
-      {selectedOwners}
+      searchQuery={filters.searchQuery}
+      selectedTags={filters.selectedTags}
+      selectedSpeakers={filters.selectedSpeakers}
+      selectedCollectionId={filters.selectedCollectionId}
+      dateRange={filters.dateRange}
+      durationRange={filters.durationRange}
+      selectedFileTypes={filters.selectedFileTypes}
+      selectedStatuses={filters.selectedStatuses}
+      ownershipFilter={filters.ownershipFilter}
+      selectedOwners={filters.selectedOwners}
       on:toggle={toggleFilters}
       on:filter={applyFilters}
       on:reset={resetFilters}
@@ -626,11 +618,11 @@
         <!-- Gallery Header (sticky) - always visible for action buttons -->
         <GalleryHeader
           {files}
-          {sortBy}
-          {sortOrder}
+          sortBy={filters.sortBy}
+          sortOrder={filters.sortOrder}
           {loading}
           {showFilters}
-          {searchQuery}
+          searchQuery={filters.searchQuery}
           on:togglefilters={toggleFilters}
           on:change={handleSortChange}
           on:search={handleToolbarSearch}
@@ -640,7 +632,7 @@
           {files}
           {loading}
           {error}
-          {selectedCollectionId}
+          selectedCollectionId={filters.selectedCollectionId}
           {isSelecting}
           {selectedFiles}
           {pendingNewFiles}
@@ -668,15 +660,15 @@
     last of which is why scrolling the wizard used to scroll the gallery behind it.
   -->
   <BaseModal
-      isOpen={showUploadModal}
-      title={$t('nav.addMedia')}
-      size="lg"
-      height={GALLERY_MODAL_HEIGHT}
-      closeOnBackdropClick={false}
-      onClose={toggleUploadModal}
-    >
-      <FileUploader on:uploadComplete={handleUploadComplete} />
-    </BaseModal>
+    isOpen={showUploadModal}
+    title={$t('nav.addMedia')}
+    size="lg"
+    height={GALLERY_MODAL_HEIGHT}
+    closeOnBackdropClick={false}
+    onClose={toggleUploadModal}
+  >
+    <FileUploader on:uploadComplete={handleUploadComplete} />
+  </BaseModal>
 {/if}
 
 <!-- Tag Manager Modal -->
@@ -689,48 +681,51 @@
     `GALLERY_MODAL_HEIGHT` at the top of this file).
   -->
   <BaseModal
-      isOpen={showTagManagerModal}
-      title={$t('tags.manager.title')}
-      size="lg"
-      height={GALLERY_MODAL_HEIGHT}
-      onClose={() => (showTagManagerModal = false)}
-    >
-      <TagManagerModal />
-    </BaseModal>
+    isOpen={showTagManagerModal}
+    title={$t('tags.manager.title')}
+    size="lg"
+    height={GALLERY_MODAL_HEIGHT}
+    onClose={() => (showTagManagerModal = false)}
+  >
+    <TagManagerModal />
+  </BaseModal>
 {/if}
 
 <!-- Collections Modal -->
 {#if showCollectionsModal}
   <BaseModal
-      isOpen={showCollectionsModal}
-      title={$t('gallery.manageCollections')}
-      size="lg"
-      height={GALLERY_MODAL_HEIGHT}
-      onClose={() => (showCollectionsModal = false)}
-    >
-      <CollectionsPanel
-          selectedMediaIds={Array.from(selectedFiles)}
-          viewMode={selectedFiles.size > 0 ? 'add' : 'manage'}
-          onHeldSelect={() => { showCollectionsModal = false; galleryStore.setHeldFilter(true); }}
-          onCollectionSelect={() => {
-            // Only close modal if we're in 'add' mode and actually adding files
-            if (selectedFiles.size > 0) {
-              showCollectionsModal = false;
-              // Keep selection — user may want to add to multiple collections or perform other actions
-            }
-            // In manage mode, keep the modal open for multiple collections
+    isOpen={showCollectionsModal}
+    title={$t('gallery.manageCollections')}
+    size="lg"
+    height={GALLERY_MODAL_HEIGHT}
+    onClose={() => (showCollectionsModal = false)}
+  >
+    <CollectionsPanel
+      selectedMediaIds={Array.from(selectedFiles)}
+      viewMode={selectedFiles.size > 0 ? 'add' : 'manage'}
+      onHeldSelect={() => {
+        showCollectionsModal = false;
+        galleryStore.setHeldFilter(true);
+      }}
+      onCollectionSelect={() => {
+        // Only close modal if we're in 'add' mode and actually adding files
+        if (selectedFiles.size > 0) {
+          showCollectionsModal = false;
+          // Keep selection — user may want to add to multiple collections or perform other actions
+        }
+        // In manage mode, keep the modal open for multiple collections
 
-            // Refresh collections in filter
-            if (filterPanelRef && filterPanelRef.refreshCollections) {
-              filterPanelRef.refreshCollections();
-            }
-            // Refresh files if we're filtering by collection
-            if (selectedCollectionId !== null) {
-              void fetchFiles();
-            }
-          }}
-      />
-    </BaseModal>
+        // Refresh collections in filter
+        if (filterPanelRef && filterPanelRef.refreshCollections) {
+          filterPanelRef.refreshCollections();
+        }
+        // Refresh files if we're filtering by collection
+        if (filters.selectedCollectionId !== null) {
+          void fetchFiles();
+        }
+      }}
+    />
+  </BaseModal>
 {/if}
 
 <!-- Confirmation Modal -->
@@ -773,7 +768,10 @@
   bulkMode={true}
   bulkFiles={bulkReprocessFiles}
   on:reprocess={handleBulkReprocessComplete}
-  on:close={() => { showBulkReprocessModal = false; bulkReprocessFiles = []; }}
+  on:close={() => {
+    showBulkReprocessModal = false;
+    bulkReprocessFiles = [];
+  }}
 />
 
 <style>
@@ -823,6 +821,5 @@
       padding-top: 0;
       background-color: var(--background-color);
     }
-
   }
 </style>

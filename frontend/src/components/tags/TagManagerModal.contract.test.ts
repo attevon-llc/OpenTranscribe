@@ -10,7 +10,7 @@ vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toa
 vi.mock('$lib/api/tags');
 
 const auth = vi.hoisted(() => ({ role: 'admin' as string }));
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const svelteStore = await import('svelte/store');
   return {
     user: svelteStore.readable({

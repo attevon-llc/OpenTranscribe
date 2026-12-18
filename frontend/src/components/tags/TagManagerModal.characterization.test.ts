@@ -9,7 +9,7 @@ vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toa
 
 vi.mock('$lib/api/tags');
 
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const svelteStore = await import('svelte/store');
   return {
     user: svelteStore.readable({ uuid: 'caller', email: 'caller@example.com', role: 'user' }),

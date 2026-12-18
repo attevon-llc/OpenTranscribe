@@ -11,7 +11,11 @@
   import { onMount } from 'svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import PrivacySwitchCard from '$components/privacy/PrivacySwitchCard.svelte';
-  import { getTelemetryStatus, setTelemetryEnabled, type TelemetryStatus } from '$lib/api/telemetry';
+  import {
+    getTelemetryStatus,
+    setTelemetryEnabled,
+    type TelemetryStatus,
+  } from '$lib/api/telemetry';
   import {
     usageReportBadge,
     usageReportBadgeKey,
@@ -56,11 +60,17 @@
     busy = true;
     try {
       status = await setTelemetryEnabled(next);
-      toastStore.success($t(next ? 'settings.usageReport.turnedOn' : 'settings.usageReport.turnedOff'));
+      toastStore.success(
+        $t(next ? 'settings.usageReport.turnedOn' : 'settings.usageReport.turnedOff')
+      );
     } catch (error) {
       const response = (error as { response?: { status?: number } }).response;
       toastStore.error(
-        $t(response?.status === 409 ? 'settings.usageReport.refused' : 'settings.usageReport.saveFailed')
+        $t(
+          response?.status === 409
+            ? 'settings.usageReport.refused'
+            : 'settings.usageReport.saveFailed'
+        )
       );
       await load();
     } finally {
@@ -69,7 +79,11 @@
   }
 </script>
 
-<section class="usage-report" data-testid="usage-report-card" aria-labelledby="usage-report-heading">
+<section
+  class="usage-report"
+  data-testid="usage-report-card"
+  aria-labelledby="usage-report-heading"
+>
   <div class="head">
     <h4 id="usage-report-heading" class="heading">{$t('settings.usageReport.heading')}</h4>
     {#if !loading && status}
@@ -107,7 +121,9 @@
 
     <p class="meta" data-testid="usage-report-last-sent">
       {status.last_sent_at
-        ? $t('settings.usageReport.lastSent', { time: formatDateTime(status.last_sent_at, '', $locale) })
+        ? $t('settings.usageReport.lastSent', {
+            time: formatDateTime(status.last_sent_at, '', $locale),
+          })
         : $t('settings.usageReport.neverSent')}
     </p>
     <p class="meta">

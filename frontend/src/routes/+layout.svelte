@@ -1,41 +1,50 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { onMount, type Component } from "svelte";
-  import { goto, afterNavigate, preloadCode } from "$app/navigation";
+  import { onMount, type Component } from 'svelte';
+  import { goto, afterNavigate, preloadCode } from '$app/navigation';
   import { page } from '$app/state';
   import type { RouteId } from '$app/types';
   import { get } from 'svelte/store';
 
   // Import theme styles
-  import "$styles/theme.css";
-  import "$styles/form-elements.css";
-  import "$styles/range-slider.css";
-  import "$styles/tables.css";
-  import "$styles/animations.css";
-  import "$styles/search.css";
-  import "$styles/settings-auth-panels.css";
-  import "$styles/settings-ops-panels.css";
-  import "$styles/settings-form-panels.css";
-  import "$styles/settings-provider-panels.css";
-  import "$styles/settings-shared.css";
-  import "$styles/settings-token-panels.css";
-  import "$styles/utilities.css";
+  import '$styles/theme.css';
+  import '$styles/form-elements.css';
+  import '$styles/range-slider.css';
+  import '$styles/tables.css';
+  import '$styles/animations.css';
+  import '$styles/search.css';
+  import '$styles/settings-auth-panels.css';
+  import '$styles/settings-ops-panels.css';
+  import '$styles/settings-form-panels.css';
+  import '$styles/settings-provider-panels.css';
+  import '$styles/settings-shared.css';
+  import '$styles/settings-token-panels.css';
+  import '$styles/utilities.css';
 
   // Import auth store
-  import { isAuthenticated, initAuth, authReady, getAuthMethods, accountLifecycle, installAccountLifecycleInterceptor, token, user } from "$stores/auth";
-  import { capabilities, isCapabilityEnabled } from "$stores/capabilities";
-  import { supportSession } from "$stores/supportSession";
-  import { isCloudEdition } from "$lib/edition";
-  import { startupRedirect } from "$lib/auth/startupRedirect";
-  import { theme } from "$stores/theme";
-  import { locale, localeReady, t } from "$stores/locale";
-  import { llmStatusStore } from "$stores/llmStatus";
-  import { networkStore } from "$stores/network";
-  import { unregisterServiceWorkers } from "$lib/serviceWorkerCleanup";
-  import { resetScrollLock } from '$lib/scrollLock';
-  import { initMonitoring } from '$lib/monitoring';
+  import {
+    isAuthenticated,
+    initAuth,
+    authReady,
+    getAuthMethods,
+    accountLifecycle,
+    installAccountLifecycleInterceptor,
+    token,
+    user,
+  } from '$stores/auth/auth';
+  import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
+  import { supportSession } from '$stores/supportAccess/supportSession';
+  import { isCloudEdition } from '$lib/edition';
+  import { startupRedirect } from '$lib/auth/startupRedirect';
+  import { theme } from '$stores/app/theme';
+  import { locale, localeReady, t } from '$stores/locale';
+  import { llmStatusStore } from '$stores/app/llmStatus';
+  import { networkStore } from '$stores/app/network';
+  import { unregisterServiceWorkers } from '$lib/app/serviceWorkerCleanup';
+  import { resetScrollLock } from '$lib/ui/scrollLock';
+  import { initMonitoring } from '$lib/app/monitoring';
   import { initDownloadNotifications } from '$lib/services/downloadNotifications';
-  import { runStartup } from '$lib/startup';
+  import { runStartup } from '$lib/app/startup';
   import { settingsModalStore } from '$stores/settingsModalStore';
   import {
     loadSettingsModal,
@@ -45,14 +54,14 @@
   } from '$lib/settings/settingsModalLoader';
 
   // Import components
-  import Navbar from "$components/Navbar.svelte";
-  import { demoMode, loadDemoAttributions } from "$stores/demo";
-  import NotificationsPanel from "$components/NotificationsPanel.svelte";
-  import ToastContainer from "$components/ToastContainer.svelte";
-  import UploadManager from "$components/UploadManager.svelte";
-  import AppContent from "$components/AppContent.svelte";
-  import ConnectionStatusBanner from "$components/ui/ConnectionStatusBanner.svelte";
-  import SessionCheckScreen from "$components/SessionCheckScreen.svelte";
+  import Navbar from '$components/navbar/Navbar.svelte';
+  import { demoMode, loadDemoAttributions } from '$stores/demo/demo';
+  import NotificationsPanel from '$components/notifications/NotificationsPanel.svelte';
+  import ToastContainer from '$components/ui/ToastContainer.svelte';
+  import UploadManager from '$components/upload/UploadManager.svelte';
+  import AppContent from '$components/app/AppContent.svelte';
+  import ConnectionStatusBanner from '$components/ui/ConnectionStatusBanner.svelte';
+  import SessionCheckScreen from '$components/auth/SessionCheckScreen.svelte';
 
   // Heavy, conditionally shown components are loaded with a dynamic import so every visitor
   // (the login page included) doesn't download them before first paint. Each one is fetched
@@ -60,28 +69,45 @@
   let SettingsModal: Awaited<ReturnType<typeof loadSettingsModal>>['default'] | null = null;
   // Painted while SettingsModal's chunk is still in flight, so the dialog opens at once and its
   // sidebar and content fill in afterwards. Small enough to be prefetched on idle (below).
-  let SettingsModalShell: Awaited<ReturnType<typeof loadSettingsModalShell>>['default'] | null = null;
+  let SettingsModalShell: Awaited<ReturnType<typeof loadSettingsModalShell>>['default'] | null =
+    null;
   let shellShown = false;
-  let FirstRunWizard: typeof import('../components/FirstRunWizard.svelte').default | null = null;
-  let UsageReportPrompt: typeof import('../components/UsageReportPrompt.svelte').default | null = null;
-  let ErasureRequestBanner: typeof import('../components/ErasureRequestBanner.svelte').default | null = null;
-  let VoiceprintUpgradeBanner: typeof import('../components/VoiceprintUpgradeBanner.svelte').default | null = null;
+  let FirstRunWizard: typeof import('$components/settings/FirstRunWizard.svelte').default | null =
+    null;
+  let UsageReportPrompt:
+    | typeof import('$components/settings/UsageReportPrompt.svelte').default
+    | null = null;
+  let ErasureRequestBanner:
+    | typeof import('$components/privacy/ErasureRequestBanner.svelte').default
+    | null = null;
+  let VoiceprintUpgradeBanner:
+    | typeof import('$components/speakers/VoiceprintUpgradeBanner.svelte').default
+    | null = null;
   let DemoBanner: Component | null = null;
-  let QuotaExceededModal: typeof import('$lib/cloud/components/QuotaExceededModal.svelte').default | null = null;
-  let LegalGateModal: typeof import('$lib/cloud/components/LegalGateModal.svelte').default | null = null;
-  let IdleTimeoutDialog: typeof import('../components/IdleTimeoutDialog.svelte').default | null = null;
+  let QuotaExceededModal:
+    | typeof import('$lib/cloud/components/QuotaExceededModal.svelte').default
+    | null = null;
+  let LegalGateModal: typeof import('$lib/cloud/components/LegalGateModal.svelte').default | null =
+    null;
+  let IdleTimeoutDialog: typeof import('$components/auth/IdleTimeoutDialog.svelte').default | null =
+    null;
 
   // The modal renders itself only while the store says open, and mounts already open, so a
   // deep link or event that opens settings before the chunk lands is not lost.
   function ensureSettingsModal(wanted: boolean) {
     if (!wanted || SettingsModal) return;
     void loadSettingsModal().then((m) => (SettingsModal = m.default));
-    if (!SettingsModalShell) void loadSettingsModalShell().then((m) => (SettingsModalShell = m.default));
+    if (!SettingsModalShell)
+      void loadSettingsModalShell().then((m) => (SettingsModalShell = m.default));
   }
   $: ensureSettingsModal($isAuthenticated && !lifecycleHold && $settingsModalStore.isOpen);
 
   // The real modal skips its enter animation when it takes over from the shell.
-  function syncShellShown(open: boolean, shell: Component<never> | null, modal: Component<never> | null) {
+  function syncShellShown(
+    open: boolean,
+    shell: Component<never> | null,
+    modal: Component<never> | null
+  ) {
     if (!open) shellShown = false;
     else if (shell && !modal) shellShown = true;
   }
@@ -105,8 +131,8 @@
   function scheduleRoutePrefetch(ready: boolean) {
     if (!ready || routePrefetchScheduled) return;
     routePrefetchScheduled = true;
-    const routes: RouteId[] = ["/search", "/speakers", "/files/[id]", "/file-status"];
-    if (isCapabilityEnabled($capabilities, "chat.rag")) routes.push("/chat/[[conversationId]]");
+    const routes: RouteId[] = ['/search', '/speakers', '/files/[id]', '/file-status'];
+    if (isCapabilityEnabled($capabilities, 'chat.rag')) routes.push('/chat/[[conversationId]]');
     // A short timer, not `whenIdle`: a live page (websocket retries, thumbnails) rarely reports
     // idle before its 4 s timeout, and the first nav click usually lands sooner than that.
     setTimeout(() => {
@@ -119,20 +145,26 @@
   // Settings can only re-open it for that same role.
   function ensureFirstRunWizard(wanted: boolean) {
     if (!wanted || FirstRunWizard) return;
-    void import("../components/FirstRunWizard.svelte").then((m) => (FirstRunWizard = m.default));
+    void import('$components/settings/FirstRunWizard.svelte').then(
+      (m) => (FirstRunWizard = m.default)
+    );
   }
   $: ensureFirstRunWizard($isAuthenticated && !lifecycleHold && $user?.role === 'super_admin');
   // The first-login opt-in for the anonymous usage report (#1019) is for the super admin only.
   function ensureUsageReportPrompt(wanted: boolean) {
     if (!wanted || UsageReportPrompt) return;
-    void import("../components/UsageReportPrompt.svelte").then((m) => (UsageReportPrompt = m.default));
+    void import('$components/settings/UsageReportPrompt.svelte').then(
+      (m) => (UsageReportPrompt = m.default)
+    );
   }
   $: ensureUsageReportPrompt($isAuthenticated && !lifecycleHold && $user?.role === 'super_admin');
   // Lazy: only rendered during an active support-access session.
-  let SupportAccessBanner: typeof import("$components/supportAccess/SupportAccessBanner.svelte").default | null = null;
+  let SupportAccessBanner:
+    | typeof import('$components/supportAccess/SupportAccessBanner.svelte').default
+    | null = null;
   function ensureSupportBanner(wanted: boolean) {
     if (!wanted || SupportAccessBanner) return;
-    void import("$components/supportAccess/SupportAccessBanner.svelte").then(
+    void import('$components/supportAccess/SupportAccessBanner.svelte').then(
       (m) => (SupportAccessBanner = m.default)
     );
   }
@@ -140,7 +172,7 @@
   // Lazy: the banner only matters while an erasure request is open (self-service erasure, #1354).
   function ensureErasureBanner(wanted: boolean) {
     if (!wanted || ErasureRequestBanner) return;
-    void import("../components/ErasureRequestBanner.svelte").then(
+    void import('$components/privacy/ErasureRequestBanner.svelte').then(
       (m) => (ErasureRequestBanner = m.default)
     );
   }
@@ -148,7 +180,7 @@
   // Lazy: the voiceprint upgrade notice reads one small endpoint and renders nothing outside an upgrade.
   function ensureVoiceprintBanner(wanted: boolean) {
     if (!wanted || VoiceprintUpgradeBanner) return;
-    void import("../components/VoiceprintUpgradeBanner.svelte").then(
+    void import('$components/speakers/VoiceprintUpgradeBanner.svelte').then(
       (m) => (VoiceprintUpgradeBanner = m.default)
     );
   }
@@ -156,7 +188,7 @@
   // Lazy: only a public demo deployment ever shows it (#628).
   function loadDemoBanner() {
     if (DemoBanner) return;
-    void import("$components/demo/DemoBanner.svelte").then((m) => (DemoBanner = m.default));
+    void import('$components/demo/DemoBanner.svelte').then((m) => (DemoBanner = m.default));
   }
   $: if ($demoMode) loadDemoBanner();
   function ensureCloudModals(signedIn: boolean, externalToken: boolean) {
@@ -164,13 +196,19 @@
     // imports) from the community build; `isCloudEdition` is not folded across modules.
     if (!__CLOUD_EDITION__ || !signedIn) return;
     if (!QuotaExceededModal) {
-      void import("$lib/cloud/components/QuotaExceededModal.svelte").then((m) => (QuotaExceededModal = m.default));
+      void import('$lib/cloud/components/QuotaExceededModal.svelte').then(
+        (m) => (QuotaExceededModal = m.default)
+      );
     }
     if (!LegalGateModal) {
-      void import("$lib/cloud/components/LegalGateModal.svelte").then((m) => (LegalGateModal = m.default));
+      void import('$lib/cloud/components/LegalGateModal.svelte').then(
+        (m) => (LegalGateModal = m.default)
+      );
     }
     if (externalToken && !IdleTimeoutDialog) {
-      void import("../components/IdleTimeoutDialog.svelte").then((m) => (IdleTimeoutDialog = m.default));
+      void import('$components/auth/IdleTimeoutDialog.svelte').then(
+        (m) => (IdleTimeoutDialog = m.default)
+      );
     }
   }
   $: ensureCloudModals($isAuthenticated && !lifecycleHold, $token === 'external');
@@ -189,14 +227,14 @@
    * Cloud edition: the hosted IdP owns login, sign-up and recovery inline on
    * /login, so the local credential routes are dead there and are redirected.
    */
-  const TOKEN_PUBLIC_PATHS = ["/accept-invite", "/verify-email"];
-  const LOCAL_CREDENTIAL_PATHS = ["/register", "/forgot-password", "/reset-password"];
+  const TOKEN_PUBLIC_PATHS = ['/accept-invite', '/verify-email'];
+  const LOCAL_CREDENTIAL_PATHS = ['/register', '/forgot-password', '/reset-password'];
   const PUBLIC_PATHS = isCloudEdition
-    ? ["/login", ...TOKEN_PUBLIC_PATHS]
-    : ["/login", ...LOCAL_CREDENTIAL_PATHS, ...TOKEN_PUBLIC_PATHS];
+    ? ['/login', ...TOKEN_PUBLIC_PATHS]
+    : ['/login', ...LOCAL_CREDENTIAL_PATHS, ...TOKEN_PUBLIC_PATHS];
 
   // A lifecycle hold (`must_change_password` / expired account) confines the
-  // session to the login route, which renders the remedy. See $stores/auth.
+  // session to the login route, which renders the remedy. See $stores/auth/auth.
   $: lifecycleHold = $accountLifecycle !== null;
 
   // The onMount auth guard below only reaches its `if (isAuth) { llmStatusStore.initialize() }`
@@ -224,13 +262,24 @@
 
   // Classification banner state
   let bannerEnabled = false;
-  let bannerClassification: 'UNCLASSIFIED' | 'CUI' | 'FOUO' | 'CONFIDENTIAL' | 'SECRET' | 'TOP SECRET' | 'TOP SECRET//SCI' = 'UNCLASSIFIED';
+  let bannerClassification:
+    | 'UNCLASSIFIED'
+    | 'CUI'
+    | 'FOUO'
+    | 'CONFIDENTIAL'
+    | 'SECRET'
+    | 'TOP SECRET'
+    | 'TOP SECRET//SCI' = 'UNCLASSIFIED';
   // Needed only on deployments that enable the banner, so it is fetched when that is known
   // rather than shipped to every visitor with the layout.
-  let ClassificationBanner: typeof import('$lib/components/ClassificationBanner.svelte').default | null = null;
+  let ClassificationBanner:
+    | typeof import('$components/auth/ClassificationBanner.svelte').default
+    | null = null;
   function ensureClassificationBanner(wanted: boolean) {
     if (!wanted || ClassificationBanner) return;
-    void import("$lib/components/ClassificationBanner.svelte").then((m) => (ClassificationBanner = m.default));
+    void import('$components/auth/ClassificationBanner.svelte').then(
+      (m) => (ClassificationBanner = m.default)
+    );
   }
   $: ensureClassificationBanner(bannerEnabled && $isAuthenticated);
 
@@ -295,7 +344,9 @@
 
       if (authMethods?.login_banner_enabled) {
         bannerEnabled = true;
-        bannerClassification = (authMethods.login_banner_classification as typeof bannerClassification) || 'UNCLASSIFIED';
+        bannerClassification =
+          (authMethods.login_banner_classification as typeof bannerClassification) ||
+          'UNCLASSIFIED';
       }
 
       try {
@@ -311,7 +362,7 @@
           path: currentPath,
           isCloudEdition,
           publicPaths: PUBLIC_PATHS,
-          localCredentialPaths: LOCAL_CREDENTIAL_PATHS
+          localCredentialPaths: LOCAL_CREDENTIAL_PATHS,
         });
         if (redirectTo === '/login') void goto(resolve('/login'), { replace: true });
         else if (redirectTo === '/') void goto(resolve('/'), { replace: true });
@@ -327,7 +378,7 @@
       } catch (error) {
         console.error('Layout: onMount - Error during initAuth or subsequent logic:', error);
         const currentPath = page.url.pathname;
-        if (currentPath !== "/login" && currentPath !== "/register") {
+        if (currentPath !== '/login' && currentPath !== '/register') {
           void goto(resolve('/login'), { replace: true });
         }
       }
@@ -352,7 +403,6 @@
   $: if ($authReady && lifecycleHold && page.url.pathname !== '/login') {
     void goto(resolve('/login'), { replace: true });
   }
-
 </script>
 
 <!-- Locale and auth start concurrently (runStartup), so wait for both: rendering on
@@ -364,13 +414,19 @@
 
   <!-- Classification Banner (FedRAMP AC-8) - shows on all pages when enabled -->
   {#if bannerEnabled && $isAuthenticated && ClassificationBanner}
-    <svelte:component this={ClassificationBanner}
+    <svelte:component
+      this={ClassificationBanner}
       classification={bannerClassification}
       position="top"
     />
   {/if}
 
-  <div class="app" class:has-banner={bannerEnabled && $isAuthenticated} class:has-support-banner={$supportSession.active} style="--banner-offset: {bannerEnabled && $isAuthenticated ? '28px' : '0px'}">
+  <div
+    class="app"
+    class:has-banner={bannerEnabled && $isAuthenticated}
+    class:has-support-banner={$supportSession.active}
+    style="--banner-offset: {bannerEnabled && $isAuthenticated ? '28px' : '0px'}"
+  >
     <!-- First focusable element in the app. Visually hidden until :focus-visible so it
          doesn't disturb sighted layout, but never display:none/visibility:hidden — that
          would remove it from the focus order and defeat the point (issue #785). -->
@@ -378,7 +434,9 @@
     <ToastContainer />
     {#if $isAuthenticated && !lifecycleHold}
       <Navbar />
-      {#if $supportSession.active && SupportAccessBanner}<svelte:component this={SupportAccessBanner} />{/if}
+      {#if $supportSession.active && SupportAccessBanner}<svelte:component
+          this={SupportAccessBanner}
+        />{/if}
       {#if $demoMode && DemoBanner}<svelte:component this={DemoBanner} />{/if}
       {#if ErasureRequestBanner}<svelte:component this={ErasureRequestBanner} />{/if}
       {#if VoiceprintUpgradeBanner}<svelte:component this={VoiceprintUpgradeBanner} />{/if}
@@ -488,12 +546,19 @@
      screens) is published as --support-banner-height, and every page that sizes itself from
      --content-top follows. */
   .app.has-support-banner {
-    --content-top: calc(var(--navbar-height) + env(safe-area-inset-top, 0px) + var(--support-banner-height) + var(--demo-banner-height) + var(--erasure-banner-height, 0px) + var(--voiceprint-banner-height));
+    --content-top: calc(
+      var(--navbar-height) + env(safe-area-inset-top, 0px) + var(--support-banner-height) +
+        var(--demo-banner-height) + var(--erasure-banner-height, 0px) +
+        var(--voiceprint-banner-height)
+    );
   }
 
   /* The erasure notice is fixed under the navbar too (and under a support banner when both show). */
   .app:not(.has-support-banner) {
-    --content-top: calc(var(--navbar-height) + env(safe-area-inset-top, 0px) + var(--demo-banner-height) + var(--erasure-banner-height, 0px) + var(--voiceprint-banner-height));
+    --content-top: calc(
+      var(--navbar-height) + env(safe-area-inset-top, 0px) + var(--demo-banner-height) +
+        var(--erasure-banner-height, 0px) + var(--voiceprint-banner-height)
+    );
   }
 
   /* Push navbar down when banner is present */

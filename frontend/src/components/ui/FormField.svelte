@@ -40,17 +40,23 @@
   $: invalid = error !== '';
 </script>
 
-<div class="form-field {className}" class:form-field-lg={size === 'lg'}
+<div
+  class="form-field {className}"
+  class:form-field-lg={size === 'lg'}
   class:form-field-label-md={labelSize === 'md'}
   class:form-field-label-base={labelSize === 'base'}
 >
   {#if $$slots['label-after']}
     <div class="form-field-header">
-      <label for={id} class="form-field-label">{label}{#if required}<span aria-hidden="true"> *</span>{/if}<slot name="label-inline" /></label>
+      <label for={id} class="form-field-label">
+        {label}{#if required}<span aria-hidden="true"> *</span>{/if}<slot name="label-inline" />
+      </label>
       <slot name="label-after" />
     </div>
   {:else}
-    <label for={id} class="form-field-label">{label}{#if required}<span aria-hidden="true"> *</span>{/if}<slot name="label-inline" /></label>
+    <label for={id} class="form-field-label">
+      {label}{#if required}<span aria-hidden="true"> *</span>{/if}<slot name="label-inline" />
+    </label>
   {/if}
   <slot {describedby} {invalid} />
   {#if hint}

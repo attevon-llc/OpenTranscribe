@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Notification } from '$stores/websocket';
+import type { Notification } from '$stores/websocket/websocket';
 import { fileStatusSignal, isRefinementComplete } from '$lib/live/refinement';
 
 const FILE = 'f-1';

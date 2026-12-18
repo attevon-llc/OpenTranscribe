@@ -42,7 +42,7 @@
   <span class="issue-glyph" aria-hidden="true"><MenuIcon name={GLYPH[severity]} size={11} /></span>
   <span class="issue-text">
     <span class="sr-only">{$t(PIPELINE_SEVERITY_KEYS[severity])}</span>
-    {messageKey ? $t(messageKey) : (fallbackText ?? '')}
+    {messageKey ? $t(messageKey) : fallbackText ?? ''}
   </span>
   {#each sections as section (section)}
     <button

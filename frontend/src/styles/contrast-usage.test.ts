@@ -209,10 +209,13 @@ function evaluate(): { resolved: number; failures: Result[]; stale: string[] } {
  * running text, each with the reason.
  */
 const OPACITY_NOT_TEXT = new Map<string, string>([
-  ['components/UserFileStatus.svelte .live-status-icon', 'icon glyph, SC 1.4.11 non-text'],
-  ['components/FileDetailSkeleton.svelte .skeleton-player-icon', 'decorative skeleton'],
   [
-    'components/SettingsModal.svelte .nav-item.locked',
+    'components/fileStatus/UserFileStatus.svelte .live-status-icon',
+    'icon glyph, SC 1.4.11 non-text',
+  ],
+  ['components/fileDetail/FileDetailSkeleton.svelte .skeleton-player-icon', 'decorative skeleton'],
+  [
+    'components/settings/SettingsModal.svelte .nav-item.locked',
     'locked nav entry, inactive component (SC 1.4.3 exempts it)',
   ],
   ['components/transcript/TranscriptSegmentList.svelte .overlap-indicator svg', 'icon'],
@@ -271,7 +274,7 @@ describe('token pairs used together in the stylesheets clear WCAG 2.2 AA', () =>
   });
 
   it('the settings nav count badge uses an opaque pair, not a tint over the nav grey (UI pass C6)', () => {
-    const src = fs.readFileSync(path.join(SRC, 'components/SettingsModal.svelte'), 'utf8');
+    const src = fs.readFileSync(path.join(SRC, 'components/settings/SettingsModal.svelte'), 'utf8');
     const body = src.match(/\n\s*\.nav-badge\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(body).toMatch(/background:\s*var\(--warning-solid\)/);
     expect(body).toMatch(/color:\s*var\(--text-on-warning\)/);

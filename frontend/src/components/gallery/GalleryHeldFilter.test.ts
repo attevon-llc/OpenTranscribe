@@ -11,7 +11,7 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/galleryToolbarMocks')).englishLocale()
 );
 const h = vi.hoisted(() => ({ store: null as unknown, setHeldFilter: vi.fn(), metadata: vi.fn() }));
-vi.mock('$stores/gallery', () => {
+vi.mock('$stores/gallery/gallery', () => {
   h.store = writable({ filterHeld: false });
   return { galleryState: h.store, galleryStore: { setHeldFilter: h.setHeldFilter } };
 });

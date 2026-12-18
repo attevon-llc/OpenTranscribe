@@ -43,9 +43,9 @@
     { value: 'admin.service_token.create', key: 'settings.auditLog.events.serviceTokenCreate' },
     { value: 'admin.service_token.rotate', key: 'settings.auditLog.events.serviceTokenRotate' },
     { value: 'admin.service_token.revoke', key: 'settings.auditLog.events.serviceTokenRevoke' },
-    { value: 'auth.service_token.refused', key: 'settings.auditLog.events.serviceTokenRefused' }
+    { value: 'auth.service_token.refused', key: 'settings.auditLog.events.serviceTokenRefused' },
   ];
-  $: eventTypes = eventTypeKeys.map(et => ({ value: et.value, label: $t(et.key) }));
+  $: eventTypes = eventTypeKeys.map((et) => ({ value: et.value, label: $t(et.key) }));
 
   onMount(async () => {
     await loadAuditLogs();
@@ -55,7 +55,7 @@
     start_date: filters.startDate || undefined,
     end_date: filters.endDate || undefined,
     event_type: filters.eventType || undefined,
-    outcome: filters.outcome || undefined
+    outcome: filters.outcome || undefined,
   });
 
   async function loadAuditLogs() {
@@ -79,7 +79,7 @@
       const result = await AdminApi.getAuditLogs({
         ...queryParams(),
         limit: PAGE_SIZE,
-        offset: auditLogs.length
+        offset: auditLogs.length,
       });
       auditLogs = [...auditLogs, ...result.logs];
       totalLogs = result.total;
@@ -119,7 +119,8 @@
       <h3>{$t('settings.auditLog.viewerTitle')}</h3>
       <p>{$t('settings.auditLog.comingSoonDesc')}</p>
       <p class="note">
-        <strong>{$t('settings.auditLog.noteLabel')}</strong> {$t('settings.auditLog.comingSoonNote')}
+        <strong>{$t('settings.auditLog.noteLabel')}</strong>
+        {$t('settings.auditLog.comingSoonNote')}
       </p>
     </div>
   {:else}

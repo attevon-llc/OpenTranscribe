@@ -150,7 +150,7 @@ class TestUsernameValidation:
 
         This was ``test_username_min_length``, asserting a minimum-length rule that does not
         exist and never did. Registration has no username concept: the frontend sends this
-        field as ``full_name`` (``frontend/src/stores/auth.ts`` — ``register(email, username,
+        field as ``full_name`` (``frontend/src/stores/auth/auth.ts`` — ``register(email, username,
         password)`` posts ``{email, full_name}``), and ``UserCreate`` declares no length
         constraint on it. Nor should it: "Li" and "Bo" are real names.
 

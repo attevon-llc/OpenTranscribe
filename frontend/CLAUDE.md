@@ -134,14 +134,14 @@ in production passes while proving nothing. Correctness over 1.3 s.
 
 ## Unit tests may not touch the network
 
-`src/test-setup.ts` installs `src/test-network-guard.ts`: any XHR (axios) or `fetch` that reaches
+`src/test-setup.ts` installs `src/test-mocks/test-network-guard.ts`: any XHR (axios) or `fetch` that reaches
 the real network layer throws immediately with `Unmocked network request in a unit test: GET /api/...`
 and is also recorded, so an `afterEach` fails the test even when the component catches the error.
 An unmocked request used to fail as an async "Network Error" that, under host load, logged after the
 file tore down and aborted the whole run (`EnvironmentTeardownError: Closing rpc`). Fix a hit by
 mocking the module that issues the call (`vi.mock('$lib/api/...')` or a `$testMocks/*` helper), never
 by weakening the guard. This is Vitest's "Mocking requests" contract (unhandled requests are errors)
-without adding MSW, because this suite stubs at module level. `src/test-network-guard.test.ts` is
+without adding MSW, because this suite stubs at module level. `src/test-mocks/test-network-guard.test.ts` is
 the permanent control.
 
 ## Path aliases (never use `../../`)
@@ -175,7 +175,7 @@ second client-side exporter believing this exception still applies.
   buys nothing and risks plenty: a cache-first worker would cache the app shell _and_ same-origin
   `/s3/` media, and Cache Storage is not cleared by `$lib/session/clearUserState`. Chrome dropped
   the service-worker requirement for installability (M108/M112), so the manifest alone keeps the
-  PWA installable. `$lib/serviceWorkerCleanup` unregisters strays on boot — don't re-add one.
+  PWA installable. `$lib/app/serviceWorkerCleanup` unregisters strays on boot — don't re-add one.
 - **Anything in `static/` is unhashed** and nginx caches `*.js`/`*.css`/images for a year. `app.html`
   busts `/theme.js` with a `?v=` content digest (`%sveltekit.env.PUBLIC_THEME_VERSION%`, computed in
   `vite.config.ts`); a new unhashed asset needs the same treatment. `static/fonts/` and
@@ -222,9 +222,9 @@ second client-side exporter believing this exception still applies.
   this directory at image-build time. Core code imports only `$lib/cloud` (+ its `components/`),
   gates every call site with `isCloudEdition` from `$lib/edition`, and must never name the
   edition's vendors — CI's seam-guard greps `frontend/src` (and `backend/app`) for `clerk|stripe`
-  and fails the build on a match. Its exports and static importers are pinned by
-  `src/lib/cloud/seamContract.test.ts`, and the `index.ts` header lists what an overlay must
-  keep cheap (see "Bundle budget gate" below).
+  and fails the build on a match. Its exports, static importers and the six flat core modules an
+  overlay imports (never move them) are pinned by `src/lib/cloud/seamContract.test.ts`; the
+  `index.ts` header lists what an overlay must keep cheap (see "Bundle budget gate" below).
 
 ## Bundle budget gate (issues #1131, #1255)
 
@@ -244,7 +244,7 @@ Issue #794 adds checks computed from Vite's build manifest (`.svelte-kit/output/
 `scripts/bundle-manifest.mjs`): **no locale JSON in the first-load static closure** (start and app entries,
 root layout and error nodes; no budget, no allowance), an entry-chunk budget (4,800 B gzip), a first-load
 closure budget (147 KiB gzip) and a total-JS budget (2791 KiB gzip of the downloadable JS: non-locale chunks plus the largest one locale chunk; values in the script). Measurements and date are in the
-`check-bundle-budget.mjs` header. A missing manifest fails the gate. Tests: `src/bundleBudget.manifest.test.ts`.
+`check-bundle-budget.mjs` header. A missing manifest fails the gate. Tests: `src/build-checks/bundleBudget.manifest.test.ts`.
 Issue #1327 adds two text checks with no budget: **no React runtime anywhere in `_app/immutable`**
 (`Symbol.for("react.`; `@videojs/store` installs `react` for bindings the HTML player never uses)
 and **no Video.js code in the first-load closure** (`@videojs/`; the player is route-scoped).
@@ -272,13 +272,13 @@ See `src/lib/player/CLAUDE.md`.
 - The gate measures the community build, where `isCloudEdition` branches are dead-code
   eliminated; a derived build also pays for core's own edition-gated code and its eager
   `lib/cloud/locales/*.json` packs. Size an allowance from a measurement of the derived build.
-- Tests: `src/bundleBudget.test.ts` (helpers, layout lazy-import contract) and
-  `src/bundleBudget.allowance.test.ts` (allowance rules, headroom output, exit codes).
+- Tests: `src/build-checks/bundleBudget.test.ts` (helpers, layout lazy-import contract) and
+  `src/build-checks/bundleBudget.allowance.test.ts` (allowance rules, headroom output, exit codes).
 
 ## Theming — two rules that have both already shipped a bug (issue #746)
 
 Tokens live in `src/styles/theme.css`; the light values are on `:root`, the dark ones on
-`[data-theme='dark']`. `src/stores/theme.js` sets **`data-theme` on `<html>`** and
+`[data-theme='dark']`. `src/stores/app/theme.js` sets **`data-theme` on `<html>`** and
 `theme-<light|dark>` on `<body>`.
 
 - **The dark-mode selector is `:global([data-theme='dark'])`, never `:global(.dark)`.** No
@@ -353,7 +353,7 @@ Any dropdown, menu, popover or suggestion panel is placed with `use:anchoredPane
 `$lib/actions/anchoredPanel` — never `position: absolute; top: 100%`. It portals the panel to `<body>`
 (`position: fixed`, so no scrolling sidebar/modal body clips it and no transformed ancestor re-roots it),
 opens below, flips above when there is no room below, caps `max-height` so the panel scrolls internally,
-and clamps to the viewport in LTR and RTL. `components/floatingPanel.convention.test.ts` fails on a
+and clamps to the viewport in LTR and RTL. `conventions/floatingPanel.convention.test.ts` fails on a
 component that skips it; exceptions need a written reason in its `ALLOWED` map. Usage and the click-outside
 caveat: `src/components/ui/CLAUDE.md`.
 

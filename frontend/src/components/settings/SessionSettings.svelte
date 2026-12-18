@@ -16,7 +16,7 @@
     session_absolute_timeout_minutes: config.session_absolute_timeout_minutes ?? 480,
     max_concurrent_sessions: config.max_concurrent_sessions ?? 5,
     // MUST be one of the two literals the backend accepts — see `sessionPolicies`.
-    concurrent_session_policy: config.concurrent_session_policy ?? 'terminate_oldest'
+    concurrent_session_policy: config.concurrent_session_policy ?? 'terminate_oldest',
   };
 
   let saving = false;
@@ -28,7 +28,7 @@
       session_idle_timeout_minutes: config.session_idle_timeout_minutes ?? 30,
       session_absolute_timeout_minutes: config.session_absolute_timeout_minutes ?? 480,
       max_concurrent_sessions: config.max_concurrent_sessions ?? 5,
-      concurrent_session_policy: config.concurrent_session_policy ?? 'terminate_oldest'
+      concurrent_session_policy: config.concurrent_session_policy ?? 'terminate_oldest',
     };
   }
 
@@ -39,7 +39,7 @@
   function handleSave() {
     saving = true;
     dispatch('save', formData);
-    setTimeout(() => saving = false, 500);
+    setTimeout(() => (saving = false), 500);
   }
 
   /**
@@ -54,15 +54,24 @@
    * third option only recreates the same silent no-op.
    */
   const sessionPolicies = [
-    { value: 'terminate_oldest', labelKey: 'settings.session.policyOldestLabel', descKey: 'settings.session.policyOldestDesc' },
-    { value: 'reject', labelKey: 'settings.session.policyRejectLabel', descKey: 'settings.session.policyRejectDesc' }
+    {
+      value: 'terminate_oldest',
+      labelKey: 'settings.session.policyOldestLabel',
+      descKey: 'settings.session.policyOldestDesc',
+    },
+    {
+      value: 'reject',
+      labelKey: 'settings.session.policyRejectLabel',
+      descKey: 'settings.session.policyRejectDesc',
+    },
   ];
 
   function describeMinutes(minutes: number): string {
     if (minutes < 60) return `${minutes} ${$t('settings.session.minutes')}`;
     const hours = Math.floor(minutes / 60);
     const remainingMinutes = minutes % 60;
-    if (remainingMinutes === 0) return `${hours} ${hours > 1 ? $t('settings.session.hours') : $t('settings.session.hour')}`;
+    if (remainingMinutes === 0)
+      return `${hours} ${hours > 1 ? $t('settings.session.hours') : $t('settings.session.hour')}`;
     return `${hours}h ${remainingMinutes}m`;
   }
 
@@ -71,7 +80,8 @@
     if (days < 7) return `${days} ${$t('settings.session.days')}`;
     const weeks = Math.floor(days / 7);
     const remainingDays = days % 7;
-    if (remainingDays === 0) return `${weeks} ${weeks > 1 ? $t('settings.session.weeks') : $t('settings.session.week')}`;
+    if (remainingDays === 0)
+      return `${weeks} ${weeks > 1 ? $t('settings.session.weeks') : $t('settings.session.week')}`;
     return `${weeks}w ${remainingDays}d`;
   }
 </script>
@@ -83,7 +93,6 @@
 
   <div class="section">
     <SettingsCard title={$t('settings.session.tokenLifetimes')}>
-
       <!-- The two token lifetimes are the ONLY keys in this panel the API marks
            `requires_restart: true` (auth_config_keys.RESTART_REQUIRED_KEYS):
            app/api/cookies.py reads them at import time to size the session
@@ -91,39 +100,55 @@
            Everything below is enforced against `refresh_token` rows per request
            and really is live. -->
       <div class="form-stack">
-      <FormField id="jwt_access_token_expire_minutes" label={$t('settings.session.accessTokenLifetime')} labelSize="md" hint={$t('settings.session.accessTokenHelp')} let:describedby>
-        <svelte:fragment slot="label-inline">
-          <span class="restart-badge">{$t('settings.session.restartRequired')}</span>
-        </svelte:fragment>
-        <div class="input-with-preview">
-          <input
-            id="jwt_access_token_expire_minutes" aria-describedby={describedby}
-            type="number"
-            bind:value={formData.jwt_access_token_expire_minutes}
-            on:input={handleChange}
-            min="1"
-            max="60"
-          />
-          <span class="preview">({describeMinutes(formData.jwt_access_token_expire_minutes)})</span>
-        </div>
-      </FormField>
+        <FormField
+          id="jwt_access_token_expire_minutes"
+          label={$t('settings.session.accessTokenLifetime')}
+          labelSize="md"
+          hint={$t('settings.session.accessTokenHelp')}
+          let:describedby
+        >
+          <svelte:fragment slot="label-inline">
+            <span class="restart-badge">{$t('settings.session.restartRequired')}</span>
+          </svelte:fragment>
+          <div class="input-with-preview">
+            <input
+              id="jwt_access_token_expire_minutes"
+              aria-describedby={describedby}
+              type="number"
+              bind:value={formData.jwt_access_token_expire_minutes}
+              on:input={handleChange}
+              min="1"
+              max="60"
+            />
+            <span class="preview">
+              ({describeMinutes(formData.jwt_access_token_expire_minutes)})
+            </span>
+          </div>
+        </FormField>
 
-      <FormField id="jwt_refresh_token_expire_days" label={$t('settings.session.refreshTokenLifetime')} labelSize="md" hint={$t('settings.session.refreshTokenHelp')} let:describedby>
-        <svelte:fragment slot="label-inline">
-          <span class="restart-badge">{$t('settings.session.restartRequired')}</span>
-        </svelte:fragment>
-        <div class="input-with-preview">
-          <input
-            id="jwt_refresh_token_expire_days" aria-describedby={describedby}
-            type="number"
-            bind:value={formData.jwt_refresh_token_expire_days}
-            on:input={handleChange}
-            min="1"
-            max="90"
-          />
-          <span class="preview">({formatDays(formData.jwt_refresh_token_expire_days)})</span>
-        </div>
-      </FormField>
+        <FormField
+          id="jwt_refresh_token_expire_days"
+          label={$t('settings.session.refreshTokenLifetime')}
+          labelSize="md"
+          hint={$t('settings.session.refreshTokenHelp')}
+          let:describedby
+        >
+          <svelte:fragment slot="label-inline">
+            <span class="restart-badge">{$t('settings.session.restartRequired')}</span>
+          </svelte:fragment>
+          <div class="input-with-preview">
+            <input
+              id="jwt_refresh_token_expire_days"
+              aria-describedby={describedby}
+              type="number"
+              bind:value={formData.jwt_refresh_token_expire_days}
+              on:input={handleChange}
+              min="1"
+              max="90"
+            />
+            <span class="preview">({formatDays(formData.jwt_refresh_token_expire_days)})</span>
+          </div>
+        </FormField>
       </div>
 
       <div class="token-info">
@@ -140,74 +165,95 @@
 
   <div class="section">
     <SettingsCard title={$t('settings.session.sessionTimeouts')}>
-
       <div class="form-stack">
-      <FormField id="session_idle_timeout_minutes" label={$t('settings.session.idleTimeout')} labelSize="md" hint={$t('settings.session.idleTimeoutHelp')} let:describedby>
-        <div class="input-with-preview">
-          <input
-            id="session_idle_timeout_minutes" aria-describedby={describedby}
-            type="number"
-            bind:value={formData.session_idle_timeout_minutes}
-            on:input={handleChange}
-            min="5"
-            max="480"
-          />
-          <span class="preview">({describeMinutes(formData.session_idle_timeout_minutes)})</span>
-        </div>
-      </FormField>
+        <FormField
+          id="session_idle_timeout_minutes"
+          label={$t('settings.session.idleTimeout')}
+          labelSize="md"
+          hint={$t('settings.session.idleTimeoutHelp')}
+          let:describedby
+        >
+          <div class="input-with-preview">
+            <input
+              id="session_idle_timeout_minutes"
+              aria-describedby={describedby}
+              type="number"
+              bind:value={formData.session_idle_timeout_minutes}
+              on:input={handleChange}
+              min="5"
+              max="480"
+            />
+            <span class="preview">({describeMinutes(formData.session_idle_timeout_minutes)})</span>
+          </div>
+        </FormField>
 
-      <FormField id="session_absolute_timeout_minutes" label={$t('settings.session.absoluteTimeout')} labelSize="md" hint={$t('settings.session.absoluteTimeoutHelp')} let:describedby>
-        <div class="input-with-preview">
-          <input
-            id="session_absolute_timeout_minutes" aria-describedby={describedby}
-            type="number"
-            bind:value={formData.session_absolute_timeout_minutes}
-            on:input={handleChange}
-            min="60"
-            max="1440"
-          />
-          <span class="preview">({describeMinutes(formData.session_absolute_timeout_minutes)})</span>
-        </div>
-      </FormField>
+        <FormField
+          id="session_absolute_timeout_minutes"
+          label={$t('settings.session.absoluteTimeout')}
+          labelSize="md"
+          hint={$t('settings.session.absoluteTimeoutHelp')}
+          let:describedby
+        >
+          <div class="input-with-preview">
+            <input
+              id="session_absolute_timeout_minutes"
+              aria-describedby={describedby}
+              type="number"
+              bind:value={formData.session_absolute_timeout_minutes}
+              on:input={handleChange}
+              min="60"
+              max="1440"
+            />
+            <span class="preview">
+              ({describeMinutes(formData.session_absolute_timeout_minutes)})
+            </span>
+          </div>
+        </FormField>
       </div>
     </SettingsCard>
   </div>
 
   <div class="section">
     <SettingsCard title={$t('settings.session.concurrentSessions')}>
-
       <div class="form-stack">
-      <FormField id="max_concurrent_sessions" label={$t('settings.session.maxConcurrentSessions')} labelSize="md" hint={$t('settings.session.maxConcurrentSessionsHelp')} let:describedby>
-        <input
-          id="max_concurrent_sessions" aria-describedby={describedby}
-          type="number"
-          bind:value={formData.max_concurrent_sessions}
-          on:input={handleChange}
-          min="1"
-          max="20"
-        />
-      </FormField>
+        <FormField
+          id="max_concurrent_sessions"
+          label={$t('settings.session.maxConcurrentSessions')}
+          labelSize="md"
+          hint={$t('settings.session.maxConcurrentSessionsHelp')}
+          let:describedby
+        >
+          <input
+            id="max_concurrent_sessions"
+            aria-describedby={describedby}
+            type="number"
+            bind:value={formData.max_concurrent_sessions}
+            on:input={handleChange}
+            min="1"
+            max="20"
+          />
+        </FormField>
 
-      <fieldset class="form-field form-field-label-md">
-        <legend>{$t('settings.session.sessionLimitPolicy')}</legend>
-        <div class="radio-group">
-          {#each sessionPolicies as policy (policy.value)}
-            <label class="radio-label">
-              <input
-                type="radio"
-                name="concurrent_session_policy"
-                value={policy.value}
-                bind:group={formData.concurrent_session_policy}
-                on:change={handleChange}
-              />
-              <div class="radio-content">
-                <span class="radio-title">{$t(policy.labelKey)}</span>
-                <span class="radio-description">{$t(policy.descKey)}</span>
-              </div>
-            </label>
-          {/each}
-        </div>
-      </fieldset>
+        <fieldset class="form-field form-field-label-md">
+          <legend>{$t('settings.session.sessionLimitPolicy')}</legend>
+          <div class="radio-group">
+            {#each sessionPolicies as policy (policy.value)}
+              <label class="radio-label">
+                <input
+                  type="radio"
+                  name="concurrent_session_policy"
+                  value={policy.value}
+                  bind:group={formData.concurrent_session_policy}
+                  on:change={handleChange}
+                />
+                <div class="radio-content">
+                  <span class="radio-title">{$t(policy.labelKey)}</span>
+                  <span class="radio-description">{$t(policy.descKey)}</span>
+                </div>
+              </label>
+            {/each}
+          </div>
+        </fieldset>
       </div>
     </SettingsCard>
   </div>
@@ -231,11 +277,7 @@
   </div>
 
   <div class="actions">
-    <button
-      class="btn btn-primary"
-      on:click={handleSave}
-      disabled={saving}
-    >
+    <button class="btn btn-primary" on:click={handleSave} disabled={saving}>
       {saving ? $t('common.saving') : $t('settings.session.saveConfiguration')}
     </button>
   </div>
@@ -274,9 +316,7 @@
     color: var(--text-color);
   }
 
-
-
-  :global(.form-field) input[type="number"] {
+  :global(.form-field) input[type='number'] {
     width: 120px;
   }
 
@@ -290,7 +330,6 @@
     font-size: var(--settings-text-size);
     color: var(--text-secondary);
   }
-
 
   .restart-badge {
     display: inline-block;
@@ -346,14 +385,16 @@
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
     cursor: pointer;
-    transition: border-color var(--duration-base), background-color var(--duration-base);
+    transition:
+      border-color var(--duration-base),
+      background-color var(--duration-base);
   }
 
   .radio-label:hover {
     border-color: var(--primary-color);
   }
 
-  .radio-label input[type="radio"] {
+  .radio-label input[type='radio'] {
     margin-top: var(--space-1);
     width: 1rem;
     height: 1rem;

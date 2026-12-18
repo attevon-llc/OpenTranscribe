@@ -41,7 +41,7 @@
   let enteredFullscreen = false;
 
   const labelOf = (speaker: number | null): string =>
-    speaker === null ? '' : (displays.get(speaker)?.label ?? generic(speaker));
+    speaker === null ? '' : displays.get(speaker)?.label ?? generic(speaker);
 
   $: lines = captionLines(blocks, {
     maxChars,
@@ -116,10 +116,22 @@
   use:escapeKey={{ onEscape: close }}
 >
   <div class="tools">
-    <Button size="sm" variant="ghost" disabled={size === 1} on:click={() => resize(-1)} data-testid="live-captions-smaller">
+    <Button
+      size="sm"
+      variant="ghost"
+      disabled={size === 1}
+      on:click={() => resize(-1)}
+      data-testid="live-captions-smaller"
+    >
       {$t('live.captions.smaller')}
     </Button>
-    <Button size="sm" variant="ghost" disabled={size === 3} on:click={() => resize(1)} data-testid="live-captions-larger">
+    <Button
+      size="sm"
+      variant="ghost"
+      disabled={size === 3}
+      on:click={() => resize(1)}
+      data-testid="live-captions-larger"
+    >
       {$t('live.captions.larger')}
     </Button>
     <Button size="sm" variant="secondary" on:click={close} data-testid="live-captions-exit">
@@ -131,7 +143,13 @@
     {#each lines as line (line.key)}
       {@const vars = speakerVars(line.speaker ?? 1)}
       <p class="line" style:--sp-text={vars['--sp-text']}>
-        {#if line.showSpeaker && line.speaker !== null}<span class="who">{labelOf(line.speaker)}:</span>{/if}<span class="committed">{line.committed}</span>{#if line.tail}<span class="tail">{line.committed ? joiner : ''}{line.tail}</span>{/if}
+        {#if line.showSpeaker && line.speaker !== null}<span class="who">
+            {labelOf(line.speaker)}:
+          </span>{/if}<span class="committed">{line.committed}</span>{#if line.tail}<span
+            class="tail"
+          >
+            {line.committed ? joiner : ''}{line.tail}
+          </span>{/if}
       </p>
     {/each}
   </div>

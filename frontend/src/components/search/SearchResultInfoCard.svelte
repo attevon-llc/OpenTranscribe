@@ -13,10 +13,15 @@
    * Collections arrive already filtered to the ones the caller may see (`/api/search`).
    */
   import { createEventDispatcher } from 'svelte';
-  import type { SearchHit } from '$stores/search';
+  import type { SearchHit } from '$stores/search/search';
   import { t, locale } from '$stores/locale';
   import { translateSpeakerLabel } from '$lib/i18n';
-  import { formatClock, formatDate, formatFileSize, formatLanguageNames } from '$lib/utils/formatting';
+  import {
+    formatClock,
+    formatDate,
+    formatFileSize,
+    formatLanguageNames,
+  } from '$lib/utils/formatting';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
 
   export let hit: SearchHit;
@@ -47,7 +52,9 @@
   $: matchSummary = [
     hit.keyword_occurrences > 0 ? `${hit.keyword_occurrences} ${$t('search.keywordLabel')}` : '',
     hit.semantic_occurrences > 0 ? `${hit.semantic_occurrences} ${$t('search.semanticLabel')}` : '',
-    hit.relevance_percent > 0 ? $t('search.relevanceShort', { percent: hit.relevance_percent }) : '',
+    hit.relevance_percent > 0
+      ? $t('search.relevanceShort', { percent: hit.relevance_percent })
+      : '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -82,7 +89,12 @@
   }
 </script>
 
-<section class="info-card {variant}" class:pinned={variant === 'panel' && pinned} {id} aria-label={$t('search.resultDetails')}>
+<section
+  class="info-card {variant}"
+  class:pinned={variant === 'panel' && pinned}
+  {id}
+  aria-label={$t('search.resultDetails')}
+>
   {#if variant === 'panel' && pinned}
     <div class="pinned-row">
       <span class="pinned-label"><MenuIcon name="pin" size={13} />{$t('search.pinnedLabel')}</span>
@@ -99,30 +111,49 @@
   {/if}
   {#if variant === 'panel'}
     <h3 class="info-title" dir="auto">
-      {#if hit.title_highlighted}<SanitizedHtml html={hit.title_highlighted} />{:else}{hit.title}{/if}
+      {#if hit.title_highlighted}<SanitizedHtml
+          html={hit.title_highlighted}
+        />{:else}{hit.title}{/if}
     </h3>
     <p class="info-kind">{isVideo ? $t('common.video') : $t('common.audio')}</p>
   {/if}
 
   <dl class="facts">
     {#if hit.duration > 0}
-      <div class="fact"><dt>{$t('common.duration')}</dt><dd><bdi>{formatClock(hit.duration)}</bdi></dd></div>
+      <div class="fact">
+        <dt>{$t('common.duration')}</dt>
+        <dd><bdi>{formatClock(hit.duration)}</bdi></dd>
+      </div>
     {/if}
     {#if hit.upload_time}
-      <div class="fact"><dt>{$t('search.infoUploaded')}</dt><dd><bdi>{formatDate(hit.upload_time, $locale)}</bdi></dd></div>
+      <div class="fact">
+        <dt>{$t('search.infoUploaded')}</dt>
+        <dd><bdi>{formatDate(hit.upload_time, $locale)}</bdi></dd>
+      </div>
     {/if}
     {#if hit.file_size > 0}
-      <div class="fact"><dt>{$t('common.size')}</dt><dd><bdi>{formatFileSize(hit.file_size)}</bdi></dd></div>
+      <div class="fact">
+        <dt>{$t('common.size')}</dt>
+        <dd><bdi>{formatFileSize(hit.file_size)}</bdi></dd>
+      </div>
     {/if}
     {#if hit.language}
-      <div class="fact"><dt>{$t('filter.language')}</dt><dd>{formatLanguageNames([hit.language], $locale)}</dd></div>
+      <div class="fact">
+        <dt>{$t('filter.language')}</dt>
+        <dd>{formatLanguageNames([hit.language], $locale)}</dd>
+      </div>
     {/if}
     <div class="fact">
       <dt>{$t('search.infoMatches')}</dt>
       <dd>
         {matchSummary}
         {#if hit.total_occurrences > hit.occurrences.length}
-          <span class="sub">{$t('search.showingOf', { shown: hit.occurrences.length, total: hit.total_occurrences })}</span>
+          <span class="sub">
+            {$t('search.showingOf', {
+              shown: hit.occurrences.length,
+              total: hit.total_occurrences,
+            })}
+          </span>
         {/if}
       </dd>
     </div>
@@ -183,7 +214,9 @@
   {/if}
 
   {#if variant === 'panel'}
-    <a class="open-file" href={resolve('/files/[id]', { id: hit.file_uuid })}>{$t('search.openFile')}</a>
+    <a class="open-file" href={resolve('/files/[id]', { id: hit.file_uuid })}>
+      {$t('search.openFile')}
+    </a>
   {/if}
 </section>
 

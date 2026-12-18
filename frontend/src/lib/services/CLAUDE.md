@@ -47,14 +47,14 @@ a second one in a component. (`AudioExtractionService` is also exported as a cla
   backend's `services/imohash_service.py`. Stateless, like `stallWatchdog.ts`, and here for the
   same reason: it is part of the upload flow, not a presentational helper. See gotchas.
 - `llmService.ts` — TTL-cached `/llm/status` (60 s when available, 10 s after a failure).
-  `$stores/llmStatus` wraps it — components should read the store, not the service.
+  `$stores/app/llmStatus` wraps it — components should read the store, not the service.
 - `configService.ts` — once-only module-level cache of `/system/config/protected-media-auth`.
   Host matching (`getAuthConfigForUrl`) uses `$lib/utils/mediaHost`'s `hostIdentity`, the twin of
   backend `app/utils/media_origin.py`; `backend/tests/fixtures/mediacms_host_vectors.json` pins both.
 
 ## How it connects
 
-- `$stores/uploads` subscribes to `uploadService.addEventListener` and re-exports derived stores;
+- `$stores/upload/uploads` subscribes to `uploadService.addEventListener` and re-exports derived stores;
   components talk to the store, not the service.
 - `audioExtractionService` pushes progress into `$stores/websocket.addNotification`, so client-side
   extraction appears in the same notification panel as backend jobs.

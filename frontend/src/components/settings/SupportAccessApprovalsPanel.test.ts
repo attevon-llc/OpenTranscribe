@@ -13,7 +13,9 @@ const h = vi.hoisted(() => ({
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
-vi.mock('$stores/toast', () => ({ toastStore: { error: h.toastError, success: h.toastSuccess } }));
+vi.mock('$stores/toast', () => ({
+  toastStore: { error: h.toastError, success: h.toastSuccess },
+}));
 vi.mock('$lib/api/supportAccess', () => ({
   SupportAccessApi: {
     listRequests: h.listRequests,

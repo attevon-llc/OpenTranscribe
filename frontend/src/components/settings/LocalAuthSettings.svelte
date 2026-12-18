@@ -5,7 +5,7 @@
   import { t } from '$stores/locale';
   import PasswordPolicySettings from './PasswordPolicySettings.svelte';
   import type { AuthConfigValues } from '$lib/api/authConfig';
-  import { normalizeTier } from '$lib/passwordPolicyTiers';
+  import { normalizeTier } from '$lib/auth/passwordPolicyTiers';
 
   // All fields come from a single config object (saved under "local" category)
   export let config: AuthConfigValues = {};
@@ -68,7 +68,7 @@
       // Login banner (FedRAMP AC-8) — enforced at login, not merely displayed.
       login_banner_enabled: getVal('login_banner_enabled', false),
       login_banner_text: getVal('login_banner_text', ''),
-      login_banner_classification: getVal('login_banner_classification', 'UNCLASSIFIED')
+      login_banner_classification: getVal('login_banner_classification', 'UNCLASSIFIED'),
     };
   }
 
@@ -93,18 +93,14 @@
   function handleSave() {
     saving = true;
     dispatch('save', formData);
-    setTimeout(() => saving = false, 500);
+    setTimeout(() => (saving = false), 500);
   }
 </script>
 
 <div class="settings-panel auth-panel">
   <div class="enable-toggle">
     <label class="toggle-label">
-      <input
-        type="checkbox"
-        bind:checked={formData.local_enabled}
-        on:change={handleChange}
-      />
+      <input type="checkbox" bind:checked={formData.local_enabled} on:change={handleChange} />
       <span class="toggle-text">{$t('settings.localAuth.enableLocal')}</span>
     </label>
     <span class="help-text">{$t('settings.localAuth.enableLocalHelp')}</span>
@@ -119,7 +115,6 @@
 
   <div class="section" class:disabled={!formData.local_enabled}>
     <SettingsCard title={$t('settings.localAuth.registrationSettings')}>
-
       <label class="checkbox-label">
         <input
           type="checkbox"
@@ -143,7 +138,9 @@
         />
         <span>{$t('settings.localAuth.requireEmailVerification')}</span>
       </label>
-      <span class="help-text indented">{$t('settings.localAuth.requireEmailVerificationHelp')}</span>
+      <span class="help-text indented">
+        {$t('settings.localAuth.requireEmailVerificationHelp')}
+      </span>
     </SettingsCard>
   </div>
 
@@ -156,7 +153,6 @@
   -->
   <div class="section">
     <SettingsCard title={$t('settings.localAuth.accountAdmission')}>
-
       <label class="checkbox-label">
         <input
           type="checkbox"
@@ -183,7 +179,6 @@
 
   <div class="section" class:disabled={!formData.local_enabled}>
     <SettingsCard title={$t('settings.localAuth.mfaTitle')}>
-
       <label class="checkbox-label">
         <input
           type="checkbox"
@@ -219,9 +214,16 @@
           </label>
           <span class="help-text indented">{$t('settings.localAuth.requireMfaHelp')}</span>
 
-          <FormField size="lg" id="mfa_issuer_name" label={$t('settings.localAuth.mfaIssuerName')} hint={$t('settings.localAuth.mfaIssuerHelp')} let:describedby>
+          <FormField
+            size="lg"
+            id="mfa_issuer_name"
+            label={$t('settings.localAuth.mfaIssuerName')}
+            hint={$t('settings.localAuth.mfaIssuerHelp')}
+            let:describedby
+          >
             <input
-              id="mfa_issuer_name" aria-describedby={describedby}
+              id="mfa_issuer_name"
+              aria-describedby={describedby}
               type="text"
               bind:value={formData.mfa_issuer_name}
               on:input={handleChange}
@@ -231,9 +233,16 @@
           </FormField>
 
           <div class="form-row">
-            <FormField size="lg" id="mfa_backup_code_count" label={$t('settings.localAuth.mfaBackupCodeCount')} hint={$t('settings.localAuth.mfaBackupCodeCountHelp')} let:describedby>
+            <FormField
+              size="lg"
+              id="mfa_backup_code_count"
+              label={$t('settings.localAuth.mfaBackupCodeCount')}
+              hint={$t('settings.localAuth.mfaBackupCodeCountHelp')}
+              let:describedby
+            >
               <input
-                id="mfa_backup_code_count" aria-describedby={describedby}
+                id="mfa_backup_code_count"
+                aria-describedby={describedby}
                 type="number"
                 bind:value={formData.mfa_backup_code_count}
                 on:input={handleChange}
@@ -243,9 +252,16 @@
               />
             </FormField>
 
-            <FormField size="lg" id="mfa_token_expire_minutes" label={$t('settings.localAuth.mfaTokenExpiry')} hint={$t('settings.localAuth.mfaTokenExpiryHelp')} let:describedby>
+            <FormField
+              size="lg"
+              id="mfa_token_expire_minutes"
+              label={$t('settings.localAuth.mfaTokenExpiry')}
+              hint={$t('settings.localAuth.mfaTokenExpiryHelp')}
+              let:describedby
+            >
               <input
-                id="mfa_token_expire_minutes" aria-describedby={describedby}
+                id="mfa_token_expire_minutes"
+                aria-describedby={describedby}
                 type="number"
                 bind:value={formData.mfa_token_expire_minutes}
                 on:input={handleChange}
@@ -262,7 +278,6 @@
 
   <div class="section" class:disabled={!formData.local_enabled}>
     <SettingsCard title={$t('settings.localAuth.accountLockout')}>
-
       <label class="checkbox-label">
         <input
           type="checkbox"
@@ -276,9 +291,16 @@
 
       {#if formData.account_lockout_enabled}
         <div class="form-row">
-          <FormField size="lg" id="account_lockout_threshold" label={$t('settings.localAuth.maxLoginAttempts')} hint={$t('settings.localAuth.maxLoginAttemptsHelp')} let:describedby>
+          <FormField
+            size="lg"
+            id="account_lockout_threshold"
+            label={$t('settings.localAuth.maxLoginAttempts')}
+            hint={$t('settings.localAuth.maxLoginAttemptsHelp')}
+            let:describedby
+          >
             <input
-              id="account_lockout_threshold" aria-describedby={describedby}
+              id="account_lockout_threshold"
+              aria-describedby={describedby}
               type="number"
               bind:value={formData.account_lockout_threshold}
               on:input={handleChange}
@@ -288,9 +310,16 @@
             />
           </FormField>
 
-          <FormField size="lg" id="account_lockout_duration_minutes" label={$t('settings.localAuth.lockoutDuration')} hint={$t('settings.localAuth.lockoutDurationHelp')} let:describedby>
+          <FormField
+            size="lg"
+            id="account_lockout_duration_minutes"
+            label={$t('settings.localAuth.lockoutDuration')}
+            hint={$t('settings.localAuth.lockoutDurationHelp')}
+            let:describedby
+          >
             <input
-              id="account_lockout_duration_minutes" aria-describedby={describedby}
+              id="account_lockout_duration_minutes"
+              aria-describedby={describedby}
               type="number"
               bind:value={formData.account_lockout_duration_minutes}
               on:input={handleChange}
@@ -313,9 +342,16 @@
         <span class="help-text indented">{$t('settings.localAuth.lockoutProgressiveHelp')}</span>
 
         {#if formData.account_lockout_progressive}
-          <FormField size="lg" id="account_lockout_max_duration_minutes" label={$t('settings.localAuth.lockoutMaxDuration')} hint={$t('settings.localAuth.lockoutMaxDurationHelp')} let:describedby>
+          <FormField
+            size="lg"
+            id="account_lockout_max_duration_minutes"
+            label={$t('settings.localAuth.lockoutMaxDuration')}
+            hint={$t('settings.localAuth.lockoutMaxDurationHelp')}
+            let:describedby
+          >
             <input
-              id="account_lockout_max_duration_minutes" aria-describedby={describedby}
+              id="account_lockout_max_duration_minutes"
+              aria-describedby={describedby}
               type="number"
               bind:value={formData.account_lockout_max_duration_minutes}
               on:input={handleChange}
@@ -336,7 +372,6 @@
   -->
   <div class="section">
     <SettingsCard title={$t('settings.localAuth.loginBannerTitle')}>
-
       <label class="checkbox-label">
         <input
           type="checkbox"
@@ -348,7 +383,11 @@
       <span class="help-text indented">{$t('settings.localAuth.loginBannerEnableHelp')}</span>
 
       {#if formData.login_banner_enabled}
-        <FormField size="lg" id="login_banner_classification" label={$t('settings.localAuth.loginBannerClassification')}>
+        <FormField
+          size="lg"
+          id="login_banner_classification"
+          label={$t('settings.localAuth.loginBannerClassification')}
+        >
           <input
             id="login_banner_classification"
             type="text"
@@ -358,32 +397,33 @@
           />
         </FormField>
 
-        <FormField size="lg" id="login_banner_text" label={$t('settings.localAuth.loginBannerText')} hint={$t('settings.localAuth.loginBannerTextHelp')} let:describedby>
+        <FormField
+          size="lg"
+          id="login_banner_text"
+          label={$t('settings.localAuth.loginBannerText')}
+          hint={$t('settings.localAuth.loginBannerTextHelp')}
+          let:describedby
+        >
           <textarea
-            id="login_banner_text" aria-describedby={describedby}
+            id="login_banner_text"
+            aria-describedby={describedby}
             bind:value={formData.login_banner_text}
             on:input={handleChange}
             rows="6"
-            maxlength="10000"
-          ></textarea>
+            maxlength="10000"></textarea>
         </FormField>
       {/if}
     </SettingsCard>
   </div>
 
   <div class="actions">
-    <button
-      class="btn btn-primary"
-      on:click={handleSave}
-      disabled={saving}
-    >
+    <button class="btn btn-primary" on:click={handleSave} disabled={saving}>
       {saving ? $t('common.saving') : $t('settings.localAuth.saveConfiguration')}
     </button>
   </div>
 </div>
 
 <style>
-
   .warning-banner {
     margin: 0 0 var(--space-6) 0;
     padding: var(--space-3) var(--space-4);
@@ -411,8 +451,8 @@
     margin-bottom: var(--space-4);
   }
 
-  .section :global(.form-field input[type="text"]),
-  .section :global(.form-field input[type="number"]),
+  .section :global(.form-field input[type='text']),
+  .section :global(.form-field input[type='number']),
   .section :global(.form-field textarea) {
     width: 100%;
     resize: vertical;
@@ -446,6 +486,5 @@
       flex-direction: column;
       gap: 0;
     }
-
   }
 </style>

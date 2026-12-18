@@ -82,60 +82,64 @@
 </script>
 
 <div class="gate-wrap" data-testid="legal-processing-gate">
-<SettingsCard title={$t('legal.processingGate.title')} description={$t('legal.processingGate.description')}>
-<div class="gate">
+  <SettingsCard
+    title={$t('legal.processingGate.title')}
+    description={$t('legal.processingGate.description')}
+  >
+    <div class="gate">
+      {#if loading}
+        <SettingsSkeleton variant="rows" count={2} label={$t('common.loading')} />
+      {:else if loadFailed || !settings}
+        <p class="gate-error" role="alert">{$t('legal.processingGate.loadError')}</p>
+        <button type="button" class="btn btn-secondary" on:click={load}>
+          {$t('settings.modal.sectionRetry')}
+        </button>
+      {:else}
+        <fieldset class="gate-group">
+          <legend>{$t('legal.processingGate.documentsLabel')}</legend>
+          {#each settings.available_documents as doc (doc.key)}
+            <label class="gate-option">
+              <input
+                type="checkbox"
+                value={doc.key}
+                bind:group={selected}
+                data-testid="legal-gate-doc"
+              />
+              <span dir="auto">{doc.title}</span>
+            </label>
+          {/each}
+        </fieldset>
 
-  {#if loading}
-    <SettingsSkeleton variant="rows" count={2} label={$t('common.loading')} />
-  {:else if loadFailed || !settings}
-    <p class="gate-error" role="alert">{$t('legal.processingGate.loadError')}</p>
-    <button type="button" class="btn btn-secondary" on:click={load}>
-      {$t('settings.modal.sectionRetry')}
-    </button>
-  {:else}
-    <fieldset class="gate-group">
-      <legend>{$t('legal.processingGate.documentsLabel')}</legend>
-      {#each settings.available_documents as doc (doc.key)}
-        <label class="gate-option">
-          <input
-            type="checkbox"
-            value={doc.key}
-            bind:group={selected}
-            data-testid="legal-gate-doc"
-          />
-          <span dir="auto">{doc.title}</span>
-        </label>
-      {/each}
-    </fieldset>
+        <fieldset class="gate-group">
+          <legend>{$t('legal.processingGate.scopeLabel')}</legend>
+          {#each SCOPES as option (option.value)}
+            <label class="gate-option">
+              <input type="radio" name="legal-gate-scope" value={option.value} bind:group={scope} />
+              <span>{$t(option.key)}</span>
+            </label>
+          {/each}
+        </fieldset>
 
-    <fieldset class="gate-group">
-      <legend>{$t('legal.processingGate.scopeLabel')}</legend>
-      {#each SCOPES as option (option.value)}
-        <label class="gate-option">
-          <input type="radio" name="legal-gate-scope" value={option.value} bind:group={scope} />
-          <span>{$t(option.key)}</span>
-        </label>
-      {/each}
-    </fieldset>
+        {#if !settings.enabled}
+          <p class="gate-note" data-testid="legal-gate-off">
+            {$t('legal.processingGate.statusOff')}
+          </p>
+        {/if}
 
-    {#if !settings.enabled}
-      <p class="gate-note" data-testid="legal-gate-off">{$t('legal.processingGate.statusOff')}</p>
-    {/if}
-
-    <div class="gate-actions">
-      <button
-        type="button"
-        class="btn btn-primary"
-        disabled={!dirty || saving}
-        on:click={save}
-        data-testid="legal-gate-save"
-      >
-        {$t('legal.processingGate.save')}
-      </button>
+        <div class="gate-actions">
+          <button
+            type="button"
+            class="btn btn-primary"
+            disabled={!dirty || saving}
+            on:click={save}
+            data-testid="legal-gate-save"
+          >
+            {$t('legal.processingGate.save')}
+          </button>
+        </div>
+      {/if}
     </div>
-  {/if}
-</div>
-</SettingsCard>
+  </SettingsCard>
 </div>
 
 <style>

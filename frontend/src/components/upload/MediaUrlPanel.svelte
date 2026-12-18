@@ -3,9 +3,13 @@
   import { t } from '$stores/locale';
   import { audioQualityLabel, videoQualityLabel } from '$lib/i18n/backendLabels';
   import { toastStore } from '$stores/toast';
-  import { isOnline } from '$stores/network';
+  import { isOnline } from '$stores/app/network';
   import { getAuthConfigForUrl, type ProtectedMediaAuthConfig } from '$lib/services/configService';
-  import { getDownloadSettings, getDownloadSystemDefaults, type DownloadSystemDefaults } from '$lib/api/downloadSettings';
+  import {
+    getDownloadSettings,
+    getDownloadSystemDefaults,
+    type DownloadSystemDefaults,
+  } from '$lib/api/downloadSettings';
   import Spinner from '$components/ui/Spinner.svelte';
   import LegalDocumentViewer from '$components/legal/LegalDocumentViewer.svelte';
   import { TERMS_KEY, listLegalDocuments } from '$lib/api/legal';
@@ -63,9 +67,11 @@
     const extras: UrlPayloadExtras = {};
     if (mediaUsername) extras.media_username = mediaUsername;
     if (mediaPassword) extras.media_password = mediaPassword;
-    if (downloadVideoQuality !== downloadInitialVideoQuality) extras.video_quality = downloadVideoQuality;
+    if (downloadVideoQuality !== downloadInitialVideoQuality)
+      extras.video_quality = downloadVideoQuality;
     if (downloadAudioOnly !== downloadInitialAudioOnly) extras.audio_only = downloadAudioOnly;
-    if (downloadAudioQuality !== downloadInitialAudioQuality) extras.audio_quality = downloadAudioQuality;
+    if (downloadAudioQuality !== downloadInitialAudioQuality)
+      extras.audio_quality = downloadAudioQuality;
     return extras;
   }
 
@@ -82,7 +88,7 @@
     try {
       const [settings, defaults] = await Promise.all([
         getDownloadSettings(),
-        getDownloadSystemDefaults()
+        getDownloadSystemDefaults(),
       ]);
       downloadDefaults = defaults;
       downloadVideoQuality = settings.video_quality;
@@ -125,7 +131,17 @@
 <div class="url-panel">
   {#if !$isOnline}
     <div class="offline-banner">
-      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
         <circle cx="12" cy="12" r="10"></circle>
         <line x1="15" y1="9" x2="9" y2="15"></line>
         <line x1="9" y1="9" x2="15" y2="15"></line>
@@ -139,7 +155,17 @@
 
   <div class="url-input-section">
     <label for="media-url" class="url-label">
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
         <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
         <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
       </svg>
@@ -147,7 +173,8 @@
     </label>
     <!-- dir=ltr on the wrapper too: the input is ltr (URLs), so its end padding and the absolutely placed paste button must resolve to the same side (R2). -->
     <div class="url-input-wrapper" dir="ltr">
-      <input dir="ltr"
+      <input
+        dir="ltr"
         id="media-url"
         type="url"
         placeholder={$t('uploader.mediaUrlPlaceholder')}
@@ -163,13 +190,23 @@
         disabled={processingUrl || !$isOnline}
         title={$t('uploader.pasteTooltip')}
       >
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/>
-          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
-          <path d="M12 11h4"/>
-          <path d="M12 16h4"/>
-          <path d="M8 11h.01"/>
-          <path d="M8 16h.01"/>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+          <path d="M12 11h4" />
+          <path d="M12 16h4" />
+          <path d="M8 11h.01" />
+          <path d="M8 16h.01" />
         </svg>
       </button>
     </div>
@@ -180,11 +217,26 @@
         <div class="protected-media-fields">
           <div class="protected-media-field">
             <label for="media-username">{$t('uploader.protectedMediaUsernameLabel')}</label>
-            <input id="media-username" type="text" class="protected-input" bind:value={mediaUsername} autocomplete="username" disabled={processingUrl || !$isOnline} />
+            <input
+              id="media-username"
+              type="text"
+              class="protected-input"
+              bind:value={mediaUsername}
+              autocomplete="username"
+              disabled={processingUrl || !$isOnline}
+            />
           </div>
           <div class="protected-media-field">
             <label for="media-password">{$t('uploader.protectedMediaPasswordLabel')}</label>
-            <input dir="ltr" id="media-password" type="password" class="protected-input" bind:value={mediaPassword} autocomplete="current-password" disabled={processingUrl || !$isOnline} />
+            <input
+              dir="ltr"
+              id="media-password"
+              type="password"
+              class="protected-input"
+              bind:value={mediaPassword}
+              autocomplete="current-password"
+              disabled={processingUrl || !$isOnline}
+            />
           </div>
         </div>
         <p class="protected-media-hint">{$t('uploader.protectedMediaHint')}</p>
@@ -192,12 +244,28 @@
     {/if}
 
     <!-- Download Quality Options -->
-    <details class="download-options" bind:open={showDownloadOptions} on:toggle={() => { if (showDownloadOptions && !downloadDefaults) void loadDownloadDefaults(); }}>
+    <details
+      class="download-options"
+      bind:open={showDownloadOptions}
+      on:toggle={() => {
+        if (showDownloadOptions && !downloadDefaults) void loadDownloadDefaults();
+      }}
+    >
       <summary class="download-options-summary">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-          <polyline points="7 10 12 15 17 10"/>
-          <line x1="12" y1="15" x2="12" y2="3"/>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
         </svg>
         {$t('uploader.downloadOptions')}
       </summary>
@@ -205,7 +273,12 @@
         <div class="download-options-content">
           <div class="download-option-row">
             <label for="dl-video-quality">{$t('settings.download.videoQuality')}</label>
-            <select id="dl-video-quality" bind:value={downloadVideoQuality} disabled={downloadAudioOnly} class="download-select">
+            <select
+              id="dl-video-quality"
+              bind:value={downloadVideoQuality}
+              disabled={downloadAudioOnly}
+              class="download-select"
+            >
               {#each Object.entries(downloadDefaults.available_video_qualities) as [value, label] (value)}
                 <option {value}>{videoQualityLabel($t, value, label)}</option>
               {/each}
@@ -221,7 +294,11 @@
           {#if downloadAudioOnly}
             <div class="download-option-row">
               <label for="dl-audio-quality">{$t('settings.download.audioQuality')}</label>
-              <select id="dl-audio-quality" bind:value={downloadAudioQuality} class="download-select">
+              <select
+                id="dl-audio-quality"
+                bind:value={downloadAudioQuality}
+                class="download-select"
+              >
                 {#each Object.entries(downloadDefaults.available_audio_qualities) as [value, label] (value)}
                   <option {value}>{audioQualityLabel($t, value, label)}</option>
                 {/each}
@@ -242,7 +319,17 @@
   <div class="url-info-footer">
     <p class="url-platforms-note">{$t('uploader.urlPlatformsNote')}</p>
     <p class="url-terms-notice">
-      <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="12"
+        height="12"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
         <circle cx="12" cy="12" r="10"></circle>
         <path d="M12 16v-4"></path>
         <path d="M12 8h.01"></path>
@@ -280,7 +367,11 @@
     color: var(--text-color);
   }
 
-  .offline-banner svg { flex-shrink: 0; color: var(--error-text); margin-top: var(--space-0-5); }
+  .offline-banner svg {
+    flex-shrink: 0;
+    color: var(--error-text);
+    margin-top: var(--space-0-5);
+  }
 
   .url-input-section {
     display: flex;
@@ -297,7 +388,9 @@
     color: var(--text-color);
   }
 
-  .url-label svg { color: #ff0000; }
+  .url-label svg {
+    color: #ff0000;
+  }
 
   .url-input-wrapper {
     position: relative;
@@ -311,7 +404,10 @@
     padding-inline: var(--space-3) var(--space-10);
     font-size: var(--font-size-body);
   }
-  .url-input:disabled { opacity: 0.6; cursor: not-allowed; }
+  .url-input:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
 
   .paste-button {
     position: absolute;
@@ -328,9 +424,15 @@
     z-index: var(--z-base);
   }
 
-  .paste-button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .paste-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
 
-  .paste-button:hover:not(:disabled) { background: var(--button-hover); color: var(--primary-on-surface); }
+  .paste-button:hover:not(:disabled) {
+    background: var(--button-hover);
+    color: var(--primary-on-surface);
+  }
   /* Protected Media Auth */
   .protected-media-auth {
     border: 1px dashed var(--border-color);
@@ -342,7 +444,11 @@
     gap: var(--space-2);
   }
 
-  .protected-media-header { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-color); }
+  .protected-media-header {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    color: var(--text-color);
+  }
 
   .protected-media-fields {
     --protected-field-min: 140px;
@@ -351,8 +457,15 @@
     display: grid;
   }
 
-  .protected-media-field { display: flex; flex-direction: column; gap: var(--space-1); }
-  .protected-media-field label { font-size: var(--font-size-xs); color: var(--text-secondary); }
+  .protected-media-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .protected-media-field label {
+    font-size: var(--font-size-xs);
+    color: var(--text-secondary);
+  }
 
   .protected-input {
     width: 100%;
@@ -360,8 +473,15 @@
     font-size: var(--font-size-sm);
   }
 
-  .protected-input:disabled { opacity: 0.6; cursor: not-allowed; }
-  .protected-media-hint { font-size: var(--font-size-2xs); color: var(--text-secondary); margin: 0; }
+  .protected-input:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .protected-media-hint {
+    font-size: var(--font-size-2xs);
+    color: var(--text-secondary);
+    margin: 0;
+  }
 
   /* Download Options */
   .download-options {
@@ -383,8 +503,12 @@
     transition: background var(--duration-fast) ease;
   }
 
-  .download-options-summary::-webkit-details-marker { display: none; }
-  .download-options-summary:hover { background: var(--surface-color); }
+  .download-options-summary::-webkit-details-marker {
+    display: none;
+  }
+  .download-options-summary:hover {
+    background: var(--surface-color);
+  }
 
   .download-options-content {
     padding: var(--space-3);
@@ -401,7 +525,10 @@
     gap: var(--space-3);
   }
 
-  .download-option-row label { font-size: var(--font-size-sm); color: var(--text-color); }
+  .download-option-row label {
+    font-size: var(--font-size-sm);
+    color: var(--text-color);
+  }
 
   .download-select {
     padding: var(--space-1-5) var(--space-2);
@@ -409,10 +536,22 @@
     min-width: 120px;
   }
 
-  .download-select:disabled { opacity: 0.5; }
+  .download-select:disabled {
+    opacity: 0.5;
+  }
 
-  .download-toggle { position: relative; display: inline-block; width: 36px; height: 20px; cursor: pointer; }
-  .download-toggle input { opacity: 0; width: 0; height: 0; }
+  .download-toggle {
+    position: relative;
+    display: inline-block;
+    width: 36px;
+    height: 20px;
+    cursor: pointer;
+  }
+  .download-toggle input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
 
   .download-toggle-slider {
     position: absolute;
@@ -434,12 +573,29 @@
     transition: transform var(--duration-base) ease;
   }
 
-  .download-toggle input:checked + .download-toggle-slider { background-color: var(--primary-color); }
-  .download-toggle input:checked + .download-toggle-slider::before { transform: translateX(16px); }
-  :global([dir='rtl']) .download-toggle input:checked + .download-toggle-slider::before { transform: translateX(-16px); }
+  .download-toggle input:checked + .download-toggle-slider {
+    background-color: var(--primary-color);
+  }
+  .download-toggle input:checked + .download-toggle-slider::before {
+    transform: translateX(16px);
+  }
+  :global([dir='rtl']) .download-toggle input:checked + .download-toggle-slider::before {
+    transform: translateX(-16px);
+  }
 
-  .download-options-hint { font-size: var(--font-size-2xs); color: var(--text-secondary); margin: 0; }
-  .download-options-loading { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3); font-size: var(--font-size-sm); color: var(--text-secondary); }
+  .download-options-hint {
+    font-size: var(--font-size-2xs);
+    color: var(--text-secondary);
+    margin: 0;
+  }
+  .download-options-loading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+  }
 
   /* URL Info Footer */
   .url-info-footer {
@@ -452,7 +608,13 @@
     background-color: var(--surface-color);
   }
 
-  .url-platforms-note { margin: 0; font-size: var(--font-size-2xs); line-height: 1.5; color: var(--text-secondary); text-align: center; }
+  .url-platforms-note {
+    margin: 0;
+    font-size: var(--font-size-2xs);
+    line-height: 1.5;
+    color: var(--text-secondary);
+    text-align: center;
+  }
 
   .url-terms-notice {
     display: flex;
@@ -474,5 +636,9 @@
     cursor: pointer;
   }
 
-  .url-terms-notice svg { flex-shrink: 0; position: relative; top: 1px; }
+  .url-terms-notice svg {
+    flex-shrink: 0;
+    position: relative;
+    top: 1px;
+  }
 </style>

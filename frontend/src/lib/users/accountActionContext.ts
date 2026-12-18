@@ -3,7 +3,7 @@
  * marker and the table refetch. Built once by `createAccountActions`.
  */
 import type { Writable } from 'svelte/store';
-import type { ConfirmDialog } from '$lib/confirmDialog';
+import type { ConfirmDialog } from '$lib/ui/confirmDialog';
 
 export interface AccountRow {
   uuid: string;

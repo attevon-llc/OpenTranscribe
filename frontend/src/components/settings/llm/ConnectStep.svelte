@@ -37,7 +37,14 @@
     <Banner tone="info" live="off" spaced={false}>{$t(key)}</Banner>
   {/each}
 
-  <FormField id="config-name" label={$t('llm.connections.connect.name')} hint={$t('llm.connections.connect.nameHelp')} required labelSize="base" let:describedby>
+  <FormField
+    id="config-name"
+    label={$t('llm.connections.connect.name')}
+    hint={$t('llm.connections.connect.nameHelp')}
+    required
+    labelSize="base"
+    let:describedby
+  >
     <input
       type="text"
       id="config-name"

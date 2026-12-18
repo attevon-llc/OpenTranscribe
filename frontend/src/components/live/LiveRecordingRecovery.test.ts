@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import LiveRecordingRecovery from '$components/live/LiveRecordingRecovery.svelte';
-import { idleLiveSession, liveSession } from '$stores/liveSession';
+import { idleLiveSession, liveSession } from '$stores/live/liveSession';
 import type { LiveRecordingState } from '$lib/api/live';
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());

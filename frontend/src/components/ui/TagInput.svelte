@@ -38,9 +38,12 @@
   }
 
   function isValidTag(tag: string): boolean {
-    return tag.split('').every(c =>
-      (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c === '-' || c === '_' || c === ' '
-    );
+    return tag
+      .split('')
+      .every(
+        (c) =>
+          (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c === '-' || c === '_' || c === ' '
+      );
   }
 
   function handleKeydown(event: KeyboardEvent) {
@@ -64,7 +67,9 @@
             class="tag-remove"
             on:click={() => removeTag(i)}
             aria-label="{$t('tags.removeTag')} {tag}"
-          >&times;</button>
+          >
+            &times;
+          </button>
         {/if}
       </span>
     {/each}

@@ -14,13 +14,13 @@ vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).e
 const stub = vi.hoisted(() => async () => ({
   default: (await import('$testMocks/EmptyComponent.svelte')).default,
 }));
-vi.mock('$components/ConfirmationModal.svelte', stub);
+vi.mock('$components/ui/ConfirmationModal.svelte', stub);
 vi.mock('$components/ui/BaseModal.svelte', stub);
 vi.mock('$components/speakers/ClustersTab.svelte', stub);
 vi.mock('$components/speakers/ProfilesTab.svelte', stub);
 vi.mock('$components/speakers/InboxTab.svelte', stub);
 vi.mock('$components/speakers/SpeakerPreviewPlayer.svelte', stub);
-vi.mock('$components/RetrievalQualityNotice.svelte', stub);
+vi.mock('$components/search/RetrievalQualityNotice.svelte', stub);
 
 const clusterApi = vi.hoisted(() => ({
   listClusters: vi.fn(),
@@ -52,8 +52,8 @@ vi.mock('$lib/api/privacy', () => ({ PrivacyApi: privacyApi }));
 
 import Page from './+page.svelte';
 import { setPage } from '$testMocks/app-state.svelte';
-import { apiCache } from '$lib/apiCache';
-import { loadEffectivePrivacy, resetEffectivePrivacy } from '$stores/privacyPolicy';
+import { apiCache } from '$lib/api/apiCache';
+import { loadEffectivePrivacy, resetEffectivePrivacy } from '$stores/privacy/privacyPolicy';
 
 const catalogue = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
 

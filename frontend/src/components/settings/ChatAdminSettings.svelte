@@ -10,7 +10,7 @@
   import { t } from '$stores/locale';
   import { settingsModalStore } from '$stores/settingsModalStore';
   import { toastStore } from '$stores/toast';
-  import { llmStatusStore } from '$stores/llmStatus';
+  import { llmStatusStore } from '$stores/app/llmStatus';
   import { getChatAdminSettings, updateChatAdminSettings } from '$lib/api/chatApi';
   import type { ChatAdminSettings } from '$lib/types/chat';
 

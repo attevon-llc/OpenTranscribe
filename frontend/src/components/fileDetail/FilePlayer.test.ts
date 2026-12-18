@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, waitFor } from '@testing-library/svelte';
 
-vi.mock('$components/VideoPlayer.svelte', async () => ({
+vi.mock('$components/player/VideoPlayer.svelte', async () => ({
   default: (await import('./VideoPlayerTestStub.svelte')).default,
 }));
-vi.mock('$components/WaveformPlayer.svelte', () => ({ default: () => {} }));
+vi.mock('$components/player/WaveformPlayer.svelte', () => ({ default: () => {} }));
 
 vi.mock('$stores/locale', async () => {
   const { readable } = await import('svelte/store');

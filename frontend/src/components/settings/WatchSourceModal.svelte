@@ -83,7 +83,10 @@
   onMount(() => {
     void (async () => {
       try {
-        const [colRes, libraryTags] = await Promise.all([CollectionsApi.list('mine'), loadTagOptions()]);
+        const [colRes, libraryTags] = await Promise.all([
+          CollectionsApi.list('mine'),
+          loadTagOptions(),
+        ]);
         availableCollections = colRes;
         colOptions = availableCollections.map((c) => ({ label: c.name, value: c.uuid }));
         tagNames = libraryTags.map((tag) => tag.name);
@@ -230,7 +233,10 @@
       const res = await testWatchSource(editingSource.uuid);
       testResult = { success: res.success, message: res.message };
     } catch (err) {
-      testResult = { success: false, message: getErrorMessage(err, $t('settings.watchSources.testFailed')) };
+      testResult = {
+        success: false,
+        message: getErrorMessage(err, $t('settings.watchSources.testFailed')),
+      };
     } finally {
       testing = false;
     }
@@ -276,9 +282,7 @@
 <BaseModal isOpen={show} onClose={handleClose} size="lg">
   <svelte:fragment slot="header">
     <h2 class="modal-title">
-      {editingSource
-        ? $t('settings.watchSources.editTitle')
-        : $t('settings.watchSources.addTitle')}
+      {editingSource ? $t('settings.watchSources.editTitle') : $t('settings.watchSources.addTitle')}
     </h2>
   </svelte:fragment>
 
@@ -308,7 +312,18 @@
         >
           <span class="step-dot">
             {#if i < currentStepIndex}
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
             {:else}
               <span class="step-number">{i + 1}</span>
             {/if}
@@ -324,8 +339,17 @@
     <!-- Step: Connection -->
     {#if currentStep?.id === 'connection'}
       <div class="step-panel">
-        <FormField id="ws-type" label={$t('settings.watchSources.fields.sourceType')} labelSize="md">
-          <select id="ws-type" class="form-select" bind:value={form.source_type} disabled={!!editingSource}>
+        <FormField
+          id="ws-type"
+          label={$t('settings.watchSources.fields.sourceType')}
+          labelSize="md"
+        >
+          <select
+            id="ws-type"
+            class="form-select"
+            bind:value={form.source_type}
+            disabled={!!editingSource}
+          >
             {#if capabilities.local_enabled}
               <option value="local">{$t('settings.watchSources.types.local')}</option>
             {/if}
@@ -338,10 +362,27 @@
         </FormField>
 
         {#if form.source_type === 'local'}
-          <FormField id="ws-localpath" label={$t('settings.watchSources.fields.localPath')} labelSize="md">
+          <FormField
+            id="ws-localpath"
+            label={$t('settings.watchSources.fields.localPath')}
+            labelSize="md"
+          >
             <div class="path-row">
-              <input dir="ltr" id="ws-localpath" type="text" class="form-input" bind:value={form.local_path} placeholder={$t('settings.watchSources.fields.localPathPlaceholder')} />
-              <button type="button" class="btn btn-secondary" on:click={() => openBrowser(form.local_path)}>{$t('settings.watchSources.browse')}</button>
+              <input
+                dir="ltr"
+                id="ws-localpath"
+                type="text"
+                class="form-input"
+                bind:value={form.local_path}
+                placeholder={$t('settings.watchSources.fields.localPathPlaceholder')}
+              />
+              <button
+                type="button"
+                class="btn btn-secondary"
+                on:click={() => openBrowser(form.local_path)}
+              >
+                {$t('settings.watchSources.browse')}
+              </button>
             </div>
             {#if browsing}
               <Spinner label={$t('common.loading')} size="small" />
@@ -349,15 +390,40 @@
               <div class="folder-browser">
                 <div class="fb-header">
                   <span class="fb-current">/{listing.current_path}</span>
-                  <button type="button" class="btn btn-link" on:click={() => selectFolder(listing?.current_path ?? '')}>{$t('settings.watchSources.selectThisFolder')}</button>
+                  <button
+                    type="button"
+                    class="btn btn-link"
+                    on:click={() => selectFolder(listing?.current_path ?? '')}
+                  >
+                    {$t('settings.watchSources.selectThisFolder')}
+                  </button>
                 </div>
                 {#if listing.parent_path !== null && listing.parent_path !== undefined}
-                  <button type="button" class="fb-entry" on:click={() => openBrowser(listing?.parent_path ?? '')}>.. ({$t('settings.watchSources.parent')})</button>
+                  <button
+                    type="button"
+                    class="fb-entry"
+                    on:click={() => openBrowser(listing?.parent_path ?? '')}
+                  >
+                    .. ({$t('settings.watchSources.parent')})
+                  </button>
                 {/if}
                 {#each listing.directories as dir (dir.path)}
                   <button type="button" class="fb-entry" on:click={() => openBrowser(dir.path)}>
-                    <svg class="fb-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                    <svg
+                      class="fb-icon"
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"
+                      />
                     </svg>
                     {dir.name}
                   </button>
@@ -376,27 +442,91 @@
             <p class="warning-text">{$t('settings.watchSources.deleteWarning')}</p>
           {/if}
         {:else if form.source_type === 's3'}
-          <FormField id="ws-s3ep" label={$t('settings.watchSources.fields.s3Endpoint')} labelSize="md">
-            <input dir="ltr" id="ws-s3ep" type="text" class="form-input" bind:value={form.s3_endpoint_url} placeholder={$t('settings.watchSources.fields.s3EndpointPlaceholder')} />
+          <FormField
+            id="ws-s3ep"
+            label={$t('settings.watchSources.fields.s3Endpoint')}
+            labelSize="md"
+          >
+            <input
+              dir="ltr"
+              id="ws-s3ep"
+              type="text"
+              class="form-input"
+              bind:value={form.s3_endpoint_url}
+              placeholder={$t('settings.watchSources.fields.s3EndpointPlaceholder')}
+            />
           </FormField>
           <div class="form-row">
-            <FormField id="ws-s3b" label={$t('settings.watchSources.fields.s3Bucket')} labelSize="md">
-              <input dir="ltr" id="ws-s3b" type="text" class="form-input" bind:value={form.s3_bucket_name} />
+            <FormField
+              id="ws-s3b"
+              label={$t('settings.watchSources.fields.s3Bucket')}
+              labelSize="md"
+            >
+              <input
+                dir="ltr"
+                id="ws-s3b"
+                type="text"
+                class="form-input"
+                bind:value={form.s3_bucket_name}
+              />
             </FormField>
-            <FormField id="ws-s3p" label={$t('settings.watchSources.fields.s3Prefix')} labelSize="md">
-              <input dir="ltr" id="ws-s3p" type="text" class="form-input" bind:value={form.s3_prefix} />
+            <FormField
+              id="ws-s3p"
+              label={$t('settings.watchSources.fields.s3Prefix')}
+              labelSize="md"
+            >
+              <input
+                dir="ltr"
+                id="ws-s3p"
+                type="text"
+                class="form-input"
+                bind:value={form.s3_prefix}
+              />
             </FormField>
           </div>
           <div class="form-row">
-            <FormField id="ws-s3r" label={$t('settings.watchSources.fields.s3Region')} labelSize="md">
-              <input dir="ltr" id="ws-s3r" type="text" class="form-input" bind:value={form.s3_region} />
+            <FormField
+              id="ws-s3r"
+              label={$t('settings.watchSources.fields.s3Region')}
+              labelSize="md"
+            >
+              <input
+                dir="ltr"
+                id="ws-s3r"
+                type="text"
+                class="form-input"
+                bind:value={form.s3_region}
+              />
             </FormField>
-            <FormField id="ws-s3ak" label={$t('settings.watchSources.fields.s3AccessKey')} labelSize="md">
-              <input dir="ltr" id="ws-s3ak" type="text" class="form-input" bind:value={form.s3_access_key_id} />
+            <FormField
+              id="ws-s3ak"
+              label={$t('settings.watchSources.fields.s3AccessKey')}
+              labelSize="md"
+            >
+              <input
+                dir="ltr"
+                id="ws-s3ak"
+                type="text"
+                class="form-input"
+                bind:value={form.s3_access_key_id}
+              />
             </FormField>
           </div>
-          <FormField id="ws-s3sk" label={$t('settings.watchSources.fields.s3SecretKey')} labelSize="md">
-            <input dir="ltr" id="ws-s3sk" type="password" class="form-input" bind:value={form.s3_secret_key} placeholder={editingSource?.has_s3_secret_key ? $t('settings.watchSources.secretStored') : ''} />
+          <FormField
+            id="ws-s3sk"
+            label={$t('settings.watchSources.fields.s3SecretKey')}
+            labelSize="md"
+          >
+            <input
+              dir="ltr"
+              id="ws-s3sk"
+              type="password"
+              class="form-input"
+              bind:value={form.s3_secret_key}
+              placeholder={editingSource?.has_s3_secret_key
+                ? $t('settings.watchSources.secretStored')
+                : ''}
+            />
           </FormField>
           <label class="checkbox-row">
             <input type="checkbox" bind:checked={form.s3_use_ssl} />
@@ -404,29 +534,92 @@
           </label>
         {:else if form.source_type === 'smb'}
           <div class="form-row">
-            <FormField id="ws-smbs" label={$t('settings.watchSources.fields.smbServer')} labelSize="md">
-              <input dir="ltr" id="ws-smbs" type="text" class="form-input" bind:value={form.smb_server} />
+            <FormField
+              id="ws-smbs"
+              label={$t('settings.watchSources.fields.smbServer')}
+              labelSize="md"
+            >
+              <input
+                dir="ltr"
+                id="ws-smbs"
+                type="text"
+                class="form-input"
+                bind:value={form.smb_server}
+              />
             </FormField>
-            <FormField id="ws-smbsh" label={$t('settings.watchSources.fields.smbShare')} labelSize="md">
-              <input dir="ltr" id="ws-smbsh" type="text" class="form-input" bind:value={form.smb_share} />
+            <FormField
+              id="ws-smbsh"
+              label={$t('settings.watchSources.fields.smbShare')}
+              labelSize="md"
+            >
+              <input
+                dir="ltr"
+                id="ws-smbsh"
+                type="text"
+                class="form-input"
+                bind:value={form.smb_share}
+              />
             </FormField>
           </div>
           <FormField id="ws-smbp" label={$t('settings.watchSources.fields.smbPath')} labelSize="md">
-            <input dir="ltr" id="ws-smbp" type="text" class="form-input" bind:value={form.smb_path} />
+            <input
+              dir="ltr"
+              id="ws-smbp"
+              type="text"
+              class="form-input"
+              bind:value={form.smb_path}
+            />
           </FormField>
           <div class="form-row">
-            <FormField id="ws-smbu" label={$t('settings.watchSources.fields.smbUsername')} labelSize="md">
-              <input dir="ltr" id="ws-smbu" type="text" class="form-input" bind:value={form.smb_username} />
+            <FormField
+              id="ws-smbu"
+              label={$t('settings.watchSources.fields.smbUsername')}
+              labelSize="md"
+            >
+              <input
+                dir="ltr"
+                id="ws-smbu"
+                type="text"
+                class="form-input"
+                bind:value={form.smb_username}
+              />
             </FormField>
-            <FormField id="ws-smbpw" label={$t('settings.watchSources.fields.smbPassword')} labelSize="md">
-              <input dir="ltr" id="ws-smbpw" type="password" class="form-input" bind:value={form.smb_password} placeholder={editingSource?.has_smb_password ? $t('settings.watchSources.secretStored') : ''} />
+            <FormField
+              id="ws-smbpw"
+              label={$t('settings.watchSources.fields.smbPassword')}
+              labelSize="md"
+            >
+              <input
+                dir="ltr"
+                id="ws-smbpw"
+                type="password"
+                class="form-input"
+                bind:value={form.smb_password}
+                placeholder={editingSource?.has_smb_password
+                  ? $t('settings.watchSources.secretStored')
+                  : ''}
+              />
             </FormField>
           </div>
           <div class="form-row">
-            <FormField id="ws-smbd" label={$t('settings.watchSources.fields.smbDomain')} labelSize="md">
-              <input dir="ltr" id="ws-smbd" type="text" class="form-input" bind:value={form.smb_domain} />
+            <FormField
+              id="ws-smbd"
+              label={$t('settings.watchSources.fields.smbDomain')}
+              labelSize="md"
+            >
+              <input
+                dir="ltr"
+                id="ws-smbd"
+                type="text"
+                class="form-input"
+                bind:value={form.smb_domain}
+              />
             </FormField>
-            <FormField id="ws-smbport" label={$t('settings.watchSources.fields.smbPort')} labelSize="md">
+            <FormField
+              id="ws-smbport"
+              label={$t('settings.watchSources.fields.smbPort')}
+              labelSize="md"
+            >
               <input id="ws-smbport" type="number" class="form-input" bind:value={form.smb_port} />
             </FormField>
           </div>
@@ -438,15 +631,53 @@
     {#if currentStep?.id === 'processing'}
       <div class="step-panel">
         <div class="form-row">
-          <FormField id="ws-interval" label={$t('settings.watchSources.fields.pollingInterval')} labelSize="md">
-            <input id="ws-interval" type="number" min="1" max="1440" class="form-input" bind:value={form.polling_interval_minutes} />
+          <FormField
+            id="ws-interval"
+            label={$t('settings.watchSources.fields.pollingInterval')}
+            labelSize="md"
+          >
+            <input
+              id="ws-interval"
+              type="number"
+              min="1"
+              max="1440"
+              class="form-input"
+              bind:value={form.polling_interval_minutes}
+            />
           </FormField>
-          <FormField id="ws-age" label={$t('settings.watchSources.fields.skipOlderThan')} labelSize="md" hint={$t('settings.watchSources.skipOlderHelp')} let:describedby>
-            <input id="ws-age" aria-describedby={describedby} type="number" min="0" class="form-input" bind:value={form.skip_files_older_than_days} />
+          <FormField
+            id="ws-age"
+            label={$t('settings.watchSources.fields.skipOlderThan')}
+            labelSize="md"
+            hint={$t('settings.watchSources.skipOlderHelp')}
+            let:describedby
+          >
+            <input
+              id="ws-age"
+              aria-describedby={describedby}
+              type="number"
+              min="0"
+              class="form-input"
+              bind:value={form.skip_files_older_than_days}
+            />
           </FormField>
         </div>
-        <FormField id="ws-ext" label={$t('settings.watchSources.fields.fileExtensions')} labelSize="md" hint={$t('settings.watchSources.extensionsHelp')} let:describedby>
-          <input dir="ltr" id="ws-ext" aria-describedby={describedby} type="text" class="form-input" bind:value={form.file_extensions} placeholder=".mp4,.mp3,.wav" />
+        <FormField
+          id="ws-ext"
+          label={$t('settings.watchSources.fields.fileExtensions')}
+          labelSize="md"
+          hint={$t('settings.watchSources.extensionsHelp')}
+          let:describedby
+        >
+          <input
+            dir="ltr"
+            id="ws-ext"
+            aria-describedby={describedby}
+            type="text"
+            class="form-input"
+            bind:value={form.file_extensions}
+            placeholder=".mp4,.mp3,.wav"
+          />
         </FormField>
         <label class="checkbox-row">
           <input type="checkbox" bind:checked={form.recursive} />
@@ -474,22 +705,68 @@
           <span>{$t('settings.watchSources.fields.multipartEnabled')}</span>
         </label>
         {#if form.multipart_enabled}
-          <FormField id="ws-regex" label={$t('settings.watchSources.fields.multipartRegex')} labelSize="md" hint={$t('settings.watchSources.regexHelp')} let:describedby>
-            <input dir="ltr" id="ws-regex" aria-describedby={describedby} type="text" class="form-input" bind:value={form.multipart_regex} />
+          <FormField
+            id="ws-regex"
+            label={$t('settings.watchSources.fields.multipartRegex')}
+            labelSize="md"
+            hint={$t('settings.watchSources.regexHelp')}
+            let:describedby
+          >
+            <input
+              dir="ltr"
+              id="ws-regex"
+              aria-describedby={describedby}
+              type="text"
+              class="form-input"
+              bind:value={form.multipart_regex}
+            />
           </FormField>
-          <FormField id="ws-regextest" label={$t('settings.watchSources.regexTester')} labelSize="md">
+          <FormField
+            id="ws-regextest"
+            label={$t('settings.watchSources.regexTester')}
+            labelSize="md"
+          >
             <div class="path-row">
-              <input dir="ltr" id="ws-regextest" type="text" class="form-input" bind:value={regexSample} placeholder="meeting_P001.mp4" />
-              <button type="button" class="btn btn-secondary" on:click={runRegexTest}>{$t('settings.watchSources.testRegex')}</button>
+              <input
+                dir="ltr"
+                id="ws-regextest"
+                type="text"
+                class="form-input"
+                bind:value={regexSample}
+                placeholder="meeting_P001.mp4"
+              />
+              <button type="button" class="btn btn-secondary" on:click={runRegexTest}>
+                {$t('settings.watchSources.testRegex')}
+              </button>
             </div>
             {#if regexResult}<p class="field-hint">{regexResult}</p>{/if}
           </FormField>
           <div class="form-row">
-            <FormField id="ws-mpw" label={$t('settings.watchSources.fields.multipartWindow')} labelSize="md">
-              <input id="ws-mpw" type="number" min="1" class="form-input" bind:value={form.multipart_time_window_hours} />
+            <FormField
+              id="ws-mpw"
+              label={$t('settings.watchSources.fields.multipartWindow')}
+              labelSize="md"
+            >
+              <input
+                id="ws-mpw"
+                type="number"
+                min="1"
+                class="form-input"
+                bind:value={form.multipart_time_window_hours}
+              />
             </FormField>
-            <FormField id="ws-mpws" label={$t('settings.watchSources.fields.multipartWaitScans')} labelSize="md">
-              <input id="ws-mpws" type="number" min="1" class="form-input" bind:value={form.multipart_wait_scans} />
+            <FormField
+              id="ws-mpws"
+              label={$t('settings.watchSources.fields.multipartWaitScans')}
+              labelSize="md"
+            >
+              <input
+                id="ws-mpws"
+                type="number"
+                min="1"
+                class="form-input"
+                bind:value={form.multipart_wait_scans}
+              />
             </FormField>
           </div>
           {#if form.source_type !== 'local'}
@@ -539,11 +816,39 @@
 
     <div role="status" aria-live="polite">
       {#if testResult}
-        <div class="test-result" class:success={testResult.success} class:failure={!testResult.success}>
+        <div
+          class="test-result"
+          class:success={testResult.success}
+          class:failure={!testResult.success}
+        >
           {#if testResult.success}
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
           {:else}
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
           {/if}
           <span>{testResult.message}</span>
         </div>
@@ -555,8 +860,15 @@
     <div class="footer-row">
       <div class="footer-left">
         {#if currentStep?.id === 'connection'}
-          <button class="btn btn-secondary" on:click={handleTest} disabled={testing || !editingSource} title={!editingSource ? $t('settings.watchSources.testSaveFirst') : ''}>
-            {#if testing}<Spinner size="small" />{:else}{$t('settings.watchSources.testConnection')}{/if}
+          <button
+            class="btn btn-secondary"
+            on:click={handleTest}
+            disabled={testing || !editingSource}
+            title={!editingSource ? $t('settings.watchSources.testSaveFirst') : ''}
+          >
+            {#if testing}<Spinner size="small" />{:else}{$t(
+                'settings.watchSources.testConnection'
+              )}{/if}
           </button>
         {/if}
       </div>
@@ -566,7 +878,9 @@
           <button class="btn btn-secondary" on:click={goBack}>{$t('common.back')}</button>
         {/if}
         {#if !isLastStep}
-          <button class="btn btn-primary" on:click={goNext} disabled={!canProceed}>{$t('common.next')}</button>
+          <button class="btn btn-primary" on:click={goNext} disabled={!canProceed}>
+            {$t('common.next')}
+          </button>
         {/if}
         {#if isLastStep || editingSource}
           <button class="btn btn-primary" on:click={handleSave} disabled={saving || !canSave}>

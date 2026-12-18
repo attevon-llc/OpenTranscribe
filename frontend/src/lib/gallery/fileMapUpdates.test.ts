@@ -2,18 +2,18 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { writable } from 'svelte/store';
 
 const h = vi.hoisted(() => ({ invalidate: vi.fn() }));
-vi.mock('$lib/apiCache', () => ({ apiCache: { invalidate: h.invalidate } }));
-vi.mock('$stores/websocket', async () => {
+vi.mock('$lib/api/apiCache', () => ({ apiCache: { invalidate: h.invalidate } }));
+vi.mock('$stores/websocket/websocket', async () => {
   const { writable } = await import('svelte/store');
   return { websocketStore: writable({ notifications: [] }) };
 });
-vi.mock('$stores/uploads', async () => {
+vi.mock('$stores/upload/uploads', async () => {
   const { writable } = await import('svelte/store');
   return { uploadsStore: writable({ uploads: [] }) };
 });
 
-import { websocketStore } from '$stores/websocket';
-import { uploadsStore } from '$stores/uploads';
+import { websocketStore } from '$stores/websocket/websocket';
+import { uploadsStore } from '$stores/upload/uploads';
 import {
   applyNotificationBatch,
   createNotificationBatcher,

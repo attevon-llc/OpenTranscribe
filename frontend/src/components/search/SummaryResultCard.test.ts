@@ -18,7 +18,7 @@ vi.mock('$stores/locale', async () =>
 );
 
 import SummaryResultCard from './SummaryResultCard.svelte';
-import type { SummaryHit } from '$stores/search';
+import type { SummaryHit } from '$stores/search/search';
 
 const baseHit: SummaryHit = {
   file_uuid: 'uuid-1',

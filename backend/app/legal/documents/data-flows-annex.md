@@ -120,7 +120,7 @@ HTTP client user-agent).
 | Email notifications | Admin's SMTP server | Notification email content | `SMTP_HOST` empty by default |
 | Sign-in | Admin's LDAP / OIDC (Keycloak, Authentik, Azure AD, Google) / PKI revocation | Authentication data | Disabled by default in `.env.example` |
 | Object storage | S3-compatible provider instead of the bundled store | All stored media, live-session archives and pre-rendered playback files | `STORAGE_BACKEND=minio` default |
-| Error reporting | Sentry, only if built with `VITE_SENTRY_DSN` | Front-end errors | `frontend/src/lib/monitoring.ts` (inactive unless the DSN is set at build time) |
+| Error reporting | Sentry, only if built with `VITE_SENTRY_DSN` | Front-end errors | `frontend/src/lib/app/monitoring.ts` (inactive unless the DSN is set at build time) |
 
 **LLM providers.** Groq (`api.groq.com`), Google Gemini (`generativelanguage.googleapis.com`) and
 Tinfoil (`inference.tinfoil.sh`, open-weight models in confidential-computing enclaves) are API-key

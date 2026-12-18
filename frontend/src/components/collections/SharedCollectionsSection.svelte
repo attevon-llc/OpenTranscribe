@@ -29,13 +29,26 @@
       transition:slide
     >
       <div class="collection-info">
-        <h4><button type="button" class="collection-select" on:click={() => dispatch('select', shared)}>{shared.name}</button></h4>
+        <h4>
+          <button
+            type="button"
+            class="collection-select"
+            on:click={() => dispatch('select', shared)}
+          >
+            {shared.name}
+          </button>
+        </h4>
         {#if shared.description}
           <p class="description">{shared.description}</p>
         {/if}
         <div class="meta">
-          <span class="media-count">{shared.media_count} {shared.media_count !== 1 ? $t('collectionsPanel.files') : $t('collectionsPanel.file')}</span>
-          <span class="badge shared-permission">{labelFor($t, SHARE_PERMISSION_KEYS, shared.my_permission)}</span>
+          <span class="media-count">
+            {shared.media_count}
+            {shared.media_count !== 1 ? $t('collectionsPanel.files') : $t('collectionsPanel.file')}
+          </span>
+          <span class="badge shared-permission">
+            {labelFor($t, SHARE_PERMISSION_KEYS, shared.my_permission)}
+          </span>
         </div>
         <SharedByAttribution sharedBy={shared.shared_by} />
       </div>
@@ -46,7 +59,9 @@
           disabled={addingToCollection}
           on:click|stopPropagation={() => dispatch('add', shared.uuid)}
         >
-          {selectedMediaIds.length !== 1 ? $t('collectionsPanel.addFiles', { count: selectedMediaIds.length }) : $t('collectionsPanel.addFile', { count: selectedMediaIds.length })}
+          {selectedMediaIds.length !== 1
+            ? $t('collectionsPanel.addFiles', { count: selectedMediaIds.length })
+            : $t('collectionsPanel.addFile', { count: selectedMediaIds.length })}
         </button>
       {/if}
     </div>

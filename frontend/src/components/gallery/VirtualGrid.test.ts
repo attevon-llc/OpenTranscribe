@@ -16,7 +16,7 @@ const mockGalleryStore = vi.hoisted(() => ({
   handleMultiSelect: vi.fn(),
   toggleFileSelection: vi.fn(),
 }));
-vi.mock('$stores/gallery', () => ({ galleryStore: mockGalleryStore }));
+vi.mock('$stores/gallery/gallery', () => ({ galleryStore: mockGalleryStore }));
 
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'de' })
@@ -26,9 +26,9 @@ const mockPrefetch = vi.hoisted(() => ({
   prefetchFileDetails: vi.fn(),
   cancelPrefetch: vi.fn(),
 }));
-vi.mock('$lib/prefetch', () => mockPrefetch);
+vi.mock('$lib/gallery/prefetch', () => mockPrefetch);
 
-vi.mock('$lib/thumbnailCache', () => ({ cachedThumbnail: () => ({ destroy() {} }) }));
+vi.mock('$lib/gallery/thumbnailCache', () => ({ cachedThumbnail: () => ({ destroy() {} }) }));
 
 import VirtualGrid from './VirtualGrid.svelte';
 import { gotoCalls } from '$testMocks/app-navigation';

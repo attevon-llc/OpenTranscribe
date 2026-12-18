@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 
 const mockScroll = vi.hoisted(() => ({ lockScroll: vi.fn(), unlockScroll: vi.fn() }));
-vi.mock('$lib/scrollLock', () => mockScroll);
+vi.mock('$lib/ui/scrollLock', () => mockScroll);
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 

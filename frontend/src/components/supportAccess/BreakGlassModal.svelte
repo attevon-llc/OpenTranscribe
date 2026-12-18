@@ -122,7 +122,9 @@
       />
       <p class="max">{$t('supportAccess.breakGlass.maxDuration')}</p>
       <div class="field">
-        <label for="bg-ticket" class="support-field-label">{$t('supportAccess.breakGlass.ticket')}</label>
+        <label for="bg-ticket" class="support-field-label">
+          {$t('supportAccess.breakGlass.ticket')}
+        </label>
         <input
           id="bg-ticket"
           type="text"
@@ -148,12 +150,7 @@
       <label for="bg-typed" class="support-field-label" id="bg-typed-label">
         {$t('supportAccess.breakGlass.confirmTypeName', { target: target.label })}
       </label>
-      <input
-        id="bg-typed"
-        type="text"
-        autocomplete="off"
-        bind:value={typedName}
-      />
+      <input id="bg-typed" type="text" autocomplete="off" bind:value={typedName} />
       {#if error}
         <p class="error" role="alert">{error}</p>
       {/if}

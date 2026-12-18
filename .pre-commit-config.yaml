@@ -161,13 +161,19 @@ repos:
   # a local node hook (https://pre-commit.com/#node): pre-commit installs exactly the pinned
   # `prettier@` below, which must equal frontend/package.json's prettier
   # (backend/tests/unit/test_prettier_hook_version_parity.py).
+  # Svelte files are formatted by prettier-plugin-svelte (README:
+  # https://github.com/sveltejs/prettier-plugin-svelte; 4.x is the line for prettier 3 with
+  # Svelte 5), pinned here and in frontend/package.json to the same version, with `svelte` as its
+  # peer. The plugin is passed with --plugin as a file of THIS hook's environment, not named in
+  # frontend/.prettierrc: prettier resolves a plugin named there from frontend/node_modules, which
+  # CI's hook job does not have, and then fails on every frontend file, .ts included (measured).
   - repo: local
     hooks:
       - id: prettier
         name: prettier
         language: node
-        entry: prettier --write --ignore-unknown
-        additional_dependencies: ['prettier@3.1.0']
+        entry: bash -c 'exec prettier --write --ignore-unknown --plugin "$(dirname "$(command -v prettier)")/../lib/node_modules/prettier-plugin-svelte/plugin.js" "$@"' --
+        additional_dependencies: ['prettier@3.1.0', 'prettier-plugin-svelte@4.2.0', 'svelte@5.58.1']
         # docs-site/ TypeScript too (its own docs-site/.prettierrc, equal to frontend's). Not YAML yet:
         # formatting the tracked YAML is its own format-only change.
         files: ^(frontend/|docs-site/(src/|docusaurus\.config\.ts$|sidebars\.ts$))
@@ -177,7 +183,7 @@ repos:
         # prettier `ts` file regardless of .prettierignore, which only applies when prettier
         # resolves ignores itself, not to files pre-commit passes explicitly).
         exclude: ^frontend/(ffmpeg-wasm-build/(src|test/fixtures)/|src/lib/(api|live)/generated/)
-        types_or: [javascript, jsx, ts, tsx, json, yaml, html, css, scss, markdown]
+        types_or: [javascript, jsx, ts, tsx, json, yaml, html, css, scss, markdown, svelte]
 
   # Frontend type checking and build verification — TWO TIERS (issue #688).
   #

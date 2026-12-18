@@ -28,16 +28,55 @@
 
 <!-- Quick filter chips: the same toggle chip the gallery filters use. -->
 <div class="quick-filters" role="group" aria-label={$t('fileStatus.allStatuses')}>
-  <FilterChipButton selected={taskFilter === 'all'} on:click={() => { taskFilter = 'all'; }}>{$t('fileStatus.allStatuses')}</FilterChipButton>
+  <FilterChipButton
+    selected={taskFilter === 'all'}
+    on:click={() => {
+      taskFilter = 'all';
+    }}
+  >
+    {$t('fileStatus.allStatuses')}
+  </FilterChipButton>
   <FilterChipButton
     selected={taskFilter === 'needs_attention'}
     count={fileStatus?.has_problems ? fileStatus.problem_files.count : null}
-    on:click={() => { taskFilter = 'needs_attention'; }}
-  >{$t('fileStatus.filesNeedAttention')}</FilterChipButton>
-  <FilterChipButton selected={taskFilter === 'in_progress'} on:click={() => { taskFilter = 'in_progress'; }}>{$t('fileStatus.inProgress')}</FilterChipButton>
-  <FilterChipButton selected={taskFilter === 'pending'} on:click={() => { taskFilter = 'pending'; }}>{$t('common.pending')}</FilterChipButton>
-  <FilterChipButton selected={taskFilter === 'failed'} on:click={() => { taskFilter = 'failed'; }}>{$t('common.error')}</FilterChipButton>
-  <FilterChipButton selected={taskFilter === 'completed'} on:click={() => { taskFilter = 'completed'; }}>{$t('common.completed')}</FilterChipButton>
+    on:click={() => {
+      taskFilter = 'needs_attention';
+    }}
+  >
+    {$t('fileStatus.filesNeedAttention')}
+  </FilterChipButton>
+  <FilterChipButton
+    selected={taskFilter === 'in_progress'}
+    on:click={() => {
+      taskFilter = 'in_progress';
+    }}
+  >
+    {$t('fileStatus.inProgress')}
+  </FilterChipButton>
+  <FilterChipButton
+    selected={taskFilter === 'pending'}
+    on:click={() => {
+      taskFilter = 'pending';
+    }}
+  >
+    {$t('common.pending')}
+  </FilterChipButton>
+  <FilterChipButton
+    selected={taskFilter === 'failed'}
+    on:click={() => {
+      taskFilter = 'failed';
+    }}
+  >
+    {$t('common.error')}
+  </FilterChipButton>
+  <FilterChipButton
+    selected={taskFilter === 'completed'}
+    on:click={() => {
+      taskFilter = 'completed';
+    }}
+  >
+    {$t('common.completed')}
+  </FilterChipButton>
 </div>
 
 <div class="compact-filters">
@@ -74,7 +113,18 @@
       title={$t('fileStatus.clearFilters')}
       aria-label={$t('fileStatus.clearFilters')}
     >
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
         <line x1="18" y1="6" x2="6" y2="18"></line>
         <line x1="6" y1="6" x2="18" y2="18"></line>
       </svg>

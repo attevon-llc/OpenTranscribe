@@ -84,9 +84,17 @@
     {#if editingLabel}
       <div class="header-row">
         <span class="header-left">
-          <span class="expand-icon" aria-hidden="true"><MenuIcon name={expanded ? 'chevron-down' : 'chevron-right'} size="xs" /></span>
+          <span class="expand-icon" aria-hidden="true">
+            <MenuIcon name={expanded ? 'chevron-down' : 'chevron-right'} size="xs" />
+          </span>
           {#if cluster.promoted_to_profile_avatar_url}
-            <img class="cluster-avatar" src={cluster.promoted_to_profile_avatar_url} alt="" loading="lazy" decoding="async" />
+            <img
+              class="cluster-avatar"
+              src={cluster.promoted_to_profile_avatar_url}
+              alt=""
+              loading="lazy"
+              decoding="async"
+            />
           {/if}
           <input
             class="label-input"
@@ -112,9 +120,17 @@
         on:dblclick={editOnLabelDblclick}
       >
         <span class="header-left">
-          <span class="expand-icon" aria-hidden="true"><MenuIcon name={expanded ? 'chevron-down' : 'chevron-right'} size="xs" /></span>
+          <span class="expand-icon" aria-hidden="true">
+            <MenuIcon name={expanded ? 'chevron-down' : 'chevron-right'} size="xs" />
+          </span>
           {#if cluster.promoted_to_profile_avatar_url}
-            <img class="cluster-avatar" src={cluster.promoted_to_profile_avatar_url} alt="" loading="lazy" decoding="async" />
+            <img
+              class="cluster-avatar"
+              src={cluster.promoted_to_profile_avatar_url}
+              alt=""
+              loading="lazy"
+              decoding="async"
+            />
           {/if}
           {#if cluster.label || cluster.promoted_to_profile_name}
             <span class="cluster-label" title={$t('speakers.tooltip.editLabel')}>
@@ -124,7 +140,9 @@
             <span class="cluster-label suggested" title={$t('speakers.tooltip.suggestedName')}>
               {cluster.suggested_name}
             </span>
-            <span class="suggested-badge" title={$t('speakers.tooltip.suggestedName')}>{$t('speakers.cluster.suggested')}</span>
+            <span class="suggested-badge" title={$t('speakers.tooltip.suggestedName')}>
+              {$t('speakers.cluster.suggested')}
+            </span>
           {:else}
             <span class="cluster-label" title={$t('speakers.tooltip.editLabel')}>
               {$t('speakers.cluster.unlabeled')}
@@ -135,7 +153,12 @@
       </button>
       <!-- Hidden until focused, like a skip link: the keyboard's way into the label editor
            (the double-click on the name is the pointer's). -->
-      <button type="button" class="sr-only edit-label-btn" bind:this={editButton} on:click={() => startEdit(true)}>
+      <button
+        type="button"
+        class="sr-only edit-label-btn"
+        bind:this={editButton}
+        on:click={() => startEdit(true)}
+      >
         {$t('speakers.cluster.editLabelButton')}
       </button>
     {/if}
@@ -158,33 +181,73 @@
       {:else}
         <div class="card-actions">
           {#if unassignActive}
-            <button class="action-btn" on:click={() => dispatch('cancelUnassign')}>{$t('modal.cancel')}</button>
+            <button class="action-btn" on:click={() => dispatch('cancelUnassign')}>
+              {$t('modal.cancel')}
+            </button>
             <label class="blacklist-toggle">
-              <input type="checkbox" checked={unassignBlacklist} on:change={(e) => dispatch('toggleBlacklist', (e.target as HTMLInputElement).checked)} />
+              <input
+                type="checkbox"
+                checked={unassignBlacklist}
+                on:change={(e) =>
+                  dispatch('toggleBlacklist', (e.target as HTMLInputElement).checked)}
+              />
               {$t('speakers.cluster.unassignBlacklist')}
             </label>
-            <span class="selection-chip">{$t('speakers.unassign.selectMembersCount', { selected: unassignSelectedCount, total: unassignTotalCount })}</span>
-            <button class="action-btn confirm-unassign" disabled={unassignSelectedCount === 0} on:click={() => dispatch('confirmUnassign')}>
+            <span class="selection-chip">
+              {$t('speakers.unassign.selectMembersCount', {
+                selected: unassignSelectedCount,
+                total: unassignTotalCount,
+              })}
+            </span>
+            <button
+              class="action-btn confirm-unassign"
+              disabled={unassignSelectedCount === 0}
+              on:click={() => dispatch('confirmUnassign')}
+            >
               {$t('speakers.unassign.confirm', { count: unassignSelectedCount })}
             </button>
           {:else}
             {#if !cluster.promoted_to_profile_id}
-              <button class="action-btn promote" disabled={actionInProgress} on:click={() => dispatch('promote', { uuid: cluster.uuid })} title={$t('speakers.tooltip.promoteToProfile')}>
+              <button
+                class="action-btn promote"
+                disabled={actionInProgress}
+                on:click={() => dispatch('promote', { uuid: cluster.uuid })}
+                title={$t('speakers.tooltip.promoteToProfile')}
+              >
                 {$t('speakers.promote.title')}
               </button>
             {/if}
-            <button class="action-btn merge" disabled={actionInProgress} on:click={() => dispatch('merge', { uuid: cluster.uuid })} title={$t('speakers.tooltip.mergeClusters')}>
+            <button
+              class="action-btn merge"
+              disabled={actionInProgress}
+              on:click={() => dispatch('merge', { uuid: cluster.uuid })}
+              title={$t('speakers.tooltip.mergeClusters')}
+            >
               {$t('speakers.cluster.merge')}
             </button>
             {#if cluster.member_count > 1}
-              <button class="action-btn split" disabled={actionInProgress} on:click={() => dispatch('split', { uuid: cluster.uuid })} title={$t('speakers.tooltip.splitCluster')}>
+              <button
+                class="action-btn split"
+                disabled={actionInProgress}
+                on:click={() => dispatch('split', { uuid: cluster.uuid })}
+                title={$t('speakers.tooltip.splitCluster')}
+              >
                 {$t('speakers.cluster.split')}
               </button>
-              <button class="action-btn unassign" disabled={actionInProgress} on:click={() => dispatch('unassign', { uuid: cluster.uuid })}>
+              <button
+                class="action-btn unassign"
+                disabled={actionInProgress}
+                on:click={() => dispatch('unassign', { uuid: cluster.uuid })}
+              >
                 {$t('speakers.cluster.unassign')}
               </button>
             {/if}
-            <button class="action-btn delete" disabled={actionInProgress} on:click={() => dispatch('delete', { uuid: cluster.uuid })} title={$t('speakers.tooltip.deleteCluster')}>
+            <button
+              class="action-btn delete"
+              disabled={actionInProgress}
+              on:click={() => dispatch('delete', { uuid: cluster.uuid })}
+              title={$t('speakers.tooltip.deleteCluster')}
+            >
               {$t('speakers.cluster.deleteBtn')}
             </button>
           {/if}
@@ -309,13 +372,6 @@
     flex: 1;
     box-sizing: border-box;
   }
-
-
-
-
-
-
-
 
   .card-body {
     border-top: 1px solid var(--border-color);
@@ -442,7 +498,6 @@
     box-shadow: var(--shadow-danger-hover);
   }
 
-
   .selection-chip {
     font-size: var(--font-size-xs);
     color: var(--text-secondary);
@@ -459,7 +514,7 @@
     white-space: nowrap;
   }
 
-  .blacklist-toggle input[type="checkbox"] {
+  .blacklist-toggle input[type='checkbox'] {
     accent-color: var(--error-color);
     width: 14px;
     height: 14px;

@@ -37,7 +37,7 @@ vi.mock('$lib/api/sharing', () => ({ SharingApi: mockSharingApi }));
 vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 
 import CurrentSharesList from './CurrentSharesList.svelte';
-import { sharingStore } from '$stores/sharing';
+import { sharingStore } from '$stores/sharing/sharing';
 import type { Share } from '$lib/types/groups';
 
 function makeShare(overrides: Partial<Share> = {}): Share {

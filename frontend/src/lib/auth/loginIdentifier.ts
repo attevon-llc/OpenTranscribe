@@ -46,3 +46,10 @@ export function failureFocusField(status: number | undefined): 'email' | 'passwo
   if (status === 400 || status === 422) return 'email';
   return null;
 }
+
+/**
+ * How long the "signing in" screen shows before navigating home. It was 600 ms, which sat on
+ * top of the login round trip for every sign-in; the gallery code is now preloaded while the
+ * credentials are being verified, so a short beat is all the transition needs.
+ */
+export const SIGNED_IN_REDIRECT_DELAY_MS = 250;

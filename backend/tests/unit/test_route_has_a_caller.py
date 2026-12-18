@@ -78,7 +78,7 @@ _EXTERNAL_INTEGRATION_PREFIXES = (
 NO_FRONTEND_CALLER: dict[str, str] = {
     # The WebSocket handshake path itself — matched via `new WebSocket(...)`,
     # whose URL this scanner does not parse the same way as an HTTP call.
-    "/api/ws": "Real caller: frontend/src/stores/websocket.ts (WebSocket, not axios/fetch)",
+    "/api/ws": "Real caller: frontend/src/stores/websocket/websocket.ts (WebSocket, not axios/fetch)",
     # HLS playback: server-provided URLs, never path literals in frontend/src. The playlist URL
     # is minted by services/playback/session_service._url and returned in the `url` field of
     # /stream-url and /playback-session; init.mp4 and seg/<n>.m4s are relative URIs inside that

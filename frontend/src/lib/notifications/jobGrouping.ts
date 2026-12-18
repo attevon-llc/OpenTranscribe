@@ -2,11 +2,11 @@
  * Which notification records belong to one file's processing card.
  *
  * Kept apart from the card model (`processingJob.ts`) because the bell badge
- * (`stores/websocket.ts`) and retention need only this, and both sit in the root layout's
+ * (`stores/websocket/websocket.ts`) and retention need only this, and both sit in the root layout's
  * static bundle; the model loads with the panel. Design:
  * `docs/design/consolidated_processing_notification_plan.md`.
  */
-import type { Notification, NotificationType } from '$stores/websocket';
+import type { Notification, NotificationType } from '$stores/websocket/websocket';
 
 export type MemberTask =
   | 'import'

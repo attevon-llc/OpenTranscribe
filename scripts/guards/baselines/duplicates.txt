@@ -254,25 +254,25 @@ engine/crates/ot-whisper/tests/sm75_tier_gpu.rs	2	Rust clone present when the gu
 engine/xtask/tests/upstream_check.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 frontend/Dockerfile.prod	1	Dockerfile clone present when the guard started reading Dockerfiles, merged by CTR-3
 frontend/ffmpeg-wasm-build/Dockerfile	1	Dockerfile clone present when the guard started reading Dockerfiles, merged by CTR-3
-frontend/src/components/AudioTrackSelect.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/CollectionsPanel.svelte	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/FileUploader.sources.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/FileUploader.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/FilterSidebar.test.ts	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/Navbar.aboutModal.test.ts	4	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/Navbar.aboutModalFailure.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/Navbar.mobileNotifications.test.ts	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/Navbar.notificationsMount.test.ts	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/Navbar.supportAccess.test.ts	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/SelectiveReprocessModal.flow.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/SelectiveReprocessModal.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/SettingsModal.lazySections.test.ts	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/SettingsModal.orgContext.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/SettingsModal.supportAccess.test.ts	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/SettingsModal.test.ts	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/UserManagementTable.authType.test.ts	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/UserManagementTable.serverParity.test.ts	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/UserManagementTable.test.ts	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/reprocess/AudioTrackSelect.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/collections/CollectionsPanel.svelte	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/upload/FileUploader.sources.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/upload/FileUploader.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/gallery/FilterSidebar.test.ts	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/navbar/Navbar.aboutModal.test.ts	4	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/navbar/Navbar.aboutModalFailure.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/navbar/Navbar.mobileNotifications.test.ts	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/navbar/Navbar.notificationsMount.test.ts	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/navbar/Navbar.supportAccess.test.ts	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/reprocess/SelectiveReprocessModal.flow.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/reprocess/SelectiveReprocessModal.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/settings/SettingsModal.lazySections.test.ts	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/settings/SettingsModal.orgContext.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/settings/SettingsModal.supportAccess.test.ts	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/settings/SettingsModal.test.ts	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/users/UserManagementTable.authType.test.ts	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/users/UserManagementTable.serverParity.test.ts	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/users/UserManagementTable.test.ts	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/chat/ChatMessageMeta.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/chat/ChatThread.disambiguate.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/chat/picker/PickerCollectionsTab.svelte	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
@@ -288,7 +288,7 @@ frontend/src/components/gallery/VirtualList.test.ts	1	pre-existing duplicated bl
 frontend/src/components/groups/GroupMemberSearch.svelte	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/groups/GroupMemberSearch.test.ts	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/groups/GroupsOverview.svelte	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/legal-hold/PlaceHoldDialog.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/legalHold/PlaceHoldDialog.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/privacy/FileVoiceprintConsent.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/settings/AuthMailDesignation.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/settings/BackupSettings.svelte	4	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
@@ -356,16 +356,16 @@ frontend/src/routes/search/collectionFilter.test.ts	2	pre-existing duplicated bl
 frontend/src/routes/search/page.test.ts	5	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/routes/search/sidebar-chips.test.ts	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/routes/speakers/+page.svelte	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/stores/auth.accountLifecycle.test.ts	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/stores/auth.authMethods.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/stores/auth.bannerAcknowledgment.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/stores/auth.loginAsDemo.test.ts	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/stores/auth.mfaEnrollment.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/stores/auth.sessionCookieRejected.test.ts	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/stores/auth.sessionProbe.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/stores/websocket.notificationActions.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/stores/websocket.retention.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/stores/websocket.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/stores/auth/auth.accountLifecycle.test.ts	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/stores/auth/auth.authMethods.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/stores/auth/auth.bannerAcknowledgment.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/stores/auth/auth.loginAsDemo.test.ts	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/stores/auth/auth.mfaEnrollment.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/stores/auth/auth.sessionCookieRejected.test.ts	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/stores/auth/auth.sessionProbe.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/stores/websocket/websocket.notificationActions.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/stores/websocket/websocket.retention.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/stores/websocket/websocket.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 opentr.sh	2	shell clone present when the guard started reading shell, merged into scripts/lib by SH-1
 opentranscribe.sh	5	standalone-launcher fallback copies (read_env_value, ot_is_valid_hostname/ot_detect_lan_ip, Compose>=2.24 check, embedded release-verify): the curl|bash installer and the manager cannot source scripts/lib; each copy is pinned identical by test_env_value_reader / test_lan_install_scripts / test_release_signing_verify
 scripts/common.sh	2	standalone-launcher fallback copies (read_env_value, ot_is_valid_hostname/ot_detect_lan_ip, Compose>=2.24 check, embedded release-verify): the curl|bash installer and the manager cannot source scripts/lib; each copy is pinned identical by test_env_value_reader / test_lan_install_scripts / test_release_signing_verify

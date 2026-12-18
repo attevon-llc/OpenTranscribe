@@ -1,5 +1,5 @@
 /**
- * The four support-access WebSocket messages (issue #1122), kept out of `$stores/websocket`
+ * The four support-access WebSocket messages (issue #1122), kept out of `$stores/websocket/websocket`
  * (already ~1,400 lines). None of them names a MediaFile, so none is quarantine-filtered.
  *
  * Fail closed: outside multi-tenant mode the messages are ignored entirely, mirroring every
@@ -49,7 +49,7 @@ export async function handleSupportAccessMessage(message: SupportAccessMessage):
     );
   } else {
     // decided / revoked: tell the grantee's live session when its own grant stopped being active.
-    const { supportSession } = await import('$stores/supportSession');
+    const { supportSession } = await import('$stores/supportAccess/supportSession');
     if (get(supportSession).grantUuid === str(data.grant_uuid) && str(data.status) !== 'active') {
       await supportSession.end('revoked');
     }

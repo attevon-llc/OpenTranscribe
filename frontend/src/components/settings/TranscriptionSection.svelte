@@ -107,7 +107,11 @@
     const hasEdits =
       (spec.id === 'tx-language' && dirty.language) ||
       (spec.id === 'tx-accuracy' && dirty.accuracy);
-    return { id: spec.id, label, ...(hasEdits ? { marker: { icon: 'dot', label: $t('common.unsavedChanges') } } : {}) };
+    return {
+      id: spec.id,
+      label,
+      ...(hasEdits ? { marker: { icon: 'dot', label: $t('common.unsavedChanges') } } : {}),
+    };
   });
 
   // Reactive, so a tab that appears or locks later (lite is known after the ASR load) re-renders.
@@ -117,11 +121,22 @@
 
 <div class="transcription-section" data-testid="transcription-section">
   {#if tabItems.length > 1}
-    <Tabs sticky wrap tabs={tabItems} bind:activeId ariaLabel={$t('settings.transcription.tabs.ariaLabel')} />
+    <Tabs
+      sticky
+      wrap
+      tabs={tabItems}
+      bind:activeId
+      ariaLabel={$t('settings.transcription.tabs.ariaLabel')}
+    />
   {/if}
 
   {#if openIds.has('tx-language')}
-    <div id="tabpanel-tx-language" role="tabpanel" aria-labelledby="tab-tx-language" hidden={activeId !== 'tx-language'}>
+    <div
+      id="tabpanel-tx-language"
+      role="tabpanel"
+      aria-labelledby="tab-tx-language"
+      hidden={activeId !== 'tx-language'}
+    >
       {#if visited['tx-language']}
         <TranscriptionLanguageSettings on:change={(e) => (dirty.language = e.detail.hasChanges)} />
       {/if}
@@ -129,15 +144,31 @@
   {/if}
 
   {#if openIds.has('tx-model')}
-    <div id="tabpanel-tx-model" role="tabpanel" aria-labelledby="tab-tx-model" hidden={activeId !== 'tx-model'}>
+    <div
+      id="tabpanel-tx-model"
+      role="tabpanel"
+      aria-labelledby="tab-tx-model"
+      hidden={activeId !== 'tx-model'}
+    >
       {#if visited['tx-model']}
-        <AsrModelPanel {asr} {isAdmin} {isSuperAdmin} userProvidersCap={asrCap} on:manage={showCloud} />
+        <AsrModelPanel
+          {asr}
+          {isAdmin}
+          {isSuperAdmin}
+          userProvidersCap={asrCap}
+          on:manage={showCloud}
+        />
       {/if}
     </div>
   {/if}
 
   {#if openIds.has('tx-library')}
-    <div id="tabpanel-tx-library" role="tabpanel" aria-labelledby="tab-tx-library" hidden={activeId !== 'tx-library'}>
+    <div
+      id="tabpanel-tx-library"
+      role="tabpanel"
+      aria-labelledby="tab-tx-library"
+      hidden={activeId !== 'tx-library'}
+    >
       {#if visited['tx-library']}
         <LocalModelLibrary on:activated={() => void asr.refreshLocalModel()} />
       {/if}
@@ -145,25 +176,45 @@
   {/if}
 
   {#if openIds.has('tx-cloud')}
-    <div id="tabpanel-tx-cloud" role="tabpanel" aria-labelledby="tab-tx-cloud" hidden={activeId !== 'tx-cloud'}>
+    <div
+      id="tabpanel-tx-cloud"
+      role="tabpanel"
+      aria-labelledby="tab-tx-cloud"
+      hidden={activeId !== 'tx-cloud'}
+    >
       {#if visited['tx-cloud']}<AsrCloudProviders {asr} {isAdmin} />{/if}
     </div>
   {/if}
 
   {#if openIds.has('tx-policy')}
-    <div id="tabpanel-tx-policy" role="tabpanel" aria-labelledby="tab-tx-policy" hidden={activeId !== 'tx-policy'}>
+    <div
+      id="tabpanel-tx-policy"
+      role="tabpanel"
+      aria-labelledby="tab-tx-policy"
+      hidden={activeId !== 'tx-policy'}
+    >
       {#if visited['tx-policy']}<AsrPolicyPanel {asr} />{/if}
     </div>
   {/if}
 
   {#if openIds.has('tx-vocabulary')}
-    <div id="tabpanel-tx-vocabulary" role="tabpanel" aria-labelledby="tab-tx-vocabulary" hidden={activeId !== 'tx-vocabulary'}>
+    <div
+      id="tabpanel-tx-vocabulary"
+      role="tabpanel"
+      aria-labelledby="tab-tx-vocabulary"
+      hidden={activeId !== 'tx-vocabulary'}
+    >
       {#if visited['tx-vocabulary']}<CustomVocabularySettings />{/if}
     </div>
   {/if}
 
   {#if openIds.has('tx-accuracy')}
-    <div id="tabpanel-tx-accuracy" role="tabpanel" aria-labelledby="tab-tx-accuracy" hidden={activeId !== 'tx-accuracy'}>
+    <div
+      id="tabpanel-tx-accuracy"
+      role="tabpanel"
+      aria-labelledby="tab-tx-accuracy"
+      hidden={activeId !== 'tx-accuracy'}
+    >
       {#if visited['tx-accuracy']}
         <TranscriptionAccuracySettings on:change={(e) => (dirty.accuracy = e.detail.hasChanges)} />
       {/if}

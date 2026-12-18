@@ -9,7 +9,13 @@
    * upward against the viewport it covered the top navigation. The video menu stays above its
    * controls, over the picture.
    */
-  import { CAPTION_SIZES, CAPTION_SCALE, captionSize, isCaptionSize, setCaptionSize } from '$lib/player/captionSize';
+  import {
+    CAPTION_SIZES,
+    CAPTION_SCALE,
+    captionSize,
+    isCaptionSize,
+    setCaptionSize,
+  } from '$lib/player/captionSize';
   import { t } from '$stores/locale';
 
   export let audio = false;
@@ -27,11 +33,13 @@
   }
 </script>
 
-<button type="button" id={id} class="control settings" commandfor={menuId}>
+<button type="button" {id} class="control settings" commandfor={menuId}>
   <media-icon name="gear"></media-icon>
   <media-text class="visually-hidden" token="menu.settings">Settings</media-text>
 </button>
-<media-tooltip trigger={id} side="top" class="tip"><media-text token="menu.settings">Settings</media-text></media-tooltip>
+<media-tooltip trigger={id} side="top" class="tip">
+  <media-text token="menu.settings">Settings</media-text>
+</media-tooltip>
 <media-menu
   id={menuId}
   side={audio ? 'bottom' : 'top'}
@@ -43,13 +51,19 @@
     <media-menu-item commandfor={speedId} class="menu-row">
       <media-icon name="speed" class="menu-icon"></media-icon>
       <media-text token="menu.speed">Speed</media-text>
-      <span class="menu-hint"><span data-part="hint" dir="ltr"></span><media-icon name="chevron" class="chevron-forward"></media-icon></span>
+      <span class="menu-hint">
+        <span data-part="hint" dir="ltr"></span><media-icon name="chevron" class="chevron-forward"
+        ></media-icon>
+      </span>
     </media-menu-item>
     {#if !audio}
       <media-menu-item commandfor={captionsId} class="menu-row">
         <media-icon name="captions-off" class="menu-icon"></media-icon>
         <media-text token="menu.captions">Captions</media-text>
-        <span class="menu-hint"><span data-part="hint"></span><media-icon name="chevron" class="chevron-forward"></media-icon></span>
+        <span class="menu-hint">
+          <span data-part="hint"></span><media-icon name="chevron" class="chevron-forward"
+          ></media-icon>
+        </span>
       </media-menu-item>
     {/if}
   </media-menu-content>
@@ -61,7 +75,14 @@
     <media-menu-separator class="menu-separator"></media-menu-separator>
     <media-playback-rate-radio-group class="menu-group">
       <template>
-        <media-menu-radio-item class="menu-row"><span data-part="label" dir="ltr"></span><media-menu-item-indicator force-mount class="menu-check"><media-icon name="check"></media-icon></media-menu-item-indicator></media-menu-radio-item>
+        <media-menu-radio-item class="menu-row">
+          <span data-part="label" dir="ltr"></span><media-menu-item-indicator
+            force-mount
+            class="menu-check"
+          >
+            <media-icon name="check"></media-icon>
+          </media-menu-item-indicator>
+        </media-menu-radio-item>
       </template>
     </media-playback-rate-radio-group>
   </media-menu-content>
@@ -74,7 +95,14 @@
       <media-menu-separator class="menu-separator"></media-menu-separator>
       <media-captions-radio-group class="menu-group">
         <template>
-          <media-menu-radio-item class="menu-row"><span data-part="label"></span><media-menu-item-indicator force-mount class="menu-check"><media-icon name="check"></media-icon></media-menu-item-indicator></media-menu-radio-item>
+          <media-menu-radio-item class="menu-row">
+            <span data-part="label"></span><media-menu-item-indicator
+              force-mount
+              class="menu-check"
+            >
+              <media-icon name="check"></media-icon>
+            </media-menu-item-indicator>
+          </media-menu-radio-item>
         </template>
       </media-captions-radio-group>
       <media-menu-separator class="menu-separator"></media-menu-separator>
@@ -88,7 +116,9 @@
         {#each CAPTION_SIZES as size (size)}
           <media-menu-radio-item class="menu-row" value={size}>
             <span dir="ltr">{CAPTION_SCALE[size] * 100}%</span>
-            <media-menu-item-indicator force-mount class="menu-check"><media-icon name="check"></media-icon></media-menu-item-indicator>
+            <media-menu-item-indicator force-mount class="menu-check">
+              <media-icon name="check"></media-icon>
+            </media-menu-item-indicator>
           </media-menu-radio-item>
         {/each}
       </media-menu-radio-group>

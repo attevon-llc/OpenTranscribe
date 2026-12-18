@@ -50,11 +50,13 @@
     {#if showSwitch}
       <span class="switch">
         <Toggle
-          checked={checked}
+          {checked}
           disabled={locked}
           {busy}
           labelledby={`${id}-title`}
-          describedby={`${id}-desc${notice ? ` ${id}-notice` : ''}${locked && lockedReason ? ` ${id}-locked` : ''}`}
+          describedby={`${id}-desc${notice ? ` ${id}-notice` : ''}${
+            locked && lockedReason ? ` ${id}-locked` : ''
+          }`}
           testid={`${id}-switch`}
           onchange={(next) => onToggle(next)}
         />

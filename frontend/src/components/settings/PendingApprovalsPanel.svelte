@@ -66,7 +66,6 @@
       await load();
     }
   }
-
 </script>
 
 {#if !loaded && loading}

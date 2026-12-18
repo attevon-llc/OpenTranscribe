@@ -11,7 +11,7 @@
   import CloudProviderPolicy from './CloudProviderPolicy.svelte';
   import type { ASRProvider } from '$lib/api/asrSettings';
   import type { AsrSettingsStore } from '$lib/settings/asrSettingsState';
-  import { lockScroll, unlockScroll } from '$lib/scrollLock';
+  import { lockScroll, unlockScroll } from '$lib/ui/scrollLock';
 
   export let asr: AsrSettingsStore;
 

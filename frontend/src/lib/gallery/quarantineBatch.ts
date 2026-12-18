@@ -4,7 +4,7 @@
  * (each call is its own audit event with its own reason/IP/user-agent).
  */
 import { AdminApi } from '$lib/api/admin';
-import { mediaRevocationIncomplete } from '$lib/takedownRevocation';
+import { mediaRevocationIncomplete } from '$lib/takedown/takedownRevocation';
 import { getErrorMessage } from '$lib/utils/apiError';
 
 export interface QuarantineBatchResult {

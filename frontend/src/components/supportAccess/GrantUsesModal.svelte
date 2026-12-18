@@ -94,7 +94,9 @@
               <td>
                 {#if use.resource_type || use.resource_uuid}
                   {use.resource_type ?? ''}
-                  {#if use.resource_uuid}<code class="uuid"><bdi>{use.resource_uuid}</bdi></code>{/if}
+                  {#if use.resource_uuid}<code class="uuid">
+                      <bdi>{use.resource_uuid}</bdi>
+                    </code>{/if}
                 {/if}
               </td>
               <td>{use.need ? $t(SUPPORT_LEVEL_KEYS[use.need]) : ''}</td>

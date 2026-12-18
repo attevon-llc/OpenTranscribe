@@ -31,7 +31,7 @@ vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).k
 
 const auth = vi.hoisted(() => ({ uuid: 'me-uuid' }));
 
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const svelteStore = await import('svelte/store');
   return {
     user: svelteStore.readable({

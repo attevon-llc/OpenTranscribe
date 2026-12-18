@@ -153,8 +153,15 @@
             aria-label={$t('chat.projects.new')}
             data-testid="chat-new-project"
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="2" aria-hidden="true">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
               <line x1="12" y1="5" x2="12" y2="19" />
               <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
@@ -176,9 +183,17 @@
                     title={project.description || project.name}
                     data-testid="chat-project-toggle"
                   >
-                    <svg class="chevron" class:open={expanded.has(project.uuid)} width="12"
-                         height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                         stroke-width="2" aria-hidden="true">
+                    <svg
+                      class="chevron"
+                      class:open={expanded.has(project.uuid)}
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      aria-hidden="true"
+                    >
                       <polyline points="9 18 15 12 9 6" />
                     </svg>
                     <span class="project-name">{project.name}</span>
@@ -192,8 +207,15 @@
                     aria-label={$t('chat.projects.newChatHere')}
                     data-testid="chat-project-new-chat"
                   >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                         stroke-width="2" aria-hidden="true">
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      aria-hidden="true"
+                    >
                       <line x1="12" y1="5" x2="12" y2="19" />
                       <line x1="5" y1="12" x2="19" y2="12" />
                     </svg>
@@ -206,8 +228,15 @@
                     aria-label={$t('chat.projects.settings')}
                     data-testid="chat-project-edit"
                   >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                         stroke-width="2" aria-hidden="true">
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      aria-hidden="true"
+                    >
                       <path d="M12 20h9" />
                       <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
                     </svg>

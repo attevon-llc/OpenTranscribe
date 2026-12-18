@@ -17,8 +17,8 @@
   import { formatDate } from '$lib/utils/formatting';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
-  import HoldExplainer from '$components/legal-hold/HoldExplainer.svelte';
-  import PlaceHoldDialog from '$components/legal-hold/PlaceHoldDialog.svelte';
+  import HoldExplainer from '$components/legalHold/HoldExplainer.svelte';
+  import PlaceHoldDialog from '$components/legalHold/PlaceHoldDialog.svelte';
   import CursorPager from '$components/ui/CursorPager.svelte';
   import {
     currentCursor,
@@ -138,13 +138,11 @@
   <HoldExplainer />
 
   <div class="toolbar">
-    <button class="btn btn-primary" type="button" on:click={() => (placing = true)}>{$t('holds.place')}</button>
+    <button class="btn btn-primary" type="button" on:click={() => (placing = true)}>
+      {$t('holds.place')}
+    </button>
     <label class="show-released">
-      <input
-        type="checkbox"
-        bind:checked={showReleased}
-        on:change={() => load(firstPage())}
-      />
+      <input type="checkbox" bind:checked={showReleased} on:change={() => load(firstPage())} />
       {$t('holds.showReleased')}
     </label>
   </div>
@@ -209,12 +207,18 @@
                   {hold.active ? $t('holds.status.active') : $t('holds.status.released')}
                 </Badge>
                 {#if hold.released_at}
-                  <div class="sub">{$t('holds.releasedAt', { date: formatDate(hold.released_at, $locale) })}</div>
+                  <div class="sub">
+                    {$t('holds.releasedAt', { date: formatDate(hold.released_at, $locale) })}
+                  </div>
                 {/if}
               </td>
               <td>
                 {#if hold.active}
-                  <button class="btn btn-secondary" type="button" on:click={() => openRelease(hold)}>
+                  <button
+                    class="btn btn-secondary"
+                    type="button"
+                    on:click={() => openRelease(hold)}
+                  >
                     {$t('holds.release')}
                   </button>
                 {/if}
@@ -255,8 +259,7 @@
       rows="3"
       maxlength={HOLD_REASON_MAX}
       bind:value={releaseReason}
-      aria-invalid={releaseReason.trim() !== '' && !releaseReasonValid}
-    ></textarea>
+      aria-invalid={releaseReason.trim() !== '' && !releaseReasonValid}></textarea>
     <small>{$t(reasonHelpKey, { min: HOLD_REASON_MIN, max: HOLD_REASON_MAX })}</small>
   </label>
   <svelte:fragment slot="footer">

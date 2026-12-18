@@ -9,7 +9,7 @@
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
   import axiosInstance from '$lib/axios';
   import { t } from '$stores/locale';
-  import { user } from '$stores/auth';
+  import { user } from '$stores/auth/auth';
   import SearchBar from '$components/ui/SearchBar.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
 
@@ -70,9 +70,7 @@
   }
 
   function toggle(uuid: string): void {
-    const next = selectedSet.has(uuid)
-      ? selected.filter((id) => id !== uuid)
-      : [...selected, uuid];
+    const next = selectedSet.has(uuid) ? selected.filter((id) => id !== uuid) : [...selected, uuid];
     dispatch('change', next);
   }
 
@@ -129,8 +127,9 @@
               class="ownership-badge"
               data-testid="picker-file-shared-badge"
               aria-label={$t('chat.picker.sharedBadgeLabel')}
-              >{$t('chat.picker.sharedBadge')}</span
             >
+              {$t('chat.picker.sharedBadge')}
+            </span>
           {/if}
         </label>
       </li>

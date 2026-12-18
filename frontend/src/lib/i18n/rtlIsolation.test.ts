@@ -13,7 +13,7 @@ const PDI = '⁩';
 // that must read left-to-right inside Arabic copy: ".env" otherwise renders as "env.".
 const PERCENT = /(\{\{\w+\}\}|\d+(?:\.\d+)?)\s?[%٪]/g;
 const TECHNICAL =
-  /(?<![\w.])(\.env|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+(?:=[\w.-]+)?|docker-compose\.[\w.]+\.yml)(?![\w])/g;
+  /(?<![\w./])(\.env|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+(?:=[\w.-]+)?|(?:[\w.-]+\/)*docker-compose\.[\w.]+\.yml)(?![\w])/g;
 
 function unisolated(value: string, pattern: RegExp): string[] {
   const bad: string[] = [];
@@ -30,6 +30,9 @@ describe('Arabic copy isolates left-to-right tokens', () => {
   it('detects an unisolated token and accepts an isolated one', () => {
     expect(unisolated('في ملف .env ثم', TECHNICAL)).toEqual(['.env']);
     expect(unisolated(`في ملف ${LRI}.env${PDI} ثم`, TECHNICAL)).toEqual([]);
+    const overlay = 'deploy/compose/docker-compose.backup.yml';
+    expect(unisolated(`عبر ${overlay} ثم`, TECHNICAL)).toEqual([overlay]);
+    expect(unisolated(`عبر ${LRI}${overlay}${PDI} ثم`, TECHNICAL)).toEqual([]);
     expect(unisolated('بنسبة {{percent}}%', PERCENT)).toEqual(['{{percent}}%']);
     expect(unisolated(`بنسبة ${LRI}{{percent}}%${PDI}`, PERCENT)).toEqual([]);
   });

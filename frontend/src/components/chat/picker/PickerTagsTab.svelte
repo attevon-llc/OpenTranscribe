@@ -32,7 +32,7 @@
   onMount(async () => {
     try {
       const { data } = await axiosInstance.get('/tags');
-      tags = Array.isArray(data) ? data : (data?.items ?? []);
+      tags = Array.isArray(data) ? data : data?.items ?? [];
     } catch {
       tags = [];
     } finally {

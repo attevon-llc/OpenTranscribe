@@ -3,7 +3,7 @@
   import Toggle from '$components/ui/Toggle.svelte';
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
-  import PerFileModelSelect from '$components/PerFileModelSelect.svelte';
+  import PerFileModelSelect from '$components/reprocess/PerFileModelSelect.svelte';
 
   export let selectedWhisperModel: string | null = null;
   export let adminDefaultModel = 'large-v3-turbo';
@@ -38,23 +38,23 @@
   <p class="step-hint">{$t('uploader.modelHint')}</p>
 
   {#if modelChoiceEnabled}
-  <div class="stacked-field">
-    <label for="whisper-model-select">
-      {$t('uploader.whisperModel')}
-      <span class="stacked-field-hint">{$t('uploader.whisperModelHint')}</span>
-    </label>
-    <PerFileModelSelect
-      id="whisper-model-select"
-      bind:value={selectedWhisperModel}
-      adminModel={adminDefaultModel}
-      on:change={emitChange}
-    />
-    {#if selectedWhisperModel === 'base'}
-      <p class="model-note">{$t('uploader.fastProcessingHint')}</p>
-    {/if}
-  </div>
+    <div class="stacked-field">
+      <label for="whisper-model-select">
+        {$t('uploader.whisperModel')}
+        <span class="stacked-field-hint">{$t('uploader.whisperModelHint')}</span>
+      </label>
+      <PerFileModelSelect
+        id="whisper-model-select"
+        bind:value={selectedWhisperModel}
+        adminModel={adminDefaultModel}
+        on:change={emitChange}
+      />
+      {#if selectedWhisperModel === 'base'}
+        <p class="model-note">{$t('uploader.fastProcessingHint')}</p>
+      {/if}
+    </div>
   {:else}
-  <p class="model-managed" data-testid="model-managed">{$t('uploader.modelManaged')}</p>
+    <p class="model-managed" data-testid="model-managed">{$t('uploader.modelManaged')}</p>
   {/if}
 
   <!-- AI Summary -->
@@ -75,11 +75,23 @@
 </div>
 
 <style>
-  .step-model { display: flex; flex-direction: column; gap: var(--space-4); }
+  .step-model {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
 
-
-  .model-managed { margin: 0; font-size: var(--font-size-sm); color: var(--text-secondary); }
-  .model-note { margin: 0; font-size: var(--font-size-xs); color: var(--text-secondary); line-height: 1.3; }
+  .model-managed {
+    margin: 0;
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+  }
+  .model-note {
+    margin: 0;
+    font-size: var(--font-size-xs);
+    color: var(--text-secondary);
+    line-height: 1.3;
+  }
 
   /* Section */
   .section {
@@ -117,5 +129,4 @@
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
   }
-
 </style>

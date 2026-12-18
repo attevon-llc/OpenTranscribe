@@ -9,7 +9,7 @@
  * same-host ws:/wss: in CSP Level 3, which is all the notifications socket needs.
  *
  * Runs as `postbuild`, so `npm run build` (the push-stage hook, CI, Dockerfile.prod) all
- * enforce it. The parsing helpers are exported for `src/csp.test.ts`.
+ * enforce it. The parsing helpers are exported for `src/build-checks/csp.test.ts`.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

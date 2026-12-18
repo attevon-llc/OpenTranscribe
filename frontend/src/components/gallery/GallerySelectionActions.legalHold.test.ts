@@ -15,10 +15,10 @@ const h = vi.hoisted(() => ({
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/galleryToolbarMocks')).englishLocale()
 );
-vi.mock('$stores/gallery', async () =>
+vi.mock('$stores/gallery/gallery', async () =>
   (await import('$testMocks/galleryToolbarMocks')).galleryStoreMock()
 );
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const svelteStore = await import('svelte/store');
   h.user = svelteStore.writable({ role: 'user' });
   return { user: h.user };

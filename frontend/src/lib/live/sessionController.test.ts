@@ -47,7 +47,7 @@ const frame = (i: number): CaptureFrame => ({
 
 async function load() {
   const controller = await import('$lib/live/sessionController');
-  const store = await import('$stores/liveSession');
+  const store = await import('$stores/live/liveSession');
   return { ...controller, ...store };
 }
 

@@ -11,7 +11,7 @@ import type { TrashedFile, TrashPage } from '$lib/api/trash';
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ plurals: true })
 );
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const svelteStore = await import('svelte/store');
   return { user: svelteStore.readable({ uuid: 'me' }) };
 });

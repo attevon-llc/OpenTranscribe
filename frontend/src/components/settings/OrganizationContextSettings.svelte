@@ -133,7 +133,9 @@
     try {
       await updateOrganizationContext({ is_shared: newShared });
       toastStore.success(
-        newShared ? $t('settings.orgContext.shareEnabled') : $t('settings.orgContext.shareDisabled'),
+        newShared
+          ? $t('settings.orgContext.shareEnabled')
+          : $t('settings.orgContext.shareDisabled'),
         3000
       );
     } catch (err) {
@@ -149,7 +151,7 @@
       const result = await useSharedOrganizationContext(sharedUserId);
       usingSharedFrom = result.using_shared_from;
       // Update the active state in the local list
-      sharedContexts = sharedContexts.map(sc => ({
+      sharedContexts = sharedContexts.map((sc) => ({
         ...sc,
         is_active: sc.user_id === sharedUserId,
       }));
@@ -167,7 +169,7 @@
     try {
       const result = await useSharedOrganizationContext(null);
       usingSharedFrom = result.using_shared_from;
-      sharedContexts = sharedContexts.map(sc => ({ ...sc, is_active: false }));
+      sharedContexts = sharedContexts.map((sc) => ({ ...sc, is_active: false }));
       toastStore.success($t('settings.orgContext.stoppedUsingShared'), 3000);
     } catch (err) {
       console.error('Failed to stop using shared context:', err);
@@ -188,16 +190,33 @@
     <div class="settings-form">
       <!-- Using shared context banner -->
       {#if usingSharedFrom}
-        {@const activeShared = sharedContexts.find(sc => sc.user_id === usingSharedFrom)}
+        {@const activeShared = sharedContexts.find((sc) => sc.user_id === usingSharedFrom)}
         {#if activeShared}
           <div class="using-shared-banner">
             <div class="banner-content">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="10" /><path d="M2 12h20" /><path
+                  d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+                />
               </svg>
-              <span>{$t('settings.orgContext.usingSharedBanner', { name: activeShared.owner_name })}</span>
+              <span>
+                {$t('settings.orgContext.usingSharedBanner', { name: activeShared.owner_name })}
+              </span>
             </div>
-            <button class="btn btn-danger btn-sm" on:click={handleStopUsingShared} disabled={saving}>
+            <button
+              class="btn btn-danger btn-sm"
+              on:click={handleStopUsingShared}
+              disabled={saving}
+            >
               {$t('settings.orgContext.useOwn')}
             </button>
           </div>
@@ -206,22 +225,21 @@
 
       <!-- Context Text -->
       <div class="form-stack">
-      <FormField id="org-context-text" label={$t('settings.orgContext.label')} labelSize="md">
-        <svelte:fragment slot="label-inline">
-          <span class="label-hint">{$t('settings.orgContext.labelHint')}</span>
-        </svelte:fragment>
-        <textarea
-          id="org-context-text"
-          class="form-textarea"
-          bind:value={contextText}
-          maxlength="10000"
-          rows="8"
-          placeholder={$t('settings.orgContext.placeholder')}
-        ></textarea>
-        <div class="char-counter" class:char-warning={charLimitWarning}>
-          {charCount.toLocaleString()} / 10,000
-        </div>
-      </FormField>
+        <FormField id="org-context-text" label={$t('settings.orgContext.label')} labelSize="md">
+          <svelte:fragment slot="label-inline">
+            <span class="label-hint">{$t('settings.orgContext.labelHint')}</span>
+          </svelte:fragment>
+          <textarea
+            id="org-context-text"
+            class="form-textarea"
+            bind:value={contextText}
+            maxlength="10000"
+            rows="8"
+            placeholder={$t('settings.orgContext.placeholder')}></textarea>
+          <div class="char-counter" class:char-warning={charLimitWarning}>
+            {charCount.toLocaleString()} / 10,000
+          </div>
+        </FormField>
       </div>
 
       <!-- Include in Default Prompts -->
@@ -234,7 +252,11 @@
                 {$t('settings.orgContext.includeDefaultDesc')}
               </span>
             </label>
-            <Toggle id="include-default" checked={includeInDefaultPrompts} onchange={(v) => (includeInDefaultPrompts = v)} />
+            <Toggle
+              id="include-default"
+              checked={includeInDefaultPrompts}
+              onchange={(v) => (includeInDefaultPrompts = v)}
+            />
           </div>
         </div>
       </div>
@@ -249,7 +271,11 @@
                 {$t('settings.orgContext.includeCustomDesc')}
               </span>
             </label>
-            <Toggle id="include-custom" checked={includeInCustomPrompts} onchange={(v) => (includeInCustomPrompts = v)} />
+            <Toggle
+              id="include-custom"
+              checked={includeInCustomPrompts}
+              onchange={(v) => (includeInCustomPrompts = v)}
+            />
           </div>
         </div>
       </div>
@@ -264,18 +290,19 @@
                 {$t('settings.orgContext.shareDescription')}
               </span>
             </label>
-            <Toggle id="share-context" checked={isShared} onchange={handleShareToggle} disabled={!contextText.trim()} />
+            <Toggle
+              id="share-context"
+              checked={isShared}
+              onchange={handleShareToggle}
+              disabled={!contextText.trim()}
+            />
           </div>
         </div>
       </div>
 
       <!-- Actions -->
       <div class="form-actions">
-        <button
-          class="btn btn-secondary"
-          on:click={handleReset}
-          disabled={saving}
-        >
+        <button class="btn btn-secondary" on:click={handleReset} disabled={saving}>
           {$t('common.resetToDefaults')}
         </button>
         <button
@@ -296,8 +323,19 @@
       {#if sharedContexts.length > 0}
         <div class="shared-section">
           <h4 class="shared-section-title">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="12" cy="12" r="10" /><path d="M2 12h20" /><path
+                d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+              />
             </svg>
             {$t('settings.orgContext.sharedByOthers')}
           </h4>

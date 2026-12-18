@@ -10,7 +10,7 @@ import path from 'node:path';
  */
 const FILES: [string, string][] = [
   ['LanguageSettings.svelte', '.form-select'],
-  ['../PerFileModelSelect.svelte', '.model-select'],
+  ['../reprocess/PerFileModelSelect.svelte', '.model-select'],
 ];
 
 describe('long-label native selects use the full container width', () => {

@@ -40,7 +40,7 @@ library-neutral `PlayerHandle` here, so a library swap changes the adapter, not 
 - **Events are native.** Hosts listen on their own `<video>`/`<audio>` element
   (`timeupdate`, `play`, `pause`, `playing`, `seeking`, `seeked`, `ended`, `error`) through
   `listenToMedia`, never through the library's event API. Every candidate library keeps those.
-- **Hosts:** `components/VideoPlayer.svelte` (variant `full`, on Video.js through
+- **Hosts:** `components/player/VideoPlayer.svelte` (variant `full`, on Video.js through
   `createVideojsPlayer` inside `components/player/MediaPlayer`) and
   `components/player/MiniPlayer.svelte` (variant `mini`, the floating preview). See
   `components/player/CLAUDE.md`. `FloatingPreviewPlayer.getPlayer()` hands the search and

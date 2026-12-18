@@ -1,4 +1,4 @@
-import { loginWithOIDC } from '$stores/auth';
+import { loginWithOIDC } from '$stores/auth/auth';
 
 export const OIDC_START_TIMEOUT_MS = 10000;
 

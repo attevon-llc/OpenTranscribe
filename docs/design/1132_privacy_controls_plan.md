@@ -982,7 +982,7 @@ a test where it has logic), `frontend/src/components/privacy/ProfileConsentPanel
 (+ test), the docs files of section 9 marked L5, `backend/tests/unit/test_data_inventory_docs.py`,
 `backend/tests/unit/test_privacy_presets_docs.py`, `backend/tests/e2e/test_privacy_data_rights.py`.
 
-Edits: `frontend/src/components/SettingsModal.svelte` (nav row, `SECTION_MIN_ROLE`),
+Edits: `frontend/src/components/settings/SettingsModal.svelte` (nav row, `SECTION_MIN_ROLE`),
 `frontend/src/lib/settings/sectionLoaders.ts`, `sectionAliases` file, `privacyRedactionTabs.ts`
 (+ test), `PrivacyRedactionSettings.svelte` (remove `InstancePrivacyCard`),
 `SpeakerIdentificationSection.svelte` (remove `UserPrivacyCard`), `UserProfileSettings.svelte`

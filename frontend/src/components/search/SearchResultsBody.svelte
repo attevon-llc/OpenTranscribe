@@ -18,10 +18,10 @@
    * for the session) and changes leave as `setMatchListsOpen`.
    */
   import { createEventDispatcher } from 'svelte';
-  import type { SearchHit, SummaryHit } from '$stores/search';
+  import type { SearchHit, SummaryHit } from '$stores/search/search';
   import { t } from '$stores/locale';
   import ExpandableSection from '$components/ui/ExpandableSection.svelte';
-  import RetrievalQualityNotice from '$components/RetrievalQualityNotice.svelte';
+  import RetrievalQualityNotice from '$components/search/RetrievalQualityNotice.svelte';
   import SearchResultCard from './SearchResultCard.svelte';
   import SummaryResultCard from './SummaryResultCard.svelte';
   import SearchResultInfoCard from './SearchResultInfoCard.svelte';
@@ -62,7 +62,10 @@
   $: showAside = panelMode && showTranscriptSection && transcriptOpen && infoHit !== null;
   $: pinnedHit = results.find((r) => r.file_uuid === pinnedUuid) ?? null;
   $: openByUuid = Object.fromEntries(
-    results.map((r, index) => [r.file_uuid, matchListOpen[r.file_uuid] ?? index < DEFAULT_OPEN_RESULTS])
+    results.map((r, index) => [
+      r.file_uuid,
+      matchListOpen[r.file_uuid] ?? index < DEFAULT_OPEN_RESULTS,
+    ])
   ) as Record<string, boolean>;
   $: anyOpen = results.some((r) => openByUuid[r.file_uuid]);
 
@@ -88,7 +91,11 @@
   <div class="results-main">
     {#if showSummarySection}
       <div class="summary-results-section">
-        <ExpandableSection title={$t('search.summaryResultsHeading')} headingLevel={2} bind:expanded={summaryOpen}>
+        <ExpandableSection
+          title={$t('search.summaryResultsHeading')}
+          headingLevel={2}
+          bind:expanded={summaryOpen}
+        >
           {#if summaryUnavailable}
             <div class="summary-unavailable-notice">
               <p class="state-title">{$t('search.summaryUnavailableTitle')}</p>
@@ -111,7 +118,11 @@
     {#if showTranscriptSection}
       <div class="transcript-results-section">
         {#if showSummarySection}
-          <ExpandableSection title={$t('search.transcriptResultsHeading')} headingLevel={2} bind:expanded={transcriptOpen}>
+          <ExpandableSection
+            title={$t('search.transcriptResultsHeading')}
+            headingLevel={2}
+            bind:expanded={transcriptOpen}
+          >
             {@render transcriptBlock()}
           </ExpandableSection>
         {:else}
@@ -153,7 +164,18 @@
 
   {#if results.length === 0}
     <div class="state-container">
-      <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="empty-icon" aria-hidden="true">
+      <svg
+        width="56"
+        height="56"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        class="empty-icon"
+        aria-hidden="true"
+      >
         <circle cx="11" cy="11" r="8"></circle>
         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
       </svg>

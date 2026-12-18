@@ -53,7 +53,7 @@
     ready: 'success',
   };
 
-    // The full name, truncated by CSS: pre-shortening to "name...ext" and then letting the
+  // The full name, truncated by CSS: pre-shortening to "name...ext" and then letting the
   // one-line ellipsis clip that again rendered "fair......" at panel width.
   $: name = job.filename || $t('common.viewFile');
   $: live = job.state === 'processing' || job.state === 'finishing';
@@ -134,8 +134,11 @@
       class="job-file"
       dir="auto"
       title={job.filename || undefined}
-      on:click|preventDefault={() => job.fileId && dispatch('open', { ids: job.memberIds, fileId: job.fileId })}
-    >{name}</a>
+      on:click|preventDefault={() =>
+        job.fileId && dispatch('open', { ids: job.memberIds, fileId: job.fileId })}
+    >
+      {name}
+    </a>
   </h4>
   <p class="job-status">
     <span class="job-state state-{job.state}">{$t(JOB_STATE_KEYS[job.state])}</span>
@@ -196,7 +199,19 @@
       aria-controls={detailsId}
       on:click={() => (expanded = !expanded)}
     >
-      <svg class="chevron" class:open={expanded} width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg
+        class="chevron"
+        class:open={expanded}
+        width="12"
+        height="12"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
         <polyline points="6 9 12 15 18 9"></polyline>
       </svg>
       {expanded ? $t('notifications.job.hideDetails') : $t('notifications.job.showDetails')}

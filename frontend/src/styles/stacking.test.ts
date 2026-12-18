@@ -73,7 +73,7 @@ describe('layers pinned under the navbar', () => {
   });
 
   it('stack below the mobile menu scrim', () => {
-    const navbarCss = styleOf(tree['components/Navbar.svelte'] ?? '');
+    const navbarCss = styleOf(tree['components/navbar/Navbar.svelte'] ?? '');
     const scrim = cssRules(navbarCss).find(
       (r) => r.selector === '.mobile-overlay' && /z-index/.test(r.body)
     );

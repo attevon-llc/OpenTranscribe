@@ -2,7 +2,7 @@
  * Wires the gallery store's action triggers (toolbar and menu buttons that live in other
  * components) to the page's handlers, and returns one function that unsubscribes them all.
  */
-import { galleryStore } from '$stores/gallery';
+import { galleryStore } from '$stores/gallery/gallery';
 
 export interface GalleryTriggerHandlers {
   upload: () => void;

@@ -1,7 +1,7 @@
 /**
  * Account-lifecycle refusals: the narrow classifier for the 403s whose `detail` is an
  * object with a documented `code`. Pure; the store-side hold (`accountLifecycle`) and
- * its teardown rules live in `$stores/auth`.
+ * its teardown rules live in `$stores/auth/auth`.
  */
 
 // ---------------------------------------------------------------------------

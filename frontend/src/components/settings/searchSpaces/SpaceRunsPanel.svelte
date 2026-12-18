@@ -10,11 +10,11 @@
   import './searchSpaces.css';
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
   import Badge from '$components/ui/Badge.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import { SearchSpacesApi, type SpaceRun } from '$lib/api/searchSpaces';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import {
     isOpenRun,
     moveErrorMessage,
@@ -79,7 +79,11 @@
       if (action === 'cancel') await SearchSpacesApi.cancelRun(run.uuid);
       else await SearchSpacesApi.rollbackRun(run.uuid);
       toastStore.success(
-        $t(action === 'cancel' ? 'settings.searchSpaces.cancelled' : 'settings.searchSpaces.rollbackQueued')
+        $t(
+          action === 'cancel'
+            ? 'settings.searchSpaces.cancelled'
+            : 'settings.searchSpaces.rollbackQueued'
+        )
       );
       await refresh();
       dispatch('changed');
@@ -97,7 +101,9 @@
       $t(cancel ? 'settings.searchSpaces.cancelMessage' : 'settings.searchSpaces.rollbackMessage'),
       () => act(run, action),
       {
-        confirmText: $t(cancel ? 'settings.searchSpaces.cancelRun' : 'settings.searchSpaces.rollbackRun'),
+        confirmText: $t(
+          cancel ? 'settings.searchSpaces.cancelRun' : 'settings.searchSpaces.rollbackRun'
+        ),
         variant: 'danger',
       }
     );
@@ -131,7 +137,9 @@
             <th scope="col">{$t('settings.searchSpaces.colMove')}</th>
             <th scope="col">{$t('settings.searchSpaces.colStatus')}</th>
             <th scope="col">{$t('settings.searchSpaces.colStarted')}</th>
-            <th scope="col"><span class="sr-only">{$t('settings.searchSpaces.colActions')}</span></th>
+            <th scope="col">
+              <span class="sr-only">{$t('settings.searchSpaces.colActions')}</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -157,11 +165,7 @@
               </td>
               <td>
                 <Badge
-                  variant={run.state === 'failed'
-                    ? 'error'
-                    : isOpenRun(run)
-                      ? 'info'
-                      : 'default'}
+                  variant={run.state === 'failed' ? 'error' : isOpenRun(run) ? 'info' : 'default'}
                 >
                   {runStateLabel($t, run.state)}
                 </Badge>

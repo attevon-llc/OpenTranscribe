@@ -16,10 +16,15 @@
    *    outside. Anything else turns this page into a token oracle.
    */
   import { goto } from '$app/navigation';
-  import { pageStore } from '$stores/pageStore';
+  import { pageStore } from '$stores/app/pageStore';
   import { t } from '$stores/locale';
-  import { loadPasswordPolicy, buildPasswordRequirements, FALLBACK_PASSWORD_POLICY, type PasswordPolicy } from '$lib/passwordPolicy';
-  import { loginWithOIDC, loginWithPKI } from '$stores/auth';
+  import {
+    loadPasswordPolicy,
+    buildPasswordRequirements,
+    FALLBACK_PASSWORD_POLICY,
+    type PasswordPolicy,
+  } from '$lib/auth/passwordPolicy';
+  import { loginWithOIDC, loginWithPKI } from '$stores/auth/auth';
   import { toastStore } from '$stores/toast';
   import Spinner from '$components/ui/Spinner.svelte';
   import {
@@ -115,8 +120,7 @@
   async function handleSso() {
     if (!accepted) return;
     ssoPending = true;
-    const result =
-      accepted.auth_type === 'oidc' ? await loginWithOIDC() : await loginWithPKI();
+    const result = accepted.auth_type === 'oidc' ? await loginWithOIDC() : await loginWithPKI();
     ssoPending = false;
     if (!result.success) {
       toastStore.error(result.message || $t('auth.loginFailed'));
@@ -148,7 +152,17 @@
         <h1>{$t('auth.acceptInvite.readyTitle')}</h1>
       </div>
       <div class="success-message" role="alert">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
           <polyline points="20,6 9,17 4,12" />
         </svg>
         <span>{accepted.message}</span>

@@ -30,6 +30,8 @@ from app.api.rate_limit import login_rate_key
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
+from app.auth.auth_settings import DynamicAuthSettings
+from app.auth.auth_settings import get_auth_settings
 from app.auth.identity_email_queries import find_user_by_sign_in_name
 from app.auth.lockout import canonical_identifier
 from app.auth.lockout import check_and_record_attempt
@@ -37,8 +39,6 @@ from app.auth.lockout_admin import get_lockout_info
 from app.auth.refresh_token_queries import lock_active_sessions
 from app.auth.session_ceiling import enforce_session_ceiling
 from app.auth.session_ceiling import lock_user_for_session_mint
-from app.core.auth_settings import DynamicAuthSettings
-from app.core.auth_settings import get_auth_settings
 from app.core.auth_types import AUTH_TYPE_LDAP
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.config import settings

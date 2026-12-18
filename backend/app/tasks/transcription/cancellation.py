@@ -40,10 +40,10 @@ from app.core.task_policy import OneShotTask
 from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
+from app.services.files.file_status import update_media_file_status
 from app.services.transcription.cancelled_run import finalize_cancelled_run
 from app.services.transcription.cancelled_run import owns_the_file
 from app.services.transcription.cancelled_run_queries import mark_open_task_cancelled
-from app.utils.task_utils import update_media_file_status
 
 if TYPE_CHECKING:
     # Under TYPE_CHECKING only: `context` imports nothing from here, but keeping the runtime

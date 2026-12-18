@@ -22,6 +22,7 @@ from app.auth import ldap_auth
 from app.core.exceptions import AuthenticationError
 from app.models.user import User
 from app.services.auth import idp_group_mapping_service
+from app.services.auth import idp_login_sync
 
 
 def _data(uid: str, email: str) -> ldap_auth.LdapUserData:
@@ -84,7 +85,7 @@ def test_an_unchanged_or_empty_email_is_not_a_warning_and_never_clears_the_store
 
 def _no_group_mapping(monkeypatch: pytest.MonkeyPatch) -> None:
     """Neutralise group mapping wherever the module under test might look it up."""
-    for target in (idp_group_mapping_service, ldap_auth):
+    for target in (idp_group_mapping_service, idp_login_sync):
         monkeypatch.setattr(
             target, "resolve_grants", lambda *a, **k: MagicMock(grants_admin=False), raising=False
         )
@@ -119,7 +120,7 @@ class TestSyncDispatchWarnings:
         db_session.commit()
 
         with caplog.at_level(logging.WARNING, logger="app.auth"):
-            account = ldap_auth.sync_ldap_user_to_db(db_session, _data(uid, asserted))
+            account = idp_login_sync.sync_ldap_user_to_db(db_session, _data(uid, asserted))
 
         assert not any("changes the email" in m for m in _security_warnings(caplog))
         assert account.ldap_uid == uid
@@ -150,7 +151,7 @@ class TestSyncDispatchWarnings:
             patch.object(account_linking.audit_logger, "log") as audit,
             pytest.raises(AuthenticationError),
         ):
-            ldap_auth.sync_ldap_user_to_db(db_session, _data(uid, f"{uid}-new@example.com"))
+            idp_login_sync.sync_ldap_user_to_db(db_session, _data(uid, f"{uid}-new@example.com"))
 
         details = audit.call_args.kwargs["details"]
         assert details["reason"] == "provider_id_email_mismatch"
@@ -178,7 +179,7 @@ class TestSyncDispatchWarnings:
         db_session.commit()
 
         with caplog.at_level(logging.WARNING, logger="app.auth"):
-            ldap_auth.sync_ldap_user_to_db(db_session, _data(uid, email))
+            idp_login_sync.sync_ldap_user_to_db(db_session, _data(uid, email))
 
         (message,) = _security_warnings(caplog)
         assert email in message

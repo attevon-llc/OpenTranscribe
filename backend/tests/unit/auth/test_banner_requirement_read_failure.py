@@ -75,7 +75,7 @@ def _read_then_expire(enabled: str):
     The gate caches its answer process-wide (``LOGIN_BANNER_STATE_KEY``); a failed read
     only happens once that entry has expired, which is what this models.
     """
-    from app.core.process_auth_settings import clear_process_auth_settings_cache
+    from app.auth.process_auth_settings import clear_process_auth_settings_cache
 
     result = gates_module._banner_requirement(_ReadableDB(enabled))
     clear_process_auth_settings_cache()

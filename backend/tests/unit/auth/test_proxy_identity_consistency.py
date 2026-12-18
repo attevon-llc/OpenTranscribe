@@ -97,7 +97,7 @@ def _publish(**values: Any) -> None:
     test; the autouse ``_clear_process_auth_cache`` fixture in ``tests/conftest.py``
     tears it down again.
     """
-    from app.core.process_auth_settings import publish_process_auth_setting
+    from app.auth.process_auth_settings import publish_process_auth_setting
 
     for key, value in values.items():
         publish_process_auth_setting(key, value)

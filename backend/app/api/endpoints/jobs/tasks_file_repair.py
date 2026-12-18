@@ -134,7 +134,7 @@ def retry_file_processing(
                 )
 
         # Reset the file status to PENDING
-        from app.utils.task_utils import update_media_file_status
+        from app.services.files.file_status import update_media_file_status
 
         update_media_file_status(db, int(file_id), FileStatus.PENDING)
         media_file.retry_count = int(media_file.retry_count or 0) + 1

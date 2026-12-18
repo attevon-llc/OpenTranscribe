@@ -41,6 +41,7 @@ from app.auth.saml import provisioning as saml_provisioning
 from app.core.exceptions import AuthenticationError
 from app.core.exceptions import ExternalIdentityLinkRefusedError
 from app.models.user import User
+from app.services.auth import idp_login_sync
 
 
 def _make_user(
@@ -238,7 +239,7 @@ class TestLdapSyncProviderIdGuard:
 
         with patch.object(ldap_auth, "_update_ldap_user") as update:
             with pytest.raises(AuthenticationError) as exc:
-                ldap_auth.sync_ldap_user_to_db(db, _ldap_data("attacker@example.com"))
+                idp_login_sync.sync_ldap_user_to_db(db, _ldap_data("attacker@example.com"))
 
         assert exc.value.status_code == 401
         assert not update.called, "the account must not be updated/authenticated into"
@@ -252,7 +253,7 @@ class TestLdapSyncProviderIdGuard:
             patch.object(ldap_auth, "_update_ldap_user", return_value=user) as update,
             patch("app.services.auth.idp_group_mapping_service.reconcile_user", return_value=None),
         ):
-            result = ldap_auth.sync_ldap_user_to_db(db, _ldap_data("victim@example.com"))
+            result = idp_login_sync.sync_ldap_user_to_db(db, _ldap_data("victim@example.com"))
 
         assert update.called
         assert result is user
@@ -263,7 +264,7 @@ class TestLdapSyncProviderIdGuard:
 
         with patch.object(ldap_auth, "_update_ldap_user") as update:
             with pytest.raises(AuthenticationError) as exc:
-                ldap_auth.sync_ldap_user_to_db(db, _ldap_data("victim@example.com"))
+                idp_login_sync.sync_ldap_user_to_db(db, _ldap_data("victim@example.com"))
 
         assert exc.value.status_code == 401
         assert not update.called
@@ -356,7 +357,7 @@ class TestOidcSyncProviderIdGuard:
             patch("app.services.auth.idp_group_mapping_service.reconcile_user", return_value=None),
         ):
             with pytest.raises(AuthenticationError) as exc:
-                oidc_provisioning.sync_oidc_user_to_db(
+                idp_login_sync.sync_oidc_user_to_db(
                     db, cast("Any", _oidc_data("attacker@example.com"))
                 )
 
@@ -379,7 +380,7 @@ class TestOidcSyncProviderIdGuard:
             ),
             patch("app.services.auth.idp_group_mapping_service.reconcile_user", return_value=None),
         ):
-            result = oidc_provisioning.sync_oidc_user_to_db(
+            result = idp_login_sync.sync_oidc_user_to_db(
                 db, cast("Any", _oidc_data("victim@example.com"))
             )
 
@@ -398,7 +399,7 @@ class TestOidcSyncProviderIdGuard:
             ),
         ):
             with pytest.raises(AuthenticationError) as exc:
-                oidc_provisioning.sync_oidc_user_to_db(
+                idp_login_sync.sync_oidc_user_to_db(
                     db, cast("Any", _oidc_data("victim@example.com"))
                 )
 

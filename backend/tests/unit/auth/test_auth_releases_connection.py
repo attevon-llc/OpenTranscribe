@@ -202,7 +202,7 @@ def test_the_banner_gate_reads_auth_config_once_per_cache_generation(db_session,
     banner state: the next request reads the rows again and enforces the new value.
     """
     from app.api.endpoints.auth.lifecycle_gates import _banner_requirement
-    from app.services.auth.auth_config_service import AuthConfigService
+    from app.auth.auth_config_service import AuthConfigService
 
     with count_statements(db_session.connection()) as cold:
         assert _banner_requirement(db_session)[0] is False

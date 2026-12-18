@@ -31,7 +31,6 @@ from app.auth.oidc.flow import get_authorization_url
 from app.auth.oidc.flow import get_oidc_jwks
 from app.auth.oidc.flow import normalize_scopes
 from app.auth.oidc.flow import validate_pkce_code_verifier
-from app.auth.oidc.provisioning import sync_oidc_user_to_db
 
 __all__ = [
     "DEFAULT_OIDC_SCOPES",
@@ -48,7 +47,6 @@ __all__ = [
     "normalize_scopes",
     "resolve_endpoints",
     "safe_signing_algorithms",
-    "sync_oidc_user_to_db",
     "validate_pkce_code_verifier",
     "validate_token",
 ]

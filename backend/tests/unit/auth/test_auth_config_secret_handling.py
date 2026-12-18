@@ -22,9 +22,9 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.auth.auth_config_service import SENSITIVE_NO_CHANGE_VALUES
-from app.services.auth.auth_config_service import SENSITIVE_SET_SENTINEL
-from app.services.auth.auth_config_service import AuthConfigService
+from app.auth.auth_config_service import SENSITIVE_NO_CHANGE_VALUES
+from app.auth.auth_config_service import SENSITIVE_SET_SENTINEL
+from app.auth.auth_config_service import AuthConfigService
 
 
 class TestPlaceholdersAreNeverStored:
@@ -101,7 +101,7 @@ class TestSecretsNeverReachTheWire:
         """decrypt=False is exactly how the admin endpoint calls it."""
         import inspect
 
-        from app.services.auth.auth_config_service import AuthConfigService
+        from app.auth.auth_config_service import AuthConfigService
 
         source = inspect.getsource(AuthConfigService.get_config_by_category)
         # The masking must happen before, and independently of, the decrypt branch.

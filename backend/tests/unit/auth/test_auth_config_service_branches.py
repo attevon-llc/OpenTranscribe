@@ -1,7 +1,7 @@
 """Pins for AuthConfigService branches no other test could tell apart from a mutant.
 
 Each test here was written against a deliberate mutation of
-``app/services/auth/auth_config_service.py`` that the rest of the auth-config suite let
+``app/auth/auth_config_service.py`` that the rest of the auth-config suite let
 pass (secret masking on read, the "leave the stored secret alone" write skip,
 audit redaction on update, strict boolean parsing, schema-default fallbacks and the
 cross-field state the joint validation rules see).
@@ -14,14 +14,14 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy.orm import Session
 
+from app.auth.auth_config_service import SENSITIVE_SET_SENTINEL
+from app.auth.auth_config_service import AuthConfigService
 from app.models.auth_config import AuthConfig
 from app.models.auth_config import AuthConfigAudit
 from app.schemas.auth_config_validation import coded_default
-from app.services.auth.auth_config_service import SENSITIVE_SET_SENTINEL
-from app.services.auth.auth_config_service import AuthConfigService
 from app.utils.encryption import SecretDecryptionError
 
-_DECRYPT = "app.services.auth.auth_config_service.decrypt_api_key"
+_DECRYPT = "app.auth.auth_config_service.decrypt_api_key"
 
 
 def _row(key: str, value: str | None, *, sensitive: bool, data_type: str = "string") -> AuthConfig:
@@ -116,8 +116,8 @@ class TestSetConfigAuditRedaction:
             "ldap_bind_password", "old-ciphertext", sensitive=True
         )
         with (
-            patch("app.services.auth.auth_config_service.encrypt_api_key", return_value="new-ct"),
-            patch("app.services.auth.auth_config_service.prime_process_auth_settings"),
+            patch("app.auth.auth_config_service.encrypt_api_key", return_value="new-ct"),
+            patch("app.auth.auth_config_service.prime_process_auth_settings"),
         ):
             AuthConfigService.set_config(
                 db,
@@ -142,7 +142,7 @@ class TestBulkUpdateSkipsUntypedSecret:
 
         db = MagicMock(spec=Session)
         with (
-            patch("app.services.auth.auth_config_service.validate_category_config", passthrough),
+            patch("app.auth.auth_config_service.validate_category_config", passthrough),
             patch.object(AuthConfigService, "_cross_field_state", return_value={}),
             patch.object(AuthConfigService, "set_config") as set_config,
         ):
@@ -183,8 +183,8 @@ class TestSetConfigRefusesPlaceholderSecret:
     ) -> None:
         db = MagicMock(spec=Session)
         with (
-            patch("app.services.auth.auth_config_service.encrypt_api_key") as encrypt,
-            patch("app.services.auth.auth_config_service.prime_process_auth_settings"),
+            patch("app.auth.auth_config_service.encrypt_api_key") as encrypt,
+            patch("app.auth.auth_config_service.prime_process_auth_settings"),
             pytest.raises(ValueError, match="ldap_bind_password"),
         ):
             AuthConfigService.set_config(
@@ -200,7 +200,7 @@ class TestSetConfigRefusesPlaceholderSecret:
         db.commit.assert_not_called()
 
     def test_refusal_is_a_value_error_so_the_update_route_answers_400(self) -> None:
-        from app.services.auth.auth_config_service import PlaceholderSecretError
+        from app.auth.auth_config_service import PlaceholderSecretError
 
         assert issubclass(PlaceholderSecretError, ValueError)
 
@@ -208,10 +208,8 @@ class TestSetConfigRefusesPlaceholderSecret:
         db = MagicMock(spec=Session)
         db.query.return_value.filter.return_value.first.return_value = None
         with (
-            patch(
-                "app.services.auth.auth_config_service.encrypt_api_key", return_value="ct"
-            ) as enc,
-            patch("app.services.auth.auth_config_service.prime_process_auth_settings"),
+            patch("app.auth.auth_config_service.encrypt_api_key", return_value="ct") as enc,
+            patch("app.auth.auth_config_service.prime_process_auth_settings"),
         ):
             row = AuthConfigService.set_config(
                 db,
@@ -228,7 +226,7 @@ class TestSetConfigRefusesPlaceholderSecret:
     def test_a_placeholder_shaped_value_is_stored_for_a_non_secret_key(self) -> None:
         db = MagicMock(spec=Session)
         db.query.return_value.filter.return_value.first.return_value = None
-        with patch("app.services.auth.auth_config_service.prime_process_auth_settings"):
+        with patch("app.auth.auth_config_service.prime_process_auth_settings"):
             row = AuthConfigService.set_config(
                 db,
                 key="ldap_server",
@@ -253,10 +251,8 @@ class TestMigrateFromEnvSkipsPlaceholderSecret:
         db = MagicMock(spec=Session)
         db.query.return_value.filter.return_value.first.return_value = None
         with (
-            patch(
-                "app.services.auth.auth_config_service.encrypt_api_key", return_value="ct"
-            ) as enc,
-            patch("app.services.auth.auth_config_service.prime_process_auth_settings"),
+            patch("app.auth.auth_config_service.encrypt_api_key", return_value="ct") as enc,
+            patch("app.auth.auth_config_service.prime_process_auth_settings"),
         ):
             count = AuthConfigService.migrate_from_env(db, user_id=1)
 

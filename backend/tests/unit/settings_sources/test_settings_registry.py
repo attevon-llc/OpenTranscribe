@@ -17,11 +17,11 @@ from pathlib import Path
 
 import pytest
 
+from app.auth.auth_config_keys import CONFIG_CATEGORIES
+from app.auth.auth_config_keys import SENSITIVE_KEYS
+from app.auth.auth_config_service import AuthConfigService
 from app.core.config import settings
 from app.models.email_notification_config import EmailNotificationConfig
-from app.services.auth.auth_config_keys import CONFIG_CATEGORIES
-from app.services.auth.auth_config_keys import SENSITIVE_KEYS
-from app.services.auth.auth_config_service import AuthConfigService
 from app.services.system.settings_registry import REGISTRY
 from app.services.system.settings_registry import SettingStore
 from app.services.system.settings_resolver import SettingSource

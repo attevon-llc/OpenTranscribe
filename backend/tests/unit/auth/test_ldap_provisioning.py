@@ -29,6 +29,7 @@ from app.auth import ldap_auth
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
 from app.models.user import User
 from app.services.auth import idp_group_mapping_service
+from app.services.auth import idp_login_sync
 
 
 def _uid() -> str:
@@ -166,7 +167,7 @@ def recorders(monkeypatch):
 
     def _install(grants_admin: bool) -> _Recorders:
         rec = _Recorders(grants_admin)
-        for target in (idp_group_mapping_service, ldap_auth):
+        for target in (idp_group_mapping_service, idp_login_sync):
             monkeypatch.setattr(target, "resolve_grants", rec.resolve_grants, raising=False)
             monkeypatch.setattr(target, "reconcile_user", rec.reconcile_user, raising=False)
         return rec
@@ -194,7 +195,7 @@ class TestSyncNewAccount:
         with patch.object(
             ldap_auth, "_create_ldap_user", wraps=ldap_auth._create_ldap_user
         ) as create:
-            user = ldap_auth.sync_ldap_user_to_db(
+            user = idp_login_sync.sync_ldap_user_to_db(
                 db_session, _data(uid, is_admin=directory_admin, groups=groups)
             )
 
@@ -226,7 +227,7 @@ class TestSyncExistingAccount:
             db_session, email=f"{uid}@example.com", auth_type="ldap", ldap_uid=uid, full_name="Old"
         )
 
-        user = ldap_auth.sync_ldap_user_to_db(db_session, _data(uid, full_name="New Name"))
+        user = idp_login_sync.sync_ldap_user_to_db(db_session, _data(uid, full_name="New Name"))
 
         assert user.id == existing.id
         assert (user.role, user.full_name) == ("user", "New Name")
@@ -239,7 +240,7 @@ class TestSyncExistingAccount:
             db_session, email=f"{uid}@example.com", auth_type="local", ldap_uid=uid, full_name="L"
         )
 
-        user = ldap_auth.sync_ldap_user_to_db(db_session, _data(uid, full_name=""))
+        user = idp_login_sync.sync_ldap_user_to_db(db_session, _data(uid, full_name=""))
 
         assert user.id == existing.id
         assert (user.auth_type, user.hashed_password) == ("ldap", EXTERNAL_AUTH_NO_PASSWORD)

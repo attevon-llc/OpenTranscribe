@@ -16,9 +16,9 @@ from app.core.enums import FileStatus
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.services.files.file_route_queries import get_file_by_public_uuid
+from app.services.files.file_status import update_media_file_status
 from app.services.jobs.task_endpoint_queries import get_task
 from app.services.jobs.task_status import update_task_status
-from app.utils.task_utils import update_media_file_status
 
 logger = logging.getLogger(__name__)
 

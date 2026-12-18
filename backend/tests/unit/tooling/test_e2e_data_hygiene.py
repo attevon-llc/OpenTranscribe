@@ -54,7 +54,7 @@ Deliberate scope limits
 - **A registration form submitted with a syntactically valid email counts as creating,
   whether or not the server accepts it.** Whether the password policy or a validator
   rejects a given payload is not something the test file can guarantee — the policy is
-  DB-backed and admin-editable (``core/auth_settings.py`` defaults: min length 12, all
+  DB-backed and admin-editable (``auth/auth_settings.py`` defaults: min length 12, all
   four character classes) — and the leak happened precisely because a test assumed
   rejection. Cleanup is a no-op when nothing was created, so the safe direction is to
   require it.

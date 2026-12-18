@@ -22,7 +22,7 @@ from joserfc import jwt
 from joserfc.jwk import OctKey
 from sqlalchemy.orm import Session
 
-import app.core.auth_settings as auth_settings_module
+from app.auth import auth_settings
 from app.auth import refresh_tokens as refresh_tokens_module
 from app.auth import token_service as token_service_module
 from app.auth.audit import audit_logger
@@ -57,7 +57,7 @@ def clock(monkeypatch) -> type[_FrozenDatetime]:
 
 def _session_config(monkeypatch, *, idle: int, absolute: int, cap: int) -> None:
     monkeypatch.setattr(
-        auth_settings_module,
+        auth_settings,
         "get_auth_settings",
         lambda db: SimpleNamespace(
             session_idle_timeout_minutes=idle,

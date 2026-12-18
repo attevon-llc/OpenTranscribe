@@ -498,9 +498,9 @@ def warn_inert_max_tasks_per_child(**kwargs: object) -> None:
     )
 
 
-# Worker lifecycle receivers (fork init, database-role check, model preload) live in
-# celery_worker_lifecycle. They are connected here so `worker_ready` keeps its order: the
-# warning above, preload, task-route validation, then the metrics listener below.
+# Worker lifecycle receivers (fork init, database-role check) live in celery_worker_lifecycle.
+# `worker_ready` runs the warning above, task-route validation, the metrics listener below,
+# then the redaction probe that tasks/redaction/redaction_task.py connects when it is imported.
 celery_worker_lifecycle.connect_signals()
 
 

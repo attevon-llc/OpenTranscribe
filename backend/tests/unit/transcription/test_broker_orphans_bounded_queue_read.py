@@ -20,6 +20,7 @@ from kombu.transport.redis import Channel
 
 from app.core import broker_orphans
 from app.core.queues import CeleryQueues
+from app.services.transcription import orphan_reaper
 
 pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("local_model_redis")]
 
@@ -110,7 +111,7 @@ def test_the_reaper_judges_no_run_lost_when_the_queues_cannot_be_read(
     msg = _message("transcription.preprocess", "run-first-in-line")
     local_model_redis.lpush(key, *([msg] * 6))
     try:
-        summary = broker_orphans.reclaim_orphaned_deliveries(connection=_Conn(local_model_redis))
+        summary = orphan_reaper.reclaim_orphaned_deliveries(connection=_Conn(local_model_redis))
     finally:
         local_model_redis.delete(key)
 

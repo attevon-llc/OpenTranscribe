@@ -2,7 +2,7 @@
 
 Moved from `services/CLAUDE.md`; every rule still applies.
 
-- **Identity / account security** — see below. `services/auth/auth_config_service.py` (DB > .env > coded
+- **Identity / account security** — see below. `app/auth/auth_config_service.py` (DB > .env > coded
   default, AES-256-GCM at rest), `services/accounts/account_security_service.py`,
   `services/auth/idp_group_mapping_service.py`, `services/auth/directory_sync_service.py`, `services/auth/auth_mail_config_service.py`,
   `services/scim/scim_service.py` + `services/scim/scim_token_service.py` (the SCIM 2.0 write path and its credential).

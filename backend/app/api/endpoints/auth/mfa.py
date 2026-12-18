@@ -31,8 +31,8 @@ from app.api.rate_limit import user_or_ip_key
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
+from app.auth.auth_settings import get_auth_settings
 from app.auth.mfa import MFAService
-from app.core.auth_settings import get_auth_settings
 from app.db.base import get_db
 from app.models.user import User
 from app.models.user_mfa import UserMFA

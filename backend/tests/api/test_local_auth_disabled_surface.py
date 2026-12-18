@@ -33,9 +33,9 @@ from datetime import timedelta
 import pytest
 
 from app.auth import audit as audit_module
+from app.auth.auth_config_service import AuthConfigService
 from app.models.invitation import UserInvitation
 from app.models.password_reset import PasswordResetToken
-from app.services.auth.auth_config_service import AuthConfigService
 
 STRONG_PASSWORD = "Correct-Horse-9Battery!"  # test fixture, not a credential
 

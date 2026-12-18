@@ -105,7 +105,7 @@ class _StoredAuthSettings:
 
 def _from_db(monkeypatch, stored: dict[str, Any]) -> tuple[LdapConfig, _StoredAuthSettings]:
     fake = _StoredAuthSettings(stored)
-    monkeypatch.setattr("app.core.auth_settings.get_auth_settings", lambda db: fake)
+    monkeypatch.setattr("app.auth.auth_settings.get_auth_settings", lambda db: fake)
     return LdapConfig.from_db(_DB), fake
 
 

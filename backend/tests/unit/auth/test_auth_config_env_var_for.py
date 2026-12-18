@@ -13,10 +13,10 @@ not just SAML.
 
 from __future__ import annotations
 
+from app.auth import auth_config_keys
+from app.auth.auth_config_service import AuthConfigService
 from app.core.config import settings
 from app.schemas.auth_config import CATEGORY_SCHEMAS
-from app.services.auth import auth_config_keys
-from app.services.auth.auth_config_service import AuthConfigService
 
 #: Keys with no env-var backing at all — genuinely DB/admin-UI-only settings, not a
 #: registration gap. Each entry needs a reason; a bare set here would be exactly the

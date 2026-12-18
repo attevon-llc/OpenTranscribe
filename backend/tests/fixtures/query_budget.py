@@ -93,7 +93,7 @@ def count_statements(
     """
     # The login-banner gate answers from a process-level cache after its first read, so the
     # first block would count one more statement than a later one. Start every block cold.
-    from app.core.process_auth_settings import clear_process_auth_settings_cache
+    from app.auth.process_auth_settings import clear_process_auth_settings_cache
 
     if cold_auth_cache:
         clear_process_auth_settings_cache()

@@ -37,7 +37,7 @@ skip_pki_unit = pytest.mark.pki
 # process-level cache a real save primes.
 def set_pki(**values):
     """Publish DB-backed PKI settings for the current test."""
-    from app.core.process_auth_settings import publish_process_auth_setting
+    from app.auth.process_auth_settings import publish_process_auth_setting
 
     for key, value in values.items():
         publish_process_auth_setting(key, value)

@@ -17,8 +17,8 @@ import pytest
 from app.api.endpoints.auth import login as login_module
 from app.api.overload_response import SIGN_IN_UNAVAILABLE_DETAIL
 from app.api.overload_response import retry_after_headers
+from app.auth import auth_settings
 from app.auth.ldap_auth import LdapConfig
-from app.core import auth_settings as auth_settings_module
 from tests.fixtures.ldap_directory_fake import SEARCH_BASE
 from tests.fixtures.ldap_directory_fake import SERVICE_CREDENTIAL
 from tests.fixtures.ldap_directory_fake import SERVICE_DN
@@ -46,7 +46,7 @@ def _broken_cfg(**overrides: Any) -> LdapConfig:
 def ldap_login(monkeypatch):
     """Real login path, LDAP on, the directory scripted, failed attempts recorded."""
     monkeypatch.setenv("TESTING", "false")
-    real = auth_settings_module.get_auth_settings
+    real = auth_settings.get_auth_settings
 
     class _LdapOn:
         def __init__(self, inner: Any) -> None:
@@ -56,7 +56,7 @@ def ldap_login(monkeypatch):
         def __getattr__(self, name: str) -> Any:
             return getattr(self._inner, name)
 
-    monkeypatch.setattr(auth_settings_module, "get_auth_settings", lambda db: _LdapOn(real(db)))
+    monkeypatch.setattr(auth_settings, "get_auth_settings", lambda db: _LdapOn(real(db)))
     attempts: list[tuple[str, bool]] = []
 
     def _record(identifier, success, exempt_from_lockout=False):

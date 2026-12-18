@@ -464,7 +464,7 @@ class TestPriorStatusRestore:
         release. Before the fix this left the file stuck at PROCESSING forever with
         completed_at still None: release_file only restores from
         pre_quarantine_status when status == QUARANTINED, and an unguarded second
-        writer (task_utils.update_media_file_status) had already overwritten that
+        writer (file_status.update_media_file_status) had already overwritten that
         display status by the time the pipeline finished."""
         from app.tasks.transcription.storage import update_media_file_transcription_status
 

@@ -28,11 +28,11 @@ from app.core.config import settings
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.transcript_segment import TranscriptSegment
+from app.services.files.file_status import update_media_file_status
 from app.services.jobs.file_retry import reset_file_for_retry
 from app.utils.error_classification import ErrorCategory
 from app.utils.error_classification import categorize_error
 from app.utils.error_classification import should_retry
-from app.utils.task_utils import update_media_file_status
 
 logger = logging.getLogger(__name__)
 # Items that failed during this run; main() exits nonzero if any.

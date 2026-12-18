@@ -59,11 +59,11 @@ import pytest
 from fastapi import status
 
 from app.auth.oidc.claims import OIDCUserData
-from app.auth.oidc.provisioning import sync_oidc_user_to_db
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.exceptions import AuthenticationError
 from app.core.security import get_password_hash
 from app.models.user import User
+from app.services.auth.idp_login_sync import sync_oidc_user_to_db
 
 pytestmark = pytest.mark.xdist_group("idp_email_change_lockout")
 

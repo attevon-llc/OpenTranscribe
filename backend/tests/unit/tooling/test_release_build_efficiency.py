@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 import shutil
-import subprocess  # runs the repo's own shell functions against a fake docker  # nosec B404
+import subprocess  # runs the repo's own shell functions against a fake docker
 from pathlib import Path
 
 import pytest

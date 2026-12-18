@@ -8,7 +8,7 @@ so a missing generator fails here rather than skipping).
 from __future__ import annotations
 
 import shutil
-import subprocess  # nosec B404 - runs the repo's own generator script
+import subprocess  # runs the repo's own generator script
 import sys
 from pathlib import Path
 

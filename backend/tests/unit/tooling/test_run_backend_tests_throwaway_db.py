@@ -17,7 +17,7 @@ import os
 import re
 import shutil
 import signal
-import subprocess  # runs the checked-in script against stubbed docker  # nosec B404
+import subprocess  # runs the checked-in script against stubbed docker
 import sys
 from pathlib import Path
 from types import ModuleType

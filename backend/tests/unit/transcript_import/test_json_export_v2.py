@@ -9,7 +9,7 @@ viewer's).
 from __future__ import annotations
 
 import json
-import subprocess  # nosec B404 - runs this repo's own schema script
+import subprocess  # runs this repo's own schema script
 import sys
 from pathlib import Path
 from typing import Any

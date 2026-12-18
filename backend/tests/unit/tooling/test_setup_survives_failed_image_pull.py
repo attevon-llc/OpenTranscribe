@@ -9,7 +9,7 @@ when MinIO's quay.io repository began refusing anonymous pulls.
 from __future__ import annotations
 
 import re
-import subprocess  # runs the repo's own script with stubbed functions  # nosec B404
+import subprocess  # runs the repo's own script with stubbed functions
 from pathlib import Path
 
 import pytest

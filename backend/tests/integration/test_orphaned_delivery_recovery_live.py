@@ -32,7 +32,7 @@ import importlib
 import json
 import os
 import signal
-import subprocess  # starts a celery worker under test, fixed argv  # nosec B404
+import subprocess  # starts a celery worker under test, fixed argv
 import sys
 import time
 import uuid

@@ -7,7 +7,7 @@ image built" and ``release.sh build`` passed with no arm64 image; only ``scan`` 
 
 from __future__ import annotations
 
-import subprocess  # runs the repo's own script with a stubbed leg builder  # nosec B404
+import subprocess  # runs the repo's own script with a stubbed leg builder
 from pathlib import Path
 
 import pytest

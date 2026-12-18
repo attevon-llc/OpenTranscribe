@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import shutil
-import subprocess  # runs the repo's own release scripts in a scratch tree  # nosec B404
+import subprocess  # runs the repo's own release scripts in a scratch tree
 from pathlib import Path
 
 import pytest

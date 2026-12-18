@@ -810,6 +810,14 @@ repos:
       # backend/requirements-dev.txt pin; language: python gives the hook that pin.
       # README budget (AUD-2): root README at most 80 lines, every other README at most 60, generated
       # blocks not counted; the baseline is empty and on ZERO.
+      # Docs pages (AUD-3): every snapshot route still answers, a page stays at or under 200 lines,
+      # a screen page shows an image. Baselined debt; AUD-4..7 burn it down.
+      - id: guard-docs-pages
+        name: docs routes answer, pages stay at or under 200 lines, screen pages show an image (baselined)
+        entry: python3 scripts/guards/check_docs_pages.py
+        language: system
+        pass_filenames: false
+        files: ^(docs-site/(docs/|sidebars\.ts|docusaurus\.config\.ts)|scripts/guards/(check_docs_pages\.py|_baseline\.py|baselines/docs_(pages|routes)\.txt))
       - id: guard-readme-budget
         name: README budget (root 80 lines, others 60; generated blocks not counted; baselined)
         entry: python3 scripts/guards/check_readme_budget.py

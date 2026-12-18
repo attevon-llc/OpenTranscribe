@@ -122,8 +122,8 @@ findings because they ship different base-image packages.
 - **Unique Feature**: EPSS (Exploit Prediction Scoring System) scores
 
 #### Hadolint
-- **Purpose**: Dockerfile linter
-- **Scope**: The component's Dockerfile (`Dockerfile.prod`, `Dockerfile.lite`, `docs-site/Dockerfile.prod`)
+- **Purpose**: Dockerfile linter (v2.17.0, pinned once for the commit hook and the scan)
+- **Scope**: The component's Dockerfile (`backend/Dockerfile.prod`, which builds both the CUDA image and the lite image as `--target lite`, `frontend/Dockerfile.prod` and `docs-site/Dockerfile.prod`)
 
 #### Dockle
 - **Purpose**: Docker best practices and security linter
@@ -140,7 +140,7 @@ findings because they ship different base-image packages.
 ### Severity levels
 
 - **CRITICAL**: Requires immediate attention for direct dependencies
-- **HIGH**: Should be addressed in near-term updates
+- **HIGH**: Should be addressed in near-term updates. The release scan fails on any HIGH or CRITICAL finding that has a published fix (`FAIL_ON_FIXABLE_HIGH`); unfixable ones are reported, not blocking
 - **MEDIUM**: Monitored and addressed in regular updates
 - **LOW**: Informational, addressed when convenient
 

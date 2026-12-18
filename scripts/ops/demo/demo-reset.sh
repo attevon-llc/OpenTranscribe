@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # demo-reset.sh — put the public demo back to its seeded state (issue #628, decision D6).
 #
-# Runs nightly at 04:00 UTC (scripts/demo/systemd/opentranscribe-demo-reset.timer) and at
+# Runs nightly at 04:00 UTC (scripts/ops/demo/systemd/opentranscribe-demo-reset.timer) and at
 # the end of every upgrade (demo-upgrade.sh). Only `down -v` resets Postgres, MinIO,
 # OpenSearch and Redis together; restoring one store alone leaves search results pointing at
 # rows that no longer exist.
@@ -17,7 +17,7 @@
 #   6. start nginx.
 # Any failure exits non-zero with nginx still stopped: a half-seeded demo is never public.
 #
-# Usage: scripts/demo/demo-reset.sh [--dry-run]
+# Usage: scripts/ops/demo/demo-reset.sh [--dry-run]
 # Environment:
 #   DEMO_INSTALL_DIR  install directory (default: cwd)
 #   DEMO_SEED_BUNDLE  host path of the seed bundle directory (required)
@@ -70,7 +70,7 @@ if [ -z "${DEMO_LOCK_HELD:-}" ]; then
 fi
 
 # Before any docker mutation: `down -v` below deletes every volume of the project compose picks.
-# shellcheck source=scripts/demo/demo-target.sh
+# shellcheck source=scripts/ops/demo/demo-target.sh
 source "$(dirname "${BASH_SOURCE[0]}")/demo-target.sh"
 demo_assert_target || exit "$?"
 

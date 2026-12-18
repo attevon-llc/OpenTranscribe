@@ -10,6 +10,6 @@ After=network-online.target docker.service
 Type=oneshot
 WorkingDirectory=/opt/opentranscribe
 Environment=DEMO_SEED_BUNDLE=/opt/opentranscribe-demo-seed/current
-ExecStart=/opt/opentranscribe/scripts/demo/demo-upgrade.sh
+ExecStart=/opt/opentranscribe/scripts/ops/demo/demo-upgrade.sh
 # An upgrade can include a full reseed; the health wait alone allows 15 minutes.
 TimeoutStartSec=3600

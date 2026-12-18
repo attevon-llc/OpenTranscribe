@@ -861,7 +861,7 @@ CLI_EXEMPT: dict[str, str] = {
         "seeds its own synthetic file, scans and deletes that file only"
     ),
     "scripts/demo_seed/__main__.py": (
-        "imports into a database scripts/demo/demo-reset.sh has just emptied (down -v), so there "
+        "imports into a database scripts/ops/demo/demo-reset.sh has just emptied (down -v), so there "
         "is no existing file to change; its rows come from inject_meeting, which leaves a "
         "protected file alone"
     ),

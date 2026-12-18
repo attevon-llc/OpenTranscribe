@@ -9,7 +9,7 @@
 # podcast clips with political talk whose filenames leaked into the images (#43). The slice is
 # imported with its PRECOMPUTED transcripts and conversations (`demo_seed import`), so the seed
 # runs no speech recognition and needs no GPU. The bundle lives outside the repository, like the
-# demo's: name it with DEMO_SEED_BUNDLE (the variable scripts/demo/demo-reset.sh reads).
+# demo's: name it with DEMO_SEED_BUNDLE (the variable scripts/ops/demo/demo-reset.sh reads).
 #
 # REPORT_PY is enough here: `demo_seed subset` is stdlib-only, so the manifest can be derived in
 # CI and in a checkout without backend/venv.

@@ -9,7 +9,7 @@ questions over HTTP (``POST /api/chat/conversations/{uuid}/messages``, the same 
 uses), reads the stored turns back, and writes ``conversations/<id>.json`` plus the
 ``conversations`` list in the bundle's ``manifest.json``. ``demo_seed validate`` then checks it.
 
-    python3 scripts/demo/generate_demo_conversations.py \\
+    python3 scripts/ops/demo/generate_demo_conversations.py \\
         --bundle /path/to/bundle --base-url http://localhost:5174 \\
         --email demo@example.com --password-env DEMO_USER_PASSWORD \\
         [--prompts deploy/demo/conversation-prompts.json]
@@ -52,7 +52,7 @@ RETRY = Retry(
 
 def _load_relabel():
     """The seeder's relabel module (stdlib only), loaded by path: this script runs on the host."""
-    path = Path(__file__).resolve().parents[2] / 'backend/app/scripts/demo_seed/relabel.py'
+    path = Path(__file__).resolve().parents[3] / 'backend/app/scripts/demo_seed/relabel.py'
     spec = importlib.util.spec_from_file_location('demo_seed_relabel', path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

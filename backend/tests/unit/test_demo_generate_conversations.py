@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = REPO_ROOT / "scripts" / "demo" / "generate_demo_conversations.py"
+SCRIPT = REPO_ROOT / "scripts" / "ops" / "demo" / "generate_demo_conversations.py"
 
 
 @pytest.fixture(scope="module")

@@ -7,5 +7,5 @@ After=docker.service
 Type=oneshot
 WorkingDirectory=/opt/opentranscribe
 Environment=DEMO_SEED_BUNDLE=/opt/opentranscribe-demo-seed/current
-ExecStart=/opt/opentranscribe/scripts/demo/demo-reset.sh
+ExecStart=/opt/opentranscribe/scripts/ops/demo/demo-reset.sh
 TimeoutStartSec=3600

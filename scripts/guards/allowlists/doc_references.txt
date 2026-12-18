@@ -10,7 +10,7 @@ backend/tests/eval/diarization_boundary_corpus/README.md::backend/worker  # pros
 docs-site/docs/developer-guide/full-test-matrix.md::app/services/cloud  # extension directory injected by a separate deployment at build time; intentionally absent from this repo
 docs-site/docs/developer-guide/releasing.md::scripts/release/NN  # placeholder for stage number
 docs-site/docs/developer-guide/testing.md::backend/e2e  # prose 'backend/e2e phases'
-docs-site/docs/operations/public-demo.md::scripts/demo/systemd/opentranscribe-demo  # glob prefix
+docs-site/docs/operations/public-demo.md::scripts/ops/demo/systemd/opentranscribe-demo  # glob prefix
 docs-site/docs/operations/upgrading-to-0-7-0.md::deploy/compose  # the 0.7.0 manager moves old overlays here in the installed layout (plan 04); the folder is not in the source tree
 docs-site/docs/operations/upgrading.md::backend/Celery  # prose
 docs/CONTRIBUTING.md::docs/improvement-description  # example branch name

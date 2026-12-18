@@ -21,9 +21,9 @@
 demo_assert_target() {
     local lib here project want have rc=0
     here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-    lib="$here/../lib/stack-target.sh"
-    if [ ! -r "$lib" ] || [ ! -r "$here/../lib/stack_target.py" ]; then
-        echo "scripts/lib/stack-target.sh is missing from $here/..: run ./opentranscribe.sh update-full" >&2
+    lib="$here/../../lib/stack-target.sh"
+    if [ ! -r "$lib" ] || [ ! -r "$here/../../lib/stack_target.py" ]; then
+        echo "scripts/lib/stack-target.sh is missing from $here/../..: run ./opentranscribe.sh update-full" >&2
         return 2
     fi
     if [ -n "${DEMO_FRESH_NAME:-}" ]; then

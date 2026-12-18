@@ -1,6 +1,6 @@
 """The demo's pull-based upgrade (#628, E3): upgrade, no-op, rollback, refusal, lock.
 
-``scripts/demo/demo-upgrade.sh`` runs against a stub install: a fake ``opentranscribe.sh``
+``scripts/ops/demo/demo-upgrade.sh`` runs against a stub install: a fake ``opentranscribe.sh``
 that records its arguments and pins ``OT_IMAGE_TAG`` the way the real ``update --version`` /
 ``--rollback`` do, a fake reset command, and a fake ``curl`` on ``PATH`` that answers the
 GitHub release record and ``/health`` from files. Every outcome the timer depends on is
@@ -21,7 +21,7 @@ import pytest
 from tests.unit.demo_docker_stub import PS_STUB
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = REPO_ROOT / "scripts" / "demo" / "demo-upgrade.sh"
+SCRIPT = REPO_ROOT / "scripts" / "ops" / "demo" / "demo-upgrade.sh"
 
 pytestmark = pytest.mark.skipif(shutil.which("flock") is None, reason="needs util-linux flock")
 

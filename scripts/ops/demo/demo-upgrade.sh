@@ -2,7 +2,7 @@
 # demo-upgrade.sh — move the public demo to the newest published release (issue #628, E3).
 #
 # Pull-based (decision D10): run on the demo host from a systemd timer
-# (scripts/demo/systemd/opentranscribe-demo-upgrade.timer). The host stores no deploy
+# (scripts/ops/demo/systemd/opentranscribe-demo-upgrade.timer). The host stores no deploy
 # credential; it reads the public GitHub "latest release" record and pulls public images.
 #
 # Sequence (docs-site/docs/operations/public-demo.md, "Upgrades"):
@@ -20,7 +20,7 @@
 # Every upgrade ends in a reset from the seed, so the one-way migration chain never blocks
 # the rollback here.
 #
-# Usage: scripts/demo/demo-upgrade.sh [--dry-run]
+# Usage: scripts/ops/demo/demo-upgrade.sh [--dry-run]
 # Environment (all optional):
 #   DEMO_INSTALL_DIR     install directory holding .env and opentranscribe.sh (default: cwd)
 #   DEMO_TARGET_TAG      pin a target, e.g. a pre-release (decision D9)
@@ -80,7 +80,7 @@ flock -n 9 || {
     echo "another demo upgrade or reset is running" >&2; exit 3
 }
 
-# shellcheck source=scripts/demo/demo-target.sh
+# shellcheck source=scripts/ops/demo/demo-target.sh
 source "$SCRIPT_DIR/demo-target.sh"
 demo_assert_target || exit "$?"
 

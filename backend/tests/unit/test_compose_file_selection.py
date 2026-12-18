@@ -672,7 +672,7 @@ def test_the_db_role_overlay_is_selected_only_when_an_app_role_is_configured(tmp
 
 def test_extra_compose_files_are_appended_after_every_overlay(tmp_path):
     """Must fire: `update` could not load a fresh stack's container-name overlay, so it took the
-    fresh stack down and collided with the live stack's names (scripts/demo/demo-target.sh)."""
+    fresh stack down and collided with the live stack's names (scripts/ops/demo/demo-target.sh)."""
     chain, _ = _resolve(
         tmp_path,
         nvidia_runtime=False,

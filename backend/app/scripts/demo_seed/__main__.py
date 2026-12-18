@@ -6,7 +6,7 @@
     python -m app.scripts.demo_seed subset --bundle /seed --items a,b [--bundle-version V] [--out D]
     python -m app.scripts.demo_seed relabel --bundle /seed --out /seed.labels-fixed [--names n.json]
 
-``import`` runs only inside ``scripts/demo/demo-reset.sh``'s seed phase: a one-off backend
+``import`` runs only inside ``scripts/ops/demo/demo-reset.sh``'s seed phase: a one-off backend
 container with ``DEMO_MODE=false``, the public port closed, and a database that ``down -v``
 has just emptied. It refuses to run with ``DEMO_MODE`` on.
 

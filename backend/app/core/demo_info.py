@@ -1,9 +1,9 @@
 """What a public demo reports about itself to its visitors (issue #628, follow-up P-B).
 
 Pure helpers: the next reset instant and the last-upgrade time. The reset schedule is the
-systemd timer in ``scripts/demo/systemd/opentranscribe-demo-reset.timer``
+systemd timer in ``scripts/ops/demo/systemd/opentranscribe-demo-reset.timer``
 (``tests/unit/test_demo_info.py`` pins this constant to that file); the upgrade time is read
-from the ``demo-status.json`` that ``scripts/demo/demo-upgrade.sh`` writes and the demo
+from the ``demo-status.json`` that ``scripts/ops/demo/demo-upgrade.sh`` writes and the demo
 overlay mounts read-only at ``DEMO_STATUS_FILE``.
 """
 

@@ -12,7 +12,7 @@ COMPOSE_FILES="-f $INSTALL_DIR/docker-compose.yml -f $INSTALL_DIR/deploy/compose
 BACKUP_DIR="$INSTALL_DIR/backups"
 
 # The shared helpers ship in the package beside this script's install tree (release-manifest.txt rows).
-for _lib in log.sh host.sh; do
+for _lib in log.sh host.sh common.sh; do
     if [ ! -f "$INSTALL_DIR/scripts/lib/$_lib" ]; then
         echo "$INSTALL_DIR/scripts/lib/$_lib is missing; rebuild the package with build-offline-package.sh" >&2
         exit 1
@@ -23,27 +23,9 @@ unset _lib
 . "$INSTALL_DIR/scripts/lib/log.sh"
 # shellcheck source=scripts/lib/host.sh
 . "$INSTALL_DIR/scripts/lib/host.sh"
-
-# Grace period (seconds) for CUDA-holding services on stop/down (issue #782). This script
-# ships standalone inside the offline package and sources nothing else, so it carries its
-# own copy of the default -- same value as docker-compose.yml's `${OT_STOP_GRACE_GPU:-30}s`
-# and scripts/lib/common.sh's OT_STOP_GRACE_GPU, checked by
-# backend/tests/unit/test_stop_grace_period_wiring.py.
-OT_STOP_GRACE_GPU="${OT_STOP_GRACE_GPU:-30}"
-
-# Give the CUDA-holding services a chance to release VRAM cleanly before `down` reaches
-# them. Compose v2.29.7 bakes `stop_grace_period` into the container's Config.StopTimeout
-# at CREATE time and the daemon honours it even for this bare `stop`, but an install
-# predating that key still needs the explicit -t here. Scoped to the CUDA-holding
-# SERVICES ONLY -- a global `down -t N` would also give Postgres/MinIO/OpenSearch N
-# seconds to hang in. Safe against an absent service name: 2>/dev/null || true.
-ot_drain_gpu_workers() {
-    # shellcheck disable=SC2086
-    docker compose $COMPOSE_FILES stop -t "$OT_STOP_GRACE_GPU" \
-        celery-worker \
-        celery-worker-gpu-scaled celery-redaction celery-cpu-worker diar-native \
-        2>/dev/null || true
-}
+# common.sh holds ot_drain_gpu_workers and the grace period it uses (OT_STOP_GRACE_GPU).
+# shellcheck source=scripts/lib/common.sh
+. "$INSTALL_DIR/scripts/lib/common.sh"
 
 #######################
 # HELPER FUNCTIONS
@@ -179,7 +161,7 @@ stop_services() {
     }
 
     # Drain CUDA-holding workers before `down` reaches them (issue #782).
-    ot_drain_gpu_workers
+    ot_drain_gpu_workers "$COMPOSE_FILES"
 
     # Stop services without removing volumes yet
     docker compose $COMPOSE_FILES down 2>/dev/null || {
@@ -227,7 +209,7 @@ remove_volumes() {
 
     # Drain CUDA-holding workers before the destructive `down -v` below (issue #782).
     # A no-op if stop_services() already ran (services already stopped/gone).
-    ot_drain_gpu_workers
+    ot_drain_gpu_workers "$COMPOSE_FILES"
 
     docker compose $COMPOSE_FILES down -v 2>/dev/null || {
         print_warning "Some volumes may have already been removed"

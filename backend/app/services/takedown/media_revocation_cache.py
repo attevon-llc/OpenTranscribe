@@ -223,18 +223,13 @@ def hidden_from_requester(file_ids: Iterable[int], requester_id: int) -> bool:
 def any_quarantined(file_ids: Iterable[int]) -> bool:
     """Whether any of ``file_ids`` is quarantined right now (fresh, short read)."""
     from app.db.session_utils import session_scope
-    from app.models.media import MediaFile
+    from app.services.takedown.takedown_record_queries import any_quarantined_among
 
     ids = [int(f) for f in file_ids]
     if not ids:
         return False
     with session_scope() as db:
-        return (
-            db.query(MediaFile.id)
-            .filter(MediaFile.id.in_(ids), MediaFile.is_quarantined.is_(True))
-            .first()
-            is not None
-        )
+        return any_quarantined_among(db, ids)
 
 
 def remove_if_quarantined(

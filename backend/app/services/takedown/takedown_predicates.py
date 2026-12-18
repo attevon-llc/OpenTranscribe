@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
-from app.models.user import User
+from app.services.accounts.user_queries import get_user_by_id
 
 if TYPE_CHECKING:
     from app.services.access.platform_bypass import PlatformBypass
@@ -69,5 +69,5 @@ def is_review_admin(db: Session, user_id: int | None) -> bool:
     from app.services.access.platform_access import TenancyMode
     from app.services.access.platform_access import tenancy_mode
 
-    recipient = db.query(User).filter(User.id == int(user_id)).first()
+    recipient = get_user_by_id(db, int(user_id))
     return bool(recipient and recipient.is_admin and tenancy_mode(db) is TenancyMode.SINGLE)

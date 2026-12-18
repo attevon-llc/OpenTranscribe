@@ -50,14 +50,14 @@ ALLOWED: dict[str, str] = {
     "services/files/file_availability.py": "The module that answers 'is this file available'.",
     "services/takedown/takedown_service.py::apply_processing_status": _TAKEDOWN_ACTION,
     "services/takedown/takedown_service.py::stamp_completion_time": _TAKEDOWN_ACTION,
-    "services/takedown/takedown_service.py::_read": _TAKEDOWN_ACTION,
+    "services/takedown/takedown_record_queries.py::is_quarantined": _TAKEDOWN_ACTION,
     "services/takedown/takedown_service.py::quarantine_file": _TAKEDOWN_ACTION,
     "services/takedown/takedown_service.py::release_file": _TAKEDOWN_ACTION,
     "services/takedown/takedown_authority.py::current_origin": _TAKEDOWN_ACTION,
     "services/takedown/takedown_authority.py::origin_after_release": _TAKEDOWN_ACTION,
     "services/takedown/takedown_notice_service.py::transition_link": _TAKEDOWN_ACTION,
     "startup/maintenance.py::_backfill_quarantine_tags": _REVOCATION,
-    "services/takedown/media_revocation_cache.py::any_quarantined": _REVOCATION,
+    "services/takedown/takedown_record_queries.py::any_quarantined_among": _REVOCATION,
     "api/endpoints/takedown/admin_quarantine.py::list_quarantined_files": _REVIEW,
     # The review queues' shared filter: the platform list and the organization list both select
     # through it (moved out of list_quarantined_files / list_taken_down_files in DB-B5).

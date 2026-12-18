@@ -3633,8 +3633,10 @@ backend/tests/unit/test_ytdlp_find_downloaded_file.py	backend/tests/unit/media_s
 backend/tests/unit/tooling/_catalog_text.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_guard_harness.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_tests_move_rule.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/compose_config_golden.json	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_bandit_exclude_dirs.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_catalog_text_canonical.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_compose_config_golden.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_compose_floor.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_docs_heading_id_syntax.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_shear_every_workspace.py	keep	keep	-	-	-	keep	-

@@ -64,6 +64,22 @@ _SHELL_READ = re.compile(
 _LAUNCHER_READ = re.compile(r'\$\{([A-Z][A-Z0-9]*_[A-Z0-9_]*[A-Z0-9]):-')
 _LAUNCHER_FILES = ('scripts/lib/*-overlay.sh', 'scripts/lib/engine-scale.sh')
 _VITE_READ = re.compile(r'import\.meta\.env\.([A-Z][A-Z0-9_]*)')
+# Names a third-party SDK reads itself, so no line of ours shows them. Keep this to SDK-defined
+# names the deployment documents (OBS-2/OBS-4); the reader column links the spec.
+_OTEL_SPEC = 'https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/'
+_OTLP_SPEC = 'https://opentelemetry.io/docs/specs/otel/protocol/exporter/'
+_OTEL_PY = 'https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/fastapi/fastapi.html'
+SDK_READS: dict[str, tuple[str, str]] = {
+    'OTEL_EXPORTER_OTLP_ENDPOINT': ('OpenTelemetry SDK', _OTLP_SPEC),
+    'OTEL_EXPORTER_OTLP_PROTOCOL': ('OpenTelemetry SDK', _OTLP_SPEC),
+    'OTEL_EXPORTER_OTLP_HEADERS': ('OpenTelemetry SDK', _OTLP_SPEC),
+    'OTEL_RESOURCE_ATTRIBUTES': ('OpenTelemetry SDK', _OTEL_SPEC),
+    'OTEL_TRACES_SAMPLER': ('OpenTelemetry SDK', _OTEL_SPEC),
+    'OTEL_TRACES_SAMPLER_ARG': ('OpenTelemetry SDK', _OTEL_SPEC),
+    'OTEL_BSP_MAX_QUEUE_SIZE': ('OpenTelemetry SDK', _OTEL_SPEC),
+    'OTEL_BSP_SCHEDULE_DELAY': ('OpenTelemetry SDK', _OTEL_SPEC),
+    'OTEL_PYTHON_FASTAPI_EXCLUDED_URLS': ('OpenTelemetry FastAPI instrumentation', _OTEL_PY),
+}
 _SHELL_FILES = ('opentranscribe.sh', 'setup-opentranscribe.sh', 'opentr.sh')
 
 
@@ -231,7 +247,14 @@ def build_rows() -> tuple[list[tuple[str, str, str, str, str]], list[tuple[str, 
     vite = frontend_reads()
     basic = set(env_example_names())
     names = sorted(
-        set(fields) | set(registry) | set(compose) | set(direct) | basic | shell_names | vite
+        set(fields)
+        | set(registry)
+        | set(compose)
+        | set(direct)
+        | basic
+        | shell_names
+        | vite
+        | set(SDK_READS)
     )
     rows = []
     for name in names:
@@ -243,6 +266,9 @@ def build_rows() -> tuple[list[tuple[str, str, str, str, str]], list[tuple[str, 
             readers.append('compose')
         if name in vite:
             readers.append('frontend')
+        if name in SDK_READS:
+            label, url = SDK_READS[name]
+            readers.append(f'[{label}]({url})')
         if name in shell_names or re.search(r'\$\{?' + name + r'\b', shell):
             readers.append('scripts')
         if name in fields:

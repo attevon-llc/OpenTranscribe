@@ -1217,7 +1217,7 @@ Quality options include video resolution selection (best, 4K, 1440p, 1080p, 720p
 
 ## Reference: every variable
 
-676 names, generated from the settings classes, the settings registry, the backend's direct environment reads and the compose files.
+687 names, generated from the settings classes, the settings registry, the backend's direct environment reads and the compose files.
 
 ### Basic: in `.env.example`
 
@@ -1293,6 +1293,7 @@ Set these at install. The installer writes them.
 | `CHAT_MAX_CONCURRENT_STREAMS_GLOBAL` | `64` | backend |
 | `CHAT_THREADPOOL_SIZE` | `0` | backend |
 | `CLOUD_ASR_CONCURRENCY` | `16` | compose |
+| `COMPOSE_PROFILES` |  | scripts |
 | `COMPOSE_PROJECT_NAME` | `opentranscribe` | compose, scripts |
 | `CONCURRENT_SESSION_POLICY` | `terminate_oldest` | backend |
 | `CONTAINER_UID_GID` | `1000:999` | compose, scripts |
@@ -1391,6 +1392,7 @@ Set these at install. The installer writes them.
 | `HUGGINGFACE_TOKEN` |  | compose |
 | `INITIAL_ADMIN_EMAIL` | `admin@example.com` | backend |
 | `INITIAL_ADMIN_PASSWORD` |  | backend |
+| `JAEGER_PORT` | `5194` | compose |
 | `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | `60` | backend |
 | `JWT_ALGORITHM` | `HS256` | backend |
 | `JWT_ALGORITHM_V3` | `HS512` | backend |
@@ -1516,6 +1518,15 @@ Set these at install. The installer writes them.
 | `OPENTRANSCRIBE_TELEMETRY` | `False` | backend |
 | `OPENTRANSCRIBE_TELEMETRY_ENDPOINT` |  | backend |
 | `OPENTRANSCRIBE_TELEMETRY_PROJECT_KEY` |  | backend |
+| `OTEL_BSP_MAX_QUEUE_SIZE` |  | [OpenTelemetry SDK](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/) |
+| `OTEL_BSP_SCHEDULE_DELAY` |  | [OpenTelemetry SDK](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/) |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://otel-collector:4318` | compose, [OpenTelemetry SDK](https://opentelemetry.io/docs/specs/otel/protocol/exporter/) |
+| `OTEL_EXPORTER_OTLP_HEADERS` |  | [OpenTelemetry SDK](https://opentelemetry.io/docs/specs/otel/protocol/exporter/) |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` | compose, [OpenTelemetry SDK](https://opentelemetry.io/docs/specs/otel/protocol/exporter/) |
+| `OTEL_PYTHON_FASTAPI_EXCLUDED_URLS` | `health,ready,metrics` | compose, [OpenTelemetry FastAPI instrumentation](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/fastapi/fastapi.html) |
+| `OTEL_RESOURCE_ATTRIBUTES` |  | [OpenTelemetry SDK](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/) |
+| `OTEL_TRACES_SAMPLER` | `parentbased_always_on` | compose, [OpenTelemetry SDK](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/) |
+| `OTEL_TRACES_SAMPLER_ARG` |  | [OpenTelemetry SDK](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/) |
 | `OT_ENGINE_CATALOG_PROFILE` | `self_hosted` | compose |
 | `OT_ENGINE_CPU_PROFILE` | `server` | compose |
 | `OT_ENGINE_GPU_PROFILE` | `cpu` | compose |
@@ -1708,6 +1719,7 @@ Set these at install. The installer writes them.
 | `TOKEN_REVOCATION_ENABLED` | `True` | backend |
 | `TOTP_ALGORITHM` | `SHA1` | backend |
 | `TOTP_VALID_WINDOW` | `1` | backend |
+| `TRACING_ENABLED` | `False` | backend, compose |
 | `TRANSCRIPTION_HEARTBEAT_INTERVAL_SECONDS` | `15` | backend |
 | `TRANSCRIPTION_HEARTBEAT_TTL_SECONDS` | `90` | backend |
 | `TRANSCRIPTION_INFRA_REQUEUE_ALERT_THRESHOLD` | `3` | backend |
@@ -1908,7 +1920,6 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `TEMP_DIR` |  | backend |
 | `TESTING` |  | backend |
 | `TEST_BCRYPT_ROUNDS` |  | backend |
-| `TRACING_ENABLED` | `False` | backend |
 | `USE_GPU` |  | scripts |
 | `USE_NVIDIA_RUNTIME` |  | scripts |
 | `VITE_SENTRY_DSN` |  | frontend |

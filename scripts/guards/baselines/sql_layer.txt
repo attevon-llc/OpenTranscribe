@@ -274,9 +274,6 @@ backend/app/services/access/support_access_service.py (orm_query)	3	pre-existing
 backend/app/services/tags/tag_bulk.py (core_builder)	5	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/tags/tag_bulk.py (execute)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/tags/tag_bulk.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/tags/tag_catalog.py (core_builder)	6	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/tags/tag_catalog.py (execute)	4	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/tags/tag_catalog.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/tags/tag_collisions.py (core_builder)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/tags/tag_collisions.py (execute)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/tags/tag_files.py (core_builder)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
@@ -285,8 +282,6 @@ backend/app/services/tags/tag_fold.py (core_builder)	6	pre-existing SQL outside 
 backend/app/services/tags/tag_fold.py (execute)	6	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/tags/tag_operations.py (core_builder)	7	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/tags/tag_operations.py (execute)	6	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/tags/tag_scope.py (core_builder)	5	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/tags/tag_scope.py (execute)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/tags/tag_service.py (core_builder)	4	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/tags/tag_service.py (execute)	8	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/tags/tag_sharing.py (orm_query)	8	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes

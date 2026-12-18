@@ -39,6 +39,7 @@ from app.services.tags.tag_scope import in_tenant
 from app.services.tags.tag_scope import is_system_tag
 from app.services.tags.tag_scope import system_tag
 from app.services.tags.tag_scope import tenant_key
+from app.services.tags.tag_scope_queries import openable_file_ids
 from app.services.tags.tag_service import TagChange
 from app.services.tags.tag_service import TagName
 from app.services.tags.tag_service import TagResolver
@@ -107,7 +108,7 @@ class TagMutations:
         if not requested:
             return TagImpact()
         measured = sorted(set(requested))
-        openable = self.scope.openable_file_ids(self.db)
+        openable = openable_file_ids(self.db, self.scope)
         reachable = func.count(
             distinct(case((FileTag.media_file_id.in_(openable), FileTag.media_file_id)))
         )

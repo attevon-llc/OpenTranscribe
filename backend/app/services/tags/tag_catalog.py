@@ -8,40 +8,34 @@ counts the files the caller can open, never files they cannot see.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import func
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.constants.tags import FUZZY_MATCH_THRESHOLD
 from app.models.media import MediaFile
-from app.models.tag import FileTag
-from app.models.tag import Tag
 from app.schemas.tag import Tag as TagSchema
 from app.schemas.tag import TagCollisionCluster
 from app.schemas.tag import TagFileList
 from app.schemas.tag import TaggedFile
 from app.schemas.tag import TagOnSelection
 from app.schemas.tag import TagWithCount
-from app.services.files.file_availability import exclude_unavailable
 from app.services.files.formatting_service import FormattingService
-from app.services.files.hidden_media_service import apply_hidden_mode
 from app.services.system.redis_cache_service import TTL_TAGS
 from app.services.system.redis_cache_service import redis_cache
+from app.services.tags.tag_catalog_queries import TagKind
+from app.services.tags.tag_catalog_queries import newest_tagged_files
+from app.services.tags.tag_catalog_queries import tags_on_files
+from app.services.tags.tag_catalog_queries import unused_tags
+from app.services.tags.tag_catalog_queries import usage_counts
+from app.services.tags.tag_catalog_queries import visible_tags
 from app.services.tags.tag_collisions import colliding_ids
 from app.services.tags.tag_collisions import collision_clusters
 from app.services.tags.tag_operations import TAG_NOT_FOUND
 from app.services.tags.tag_operations import TagNotFoundError
 from app.services.tags.tag_scope import TagWriteRights
-from app.services.tags.tag_scope import owned_or_system
-from app.services.tags.tag_scope import system_tag
-from app.services.tags.tag_scope import visible_tag_id
-from app.services.tags.tag_scope import visible_to
-
-TagKind = Literal["all", "mine", "system", "shared_with_me"]
+from app.services.tags.tag_scope_queries import visible_tag_id
 
 
 def tag_list_cache_key(user_id: int) -> str:
@@ -59,15 +53,7 @@ class TagCatalog:
 
     def usage(self) -> dict[int, int]:
         """Per tag id, how many distinct files the caller can open carry it (absent = none)."""
-        rows = self.db.execute(
-            select(FileTag.tag_id, func.count(func.distinct(FileTag.media_file_id)))
-            .where(
-                FileTag.tag_id.is_not(None),
-                FileTag.media_file_id.in_(self.scope.openable_file_ids(self.db)),
-            )
-            .group_by(FileTag.tag_id)
-        )
-        return {int(tag_id): int(count) for tag_id, count in rows}
+        return usage_counts(self.db, self.scope)
 
     def _cacheable(self, unused: bool, colliding: bool, kind: TagKind) -> bool:
         """Only the unfiltered personal list is cached, and never under a support grant."""
@@ -99,20 +85,11 @@ class TagCatalog:
 
         # Computing the collisions may commit a repair, which expires loaded rows: do it first.
         keep = colliding_ids(self.db, self.scope) if colliding else None
-        query = select(Tag).where(
-            visible_to(self.db, self.scope.user_id, self.scope.organization_id)
-        )
-        if kind == "mine":
-            query = query.where(Tag.user_id == self.scope.user_id)
-        elif kind == "system":
-            query = query.where(system_tag())
-        elif kind == "shared_with_me":
-            query = query.where(~system_tag(), Tag.user_id.is_distinct_from(self.scope.user_id))
-
+        visible = visible_tags(self.db, self.scope, kind)
         counts = self.usage()
         rows = [
             TagWithCount(**self.rights.label(tag).model_dump(), usage_count=counts.get(tag.id, 0))
-            for tag in self.db.scalars(query)
+            for tag in visible
             if (keep is None or tag.id in keep) and not (unused and counts.get(tag.id, 0))
         ]
         rows.sort(key=lambda row: (-row.usage_count, row.name))
@@ -122,17 +99,7 @@ class TagCatalog:
 
     def unused(self) -> list[TagSchema]:
         """The tenant's and the system's tags that no file the caller can open carries, by name."""
-        on_open_file = (
-            select(FileTag.id)
-            .where(
-                FileTag.tag_id == Tag.id,
-                FileTag.media_file_id.in_(self.scope.openable_file_ids(self.db)),
-            )
-            .exists()
-        )
-        reach = owned_or_system(self.scope.user_id, self.scope.organization_id)
-        query = select(Tag).where(reach, ~on_open_file).order_by(Tag.name)
-        return [self.rights.label(tag) for tag in self.db.scalars(query)]
+        return [self.rights.label(tag) for tag in unused_tags(self.db, self.scope)]
 
     def collisions(self, threshold: float = FUZZY_MATCH_THRESHOLD) -> list[TagCollisionCluster]:
         """Clusters of tags whose names fold alike, each with a suggested survivor."""
@@ -146,24 +113,13 @@ class TagCatalog:
         selection = list(file_ids)
         if not selection:
             return []
-        carrying = func.count(func.distinct(FileTag.media_file_id))
-        rows = self.db.execute(
-            select(Tag, carrying)
-            .join(FileTag, FileTag.tag_id == Tag.id)
-            .where(
-                FileTag.media_file_id.in_(selection),
-                FileTag.media_file_id.in_(self.scope.openable_file_ids(self.db)),
-            )
-            .group_by(Tag.id)
-            .order_by(carrying.desc(), Tag.name)
-        )
         return [
             TagOnSelection(
                 **self.rights.label(tag).model_dump(),
                 file_count=int(count),
                 selection_size=len(selection),
             )
-            for tag, count in rows
+            for tag, count in tags_on_files(self.db, self.scope, selection)
         ]
 
     def files_of(
@@ -177,15 +133,15 @@ class TagCatalog:
         tag_id = visible_tag_id(self.db, tag_uuid, self.scope.user_id, self.scope.organization_id)
         if tag_id is None:
             raise TagNotFoundError(TAG_NOT_FOUND)
-        query = self.db.query(MediaFile).filter(
-            MediaFile.id.in_(select(FileTag.media_file_id).where(FileTag.tag_id == tag_id)),
-            MediaFile.id.in_(self.scope.openable_file_ids(self.db)),
+        total, newest = newest_tagged_files(
+            self.db,
+            self.scope,
+            tag_id,
+            limit=limit,
+            include_quarantined=include_quarantined,
+            hidden=hidden,
         )
-        query = exclude_unavailable(query, include_quarantined=include_quarantined)
-        query = apply_hidden_mode(query, self.scope.user_id, hidden)
-        total = query.count()
-        newest = query.order_by(MediaFile.upload_time.desc().nulls_last(), MediaFile.id.desc())
-        return TagFileList(total=total, files=[_tagged(row) for row in newest.limit(limit)])
+        return TagFileList(total=total, files=[_tagged(row) for row in newest])
 
 
 def _tagged(media_file: MediaFile) -> TaggedFile:

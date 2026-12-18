@@ -29,6 +29,8 @@ import posixpath
 import re
 from dataclasses import dataclass, field
 
+from move_map import spans
+
 TOKEN = re.compile(r'[A-Za-z0-9_.$@~+/-]+')
 IDENTIFIER = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 #: Import roots: a Python file under one of these is importable by its dotted path below it.
@@ -103,6 +105,7 @@ class Moves:
                     self.frontend[old.removeprefix(root)] = new.removeprefix(root)
             self._add_alias(old, new)
         self.dotted_heads = frozenset(name.split('.', 1)[0] for name in self.dotted)
+        self.new_dotted = frozenset(self.dotted.values())
         #: What the syntax-tree pass filters on: packages that hold a moved module, the moved
         #: modules' own last names, and file name -> the folder names it was seen under.
         self.parents = frozenset(name.rpartition('.')[0] for name in self.dotted) - {''}
@@ -124,6 +127,25 @@ class Moves:
             _strip_import_suffix(before), _strip_import_suffix(after), strict=False
         ):
             self.alias[short_before] = short_after
+
+    def moved_dotted(self, name: str, least: int = 1) -> str:
+        """A dotted name after the moves: a moved module, or a name inside one; else as given.
+
+        Read from the longest prefix down, and a prefix that is the NEW name of a moved module
+        ends the search. A module moved into a package of its own name (``pkg.system`` to
+        ``pkg.system.system``, with ``pkg.admin`` to ``pkg.system.admin``) makes the old name
+        the start of new ones: ``pkg.system.admin`` is not the old ``pkg.system`` plus an
+        attribute, and a name that is already new is not rewritten a second time.
+        """
+        parts = name.split('.')
+        for length in range(len(parts), least - 1, -1):
+            head = '.'.join(parts[:length])
+            if head in self.new_dotted:
+                return name
+            new = self.dotted.get(head)
+            if new is not None:
+                return '.'.join([new, *parts[length:]])
+        return name
 
     def target(self, path: str) -> str:
         """Where a path of the old tree is after the moves."""
@@ -149,14 +171,8 @@ def _split_lead(token: str) -> tuple[str, str]:
 def _dotted(token: str, moves: Moves) -> str | None:
     if '/' in token or token.split('.', 1)[0] not in moves.dotted_heads:
         return None
-    parts = token.split('.')
-    for length in range(len(parts), MIN_DOTTED_PARTS - 1, -1):
-        new = moves.dotted.get('.'.join(parts[:length]))
-        if new is not None:
-            # Already rewritten (a module that became a package of the same name): leave it.
-            already = token == new or token.startswith(new + '.')
-            return None if already else '.'.join([new, *parts[length:]])
-    return None
+    new = moves.moved_dotted(token, MIN_DOTTED_PARTS)
+    return None if new == token else new
 
 
 def _relative(token: str, holder: str, moves: Moves) -> str | None:
@@ -205,8 +221,12 @@ def rewrite_token(token: str, holder: str, moves: Moves) -> str:
     return token if new is None else lead + new + tail
 
 
-def rewrite_text(text: str, holder: str, moves: Moves) -> str:
-    """Every token of a file's text, after the moves. ``holder`` is the file's old path."""
+def rewrite_text(text: str, holder: str, moves: Moves, skip_imports: bool = False) -> str:
+    """Every token of a file's text, after the moves. ``holder`` is the file's old path.
+
+    ``skip_imports``: the syntax-tree pass has rewritten this Python file's import statements,
+    so the tokens inside them are left as that pass wrote them.
+    """
     if not moves.paths:
         return text
     tokens = {token for token in TOKEN.findall(text) if '/' in token or '.' in token}
@@ -217,4 +237,13 @@ def rewrite_text(text: str, holder: str, moves: Moves) -> str:
             changed[token] = new
     if not changed:
         return text
-    return TOKEN.sub(lambda match: changed.get(match.group(0), match.group(0)), text)
+    skip = spans.python_imports(text) if skip_imports else []
+
+    def after(match: re.Match[str]) -> str:
+        token = match.group(0)
+        new = changed.get(token)
+        if new is None or (skip and spans.inside(skip, match.start())):
+            return token
+        return new
+
+    return TOKEN.sub(after, text)

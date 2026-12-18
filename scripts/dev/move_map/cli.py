@@ -80,9 +80,10 @@ def rewritten(tree: Tree, moves: Moves, files: list[str]) -> tuple[dict[str, str
         new = text
         if path in moves.moving:
             new = self_paths.shift(new, path, moves.moving[path])
+        from_tree = None
         if path.endswith('.py') and python_refs.needs_tree(new, path, moves):
-            new = python_refs.rewrite_python(new, path, moves)
-        new = rewrite_text(new, path, moves)
+            from_tree = python_refs.rewrite_python(new, path, moves)
+        new = rewrite_text(from_tree or new, path, moves, skip_imports=from_tree is not None)
         if new != text:
             changed[path] = new
         lost += globs.losses(text, path, moves)

@@ -1,9 +1,10 @@
 """Rewrite the references in Python source that only the syntax tree shows.
 
-``refs.rewrite_text`` already handles a dotted module wherever it is written out whole
-(``from app.services.foo import X``, ``import app.services.foo as f``, ``patch("app.services.foo.X")``).
-This pass handles the forms a text search cannot see:
+``refs.rewrite_text`` handles a dotted module written out whole outside an import
+(``patch("app.services.foo.X")``, ``app.services.foo.X`` in code). This pass owns every import
+statement of a file it reads, and the text pass then skips them, so nothing is rewritten twice:
 
+- ``from app.services.foo import X`` and ``import app.services.foo as f``;
 - the parent form, ``from app.services import foo``, where the moved module is an imported NAME;
 - a relative import, ``from ..services import foo`` or ``from .foo import X``, whose dots depend
   on where the importing file and the imported module both are;
@@ -40,6 +41,8 @@ from move_map.tree import replace_all, swap, walk
 
 _QUOTED = re.compile(r'[\'"]([^\'"/\s]+)[\'"]')
 _FROM = re.compile(r'^[ \t]*from[ \t]+([.\w]+)[ \t]+import[ \t]+(\([^)]*\)|[^\n]*)', re.M)
+_IMPORT = re.compile(r'^[ \t]*import[ \t]+([^\n]+)', re.M)
+_DOTTED = re.compile(r'[\w.]+')
 _WORD = re.compile(r'\w+')
 JOIN_CALLS = frozenset({'join', 'joinpath', 'Path', 'PurePath', 'PurePosixPath'})
 MIN_PARTS = 2
@@ -52,16 +55,6 @@ def _package_of(path: str) -> list[str]:
     names = dotted_names(path)
     parts = names[0].split('.') if names else []
     return parts if path.endswith('/__init__.py') else parts[:-1]
-
-
-def _moved_module(module: str, moves: Moves) -> str:
-    """A dotted module after the moves: itself, or a module inside a moved package."""
-    parts = module.split('.')
-    for length in range(len(parts), 0, -1):
-        new = moves.dotted.get('.'.join(parts[:length]))
-        if new is not None:
-            return '.'.join([new, *parts[length:]])
-    return module
 
 
 def _plain_string(node: cst.BaseExpression) -> str | None:
@@ -106,10 +99,14 @@ class _Imports:
         old_module = self._absolute(node)
         if old_module is None:
             return [node]
-        new_module = _moved_module(old_module, self.moves)
+        new_module = self.moves.moved_dotted(old_module)
         groups: dict[str, list[cst.ImportAlias]] = {new_module: []}
         for alias in () if isinstance(node.names, cst.ImportStar) else node.names:
             name = get_full_name_for_node(alias.name) or ''
+            if f'{old_module}.{name}' in self.moves.new_dotted:
+                # Already the new name of a moved module: it stays under the module as written.
+                groups.setdefault(old_module, []).append(alias)
+                continue
             moved = self.moves.dotted.get(f'{old_module}.{name}')
             if moved is None:
                 groups[new_module].append(alias)
@@ -139,7 +136,7 @@ class _Imports:
         names = []
         for alias in node.names:
             name = get_full_name_for_node(alias.name) or ''
-            new = _moved_module(name, self.moves)
+            new = self.moves.moved_dotted(name)
             names.append(
                 alias if new == name else alias.with_changes(name=cst.parse_expression(new))
             )
@@ -267,15 +264,15 @@ class _JoinedPaths:
         return None
 
 
-def rewrite_python(source: str, holder: str, moves: Moves) -> str:
-    """Python source of ``holder`` (its path before this run) with the tree-only forms rewritten.
+def rewrite_python(source: str, holder: str, moves: Moves) -> str | None:
+    """Python source of ``holder`` (its path before this run) with the tree forms rewritten.
 
-    Source that does not parse is returned unchanged: the text pass still runs on it.
+    None for source that does not parse: the text pass then runs on all of it, imports too.
     """
     try:
         module = cst.parse_module(source)
     except cst.ParserSyntaxError:
-        return source
+        return None
     # Imports: every block is rewritten from the original tree, in one pass.
     imports = _Imports(holder, moves)
     module = swap(module, imports.block)
@@ -293,11 +290,18 @@ def rewrite_python(source: str, holder: str, moves: Moves) -> str:
     return module.code
 
 
+def _names_moved(module: str, moves: Moves) -> bool:
+    """True when a dotted module, or a package it is inside, is a moved module."""
+    parts = module.split('.')
+    return any('.'.join(parts[:length]) in moves.dotted for length in range(1, len(parts) + 1))
+
+
 def needs_tree(source: str, holder: str, moves: Moves) -> bool:
     """A cheap filter, because parsing every file is slow: can ``rewrite_python`` change this one?
 
-    Yes when an import statement could name a moved module in a form the text pass misses, or
-    when the last two parts of a moved path are both quoted strings in the file.
+    Yes when an import statement could name a moved module (the text pass leaves the imports
+    of a file this pass has read to this pass), or when the last two parts of a moved path are
+    both quoted strings in the file.
     """
     for module, names in _FROM.findall(source):
         if module.startswith('.'):
@@ -307,7 +311,10 @@ def needs_tree(source: str, holder: str, moves: Moves) -> bool:
                 return True
         elif (
             module in moves.parents and not moves.modules.isdisjoint(_WORD.findall(names))
-        ) or module in moves.dotted:
+        ) or _names_moved(module, moves):
+            return True
+    for names in _IMPORT.findall(source):
+        if any(_names_moved(name, moves) for name in _DOTTED.findall(names)):
             return True
     quoted = set(_QUOTED.findall(source))
     return any(

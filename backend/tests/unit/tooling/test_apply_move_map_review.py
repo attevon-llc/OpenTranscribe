@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._move_map_tree import ITEM
+from tests.unit.tooling._move_map_tree import Tree
 from tests.unit.tooling._move_map_tree import after_move
 
 MODULE = {"backend/app/services/foo.py": "backend/app/services/llm/foo.py"}
@@ -70,3 +72,44 @@ def test_relative_imports_in_a_second_function_of_a_moving_file_change_depth(
         "def two():\n    from ...core import Z\n    return Z\n"
     )
     assert after_move(tmp_path, MODULE, {holder: before}, holder) == after
+
+
+# --- a module that moves into a package of its own name ------------------------------------
+
+#: What BE-6 does eleven times: ``system.py`` becomes ``system/system.py`` and a sibling moves in.
+OWN_NAME = {
+    "backend/app/api/endpoints/system.py": "backend/app/api/endpoints/system/system.py",
+    "backend/app/api/endpoints/admin.py": "backend/app/api/endpoints/system/admin.py",
+    "backend/app/api/endpoints/live.py": "backend/app/api/endpoints/live/live.py",
+}
+OWN_NAME_HOLDER = "backend/app/api/router.py"
+OWN_NAME_BEFORE = (
+    "from app.api.endpoints import admin, live\n"
+    "from .endpoints import system\n"
+    "from .endpoints.system import router\n"
+    "import app.api.endpoints.admin\n"
+    'HANDLER = "app.api.endpoints.system.handler"\n'
+)
+OWN_NAME_AFTER = (
+    "from app.api.endpoints.system import admin\n"
+    "from app.api.endpoints.live import live\n"
+    "from .endpoints.system import system\n"
+    "from .endpoints.system.system import router\n"
+    "import app.api.endpoints.system.admin\n"
+    'HANDLER = "app.api.endpoints.system.system.handler"\n'
+)
+
+
+def test_a_module_moved_into_a_package_of_its_own_name_is_rewritten_once(tmp_path: Path) -> None:
+    """The new name ``...system.admin`` starts with the old module ``...system``: not old + attribute."""
+    tree = Tree(tmp_path)
+    tree.write(dict.fromkeys(OWN_NAME, "") | {OWN_NAME_HOLDER: OWN_NAME_BEFORE})
+    tree.ledger(OWN_NAME)
+
+    tree.run("--rows", ITEM)
+    assert tree.read(OWN_NAME_HOLDER) == OWN_NAME_AFTER, "the text pass left the imports alone"
+
+    assert tree.run("--check") == (0, "no leftover reference to 3 applied rows\n")
+    _, printed = tree.run("--rows", ITEM)
+    assert f"{ITEM}: 0 moved, 3 already applied, 0 files rewritten" in printed
+    assert tree.read(OWN_NAME_HOLDER) == OWN_NAME_AFTER, "a second run rewrites nothing"

@@ -19,6 +19,7 @@
 
 use std::ops::Range;
 
+use ot_engine_vad::regions::pad_regions;
 use ot_engine_vad::{FRAME_SAMPLES, VadFrames};
 
 use crate::backend::WindowPlanner;
@@ -194,7 +195,7 @@ impl Chunker {
     }
 
     /// The padded chunks that no later frame can change: the padding of a speech reads the speech
-    /// before it and the start of the one after it (`pad_chunks`), so every pushed speech but the
+    /// before it and the start of the one after it (`pad_regions`), so every pushed speech but the
     /// last is final. `audio_samples` (the recording so far) only clamps the last one, which is
     /// left out.
     fn settled(&self, audio_samples: u64) -> Vec<Range<u64>> {
@@ -203,7 +204,7 @@ impl Chunker {
             return Vec::new();
         }
         let mut speeches = self.s.speeches.clone();
-        pad_chunks(
+        pad_regions(
             &mut speeches,
             self.pad,
             i64::try_from(audio_samples).unwrap_or(i64::MAX),
@@ -219,7 +220,7 @@ impl Chunker {
         {
             self.s.speeches.push((start, audio_len));
         }
-        pad_chunks(&mut self.s.speeches, self.pad, audio_len);
+        pad_regions(&mut self.s.speeches, self.pad, audio_len);
         ranges(&self.s.speeches)
     }
 }
@@ -229,30 +230,6 @@ fn ranges(speeches: &[(i64, i64)]) -> Vec<Range<u64>> {
         .iter()
         .map(|&(a, b)| u64::try_from(a).unwrap_or(0)..u64::try_from(b).unwrap_or(0))
         .collect()
-}
-
-/// Silero's padding pass: `pad` on each side, or half of the gap between two chunks closer than
-/// `2 * pad`, clamped to `[0, audio_len]`.
-fn pad_chunks(speeches: &mut [(i64, i64)], pad: i64, audio_len: i64) {
-    let n = speeches.len();
-    for i in 0..n {
-        if i == 0 {
-            speeches[0].0 = (speeches[0].0 - pad).max(0);
-        }
-        if i + 1 < n {
-            let gap = speeches[i + 1].0 - speeches[i].1;
-            if gap < 2 * pad {
-                let half = gap.div_euclid(2);
-                speeches[i].1 += half;
-                speeches[i + 1].0 = (speeches[i + 1].0 - half).max(0);
-            } else {
-                speeches[i].1 = (speeches[i].1 + pad).min(audio_len);
-                speeches[i + 1].0 = (speeches[i + 1].0 - pad).max(0);
-            }
-        } else {
-            speeches[i].1 = (speeches[i].1 + pad).min(audio_len);
-        }
-    }
 }
 
 /// `collect_chunks(max_duration = 30)`: chunks packed in order into windows of at most 30 s,

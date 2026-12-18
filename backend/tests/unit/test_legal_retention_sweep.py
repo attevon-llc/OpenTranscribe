@@ -40,18 +40,18 @@ def _exists(db, row_id: int) -> bool:
 
 
 def test_nothing_due_is_a_no_op(db_session):
-    from app.tasks.accounts.legal_retention import delete_due_acceptances
+    from app.services.accounts.legal_retention_queries import delete_due_acceptances
 
     db_session.execute(text("SET LOCAL session_replication_role = replica"))
     db_session.execute(text("DELETE FROM legal_acceptance WHERE retain_until <= now()"))
     db_session.execute(text("SET LOCAL session_replication_role = origin"))
     future = _pseudonymised_row(db_session, due=False)
-    assert delete_due_acceptances(db_session) == 0
+    assert delete_due_acceptances(db_session, 500) == 0
     assert _exists(db_session, future)
 
 
 def test_the_batch_is_bounded_and_honours_retain_until(db_session):
-    from app.tasks.accounts.legal_retention import delete_due_acceptances
+    from app.services.accounts.legal_retention_queries import delete_due_acceptances
 
     due = [_pseudonymised_row(db_session, due=True) for _ in range(3)]
     future = _pseudonymised_row(db_session, due=False)

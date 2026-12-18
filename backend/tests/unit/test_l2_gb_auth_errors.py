@@ -32,6 +32,7 @@ from app.api.endpoints.auth import login as login_module
 from app.api.endpoints.auth import saml as saml_module
 from app.auth import account_linking
 from app.auth import external_sync
+from app.auth import token_verify
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
@@ -45,7 +46,6 @@ from app.auth.proxy.config import ProxyConfig
 from app.auth.proxy.provisioning import sync_proxy_user_to_db
 from app.auth.saml.admission import assert_saml_admission_permitted
 from app.auth.saml.config import SAMLConfig
-from app.core import security
 from app.core.auth_types import TOKEN_TYPE_ACCESS
 from app.core.auth_types import TOKEN_TYPE_REFRESH
 from app.core.config import settings
@@ -470,7 +470,7 @@ def _mint(claims: dict[str, Any]) -> str:
 
 def test_verify_token_rejects_a_garbage_token_with_bearer_challenge():
     with pytest.raises((HTTPException, AuthenticationError)) as exc:
-        security.verify_token("not-a-jwt")
+        token_verify.verify_token("not-a-jwt")
     assert _refusal(exc).status_code == 401
     assert _refusal(exc).detail == "Invalid authentication credentials"
     assert _refusal(exc).headers == BEARER
@@ -479,7 +479,7 @@ def test_verify_token_rejects_a_garbage_token_with_bearer_challenge():
 def test_verify_token_rejects_a_wrong_token_type_with_bearer_challenge():
     token = _mint({"sub": "1", "type": TOKEN_TYPE_REFRESH, "exp": int(time.time()) + 600})
     with pytest.raises((HTTPException, AuthenticationError)) as exc:
-        security.verify_token(token)
+        token_verify.verify_token(token)
     assert _refusal(exc).status_code == 401
     assert _refusal(exc).detail == "Invalid authentication credentials"
     assert _refusal(exc).headers == BEARER
@@ -488,13 +488,13 @@ def test_verify_token_rejects_a_wrong_token_type_with_bearer_challenge():
 def test_verify_token_failure_text_is_what_persisted_error_text_has_always_been():
     # str(exc) is stored and notified by some callers; the status prefix is part of it.
     with pytest.raises((HTTPException, AuthenticationError)) as exc:
-        security.verify_token("not-a-jwt")
+        token_verify.verify_token("not-a-jwt")
     assert str(_refusal(exc)) == "401: Invalid authentication credentials"
 
 
 def test_verify_token_still_accepts_a_valid_token():
     token = _mint({"sub": "1", "type": TOKEN_TYPE_ACCESS, "exp": int(time.time()) + 600})
-    assert security.verify_token(token)["sub"] == "1"
+    assert token_verify.verify_token(token)["sub"] == "1"
 
 
 # -- callers of verify_token: SAML logout swallow (R4), WebSocket 4003 (R5) ----

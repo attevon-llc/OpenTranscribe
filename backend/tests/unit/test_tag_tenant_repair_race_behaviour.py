@@ -29,15 +29,15 @@ def repaired_events(monkeypatch):
 
 
 def _miss_first_lookup(monkeypatch) -> list[int]:
-    """Make the first ``_find_target`` call answer None; later calls are real."""
-    real = tag_tenant_repair._find_target
+    """Make the first ``find_tag`` call answer None; later calls are real."""
+    real = tag_tenant_repair.find_tag
     calls: list[int] = []
 
     def flaky(db, name, org_id, owner_id):
         calls.append(1)
         return None if len(calls) == 1 else real(db, name, org_id, owner_id)
 
-    monkeypatch.setattr(tag_tenant_repair, "_find_target", flaky)
+    monkeypatch.setattr(tag_tenant_repair, "find_tag", flaky)
     return calls
 
 
@@ -127,7 +127,7 @@ def test_a_lost_race_onto_a_file_already_carrying_the_winner_collapses_the_link(
 def test_an_integrity_error_with_no_row_to_re_read_propagates(db_session, monkeypatch):
     name = word("race")
     _stray_on_org_file(db_session, name)
-    monkeypatch.setattr(tag_tenant_repair, "_find_target", lambda *a, **k: None)
+    monkeypatch.setattr(tag_tenant_repair, "find_tag", lambda *a, **k: None)
 
     with pytest.raises(IntegrityError):
         repair_cross_tenant_file_tags(db_session)

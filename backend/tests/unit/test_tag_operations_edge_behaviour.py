@@ -258,8 +258,3 @@ def test_impact_none_organization_means_personal_scope_not_unscoped(db_session):
 
     assert (personal.accessible_file_count, personal.total_file_count) == (0, 1)
     assert (in_org.accessible_file_count, in_org.total_file_count) == (1, 1)
-
-
-# ---------------------------------------------------------------------------
-# TagMutations.sweep_unused
-# ---------------------------------------------------------------------------

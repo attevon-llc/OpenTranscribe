@@ -199,10 +199,10 @@ def ignored_indices() -> set[str]:
     import json
 
     from app.db.session_utils import session_scope
-    from app.models.system_settings import SystemSettings
+    from app.services.system.system_setting_queries import find_system_setting
 
     with session_scope() as db:
-        row = db.query(SystemSettings).filter(SystemSettings.key == IGNORED_INDICES_KEY).first()
+        row = find_system_setting(db, IGNORED_INDICES_KEY)
         raw = row.value if row is not None else None
     try:
         parsed = json.loads(raw) if raw else []

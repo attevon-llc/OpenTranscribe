@@ -31,10 +31,12 @@ from app.core.exceptions import EmailDeliveryError
 from app.models.takedown import TakedownNotice
 from app.models.takedown import TakedownNoticeFile
 from app.models.takedown import TakedownNotification
-from app.models.user import User
 from app.schemas.takedown_notice import NotifyResponse
 from app.services.auth.email_service import email_service
 from app.services.takedown.takedown_notice_queries import file_titles
+from app.services.takedown.takedown_record_queries import active_recipients
+from app.services.takedown.takedown_record_queries import delivery_rows
+from app.services.takedown.takedown_record_queries import lock_notice
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
 
 logger = logging.getLogger(__name__)
@@ -49,6 +51,12 @@ _IN_FORCE = (
 _CHANNEL = "email"
 #: A row in one of these states is final; ``failed`` and ``skipped_no_transport`` are retried.
 _FINAL = (TakedownNotifyStatus.SENT.value, TakedownNotifyStatus.SKIPPED_NO_RECIPIENT.value)
+#: The response counter each delivery outcome adds one owner to.
+_COUNTED = {
+    TakedownNotifyStatus.SENT: "sent",
+    TakedownNotifyStatus.FAILED: "failed",
+    TakedownNotifyStatus.SKIPPED_NO_TRANSPORT: "skipped_no_transport",
+}
 
 
 def _compose(
@@ -101,71 +109,84 @@ def notify_owners(
     for link in links:
         by_owner[link.owner_user_uuid].append(link)
     titles = file_titles(db, (link.file_id for link in links))
+    recipients = active_recipients(db, by_owner)
     organization = notice.recorded_by_authority == "organization"
     transport = email_service.has_transport()
     for owner_uuid, group in by_owner.items():
-        # Released by this owner's commit, so one slow mailbox does not hold the whole notice.
-        db.query(TakedownNotice.id).filter(TakedownNotice.id == notice.id).with_for_update().one()
-        existing = _delivery_rows(db, group, event, owner_uuid)
-        pending = []
-        for link in group:
-            row = existing.get(link.id)
-            if row is not None and row.status in _FINAL:
-                counts["already_notified"] += 1
-            else:
-                pending.append(link)
-        if not pending:
-            db.commit()
-            continue
-        owner = db.query(User).filter(User.uuid == owner_uuid, User.is_active.is_(True)).first()
-        status = _deliver(owner, pending, event, organization, titles, transport)
-        attempted_at = datetime.now(UTC)
-        for link in pending:
-            row = existing.get(link.id)
-            if row is None:
-                row = TakedownNotification(
-                    link_id=link.id,
-                    event=event.value,
-                    recipient_kind="owner",
-                    recipient_user_uuid=owner_uuid,
-                    channel=_CHANNEL,
-                )
-                db.add(row)
-            row.recipient_user_id = owner.id if owner is not None else None
-            row.status = status.value
-            row.attempted_at = attempted_at
-        db.commit()
-        if status is TakedownNotifyStatus.SENT:
-            counts["sent"] += 1
-        elif status is TakedownNotifyStatus.FAILED:
-            counts["failed"] += 1
-        elif status is TakedownNotifyStatus.SKIPPED_NO_TRANSPORT:
-            counts["skipped_no_transport"] += 1
+        earned = _notify_owner(
+            db,
+            notice,
+            group,
+            event,
+            owner_uuid,
+            recipients.get(owner_uuid),
+            titles,
+            transport,
+            organization,
+        )
+        for key, n in earned.items():
+            counts[key] += n
     return NotifyResponse(**counts)
 
 
-def _delivery_rows(
+def _notify_owner(
     db: Session,
+    notice: TakedownNotice,
     group: list[TakedownNoticeFile],
     event: TakedownNotifyEvent,
     owner_uuid: uuid_pkg.UUID,
-) -> dict[int, TakedownNotification]:
-    """The current delivery-log rows of ``group`` for this event and owner, by link id."""
-    rows = (
-        db.query(TakedownNotification)
-        .filter(
-            TakedownNotification.link_id.in_([link.id for link in group]),
-            TakedownNotification.event == event.value,
-            TakedownNotification.channel == _CHANNEL,
-            TakedownNotification.recipient_user_uuid == owner_uuid,
-        )
-        .populate_existing()
+    recipient: tuple[int, str | None] | None,
+    titles: dict[int, str | None],
+    transport: bool,
+    organization: bool,
+) -> dict[str, int]:
+    """One owner's email and delivery log, in its own transaction; the counts it earned.
+
+    The notice row lock is released by this owner's commit, so one slow mailbox does not hold
+    the whole notice. The log is re-read under that lock, so overlapping calls cannot both send.
+    """
+    lock_notice(db, notice.id)
+    existing = delivery_rows(
+        db, [link.id for link in group], event=event.value, channel=_CHANNEL, owner_uuid=owner_uuid
     )
-    return {int(row.link_id): row for row in rows}
+    pending = []
+    already = 0
+    for link in group:
+        row = existing.get(link.id)
+        if row is not None and row.status in _FINAL:
+            already += 1
+        else:
+            pending.append(link)
+    if not pending:
+        db.commit()
+        return {"already_notified": already}
+    status = _deliver(
+        recipient[1] if recipient else None, pending, event, organization, titles, transport
+    )
+    attempted_at = datetime.now(UTC)
+    for link in pending:
+        row = existing.get(link.id)
+        if row is None:
+            row = TakedownNotification(
+                link_id=link.id,
+                event=event.value,
+                recipient_kind="owner",
+                recipient_user_uuid=owner_uuid,
+                channel=_CHANNEL,
+            )
+            db.add(row)
+        row.recipient_user_id = recipient[0] if recipient else None
+        row.status = status.value
+        row.attempted_at = attempted_at
+    db.commit()
+    earned = {"already_notified": already}
+    if status in _COUNTED:
+        earned[_COUNTED[status]] = 1
+    return earned
 
 
 def _deliver(
-    owner: User | None,
+    email: str | None,
     group: list[TakedownNoticeFile],
     event: TakedownNotifyEvent,
     organization: bool,
@@ -173,7 +194,7 @@ def _deliver(
     transport: bool,
 ) -> TakedownNotifyStatus:
     """Send one owner's email and classify the result. Never raises, never logs the text."""
-    if owner is None or not owner.email:
+    if not email:
         return TakedownNotifyStatus.SKIPPED_NO_RECIPIENT
     if not transport:
         logger.info("Takedown email not sent: no mail transport is configured")
@@ -187,7 +208,7 @@ def _deliver(
     ]
     subject, heading, paragraphs = _compose(event, organization, items)
     try:
-        email_service.send_takedown_notice(str(owner.email), subject, heading, paragraphs)
+        email_service.send_takedown_notice(str(email), subject, heading, paragraphs)
     except EmailDeliveryError as exc:  # a failed notice must never break the takedown
         # Class name only, no traceback: the message can quote the recipient address or the legal reason.
         logger.warning("Takedown email failed (%s)", type(exc).__name__)

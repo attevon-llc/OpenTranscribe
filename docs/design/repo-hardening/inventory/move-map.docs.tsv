@@ -1,4 +1,4 @@
-old path	new path	action	work item	contract row	self-paths	status	verified
+old_path	new_path	action	work_item	contract_row	self_paths	status	reason
 docs/ARCHITECTURE.md	DELETE	DELETE	DOC-2	-	-	applied	covered: developer-guide/architecture.md
 docs/ASR_CLOUD_TESTING.md	DELETE	DELETE	DOC-2	-	-	applied	carried: provider setup and checks are in docs-carryover.md (Models and integrations); providers are on features/transcription.md
 docs/AUTH_DEPLOYMENT_GUIDE.md	DELETE	DELETE	DOC-2	-	-	held	held, not deleted in session 1: files outside DOC-2's paths cite it and must be re-pointed first (backend/app/core/config.py, backend/tests/e2e/test_ldap_oidc.py). Site: authentication/overview.md and the page of each method

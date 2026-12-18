@@ -18,7 +18,7 @@
 #      docker compose -f docker-compose.yml -f deploy/compose/dev/docker-compose.dev.yml \
 #        -f deploy/compose/dev/docker-compose.pki-dev.yml up -d
 #
-#   4. Access over mTLS: https://localhost:${PKI_HTTPS_PORT:-8443}
+#   4. Access over mTLS: https://localhost:${PKI_HTTPS_PORT:-5182}
 #
 # Note: the dev override already publishes Vite on host port 5173 (and the docs
 # site on 5183), so this overlay publishes the PKI nginx frontend's plain-HTTP
@@ -43,7 +43,7 @@ services:
     ports:
       # Distinct host port — dev override binds 5173 (Vite) and 5183 (docs). mTLS is on HTTPS below.
       - "${PKI_HTTP_PORT:-5187}:8080"
-      - "${PKI_HTTPS_PORT:-8443}:8443"
+      - "${PKI_HTTPS_PORT:-5182}:8443"
     environment:
       - NODE_ENV=production
 

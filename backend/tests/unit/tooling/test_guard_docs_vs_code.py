@@ -122,3 +122,52 @@ def test_an_unusable_contract_or_config_fails_closed(tmp_path: Path) -> None:
 @pytest.mark.parametrize("route", ["/api/files/{uuid}", "/api/files/{a}", "/api/files/"])
 def test_route_exists_ignores_parameter_names(route: str) -> None:
     assert guard.route_exists(route, {"/api/files/{}", "/api/files"})
+
+
+COMPOSE = """services:
+  postgres:
+    ports:
+      - 127.0.0.1:${POSTGRES_PORT:-5176}:5432
+  backend:
+    ports:
+      - ${BACKEND_BIND_HOST:-127.0.0.1}:${BACKEND_PORT:-5174}:8080
+  docs:
+    ports:
+      - "5183:8080"
+volumes:
+  data:
+"""
+OVERLAYS = "flag\tfile\tkind\tmodes\tshipped\n--x\tdeploy/compose/o.yml\tmode\tdev\tno\n"
+OVERLAY = 'services:\n  grafana:\n    ports:\n      - "${GRAFANA_PORT:-5185}:3000"\n'
+PORT_FILES = {
+    "docker-compose.yml": COMPOSE,
+    "deploy/compose/overlays.tsv": OVERLAYS,
+    "deploy/compose/o.yml": OVERLAY,
+}
+
+
+def test_a_port_beside_a_service_must_be_one_it_publishes(tmp_path: Path) -> None:
+    doc = (
+        "The `backend` answers on localhost:5174 and grafana on http://localhost:5185.\n"
+        "Postgres: `postgres` at 127.0.0.1:5176 and `backend` at localhost:5173.\n"
+    )
+    root = _repo(tmp_path, doc, PORT_FILES)
+    assert set(_found(root)) == {"docs/page.md::port::5173@backend"}
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "from the backend: localhost:9999",  # a sentence colon, not a service:port pair
+        "see backend:8080 and localhost:9999",  # container-side pair
+        "API docs at localhost:9999/api/docs",  # `docs` is prose outside backticks
+        "no service named near localhost:9999 at all",
+    ],
+)
+def test_prose_is_not_a_service_name(tmp_path: Path, line: str) -> None:
+    assert _found(_repo(tmp_path, line + "\n", PORT_FILES)) == {}
+
+
+def test_a_docs_service_in_backticks_is_checked(tmp_path: Path) -> None:
+    root = _repo(tmp_path, "the `docs` site: localhost:5174\n", PORT_FILES)
+    assert set(_found(root)) == {"docs/page.md::port::5174@docs"}

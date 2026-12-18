@@ -38,6 +38,7 @@ from app.auth.audit_events import AuditOutcome
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 from app.db.base import SessionLocal
 from app.db.session_utils import session_scope
 from app.models.user import User
@@ -99,7 +100,7 @@ def _end_without_a_pass(
         purge_pending.settle(SessionLocal, task_id, owed, final=True)
 
 
-@celery_app.task(bind=True, name=TASK_NAME, priority=CPUPriority.USER_TRIGGERED)
+@celery_app.task(bind=True, name=TASK_NAME, base=OneShotTask, priority=CPUPriority.USER_TRIGGERED)
 def privacy_purge_task(
     self: Any,
     scope: dict[str, Any],
@@ -259,7 +260,7 @@ def privacy_purge_task(
     return {"status": "completed", "counts": counts}
 
 
-@celery_app.task(name=REVERIFY_TASK_NAME, priority=UtilityPriority.ROUTINE)
+@celery_app.task(name=REVERIFY_TASK_NAME, base=OneShotTask, priority=UtilityPriority.ROUTINE)
 def privacy_purge_reverify_task(grace_seconds: float | None = None) -> dict[str, int]:
     """Finish or report the centroid work of purges a dead worker left (``purge_pending.reverify``).
 

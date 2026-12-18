@@ -17,6 +17,7 @@ from typing import Any
 
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 from app.db.base import SessionLocal
 from app.services.privacy import retention_steps
 
@@ -27,6 +28,7 @@ TASK_NAME = "privacy.retention_sweep"
 
 @celery_app.task(
     name=TASK_NAME,
+    base=OneShotTask,
     priority=UtilityPriority.BACKGROUND,
     soft_time_limit=900,
     time_limit=960,

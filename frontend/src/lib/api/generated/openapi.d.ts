@@ -6310,38 +6310,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/files/{file_uuid}/extract": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Extract Topics
-         * @description Extract AI suggestions from a transcript (or regenerate existing)
-         *
-         *     This endpoint triggers the Celery task for extraction.
-         *     Results will be delivered via WebSocket notification.
-         *
-         *     Args:
-         *         file_uuid: Media file UUID
-         *         request_data: Extraction request parameters
-         *         db: Database session
-         *         current_user: Authenticated user
-         *
-         *     Returns:
-         *         Acknowledgment that extraction has been triggered
-         */
-        post: operations["extract_topics_api_files__file_uuid__extract_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/files/{file_uuid}/force": {
         parameters: {
             query?: never;
@@ -6802,19 +6770,7 @@ export interface paths {
         get: operations["get_topic_suggestions_api_files__file_uuid__suggestions_get"];
         put?: never;
         post?: never;
-        /**
-         * Dismiss Topic Suggestions
-         * @description Dismiss/reject AI suggestions
-         *
-         *     Updates suggestion status to 'rejected' but keeps the data for
-         *     future analysis and improvement.
-         *
-         *     Args:
-         *         file_uuid: Media file UUID
-         *         db: Database session
-         *         current_user: Authenticated user
-         */
-        delete: operations["dismiss_topic_suggestions_api_files__file_uuid__suggestions_delete"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -10604,46 +10560,6 @@ export interface paths {
          */
         put: operations["update_speaker_api_speakers__speaker_uuid__put"];
         post?: never;
-        /**
-         * Delete Speaker
-         * @description Delete one speaker row from a media file's diarization result.
-         *
-         *     Consumed by the file-detail speaker panel. Authorization is broader than
-         *     ownership: the owner or an admin always passes, and a non-owner needs
-         *     ``editor`` on the underlying media file via ``PermissionService`` — a ``viewer``
-         *     on a shared file gets 403, since deleting a speaker rewrites the transcript's
-         *     attribution for everyone the file is shared with.
-         *
-         *     This removes the per-file speaker, not the cross-media ``SpeakerProfile`` it may
-         *     be assigned to; the profile and its other occurrences survive. After the row
-         *     delete commits, ``speaker_cleanup`` removes every copy of the voice (issue #1214):
-         *     the speaker's voiceprint from every speaker index (verified), its clusters'
-         *     centroids rebuilt from the remaining members (an emptied cluster is deleted with
-         *     its centroid), its profile's embedding rebuilt from the remaining members, and the
-         *     file re-indexed so no index plane still names the speaker. An aggregate that can be
-         *     neither rebuilt nor erased answers 503 with a fixed message — the delete itself has
-         *     committed — and is logged at ERROR for repair.
-         */
-        delete: operations["delete_speaker_api_speakers__speaker_uuid__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/speakers/{speaker_uuid}/confirm-gender": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Confirm Speaker Gender
-         * @description Confirm or set the predicted gender for a speaker.
-         */
-        post: operations["confirm_speaker_gender_api_speakers__speaker_uuid__confirm_gender_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11769,11 +11685,7 @@ export interface paths {
          */
         put: operations["update_chat_user_settings_api_user_settings_chat_put"];
         post?: never;
-        /**
-         * Reset Chat User Settings
-         * @description Reset the caller's chat preferences to defaults.
-         */
-        delete: operations["reset_chat_user_settings_api_user_settings_chat_delete"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -12162,26 +12074,6 @@ export interface paths {
          * @description Reset speaker attribute settings to defaults.
          */
         delete: operations["reset_speaker_attribute_settings_api_user_settings_speaker_attributes_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/user-settings/speaker-attributes/system-defaults": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Speaker Attribute System Defaults
-         * @description Get system-level speaker attribute defaults.
-         */
-        get: operations["get_speaker_attribute_system_defaults_api_user_settings_speaker_attributes_system_defaults_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -17339,21 +17231,6 @@ export interface components {
             next_cursor?: string | null;
         };
         /**
-         * ExtractTopicsRequest
-         * @description Request to extract AI suggestions from transcript
-         *
-         *     Attributes:
-         *         force_regenerate: Force re-extraction even if suggestions exist
-         */
-        ExtractTopicsRequest: {
-            /**
-             * Force Regenerate
-             * @description Force re-extraction
-             * @default false
-             */
-            force_regenerate: boolean;
-        };
-        /**
          * FacetBucket
          * @description One facet value and the number of distinct FILES (not chunks) that carry it.
          */
@@ -20317,7 +20194,7 @@ export interface components {
             is_shared: boolean;
             /**
              * Using Shared From
-             * @description User ID whose shared context this user is using (null = own)
+             * @description UUID of the user whose shared context this user is using (null = own)
              */
             using_shared_from?: string | null;
         };
@@ -23808,8 +23685,8 @@ export interface components {
             owner_name: string;
             /** Owner Role */
             owner_role: string;
-            /** User Id */
-            user_id: string;
+            /** User Uuid */
+            user_uuid: string;
         };
         /**
          * SharedOrganizationContextList
@@ -24067,20 +23944,6 @@ export interface components {
             gender_detection_enabled?: boolean | null;
             /** Show Attributes On Cards */
             show_attributes_on_cards?: boolean | null;
-        };
-        /**
-         * SpeakerAttributeSystemDefaults
-         * @description System-level defaults for speaker attribute settings.
-         */
-        SpeakerAttributeSystemDefaults: {
-            /** Auto Llm Speaker Identification */
-            auto_llm_speaker_identification: boolean;
-            /** Detection Enabled */
-            detection_enabled: boolean;
-            /** Gender Detection Enabled */
-            gender_detection_enabled: boolean;
-            /** Show Attributes On Cards */
-            show_attributes_on_cards: boolean;
         };
         /**
          * SpeakerClusterUpdate
@@ -26528,6 +26391,17 @@ export interface components {
              * Format: date-time
              */
             server_time: string;
+        };
+        /**
+         * UseSharedOrganizationContext
+         * @description Request to adopt another user's shared context, or to stop using one.
+         */
+        UseSharedOrganizationContext: {
+            /**
+             * User Uuid
+             * @description UUID of the user whose shared context to use; null reverts to your own
+             */
+            user_uuid?: string | null;
         };
         /** User */
         User: {
@@ -37006,43 +36880,6 @@ export interface operations {
             };
         };
     };
-    extract_topics_api_files__file_uuid__extract_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ExtractTopicsRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     force_delete_file_api_files__file_uuid__force_delete: {
         parameters: {
             query?: never;
@@ -37737,35 +37574,6 @@ export interface operations {
                 };
             };
             /** @description The file exists but has no AI suggestions yet. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    dismiss_topic_suggestions_api_files__file_uuid__suggestions_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -43666,71 +43474,6 @@ export interface operations {
             };
         };
     };
-    delete_speaker_api_speakers__speaker_uuid__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                speaker_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    confirm_speaker_gender_api_speakers__speaker_uuid__confirm_gender_post: {
-        parameters: {
-            query: {
-                /** @description Gender value: 'male' or 'female' */
-                gender: string;
-            };
-            header?: never;
-            path: {
-                speaker_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_speaker_cross_media_occurrences_api_speakers__speaker_uuid__cross_media_get: {
         parameters: {
             query?: never;
@@ -45326,28 +45069,6 @@ export interface operations {
             };
         };
     };
-    reset_chat_user_settings_api_user_settings_chat_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
     get_pyannote_credential_status_api_user_settings_diarization_pyannote_get: {
         parameters: {
             query?: never;
@@ -45770,9 +45491,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["UseSharedOrganizationContext"];
             };
         };
         responses: {
@@ -46059,26 +45778,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-        };
-    };
-    get_speaker_attribute_system_defaults_api_user_settings_speaker_attributes_system_defaults_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SpeakerAttributeSystemDefaults"];
                 };
             };
         };

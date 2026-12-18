@@ -195,9 +195,7 @@ TENANTS.append(pytest.param(None, False, id="personal"))
 SPEAKER_ROUTES = [
     ("GET", f"{SPK}/{{s}}", 200),
     ("GET", f"{SPK}/{{s}}/cross-media", 200),
-    ("POST", f"{SPK}/{{s}}/confirm-gender?gender=male", 200),
     ("PUT", f"{SPK}/{{s}}", 200),
-    ("DELETE", f"{SPK}/{{s}}", 204),
     ("GET", f"{CLU}/speakers/{{s}}/media-preview", 200),
 ]
 
@@ -323,7 +321,9 @@ def test_profile_listing_rejects_a_speaker_collection_of_another_tenant(client, 
     coll = SpeakerCollection(name="Board", user_id=w.alice.id, organization_id=w.org_a.id)
     w.db.add(coll)
     w.db.commit()
-    _mk_profile(w.db, w.alice, None)  # a caller with no profiles gets [] before any check
+    _mk_profile(
+        w.db, w.alice, None
+    )  # a caller with no profiles gets an empty page before any check
     with _acting_as(w.alice, None):
         resp = client.get(f"{PROF}/profiles", params={"collection_uuid": str(coll.uuid)})
     assert resp.status_code == 404, resp.text

@@ -1,4 +1,4 @@
-"""Every HTTP route that removes a speaker or moves it out of a cluster/profile cleans up (#1214).
+"""Every route that removes a speaker or moves it out of a cluster/profile cleans up (#1214).
 
 Each route is driven through the real app (routing, auth, the endpoint, the service and
 ``speaker_cleanup``) against savepoint-isolated Postgres rows; only the OpenSearch seams
@@ -11,6 +11,8 @@ background halves of merge and profile moves.
 from __future__ import annotations
 
 import uuid as uuid_pkg
+
+import pytest
 
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
@@ -37,8 +39,20 @@ def _headers(user_token_headers: dict) -> dict:
     return {k: v for k, v in user_token_headers.items() if not k.startswith("_")}
 
 
-def test_delete_speaker_rebuilds_cluster_and_profile_and_erases_the_voiceprint(
-    client, user_token_headers, db_session, normal_user, speaker_os_seams
+def _delete_speaker_row(db_session, speaker):
+    """Delete one speaker row the way every removing route does: capture, delete, reconcile."""
+    from app.services.speakers.speaker_cleanup import capture_speaker_impact
+    from app.services.speakers.speaker_cleanup import raise_if_incomplete
+    from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
+
+    impact = capture_speaker_impact(db_session, [int(speaker.id)], removed=True, reindex=True)
+    db_session.delete(speaker)
+    db_session.commit()
+    raise_if_incomplete(reconcile_speaker_impact(db_session, impact))
+
+
+def test_removing_a_speaker_rebuilds_cluster_and_profile_and_erases_the_voiceprint(
+    db_session, normal_user, speaker_os_seams
 ):
     profile = make_profile(db_session, normal_user)
     fa, _fb, sa, sb, cluster = make_pair(db_session, normal_user, speaker_os_seams)
@@ -46,9 +60,8 @@ def test_delete_speaker_rebuilds_cluster_and_profile_and_erases_the_voiceprint(
     db_session.commit()
     victim, cluster_id = str(sa.uuid), cluster.id
 
-    resp = client.delete(f"/api/speakers/{victim}", headers=_headers(user_token_headers))
+    _delete_speaker_row(db_session, sa)
 
-    assert resp.status_code == 204, resp.text
     assert speaker_os_seams["erased_speakers"] == [victim]
     assert cosine(speaker_os_seams["clusters"][str(cluster.uuid)], VOICE_B) >= MATCH
     assert cosine(speaker_os_seams["profiles"][str(profile.uuid)], VOICE_B) >= MATCH
@@ -57,20 +70,22 @@ def test_delete_speaker_rebuilds_cluster_and_profile_and_erases_the_voiceprint(
     assert db_session.get(SpeakerCluster, cluster_id).member_count == 1
 
 
-def test_delete_speaker_reports_a_surviving_copy_as_503_without_driver_text(
-    client, user_token_headers, db_session, normal_user, speaker_os_seams
+def test_removing_a_speaker_reports_a_surviving_copy_without_driver_text(
+    db_session, normal_user, speaker_os_seams
 ):
+    from app.services.speakers.speaker_cleanup import CLEANUP_INCOMPLETE_MESSAGE
+    from app.services.speakers.speaker_cleanup import SpeakerCleanupIncompleteError
+
     _fa, _fb, sa, _sb, _cluster = make_pair(db_session, normal_user, speaker_os_seams)
     speaker_os_seams["store_ok"] = False
     speaker_os_seams["erase_error"] = "ConnectionError: opensearch:9200 refused"
     victim = str(sa.uuid)
 
-    resp = client.delete(f"/api/speakers/{victim}", headers=_headers(user_token_headers))
+    with pytest.raises(SpeakerCleanupIncompleteError) as raised:
+        _delete_speaker_row(db_session, sa)
 
-    assert resp.status_code == 503, resp.text
-    from app.services.speakers.speaker_cleanup import CLEANUP_INCOMPLETE_MESSAGE
-
-    assert resp.json() == {"detail": CLEANUP_INCOMPLETE_MESSAGE}
+    assert str(raised.value) == CLEANUP_INCOMPLETE_MESSAGE
+    assert "opensearch:9200" not in str(raised.value)
     db_session.expire_all()
     assert db_session.query(Speaker).filter(Speaker.uuid == victim).count() == 0, (
         "the delete itself committed; only the cleanup is reported incomplete"

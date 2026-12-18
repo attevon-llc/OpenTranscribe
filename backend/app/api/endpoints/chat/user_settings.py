@@ -20,7 +20,6 @@ from app.api.endpoints.chat.common import read_user_chat_settings
 from app.db.base import get_db
 from app.schemas.chat import ChatUserSettings
 from app.schemas.chat import ChatUserSettingsUpdate
-from app.services.chat.conversation_queries import delete_settings
 from app.services.chat.settings import ChatSettings
 from app.services.chat.settings import apply_user_preferences
 from app.services.chat.settings import get_chat_settings
@@ -69,14 +68,3 @@ def update_chat_user_settings(
     db.commit()
 
     return _load(db, current_user.id)
-
-
-@router.delete("/chat")
-def reset_chat_user_settings(
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_active_user),
-) -> dict:
-    """Reset the caller's chat preferences to defaults."""
-    delete_settings(db, current_user.id, USER_SETTING_KEYS.values())
-    db.commit()
-    return {"message": "Chat settings reset to defaults"}

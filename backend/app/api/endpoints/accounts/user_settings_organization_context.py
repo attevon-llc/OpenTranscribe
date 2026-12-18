@@ -3,7 +3,6 @@
 from typing import Any
 
 from fastapi import APIRouter
-from fastapi import Body
 from fastapi import Depends
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -19,6 +18,7 @@ from app.schemas.organization_context import OrganizationContextSettings
 from app.schemas.organization_context import OrganizationContextUpdate
 from app.schemas.organization_context import SharedOrganizationContext
 from app.schemas.organization_context import SharedOrganizationContextList
+from app.schemas.organization_context import UseSharedOrganizationContext
 from app.services.access.request_context import RequestContext
 from app.services.accounts.user_setting_queries import delete_settings_holding_value
 from app.services.accounts.user_setting_queries import delete_user_settings
@@ -29,6 +29,7 @@ from app.services.accounts.user_setting_queries import list_user_settings
 from app.services.accounts.user_setting_queries import list_user_settings_for_users
 from app.services.accounts.user_setting_queries import upsert_user_setting
 from app.services.accounts.user_setting_queries import upsert_user_settings
+from app.services.accounts.user_setting_queries import user_id_by_uuid
 from app.services.accounts.user_setting_queries import users_by_id
 
 router = APIRouter()
@@ -59,6 +60,11 @@ def _build_org_context_response(db: Session, user_id: int) -> OrganizationContex
         str(setting.setting_key): str(setting.setting_value) for setting in org_settings
     }
 
+    using_from_id = settings_map.get("org_context_use_shared_from")
+    using_from = (
+        users_by_id(db, [int(using_from_id)]).get(int(using_from_id)) if using_from_id else None
+    )
+
     return OrganizationContextSettings(
         context_text=settings_map.get("org_context_text", DEFAULT_ORG_CONTEXT_TEXT),
         include_in_default_prompts=settings_map.get(
@@ -70,7 +76,7 @@ def _build_org_context_response(db: Session, user_id: int) -> OrganizationContex
         ).lower()
         == "true",
         is_shared=settings_map.get("org_context_is_shared", "false").lower() == "true",
-        using_shared_from=settings_map.get("org_context_use_shared_from"),
+        using_shared_from=str(using_from.uuid) if using_from else None,
     )
 
 
@@ -196,7 +202,7 @@ def get_shared_organization_contexts(
             continue
         shared_contexts.append(
             SharedOrganizationContext(
-                user_id=str(uid),
+                user_uuid=str(owner.uuid),
                 owner_name=owner.full_name or owner.email,
                 owner_role=owner.role or "user",
                 context_text=ctx_text,
@@ -211,14 +217,13 @@ def get_shared_organization_contexts(
 def use_shared_organization_context(
     *,
     db: Session = Depends(get_db),
-    body: dict = Body(...),
+    body: UseSharedOrganizationContext,
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
     """Start or stop using another user's shared organization context."""
     current_user = ctx.user
-    shared_user_id = body.get("user_id")
 
-    if shared_user_id is None:
+    if body.user_uuid is None:
         # Stop using shared context — revert to own
         delete_user_settings(db, current_user.id, ["org_context_use_shared_from"])
         db.commit()
@@ -226,7 +231,12 @@ def use_shared_organization_context(
 
     # Verify the target user's context is shared within the caller's tenant; another
     # tenant's context answers exactly like one that does not exist.
-    is_shared = find_shared_org_context_flag(db, int(shared_user_id), ctx.org_id)
+    shared_user_id = user_id_by_uuid(db, body.user_uuid)
+    is_shared = (
+        find_shared_org_context_flag(db, shared_user_id, ctx.org_id)
+        if shared_user_id is not None
+        else None
+    )
     if not is_shared:
         raise HTTPException(status_code=404, detail="Shared organization context not found")
 

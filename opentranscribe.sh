@@ -1714,7 +1714,7 @@ cmd_logs() {
     compose_files=$(get_compose_files)
     read -r -a compose_chain <<< "$compose_files"
 
-    if declare -F footprint_logs_hint >/dev/null && footprint_logs_hint ./opentranscribe.sh "$service"; then
+    if declare -F footprint_logs_hint >/dev/null && footprint_logs_hint ./opentranscribe.sh "$service" "${compose_chain[1]}"; then
         return 0
     fi
     if [ -z "$service" ]; then

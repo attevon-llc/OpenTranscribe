@@ -141,7 +141,7 @@ run_security_scan() {
 
     print_info "Running security scan for ${component} (tag: ${scan_tag}, output: $(scan_report_dir))..."
     local scan_rc=0
-    OUTPUT_DIR="$(scan_report_dir)" FAIL_ON_CRITICAL="${FAIL_ON_CRITICAL:-false}" \
+    OUTPUT_DIR="$(scan_report_dir)" FAIL_ON_FIXABLE_HIGH="${FAIL_ON_FIXABLE_HIGH:-false}" \
         IMAGE_TAG="${scan_tag}" \
         ./scripts/security/security-scan.sh "${component}" || scan_rc=$?
 

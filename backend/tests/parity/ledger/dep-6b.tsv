@@ -1,0 +1,1 @@
+backend/tests/unit/tooling/test_scan_gate_severity.py::test_the_ci_action_gates_on_fixable_high_and_critical	backend/tests/unit/tooling/test_scan_gate_severity.py::test_ci_scans_each_image_once_and_the_script_holds_the_gate (the action no longer scans or gates; security-scan.sh holds the gate, and its fixable HIGH and CRITICAL cases are the test_trivy_leg_* tests)

@@ -14,6 +14,7 @@ from app.core.celery import celery_app
 from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.core.queues import CPUPriority
+from app.core.task_policy import OneShotTask
 from app.services.files import post_processing_status
 from app.services.privacy.gates import voiceprints_allowed
 
@@ -25,6 +26,7 @@ logger = logging.getLogger(__name__)
 # never fire and would only duplicate work if it did.
 @celery_app.task(
     name="transcription.enrich_and_dispatch",
+    base=OneShotTask,
     priority=CPUPriority.SYSTEM,
     ignore_result=True,
 )

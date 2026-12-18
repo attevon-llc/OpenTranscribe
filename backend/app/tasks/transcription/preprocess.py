@@ -28,6 +28,7 @@ from app.core.queues import CPUPriority
 from app.core.scratch_paths import engine_shared_volume_enabled
 from app.core.scratch_paths import resolve_engine_shared_volume_path
 from app.core.task_liveness import run_heartbeat
+from app.core.task_policy import DurableTask
 from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
 from app.engine_client import media as engine_media
@@ -131,14 +132,11 @@ def stage_engine_shared_volume_wav(file_uuid: str, task_id: str, temp_audio_path
 @celery_app.task(
     bind=True,
     name="transcription.preprocess",
+    base=DurableTask,
     priority=CPUPriority.PIPELINE_CRITICAL,
-    acks_late=True,
-    reject_on_worker_lost=True,
     max_retries=2,
-    autoretry_for=(ConnectionError, TimeoutError, IOError),
     retry_backoff=True,
     retry_backoff_max=60,
-    retry_jitter=True,
 )
 def preprocess_for_transcription(
     self: Any,

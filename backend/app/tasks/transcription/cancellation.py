@@ -38,6 +38,7 @@ from typing import TYPE_CHECKING
 
 from app.core.celery import celery_app
 from app.core.task_cancellation import clear_cancel
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
@@ -252,7 +253,7 @@ def finalize_cancelled_run(task_id: str, file_id: int, file_uuid: str, user_id: 
     }
 
 
-@celery_app.task(name="transcription.reconcile_cancellation", ignore_result=True)
+@celery_app.task(name="transcription.reconcile_cancellation", base=OneShotTask, ignore_result=True)
 def reconcile_cancellation(file_id: int, task_id: str) -> dict:
     """Resolve a file left in ``CANCELLING`` because no worker ever confirmed the stop.
 

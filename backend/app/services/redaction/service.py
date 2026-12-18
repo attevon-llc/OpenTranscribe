@@ -20,6 +20,8 @@ from app.models.media import TranscriptSegment
 from app.services.engine_roles.roles import EngineRole
 from app.services.engine_roles.unavailable import RoleUnavailable
 from app.services.engine_roles.unavailable import role_unavailable
+from app.services.files.file_route_queries import get_file_by_id
+from app.services.files.file_route_queries import list_ordered_segments
 from app.services.llm.llm_budget import LLMBudgetExceededError
 from app.services.llm.llm_usage import llm_usage_run
 from app.services.redaction.config import detection_config_for_all
@@ -281,7 +283,7 @@ class RedactionService:
     @staticmethod
     def detect_and_store(db: Session, file_id: int) -> dict:
         """Detect + cache redaction spans for every segment of a file. Idempotent."""
-        media = db.query(MediaFile).filter(MediaFile.id == file_id).first()
+        media = get_file_by_id(db, file_id)
         if media is None:
             return {"status": "skipped", "reason": "file_not_found"}
         owner_id = int(media.user_id)
@@ -319,16 +321,7 @@ class RedactionService:
                 media.language,
             )
 
-        segments = (
-            db.query(TranscriptSegment)
-            .filter(TranscriptSegment.media_file_id == file_id)
-            .order_by(
-                TranscriptSegment.start_time,
-                TranscriptSegment.end_time,
-                TranscriptSegment.id,
-            )
-            .all()
-        )
+        segments = list_ordered_segments(db, file_id)
 
         # Detectors that RAISED, as opposed to ones deliberately skipped for the
         # transcript's language. Detection is cached once and never re-run, so a

@@ -14,6 +14,8 @@ from typing import Any
 
 from cachetools import TTLCache
 
+from app.services.opensearch_service import speaker_tenancy_queries
+
 logger = logging.getLogger(__name__)
 
 
@@ -46,19 +48,12 @@ def _org_file_ids_of(user_ids: Iterable[int]) -> list[int] | None:
     found: list[int] | None
     try:
         from app.db.base import SessionLocal
-        from app.models.media import MediaFile
 
         db = SessionLocal()
         try:
-            rows = (
-                db.query(MediaFile.id)
-                .filter(MediaFile.user_id.in_(key), MediaFile.organization_id.isnot(None))
-                .limit(_ORG_FILES_CAP + 1)
-                .all()
-            )
+            found = speaker_tenancy_queries.organization_file_ids_of(db, key, _ORG_FILES_CAP + 1)
         finally:
             db.close()
-        found = [int(r[0]) for r in rows]
         if len(found) > _ORG_FILES_CAP:
             logger.error(
                 "personal-scope voiceprint gate: more than %d organization files for %s; "

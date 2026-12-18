@@ -19,7 +19,7 @@ from tests.query_budget import count_statements
 pytestmark = pytest.mark.unit
 
 _UPDATE = r"^\s*UPDATE chat_message"
-_PROBE = r"^\s*SELECT EXISTS \(SELECT \*\s+FROM chat_message"
+_PROBE = r"^\s*SELECT EXISTS \(\s*SELECT 1\s+FROM unnest"
 
 
 def _message(db, owner, citations):

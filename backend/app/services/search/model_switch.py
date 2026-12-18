@@ -152,7 +152,7 @@ def dispatch_reindex_for_every_owner(
     Raises:
         ReindexDispatchError: no reindex could be queued.
     """
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
     from app.tasks.search.reindex_task import reindex_transcripts_task
 

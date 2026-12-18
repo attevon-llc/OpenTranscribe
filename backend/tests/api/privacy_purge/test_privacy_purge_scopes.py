@@ -15,9 +15,9 @@ from fastapi import status
 
 import app.core.constants.privacy as privacy_constants
 from app.auth.audit_events import AuditEventType
-from app.models.media import Task
 from app.models.organization_policy import OrganizationPolicy
 from app.models.speaker import Speaker
+from app.models.task import Task
 from app.services.privacy import purge
 from app.tasks.privacy.privacy_purge_task import privacy_purge_task
 from tests.fixtures.privacy_purge import BODY

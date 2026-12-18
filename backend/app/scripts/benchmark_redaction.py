@@ -54,7 +54,7 @@ def _db_segments() -> tuple[list[dict], float]:
     from app.core.enums import FileStatus
     from app.db.session_utils import session_scope
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     with session_scope() as db:
         mf = (

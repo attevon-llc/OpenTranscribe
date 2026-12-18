@@ -292,7 +292,7 @@ def orphan_upload_sweeper(self: Any, max_age_minutes: int = 30) -> dict[str, int
         ``deleted_rows``, ``deleted_objects``, ``skipped_in_progress``,
         ``skipped_uncertain`` and ``errors``.
     """
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
     from app.services.storage.objects import delete_file
     from app.services.storage.objects import object_exists_and_size
@@ -507,7 +507,7 @@ def _select_expired_files(
     three-valued. ``purge_media_file`` refuses a held file as well; this
     predicate is the efficient filter, that one is the fail-closed backstop.
     """
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
     from app.services.organizations.tenant_limits import RetentionResolverError
 

@@ -29,7 +29,7 @@ def main() -> int:
     from app.core.enums import FileStatus
     from app.db.session_utils import session_scope
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
     from app.models.user import User
     from app.services.redaction.config import resolve_effective_config
     from app.services.redaction.service import RedactionService

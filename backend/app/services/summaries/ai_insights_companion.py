@@ -29,7 +29,7 @@ from app.core.celery import celery_app
 from app.core.enums import LLMTask
 from app.core.queues import NLPPriority
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.models.topic import TopicSuggestion
 from app.services.llm.auto_llm_settings import resolve_auto_llm_flags
 from app.services.llm.llm_service import LLMService

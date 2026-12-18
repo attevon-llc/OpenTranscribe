@@ -102,7 +102,7 @@ def index_transcript_search_task(
     from app.db.session_utils import get_refreshed_object
     from app.db.session_utils import session_scope
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
     from app.services.search.index_inputs import read_index_inputs
     from app.services.search.index_inputs import requeue_if_inputs_moved
     from app.services.search.indexing_service import TranscriptIndexingService

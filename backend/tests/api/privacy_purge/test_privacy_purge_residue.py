@@ -13,10 +13,10 @@ from datetime import datetime
 import pytest
 
 from app.auth.audit_events import AuditEventType
-from app.models.media import Task
 from app.models.privacy_purge_pending import PrivacyPurgePending
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
+from app.models.task import Task
 from app.services.privacy import purge
 from tests.fixtures.privacy_purge import ME_PURGE
 from tests.fixtures.privacy_purge import ORG_PURGE

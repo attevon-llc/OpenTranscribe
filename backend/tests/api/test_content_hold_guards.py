@@ -23,7 +23,7 @@ from app.core.enums import FileStatus
 from app.core.exceptions import ConflictError
 from app.models.content_hold import ContentHold
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.services.files import file_cleanup_service
 from app.services.holds import content_hold_service as holds
 from app.services.holds.hold_guard import REPROCESS_REFUSAL

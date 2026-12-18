@@ -37,12 +37,12 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from app.core.celery import celery_app
+from app.core.enums import FileStatus
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.transcription.cancelled_run import finalize_cancelled_run
 from app.services.transcription.cancelled_run import owns_the_file
 from app.services.transcription.cancelled_run_queries import CANCELLED_BY_USER

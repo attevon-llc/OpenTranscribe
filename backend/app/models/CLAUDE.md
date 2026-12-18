@@ -8,10 +8,11 @@ authority. See `backend/app/db/CLAUDE.md`.
 
 ## Key files
 
-- `media.py`: `MediaFile`, `TranscriptSegment`, `Comment`, `Task`, `Analytics`; it still re-exports
-  `FileStatus` (98 importers). Cross-module `Mapped["X"]` annotations need `TYPE_CHECKING` imports;
-  the relationship strings resolve through the mapper registry, so `__init__.py` must import every
-  model module.
+- `media.py`: `MediaFile` (and `exclude_open_live_files`); its child tables have their own modules:
+  `transcript_segment.py`, `comment.py`, `task.py` (`Task`, `TASK_ACTIVE_INDEX`), `analytics.py`.
+  `FileStatus` is imported from `app.core.enums`, never from a model module. Cross-module
+  `Mapped["X"]` annotations need `TYPE_CHECKING` imports; the relationship strings resolve through
+  the mapper registry, so `__init__.py` must import every model module.
 - `speaker.py`: `Speaker`, `SpeakerProfile`, `SpeakerCollection(Member)`, `SpeakerCluster(Member)`,
   `SpeakerMatch`, `SpeakerCannotLink`, `SpeakerProfileBlacklist` and `SpeakerCorrectionCarryover`
   (`v438`, a correction held by its time spans across a re-run, issue #1233). The last three are
@@ -104,7 +105,7 @@ authority. See `backend/app/db/CLAUDE.md`.
 - **Hybrid ID system**: integer `id` for PKs/FKs/joins; an indexed UUIDv7 `uuid`
   (`app/utils/uuid7.py`, time-ordered for B-tree locality) is the *only* identifier exposed
   through the API.
-- Enums come from `app/core/enums.py`; `media.py` re-exports `FileStatus` for back-compat only.
+- Enums come from `app/core/enums.py`; no model module re-exports one.
 - Cross-module model imports go under `if TYPE_CHECKING:` with string relationship targets.
 - Tenancy: nullable `organization_id` FK (NULL = personal) on user-owned tables. Filter through
   `utils/db_helpers.apply_tenant_scope` or `services/tenant_scope.context_scope_criterion` — never by hand.

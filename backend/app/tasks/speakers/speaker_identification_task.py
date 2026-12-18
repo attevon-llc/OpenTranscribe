@@ -31,9 +31,9 @@ from app.core.languages import DEFAULT_LLM_OUTPUT_LANGUAGE
 from app.core.queues import NLPPriority
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
+from app.models.transcript_segment import TranscriptSegment
 from app.services.access.permission_service import org_scope_pred
 from app.services.accounts.user_settings_helpers import get_user_llm_output_language
 from app.services.files.file_provenance import llm_facts

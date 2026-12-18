@@ -14,9 +14,9 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.error_handlers import ErrorHandler
 from app.core.constants.files import UPLOAD_CHUNK_SIZE
+from app.core.enums import FileStatus
 from app.core.env import env_bool
 from app.core.exceptions import DomainError
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.files.file_route_queries import get_owned_file_by_uuid

@@ -14,7 +14,7 @@ import pytest
 from sqlalchemy import text
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.scripts.corpus_injection.injector import inject_meeting
 from tests.fixtures.tag_world import make_user
 from tests.unit.test_corpus_injection_recorded_date import _doc

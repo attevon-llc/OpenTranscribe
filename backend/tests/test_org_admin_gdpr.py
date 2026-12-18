@@ -35,7 +35,7 @@ from fixtures.erasure_cluster import ErasureCluster
 from app.api.deps_context import require_org_admin
 from app.auth.audit_events import AuditOutcome
 from app.models.collection import Collection
-from app.models.media import Comment
+from app.models.comment import Comment
 from app.models.media import MediaFile
 from app.models.organization import Organization
 from app.models.organization import OrganizationMembership

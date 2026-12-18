@@ -583,7 +583,7 @@ def get_postgres_counts(db: Session) -> tuple[dict[str, int], str | None]:
     """
     pg_stats: dict[str, int] = {}
     try:
-        from app.models.media import FileStatus
+        from app.core.enums import FileStatus
         from app.models.media import MediaFile
         from app.models.speaker import Speaker
 

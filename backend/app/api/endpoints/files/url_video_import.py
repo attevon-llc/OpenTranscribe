@@ -7,8 +7,8 @@ from fastapi import HTTPException
 from fastapi import status
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.exceptions import DomainError
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.files.file_route_queries import find_imported_duplicate
 from app.services.jobs.dispatch_priority import download_priority

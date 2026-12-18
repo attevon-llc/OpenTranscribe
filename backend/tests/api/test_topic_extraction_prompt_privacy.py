@@ -11,8 +11,8 @@ from __future__ import annotations
 import pytest
 
 import app.core.constants.privacy as privacy_constants
-from app.models.media import TranscriptSegment
 from app.models.prompt import UserSetting
+from app.models.transcript_segment import TranscriptSegment
 from app.services.summaries.topic_extraction_service import TopicExtractionService
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_speaker

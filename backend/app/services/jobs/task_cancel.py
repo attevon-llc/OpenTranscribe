@@ -8,11 +8,11 @@ from kombu.exceptions import OperationalError as KombuOperationalError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.env import env_bool
 from app.db.session_utils import get_refreshed_object
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.utils.task_utils import TASK_STATUS_FAILED
 from app.utils.task_utils import update_media_file_status
 

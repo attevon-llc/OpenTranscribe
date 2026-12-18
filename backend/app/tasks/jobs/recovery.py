@@ -15,6 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.celery import celery_app
+from app.core.enums import FileStatus
 from app.core.queues import UtilityPriority
 from app.core.task_config import task_recovery_config
 from app.core.task_liveness import TRANSCRIPTION_TASK_TYPE
@@ -24,8 +25,7 @@ from app.core.task_policy import OneShotTask
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.db.session_utils import session_scope
-from app.models.media import FileStatus
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs.task_detection_service import task_detection_service
 from app.services.jobs.task_recovery_service import task_recovery_service
 from app.services.jobs.task_row_supersede import resolve_superseded_task_rows

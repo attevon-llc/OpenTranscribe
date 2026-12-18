@@ -15,10 +15,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.celery import celery_app
+from app.core.enums import FileStatus
 from app.core.env import env_bool
 from app.core.exceptions import DomainError
 from app.core.queues import CPUPriority
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.files.file_route_queries import get_file_by_id
 from app.services.notifications.file_ws_event import send_ws_event_for_file

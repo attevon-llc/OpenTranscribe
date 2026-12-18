@@ -25,7 +25,7 @@ from unittest.mock import patch
 
 import pytest
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.tasks.media.waveform_generation import _generate_waveform_for_file
 from app.tasks.media.waveform_generation import generate_waveform_data_task

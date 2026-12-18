@@ -29,9 +29,9 @@ from fastapi import status
 
 from app.core import redaction_defaults
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
+from app.models.transcript_segment import TranscriptSegment
 from app.services.organizations.tenant_limits import RedactionFloor
 from app.services.organizations.tenant_limits import set_redaction_floor_resolver
 from tests.state_resets import reset_resolvers

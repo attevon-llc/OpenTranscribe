@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlalchemy import null
 from sqlalchemy import text
 
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.services.transcripts.transcript_realign import repository
 from tests.fixtures.tag_world import make_file
 from tests.fixtures.tag_world import make_user

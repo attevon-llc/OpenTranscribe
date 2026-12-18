@@ -39,8 +39,8 @@ import pytest
 from fastapi import status
 from fastapi.testclient import TestClient
 
+from app.core.enums import FileStatus
 from app.core.exceptions import ASRConfigurationError
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 
 ASR_REFUSAL_MESSAGE = "No local ASR provider is configured on this deployment."

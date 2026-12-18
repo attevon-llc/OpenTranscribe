@@ -26,11 +26,11 @@ from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.constants.media_sources import DEFAULT_AUDIO_QUALITY
 from app.core.constants.media_sources import DEFAULT_VIDEO_QUALITY
+from app.core.enums import FileStatus
 from app.core.queues import DownloadPriority
 from app.core.task_policy import TransientTask
 from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.files.formatting_service import FormattingService

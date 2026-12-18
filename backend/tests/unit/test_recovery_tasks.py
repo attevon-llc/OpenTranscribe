@@ -476,7 +476,7 @@ import contextlib
 import uuid as uuid_module
 
 from app.core.enums import FileStatus
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 
 
 def _patch_session_scope_to_test_db(monkeypatch, db_session):

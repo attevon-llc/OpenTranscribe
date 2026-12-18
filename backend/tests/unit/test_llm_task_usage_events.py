@@ -346,7 +346,7 @@ def _run_redaction_detector(db_session, mf: MediaFile, svc: LLMService):
 
 
 def test_redaction_llm_detector_records_one_row(db_session, org_file):
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     db_session.add(
         TranscriptSegment(

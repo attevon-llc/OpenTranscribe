@@ -145,7 +145,7 @@ def _create_and_start_task_record(task_id: str, user_id: int, file_id: int) -> N
 
     Best-effort: a bookkeeping failure here must never block detection itself.
     """
-    from app.models.media import Task
+    from app.models.task import Task
     from app.utils.task_utils import create_task_record
     from app.utils.task_utils import update_task_status
 
@@ -407,8 +407,8 @@ def _load_detection_inputs(file_uuid: str) -> dict | None:
     audio/model phase with no session (and therefore no transaction) open.
     Returns None when the media file does not exist.
     """
-    from app.models.media import TranscriptSegment
     from app.models.speaker import Speaker
+    from app.models.transcript_segment import TranscriptSegment
     from app.services.access.uuid_helpers import get_file_by_uuid
 
     with session_scope() as db:

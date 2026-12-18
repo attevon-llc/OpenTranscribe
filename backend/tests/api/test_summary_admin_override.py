@@ -16,7 +16,7 @@ from fastapi import status
 from fixtures.media_rows import add_media_file
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 
 SWITCH = "app.services.summaries.summary_settings.is_summary_enabled_system"
 

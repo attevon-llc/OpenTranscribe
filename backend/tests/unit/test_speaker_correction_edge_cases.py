@@ -330,8 +330,8 @@ def test_a_moved_segment_leaves_the_old_speakers_voice_and_both_keep_their_tenan
     import contextlib
     import uuid as uuid_pkg
 
-    from app.models.media import TranscriptSegment
     from app.models.organization import Organization
+    from app.models.transcript_segment import TranscriptSegment
     from app.tasks.speakers import speaker_embedding_reassignment_task as seb
 
     org = Organization(name=f"spk-review-{uuid_pkg.uuid4().hex[:8]}")

@@ -8,19 +8,19 @@ from sqlalchemy.orm import Session
 
 from app.auth.token_service import token_service
 from app.core.exceptions import ConflictError
+from app.models.analytics import Analytics
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
-from app.models.media import Analytics
-from app.models.media import Comment
+from app.models.comment import Comment
 from app.models.media import MediaFile
-from app.models.media import Task as TaskModel
-from app.models.media import TranscriptSegment
 from app.models.prompt import SummaryPrompt
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerCollectionMember
 from app.models.speaker import SpeakerProfile
 from app.models.tag import FileTag
+from app.models.task import Task as TaskModel
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.services.accounts import account_purge
 from app.services.tags.tag_queries import delete_personal_tags

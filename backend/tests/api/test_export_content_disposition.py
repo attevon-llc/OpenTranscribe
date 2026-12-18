@@ -23,7 +23,7 @@ from app.models.chat import ROLE_USER
 from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 
 #: Names that each raised UnicodeEncodeError before the fix.
 NON_ASCII_STEMS = {

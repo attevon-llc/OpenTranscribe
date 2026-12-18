@@ -19,8 +19,8 @@ from fastapi import status
 from fixtures.auth_read_commit import is_auth_read_commit
 
 from app.models.media import MediaFile
-from app.models.media import Task as TaskModel
 from app.models.speaker import Speaker
+from app.models.task import Task as TaskModel
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
 

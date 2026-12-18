@@ -25,11 +25,11 @@ from typing import NotRequired
 from typing import TypedDict
 
 from app.core.celery import celery_app
+from app.core.enums import FileStatus
 from app.core.queues import CeleryQueues
 from app.core.queues import CPUPriority
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.embeddings.migration_progress_service import MigrationProgressService
 from app.services.files.imohash_service import compute_from_minio

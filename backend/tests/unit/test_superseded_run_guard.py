@@ -23,14 +23,14 @@ from unittest.mock import patch
 
 import pytest
 
+from app.core.enums import FileStatus
 from app.core.task_liveness import HEARTBEAT_KEY
 from app.core.task_liveness import QUEUED_KEY
 from app.core.task_liveness import RunState
 from app.core.task_liveness import probe_runs
 from app.core.task_liveness import run_heartbeat
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.tasks.transcription import core as core_module
 from app.tasks.transcription import postprocess as postprocess_module
 from app.tasks.transcription import preprocess as preprocess_module

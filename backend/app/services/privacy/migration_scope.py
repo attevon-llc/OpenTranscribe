@@ -68,7 +68,7 @@ def summarize_migration_scopes(db: Session, user_id: int | None = None) -> Migra
     """
     from sqlalchemy import func
 
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
 
     query = db.query(MediaFile.user_id, MediaFile.organization_id, func.count()).filter(

@@ -31,8 +31,8 @@ import uuid
 
 from sqlalchemy import update
 
+from app.core.enums import FileStatus
 from app.db.base import SessionLocal
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 

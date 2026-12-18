@@ -110,8 +110,8 @@ def _count_embeddable_speakers_per_file(
     from sqlalchemy import distinct
     from sqlalchemy import func as sa_func
 
-    from app.models.media import TranscriptSegment
     from app.models.speaker import Speaker
+    from app.models.transcript_segment import TranscriptSegment
 
     if not file_ids:
         return {}

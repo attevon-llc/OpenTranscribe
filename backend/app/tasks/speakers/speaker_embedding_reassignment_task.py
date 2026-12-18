@@ -21,8 +21,8 @@ from app.engine_client.embed import Priority
 from app.engine_client.errors import EngineError
 from app.engine_client.errors import Outcome
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.privacy.gates import voiceprints_allowed
 from app.services.voiceprint_upgrade import fingerprint as fp_check

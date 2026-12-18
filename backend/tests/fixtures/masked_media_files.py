@@ -9,8 +9,8 @@ from __future__ import annotations
 import uuid
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.prompt import UserSetting
+from app.models.transcript_segment import TranscriptSegment
 
 TEXT = "Damn it, call me."
 FIRST_WORD_SPAN = {

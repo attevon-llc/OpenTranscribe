@@ -62,7 +62,7 @@ def unscanned_file(db_session, redacting_user):
     """
     from app.core.enums import FileStatus
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     media = MediaFile(
         uuid=uuid_pkg.uuid4(),

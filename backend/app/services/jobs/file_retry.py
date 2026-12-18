@@ -11,12 +11,12 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.env import env_bool
 from app.core.media_origin import has_media
 from app.db.session_utils import get_refreshed_object
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs.task_cancel import cancel_active_task
 
 logger = logging.getLogger(__name__)
@@ -167,7 +167,7 @@ def transcript_is_regenerable(db: Session, media_file: MediaFile) -> bool:
     Returns:
         True when clearing the transcript is safe.
     """
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     has_segments = (
         db.query(TranscriptSegment.id)
@@ -245,9 +245,9 @@ def reset_file_for_retry(db: Session, file_id: int, reset_retry_count: bool = Fa
             media_file.force_delete_eligible = False
 
             # Clear existing transcript data for clean retry
-            from app.models.media import Analytics
-            from app.models.media import TranscriptSegment
+            from app.models.analytics import Analytics
             from app.models.speaker import Speaker
+            from app.models.transcript_segment import TranscriptSegment
 
             # The user's corrections of the speakers deleted below are kept by the audio
             # they judged, read while the segments still name them (issue #1233).

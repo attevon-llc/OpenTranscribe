@@ -86,8 +86,8 @@ def prepare_file(
         file_uuid: UUID of the media file.
         include_profile: If True, include speaker profile UUIDs in extra.
     """
-    from app.models.media import TranscriptSegment
     from app.models.speaker import Speaker
+    from app.models.transcript_segment import TranscriptSegment
     from app.services.access.uuid_helpers import get_file_by_uuid
 
     with session_scope() as db:

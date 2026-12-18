@@ -23,7 +23,7 @@ from sqlalchemy import update
 
 from app.models.live_session import LiveSession
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.services.live import archive_recovery
 from app.services.live import checkpoints
 from app.services.live import finalise
@@ -466,7 +466,7 @@ def test_a_refused_assembly_leaves_the_file_in_error_with_the_fixed_sentence(
     db_session, normal_user
 ) -> None:
     """Pending wave run (needs Postgres): ``assembly_queries.mark_file_failed``."""
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.services.live import assembly_queries as aq
     from app.services.transcription.error_categorization_service import (
         LIVE_RECORDING_FAILED_MESSAGE,

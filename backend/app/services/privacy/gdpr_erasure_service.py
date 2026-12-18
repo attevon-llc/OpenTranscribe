@@ -97,12 +97,11 @@ from app.auth.audit_events import AuditEventType
 from app.auth.token_service import token_service
 from app.models.chat import ChatConversation
 from app.models.collection import Collection
+from app.models.comment import Comment
 from app.models.custom_vocabulary import CustomVocabulary
 from app.models.erasure import ErasureLedgerEntry
 from app.models.hidden_media import UserHiddenMedia
-from app.models.media import Comment
 from app.models.media import MediaFile
-from app.models.media import Task
 from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
 from app.models.prompt import SummaryPrompt
@@ -110,6 +109,7 @@ from app.models.prompt import UserSetting
 from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerProfile
 from app.models.tag import Tag
+from app.models.task import Task
 from app.models.user import User
 from app.models.watch_source import WatchSource
 from app.services.erasure_receipt import flow as receipt_flow

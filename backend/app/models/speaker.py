@@ -30,7 +30,7 @@ from app.utils.uuid7 import uuid7
 
 if TYPE_CHECKING:
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
     from app.models.user import User
 
 

@@ -30,11 +30,11 @@ import pytest
 
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
-from app.models.media import Comment
-from app.models.media import Task
+from app.models.comment import Comment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.support_access import SupportAccessUse
+from app.models.task import Task
 from app.models.watch_source import WatchSource
 
 # ---------------------------------------------------------------------------

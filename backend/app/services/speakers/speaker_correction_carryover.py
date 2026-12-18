@@ -79,7 +79,7 @@ def spans_overlap(a: Spans, b: Spans) -> float:
 
 def spans_by_speaker(db: Session, media_file_id: int) -> dict[int, Spans]:
     """Each speaker's merged spans of transcribed speech in a file, by speaker id."""
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     raw: dict[int, list[tuple[float, float]]] = defaultdict(list)
     for speaker_id, start, end in (

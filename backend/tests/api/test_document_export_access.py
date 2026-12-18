@@ -22,7 +22,7 @@ from app.core.capabilities import COMMUNITY_CAPABILITIES
 from app.core.capabilities import reset_capability_resolver
 from app.core.capabilities import set_capability_resolver
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.services.files.download_events import DOCUMENT_EXPORT_ERRORS
 from app.tasks.transcript_document.transcript_document import prepare_transcript_document_task
 

@@ -21,9 +21,9 @@ from app.engine_client import embed as embed_mod
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.errors import engine_error_for
 from app.models.media import MediaFile
-from app.models.media import Task as TaskModel
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.task import Task as TaskModel
+from app.models.transcript_segment import TranscriptSegment
 from app.services.opensearch_service import speaker_space
 from app.services.voiceprint_upgrade import embed_file
 from app.services.voiceprint_upgrade import fingerprint

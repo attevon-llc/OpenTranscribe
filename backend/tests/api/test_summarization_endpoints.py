@@ -32,9 +32,9 @@ from unittest.mock import patch
 from fastapi import status
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.prompt import SummaryPrompt
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 
 
 def _make_file(db_session, owner, *, with_transcript: bool = False) -> MediaFile:

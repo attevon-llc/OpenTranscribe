@@ -26,7 +26,7 @@ from typing import Any
 import pytest
 from sqlalchemy.orm import Session
 
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.services.privacy import label_reindex
 from app.services.privacy.label_reindex import ResyncScope
 from app.services.privacy.purge import PurgeScope

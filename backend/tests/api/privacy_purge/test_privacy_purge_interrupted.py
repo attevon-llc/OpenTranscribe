@@ -24,8 +24,8 @@ import pytest
 
 from app.core.celery import celery_app
 from app.core.celery_beat import BEAT_SCHEDULE
-from app.models.media import Task
 from app.models.speaker import SpeakerCluster
+from app.models.task import Task
 from app.services.privacy import purge
 from app.tasks.privacy.privacy_purge_task import privacy_purge_task
 from tests.fixtures.privacy_purge import ME_PURGE

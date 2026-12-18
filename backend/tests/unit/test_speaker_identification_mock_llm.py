@@ -20,8 +20,8 @@ import requests
 from urllib3.util import Retry
 
 from app.core.config import settings
-from app.models.media import Task as TaskModel
 from app.models.speaker import Speaker
+from app.models.task import Task as TaskModel
 from app.services.llm.llm_service import LLMService
 from app.services.llm.llm_types import LLMConfig
 from app.services.llm.llm_types import LLMProvider

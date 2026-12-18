@@ -17,7 +17,7 @@ import pytest
 from sqlalchemy.exc import OperationalError
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 
 UNREADABLE = "AI provider settings could not be read. Try again in a moment."
 RESOLVE = "app.services.llm.llm_service.LLMService._resolve_user_llm_settings"

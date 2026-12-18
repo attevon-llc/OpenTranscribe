@@ -31,7 +31,7 @@ from unittest.mock import patch
 import pytest
 from fastapi import status
 
-from app.models.media import Task as TaskModel
+from app.models.task import Task as TaskModel
 from tests.user_owned_rows import make_media_file
 
 HEALTH = "/api/tasks/system/health"

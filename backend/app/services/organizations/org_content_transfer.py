@@ -54,7 +54,6 @@ from app.models.collection import Collection
 from app.models.custom_vocabulary import CustomVocabulary
 from app.models.group import UserGroup
 from app.models.media import MediaFile
-from app.models.media import Task
 from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
 from app.models.prompt import SummaryPrompt
@@ -63,6 +62,7 @@ from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerProfile
 from app.models.tag import Tag
+from app.models.task import Task
 from app.models.topic import TopicSuggestion
 from app.models.user import User
 from app.models.watch_source import WatchSource

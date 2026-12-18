@@ -31,8 +31,8 @@ from app.models.chat import ROLE_ASSISTANT
 from app.models.chat import ROLE_USER
 from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
-from app.models.media import TranscriptSegment
 from app.models.topic import TopicSuggestion
+from app.models.transcript_segment import TranscriptSegment
 from app.services.audit import audit_outbox
 from app.services.audit import content_audit
 from app.services.system.system_settings_service import set_setting

@@ -14,7 +14,7 @@ import pytest
 from celery.exceptions import Retry
 from sqlalchemy.exc import OperationalError
 
-from app.models.media import Task as TaskModel
+from app.models.task import Task as TaskModel
 from app.utils.task_utils import create_task_record
 from tests.unit._session_lifetime_trackers import ScopeTracker
 from tests.unit._session_lifetime_trackers import make_transcribed_file

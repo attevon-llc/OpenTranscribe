@@ -7,7 +7,7 @@ from sqlalchemy import exists
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 

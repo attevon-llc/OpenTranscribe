@@ -14,9 +14,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.env import env_bool
 from app.db.session_utils import get_refreshed_object
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import exclude_open_live_files
 from app.services.jobs.file_retry import reset_file_for_retry
@@ -89,7 +89,7 @@ def _has_transcript(db: Session, file_id: int) -> bool:
     from sqlalchemy import exists
     from sqlalchemy import select
 
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     return bool(db.scalar(select(exists().where(TranscriptSegment.media_file_id == file_id))))
 

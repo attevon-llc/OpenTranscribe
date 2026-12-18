@@ -26,9 +26,8 @@ from app.auth.audit import AuditEventType
 from app.auth.audit import audit_logger
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
-from app.models.media import Comment
+from app.models.comment import Comment
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
@@ -36,6 +35,7 @@ from app.models.speaker import SpeakerProfile
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.models.topic import TopicSuggestion
+from app.models.transcript_segment import TranscriptSegment
 from app.services.holds.hold_guard import FREEZE_REFUSAL
 from app.services.holds.hold_guard import LEGAL_HOLD_ERROR_CODE
 from app.services.holds.hold_guard import REPROCESS_REFUSAL

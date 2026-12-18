@@ -29,7 +29,7 @@ from __future__ import annotations
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models.media import Task
+from app.models.task import Task
 from app.services.system.system_settings_service import get_retry_config
 from app.utils.task_utils import TASK_STATUS_IN_PROGRESS
 from app.utils.task_utils import TASK_STATUS_PENDING

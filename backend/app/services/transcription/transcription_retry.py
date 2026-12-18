@@ -41,6 +41,7 @@ from typing import TYPE_CHECKING
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.core.enums import FileStatus
 from app.core.enums import TranscriptionStage
 from app.core.task_config import task_recovery_config
 from app.core.task_liveness import clear_infra_requeues
@@ -48,9 +49,8 @@ from app.core.task_liveness import record_infra_requeue
 from app.core.task_liveness import supersede_run
 from app.db.session_utils import end_read_transaction
 from app.db.session_utils import session_scope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.system import system_settings_service
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.services.transcription.error_categorization_service import FailureClassification

@@ -20,7 +20,7 @@ from datetime import timedelta
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.utils.task_utils import create_task_record
 from app.utils.task_utils import update_task_status_with_duration
 

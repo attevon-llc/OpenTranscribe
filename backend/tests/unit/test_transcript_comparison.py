@@ -19,8 +19,8 @@ import pytest
 from fixtures.media_rows import add_media_file
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.services.transcription.transcript_comparison import _build_speaker_mapping
 from app.services.transcription.transcript_comparison import _empty_comparison
 from app.services.transcription.transcript_comparison import compare_transcripts

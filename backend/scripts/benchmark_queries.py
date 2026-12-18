@@ -27,10 +27,10 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.tag import FileTag
 from app.models.tag import Tag
+from app.models.transcript_segment import TranscriptSegment
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)

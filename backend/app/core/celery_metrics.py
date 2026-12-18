@@ -303,7 +303,7 @@ def update_transcription_lease_metrics(db: Session) -> None:
         from app.core.task_liveness import RunState
         from app.core.task_liveness import files_requeued_at_least
         from app.core.task_liveness import probe_runs
-        from app.models.media import Task
+        from app.models.task import Task
 
         run_ids = [
             str(row[0])

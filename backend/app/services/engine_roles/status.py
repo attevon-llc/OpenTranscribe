@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models.media import Task
+from app.models.task import Task
 from app.services.engine_roles.health import engine_role_health
 from app.services.engine_roles.roles import ROLE_LABELS
 from app.services.engine_roles.waiting import parse_waiting

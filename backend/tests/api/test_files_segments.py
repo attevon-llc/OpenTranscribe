@@ -13,7 +13,7 @@ from fastapi import status
 from fixtures.keyset_walk import walk_pages
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 
 
 def _make_file(db_session, owner, *, file_status: str = "completed", **overrides) -> MediaFile:

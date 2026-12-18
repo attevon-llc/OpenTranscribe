@@ -45,8 +45,8 @@ from sqlalchemy.orm import Session
 
 from app.auth.identity_email_queries import find_user_by_identity_email
 from app.core.config import settings
+from app.core.enums import FileStatus
 from app.core.exceptions import StorageError
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.media_sources.media_download_formats import YOUTUBE_EXTRACTOR_ARGS

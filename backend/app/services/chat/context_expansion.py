@@ -203,7 +203,7 @@ def expand_one(db: Session, chunk: ChunkHit) -> ChunkHit:
     Never raises — a failed expansion degrades to the original short chunk,
     which is always a legal (if impoverished) answer, never a broken turn.
     """
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     window_start, window_end = expansion_window(chunk)
     try:

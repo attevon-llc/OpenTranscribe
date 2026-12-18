@@ -28,8 +28,8 @@ from unittest.mock import patch
 import pytest
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.prompt import UserSetting
+from app.models.transcript_segment import TranscriptSegment
 from app.services.captions.subtitle_service import SubtitleService
 from app.services.redaction.config import resolve_effective_config
 from app.services.redaction.export_policy import ExportRedactionNotReadyError

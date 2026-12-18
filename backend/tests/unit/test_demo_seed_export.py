@@ -12,7 +12,7 @@ from fixtures.speaker_cleanup_seams import make_file
 from fixtures.speaker_cleanup_seams import make_speaker
 from sqlalchemy.orm import Session
 
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.scripts.demo_seed.bundle import BundleError
 from app.scripts.demo_seed.bundle import load_bundle
 from app.scripts.demo_seed.export import export_transcripts

@@ -20,8 +20,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 
 pytestmark = pytest.mark.xdist_group("privacy_system_settings")
 

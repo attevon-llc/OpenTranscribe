@@ -268,7 +268,7 @@ def _read_duration_candidates(user_id: int | None) -> list[_DurationCandidate]:
     """
     from sqlalchemy import func
 
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
     from app.services.files.file_availability import exclude_unavailable
     from app.services.holds.hold_guard import not_held_pred
 

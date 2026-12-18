@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.utils.time_format import format_timestamp_simple
 
 logger = logging.getLogger(__name__)

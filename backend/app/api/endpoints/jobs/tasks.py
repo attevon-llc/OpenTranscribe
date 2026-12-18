@@ -27,12 +27,12 @@ from app.api.deps_context import get_current_context
 from app.api.endpoints.jobs import tasks_file_repair
 from app.api.endpoints.jobs import tasks_recovery
 from app.api.endpoints.jobs import tasks_system_health
+from app.core.enums import FileStatus
 from app.core.exceptions import DomainError
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.db.base import get_db
 from app.db.keyset import InvalidCursorError
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 from app.schemas.media import PaginatedTaskResponse

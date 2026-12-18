@@ -101,7 +101,7 @@ def mark_file_failed(db: Session, media_file_id: int, message: str, category: st
     """
     from datetime import UTC
 
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.services.takedown.takedown_service import apply_processing_status
     from app.services.takedown.takedown_service import stamp_completion_time
 

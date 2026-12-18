@@ -52,7 +52,7 @@ def _set_prefs(db_session, user, **prefs: str) -> None:
 def _completed_file(db_session, owner):
     from app.core.enums import FileStatus
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     media = MediaFile(
         uuid=uuid_pkg.uuid4(),

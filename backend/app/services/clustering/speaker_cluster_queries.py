@@ -10,10 +10,10 @@ from sqlalchemy import ColumnExpressionArgument
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
+from app.models.transcript_segment import TranscriptSegment
 
 
 def speaker_of_user_by_uuid(db: Session, speaker_uuid: str, user_id: int) -> Speaker | None:

@@ -21,8 +21,8 @@ import contextlib
 import pytest
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.services.speakers.speaker_gender import GenderVerdict
 from app.tasks.speakers import speaker_attribute_task as sat
 from tests.fixtures.speaker_attribute_tracking import add_file_with_speakers

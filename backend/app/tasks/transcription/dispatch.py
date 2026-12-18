@@ -20,13 +20,13 @@ from celery.canvas import Signature
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.exceptions import PipelinePlanRefusedError
 from app.core.queues import CeleryQueues
 from app.core.queues import CPUPriority
 from app.core.queues import GPUPriority
 from app.core.task_liveness import mark_queued
 from app.db.session_utils import session_scope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.jobs.task_endpoint_queries import file_status_counts
 from app.services.transcription.pipeline_plan import PipelinePlan

@@ -67,8 +67,8 @@ def _extract_file_metadata(db: Any, media_file: Any) -> dict[str, Any] | None:
         Dict with segments, title, speakers, tags, and other metadata,
         or None if the file has no segments.
     """
-    from app.models.media import TranscriptSegment
     from app.models.speaker import Speaker
+    from app.models.transcript_segment import TranscriptSegment
     from app.services.access.permission_service import PermissionService
     from app.services.files.file_availability import index_availability
     from app.services.privacy.gates import voiceprints_allowed
@@ -215,8 +215,8 @@ def reindex_transcripts_task(
     Returns:
         Dict with dispatch status.
     """
+    from app.core.enums import FileStatus
     from app.db.session_utils import session_scope
-    from app.models.media import FileStatus
     from app.models.media import MediaFile
 
     # The run id. `self.request.id` is absent when the task is invoked outside a

@@ -12,9 +12,9 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
+from app.core.enums import FileStatus
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.utils.task_utils import update_media_file_status
 from app.utils.task_utils import update_task_status
@@ -96,7 +96,7 @@ def on_pipeline_error(file_uuid: str, task_id: str) -> None:
                 flushed_user_id = int(media_file.user_id)
 
             # Check task error to determine failure stage
-            from app.models.media import Task
+            from app.models.task import Task
 
             task = db.query(Task).filter(Task.id == task_id).first()
 

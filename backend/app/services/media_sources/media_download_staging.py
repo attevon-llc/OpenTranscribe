@@ -18,8 +18,8 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from app.core.config import settings
+from app.core.enums import FileStatus
 from app.core.exceptions import InvalidInputError
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.media_sources.media_download_formats import DEFAULT_DOWNLOAD_OPTIONS
 from app.services.media_sources.media_download_formats import DownloadOptions

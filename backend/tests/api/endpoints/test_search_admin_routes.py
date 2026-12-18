@@ -155,9 +155,9 @@ def _indexable_media_file(db_session, owner_id: int, label: str):
     """
     import uuid as _uuid
 
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     suffix = str(_uuid.uuid4())[:8]
     media = MediaFile(
@@ -234,7 +234,7 @@ def _completed_file_uuids(db_session) -> set[str]:
     A superset of the indexable set (it does not require a segment), which is
     exactly what a test wanting "the whole corpus already has chunks" needs.
     """
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
 
     return {

@@ -17,7 +17,7 @@ from app.core import redaction_defaults
 from app.core.config import settings
 from app.core.redaction_config import EffectiveRedactionConfig
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.services.engine_roles.roles import EngineRole
 from app.services.engine_roles.unavailable import RoleUnavailable
 from app.services.engine_roles.unavailable import role_unavailable

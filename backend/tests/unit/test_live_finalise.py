@@ -11,8 +11,8 @@ from sqlalchemy import select
 
 from app.models.live_session import LiveSession
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.services.live import archive_assembly as aa
 from app.services.live import finalise
 from app.services.live import session_queries as q

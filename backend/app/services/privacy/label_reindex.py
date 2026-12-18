@@ -51,11 +51,11 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.system_settings import SystemSettings
+from app.models.transcript_segment import TranscriptSegment
 from app.services.live import voiceprint_events
 from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.search.chunk_index_topology import all_alias

@@ -113,7 +113,7 @@ class _Due:
 
 
 def _due_rows(db: Session, now: datetime, grace_seconds: float) -> list[_Due]:
-    from app.models.media import Task
+    from app.models.task import Task
 
     cutoff = now - timedelta(seconds=grace_seconds)
     rows = db.execute(

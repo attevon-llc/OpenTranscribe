@@ -55,7 +55,7 @@ def _structure_lock(timeout: int, wait: int) -> AbstractContextManager[bool]:
 
 
 def _completed_ids_after(last_id: int, max_id: int, limit: int) -> list[int]:
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
 
     with session_scope() as db:
@@ -81,7 +81,7 @@ def _corpus_bounds() -> tuple[int, int]:
     """
     from sqlalchemy import func
 
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
 
     with session_scope() as db:
@@ -154,7 +154,7 @@ def copy_files_into(
     Raises:
         Exception: an indexing failure propagates; the swap that called this aborts.
     """
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
     from app.services.search.indexing_service import TranscriptIndexingService
 

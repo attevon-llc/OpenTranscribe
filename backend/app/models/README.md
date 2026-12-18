@@ -143,7 +143,7 @@ Table `task`: background task tracking. Primary key `id` is a **string** (the Ce
 Queries live in `app/utils/db_helpers.py` and `app/services/`, not in the models. Prefer the helpers over hand-written filters so tenant and permission rules are applied (for example `get_user_files_query`, `apply_tenant_scope`, `PermissionService`).
 
 ```python
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 
 # A user's completed files (SQLAlchemy 2.0 select style)

@@ -20,8 +20,8 @@ from app.core.queues import GPUPriority
 from app.core.task_policy import TransientTask
 from app.db.session_utils import session_scope
 from app.engine_client.errors import EngineError
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.services.engine_roles.backoff import DEFAULT_POLICY
 from app.services.engine_roles.roles import EngineRole
 from app.services.engine_roles.unavailable import RoleUnavailable
@@ -260,7 +260,7 @@ def _complete_and_meter_parent(
     pipeline task id threaded in by ``finalize_transcription`` (never this task's transient
     celery request id), matching how ``finalize_transcription``/``rediarize_task`` meter.
     """
-    from app.models.media import Task as TaskModel
+    from app.models.task import Task as TaskModel
 
     parent_task = (
         db.query(TaskModel)

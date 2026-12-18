@@ -41,10 +41,10 @@ from datetime import timedelta
 
 import pytest
 
+from app.core.enums import FileStatus
 from app.core.task_config import TaskRecoveryConfig
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs.task_detection_service import TaskDetectionService
 from app.services.llm.llm_service import LLMService
 from app.services.transcription.error_categorization_service import ErrorCategorizationService

@@ -24,7 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.scripts.corpus_injection import eval_rows
 from app.scripts.corpus_injection.model import InjectionRecord
 from app.services.transcript_import import ids

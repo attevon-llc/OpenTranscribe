@@ -35,6 +35,7 @@ from urllib3.exceptions import HTTPError
 
 from app.api.deps_context import refuse_under_support_grant
 from app.api.endpoints.auth import get_current_active_user
+from app.core.enums import FileStatus
 from app.core.exceptions import DomainError
 from app.core.exceptions import StorageError
 from app.core.locked_settings import effective_whisper_model
@@ -42,7 +43,6 @@ from app.db.base import get_db
 from app.legal.processing_gate import check_processing_allowed_for_file
 from app.legal.processing_gate import mark_file_refused
 from app.legal.processing_gate import refusal_error
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.files.file_route_queries import get_owned_file_by_uuid

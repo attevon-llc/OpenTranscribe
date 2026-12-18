@@ -31,10 +31,10 @@ from sqlalchemy import exists
 from sqlalchemy import or_
 from sqlalchemy import select
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.services.system.system_settings_service import get_setting
 from app.services.system.system_settings_service import get_setting_int
 from app.services.system.system_settings_service import set_setting

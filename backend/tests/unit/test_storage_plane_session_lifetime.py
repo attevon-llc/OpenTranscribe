@@ -51,7 +51,7 @@ from sqlalchemy.orm import Session
 
 import app.api.endpoints.files as files_api
 from app.api.endpoints.files import complete_upload as cu
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.services.access.platform_bypass import PlatformBypass

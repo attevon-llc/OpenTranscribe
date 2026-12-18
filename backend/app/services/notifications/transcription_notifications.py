@@ -4,10 +4,10 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.enums import TranscriptionStage
 from app.db.session_utils import session_or_own
 from app.db.session_utils import session_scope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.files.file_progress import clear_frame
 from app.services.files.file_progress import store_frame

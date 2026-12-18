@@ -33,14 +33,14 @@ from decimal import Decimal
 
 import pytest
 
+from app.core.enums import FileStatus
 from app.core.exceptions import DomainError
 from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
 from app.models.custom_vocabulary import CustomVocabulary
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task as TaskModel
 from app.models.organization import OrganizationMembership
+from app.models.task import Task as TaskModel
 from app.models.topic import TopicSuggestion
 from app.models.usage_event import UsageEvent
 from app.models.user import User
@@ -486,7 +486,7 @@ def test_reindex_status_counts_only_the_active_tenant(
 ):
     from app.api.endpoints.search import search_reindex as search
     from app.db import session_utils
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     w = world
     media_file = _mk_file(w.db, w.alice, _row_org(w, stamped))

@@ -84,7 +84,7 @@ def build_world(
     from app.core.config import settings
     from app.core.security import get_password_hash
     from app.models.chat import ChatConversation
-    from app.models.media import Comment
+    from app.models.comment import Comment
     from app.models.media import MediaFile
     from app.models.speaker import Speaker
     from app.models.speaker import SpeakerProfile

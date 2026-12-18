@@ -281,10 +281,10 @@ def _dispatch_facts_backfill(
     from sqlalchemy import exists
     from sqlalchemy import select
 
+    from app.core.enums import FileStatus
     from app.models.file_facts import FileFacts
-    from app.models.media import FileStatus
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
     from app.tasks.ingest_artifacts.ingest_artifacts_task import dispatch_file_facts
 
     has_segments = exists(
@@ -370,10 +370,10 @@ def _run_search_maintenance() -> dict[str, Any]:
     from sqlalchemy import exists
     from sqlalchemy import select
 
+    from app.core.enums import FileStatus
     from app.db.session_utils import session_scope
-    from app.models.media import FileStatus
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     stats: dict[str, int | bool | str] = {
         "total_completed_files": 0,

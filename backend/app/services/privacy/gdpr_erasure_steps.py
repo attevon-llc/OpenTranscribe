@@ -14,12 +14,12 @@ from sqlalchemy.orm import Session
 from app.auth.audit_events import AuditOutcome
 from app.models.chat import ChatConversation
 from app.models.collection import Collection
+from app.models.comment import Comment
 from app.models.hidden_media import UserHiddenMedia
-from app.models.media import Comment
 from app.models.media import MediaFile
-from app.models.media import Task
 from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerProfile
+from app.models.task import Task
 from app.services.chat.derived_message_policy import DestroyTrigger
 from app.services.erasure_receipt.capture import profile_keeps_held_voice
 from app.services.files.file_cleanup_service import purge_media_file

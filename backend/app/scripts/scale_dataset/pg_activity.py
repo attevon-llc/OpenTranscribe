@@ -21,7 +21,7 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.engine import Connection
 from sqlalchemy.sql.expression import ColumnClause
 
-from app.models.media import Comment
+from app.models.comment import Comment
 from app.models.media import MediaFile
 from app.models.tag import FileTag
 from app.models.tag import Tag

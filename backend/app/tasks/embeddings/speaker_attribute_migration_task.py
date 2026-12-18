@@ -54,7 +54,7 @@ def _get_files_needing_attribute_detection(db: Session) -> list:
     """Query completed files with speakers that have never had attributes predicted."""
     from sqlalchemy import exists
 
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
     from app.models.speaker import Speaker
 
@@ -75,7 +75,7 @@ def _get_all_files_with_speakers(db: Session) -> list:
     """Query all completed files that have speakers (for force reprocess)."""
     from sqlalchemy import exists
 
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
     from app.models.speaker import Speaker
 

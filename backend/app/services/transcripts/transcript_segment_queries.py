@@ -9,8 +9,8 @@ from sqlalchemy import exists
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 
 
 def count_speaker_segments(db: Session, speaker_id: int) -> int:

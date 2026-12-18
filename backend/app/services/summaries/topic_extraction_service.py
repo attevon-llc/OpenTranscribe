@@ -518,7 +518,7 @@ IMPORTANT GUIDELINES:
             db: Session to read through. Defaults to the one this service was
                 constructed with; the read phase passes its own short one.
         """
-        from app.models.media import TranscriptSegment
+        from app.models.transcript_segment import TranscriptSegment
         from app.services.privacy.gates import voiceprints_allowed
         from app.services.transcripts.transcript_builders import get_speaker_name
         from app.services.transcripts.transcript_builders import mask_segment_text

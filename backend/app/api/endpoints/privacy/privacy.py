@@ -38,7 +38,7 @@ from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.core.exceptions import DomainError
 from app.db.base import get_db
-from app.models.media import Task
+from app.models.task import Task
 from app.schemas.privacy import AdminPurgeRequest
 from app.schemas.privacy import EffectivePrivacy
 from app.schemas.privacy import PrivacyDecision

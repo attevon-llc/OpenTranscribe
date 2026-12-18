@@ -21,7 +21,7 @@ from fixtures.tag_recorders import share_file
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.services.media.video_processing_service import VideoProcessingService
 from app.services.storage.minio_bucket_admin import MinIOService
 from app.services.storage.storage_versions import RemovalResult

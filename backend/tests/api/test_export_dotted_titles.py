@@ -15,7 +15,7 @@ from urllib.parse import unquote
 from fastapi import status
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 
 TITLE = "Standup 10.30"
 _EXT_RE = re.compile(r"filename\*=UTF-8''(?P<value>[^;]+)$")

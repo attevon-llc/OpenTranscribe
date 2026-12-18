@@ -25,7 +25,7 @@ from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.core.tenancy import _Unscoped
 from app.models.collection import Collection
-from app.models.media import Comment
+from app.models.comment import Comment
 from app.models.media import MediaFile
 from app.models.prompt import SummaryPrompt
 from app.models.speaker import Speaker

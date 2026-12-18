@@ -15,8 +15,8 @@ from typing import Any
 import numpy as np
 from sqlalchemy.orm import Session
 
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 
 logger = logging.getLogger(__name__)
 

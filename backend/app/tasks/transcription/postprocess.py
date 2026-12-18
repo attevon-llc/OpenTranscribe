@@ -113,7 +113,7 @@ _NO_WORK_STATUSES = frozenset({"error", "cancelled", SUPERSEDED})
 
 def _run_completed(task_id: str) -> bool:
     try:
-        from app.models.media import Task
+        from app.models.task import Task
 
         with session_scope() as db:
             row = db.query(Task.status).filter(Task.id == task_id).first()

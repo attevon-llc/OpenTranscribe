@@ -21,10 +21,10 @@ import app.core.constants.live as live_constants
 import app.core.constants.privacy as privacy_constants
 from app.auth.audit import AuditEventType
 from app.auth.audit import audit_logger
+from app.core.enums import FileStatus
 from app.engine_client import http_auth
 from app.engine_client._gen import engine_pb2 as pb
 from app.models.live_session import LiveSession
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.live import engine_pick
 from app.services.live import tokens

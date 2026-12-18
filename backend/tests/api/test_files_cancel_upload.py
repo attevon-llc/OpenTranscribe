@@ -25,7 +25,7 @@ import pytest
 from fastapi import status
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 
 _EXISTS = "app.services.storage.objects.object_exists_and_size"
 

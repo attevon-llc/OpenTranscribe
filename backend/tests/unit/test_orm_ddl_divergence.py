@@ -160,9 +160,9 @@ def test_the_diff_covers_every_table_that_has_a_model(db_session):
 # ------------------------------------------------------------- guard the guard
 
 
-#: The finding this module was written for. Now cleared — ``app/models/media.py`` declares
-#: the index — which is exactly why the two guards below have to work by *withdrawing* the
-#: declaration rather than by observing the finding.
+#: The finding this module was written for. Now cleared — ``app/models/transcript_segment.py``
+#: declares the index — which is exactly why the two guards below have to work by
+#: *withdrawing* the declaration rather than by observing the finding.
 _MD5_FINDING = "transcript_segment::uq_transcript_segment_content::db-only-unique"
 
 
@@ -190,7 +190,7 @@ def test_the_detector_still_finds_the_constraint_that_caused_this_module(db_sess
     sides = _sides(conn)
     declared = _md5_rules(sides)
     assert len(declared) == 1, (
-        "app/models/media.py must declare exactly one uq_transcript_segment_content rule; "
+        "app/models/transcript_segment.py must declare exactly one uq_transcript_segment_content rule; "
         f"got {declared}"
     )
     assert _MD5_FINDING not in {d.key for d in derive.find_divergences(**sides)}

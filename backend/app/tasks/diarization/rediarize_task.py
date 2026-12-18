@@ -35,14 +35,14 @@ from urllib3.exceptions import HTTPError as Urllib3HTTPError
 from app.core import stage_timing
 from app.core.celery import celery_app
 from app.core.config import settings
+from app.core.enums import FileStatus
 from app.core.enums import TranscriptionStage
 from app.core.env import env_bool
 from app.core.queues import CeleryQueues
 from app.core.queues import GPUPriority
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
-from app.models.media import FileStatus
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.services.diarization.engine_provider import EngineDiarizationProvider
 from app.services.diarization.types import EngineJobRef

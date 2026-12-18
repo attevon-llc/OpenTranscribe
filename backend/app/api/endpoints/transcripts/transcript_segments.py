@@ -14,8 +14,8 @@ from app.api.endpoints.auth import get_current_active_user
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.db.base import get_db
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.schemas.transcript import SegmentSpeakerUpdate
 from app.schemas.transcript import TranscriptSegment as TranscriptSegmentSchema

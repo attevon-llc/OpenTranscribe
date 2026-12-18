@@ -27,11 +27,11 @@ from unittest.mock import patch
 
 import pytest
 
+from app.core.enums import FileStatus
 from app.core.task_cancellation import TranscriptionCancelledError
 from app.core.task_liveness import INFRA_REQUEUES_KEY
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from tests.unit._fake_liveness_redis import FakeRedis
 from tests.unit._fake_liveness_redis import install_fake_redis
 

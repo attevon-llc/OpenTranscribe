@@ -39,7 +39,7 @@ from fastapi import status
 
 from app.core import redaction_defaults
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 
 PROFANITY = "damn"
 CLEAN_TEXT = "the quarterly numbers look fine"

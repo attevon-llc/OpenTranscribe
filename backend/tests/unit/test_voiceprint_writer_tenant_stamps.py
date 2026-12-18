@@ -159,7 +159,7 @@ def test_the_index_rebuild_carries_each_documents_organization_through(
 def test_a_prepared_file_carries_the_organization_of_its_media_file_row(
     privacy_world, normal_user, monkeypatch, in_org
 ):
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
     from app.tasks.embeddings import migration_pipeline
     from tests.fixtures.speaker_cleanup_seams import make_speaker
 

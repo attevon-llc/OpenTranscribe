@@ -411,7 +411,7 @@ def _occurrence_count(
     from sqlalchemy import select
 
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     scoped_predicate = _accessible_scoped_files(
         db, user_id, organization_id, file_uuids, exclude_file_uuids

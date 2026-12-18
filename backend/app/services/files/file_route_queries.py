@@ -22,18 +22,18 @@ from sqlalchemy.orm import joinedload
 from sqlalchemy.orm import selectinload
 
 from app.core import redaction_defaults
+from app.core.enums import FileStatus
 from app.core.tenancy import OrgScope
 from app.db.keyset import Keyset
 from app.db.keyset import split_page
-from app.models.media import Analytics
-from app.models.media import Comment
-from app.models.media import FileStatus
+from app.models.analytics import Analytics
+from app.models.comment import Comment
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.models.topic import TopicSuggestion
+from app.models.transcript_segment import TranscriptSegment
 from app.services.access.permission_service import PermissionService
 from app.services.files.file_availability import available_pred
 from app.services.tags.tag_scope import tenant_bound_or_system

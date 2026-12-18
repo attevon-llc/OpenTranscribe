@@ -18,7 +18,7 @@ from unittest import mock
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.topic import TopicSuggestion
 from app.schemas.topic import LLMSuggestionResponse

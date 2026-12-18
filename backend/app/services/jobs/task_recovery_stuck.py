@@ -11,6 +11,7 @@ from sqlalchemy import exists
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.task_config import RECOVERED_AFTER_STUCK
 from app.core.task_config import RECOVERY_ATTEMPT_MARKER
 from app.core.task_liveness import TRANSCRIPTION_TASK_TYPE
@@ -18,9 +19,8 @@ from app.core.task_liveness import RunState
 from app.core.task_liveness import probe_runs
 from app.core.task_liveness import supersede_run
 from app.db.session_utils import get_refreshed_object
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.jobs.task_recovery_retry import TaskRecoveryRetryMixin
 from app.services.system import system_settings_service
@@ -417,7 +417,7 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
         self, db: Session, media_file: MediaFile, tasks: list[Task]
     ) -> bool:
         """Update file status based on its associated tasks."""
-        from app.models.media import TranscriptSegment
+        from app.models.transcript_segment import TranscriptSegment
 
         task_counts = {"pending": 0, "in_progress": 0, "completed": 0, "failed": 0}
         for task in tasks:

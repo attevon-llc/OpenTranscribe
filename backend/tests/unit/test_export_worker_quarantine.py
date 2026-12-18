@@ -25,7 +25,7 @@ import zipfile
 import pytest
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 
 pytestmark = pytest.mark.unit
 

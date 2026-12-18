@@ -8,11 +8,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.enums import TaskStatus
 from app.db.session_utils import get_refreshed_object
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs.task_row_supersede import is_active_row_conflict
 from app.services.jobs.task_row_supersede import record_superseded
 from app.services.jobs.task_row_supersede import reopen_if_slot_free

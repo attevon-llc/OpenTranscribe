@@ -284,7 +284,7 @@ def replay_tracked_ids(task_ids: Iterable[str]) -> set[str]:
 def _mark_task_row(task_id: str, status: str, message: str | None) -> None:
     """Move a non-terminal Task row (if the task keeps one under this id) to ``status``."""
     from app.db.session_utils import session_scope
-    from app.models.media import Task
+    from app.models.task import Task
     from app.utils.task_utils import update_task_status
 
     with session_scope() as db:
@@ -302,7 +302,7 @@ def _mark_task_row(task_id: str, status: str, message: str | None) -> None:
 
 def _task_row_is_terminal(task_id: str) -> bool:
     from app.db.session_utils import session_scope
-    from app.models.media import Task
+    from app.models.task import Task
 
     with session_scope() as db:
         row = db.query(Task.status).filter(Task.id == task_id).first()

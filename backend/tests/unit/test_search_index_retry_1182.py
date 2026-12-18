@@ -26,8 +26,8 @@ from prometheus_client import REGISTRY
 from app.core.config import settings
 from app.core.queues import EmbeddingPriority
 from app.models.media import MediaFile
-from app.models.media import Task
-from app.models.media import TranscriptSegment
+from app.models.task import Task
+from app.models.transcript_segment import TranscriptSegment
 from app.services.search.file_index_metadata import FileIndexMetadata
 
 pytestmark = pytest.mark.unit

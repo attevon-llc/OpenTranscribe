@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from app.core import redaction_defaults
 from app.engine_client._gen import engine_pb2 as pb
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.services.redaction.detectors import pii_engine
 from app.services.redaction.detectors import toxicity
 from app.services.redaction.service import RedactionService

@@ -26,11 +26,11 @@ from typing import TypedDict
 
 import app.core.constants.media as media_constants
 from app.core.celery import celery_app
+from app.core.enums import FileStatus
 from app.core.exceptions import StorageError
 from app.core.queues import CPUPriority
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.system_settings import SystemSettings
 from app.services.media.thumbnail import generate_thumbnail_from_url

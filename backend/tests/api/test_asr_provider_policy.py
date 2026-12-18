@@ -304,10 +304,10 @@ class TestEnforcementThroughThePlan:
     def test_dispatch_refuses_a_file_whose_active_config_is_now_disallowed(
         self, db_session, normal_user, add_asr_config
     ):
+        from app.core.enums import FileStatus
         from app.core.exceptions import PipelinePlanRefusedError
-        from app.models.media import FileStatus
         from app.models.media import MediaFile
-        from app.models.media import Task
+        from app.models.task import Task
         from app.services.asr import asr_provider_policy as policy
         from app.tasks.transcription.dispatch import _plan_for_dispatch
 

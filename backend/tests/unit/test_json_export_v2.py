@@ -17,8 +17,8 @@ from typing import Any
 import pytest
 
 from app.core.redaction_config import EffectiveRedactionConfig
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.schemas.transcript_export_v2 import TranscriptExportV2
 from app.services.transcript_import.parsers.base import ParseHints
 from app.services.transcript_import.parsers.opentranscribe_json import OpenTranscribeJsonParser
@@ -215,7 +215,7 @@ def test_a_masked_segment_never_carries_the_original_words() -> None:
 
 
 def test_comments_are_written_with_a_null_timestamp_for_a_general_one() -> None:
-    from app.models.media import Comment
+    from app.models.comment import Comment
     from app.models.user import User
 
     general = Comment(timestamp=None, text="whole file")

@@ -44,7 +44,7 @@ from sqlalchemy import select
 from sqlalchemy import text
 
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.models.user import User
 from app.services.access.platform_bypass import PlatformBypass
 from app.services.files import file_owner_queries

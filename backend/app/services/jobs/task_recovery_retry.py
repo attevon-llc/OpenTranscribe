@@ -14,12 +14,12 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.enums import TranscriptionStage
 from app.core.task_config import TaskRecoveryConfig
 from app.db.session_utils import end_read_transaction
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.system import system_settings_service
 from app.utils.task_utils import update_media_file_status
@@ -47,7 +47,7 @@ class TaskRecoveryRetryMixin:
         Returns:
             True if transcription is complete, False otherwise
         """
-        from app.models.media import TranscriptSegment
+        from app.models.transcript_segment import TranscriptSegment
 
         segment_count = (
             db.query(TranscriptSegment)

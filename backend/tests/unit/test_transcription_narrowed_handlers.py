@@ -138,7 +138,7 @@ def test_file_metadata_programming_error_propagates(monkeypatch):
 
 
 def test_notification_redis_outage_logs_traceback(monkeypatch, caplog):
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.services.notifications import transcription_notifications as notifications
 
     monkeypatch.setattr(

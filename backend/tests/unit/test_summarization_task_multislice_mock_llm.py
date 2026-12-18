@@ -27,8 +27,8 @@ from urllib3.util import Retry
 from app.core.config import settings
 from app.core.default_prompts import UNIVERSAL_CONTENT_ANALYZER_PROMPT
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.schemas.summary import SummaryData
 from app.services.llm.llm_service import LLMService
 from app.services.llm.llm_types import LLMConfig

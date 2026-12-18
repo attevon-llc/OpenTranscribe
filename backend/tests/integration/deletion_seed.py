@@ -225,10 +225,10 @@ def seed_complete_file(  # one linear recipe; splitting it hides the inventory
         A :class:`SeededFile` naming everything written.
     """
     from app.core.config import settings
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
     from app.models.speaker import Speaker
+    from app.models.transcript_segment import TranscriptSegment
     from app.services.media.video_processing_service import VideoProcessingService
     from app.services.opensearch_service import add_speaker_embedding
     from app.services.opensearch_service import store_cluster_embedding

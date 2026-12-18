@@ -17,8 +17,8 @@ from fixtures.media_rows import add_collection
 
 from app.core.config import settings
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 
 
 @pytest.fixture

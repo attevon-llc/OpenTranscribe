@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.task_config import RECOVERY_ATTEMPT_MARKER
 from app.core.task_config import TaskRecoveryConfig
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs.task_recovery_stuck import _recovery_attempts
 from app.services.jobs.task_row_supersede import reopen_if_slot_free
 

@@ -14,12 +14,12 @@ import pytest
 from fastapi import status
 
 import app.services.storage.client as client_minio_service
+from app.core.enums import FileStatus
 from app.core.media_origin import IMPORTED_CONTENT_TYPE
 from app.core.media_origin import NO_MEDIA_PREFIX
 from app.core.media_origin import SOURCE_KIND_IMPORT
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 
 pytestmark = pytest.mark.unit
 

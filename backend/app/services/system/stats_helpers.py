@@ -24,9 +24,9 @@ from sqlalchemy.sql.elements import Label
 
 from app.core.llm_providers import env_model_name
 from app.models.media import MediaFile
-from app.models.media import Task
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.task import Task
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.utils.task_utils import TASK_STATUS_COMPLETED
 from app.utils.task_utils import TASK_STATUS_FAILED

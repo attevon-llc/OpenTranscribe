@@ -19,8 +19,8 @@ import pytest
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
-from app.models.media import TranscriptSegment
+from app.models.task import Task
+from app.models.transcript_segment import TranscriptSegment
 from app.tasks.redaction.redaction_task import redaction_detect_task
 
 

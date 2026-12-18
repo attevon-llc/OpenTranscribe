@@ -11,12 +11,12 @@ from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.enums import LLMTask
 from app.core.task_config import RECOVERED_AFTER_STUCK
 from app.core.task_config import TaskRecoveryConfig
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.llm.llm_service import LLMService
 
 logger = logging.getLogger(__name__)
@@ -59,7 +59,7 @@ class TaskDetectionPostTranscriptionMixin:
         Returns:
             List of IncompletePostTranscriptionFile with missing flags set
         """
-        from app.models.media import Analytics
+        from app.models.analytics import Analytics
         from app.models.speaker import Speaker
         from app.models.topic import TopicSuggestion
 

@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.api.error_handlers import ErrorHandler
 from app.core.config import settings
 from app.core.db_overload import reraise_db_overload
+from app.core.enums import FileStatus
 from app.core.env import env_bool
 from app.core.exceptions import DomainError
 from app.core.exceptions import StorageError
@@ -22,11 +23,10 @@ from app.core.media_origin import has_media
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.core.tenancy import _Unscoped
-from app.models.media import Analytics
-from app.models.media import FileStatus
+from app.models.analytics import Analytics
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.schemas.collection import Collection as CollectionSchema
 from app.schemas.media import MediaFileDetail

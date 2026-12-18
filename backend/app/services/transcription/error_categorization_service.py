@@ -629,7 +629,7 @@ class ErrorCategorizationService:
         shared by the file-detail endpoint and ``FormattingService`` so the sanitization
         cannot drift between them.
         """
-        from app.models.media import FileStatus
+        from app.core.enums import FileStatus
 
         if media_file.status != FileStatus.ERROR:
             return None

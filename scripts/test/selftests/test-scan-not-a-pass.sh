@@ -3,7 +3,7 @@
 # read as a component that was scanned and found clean".
 #
 # The defect: scripts/build/docker-build-push.sh's run_security_scan collapsed TWO
-# different non-zero results from scripts/security-scan.sh into one branch —
+# different non-zero results from scripts/security/security-scan.sh into one branch —
 # "scanned, found tolerable CVEs" and "could not scan at all". With
 # FAIL_ON_SECURITY_ISSUES defaulting to false, an unscannable component returned
 # 0, its status file was written as 0, and the run ended with
@@ -49,7 +49,7 @@ BUILD_SCRIPT="$REPO_ROOT/scripts/build/docker-build-push.sh"
 # the sibling hook.
 SUBJECT_FILES=(
     scripts/build/docker-build-push.sh
-    scripts/security-scan.sh
+    scripts/security/security-scan.sh
     scripts/lib/scan-db.sh
     scripts/lib/scan-grype.sh
     scripts/lib/scan-trivy.sh
@@ -120,16 +120,16 @@ lib_run() {
     )
 }
 
-# Write a throwaway scripts/security-scan.sh that exits with a chosen code, and
+# Write a throwaway scripts/security/security-scan.sh that exits with a chosen code, and
 # echo the sandbox directory. run_security_scan resolves the scanner relative to
 # cwd, so a case can cd here to control exactly what the scanner reports.
 make_scanner_sandbox() {
     local name="$1" exit_code="$2"
     local sandbox="$TMP_ROOT/$name"
     rm -rf "$sandbox"
-    mkdir -p "$sandbox/scripts"
-    printf '#!/bin/bash\nexit %s\n' "$exit_code" >"$sandbox/scripts/security-scan.sh"
-    chmod +x "$sandbox/scripts/security-scan.sh"
+    mkdir -p "$sandbox/scripts/security"
+    printf '#!/bin/bash\nexit %s\n' "$exit_code" >"$sandbox/scripts/security/security-scan.sh"
+    chmod +x "$sandbox/scripts/security/security-scan.sh"
     echo "$sandbox"
 }
 
@@ -138,7 +138,7 @@ echo "== security-scan.sh: exit codes distinguish 'found something' from 'never 
 # MUST-FIRE. Before the fix this exited 1 — the same code as "scanned, has
 # findings" — which is what made the two indistinguishable to every caller.
 rc=0
-(cd "$REPO_ROOT" && OUTPUT_DIR="$REPORTS_DIR" ./scripts/security-scan.sh bogus) \
+(cd "$REPO_ROOT" && OUTPUT_DIR="$REPORTS_DIR" ./scripts/security/security-scan.sh bogus) \
     >"$TMP_ROOT/scan-bogus.out" 2>&1 || rc=$?
 if [ "$rc" -eq 2 ]; then
     ok "an unknown component exits 2 (could not scan), not 1 (findings)"
@@ -149,7 +149,7 @@ fi
 # MUST-STAY-CLEAN: the machine-readable component contract other scripts derive
 # their lists from must actually list the published images (issue #680 added
 # `lite`; v0.8.0 added the engine image and one engine image per capability).
-known="$( (cd "$REPO_ROOT" && OUTPUT_DIR="$REPORTS_DIR" ./scripts/security-scan.sh list-components 2>/dev/null) | tr '\n' ' ')"
+known="$( (cd "$REPO_ROOT" && OUTPUT_DIR="$REPORTS_DIR" ./scripts/security/security-scan.sh list-components 2>/dev/null) | tr '\n' ' ')"
 if [ "$known" = "backend docs engine engine-lite engine-rtx40 engine-rtx50 engine-sm75 engine-sm90 frontend lite " ]; then
     ok "list-components reports the published components: ${known% }"
 else
@@ -404,7 +404,7 @@ rc=0
 (
     set +e
     # shellcheck disable=SC1091
-    . "$REPO_ROOT/scripts/security-scan.sh" >/dev/null 2>&1
+    . "$REPO_ROOT/scripts/security/security-scan.sh" >/dev/null 2>&1
     set +e
     case_resolver_refuses_unfetchable
 ) || rc=$?
@@ -472,7 +472,7 @@ scan_all_with() {
         cd "$REPO_ROOT" || exit 99
         export OUTPUT_DIR="$TMP_ROOT/all-reports"
         # shellcheck source=/dev/null
-        . "$REPO_ROOT/scripts/security-scan.sh" all
+        . "$REPO_ROOT/scripts/security/security-scan.sh" all
         install_trivy() { :; }
         install_grype() { :; }
         install_syft() { :; }
@@ -533,7 +533,7 @@ echo "== every published container is scanned on EVERY architecture leg (#667) =
 # Everything below is offline: it exercises the derivation and the naming, never a real pull.
 
 # shellcheck disable=SC1091  # the real script under test; main() is BASH_SOURCE-guarded
-source "$REPO_ROOT/scripts/security-scan.sh" >/dev/null 2>&1
+source "$REPO_ROOT/scripts/security/security-scan.sh" >/dev/null 2>&1
 # ⚠️ security-scan.sh runs `set -e` at file scope and sourcing inherits it HERE. Without this,
 # the first deliberate non-zero return below kills this harness mid-suite and the run looks
 # like a hang rather than a recorded result. (Observed while writing these cases.)

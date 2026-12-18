@@ -12,8 +12,8 @@ import subprocess
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
-LIB = REPO / "scripts/perf/load/tools/capture_logs.sh"
-RUN_PROFILE = REPO / "scripts/perf/load/tools/run_profile.sh"
+LIB = REPO / "scripts/bench/perf/load/tools/capture_logs.sh"
+RUN_PROFILE = REPO / "scripts/bench/perf/load/tools/run_profile.sh"
 
 SERVICES = ["backend", "celery-worker", "celery-redaction", "celery-beat", "flower", "postgres"]
 

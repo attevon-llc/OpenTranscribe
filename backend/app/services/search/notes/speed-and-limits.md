@@ -73,7 +73,7 @@ https://docs.opensearch.org/latest/api-reference/search-apis/profile/
 
 ## Measuring (coordinator, on a fresh stack; never in a lane)
 
-The query-side knobs have `--surface search` flags (`scripts/rag_bench/relevance_arms.py`):
+The query-side knobs have `--surface search` flags (`scripts/bench/rag_bench/relevance_arms.py`):
 `--max-overfetch N`, `--pagination-depth N`, `--[no-]request-cache`, `--[no-]bm25-exact-only`,
 `--[no-]search-profile`. Each run records every knob under `metrics.json` ->
 `index.relevance_arm`. The index-level knobs are `.env` settings applied at backend startup.

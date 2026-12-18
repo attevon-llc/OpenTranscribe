@@ -1,6 +1,6 @@
 # SX-4 vendor speaker turns: rows measured without the engine (2026-12-06)
 
-The speed experiments design notes. Tools: `scripts/vendor_sim/` (`timeline.py`
+The speed experiments design notes. Tools: `scripts/bench/vendor_sim/` (`timeline.py`
 simulates vendor timelines from reference turns, labels only, no audio; `score.py` scores). Bank read:
 `d9afb5fdf1d8df9b` (reference turns), `5d5e9edd98fa7e30` (reference speakers), both pinned in
 `docs/results/benchmark-corpus/speaker_bank.sha256`; `bank.py verify` passed before every read and nothing was
@@ -31,7 +31,7 @@ HIGH-band share (cosine of at least 0.75 to the own profile) is the weaker numbe
 Voiceprints from short clips before and after the speaker model's feature normalisation was made to use
 the clip's real frames instead of a padded window. RTX 3080 Ti; AMI test split (16 meetings, CC BY 4.0);
 5 clips per speaker and length, 314 clips per length (309 to 310 with a centroid);
-`scripts/voiceprint-short-clip-eval.sh --mode cuda`. Top-1 is the share of clips whose nearest speaker
+`scripts/bench/voiceprint-short-clip-eval.sh --mode cuda`. Top-1 is the share of clips whose nearest speaker
 voiceprint (built from the whole meeting) is the right one; cosine is the clip's to its speaker's voiceprint.
 
 | Clip | Mean cosine before | after | Top-1 before | after |
@@ -102,7 +102,7 @@ of 2 to 10 s windows and the voiceprint `quality`; whether it clears the bar is 
 ## Pending
 
 E-1, E-2, E-3, E-4 (real), E-7, E-8 need leg SX-L4; E-3 also needs a trained gender head. The leg is
-`scripts/speaker_bank/bank.py export --set xs8 --producers rust-embed --segmentation vendor-sim:<slug>
+`scripts/bench/speaker_bank/bank.py export --set xs8 --producers rust-embed --segmentation vendor-sim:<slug>
 --vendor-items-dir <tree>` (plus the `--embed-*` options of the SX-3 leg) inside the backend container,
-once per recipe slug, after `scripts/vendor_sim/timeline.py build` and `items`; then the `score.py`
+once per recipe slug, after `scripts/bench/vendor_sim/timeline.py build` and `items`; then the `score.py`
 commands in its header.

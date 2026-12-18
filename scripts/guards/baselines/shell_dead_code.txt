@@ -1,7 +1,7 @@
-scripts/check-image-hygiene.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
+scripts/guards/check-image-hygiene.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
 scripts/test/e2e/styling-ab.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
-scripts/fetch-rag-eval-data.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
-scripts/mypy-hook-negative-control.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
+scripts/bench/fetch-rag-eval-data.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
+scripts/guards/mypy-hook-negative-control.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
 scripts/ops/pki/run-pki-e2e-leg.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
 scripts/release-tests/isolated-prod-env.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
 scripts/release-tests/lib/test-runs-dir.sh::SC2317	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
@@ -17,6 +17,6 @@ scripts/test/run-auth-e2e.sh::SC2329	3	Shell functions that are never invoked or
 scripts/test/run-dev-tests.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
 scripts/test/run-integration-tests.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
 scripts/test/run-mutation-tests.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
-scripts/run-summary-eval.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
+scripts/bench/run-summary-eval.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
 scripts/test/selftests/test-scan-not-a-pass.sh::SC2329	16	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
-scripts/validate-deployments.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
+scripts/guards/validate-deployments.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1

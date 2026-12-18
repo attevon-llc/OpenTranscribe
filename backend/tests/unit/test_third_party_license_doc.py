@@ -1,6 +1,6 @@
 """The third-party licence page must name every non-permissive package in the generated inventory.
 
-``pinned-requirements-licenses.csv`` is written by ``scripts/check-licenses.py``; the page is
+``pinned-requirements-licenses.csv`` is written by ``scripts/security/check-licenses.py``; the page is
 prose, so the only thing a tool can check is coverage. A package family may be covered by a
 backticked wildcard such as ``lightningcss*``.
 """

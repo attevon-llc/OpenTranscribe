@@ -1,6 +1,6 @@
 """Functional tests for the watch-source email routes (``watch_sources_email_configs.py`` / ``_email_links.py``).
 
-Three routes ``scripts/audit-route-coverage.py`` listed as referenced by no test:
+Three routes ``scripts/guards/audit-route-coverage.py`` listed as referenced by no test:
 
 * ``POST /api/watch-sources/email-configs/{config_uuid}/test`` — super_admin;
 * ``POST /api/watch-sources/{source_uuid}/emails`` — link (upsert), source owner;

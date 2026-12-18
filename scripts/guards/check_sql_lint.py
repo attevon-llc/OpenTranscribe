@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ratchet guard: SQLFluff findings in the tracked ``.sql`` files may not grow.
 
-The tracked SQL (query-review files under ``scripts/perf/`` and a few one-off scripts) had no
+The tracked SQL (query-review files under ``scripts/bench/perf/`` and a few one-off scripts) had no
 linter. ``sqlfluff lint`` runs here with ``config/sqlfluff.cfg`` (``postgres`` dialect, the
 ``placeholder`` templater for bind placeholders: a file is never excluded to dodge a parse).
 Findings are counted per ``path::RULE`` (a parse error is ``PRS``) and compared with

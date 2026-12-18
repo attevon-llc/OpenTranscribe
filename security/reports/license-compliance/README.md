@@ -10,7 +10,7 @@ items up top.
 The committed report describes the `v0.6.1` images (see `Generated:` and `Scope:` in
 `SBOM-SUMMARY.md`). Before a release, replace `v0.6.1` below with the tag you are about to ship
 (or use `:latest`) and re-run. `trivy` and `npm` must be installed; the commands write their
-intermediate JSON to the fixed `/tmp` paths that `scripts/generate-sbom-report.py` reads.
+intermediate JSON to the fixed `/tmp` paths that `scripts/security/generate-sbom-report.py` reads.
 
 ```bash
 # 1. Backend: scan the actual production image (Python packages + Debian OS packages)
@@ -39,7 +39,7 @@ backend/venv/bin/pip-licenses --format=json --with-authors --with-urls \
   --with-license-file --no-license-path > /tmp/pip-licenses-all.json
 
 # 5. Classify everything and write the reports
-backend/venv/bin/python scripts/generate-sbom-report.py
+backend/venv/bin/python scripts/security/generate-sbom-report.py
 ```
 
 The script writes its `.csv`, `.md` and `SBOM-SUMMARY.md` files to this directory
@@ -56,8 +56,8 @@ that stage scans locally built images with trivy, while this file needs a pip re
 Regenerate it whenever a requirements file or the lockfile changes, and before each release:
 
 ```bash
-backend/venv/bin/python scripts/check-requirements-resolve.py --report-dir /tmp/pip-reports
-python3 scripts/check-licenses.py --pip-report-dir /tmp/pip-reports --update-inventory
+backend/venv/bin/python scripts/guards/check-requirements-resolve.py --report-dir /tmp/pip-reports
+python3 scripts/security/check-licenses.py --pip-report-dir /tmp/pip-reports --update-inventory
 ```
 
 ## Why trivy image scans, not `pip freeze` / `npm ls`
@@ -87,6 +87,6 @@ that matters is what got **compiled into** that bundle, which `license-checker` 
 - **The classifier is intentionally conservative**: anything it can't confidently place in the
   permissive allowlist is `UNKNOWN`, not `OK`. Re-run after any new dependency is added.
 - **This is not legal advice.** It's a systematic first pass so attorneys aren't starting from
-  zero — `scripts/generate-sbom-report.py`'s policy tables (`ALLOW`/`CONCERN`/`BLOCKER_EXACT`)
+  zero — `scripts/security/generate-sbom-report.py`'s policy tables (`ALLOW`/`CONCERN`/`BLOCKER_EXACT`)
   are the editable source of truth if legal wants a different classification for a specific
   license family.

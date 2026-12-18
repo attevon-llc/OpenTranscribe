@@ -4,15 +4,15 @@
 # docs-site/docs/developer-guide/full-test-matrix.md.
 #
 # THIS SCRIPT OWNS NO TEST LOGIC OF ITS OWN. Every leg wraps an existing script
-# (scripts/test/run-backend-tests.sh, scripts/validate-deployments.sh,
+# (scripts/test/run-backend-tests.sh, scripts/guards/validate-deployments.sh,
 # scripts/test/run-integration-tests.sh, scripts/test/run-auth-e2e.sh,
-# scripts/engine-smoke.sh, scripts/test/lite-smoke.sh, scripts/test/gpu-scale-smoke.sh,
+# scripts/engine/engine-smoke.sh, scripts/test/lite-smoke.sh, scripts/test/gpu-scale-smoke.sh,
 # scripts/release-tests/*, scripts/release/release.sh). If a leg needs new behaviour, the
 # behaviour belongs in the wrapped script, not here.
 #
 # ANTI-STALENESS (the reason this file exists rather than a hand-run checklist)
 # -------------------------------------------------------------------------
-# scripts/validate-deployments.sh keeps its deployment matrix from drifting out
+# scripts/guards/validate-deployments.sh keeps its deployment matrix from drifting out
 # of sync with opentr.sh by parsing the doc's flag list and failing when a
 # documented flag has no matrix row. This script applies the same technique in
 # the other direction: it parses full-test-matrix.md's leg identifiers and
@@ -133,9 +133,9 @@ LEGS=(
     # already runs, so a stage-1 run executed it twice or three times (REMOVED_LEGS names the
     # covering hook). A check lives in exactly one leg of a stage-1 run.
     "1.2|1|backend test summary|scripts/test/run-backend-tests.sh --require-fresh --summary|standard"
-    "1.6|1|deployment matrix validation|scripts/validate-deployments.sh --json|standard"
-    "1.8|1|route coverage|backend/venv/bin/python3 scripts/audit-route-coverage.py --json|standard"
-    "1.9|1|dependency advisory audit|python3 scripts/dependency-audit.py|standard"
+    "1.6|1|deployment matrix validation|scripts/guards/validate-deployments.sh --json|standard"
+    "1.8|1|route coverage|backend/venv/bin/python3 scripts/guards/audit-route-coverage.py --json|standard"
+    "1.9|1|dependency advisory audit|python3 scripts/security/dependency-audit.py|standard"
     # Needs no stack: --throwaway-db migrates a disposable Postgres with this tree's own alembic.
     "1.10|1|migration gate (throwaway DB)|scripts/test/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration|standard"
     "2a|2|Cycle 2A — integration gate + full e2e + frontend + auth e2e (real vLLM leg excluded, see doc)|scripts/test/run-dev-tests.sh --full --all-overlays --search-quality && scripts/test/run-auth-e2e.sh --cleanup --skip-pki|standard"
@@ -148,7 +148,7 @@ LEGS=(
     "2a-overlays|pre|Pre-release — overlay-gated tests (watch, mock-asr) + --search-quality|scripts/test/run-dev-tests.sh --overlay-only --search-quality|standard"
     "2a-auth|pre|Pre-release — auth e2e (LDAP, Keycloak, Authentik)|scripts/test/run-auth-e2e.sh --cleanup --skip-pki|standard"
     "2b|2|Cycle 2B — GPU scaling|scripts/test/gpu-scale-smoke.sh|smoke"
-    "2c|2|Cycle 2C — engine readiness|scripts/engine-smoke.sh|smoke"
+    "2c|2|Cycle 2C — engine readiness|scripts/engine/engine-smoke.sh|smoke"
     "2d|2|Cycle 2D — lite/cpu-only topology|scripts/test/lite-smoke.sh|smoke"
     # Leg 3 runs Scenario A (fresh install), B (upgrade) AND C (lite) — 65-rehearse.sh:141-163.
     # There used to be a separate "3-lite" leg invoking test-lite-mode.sh --yes as well, so

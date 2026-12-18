@@ -985,7 +985,7 @@ See `backend/app/services/search/CLAUDE.md` before changing any of them.
 (`180`) and `SEARCH_RECENCY_DECAY` (`0.5`) tune how the Search page ranks files (#1076).
 
 Every default is the current behaviour, so leaving them unset changes nothing. They exist to
-run A/B measurements (`scripts/benchmark_rag.py --surface search` has a flag for each) and are
+run A/B measurements (`scripts/bench/benchmark_rag.py --surface search` has a flag for each) and are
 not DB-backed; a measured winner becomes the default in a release rather than a per-install
 setting. Weights must be positive, the recency decay strictly between 0 and 1. See
 `backend/app/services/search/notes/relevance-arms.md` before changing any of them.
@@ -1008,7 +1008,7 @@ and file-type fields, and OpenSearch 3.10's distinct groups for collapsed hybrid
 leaves the index as it is; `true` or `false` makes it match (restart the backend after changing
 them).
 
-Every default is the current behaviour. They exist to be measured (`scripts/benchmark_rag.py
+Every default is the current behaviour. They exist to be measured (`scripts/bench/benchmark_rag.py
 --surface search` has a flag for each query-side knob); see
 `backend/app/services/search/notes/speed-and-limits.md` before changing any of them.
 

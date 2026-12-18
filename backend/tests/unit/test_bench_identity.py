@@ -1,4 +1,4 @@
-"""``scripts/bench_identity.py``: no number is recorded without its card and commit."""
+"""``scripts/bench/bench_identity.py``: no number is recorded without its card and commit."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import pytest
 
 pytestmark = pytest.mark.unit
 
-_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 sys.path.insert(0, str(_SCRIPTS))
 try:
     ident = importlib.import_module("bench_identity")

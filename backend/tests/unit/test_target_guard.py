@@ -20,8 +20,8 @@ pytestmark = pytest.mark.unit
 
 ROOT = Path(__file__).resolve().parents[3]
 GUARD = ROOT / "scripts" / "lib" / "target_guard.py"
-SMOKE = ROOT / "scripts" / "public-smoke.sh"
-ZAP = ROOT / "scripts" / "zap-baseline.sh"
+SMOKE = ROOT / "scripts" / "security" / "public-smoke.sh"
+ZAP = ROOT / "scripts" / "security" / "zap-baseline.sh"
 
 
 def _load() -> ModuleType:

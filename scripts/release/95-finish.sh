@@ -80,8 +80,8 @@ repos_tsv="$(release_published_repos_or_die)" || list_rc=$?
 if ((list_rc != 0)); then
     record all-images-published not-measured \
         "security-scan.sh list-repos yielded nothing (rc=$list_rc)" \
-        "./scripts/security-scan.sh list-repos"
-    fail_out "$list_rc" '"./scripts/security-scan.sh list-repos"'
+        "./scripts/security/security-scan.sh list-repos"
+    fail_out "$list_rc" '"./scripts/security/security-scan.sh list-repos"'
 fi
 
 missing=()
@@ -97,7 +97,7 @@ if ((repos_seen == 0)); then
     # Non-empty TSV made entirely of blank lines. COULD NOT CHECK, never "all published".
     record all-images-published not-measured "no repo lines to check"
     echo -e "${RED}derived zero repos to check — refusing to publish a release${NC}" >&2
-    fail_out 1 '"./scripts/security-scan.sh list-repos"'
+    fail_out 1 '"./scripts/security/security-scan.sh list-repos"'
 fi
 if [[ ${#missing[@]} -gt 0 ]]; then
     record all-images-published fail "absent from Docker Hub: ${missing[*]}" \
@@ -342,7 +342,7 @@ assets+=("${signing_assets[@]}")
 # --- END release-signing ---
 
 # The documented hand-off of scan reports into tracked security/reports/ (left uncommitted for
-# scripts/push-security-reports.sh); nothing before this stage writes there.
+# scripts/security/push-security-reports.sh); nothing before this stage writes there.
 published_reports="$(release_assets_publish_reports "$scan_dir")"
 echo "  copied ${published_reports} scan report(s) into security/reports/ (uncommitted)" >&2
 
@@ -410,14 +410,14 @@ record github-release-created pass
 # live GitHub Release assets. A signing key that is not in the keyring, a missing .sig asset or a hash
 # that does not match fails here, not on the first user's install.
 echo -e "${YELLOW}Verifying the published release installs with its signature...${NC}" >&2
-if ./scripts/verify-install-paths.sh --ref "$VERSION" >&2; then
+if ./scripts/guards/verify-install-paths.sh --ref "$VERSION" >&2; then
     record signed-install-verified pass
 else
     record signed-install-verified fail \
         "the installer could not install the published $VERSION with its signature" \
-        "fix the signing assets, then ./scripts/verify-install-paths.sh --ref $VERSION; do NOT merge to the default branch"
+        "fix the signing assets, then ./scripts/guards/verify-install-paths.sh --ref $VERSION; do NOT merge to the default branch"
     echo -e "${RED}the published release does not verify: do not merge the release branch to the default branch${NC}" >&2
-    fail_out 1 "\"./scripts/verify-install-paths.sh --ref $VERSION\""
+    fail_out 1 "\"./scripts/guards/verify-install-paths.sh --ref $VERSION\""
 fi
 
 echo -e "${GREEN}released $VERSION${NC}" >&2

@@ -117,7 +117,7 @@ addendum below 118x, 103x and 160x (median 118x; 131.9x over the three, 4156.4 s
 - **Playback transcode start time:** the engine refuses every on-demand playback session with 422
   (`audio_stream_index: invalid type: null, expected u32`): the backend sends `null` for a file with no
   chosen audio stream and the engine's session body requires a number, so the API falls back to
-  `delivery: progressive, playback: unavailable`. `scripts/playback-load-test.py` could not run either:
+  `delivery: progressive, playback: unavailable`. `scripts/bench/playback-load-test.py` could not run either:
   its upload sends no MIME type and the API answers 400.
 - **Parakeet on files longer than about 10 minutes:** every T3 file failed with `internal: window 5
   arrived where 4 was due` (the engine requires windows in order; the Parakeet backend delivers them
@@ -157,7 +157,7 @@ The out-of-order window failure recorded above is fixed: every file below comple
 | mpeg4 AVI, 614 s, cold session, segment 0 (3 fresh uploads) | **15.3 / 18.0 / 18.3 s** (playlist 0.3 s; init.mp4 answers 503 once, then arrives) |
 | same files, cold seek to segment 34 | **14.9 / 15.8 / 20.4 s** |
 
-- `scripts/playback-load-test.py --sessions 2 --max-sessions 2` (with a local dev clip (10 min) transcription): FAILED its gates
+- `scripts/bench/playback-load-test.py --sessions 2 --max-sessions 2` (with a local dev clip (10 min) transcription): FAILED its gates
   — both viewers died on `503` for `init.mp4` (the tool does not honour `Retry-After` on init/segment the way a player
   retries), and the transcription slowed 26 % (5.04 → 6.37 s; limit 10 %) on the loaded host. Not a usable
   measurement; the start times above come from a small client that retries 503s by `Retry-After`; the load-test tool has since been changed to do the same.

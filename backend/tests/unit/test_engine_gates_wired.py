@@ -2,7 +2,7 @@
 
 A static scan in the style of ``test_precommit_stage_ci_parity.py``: it needs no cargo, so it
 runs in the unit suite. It proves the *wiring* (a gate that exists but is called by nothing
-checks nothing); the gates themselves are run by ``scripts/engine-cargo-hook.sh``.
+checks nothing); the gates themselves are run by ``scripts/engine/engine-cargo-hook.sh``.
 """
 
 from __future__ import annotations
@@ -18,10 +18,10 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[3]
 ENGINE = REPO_ROOT / "engine"
 CONFIG = REPO_ROOT / ".pre-commit-config.yaml"
-HOOK_SCRIPT = REPO_ROOT / "scripts" / "engine-cargo-hook.sh"
+HOOK_SCRIPT = REPO_ROOT / "scripts" / "engine" / "engine-cargo-hook.sh"
 ENGINE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "engine.yml"
 PRECOMMIT_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "pre-commit.yml"
-DOCKERFILE = ENGINE / "docker" / "Dockerfile"
+DOCKERFILE = ENGINE / "Dockerfile.prod"
 SPIKES_TOOLCHAIN = REPO_ROOT / "tools" / "engine-spikes" / "rust-toolchain.toml"
 
 #: hook id -> (gate arm of the script, stage it runs at)
@@ -59,20 +59,20 @@ def test_engine_hooks_exist_and_are_scoped() -> None:
         hook = hooks[hook_id]
         assert hook["files"] == "^engine/", f"{hook_id} must be scoped to ^engine/"
         assert hook["pass_filenames"] is False, f"{hook_id} must not pass file names"
-        assert hook["entry"].split() == ["scripts/engine-cargo-hook.sh", arm], hook_id
+        assert hook["entry"].split() == ["scripts/engine/engine-cargo-hook.sh", arm], hook_id
         assert hook["stages"] == [stage], f"{hook_id} must run at {stage}"
 
 
 def test_clippy_denies_warnings() -> None:
     clippy_arm = re.search(r"run_clippy\(\)\s*\{(.*?)\n\}", HOOK_SCRIPT.read_text(), re.S)
-    assert clippy_arm, "scripts/engine-cargo-hook.sh has no run_clippy function"
+    assert clippy_arm, "scripts/engine/engine-cargo-hook.sh has no run_clippy function"
     assert "-D warnings" in clippy_arm.group(1)
     assert "--all-targets" in clippy_arm.group(1)
 
 
 def _arm(name: str) -> str:
     arm = re.search(rf"run_{name}\(\)\s*\{{(.*?)\n\}}", HOOK_SCRIPT.read_text(), re.S)
-    assert arm, f"scripts/engine-cargo-hook.sh has no run_{name} function"
+    assert arm, f"scripts/engine/engine-cargo-hook.sh has no run_{name} function"
     return arm.group(1)
 
 
@@ -162,7 +162,7 @@ def test_deny_has_an_explicit_licence_list_and_bans_a_second_cudarc() -> None:
 def test_ci_runs_every_engine_gate() -> None:
     workflow = ENGINE_WORKFLOW.read_text(encoding="utf-8")
     for hook_id, (arm, _) in GATES.items():
-        assert f"scripts/engine-cargo-hook.sh {arm}" in workflow, (
+        assert f"scripts/engine/engine-cargo-hook.sh {arm}" in workflow, (
             f"engine.yml never runs the {arm} gate ({hook_id})"
         )
 

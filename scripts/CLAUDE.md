@@ -188,30 +188,30 @@ the dev stack: the seed tool and the driver refuse its ports. Method and traps:
 
 ```bash
 ./opentr.sh start dev --fresh perf1337 --port-offset 300            # isolated stack (backend :5474, Postgres :5476)
-./scripts/seed-query-review.sh --fresh perf1337                      # default shape: 100k files, 1M speakers, 10M segments (~30 min)
-./scripts/seed-query-review.sh --fresh perf1337 --files 1000 --users 50 --segments-per-file 10   # quick run
+./scripts/bench/seed-query-review.sh --fresh perf1337                      # default shape: 100k files, 1M speakers, 10M segments (~30 min)
+./scripts/bench/seed-query-review.sh --fresh perf1337 --files 1000 --users 50 --segments-per-file 10   # quick run
 docker exec "$PG" pg_dump -U postgres -Fc -d opentranscribe > ${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/perf/seed-perf1337.dump   # snapshot
 docker exec -i "$PG" pg_restore -U postgres -d opentranscribe --clean --if-exists < ${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/perf/seed-perf1337.dump   # restore, then ANALYZE
-scripts/perf/query-review/drive.py run --check-routes --base-url http://localhost:5474
-scripts/perf/query-review/drive.py run --base-url http://localhost:5474 --out <run dir> --repeat 20
-scripts/perf/query-review/drive.py summarise --calls <run dir>/calls.csv --access-log <run dir>/access.log > <run dir>/driver.csv
-PG=<fresh postgres container> scripts/perf/query-review/explain.sh <run-id> [id ...]
+scripts/bench/perf/query-review/drive.py run --check-routes --base-url http://localhost:5474
+scripts/bench/perf/query-review/drive.py run --base-url http://localhost:5474 --out <run dir> --repeat 20
+scripts/bench/perf/query-review/drive.py summarise --calls <run dir>/calls.csv --access-log <run dir>/access.log > <run dir>/driver.csv
+PG=<fresh postgres container> scripts/bench/perf/query-review/explain.sh <run-id> [id ...]
 ```
 
 - `seed-query-review.sh` wraps `python -m app.scripts.scale_dataset seed-rows` (`backend/app/scripts/scale_dataset/`);
-  `./opentr.sh scale-data <subcommand> --fresh NAME` (`scripts/scale-data.sh`) runs the rest of that package:
+  `./opentr.sh scale-data <subcommand> --fresh NAME` (`scripts/bench/scale-data.sh`) runs the rest of that package:
   `plan`, `seed-synthetic`, `seed-export`, `build`, `verify`, `snapshot`, `restore`, `reset-run`, `clean`
-  (the fast-built multi-user dataset; `scripts/perf/load/README.md`, "The fast-built dataset"); identities `perf-1@loadtest.invalid` (admin), `perf-2@...` (heavy), `perf-3@...`, password `loadtest-password`.
-- `scripts/perf/query-review/queries/<id>.sql` are the replayable statements (`<id>.after.sql` is the
+  (the fast-built multi-user dataset; `scripts/bench/perf/load/README.md`, "The fast-built dataset"); identities `perf-1@loadtest.invalid` (admin), `perf-2@...` (heavy), `perf-3@...`, password `loadtest-password`.
+- `scripts/bench/perf/query-review/queries/<id>.sql` are the replayable statements (`<id>.after.sql` is the
   rewrite, `C1`-`C3` are controls that must not move more than 15% between runs, `queries/setup/<id>.sql`
   runs first inside the same rolled-back transaction). `backend/tests/unit/test_query_review_sql_files.py`
   plans every one against the current schema.
 - Enable `pg_stat_statements`/`auto_explain` with an UNQUOTED
   `ALTER SYSTEM SET shared_preload_libraries = pg_stat_statements, auto_explain;` (quoted, Postgres will not start).
-- Concurrent users: `scripts/perf/load/run.sh --fresh NAME --profile smoke|steady|ramp|spike|soak|pipeline|knee|waves|herd|hot-file|egress|leak|soak-8h|soak-24h
+- Concurrent users: `scripts/bench/perf/load/run.sh --fresh NAME --profile smoke|steady|ramp|spike|soak|pipeline|knee|waves|herd|hot-file|egress|leak|soak-8h|soak-24h
   [--mix mixed|read-only|mixed-gpu]` (Locust from its own venv, `LOCUST=...`; sampler + summary with a
   pass/fail verdict from `thresholds.toml`), same seed plus `--waveform-pm 1000`, same `--fresh`-only guard,
-  stack started `--with-mock-llm`; runbook in `scripts/perf/load/README.md`; side tools in `scripts/perf/load/tools/` (chain/run_profile/pg_probe/report_table/build_snapshot). `backend/tests/unit/test_load_*.py`
+  stack started `--with-mock-llm`; runbook in `scripts/bench/perf/load/README.md`; side tools in `scripts/bench/perf/load/tools/` (chain/run_profile/pg_probe/report_table/build_snapshot). `backend/tests/unit/test_load_*.py`
   check requests vs `backend/openapi.json`, group coverage, cleanup, profiles, seed needs. Realistic roles: `personas_roles.py`; exporters via `COMPOSE_PROFILES=load-monitoring` + `--with-monitoring`; soak-8h/24h are ready, not routinely run.
 - Regression checks use `backend/tests/query_budget.py` (`count_statements`): assert the statement count is
   EQUAL at two row counts (for example 2 and 12) with a control that the response held both, never a ceiling.

@@ -21,7 +21,7 @@ stamps it. The file is in git history (and in any v0.3.x tag) if you need to rea
 | API schemas | `backend/app/schemas/` |
 | Startup migration runner and schema-version detection | `backend/app/db/migrations.py`, `backend/app/db/schema_detect/` |
 | Seed data and the bootstrap admin | `backend/app/initial_data.py` |
-| Model-versus-live-schema comparison | `scripts/check-schema-drift.py` |
+| Model-versus-live-schema comparison | `scripts/guards/check-schema-drift.py` |
 
 The first `super_admin` is created by `app/initial_data.py` at startup. In a hardened environment
 it uses `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD`, or a generated password logged once;

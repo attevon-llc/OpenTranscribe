@@ -1,4 +1,4 @@
-//! The tiny fixtures of `scripts/encoder_oracle/tiny_bert.py` and `relpos_refs.py`, shared by
+//! The tiny fixtures of `scripts/bench/encoder_oracle/tiny_bert.py` and `relpos_refs.py`, shared by
 //! the CPU tests.
 
 use std::path::{Path, PathBuf};

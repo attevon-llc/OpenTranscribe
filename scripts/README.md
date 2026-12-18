@@ -32,7 +32,7 @@ below; [scripts/CLAUDE.md](CLAUDE.md)'s "Which script to reach for" has the long
 ./scripts/test/run-integration-tests.sh    # the pre-merge gate (needs the live dev stack)
 ./scripts/test/test-matrix.sh all          # exhaustive deployment-mode rehearsal (dev/prod/lite/PKI/
                                        # GPU-scale/fresh-install/upgrade); run before a release
-python3 scripts/check-requirements-resolve.py   # prove every backend requirements file resolves
+python3 scripts/guards/check-requirements-resolve.py   # prove every backend requirements file resolves
                                        # (pip --dry-run) and lite/CI match prod; ~5 min, needs network
 ```
 
@@ -866,7 +866,7 @@ docker pull davidamacey/opentranscribe-backend:vX.Y.Z
 ### Related Files
 
 - [docker-build-push.sh](./build/docker-build-push.sh) - Main build script
-- [security-scan.sh](./security-scan.sh) - Scanner behind the post-build scan; `list-components` / `list-repos` print its component table
+- [security-scan.sh](./security/security-scan.sh) - Scanner behind the post-build scan; `list-components` / `list-repos` print its component table
 - [../backend/Dockerfile.prod](../backend/Dockerfile.prod) - Backend (CUDA) production Dockerfile
 - [../backend/Dockerfile.lite](../backend/Dockerfile.lite) - Backend (CPU) production Dockerfile
 - [../frontend/Dockerfile.prod](../frontend/Dockerfile.prod) - Frontend production Dockerfile

@@ -1,6 +1,6 @@
 """A live golden cannot change, or fall behind its generator, without the manifest saying so.
 
-``scripts/live_goldens/manifest.json`` records the sha256 of every golden fixture, of its generator
+``scripts/bench/live_goldens/manifest.json`` records the sha256 of every golden fixture, of its generator
 (which the golden's own header also carries), of the dependency lock, and the container image
 digest. These tests are the rule that a golden is only ever changed by regenerating it and
 rewriting the manifest.
@@ -20,7 +20,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[3]
-GOLDENS = REPO / "scripts" / "live_goldens"
+GOLDENS = REPO / "scripts" / "bench" / "live_goldens"
 FIXTURE_DIRS = [
     REPO / "engine" / "crates" / "ot-engine-vad" / "tests" / "fixtures" / "live",
     REPO / "engine" / "crates" / "ot-engine-live" / "tests" / "fixtures",

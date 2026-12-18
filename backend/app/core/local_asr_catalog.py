@@ -622,7 +622,7 @@ PARAKEET_110M = LocalAsrModel(
     tasks=("transcribe",),
     timestamp_grid_ms=80,
     # Measured 2026-12-08 on an RTX A6000 by the engine's job path (`asr_file`, AMI dev, 18
-    # meetings, 9.67 h, scored with scripts/score_asr_parity.py): words start +0.106 s late
+    # meetings, 9.67 h, scored with scripts/bench/score_asr_parity.py): words start +0.106 s late
     # (signed median) at offset 0, so -100 ms (rounded; v2, measured the same way, is -40).
     timing_offset_ms=-100,
     word_normaliser="none",

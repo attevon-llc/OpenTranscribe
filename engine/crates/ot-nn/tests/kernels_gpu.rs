@@ -3,7 +3,7 @@
 //!
 //! Runs only with `OT_NN_REQUIRE_GPU=1`, and then fails rather than skips without a GPU. It
 //! refuses to run unless `CUDA_VISIBLE_DEVICES` is set and does not name GPU 0; ordinal 0 of the
-//! visible set is used. Needs the nn kernels built (`scripts/kernel-builder.sh build --project
+//! visible set is used. Needs the nn kernels built (`scripts/engine/kernel-builder.sh build --project
 //! nn`). On this host's RTX 3080 Ti (rule 4):
 //!
 //!   CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OT_NN_REQUIRE_GPU=1 \

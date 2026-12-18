@@ -57,7 +57,7 @@ Samba test share. Seed data: `bash scripts/test/setup-watch-source-test-data.sh 
   `watch.max_imports_per_scan`. ⚠️ **Residual**: `ingest_prepared_file` still holds a short
   session across its MinIO upload — the object key derives from the `MediaFile` primary key,
   so the upload cannot precede the row. It is now one *file* wide, not one *scan* wide, and is
-  an allowlisted `BACKLOG` entry in `scripts/session-lifetime-allowlist.txt`.
+  an allowlisted `BACKLOG` entry in `scripts/guards/allowlists/session-lifetime-allowlist.txt`.
 - Local paths are validated with `os.path.realpath` against `WatchSource.resolved_local_path`;
   symlinks are never followed.
 

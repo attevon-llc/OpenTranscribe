@@ -138,7 +138,7 @@ first and read the list; the steps below remain the reference for what it covers
      digests (`docker buildx imagetools inspect davidamacey/opentranscribe-backend:vX.Y.Z`), send the cloud
      report, and publish an advisory only after the fixed release is live.
    - **Live docs site (a closing step, not optional).** Once the push to master that carries the bump has
-     deployed: `python3 scripts/check-docs-live.py --wait-seconds 600 --use-gh`. It must exit 0: the site's
+     deployed: `python3 scripts/guards/check-docs-live.py --wait-seconds 600 --use-gh`. It must exit 0: the site's
      version badge equals `VERSION`, the release's blog post and upgrade page are live and in the sitemap, and
      the deploy is not stale. `PENDING` (inside the 90 min grace window) means the deploy is queued or running,
      so re-run it; exit 3 means the site was unreachable. `docs-live-check.yml` repeats this after every deploy

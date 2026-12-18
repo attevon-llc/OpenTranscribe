@@ -91,7 +91,7 @@ Reference checks the brief asked for (no separate requirement):
 | Gender default | current name `privacy.gender_inference_enabled`; `DIAR_NATIVE_GENDER` is gone (row 14) |
 | `disable_diarization` | done (row 3) |
 | Telemetry | done (row 17) |
-| Data-flows annex | `backend/app/legal/documents/data-flows-annex.md`, vendored (pinned by `MANIFEST.json`, verified by `scripts/verify_vendored.py`). **Never edit.** The data inventory page links to it for third-party flows |
+| Data-flows annex | `backend/app/legal/documents/data-flows-annex.md`, vendored (pinned by `MANIFEST.json`, verified by `scripts/guards/verify_vendored.py`). **Never edit.** The data inventory page links to it for third-party flows |
 | Org and tenant models | `models/organization.py`, `organization_policy` (v445), tenancy mode (`TENANCY_MODE`), capability `org.defaults` gates org-admin privacy routes (404 when off) |
 | Audit log | `auth/audit.py` (OpenSearch `audit-logs-YYYY.MM`), outbox v459 (`services/audit_outbox.py`), org audit log `GET /api/org-admin/audit-logs` |
 | Export endpoints | per-file only (row 12) |
@@ -775,7 +775,7 @@ Read first: `frontend/CLAUDE.md`, `frontend/src/components/settings/CLAUDE.md`,
 | `docs-site/docs/operations/gdpr-erasure.md`, `operations/audit-integrity.md` | L2 | New stores, consent evidence kept pseudonymised, export archives, audit index retention |
 
 Every template starts with: "Template, not legal advice; counsel to review." No vendored file under
-`backend/app/legal/documents/` is touched (`scripts/verify_vendored.py` must stay green).
+`backend/app/legal/documents/` is touched (`scripts/guards/verify_vendored.py` must stay green).
 
 ## 10. Tests
 

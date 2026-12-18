@@ -253,7 +253,7 @@ one had a `celery-cpu-worker` connection `idle in transaction` for **48+ minutes
 
 Two things keep it from coming back, and neither replaces the other:
 
-- **`scripts/audit-session-lifetime.py`** — 9 AST detectors, wired into `.pre-commit-config.yaml`
+- **`scripts/guards/audit-session-lifetime.py`** — 9 AST detectors, wired into `.pre-commit-config.yaml`
   (self-test first) and its own phase in `run-integration-tests.sh`. Allowlist entries need a
   written reason and a **stale entry fails the run**, so an exemption cannot outlive its subject.
   ⚠️ **A session opened any way `_SESSION_OPENERS` does not name is INVISIBLE to all nine

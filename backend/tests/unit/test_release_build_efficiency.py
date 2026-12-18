@@ -72,7 +72,7 @@ def test_host_arch_only_detection():
 
 def _prod_build_driver(failing: str, stub_dir: Path) -> str:
     """Run the real build_prod_images with `docker` stubbed twice: as a shell function for the
-    builds it runs itself, and on PATH for scripts/engine-image-build.sh, a child process that
+    builds it runs itself, and on PATH for scripts/engine/engine-image-build.sh, a child process that
     cannot see the function (and must never reach the real daemon from a unit test)."""
     stub_dir.mkdir(exist_ok=True)
     stub = stub_dir / "docker"
@@ -101,7 +101,7 @@ echo "RC=$?"
         "frontend/Dockerfile.prod",
         "docs-site",
         "backend/Dockerfile.prod",
-        "engine/docker/Dockerfile",
+        "engine/Dockerfile.prod",
     ],
 )
 def test_prod_builds_run_all_four_and_any_failure_fails_the_function(failing, tmp_path):
@@ -119,7 +119,7 @@ def test_prod_builds_all_succeed(tmp_path):
     assert "RC=0" in proc.stdout, proc.stdout + proc.stderr
     built = calls.read_text().splitlines()
     assert len(built) == 4
-    assert any("engine/docker/Dockerfile" in b and "opentranscribe-engine:" in b for b in built)
+    assert any("engine/Dockerfile.prod" in b and "opentranscribe-engine:" in b for b in built)
 
 
 @pytest.mark.unit

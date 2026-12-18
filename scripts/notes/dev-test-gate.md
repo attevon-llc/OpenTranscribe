@@ -32,7 +32,7 @@ Moved intact from `scripts/CLAUDE.md` ("Which script to reach for"). Read this b
   exempted with a written reason there — `test_run_dev_tests_overlay_coverage.py` fails the
   build on any flag that's neither. **The engine is not an overlay any more** (v0.8.0): `ot-engine` is a service of
   every stack, so no integration phase needs an extra flag for it, and the gate runs
-  `scripts/engine-smoke.sh` FIRST (readiness, verified model sets, device residency on a GPU
+  `scripts/engine/engine-smoke.sh` FIRST (readiness, verified model sets, device residency on a GPU
   profile, and a real call to every served role through the app's own client code), before
   the backend and e2e phases, which are not started when it fails; `run-integration-tests.sh`
   runs the same smoke before its suites when called alone, and is told by `OT_ENGINE_SMOKE_AT_ENTRY=parent`
@@ -52,7 +52,7 @@ Moved intact from `scripts/CLAUDE.md` ("Which script to reach for"). Read this b
   cargo builds, several minutes, needs an idle GPU); `--with-mutation-tests`
   runs a single-module `run-mutation-tests.sh --module` pass (default module `spans`, override
   with `MUTATION_TEST_MODULE=<module>`; never `--all` through this flag — that's hours, run it
-  by hand); `--with-summary-eval` runs `scripts/run-summary-eval.sh --inputs smoke` (one I1
+  by hand); `--with-summary-eval` runs `scripts/bench/run-summary-eval.sh --inputs smoke` (one I1
   summary per rule set against the same `--with-llm-test` model; it asserts the arm was applied
   and the output is schema-valid, and measures no verdict; NOT MEASURED until the lead's
   `arms/new.json` exists); `--with-pipeline-smoke` runs `tests/e2e/test_full_pipeline_smoke.py` — the one test
@@ -141,7 +141,7 @@ GATE_GPU_DEVICE=2 ./scripts/test/run-integration-tests.sh    # GPU phases on car
   (`backend/tests/fixtures/ffmpeg_encoders.py`); never widen the shipped ffmpeg for a test.
   **It has no `lavfi` device either**, which a fixture that synthesises its input needs
   (`-f lavfi -i sine=...`). The gate uses the engine's test ffmpeg for that, not a second build:
-  `scripts/engine-test-ffmpeg.sh` (the same pinned release and flags as the image's, plus lavfi
+  `scripts/engine/engine-test-ffmpeg.sh` (the same pinned release and flags as the image's, plus lavfi
   and the fixture components) is run once by `run-integration-tests.sh`, and the shim mounts its
   install read-only and forwards `OT_ENGINE_TEST_FFMPEG`; `tests/fixtures/lavfi_ffmpeg.py` turns
   that into an argv and environment (its `lib/` goes on `LD_LIBRARY_PATH` for that child only,

@@ -53,7 +53,7 @@
 # with the cpu profile (no deploy/compose/docker-compose.engine-gpu.yml, so no GPU reservation); its weights
 # come from `${MODEL_CACHE_DIR}/engine`, pre-seeded here from the shared model cache so the run
 # is deterministic rather than depending on network access mid-rehearsal. The engine image is
-# the CPU one, built locally from the code under test (scripts/engine-image-build.sh --component
+# the CPU one, built locally from the code under test (scripts/engine/engine-image-build.sh --component
 # engine-lite) and tagged davidamacey/opentranscribe-engine-lite:$LOCAL_IMAGE_TAG, which
 # deploy/compose/docker-compose.lite.yml's ot-engine names (${OT_IMAGE_TAG}).
 # This does NOT make lite shippable; it is still reachable only from here and from opentr.sh.
@@ -276,7 +276,7 @@ phase_01_build_lite_images() {
         gr_ok "engine-lite image already present"
     else
         gr_log "building the CPU engine image (engine-lite)"
-        "$REPO_ROOT/scripts/engine-image-build.sh" --component engine-lite \
+        "$REPO_ROOT/scripts/engine/engine-image-build.sh" --component engine-lite \
             --tag "davidamacey/opentranscribe-engine-lite:${LOCAL_IMAGE_TAG}" -- --label "$GR_REVISION_LABEL"
     fi
     docker image inspect "davidamacey/opentranscribe-backend-lite:${LOCAL_IMAGE_TAG}" \

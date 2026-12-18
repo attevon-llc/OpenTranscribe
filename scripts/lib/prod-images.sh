@@ -60,7 +60,7 @@ build_prod_images() {
   # A --lite stack runs the CPU engine image (deploy/compose/docker-compose.lite.yml) instead.
   local engine_component=engine
   [ -n "$lite_flag" ] && engine_component=engine-lite
-  scripts/engine-image-build.sh --component "$engine_component" \
+  scripts/engine/engine-image-build.sh --component "$engine_component" \
     --tag "davidamacey/opentranscribe-${engine_component}:${tag}" \
     >"$logdir/engine.log" 2>&1 &
   pids+=("$!")

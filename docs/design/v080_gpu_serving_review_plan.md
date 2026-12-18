@@ -418,9 +418,9 @@ contract BI-1 for Whisper. Ranked by expected gain x certainty; "adopt" rows fee
 | Anything in `ot-whisper` | BI-1: a window's result does not depend on its neighbours | `engine/crates/ot-whisper/tests/batch_invariance_gpu.rs`, `ot-engine-asr/tests/native_concurrency_gpu.rs`, `ot-whisper-bench determinism --device cuda`, `tests/cuda_lane_gpu.rs` |
 | One-pass alignment (GS-W1) | tokens and scores bit-identical to before (the search is untouched); alignment matrix within the `walign` kernel tolerance class; word start within 100 ms on AMI dev not below 69.0 % - 0.5 pp for turbo (M-4 row) | `tests/kernels_gpu.rs` + `tests/kernel_tolerances.toml`; `wn.align_identical.*`, `wn.ami_test16.beam5.word_start_*` in `docs/results/benchmark-corpus/parity_thresholds.json`; session step 7 |
 | Pinned copies, host work off the device thread, feed order (GS-W2-W4) | results bit-identical | same BI-1 tests; AMI dev turbo WER must print 27.84 % / 23.58 % (M-2A, M-3 and M-4 agree to two decimals) |
-| VAD overlapped with decode (GS-J) | probabilities bit-identical to a scan of the finished file | new test in `ot-engine-vad/tests/scan.rs`; `scripts/model_parity/run-model-parity.sh --model silero-vad` |
-| speakrs tune file (GS-D) | DER collar 0.25 and JER each within 0.001 abs of the untuned run on AMI test16; vector cosine tuned against untuned min 0.999 (the S4 floor); short-clip top-1 within 1 clip of 314 | `scripts/score_diar_parity.py`; `spike-embed-drift`; `scripts/voiceprint-short-clip-eval.sh` |
-| `cuda-fast` | `diar.der_collar_0.25` and `diar.jer` (`max_delta_abs` 0.005) against the `cuda` run on AMI test16 and ICSI s8; speaker count per file unchanged on at least 15 of 16 | `scripts/score_diar_parity.py`, `scripts/parity_gate.py --family diar` |
+| VAD overlapped with decode (GS-J) | probabilities bit-identical to a scan of the finished file | new test in `ot-engine-vad/tests/scan.rs`; `scripts/bench/model_parity/run-model-parity.sh --model silero-vad` |
+| speakrs tune file (GS-D) | DER collar 0.25 and JER each within 0.001 abs of the untuned run on AMI test16; vector cosine tuned against untuned min 0.999 (the S4 floor); short-clip top-1 within 1 clip of 314 | `scripts/bench/score_diar_parity.py`; `spike-embed-drift`; `scripts/bench/voiceprint-short-clip-eval.sh` |
+| `cuda-fast` | `diar.der_collar_0.25` and `diar.jer` (`max_delta_abs` 0.005) against the `cuda` run on AMI test16 and ICSI s8; speaker count per file unchanged on at least 15 of 16 | `scripts/bench/score_diar_parity.py`, `scripts/bench/parity_gate.py --family diar` |
 | Registry policy (GS-R) | no job fails for memory while an idle lazy model is resident; no model is evicted while it has work | registry unit tests on the fake device; session step 6 |
 | Profiles | `ot-engine config check` passes for every shipped profile and class | `ot-engine-config` tests |
 
@@ -508,10 +508,10 @@ the stack and run diarization-only cells (`asr.family = EXTERNAL`) with and with
 (move it aside and restart the engine for the "without" leg) through the committed probe:
 
 ```bash
-$REPO/backend/venv/bin/python "$TREE/scripts/wn_oracle/engine_concurrency_probe.py" \
+$REPO/backend/venv/bin/python "$TREE/scripts/bench/wn_oracle/engine_concurrency_probe.py" \
   --grpc <engine ip>:8711 --http http://<engine ip>:8710 --secret-file <stack secret> --gpu 1 --engine-pid <pid> \
   --audio <id>=<scratch path> ... --group solo-<id>=<id> ... --group c4=<4 ids> --out "$OUT/diar-<leg>.json"
-python3 "$TREE/scripts/score_diar_parity.py" --hyp "$OUT/diar-<leg>/hyp" --ref "$TREE/benchmark/parity_refs/ami" \
+python3 "$TREE/scripts/bench/score_diar_parity.py" --hyp "$OUT/diar-<leg>/hyp" --ref "$TREE/benchmark/parity_refs/ami" \
   --out "$OUT/scores_diar_<leg>.json" --rttm-root /mnt/nas/datasets/speech
 ```
 
@@ -529,7 +529,7 @@ the tune file is not used and the row says why.
 **Step 3, `cuda-fast` (D2, 30 min).** Operator file with `[models.speakrs-community1] mode =
 "cuda-fast"`, engine restarted; the same cells and scoring on AMI test16 and ICSI s8, plus the
 60-file T15 batch (M-3's bL set) for whole-app throughput. Pass to offer it as an opt-in:
-diarization GPU seconds at least 1.6x lower; `python3 scripts/parity_gate.py --family diar` green
+diarization GPU seconds at least 1.6x lower; `python3 scripts/bench/parity_gate.py --family diar` green
 against the `cuda` run (0.005 abs on DER collar 0.25 and JER); whole-app batch throughput at
 least 1.3x the `cuda` run. Never a default without the owner's decision; record the per-file
 speaker counts beside it.
@@ -585,8 +585,8 @@ and 6, and `ot-engine config check` green on the measured profile.
 
 Rules for every lane (owner's standing rules): one lane = one worktree under
 `<repo>/.claude/worktrees/<name>` on its own branch from the integration branch; light checks
-only (unit tests of touched crates through `scripts/engine-cargo-hook.sh test` with
-`OT_ENGINE_TEST_FFMPEG="$(scripts/engine-test-ffmpeg.sh)"`, hooks through
+only (unit tests of touched crates through `scripts/engine/engine-cargo-hook.sh test` with
+`OT_ENGINE_TEST_FFMPEG="$(scripts/engine/engine-test-ffmpeg.sh)"`, hooks through
 `scripts/dev/safe-precommit.sh run --files <paths>`); no GPU, container or stack; conventional
 commits, one scope; never `--no-verify`; build output in
 `CARGO_TARGET_DIR=<repo>/.claude/tmp/cargo-target/<lane>`; shared dependencies, no installs in a

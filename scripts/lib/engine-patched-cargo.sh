@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs a cargo command in engine/ against the PATCHED upstream crates, the way the engine image
-# builds (engine/docker/Dockerfile; engine/README.md "Patched upstream crates").
+# builds (engine/Dockerfile.prod; engine/README.md "Patched upstream crates").
 #
 #   source scripts/lib/engine-patched-cargo.sh
 #   engine_patched_cargo <engine dir> <scratch dir> <cargo args...>

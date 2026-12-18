@@ -228,14 +228,14 @@ jobs:
       # backend/tests/unit/test_precommit_mypy_env_parity.py checks the config statically.
       - name: Prove the mypy hook still rejects mistyped code
         if: matrix.stage == 'pre-commit'
-        run: scripts/mypy-hook-negative-control.sh
+        run: scripts/guards/mypy-hook-negative-control.sh
 
       # Alerting rules (issue #791): `promtool check config|rules`, `promtool test rules`
       # and `amtool check-config`, run from the same digest-pinned images the monitoring
       # overlay deploys. Always-run, like the mypy negative control above.
       - name: Check Prometheus alerting rules and Alertmanager config
         if: matrix.stage == 'pre-commit'
-        run: scripts/check-prometheus-rules.sh
+        run: scripts/guards/check-prometheus-rules.sh
 
       - name: Generate pre-commit summary
         if: always()
@@ -333,7 +333,7 @@ jobs:
   # `huggingface-hub==1.17.0` (which caps typer<0.26) so the prod file could not be
   # installed. It also fails when requirements-lite/-dev resolve a different version of any
   # package requirements.txt resolves (lite shipping starlette 1.10 while prod ships 1.9).
-  # Same script runs locally: python3 scripts/check-requirements-resolve.py
+  # Same script runs locally: python3 scripts/guards/check-requirements-resolve.py
   requirements-resolve:
     name: Requirements resolve
     needs: changes
@@ -355,7 +355,7 @@ jobs:
       - name: Resolve every requirements file and compare lite/dev to prod
         run: |
           python -m pip install --upgrade pip
-          python scripts/check-requirements-resolve.py
+          python scripts/guards/check-requirements-resolve.py
 
   backend-test-shard:
     # Best-effort safety net: runs the unit/API suite (the FIPS_MODE re-run is the sibling backend-fips-tests job)

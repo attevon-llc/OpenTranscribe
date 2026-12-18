@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 

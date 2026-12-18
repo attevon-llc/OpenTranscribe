@@ -179,7 +179,7 @@ The custom domain is set by `static/CNAME` (`docs.opentranscribe.app`) and `url`
 `docusaurus.config.ts`. The workflow checks out full git history because the homepage version
 badge compares `VERSION` with the newest release tag.
 
-The in-app copy is built by `docs-site/Dockerfile` (Node build stage, then nginx) with
+The in-app copy is built by `docs-site/Dockerfile.prod` (Node build stage, then nginx) with
 `DOCS_BASE_URL=/docs/`; `./opentr.sh start prod --build` builds it along with the other images.
 
 Before pushing, the pre-push pre-commit hook `docs-build` runs the same `npm run build`.

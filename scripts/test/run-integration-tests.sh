@@ -221,11 +221,11 @@ gc_setup "$PYTEST_RUNTIME" "$_backend" || { echo -e "${RED}pytest runtime not re
 
 # Fixtures that synthesise their input (`-f lavfi -i sine=...`) need an ffmpeg with the lavfi device;
 # the image's pinned ffmpeg has no devices. Use the engine's test build of the SAME release
-# (scripts/engine-test-ffmpeg.sh, built once per ffmpeg.sh and shared by every worktree), not a
+# (scripts/engine/engine-test-ffmpeg.sh, built once per ffmpeg.sh and shared by every worktree), not a
 # second one. Its install is mounted into the gate container by gate-container-python.sh. A build
 # that fails is reported, and the tests that need it fail with their own message.
 if [ -z "${OT_ENGINE_TEST_FFMPEG:-}" ]; then
-    if _test_ffmpeg="$("$SCRIPT_DIR/../engine-test-ffmpeg.sh" | tail -n 1)" && [ -x "$_test_ffmpeg" ]; then
+    if _test_ffmpeg="$("$SCRIPT_DIR/../engine/engine-test-ffmpeg.sh" | tail -n 1)" && [ -x "$_test_ffmpeg" ]; then
         export OT_ENGINE_TEST_FFMPEG="$_test_ffmpeg"
     else
         echo -e "${YELLOW}⚠ could not provide the engine's test ffmpeg; tests that synthesise media with lavfi will fail${NC}"
@@ -546,7 +546,7 @@ else
         "$VENV_PY" "$PROJECT_ROOT/scripts/dev/cleanup-test-data.py" --execute-unambiguous
 fi
 
-# 0b. Engine readiness, residency and role probe (scripts/engine-smoke.sh) - BEFORE any phase
+# 0b. Engine readiness, residency and role probe (scripts/engine/engine-smoke.sh) - BEFORE any phase
 # that needs the stack, and it ABORTS the run on failure. The engine is a separate container
 # running a Rust binary, so no pytest module can inspect it: readiness, verified model sets,
 # device-memory residency and, since 2026-12, a real call to every served role (embeddings,
@@ -563,7 +563,7 @@ engine_smoke_rc=0
 if [ "${OT_ENGINE_SMOKE_AT_ENTRY:-}" = "parent" ]; then
     echo "done by the wrapping script"
 else
-    bash "$PROJECT_ROOT/scripts/engine-smoke.sh" || engine_smoke_rc=$?
+    bash "$PROJECT_ROOT/scripts/engine/engine-smoke.sh" || engine_smoke_rc=$?
 fi
 phase_clock_end
 if (( engine_smoke_rc == 0 )); then
@@ -844,7 +844,7 @@ fi
 # A model or column that exists on one side only raises at runtime; catching it after the
 # release candidate is built is too late.
 #
-# Its three tests spawn ./scripts/check-schema-drift.py, which resolves the DB from the repo
+# Its three tests spawn ./scripts/guards/check-schema-drift.py, which resolves the DB from the repo
 # root, so this phase runs from anywhere the rest of the gate does.
 #
 # ⚠️ `-rs` and a ceiling of 0, both missing until now. This phase SETS the very variable that

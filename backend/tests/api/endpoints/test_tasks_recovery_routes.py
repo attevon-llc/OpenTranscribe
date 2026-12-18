@@ -1,6 +1,6 @@
 """Functional tests for the task-system health, progress and recovery routes.
 
-Six routes ``scripts/audit-route-coverage.py`` listed as referenced by no test:
+Six routes ``scripts/guards/audit-route-coverage.py`` listed as referenced by no test:
 ``GET /api/tasks/progress/active``, ``GET /api/tasks/system/health``, and the four
 recovery verbs ``POST /api/tasks/system/{startup-recovery,recover-all-user-files,
 recover-user-files/{user_uuid},recover-task/{task_id}}``.

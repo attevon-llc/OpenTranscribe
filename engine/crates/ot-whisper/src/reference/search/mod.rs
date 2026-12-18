@@ -4,7 +4,7 @@
 //! This is the semantic source of truth for the device search kernels (`wsearch_*`). It
 //! reproduces CTranslate2 4.8.4, the baseline's engine (plan F16), and was checked against
 //! CTranslate2 itself on CPU: `tests/ct2_search.rs` replays a recorded CTranslate2 run through
-//! [`decode_window`] (generator: `scripts/wn_oracle/search_semantics_ct2.py`).
+//! [`decode_window`] (generator: `scripts/bench/wn_oracle/search_semantics_ct2.py`).
 //!
 //! - [`rules`]: the logit processors in CTranslate2's order.
 //! - [`beam`]: one window's beam search.

@@ -6,7 +6,7 @@ name: Engine
 #
 # This workflow is the ONLY CI runner of the engine-* pre-commit hooks: pre-commit.yml skips them
 # (ENGINE_GATE_HOOKS there) because it has no cargo-deny and would run each gate twice. Every
-# arm is called through scripts/engine-cargo-hook.sh, the same entry the hooks use, so a hook,
+# arm is called through scripts/engine/engine-cargo-hook.sh, the same entry the hooks use, so a hook,
 # CI and a human run one command. backend/tests/unit/test_engine_gates_wired.py fails if an
 # arm is missing here. The clippy, test and doc arms each run a second leg with the `kernels`
 # feature on (default builds never compile TopK or `ot-engine client topk-bench`), scoped to the
@@ -24,8 +24,8 @@ on:
     branches: [master, main, develop, 'release/**']
     paths:
       - 'engine/**'
-      - 'scripts/engine-cargo-hook.sh'
-      - 'scripts/engine-test-ffmpeg.sh'
+      - 'scripts/engine/engine-cargo-hook.sh'
+      - 'scripts/engine/engine-test-ffmpeg.sh'
       - 'backend/docker/ffmpeg.sh'
       - '.github/workflows/engine.yml'
 
@@ -82,16 +82,16 @@ jobs:
           shear-version: ${{ env.CARGO_SHEAR_VERSION }}
 
       - name: fmt
-        run: scripts/engine-cargo-hook.sh fmt
+        run: scripts/engine/engine-cargo-hook.sh fmt
 
       - name: clippy (workspace, then the kernels feature)
-        run: scripts/engine-cargo-hook.sh clippy
+        run: scripts/engine/engine-cargo-hook.sh clippy
 
       # The media tests make their fixtures with the pinned FFmpeg's `test` profile (lavfi device
       # plus fixture components, backend/docker/ffmpeg.sh), built through the engine Dockerfile's
       # own FFmpeg stage. Keyed on the script that defines the build, so it is rebuilt only when
       # the pin, a flag or a component list changes; the test step below finds it again through
-      # the same script (scripts/engine-cargo-hook.sh test), so the two cannot disagree.
+      # the same script (scripts/engine/engine-cargo-hook.sh test), so the two cannot disagree.
       - name: Cache the pinned test ffmpeg
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
@@ -99,29 +99,29 @@ jobs:
           key: engine-test-ffmpeg-${{ hashFiles('backend/docker/ffmpeg.sh') }}
 
       - name: Build the pinned test ffmpeg
-        run: scripts/engine-test-ffmpeg.sh
+        run: scripts/engine/engine-test-ffmpeg.sh
 
       - name: test (workspace incl. the layering test, then the kernels feature)
-        run: scripts/engine-cargo-hook.sh test
+        run: scripts/engine/engine-cargo-hook.sh test
 
       - name: doc (workspace, then the kernels feature)
-        run: scripts/engine-cargo-hook.sh doc
+        run: scripts/engine/engine-cargo-hook.sh doc
 
       - name: deny
-        run: scripts/engine-cargo-hook.sh deny
+        run: scripts/engine/engine-cargo-hook.sh deny
 
       # A dependency no source line uses, or one only tests use (cargo-shear 1.14.1).
       - name: shear
-        run: scripts/engine-cargo-hook.sh shear
+        run: scripts/engine/engine-cargo-hook.sh shear
 
       # rustc lints with findings left (missing_debug_implementations) may not gain new ones.
       - name: lint ratchet
-        run: scripts/engine-cargo-hook.sh ratchet
+        run: scripts/engine/engine-cargo-hook.sh ratchet
 
       # Committed PTX and cubins match their manifests, sources and pins; the embed module is
       # current; kernel features stay off while an area is source-only. Reads files only.
       - name: kernels
-        run: scripts/engine-cargo-hook.sh kernels
+        run: scripts/engine/engine-cargo-hook.sh kernels
 
       # THIRD_PARTY_LICENSES.md must match Cargo.lock; a dependency change that forgot to
       # regenerate it fails here (`cargo xtask licences` rewrites it).

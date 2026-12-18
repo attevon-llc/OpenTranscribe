@@ -79,7 +79,7 @@ def _probe_if_in_use() -> None:
         return
 
     # The session is closed before the engine is asked: a network wait inside a transaction is
-    # this repo's most repeated defect (see scripts/audit-session-lifetime.py).
+    # this repo's most repeated defect (see scripts/guards/audit-session-lifetime.py).
     if not in_use:
         logger.info(
             "Redaction detector probe skipped: no user has redaction enabled and no admin "

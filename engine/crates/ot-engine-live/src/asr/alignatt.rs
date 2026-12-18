@@ -1,7 +1,7 @@
 //! AlignAtt: the commit policy of live Whisper when `[live.redecode.whisper] commit_policy =
 //! "align_att"`, the session half of `ufal/SimulStreaming`'s `PaddedAlignAttWhisper` (audio
 //! buffer, emitted tokens, context) and `SimulWhisperOnline` at commit
-//! `077ea37d5ab4ff98bc567e4507f140dc4e5d5ad6` (MIT; pins in `scripts/live_goldens/refs.toml`).
+//! `077ea37d5ab4ff98bc567e4507f140dc4e5d5ad6` (MIT; pins in `scripts/bench/live_goldens/refs.toml`).
 //! Papi, Turchi and Negri, "AlignAtt", Interspeech 2023, arXiv:2305.11408.
 //!
 //! Every update decodes the whole buffer since the utterance began (or since the last trim),

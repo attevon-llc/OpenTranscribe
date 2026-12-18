@@ -204,7 +204,7 @@ All scan outputs are committed to `security/reports/` in this repository for tra
 reproducibility. Re-run them yourself with:
 
 ```bash
-IMAGE_TAG=0.6.0 ./scripts/security-scan.sh all
+IMAGE_TAG=0.6.0 ./scripts/security/security-scan.sh all
 ```
 
 ---

@@ -124,7 +124,7 @@ on its own (a bare `--with-mutation-tests` is a complete invocation):
 ./scripts/test/run-dev-tests.sh --with-summary-eval      # a wiring check of the summary quality
                                                      # harness: one tail-meeting summary per arm
                                                      # against the same local LLM; no verdict
-                                                     # (the gate is scripts/run-summary-eval.sh)
+                                                     # (the gate is scripts/bench/run-summary-eval.sh)
 ```
 
 Never `--all` (hours) through `--with-mutation-tests` — run `scripts/test/run-mutation-tests.sh --all`
@@ -165,7 +165,7 @@ The newest 10 runs per checkout are kept (`OT_TEST_KEEP_RUNS`).
 
 ### Summary evaluation concurrency
 
-`scripts/run-summary-eval.sh --concurrency N` (also `benchmark_summary.py run --concurrency N`) runs
+`scripts/bench/run-summary-eval.sh --concurrency N` (also `benchmark_summary.py run --concurrency N`) runs
 up to N summaries at once. The default is 1, strictly sequential, so new runs stay comparable with
 old ones. The test vLLM accepts 16 sequences (`--max-num-seqs`) and each summary holds up to 4 slice
 calls, so 3 to 4 is the useful range there; higher only queues (see

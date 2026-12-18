@@ -106,7 +106,10 @@ def _tree(tmp_path: Path, **override: str | None) -> Path:
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-    shutil.copy(_REPO / "scripts" / "audit-route-coverage.py", tmp_path / "scripts")
+    (tmp_path / "scripts" / "guards").mkdir(parents=True, exist_ok=True)
+    shutil.copy(
+        _REPO / "scripts" / "guards" / "audit-route-coverage.py", tmp_path / "scripts" / "guards"
+    )
     return tmp_path
 
 
@@ -279,7 +282,7 @@ def test_g6_route_test_and_benchmark_tools_are_not_callers(tmp_path: Path) -> No
         tmp_path,
         **{
             "scripts/audit-route-coverage2.py": "X = '/api/tooling/hit'\n",
-            "scripts/perf/load/routes.py": "X = '/api/tooling/hit'\n",
+            "scripts/bench/perf/load/routes.py": "X = '/api/tooling/hit'\n",
         },
     )
     assert "GET /api/tooling/hit" in missing

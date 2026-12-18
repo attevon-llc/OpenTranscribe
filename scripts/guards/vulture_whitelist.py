@@ -52,7 +52,7 @@ WHITELIST = (
     # [framework-dispatch] Called by the v456 migration (backend/alembic/versions/v456_unique_object_keys.py), which
     # this guard does not scan; the runner never imports it by name.
     _.clear_regenerable_duplicates,
-    # [framework-dispatch] The Locust load test (scripts/perf/load/): Locust discovers every User subclass and the
+    # [framework-dispatch] The Locust load test (scripts/bench/perf/load/): Locust discovers every User subclass and the
     # LoadTestShape subclass in the locustfile's namespace, instantiates them by class, and
     # calls on_start/on_stop around each simulated user; nothing calls them by name.
     _.ProfileShape,
@@ -134,10 +134,10 @@ WHITELIST = (
     _.UserRow,
     # [extension-seam] The read side of the persisted stage records (issue #1171, the v0.8.0 engine foundation design notes): a file's stages in start order, keyset-paged, with the realtime factor computed in SQL. Its query-plan test pins the index; the admin waterfall route and view that call it are the part of #1171 the plan lets slip. Delete this entry when the route lands.
     _.stage_waterfall_page,
-    # [framework-dispatch] The fake GLiNER model of scripts/pii_oracle/gliner_fake.py: Presidio's
+    # [framework-dispatch] The fake GLiNER model of scripts/bench/pii_oracle/gliner_fake.py: Presidio's
     # GLiNERRecognizer calls self.gliner.predict_entities by name, never this module.
     _.predict_entities,
-    # [framework-dispatch] The scripted stand-ins of scripts/live_goldens/: the reference code under test
+    # [framework-dispatch] The scripted stand-ins of scripts/bench/live_goldens/: the reference code under test
     # calls ts_words and segments_end_ts (whisper_streaming's ASRBase) and reset_states (silero's model
     # contract) by name, so no caller of ours exists to find.
     _.ts_words,

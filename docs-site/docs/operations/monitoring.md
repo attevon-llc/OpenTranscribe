@@ -231,7 +231,7 @@ report CLI. It reads `GET /api/files/{uuid}/stage-timings` and prints runs, fail
 max, total seconds and mean realtime factor per stage; `--json` and `--csv` export the rows:
 
 ```bash
-scripts/stage_timing_report.py <file-uuid> [<file-uuid> ...] [--files-from uuids.txt] --csv stages.csv
+scripts/bench/stage_timing_report.py <file-uuid> [<file-uuid> ...] [--files-from uuids.txt] --csv stages.csv
 ```
 
 ### Worker-loss metrics (alert on these, never scale on them)
@@ -656,7 +656,7 @@ compose network. Add further receivers (email, Slack, PagerDuty) in `deploy/moni
 
 **Testing the rules.** Every alert has a [`promtool test rules`](https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/)
 case that fires and one that stays quiet (`deploy/monitoring/prometheus/tests/`). Run
-`scripts/check-prometheus-rules.sh` to run `promtool check config`, `check rules`, `test rules` and
+`scripts/guards/check-prometheus-rules.sh` to run `promtool check config`, `check rules`, `test rules` and
 `amtool check-config` from the same digest-pinned images the overlay deploys; CI runs it in the
 pre-commit job.
 

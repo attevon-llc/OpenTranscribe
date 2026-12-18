@@ -3,7 +3,7 @@
 The boundary harnesses (``benchmark_boundary.py`` and the GPU-free regression test) judge
 boundary smoothing on frozen recognition and diarization output. The engine assembles a live
 job's transcript itself; this is the Python oracle of that assembly, the same functions that
-wrote the goldens the engine is held to (``scripts/engine_fixtures/gen_assembly_goldens.py``):
+wrote the goldens the engine is held to (``scripts/engine/fixtures/gen_assembly_goldens.py``):
 sentence splitting, dedup and overlap clamping, then the vectorised speaker assignment. Boundary
 smoothing, resegmentation and merging are left to the caller, which compares them off and on.
 """

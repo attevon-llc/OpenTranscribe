@@ -4,7 +4,7 @@
 exist in every deployment's database and are referenced by **nothing**: no
 SQLAlchemy model, no query, no raw SQL, no script. They are the residue of
 features that were removed without a corresponding drop, and they were invisible
-until ``scripts/check-schema-drift.py`` started comparing ``Base.metadata``
+until ``scripts/guards/check-schema-drift.py`` started comparing ``Base.metadata``
 against the live schema.
 
 Evidence gathered before writing this (all three, on a long-lived dev database):

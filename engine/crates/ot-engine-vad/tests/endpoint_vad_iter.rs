@@ -1,5 +1,5 @@
 //! `VadIterator` equals Silero's `VADIterator` on the probabilities of
-//! `tests/fixtures/live/vad_iter.json` (scripts/live_goldens/gen_vad_iter.py runs the reference).
+//! `tests/fixtures/live/vad_iter.json` (scripts/bench/live_goldens/gen_vad_iter.py runs the reference).
 //!
 //! Tolerance: **exact**. Every output is an integer sample index or an event kind, and every
 //! comparison inside the iterator is the reference's own (probabilities widened to `f64`, integer

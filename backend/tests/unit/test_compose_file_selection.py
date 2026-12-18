@@ -545,7 +545,7 @@ def test_the_lite_overlay_covers_every_service_that_would_pull_the_full_image():
 
 # ── The shipped lite permutation, driven through the REAL selector (issue #667) ──────────
 #
-# `scripts/validate-deployments.sh` covers ~20 permutations, but every row of it resolves via
+# `scripts/guards/validate-deployments.sh` covers ~20 permutations, but every row of it resolves via
 # `./opentr.sh <args> --dry-run` — the DEV launcher. The shipped selector is
 # `opentranscribe.sh:get_compose_files()`, keyed on DEPLOYMENT_MODE, and `opentranscribe.sh`
 # has no `--dry-run` at all, so that harness structurally cannot reach it. Adding one there

@@ -200,7 +200,7 @@ an embedding**. Any health check that reads model *state* calls that cluster hea
 you shrink the heap, verify with a real prediction:
 
 ```bash
-python3 scripts/verify-embedding-models.py --url http://localhost:9200
+python3 scripts/guards/verify-embedding-models.py --url http://localhost:9200
 ```
 
 ### ⚠️ A high heap percentage is usually NOT a problem
@@ -319,7 +319,7 @@ tasks just queue inside vLLM and per-summary latency rises with no throughput ga
 If vLLM runs out of memory, reduce `--max-num-seqs` or `--gpu-memory-utilization`. For slow first
 tokens add `--enable-prefix-caching`, and for requests that time out raise `--swap-space`.
 
-For evaluation runs, `scripts/run-summary-eval.sh --concurrency N` applies the same reasoning to the
+For evaluation runs, `scripts/bench/run-summary-eval.sh --concurrency N` applies the same reasoning to the
 summary-quality harness. See [Testing](../developer-guide/testing.md#summary-evaluation-concurrency).
 
 ## Celery Worker Tuning

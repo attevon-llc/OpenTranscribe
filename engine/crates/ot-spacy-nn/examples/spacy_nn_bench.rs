@@ -1,4 +1,4 @@
-//! Runs `ot-spacy-nn` over oracle dumps of `scripts/spacy_oracle/dump_nn.py` (any `--detail`)
+//! Runs `ot-spacy-nn` over oracle dumps of `scripts/bench/spacy_oracle/dump_nn.py` (any `--detail`)
 //! and reports parity, speed and the decision-margin report.
 //!
 //! ```text

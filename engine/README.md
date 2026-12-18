@@ -1,7 +1,7 @@
 # OpenTranscribe engine
 
 The Rust media pipeline of v0.8.0: a Cargo workspace (the crate map is the table
-below). Gates: `scripts/engine-cargo-hook.sh
+below). Gates: `scripts/engine/engine-cargo-hook.sh
 fmt|clippy|test|doc|deny`, run by the `engine-*` pre-commit hooks and by
 `.github/workflows/engine.yml`. Build output goes outside the tree, for example
 `CARGO_TARGET_DIR=<repo>/.claude/tmp/cargo-target/<name>`, and `cargo clean` removes it.
@@ -58,10 +58,10 @@ and there in the same commit, with the reason as a comment in the test.
 The media tests make their fixtures with `-f lavfi`, which the image's FFmpeg (the `engine`
 profile of `backend/docker/ffmpeg.sh`) does not have. They run against its `test` profile: the
 same pinned release and configure flags plus the lavfi device and the few encoders, muxers and
-filters the fixtures name (never shipped). `scripts/engine-test-ffmpeg.sh` builds it through the
+filters the fixtures name (never shipped). `scripts/engine/engine-test-ffmpeg.sh` builds it through the
 image's own FFmpeg stage, once per version of `ffmpeg.sh`, and prints its path;
-`scripts/engine-cargo-hook.sh test` and CI export that as `OT_ENGINE_TEST_FFMPEG`. Running a
-single test by hand: `OT_ENGINE_TEST_FFMPEG="$(scripts/engine-test-ffmpeg.sh)" cargo test ...`. A host FFmpeg (even a 9.1 snapshot build such as `n9.1-12-g...`) is not the pin: the engine
+`scripts/engine/engine-cargo-hook.sh test` and CI export that as `OT_ENGINE_TEST_FFMPEG`. Running a
+single test by hand: `OT_ENGINE_TEST_FFMPEG="$(scripts/engine/engine-test-ffmpeg.sh)" cargo test ...`. A host FFmpeg (even a 9.1 snapshot build such as `n9.1-12-g...`) is not the pin: the engine
 refuses any version string but the exact release, and the real-ingest tests stop with a message naming this script.
 The host's own ffmpeg is never used.
 
@@ -78,7 +78,7 @@ it when it is a forbidden card (none by default; a host index, PCI bus id or UUI
 card the configuration or `CUDA_VISIBLE_DEVICES` names, with an error that names both. Inside
 a container NVML numbers only the cards it was given, so there the forbidden and intended cards
 must be named by PCI bus id or UUID; a host index fails closed. Check a mapping without opening a
-device with `python3 scripts/gpu-device-order-probe.py`.
+device with `python3 scripts/engine/gpu-device-order-probe.py`.
 
 The config keys are `[gpu] declared` (the card this engine must run on; empty declares none) and
 `[gpu] forbidden` (a list of cards that must never be opened; default none: which cards a host
@@ -104,7 +104,7 @@ from the model file faster-whisper 1.2.1 ships (`silero_vad_v6.onnx`) by decodin
 the probabilities are v0.7.0's; the file is checked against its sha256 at load, lives in the model
 volume and is never committed (`ot-engine models pull --set vad` fetches it at the pinned commit). The other published v6 weights (`silero-vad` 6.2.x) differ in every
 layer and are not used. The crate docs of `ot-engine-vad` give the decision; the parity target is
-`scripts/model_parity/run-model-parity.sh --model silero-vad`.
+`scripts/bench/model_parity/run-model-parity.sh --model silero-vad`.
 
 ## Patched upstream crates
 
@@ -127,15 +127,15 @@ build time.
   Python bindings and developer tools of scriptrs) lists them as `outside_package`; `vendor`
   skips the changes under them, and a patch that touches a path the package lacks and the ledger
   does not name still fails the vendor.
-- **The image** (`engine/docker/Dockerfile`) does exactly that in its build stage, so a plain
-  `docker build`, `scripts/engine-image-build.sh` and compose's `build:` (`./opentr.sh start dev
+- **The image** (`engine/Dockerfile.prod`) does exactly that in its build stage, so a plain
+  `docker build`, `scripts/engine/engine-image-build.sh` and compose's `build:` (`./opentr.sh start dev
   --with-engine`) all build the patched crates reproducibly. A patched build runs `--offline`
   instead of `--locked` (a path patch drops the crate's registry source from `Cargo.lock`) and
   fails if any other lock entry moved.
 - **Developing a patch.** A local clone (by default `../<crate>` beside this repository, the
   `local_clone` of `upstream/pins.toml` under `$OT_UPSTREAM_CLONES`; branch `ot/v080-<topic>`)
   replaces the committed patches for one image build:
-  `ENGINE_PATCH_SCRIPTRS=../scriptrs scripts/engine-image-build.sh` passes it as the
+  `ENGINE_PATCH_SCRIPTRS=../scriptrs scripts/engine/engine-image-build.sh` passes it as the
   named build context `scriptrs-src` (docker docs: "Named contexts", buildx `--build-context`),
   and the image label `org.opentranscribe.engine.patched-crates` records its branch and commit
   (`-dirty` with uncommitted changes); the label is empty for a build of the committed patches.

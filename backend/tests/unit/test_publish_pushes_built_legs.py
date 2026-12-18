@@ -171,7 +171,8 @@ class World:
             encoding="utf-8",
         )
         stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
-        sec = self.repo / "scripts" / "security-scan.sh"
+        sec = self.repo / "scripts" / "security" / "security-scan.sh"
+        sec.parent.mkdir()
         rows = "".join(f"{c}\\t{r}\\n" for c, r in REPOS.items())
         sec.write_text(
             f'#!/bin/bash\n[ "$1" = "list-repos" ] && printf "{rows}"\nexit 0\n', encoding="utf-8"

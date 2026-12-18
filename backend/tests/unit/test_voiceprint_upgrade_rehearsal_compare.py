@@ -10,11 +10,11 @@ from pathlib import Path
 import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(_REPO / "scripts"))
+sys.path.insert(0, str(_REPO / "scripts" / "bench"))
 
 from voiceprint_upgrade_rehearsal import compare
 
-_WRAPPER = _REPO / "scripts" / "voiceprint-upgrade-rehearsal.sh"
+_WRAPPER = _REPO / "scripts" / "bench" / "voiceprint-upgrade-rehearsal.sh"
 
 
 def _speaker(uuid: str, name: str | None, source: str | None, profile: str | None) -> dict:

@@ -16,7 +16,7 @@ dependencies are the table in `engine/README.md`; this file holds what the table
 | `engine/kernels/manifest.toml` | Every CUDA kernel area, its state and its entry points |
 | `engine/upstream/pins.toml`, `engine/upstream/UPSTREAM_PRS.md` | The patched upstream crates: pins and ledger |
 | `engine/deny.toml`, `engine/clippy.toml`, `engine/rust-toolchain.toml` | Licence and source policy, lint settings, the pinned compiler |
-| `scripts/engine-cargo-hook.sh` | The one entry point of every Rust gate (hooks, CI and by hand) |
+| `scripts/engine/engine-cargo-hook.sh` | The one entry point of every Rust gate (hooks, CI and by hand) |
 
 ## Where a change goes
 
@@ -50,7 +50,7 @@ Three families, plus `xtask` (repository chores, run as `cargo xtask <task>`):
   build never compiles; the clippy and doc gates run once per image feature set, so check the
   leg your change touches.
 - **Media tests use the pinned test FFmpeg**, never the host's:
-  `OT_ENGINE_TEST_FFMPEG="$(scripts/engine-test-ffmpeg.sh)" cargo test ...`.
+  `OT_ENGINE_TEST_FFMPEG="$(scripts/engine/engine-test-ffmpeg.sh)" cargo test ...`.
 
 ## Kernel workflow
 
@@ -61,7 +61,7 @@ that is committed.
 1. Edit the kernel source and, for a new area, `engine/kernels/manifest.toml`.
 2. `cargo xtask kernels embeds` regenerates the embed modules.
 3. `cargo xtask kernels build` runs only in the pinned builder image
-   (`engine/docker/Dockerfile.kernel-builder`); it writes the artefacts and flips the area to
+   (`engine/Dockerfile.kernel-builder`); it writes the artefacts and flips the area to
    `built`. `build-cubins` rebuilds cubins from the committed PTX as the byte-for-byte proof.
 4. `cargo xtask kernels check` (no GPU) must pass: hashes, entry points, embeds, and that no
    image turns on the kernels of an area still `source-only`.
@@ -98,7 +98,7 @@ published and `engine/Cargo.toml` never names a path.
 
 ```bash
 cd engine && cargo test -p ot-engine-server --test layering --locked   # crate map, layering, lints
-scripts/engine-cargo-hook.sh fmt      # also clippy | test | doc | deny | shear | ratchet | kernels
+scripts/engine/engine-cargo-hook.sh fmt      # also clippy | test | doc | deny | shear | ratchet | kernels
 scripts/dev/lane-check.sh                 # the repository's fast guards
 ```
 

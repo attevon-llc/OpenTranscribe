@@ -114,7 +114,7 @@ missing from its `additional_dependencies` is treated as `Any` and the hook can 
 and every dependency are exact pins equal to `backend/requirements*.txt`, so bump a package in the
 requirements file and the hook in the same commit.
 `backend/tests/unit/test_precommit_mypy_env_parity.py` names the package to fix, and CI runs
-`scripts/mypy-hook-negative-control.sh` to prove the hook still rejects mistyped code.
+`scripts/guards/mypy-hook-negative-control.sh` to prove the hook still rejects mistyped code.
 
 Run the full pipeline manually:
 

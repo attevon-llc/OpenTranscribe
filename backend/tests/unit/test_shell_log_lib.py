@@ -20,8 +20,8 @@ CONVERTED = [
     "scripts/build/build-all.sh",
     "scripts/build/docker-build-push.sh",
     "scripts/build/setup-remote-builder.sh",
-    "scripts/security-scan.sh",
-    "scripts/push-security-reports.sh",
+    "scripts/security/security-scan.sh",
+    "scripts/security/push-security-reports.sh",
 ]
 
 

@@ -1,4 +1,4 @@
-"""``scripts/playback-load-test.py``: the L-1 gate arithmetic and the playlist reader.
+"""``scripts/bench/playback-load-test.py``: the L-1 gate arithmetic and the playlist reader.
 
 The run itself needs a stack, a GPU and the host lock, so it is a wave run. What gates the plan's
 numbers is pure and is tested here: a wrong percentile or a gate that cannot fail would turn L-1
@@ -17,7 +17,7 @@ import pytest
 import requests
 from requests.adapters import BaseAdapter
 
-_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "playback-load-test.py"
+_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "bench" / "playback-load-test.py"
 _spec = importlib.util.spec_from_file_location("playback_load_test", _SCRIPT)
 assert _spec is not None and _spec.loader is not None
 load = importlib.util.module_from_spec(_spec)

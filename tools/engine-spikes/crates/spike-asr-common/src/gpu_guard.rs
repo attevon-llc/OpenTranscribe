@@ -4,7 +4,7 @@
 //! `CUDA_DEVICE_ORDER` is not `PCI_BUS_ID` (otherwise indices do not match `nvidia-smi`), when
 //! `CUDA_VISIBLE_DEVICES` is unset (the process would see every card, GPU 0 included) or when any
 //! listed device resolves to a physical index in `OT_FORBIDDEN_GPUS` (default `0`, the same
-//! variable and default as `scripts/run_benchmark.py`).
+//! variable and default as `scripts/bench/run_benchmark.py`).
 
 use std::collections::BTreeSet;
 

@@ -9,8 +9,8 @@ itself; throughput, latency and stage real-time factors are read back from the a
 them with `./opentr.sh restart-backend`). Without it those tables stay empty and `soak-report` FAILS
 with that reason rather than reporting an empty pass.
 
-Tools: `scripts/soak_corpus_manifest.py` (selection and folder), `scripts/stack-app-runs.py soak-monitor`
-(samples, starts nothing), `scripts/stack-app-runs.py soak-report` (verdict). Run them with the backend
+Tools: `scripts/bench/soak_corpus_manifest.py` (selection and folder), `scripts/bench/stack-app-runs.py soak-monitor`
+(samples, starts nothing), `scripts/bench/stack-app-runs.py soak-report` (verdict). Run them with the backend
 venv's interpreter.
 
 1. **Materialise a selection.** The corpus is a local media folder with a `manifest.tsv` (columns

@@ -39,7 +39,7 @@ Two rules hold everywhere:
 
 The hooks are tiered. The commit stage is the fast edit loop; the push stage carries the whole-tree
 jobs. CI runs **both** tiers (`pre-commit.yml`), except the Rust gates of `engine/`, which `engine.yml`
-runs through the same `scripts/engine-cargo-hook.sh` arms (`backend/tests/unit/test_engine_gates_wired.py`
+runs through the same `scripts/engine/engine-cargo-hook.sh` arms (`backend/tests/unit/test_engine_gates_wired.py`
 fails when a hook and its CI step drift apart). `scripts/dev/lane-check.sh` runs the fast Python and
 frontend guards in one command; the guards that need a toolchain pre-commit provisions (buf, markdownlint,
 cargo) are run by their hooks.
@@ -94,7 +94,7 @@ services, requests and responses were renamed to the STANDARD names (`JobsServic
 not used: they hide the next finding of the same rule too.
 
 The wire contract is first published with v0.7.0, so a rename made before then is not a compatibility
-concern. `scripts/buf-breaking.sh` therefore compares the proto with its merge base only once a release
+concern. `scripts/guards/buf-breaking.sh` therefore compares the proto with its merge base only once a release
 tag carries `engine/proto`; before that it reports that and passes. The base is `$BUF_BREAKING_BASE`
 (which also skips that check), else `origin/$GITHUB_BASE_REF` on a pull request, else the branch upstream,
 else `origin/master`.

@@ -176,7 +176,7 @@ tomorrow?** A fix makes the code better; a suppression only makes the tool quiet
 | Fixing a test so the auditor's finding disappears | Adding an `audit-allowlist.txt` entry to clear a finding you could fix |
 | `--no-verify` | **Never.** Not once, not "just this commit". |
 
-**Worked example, because the wrong version looked reasonable.** `scripts/benchmark_rag.py` raised
+**Worked example, because the wrong version looked reasonable.** `scripts/bench/benchmark_rag.py` raised
 `E402` on an import that must follow a `sys.path.insert`. The first attempt relocated a stale
 `noqa` so ruff would honour it — quieter tool, unchanged code. The actual fix was to move the
 import **into the function that uses it**, which the same file already did eleven lines further

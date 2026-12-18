@@ -179,13 +179,13 @@ SCAN_EXIT_COULD_NOT_SCAN=2
 assert_components_scannable() {
     local requested=("$@")
 
-    if [ ! -f "./scripts/security-scan.sh" ]; then
-        print_error "scripts/security-scan.sh is missing — nothing can establish these images were scanned"
+    if [ ! -f "./scripts/security/security-scan.sh" ]; then
+        print_error "scripts/security/security-scan.sh is missing — nothing can establish these images were scanned"
         return 1
     fi
 
     local known=()
-    mapfile -t known < <(./scripts/security-scan.sh list-components 2>/dev/null)
+    mapfile -t known < <(./scripts/security/security-scan.sh list-components 2>/dev/null)
     if [ ${#known[@]} -eq 0 ]; then
         print_error "security-scan.sh reported no scannable components"
         return 1
@@ -216,13 +216,13 @@ assert_components_scannable() {
 # component added to one table and forgotten in the other is a loud failure
 # rather than a component silently built with an empty platform list.
 assert_platform_table_matches_scan_components() {
-    if [ ! -f "./scripts/security-scan.sh" ]; then
-        print_error "scripts/security-scan.sh is missing — cannot verify the platform table"
+    if [ ! -f "./scripts/security/security-scan.sh" ]; then
+        print_error "scripts/security/security-scan.sh is missing — cannot verify the platform table"
         return 1
     fi
 
     local scan_known=()
-    mapfile -t scan_known < <(./scripts/security-scan.sh list-components 2>/dev/null | sort)
+    mapfile -t scan_known < <(./scripts/security/security-scan.sh list-components 2>/dev/null | sort)
     local table_known=()
     mapfile -t table_known < <(printf '%s\n' "${!COMPONENT_PLATFORMS[@]}" | sort)
 
@@ -278,7 +278,7 @@ run_security_scan() {
         return 0
     fi
 
-    if [ ! -f "./scripts/security-scan.sh" ]; then
+    if [ ! -f "./scripts/security/security-scan.sh" ]; then
         # Deliberately fatal, and deliberately NOT gated on
         # FAIL_ON_SECURITY_ISSUES. There is already an explicit, named opt-out
         # for "I do not want a scan" — SKIP_SECURITY_SCAN — and an absent
@@ -325,7 +325,7 @@ run_security_scan() {
     local scan_rc=0
     OUTPUT_DIR="$(scan_report_dir)" FAIL_ON_CRITICAL="${FAIL_ON_CRITICAL:-false}" \
         IMAGE_TAG="${scan_tag}" \
-        ./scripts/security-scan.sh "${component}" || scan_rc=$?
+        ./scripts/security/security-scan.sh "${component}" || scan_rc=$?
 
     if [ "${scan_rc}" -eq 0 ]; then
         print_success "Security scan passed for ${component}"
@@ -862,8 +862,8 @@ scan_only() {
     # `$0 scan` silently never looked at the docs image even though `$0 all`
     # builds and publishes it (issue #681).
     local components=()
-    if [ -f "./scripts/security-scan.sh" ]; then
-        mapfile -t components < <(./scripts/security-scan.sh list-components 2>/dev/null)
+    if [ -f "./scripts/security/security-scan.sh" ]; then
+        mapfile -t components < <(./scripts/security/security-scan.sh list-components 2>/dev/null)
     fi
     if [ ${#components[@]} -eq 0 ]; then
         print_error "Could not determine the scannable component list from security-scan.sh"
@@ -1146,8 +1146,8 @@ main() {
                 print_info ""
                 print_info "📋 Pushing security reports..."
                 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-                if [ -f "${SCRIPT_DIR}/../push-security-reports.sh" ]; then
-                    VERSION="${VERSION_FULL}" "${SCRIPT_DIR}/../push-security-reports.sh" || {
+                if [ -f "${SCRIPT_DIR}/../security/push-security-reports.sh" ]; then
+                    VERSION="${VERSION_FULL}" "${SCRIPT_DIR}/../security/push-security-reports.sh" || {
                         print_warning "⚠️  Security reports push had issues (see above for details)"
                     }
                 fi
@@ -1245,10 +1245,10 @@ main() {
     print_info "📋 Pushing security reports..."
 
     SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-    if [ -f "${SCRIPT_DIR}/../push-security-reports.sh" ]; then
-        VERSION="${VERSION_FULL}" "${SCRIPT_DIR}/../push-security-reports.sh" || {
+    if [ -f "${SCRIPT_DIR}/../security/push-security-reports.sh" ]; then
+        VERSION="${VERSION_FULL}" "${SCRIPT_DIR}/../security/push-security-reports.sh" || {
             print_warning "⚠️  Security reports push had issues (see above for details)"
-            print_info "You can manually run: ./scripts/push-security-reports.sh"
+            print_info "You can manually run: ./scripts/security/push-security-reports.sh"
         }
     else
         print_warning "push-security-reports.sh not found, skipping auto-push"

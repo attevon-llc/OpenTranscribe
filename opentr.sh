@@ -201,7 +201,7 @@ show_help() {
   echo "  stop --fresh [name]                    - Stop a fresh deployment (volumes kept)"
   echo "  status --fresh [name]                  - Status of a fresh deployment"
   echo "  fresh-list [--names]                   - List all fresh deployments + their volumes (--names: bare names, one per line)"
-  echo "  scale-data <subcommand> --fresh <name> - Build/verify/snapshot the multi-user scale dataset (plan, build, verify, ...; see scripts/scale-data.sh)"
+  echo "  scale-data <subcommand> --fresh <name> - Build/verify/snapshot the multi-user scale dataset (plan, build, verify, ...; see scripts/bench/scale-data.sh)"
   echo "  fresh-destroy <name> [--yes] [--keep-images] - Remove a fresh deployment (containers+volumes,"
   echo "                                           confirmed; --yes skips the prompt, needed without a tty;"
   echo "                                           --keep-images keeps its image tags for a --no-build restart)"
@@ -2139,7 +2139,7 @@ start_app() {
   export BUILD_ENV="$ENVIRONMENT"
 
   # Side-effecting host preparation. Skipped under --dry-run so the compose chain
-  # can be resolved and validated cheaply (scripts/validate-deployments.sh runs this
+  # can be resolved and validated cheaply (scripts/guards/validate-deployments.sh runs this
   # ~20 times). The model-cache steps in particular will `docker pull` a multi-GB
   # backend image when the cache is cold, which a validation loop must never do.
   # detect_and_configure_hardware above is deliberately NOT skipped: it is read-only
@@ -3295,7 +3295,7 @@ case "$1" in
 
   scale-data)
     shift
-    exec ./scripts/scale-data.sh "$@"
+    exec ./scripts/bench/scale-data.sh "$@"
     ;;
 
   fresh-destroy)
@@ -3647,7 +3647,7 @@ case "$1" in
           BENCH_SCRIPT="/tmp/benchmark_upload_baseline.py"
           DEFAULT_CSV="/tmp/master_full_$(date +%Y%m%d_%H%M%S).csv"
         else
-          BENCH_SCRIPT="scripts/benchmark_upload_baseline.py"
+          BENCH_SCRIPT="scripts/bench/benchmark_upload_baseline.py"
           DEFAULT_CSV="/tmp/branch_after_$(date +%Y%m%d_%H%M%S).csv"
         fi
         [[ -z "$OUTPUT_CSV" ]] && OUTPUT_CSV="$DEFAULT_CSV"
@@ -3655,7 +3655,7 @@ case "$1" in
         if [[ ! -f "$BENCH_SCRIPT" ]]; then
           echo "❌ Benchmark script not found: $BENCH_SCRIPT"
           if [[ "$CURRENT_BRANCH" == "master" ]]; then
-            echo "   Copy it first: git show feat/upload-speed-improvement:scripts/benchmark_upload_baseline.py > /tmp/benchmark_upload_baseline.py"
+            echo "   Copy it first: git show feat/upload-speed-improvement:scripts/bench/benchmark_upload_baseline.py > /tmp/benchmark_upload_baseline.py"
           fi
           exit 1
         fi
@@ -3694,7 +3694,7 @@ case "$1" in
         ;;
 
       all|phase)
-        # End-to-end engine benchmark orchestrator (scripts/run_benchmark.py).
+        # End-to-end engine benchmark orchestrator (scripts/bench/run_benchmark.py).
         # Fully self-contained: it stands up the isolated otbench stack, uploads
         # the corpus like a user, collects metrics, and tears down per phase.
         # Never touches dev/NAS data (project otbench, *_bench_data volumes only).
@@ -3713,12 +3713,12 @@ case "$1" in
           ORCH_ARGS=(--phases "$PHASE_NAME" "${@:4}")
         fi
         echo "🧪 End-to-end engine benchmark — branch: $(git branch --show-current)"
-        backend/venv/bin/python scripts/run_benchmark.py "${ORCH_ARGS[@]}"
+        backend/venv/bin/python scripts/bench/run_benchmark.py "${ORCH_ARGS[@]}"
         ;;
 
       collate)
         # Aggregate all per-level metrics.json into master + whitepaper tables.
-        backend/venv/bin/python scripts/collate_benchmark.py "${@:3}"
+        backend/venv/bin/python scripts/bench/collate_benchmark.py "${@:3}"
         ;;
 
       parity)

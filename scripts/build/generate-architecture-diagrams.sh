@@ -71,7 +71,7 @@ for spec in "${specs[@]}"; do
     fi
     node "$ARCHIFY_DIR/bin/archify.mjs" deliver "$diagram_type" "$spec" "$out" --quality showcase "${evidence_args[@]}" --json |
         python3 -c "import json,sys; d=json.load(sys.stdin); print('    delivered:', d['validation']['compositionStatus'], d['artifact']['bytes'], 'bytes')"
-    # The drift check (scripts/check-architecture-diagram-drift.py, pre-commit + CI) compares
+    # The drift check (scripts/guards/check-architecture-diagram-drift.py, pre-commit + CI) compares
     # this stamp with the spec's current hash; it cannot re-render without Archify.
     spec_sha="$(sha256sum "$spec" | cut -d' ' -f1)"
     printf '<!-- spec-sha256: %s -->\n' "$spec_sha" >>"$out"

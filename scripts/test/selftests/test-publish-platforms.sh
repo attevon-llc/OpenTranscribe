@@ -46,8 +46,8 @@ SUBJECT_FILES=(
     backend/Dockerfile.lite
     backend/app/services/asr/factory.py
     scripts/build/docker-build-push.sh
-    scripts/engine-image-build.sh
-    scripts/security-scan.sh
+    scripts/engine/engine-image-build.sh
+    scripts/security/security-scan.sh
     scripts/lib/manifest_platform_check.py
     scripts/lib/component-builds.sh
     scripts/release/80-publish.sh
@@ -263,7 +263,7 @@ else
 fi
 
 echo "== 10. platform-table keys == security-scan.sh list-components =="
-scan_known="$(cd "$REPO_ROOT" && ./scripts/security-scan.sh list-components | sort | tr '\n' ' ')"
+scan_known="$(cd "$REPO_ROOT" && ./scripts/security/security-scan.sh list-components | sort | tr '\n' ' ')"
 table_known="$(echo "$plat_out" | cut -f1 | sort | tr '\n' ' ')"
 if [ "$scan_known" = "$table_known" ]; then
     ok "docker-build-push.sh's platform table keys match security-scan.sh's list-components: '${scan_known% }'"
@@ -638,10 +638,10 @@ fi
 # MUST-FIRE: an empty derivation is CANNOT-CHECK (exit 3), never a silent zero-iteration pass.
 (
     cd "$TMP_ROOT" || exit 9
-    mkdir -p scripts/release scripts
+    mkdir -p scripts/release scripts/security
     cp "$REPO_ROOT/scripts/release/published-repos.sh" scripts/release/
-    printf '#!/bin/bash\nexit 0\n' >scripts/security-scan.sh # emits nothing
-    chmod +x scripts/security-scan.sh
+    printf '#!/bin/bash\nexit 0\n' >scripts/security/security-scan.sh # emits nothing
+    chmod +x scripts/security/security-scan.sh
     # EXPORTED, not prefixed — a prefix assignment on `source` does not survive into the
     # later function call, so the function would resolve the REAL security-scan.sh and
     # this must-fire case would silently pass for the wrong reason.
@@ -807,8 +807,8 @@ if engine_run push engine; then
 else
     bad "docker-build-push.sh engine failed: $(tail -3 "$TMP_ROOT/run.out")"
 fi
-if grep -qE 'buildx build --platform linux/amd64 --file engine/docker/Dockerfile .*--build-arg ENGINE_TARGET_CACHE_ID=.* --tag davidamacey/opentranscribe-engine:dev-abc1234-cuda-amd64 .*--push \.$' "$TMP_ROOT/docker.log"; then
-    ok "the engine leg is built from engine/docker/Dockerfile with its cache id, tagged -cuda-amd64, and pushed"
+if grep -qE 'buildx build --platform linux/amd64 --file engine/Dockerfile.prod .*--build-arg ENGINE_TARGET_CACHE_ID=.* --tag davidamacey/opentranscribe-engine:dev-abc1234-cuda-amd64 .*--push \.$' "$TMP_ROOT/docker.log"; then
+    ok "the engine leg is built from engine/Dockerfile.prod with its cache id, tagged -cuda-amd64, and pushed"
 else
     bad "no engine leg build with the expected arguments: $(grep 'buildx build' "$TMP_ROOT/docker.log")"
 fi

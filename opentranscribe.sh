@@ -215,7 +215,7 @@ resolve_latest_release() {
 # file list, so update-full refused the very upgrade the docs tell such a user to run. Nothing
 # resolvable means return 1, never a guess. OPENTRANSCRIBE_BRANCH still overrides, for testing.
 # A function, not inline in the update-full arm, so the invariant is testable —
-# scripts/verify-install-paths.sh and the unit tests both run this directly.
+# scripts/guards/verify-install-paths.sh and the unit tests both run this directly.
 deployment_ref() {
     local pinned latest
     pinned=$(read_env_value OT_IMAGE_TAG)

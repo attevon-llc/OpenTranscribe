@@ -1,7 +1,7 @@
 """The engine's lexical goldens and stopword data still equal what NLTK produces.
 
 ``engine/crates/ot-engine-text/tests/lexical_goldens.rs`` holds ``Text.Stem``, ``Stopwords`` and
-``WordTokens`` equal to the file ``scripts/engine_fixtures/gen_lexical_goldens.py`` writes from
+``WordTokens`` equal to the file ``scripts/engine/fixtures/gen_lexical_goldens.py`` writes from
 NLTK itself (``tests/fixtures/engine_lexical/lexical.json``); the same script writes the
 stopword files the engine embeds. A change to the cases, the generator or the NLTK pin must
 regenerate both, or the Rust test would hold the engine to a stale oracle.
@@ -21,7 +21,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[3]
-GENERATOR = REPO / "scripts" / "engine_fixtures" / "gen_lexical_goldens.py"
+GENERATOR = REPO / "scripts" / "engine" / "fixtures" / "gen_lexical_goldens.py"
 TIMEOUT_S = 300
 
 

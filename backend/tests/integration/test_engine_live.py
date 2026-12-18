@@ -4,7 +4,7 @@ Replaces the three sidecar suites (`test_diar_native_smoke_live`, `..._cross_car
 `..._multigpu_provider_live`), whose container no longer exists: `ot-engine` is a service of every
 stack. Two properties, each able to fail alone:
 
-* `scripts/engine-smoke.sh` passes against the stack under test (ready, every model set verified,
+* `scripts/engine/engine-smoke.sh` passes against the stack under test (ready, every model set verified,
   no restarts, GPU-resident on a GPU profile). The engine is never optional, so an absent
   container FAILS here, it does not skip.
 * Placement, by process rather than by the compose `device_ids:` reservation: on a GPU profile
@@ -53,7 +53,12 @@ def _docker(*args: str) -> str:
 def test_engine_smoke_passes_against_the_stack_under_test() -> None:
     _engine()
     proc = subprocess.run(
-        [str(REPO / "scripts" / "engine-smoke.sh"), "--json", "--project", compose_project_name()],
+        [
+            str(REPO / "scripts" / "engine" / "engine-smoke.sh"),
+            "--json",
+            "--project",
+            compose_project_name(),
+        ],
         capture_output=True,
         text=True,
         timeout=120,

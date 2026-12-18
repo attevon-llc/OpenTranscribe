@@ -1,4 +1,4 @@
-"""Logic of the dependency licence gate (``scripts/check-licenses.py``), stdlib only.
+"""Logic of the dependency licence gate (``scripts/security/check-licenses.py``), stdlib only.
 
 The policy itself (which licence is ALLOW / CONCERN / BLOCKER) lives in ``license_policy.py`` and
 nowhere else. This module only turns declared package metadata into a licence string, parses SPDX

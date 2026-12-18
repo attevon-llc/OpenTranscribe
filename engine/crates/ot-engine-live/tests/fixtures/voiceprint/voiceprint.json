@@ -2,8 +2,8 @@
  "schema": "ot-live-golden-voiceprint/v1",
  "references": {},
  "generator": {
-  "path": "scripts/live_goldens/gen_voiceprint.py",
-  "sha256": "2c542825f77decdaab5ad6f027004da1b55a2745bfc5fccf6e0f2e288c46080d"
+  "path": "scripts/bench/live_goldens/gen_voiceprint.py",
+  "sha256": "ba28462a9a40d5981b660ea3a22b821d9e85980bf54369a39c0758855311578f"
  },
  "versions": {
   "python": "3.12",
@@ -18,7 +18,7 @@
    "sha256": "80e42144a1d6cfafb31ae53e85acd48ad7dfef82f44a3eab0e92be63271cd26c"
   }
  ],
- "command": "backend/venv/bin/python scripts/live_goldens/gen_voiceprint.py",
+ "command": "backend/venv/bin/python scripts/bench/live_goldens/gen_voiceprint.py",
  "dim": 256,
  "top_k": 2,
  "note": "profiles and queries are not unit length; ids are indexes into profiles",

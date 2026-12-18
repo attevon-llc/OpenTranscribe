@@ -31,7 +31,7 @@ Never prints the S3 secret; never writes it anywhere.
 Session lifetime: this reads its plain-data settings/secret in a short session that is
 CLOSED before the slow S3 network work (list/head/download) starts — never a session held
 open across it. See ``backend/app/tasks/CLAUDE.md``'s session-lifetime rule and
-``scripts/audit-session-lifetime.py``, the gate that catches a function which both accepts
+``scripts/guards/audit-session-lifetime.py``, the gate that catches a function which both accepts
 a ``Session`` and does slow work.
 """
 
@@ -115,7 +115,7 @@ def _fetch(cfg: dict[str, Any], secret: str | None, filename: str, *, force: boo
     Takes the already-decrypted ``secret`` as plain data, never a ``Session`` — this
     function does the slow network work (head + download), and a function that accepts a
     ``Session`` AND does slow work is exactly the session-lifetime defect
-    ``scripts/audit-session-lifetime.py`` exists to catch (see module docstring).
+    ``scripts/guards/audit-session-lifetime.py`` exists to catch (see module docstring).
 
     Raises ``FetchError`` on any refusal (not S3-backed, unwritable destination, existing
     file without ``--force``, truncated/malformed download). Never partially leaves a

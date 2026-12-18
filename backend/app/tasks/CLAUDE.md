@@ -320,9 +320,9 @@ transaction, so:
 no timeout, so a per-future `result(timeout=30)` is decorative — one wedged child holds the
 block, and the transaction, indefinitely.
 
-**The gate: `scripts/audit-session-lifetime.py`.** Nine AST detectors (subprocess/ffmpeg,
+**The gate: `scripts/guards/audit-session-lifetime.py`.** Nine AST detectors (subprocess/ffmpeg,
 object storage, OpenSearch, HTTP, LLM, model load, SMTP, thread pool, plus the
-interprocedural one), an allowlist at `scripts/session-lifetime-allowlist.txt` keyed
+interprocedural one), an allowlist at `scripts/guards/allowlists/session-lifetime-allowlist.txt` keyed
 `<file>::<scope>::<category>` with a **mandatory** reason, count-aware so one line buys one
 finding, and a **stale entry fails the run** — the file can only shrink. `--selftest` after
 touching a detector; `backend/tests/unit/test_session_lifetime_audit.py` runs the same cases

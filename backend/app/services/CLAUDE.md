@@ -16,7 +16,7 @@ tasks should stay thin and call in here.
   stores `user_message` in `last_error_message`/`task.error_message` and `retry_category` in
   `error_category`; the raw text goes to the ERROR log only. Retry policy reads
   `stored_category(media_file.error_category)` — never `categorize_error` over stored prose.
-  Read edges use `user_message_for` / `error_fields_for`; `scripts/audit-error-disclosure.py`
+  Read edges use `user_message_for` / `error_fields_for`; `scripts/guards/audit-error-disclosure.py`
   (pre-commit) fails on an un-sanitized edge or a prose re-derivation.
   `tasks/transcription/notifications.py::send_error_notification` is the one chokepoint every
   failure-notification caller routes through.

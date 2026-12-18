@@ -55,7 +55,7 @@ risk and dependencies.
   media; results committed under `docs/results/benchmarks/v080/` use only licence-cleared datasets.
 - **GPU identity and determinism gates** stay green after any engine change: batch-invariance probes,
   the solo-vs-concurrent identity test (`native_concurrency_gpu.rs`), and the parity rows in
-  `parity_thresholds.json` via `scripts/parity_gate.py`.
+  `parity_thresholds.json` via `scripts/bench/parity_gate.py`.
 
 ---
 
@@ -82,7 +82,7 @@ risk and dependencies.
 | Password show/hide toggles with `tabindex="-1"` (`frontend/src/components/settings/UserProfileSettings.svelte:234,254,277`) | release-fix batch |
 | Transcript-import error reason codes (today one fixed sentence, `backend/app/services/transcript_import/submit.py:75,78`) | release-fix batch |
 | Release `85-smoke` capability probe for the engine. Note: the probe still runs `import torch` (`scripts/release/85-smoke.sh:132`) and no backend requirements file pins torch any more, so the backend/lite capability check must change too | release-fix batch |
-| Release `40-build` baked-version check for the engine (`engine/docker/Dockerfile` bakes no `APP_VERSION`) | release-fix batch |
+| Release `40-build` baked-version check for the engine (`engine/Dockerfile.prod` bakes no `APP_VERSION`) | release-fix batch |
 | Live-session archive: true WAV header at assembly (supersedes re-uploading the header part), segmented archive, store hygiene | the live archive design notes |
 
 ### 2.3 Planned
@@ -102,11 +102,11 @@ risk and dependencies.
 | FU-11 | Live diarization consolidation and `speaker_relabel` (conditional) | Label stability in long sessions | Designed, not built (the live transcription prior-art notes) | M–L | M |
 | FU-12 | Live AIMD control loop over batch sizes (conditional) | Live p95 under batch load | Static cap only (`engine/crates/ot-engine-gpu/src/sched.rs`) | M | M |
 | FU-13 | Device-resident voiceprint index (conditional) | Live speaker ID at large profile counts | Host index only (prior-art plan §2.6) | M–L | M |
-| FU-14 | Engine image legs: `cpu` (amd64 + arm64), CUDA `rtx40` (sm_89), `rtx50`, `sm90`, `sm75` | Lite and arm64 hosts have no engine image (#1231, #713); the CUDA image targets sm_86 only | `scripts/build/docker-build-push.sh list-platforms`: engine `cuda linux/amd64`; `engine/docker/Dockerfile:93` | L | H |
+| FU-14 | Engine image legs: `cpu` (amd64 + arm64), CUDA `rtx40` (sm_89), `rtx50`, `sm90`, `sm75` | Lite and arm64 hosts have no engine image (#1231, #713); the CUDA image targets sm_86 only | `scripts/build/docker-build-push.sh list-platforms`: engine `cuda linux/amd64`; `engine/Dockerfile.prod:93` | L | H |
 | FU-15 | Engine erasure evidence: read-only `Holdings` RPC; Forget counts in the erasure receipt | Forget's counts are discarded (`backend/app/services/file_cleanup_service.py:413`); no test can show the engine holds nothing after a purge | `engine/proto/ot_engine/v1/engine.proto:77-79,776-790`; `backend/tests/integration/test_deletion_residue_live.py` checks no engine state | M | L |
 | FU-16 | Small backend/engine fixes: retry and recover paths release the pooled DB session before dispatch; k-NN stats in the load report (#1385); `content.export` audit carries `include_summary`; `openai.upload_dir` derives from `scratch.spool_dir` | Pool exhaustion seen in the release tests; last #1385 item; audit completeness; config that breaks when the spool moves | `backend/app/services/task_recovery_retry.py` and recover sweeps; no `_plugins/_knn/stats` reader; `engine/config/defaults.toml:485` | S–M | L |
 | FU-17 | Multiple engines: registry, dispatcher, drain, fleet metrics; one engine per card | Multi-GPU hosts use one card; `--gpu-scale` still scales Python workers that touch no GPU | `backend/app/engine_client/location.py` single `OT_ENGINE_URL` | L | H |
-| FU-18 | Forbidden-GPU policy from configuration everywhere in the tooling | Tools hard-code one host's rule | `scripts/perf/load/sampler.py` `FORBIDDEN_GPUS = frozenset({0})` | S | L |
+| FU-18 | Forbidden-GPU policy from configuration everywhere in the tooling | Tools hard-code one host's rule | `scripts/bench/perf/load/sampler.py` `FORBIDDEN_GPUS = frozenset({0})` | S | L |
 | FU-19 | Test harness: CI smoke of the FFmpeg.wasm core; PKI/mTLS leg ready to run; deterministic visual baselines | The wasm `INCOMING_MODULE_JS_API` regression returned once unseen; PKI e2e is always skipped; About-page visuals drift | CI only caches the core (`.github/workflows/pre-commit.yml:139-149`); `backend/tests/e2e/test_pki.py:30-33`; `scripts/ops/pki/run-pki-e2e-leg.sh` | M | L |
 | FU-20 | Engine speed: (a) INT8 Whisper host overhead and `ot-engine models export-whisper --dtype`; (b) Whisper decode loop (decoder attention, beam search, decode GEMMs); (c) VAD: CPU hot path, then Silero on the GPU | CPU Silero VAD is 80–90 % of a job's wall under load (`docs/results/benchmarks/v080/gpum/README.md:90-108`); the INT8 encoder is 11 % slower whole-file though its kernels are 16 % faster (the quantization design notes:441-452`) | VAD CPU-only (`engine/crates/ot-engine-vad/src/lib.rs:8-17`); export only in `ot-whisper-bench`, not in `ot-engine models` (`models_cli.rs:28-42`) | L | H |
 | FU-21 | #778 pytest collection time; mutation-test survivors of the six stale modules | Collection dominates short runs; the mutation phase reports NOT MEASURED | `scripts/notes/dev-test-gate.md:211-220` | M | L |
@@ -115,7 +115,7 @@ risk and dependencies.
 | FU-24 | Documentation to the engine reality | README names WhisperX/PyAnnote; `BATCH_SIZE` still documented; no scale-out, light-tier or live-capacity pages | `README.md`, `README-OFFLINE.md`, `docs-site/docs/` | M | L |
 | FU-25 | Short-recording voiceprint skew: zero padding of the last 10 s chunk skews centroids of speakers heard only there | Voiceprint quality on short clips | Observed in the v0.8.0 engine tests (30 s fixture fixes the test, not the behaviour) | M | H (changes the voiceprint space) |
 | FU-26 | Upstream patch requests to scriptrs/speakrs/cudakit, held until the engine passes end to end | The ledger releases them after a green end-to-end run | `engine/upstream/UPSTREAM_PRS.md` | S | L |
-| FU-27 | Paper benchmark driver uses only licence-cleared recordings | The dataset audit excludes the Karpathy recording; the driver still names it by default | `scripts/paper_bench/systems.py:148-150,162,167`; `docs/results/benchmark-corpus/paper_timing_t8.json:12-19` | S | L |
+| FU-27 | Paper benchmark driver uses only licence-cleared recordings | The dataset audit excludes the Karpathy recording; the driver still names it by default | `scripts/bench/paper_bench/systems.py:148-150,162,167`; `docs/results/benchmark-corpus/paper_timing_t8.json:12-19` | S | L |
 
 Not planned, with reason: a Streaming Sortformer evaluation (its models cap the speaker count, which
 conflicts with the requirement that diarization finds any number of speakers; §8 Q5).
@@ -295,7 +295,7 @@ GPU 0.
 - (c) VAD step 1: run `ot-engine-vad` on the shared pool (FU-06) with SIMD and the profile's priority,
   measured under load. Step 2: Silero on the GPU, preferring scriptrs' own CUDA Silero (crate-private in
   0.5.1; exposed through a ledgered patch), batched across concurrent jobs. Parity: region comparison with
-  `scripts/vad_source/regions.py compare` plus the WER rows. Silero stays the detector (SX-2 decision,
+  `scripts/bench/vad_source/regions.py compare` plus the WER rows. Silero stays the detector (SX-2 decision,
   `docs/results/benchmarks/v080/sx2/README.md`).
 - Before/after tables (wall, RTF, kernel time) under `docs/results/benchmarks/v080/f2/`, cleared datasets only.
 
@@ -326,7 +326,7 @@ After the end-to-end release test is green, open the ledgered patches upstream w
 `docs/design/v080_upstream_proposals.md` and fill the URL column.
 
 ### FU-27 Licence-cleared paper driver
-Replace the excluded recording in `ACCURACY_SETS` and the `A-Bfp16` default (`scripts/paper_bench/systems.py`)
+Replace the excluded recording in `ACCURACY_SETS` and the `A-Bfp16` default (`scripts/bench/paper_bench/systems.py`)
 with the cleared accuracy sets (AMI test split 16 meetings + ICSI s8), and cut `paper_timing_t8.json` to its
 seven cleared files (or a cleared replacement once one is chosen). Remove the `karpathy` set resolver if
 nothing else needs it. **Tests:** the `test_paper_bench_systems.py`/`_plan.py`/`_programme.py` expectations

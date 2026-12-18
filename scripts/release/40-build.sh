@@ -327,7 +327,7 @@ declare -A ALL_REPO_FOR_COMPONENT=()
 while IFS=$'\t' read -r component repo; do
     [[ -n "$component" && -n "$repo" ]] || continue
     ALL_REPO_FOR_COMPONENT["$component"]="$repo"
-done < <(./scripts/security-scan.sh list-repos)
+done < <(./scripts/security/security-scan.sh list-repos)
 
 host_arch="${HOST_PLATFORM#linux/}"
 bare_retagged=0

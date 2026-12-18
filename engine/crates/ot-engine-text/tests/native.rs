@@ -1,5 +1,5 @@
 //! The native backends on the host reference, through the `Text` service: the tiny seeded
-//! BERT models of `ot-encoder`'s fixtures (`scripts/encoder_oracle/tiny_bert.py`) with a
+//! BERT models of `ot-encoder`'s fixtures (`scripts/bench/encoder_oracle/tiny_bert.py`) with a
 //! WordLevel `tokenizer.json` over their 64-token vocabulary.
 //!
 //! - each role's reply equals the model's own output for the same tokens;

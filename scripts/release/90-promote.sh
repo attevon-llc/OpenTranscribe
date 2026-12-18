@@ -61,11 +61,11 @@ repos_tsv="$(release_published_repos_or_die)" || list_rc=$?
 if ((list_rc != 0)); then
     record published-repo-list-derived not-measured \
         "security-scan.sh list-repos yielded nothing (rc=$list_rc)" \
-        "./scripts/security-scan.sh list-repos"
+        "./scripts/security/security-scan.sh list-repos"
     # Exit code unchanged: still the helper's own rc (3 = precondition unmet). The criteria
     # are emitted first so a --json consumer learns WHY rather than just seeing a 3.
     if [[ "$JSON_OUT" == "true" ]]; then
-        printf '{"stage":"promote","version":"%s","status":"fail","criteria":[%s],"next":["./scripts/security-scan.sh list-repos"]}\n' \
+        printf '{"stage":"promote","version":"%s","status":"fail","criteria":[%s],"next":["./scripts/security/security-scan.sh list-repos"]}\n' \
             "$VERSION" "$(criteria_json)"
     fi
     exit "$list_rc"

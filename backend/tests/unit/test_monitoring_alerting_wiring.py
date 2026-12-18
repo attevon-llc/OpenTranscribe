@@ -1,7 +1,7 @@
 """Issue #791: the monitoring overlay is wired for alerting, not just scraping.
 
 The rule semantics are proven by ``promtool test rules``
-(``scripts/check-prometheus-rules.sh``); these tests pin the wiring around them.
+(``scripts/guards/check-prometheus-rules.sh``); these tests pin the wiring around them.
 """
 
 from __future__ import annotations

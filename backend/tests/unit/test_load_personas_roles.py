@@ -1,4 +1,4 @@
-"""The role personas of the load test (``scripts/perf/load/personas_roles.py``) and the phrasebook.
+"""The role personas of the load test (``scripts/bench/perf/load/personas_roles.py``) and the phrasebook.
 
 Run against the same Locust stand-ins and recording client as ``test_load_scenario_routes``:
 every request each persona would make is recorded, so what a researcher searches for, what the

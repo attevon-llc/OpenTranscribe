@@ -1,5 +1,5 @@
 //! The log-mel reference against faster-whisper 1.2.1 and `transformers` 5.10.4 on the CPU
-//! (`tests/fixtures/mel/`, written by `scripts/wn_oracle/oracle_mel.py`), and against an f32
+//! (`tests/fixtures/mel/`, written by `scripts/bench/wn_oracle/oracle_mel.py`), and against an f32
 //! emulation of the device's order of operations.
 
 use std::collections::HashMap;

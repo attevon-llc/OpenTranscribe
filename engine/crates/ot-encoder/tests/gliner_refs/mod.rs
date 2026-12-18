@@ -1,4 +1,4 @@
-//! The GLiNER-PII oracle of `scripts/encoder_oracle/gliner_refs.py` and the pinned weights,
+//! The GLiNER-PII oracle of `scripts/bench/encoder_oracle/gliner_refs.py` and the pinned weights,
 //! shared by `span_gpu.rs` (the CUDA path) and `span_real.rs` (the host reference).
 
 #![expect(

@@ -403,8 +403,8 @@ PY_BIN="${OT_TEST_PYTHON:-$REPO_ROOT/backend/venv/bin/python}"
 
 # Name the drift, never abort on it: a host venv that no longer matches the pins makes failures
 # that are not the code's. check-venv-drift.py is optional so this script still works without it.
-if [[ -f "$REPO_ROOT/scripts/check-venv-drift.py" && -x "$PY_BIN" ]]; then
-    "$PY_BIN" "$REPO_ROOT/scripts/check-venv-drift.py" >&2 ||
+if [[ -f "$REPO_ROOT/scripts/guards/check-venv-drift.py" && -x "$PY_BIN" ]]; then
+    "$PY_BIN" "$REPO_ROOT/scripts/guards/check-venv-drift.py" >&2 ||
         echo -e "${YELLOW}WARN: the test interpreter drifts from the pinned requirements (above); failures may not be the code's${NC}" >&2
 fi
 

@@ -655,7 +655,7 @@ phase_01_build_local_images() {
     gr_log "building local ${LOCAL_IMAGE_TAG} images"
     # The engine is a service of every stack; deploy/compose/docker-compose.prod.yml names
     # davidamacey/opentranscribe-engine:${OT_IMAGE_TAG}.
-    "$REPO_ROOT/scripts/engine-image-build.sh" \
+    "$REPO_ROOT/scripts/engine/engine-image-build.sh" \
         --tag "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}" -- --label "$GR_REVISION_LABEL"
     docker build -t "davidamacey/opentranscribe-backend:${LOCAL_IMAGE_TAG}" --label "$GR_REVISION_LABEL" \
         -f "$REPO_ROOT/backend/Dockerfile.prod" "$REPO_ROOT/backend"
@@ -1743,7 +1743,7 @@ phase_11_new_data_post_upgrade() {
     # `set -euo pipefail` (issues #617/#618).
     if [[ "$TEST_USE_GPU" == "true" ]]; then
         local engine_smoke_rc=0 engine_smoke_out=""
-        if engine_smoke_out=$("$REPO_ROOT/scripts/engine-smoke.sh" --json \
+        if engine_smoke_out=$("$REPO_ROOT/scripts/engine/engine-smoke.sh" --json \
                 --project "$GR_SCENARIO_PROJECT" 2>&1); then
             engine_smoke_rc=0
         else

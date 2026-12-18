@@ -13,7 +13,7 @@ Ratcheted lints (``LINTS``): ``missing_debug_implementations`` (a public type no
 in a log or a failed assertion). Add a lint here only with its baseline, in one commit.
 
 Runs from the repo root; build output goes to ``$CARGO_TARGET_DIR`` (default
-``.claude/tmp/cargo-target/hooks``, the directory ``scripts/engine-cargo-hook.sh`` uses, so the
+``.claude/tmp/cargo-target/hooks``, the directory ``scripts/engine/engine-cargo-hook.sh`` uses, so the
 engine gates and this guard share their compiled dependencies). Any cargo failure other than lint
 output, or output that is not cargo's JSON, exits 2: never a silent pass.
 

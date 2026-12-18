@@ -220,7 +220,7 @@ Failure handlers classify the error once (`ErrorCategorizationService.classify_f
 
 ## 🚀 Performance Notes
 
-- **Never hold a database session across slow work** (MinIO, ffmpeg, model loads, LLM or HTTP calls). Read in a short `session_scope`, return plain data, do the slow work with no session open, then write in a short session. `scripts/audit-session-lifetime.py` enforces this and is part of the commit gate. Details and worked example: `app/tasks/CLAUDE.md`.
+- **Never hold a database session across slow work** (MinIO, ffmpeg, model loads, LLM or HTTP calls). Read in a short `session_scope`, return plain data, do the slow work with no session open, then write in a short session. `scripts/guards/audit-session-lifetime.py` enforces this and is part of the commit gate. Details and worked example: `app/tasks/CLAUDE.md`.
 - **GPU memory**: models load per worker; do not import a model-loading module into a task that runs on the wrong queue.
 - **Temporary files**: use `tempfile.TemporaryDirectory()` or the shared scratch volume helpers (`utils/scratch_volume.py`).
 

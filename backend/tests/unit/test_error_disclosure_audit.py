@@ -1,6 +1,6 @@
 """The error-disclosure gate must be able to fail (issue #959).
 
-``scripts/audit-error-disclosure.py`` turns "every read edge of a stored failure column is
+``scripts/guards/audit-error-disclosure.py`` turns "every read edge of a stored failure column is
 sanitized" into an enforced property. A detector that silently stops matching reports zero
 findings, which reads exactly like a clean tree, so its self-test runs here too; and the real
 tree is scanned so a new un-sanitized edge fails the suite, not just the pre-commit hook.
@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
-_SCRIPT = _REPO / "scripts" / "audit-error-disclosure.py"
+_SCRIPT = _REPO / "scripts" / "guards" / "audit-error-disclosure.py"
 
 
 @pytest.fixture(scope="module")

@@ -116,7 +116,7 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   `| grep -q` half, and `test_opentr_docker_probe_sigpipe.py` covers the assignment/abort half
   and the wider reader set over an owned-script list.
 - **The scannable component list has exactly one home**: the `SCAN_COMPONENT_*` tables in
-  `security-scan.sh`, exposed as `./scripts/security-scan.sh list-components` (and
+  `security-scan.sh`, exposed as `./scripts/security/security-scan.sh list-components` (and
   `list-repos`, `component<TAB>repo`, which `scripts/release/50-scan.sh` derives its
   component→repo map from). `docker-build-push.sh` validates `BUILT_COMPONENTS` against that
   before pulling anything, and both its pull dispatches have a failing `*)`. Adding a component
@@ -133,7 +133,7 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   cases started a REAL Trivy scan and hung. If you ever make `bogus` a component, rename it there.
 - ⚠️ **The SBOM's licence comes from the image's `LABEL`, and NOTHING else can supply it**
   (issue #886). Three measurements against syft 1.33.0, each a rejected alternative:
-  the final `nginx:*-alpine` stages of `frontend/Dockerfile.prod` and `docs-site/Dockerfile`
+  the final `nginx:*-alpine` stages of `frontend/Dockerfile.prod` and `docs-site/Dockerfile.prod`
   contain **zero** `package.json` files (`find / -name package.json` → 0 in both published
   v0.5.0 images), so those manifests' `license` fields never reach a scan; syft catalogues
   **nothing at all** from a `pyproject.toml` — a control with `[project] name/version/license`
@@ -152,7 +152,7 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   any production Dockerfile that drops the label, and derives the expected SPDX id from the
   repo's own `LICENSE` rather than restating it). **Use the SPDX `-only`/`-or-later` form**:
   four Dockerfiles carried the deprecated bare `AGPL-3.0` against manifests declaring
-  `AGPL-3.0-only`, and `docs-site/Dockerfile` carried no label at all.
+  `AGPL-3.0-only`, and `docs-site/Dockerfile.prod` carried no label at all.
 - ⚠️ **`generate_sbom()`'s stdout IS its return value — keep every message on stderr.** The
   caller runs it as `generate_sbom ... > "${status_dir}/sbom_path.txt"` and feeds that file to
   `scan_grype` as a path. With the banners on stdout that file held six lines of ANSI headers

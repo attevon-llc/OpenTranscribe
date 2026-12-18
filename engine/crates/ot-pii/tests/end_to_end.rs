@@ -1,6 +1,6 @@
 //! The whole v0.7.0 analyzer in Rust: `ot-spacy`'s `en_core_web_sm` produces the tokens, lemmas
 //! and entities, the analyzer the rows, and both must equal what Python spaCy and Presidio
-//! produced for every chunk of every set (`scripts/pii_oracle/dump_patterns.py`). A difference
+//! produced for every chunk of every set (`scripts/bench/pii_oracle/dump_patterns.py`). A difference
 //! in spaCy's output is reported as such before the rows are compared.
 //!
 //! Needs the installed `en_core_web_sm-3.8.0` (`OT_SPACY_PACKAGE`, else the backend venv's copy),

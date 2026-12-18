@@ -1,6 +1,6 @@
 """Functional tests for the neural-search model lifecycle routes (audit B9).
 
-``endpoints/search.py`` carries seven routes ``scripts/audit-route-coverage.py``
+``endpoints/search.py`` carries seven routes ``scripts/guards/audit-route-coverage.py``
 found exercised by no test: ``GET /filters``, ``GET/PUT /models/neural/status``
 (only the GET half — ``active`` is PUT-only, see below), ``POST
 .../{model_name:path}/{register,deploy,undeploy}`` and ``POST

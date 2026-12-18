@@ -260,7 +260,7 @@ updates:
   # Docs site base image (nginx + the discarded Node build stage) — issue #780.
   #
   # This ecosystem was MISSING entirely: the docker ecosystem only rewrites `FROM` lines, so
-  # nothing was watching docs-site/Dockerfile and it drifted onto Node 20 after it went EOL
+  # nothing was watching docs-site/Dockerfile.prod and it drifted onto Node 20 after it went EOL
   # with no PR ever proposing the bump. The sibling `npm` / `/docs-site` entry below only
   # tracks package.json/lockfile deps — it cannot see a Dockerfile `FROM` line either.
   - package-ecosystem: "docker"
@@ -426,7 +426,7 @@ updates:
   # Dockerfiles outside the three service directories above.
 
   - package-ecosystem: "docker"
-    directory: "/engine/docker"
+    directory: "/engine"
     schedule:
       interval: "monthly"
     cooldown:
@@ -442,7 +442,7 @@ updates:
           - "*"
 
   - package-ecosystem: "docker"
-    directory: "/docker/keycloak"
+    directory: "/deploy/compose/dev/keycloak"
     schedule:
       interval: "monthly"
     cooldown:
@@ -476,7 +476,7 @@ updates:
   # Python tooling with its own requirements file (not installed into the backend image).
 
   - package-ecosystem: "pip"
-    directory: "/scripts/live_goldens"
+    directory: "/scripts/bench/live_goldens"
     schedule:
       interval: "weekly"
     cooldown:
@@ -492,7 +492,7 @@ updates:
           - "*"
 
   - package-ecosystem: "pip"
-    directory: "/scripts/model_parity"
+    directory: "/scripts/bench/model_parity"
     schedule:
       interval: "weekly"
     cooldown:
@@ -508,7 +508,7 @@ updates:
           - "*"
 
   - package-ecosystem: "pip"
-    directory: "/scripts/perf/load"
+    directory: "/scripts/bench/perf/load"
     schedule:
       interval: "weekly"
     cooldown:

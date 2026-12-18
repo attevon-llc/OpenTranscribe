@@ -24,9 +24,9 @@
 //!
 //! No recognizer Presidio loads for another entity can change these rows: duplicate removal
 //! works per entity type and the enhancer per result (the scope proof is in
-//! `scripts/pii_oracle/dump_patterns.py`).
+//! `scripts/bench/pii_oracle/dump_patterns.py`).
 //!
-//! Parity is proven against `scripts/pii_oracle/dump_patterns.py` in `tests/golden_patterns.rs`
+//! Parity is proven against `scripts/bench/pii_oracle/dump_patterns.py` in `tests/golden_patterns.rs`
 //! (recorded spaCy output) and `tests/end_to_end.rs` (`ot-spacy` in the loop).
 
 #![forbid(unsafe_code)]

@@ -1,4 +1,4 @@
-//! The fake GLiNER model of `scripts/pii_oracle/gliner_fake.py`, rule for rule (see its
+//! The fake GLiNER model of `scripts/bench/pii_oracle/gliner_fake.py`, rule for rule (see its
 //! docstring): the oracle ran the app's analyzer with that fake, so the analyzer here with this
 //! one must give the same rows.
 

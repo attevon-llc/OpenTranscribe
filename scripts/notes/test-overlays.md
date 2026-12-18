@@ -51,7 +51,7 @@ full table: `backend/tests/CLAUDE.md`.
 `--with-mock-asr` is the sibling overlay — a mocked cloud ASR (Gladia stand-in) provider at
 `http://mock-asr:5198`, so `--lite`-mode ASR can be exercised with no vendor account either (it also answers the OpenAI-shaped `POST /v1/audio/transcriptions` route, so an `openai_compatible` config pointed at `http://mock-asr:5198` works; the backend needs `ASR_ALLOW_PRIVATE_ENDPOINTS=true` for that private host);
 same fixture/table location.
-⚠️ **Keycloak used to take ~10 minutes to start; it is now pre-built (`docker/keycloak/Dockerfile`).**
+⚠️ **Keycloak used to take ~10 minutes to start; it is now pre-built (`deploy/compose/dev/keycloak/Dockerfile`).**
 The stock image's `start-dev` re-ran Quarkus augmentation on **every** start (the output lands in
 `/opt/keycloak/lib/quarkus`, which is not on the volume, so nothing was reused), and its
 `JarResultBuildStep` walks the built tree calling `File.setReadable` per entry. Measured 2026-09-06

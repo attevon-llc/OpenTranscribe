@@ -50,11 +50,11 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 DEBIAN_IMAGES = [
     Path("backend/Dockerfile.prod"),
     Path("backend/Dockerfile.lite"),
-    Path("engine/docker/Dockerfile"),
+    Path("engine/Dockerfile.prod"),
 ]
 ALPINE_IMAGES = [
     Path("frontend/Dockerfile.prod"),
-    Path("docs-site/Dockerfile"),
+    Path("docs-site/Dockerfile.prod"),
 ]
 
 _APT_UPGRADE = re.compile(r"apt-get\s+upgrade\s+-y")
@@ -158,7 +158,9 @@ def test_the_build_script_supplies_a_changing_refresh_value():
 def test_the_engine_build_supplies_a_changing_refresh_value():
     """The engine images are built through engine-image-build.sh, not build_backend_identity_args,
     so the refresh value has to be passed there too or the engine's ARG keeps its default."""
-    source = (REPO_ROOT / "scripts" / "engine-image-build.sh").read_text(encoding="utf-8")
+    source = (REPO_ROOT / "scripts" / "engine" / "engine-image-build.sh").read_text(
+        encoding="utf-8"
+    )
     code = _executable_lines(source)
 
     assert "APT_SECURITY_REFRESH=" in code, (

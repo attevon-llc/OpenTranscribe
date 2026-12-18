@@ -110,7 +110,7 @@ def test_every_overlay_is_named_by_a_launcher() -> None:
         REPO_ROOT / "opentr.sh",
         REPO_ROOT / "opentranscribe.sh",
         REPO_ROOT / "scripts" / "ops" / "opentr-offline.sh",
-        REPO_ROOT / "scripts" / "run_benchmark.py",
+        REPO_ROOT / "scripts" / "bench" / "run_benchmark.py",
         *sorted((REPO_ROOT / "scripts" / "lib").glob("*.sh")),
     ]
     text = "\n".join(path.read_text(encoding="utf-8") for path in sources)

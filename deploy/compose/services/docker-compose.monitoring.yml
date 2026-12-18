@@ -128,7 +128,7 @@ services:
       - prometheus
 
   # --- Load-test exporters (issue #1174) ------------------------------------------------
-  # Off unless COMPOSE_PROFILES=load-monitoring (README: scripts/perf/load). Maintained upstream
+  # Off unless COMPOSE_PROFILES=load-monitoring (README: scripts/bench/perf/load). Maintained upstream
   # exporters, pinned by tag AND digest (resolved 2026-11-12):
   #   postgres_exporter  https://github.com/prometheus-community/postgres_exporter
   #   redis_exporter     https://github.com/oliver006/redis_exporter

@@ -15,7 +15,7 @@
 //! in integers.
 //!
 //! The oracle is faster-whisper itself: `tests/fixtures/whisper_windows.json`, written by
-//! `scripts/engine_fixtures/record_whisper_windows.py` (`tests/whisper_plan.rs`).
+//! `scripts/engine/fixtures/record_whisper_windows.py` (`tests/whisper_plan.rs`).
 
 use std::ops::Range;
 

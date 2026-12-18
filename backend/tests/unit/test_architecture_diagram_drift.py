@@ -1,6 +1,6 @@
 """The /architecture diagrams must be rendered from the specs as committed (issue #1230).
 
-``scripts/check-architecture-diagram-drift.py`` compares the ``spec-sha256`` stamp that
+``scripts/guards/check-architecture-diagram-drift.py`` compares the ``spec-sha256`` stamp that
 ``scripts/build/generate-architecture-diagrams.sh`` writes into each rendered HTML with the spec's
 current hash. These tests run it against the real tree, prove each failure shape fires on a
 scratch copy, and pin the wiring (generator stamps, pre-commit runs the check).
@@ -20,7 +20,7 @@ import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-CHECKER_PATH = REPO_ROOT / "scripts" / "check-architecture-diagram-drift.py"
+CHECKER_PATH = REPO_ROOT / "scripts" / "guards" / "check-architecture-diagram-drift.py"
 GENERATOR_PATH = REPO_ROOT / "scripts" / "build" / "generate-architecture-diagrams.sh"
 SPEC_DIR = REPO_ROOT / "docs-site" / "architecture-diagrams" / "specs"
 HTML_DIR = REPO_ROOT / "docs-site" / "static" / "architecture"
@@ -107,12 +107,12 @@ def test_pre_commit_runs_the_check_on_both_directories() -> None:
     config = yaml.safe_load((REPO_ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8"))
     hooks = [hook for repo in config["repos"] for hook in repo.get("hooks", [])]
     hook = next(h for h in hooks if h["id"] == "architecture-diagram-drift")
-    assert "scripts/check-architecture-diagram-drift.py" in hook["entry"]
+    assert "scripts/guards/check-architecture-diagram-drift.py" in hook["entry"]
     files = hook["files"]
     for path in (
         "docs-site/architecture-diagrams/specs/cloud-asr.workflow.json",
         "docs-site/static/architecture/cloud-asr.html",
-        "scripts/check-architecture-diagram-drift.py",
+        "scripts/guards/check-architecture-diagram-drift.py",
         "scripts/build/generate-architecture-diagrams.sh",
     ):
         assert re.search(files, path), f"hook does not fire for {path}"

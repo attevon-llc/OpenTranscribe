@@ -22,11 +22,11 @@ repos:
       # engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3.8.0-tokenizer/ is a verbatim copy of
       # the upstream spaCy package's files (msgpack and text); the parity tests read them as the
       # package ships them, so any rewrite breaks them.
-      # scripts/parity/data/whisper_normalizer/ holds upstream bytes whose sha256 a test pins.
+      # scripts/bench/parity/data/whisper_normalizer/ holds upstream bytes whose sha256 a test pins.
       - id: trailing-whitespace
-        exclude: ^(security/reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/|scripts/parity/data/whisper_normalizer/)
+        exclude: ^(security/reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/|scripts/bench/parity/data/whisper_normalizer/)
       - id: end-of-file-fixer
-        exclude: ^(security/reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/|scripts/parity/data/whisper_normalizer/)
+        exclude: ^(security/reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/|scripts/bench/parity/data/whisper_normalizer/)
       - id: check-yaml
         args: [--unsafe]  # Allow custom YAML tags in docker-compose
       - id: check-json
@@ -81,7 +81,7 @@ repos:
   #   * the types-* stubs here are exactly the ones in requirements-dev.txt. A stub must never
   #     shadow a listed package that has inline types (types-redis hid redis 8's real signatures).
   # To bump a package, change it in backend/requirements*.txt AND here in the same commit.
-  # scripts/mypy-hook-negative-control.sh proves the hook still rejects deliberately mistyped code.
+  # scripts/guards/mypy-hook-negative-control.sh proves the hook still rejects deliberately mistyped code.
   - repo: https://github.com/pre-commit/mirrors-mypy
     rev: v2.4.1
     hooks:
@@ -521,16 +521,16 @@ repos:
       # Offline leg only (npm lockfile); the Python leg needs a resolver run and lives in CI.
       - id: license-gate-npm
         name: npm dependency licences stay within the permissive-only policy
-        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/check-licenses.py --npm-only'
+        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/security/check-licenses.py --npm-only'
         language: system
         pass_filenames: false
-        files: ^(frontend/package(-lock)?\.json|docs-site/docs/legal/third-party-licenses\.md|scripts/(check-licenses\.py|licenses-allowlist\.txt|lib/license_.*\.py))$
+        files: ^(frontend/package(-lock)?\.json|docs-site/docs/legal/third-party-licenses\.md|scripts/(security/check-licenses\.py|security/licenses-allowlist\.txt|lib/license_.*\.py))$
       - id: license-gate-pip
         name: Python dependency licences stay within the permissive-only policy
-        entry: python3 scripts/check-licenses.py --pins-only
+        entry: python3 scripts/security/check-licenses.py --pins-only
         language: system
         pass_filenames: false
-        files: ^(backend/requirements(-lite)?\.txt|security/reports/license-compliance/pinned-requirements-licenses\.csv|docs-site/docs/legal/third-party-licenses\.md|scripts/(check-licenses\.py|licenses-allowlist\.txt|lib/license_.*\.py))$
+        files: ^(backend/requirements(-lite)?\.txt|security/reports/license-compliance/pinned-requirements-licenses\.csv|docs-site/docs/legal/third-party-licenses\.md|scripts/(security/check-licenses\.py|security/licenses-allowlist\.txt|lib/license_.*\.py))$
       # --offline: the online audits need a token and make the hook depend on the network.
       - id: zizmor
         name: GitHub Actions workflows pass the zizmor security audit
@@ -931,16 +931,16 @@ repos:
   # reports zero findings, which is indistinguishable from a clean codebase.
       - id: audit-session-lifetime-selftest
         name: session-lifetime self-test (every detector must still fire)
-        entry: python3 scripts/audit-session-lifetime.py --selftest
+        entry: python3 scripts/guards/audit-session-lifetime.py --selftest
         language: system
         pass_filenames: false
-        files: ^scripts/(audit-session-lifetime\.py|session_lifetime_audit/.*\.py)$
+        files: ^scripts/guards/(audit-session-lifetime\.py|session_lifetime_audit/.*\.py)$
       - id: audit-session-lifetime
         name: audit DB session lifetime (no transaction held across slow work)
-        entry: python3 scripts/audit-session-lifetime.py backend/app
+        entry: python3 scripts/guards/audit-session-lifetime.py backend/app
         language: system
         pass_filenames: false
-        files: ^(backend/app/.*\.py|scripts/session-lifetime-allowlist\.txt|scripts/audit-session-lifetime\.py|scripts/session_lifetime_audit/.*\.py)$
+        files: ^(backend/app/.*\.py|scripts/guards/allowlists/session-lifetime-allowlist\.txt|scripts/guards/audit-session-lifetime\.py|scripts/guards/session_lifetime_audit/.*\.py)$
 
   # Error-disclosure gate (issues #786, #959) — every read edge that puts a stored failure
   # column (`last_error_message`, a task's `error_message`) on the wire must go through
@@ -952,16 +952,16 @@ repos:
     hooks:
       - id: audit-error-disclosure-selftest
         name: error-disclosure self-test (every detector must still fire)
-        entry: python3 scripts/audit-error-disclosure.py --selftest
+        entry: python3 scripts/guards/audit-error-disclosure.py --selftest
         language: system
         pass_filenames: false
-        files: ^scripts/audit-error-disclosure\.py$
+        files: ^scripts/guards/audit-error-disclosure\.py$
       - id: audit-error-disclosure
         name: audit error disclosure (no raw failure text on the wire)
-        entry: python3 scripts/audit-error-disclosure.py backend/app
+        entry: python3 scripts/guards/audit-error-disclosure.py backend/app
         language: system
         pass_filenames: false
-        files: ^(backend/app/.*\.py|scripts/audit-error-disclosure\.py)$
+        files: ^(backend/app/.*\.py|scripts/guards/audit-error-disclosure\.py)$
 
   # /architecture diagrams (issue #1230): every rendered HTML must carry the sha256 of the
   # spec it was rendered from. Stdlib only, so it runs in CI's pre-commit job without
@@ -970,19 +970,19 @@ repos:
     hooks:
       - id: architecture-diagram-drift-selftest
         name: architecture diagram drift check self-test (must-fire cases still fire)
-        entry: python3 scripts/check-architecture-diagram-drift.py --selftest
+        entry: python3 scripts/guards/check-architecture-diagram-drift.py --selftest
         language: system
         pass_filenames: false
-        files: ^scripts/check-architecture-diagram-drift\.py$
+        files: ^scripts/guards/check-architecture-diagram-drift\.py$
       - id: architecture-diagram-drift
         name: architecture diagrams match their specs
-        entry: python3 scripts/check-architecture-diagram-drift.py
+        entry: python3 scripts/guards/check-architecture-diagram-drift.py
         language: system
         pass_filenames: false
-        files: ^(docs-site/(architecture-diagrams/specs|static/architecture)/|scripts/(check-architecture-diagram-drift\.py|build/generate-architecture-diagrams\.sh)$)
+        files: ^(docs-site/(architecture-diagrams/specs|static/architecture)/|scripts/(guards/check-architecture-diagram-drift\.py|build/generate-architecture-diagrams\.sh)$)
 
   # Rust gates for the engine measurement spike workspace (tools/engine-spikes/).
-  # One hook per gate so a failure names it; all call scripts/engine-spikes-gate.sh, the single
+  # One hook per gate so a failure names it; all call scripts/engine/engine-spikes-gate.sh, the single
   # home of the cargo invocations. `language: system` needs cargo (rustup stable >= the workspace
   # rust-version) and, for the deny hook, `cargo install cargo-deny --locked`: a missing tool
   # fails the hook, it does not skip.
@@ -990,42 +990,42 @@ repos:
     hooks:
       - id: engine-spikes-fmt
         name: engine spikes - cargo fmt --check
-        entry: scripts/engine-spikes-gate.sh fmt
+        entry: scripts/engine/engine-spikes-gate.sh fmt
         language: system
         files: ^tools/engine-spikes/.*\.(rs|toml)$
         pass_filenames: false
       - id: engine-spikes-clippy
         name: engine spikes - cargo clippy -D warnings
-        entry: scripts/engine-spikes-gate.sh clippy
+        entry: scripts/engine/engine-spikes-gate.sh clippy
         language: system
         files: ^tools/engine-spikes/
         pass_filenames: false
       - id: engine-spikes-test
         name: engine spikes - cargo test --locked
-        entry: scripts/engine-spikes-gate.sh test
+        entry: scripts/engine/engine-spikes-gate.sh test
         language: system
         files: ^tools/engine-spikes/
         pass_filenames: false
       - id: engine-spikes-doc
         name: engine spikes - cargo doc (warnings denied)
-        entry: scripts/engine-spikes-gate.sh doc
+        entry: scripts/engine/engine-spikes-gate.sh doc
         language: system
         files: ^tools/engine-spikes/
         pass_filenames: false
       - id: engine-spikes-deny
         name: engine spikes - cargo deny check
-        entry: scripts/engine-spikes-gate.sh deny
+        entry: scripts/engine/engine-spikes-gate.sh deny
         language: system
-        files: ^tools/engine-spikes/.*(Cargo\.(toml|lock)|deny\.toml)$|^scripts/engine-spikes-gate\.sh$
+        files: ^tools/engine-spikes/.*(Cargo\.(toml|lock)|deny\.toml)$|^scripts/engine/engine-spikes-gate\.sh$
         pass_filenames: false
       # cargo-shear (https://github.com/Boshen/cargo-shear): a dependency no source line uses, or
       # one only tests use. `cargo install cargo-shear --locked --version <pin>`; the pin is
       # CARGO_SHEAR_VERSION in .github/workflows/engine.yml. Reads manifests and sources only.
       - id: engine-spikes-shear
         name: engine spikes - cargo shear (unused dependencies)
-        entry: scripts/engine-spikes-gate.sh shear
+        entry: scripts/engine/engine-spikes-gate.sh shear
         language: system
-        files: ^tools/engine-spikes/.*(\.rs|Cargo\.(toml|lock))$|^scripts/engine-spikes-gate\.sh$
+        files: ^tools/engine-spikes/.*(\.rs|Cargo\.(toml|lock))$|^scripts/engine/engine-spikes-gate\.sh$
         pass_filenames: false
 
   # The committed Python stubs of the ot-engine contract equal what engine/proto generates.
@@ -1059,7 +1059,7 @@ repos:
   # rules are in engine/proto/buf.yaml. Lint is a ratchet (scripts/guards/check_buf_lint.py,
   # baseline scripts/guards/baselines/buf_lint.txt): the contract's pre-existing naming findings
   # are frozen because fixing them renames wire-level services, new findings fail. Breaking
-  # detection compares with the merge base of HEAD and the PR base (scripts/buf-breaking.sh), so it
+  # detection compares with the merge base of HEAD and the PR base (scripts/guards/buf-breaking.sh), so it
   # needs history and runs at the push stage, which CI runs with fetch-depth 0.
   - repo: local
     hooks:
@@ -1081,13 +1081,13 @@ repos:
         files: ^engine/proto/
       - id: buf-breaking
         name: buf breaking change check of engine/proto against the merge base
-        entry: scripts/buf-breaking.sh
+        entry: scripts/guards/buf-breaking.sh
         language: golang
         language_version: 1.26.7
         additional_dependencies: ['github.com/bufbuild/buf/cmd/buf@v1.76.0']
         pass_filenames: false
         stages: [pre-push]
-        files: ^(engine/proto/|scripts/buf-breaking\.sh$)
+        files: ^(engine/proto/|scripts/guards/buf-breaking\.sh$)
 
   # shfmt (https://github.com/mvdan/sh, `shfmt --help`): one shell layout for every script, the
   # way ruff-format does it for Python and rustfmt for Rust. 4-space indent and indented `case`
@@ -1110,7 +1110,7 @@ repos:
         #     fetch-rag-eval-data.sh (which also has unquoted array keys shfmt cannot parse).
         # To bring one in: update the tests that parse it, split it under its size baseline, then
         # delete it from this list.
-        exclude: ^(opentr\.sh|opentranscribe\.sh|scripts/lib/common\.sh|scripts/build/docker\-build\-push\.sh|scripts/test/e2e/update\-visual\-baselines\.sh|scripts/fetch\-rag\-eval\-data\.sh|scripts/lib/bench\-rag\.sh|scripts/lib/bench\-stack\.sh|scripts/lib/dev\-test\-overlays\.sh|scripts/lib/embeddings\-overlay\.sh|scripts/lib/engine\-overlay\.sh|scripts/lib/fresh\-prod\.sh|scripts/lib/lite\-demo\-overlay\.sh|scripts/lib/prod\-images\.sh|scripts/perf/load/run\.sh|scripts/release\-tests/lib/assertions\.sh|scripts/release\-tests/lib/feature\-checks\.sh|scripts/release\-tests/lib/guardrails\.sh|scripts/release\-tests/lib/scenario\-targeting\.sh|scripts/release\-tests/lib/versions\.sh|scripts/release\-tests/test\-fresh\-install\.sh|scripts/release\-tests/test\-lite\-mode\.sh|scripts/release\-tests/test\-upgrade\.sh|scripts/release/65\-rehearse\.sh|scripts/test/run\-dev\-tests\.sh|scripts/test/run\-integration\-tests\.sh|scripts/test/run\-mutation\-tests\.sh|scripts/test/test\-matrix\.sh|setup\-opentranscribe\.sh)$
+        exclude: ^(opentr\.sh|opentranscribe\.sh|scripts/lib/common\.sh|scripts/build/docker\-build\-push\.sh|scripts/test/e2e/update\-visual\-baselines\.sh|scripts/bench/fetch\-rag\-eval\-data\.sh|scripts/lib/bench\-rag\.sh|scripts/lib/bench\-stack\.sh|scripts/lib/dev\-test\-overlays\.sh|scripts/lib/embeddings\-overlay\.sh|scripts/lib/engine\-overlay\.sh|scripts/lib/fresh\-prod\.sh|scripts/lib/lite\-demo\-overlay\.sh|scripts/lib/prod\-images\.sh|scripts/bench/perf/load/run\.sh|scripts/release\-tests/lib/assertions\.sh|scripts/release\-tests/lib/feature\-checks\.sh|scripts/release\-tests/lib/guardrails\.sh|scripts/release\-tests/lib/scenario\-targeting\.sh|scripts/release\-tests/lib/versions\.sh|scripts/release\-tests/test\-fresh\-install\.sh|scripts/release\-tests/test\-lite\-mode\.sh|scripts/release\-tests/test\-upgrade\.sh|scripts/release/65\-rehearse\.sh|scripts/test/run\-dev\-tests\.sh|scripts/test/run\-integration\-tests\.sh|scripts/test/run\-mutation\-tests\.sh|scripts/test/test\-matrix\.sh|setup\-opentranscribe\.sh)$
 
   # Schema-validate the GitHub config files that otherwise only fail on the server after a push.
   # check-jsonschema documents these hook ids at https://check-jsonschema.readthedocs.io/en/stable/precommit_usage.html
@@ -1179,7 +1179,7 @@ repos:
         entry: scripts/test/selftests/test-scan-not-a-pass.sh
         language: system
         pass_filenames: false
-        files: ^scripts/(build/docker-build-push\.sh|security-scan\.sh|lib/scan-db\.sh|lib/scan-grype\.sh|lib/scan-trivy\.sh|lib/scan-verdict\.sh|release/50-scan\.sh|test/selftests/test-scan-not-a-pass\.sh)$
+        files: ^scripts/(build/docker-build-push\.sh|security/security-scan\.sh|lib/scan-db\.sh|lib/scan-grype\.sh|lib/scan-trivy\.sh|lib/scan-verdict\.sh|release/50-scan\.sh|test/selftests/test-scan-not-a-pass\.sh)$
 
       # ⚠️ This `files:` list is NOT free-form — it must select every file the suite makes
       # an assertion about, or a change to one of them runs with the guard silent. It was
@@ -1199,7 +1199,7 @@ repos:
         entry: scripts/test/selftests/test-publish-platforms.sh
         language: system
         pass_filenames: false
-        files: ^(setup-opentranscribe\.sh|backend/(Dockerfile\.(prod|lite)|app/services/asr/factory\.py)|scripts/(build/docker-build-push\.sh|engine-image-build\.sh|security-scan\.sh|lib/(manifest_platform_check\.py|component-builds\.sh)|release/(80-publish|85-smoke|90-promote|95-finish|published-repos)\.sh|test/selftests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$
+        files: ^(setup-opentranscribe\.sh|backend/(Dockerfile\.(prod|lite)|app/services/asr/factory\.py)|scripts/(build/docker-build-push\.sh|engine/engine-image-build\.sh|security/security-scan\.sh|lib/(manifest_platform_check\.py|component-builds\.sh)|release/(80-publish|85-smoke|90-promote|95-finish|published-repos)\.sh|test/selftests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$
 
   # Rust gates of the native Whisper spike crate (fmt, clippy -D warnings, test --locked, doc,
   # deny). Scoped to that crate only: workspace-wide hooks for `tools/engine-spikes/` replace
@@ -1241,7 +1241,7 @@ repos:
 
   # Rust gates of the engine workspace (engine/): fmt and clippy at commit stage, test, doc and
   # deny at pre-push. One hook per gate so a failure names it; every hook calls
-  # scripts/engine-cargo-hook.sh, the single home of the cargo invocations (CI calls it too).
+  # scripts/engine/engine-cargo-hook.sh, the single home of the cargo invocations (CI calls it too).
   # Distinct from the tools/engine-spikes/ and whisper-native hooks above, which gate the
   # throwaway measurement crates and stay until those are deleted. `language: system` needs
   # cargo (the version engine/rust-toolchain.toml pins) and `cargo install cargo-deny --locked`:
@@ -1251,13 +1251,13 @@ repos:
     hooks:
       - id: engine-fmt
         name: engine cargo fmt --check
-        entry: scripts/engine-cargo-hook.sh fmt
+        entry: scripts/engine/engine-cargo-hook.sh fmt
         language: system
         files: ^engine/
         pass_filenames: false
       - id: engine-clippy
         name: engine cargo clippy -D warnings
-        entry: scripts/engine-cargo-hook.sh clippy
+        entry: scripts/engine/engine-cargo-hook.sh clippy
         language: system
         files: ^engine/
         pass_filenames: false
@@ -1265,7 +1265,7 @@ repos:
       # No compile: it reads manifests and sources, about two seconds.
       - id: engine-shear
         name: engine cargo shear (unused dependencies)
-        entry: scripts/engine-cargo-hook.sh shear
+        entry: scripts/engine/engine-cargo-hook.sh shear
         language: system
         files: ^engine/
         pass_filenames: false
@@ -1274,28 +1274,28 @@ repos:
       # clippy build with the lints on, so push stage.
       - id: engine-lint-ratchet
         name: engine rustc lint ratchet (baselined)
-        entry: scripts/engine-cargo-hook.sh ratchet
+        entry: scripts/engine/engine-cargo-hook.sh ratchet
         language: system
         files: ^engine/
         pass_filenames: false
         stages: [pre-push]
       - id: engine-test
         name: engine cargo test --locked
-        entry: scripts/engine-cargo-hook.sh test
+        entry: scripts/engine/engine-cargo-hook.sh test
         language: system
         files: ^engine/
         pass_filenames: false
         stages: [pre-push]
       - id: engine-doc
         name: engine cargo doc (warnings denied)
-        entry: scripts/engine-cargo-hook.sh doc
+        entry: scripts/engine/engine-cargo-hook.sh doc
         language: system
         files: ^engine/
         pass_filenames: false
         stages: [pre-push]
       - id: engine-deny
         name: engine cargo deny check
-        entry: scripts/engine-cargo-hook.sh deny
+        entry: scripts/engine/engine-cargo-hook.sh deny
         language: system
         files: ^engine/
         pass_filenames: false
@@ -1305,7 +1305,7 @@ repos:
       # (engine/xtask/src/kernels/). Reads files only: no GPU, CUDA toolkit or nightly.
       - id: engine-kernels
         name: engine cargo xtask kernels check
-        entry: scripts/engine-cargo-hook.sh kernels
+        entry: scripts/engine/engine-cargo-hook.sh kernels
         language: system
         files: ^engine/
         pass_filenames: false

@@ -2,7 +2,7 @@
 //! 30 s maximum) and `collect_chunks`.
 //!
 //! `fixtures/whisper_windows.json` was written by
-//! `scripts/engine_fixtures/record_whisper_windows.py` from the real Silero probabilities of the
+//! `scripts/engine/fixtures/record_whisper_windows.py` from the real Silero probabilities of the
 //! engine VAD fixture, laid out as speech runs longer than a window: four parameter sets, the
 //! v0.7.0 app's and the batched pipeline's default among them.
 

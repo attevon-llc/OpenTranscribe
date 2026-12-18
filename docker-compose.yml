@@ -1246,14 +1246,14 @@ services:
     # Built by `./opentr.sh build` / `start` in dev and `start prod --build`; prod pulls
     # davidamacey/opentranscribe-engine (deploy/compose/docker-compose.prod.yml).
     # The build applies the upstream patches committed under engine/upstream/patches itself; a
-    # local clone replaces them only through scripts/engine-image-build.sh (ENGINE_PATCH_<CRATE>).
+    # local clone replaces them only through scripts/engine/engine-image-build.sh (ENGINE_PATCH_<CRATE>).
     build:
       context: .
-      dockerfile: engine/docker/Dockerfile
+      dockerfile: engine/Dockerfile.prod
       args:
         # Caps the build's rustc jobs on a shared host; empty = every core.
         ENGINE_BUILD_JOBS: ${ENGINE_BUILD_JOBS:-}
-        # The cargo target cache is per source tree (engine/docker/Dockerfile): a worktree must
+        # The cargo target cache is per source tree (engine/Dockerfile.prod): a worktree must
         # not build on another tree's artifacts. opentr.sh runs compose from the repo root.
         ENGINE_TARGET_CACHE_ID: ${ENGINE_TARGET_CACHE_ID:-engine-target-${PWD}}
     # The image's own USER is 1000:999, the backend's identity, so the shared scratch volume and

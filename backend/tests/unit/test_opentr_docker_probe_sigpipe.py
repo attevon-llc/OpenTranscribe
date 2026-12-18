@@ -302,13 +302,13 @@ _OWNED_SCRIPTS = (
     # that `gh_api` is a local function wrapping `curl` -- confirmed by reverting the fix
     # and re-running this test: it still passed. This scanner is therefore BLIND to the
     # exact bug that motivated adding this file. The runtime proof for this bug is
-    # `./scripts/verify-install-paths.sh` itself (curl exit 23 before the fix, 7/7 checks
+    # `./scripts/guards/verify-install-paths.sh` itself (curl exit 23 before the fix, 7/7 checks
     # passing after) -- do not treat this test's greenness as evidence about this class of
     # bug in THIS file, only in a future one that pipes a raw external command directly.
-    REPO_ROOT / "scripts" / "verify-install-paths.sh",
+    REPO_ROOT / "scripts" / "guards" / "verify-install-paths.sh",
     # release + rehearsal
     REPO_ROOT / "scripts" / "build" / "build-all.sh",
-    REPO_ROOT / "scripts" / "check-dependency-parity.sh",
+    REPO_ROOT / "scripts" / "guards" / "check-dependency-parity.sh",
     REPO_ROOT / "scripts" / "test" / "gpu-scale-smoke.sh",
     REPO_ROOT / "scripts" / "ops" / "install-offline-package.sh",
     REPO_ROOT / "scripts" / "test" / "lite-smoke.sh",

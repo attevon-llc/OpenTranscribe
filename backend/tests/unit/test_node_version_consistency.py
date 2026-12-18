@@ -1,19 +1,19 @@
 """Every Node.js build stage in this repo must agree on one, non-EOL major (issue #780).
 
-This exists because they silently didn't. `docs-site/Dockerfile` shipped `node:20-alpine`
+This exists because they silently didn't. `docs-site/Dockerfile.prod` shipped `node:20-alpine`
 — Node 20 went EOL 2026-04-30 — while `frontend/Dockerfile.prod` had already moved to
 `node:26-alpine` in `fd491be7f`, an unreviewed Dependabot robot bump. That commit is the
 whole mechanism: Dependabot's `docker` ecosystem rewrites `FROM` lines and nothing else, so
 it bumped the one `FROM` line it watches and left `frontend/.nvmrc` (still `24`), three
 workflow `node-version:` literals, and a stale parity comment in
-`.github/workflows/pre-commit.yml` behind. `docs-site/Dockerfile` was not watched by
+`.github/workflows/pre-commit.yml` behind. `docs-site/Dockerfile.prod` was not watched by
 Dependabot at all until this issue added a `docker` / `/docs-site` entry to
 `.github/dependabot.yml` — so it just... stayed on 20, indefinitely, with nothing red to
 show for it.
 
 Two properties made the drift invisible rather than merely present:
 
-* **The stale Node 20 build stage is discarded.** `docs-site/Dockerfile` is a multi-stage
+* **The stale Node 20 build stage is discarded.** `docs-site/Dockerfile.prod` is a multi-stage
   build (`COPY --from=build ... AS build` into an `nginx:alpine` runtime stage), so the EOL
   Node stage never shipped in the image or its attack surface. A Trivy/Grype scan of the
   *published* image cannot see it — there is nothing there to flag. The only place this bug
@@ -21,13 +21,13 @@ Two properties made the drift invisible rather than merely present:
 * **`node-version-file` collapses 5 workflow call sites down to 2 files, but cannot see a
   `FROM` line, an `engines` floor, or a prose comment** — precisely the surface Dependabot's
   `docker` ecosystem moves. Fixing the 5 workflow literals (this issue's A1) does nothing to
-  stop the next robot bump from re-splitting `docs-site/Dockerfile` against
+  stop the next robot bump from re-splitting `docs-site/Dockerfile.prod` against
   `frontend/Dockerfile.prod` exactly as `fd491be7f` did the reverse.
 
 So this is the actual deliverable, not the one-time version bump: a gate that makes the
 *next* accidental split fail loudly, on the PR that causes it, instead of drifting silently
 for months. This test is EXPECTED to fail a future Dependabot PR that bumps only
-`docs-site/Dockerfile`'s base image (or only `frontend/Dockerfile.prod`'s) — that is the
+`docs-site/Dockerfile.prod`'s base image (or only `frontend/Dockerfile.prod`'s) — that is the
 point. When it does, bump the sibling files in the same PR rather than loosening this test.
 
 Four independent checks, each with its own must-fire and must-stay-clean case so a detector
@@ -63,7 +63,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 #: The Dockerfiles that build a Node stage. TWO of the three discard it: both
-#: `docs-site/Dockerfile` and `frontend/Dockerfile.prod` are multi-stage into an nginx runtime
+#: `docs-site/Dockerfile.prod` and `frontend/Dockerfile.prod` are multi-stage into an nginx runtime
 #: image (`COPY --from=build`), so neither ships a node binary. Only `frontend/Dockerfile.dev`
 #: is single-stage and actually runs Node at runtime.
 #:
@@ -73,7 +73,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 #: watching. All three must still agree: "invisible to a scan" is not "invisible to a developer
 #: reading three Dockerfiles that disagree about the Node version".
 NODE_DOCKERFILES: tuple[Path, ...] = (
-    REPO_ROOT / "docs-site" / "Dockerfile",
+    REPO_ROOT / "docs-site" / "Dockerfile.prod",
     REPO_ROOT / "frontend" / "Dockerfile.prod",
     REPO_ROOT / "frontend" / "Dockerfile.dev",
 )

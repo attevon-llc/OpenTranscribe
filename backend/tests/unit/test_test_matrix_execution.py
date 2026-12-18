@@ -32,7 +32,7 @@ DOC = REPO_ROOT / "docs-site" / "docs" / "developer-guide" / "full-test-matrix.m
 # things in the two, which is exactly why each leg has to declare which one it follows.
 SMOKE_CONTRACT_SCRIPTS = {
     "scripts/test/gpu-scale-smoke.sh",
-    "scripts/engine-smoke.sh",
+    "scripts/engine/engine-smoke.sh",
     "scripts/test/lite-smoke.sh",
 }
 
@@ -572,7 +572,7 @@ def test_a_clean_interleg_cleanup_stays_quiet(tmp_path: Path):
 
 _GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
 # Replaced with `true` in the scratch copy so one leg can PASS without the repo's tooling.
-_PASSING_LEG_CMD = "backend/venv/bin/python3 scripts/audit-route-coverage.py --json"
+_PASSING_LEG_CMD = "backend/venv/bin/python3 scripts/guards/audit-route-coverage.py --json"
 
 
 def _git(root: Path, *args: str) -> str:
@@ -637,7 +637,9 @@ def test_a_dry_run_lists_the_pre_push_leg_and_the_dependency_audit_leg():
         re.MULTILINE,
     ), done.stderr
     assert re.search(
-        r"^\[dry-run\] 1\.9 .*python3 scripts/dependency-audit\.py", done.stderr, re.MULTILINE
+        r"^\[dry-run\] 1\.9 .*python3 scripts/security/dependency-audit\.py",
+        done.stderr,
+        re.MULTILINE,
     ), done.stderr
     assert re.search(
         r"^\[dry-run\] 1\.10 .*scripts/test/run-backend-tests\.sh --throwaway-db "
@@ -654,7 +656,7 @@ def test_a_dry_run_lists_the_pre_push_leg_and_the_dependency_audit_leg():
             "| 1b | `scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push`",
             id="1.1b",
         ),
-        pytest.param("| 9 | `python3 scripts/dependency-audit.py`", id="1.9"),
+        pytest.param("| 9 | `python3 scripts/security/dependency-audit.py`", id="1.9"),
         pytest.param("| 10 | `scripts/test/run-backend-tests.sh --throwaway-db", id="1.10"),
     ],
 )

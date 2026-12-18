@@ -179,7 +179,7 @@
 
   /**
    * Toggle the notifications panel
-   * @param {MouseEvent} event - The mouse click event
+   * @param event - The mouse click event
    */
   function handleToggleNotifications(event: MouseEvent) {
     event.stopPropagation(); // Prevent event from bubbling up
@@ -305,7 +305,7 @@
 
   /**
    * Handle clicks outside the recording controls to close them
-   * @param {MouseEvent} event - The mouse event
+   * @param event - The mouse event
    */
   function handleClickOutside(event: MouseEvent) {
     // Close recording controls when clicking outside (but not inside the popup)

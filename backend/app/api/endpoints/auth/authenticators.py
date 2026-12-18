@@ -19,7 +19,6 @@ from app.api.overload_response import retry_after_headers
 from app.auth.direct_auth import direct_authenticate_user
 from app.auth.identity_email_queries import find_user_by_sign_in_name
 from app.auth.ldap_auth import ldap_authenticate
-from app.auth.ldap_auth import sync_ldap_user_to_db
 from app.auth.ldap_directory import LdapDirectoryUnavailableError
 from app.auth.local_login import authenticate_user
 from app.core.auth_settings import get_auth_settings
@@ -35,6 +34,7 @@ from app.models.user import User
 from app.services.accounts.user_queries import get_user_by_id
 from app.services.accounts.user_queries import get_user_by_uuid
 from app.services.auth.email_verification import assert_email_verified_for_local_login
+from app.services.auth.idp_login_sync import sync_ldap_user_to_db
 
 logger = logging.getLogger(__name__)
 

@@ -232,8 +232,8 @@ second is the specific failure mode they were written to prevent.
   `revoke_all_user_tokens_in_transaction` (commits nothing, propagates; the cache writes inside it are
   best-effort because the `refresh_token` rows are the record) is the only bulk entry point.
 - **`idp_group_mapping_service.py`** — `resolve_grants` + `reconcile_user` turn a directory's
-  claim list into in-app group membership and a role. Three callers share it: login
-  (`auth/ldap_auth.py`, `auth/oidc/provisioning.py`, `auth/proxy/provisioning.py`) and the
+  claim list into in-app group membership and a role. Two callers share it: login
+  (`idp_login_sync.py`: LDAP, OIDC and proxy, over the account writes in `app/auth`) and the
   sweep below. `reconcile_memberships=False` / `apply_role=False` exist for the proxy path,
   where an absent groups header and an unset role header both mean "the source asserts
   nothing" — reconciling against that would strip memberships and demote admins. **`super_admin` is

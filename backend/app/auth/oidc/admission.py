@@ -29,7 +29,8 @@ The rules
 
 Where it runs
 -------------
-At the very top of ``sync_oidc_user_to_db``: before an account is created, and
+At the very top of ``provisioning.find_oidc_account`` (the first step of
+``services/auth/idp_login_sync.sync_oidc_user_to_db``): before an account is created, and
 before an existing account is linked. Both matter. Creating first and checking
 afterwards would leave a row behind for an identity that was refused, and linking
 first would hand a refused identity a foothold on somebody's existing account.

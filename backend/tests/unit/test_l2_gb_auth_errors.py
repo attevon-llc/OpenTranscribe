@@ -43,7 +43,6 @@ from app.auth.provider_registry import ExternalIdentity
 from app.auth.proxy.assertion import REFUSAL_DETAIL as PROXY_REFUSAL_DETAIL
 from app.auth.proxy.assertion import ProxyAssertion
 from app.auth.proxy.config import ProxyConfig
-from app.auth.proxy.provisioning import sync_proxy_user_to_db
 from app.auth.saml.admission import assert_saml_admission_permitted
 from app.auth.saml.config import SAMLConfig
 from app.core.auth_types import TOKEN_TYPE_ACCESS
@@ -55,6 +54,7 @@ from app.core.exceptions import DomainError
 from app.core.exceptions import ExternalIdentityLinkRefusedError
 from app.models.user import User
 from app.services.auth import email_verification
+from app.services.auth.idp_login_sync import sync_proxy_user_to_db
 from tests.helpers import fake_websocket
 
 pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("l2_gb_auth_errors")]

@@ -34,9 +34,9 @@ from app.auth.approval import initial_approval_status
 from app.auth.approval import is_pending
 from app.auth.approval import is_rejected
 from app.auth.oidc.config import OIDCConfig
-from app.auth.oidc.provisioning import sync_oidc_user_to_db
 from app.models.user import User
 from app.services.auth.auth_config_service import AuthConfigService
+from app.services.auth.idp_login_sync import sync_oidc_user_to_db
 
 pytestmark = pytest.mark.xdist_group("account_approval")
 

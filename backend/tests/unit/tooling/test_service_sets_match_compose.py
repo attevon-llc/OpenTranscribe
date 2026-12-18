@@ -30,9 +30,6 @@ ROOT = Path(__file__).resolve().parents[4]
 
 #: finding id -> lane that fixes it (F12 and F13 of inventory/cross-language.md).
 KNOWN_DRIFT: dict[str, str] = {
-    "omits:scripts/lib/backup.sh:internal-rpc": "SH-1",
-    "omits:scripts/ops/opentr-offline.sh:internal-rpc": "SH-1",
-    "omits:scripts/release-tests/test-upgrade.sh:internal-rpc": "SH-1",
     "omits:docs-site/docs/operations/backup-restore.md:internal-rpc": "DOC-1a",
     "prometheus:unscraped-engine:ot-engine": "FP-2",
     "prometheus:unscraped-engine:ot-engine-b": "FP-2",

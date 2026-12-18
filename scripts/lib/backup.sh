@@ -461,7 +461,7 @@ restore_database() {
     # in this list are CUDA-holding services, and a restore's `stop` used to inherit
     # docker's bare 10s default -- the same SIGKILL-a-live-CUDA-context hazard `opentr.sh
     # stop` had. The `if !` fail-closed check above this comment is unchanged.
-    if ! docker compose $compose_files stop -t "$OT_STOP_GRACE_GPU" backend celery-worker celery-download-worker celery-cpu-worker celery-redaction celery-cloud-asr-worker celery-nlp-worker celery-embedding-worker celery-beat; then
+    if ! docker compose $compose_files stop -t "$OT_STOP_GRACE_GPU" backend celery-worker celery-download-worker celery-cpu-worker celery-redaction celery-cloud-asr-worker celery-nlp-worker celery-embedding-worker celery-beat internal-rpc; then
         echo "❌ Could not stop application services — refusing to proceed with restore."
         echo "   The database was NOT touched."
         [ -n "$temp_sql" ] && rm -f "$temp_sql"
@@ -475,7 +475,7 @@ restore_database() {
     # every healthy start (ot_remove_finished_oneshots). The migration is its own checked step below
     # (compose_run_migrate, `run --rm`), so nothing here creates a one-shot container to tidy.
     # shellcheck disable=SC2206 # the compose-files chain is a pre-split `-f a.yml -f b.yml` word list that must split here
-    local restart_services=(docker compose $compose_files up -d --no-deps backend celery-worker celery-download-worker celery-cpu-worker celery-redaction celery-cloud-asr-worker celery-nlp-worker celery-embedding-worker celery-beat)
+    local restart_services=(docker compose $compose_files up -d --no-deps backend celery-worker celery-download-worker celery-cpu-worker celery-redaction celery-cloud-asr-worker celery-nlp-worker celery-embedding-worker celery-beat internal-rpc)
 
     # Pre-restore safety dump — fail CLOSED: if we can't dump the current database, we
     # refuse to drop it. This is what makes the destructive step below reversible.

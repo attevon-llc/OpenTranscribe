@@ -307,9 +307,7 @@ class TestOrgAuditScope:
                 start_date=None,
                 end_date=None,
                 event_type=None,
-                user_id=None,
                 user_uuid=None,
-                target_user_id=None,
                 target_user_uuid=None,
                 outcome=None,
                 resource_type=None,
@@ -327,7 +325,7 @@ class TestOrgAuditScope:
         assert two_orgs.admin_b.id not in captured["scope_user_ids"]
 
     def test_user_id_filter_outside_org_is_403(self, two_orgs):
-        """Filtering by a user_id outside the org is rejected (can't probe out)."""
+        """Filtering by a user_uuid outside the org is rejected (can't probe out)."""
         from app.api.endpoints.organizations.org_admin import get_org_audit_logs
 
         ctx = RequestContext(user=two_orgs.admin_a, org_id=two_orgs.org_a.id, org_role="org:admin")
@@ -336,9 +334,7 @@ class TestOrgAuditScope:
                 start_date=None,
                 end_date=None,
                 event_type=None,
-                user_id=two_orgs.admin_b.id,
-                user_uuid=None,
-                target_user_id=None,
+                user_uuid=two_orgs.admin_b.uuid,
                 target_user_uuid=None,
                 outcome=None,
                 resource_type=None,
@@ -477,9 +473,7 @@ class TestAuditOrgAttribution:
                 start_date=None,
                 end_date=None,
                 event_type=None,
-                user_id=None,
                 user_uuid=None,
-                target_user_id=None,
                 target_user_uuid=None,
                 outcome=None,
                 resource_type=None,

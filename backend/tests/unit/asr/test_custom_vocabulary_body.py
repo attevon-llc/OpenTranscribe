@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 from unittest.mock import MagicMock
+from uuid import uuid4
 
 import pytest
 from fastapi import FastAPI
@@ -28,6 +29,7 @@ pytestmark = pytest.mark.unit
 def row() -> SimpleNamespace:
     return SimpleNamespace(
         id=5,
+        uuid=uuid4(),
         user_id=1,
         organization_id=None,
         term="before",
@@ -63,7 +65,7 @@ def test_create_rejects_a_non_boolean_is_active(client, value):
 
 @pytest.mark.parametrize("value", ["maybe", [], {"x": 1}, None])
 def test_update_rejects_a_non_boolean_is_active(client, row, value):
-    resp = client.put("/vocab/5", json={"is_active": value})
+    resp = client.put(f"/vocab/{row.uuid}", json={"is_active": value})
 
     assert resp.status_code == 422
     assert row.is_active is True
@@ -73,22 +75,22 @@ def test_update_rejects_a_non_boolean_is_active(client, row, value):
 def test_update_parses_a_boolean_instead_of_truthiness(client, row, sent, stored):
     row.is_active = not stored
 
-    resp = client.put("/vocab/5", json={"is_active": sent})
+    resp = client.put(f"/vocab/{row.uuid}", json={"is_active": sent})
 
     assert resp.status_code == 200
     assert row.is_active is stored
 
 
 def test_update_changes_only_the_fields_sent(client, row):
-    resp = client.put("/vocab/5", json={"category": "lab"})
+    resp = client.put(f"/vocab/{row.uuid}", json={"category": "lab"})
 
     assert resp.status_code == 200
     assert (row.term, row.domain, row.category, row.is_active) == ("before", "general", "lab", True)
 
 
-def test_update_still_rejects_an_unknown_domain_and_an_empty_term(client):
-    assert client.put("/vocab/5", json={"domain": "bogus"}).status_code == 422
-    assert client.put("/vocab/5", json={"term": "  "}).status_code == 422
+def test_update_still_rejects_an_unknown_domain_and_an_empty_term(client, row):
+    assert client.put(f"/vocab/{row.uuid}", json={"domain": "bogus"}).status_code == 422
+    assert client.put(f"/vocab/{row.uuid}", json={"term": "  "}).status_code == 422
 
 
 def test_bulk_import_reports_a_non_boolean_is_active_as_a_skipped_item(client):

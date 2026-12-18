@@ -15,6 +15,7 @@ import logging
 from sqlalchemy.orm import Session
 
 from app.auth.account_linking import emails_agree
+from app.auth.account_queries import find_user_by_column
 from app.auth.auth_type_admission import assert_auth_type_admitted
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
 from app.auth.identity_email_queries import find_user_by_identity_email
@@ -96,7 +97,7 @@ def sync_external_user_to_db(db: Session, identity: ExternalIdentity) -> User:
 
     email = identity.email or f"{identity.external_id}@{identity.provider}.local"
 
-    user = db.query(User).filter(getattr(User, id_col) == identity.external_id).first()
+    user = find_user_by_column(db, id_col, identity.external_id)
     if user:
         # A stored external_id is not necessarily a deliberate admin link — JIT
         # provisioning stamps it on ordinary first logins too, so a reused or
@@ -202,7 +203,7 @@ def sync_external_user_to_db(db: Session, identity: ExternalIdentity) -> User:
         logger.info(
             f"User {identity.external_id} was created by a concurrent request, fetching existing"
         )
-        user = db.query(User).filter(getattr(User, id_col) == identity.external_id).first()
+        user = find_user_by_column(db, id_col, identity.external_id)
         if not user:
             user = find_user_by_identity_email(db, email)
         if not user:

@@ -2,7 +2,6 @@ backend/app/legal/documents/data-flows-annex.md::setting::PYANNOTE_METRICS_ENABL
 backend/app/tasks/CLAUDE.md::route::/api/workers	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
 docs-site/docs/developer-guide/full-test-matrix.md::route::/api/health	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
 docs-site/docs/developer-guide/full-test-matrix.md::route::/api/workers	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
-docs-site/docs/developer-guide/full-test-matrix.md::setting::GPU_UTIL	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
 docs/results/rag/rag-evaluation-record.md::link::./rag-chat.md	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
 docs/upstream-patches/PROGRESS_REPORT.md::setting::PYANNOTE_CLUSTERING_VRAM_BUDGET_MB	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
 docs/upstream-patches/PROGRESS_REPORT.md::setting::PYANNOTE_ONNX_EMB_ENABLED	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest

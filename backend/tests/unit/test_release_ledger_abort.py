@@ -86,10 +86,10 @@ EXIT_PRECONDITION=3
 EXIT_ABORT=4
 EXTERNAL_STAGES="tag publish promote finish"
 
-log()  {{ :; }}
-ok()   {{ :; }}
-warn() {{ echo "WARN: $*" >&2; }}
-err()  {{ echo "ERR: $*" >&2; }}
+tag_log()  {{ :; }}
+tag_ok()   {{ :; }}
+tag_warn() {{ echo "WARN: $*" >&2; }}
+tag_err()  {{ echo "ERR: $*" >&2; }}
 
 {_extract_line(RELEASE_SH, "ledger_dir")}
 {_extract_function(RELEASE_SH, "ledger_record")}

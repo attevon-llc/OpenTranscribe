@@ -28,6 +28,10 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.scripts.split_shared_storage_paths_queries import filename_and_owner
+from app.scripts.split_shared_storage_paths_queries import protected_ids
+from app.scripts.split_shared_storage_paths_queries import repoint_unprotected
+
 if TYPE_CHECKING:
     pass
 
@@ -51,9 +55,6 @@ def split_shared_storage_paths(*, apply: bool) -> dict[str, int]:
     from app.core.config import settings
     from app.db import object_key_indexes
     from app.db.session_utils import session_scope
-    from app.scripts.split_shared_storage_paths_queries import filename_and_owner
-    from app.scripts.split_shared_storage_paths_queries import protected_ids
-    from app.scripts.split_shared_storage_paths_queries import repoint_unprotected
     from app.services.storage.minio_service import minio_client
     from app.utils.filename import get_safe_storage_filename
 

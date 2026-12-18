@@ -16,10 +16,6 @@ from functools import partial
 from typing import Any
 
 import pytest
-from app_plan import app_explain
-from app_plan import assert_no_seq_scan
-from app_plan import capture
-from app_plan import index_scans
 from app_plan import render
 
 from app.models.speaker import Speaker
@@ -32,24 +28,12 @@ from app.scripts.corpus_injection import purge_queries as purge_q
 from app.scripts.demo_seed import export_queries as demo_export_q
 from app.scripts.demo_seed import queries as demo_q
 from tests.fixtures.tag_world import make_file
+from tests.unit.scripts._plans import plans
+from tests.unit.scripts._plans import unserved
 
 pytestmark = pytest.mark.unit
 
 _UUID = uuid.UUID(int=1)
-
-
-def _plans(db, call: Callable[[], Any], *, forced: bool) -> list[dict[str, Any]]:
-    captured = capture(db, call)
-    assert captured, "the query function issued no statement"
-    return [app_explain(db, c, forced=forced) for c in captured]
-
-
-def _unserved(db, call: Callable[[], Any]) -> list[str]:
-    """The plans of ``call`` that read no index; a sequential scan fails with its plan."""
-    plans = _plans(db, call, forced=True)
-    for plan in plans:
-        assert_no_seq_scan(plan)
-    return [render(p) for p in plans if not index_scans(p)]
 
 
 #: name -> call(db): every lookup by key an operator script makes.
@@ -92,29 +76,29 @@ SCAN_CALLS: dict[str, Callable[[Any], Any]] = {
 
 
 def test_lookups_by_key_use_an_index(db_session):
-    unserved = {
-        name: _unserved(db_session, partial(call, db_session)) for name, call in KEYED_CALLS.items()
+    leftover = {
+        name: unserved(db_session, partial(call, db_session)) for name, call in KEYED_CALLS.items()
     }
-    assert unserved == {name: [] for name in KEYED_CALLS}
+    assert leftover == {name: [] for name in KEYED_CALLS}
 
 
 def test_the_name_and_owner_read_uses_the_primary_key(db_session, normal_user):
     media_file = make_file(db_session, normal_user)
-    unserved = _unserved(db_session, lambda: split_q.filename_and_owner(db_session, media_file.id))
-    assert unserved == []
+    leftover = unserved(db_session, lambda: split_q.filename_and_owner(db_session, media_file.id))
+    assert leftover == []
 
 
 def test_a_write_by_key_uses_the_primary_key(db_session):
-    unserved = {
-        name: _unserved(db_session, partial(call, db_session)) for name, call in WRITE_CALLS.items()
+    leftover = {
+        name: unserved(db_session, partial(call, db_session)) for name, call in WRITE_CALLS.items()
     }
-    assert unserved == {name: [] for name in WRITE_CALLS}
+    assert leftover == {name: [] for name in WRITE_CALLS}
 
 
 def test_maintenance_scans_compile_without_jit_or_spill(db_session):
     """Whole-table reads by design: operator tooling, never a request path."""
-    planned = {
-        name: len(_plans(db_session, partial(call, db_session), forced=False))
+    explained = {
+        name: plans(db_session, partial(call, db_session), forced=False)
         for name, call in SCAN_CALLS.items()
     }
-    assert min(planned.values()) >= 1, planned
+    assert all(explained.values()), {n: [render(p) for p in ps] for n, ps in explained.items()}

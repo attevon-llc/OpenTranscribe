@@ -17,10 +17,6 @@ from typing import Any
 from typing import cast
 
 import pytest
-from app_plan import app_explain
-from app_plan import assert_no_seq_scan
-from app_plan import capture
-from app_plan import index_scans
 from app_plan import render
 from sqlalchemy.engine import Connection
 from sqlalchemy.engine import Engine
@@ -36,6 +32,8 @@ from app.scripts.scale_dataset import verify_queries
 from app.scripts.scale_dataset import writers_pg_queries
 from app.scripts.scale_dataset.pg_governance_queries import seed_activity_only
 from app.scripts.scale_dataset.pg_governance_queries import seed_all
+from tests.unit.scripts._plans import plans
+from tests.unit.scripts._plans import unserved
 
 pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("scale_dataset_seed")]
 
@@ -107,20 +105,6 @@ class _Recorder:
         return self
 
 
-def _plans(db, call: Callable[[], Any], *, forced: bool) -> list[dict[str, Any]]:
-    captured = capture(db, call)
-    assert captured, "the query function issued no statement"
-    return [app_explain(db, c, forced=forced) for c in captured]
-
-
-def _unserved(db, call: Callable[[], Any]) -> list[str]:
-    """The plans of ``call`` that read no index; a sequential scan fails with its plan."""
-    plans = _plans(db, call, forced=True)
-    for plan in plans:
-        assert_no_seq_scan(plan)
-    return [render(p) for p in plans if not index_scans(p)]
-
-
 def _if_any(call: Callable[[], Any]) -> Callable[[], None]:
     """``call`` with the "no such row" an empty table raises set aside; the statement still ran."""
 
@@ -167,13 +151,15 @@ SCAN_CALLS: dict[str, Callable[[Any], Any]] = {
 @pytest.mark.parametrize("name", sorted(KEYED_CALLS))
 def test_a_lookup_by_key_uses_an_index(db_session, name):
     conn = db_session.connection()
-    assert _unserved(db_session, lambda: KEYED_CALLS[name](conn)) == []
+    assert unserved(db_session, lambda: KEYED_CALLS[name](conn)) == []
 
 
 @pytest.mark.parametrize("name", sorted(SCAN_CALLS))
 def test_a_tooling_scan_compiles_without_jit_or_spill(db_session, name):
     conn = db_session.connection()
-    assert len(_plans(db_session, lambda: SCAN_CALLS[name](conn), forced=False)) >= 1
+    explained = plans(db_session, lambda: SCAN_CALLS[name](conn), forced=False)
+    assert len(explained) >= 1, name
+    assert explained[0]["Node Type"] != "", render(explained[0])
 
 
 #: name -> call(engine): the dataset cleanup deletes, one bounded batch per table.
@@ -192,16 +178,16 @@ CLEAN_CALLS: dict[str, Callable[[Engine], Any]] = {
 @pytest.mark.parametrize("name", sorted(CLEAN_CALLS))
 def test_a_cleanup_statement_compiles_and_touches_nothing_for_an_unknown_dataset(db_session, name):
     engine = _engine(db_session.connection())
-    plans = _plans(db_session, lambda: CLEAN_CALLS[name](engine), forced=False)
-    assert len(plans) >= 1
+    explained = plans(db_session, lambda: CLEAN_CALLS[name](engine), forced=False)
+    assert len(explained) >= 1
     assert clean_queries.delete_users(engine, _EMAIL_RE) == 0
 
 
 def test_the_activity_seed_reads_back_the_seeded_bases(db_session):
     conn = db_session.connection()
     seed_all(conn, _TINY, "plan1337", "x-not-a-real-hash")
-    plans = _plans(db_session, lambda: seed_activity_only(conn, _TINY, "plan1337"), forced=False)
-    assert len(plans) >= 3, "the lookup of perf-1, of the first file and of existing comments"
+    explained = plans(db_session, lambda: seed_activity_only(conn, _TINY, "plan1337"), forced=False)
+    assert len(explained) >= 3, "the lookup of perf-1, of the first file and of existing comments"
 
 
 def test_database_statements_quote_their_identifiers():

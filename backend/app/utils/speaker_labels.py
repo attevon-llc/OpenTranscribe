@@ -25,9 +25,7 @@ reverted to its own ad hoc chain would fail the comparison.
 from __future__ import annotations
 
 import re
-from typing import Any
 
-from app.utils.speaker_name_rules import is_assigned_speaker_name
 from app.utils.speaker_name_rules import is_embedding_suggestion_source
 
 #: The canonical "not diarized to a person" label. Chosen over the bare "Unknown" some
@@ -150,89 +148,3 @@ def canonical_speaker_label(
     if name:
         return str(name)
     return UNKNOWN_SPEAKER_LABEL
-
-
-def canonical_speaker_label_for_row(
-    row: Any, db: Any = None, *, voiceprint_names: bool | None = None
-) -> str:
-    """The label a (re)index would write for this ``Speaker`` row, right now.
-
-    Issue #605: eight repair/propagation call sites (``rename_propagation_task``,
-    ``speakers.py``, ``speaker_update.py``, ``speaker_matching_service.py``,
-    ``speaker_clustering_service.py``) computed the "old"/"current" indexed name
-    with the ad hoc ``display_name or name`` chain, which stopped agreeing with
-    the chunk-index writer the moment the writer moved to
-    :func:`canonical_speaker_label` (this module's own docstring flagged the
-    writers as migrated and the propagation plane as NOT). A propagation task
-    computing the wrong "old name" narrows an ``update_by_query`` to a filter
-    that matches nothing — it logs ``status: success`` and the drift survives.
-
-    This wrapper exists so every such call site imports ONE function instead of
-    re-unpacking the same attributes with its own copy of the rule — a copy
-    is exactly how the eight sites drifted in the first place.
-
-    **Honours the privacy policy** (#1280, plan D5): while the row's file has voiceprints
-    off, a name a voiceprint produced is left out, whether it is a voiceprint
-    suggestion (verified or not) or a ``display_name`` a voiceprint path wrote (``identity_source =
-    'voiceprint'``). A label printed by an export, a caption, the search index or the chat
-    roster then agrees with the speaker responses. The policy is asked only when the
-    answer could change the label (the common row costs no query).
-
-    ``voiceprint_names`` lets a caller that already holds the file's decision pass it:
-    ``True`` = policy-free (what the data says; the stored status columns use this), ``False``
-    = withhold, ``None`` (default) = ask the policy through ``db``. ``db`` is a session or a
-    ``PrivacyView`` for a columns-only row (which has no session of its own and must then
-    also expose ``media_file_id`` and ``identity_source``); an ORM row uses its
-    own session.
-
-    **A columns-only row must select** ``Speaker.identity_source``. When it does not, the row
-    names somebody, and the file's voiceprints are off, this raises ``TypeError`` rather than
-    guess: printing the name could leak a voiceprint's work, and hiding it would hide a
-    person's. A forgotten column therefore fails the first test that turns the switch off.
-
-    Args:
-        row: Anything exposing ``.name`` / ``.display_name`` / ``.suggested_name``
-            / ``.confidence`` / ``.suggestion_source`` — a ``Speaker`` ORM instance, a SQLAlchemy
-            columns-only row/tuple with matching attribute names, or a test
-            stand-in.
-        db: A session or ``PrivacyView`` for a columns-only row; see above.
-        voiceprint_names: The file's voiceprint decision when the caller already has it.
-
-    Returns:
-        The canonical display label — never empty, never the bare ``"Unknown"``.
-
-    Raises:
-        TypeError: The row lacks ``identity_source``, names somebody, and its file's
-            voiceprints are off (or voiceprint_names is False).
-    """
-    # getattr: a stand-in or columns-only row that predates the provenance rule
-    # degrades to "unknown source" (suggestion ignored) rather than raising.
-    lacks_identity = not hasattr(row, "identity_source")
-    identity_source = None if lacks_identity else row.identity_source
-
-    def label(voiceprints: bool) -> str:
-        return canonical_speaker_label(
-            row.name,
-            display_name=row.display_name,
-            suggested_name=getattr(row, "suggested_name", None),
-            confidence=getattr(row, "confidence", None),
-            suggestion_source=getattr(row, "suggestion_source", None),
-            identity_source=identity_source,
-            voiceprint_names=voiceprints,
-        )
-
-    shown = label(True)
-    if voiceprint_names is True:
-        return shown
-    withheld = label(False)
-    unknown_name = lacks_identity and is_assigned_speaker_name(row.display_name)
-    if shown == withheld and not unknown_name:
-        return shown  # nothing the policy could change: no query
-    if voiceprint_names is None:
-        from app.services.privacy.redact_view import voiceprints_off_for_row
-
-        if not voiceprints_off_for_row(row, db):
-            return shown
-    if unknown_name:
-        raise TypeError("row lacks identity_source; select Speaker.identity_source")
-    return withheld

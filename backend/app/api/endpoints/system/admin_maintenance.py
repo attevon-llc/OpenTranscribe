@@ -18,7 +18,7 @@ from app.api.endpoints.auth.lifecycle_gates import _get_client_info
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from app.auth.roles import ROLE_USER
+from app.core.role_names import ROLE_USER
 from app.db.base import get_db
 from app.db.session_utils import end_read_transaction
 from app.models.user import User

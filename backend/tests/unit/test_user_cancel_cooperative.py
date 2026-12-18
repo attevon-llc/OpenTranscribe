@@ -546,7 +546,13 @@ def cancellation_seams(db_session):
     """Point the cancellation module's own session and notification seams at the test."""
     with (
         patch(f"{_CANCELLATION}.session_scope", lambda: _yield_session(db_session)),
-        patch("app.tasks.transcription.notifications.send_notification_via_redis") as notify,
+        patch(
+            "app.services.transcription.cancelled_run.session_scope",
+            lambda: _yield_session(db_session),
+        ),
+        patch(
+            "app.services.notifications.transcription_notifications.send_notification_via_redis"
+        ) as notify,
     ):
         yield notify
 

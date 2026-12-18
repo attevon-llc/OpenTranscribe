@@ -30,9 +30,9 @@ from app.schemas.transcript_export_v2 import ExportSummary
 from app.schemas.transcript_export_v2 import ExportSummaryTemplate
 from app.schemas.transcript_export_v2 import ExportWord
 from app.schemas.transcript_export_v2 import TranscriptExportV2
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.transcripts.transcript_export_summary import template_stamp
 from app.services.transcripts.transcript_export_turns import SpeakerNamer
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 
 
 def speaker_entries(

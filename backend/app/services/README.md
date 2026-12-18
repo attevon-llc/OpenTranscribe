@@ -95,7 +95,7 @@ Most services are plain modules of functions that take a `Session`; a few are cl
 ## 🧩 Notable Modules
 
 ### Notification service (`notification_service.py`)
-`send_task_notification()` is the unified wrapper used by tasks and services. Import it instead of calling the WebSocket layer directly. If an event names a media file, route it through `utils/websocket_notify.send_ws_event_for_file` so quarantined files are not disclosed.
+`send_task_notification()` is the unified wrapper used by tasks and services. Import it instead of calling the WebSocket layer directly. If an event names a media file, route it through `services/notifications/file_ws_event.send_ws_event_for_file` so quarantined files are not disclosed.
 
 ### Progress tracker (`progress_tracker.py`)
 Preferred progress tracking, using an EWMA (exponentially weighted moving average) for ETA estimation. Use it in new tasks rather than hand-rolled percentages.

@@ -72,7 +72,7 @@ def speaker_assignment_seams(
 
     # Imported by name at module scope there, so the module attribute is what is read.
     monkeypatch.setattr(
-        "app.api.endpoints.speakers.speaker_update.get_speaker_embedding", get_voiceprint
+        "app.services.speakers.speaker_update.get_speaker_embedding", get_voiceprint
     )
 
     def similarity_search(

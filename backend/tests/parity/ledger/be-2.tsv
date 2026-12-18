@@ -1,0 +1,3 @@
+# BE-2: tests removed together with the helper they exercised (no successor; the layering move left it with no caller).
+backend/tests/unit/test_api_endpoint_outages_are_visible.py::test_publish_notification_bug_propagates	deleted with api.websockets.publish_notification: its only caller (the bulk speaker-update notice) now publishes through utils.websocket_notify.send_ws_event
+backend/tests/unit/test_api_endpoint_outages_are_visible.py::test_publish_notification_redis_outage_logs_traceback	deleted with api.websockets.publish_notification: its only caller (the bulk speaker-update notice) now publishes through utils.websocket_notify.send_ws_event

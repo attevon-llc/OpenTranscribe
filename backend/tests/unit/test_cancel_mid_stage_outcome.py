@@ -40,6 +40,7 @@ from tests.unit._plan_contexts import plan_context
 _STAGE_MODULES = (
     "app.services.transcription.transcription_retry",
     "app.tasks.transcription.cancellation",
+    "app.services.transcription.cancelled_run",
     "app.tasks.transcription.dispatch",
     "app.tasks.transcription.pipeline_error",
     "app.tasks.transcription.run_ownership",
@@ -77,15 +78,15 @@ def notices(monkeypatch, db_session) -> dict[str, list]:
         if hasattr(module, "send_progress_notification"):
             monkeypatch.setattr(module, "send_progress_notification", lambda *a, **k: None)
     monkeypatch.setattr(
-        "app.tasks.transcription.notifications.send_error_notification",
+        "app.services.notifications.transcription_notifications.send_error_notification",
         lambda user_id, file_id, message: sent["error"].append(message),
     )
     monkeypatch.setattr(
-        "app.tasks.transcription.notifications.send_progress_notification",
+        "app.services.notifications.transcription_notifications.send_progress_notification",
         lambda *a, **k: None,
     )
     monkeypatch.setattr(
-        "app.tasks.transcription.notifications.send_notification_via_redis",
+        "app.services.notifications.transcription_notifications.send_notification_via_redis",
         lambda user_id, file_id, status, message, progress: sent["status"].append(status),
     )
     monkeypatch.setattr(

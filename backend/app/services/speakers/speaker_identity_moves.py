@@ -57,7 +57,7 @@ def unlink_from_profile(
     to a different profile is not touched. ``user_id`` is the person who took it back
     (``None``: a task), for the identity history.
     """
-    from app.utils.speaker_labels import canonical_speaker_label_for_row
+    from app.services.privacy.redact_view import canonical_speaker_label_for_row
 
     name = db.query(SpeakerProfile.name).filter(SpeakerProfile.id == int(profile_id)).scalar()
     unlinked: set[int] = set()
@@ -105,7 +105,7 @@ def join_cluster_identity(
         The profiles whose membership changed (the new one and any it left), for the
         caller's :class:`SpeakerImpact`; empty when nothing changed.
     """
-    from app.utils.speaker_labels import canonical_speaker_label_for_row
+    from app.services.privacy.redact_view import canonical_speaker_label_for_row
 
     profile_id = cluster.promoted_to_profile_id
     if profile_id is None or speaker_blocked_from_profile(db, int(speaker.id), int(profile_id)):

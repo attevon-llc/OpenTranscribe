@@ -153,11 +153,11 @@ class _NoProfileMatching:
 @pytest.fixture
 def stage_seams(db_session, monkeypatch):
     """The out-of-process seams of postprocess and the post stage, recorded."""
+    from app.services.notifications import transcription_notifications as notifications
     from app.tasks.diarization import rediarize_task as rdz
     from app.tasks.speakers import speaker_embedding_task
     from app.tasks.transcription import embeddings
     from app.tasks.transcription import hooks
-    from app.tasks.transcription import notifications
     from app.tasks.transcription import postprocess
 
     seen: dict[str, list] = {"post_stage": [], "embedding_stage": [], "inline": [], "meter": []}
@@ -614,7 +614,7 @@ def test_a_cloud_detector_failure_keeps_the_transcript_and_records_why(
 def test_lite_refuses_a_local_post_stage(db_session, normal_user, stage_seams, monkeypatch):
     """Defence in depth: lite has no local speaker detection, whatever reached the task."""
     from app.core.config import settings
-    from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
+    from app.core.pipeline_constants import ISSUE_MESSAGES
 
     monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "lite")
     media, run = _file_with_run(db_session, normal_user)

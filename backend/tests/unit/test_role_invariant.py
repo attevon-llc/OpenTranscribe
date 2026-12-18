@@ -40,10 +40,10 @@ import app.auth.ldap_auth as ldap_auth
 import app.auth.oidc.provisioning as oidc_provisioning
 import app.auth.pki_provisioning as pki_provisioning
 import app.initial_data as initial_data
-from app.auth.roles import ROLE_ADMIN
-from app.auth.roles import ROLE_SUPER_ADMIN
-from app.auth.roles import ROLE_USER
 from app.auth.roles import role_implies_superuser
+from app.core.role_names import ROLE_ADMIN
+from app.core.role_names import ROLE_SUPER_ADMIN
+from app.core.role_names import ROLE_USER
 
 # ---------------------------------------------------------------------------
 # Fakes

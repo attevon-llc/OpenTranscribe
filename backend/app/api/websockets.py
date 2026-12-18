@@ -481,23 +481,6 @@ async def redis_subscriber() -> None:
 
 
 # Function to publish notification to Redis (for use from other processes)
-async def publish_notification(user_id: int, notification_type: str, data: dict[str, Any]) -> None:
-    """Publish notification via Redis pub/sub."""
-    if not redis_client:
-        setup_redis()
-
-    notification = {"user_id": user_id, "type": notification_type, "data": data}
-
-    if redis_client is None:
-        logger.error("Cannot publish notification: the Redis client is not initialised")
-        return
-    try:
-        await redis_client.publish("websocket_notifications", json.dumps(notification))
-        logger.info(f"Published notification to Redis for user {user_id}: {notification_type}")
-    except (RedisError, OSError, TypeError, ValueError) as e:
-        logger.error(f"Failed to publish notification to Redis: {e}", exc_info=True)
-
-
 def _try_authenticate_token(token: str, db: Session, websocket: WebSocket) -> User | None:
     """Validate a token (local JWT or external provider) and return the User, or None.
 

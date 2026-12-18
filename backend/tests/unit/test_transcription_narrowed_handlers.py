@@ -111,12 +111,12 @@ def test_embedding_stage_programming_error_propagates(monkeypatch):
         postprocess._dispatch_embedding_stage(gpu_result)
 
 
-# --- tasks/transcription/notifications.py ---------------------------------------------------
+# --- services/notifications/transcription_notifications.py ---------------------------------------------------
 
 
 def test_file_metadata_db_outage_logs_traceback(monkeypatch, caplog):
     from app.db import session_utils
-    from app.tasks.transcription import notifications
+    from app.services.notifications import transcription_notifications as notifications
 
     monkeypatch.setattr(session_utils, "SessionLocal", _db_down)
     with caplog.at_level(logging.WARNING):
@@ -127,7 +127,7 @@ def test_file_metadata_db_outage_logs_traceback(monkeypatch, caplog):
 
 def test_file_metadata_programming_error_propagates(monkeypatch):
     from app.db import session_utils
-    from app.tasks.transcription import notifications
+    from app.services.notifications import transcription_notifications as notifications
 
     def bug():
         raise TypeError("bug")
@@ -139,7 +139,7 @@ def test_file_metadata_programming_error_propagates(monkeypatch):
 
 def test_notification_redis_outage_logs_traceback(monkeypatch, caplog):
     from app.models.media import FileStatus
-    from app.tasks.transcription import notifications
+    from app.services.notifications import transcription_notifications as notifications
 
     monkeypatch.setattr(
         notifications,

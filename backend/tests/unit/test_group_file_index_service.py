@@ -125,7 +125,11 @@ class TestReindexGroupSharedFiles:
     def test_dispatches_the_reindex_task_with_the_derived_file_ids(self, monkeypatch):
         dispatched: list[list[int]] = []
         monkeypatch.setattr(
-            svc.update_file_access_index, "delay", lambda file_ids: dispatched.append(file_ids)
+            svc.celery_app,
+            "send_task",
+            lambda name, args, **_kw: (
+                dispatched.append(args[0]) if name == svc.UPDATE_FILE_ACCESS_INDEX_TASK else None
+            ),
         )
         db = FakeSession(
             shares=[FakeShare(collection_id=1, target_group_id=7)],
@@ -141,7 +145,11 @@ class TestReindexGroupSharedFiles:
         case, so this test cannot pass by dispatching unconditionally."""
         dispatched: list[list[int]] = []
         monkeypatch.setattr(
-            svc.update_file_access_index, "delay", lambda file_ids: dispatched.append(file_ids)
+            svc.celery_app,
+            "send_task",
+            lambda name, args, **_kw: (
+                dispatched.append(args[0]) if name == svc.UPDATE_FILE_ACCESS_INDEX_TASK else None
+            ),
         )
 
         svc.reindex_group_shared_files(FakeSession(), group_id=7)

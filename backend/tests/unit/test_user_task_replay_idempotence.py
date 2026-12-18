@@ -219,7 +219,9 @@ def test_digest_regeneration_replay_issues_the_same_index_calls(monkeypatch):
         ("app.db.session_utils", "session_scope"): scope,
         (FileIndexMetadata, "from_media_file"): lambda *_a: meta,
         ("app.services.files.file_availability", "filter_suppressed_file_uuids"): lambda f, _u: f,
-        ("app.utils.websocket_notify", "send_ws_event_for_file"): lambda *_a, **_k: None,
+        ("app.services.notifications.file_ws_event", "send_ws_event_for_file"): lambda *_a, **_k: (
+            None
+        ),
     }
     for (target, attr), stub in stubs.items():
         if isinstance(target, str):
@@ -310,13 +312,13 @@ _MERGE_TARGET = {
 
 def test_the_speaker_merge_voiceprint_average_is_a_fixed_point(monkeypatch):
     """A merge replayed after it finished changes nothing."""
-    from app.api.endpoints.speakers import speakers_merge
+    from app.services.speakers import speaker_merge_steps
 
     store = _VoiceprintStore(monkeypatch)
 
-    speakers_merge._merge_speaker_embeddings("source", _MERGE_TARGET)
+    speaker_merge_steps._merge_speaker_embeddings("source", _MERGE_TARGET)
     after_first = list(store.docs["target"]["embedding"])
-    speakers_merge._merge_speaker_embeddings("source", _MERGE_TARGET)
+    speaker_merge_steps._merge_speaker_embeddings("source", _MERGE_TARGET)
 
     assert after_first == [0.5, 0.5]
     assert store.docs["target"]["embedding"] == after_first
@@ -327,15 +329,15 @@ def test_a_merge_lost_between_the_average_and_the_source_delete_is_not_averaged_
     monkeypatch,
 ):
     """The average landed, the source delete did not; the replay must not average it in again."""
-    from app.api.endpoints.speakers import speakers_merge
+    from app.services.speakers import speaker_merge_steps
 
     store = _VoiceprintStore(monkeypatch, failing_removes=1)
 
-    speakers_merge._merge_speaker_embeddings("source", _MERGE_TARGET)
+    speaker_merge_steps._merge_speaker_embeddings("source", _MERGE_TARGET)
     assert "source" in store.docs, "the simulated loss did not leave the source behind"
     assert store.docs["target"]["embedding"] == [0.5, 0.5]
 
-    speakers_merge._merge_speaker_embeddings("source", _MERGE_TARGET)
+    speaker_merge_steps._merge_speaker_embeddings("source", _MERGE_TARGET)
 
     # A second average would have written 0.25 * target + 0.75 * source = [0.75, 0.25].
     assert store.docs["target"]["embedding"] == [0.5, 0.5]
@@ -345,15 +347,15 @@ def test_a_merge_lost_between_the_average_and_the_source_delete_is_not_averaged_
 
 def test_a_later_merge_into_the_same_target_keeps_the_earlier_stamp(monkeypatch):
     """A replay of the first merge that runs after a second one must still see its stamp."""
-    from app.api.endpoints.speakers import speakers_merge
+    from app.services.speakers import speaker_merge_steps
 
     store = _VoiceprintStore(monkeypatch, failing_removes=1)
     store.docs["other"] = {"embedding": [1.0, 1.0]}
 
-    speakers_merge._merge_speaker_embeddings("source", _MERGE_TARGET)
-    speakers_merge._merge_speaker_embeddings("other", _MERGE_TARGET)
+    speaker_merge_steps._merge_speaker_embeddings("source", _MERGE_TARGET)
+    speaker_merge_steps._merge_speaker_embeddings("other", _MERGE_TARGET)
     settled = list(store.docs["target"]["embedding"])
-    speakers_merge._merge_speaker_embeddings("source", _MERGE_TARGET)
+    speaker_merge_steps._merge_speaker_embeddings("source", _MERGE_TARGET)
 
     assert store.docs["target"]["merged_from"] == ["source", "other"]
     assert store.docs["target"]["embedding"] == settled
@@ -415,8 +417,8 @@ def test_a_replayed_matching_pass_does_not_relabel_a_speaker_it_already_labeled(
 
     from sqlalchemy.orm import Session
 
-    from app.api.endpoints.speakers import speaker_update as su
     from app.models.speaker import Speaker
+    from app.services.speakers import speaker_update as su
     from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 
     speaker = Speaker(
@@ -465,15 +467,13 @@ def test_the_speaker_labeling_workflow_run_twice_changes_nothing_the_second_time
     """``process_speaker_update_background``'s matching step against Postgres, run twice."""
     import uuid as uuid_module
 
-    from app.api.endpoints.speakers import speaker_update as su
-    from app.api.endpoints.speakers.speakers_profile_workflow import (
-        _handle_speaker_labeling_workflow,
-    )
     from app.models.media import MediaFile
     from app.models.speaker import Speaker
     from app.models.speaker import SpeakerMatch
     from app.models.speaker import SpeakerProfile
     from app.models.speaker_identity_event import SpeakerIdentityEvent
+    from app.services.speakers import speaker_update as su
+    from app.services.speakers.speakers_profile_workflow import _handle_speaker_labeling_workflow
 
     files = [
         MediaFile(

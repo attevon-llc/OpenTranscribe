@@ -21,13 +21,13 @@ from app.auth.identity_email_queries import find_user_by_sign_in_name
 from app.auth.ldap_auth import ldap_authenticate
 from app.auth.ldap_auth import sync_ldap_user_to_db
 from app.auth.ldap_directory import LdapDirectoryUnavailableError
-from app.auth.roles import ROLE_SUPER_ADMIN
 from app.core.auth_settings import get_auth_settings
 from app.core.auth_types import AUTH_TYPE_LDAP
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.auth_types import AUTH_TYPE_PKI
 from app.core.exceptions import DirectoryUnavailableError
 from app.core.exceptions import DomainError
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.core.security import authenticate_user
 from app.core.security import burn_password_verification
 from app.db.session_utils import end_read_transaction

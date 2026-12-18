@@ -102,7 +102,7 @@ def embedding_task_env(db_session, monkeypatch):
         _FakeMatching,
     )
     monkeypatch.setattr(
-        "app.tasks.transcription.notifications.send_completion_notification",
+        "app.services.notifications.transcription_notifications.send_completion_notification",
         lambda user_id, file_id: None,
     )
 
@@ -340,7 +340,9 @@ def test_rediarize_cloud_engine_holds_no_transaction_across_the_vendor_call(
     monkeypatch.setattr(DiarizationProviderFactory, "create_for_engine", staticmethod(_build))
     monkeypatch.setattr(rdz, "_after_speakers_changed", lambda *a, **k: None)
     for name in ("send_progress_notification", "send_completion_notification"):
-        monkeypatch.setattr(f"app.tasks.transcription.notifications.{name}", lambda *a, **k: None)
+        monkeypatch.setattr(
+            f"app.services.notifications.transcription_notifications.{name}", lambda *a, **k: None
+        )
 
     result = rdz.rediarize_task.apply(
         kwargs={"file_uuid": str(media_file.uuid), "engine": "pyannote_ai", "merge": "segment"}

@@ -17,6 +17,7 @@ from app.models.speaker import SpeakerProfile
 from app.services.embeddings import embedding_mode_service
 from app.services.opensearch_service import add_speaker_embedding
 from app.services.opensearch_service.client import OpenSearchUnavailableError
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.speaker_matching.thresholds import MATCHING_ORIGIN_TASK
 from app.services.speaker_matching.thresholds import ConfidenceLevel
 from app.services.speakers.speaker_profile_activity import touch_profile_interaction
@@ -26,7 +27,6 @@ from app.utils.speaker_identity_detail import voiceprint_detail
 from app.utils.speaker_identity_source import is_person_verified
 from app.utils.speaker_identity_source import record_machine_identity
 from app.utils.speaker_identity_source import record_suggestion
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

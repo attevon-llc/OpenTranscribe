@@ -33,10 +33,10 @@ from app.auth.lockout_admin import unlock_account as lockout_unlock_account
 from app.auth.password_history import add_password_to_history
 from app.auth.password_history import check_password_against_history
 from app.auth.refresh_token_queries import list_active_sessions
-from app.auth.roles import ROLE_SUPER_ADMIN
-from app.auth.roles import VALID_ROLES
 from app.auth.roles import role_implies_superuser
 from app.auth.service_accounts import refuse_service_account_target
+from app.core.role_names import ROLE_SUPER_ADMIN
+from app.core.role_names import VALID_ROLES
 from app.core.security import get_password_hash
 from app.db.base import get_db
 from app.models.user import User

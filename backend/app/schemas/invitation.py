@@ -13,10 +13,10 @@ from pydantic import EmailStr
 from pydantic import Field
 from pydantic import field_validator
 
-from app.auth.roles import ROLE_USER
-from app.auth.roles import VALID_ROLES
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.auth_types import VALID_AUTH_TYPES
+from app.core.role_names import ROLE_USER
+from app.core.role_names import VALID_ROLES
 
 
 class InvitationCreate(BaseModel):

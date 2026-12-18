@@ -96,6 +96,16 @@ def queued(db_session, monkeypatch):
         "app.tasks.summaries.topic_extraction.extract_topics_task.delay", rec("topics")
     )
     monkeypatch.setattr("app.tasks.files.analytics.analyze_transcript_task.delay", rec("analytics"))
+    # The reprocess stage dispatcher sends its tasks by registered name.
+    by_name = {
+        "ai.identify_speakers": "llm_speaker_id",
+        "ai.extract_topics": "topics",
+        "analytics.analyze_transcript": "analytics",
+    }
+    monkeypatch.setattr(
+        "app.services.transcription.stage_dispatch.celery_app.send_task",
+        lambda task_name, *a, **k: rec(by_name[task_name])(*a, **k),
+    )
     monkeypatch.setattr(downstream, "_dispatch_automatic_summary", lambda *a, **k: None)
     monkeypatch.setattr(downstream, "_get_collection_prompt_uuid", lambda *a, **k: None)
     return sent
@@ -264,7 +274,7 @@ def test_explicit_topic_stage_runs_even_with_the_switch_off(db_session, normal_u
 def test_reprocess_stage_dispatch_ignores_both_switches(
     db_session, normal_user, queued, monkeypatch
 ):
-    from app.api.endpoints.files.reprocess_dispatch import dispatch_task_by_name
+    from app.services.transcription.stage_dispatch import dispatch_task_by_name
 
     monkeypatch.setenv("SKIP_CELERY", "false")
     _user_pref(db_session, normal_user, TOPIC_KEY, "false")

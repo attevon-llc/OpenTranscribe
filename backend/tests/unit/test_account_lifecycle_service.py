@@ -22,8 +22,8 @@ import pytest
 from sqlalchemy import text
 
 from app.auth.audit_events import AuditEventType
-from app.auth.roles import ROLE_SUPER_ADMIN
 from app.core.config import settings
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.models.user import User
 from app.services.accounts import account_lifecycle_service
 from app.services.accounts.account_lifecycle_service import run_inactivity_sweep

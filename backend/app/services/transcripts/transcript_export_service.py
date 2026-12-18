@@ -38,6 +38,7 @@ from app.models.media import Comment
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.schemas.transcript_export_v2 import ExportFile
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.transcripts.transcript_export_json import build_json
 from app.services.transcripts.transcript_export_json import speaker_entries
 from app.services.transcripts.transcript_export_markdown import MarkdownMeta
@@ -49,7 +50,6 @@ from app.services.transcripts.transcript_export_turns import group_turns
 from app.services.transcripts.transcript_export_turns import masked_segments
 from app.services.transcripts.transcript_export_turns import speaker_namer
 from app.services.transcripts.transcript_export_turns import voiceprint_names_for
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 
 logger = logging.getLogger(__name__)
 

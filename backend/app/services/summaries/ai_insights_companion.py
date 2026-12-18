@@ -25,14 +25,20 @@ from enum import StrEnum
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
+from app.core.celery import celery_app
 from app.core.enums import LLMTask
+from app.core.queues import NLPPriority
 from app.models.media import MediaFile
 from app.models.media import Task
 from app.models.topic import TopicSuggestion
 from app.services.llm.auto_llm_settings import resolve_auto_llm_flags
 from app.services.llm.llm_service import LLMService
+from app.services.notifications.notification_service import send_topic_extraction_notification
 
 logger = logging.getLogger(__name__)
+
+#: Registered name of ``tasks.summaries.topic_extraction.extract_topics_task``, sent by name.
+TOPIC_EXTRACTION_TASK = "ai.extract_topics"
 
 GUARD_KEY = "ai_insights:topic_companion:{file_id}"
 # Long enough to cover a queued run on a busy NLP worker; a run that is skipped or fails
@@ -115,9 +121,6 @@ def queue_topic_extraction_with_summary(
     Returns:
         The outcome, sent to the client so it can say what happened.
     """
-    from app.tasks.summaries.topic_extraction import extract_topics_task
-    from app.tasks.summaries.topic_extraction import send_topic_extraction_notification
-
     file_id = int(media_file.id)
     owner_id = int(media_file.user_id)
 
@@ -140,7 +143,11 @@ def queue_topic_extraction_with_summary(
     try:
         # force_regenerate=False: a run that slipped past both guards still cannot replace a
         # suggestion another run has just stored.
-        extract_topics_task.delay(file_uuid=str(media_file.uuid), force_regenerate=False)
+        celery_app.send_task(
+            TOPIC_EXTRACTION_TASK,
+            kwargs={"file_uuid": str(media_file.uuid), "force_regenerate": False},
+            priority=NLPPriority.AUTO_PIPELINE,
+        )
     except Exception:
         logger.exception("Failed to queue topic extraction alongside summary for file %s", file_id)
         _release_guard(file_id)

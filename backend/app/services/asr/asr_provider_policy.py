@@ -147,7 +147,7 @@ def refuse_config_change(
     role = getattr(user, "role", None)
     if is_exempt(role):
         return
-    from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
+    from app.core.pipeline_constants import ISSUE_MESSAGES
 
     policy = load_policy(db)
     if not provider_allowed(role, provider, policy):

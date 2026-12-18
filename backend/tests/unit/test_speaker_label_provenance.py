@@ -24,9 +24,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABEL
 from app.utils.speaker_labels import canonical_speaker_label
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 from app.utils.speaker_name_rules import EMBEDDING_SUGGESTION_SOURCES
 
 pytestmark = pytest.mark.unit

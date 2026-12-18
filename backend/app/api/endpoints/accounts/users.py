@@ -22,13 +22,13 @@ from app.api.rate_limit import user_or_ip_key
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
 from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.password_history import add_password_to_history
-from app.auth.roles import ROLE_USER
-from app.auth.roles import VALID_ROLES
 from app.auth.roles import role_implies_superuser
 from app.auth.utils import local_password_allowed
 from app.auth.utils import mask_email_for_display
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.auth_types import VALID_AUTH_TYPES
+from app.core.role_names import ROLE_USER
+from app.core.role_names import VALID_ROLES
 from app.core.security import get_password_hash
 from app.db.base import get_db
 from app.models.user import User

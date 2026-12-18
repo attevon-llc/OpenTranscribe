@@ -111,7 +111,7 @@ DEPLOYMENTS=(
 # not reachable by the flag-based coverage check below; recorded here so the
 # omission is a decision rather than an oversight.
 #
-#   Offline / air-gapped — built by scripts/build-offline-package.sh; its compose
+#   Offline / air-gapped — built by scripts/build/build-offline-package.sh; its compose
 #     file references images that only exist inside the package tarball.
 #   Benchmark — the otbench project is orchestrated by scripts/run_benchmark.py,
 #     not by `opentr.sh start`.

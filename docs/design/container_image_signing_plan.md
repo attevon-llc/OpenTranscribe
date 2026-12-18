@@ -70,7 +70,7 @@ Release pipeline (`scripts/release/`):
 | `promote` | `:latest` is already a digest copy (`imagetools create -t repo:latest repo:vX.Y.Z`), so no new signature is made; the stage verifies `repo:latest` with the public key (blocking `latest-signature-verifies`) after the digest comparison. |
 | `finish` | unchanged. |
 
-Manual path, `scripts/docker-build-push.sh` in push mode (not used by the release flow, which
+Manual path, `scripts/build/docker-build-push.sh` in push mode (not used by the release flow, which
 builds in local mode and publishes through `80-publish.sh`): signs the digest of each pushed
 `:vX.Y.Z` (and `:latest` when `PUSH_LATEST=true`, deduplicated by digest) after the build; checks
 readiness before building; `dev-<sha>` throwaway tags are not signed; `DRY_RUN=true` and

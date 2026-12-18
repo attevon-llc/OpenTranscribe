@@ -235,11 +235,11 @@ if ((expected_sboms_rc != 0)) || ((${#expected_sboms[@]} == 0)); then
     # Same rule 50-scan.sh's own legs_expected==0 branch applies to the identical question.
     record sbom-per-published-leg not-measured \
         "could not derive the expected SBOM set from docker-build-push.sh list-platforms" \
-        "./scripts/docker-build-push.sh list-platforms"
+        "./scripts/build/docker-build-push.sh list-platforms"
     record sbom-describes-this-version not-measured "no legs to check"
     record asset-checksums not-measured "no assets derived"
     echo -e "${RED}derived zero expected SBOMs — refusing to publish a release with no evidence${NC}" >&2
-    fail_out 1 '"./scripts/docker-build-push.sh list-platforms"'
+    fail_out 1 '"./scripts/build/docker-build-push.sh list-platforms"'
 fi
 
 missing_sboms=()

@@ -160,7 +160,7 @@ being a different library, silently.
 
 ### Where the residual exposure actually is
 
-`./scripts/docker-build-push.sh list-platforms` reports `lite  cpu
+`./scripts/build/docker-build-push.sh list-platforms` reports `lite  cpu
 linux/amd64,linux/arm64` — so the `lite` image ships an arm64 leg today, and it is the only
 arm64 backend. Before this change that leg paired upstream's **aarch64** `diar-server` with
 Debian trixie's **0.3.29**.

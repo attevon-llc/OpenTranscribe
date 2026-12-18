@@ -2,7 +2,7 @@
 # Keyed cosign signing and verification of the published container images, in ONE place.
 #
 # Sourced by scripts/release/{10-preflight,80-publish,85-smoke,90-promote}.sh and by
-# scripts/docker-build-push.sh (push mode), so the cosign flags cannot drift between callers.
+# scripts/build/docker-build-push.sh (push mode), so the cosign flags cannot drift between callers.
 # DEV/CI-only (scripts/lib/ is not shipped to installs; see test_release_manifest.py).
 #
 # Design and the measured behaviour of the pinned cosign: docs/design/container_image_signing_plan.md

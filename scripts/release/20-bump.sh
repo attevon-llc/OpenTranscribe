@@ -158,12 +158,12 @@ fi
 # and a GitHub blip must not block a release over a docs data file when the live site is
 # correct regardless.
 log "refreshing the roadmap snapshot the docs image ships"
-if python3 scripts/generate-roadmap.py >/dev/null 2>&1; then
+if python3 scripts/build/generate-roadmap.py >/dev/null 2>&1; then
     record roadmap-regenerated pass "docs-site/src/data/roadmap.json refreshed from the tracker"
     ok "roadmap.json"
 else
     record roadmap-regenerated fail "generate-roadmap.py failed — the docs image will ship the committed snapshot" \
-        "gh auth status && python3 scripts/generate-roadmap.py"
+        "gh auth status && python3 scripts/build/generate-roadmap.py"
     log "roadmap regeneration failed — shipping the committed snapshot (see the warning above)"
 fi
 

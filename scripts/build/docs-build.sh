@@ -1,8 +1,8 @@
 #!/bin/bash
 # The docs-build pre-push hook and CI step: a Docusaurus production build of docs-site/.
 #
-# Usage: scripts/docs-build.sh
-#        scripts/docs-build.sh -h | --help
+# Usage: scripts/build/docs-build.sh
+#        scripts/build/docs-build.sh -h | --help
 #
 # Dependencies, in this order (never an install inside a linked git worktree: owner rule, every
 # worktree shares the main checkout's dependencies):
@@ -43,7 +43,7 @@ if [[ ! -d node_modules ]]; then
                 "npm ci; the main checkout's push run and CI build the docs." >&2
             exit 0
         fi
-        "$here/dev/link-shared-node-modules.sh" --package-dir docs-site "$shared"
+        "$here/../dev/link-shared-node-modules.sh" --package-dir docs-site "$shared"
     else
         npm ci --ignore-scripts
     fi

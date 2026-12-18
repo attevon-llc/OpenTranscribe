@@ -65,7 +65,7 @@ release_assets_expected_sboms() {
     ((${#published[@]} > 0)) || return 1
 
     local platform_tsv
-    platform_tsv="$("${repo_root}/scripts/docker-build-push.sh" list-platforms 2>/dev/null)" || true
+    platform_tsv="$("${repo_root}/scripts/build/docker-build-push.sh" list-platforms 2>/dev/null)" || true
     [[ -n "$platform_tsv" ]] || return 1
 
     local _capability platforms platform

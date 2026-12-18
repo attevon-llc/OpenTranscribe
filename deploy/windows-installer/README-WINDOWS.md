@@ -25,7 +25,7 @@ Before installation, ensure you have:
 
 On your Linux build system, run:
 ```bash
-./scripts/build-windows-installer.sh
+./scripts/build/build-windows-installer.sh
 ```
 
 This creates: `windows-installer-build/opentranscribe-windows-v[VERSION]/`

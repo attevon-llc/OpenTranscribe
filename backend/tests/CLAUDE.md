@@ -255,7 +255,7 @@ what `fixtures/platform_access_matrix.py` derives from the live route table and 
 a no-grant leak sweep over every parameterless GET, an org-grant list-scope test, the metadata
 audit test) on the `support_world` fixture. A new platform route, `.allows(` site or bypass
 construction fails the unit test until the TSV is regenerated
-(`scripts/generate-platform-access-matrix.py --write`) and its diff read. The leak sweep is only
+(`scripts/build/generate-platform-access-matrix.py --write`) and its diff read. The leak sweep is only
 as strong as what it seeds: when you add a tenant-content table a platform route could list, seed
 a canary row for it in `_seed_tenant`.
 

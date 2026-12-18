@@ -276,7 +276,7 @@ phase_01_build_local_images() {
         "$REPO_ROOT/scripts/engine-image-build.sh" \
             --tag "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}"
     fi
-    # The docs image is part of the release (scripts/docker-build-push.sh's `all`
+    # The docs image is part of the release (scripts/build/docker-build-push.sh's `all`
     # target builds backend, frontend AND docs), and deploy/compose/docker-compose.prod.yml runs it as
     # a first-class service. It was missing here, which combined with the .env pin below
     # to make the docs container silently run whatever `davidamacey/opentranscribe-docs:latest`
@@ -290,7 +290,7 @@ phase_01_build_local_images() {
         gr_log "building docs"
         # OT_VERSION drives the homepage version badge; DOCS_BASE_URL keeps internal
         # links correct when nginx proxies the site at /docs/. Same build args
-        # scripts/docker-build-push.sh:build_docs passes — omitting them produces an
+        # scripts/build/docker-build-push.sh:build_docs passes — omitting them produces an
         # image that renders an empty badge and broken links.
         docker build \
             -t "davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG}" \

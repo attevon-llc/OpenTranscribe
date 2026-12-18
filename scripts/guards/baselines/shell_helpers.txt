@@ -1,5 +1,5 @@
 backend/docker/ffmpeg.sh	1	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
-scripts/build-all.sh	2	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/build/build-all.sh	2	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
 scripts/dev/cleanup-test-leftovers.sh	2	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
 scripts/ops/download-models.sh	4	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
 scripts/test/e2e/styling-ab.sh	1	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh

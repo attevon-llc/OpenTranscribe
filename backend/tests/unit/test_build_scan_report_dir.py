@@ -1,6 +1,6 @@
 """A local or dev-tag build must not overwrite the TRACKED release scan evidence.
 
-`BUILD_MODE=local ./scripts/docker-build-push.sh backend` used to write its scan into
+`BUILD_MODE=local ./scripts/build/docker-build-push.sh backend` used to write its scan into
 `./security/reports`, replacing the committed `backend-amd64-*` files with a throwaway
 build's result. The function that now owns the decision is driven directly by sourcing the
 script (it guards `main` behind a BASH_SOURCE check), so no docker or build is involved.
@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-PUSH_SH = REPO_ROOT / "scripts" / "docker-build-push.sh"
+PUSH_SH = REPO_ROOT / "scripts" / "build" / "docker-build-push.sh"
 
 pytestmark = pytest.mark.skipif(not PUSH_SH.exists(), reason="docker-build-push.sh missing")
 

@@ -576,7 +576,7 @@ warn_engine_models_missing() {
 # --- BEGIN layout-migration ---
 # Moves an install to this release's layout once, with a backup first (docs/design/repo-hardening,
 # README "What the 0.7.0 manager does"). The offline package ships no opentranscribe.sh, so
-# scripts/build-offline-package.sh writes this block into it as layout-migration.sh, which
+# scripts/build/build-offline-package.sh writes this block into it as layout-migration.sh, which
 # its installer sources: this is the only copy (test_manager_layout_migration.py).
 
 # Every root overlay a 0.5.x or 0.6.x release shipped: release-manifest.txt at v0.5.0, v0.5.1,

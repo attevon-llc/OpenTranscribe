@@ -229,7 +229,11 @@ def test_comments_are_written_with_a_null_timestamp_for_a_general_one() -> None:
 
 def test_the_published_schema_is_the_one_the_model_generates() -> None:
     result = subprocess.run(  # nosec B603 - fixed argv, repo script
-        [sys.executable, str(REPO / "scripts" / "generate-transcript-schema.py"), "--check"],
+        [
+            sys.executable,
+            str(REPO / "scripts" / "build" / "generate-transcript-schema.py"),
+            "--check",
+        ],
         capture_output=True,
         text=True,
         timeout=120,

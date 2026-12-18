@@ -24,7 +24,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 ENV_EXAMPLE = REPO_ROOT / ".env.example"
 SCRIPTS = [
     REPO_ROOT / "scripts" / "ops" / "install-offline-package.sh",
-    REPO_ROOT / "scripts" / "build-windows-installer.sh",
+    REPO_ROOT / "scripts" / "build" / "build-windows-installer.sh",
 ]
 SED_RE = re.compile(r'sed -i "(s\|[^"\n]*HF_HUB_OFFLINE[^"\n]*)"')
 

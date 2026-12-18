@@ -477,7 +477,7 @@ says nothing about whether an endpoint that still exists still means the same th
 field changing type, or disappearing, passes this check cleanly: it only ever diffs the set of
 `METHOD /path` pairs, never their request/response shapes. That is what `backend/openapi.json`
 is for — every PR that changes a schema must regenerate it (`backend/venv/bin/python
-scripts/generate-openapi.py --write`), and CI's `OpenAPI snapshot is current` step fails the
+scripts/build/generate-openapi.py --write`), and CI's `OpenAPI snapshot is current` step fails the
 build if a schema-affecting change lands without a matching regeneration. Read the diff on a
 schema PR: it is a **reviewable record of what changed**, not a breaking-change classifier — it
 does not tell you whether a change is safe, only that a human is being shown it.
@@ -574,14 +574,14 @@ was a second publisher using the old `:latest-amd64` / `:latest-arm64` grammar, 
 its final step assembled `:latest` by hand — which would overwrite the index
 `promote` had copied by digest, silently breaking the ":latest and :vX.Y.Z are the
 same bytes" guarantee. Publishing happens only through `./scripts/release.sh`.
-ARM64 legs use a remote builder over SSH (`scripts/setup-remote-builder.sh`), which
+ARM64 legs use a remote builder over SSH (`scripts/build/setup-remote-builder.sh`), which
 turns 2-3 hours of QEMU emulation into roughly 20 minutes of native build.
 :::
 
 ### What gets published, and under what tags
 
 Capability lives in the **repository** and is restated in the **tag**. Do not copy this
-table into another file — `./scripts/docker-build-push.sh list-platforms` prints it, and
+table into another file — `./scripts/build/docker-build-push.sh list-platforms` prints it, and
 `80-publish.sh` derives its checks from that command rather than from any hardcoded
 architecture list:
 
@@ -661,7 +661,7 @@ How it fits the stages:
   ([types](https://github.com/sigstore/rekor/blob/main/types.md): hash, signature, public key).
   `publish` therefore needs network access to rekor.sigstore.dev; signing is its last step and is
   safe to re-run if the log is unreachable.
-- `scripts/docker-build-push.sh` in push mode (not the release flow) signs the digest of what it
+- `scripts/build/docker-build-push.sh` in push mode (not the release flow) signs the digest of what it
   pushed and refuses to start without a key; `DRY_RUN=true`, `BUILD_MODE=local` and `dev-<sha>` tags
   need none.
 
@@ -788,7 +788,7 @@ matrix runs the release twice.
   setting to hunt for; it means the SSH connection to the saved address timed out
   (the machine changed network, is asleep, or SSH is off). Check
   `ssh <user>@<ip> uname -m` (it must print `arm64`), then repoint the saved address
-  with `./scripts/setup-remote-builder.sh --host <user>@<current-ip>` (or
+  with `./scripts/build/setup-remote-builder.sh --host <user>@<current-ip>` (or
   `docker context update remote-arm64 --docker host=ssh://<user>@<current-ip>`) and
   confirm `docker buildx ls` shows the node `running`.
 - **Model fixtures**: `./scripts/release-tests/provision-test-media.sh` derives

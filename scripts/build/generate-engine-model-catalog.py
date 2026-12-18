@@ -5,8 +5,8 @@ The descriptors (schema ``ot-engine-models/v1``, read by ``ot-engine-asr/src/des
 are generated from the one Python catalog, ``backend/app/core/local_asr_catalog.py``, so the
 engine and the app never keep two lists of models.
 
-    python3 scripts/generate-engine-model-catalog.py --write   # regenerate the file
-    python3 scripts/generate-engine-model-catalog.py --check   # verify it (pre-commit and CI)
+    python3 scripts/build/generate-engine-model-catalog.py --write   # regenerate the file
+    python3 scripts/build/generate-engine-model-catalog.py --check   # verify it (pre-commit and CI)
 
 ``--check`` fails when the file differs from what the catalog generates, when a catalog entry's
 ``repo_id`` or ``revision`` differs from the ``engine/models/manifest.toml`` set of the same
@@ -36,7 +36,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from types import ModuleType
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 SCHEMA = 'ot-engine-models/v1'
 GENERATED = REPO / 'engine' / 'config' / 'models.gen.json'
 MANIFEST = REPO / 'engine' / 'models' / 'manifest.toml'
@@ -175,7 +175,7 @@ def problems(models: tuple[Any, ...] | None = None) -> list[str]:
     if current != render(models):
         found.append(
             f'{GENERATED.relative_to(REPO)} is out of date: '
-            'run python3 scripts/generate-engine-model-catalog.py --write'
+            'run python3 scripts/build/generate-engine-model-catalog.py --write'
         )
     manifest = tomllib.loads(MANIFEST.read_text(encoding='utf-8'))
     return found + manifest_problems(models, manifest)

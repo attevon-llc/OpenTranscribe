@@ -3,7 +3,7 @@ set -e
 
 # OpenTranscribe Offline Package Builder
 # Creates a complete offline installation package for air-gapped deployments
-# Usage: ./scripts/build-offline-package.sh [version] [--local]
+# Usage: ./scripts/build/build-offline-package.sh [version] [--local]
 #
 # Options:
 #   version    Package version, with or without a leading v (default: git short hash)
@@ -12,7 +12,7 @@ set -e
 # Source shared functions (colors, print helpers, model selection)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/lib/offline-common.sh
-source "${SCRIPT_DIR}/lib/offline-common.sh"
+source "${SCRIPT_DIR}/../lib/offline-common.sh"
 
 # Parse command line arguments
 # shellcheck disable=SC2034 # used by sourced offline-common.sh

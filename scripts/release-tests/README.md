@@ -31,7 +31,7 @@ manifest promises was actually downloaded. Rationale and the full finding list:
 This section previously said the opposite, and the three facts it rested on were all
 changed by #680: `deploy/compose/docker-compose.lite.yml` **is** in `release-manifest.txt` (a curl
 install downloads it), `get_compose_files()` **has** a `DEPLOYMENT_MODE=lite` branch, and
-`scripts/docker-build-push.sh all` **does** build and publish
+`scripts/build/docker-build-push.sh all` **does** build and publish
 `opentranscribe-backend-lite`. `test_lite_mode_is_reachable_by_a_shipped_deployment`
 (`backend/tests/unit/test_compose_file_selection.py`) now asserts all three in the
 positive, so this section still cannot go stale unnoticed.
@@ -74,7 +74,7 @@ and `.claude/skills/release/SKILL.md`. Things that matter when running the scena
 - **Build local images with the version build-arg**, never a bare `docker build` (it omits
   `--build-arg APP_VERSION`, so the image reports its version as `"unknown"` and the harness's
   "running version is the version under test" assertion fails). `release.sh build` does this;
-  by hand: `BUILD_MODE=local PUSH_LATEST=false ./scripts/docker-build-push.sh all`.
+  by hand: `BUILD_MODE=local PUSH_LATEST=false ./scripts/build/docker-build-push.sh all`.
 - **Push the branch under test.** Scenarios A and C download the `release-manifest.txt` files from
   `TO_BRANCH` (default: the current branch); `rehearse` exits 3 if it is not on `origin`.
 - **Fill in `.env.test-secrets`** (below) for Scenario B — once per machine, in the main checkout.

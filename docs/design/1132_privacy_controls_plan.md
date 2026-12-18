@@ -840,7 +840,7 @@ it touches and the doc pages in section 12 for the packages it uses, and cites t
 **Light checks only in a lane**: the lane's unit tests (`backend/venv/bin/pytest -q -m unit
 <files>`), `scripts/dev/safe-precommit.sh run --files <touched paths>`, `scripts/dev/lane-check.sh`,
 regenerate the contract if the `openapi-snapshot` hook asks (`TESTING=True
-backend/venv/bin/python scripts/generate-openapi.py`, then `cd frontend && npm run
+backend/venv/bin/python scripts/build/generate-openapi.py`, then `cd frontend && npm run
 generate:api-types`). No Postgres, compose, integration, e2e, GPU, no `--all-files`, no full suite.
 DB/integration tests are written and listed as "pending wave run".
 

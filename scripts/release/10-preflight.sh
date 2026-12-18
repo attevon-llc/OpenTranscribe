@@ -241,7 +241,7 @@ if [[ "${RELEASE_HOST_ARCH_ONLY:-}" == "1" || "${RELEASE_HOST_ARCH_ONLY:-}" == "
 elif ! docker buildx inspect "$BUILDER" >/dev/null 2>&1; then
     record remote-builder fail \
         "buildx builder '$BUILDER' not found — publish cannot produce a multi-arch manifest" \
-        "./scripts/setup-remote-builder.sh setup"
+        "./scripts/build/setup-remote-builder.sh setup"
 # `grep -c ... -gt 0`, never `| grep -qi`. This stage runs under `set -euo pipefail`, so a
 # `grep -q` that exits at its first match leaves `docker buildx inspect` — which is talking to
 # a REMOTE builder over SSH, i.e. slow, with real time between its writes — to take SIGPIPE
@@ -253,7 +253,7 @@ elif [ "$(docker buildx inspect "$BUILDER" 2>/dev/null | grep -ci 'error')" -gt 
     endpoint="$(docker context inspect remote-arm64 --format '{{.Endpoints.docker.Host}}' 2>/dev/null || echo '?')"
     record remote-builder fail \
         "builder '$BUILDER' has a node in error (endpoint: $endpoint)" \
-        "./scripts/setup-remote-builder.sh --host user@<current-ip>"
+        "./scripts/build/setup-remote-builder.sh --host user@<current-ip>"
 else
     record remote-builder pass
 fi

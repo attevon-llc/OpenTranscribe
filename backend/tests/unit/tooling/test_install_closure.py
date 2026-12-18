@@ -5,7 +5,7 @@ Three closures, each read from the scripts' text (nothing is run, no Docker):
 1. Every file the installed manager sources or runs, followed through ``source``/``.`` lines and
    script paths from ``opentranscribe.sh``, is a row of ``release-manifest.txt``.
 2. Every file the offline installer and the offline manager source or run is copied into the
-   package by ``scripts/build-offline-package.sh``, and every package path the installer reads is
+   package by ``scripts/build/build-offline-package.sh``, and every package path the installer reads is
    one the builder writes.
 3. Every image a shipped script runs by name (``docker run <image>``) is one the install already
    has (an image of the base compose file) or carries a digest: an air-gapped install pulls
@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[4]
 
 MANAGER = "opentranscribe.sh"
 OFFLINE_SCRIPTS = ("scripts/ops/install-offline-package.sh", "scripts/ops/opentr-offline.sh")
-OFFLINE_BUILDER = "scripts/build-offline-package.sh"
+OFFLINE_BUILDER = "scripts/build/build-offline-package.sh"
 
 # image -> owner. CTR-3 pins each image by digest in phase 4 and deletes its row.
 IMAGE_EXEMPTIONS = {

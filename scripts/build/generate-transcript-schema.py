@@ -2,8 +2,8 @@
 """Generate or verify the published JSON Schema of the transcript export (v0.10.0, plan 11.2).
 
 Usage:
-    backend/venv/bin/python scripts/generate-transcript-schema.py --write   # regenerate
-    backend/venv/bin/python scripts/generate-transcript-schema.py --check   # verify (CI)
+    backend/venv/bin/python scripts/build/generate-transcript-schema.py --write   # regenerate
+    backend/venv/bin/python scripts/build/generate-transcript-schema.py --check   # verify (CI)
 
 ``docs-site/static/schemas/opentranscribe-transcript-v2.json`` is the document third parties
 validate an ``opentranscribe.transcript`` version 2 export against. It is built from the Pydantic
@@ -24,7 +24,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 BACKEND_DIR = REPO_ROOT / 'backend'
 SCHEMA_PATH = REPO_ROOT / 'docs-site' / 'static' / 'schemas' / 'opentranscribe-transcript-v2.json'
 
@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
     print('\n'.join(list(diff)[:200]), file=sys.stderr)
     print(
         'error: the published transcript schema is stale. Regenerate with: '
-        'backend/venv/bin/python scripts/generate-transcript-schema.py --write',
+        'backend/venv/bin/python scripts/build/generate-transcript-schema.py --write',
         file=sys.stderr,
     )
     return 1

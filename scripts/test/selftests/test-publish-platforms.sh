@@ -45,7 +45,7 @@ SUBJECT_FILES=(
     backend/Dockerfile.prod
     backend/Dockerfile.lite
     backend/app/services/asr/factory.py
-    scripts/docker-build-push.sh
+    scripts/build/docker-build-push.sh
     scripts/engine-image-build.sh
     scripts/security-scan.sh
     scripts/lib/manifest_platform_check.py
@@ -82,7 +82,7 @@ fixture() {
 }
 
 echo "== 1. list-platforms declares all legs with capability =="
-plat_out="$(cd "$REPO_ROOT" && ./scripts/docker-build-push.sh list-platforms)"
+plat_out="$(cd "$REPO_ROOT" && ./scripts/build/docker-build-push.sh list-platforms)"
 # RED: prove this fails when a component is missing capability/platforms by
 # checking a component list-platforms is NOT supposed to have any entry for.
 if [ "$(echo "$plat_out" | grep -c "^nonexistent-component")" -gt 0 ]; then
@@ -276,7 +276,7 @@ fi
 red_out="$(
     cd "$REPO_ROOT" || exit 99
     # shellcheck source=/dev/null
-    . ./scripts/docker-build-push.sh
+    . ./scripts/build/docker-build-push.sh
     # Consumed by assert_platform_table_matches_scan_components, which reads this
     # global associative array by name after being sourced above — shellcheck
     # cannot see that cross-function use.
@@ -501,7 +501,7 @@ echo "== 20. every Dockerfile handed the identity build args DECLARES all three 
 #
 # Derived from the script, not transcribed: the arg names come out of the real function
 # body, so adding a fourth identity arg without declaring it anywhere fails here.
-identity_args="$(grep -A6 'build_backend_identity_args()' "$REPO_ROOT/scripts/docker-build-push.sh" |
+identity_args="$(grep -A6 'build_backend_identity_args()' "$REPO_ROOT/scripts/build/docker-build-push.sh" |
     grep -oE '"--build-arg" "[A-Z_]+=' | grep -oE '[A-Z_]+' | grep -v BUILD_ARG | sort -u)"
 if [ -z "$identity_args" ]; then
     bad "could not extract the identity build args from docker-build-push.sh (cannot check)"
@@ -564,7 +564,7 @@ platfn="$(
     cd "$REPO_ROOT" || exit 1
     export BUILD_MODE=local PLATFORMS=linux/arm64
     # shellcheck disable=SC1091  # path is computed; this sources the real script under test
-    source ./scripts/docker-build-push.sh >/dev/null 2>&1
+    source ./scripts/build/docker-build-push.sh >/dev/null 2>&1
     build_platforms lite
 )"
 if [ "$platfn" = "linux/arm64" ]; then
@@ -574,7 +574,7 @@ else
 fi
 # MUST-STAY-CLEAN: with PLATFORMS unset, local mode must still follow the daemon, or
 # pointing DOCKER_CONTEXT at a native arm64 builder would stop working.
-if [ "$(grep -A12 '^build_platforms()' "$REPO_ROOT/scripts/docker-build-push.sh" |
+if [ "$(grep -A12 '^build_platforms()' "$REPO_ROOT/scripts/build/docker-build-push.sh" |
     grep -c "docker version --format")" -gt 0 ]; then
     ok "with PLATFORMS unset, local mode still derives the arch from the daemon it is pointed at"
 else
@@ -586,7 +586,7 @@ echo "== 23. BUILD_MODE=local + multi-platform PLATFORMS is refused up front, no
 # nothing; failing inside buildx costs both builds first. Exit 2 = misuse, per the release
 # pipeline's stable exit codes.
 out="$(cd "$REPO_ROOT" && BUILD_MODE=local PLATFORMS=linux/amd64,linux/arm64 \
-    ./scripts/docker-build-push.sh lite 2>&1)"
+    ./scripts/build/docker-build-push.sh lite 2>&1)"
 rc=$?
 if [ "$rc" -eq 2 ]; then
     ok "multi-platform local build is refused with exit 2 (misuse)"
@@ -600,7 +600,7 @@ else
 fi
 # MUST-STAY-CLEAN: a SINGLE platform must NOT be refused — that is the whole point of 22.
 (cd "$REPO_ROOT" && BUILD_MODE=local PLATFORMS=linux/arm64 DRY_RUN=true \
-    ./scripts/docker-build-push.sh list-platforms >/dev/null 2>&1)
+    ./scripts/build/docker-build-push.sh list-platforms >/dev/null 2>&1)
 if [ $? -ne 2 ]; then
     ok "a single-platform local build is NOT refused"
 else
@@ -800,7 +800,7 @@ chmod +x "$SHIM_DIR/docker"
 engine_run() { # <mode> <target>
     : >"$TMP_ROOT/docker.log"
     (cd "$REPO_ROOT" && PATH="$SHIM_DIR:$PATH" SHIM_LOG="$TMP_ROOT/docker.log" BUILD_MODE="$1" \
-        VERSION=dev-abc1234 SKIP_SECURITY_SCAN=true ./scripts/docker-build-push.sh "$2" >"$TMP_ROOT/run.out" 2>&1)
+        VERSION=dev-abc1234 SKIP_SECURITY_SCAN=true ./scripts/build/docker-build-push.sh "$2" >"$TMP_ROOT/run.out" 2>&1)
 }
 if engine_run push engine; then
     ok "engine is an accepted build target"

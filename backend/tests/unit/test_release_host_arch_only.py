@@ -80,11 +80,12 @@ VERSION = "9.9.9"
 def scratch(tmp_path: Path) -> Path:
     repo = tmp_path / "repo"
     (repo / "scripts" / "release").mkdir(parents=True)
+    (repo / "scripts" / "build").mkdir()
     for name in ("40-build.sh", "80-publish.sh", "90-promote.sh", "criteria-lib.sh"):
         shutil.copy(RELEASE / name, repo / "scripts" / "release" / name)
     (repo / "scripts" / "release" / "release-criteria.yaml").write_text(_CRITERIA)
     for name, body in (
-        ("docker-build-push.sh", _FAKE_BUILD_PUSH),
+        ("build/docker-build-push.sh", _FAKE_BUILD_PUSH),
         ("security-scan.sh", _FAKE_SCAN),
     ):
         (repo / "scripts" / name).write_text(body)

@@ -486,7 +486,7 @@ async def async_operation(background_tasks: BackgroundTasks, db: Session = Depen
        pass
    ```
 
-7. **Refresh the API snapshot**: `backend/venv/bin/python scripts/generate-openapi.py --write` (CI fails when `backend/openapi.json` is stale)
+7. **Refresh the API snapshot**: `backend/venv/bin/python scripts/build/generate-openapi.py --write` (CI fails when `backend/openapi.json` is stale)
 
 ---
 

@@ -29,7 +29,7 @@ curl http://localhost:5174/health
 - **API Base URL**: http://localhost:5174/api
 - **Interactive Docs**: http://localhost:5174/api/docs
 - **ReDoc**: http://localhost:5174/api/redoc
-- **OpenAPI snapshot**: `backend/openapi.json` (regenerate from the repo root with `backend/venv/bin/python scripts/generate-openapi.py --write`; CI runs `--check`)
+- **OpenAPI snapshot**: `backend/openapi.json` (regenerate from the repo root with `backend/venv/bin/python scripts/build/generate-openapi.py --write`; CI runs `--check`)
 - **Flower Dashboard**: http://localhost:5175/flower (basic auth: `FLOWER_USER` / `FLOWER_PASSWORD` from `.env`)
 
 The interactive docs are mounted only when the deployment is not hardened; set `ENABLE_API_DOCS=true` to publish them on a hardened one (`_resolve_docs_urls()` in `app/main.py`).
@@ -225,7 +225,7 @@ backend/
 5. **Background Tasks**: Add to `app/tasks/`; declare any new queue in `CeleryQueues` (`app/core/queues.py`) because Celery runs with `task_create_missing_queues=False`
 6. **Core Components**: Add config, constants and enums to `app/core/`; shared helpers go in `app/utils/`
 7. **Tests**: Add to `tests/` (see Testing below)
-8. **API snapshot**: regenerate `openapi.json` when routes or schemas change (`scripts/generate-openapi.py --write`)
+8. **API snapshot**: regenerate `openapi.json` when routes or schemas change (`scripts/build/generate-openapi.py --write`)
 
 ## 📚 API Documentation
 

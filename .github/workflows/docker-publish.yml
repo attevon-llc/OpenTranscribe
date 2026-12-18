@@ -25,8 +25,8 @@ name: Build and Publish Docker Images (RETIRED — see scripts/release.sh)
 #     (`-cuda-amd64`, `-cpu-amd64`, `-cpu-arm64`) assembled into a `vX.Y.Z` index,
 #     with `:latest` a digest-copy of that index. `latest-amd64` is not part of that
 #     scheme. The scheme has exactly ONE home — the COMPONENT_PLATFORMS /
-#     COMPONENT_CAPABILITY table in `scripts/docker-build-push.sh`, printed by
-#     `./scripts/docker-build-push.sh list-platforms` — precisely so a second copy
+#     COMPONENT_CAPABILITY table in `scripts/build/docker-build-push.sh`, printed by
+#     `./scripts/build/docker-build-push.sh list-platforms` — precisely so a second copy
 #     cannot drift out of sync with it. Re-implementing it here would recreate the
 #     drift issue #680 is about.
 #
@@ -42,7 +42,7 @@ name: Build and Publish Docker Images (RETIRED — see scripts/release.sh)
 #     ./scripts/release.sh publish <version> --yes
 #
 # If CI-side image builds are ever wanted again, they must call
-# `scripts/docker-build-push.sh` (so they inherit the platform/capability table and
+# `scripts/build/docker-build-push.sh` (so they inherit the platform/capability table and
 # the leg/index assembly) rather than open-coding `docker/build-push-action` tags —
 # and the manifest-structure gate in `scripts/release/80-publish.sh` must run against
 # whatever they publish.
@@ -77,5 +77,5 @@ jobs:
           echo "  ./scripts/release.sh publish <version> --yes"
           echo ""
           echo "Current tag grammar (single source of truth):"
-          echo "  ./scripts/docker-build-push.sh list-platforms"
+          echo "  ./scripts/build/docker-build-push.sh list-platforms"
           exit 1

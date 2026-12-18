@@ -664,7 +664,7 @@ phase_01_build_local_images() {
 }
 
 phase_01b_build_docs_image() {
-    # docs is a released image like any other (scripts/docker-build-push.sh's `all`
+    # docs is a released image like any other (scripts/build/docker-build-push.sh's `all`
     # target builds backend, frontend AND docs), so the upgrade should move it the same
     # way — by tag. Without this, the after-stack has no :$LOCAL_IMAGE_TAG docs image
     # and falls back to deploy/compose/docker-compose.prod.yml's `build: context: ./docs-site`, which
@@ -674,7 +674,7 @@ phase_01b_build_docs_image() {
         return
     fi
     gr_log "building local docs image ${LOCAL_IMAGE_TAG}"
-    # Same build args scripts/docker-build-push.sh:build_docs passes — omitting OT_VERSION
+    # Same build args scripts/build/docker-build-push.sh:build_docs passes — omitting OT_VERSION
     # renders an empty version badge, omitting DOCS_BASE_URL breaks links behind nginx.
     docker build -t "davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG}" --label "$GR_REVISION_LABEL" \
         --build-arg "OT_VERSION=${LOCAL_IMAGE_TAG}" \

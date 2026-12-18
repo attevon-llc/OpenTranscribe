@@ -73,7 +73,7 @@ System where OpenTranscribe will be installed:
 
 1. **Run the Build Script:**
    ```bash
-   ./scripts/build-offline-package.sh
+   ./scripts/build/build-offline-package.sh
    ```
 
    The script will:

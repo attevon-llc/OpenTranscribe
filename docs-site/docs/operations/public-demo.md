@@ -82,7 +82,7 @@ a small CPU instance, and chat is limited to the canned conversations in the bun
 ## Instance size and cost
 
 Target an AWS Graviton (arm64) `t4g.large` (2 vCPU, 8 GiB). The lite image is multi-arch
-(`./scripts/docker-build-push.sh list-platforms` prints `lite  cpu  linux/amd64,linux/arm64`),
+(`./scripts/build/docker-build-push.sh list-platforms` prints `lite  cpu  linux/amd64,linux/arm64`),
 so it runs natively on Graviton. Move to `t4g.xlarge` (4 vCPU, 16 GiB) only if OpenSearch (the
 largest consumer) runs short of memory: watch `docker stats` and `free -m` after a reset and
 under a few visitors. Resize **vertically** (stop, change instance type, start); do not add

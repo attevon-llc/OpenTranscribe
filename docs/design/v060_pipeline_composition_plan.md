@@ -1271,7 +1271,7 @@ Runs after WP1-WP7 are merged so it documents the shipped flow, not the plan.
 #### WP8 added scope (owner, 2026-10-11): deployment variants page
 The docs site must explain each variant and its options clearly: Full (GPU), CPU-only (full image, no GPU,
 `--cpu`/`FORCE_CPU_MODE`) and Lite (cloud-only image), with image names/tags/architectures taken from
-`./scripts/docker-build-push.sh list-platforms` (never hand-copied), which providers return speakers and their
+`./scripts/build/docker-build-push.sh list-platforms` (never hand-copied), which providers return speakers and their
 timing granularity, the billing/privacy note when audio leaves the machine, where voiceprints run, and the
 validity matrix generated from or checked against `pipeline_plan.py` so it cannot drift. Linked from install,
 configuration and speaker-detection pages and covered by WP8's drift check.
@@ -1284,7 +1284,7 @@ configuration and speaker-detection pages and covered by WP8's drift check.
   source), `celery-queues.architecture.json` (post stage on `cloud-asr`/`gpu`; lite consumers),
   `system-overview.architecture.json` (lite cloud-only boundary). Every node cites real code
   (as the README requires), re-verified on the merged tree.
-- Regenerate with `scripts/generate-architecture-diagrams.sh` (requires the Archify skill:
+- Regenerate with `scripts/build/generate-architecture-diagrams.sh` (requires the Archify skill:
   `npx skills add tt-a1i/archify -g`); commit `docs-site/static/architecture/*.html`. Never
   hand-edit the HTML.
 - **Drift check (none exists today**: no hit for `architecture` in `.pre-commit-config.yaml` or

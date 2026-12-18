@@ -84,7 +84,7 @@ issue #1122). In single-tenant mode nothing changes. A grant never confers `org:
   derived from the route table and an AST scan by `tests/fixtures/platform_access_matrix.py`.
   Adding a route behind an admin dependency, a `.allows(` call, a `sees_all_in_scope` read or
   anything that builds a bypass fails `tests/unit/test_platform_access_matrix.py` until you run
-  `scripts/generate-platform-access-matrix.py --write`, read the diff and, for a platform-op
+  `scripts/build/generate-platform-access-matrix.py --write`, read the diff and, for a platform-op
   route, classify it in `PLATFORM_OP_RULES` with a reason. A platform route that returns another
   tenant's filenames must call `audit_metadata_access`; one that acts on a row takes
   `ctx.bypass`. `tests/api/test_support_access_matrix.py` proves no/pending/expired/revoked/wrong

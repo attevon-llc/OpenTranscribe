@@ -22,7 +22,7 @@ set -euo pipefail
 
 usage() {
     cat <<'EOF'
-Usage: scripts/gen-engine-proto.sh [--check] [--python EXE] [--proto-root DIR]
+Usage: scripts/build/gen-engine-proto.sh [--check] [--python EXE] [--proto-root DIR]
 
 Generates backend/app/engine_client/_gen/{engine_pb2.py,engine_pb2.pyi,engine_pb2_grpc.py}
 from engine/proto/ot_engine/v1/engine.proto with grpcio-tools.
@@ -38,7 +38,7 @@ Exit codes: 0 ok, 1 drift (--check), 2 usage or environment error.
 EOF
 }
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PYTHON="$REPO_ROOT/backend/venv/bin/python"
 PROTO_ROOT="$REPO_ROOT/engine/proto"
 CHECK=0
@@ -110,7 +110,7 @@ if [[ "$CHECK" -eq 1 ]]; then
         fi
     done
     if [[ "$drift" -eq 1 ]]; then
-        echo "  regenerate with scripts/gen-engine-proto.sh and commit the result" >&2
+        echo "  regenerate with scripts/build/gen-engine-proto.sh and commit the result" >&2
         exit 1
     fi
     exit 0

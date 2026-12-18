@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sourced by scripts/docker-build-push.sh: the per-component build functions (one architecture
+# Sourced by scripts/build/docker-build-push.sh: the per-component build functions (one architecture
 # leg per call, then the index). They use the script's globals (BUILD_MODE, VERSION_FULL,
 # COMPONENT_*, REPO_*) and helpers (build_announce, build_leg_tag, build_identity_labels, ...).
 

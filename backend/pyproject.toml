@@ -25,7 +25,7 @@ classifiers = [
 # two trees share). This file keeps what differs: rule selection, per-file ignores, isort, quotes,
 # excludes. Ruff reads `extend` relative to this file; a child key replaces the base key.
 extend = "../pyproject.toml"
-# Generated protobuf/gRPC stubs (scripts/gen-engine-proto.sh): linted by nobody, regenerated
+# Generated protobuf/gRPC stubs (scripts/build/gen-engine-proto.sh): linted by nobody, regenerated
 # from engine/proto. force-exclude makes the exclusion hold for paths pre-commit passes in.
 extend-exclude = ["app/engine_client/_gen"]
 force-exclude = true

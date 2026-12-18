@@ -405,7 +405,7 @@ Do not add issue numbers, counts or dates here. Those live in the tracker and ar
 
 1. Change the **issue's milestone** on GitHub, and its `Target` on the
    [Roadmap project board](https://github.com/orgs/attevon-llc/projects/1).
-2. Run `python3 scripts/generate-roadmap.py` to refresh the committed snapshot. The published site
+2. Run `python3 scripts/build/generate-roadmap.py` to refresh the committed snapshot. The published site
    regenerates `/roadmap` itself on every docs deploy (`deploy-docs.yml`), and `release.sh bump`
    refreshes the snapshot the docs image ships.
 3. Update the theme, goal or exit criteria **here** only if the *meaning* of the release changed.

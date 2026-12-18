@@ -69,7 +69,7 @@ The `windows-installer/` directory contains all source files for creating the Wi
 
 **Build the package (Linux):**
 ```bash
-./scripts/build-windows-installer.sh
+./scripts/build/build-windows-installer.sh
 # Output: offline-package-build/windows/opentranscribe-windows-v[VERSION]/
 ```
 
@@ -110,13 +110,13 @@ No Hugging Face token is needed: the build provisions the engine's model sets wi
 cd /path/to/OpenTranscribe
 
 # Build with latest Docker images from Docker Hub
-./scripts/build-windows-installer.sh
+./scripts/build/build-windows-installer.sh
 
 # OR: Build with locally built images (for testing)
-./scripts/build-windows-installer.sh --local
+./scripts/build/build-windows-installer.sh --local
 
 # OR: Specify custom version
-./scripts/build-windows-installer.sh v2.0.0
+./scripts/build/build-windows-installer.sh v2.0.0
 ```
 
 ### Step 3: Wait for Completion
@@ -734,7 +734,7 @@ To change the Whisper model included:
 ```bash
 # Set before building
 export WHISPER_MODEL="large-v3-turbo"  # default; or large-v3, large-v2, medium, small, base, tiny
-./scripts/build-windows-installer.sh
+./scripts/build/build-windows-installer.sh
 ```
 
 Model selection affects:

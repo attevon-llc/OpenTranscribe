@@ -374,7 +374,7 @@ Search embeddings come from the engine (`SEARCH_EMBEDDING_PROVIDER=remote`, the 
    ./scripts/ops/download-models.sh ./models
    ```
 
-2. Copy the whole `models/` directory to the offline machine (or use `scripts/build-offline-package.sh`, which does this for you) and set `MODEL_CACHE_DIR` to it.
+2. Copy the whole `models/` directory to the offline machine (or use `scripts/build/build-offline-package.sh`, which does this for you) and set `MODEL_CACHE_DIR` to it.
 
 3. Start OpenTranscribe. No network access is needed.
 

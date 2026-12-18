@@ -197,7 +197,7 @@ COPY --chown=appuser:appuser . .
 # image actually is without a repo checkout. version.py resolves file -> env -> "unknown",
 # and the build context is ./backend, so the repo-root VERSION file is NOT in the image —
 # these three ENVs are the only source a running lite container has for its own identity.
-# All three are passed by scripts/docker-build-push.sh's build_backend_identity_args().
+# All three are passed by scripts/build/docker-build-push.sh's build_backend_identity_args().
 #
 # Until this block existed, Dockerfile.lite declared APP_VERSION alone: buildx warned
 # ("InvalidDefaultArgInFrom"/unconsumed build arg) on the other two and every published

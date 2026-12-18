@@ -2,8 +2,8 @@
 """Generate or verify the committed OpenAPI schema snapshot (issue #798, step 1).
 
 Usage:
-    backend/venv/bin/python scripts/generate-openapi.py --write   # regenerate backend/openapi.json
-    backend/venv/bin/python scripts/generate-openapi.py --check   # verify it is current (CI)
+    backend/venv/bin/python scripts/build/generate-openapi.py --write   # regenerate backend/openapi.json
+    backend/venv/bin/python scripts/build/generate-openapi.py --check   # verify it is current (CI)
 
 The developer venv runs Python 3.12; CI runs 3.13. Byte-identical output across both
 was verified at current dependency pins before this script was written — see
@@ -48,7 +48,7 @@ MIN_PATHS = 300
 MIN_SCHEMAS = 250
 MAX_DIFF_LINES = 300
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 BACKEND_DIR = REPO_ROOT / 'backend'
 SNAPSHOT_PATH = BACKEND_DIR / 'openapi.json'
 
@@ -127,7 +127,7 @@ def cmd_check() -> int:
     if not SNAPSHOT_PATH.is_file() or SNAPSHOT_PATH.stat().st_size == 0:
         print(
             f'error: {SNAPSHOT_PATH} is missing or empty. '
-            'Regenerate with: backend/venv/bin/python scripts/generate-openapi.py --write',
+            'Regenerate with: backend/venv/bin/python scripts/build/generate-openapi.py --write',
             file=sys.stderr,
         )
         return 1
@@ -160,7 +160,7 @@ def cmd_check() -> int:
     if remainder > 0:
         print(f'... ({remainder} more diff lines truncated)', file=sys.stderr)
     print(
-        '\nRegenerate with: backend/venv/bin/python scripts/generate-openapi.py --write',
+        '\nRegenerate with: backend/venv/bin/python scripts/build/generate-openapi.py --write',
         file=sys.stderr,
     )
     return 1

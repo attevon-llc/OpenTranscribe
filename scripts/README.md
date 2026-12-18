@@ -7,16 +7,16 @@ This directory holds the build and release tooling (Docker images, offline packa
 **Run complete build pipeline:**
 ```bash
 # Interactive mode (recommended for first-time use)
-./scripts/build-all.sh --interactive
+./scripts/build/build-all.sh --interactive
 
 # Direct execution with auto-detected version
-./scripts/build-all.sh
+./scripts/build/build-all.sh
 
 # With specific version (names the offline package only, see Complete Build Pipeline)
-./scripts/build-all.sh 2.1.0
+./scripts/build/build-all.sh 2.1.0
 
 # Background execution (see the caveat under Complete Build Pipeline)
-nohup ./scripts/build-all.sh > build-$(date +%Y%m%d-%H%M%S).log 2>&1 &
+nohup ./scripts/build/build-all.sh > build-$(date +%Y%m%d-%H%M%S).log 2>&1 &
 ```
 
 See [Complete Build Pipeline](#complete-build-pipeline) below.
@@ -84,22 +84,22 @@ uses the repo-root `VERSION` file, else `dev-<git-sha>` (see
 
 ```bash
 # Interactive mode (recommended for first-time use)
-./scripts/build-all.sh --interactive
+./scripts/build/build-all.sh --interactive
 
 # Direct execution
-./scripts/build-all.sh                      # Version defaults to the VERSION file (else dev-<git-sha>)
-./scripts/build-all.sh 2.1.0                # Specific version (image tags + offline package name)
-./scripts/build-all.sh -i 2.1.0             # Interactive with version
+./scripts/build/build-all.sh                      # Version defaults to the VERSION file (else dev-<git-sha>)
+./scripts/build/build-all.sh 2.1.0                # Specific version (image tags + offline package name)
+./scripts/build/build-all.sh -i 2.1.0             # Interactive with version
 
 # Background execution (the offline phase still asks whether to compress the package;
 # run it interactively unless you have verified that prompt is satisfied)
-nohup ./scripts/build-all.sh > build-$(date +%Y%m%d-%H%M%S).log 2>&1 &
+nohup ./scripts/build/build-all.sh > build-$(date +%Y%m%d-%H%M%S).log 2>&1 &
 
 # Fast mode (testing)
-SKIP_SECURITY_SCAN=true PLATFORMS=linux/amd64 ./scripts/build-all.sh
+SKIP_SECURITY_SCAN=true PLATFORMS=linux/amd64 ./scripts/build/build-all.sh
 
 # Get help
-./scripts/build-all.sh --help
+./scripts/build/build-all.sh --help
 ```
 
 ### Interactive Mode
@@ -114,7 +114,7 @@ When using `--interactive` or `-i`, the script will:
 
 Example:
 ```
-./scripts/build-all.sh --interactive
+./scripts/build/build-all.sh --interactive
 
 [1/3] Checking Docker login...
 ✅ Docker logged in as: davidamacey
@@ -169,16 +169,16 @@ Create complete offline installation packages for air-gapped deployments.
 
 ```bash
 # Run the builder
-./scripts/build-offline-package.sh [version] [--local]
+./scripts/build/build-offline-package.sh [version] [--local]
 
 # Example with custom version (no leading "v": the script adds it)
-./scripts/build-offline-package.sh 2.0.1
+./scripts/build/build-offline-package.sh 2.0.1
 
 # Without version (uses the git short SHA)
-./scripts/build-offline-package.sh
+./scripts/build/build-offline-package.sh
 
 # Use locally built images instead of pulling from Docker Hub
-./scripts/build-offline-package.sh 2.0.1 --local
+./scripts/build/build-offline-package.sh 2.0.1 --local
 ```
 
 The package carries the engine's pinned model sets (`download-models.sh`), so there is no model
@@ -547,35 +547,35 @@ Building multi-platform Docker images on x86_64 (Ubuntu/Intel) uses QEMU emulati
 ssh user@mac-studio.local "echo 'Connection OK'"
 
 # 2. Run interactive setup
-./scripts/setup-remote-builder.sh setup
+./scripts/build/setup-remote-builder.sh setup
 
 # 3. Test the configuration
-./scripts/setup-remote-builder.sh test
+./scripts/build/setup-remote-builder.sh test
 
 # 4. Use with docker-build-push.sh
-USE_REMOTE_BUILDER=true ./scripts/docker-build-push.sh
+USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh
 ```
 
 ### Commands
 
 ```bash
 # Interactive setup (recommended)
-./scripts/setup-remote-builder.sh setup
+./scripts/build/setup-remote-builder.sh setup
 
 # Setup with specific host
-./scripts/setup-remote-builder.sh setup --host user@192.168.1.100
+./scripts/build/setup-remote-builder.sh setup --host user@192.168.1.100
 
 # Test connectivity and build capability
-./scripts/setup-remote-builder.sh test
+./scripts/build/setup-remote-builder.sh test
 
 # Check current configuration
-./scripts/setup-remote-builder.sh status
+./scripts/build/setup-remote-builder.sh status
 
 # Remove remote builder configuration
-./scripts/setup-remote-builder.sh remove
+./scripts/build/setup-remote-builder.sh remove
 
 # Get help
-./scripts/setup-remote-builder.sh help
+./scripts/build/setup-remote-builder.sh help
 ```
 
 ### Setup Process
@@ -616,14 +616,14 @@ Once configured, use the remote builder with `docker-build-push.sh`:
 export USE_REMOTE_BUILDER=true
 
 # Build and push (uses Mac Studio for ARM64)
-./scripts/docker-build-push.sh
+./scripts/build/docker-build-push.sh
 
 # Build specific component
-./scripts/docker-build-push.sh backend
+./scripts/build/docker-build-push.sh backend
 
 # Disable remote builder (use QEMU emulation)
 export USE_REMOTE_BUILDER=false
-./scripts/docker-build-push.sh
+./scripts/build/docker-build-push.sh
 ```
 
 ### Build Process Flow
@@ -653,7 +653,7 @@ After setup, verify the configuration:
 
 ```bash
 # Check builder nodes
-./scripts/setup-remote-builder.sh status
+./scripts/build/setup-remote-builder.sh status
 
 # Output should show:
 # Name:   opentranscribe-multiarch
@@ -662,7 +662,7 @@ After setup, verify the configuration:
 # - Node 2: remote-arm64 (linux/arm64)
 
 # Test a build
-./scripts/setup-remote-builder.sh test
+./scripts/build/setup-remote-builder.sh test
 ```
 
 ### Troubleshooting
@@ -697,8 +697,8 @@ After setup, verify the configuration:
 
 **Custom builder name:**
 ```bash
-./scripts/setup-remote-builder.sh setup --name my-builder
-USE_REMOTE_BUILDER=true REMOTE_BUILDER_NAME=my-builder ./scripts/docker-build-push.sh
+./scripts/build/setup-remote-builder.sh setup --name my-builder
+USE_REMOTE_BUILDER=true REMOTE_BUILDER_NAME=my-builder ./scripts/build/docker-build-push.sh
 ```
 
 ### Cleanup
@@ -707,7 +707,7 @@ To remove the remote builder configuration:
 
 ```bash
 # Remove builder and context
-./scripts/setup-remote-builder.sh remove
+./scripts/build/setup-remote-builder.sh remove
 
 # Manually remove if needed
 docker buildx rm opentranscribe-multiarch
@@ -743,7 +743,7 @@ publish images.
 ### Usage
 
 ```bash
-./scripts/docker-build-push.sh [target]
+./scripts/build/docker-build-push.sh [target]
 ```
 
 | Target | Builds |
@@ -762,26 +762,26 @@ publish images.
 
 ```bash
 # Version: VERSION env var, else the repo-root VERSION file, else v0.0.0 (a "v" is added if missing)
-VERSION=v1.2.3 ./scripts/docker-build-push.sh all
+VERSION=v1.2.3 ./scripts/build/docker-build-push.sh all
 
 # Use the remote ARM64 builder (10-20x faster than QEMU for arm64 legs)
-USE_REMOTE_BUILDER=true ./scripts/docker-build-push.sh
+USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh
 
 # Different Docker Hub namespace
-DOCKERHUB_USERNAME=myusername ./scripts/docker-build-push.sh
+DOCKERHUB_USERNAME=myusername ./scripts/build/docker-build-push.sh
 
 # PLATFORMS is an explicit OVERRIDE, not a default: unset, each component builds only the
-# platforms it declares (./scripts/docker-build-push.sh list-platforms)
-PLATFORMS=linux/amd64 ./scripts/docker-build-push.sh backend
+# platforms it declares (./scripts/build/docker-build-push.sh list-platforms)
+PLATFORMS=linux/amd64 ./scripts/build/docker-build-push.sh backend
 
 # Build without cache (default false here; build-all.sh defaults it to true)
-NO_CACHE=true ./scripts/docker-build-push.sh
+NO_CACHE=true ./scripts/build/docker-build-push.sh
 
 # Skip security scanning for faster iteration
-SKIP_SECURITY_SCAN=true ./scripts/docker-build-push.sh
+SKIP_SECURITY_SCAN=true ./scripts/build/docker-build-push.sh
 ```
 
-Other variables (see `./scripts/docker-build-push.sh help` for the authoritative list):
+Other variables (see `./scripts/build/docker-build-push.sh help` for the authoritative list):
 `BUILD_MODE=local` (host-arch only, `--load`, pushes nothing), `PUSH_LATEST=false`,
 `BUILD_CACHE_REGISTRY`, `DRY_RUN=true` (print the buildx invocations and exit),
 `REMOTE_BUILDER_NAME`, `FAIL_ON_SECURITY_ISSUES`, `FAIL_ON_CRITICAL`, `PUSH_SECURITY_REPORTS=true`
@@ -798,7 +798,7 @@ Capability lives in the repository (`opentranscribe-backend` is CUDA,
 - `frontend` and `docs` carry no capability and get a single multi-platform `vX.Y.Z` / `latest`
 - a `dev-<git-sha>` VERSION builds a throwaway tag and never moves `latest`
 
-Ask the script for the platform set rather than copying it: `./scripts/docker-build-push.sh list-platforms`.
+Ask the script for the platform set rather than copying it: `./scripts/build/docker-build-push.sh list-platforms`.
 
 ### Features
 
@@ -818,14 +818,14 @@ they build natively in minutes. These figures vary a lot by host; the script's o
 
 1. **Use the remote ARM64 builder for any arm64 leg (today: `lite`, `frontend`, `docs`):**
    ```bash
-   ./scripts/setup-remote-builder.sh setup     # one-time
-   USE_REMOTE_BUILDER=true ./scripts/docker-build-push.sh
+   ./scripts/build/setup-remote-builder.sh setup     # one-time
+   USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh
    ```
-2. **Build a single platform for testing:** `PLATFORMS=linux/amd64 ./scripts/docker-build-push.sh backend`
-3. **Use `auto` during development:** `./scripts/docker-build-push.sh auto`
-4. **Build only what you need:** `./scripts/docker-build-push.sh frontend`
-5. **Skip security scanning during iteration:** `SKIP_SECURITY_SCAN=true ./scripts/docker-build-push.sh backend`
-6. **Build without publishing:** `BUILD_MODE=local ./scripts/docker-build-push.sh backend`
+2. **Build a single platform for testing:** `PLATFORMS=linux/amd64 ./scripts/build/docker-build-push.sh backend`
+3. **Use `auto` during development:** `./scripts/build/docker-build-push.sh auto`
+4. **Build only what you need:** `./scripts/build/docker-build-push.sh frontend`
+5. **Skip security scanning during iteration:** `SKIP_SECURITY_SCAN=true ./scripts/build/docker-build-push.sh backend`
+6. **Build without publishing:** `BUILD_MODE=local ./scripts/build/docker-build-push.sh backend`
 
 ### Troubleshooting
 
@@ -837,7 +837,7 @@ sudo systemctl start docker  # Linux
 
 **Error: "Remote builder 'opentranscribe-multiarch' not found"**
 ```bash
-./scripts/setup-remote-builder.sh setup
+./scripts/build/setup-remote-builder.sh setup
 # or unset USE_REMOTE_BUILDER to use QEMU emulation
 ```
 
@@ -848,8 +848,8 @@ docker login
 
 **Build is very slow (arm64 taking hours)**
 ```bash
-USE_REMOTE_BUILDER=true ./scripts/docker-build-push.sh      # recommended
-PLATFORMS=linux/amd64 ./scripts/docker-build-push.sh backend  # single platform
+USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh      # recommended
+PLATFORMS=linux/amd64 ./scripts/build/docker-build-push.sh backend  # single platform
 ```
 
 ### Pulling Images
@@ -865,7 +865,7 @@ docker pull davidamacey/opentranscribe-backend:vX.Y.Z
 
 ### Related Files
 
-- [docker-build-push.sh](./docker-build-push.sh) - Main build script
+- [docker-build-push.sh](./build/docker-build-push.sh) - Main build script
 - [security-scan.sh](./security-scan.sh) - Scanner behind the post-build scan; `list-components` / `list-repos` print its component table
 - [../backend/Dockerfile.prod](../backend/Dockerfile.prod) - Backend (CUDA) production Dockerfile
 - [../backend/Dockerfile.lite](../backend/Dockerfile.lite) - Backend (CPU) production Dockerfile

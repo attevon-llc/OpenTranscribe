@@ -89,11 +89,11 @@ for i, r in enumerate(app.routes):
 
 # --- 4/5. generated artifacts ------------------------------------------------------------
 step_openapi() {
-    (cd "$ROOT" && TESTING=True "$PY" scripts/generate-openapi.py --check)
+    (cd "$ROOT" && TESTING=True "$PY" scripts/build/generate-openapi.py --check)
 }
 
 step_pipeline_docs() {
-    (cd "$ROOT" && TESTING=True "$PY" scripts/generate-pipeline-docs.py --check)
+    (cd "$ROOT" && TESTING=True "$PY" scripts/build/generate-pipeline-docs.py --check)
 }
 
 # --- 6. compose chain preview (dry run reaches no `docker compose up`) --------------------

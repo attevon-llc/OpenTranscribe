@@ -230,7 +230,7 @@ while IFS=$'\t' read -r comp capability platforms; do
                 ;;
         esac
     done
-done < <(./scripts/docker-build-push.sh list-platforms)
+done < <(./scripts/build/docker-build-push.sh list-platforms)
 
 if ((${#hygiene_dirty[@]} > 0)); then
     record images-carry-no-dev-artifacts fail "${hygiene_dirty[*]}" \
@@ -310,7 +310,7 @@ except Exception: print('')
             legs_verified=$((legs_verified + 1))
         fi
     done
-done < <(./scripts/docker-build-push.sh list-platforms)
+done < <(./scripts/build/docker-build-push.sh list-platforms)
 
 # Zero verified legs is COULD NOT CHECK, never "nothing to check" — the same rule the
 # scanner's own empty-platform-list branch applies.

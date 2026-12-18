@@ -130,7 +130,7 @@ therefore never downloads it and can never select it. `README.md` nevertheless
 advertises "API-Lite Deployment"; the only documented invocation
 (`docs-site/docs/operations/deployment-configuration.md`) is `./opentr.sh start dev
 --lite` — the *dev* script. The lite image is also not built by
-`scripts/docker-build-push.sh all` (backend, frontend, docs only), so no
+`scripts/build/docker-build-push.sh all` (backend, frontend, docs only), so no
 `opentranscribe-backend-lite` is published as part of a release.
 
 Making `--lite` genuinely shippable means: manifest entry + a `get_compose_files()`

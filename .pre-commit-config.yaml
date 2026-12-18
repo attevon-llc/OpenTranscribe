@@ -87,7 +87,7 @@ repos:
     hooks:
       - id: mypy
         files: ^(backend|\.claude/skills)/|^engine/crates/.*\.py$
-        # Generated engine stubs (scripts/gen-engine-proto.sh): handed both engine_pb2.py and its
+        # Generated engine stubs (scripts/build/gen-engine-proto.sh): handed both engine_pb2.py and its
         # .pyi, mypy reports a duplicate module; callers still read the .pyi through imports.
         exclude: ^backend/app/engine_client/_gen/
         # Anchored so guard-hidden-mypy below runs in the SAME typed world (a second copy of
@@ -240,7 +240,7 @@ repos:
   # `pull_request` (see that file's `on:` block), so a PR exercises it too — it is not
   # gated behind a tag push.
   #
-  # The install fallback in scripts/docs-build.sh is required, not defensive: CI's pre-push
+  # The install fallback in scripts/build/docs-build.sh is required, not defensive: CI's pre-push
   # setup-node step (.github/workflows/pre-commit.yml) caches on frontend/package-lock.json and
   # never installs docs-site at all, so without it the hook would pass locally (warm
   # node_modules) and fail in CI (none installed) — the exact silent-coverage-loss shape this
@@ -249,9 +249,9 @@ repos:
     hooks:
       - id: docs-build
         name: Docs Build Verification (docusaurus build)
-        # scripts/docs-build.sh owns the install fallback: `npm ci` only in the main checkout or
+        # scripts/build/docs-build.sh owns the install fallback: `npm ci` only in the main checkout or
         # CI, a link to the shared node_modules in a linked worktree (never an install there).
-        entry: scripts/docs-build.sh
+        entry: scripts/build/docs-build.sh
         language: system
         files: ^docs-site/(docs|blog|src|static)/|^docs-site/(docusaurus\.config\.ts|sidebars\.ts|package\.json)$
         pass_filenames: false
@@ -349,10 +349,10 @@ repos:
     hooks:
       - id: engine-model-catalog-drift
         name: engine model descriptors match the local ASR catalog
-        entry: python3 scripts/generate-engine-model-catalog.py --check
+        entry: python3 scripts/build/generate-engine-model-catalog.py --check
         language: system
         pass_filenames: false
-        files: ^(backend/app/core/local_asr_catalog\.py|engine/(config/models\.gen\.json|models/manifest\.toml)|scripts/generate-engine-model-catalog\.py)$
+        files: ^(backend/app/core/local_asr_catalog\.py|engine/(config/models\.gen\.json|models/manifest\.toml)|scripts/build/generate-engine-model-catalog\.py)$
 
   # backend/openapi.json is generated from the app's routes and schemas, so any docstring or
   # model change can leave it stale. CI checks it in the backend-tests job (it needs torch,
@@ -363,7 +363,7 @@ repos:
     hooks:
       - id: openapi-snapshot
         name: backend/openapi.json is current
-        entry: bash -c 'TESTING=True backend/venv/bin/python scripts/generate-openapi.py --check'
+        entry: bash -c 'TESTING=True backend/venv/bin/python scripts/build/generate-openapi.py --check'
         language: system
         pass_filenames: false
         files: ^backend/(app/.*\.py|openapi\.json)$
@@ -965,7 +965,7 @@ repos:
 
   # /architecture diagrams (issue #1230): every rendered HTML must carry the sha256 of the
   # spec it was rendered from. Stdlib only, so it runs in CI's pre-commit job without
-  # Archify; regenerate with scripts/generate-architecture-diagrams.sh.
+  # Archify; regenerate with scripts/build/generate-architecture-diagrams.sh.
   - repo: local
     hooks:
       - id: architecture-diagram-drift-selftest
@@ -979,7 +979,7 @@ repos:
         entry: python3 scripts/check-architecture-diagram-drift.py
         language: system
         pass_filenames: false
-        files: ^(docs-site/(architecture-diagrams/specs|static/architecture)/|scripts/(check-architecture-diagram-drift\.py|generate-architecture-diagrams\.sh)$)
+        files: ^(docs-site/(architecture-diagrams/specs|static/architecture)/|scripts/(check-architecture-diagram-drift\.py|build/generate-architecture-diagrams\.sh)$)
 
   # Rust gates for the engine measurement spike workspace (tools/engine-spikes/).
   # One hook per gate so a failure names it; all call scripts/engine-spikes-gate.sh, the single
@@ -1036,12 +1036,12 @@ repos:
   - repo: local
     hooks:
       - id: engine-proto-drift
-        name: ot-engine Python stubs match engine/proto (regenerate with scripts/gen-engine-proto.sh)
-        entry: scripts/gen-engine-proto.sh --check --python python
+        name: ot-engine Python stubs match engine/proto (regenerate with scripts/build/gen-engine-proto.sh)
+        entry: scripts/build/gen-engine-proto.sh --check --python python
         language: python
         additional_dependencies: ['grpcio-tools==1.85.3']
         pass_filenames: false
-        files: ^(engine/proto/|backend/app/engine_client/_gen/|scripts/gen-engine-proto\.sh$|backend/requirements-dev\.txt$)
+        files: ^(engine/proto/|backend/app/engine_client/_gen/|scripts/build/gen-engine-proto\.sh$|backend/requirements-dev\.txt$)
 
   # Shell script linting. 0.12.0.1 is the shellcheck-py release backend/requirements-dev.txt
   # pins (the guard-shell-dead-code ratchet runs the same binary). `-x` follows `source`d files and

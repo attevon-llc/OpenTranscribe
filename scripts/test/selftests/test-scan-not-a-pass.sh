@@ -2,7 +2,7 @@
 # Regression test for issue #681 — "a component that was never scanned must never
 # read as a component that was scanned and found clean".
 #
-# The defect: scripts/docker-build-push.sh's run_security_scan collapsed TWO
+# The defect: scripts/build/docker-build-push.sh's run_security_scan collapsed TWO
 # different non-zero results from scripts/security-scan.sh into one branch —
 # "scanned, found tolerable CVEs" and "could not scan at all". With
 # FAIL_ON_SECURITY_ISSUES defaulting to false, an unscannable component returned
@@ -38,7 +38,7 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
-BUILD_SCRIPT="$REPO_ROOT/scripts/docker-build-push.sh"
+BUILD_SCRIPT="$REPO_ROOT/scripts/build/docker-build-push.sh"
 
 # Every repo file this suite makes an assertion ABOUT — the same declared contract
 # scripts/test/selftests/test-publish-platforms.sh carries, read by
@@ -48,7 +48,7 @@ BUILD_SCRIPT="$REPO_ROOT/scripts/docker-build-push.sh"
 # the declaration exists so it CANNOT silently stop being correct, which is what happened to
 # the sibling hook.
 SUBJECT_FILES=(
-    scripts/docker-build-push.sh
+    scripts/build/docker-build-push.sh
     scripts/security-scan.sh
     scripts/lib/scan-db.sh
     scripts/lib/scan-grype.sh

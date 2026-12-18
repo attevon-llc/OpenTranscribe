@@ -8,7 +8,7 @@
 // Generated code:
 //   - Rust: engine/crates/ot-engine-proto/build.rs, at build time (protox + tonic-prost-build,
 //     no protoc binary). Nothing generated is committed on the Rust side.
-//   - Python: scripts/gen-engine-proto.sh writes backend/app/engine_client/_gen/. Those files
+//   - Python: scripts/build/gen-engine-proto.sh writes backend/app/engine_client/_gen/. Those files
 //     are committed, and the `engine-proto-drift` pre-commit hook fails when they differ from
 //     what this file generates.
 //

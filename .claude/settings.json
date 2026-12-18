@@ -71,10 +71,10 @@
     "ask": [
       "Bash(gh release create:*)",
       "Bash(gh pr merge:*)",
-      "Bash(./scripts/docker-build-push.sh:*)",
+      "Bash(./scripts/build/docker-build-push.sh:*)",
       "Bash(./opentranscribe.sh update:*)",
 
-      "Bash(./scripts/build-all.sh:*)",
+      "Bash(./scripts/build/build-all.sh:*)",
       "Bash(./scripts/push-security-reports.sh:*)",
 
       "Bash(./scripts/release.sh run:*)",

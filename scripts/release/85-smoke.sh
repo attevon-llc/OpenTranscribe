@@ -213,7 +213,7 @@ assert_engine_roles() {
 # --- BEGIN verify-published-signatures ---
 declare -A smoke_verified_ref=()
 sig_repos_tsv="$(release_published_repos_or_die)" || exit 3
-sig_platform_tsv="$(./scripts/docker-build-push.sh list-platforms)" || sig_platform_tsv=""
+sig_platform_tsv="$(./scripts/build/docker-build-push.sh list-platforms)" || sig_platform_tsv=""
 sig_checked=0
 sig_bad=()
 att_checked=0

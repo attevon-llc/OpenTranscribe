@@ -27,8 +27,8 @@ PROVISIONING_SCRIPTS = (
     "scripts/lib/common.sh",
     "opentranscribe.sh",
     "setup-opentranscribe.sh",
-    "scripts/build-offline-package.sh",
-    "scripts/build-windows-installer.sh",
+    "scripts/build/build-offline-package.sh",
+    "scripts/build/build-windows-installer.sh",
 )
 
 

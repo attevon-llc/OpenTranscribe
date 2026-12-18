@@ -26,7 +26,7 @@
 # no two checkouts or worktrees share one and a stale crate cannot cross between them).
 #
 # --print-build-args prints only the --build-context/--build-arg words (one per line) and runs
-# nothing: scripts/docker-build-push.sh builds the release legs with them, so the published
+# nothing: scripts/build/docker-build-push.sh builds the release legs with them, so the published
 # image and a local one are built from the same arguments.
 #
 # --dry-run prints the docker command and runs nothing. Docs: engine/README.md, "Patched upstream

@@ -38,6 +38,7 @@ def _exe(path: Path, body: str) -> None:
 def _world(tmp_path: Path, hygiene: dict[str, int]) -> tuple[Path, dict[str, str]]:
     repo = tmp_path / "repo"
     (repo / "scripts" / "release").mkdir(parents=True)
+    (repo / "scripts" / "build").mkdir()
     for name in ("50-scan.sh", "criteria-lib.sh", "release-criteria.yaml"):
         shutil.copy(REPO_ROOT / "scripts" / "release" / name, repo / "scripts" / "release" / name)
     s = repo / "scripts"
@@ -55,7 +56,7 @@ def _world(tmp_path: Path, hygiene: dict[str, int]) -> tuple[Path, dict[str, str
         "done\n",
     )
     _exe(
-        s / "docker-build-push.sh",
+        s / "build" / "docker-build-push.sh",
         "printf 'backend\\tcuda\\tlinux/amd64\\ndocs\\tmultiarch\\tlinux/amd64,linux/arm64\\n'\n",
     )
     log = tmp_path / "hygiene.log"

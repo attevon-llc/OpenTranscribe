@@ -16,7 +16,7 @@ and on a daily schedule, so the published page self-heals. If the GitHub API is 
 that step only warns and the COMMITTED file is deployed, which may be stale. To refresh the
 committed snapshot after a milestone or epic-label change:
 
-    python3 scripts/generate-roadmap.py
+    python3 scripts/build/generate-roadmap.py
     cd docs-site && npm run build
 
 Requires an authenticated `gh`. ``--check`` exits 2 if the tracker and the checked-in data have
@@ -33,7 +33,7 @@ from collections import defaultdict
 from pathlib import Path
 
 REPO = 'attevon-llc/OpenTranscribe'
-OUT = Path(__file__).resolve().parent.parent / 'docs-site' / 'src' / 'data' / 'roadmap.json'
+OUT = Path(__file__).resolve().parent.parent.parent / 'docs-site' / 'src' / 'data' / 'roadmap.json'
 
 #: Epic label suffix -> (display name, one-line scope).
 #: A label missing here is surfaced in the output rather than silently dropped: an
@@ -292,7 +292,8 @@ def main() -> int:
         current = OUT.read_text() if OUT.exists() else ''
         if current != rendered:
             print(
-                f'{OUT} is out of date — run: python3 scripts/generate-roadmap.py', file=sys.stderr
+                f'{OUT} is out of date — run: python3 scripts/build/generate-roadmap.py',
+                file=sys.stderr,
             )
             return 2
         print(f'{OUT} is up to date')

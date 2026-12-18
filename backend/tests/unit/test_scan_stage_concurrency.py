@@ -28,6 +28,7 @@ def _run(
 ) -> tuple[subprocess.CompletedProcess[str], float, dict]:
     repo = tmp_path / "repo"
     (repo / "scripts" / "release").mkdir(parents=True)
+    (repo / "scripts" / "build").mkdir()
     for name in ("50-scan.sh", "criteria-lib.sh", "release-criteria.yaml"):
         shutil.copy(REPO_ROOT / "scripts" / "release" / name, repo / "scripts" / "release" / name)
     s = repo / "scripts"
@@ -41,7 +42,7 @@ def _run(
         'echo "scan-output-$1"; exit $rc\n',
     )
     _exe(
-        s / "docker-build-push.sh",
+        s / "build" / "docker-build-push.sh",
         "printf 'a\\tcuda\\tlinux/amd64\\nb\\tcuda\\tlinux/amd64\\nc\\tcuda\\tlinux/amd64\\n'\n",
     )
     _exe(s / "check-image-hygiene.sh", "exit 0\n")

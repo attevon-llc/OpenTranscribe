@@ -166,6 +166,8 @@ frontend/.bundle-stats/
 
 # Build outputs
 build/
+# The build scripts' folder is source, not output: unignored so git, ruff and rg see it.
+!scripts/build/
 dist/
 .next
 out

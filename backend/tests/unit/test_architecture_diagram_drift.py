@@ -1,7 +1,7 @@
 """The /architecture diagrams must be rendered from the specs as committed (issue #1230).
 
 ``scripts/check-architecture-diagram-drift.py`` compares the ``spec-sha256`` stamp that
-``scripts/generate-architecture-diagrams.sh`` writes into each rendered HTML with the spec's
+``scripts/build/generate-architecture-diagrams.sh`` writes into each rendered HTML with the spec's
 current hash. These tests run it against the real tree, prove each failure shape fires on a
 scratch copy, and pin the wiring (generator stamps, pre-commit runs the check).
 """
@@ -21,7 +21,7 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CHECKER_PATH = REPO_ROOT / "scripts" / "check-architecture-diagram-drift.py"
-GENERATOR_PATH = REPO_ROOT / "scripts" / "generate-architecture-diagrams.sh"
+GENERATOR_PATH = REPO_ROOT / "scripts" / "build" / "generate-architecture-diagrams.sh"
 SPEC_DIR = REPO_ROOT / "docs-site" / "architecture-diagrams" / "specs"
 HTML_DIR = REPO_ROOT / "docs-site" / "static" / "architecture"
 
@@ -80,7 +80,7 @@ def test_a_render_without_a_stamp_fires(scratch: tuple[Path, Path]) -> None:
     problems = checker.find_drift(spec_dir, html_dir)
     assert problems == [
         "cloud-asr: cloud-asr.html carries no spec-sha256 stamp; "
-        "regenerate with scripts/generate-architecture-diagrams.sh <name>"
+        "regenerate with scripts/build/generate-architecture-diagrams.sh <name>"
     ]
 
 
@@ -113,6 +113,6 @@ def test_pre_commit_runs_the_check_on_both_directories() -> None:
         "docs-site/architecture-diagrams/specs/cloud-asr.workflow.json",
         "docs-site/static/architecture/cloud-asr.html",
         "scripts/check-architecture-diagram-drift.py",
-        "scripts/generate-architecture-diagrams.sh",
+        "scripts/build/generate-architecture-diagrams.sh",
     ):
         assert re.search(files, path), f"hook does not fire for {path}"

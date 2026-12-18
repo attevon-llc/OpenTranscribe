@@ -7,6 +7,7 @@ the converted scripts source it and no longer redefine the helpers.
 
 from __future__ import annotations
 
+import posixpath
 import re
 import subprocess
 from pathlib import Path
@@ -16,9 +17,9 @@ import pytest
 REPO = Path(__file__).resolve().parents[3]
 LOG_SH = REPO / "scripts" / "lib" / "log.sh"
 CONVERTED = [
-    "scripts/build-all.sh",
-    "scripts/docker-build-push.sh",
-    "scripts/setup-remote-builder.sh",
+    "scripts/build/build-all.sh",
+    "scripts/build/docker-build-push.sh",
+    "scripts/build/setup-remote-builder.sh",
     "scripts/security-scan.sh",
     "scripts/push-security-reports.sh",
 ]
@@ -90,7 +91,8 @@ def test_sourcing_twice_is_harmless_and_keeps_colours() -> None:
 @pytest.mark.parametrize("script", CONVERTED)
 def test_converted_scripts_source_the_lib_and_drop_their_copies(script: str) -> None:
     text = (REPO / script).read_text()
-    assert 'source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"' in text
+    lib = posixpath.relpath("scripts/lib/log.sh", posixpath.dirname(script))
+    assert f'source "$(dirname "${{BASH_SOURCE[0]}}")/{lib}"' in text
     for func in ("print_info", "print_success", "print_error", "print_warning"):
         assert not re.search(rf"^{func}\(\)", text, re.M), f"{script} still defines {func}"
     assert not re.search(r"^RED='", text, re.M), f"{script} still defines RED"

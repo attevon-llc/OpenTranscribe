@@ -437,7 +437,7 @@ def test_lite_mode_is_reachable_by_a_shipped_deployment():
       1. `deploy/compose/docker-compose.lite.yml` is in release-manifest.txt, so a curl install
          downloads it;
       2. `opentranscribe.sh:get_compose_files()` has a branch that can select it;
-      3. `scripts/docker-build-push.sh all` builds the lite image, so a release
+      3. `scripts/build/docker-build-push.sh all` builds the lite image, so a release
          publishes `opentranscribe-backend-lite`.
 
     All three are load-bearing for arm64, where the full/CUDA image publishes no
@@ -458,7 +458,7 @@ def test_lite_mode_is_reachable_by_a_shipped_deployment():
     )
     builder_code = "\n".join(
         line
-        for line in (REPO_ROOT / "scripts" / "docker-build-push.sh")
+        for line in (REPO_ROOT / "scripts" / "build" / "docker-build-push.sh")
         .read_text(encoding="utf-8")
         .splitlines()
         if not line.lstrip().startswith("#")

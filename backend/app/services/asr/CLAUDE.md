@@ -78,9 +78,9 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
   restricted model's download also needs `acknowledged_licence_id` (400 `licence_not_acknowledged`,
   `licence_acknowledgement.py`); a manifest-pinned licence needs the recorded acceptance
   (`licence_acceptance.require_accepted`, 409 `licence_not_accepted`). The docs licence table is
-  generated (`scripts/generate-pipeline-docs.py`). Not done: the engine registry's own refusal
+  generated (`scripts/build/generate-pipeline-docs.py`). Not done: the engine registry's own refusal
   under the hosted profile (`[catalog] profile` in the engine TOML).
-- **The engine's descriptors are generated from the catalog**: `scripts/generate-engine-model-catalog.py
+- **The engine's descriptors are generated from the catalog**: `scripts/build/generate-engine-model-catalog.py
   --write` writes `engine/config/models.gen.json` (schema `ot-engine-models/v1`); the
   `engine-model-catalog-drift` hook runs `--check`, which also fails when a catalog `repo_id` or
   `revision` differs from the `engine/models/manifest.toml` set of the same `engine_id`, or when an

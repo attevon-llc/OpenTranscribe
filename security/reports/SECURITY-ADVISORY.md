@@ -28,7 +28,7 @@ tables further down still show the v0.5.1 measurement until that run replaces th
   `nltk_data` tree private (no group or world write bit), because 3.10.4 refuses a writable tree.
 - **`filelock` 4.2.4 (CVE-2026-112940)** pinned in the backend requirements.
 - **OS packages** are refreshed on every image build through the `APT_SECURITY_REFRESH` build
-  argument, which `scripts/docker-build-push.sh` and the release `build` stage set to the current
+  argument, which `scripts/build/docker-build-push.sh` and the release `build` stage set to the current
   date. A bare `docker build` can reuse an old `apt-get upgrade` layer and keep stale OS findings.
 - **Frontend and docs image base** is `nginx:1.31.2-alpine3.23`, the same as v0.5.1. The v0.5.1 edition of this document named `nginx:1.29.8` in error; the v0.5.1 Dockerfiles already used 1.31.2.
 - **Transitive dependencies are pinned** to the versions the image resolved, and a CI

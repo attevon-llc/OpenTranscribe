@@ -62,7 +62,7 @@ def test_planted_unused_function_fails(tmp_path: Path, capsys: pytest.CaptureFix
 
 
 def test_generated_engine_stubs_are_not_scanned(tmp_path: Path) -> None:
-    # grpcio-tools output (scripts/gen-engine-proto.sh) defines servicers nobody calls by name.
+    # grpcio-tools output (scripts/build/gen-engine-proto.sh) defines servicers nobody calls by name.
     root = _tree(tmp_path, {"backend/app/engine_client/_gen/engine_pb2_grpc.py": UNUSED})
     assert _run(root) == 0
 

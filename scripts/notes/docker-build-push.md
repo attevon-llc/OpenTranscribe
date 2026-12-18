@@ -17,7 +17,7 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   `vX.Y.Z-cuda-arm64` is **reserved and not built**: no aarch64 CUDA torch wheel at the pinned
   version, `onnxruntime-gpu` has zero aarch64 wheels, and diar-native publishes no CUDA arm64
   sidecar. Do not transcribe this table anywhere else — ask the script:
-  **`./scripts/docker-build-push.sh list-platforms`** prints `component<TAB>capability<TAB>platforms`
+  **`./scripts/build/docker-build-push.sh list-platforms`** prints `component<TAB>capability<TAB>platforms`
   and is the single source of truth (`COMPONENT_PLATFORMS` / `COMPONENT_CAPABILITY`).
   `scripts/release/80-publish.sh` and `40-build.sh` derive from it rather than hardcoding arches.
 - **`PLATFORMS` is now an explicit OVERRIDE, not a default.** It used to default to

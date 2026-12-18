@@ -574,7 +574,7 @@ def test_competitor_check_lets_build_and_scan_run_beside_test_but_not_other_gate
         "/bin/bash ./scripts/release.sh scan 0.6.1 --force-scan reason",
         "/bin/bash scripts/release/40-build.sh 0.6.1",
         "/bin/bash scripts/release/50-scan.sh 0.6.1",
-        "/bin/bash ./scripts/docker-build-push.sh frontend",
+        "/bin/bash ./scripts/build/docker-build-push.sh frontend",
     ):
         rc, err = _run(chk, tmp_path, {"ps": ps_with(sibling), "docker": docker_none})
         assert rc == 0, f"{sibling!r} must not block the test stage: {err}"

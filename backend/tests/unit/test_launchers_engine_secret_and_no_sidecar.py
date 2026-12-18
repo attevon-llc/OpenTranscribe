@@ -31,9 +31,9 @@ SECRET_CREATORS = (
 )
 SIDECAR_FREE = (
     *SECRET_CREATORS,
-    "scripts/build-offline-package.sh",
+    "scripts/build/build-offline-package.sh",
     "scripts/lib/offline-common.sh",
-    "scripts/build-windows-installer.sh",
+    "scripts/build/build-windows-installer.sh",
     "release-manifest.txt",
     "deploy/windows-installer/INSTALL-WINDOWS.md",
 )
@@ -152,7 +152,7 @@ def test_manager_script_loads_engine_gpu_with_the_gpu_overlay() -> None:
 
 
 @pytest.mark.parametrize(
-    "rel", ("scripts/build-offline-package.sh", "scripts/build-windows-installer.sh")
+    "rel", ("scripts/build/build-offline-package.sh", "scripts/build/build-windows-installer.sh")
 )
 def test_packagers_save_the_engine_image_and_ship_its_gpu_overlay(rel: str) -> None:
     text = _read(rel)
@@ -162,7 +162,7 @@ def test_packagers_save_the_engine_image_and_ship_its_gpu_overlay(rel: str) -> N
 
 
 def test_offline_package_tag_sync_loop_covers_the_engine_repo() -> None:
-    text = _read("scripts/build-offline-package.sh")
+    text = _read("scripts/build/build-offline-package.sh")
     loop = re.search(r"for repo in ([^;]+); do", text)
     assert loop is not None
     assert "opentranscribe-engine" in loop.group(1).split()

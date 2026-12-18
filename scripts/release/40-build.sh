@@ -96,7 +96,7 @@ build_leg() {
         SKIP_SECURITY_SCAN=true VERSION="$VERSION" \
         USE_REMOTE_BUILDER="$use_remote" \
         BUILD_CACHE_REGISTRY="${BUILD_CACHE_REGISTRY:-false}" \
-        ./scripts/docker-build-push.sh "$component" || rc=$?
+        ./scripts/build/docker-build-push.sh "$component" || rc=$?
     echo -e "${BLUE}  build leg ${component} ${platform} end $(date -u +%FT%TZ) rc=${rc} duration_s=$(($(date +%s) - leg_start))${NC}" >&2
     return "$rc"
 }
@@ -114,7 +114,7 @@ while IFS=$'\t' read -r component _capability platforms; do
             remote_legs+=("${component}|${platform}")
         fi
     done
-done < <(./scripts/docker-build-push.sh list-platforms)
+done < <(./scripts/build/docker-build-push.sh list-platforms)
 
 HOST_ONLY=false
 [[ "${RELEASE_HOST_ARCH_ONLY:-}" == "1" || "${RELEASE_HOST_ARCH_ONLY:-}" == "true" ]] && HOST_ONLY=true
@@ -278,7 +278,7 @@ fi
 if ((legs_declared == 0)); then
     record platform-table-readable not-measured \
         "docker-build-push.sh list-platforms yielded no legs" \
-        "./scripts/docker-build-push.sh list-platforms"
+        "./scripts/build/docker-build-push.sh list-platforms"
     record every-declared-leg-built not-measured "no legs were declared"
     echo -e "${RED}no legs built — could not derive the platform table${NC}" >&2
     build_fail_out 1
@@ -354,7 +354,7 @@ while IFS=$'\t' read -r component capability platforms; do
     fi
     echo -e "${GREEN}PASS  ${repo}:${VERSION} -> ${host_arch} leg${NC}" >&2
     bare_retagged=$((bare_retagged + 1))
-done < <(./scripts/docker-build-push.sh list-platforms)
+done < <(./scripts/build/docker-build-push.sh list-platforms)
 
 if ((${#bare_wrong[@]})); then
     record bare-tag-is-host-arch fail "${bare_wrong[*]}" \
@@ -416,7 +416,7 @@ while IFS=$'\t' read -r component capability platforms; do
             leg_rows+=("${component}"$'\t'"${leg_repo}"$'\t'"${leg_platform}"$'\t'"${leg_tag}"$'\t'"${leg_id}")
         fi
     done
-done < <(./scripts/docker-build-push.sh list-platforms)
+done < <(./scripts/build/docker-build-push.sh list-platforms)
 
 if ((${#leg_problems[@]})); then
     record leg-image-ids-recorded fail "${leg_problems[*]}" \
@@ -425,7 +425,7 @@ if ((${#leg_problems[@]})); then
     build_fail_out 1
 elif ((${#leg_rows[@]} == 0)); then
     record leg-image-ids-recorded not-measured "no legs resolved, so nothing was recorded" \
-        "./scripts/docker-build-push.sh list-platforms"
+        "./scripts/build/docker-build-push.sh list-platforms"
     build_fail_out 1
 else
     mkdir -p "$(dirname "$LEGS_FILE")"
@@ -534,7 +534,7 @@ while IFS=$'\t' read -r component capability platforms; do
     else
         echo -e "${GREEN}PASS  ${component} image reports ${baked}${NC}" >&2
     fi
-done < <(./scripts/docker-build-push.sh list-platforms)
+done < <(./scripts/build/docker-build-push.sh list-platforms)
 
 if ((${#baked_wrong[@]})); then
     record baked-version-host-leg fail "${baked_wrong[*]}" \

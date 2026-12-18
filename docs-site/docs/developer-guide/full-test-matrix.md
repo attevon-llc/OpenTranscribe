@@ -314,7 +314,7 @@ with no vendor key required by **Scenario C inside Stage 3's leg `3`**
 
 ```
 ./opentr.sh stop
-BUILD_MODE=local PUSH_LATEST=false ./scripts/docker-build-push.sh all
+BUILD_MODE=local PUSH_LATEST=false ./scripts/build/docker-build-push.sh all
 ./scripts/release-tests/test-fresh-install.sh --yes
 REQUIRE_PREVIOUS=1 ./scripts/release-tests/test-upgrade.sh --yes
 ./scripts/release-tests/test-lite-mode.sh --yes    # Scenario C, detailed below

@@ -20,7 +20,7 @@ and silently skipped.
 | Don't | Do |
 |---|---|
 | Edit `VERSION`, `pyproject.toml`, `package.json`, `package-lock.json` | `./scripts/release.sh bump X.Y.Z` |
-| `docker build ... -t ...:latest` | `BUILD_MODE=local ./scripts/docker-build-push.sh` |
+| `docker build ... -t ...:latest` | `BUILD_MODE=local ./scripts/build/docker-build-push.sh` |
 | `git tag` + `git push` + `gh release create` | the `tag` / `finish` stages |
 | Append a row to `expected-schemas.tsv` | nothing — that file is deleted; the Alembic head is derived |
 

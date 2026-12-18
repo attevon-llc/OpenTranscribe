@@ -31,7 +31,7 @@
 #     `curl … setup-opentranscribe.sh | bash` install downloads it.
 #   * `opentranscribe.sh:get_compose_files()` HAS a lite branch keyed on
 #     DEPLOYMENT_MODE, so a production install can select it.
-#   * `scripts/docker-build-push.sh all` builds the lite image, so a release publishes
+#   * `scripts/build/docker-build-push.sh all` builds the lite image, so a release publishes
 #     `davidamacey/opentranscribe-backend-lite`.
 #
 # That change was not cosmetic: the full/CUDA image publishes an **amd64-only** manifest

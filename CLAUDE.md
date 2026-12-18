@@ -78,7 +78,7 @@ Skill: `.claude/skills/docker-build-push/SKILL.md` (any build including `linux/a
 `vX.Y.Z-<cap>-<arch>` legs assembled into a `vX.Y.Z` index whose digest `:latest` is then copied
 from. **`PLATFORMS` is an explicit override, not a default** — the old both-arch default is how a
 CPU-only arm64 backend got published under the CUDA image's tag. Never transcribe the platform
-set into a doc or a script: ask `./scripts/docker-build-push.sh list-platforms`
+set into a doc or a script: ask `./scripts/build/docker-build-push.sh list-platforms`
 (`component<TAB>capability<TAB>platforms`), which is the single home for it. Full table and the
 reason `cuda-arm64` is reserved-but-unbuilt: `scripts/notes/docker-build-push.md`.
 
@@ -274,7 +274,7 @@ subsystem, and put new subsystem detail **there**, not in this file.
 | **RAG design: the standard patterns and what runs them** | `docs-site/docs/developer-guide/rag-design-and-validation.md` |
 | **RAG evaluation: how quality is measured, and the traps** | `docs-site/docs/developer-guide/rag-evaluation.md` |
 | **RAG/chat: what is measured, what is NOT, and what to do next** | **issue [#461](https://github.com/attevon-llc/OpenTranscribe/issues/461)** — CLOSED, but still the map: read its phased execution order before touching retrieval. Of the six `epic:rag-quality` issues #461 deferred (#462, #464, #506, #523, #526, #532), five are now CLOSED with real measured outcomes (#464/#506/#523 shipped or correctly evaluated-negative; #462/#526 closed earlier). **#532 is the only one still open** — fully implemented and unit/oracle-tested (`docs/design/532_hybrid_summary_synthesis_plan.md`), with only its GPU validation measurement remaining, deliberately deferred pending GPU-2 capacity. |
-| **Release themes: what each version is FOR, and its exit criteria** | `docs-site/docs/developer-guide/roadmap.md` (Developer Guide → Release Themes). The **live** issue/milestone view is the generated `/roadmap` page — never hand-edit its data, run `python3 scripts/generate-roadmap.py`. |
+| **Release themes: what each version is FOR, and its exit criteria** | `docs-site/docs/developer-guide/roadmap.md` (Developer Guide → Release Themes). The **live** issue/milestone view is the generated `/roadmap` page — never hand-edit its data, run `python3 scripts/build/generate-roadmap.py`. |
 | Pluggable ASR providers | `backend/app/services/asr/CLAUDE.md` |
 | Pluggable diarization providers | `backend/app/services/diarization/CLAUDE.md` |
 | OpenSearch indexing + neural/hybrid search | `backend/app/services/search/CLAUDE.md` |

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail when a rendered architecture diagram no longer matches its spec (issue #1230).
 
-The diagrams at ``/architecture`` are rendered by ``scripts/generate-architecture-diagrams.sh``
+The diagrams at ``/architecture`` are rendered by ``scripts/build/generate-architecture-diagrams.sh``
 (Archify) from ``docs-site/architecture-diagrams/specs/<name>.<type>.json`` into
 ``docs-site/static/architecture/<name>.html``. The generator stamps each HTML with
 ``<!-- spec-sha256: <hex> -->``, the SHA-256 of the spec bytes it rendered. This check needs
@@ -29,7 +29,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SPEC_DIR = REPO_ROOT / 'docs-site' / 'architecture-diagrams' / 'specs'
 HTML_DIR = REPO_ROOT / 'docs-site' / 'static' / 'architecture'
 STAMP = re.compile(r'<!-- spec-sha256: ([0-9a-f]{64}) -->')
-REGENERATE = 'regenerate with scripts/generate-architecture-diagrams.sh <name>'
+REGENERATE = 'regenerate with scripts/build/generate-architecture-diagrams.sh <name>'
 
 
 def spec_name(spec: Path) -> str:

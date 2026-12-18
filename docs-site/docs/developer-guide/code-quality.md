@@ -149,7 +149,7 @@ code, never in a baseline (a baseline freezes what existed when the gate arrived
     message can trip another clippy lint there, and that list is where it is acknowledged.
   - Never run a fixer over `engine/kernels/`; `cargo xtask kernels check` hashes those sources.
 - **Protobuf.** New services and messages follow the buf naming rules (`FooService`, `FooRequest` and
-  `FooResponse`, one response type per RPC); the baseline is empty and stays so. Regenerate the stubs with `scripts/gen-engine-proto.sh`.
+  `FooResponse`, one response type per RPC); the baseline is empty and stays so. Regenerate the stubs with `scripts/build/gen-engine-proto.sh`.
 - **Shell.** `shfmt -i 4 -ci -w <file>` after quoting any hyphenated `[key-with-dash]=` array key, then
   compare the `[...]=` keys before and after.
 - **Python scripts.** Every public function, class and module needs a Google docstring: a summary line

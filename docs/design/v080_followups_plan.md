@@ -102,7 +102,7 @@ risk and dependencies.
 | FU-11 | Live diarization consolidation and `speaker_relabel` (conditional) | Label stability in long sessions | Designed, not built (the live transcription prior-art notes) | M–L | M |
 | FU-12 | Live AIMD control loop over batch sizes (conditional) | Live p95 under batch load | Static cap only (`engine/crates/ot-engine-gpu/src/sched.rs`) | M | M |
 | FU-13 | Device-resident voiceprint index (conditional) | Live speaker ID at large profile counts | Host index only (prior-art plan §2.6) | M–L | M |
-| FU-14 | Engine image legs: `cpu` (amd64 + arm64), CUDA `rtx40` (sm_89), `rtx50`, `sm90`, `sm75` | Lite and arm64 hosts have no engine image (#1231, #713); the CUDA image targets sm_86 only | `scripts/docker-build-push.sh list-platforms`: engine `cuda linux/amd64`; `engine/docker/Dockerfile:93` | L | H |
+| FU-14 | Engine image legs: `cpu` (amd64 + arm64), CUDA `rtx40` (sm_89), `rtx50`, `sm90`, `sm75` | Lite and arm64 hosts have no engine image (#1231, #713); the CUDA image targets sm_86 only | `scripts/build/docker-build-push.sh list-platforms`: engine `cuda linux/amd64`; `engine/docker/Dockerfile:93` | L | H |
 | FU-15 | Engine erasure evidence: read-only `Holdings` RPC; Forget counts in the erasure receipt | Forget's counts are discarded (`backend/app/services/file_cleanup_service.py:413`); no test can show the engine holds nothing after a purge | `engine/proto/ot_engine/v1/engine.proto:77-79,776-790`; `backend/tests/integration/test_deletion_residue_live.py` checks no engine state | M | L |
 | FU-16 | Small backend/engine fixes: retry and recover paths release the pooled DB session before dispatch; k-NN stats in the load report (#1385); `content.export` audit carries `include_summary`; `openai.upload_dir` derives from `scratch.spool_dir` | Pool exhaustion seen in the release tests; last #1385 item; audit completeness; config that breaks when the spool moves | `backend/app/services/task_recovery_retry.py` and recover sweeps; no `_plugins/_knn/stats` reader; `engine/config/defaults.toml:485` | S–M | L |
 | FU-17 | Multiple engines: registry, dispatcher, drain, fleet metrics; one engine per card | Multi-GPU hosts use one card; `--gpu-scale` still scales Python workers that touch no GPU | `backend/app/engine_client/location.py` single `OT_ENGINE_URL` | L | H |
@@ -240,7 +240,7 @@ nothing when off). Tests: relabel rule units; AIMD simulation on the fake clock;
 `cpu` capability leg for `linux/amd64,linux/arm64` (arm64 on a native remote builder, never emulation);
 CUDA legs per kernel family (`rtx40` sm_89, `rtx50`, `sm90` if the crates support it, `sm75` or the
 portable PTX feature if it runs on sm_75). All legs come from one Dockerfile with a build argument per
-tier and are listed by `scripts/docker-build-push.sh list-platforms` (`scripts/lib/component-platforms.sh`
+tier and are listed by `scripts/build/docker-build-push.sh list-platforms` (`scripts/lib/component-platforms.sh`
 is the single home). Lite compose and the installer run the `cpu` engine. Docs: Docker multi-platform builds
 https://docs.docker.com/build/building/multi-platform/; CUDA compatibility (PTX JIT)
 https://docs.nvidia.com/deploy/cuda-compatibility/; the speakrs and scriptrs feature tables.

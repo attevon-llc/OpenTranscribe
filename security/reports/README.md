@@ -133,8 +133,8 @@ release it was last written for.
 
 ## When Scans Run
 
-- `scripts/docker-build-push.sh` scans each component after building it, unless
-  `SKIP_SECURITY_SCAN=true`; `scripts/build-all.sh` does the same through it.
+- `scripts/build/docker-build-push.sh` scans each component after building it, unless
+  `SKIP_SECURITY_SCAN=true`; `scripts/build/build-all.sh` does the same through it.
 - The release pipeline's `scan` stage (`scripts/release/50-scan.sh`) scans the locally built
   images for the release tag and gates the release on the result.
 - The "Security Scanning" GitHub workflow runs only when dispatched by hand; it has no
@@ -166,6 +166,6 @@ Other knobs: `OUTPUT_DIR` (default `./security/reports`), `SEVERITY_THRESHOLD` (
 something, `2` could not scan (never a pass). Run `./scripts/security-scan.sh help` for the rest.
 Docker is required; the script tries to install any missing scanner (`install` does only that).
 
-For the full build-and-scan pipeline (`scripts/build-all.sh`), see
+For the full build-and-scan pipeline (`scripts/build/build-all.sh`), see
 [scripts/README.md](../../scripts/README.md#complete-build-pipeline); the release pipeline's scan stage is in
 [Releasing](../../docs-site/docs/developer-guide/releasing.md).

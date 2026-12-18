@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[3]
 OPENTR = ROOT / "opentr.sh"
 PROD_IMAGES = ROOT / "scripts" / "lib" / "prod-images.sh"
 BUILDER_LIB = ROOT / "scripts" / "lib" / "builder-select.sh"
-BUILD_PUSH = ROOT / "scripts" / "docker-build-push.sh"
+BUILD_PUSH = ROOT / "scripts" / "build" / "docker-build-push.sh"
 BUILD_STAGE = ROOT / "scripts" / "release" / "40-build.sh"
 
 

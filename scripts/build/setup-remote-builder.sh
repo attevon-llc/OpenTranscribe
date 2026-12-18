@@ -6,7 +6,7 @@ set -e
 # This dramatically speeds up ARM64 builds by using native compilation instead of QEMU emulation
 
 # shellcheck source=scripts/lib/log.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/log.sh"
 
 # Configuration
 BUILDER_NAME="opentranscribe-multiarch"
@@ -191,7 +191,7 @@ setup_builder() {
     print_info "  1. Test the builder: $0 test"
     print_info "  2. Update docker-build-push.sh to use remote builder:"
     print_info "     export USE_REMOTE_BUILDER=true"
-    print_info "     ./scripts/docker-build-push.sh"
+    print_info "     ./scripts/build/docker-build-push.sh"
     print_info ""
     print_info "The builder will automatically distribute builds:"
     print_info "  - Local machine: linux/amd64 (native)"

@@ -307,7 +307,7 @@ _OWNED_SCRIPTS = (
     # bug in THIS file, only in a future one that pipes a raw external command directly.
     REPO_ROOT / "scripts" / "verify-install-paths.sh",
     # release + rehearsal
-    REPO_ROOT / "scripts" / "build-all.sh",
+    REPO_ROOT / "scripts" / "build" / "build-all.sh",
     REPO_ROOT / "scripts" / "check-dependency-parity.sh",
     REPO_ROOT / "scripts" / "test" / "gpu-scale-smoke.sh",
     REPO_ROOT / "scripts" / "ops" / "install-offline-package.sh",

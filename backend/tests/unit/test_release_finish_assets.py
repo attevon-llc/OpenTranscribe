@@ -93,7 +93,7 @@ def _sbom_json(name: str, version: str) -> str:
 
 
 def _write_platform_stub(repo_root: Path) -> None:
-    stub = repo_root / "scripts" / "docker-build-push.sh"
+    stub = repo_root / "scripts" / "build" / "docker-build-push.sh"
     stub.parent.mkdir(parents=True, exist_ok=True)
     stub.write_text(
         "#!/bin/bash\n"

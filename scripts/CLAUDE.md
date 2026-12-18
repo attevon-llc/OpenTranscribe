@@ -21,7 +21,7 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   `backend/openapi.json`; `--check` (no default — the flag is mutually-exclusive-required)
   verifies it is current, which is what CI's `backend-tests` job runs as its
   "OpenAPI snapshot is current" step, right after `Verify app imports`. Any change to a
-  request/response schema needs `backend/venv/bin/python scripts/generate-openapi.py --write`
+  request/response schema needs `backend/venv/bin/python scripts/build/generate-openapi.py --write`
   before committing, or CI fails. The venv is 3.12, CI is 3.13 — verified byte-identical output
   at current pins. `info.version` is normalized to a fixed sentinel so a release version bump
   alone never causes drift.
@@ -219,7 +219,7 @@ PG=<fresh postgres container> scripts/perf/query-review/explain.sh <run-id> [id 
 
 ## docker-build-push.sh
 
-The tag grammar (capability in the repository, restated in the tag, issue #680), the platform table and the build/push traps: `scripts/notes/docker-build-push.md`. Ask `./scripts/docker-build-push.sh list-platforms` for the platform set; never transcribe it.
+The tag grammar (capability in the repository, restated in the tag, issue #680), the platform table and the build/push traps: `scripts/notes/docker-build-push.md`. Ask `./scripts/build/docker-build-push.sh list-platforms` for the platform set; never transcribe it.
 ### `80-publish.sh`
 
 `80-publish.sh` pushes the BUILT legs and never builds; its manifest gate has two document shapes and three exit codes. Both: `scripts/release/CLAUDE.md`.

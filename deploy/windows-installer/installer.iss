@@ -42,7 +42,7 @@ DisableProgramGroupPage=yes
 
 ; User interaction
 ; The AGPL-3.0 TEXT itself, copied verbatim from the repo root by
-; scripts/build-windows-installer.sh (issue #862). This used to point at
+; scripts/build/build-windows-installer.sh (issue #862). This used to point at
 ; windows-installer/license.txt — a 61-line SUMMARY that paraphrased the licence, carried
 ; a hand-maintained third-party list NOTICE already owns, and linked to a repository URL
 ; that had been renamed away. A summary is not the licence, and GPL-family licences

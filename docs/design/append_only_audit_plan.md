@@ -284,7 +284,7 @@ because a worker started with an old `.env` would otherwise silently keep runnin
   `{split_requested, enforced, runtime_role_is_superuser, runtime_role_owns_tables, tables: [{name,
   insert, update_columns, delete, truncate, guard_trigger_present}]}`. Every field is measured.
   Role names are not returned (fixed booleans only). Add the route to
-  `docs/security/platform-access-matrix.tsv` (`scripts/generate-platform-access-matrix.py --write`)
+  `docs/security/platform-access-matrix.tsv` (`scripts/build/generate-platform-access-matrix.py --write`)
   and check `test_route_privilege_tiers.py`.
 - UI: one read-only status row in `frontend/src/components/settings/AuditContentAccessToggle.svelte`'s
   panel (or a sibling `AuditIntegrityStatus.svelte` in the same settings section, if that file's

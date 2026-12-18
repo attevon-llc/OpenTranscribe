@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sourced by scripts/docker-build-push.sh: the per-component capability and platform tables.
+# Sourced by scripts/build/docker-build-push.sh: the per-component capability and platform tables.
 
 # --- Per-component platform + capability table (issue #680) -----------------
 #

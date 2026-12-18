@@ -20,7 +20,7 @@ In offline mode, OpenTranscribe operates without any internet connectivity:
 The maintained route is the packaged one. On an internet-connected checkout of the repository:
 
 ```bash
-./scripts/build-offline-package.sh            # add --local to package locally built images
+./scripts/build/build-offline-package.sh            # add --local to package locally built images
 ```
 
 It pulls the images, provisions the models with `scripts/ops/download-models.sh`, and writes `offline-package-build/linux/opentranscribe-offline-v<version>.tar.xz` with a `.sha256` file (the package is tens of GB). On the air-gapped machine, extract it and run `sudo ./install.sh`; the installer loads the images, installs to `/opt/opentranscribe/` and copies the models. Then edit `/opt/opentranscribe/.env` and manage the stack with `sudo ./opentr.sh start` from `/opt/opentranscribe/` (that file is `scripts/ops/opentr-offline.sh`, which builds the base plus offline compose chain for you). The repository's `README-OFFLINE.md` documents the package build, install, usage and maintenance in full.

@@ -12,12 +12,12 @@
 #   npx skills add tt-a1i/archify -g
 #
 # Usage:
-#   scripts/generate-architecture-diagrams.sh            # regenerate all
-#   scripts/generate-architecture-diagrams.sh search-indexing   # just one spec
+#   scripts/build/generate-architecture-diagrams.sh            # regenerate all
+#   scripts/build/generate-architecture-diagrams.sh search-indexing   # just one spec
 
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SPEC_DIR="$REPO_ROOT/docs-site/architecture-diagrams/specs"
 OUT_DIR="$REPO_ROOT/docs-site/static/architecture"
 

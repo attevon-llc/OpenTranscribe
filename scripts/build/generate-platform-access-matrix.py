@@ -2,8 +2,8 @@
 """Regenerate or verify docs/security/platform-access-matrix.tsv (issue #1281).
 
 Usage:
-    backend/venv/bin/python scripts/generate-platform-access-matrix.py --write
-    backend/venv/bin/python scripts/generate-platform-access-matrix.py --check
+    backend/venv/bin/python scripts/build/generate-platform-access-matrix.py --write
+    backend/venv/bin/python scripts/build/generate-platform-access-matrix.py --check
 
 The matrix is derived from the live route table and an AST scan of ``backend/app`` by
 ``backend/tests/fixtures/platform_access_matrix.py``; ``backend/tests/unit/
@@ -22,7 +22,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 BACKEND_DIR = REPO_ROOT / 'backend'
 
 
@@ -66,7 +66,9 @@ def main() -> int:
         committed.splitlines(), generated.splitlines(), 'committed', 'generated', lineterm=''
     )
     print('\n'.join(list(diff)[:200]), file=sys.stderr)
-    print('regenerate with: scripts/generate-platform-access-matrix.py --write', file=sys.stderr)
+    print(
+        'regenerate with: scripts/build/generate-platform-access-matrix.py --write', file=sys.stderr
+    )
     return 1
 
 

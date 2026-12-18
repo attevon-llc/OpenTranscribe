@@ -34,7 +34,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 BASELINE_PATH = REPO_ROOT / 'scripts' / 'guards' / 'baselines' / 'vulture.txt'
 WHITELIST = 'scripts/guards/vulture_whitelist.py'
 TARGETS = ('backend/app', 'backend/scripts', 'scripts', '.claude/skills', 'engine/crates')
-# Generated code: grpcio-tools stubs (scripts/gen-engine-proto.sh) define servicers and
+# Generated code: grpcio-tools stubs (scripts/build/gen-engine-proto.sh) define servicers and
 # registration helpers that are dispatched by gRPC, never called by name in this tree.
 EXCLUDE = ('*/engine_client/_gen/*',)
 PINNED_VULTURE = '2.16'

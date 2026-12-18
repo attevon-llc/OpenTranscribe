@@ -42,7 +42,7 @@
 # refuse the set until `<models root>/licences/acceptances.jsonl` holds an acceptance of the
 # CURRENT version. A re-pinned licence file asks again. Nothing else keeps a list of such models:
 # the catalog's `acceptance_required` and `licence_sha256` are checked against this table by
-# `scripts/generate-engine-model-catalog.py --check`.
+# `scripts/build/generate-engine-model-catalog.py --check`.
 
 schema = 1
 

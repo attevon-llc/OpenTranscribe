@@ -28,13 +28,13 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-PUSH_SH = REPO_ROOT / "scripts" / "docker-build-push.sh"
+PUSH_SH = REPO_ROOT / "scripts" / "build" / "docker-build-push.sh"
 # The per-component build functions live in the library the script sources.
 COMPONENT_BUILDS_SH = REPO_ROOT / "scripts" / "lib" / "component-builds.sh"
 BUILD_STAGE_SH = REPO_ROOT / "scripts" / "release" / "40-build.sh"
 
 pytestmark = pytest.mark.skipif(
-    not PUSH_SH.exists(), reason="scripts/docker-build-push.sh not present in this checkout"
+    not PUSH_SH.exists(), reason="scripts/build/docker-build-push.sh not present in this checkout"
 )
 
 
@@ -130,7 +130,7 @@ def test_every_release_built_component_passes_cache_args_to_buildx() -> None:
 @pytest.mark.parametrize(
     ("path", "invocation_marker"),
     [
-        (BUILD_STAGE_SH, './scripts/docker-build-push.sh "$component"'),
+        (BUILD_STAGE_SH, './scripts/build/docker-build-push.sh "$component"'),
     ],
 )
 def test_the_release_pipeline_threads_the_cache_opt_in_through(

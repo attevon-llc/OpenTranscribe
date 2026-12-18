@@ -1,5 +1,5 @@
 #!/bin/bash
-# Usage text of scripts/docker-build-push.sh, split out so the build script stays under its
+# Usage text of scripts/build/docker-build-push.sh, split out so the build script stays under its
 # size cap. Sourced by it; needs no Docker. Uses the caller's $0 and its own environment names.
 
 [[ -n "${_OT_DBP_USAGE_LOADED:-}" ]] && return 0
@@ -89,7 +89,7 @@ Versioning:
 
 Remote Builder Setup:
     For dramatically faster ARM64 builds, set up a remote builder:
-    1. Run: ./scripts/setup-remote-builder.sh setup
+    1. Run: ./scripts/build/setup-remote-builder.sh setup
     2. Follow the interactive prompts to configure your Mac Studio
     3. Use: USE_REMOTE_BUILDER=true $0
 

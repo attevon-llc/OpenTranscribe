@@ -194,7 +194,7 @@ not recorded in this public-repo file.
     base. The UBI EULA permits redistribution; I did not re-read it for this report.
 - **Trademark:** AGPL grants no trademark rights. Silo renamed away from "MinIO" for exactly this
   kind of reason. Avoid `davidamacey/minio`.
-- **Existing gap, independent of this decision:** `scripts/build-offline-package.sh` already
+- **Existing gap, independent of this decision:** `scripts/build/build-offline-package.sh` already
   `docker save`s the MinIO image into the offline tarball (`:116-127`). That **is** conveyance,
   and the repo `NOTICE` names no MinIO, mc or UBI attribution or source offer. Fix this whichever
   store ships, for whichever image the offline package carries.

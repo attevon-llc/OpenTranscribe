@@ -194,7 +194,7 @@ is a manifest set plus a config line once the encoder runs its architecture.
   `ctc-align:facebook/wav2vec2-base-960h@22aad52`.
 - **Proto** `AsrOptions.align_languages = 14` (`repeated string`), `Provenance.word_timing =
   11`; `StageTimings` documents `align`. Regenerate the Python stubs
-  (`scripts/gen-engine-proto.sh`) and the HTTP descriptor if the drift hook asks.
+  (`scripts/build/gen-engine-proto.sh`) and the HTTP descriptor if the drift hook asks.
 - **Config** `engine/config/defaults.toml`: `[models.align] max_chunk_seconds = 10.0`, an
   empty `[models.align.dirs]`; validation 1 ≤ `max_chunk_seconds` ≤ 20.
 

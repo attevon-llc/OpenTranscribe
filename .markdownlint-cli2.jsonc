@@ -27,7 +27,7 @@
     "engine/upstream/**",
     "engine/crates/ot-spacy/tests/fixtures/**",
     "security/reports/**",
-    // Written by scripts/generate-pipeline-docs.py; their MDX comment header reads as emphasis.
+    // Written by scripts/build/generate-pipeline-docs.py; their MDX comment header reads as emphasis.
     "docs-site/docs/installation/_generated/**"
   ]
 }

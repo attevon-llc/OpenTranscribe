@@ -5,23 +5,23 @@ set -euo pipefail
 # Builds Docker images, runs security scans, and creates offline package
 #
 # Usage:
-#   ./scripts/build-all.sh [OPTIONS] [version]
+#   ./scripts/build/build-all.sh [OPTIONS] [version]
 #
 # Options:
 #   -i, --interactive    Interactive mode with prompts and confirmation
 #   -h, --help          Show this help message
 #
 # Examples:
-#   ./scripts/build-all.sh                           # Run with the VERSION file (else dev-<git-sha>)
-#   ./scripts/build-all.sh v2.1.0                    # Run with specific version (v prefix optional)
-#   ./scripts/build-all.sh --interactive             # Interactive mode with prompts
-#   ./scripts/build-all.sh --interactive v2.1.0      # Interactive mode with version
+#   ./scripts/build/build-all.sh                           # Run with the VERSION file (else dev-<git-sha>)
+#   ./scripts/build/build-all.sh v2.1.0                    # Run with specific version (v prefix optional)
+#   ./scripts/build/build-all.sh --interactive             # Interactive mode with prompts
+#   ./scripts/build/build-all.sh --interactive v2.1.0      # Interactive mode with version
 #
 # Background execution:
-#   nohup ./scripts/build-all.sh > build-$(date +%Y%m%d-%H%M%S).log 2>&1 &
+#   nohup ./scripts/build/build-all.sh > build-$(date +%Y%m%d-%H%M%S).log 2>&1 &
 
 # shellcheck source=scripts/lib/log.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/log.sh"
 MAGENTA='\033[0;35m' # banner colour, used only by this script
 
 # Parse command line arguments
@@ -52,7 +52,7 @@ done
 
 # Configuration
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 LOG_FILE="${PROJECT_ROOT}/build-all-$(date +%Y%m%d-%H%M%S).log"
 # build-offline-package.sh writes under offline-package-build/linux (BUILD_DIR there).
 OFFLINE_BUILD_DIR="${PROJECT_ROOT}/offline-package-build/linux"

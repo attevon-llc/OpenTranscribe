@@ -26,8 +26,8 @@ npx skills add tt-a1i/archify -g
 Then, from the repo root:
 
 ```bash
-scripts/generate-architecture-diagrams.sh                  # all specs
-scripts/generate-architecture-diagrams.sh search-indexing   # just one
+scripts/build/generate-architecture-diagrams.sh                  # all specs
+scripts/build/generate-architecture-diagrams.sh search-indexing   # just one
 ```
 
 The script validates each spec at `showcase` quality before delivering — a spec that fails

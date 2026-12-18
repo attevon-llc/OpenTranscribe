@@ -489,7 +489,7 @@ jobs:
       - name: OpenAPI snapshot is current
         # Once per run, not once per shard: it does not depend on which tests ran.
         if: matrix.group == 1
-        run: python3 scripts/generate-openapi.py --check
+        run: python3 scripts/build/generate-openapi.py --check
         env:
           TESTING: 'True'
 
@@ -500,7 +500,7 @@ jobs:
       - name: Pipeline docs tables are current
         # Once per run, not once per shard: it does not depend on which tests ran.
         if: matrix.group == 1
-        run: python3 scripts/generate-pipeline-docs.py --check
+        run: python3 scripts/build/generate-pipeline-docs.py --check
         env:
           TESTING: 'True'
 

@@ -82,6 +82,8 @@ jobs:
     name: Pre-commit hooks (${{ matrix.stage }})
     needs: changes
     runs-on: ubuntu-latest
+    # About three times the measured run (each leg measured 8 to 9 min (issue #1099)); the default is 360 min.
+    timeout-minutes: 30
     permissions:
       contents: read
     strategy:
@@ -259,6 +261,8 @@ jobs:
     needs: pre-commit-stage
     if: always()
     runs-on: ubuntu-latest
+    # About three times the measured run (reads one result); the default is 360 min.
+    timeout-minutes: 5
     permissions: {}
     steps:
       - name: Every pre-commit stage must have succeeded
@@ -276,6 +280,8 @@ jobs:
   changes:
     name: Detect changed areas
     runs-on: ubuntu-latest
+    # About three times the measured run (measured 7 s); the default is 360 min.
+    timeout-minutes: 5
     permissions:
       contents: read
       # dorny/paths-filter lists the changed files through the pulls API on pull_request.
@@ -849,6 +855,8 @@ jobs:
     needs: [changes, pre-commit-stage]
     if: always() && (needs.changes.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    # About three times the measured run (reads one result); the default is 360 min.
+    timeout-minutes: 5
     permissions: {}
     steps:
       - name: The push-stage leg ran the frontend suite and it passed

@@ -83,6 +83,8 @@ jobs:
     # A skipped check (a PR-triggered deploy) and a cancelled one change nothing.
     if: always() && (needs.check.result == 'failure' || needs.check.result == 'success')
     runs-on: ubuntu-latest
+    # About three times the measured run (measured 7 s); the default is 360 min.
+    timeout-minutes: 5
     permissions:
       contents: read
       issues: write

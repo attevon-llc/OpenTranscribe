@@ -45,6 +45,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # About three times the measured run (measured 1.4 min); the default is 360 min.
+    timeout-minutes: 15
     permissions:
       contents: read
       # generate-roadmap.py reads `gh issue list`. Projects v2 would need a PAT; issues
@@ -112,6 +114,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    # About three times the measured run (measured 9 s, plus the Pages queue); the default is 360 min.
+    timeout-minutes: 10
     needs: build
     permissions:
       pages: write

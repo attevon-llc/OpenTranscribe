@@ -42,6 +42,8 @@ jobs:
   no-vendor-nouns:
     name: No private or cloud-vendor names in the tree
     runs-on: ubuntu-latest
+    # About three times the measured run (measured 9 s); the default is 360 min.
+    timeout-minutes: 5
     permissions:
       contents: read
     steps:

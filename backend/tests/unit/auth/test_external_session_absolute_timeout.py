@@ -48,7 +48,7 @@ from app.models.user import User
 from tests.fixtures.helpers import fake_websocket
 
 PROVIDER = "oidc"
-TOKEN = "an-external-token"  # an opaque test string  # nosec B105
+TOKEN = "an-external-token"  # an opaque test string
 LIMIT_MINUTES = 60
 
 

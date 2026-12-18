@@ -450,7 +450,7 @@ class Settings(
         validate_pki_settings(self)
 
         # Warn if using the default JWT_SECRET_KEY
-        if self.JWT_SECRET_KEY == "this_should_be_changed_in_production":  # noqa: S105 - checking for default value  # nosec B105 - checking for default value
+        if self.JWT_SECRET_KEY == "this_should_be_changed_in_production":  # noqa: S105 - checking for default value
             warnings.warn("SECURITY: Using default JWT_SECRET_KEY!", RuntimeWarning, stacklevel=2)
 
         # Warn if the key is too short for the algorithm this deployment SIGNS with.

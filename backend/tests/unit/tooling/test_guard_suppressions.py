@@ -623,3 +623,25 @@ def test_given_files_refuse_tighten_and_write_baseline(
 ) -> None:
     files = _tree(tmp_path, {"backend/app/ok.py": "x = 1\n"})
     assert _run(tmp_path, monkeypatch, files, "backend/app/ok.py", "--tighten") == 2
+
+
+@pytest.mark.unit
+def test_mypy_file_pragma_is_counted_as_its_own_kind() -> None:
+    sites = guard.python_sites("# mypy: disable-error-code=attr-defined\nx = 1\n", "t.py")
+    assert [site.kind for site in sites] == ["mypy-pragma"]
+    assert not guard.python_sites("x = 'mypy: disable-error-code=misc'\n", "t.py")
+
+
+@pytest.mark.unit
+def test_nosec_for_a_skipped_bandit_id_is_reported_dead() -> None:
+    line = "import subprocess  # nosec B404 -- fixed argv\n"
+    skipped = frozenset({"B404"})
+    assert _hard(guard.python_sites(line, "f.py", skipped)) == {"nosec-dead": 1}
+    assert _hard(guard.python_sites(line, "f.py")) == {}
+    live = "x = f()  # nosec B603 -- fixed argv\n"
+    assert _hard(guard.python_sites(live, "f.py", skipped)) == {}
+
+
+@pytest.mark.unit
+def test_bandit_skips_are_read_from_the_repo_config() -> None:
+    assert "B404" in guard.bandit_skips(_REPO)

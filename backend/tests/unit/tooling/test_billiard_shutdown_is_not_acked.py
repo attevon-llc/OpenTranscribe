@@ -14,7 +14,7 @@ safe) and fails if the shutdown ``SystemExit`` ever comes back as anything but a
 from __future__ import annotations
 
 import os
-import subprocess  # runs this interpreter on a fixed script  # nosec B404
+import subprocess  # runs this interpreter on a fixed script
 import sys
 import textwrap
 

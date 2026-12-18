@@ -28,7 +28,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import os
-import subprocess  # nosec B404 -- runs two of this repo's own scripts with fixed argv
+import subprocess  # runs two of this repo's own scripts with fixed argv
 import sys
 import tempfile
 from collections.abc import Callable

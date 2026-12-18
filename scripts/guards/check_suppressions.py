@@ -6,7 +6,7 @@ shrinking, share one scan:
 
 * ``baselines/suppressions.txt`` (kept at zero): a suppression with no rule at all. ``noqa``
   with no code or no written reason, ``type: ignore`` without ``[code]``, ``nosec`` without a bandit
-  id, ``eslint-disable`` without a rule, any ``@ts-ignore`` or ``@ts-nocheck``, ``svelte-ignore``
+  id, a ``nosec`` whose id is in bandit ``skips`` (``nosec-dead``: bandit never runs it), ``eslint-disable`` without a rule, any ``@ts-ignore`` or ``@ts-nocheck``, ``svelte-ignore``
   without a rule. Key ``kind::path``.
 * ``baselines/suppression_reasons.txt``: a suppression that has its rule but no written reason on
   the same line or in a comment on the line above: ``nosec``, ``fmt: skip|off``,
@@ -14,7 +14,7 @@ shrinking, share one scan:
   ``hadolint ignore``, ``stylelint-disable``, ``markdownlint-disable``, ``gitleaks:allow``,
   ``trivy:ignore`` and ``dockerfile-exempt: <reason>``. A shell, hadolint, stylelint, markdownlint
   or trivy directive with no rule id counts here too. Key ``kind::path``.
-* ``baselines/suppression_counts.txt``: every suppression of every kind (also the reasoned ones)
+* ``baselines/suppression_counts.txt``: every suppression of every kind (a ``# mypy: disable-error-code=`` file pragma is the kind ``mypy-pragma``) (also the reasoned ones)
   per ``kind::tree``, plus Rust ``#[expect(`` outside test code. A new suppression fails unless
   ``allowlists/suppressions.txt`` holds ``kind::tree<TAB>extra<TAB>phase-review <reason>``.
 
@@ -55,6 +55,7 @@ import re
 import subprocess
 import sys
 import tokenize
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -89,7 +90,8 @@ _OTHER_DIRECTIVES = re.compile(
 _TYPE_IGNORE = re.compile(r'(?:^|#)\s*type:\s*ignore\b(?P<tail>[^\n]*)')
 _TYPE_IGNORE_CODE = re.compile(r'\[\s*[\w-]+(?:\s*,\s*[\w-]+)*\s*\]')
 _NOSEC = re.compile(r'(?:^|#)\s*nosec\b(?P<tail>[^\n]*)', re.IGNORECASE)
-_NOSEC_ID = re.compile(r'\s*:?\s*B\d{3}\b')
+_NOSEC_ID = re.compile(r'\s*:?\s*(?P<id>B\d{3})\b')
+_MYPY_PRAGMA = re.compile(r'^#\s*mypy:\s*(?:disable-error-code|ignore-errors)\b')
 _SEPARATOR = re.compile(r'(?:\s--\s|\s-\s|\s\u2014\s|#|;)\s*(?P<text>.*)')
 _PLAIN_WORD = re.compile(r"^[A-Za-z][a-z']{2,}$")
 _DIRECTIVE_WORDS = frozenset(
@@ -238,8 +240,12 @@ def _line_site(spec: _Line, tail: str, prev: str) -> Site:
 # --- Python comments -------------------------------------------------------------------------
 
 
-def _python_comment_sites(comment: str, prev: str) -> list[Site]:
+def _python_comment_sites(
+    comment: str, prev: str, dead_ids: frozenset[str] = frozenset()
+) -> list[Site]:
     sites: list[Site] = []
+    if _MYPY_PRAGMA.match(comment):
+        sites.append(Site('mypy-pragma'))
     noqa = _NOQA.search(comment)
     if noqa:
         codes = _NOQA_CODES.match(noqa.group('tail'))
@@ -256,6 +262,9 @@ def _python_comment_sites(comment: str, prev: str) -> list[Site]:
         ided = _NOSEC_ID.match(tail)
         rest = tail[ided.end() :] if ided else tail
         sites.append(Site('nosec', hard=not ided, reasoned=_reasoned(rest, prev)))
+        if ided and ided.group('id') in dead_ids:
+            # bandit never runs a skipped test, so the comment suppresses nothing.
+            sites.append(Site('nosec-dead', hard=True))
     for spec in _PY_LINES:
         match = spec.pattern.search(comment)
         if match:
@@ -263,8 +272,11 @@ def _python_comment_sites(comment: str, prev: str) -> list[Site]:
     return sites
 
 
-def python_sites(source: str, rel: str) -> list[Site]:
-    """Every suppression in Python ``source``; strings are never matched."""
+def python_sites(source: str, rel: str, dead_ids: frozenset[str] = frozenset()) -> list[Site]:
+    """Every suppression in Python ``source``; strings are never matched.
+
+    ``dead_ids`` are the bandit ids in ``skips``: a ``# nosec`` naming one is reported dead.
+    """
     lines = source.splitlines()
     sites: list[Site] = []
     try:
@@ -272,7 +284,7 @@ def python_sites(source: str, rel: str) -> list[Site]:
             if tok.type == tokenize.COMMENT:
                 row = tok.start[0]
                 prev = lines[row - 2] if row >= 2 and tok.line.strip().startswith('#') else ''
-                sites += _python_comment_sites(tok.string, prev)
+                sites += _python_comment_sites(tok.string, prev, dead_ids)
     except (tokenize.TokenError, SyntaxError) as exc:
         msg = f'cannot tokenise {rel}: {exc}'
         raise bl.ScanError(msg) from exc
@@ -407,12 +419,25 @@ class Scan:
     counts: dict[str, int]
 
 
-def _sites(rel: str, source: str) -> list[Site]:
+def _sites(rel: str, source: str, dead_ids: frozenset[str] = frozenset()) -> list[Site]:
     """Every suppression site of ``rel``'s ``source``; none for a file kind the guard skips."""
     scope = _in_scope(rel)
     if scope is None:
         return []
-    return python_sites(source, rel) if scope == 'py' else line_sites(source, rel)
+    return python_sites(source, rel, dead_ids) if scope == 'py' else line_sites(source, rel)
+
+
+def bandit_skips(root: Path) -> frozenset[str]:
+    """The bandit test ids in ``[tool.bandit] skips`` of the root ``pyproject.toml``."""
+    path = root / 'pyproject.toml'
+    if not path.is_file():
+        return frozenset()
+    try:
+        config = tomllib.loads(path.read_text(encoding='utf-8'))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        msg = f'cannot read bandit skips from {root}/pyproject.toml: {exc}'
+        raise bl.ScanError(msg) from exc
+    return frozenset(config.get('tool', {}).get('bandit', {}).get('skips', []))
 
 
 def _read(root: Path, rel: str) -> str:
@@ -427,6 +452,7 @@ def scan_all(root: Path, files: list[str] | None = None) -> Scan:
     """Scan every in-scope tracked file once."""
     if files is None:
         files = list_files(root)
+    dead_ids = bandit_skips(root)
     hard: dict[str, int] = {}
     reasons: dict[str, int] = {}
     counts: dict[str, int] = {}
@@ -437,7 +463,7 @@ def scan_all(root: Path, files: list[str] | None = None) -> Scan:
     for rel in sorted(files):
         if _in_scope(rel) is None:
             continue
-        for site in _sites(rel, _read(root, rel)):
+        for site in _sites(rel, _read(root, rel), dead_ids):
             bump(counts, f'{site.kind}::{tree_of(rel)}')
             if site.hard:
                 bump(hard, f'{site.kind}::{rel}')
@@ -484,11 +510,12 @@ def _kind_counts(sites: list[Site]) -> dict[str, int]:
 
 def counts_grew(root: Path, files: list[str]) -> bool:
     """True when a file holds more suppressions of some kind than at ``HEAD`` (the tree count rose)."""
+    dead_ids = bandit_skips(root)
     for rel in files:
         if _in_scope(rel) is None:
             continue
-        before = _kind_counts(_sites(rel, _at_head(root, rel)))
-        now = _kind_counts(_sites(rel, _read(root, rel)))
+        before = _kind_counts(_sites(rel, _at_head(root, rel), dead_ids))
+        now = _kind_counts(_sites(rel, _read(root, rel), dead_ids))
         if any(n > before.get(kind, 0) for kind, n in now.items()):
             return True
     return False

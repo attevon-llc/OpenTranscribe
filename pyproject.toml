@@ -104,25 +104,47 @@ python_version = "3.12"
 plugins = ["pydantic.mypy"]
 warn_return_any = true
 warn_unused_configs = true
-disallow_untyped_defs = false
-disallow_incomplete_defs = false
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
 check_untyped_defs = true
 no_implicit_optional = true
 warn_redundant_casts = true
 warn_unused_ignores = true
 warn_no_return = true
 strict_equality = true
-ignore_missing_imports = true
 namespace_packages = true
 explicit_package_bases = true
 mypy_path = "backend"
 
 [[tool.mypy.overrides]]
+# Third-party libraries that ship no types in the pinned hook environment (mypy docs, "Missing
+# imports": per-module, not global). A library that gains types leaves this list.
 module = [
     "alembic.*",
+    "azure.*",
+    "boto3.*",
+    "botocore.*",
     "celery.*",
+    "fontTools.*",
+    "global_gender_predictor.*",
+    "google.*",
+    "grpc.*",
+    "grpc_status.*",
+    "imohash.*",
+    "ldap3.*",
     "minio.*",
+    "msal.*",
+    "onelogin.*",
     "opensearchpy.*",
+    "opentelemetry.instrumentation.celery.*",
+    "opentelemetry.instrumentation.sqlalchemy.*",
+    "psutil.*",
+    "psycopg2.*",
+    "qrcode.*",
+    "smbclient.*",
+    "smbprotocol.*",
+    "tokenizers.*",
+    "yt_dlp.*",
 ]
 ignore_missing_imports = true
 
@@ -132,8 +154,234 @@ ignore_missing_imports = true
 module = "app.*"
 ignore_missing_imports = false
 
+# Tests may stay untyped; the two flags are the only thing relaxed.
 [[tool.mypy.overrides]]
-module = "alembic.versions.*"
+module = "tests.*"
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+
+# Modules the tests and scripts import by pytest's rootdir / script-directory path (`from fixtures.x
+# import ...`, `import conftest`, a sibling helper) or from a library the hook environment does not
+# install (scipy, pandas, ragas, torch, ...). mypy cannot resolve them; the setting is per imported
+# module, never global (mypy docs, "Missing imports").
+[[tool.mypy.overrides]]
+module = [
+    "a11y_lib.*",
+    "app_plan.*",
+    "audit_tests.*",
+    "axe_playwright_python.*",
+    "baseline3.*",
+    "bench_parallel.*",
+    "bert_score.*",
+    "build_sets.*",
+    "chat_probe.*",
+    "cleanup_test_data.*",
+    "compare.*",
+    "compare_targets.*",
+    "conftest.*",
+    "convert_for_mirror.*",
+    "dependency_images.*",
+    "dependency_inventory.*",
+    "dependency_model.*",
+    "e21.*",
+    "e2e_bench.*",
+    "engine_baseline3.*",
+    "engine_concurrency_probe.*",
+    "engine_probe_summary.*",
+    "fetch_models.*",
+    "first_run_gate.*",
+    "fixtures.*",
+    "frontend_warm.*",
+    "gallery_listing.*",
+    "gender_head.*",
+    "gender_sets.*",
+    "_guard_harness.*",
+    "idp_overlay.*",
+    "ir_measures.*",
+    "jmespath.*",
+    "ldap_fixture_users.*",
+    "library_plan.*",
+    "license_gate.*",
+    "lldap_accounts.*",
+    "login_wait.*",
+    "lxml.*",
+    "make_seam_labels.*",
+    "media_matrix.*",
+    "media_player.*",
+    "meeteval.*",
+    "nlp_to_rttm.*",
+    "oracle_common.*",
+    "oracle_pii_units.*",
+    "orphan_check.*",
+    "owned_corpus.*",
+    "owned_profiles.*",
+    "page_state.*",
+    "pandas.*",
+    "paper_bench.*",
+    "parity.*",
+    "parity_common.*",
+    "parity_gate.*",
+    "parity_manifest.*",
+    "pipeline_upload.*",
+    "plan_worlds.*",
+    "privacy_ui.*",
+    "pyannote.*",
+    "pytrec_eval.*",
+    "ragas.*",
+    "rag_bench.*",
+    "requirements_resolve.*",
+    "rouge_score.*",
+    "rttm_io.*",
+    "run_report.*",
+    "scipy.*",
+    "score_asr_parity.*",
+    "score_cluster_parity.*",
+    "score_diar_parity.*",
+    "search_results.*",
+    "session_guards.*",
+    "session_lifetime_audit.*",
+    "soak_corpus_manifest.*",
+    "speaker_bank.*",
+    "speaker_clusters_seed.*",
+    "speaker_stitch.*",
+    "stack_app.*",
+    "stack_checks.*",
+    "stack_urls.*",
+    "store_importers.*",
+    "styling_screens.*",
+    "summary_bench.*",
+    "timeouts.*",
+    "torch.*",
+    "trace_capture.*",
+    "transformers.*",
+    "vad_source.*",
+    "vendor_sim.*",
+    "_visual_capture.*",
+    "_visual_diff.*",
+    "voiceprint_upgrade_rehearsal.*",
+    "wn_common.*",
+    "wn_hyp_files.*",
+    "wn_regions.*",
+    "wn_windows.*",
+    "ws_frames.*",
+]
+ignore_missing_imports = true
+
+# Shipped Alembic revisions are never edited once applied (allowlists/migration_safety.txt), so
+# the ones that predate the typed-defs rule stay exempt BY NAME; a new revision is checked.
+[[tool.mypy.overrides]]
+module = [
+    "alembic.versions.v010_baseline",
+    "alembic.versions.v020_add_system_settings",
+    "alembic.versions.v031_add_keycloak_pki_auth",
+    "alembic.versions.v040_add_fedramp_compliance",
+    "alembic.versions.v050_add_search_settings",
+    "alembic.versions.v060_add_transcript_overlap",
+    "alembic.versions.v070_pki_security",
+    "alembic.versions.v071_add_transcript_segment_unique_constraint",
+    "alembic.versions.v072_add_queued_downloading_statuses",
+    "alembic.versions.v073_convert_filestatus_enum_to_varchar",
+    "alembic.versions.v080_add_auth_config",
+    "alembic.versions.v090_add_error_category",
+    "alembic.versions.v091_add_speaker_suggestion_source",
+    "alembic.versions.v100_optimize_query_performance",
+    "alembic.versions.v110_add_missing_fk_indexes",
+    "alembic.versions.v120_add_remaining_fk_indexes",
+    "alembic.versions.v130_add_processing_model_tracking",
+    "alembic.versions.v140_add_word_timestamps",
+    "alembic.versions.v150_add_file_retention_settings",
+    "alembic.versions.v160_add_allow_local_fallback",
+    "alembic.versions.v170_add_keycloak_refresh_token",
+    "alembic.versions.v180_add_speaker_attributes",
+    "alembic.versions.v190_add_collection_default_prompt",
+    "alembic.versions.v211_add_sharing_constraints_and_indexes",
+    "alembic.versions.v220_add_speaker_clusters",
+    "alembic.versions.v230_add_auto_labeling",
+    "alembic.versions.v250_add_speaker_clustering_indexes",
+    "alembic.versions.v260_add_cluster_quality_metrics",
+    "alembic.versions.v270_add_asr_provider_support",
+    "alembic.versions.v270_add_profile_avatar",
+    "alembic.versions.v280_add_upload_sessions",
+    "alembic.versions.v290_add_password_reset_tokens",
+    "alembic.versions.v300_add_gender_confirmed",
+    "alembic.versions.v310_add_speaker_constraints",
+    "alembic.versions.v320_add_cluster_suggested_name",
+    "alembic.versions.v330_add_shared_configs_and_prompts",
+    "alembic.versions.v340_add_user_media_sources",
+    "alembic.versions.v350_add_diarization_disabled",
+    "alembic.versions.v351_add_ai_summary_settings",
+    "alembic.versions.v352_add_requested_whisper_model",
+    "alembic.versions.v353_fix_segment_unique_index",
+    "alembic.versions.v355_add_diarization_settings",
+    "alembic.versions.v360_add_file_pipeline_timing",
+    "alembic.versions.v361_add_media_file_imohash",
+    "alembic.versions.v362_add_pipeline_timing_markers",
+    "alembic.versions.v364_add_content_redaction",
+    "alembic.versions.v365_add_prompt_shared_by",
+    "alembic.versions.v366_add_watch_sources",
+    "alembic.versions.v367_add_cloud_seams",
+    "alembic.versions.v368_uuid_native_type_guard",
+    "alembic.versions.v369_superuser_role_invariant",
+    "alembic.versions.v370_add_media_file_quarantine",
+    "alembic.versions.v371_repair_cloud_seams_columns",
+    "alembic.versions.v372_add_audit_organization_id",
+    "alembic.versions.v373_add_cluster_organization_id",
+    "alembic.versions.v374_add_tag_user_id",
+    "alembic.versions.v375_add_chat_tables",
+    "alembic.versions.v376_add_chat_projects",
+    "alembic.versions.v377_harden_user_auth_invariants",
+    "alembic.versions.v378_idp_group_mapping",
+    "alembic.versions.v379_rename_keycloak_config_to_oidc",
+    "alembic.versions.v380_oidc_identity_columns",
+    "alembic.versions.v381_approval_state",
+    "alembic.versions.v382_scim_tokens",
+    "alembic.versions.v383_saml_auth_type",
+    "alembic.versions.v384_add_chat_reasoning_content",
+    "alembic.versions.v385_drop_orphan_tables",
+    "alembic.versions.v386_add_tag_share",
+    "alembic.versions.v387_actor_fks_and_tag_share_check",
+    "alembic.versions.v388_add_user_group_organization_id",
+    "alembic.versions.v389_add_erasure_ledger",
+    "alembic.versions.v390_add_file_facts",
+    "alembic.versions.v391_add_recorded_date_provenance",
+    "alembic.versions.v392_add_redaction_coverage",
+    "alembic.versions.v393_add_overlap_timing_columns",
+    "alembic.versions.v397_add_platform_super_admin_link_authorized",
+    "alembic.versions.v420_add_tag_organization_id",
+    "alembic.versions.v421_add_media_playback_path",
+    "alembic.versions.v422_add_collection_tenancy",
+    "alembic.versions.v430_per_tenant_speaker_and_vocab_names",
+    "alembic.versions.v431_add_media_duration_provenance",
+    "alembic.versions.v432_support_access_grant",
+    "alembic.versions.v433_add_requested_transcription_options",
+    "alembic.versions.v434_reset_unusable_pyannote_source",
+    "alembic.versions.v436_lite_local_speaker_detection_to_automatic",
+    "alembic.versions.v437_add_media_processing_provenance",
+    "alembic.versions.v438_add_speaker_correction_carryover",
+    "alembic.versions.v439_infer_legacy_voiceprint_suggestion_source",
+    "alembic.versions.v440_add_password_last_self_changed_at",
+    "alembic.versions.v441_add_legal_acceptance",
+    "alembic.versions.v442_add_media_file_takedown_origin",
+    "alembic.versions.v443_add_takedown_notice_tables",
+    "alembic.versions.v444_add_takedown_notification",
+    "alembic.versions.v445_add_organization_policy",
+    "alembic.versions.v446_add_collection_visibility",
+    "alembic.versions.v447_add_content_hold",
+    "alembic.versions.v448_task_one_active_row_per_file_step",
+    "alembic.versions.v449_add_speaker_identity_source",
+    "alembic.versions.v450_legal_acceptance_context_and_profile_interaction",
+    "alembic.versions.v451_legal_acceptance_survives_user_deletion",
+    "alembic.versions.v452_add_erasure_receipt",
+    "alembic.versions.v453_audit_row_immutability",
+    "alembic.versions.v455_add_self_service_erasure_request",
+    "alembic.versions.v457_audit_guard_followups",
+    "alembic.versions.v476_add_search_embedding_spaces",
+    "alembic.versions.v496_replace_unserved_local_models",
+    "alembic.versions.v497_seed_search_chunk_settings",
+    "alembic.versions.v500_add_pg_trgm_extension",
+    "alembic.versions.v502_lowercase_user_emails",
+    "alembic.versions.v503_settings_registry",
+]
 ignore_errors = true
 
 # Generated by scripts/build/gen-engine-proto.sh from engine/proto; its .pyi stubs still type the
@@ -171,9 +419,6 @@ skips = [
     "B607",  # start_process_with_partial_path: ruff S607 enforces it (backend/pyproject.toml selects "S")
     "B608",  # hardcoded_sql_expressions: ruff S608 enforces it (backend/pyproject.toml selects "S")
 ]
-
-[tool.bandit.assert_used]
-skips = ["*_test.py", "test_*.py"]
 
 [tool.pytest.ini_options]
 # `backend/pyproject.toml` is CANONICAL — every runner cd's to backend/ first, so this table

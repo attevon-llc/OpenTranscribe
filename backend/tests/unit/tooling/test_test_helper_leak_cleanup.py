@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 import socket
-import subprocess  # fixed argv, tmp paths  # nosec B404
+import subprocess  # fixed argv, tmp paths
 import sys
 import time
 from pathlib import Path

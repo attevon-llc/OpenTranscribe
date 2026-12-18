@@ -64,8 +64,7 @@ security primitives, Prometheus collectors and the cloud-edition seams. Nothing 
   closed (only explicit `True` grants); a `require_capability(..., platform_admin_bypass=False)` gate
   needs its key in `NO_PLATFORM_BYPASS`. `locked_settings.py` enforces deployment-locked settings at
   use. Detail: `backend/app/core/notes/assert-inert-and-capabilities.md`.
-- The in-process TTL cache over `SystemSettings` reads (30 s) is `services/system/settings_cache.py`:
-  it reads the table, so it sits in the service layer.
+- The 30 s `SystemSettings` read cache is `services/system/settings_cache.py` (it reads the table).
 - `opensearch_auth.py`: `opensearch_connection_kwargs()` is the single builder for every
   `OpenSearch(...)` client. `sigv4` forces `RequestsHttpConnection` (otherwise requests go out
   unsigned, a blanket 403). Don't build a client inline.

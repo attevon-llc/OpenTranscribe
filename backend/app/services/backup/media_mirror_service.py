@@ -50,7 +50,7 @@ KEY_S3_REGION = "backup.mirror_s3_region"
 KEY_S3_BUCKET = "backup.mirror_s3_bucket"
 KEY_S3_PREFIX = "backup.mirror_s3_prefix"
 KEY_S3_ACCESS_KEY_ID = "backup.mirror_s3_access_key_id"
-KEY_S3_SECRET_KEY = "backup.mirror_s3_secret_key"  # noqa: S105 - settings key name, not a secret  # nosec B105 - settings key name, not a secret
+KEY_S3_SECRET_KEY = "backup.mirror_s3_secret_key"  # noqa: S105 - settings key name, not a secret
 KEY_LAST_RUN_AT = "backup.mirror_last_run_at"
 KEY_LAST_RESULT = "backup.mirror_last_result"
 # Cumulative run counts + last-success timestamp back the scrape-time Prometheus

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import os
 import stat
-import subprocess  # runs the repo's own script against a stub  # nosec B404
+import subprocess  # runs the repo's own script against a stub
 from pathlib import Path
 
 import pytest

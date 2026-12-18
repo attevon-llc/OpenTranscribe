@@ -24,7 +24,7 @@ from app.models.privacy_export import PrivacyExport
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerMatch
 from app.models.speaker import SpeakerProfile
-from app.services.erasure_receipt.capture import _export_targets
+from app.services.erasure_receipt.capture import export_targets
 from app.services.erasure_receipt.types import ErasureScope
 from app.services.privacy import export_queries as export
 from app.services.privacy import profile_privacy_queries as profiles
@@ -78,7 +78,7 @@ def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
         ),
         "owner_and_org_uuids": lambda: profiles.owner_and_org_uuids(db, uid, None),
         "mark_failed_batch": lambda: export.mark_failed_batch(db, [w["export"].id], "stale"),
-        "export_targets_member": lambda: _export_targets(
+        "export_targets_member": lambda: export_targets(
             db, ErasureScope(kind="org_member", user_id=uid, organization_id=1)
         ),
         "scope_speakers": lambda: db.execute(in_scope).all(),

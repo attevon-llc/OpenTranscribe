@@ -113,7 +113,7 @@ from app.models.tag import Tag
 from app.models.user import User
 from app.models.watch_source import WatchSource
 from app.services.erasure_receipt import flow as receipt_flow
-from app.services.erasure_receipt.capture import held_voices
+from app.services.erasure_receipt.capture_queries import held_voices
 from app.services.erasure_receipt.destroy_extras import erase_extras
 from app.services.erasure_receipt.measure import Measurement
 from app.services.erasure_receipt.types import Captured

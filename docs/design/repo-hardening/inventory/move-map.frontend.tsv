@@ -139,6 +139,20 @@ frontend/src/components/VoiceprintUpgradeBanner.svelte	frontend/src/components/s
 frontend/src/components/VoiceprintUpgradeBanner.test.ts	frontend/src/components/speakers/VoiceprintUpgradeBanner.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/WaveformPlayer.svelte	frontend/src/components/player/WaveformPlayer.svelte	move	FE-2	-	yes:relative	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/WaveformPlayer.test.ts	frontend/src/components/player/WaveformPlayer.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/auth/AccountLifecyclePanel.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/auth/AccountLifecyclePanel.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/auth/AuthHint.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/auth/AuthLifecycleShell.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/auth/AuthLinkButton.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/auth/AuthPanelActions.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/auth/EmailNotVerifiedPanel.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/auth/EmailNotVerifiedPanel.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/auth/ExternalSignInButtons.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/auth/ForcedPasswordChangePanel.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/auth/LoginCredentialForm.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/auth/LoginSuccessScreen.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/auth/MfaChallengeForm.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/auth/MfaChallengeForm.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/components/chat/CLAUDE.md	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/chat/ChatComposer.placeholderHeight.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/chat/ChatComposer.rateLimit.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -233,6 +247,9 @@ frontend/src/components/fileDetail/DocumentExportOptionsModal.test.ts	keep	keep	
 frontend/src/components/fileDetail/ExportOptionsModal.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/fileDetail/FileActionButtons.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/fileDetail/FileActionButtons.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/fileDetail/FileDetailNotice.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/fileDetail/FileDetailNotice.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/fileDetail/FileDetailPanels.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/components/fileDetail/FilePlayer.hls.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/fileDetail/FilePlayer.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/fileDetail/FilePlayer.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -287,10 +304,15 @@ frontend/src/components/gallery/BulkTagModal.svelte	keep	keep	-	-	-	proposed	-	c
 frontend/src/components/gallery/BulkTagResult.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/gallery/CLAUDE.md	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/gallery/FileListSkeleton.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/gallery/FileRowLink.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/gallery/FileRowLink.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/components/gallery/FileRowStatus.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/gallery/FileSelectCheckbox.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/gallery/FileStatusIndicator.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/gallery/FileStatusIndicator.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/gallery/FilterOwnership.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/gallery/FilterSpeakers.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/gallery/FilterTags.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/components/gallery/GalleryCountChip.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/gallery/GalleryFilterPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/gallery/GalleryGrid.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -392,6 +414,8 @@ frontend/src/components/mfa/MfaEnrollment.svelte	keep	keep	-	-	-	proposed	-	conf
 frontend/src/components/modalChrome.convention.test.ts	frontend/src/conventions/modalChrome.convention.test.ts	move	FE-2	-	yes:own-location	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/navbar/CLAUDE.md	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/navbar/NavbarBrand.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/navbar/NavbarRecording.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/navbar/NavbarRecording.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/components/navbar/UserDropdown.extras.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/navbar/UserDropdown.flower.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/navbar/UserDropdown.hoverOverflow.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -462,6 +486,7 @@ frontend/src/components/search/SearchOccurrence.speaker.test.ts	keep	keep	-	-	-	
 frontend/src/components/search/SearchOccurrence.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/search/SearchPagination.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/search/SearchPagination.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/search/SearchPreview.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/components/search/SearchPreviewButton.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/search/SearchResultCard.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/search/SearchResultCard.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -471,6 +496,8 @@ frontend/src/components/search/SearchResultInfoCard.svelte	keep	keep	-	-	-	propo
 frontend/src/components/search/SearchResultInfoCard.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/search/SearchResultsBody.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/search/SearchResultsBody.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/search/SearchResultsInfo.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/search/SearchResultsInfo.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/components/search/SearchSyntaxHelp.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/search/SearchSyntaxHelp.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/search/SummaryResultCard.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -501,6 +528,7 @@ frontend/src/components/settings/AuditLogViewer.svelte	keep	keep	-	-	-	proposed	
 frontend/src/components/settings/AuthConfigAuditPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/AuthMailDesignation.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/AuthMailDesignation.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/AuthenticationSettings.envSource.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/components/settings/AuthenticationSettings.loading.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/AuthenticationSettings.localSave.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/AuthenticationSettings.mailDot.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -944,10 +972,17 @@ frontend/src/components/takedown/TakedownNoticeFields.svelte	keep	keep	-	-	-	pro
 frontend/src/components/takedown/TakedownStatusChip.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/transcript/CLAUDE.md	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/transcript/SegmentWordTimingNote.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/transcript/SpeakerCrossVideoMatches.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/transcript/SpeakerEditorHeader.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/components/transcript/SpeakerEditorPanel.imported.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/transcript/SpeakerEditorPanel.privacyNotice.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/transcript/SpeakerEditorPanel.suggestionSource.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/transcript/SpeakerEditorPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/transcript/SpeakerEditorRow.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/transcript/SpeakerEditorRow.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/transcript/SpeakerSaveBar.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/transcript/SpeakerSaveBar.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/transcript/SpeakerSuggestions.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/components/transcript/TranscriptActionsBar.documents.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/transcript/TranscriptActionsBar.supportAccess.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/transcript/TranscriptActionsBar.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1176,6 +1211,8 @@ frontend/src/lib/api/pyannoteCredential.test.ts	keep	keep	-	-	-	proposed	-	confi
 frontend/src/lib/api/pyannoteCredential.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/api/redactionSettings.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/api/redactionSettings.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/lib/api/registrySettings.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/lib/api/registrySettings.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/lib/api/reprocess.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/api/reprocess.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/api/scimTokens.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1460,7 +1497,7 @@ frontend/src/lib/legalHold/summary.ts	keep	keep	-	-	-	proposed	-	confirmed (old 
 frontend/src/lib/live/CLAUDE.md	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/live/applyIdentities.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/live/applyIdentities.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-frontend/src/lib/live/backupDownload.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/lib/live/backupDownload.ts	DELETE	DELETE	FE-8	-	-	applied	merged into downloadBlob in $lib/utils/download by FE-8 (3d5ca11f30)	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/lib/live/captionLines.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/live/captionLines.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/live/captionPrefs.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1648,6 +1685,7 @@ frontend/src/lib/settings/asrSettingsLoader.test.ts	keep	keep	-	-	-	proposed	-	c
 frontend/src/lib/settings/asrSettingsLoader.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/settings/asrSettingsState.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/settings/authFormDefaults.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/lib/settings/authRegistryFields.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/lib/settings/dataManagementTabs.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/settings/dataManagementTabs.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/settings/emailConfigPayload.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1865,6 +1903,8 @@ frontend/src/lib/utils/clipboard.ts	keep	keep	-	-	-	proposed	-	confirmed (old pa
 frontend/src/lib/utils/debounce.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/utils/domId.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/utils/domId.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/lib/utils/download.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/lib/utils/download.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/lib/utils/formatting.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/utils/formatting.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/utils/ids.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -2077,6 +2117,7 @@ frontend/src/test-mocks/asrMocks.ts	keep	keep	-	-	-	proposed	-	confirmed (old pa
 frontend/src/test-mocks/asrTabsFixtures.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/test-mocks/authMocks.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/test-mocks/chatStreamHarness.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/test-mocks/defined.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/test-mocks/fakeWebSocket.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/test-mocks/fileUploaderMocks.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/test-mocks/galleryToolbarMocks.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -2096,6 +2137,7 @@ frontend/src/test-mocks/settingsModalState.ts	keep	keep	-	-	-	proposed	-	confirm
 frontend/src/test-mocks/svelteAst.ts	keep	keep	-	-	-	proposed	added by FE-2 in its final folder	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/test-mocks/toastMocks.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/test-mocks/transcriptDisplayFixtures.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/test-mocks/transcriptLines.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/test-network-guard.test.ts	frontend/src/test-mocks/test-network-guard.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/test-network-guard.ts	frontend/src/test-mocks/test-network-guard.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/test-setup.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)

@@ -31,8 +31,8 @@ from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 from app.services.tags.tag_bulk import REQUIRED_PERMISSION
 from app.services.tags.tag_catalog import TagCatalog
 from app.services.tags.tag_files import attach
-from app.services.tags.tag_files import attached_tag_named
 from app.services.tags.tag_files import detach
+from app.services.tags.tag_files_queries import attached_tag_named
 from app.services.tags.tag_operations import TAG_NOT_FOUND
 from app.services.tags.tag_operations import TagMutations
 from app.services.tags.tag_scope import TagScope

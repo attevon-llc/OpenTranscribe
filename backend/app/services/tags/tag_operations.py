@@ -44,7 +44,7 @@ from app.services.tags.tag_service import TagChange
 from app.services.tags.tag_service import TagName
 from app.services.tags.tag_service import TagResolver
 from app.services.tags.tag_service import stored_normalized_name
-from app.services.tags.tag_service import tags_by_uuid
+from app.services.tags.tag_service_queries import tags_by_uuid
 from app.services.tags.tag_stored_names import rewrite_stored_tag_names
 
 logger = logging.getLogger(__name__)

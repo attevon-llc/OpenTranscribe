@@ -14,12 +14,9 @@ import logging
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
-from uuid import UUID
 
 from kombu.exceptions import KombuError
 from redis.exceptions import RedisError
-from sqlalchemy import Select
-from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -28,13 +25,15 @@ from app.core.constants.tags import FUZZY_MATCH_THRESHOLD
 from app.core.constants.tags import TAG_SOURCE_MANUAL
 from app.core.exceptions import OpenTranscribeError
 from app.db.savepoint import isolated
-from app.models.media import MediaFile
-from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.services.tags.tag_scope import TagScope
-from app.services.tags.tag_scope import owned_or_system
-from app.services.tags.tag_scope import tenant_bound_or_system
-from app.services.tags.tag_scope import tenant_first
+from app.services.tags.tag_service_queries import by_forms
+from app.services.tags.tag_service_queries import by_names
+from app.services.tags.tag_service_queries import carried_by
+from app.services.tags.tag_service_queries import file_owner_ids
+from app.services.tags.tag_service_queries import first_by_form
+from app.services.tags.tag_service_queries import first_by_name
+from app.services.tags.tag_service_queries import tags_in_reach
 
 logger = logging.getLogger(__name__)
 
@@ -102,14 +101,6 @@ class TagName:
         return cls(text, form)
 
 
-def tags_by_uuid(db: Session, tag_uuids: Iterable[UUID]) -> dict[UUID, Tag]:
-    """The tags with these public ids, in one query; unknown ids are absent."""
-    wanted = list(dict.fromkeys(tag_uuids))
-    if not wanted:
-        return {}
-    return {tag.uuid: tag for tag in db.scalars(select(Tag).where(Tag.uuid.in_(wanted)))}
-
-
 # --- finding and creating ------------------------------------------------------------------
 
 
@@ -125,21 +116,16 @@ class TagResolver:
         self.db = db
         self.scope = scope
 
-    def _reachable(self) -> Select[tuple[Tag]]:
-        reach = owned_or_system(self.scope.user_id, self.scope.organization_id)
-        return select(Tag).where(reach).order_by(*tenant_first(), Tag.id)
-
     def find(self, name: TagName) -> Tag | None:
         """The tag ``name`` resolves onto, or None.
 
         The folded form is tried first, then the exact stored name (a row written before
         the folded form was stored); such a row gets its folded form filled in.
         """
-        by_form = self.db.scalars(self._reachable().where(Tag.normalized_name == name.form))
-        hit = by_form.first()
+        hit = first_by_form(self.db, self.scope, name.form)
         if hit is not None:
             return hit
-        hit = self.db.scalars(self._reachable().where(Tag.name == name.text)).first()
+        hit = first_by_name(self.db, self.scope, name.text)
         if hit is not None and not hit.normalized_name:
             hit.normalized_name = name.form
             self.db.flush()
@@ -151,21 +137,11 @@ class TagResolver:
         Only tags allowed on a file of the scope tenant count, whoever created them, so a
         second person tagging a shared file reuses the row instead of forking a twin.
         """
-        query = (
-            select(Tag)
-            .join(FileTag, FileTag.tag_id == Tag.id)
-            .where(
-                FileTag.media_file_id == file_id,
-                Tag.normalized_name == name.form,
-                tenant_bound_or_system(self.scope.organization_id),
-            )
-            .order_by(*tenant_first(), Tag.id)
-        )
-        return self.db.scalars(query).first()
+        return carried_by(self.db, self.scope.organization_id, file_id, name.form)
 
     def candidates(self) -> list[Tag]:
         """Every tag a name can resolve onto here, tenant rows ahead of system rows."""
-        return list(self.db.scalars(self._reachable()))
+        return tags_in_reach(self.db, self.scope)
 
     def closest(
         self,
@@ -263,11 +239,11 @@ class TagResolver:
             return []
 
         known: dict[str, Tag] = {}
-        for row in self.db.scalars(self._reachable().where(Tag.normalized_name.in_(list(wanted)))):
+        for row in by_forms(self.db, self.scope, wanted):
             known.setdefault(row.normalized_name or "", row)
         unmatched = {name.text: form for form, name in wanted.items() if form not in known}
         if unmatched:
-            for row in self.db.scalars(self._reachable().where(Tag.name.in_(list(unmatched)))):
+            for row in by_names(self.db, self.scope, unmatched):
                 matched = unmatched.get(row.name)
                 if matched is not None and matched not in known:
                     known[matched] = row
@@ -329,10 +305,7 @@ class TagChange:
                 redis_cache.invalidate_tags_global()
             stale = {self.actor_id} if self.actor_id is not None else set()
             if files:
-                owners = select(MediaFile.user_id).where(
-                    MediaFile.id.in_(files), MediaFile.user_id.is_not(None)
-                )
-                stale.update(db.scalars(owners.distinct()))
+                stale.update(file_owner_ids(db, files))
             for owner in sorted(stale):
                 redis_cache.invalidate_tags(owner)
                 redis_cache.invalidate_user_files(owner)

@@ -239,7 +239,7 @@ QUERY_ALLOWED: dict[str, str] = {
         "feeds the speaker-document sync (voiceprint index), whose documents the purge deletes "
         "and whose reads are closed while voiceprints are off"
     ),
-    "services/speakers/speaker_cleanup.py::_resync_speaker_docs": (
+    "services/speakers/speaker_cleanup_queries.py::speaker_label_rows": (
         "same speaker-document sync: the voiceprint index is erased by the purge, not hidden"
     ),
     "services/opensearch_service/speaker_metadata.py::sync_speaker_profiles_to_opensearch": (

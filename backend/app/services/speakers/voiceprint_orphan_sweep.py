@@ -49,6 +49,9 @@ from datetime import datetime
 from typing import Any
 
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
+from app.services.speakers.voiceprint_orphan_queries import cluster_uuids
+from app.services.speakers.voiceprint_orphan_queries import profile_uuids
+from app.services.speakers.voiceprint_orphan_queries import speaker_uuids
 
 logger = logging.getLogger(__name__)
 
@@ -61,26 +64,23 @@ _CLUSTER_ID_PREFIX = "cluster_"
 
 def _db_speaker_uuids() -> set[str]:
     from app.db.session_utils import session_scope
-    from app.models.speaker import Speaker
 
     with session_scope() as db:
-        return {str(u) for (u,) in db.query(Speaker.uuid).all()}
+        return speaker_uuids(db)
 
 
 def _db_profile_uuids() -> set[str]:
     from app.db.session_utils import session_scope
-    from app.models.speaker import SpeakerProfile
 
     with session_scope() as db:
-        return {str(u) for (u,) in db.query(SpeakerProfile.uuid).all()}
+        return profile_uuids(db)
 
 
 def _db_cluster_uuids() -> set[str]:
     from app.db.session_utils import session_scope
-    from app.models.speaker import SpeakerCluster
 
     with session_scope() as db:
-        return {str(u) for (u,) in db.query(SpeakerCluster.uuid).all()}
+        return cluster_uuids(db)
 
 
 def _classify(

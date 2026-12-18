@@ -6,8 +6,6 @@ from sqlalchemy.orm import Session
 
 from app.core.tenancy import OrgScope
 from app.core.tenancy import _Unscoped
-from app.models.media import MediaFile
-from app.models.speaker import Speaker
 from app.services.privacy import policy as privacy_policy
 from app.services.privacy.redact_view import PrivacyView
 from app.services.speaker_matching import match_handling
@@ -16,6 +14,7 @@ from app.services.speaker_matching import match_storage
 from app.services.speaker_matching import processing
 from app.services.speaker_matching import profiles
 from app.services.speaker_matching import propagation
+from app.services.speaker_matching.match_row_queries import speaker_file_row
 from app.services.speaker_matching.thresholds import ConfidenceLevel
 from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 
@@ -80,12 +79,7 @@ class SpeakerMatchingService:
         ``None`` is a statement of personal scope and is judged as such.
         """
         if speaker_id is not None:
-            row = (
-                self.db.query(MediaFile.id, MediaFile.user_id, MediaFile.organization_id)
-                .join(Speaker, Speaker.media_file_id == MediaFile.id)
-                .filter(Speaker.id == speaker_id)
-                .first()
-            )
+            row = speaker_file_row(self.db, speaker_id)
             if row is None:
                 logger.warning("Speaker %s not found; voiceprint matching refused", speaker_id)
                 return False, None

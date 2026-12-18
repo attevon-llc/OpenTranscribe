@@ -70,6 +70,25 @@ async function downloadFile(url) {
   }
 }
 
+// Keep the font file at localPath, downloading it when absent or when its bytes do not match the
+// pinned sha256. A downloaded file with the wrong sha256 throws IntegrityError (fatal).
+async function ensureFont(fontFileName, localPath, fontInfo) {
+  if (isValid(localPath)) {
+    if (sha256(readFileSync(localPath)) === fontInfo.sha256) {
+      console.log(`Skipping ${fontFileName} (already present)`);
+      return;
+    }
+    console.log(`${fontFileName} on disk does not match its sha256; downloading it again`);
+  }
+  console.log(`Downloading ${fontFileName}...`);
+  const bytes = await downloadFile(fontInfo.url);
+  const actual = sha256(bytes);
+  if (actual !== fontInfo.sha256) {
+    throw new IntegrityError(`${fontInfo.url}: sha256 ${actual}, expected ${fontInfo.sha256}`);
+  }
+  writeFileSync(localPath, bytes);
+}
+
 // Download all font files
 async function downloadFonts() {
   try {
@@ -82,26 +101,7 @@ async function downloadFonts() {
       const localPath = join(fontsDir, fontFileName);
 
       try {
-        let present = false;
-        if (isValid(localPath)) {
-          present = sha256(readFileSync(localPath)) === fontInfo.sha256;
-          console.log(
-            present
-              ? `Skipping ${fontFileName} (already present)`
-              : `${fontFileName} on disk does not match its sha256; downloading it again`
-          );
-        }
-        if (!present) {
-          console.log(`Downloading ${fontFileName}...`);
-          const bytes = await downloadFile(fontInfo.url);
-          const actual = sha256(bytes);
-          if (actual !== fontInfo.sha256) {
-            throw new IntegrityError(
-              `${fontInfo.url}: sha256 ${actual}, expected ${fontInfo.sha256}`
-            );
-          }
-          writeFileSync(localPath, bytes);
-        }
+        await ensureFont(fontFileName, localPath, fontInfo);
 
         // Add @font-face rule
         cssContent += `\n@font-face {\n`;

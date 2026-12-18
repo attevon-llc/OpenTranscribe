@@ -6309,10 +6309,6 @@
             "title": "Domain",
             "type": "string"
           },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
           "is_active": {
             "title": "Is Active",
             "type": "boolean"
@@ -6338,20 +6334,14 @@
             ],
             "title": "Updated At"
           },
-          "user_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "User Id"
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
           }
         },
         "required": [
-          "id",
+          "uuid",
           "term",
           "domain",
           "is_active"
@@ -46923,18 +46913,19 @@
         ]
       }
     },
-    "/api/custom-vocabulary/{term_id}": {
+    "/api/custom-vocabulary/{term_uuid}": {
       "delete": {
         "description": "Delete a custom vocabulary term (users can only delete their own terms).",
-        "operationId": "delete_vocabulary_term_api_custom_vocabulary__term_id__delete",
+        "operationId": "delete_vocabulary_term_api_custom_vocabulary__term_uuid__delete",
         "parameters": [
           {
             "in": "path",
-            "name": "term_id",
+            "name": "term_uuid",
             "required": true,
             "schema": {
-              "title": "Term Id",
-              "type": "integer"
+              "format": "uuid",
+              "title": "Term Uuid",
+              "type": "string"
             }
           }
         ],
@@ -46965,15 +46956,16 @@
       },
       "put": {
         "description": "Update a custom vocabulary term (users can only modify their own terms).",
-        "operationId": "update_vocabulary_term_api_custom_vocabulary__term_id__put",
+        "operationId": "update_vocabulary_term_api_custom_vocabulary__term_uuid__put",
         "parameters": [
           {
             "in": "path",
-            "name": "term_id",
+            "name": "term_uuid",
             "required": true,
             "schema": {
-              "title": "Term Id",
-              "type": "integer"
+              "format": "uuid",
+              "title": "Term Uuid",
+              "type": "string"
             }
           }
         ],

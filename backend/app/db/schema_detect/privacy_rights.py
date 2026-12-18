@@ -1,9 +1,10 @@
-"""Schema detection, v498 onward: privacy rights (#1132), v500's trigram extension, v501-v503.
+"""Schema detection, v498 onward: privacy rights (#1132), v500's trigram extension, v501-v504.
 
 v498 adds the voiceprint consent record and the speaker profile's consent state; v499 the data
 subject request log and the privacy export job table; v500 the ``pg_trgm`` extension; v501 drops
 two redundant ``media_file`` indexes; v502 lower-cases stored account emails (audit D9); v503 removes
-seeded default rows that would hide a ``.env`` value (settings registry). This era
+seeded default rows that would hide a ``.env`` value (settings registry); v504 adds the custom
+vocabulary uuid and three list paging indexes (BE-10). This era
 builds on the top rung of ``data_safety.py`` (``matches_v497``), which outgrew its size cap.
 ``probe()`` issues this era's queries after every older era's; ``ARMS`` is this era's slice of the
 newest-first ladder (``ladder.py``), and its first arm is the top of it.
@@ -32,6 +33,7 @@ class PrivacyRightsFacts:
     has_redundant_media_file_indexes: bool
     has_email_case_record: bool
     has_registry_seed_record: bool
+    has_list_paging_indexes: bool
 
 
 def probe(cat: Catalog, tables: list[str]) -> PrivacyRightsFacts:
@@ -58,6 +60,11 @@ def probe(cat: Catalog, tables: list[str]) -> PrivacyRightsFacts:
         # v503: data-only as well, and it always writes its record row (the v496 shape).
         has_registry_seed_record="system_settings" in tables
         and cat.has_setting("settings.registry_seed_check"),
+        # v504: keyed on the email config paging index, the last object the revision creates
+        # (after the vocabulary uuid and the speaker profile index).
+        has_list_paging_indexes=cat.has_index(
+            "ix_email_notification_config_name_id", table="email_notification_config"
+        ),
     )
 
 
@@ -91,7 +98,13 @@ def matches_v503(f: SchemaFacts) -> bool:
     return matches_v502(f) and f.privacy.has_registry_seed_record
 
 
+def matches_v504(f: SchemaFacts) -> bool:
+    """v503 plus the email config paging index, the last object v504 creates."""
+    return matches_v503(f) and f.privacy.has_list_paging_indexes
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v504, "v504_public_ids_and_list_paging"),
     (matches_v503, "v503_settings_registry"),
     (matches_v502, "v502_lowercase_user_emails"),
     (matches_v501, "v501_drop_redundant_media_file_indexes"),

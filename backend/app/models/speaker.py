@@ -135,6 +135,8 @@ class SpeakerProfile(OwnerSinceMixin, Base):
             postgresql_where=text("consent_record_id IS NOT NULL"),
         ),
         Index("ix_speaker_profile_consent_state_id", "consent_state", text("id DESC")),
+        # The profile list's keyset page of one tenant (v504).
+        Index("ix_speaker_profile_org_id_id", "organization_id", "id"),
         Index(
             "uq_speaker_profile_user_tenant_name",
             "user_id",

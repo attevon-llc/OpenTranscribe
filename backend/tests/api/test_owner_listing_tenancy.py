@@ -309,14 +309,14 @@ def test_custom_vocabulary_is_listed_exported_and_edited_in_its_tenant(
     with _acting_as(w.alice, _row_org(w, stamped)):
         created = client.post("/api/custom-vocabulary", json={"term": term_text})
     assert created.status_code == 201, created.text
-    term_id = created.json()["id"]
-    row = w.db.query(CustomVocabulary).filter(CustomVocabulary.id == term_id).one()
+    term_uuid = created.json()["uuid"]
+    row = w.db.query(CustomVocabulary).filter(CustomVocabulary.uuid == term_uuid).one()
     assert row.organization_id == _row_org(w, stamped)
 
     with _acting_as(w.alice, _acting_org(w, relation)):
         listed = client.get("/api/custom-vocabulary")
         exported = client.get("/api/custom-vocabulary/export")
-        updated = client.put(f"/api/custom-vocabulary/{term_id}", json={"is_active": True})
+        updated = client.put(f"/api/custom-vocabulary/{term_uuid}", json={"is_active": True})
 
     assert listed.status_code == 200, listed.text
     assert (term_text in {t["term"] for t in listed.json()["terms"]}) is visible
@@ -335,7 +335,7 @@ def test_custom_vocabulary_term_is_unique_per_tenant_not_per_user(client, world)
         dup = client.post("/api/custom-vocabulary", json={"term": term_text})
         other = client.post("/api/custom-vocabulary", json={"term": other_text})
         renamed = client.put(
-            f"/api/custom-vocabulary/{other.json()['id']}", json={"term": term_text}
+            f"/api/custom-vocabulary/{other.json()['uuid']}", json={"term": term_text}
         )
     with _acting_as(w.alice, None):
         personal = client.post("/api/custom-vocabulary", json={"term": term_text})
@@ -370,8 +370,8 @@ def test_custom_vocabulary_delete_and_bulk_follow_the_active_tenant(client, worl
 
     with _acting_as(w.alice, None):
         personal_term = client.post("/api/custom-vocabulary", json={"term": "mine"}).json()
-        assert client.delete(f"/api/custom-vocabulary/{org_term['id']}").status_code == 404
-        assert client.delete(f"/api/custom-vocabulary/{personal_term['id']}").status_code == 204
+        assert client.delete(f"/api/custom-vocabulary/{org_term['uuid']}").status_code == 404
+        assert client.delete(f"/api/custom-vocabulary/{personal_term['uuid']}").status_code == 204
 
     remaining = {
         t.id for t in w.db.query(CustomVocabulary).filter(CustomVocabulary.user_id == w.alice.id)

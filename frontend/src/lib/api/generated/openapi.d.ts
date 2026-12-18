@@ -5536,7 +5536,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/custom-vocabulary/{term_id}": {
+    "/api/custom-vocabulary/{term_uuid}": {
         parameters: {
             query?: never;
             header?: never;
@@ -5548,13 +5548,13 @@ export interface paths {
          * Update Vocabulary Term
          * @description Update a custom vocabulary term (users can only modify their own terms).
          */
-        put: operations["update_vocabulary_term_api_custom_vocabulary__term_id__put"];
+        put: operations["update_vocabulary_term_api_custom_vocabulary__term_uuid__put"];
         post?: never;
         /**
          * Delete Vocabulary Term
          * @description Delete a custom vocabulary term (users can only delete their own terms).
          */
-        delete: operations["delete_vocabulary_term_api_custom_vocabulary__term_id__delete"];
+        delete: operations["delete_vocabulary_term_api_custom_vocabulary__term_uuid__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -16123,8 +16123,6 @@ export interface components {
             created_at?: string | null;
             /** Domain */
             domain: string;
-            /** Id */
-            id: number;
             /** Is Active */
             is_active: boolean;
             /**
@@ -16136,8 +16134,11 @@ export interface components {
             term: string;
             /** Updated At */
             updated_at?: string | null;
-            /** User Id */
-            user_id?: number | null;
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
         };
         /**
          * CustomVocabularyUpdate
@@ -35760,12 +35761,12 @@ export interface operations {
             };
         };
     };
-    update_vocabulary_term_api_custom_vocabulary__term_id__put: {
+    update_vocabulary_term_api_custom_vocabulary__term_uuid__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                term_id: number;
+                term_uuid: string;
             };
             cookie?: never;
         };
@@ -35795,12 +35796,12 @@ export interface operations {
             };
         };
     };
-    delete_vocabulary_term_api_custom_vocabulary__term_id__delete: {
+    delete_vocabulary_term_api_custom_vocabulary__term_uuid__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                term_id: number;
+                term_uuid: string;
             };
             cookie?: never;
         };

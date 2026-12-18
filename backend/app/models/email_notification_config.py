@@ -111,6 +111,9 @@ class EmailNotificationConfig(Base):
         "WatchSourceEmail", back_populates="email_config", cascade="all, delete-orphan"
     )
 
+    # Both config lists' keyset page, name order with id as the tie-break (v504).
+    __table_args__ = (Index("ix_email_notification_config_name_id", "name", "id"),)
+
     @property
     def has_smtp_password(self) -> bool:
         return bool(self.encrypted_smtp_password)

@@ -14,6 +14,8 @@ seed data — every row rolls back at teardown.
 
 from __future__ import annotations
 
+import uuid as uuid_pkg
+
 from fastapi import status
 
 _BASE = "/api/custom-vocabulary"
@@ -169,42 +171,49 @@ def test_create_unauthorized(client):
 
 def test_update_own_term(client, user_token_headers, normal_user, db_session):
     term = _make_user_term(db_session, normal_user, term="before")
-    resp = client.put(f"{_BASE}/{term.id}", json={"term": "after"}, headers=user_token_headers)
+    resp = client.put(f"{_BASE}/{term.uuid}", json={"term": "after"}, headers=user_token_headers)
     assert resp.status_code == status.HTTP_200_OK
     assert resp.json()["term"] == "after"
 
 
 def test_update_nonexistent_is_404(client, user_token_headers):
-    resp = client.put(f"{_BASE}/99999999", json={"term": "x"}, headers=user_token_headers)
+    resp = client.put(f"{_BASE}/{uuid_pkg.uuid4()}", json={"term": "x"}, headers=user_token_headers)
     assert resp.status_code == status.HTTP_404_NOT_FOUND
     assert resp.json()["detail"] == "Vocabulary term not found"
+
+
+def test_update_by_integer_id_is_422(client, user_token_headers, normal_user, db_session):
+    """The integer key no longer names a term on the wire (BE-10): only the uuid does."""
+    term = _make_user_term(db_session, normal_user, term="byint")
+    resp = client.put(f"{_BASE}/{term.id}", json={"term": "x"}, headers=user_token_headers)
+    assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
 
 def test_update_system_term_is_403(client, user_token_headers, db_session):
     """System terms are read-only — even for the term's would-be 'owner' (None)."""
     term = _make_system_term(db_session, term="sysro")
-    resp = client.put(f"{_BASE}/{term.id}", json={"term": "hijack"}, headers=user_token_headers)
+    resp = client.put(f"{_BASE}/{term.uuid}", json={"term": "hijack"}, headers=user_token_headers)
     assert resp.status_code == status.HTTP_403_FORBIDDEN
     assert resp.json()["detail"] == "System vocabulary terms are read-only"
 
 
 def test_update_empty_term_is_422(client, user_token_headers, normal_user, db_session):
     term = _make_user_term(db_session, normal_user, term="keep")
-    resp = client.put(f"{_BASE}/{term.id}", json={"term": "  "}, headers=user_token_headers)
+    resp = client.put(f"{_BASE}/{term.uuid}", json={"term": "  "}, headers=user_token_headers)
     assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
     assert "Term cannot be empty" in resp.text
 
 
 def test_update_invalid_domain_is_422(client, user_token_headers, normal_user, db_session):
     term = _make_user_term(db_session, normal_user, term="dom")
-    resp = client.put(f"{_BASE}/{term.id}", json={"domain": "bogus"}, headers=user_token_headers)
+    resp = client.put(f"{_BASE}/{term.uuid}", json={"domain": "bogus"}, headers=user_token_headers)
     assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
     assert "Domain must be one of" in resp.text
 
 
 def test_update_toggle_active(client, user_token_headers, normal_user, db_session):
     term = _make_user_term(db_session, normal_user, term="toggle")
-    resp = client.put(f"{_BASE}/{term.id}", json={"is_active": False}, headers=user_token_headers)
+    resp = client.put(f"{_BASE}/{term.uuid}", json={"is_active": False}, headers=user_token_headers)
     assert resp.status_code == status.HTTP_200_OK
     assert resp.json()["is_active"] is False
 
@@ -216,19 +225,36 @@ def test_update_toggle_active(client, user_token_headers, normal_user, db_sessio
 
 def test_delete_own_term_204(client, user_token_headers, normal_user, db_session):
     term = _make_user_term(db_session, normal_user, term="goner")
-    resp = client.delete(f"{_BASE}/{term.id}", headers=user_token_headers)
+    resp = client.delete(f"{_BASE}/{term.uuid}", headers=user_token_headers)
     assert resp.status_code == status.HTTP_204_NO_CONTENT
 
 
+def test_delete_by_integer_id_is_422(client, user_token_headers, normal_user, db_session):
+    term = _make_user_term(db_session, normal_user, term="delint")
+    resp = client.delete(f"{_BASE}/{term.id}", headers=user_token_headers)
+    assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+
+def test_responses_carry_the_uuid_and_no_integer_key(
+    client, user_token_headers, normal_user, db_session
+):
+    term = _make_user_term(db_session, normal_user, term="shape")
+    body = client.get(_BASE, headers=user_token_headers).json()
+    mine = [t for t in body["terms"] if t["term"] == "shape"]
+    assert len(mine) == 1
+    assert mine[0]["uuid"] == str(term.uuid)
+    assert "id" not in mine[0] and "user_id" not in mine[0]
+
+
 def test_delete_nonexistent_is_404(client, user_token_headers):
-    resp = client.delete(f"{_BASE}/99999999", headers=user_token_headers)
+    resp = client.delete(f"{_BASE}/{uuid_pkg.uuid4()}", headers=user_token_headers)
     assert resp.status_code == status.HTTP_404_NOT_FOUND
     assert resp.json()["detail"] == "Vocabulary term not found"
 
 
 def test_delete_system_term_is_403(client, user_token_headers, db_session):
     term = _make_system_term(db_session, term="sysdel")
-    resp = client.delete(f"{_BASE}/{term.id}", headers=user_token_headers)
+    resp = client.delete(f"{_BASE}/{term.uuid}", headers=user_token_headers)
     assert resp.status_code == status.HTTP_403_FORBIDDEN
     assert resp.json()["detail"] == "System vocabulary terms cannot be deleted"
 

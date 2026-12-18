@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
   import { onMount, onDestroy, tick } from 'svelte';
   import type { Collection } from '$lib/types/collection';
   import type { Tag } from '$lib/types/tag';
@@ -38,19 +37,14 @@
   import FilePlayer from '$components/fileDetail/FilePlayer.svelte';
   import ImportedTranscriptPanel from '$components/fileDetail/ImportedTranscriptPanel.svelte';
   import { hasPlayableMedia } from '$lib/media/hasPlayableMedia';
-  import MetadataDisplay from '$components/fileDetail/MetadataDisplay.svelte';
-  import ProcessingSection from '$components/fileDetail/ProcessingSection.svelte';
-  import AudioTracksNotice from '$components/fileDetail/AudioTracksNotice.svelte';
-  import AnalyticsSection from '$components/fileDetail/AnalyticsSection.svelte';
   import TranscriptDisplay from '$components/transcript/TranscriptDisplay.svelte';
   import TranscriptActionsBar from '$components/transcript/TranscriptActionsBar.svelte';
-  import SpeakerEditorPanel from '$components/transcript/SpeakerEditorPanel.svelte';
   import { createDownloadStreamManager, type DownloadMode } from '$lib/fileDetail/downloadStream';
   import FileHeader from '$components/fileDetail/FileHeader.svelte';
+  import FileDetailNotice from '$components/fileDetail/FileDetailNotice.svelte';
+  import FileDetailPanels from '$components/fileDetail/FileDetailPanels.svelte';
   import LiveRecordingRecovery from '$components/live/LiveRecordingRecovery.svelte';
-  import TagsSection from '$components/tags/TagsSection.svelte';
   import CommentSection from '$components/comments/CommentSection.svelte';
-  import CollectionsSection from '$components/collections/CollectionsSection.svelte';
   import SelectiveReprocessModal from '$components/reprocess/SelectiveReprocessModal.svelte';
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
@@ -282,7 +276,11 @@
     }
   }
 
-  /** @param fromPrefetch First load only: join the gallery's hover prefetch (see getFileDetail). */
+  /**
+   * Load the file and its transcript page.
+   * @param fileIdOrEvent The file to load; anything else (a click event) means the current one.
+   * @param fromPrefetch First load only: join the gallery's hover prefetch (see getFileDetail).
+   */
   async function fetchFileDetails(fileIdOrEvent?: string, fromPrefetch = false): Promise<void> {
     const targetFileId = typeof fileIdOrEvent === 'string' ? fileIdOrEvent : fileId;
 
@@ -612,16 +610,11 @@
          than a spinner because users see structure + anticipated content -->
     <FileDetailSkeleton />
   {:else if pageErrorMessage}
-    <div class="error-container">
-      <p class="error-message">{pageErrorMessage}</p>
-      {#if fileNotFound}
-        <a href={resolve('/')} class="back-to-gallery-link">{$t('nav.backToGallery')}</a>
-      {:else}
-        <button on:click={() => fetchFileDetails()} title={$t('fileDetail.retryTooltip')}>
-          {$t('fileDetail.tryAgain')}
-        </button>
-      {/if}
-    </div>
+    <FileDetailNotice
+      message={pageErrorMessage}
+      notFound={fileNotFound}
+      onRetry={() => fetchFileDetails()}
+    />
   {:else if file}
     <div class="main-content-grid" class:focus-mode={$focusMode}>
       <!-- Left column: title (FileHeader), video player, actions, speaker editing, tags/collections/analytics,
@@ -722,62 +715,32 @@
         {/if}
 
         <div class="panels-block">
-          <!-- Issue #748 §5.5: the speaker editor REPLACES Tags/Collections/File-details
-               while open (you don't edit tags while you're editing speakers) — Analytics
-               stays visible, since it is the speaker context being labelled against (J7). -->
-          {#if isEditingSpeakers && !diarizationDisabled}
-            <SpeakerEditorPanel
-              {file}
-              {speakerList}
-              {speakerNamesChanged}
-              {savingSpeakers}
-              on:speakerNameChanged={(/* edited in place: recompute speakerNamesChanged */) =>
-                (speakerList = [...speakerList])}
-              on:speakerUpdate={handleSpeakerUpdate}
-              on:speakersMerged={speakers.refreshAfterMerge}
-              on:saveSpeakerNames={speakers.saveAllSpeakerNames}
-              on:segmentClick={(e) => seekToTime(e.detail.startTime)}
-              on:loadUpTo={handleLoadUpTo}
-            />
-          {:else}
-            <TagsSection
-              {file}
-              {canEdit}
-              bind:isTagsExpanded
-              {aiTagSuggestions}
-              on:tagsUpdated={handleTagsUpdated}
-            />
-
-            <CollectionsSection
-              bind:collections
-              fileId={file?.uuid}
-              bind:isExpanded={isCollectionsExpanded}
-              {aiCollectionSuggestions}
-              on:collectionsUpdated={handleCollectionsUpdated}
-            />
-          {/if}
-
-          <AnalyticsSection
+          <FileDetailPanels
             {file}
-            bind:isAnalyticsExpanded
-            {speakerList}
-            transcriptStore={$transcriptStore}
+            {canEdit}
             {diarizationDisabled}
+            {isEditingSpeakers}
+            {speakerList}
+            {speakerNamesChanged}
+            {savingSpeakers}
+            bind:collections
+            {aiTagSuggestions}
+            {aiCollectionSuggestions}
+            bind:isTagsExpanded
+            bind:isCollectionsExpanded
+            bind:isAnalyticsExpanded
+            bind:showMetadata
+            on:speakerNameChanged={(/* edited in place: recompute speakerNamesChanged */) =>
+              (speakerList = [...speakerList])}
+            on:speakerUpdate={handleSpeakerUpdate}
+            on:speakersMerged={speakers.refreshAfterMerge}
+            on:saveSpeakerNames={speakers.saveAllSpeakerNames}
+            on:segmentClick={(e) => seekToTime(e.detail.startTime)}
+            on:loadUpTo={handleLoadUpTo}
+            on:tagsUpdated={handleTagsUpdated}
+            on:collectionsUpdated={handleCollectionsUpdated}
+            on:chooseTrack={() => reprocessModal.open(['transcription'])}
           />
-
-          {#if !isEditingSpeakers}
-            <AudioTracksNotice
-              streams={file?.audio_streams}
-              chosen={file?.audio_stream_index}
-              detectedLanguage={file?.language}
-              mismatch={file?.audio_language_mismatch === true}
-              trackLanguage={file?.audio_track_language}
-              canReprocess={canEdit && file?.hold?.held !== true}
-              on:chooseTrack={() => reprocessModal.open(['transcription'])}
-            />
-            <MetadataDisplay {file} bind:showMetadata />
-            <ProcessingSection steps={file?.processing_steps ?? []} fileUuid={file?.uuid ?? ''} />
-          {/if}
         </div>
       </section>
 
@@ -861,9 +824,7 @@
       </section>
     </div>
   {:else}
-    <div class="no-file-container">
-      <p>{$t('fileDetail.fileNotFound')}</p>
-    </div>
+    <FileDetailNotice kind="missing" message={$t('fileDetail.fileNotFound')} />
   {/if}
 </div>
 
@@ -939,47 +900,6 @@
     margin: 0 auto;
     font-family: var(--font-family-sans);
     color: var(--text-color);
-  }
-
-  .error-container,
-  .no-file-container {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 50vh;
-    text-align: center;
-  }
-
-  .error-message {
-    color: var(--error-text);
-    margin-bottom: var(--space-4);
-  }
-
-  .error-container button {
-    background: var(--primary-color);
-    color: var(--text-on-solid);
-    border: none;
-    padding: var(--space-2-5) var(--space-5);
-    border-radius: var(--radius-md);
-    cursor: pointer;
-    font-size: var(--font-size-md);
-    font-weight: var(--font-weight-medium);
-  }
-
-  .error-container button:hover {
-    background: var(--primary-hover);
-  }
-
-  .back-to-gallery-link {
-    color: var(--primary-on-surface);
-    font-size: var(--font-size-md);
-    font-weight: var(--font-weight-medium);
-    text-decoration: none;
-  }
-
-  .back-to-gallery-link:hover {
-    text-decoration: underline;
   }
 
   .main-content-grid {

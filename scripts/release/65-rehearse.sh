@@ -320,6 +320,12 @@ fi
 record live-stack-stopped pass
 
 fresh_rc=0; upgrade_rc=0; lite_rc=0
+# Scenario A once per footprint (plan 05, FP-5). `standard` is the run above, with no footprint named;
+# tiny and small are two more runs of the same scenario. Each writes one record to this file.
+fp_tiny_rc=0; fp_small_rc=0; fp_teardown_rc=0
+FOOTPRINT_RECORDS="$REPO_ROOT/.release/${VERSION}/footprints.tsv"
+# shellcheck source=scripts/release-tests/lib/footprint-row.sh
+source "$REPO_ROOT/scripts/release-tests/lib/footprint-row.sh"
 # The sources Scenario B upgrades from, and the file its phase 17b writes one verdict line per variant
 # and source to (scripts/release-tests/lib/upgrade-variants.sh). Both stay empty when nothing ran.
 upgrade_sources=(); UPGRADE_VARIANT_VERDICT_FILE=""
@@ -504,12 +510,24 @@ else
     fi
 
 
+    mkdir -p "$(dirname "$FOOTPRINT_RECORDS")"; rm -f "$FOOTPRINT_RECORDS"
+    export FOOTPRINT_RECORDS_FILE="$FOOTPRINT_RECORDS"
     echo -e "${BLUE}Scenario A — fresh install${NC}" >&2
     rehearse_timed "Scenario A" ./scripts/release-tests/test-fresh-install.sh --yes || fresh_rc=$?
     # A has copied (hardlinked or real-copied) what it needed; D's evidence stays, its GB go.
     purge_cold_cache
 
     teardown_scenario "Scenario A" opentranscribe ./scripts/release-tests/test-fresh-install.sh || upgrade_rc=$?
+
+    # The two smaller footprints reuse the images and the model cache Scenario A already has.
+    for fp_name in tiny small; do
+        echo -e "${BLUE}Scenario A: ${fp_name} footprint${NC}" >&2
+        fp_rc=0
+        rehearse_timed "Scenario A (${fp_name})" \
+            ./scripts/release-tests/test-fresh-install.sh --yes --footprint "$fp_name" || fp_rc=$?
+        printf -v "fp_${fp_name}_rc" '%s' "$fp_rc"
+        teardown_scenario "Scenario A (${fp_name})" opentranscribe ./scripts/release-tests/test-fresh-install.sh || fp_teardown_rc=$?
+    done
 
     if [[ $upgrade_rc -eq 0 ]]; then
         echo -e "${BLUE}Scenario B — upgrade from the previous published release${NC}" >&2
@@ -643,6 +661,24 @@ scenario_outcome() {
 record fresh-install "$(scenario_outcome "$fresh_rc" "$PATCH_SKIP_REASON")" \
     "${PATCH_SKIP_REASON:-test-fresh-install.sh rc=$fresh_rc}" \
     "read the REPORT.md under its TEST_ROOT" "${PATCH_SKIP_REASON:+waived}"
+# One criterion per footprint: the scenario's own exit code first, then a record for THIS commit. A run
+# that passed but left no record (or a deleted one) is a fail, never a pass.
+footprint_outcome() {
+    local name="$1" rc="$2" word
+    [[ -z "$PATCH_SKIP_REASON" ]] || { printf 'not-measured\t%s\n' "$PATCH_SKIP_REASON"; return; }
+    word="$(scenario_outcome "$rc" "")"
+    [[ "$word" == pass ]] || { printf '%s\ttest-fresh-install.sh --footprint %s rc=%s\n' "$word" "$name" "$rc"; return; }
+    fpr_outcome "$FOOTPRINT_RECORDS" "$name" "$(git rev-parse --short HEAD)"
+}
+fp_standard_line="$(footprint_outcome standard "$fresh_rc")"
+fp_tiny_line="$(footprint_outcome tiny "$fp_tiny_rc")"
+fp_small_line="$(footprint_outcome small "$fp_small_rc")"
+record footprint-tiny "${fp_tiny_line%%$'\t'*}" "${fp_tiny_line#*$'\t'}" \
+    "read the REPORT.md and footprints.tsv of the --footprint tiny run" "${PATCH_SKIP_REASON:+waived}"
+record footprint-small "${fp_small_line%%$'\t'*}" "${fp_small_line#*$'\t'}" \
+    "read the REPORT.md and footprints.tsv of the --footprint small run" "${PATCH_SKIP_REASON:+waived}"
+record footprint-standard "${fp_standard_line%%$'\t'*}" "${fp_standard_line#*$'\t'}" \
+    "read the REPORT.md and footprints.tsv of Scenario A" "${PATCH_SKIP_REASON:+waived}"
 record upgrade-from-previous "$(scenario_outcome "$upgrade_rc" "$PATCH_SKIP_REASON")" \
     "${PATCH_SKIP_REASON:-test-upgrade.sh rc=$upgrade_rc}" \
     "read the REPORT.md under its TEST_ROOT" "${PATCH_SKIP_REASON:+waived}"
@@ -751,11 +787,11 @@ criteria_assert_all_checked
 # rehearsal had run and failed, when none had run at all. `record` above reports; it
 # deliberately does not decide the exit code, so declaring criteria did not change 0/1/3/4.
 rc=0
-if [[ $fresh_rc -eq 4 || $upgrade_rc -eq 4 || $lite_rc -eq 4 || $lite_teardown_rc -eq 4 || $cold_rc -eq 4 ]]; then
+if [[ $fresh_rc -eq 4 || $upgrade_rc -eq 4 || $lite_rc -eq 4 || $lite_teardown_rc -eq 4 || $fp_teardown_rc -eq 4 || $fp_tiny_rc -eq 4 || $fp_small_rc -eq 4 || $cold_rc -eq 4 ]]; then
     rc=4
-elif [[ $fresh_rc -eq 3 || $upgrade_rc -eq 3 || $lite_rc -eq 3 || $lite_teardown_rc -eq 3 || $cold_rc -eq 3 ]]; then
+elif [[ $fresh_rc -eq 3 || $upgrade_rc -eq 3 || $lite_rc -eq 3 || $lite_teardown_rc -eq 3 || $fp_teardown_rc -eq 3 || $fp_tiny_rc -eq 3 || $fp_small_rc -eq 3 || $cold_rc -eq 3 ]]; then
     rc=3
-elif [[ $fresh_rc -ne 0 || $upgrade_rc -ne 0 || $lite_rc -ne 0 || $lite_teardown_rc -ne 0 || $cold_rc -ne 0 ]]; then
+elif [[ $fresh_rc -ne 0 || $upgrade_rc -ne 0 || $lite_rc -ne 0 || $lite_teardown_rc -ne 0 || $fp_teardown_rc -ne 0 || $fp_tiny_rc -ne 0 || $fp_small_rc -ne 0 || $cold_rc -ne 0 ]]; then
     rc=1
 fi
 [[ $rc -eq 0 ]] && echo -e "${GREEN}all four scenarios passed${NC}" >&2

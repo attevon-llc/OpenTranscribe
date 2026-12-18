@@ -1,0 +1,6 @@
+# Commits that only change layout (formatter runs). git blame skips them with:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# GitHub's blame view reads this file by name. One full hash per line, with a comment above it.
+
+# style(frontend): format svelte files with prettier-plugin-svelte
+bb8b65f4d40959a5e25fa95babcaa0adda501dac

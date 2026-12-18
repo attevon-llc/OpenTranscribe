@@ -6,7 +6,7 @@
   import BaseModal from '$components/ui/BaseModal.svelte';
   import { toastStore } from '$stores/toast';
   import { SharingApi } from '$lib/api/sharing';
-  import { sharingStore } from '$stores/sharing';
+  import { sharingStore } from '$stores/sharing/sharing';
   import ShareTargetSearch from './ShareTargetSearch.svelte';
   import CurrentSharesList from './CurrentSharesList.svelte';
   import PermissionLevelSelect from './PermissionLevelSelect.svelte';
@@ -43,8 +43,8 @@
 
   // Derived existing targets for search filtering
   $: existingShareTargets = [
-    ...shares.map(s => ({ type: s.target_type, uuid: s.target_uuid })),
-    ...pendingTargets.map(pt => ({ type: pt.type, uuid: pt.uuid })),
+    ...shares.map((s) => ({ type: s.target_type, uuid: s.target_uuid })),
+    ...pendingTargets.map((pt) => ({ type: pt.type, uuid: pt.uuid })),
   ];
 
   async function loadShares() {
@@ -133,137 +133,195 @@
   });
 </script>
 
-<BaseModal isOpen={true} title={$t('sharing.shareCollection')} onClose={handleClose} size="md" zIndex={1300}>
-        <div class="share-header">
-          <p class="collection-name">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-            </svg>
-            {collectionName}
-          </p>
-          <p class="share-intro">{$t('sharing.shareIntro')}</p>
-          {#if restricted}
-            <p class="restricted-note">
-              <MenuIcon name="lock" size={14} />
-              <span>{$t('sharing.restrictedExplainer')}</span>
-            </p>
-          {/if}
-        </div>
+<BaseModal
+  isOpen={true}
+  title={$t('sharing.shareCollection')}
+  onClose={handleClose}
+  size="md"
+  zIndex={1300}
+>
+  <div class="share-header">
+    <p class="collection-name">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"
+        ></path>
+      </svg>
+      {collectionName}
+    </p>
+    <p class="share-intro">{$t('sharing.shareIntro')}</p>
+    {#if restricted}
+      <p class="restricted-note">
+        <MenuIcon name="lock" size={14} />
+        <span>{$t('sharing.restrictedExplainer')}</span>
+      </p>
+    {/if}
+  </div>
 
-        <!-- Permission levels reference card -->
-        <div class="permission-guide">
-          <div class="permission-guide-title">{$t('sharing.permissionLevels')}</div>
-          <div class="permission-guide-row">
-            <span class="permission-badge viewer">{$t('sharing.permissionViewer')}</span>
-            <span class="permission-desc">{$t('sharing.permissionViewerDesc')}</span>
-          </div>
-          <div class="permission-guide-row">
-            <span class="permission-badge editor">{$t('sharing.permissionEditor')}</span>
-            <span class="permission-desc">{$t('sharing.permissionEditorDesc')}</span>
-          </div>
-        </div>
+  <!-- Permission levels reference card -->
+  <div class="permission-guide">
+    <div class="permission-guide-title">{$t('sharing.permissionLevels')}</div>
+    <div class="permission-guide-row">
+      <span class="permission-badge viewer">{$t('sharing.permissionViewer')}</span>
+      <span class="permission-desc">{$t('sharing.permissionViewerDesc')}</span>
+    </div>
+    <div class="permission-guide-row">
+      <span class="permission-badge editor">{$t('sharing.permissionEditor')}</span>
+      <span class="permission-desc">{$t('sharing.permissionEditorDesc')}</span>
+    </div>
+  </div>
 
-        <!-- Search for users/groups to share with -->
-        <div class="search-section">
-          <ShareTargetSearch
-            {existingShareTargets}
-            on:select={handleTargetSelect}
-          />
-        </div>
+  <!-- Search for users/groups to share with -->
+  <div class="search-section">
+    <ShareTargetSearch {existingShareTargets} on:select={handleTargetSelect} />
+  </div>
 
-        <!-- Pending targets to share -->
-        {#if pendingTargets.length > 0}
-          <div class="pending-section" transition:slide>
-            <h4>{$t('sharing.pendingShares')}</h4>
-            <div class="pending-list">
-              {#each pendingTargets as target, index (target.type + '-' + target.uuid)}
-                <div class="pending-item">
-                  <div class="pending-info">
-                    {#if target.type === 'user'}
-                      <svg class="type-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                        <circle cx="12" cy="7" r="4"/>
-                      </svg>
-                    {:else}
-                      <svg class="type-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-                        <circle cx="9" cy="7" r="4"/>
-                        <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-                        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-                      </svg>
-                    {/if}
-                    <span class="pending-name">{target.name}</span>
-                  </div>
-                  <div class="pending-actions">
-                    <PermissionLevelSelect
-                      value={target.permission}
-                      on:change={(e) => handlePendingPermissionChange(index, e)}
-                    />
-                    <button
-                      class="btn btn-icon-only btn-sm btn-icon-danger remove-btn"
-                      on:click={() => removePendingTarget(index)}
-                      title={$t('sharing.remove')}
-                      aria-label={$t('sharing.remove')}
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="18" y1="6" x2="6" y2="18"/>
-                        <line x1="6" y1="6" x2="18" y2="18"/>
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-              {/each}
+  <!-- Pending targets to share -->
+  {#if pendingTargets.length > 0}
+    <div class="pending-section" transition:slide>
+      <h4>{$t('sharing.pendingShares')}</h4>
+      <div class="pending-list">
+        {#each pendingTargets as target, index (target.type + '-' + target.uuid)}
+          <div class="pending-item">
+            <div class="pending-info">
+              {#if target.type === 'user'}
+                <svg
+                  class="type-icon"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              {:else}
+                <svg
+                  class="type-icon"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+              {/if}
+              <span class="pending-name">{target.name}</span>
             </div>
-
-            <div class="share-action">
+            <div class="pending-actions">
+              <PermissionLevelSelect
+                value={target.permission}
+                on:change={(e) => handlePendingPermissionChange(index, e)}
+              />
               <button
-                class="btn btn-lg btn-primary share-btn"
-                on:click={shareWithTargets}
-                disabled={sharing || pendingTargets.length === 0}
+                class="btn btn-icon-only btn-sm btn-icon-danger remove-btn"
+                on:click={() => removePendingTarget(index)}
+                title={$t('sharing.remove')}
+                aria-label={$t('sharing.remove')}
               >
-                {#if sharing}
-                  <Spinner size="small" />
-                  {$t('sharing.sharing')}
-                {:else}
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
-                    <polyline points="16 6 12 2 8 6"/>
-                    <line x1="12" y1="2" x2="12" y2="15"/>
-                  </svg>
-                  {$t('sharing.shareButton')}
-                {/if}
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
               </button>
             </div>
           </div>
-        {/if}
+        {/each}
+      </div>
 
-        <!-- Divider -->
-        <div class="divider"></div>
-
-        <!-- Existing shares -->
-        {#if loading}
-          <div class="loading-shares">
+      <div class="share-action">
+        <button
+          class="btn btn-lg btn-primary share-btn"
+          on:click={shareWithTargets}
+          disabled={sharing || pendingTargets.length === 0}
+        >
+          {#if sharing}
             <Spinner size="small" />
-            {$t('sharing.loadingShares')}
-          </div>
-        {:else if shares.length === 0}
-          <div class="empty-shares">
-            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
-              <circle cx="9" cy="7" r="4"></circle>
-              <line x1="19" y1="8" x2="19" y2="14"></line>
-              <line x1="22" y1="11" x2="16" y2="11"></line>
+            {$t('sharing.sharing')}
+          {:else}
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+              <polyline points="16 6 12 2 8 6" />
+              <line x1="12" y1="2" x2="12" y2="15" />
             </svg>
-            <p class="empty-title">{$t('sharing.notSharedYet')}</p>
-            <p class="empty-desc">{$t('sharing.notSharedYetDesc')}</p>
-          </div>
-        {:else}
-          <CurrentSharesList
-            {shares}
-            {canManage}
-            {collectionUuid}
-          />
-        {/if}
+            {$t('sharing.shareButton')}
+          {/if}
+        </button>
+      </div>
+    </div>
+  {/if}
+
+  <!-- Divider -->
+  <div class="divider"></div>
+
+  <!-- Existing shares -->
+  {#if loading}
+    <div class="loading-shares">
+      <Spinner size="small" />
+      {$t('sharing.loadingShares')}
+    </div>
+  {:else if shares.length === 0}
+    <div class="empty-shares">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="32"
+        height="32"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+        <circle cx="9" cy="7" r="4"></circle>
+        <line x1="19" y1="8" x2="19" y2="14"></line>
+        <line x1="22" y1="11" x2="16" y2="11"></line>
+      </svg>
+      <p class="empty-title">{$t('sharing.notSharedYet')}</p>
+      <p class="empty-desc">{$t('sharing.notSharedYetDesc')}</p>
+    </div>
+  {:else}
+    <CurrentSharesList {shares} {canManage} {collectionUuid} />
+  {/if}
 </BaseModal>
 
 <style>

@@ -54,7 +54,7 @@ def _processing_file(db, owner, *, segments: bool) -> MediaFile:
 
 
 def _celery_says(state: str):
-    return patch("app.utils.stuck_file_recovery.AsyncResult", return_value=_Result(state))
+    return patch("app.services.jobs.stuck_file_recovery.AsyncResult", return_value=_Result(state))
 
 
 def test_status_detail_reads_only_the_requested_file(

@@ -17,8 +17,8 @@ API Request → Task Dispatch → Celery Worker → AI Processing → Database U
 
 ### Core Technologies
 - **Celery** with a **Redis** broker; **Flower** for monitoring (http://localhost:5175/flower)
-- **`ot-engine`** (Rust) for transcription, diarization, speaker embeddings and PII detection; the Python tasks hand it jobs (`app/engine_client/`, `app/transcription/engine/`)
-- **Multi-provider LLMs** for summarization, topics and speaker suggestions (`app/services/llm_service.py`)
+- **`ot-engine`** (Rust) for transcription, diarization, speaker embeddings and PII detection; the Python tasks hand it jobs (`app/engine_client/`)
+- **Multi-provider LLMs** for summarization, topics and speaker suggestions (`app/services/llm/llm_service.py`)
 - **FFmpeg / ffprobe** for media processing, run by the engine's sandboxed child
 
 ## Task Structure
@@ -85,7 +85,7 @@ Enrichment (speaker embeddings, indexing, summarization, topics, facts, redactio
 | Module | Role |
 |---|---|
 | `preprocess.py` | Stage 1: download from MinIO, extract audio with FFmpeg, probe metadata |
-| `core.py` | Stage 2 (GPU): transcription with the engine in `app/transcription/` |
+| `core.py` | Stage 2 (GPU): transcription with the engine through `app/engine_client/` |
 | `postprocess.py` | Stage 3: results, voiceprints, indexing, notifications, downstream dispatch |
 | `enrich.py` | Fire-and-forget fan-out after the transcript commit: indexing, redaction, speaker attributes/clustering, one plan |
 | `dispatch.py` | Plan resolution and Celery chain orchestration |
@@ -237,7 +237,7 @@ Useful structural tests: `test_task_routes_complete.py` (routing), the `test_*_s
 2. **Register**: add the module to `include=[...]` and a `TASK_ROUTES` entry in `app/core/celery_routing.py` (and a `CeleryQueues` constant if you need a new queue)
 3. **Sessions**: follow the three-phase session rule above
 4. **Progress and errors**: report progress with `update_task_status` / `progress_tracker`; classify failures once
-5. **WebSocket events** that name a media file go through `utils/websocket_notify.send_ws_event_for_file`
+5. **WebSocket events** that name a media file go through `services/notifications/file_ws_event.send_ws_event_for_file`
 6. **Tests**: add a routing/behaviour test; run the task-route and session-lifetime tests
 
 ### Task Template

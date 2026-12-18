@@ -28,18 +28,18 @@ LLM_ENTRY_METHODS = frozenset(
 
 #: Modules whose own code is the LLM layer (``LLMService`` and the mixins it is built from).
 LAYER = {
-    "services/llm_service.py",
-    "services/llm_bedrock.py",
-    "services/llm_stream.py",
-    "services/llm_health.py",
-    "services/llm_speaker_id.py",
-    "services/llm_summarization.py",
+    "services/llm/llm_service.py",
+    "services/llm/llm_bedrock.py",
+    "services/llm/llm_stream.py",
+    "services/llm/llm_health.py",
+    "services/llm/llm_speaker_id.py",
+    "services/summaries/llm_summarization.py",
 }
 
 #: module -> (module that opens the run, why).
 COVERED_ELSEWHERE = {
-    "services/topic_extraction_service.py": (
-        "tasks/topic_extraction.py",
+    "services/summaries/topic_extraction_service.py": (
+        "tasks/summaries/topic_extraction.py",
         "the service is only ever driven by ai.extract_topics_task, which opens the run",
     ),
     "services/redaction/detectors/llm.py": (
@@ -51,7 +51,7 @@ COVERED_ELSEWHERE = {
 #: module prefix -> reason it records usage by another mechanism or is not a task run.
 EXEMPT = {
     "services/chat/": "chat records chat.tokens per assistant message (services/chat/usage.py)",
-    "services/llm_reasoning.py": "admin capability probe, not tied to a file or a task run",
+    "services/llm/llm_reasoning.py": "admin capability probe, not tied to a file or a task run",
     # chat_completion_raw / chat_completion_stream are NOT metered by LLMService: a new
     # non-chat caller of either needs its own metering path.
 }
@@ -111,14 +111,14 @@ def test_the_expected_callers_are_actually_seen():
     """Must-fire control: the scan really finds the known callers."""
     scan = _scan()
     for module in (
-        "tasks/summarization.py",
-        "tasks/speaker_identification_task.py",
-        "services/topic_extraction_service.py",
+        "tasks/summaries/summarization.py",
+        "tasks/speakers/speaker_identification_task.py",
+        "services/summaries/topic_extraction_service.py",
         "services/redaction/detectors/llm.py",
     ):
         assert scan[module][0], module
-    assert scan["tasks/summarization.py"][1] is True
-    assert scan["tasks/topic_extraction.py"][1] is True
+    assert scan["tasks/summaries/summarization.py"][1] is True
+    assert scan["tasks/summaries/topic_extraction.py"][1] is True
     assert scan["services/redaction/service.py"][1] is True
 
 
@@ -143,6 +143,6 @@ def test_guard_detects_an_uncovered_caller():
 
 @pytest.mark.parametrize("stage", ["summary", "topics", "speaker_id", "redaction"])
 def test_every_stage_has_an_event_type(stage):
-    from app.services.llm_usage import STAGE_EVENT_TYPES
+    from app.services.llm.llm_usage import STAGE_EVENT_TYPES
 
     assert STAGE_EVENT_TYPES[stage].endswith(".tokens")

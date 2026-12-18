@@ -10,10 +10,8 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
-from typing import Any
 
 from app.core.config import settings as env_settings
-from app.core.env import is_truthy
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -82,48 +80,46 @@ class SAMLConfig:
 
         auth = get_auth_settings(db)
 
-        def _get(key: str, default: Any) -> Any:
-            val = auth.get(key)
-            return val if val is not None else default
-
-        def _get_bool(key: str, default: bool) -> bool:
-            val = auth.get(key)
-            if val is None:
-                return default
-            if isinstance(val, bool):
-                return val
-            if isinstance(val, str):
-                return is_truthy(val)
-            return bool(val)
-
         return cls(
-            enabled=_get_bool("saml_enabled", env_settings.SAML_ENABLED),
-            sp_entity_id=str(_get("saml_sp_entity_id", env_settings.SAML_SP_ENTITY_ID) or ""),
-            sp_acs_url=str(_get("saml_sp_acs_url", env_settings.SAML_SP_ACS_URL) or ""),
-            sp_sls_url=str(_get("saml_sp_sls_url", env_settings.SAML_SP_SLS_URL) or ""),
-            sp_x509_cert=str(_get("saml_sp_x509_cert", env_settings.SAML_SP_X509_CERT) or ""),
-            sp_private_key=str(_get("saml_sp_private_key", env_settings.SAML_SP_PRIVATE_KEY) or ""),
-            idp_entity_id=str(_get("saml_idp_entity_id", env_settings.SAML_IDP_ENTITY_ID) or ""),
-            idp_sso_url=str(_get("saml_idp_sso_url", env_settings.SAML_IDP_SSO_URL) or ""),
-            idp_slo_url=str(_get("saml_idp_slo_url", env_settings.SAML_IDP_SLO_URL) or ""),
-            idp_x509_cert=str(_get("saml_idp_x509_cert", env_settings.SAML_IDP_X509_CERT) or ""),
-            want_assertions_signed=_get_bool(
+            enabled=auth.get_bool("saml_enabled", env_settings.SAML_ENABLED),
+            sp_entity_id=str(auth.get("saml_sp_entity_id", env_settings.SAML_SP_ENTITY_ID) or ""),
+            sp_acs_url=str(auth.get("saml_sp_acs_url", env_settings.SAML_SP_ACS_URL) or ""),
+            sp_sls_url=str(auth.get("saml_sp_sls_url", env_settings.SAML_SP_SLS_URL) or ""),
+            sp_x509_cert=str(auth.get("saml_sp_x509_cert", env_settings.SAML_SP_X509_CERT) or ""),
+            sp_private_key=str(
+                auth.get("saml_sp_private_key", env_settings.SAML_SP_PRIVATE_KEY) or ""
+            ),
+            idp_entity_id=str(
+                auth.get("saml_idp_entity_id", env_settings.SAML_IDP_ENTITY_ID) or ""
+            ),
+            idp_sso_url=str(auth.get("saml_idp_sso_url", env_settings.SAML_IDP_SSO_URL) or ""),
+            idp_slo_url=str(auth.get("saml_idp_slo_url", env_settings.SAML_IDP_SLO_URL) or ""),
+            idp_x509_cert=str(
+                auth.get("saml_idp_x509_cert", env_settings.SAML_IDP_X509_CERT) or ""
+            ),
+            want_assertions_signed=auth.get_bool(
                 "saml_want_assertions_signed", env_settings.SAML_WANT_ASSERTIONS_SIGNED
             ),
-            want_messages_signed=_get_bool(
+            want_messages_signed=auth.get_bool(
                 "saml_want_messages_signed", env_settings.SAML_WANT_MESSAGES_SIGNED
             ),
-            sign_authn_requests=_get_bool(
+            sign_authn_requests=auth.get_bool(
                 "saml_sign_authn_requests", env_settings.SAML_SIGN_AUTHN_REQUESTS
             ),
             email_attribute=str(
-                _get("saml_email_attribute", env_settings.SAML_EMAIL_ATTRIBUTE) or ""
+                auth.get("saml_email_attribute", env_settings.SAML_EMAIL_ATTRIBUTE) or ""
             ),
-            name_attribute=str(_get("saml_name_attribute", env_settings.SAML_NAME_ATTRIBUTE) or ""),
+            name_attribute=str(
+                auth.get("saml_name_attribute", env_settings.SAML_NAME_ATTRIBUTE) or ""
+            ),
             groups_attribute=str(
-                _get("saml_groups_attribute", env_settings.SAML_GROUPS_ATTRIBUTE) or "groups"
+                auth.get("saml_groups_attribute", env_settings.SAML_GROUPS_ATTRIBUTE) or "groups"
             ),
-            admin_group=str(_get("saml_admin_group", env_settings.SAML_ADMIN_GROUP) or ""),
-            allowed_groups=str(_get("saml_allowed_groups", env_settings.SAML_ALLOWED_GROUPS) or ""),
-            blocked_groups=str(_get("saml_blocked_groups", env_settings.SAML_BLOCKED_GROUPS) or ""),
+            admin_group=str(auth.get("saml_admin_group", env_settings.SAML_ADMIN_GROUP) or ""),
+            allowed_groups=str(
+                auth.get("saml_allowed_groups", env_settings.SAML_ALLOWED_GROUPS) or ""
+            ),
+            blocked_groups=str(
+                auth.get("saml_blocked_groups", env_settings.SAML_BLOCKED_GROUPS) or ""
+            ),
         )

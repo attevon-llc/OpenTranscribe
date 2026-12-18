@@ -17,8 +17,8 @@ from app.services.search import chunk_index_topology as topology
 from app.services.search import chunk_rebuild_run
 from app.services.search import settings_service
 from app.services.search.index_schema import _INDEX_VERSION
-from app.tasks import chunk_rebuild_task
-from app.tasks import reindex_index_ops
+from app.tasks.search import chunk_rebuild_task
+from app.tasks.search import reindex_index_ops
 
 LIVE = "transcript_chunks_v6_0001"
 

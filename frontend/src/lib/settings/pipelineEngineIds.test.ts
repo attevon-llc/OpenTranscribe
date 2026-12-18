@@ -11,7 +11,7 @@ import en from '$lib/i18n/locales/en.json';
 import { PIPELINE_ENGINE_KEYS } from './pipelineKeys';
 
 const PLAN = readFileSync(
-  resolve(__dirname, '../../../../backend/app/services/pipeline_plan.py'),
+  resolve(__dirname, '../../../../backend/app/services/transcription/pipeline_plan.py'),
   'utf8'
 );
 

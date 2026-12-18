@@ -21,10 +21,10 @@ from app.core.exceptions import ServiceUnavailableError
 from app.db.base import get_db
 from app.legal.processing_gate import require_processing_allowed_for_file
 from app.models.user import User
-from app.services.llm_service import is_llm_available
-from app.services.llm_settings_outage import llm_settings_outage_as_503
-from app.services.request_context import RequestContext
-from app.tasks.summary_retry import retry_summary_if_available
+from app.services.access.request_context import RequestContext
+from app.services.llm.llm_service import is_llm_available
+from app.services.llm.llm_settings_outage import llm_settings_outage_as_503
+from app.tasks.summaries.summary_retry import retry_summary_if_available
 
 logger = logging.getLogger(__name__)
 
@@ -99,9 +99,9 @@ def _read_summary_state(
     db: Session, file_uuid: str, user_id: int, ctx: RequestContext
 ) -> dict[str, Any]:
     """Read what the summary-status response needs as plain data, then release ``db``."""
-    from app.services.uuid_helpers import get_file_by_uuid_with_permission
-    from app.utils.summary_settings import is_summary_enabled_for_user
-    from app.utils.summary_settings import is_summary_enabled_system
+    from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+    from app.services.summaries.summary_settings import is_summary_enabled_for_user
+    from app.services.summaries.summary_settings import is_summary_enabled_system
 
     # Get file by UUID (tenant-gated via ctx.org_id)
     media_file = get_file_by_uuid_with_permission(
@@ -132,7 +132,7 @@ def _retry_preconditions(
             permission, processing and hold gates raise.
     """
     from app.api.hold_refusal import refuse_if_frozen
-    from app.services.uuid_helpers import get_file_by_uuid_with_permission
+    from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 
     # Get file by UUID with permission check (tenant-gated via ctx.org_id)
     media_file = get_file_by_uuid_with_permission(

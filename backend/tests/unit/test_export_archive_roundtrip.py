@@ -28,10 +28,10 @@ from app.schemas.transcript_export_v2 import TranscriptExportV2
 from app.services.privacy.export import archive_schema as schema
 from app.services.privacy.export import collect
 from app.services.privacy.export.writer import ArchiveWriter
-from app.services.transcript_export_markdown import MarkdownMeta
-from app.services.transcript_export_service import build_export_content
 from app.services.transcript_import.parsers.base import ParseHints
 from app.services.transcript_import.parsers.registry import get_parser
+from app.services.transcripts.transcript_export_markdown import MarkdownMeta
+from app.services.transcripts.transcript_export_service import build_export_content
 
 pytestmark = pytest.mark.unit
 

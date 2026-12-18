@@ -23,7 +23,7 @@ import pytest
 
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.file_availability import index_availability
+from app.services.files.file_availability import index_availability
 from app.services.search import facets
 from app.services.search import search_infra
 from tests.fixtures.chunks_plane import ConcreteChunkIndices

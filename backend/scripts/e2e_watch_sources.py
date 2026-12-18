@@ -34,9 +34,9 @@ from app.models.media import TranscriptSegment
 from app.models.user import User
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
-from app.services import minio_service
-from app.tasks.watch_source_tasks import scan_all
-from app.tasks.watch_source_tasks import scan_single
+from app.services.storage import minio_service
+from app.tasks.watch_sources.watch_source_tasks import scan_all
+from app.tasks.watch_sources.watch_source_tasks import scan_single
 
 # Speaks "the quick brown fox jumps over the lazy dog"; test 2 asserts on those words.
 FOX_CLIP = Path(__file__).resolve().parents[1] / "tests/fixtures/media/fox_speech.wav"

@@ -27,11 +27,11 @@ from app.models.organization import Organization
 from app.models.prompt import SummaryPrompt
 from app.models.system_settings import SystemSettings
 from app.models.usage_event import UsageEvent
-from app.services import llm_usage
-from app.services.llm_budget import LLMBudgetExceededError
-from app.services.llm_service import LLMConfig
-from app.services.llm_service import LLMProvider
-from app.services.llm_service import LLMService
+from app.services.llm import llm_usage
+from app.services.llm.llm_budget import LLMBudgetExceededError
+from app.services.llm.llm_service import LLMConfig
+from app.services.llm.llm_service import LLMProvider
+from app.services.llm.llm_service import LLMService
 from tests.llm_stream_helpers import drain
 
 TASK_ID = "celery-task-limit-0001"
@@ -113,10 +113,10 @@ def _own_sessions_are_the_test_session(db_session, monkeypatch):
     monkeypatch.setattr("app.db.session_utils.session_scope", scope)
     # The task module binds the name at import, so patching the origin alone leaves it on the
     # real engine: its "mark failed" write never reached the test's rows.
-    monkeypatch.setattr("app.tasks.summarization.session_scope", scope)
+    monkeypatch.setattr("app.tasks.summaries.summarization.session_scope", scope)
     monkeypatch.setattr("app.db.base.SessionLocal", lambda: _SavepointSession(db_session))
     monkeypatch.setattr(
-        "app.utils.prompt_manager.SessionLocal", lambda: _SavepointSession(db_session)
+        "app.services.summaries.prompt_manager.SessionLocal", lambda: _SavepointSession(db_session)
     )
     monkeypatch.setattr(llm_usage, "_default_run_id", lambda: f"{TASK_ID}:0")
     if (
@@ -178,7 +178,7 @@ def org_file(db_session, normal_user):
 
 
 def _summary(mf: MediaFile, svc: LLMService) -> str | None:
-    from app.tasks import summarization
+    from app.tasks.summaries import summarization
 
     inputs = {
         "file_id": mf.id,
@@ -206,7 +206,7 @@ def _summary(mf: MediaFile, svc: LLMService) -> str | None:
 
 
 def _speaker_id(mf: MediaFile, svc: LLMService) -> str | None:
-    from app.tasks import speaker_identification_task as sit
+    from app.tasks.speakers import speaker_identification_task as sit
 
     with patch.object(sit, "_create_llm_service", return_value=svc):
         predictions = sit._generate_predictions(
@@ -223,7 +223,7 @@ def _speaker_id(mf: MediaFile, svc: LLMService) -> str | None:
 
 
 def _topics(mf: MediaFile, svc: LLMService) -> str | None:
-    from app.tasks import topic_extraction as te
+    from app.tasks.summaries import topic_extraction as te
 
     class SwallowingExtraction:
         """Like the real extractor, it catches a failed call and returns None."""
@@ -244,8 +244,8 @@ def _topics(mf: MediaFile, svc: LLMService) -> str | None:
         patch.object(te, "_resolve_masking", return_value=(None, "remote")),
         patch.object(te, "send_topic_extraction_notification"),
         patch.object(te, "_mark_task_status") as mark,
-        patch("app.services.post_processing_status.resolve_file", return_value=None),
-        patch("app.services.post_processing_status.report"),
+        patch("app.services.files.post_processing_status.resolve_file", return_value=None),
+        patch("app.services.files.post_processing_status.report"),
     ):
         result = te.extract_topics_task.apply(args=(str(mf.uuid),), task_id=TASK_ID).result
     assert mark.call_args.kwargs.get("error_message") == result.get("error")
@@ -397,7 +397,7 @@ def test_a_system_service_counts_against_the_file_owner(db_session, org_file):
 
 
 def test_the_day_and_month_roll_over(db_session, normal_user):
-    from app.services import llm_budget
+    from app.services.llm import llm_budget
 
     _set(db_session, **{DAILY_KEY: 100, MONTHLY_KEY: 150})
     last_day = datetime(2031, 1, 31, 23, 59, tzinfo=UTC)
@@ -417,7 +417,7 @@ def test_the_day_and_month_roll_over(db_session, normal_user):
 
 
 def test_a_limit_set_mid_day_counts_the_day_so_far(db_session, normal_user):
-    from app.services import llm_budget
+    from app.services.llm import llm_budget
 
     db_session.add(
         UsageEvent(
@@ -436,7 +436,7 @@ def test_a_limit_set_mid_day_counts_the_day_so_far(db_session, normal_user):
 
 
 def test_settling_moves_the_reservation_to_the_measured_count(db_session):
-    from app.services import llm_budget
+    from app.services.llm import llm_budget
 
     _set(db_session, **{MONTHLY_KEY: 10_000})
     now = datetime(2032, 3, 3, tzinfo=UTC)
@@ -451,7 +451,7 @@ def test_settling_moves_the_reservation_to_the_measured_count(db_session):
 
 
 def test_unreadable_limits_refuse_with_their_own_code(db_session):
-    from app.services import llm_budget
+    from app.services.llm import llm_budget
 
     with (
         patch.object(llm_budget, "read_limits", side_effect=RuntimeError("db down")),
@@ -462,8 +462,8 @@ def test_unreadable_limits_refuse_with_their_own_code(db_session):
 
 
 def test_the_chat_event_type_is_the_one_chat_records():
-    from app.services import llm_budget
     from app.services.chat.usage import EVENT_TYPE_CHAT_TOKENS
+    from app.services.llm import llm_budget
 
     assert EVENT_TYPE_CHAT_TOKENS in llm_budget.TOKEN_EVENT_TYPES
     assert set(llm_usage.STAGE_EVENT_TYPES.values()) <= set(llm_budget.TOKEN_EVENT_TYPES)

@@ -43,7 +43,7 @@ const GROW_STALL: Duration = Duration::from_secs(300);
 
 /// A finished scan, the wall time it took and what it cost.
 #[derive(Debug)]
-pub struct Scanned {
+pub(crate) struct Scanned {
     /// The speech probabilities of the whole recording.
     pub frames: VadFrames,
     /// Seconds from the first block to the last.
@@ -55,11 +55,11 @@ pub struct Scanned {
 }
 
 /// A scan running on the blocking pool.
-pub type ScanTask = JoinHandle<Result<Scanned, EngineError>>;
+pub(crate) type ScanTask = JoinHandle<Result<Scanned, EngineError>>;
 
 /// What a scan hands the recogniser as it plans: the windows of each block, then the last ones.
 #[derive(Debug)]
-pub enum Planned {
+pub(crate) enum Planned {
     /// Windows the frames so far made final.
     Windows(Vec<WindowSpec>),
     /// The windows not handed out before, once the scan is complete; nothing follows.
@@ -71,7 +71,7 @@ pub enum Planned {
 const PLANNED_QUEUE: usize = 16;
 
 /// The window planner a scan feeds after every block, and where its windows go.
-pub struct PlanFeed {
+pub(crate) struct PlanFeed {
     planner: Box<dyn WindowPlanner>,
     tx: mpsc::Sender<Planned>,
     /// Windows planned and not yet sent: the queue was full.
@@ -89,7 +89,7 @@ impl std::fmt::Debug for PlanFeed {
 impl PlanFeed {
     /// A feed into `planner`, and the receiver of its windows.
     #[must_use]
-    pub fn channel(planner: Box<dyn WindowPlanner>) -> (Self, mpsc::Receiver<Planned>) {
+    pub(crate) fn channel(planner: Box<dyn WindowPlanner>) -> (Self, mpsc::Receiver<Planned>) {
         let (tx, rx) = mpsc::channel(PLANNED_QUEUE);
         let feed = Self {
             planner,
@@ -135,7 +135,7 @@ impl PlanFeed {
 
 /// A scan and the windows it plans, as the recogniser takes them.
 #[derive(Debug)]
-pub struct PlannedScan {
+pub(crate) struct PlannedScan {
     /// The scan; its frames, wall and cost when it finishes.
     pub task: ScanTask,
     /// Its windows, block by block.
@@ -145,7 +145,7 @@ pub struct PlannedScan {
 /// The scan a job's ingest starts when the decode starts; [`EarlyScan::started`] says whether it
 /// did.
 #[derive(Debug)]
-pub struct EarlyScan {
+pub(crate) struct EarlyScan {
     rx: oneshot::Receiver<ScanTask>,
     windows: mpsc::Receiver<Planned>,
 }
@@ -154,7 +154,7 @@ impl EarlyScan {
     /// The running scan and its windows, or `None` when the ingest never offered its spool (a
     /// fake, a source that was already decoded).
     #[must_use]
-    pub fn started(mut self) -> Option<PlannedScan> {
+    pub(crate) fn started(mut self) -> Option<PlannedScan> {
         let task = self.rx.try_recv().ok()?;
         Some(PlannedScan {
             task,
@@ -247,8 +247,9 @@ impl VadPool {
 
     /// Times every scan into `metrics`' `vad` stage series and every live push into its live VAD
     /// series.
+    #[cfg(any(test, feature = "whisper-cpu", feature = "native-whisper"))]
     #[must_use]
-    pub fn timed(mut self, metrics: Arc<EngineMetrics>) -> Self {
+    pub(crate) fn timed(mut self, metrics: Arc<EngineMetrics>) -> Self {
         self.metrics = Some(metrics);
         self
     }
@@ -276,7 +277,7 @@ impl VadPool {
     /// # Errors
     ///
     /// The load's error when the pool is empty and the model cannot be built.
-    pub fn lease(self: &Arc<Self>) -> Result<LeasedVad, VadError> {
+    pub(crate) fn lease(self: &Arc<Self>) -> Result<LeasedVad, VadError> {
         let model = self.take(Use::Live)?;
         Ok(LeasedVad {
             model: Some(model),
@@ -319,7 +320,7 @@ impl VadPool {
     /// # Errors
     ///
     /// `CANCELLED` when `cancel` fires; the model's or the read's failure otherwise.
-    pub fn scan(
+    pub(crate) fn scan(
         &self,
         pcm: &dyn PcmRead,
         cancel: &CancellationToken,
@@ -337,7 +338,7 @@ impl VadPool {
     /// `CANCELLED` when `cancel` fires; `DEADLINE_EXCEEDED` when no block arrives for
     /// `GROW_STALL`; an internal error when the writer is dropped before it finishes (the
     /// decode failed, and that is the job's error); the model's or the read's failure otherwise.
-    pub fn scan_growing(
+    pub(crate) fn scan_growing(
         &self,
         pcm: &dyn PcmRead,
         cancel: &CancellationToken,
@@ -409,7 +410,7 @@ impl VadPool {
     /// The hook that starts a growing scan of a job's spool when the ingest creates it, planning
     /// with `planner` as it goes, and the handle to collect the running scan from afterwards.
     #[must_use]
-    pub fn early(
+    pub(crate) fn early(
         self: &Arc<Self>,
         cancel: CancellationToken,
         planner: Box<dyn WindowPlanner>,
@@ -433,7 +434,7 @@ impl VadPool {
 
 /// A model on loan from a [`VadPool`] for one live session; it goes back (state reset) when the
 /// session ends, so a session costs a model load only when the pool is empty.
-pub struct LeasedVad {
+pub(crate) struct LeasedVad {
     model: Option<Box<dyn VadModel>>,
     pool: Arc<VadPool>,
 }
@@ -475,8 +476,9 @@ impl Drop for LeasedVad {
 
 /// Silero v6 from the model file faster-whisper 1.2.1 ships, run natively on the CPU, or for
 /// batch scans on the card (`[vad] device = "cuda"`).
+#[cfg(any(feature = "whisper-cpu", feature = "native-whisper"))]
 #[derive(Debug)]
-pub struct SileroFile {
+pub(crate) struct SileroFile {
     /// The `.onnx` file (checked against its pinned sha256 at every load).
     pub model: std::path::PathBuf,
     /// The pool each scan's encoder passes run on (the VAD's encoder pool).
@@ -488,14 +490,17 @@ pub struct SileroFile {
 }
 
 /// Silero on the card: one device copy every batch scan shares, and the lease that pays for it.
+#[cfg(any(feature = "whisper-cpu", feature = "native-whisper"))]
 #[derive(Debug)]
-pub struct SileroDevice {
+pub(crate) struct SileroDevice {
     /// The device copy ([`ot_engine_vad::silero::SileroCuda`]).
     pub model: Arc<ot_engine_vad::silero::SileroCuda>,
-    /// Its share of the card's budget, held as long as the copy lives.
-    pub lease: ot_engine_gpu::governor::Lease,
+    /// Its share of the card's budget, never read: dropping it with the copy returns the bytes
+    /// (a guard field, as `_stop` in ot-engine-text's service).
+    pub _lease: ot_engine_gpu::governor::Lease,
 }
 
+#[cfg(any(feature = "whisper-cpu", feature = "native-whisper"))]
 impl SileroFile {
     fn cpu(&self) -> Result<Box<dyn VadModel>, VadError> {
         Ok(Box::new(
@@ -506,6 +511,7 @@ impl SileroFile {
     }
 }
 
+#[cfg(any(feature = "whisper-cpu", feature = "native-whisper"))]
 impl VadSource for SileroFile {
     fn load(&self) -> Result<Box<dyn VadModel>, VadError> {
         match &self.device {

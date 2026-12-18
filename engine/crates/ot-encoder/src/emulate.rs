@@ -1,4 +1,4 @@
-//! The device pass on the host: an [`Executor`] that runs a [`Program`] with each kernel's host
+//! The device pass on the host: an `Executor` that runs a [`Program`] with each kernel's host
 //! reference (`ot_nn::reference`, `ot_whisper::reference`) in place of the launch.
 //!
 //! It is the fake device of the CPU tests ("graph/shape bookkeeping
@@ -58,7 +58,7 @@ impl Precision {
 
 /// The host emulation of the device.
 #[derive(Debug)]
-pub struct Emulator {
+pub(crate) struct Emulator {
     precision: Precision,
     d: usize,
     weights: HashMap<String, Vec<f32>>,
@@ -74,7 +74,7 @@ impl Emulator {
     /// # Errors
     ///
     /// [`WeightsError`] for a tensor that cannot be read.
-    pub fn new(
+    pub(crate) fn new(
         src: &dyn TensorSource,
         precision: Precision,
         keep_f32: &[String],
@@ -444,7 +444,7 @@ impl Executor for Emulator {
     }
 }
 
-/// A model on the [`Emulator`]: the device pass as an [`EncoderBackend`], for the bench and the
+/// A model on the `Emulator`: the device pass as an [`EncoderBackend`], for the bench and the
 /// tests.
 #[derive(Debug)]
 pub struct EmulatedEncoder {
@@ -470,11 +470,11 @@ impl EmulatedEncoder {
         })
     }
 
-    /// The output and the stages of a one-pass batch ([`runner::stages`]).
+    /// The output and the stages of a one-pass batch (`runner::stages`).
     ///
     /// # Errors
     ///
-    /// As [`runner::stages`].
+    /// As `runner::stages`.
     pub fn stages(&self, batch: &TokenBatch) -> Result<(Stages, Output), EncoderError> {
         let mut state = self
             .state

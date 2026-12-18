@@ -238,3 +238,37 @@ ldap3, psycopg2, certifi, tqdm, lightningcss, the NVIDIA CUDA libraries, the Sil
 image and others) is documented, with what it is, why it is used, where, its license and why it
 is compatible with AGPL-3.0, in docs-site/docs/legal/third-party-licenses.md
 (Legal > Third-party licenses on the docs site).
+
+--- BEGIN GENERATED: acknowledgements (scripts/build/generate-acknowledgements.py) ---
+The projects below are credited in the About view and on the acknowledgements page.
+- NVIDIA Parakeet TDT (model), CC-BY-4.0: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- NVIDIA Nemotron Speech Streaming (model), LicenseRef-NVIDIA-Open-Model-License: https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b
+- OpenAI Whisper (model), MIT: https://github.com/openai/whisper
+- pyannote speaker-diarization-community-1 (model), CC-BY-4.0: https://huggingface.co/pyannote/speaker-diarization-community-1
+- Common-Voice-Gender-Detection (model), Apache-2.0: https://huggingface.co/prithivMLmods/Common-Voice-Gender-Detection
+- scriptrs (engine-crate), Apache-2.0: https://github.com/avencera/scriptrs
+- speakrs (engine-crate), Apache-2.0: https://github.com/avencera/speakrs
+- cudakit (engine-crate), Apache-2.0: https://github.com/avencera/cudakit
+- safetensors (engine-crate), Apache-2.0: https://github.com/huggingface/safetensors
+- Tokio (engine-crate), MIT: https://github.com/tokio-rs/tokio
+- axum (engine-crate), MIT: https://github.com/tokio-rs/axum
+- tonic (engine-crate), MIT: https://github.com/hyperium/tonic
+- Silero VAD (vendored), MIT: https://github.com/snakers4/silero-vad
+- diart (vendored), MIT: https://github.com/juanmc2005/diart
+- sherpa-onnx (vendored), Apache-2.0: https://github.com/k2-fsa/sherpa-onnx
+- SimulStreaming (vendored), MIT: https://github.com/ufal/SimulStreaming
+- FFmpeg (media), GPL-3.0-or-later: https://ffmpeg.org
+- FastAPI (framework), MIT: https://github.com/fastapi/fastapi
+- SQLAlchemy (framework), MIT: https://github.com/sqlalchemy/sqlalchemy
+- PostgreSQL (database), PostgreSQL: https://www.postgresql.org
+- OpenSearch (search), Apache-2.0: https://github.com/opensearch-project/OpenSearch
+- opensearch-py (search), Apache-2.0: https://github.com/opensearch-project/opensearch-py
+- Silo (MinIO fork) (storage), AGPL-3.0: https://github.com/pgsty/silo
+- Svelte (framework), MIT: https://github.com/sveltejs/svelte
+- TypeScript (framework), Apache-2.0: https://github.com/microsoft/TypeScript
+- Vite (framework), MIT: https://github.com/vitejs/vite
+- Celery (job-queue), BSD-3-Clause: https://github.com/celery/celery
+- Flower (job-queue), BSD: https://github.com/mher/flower
+- Redis (cache), AGPL-3.0: https://github.com/redis/redis
+- redis-py (cache), MIT: https://github.com/redis/redis-py
+--- END GENERATED: acknowledgements ---

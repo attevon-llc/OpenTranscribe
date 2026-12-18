@@ -29,14 +29,14 @@ from app.api.rate_limit import hit_keyed_limit
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from app.core.constants import SERVICE_TOKEN_CONCURRENCY_RETRY_AFTER_SECONDS
-from app.core.constants import SERVICE_TOKEN_REFUSAL_AUDIT_PER_MINUTE
+from app.core.constants.accounts import SERVICE_TOKEN_CONCURRENCY_RETRY_AFTER_SECONDS
+from app.core.constants.accounts import SERVICE_TOKEN_REFUSAL_AUDIT_PER_MINUTE
 from app.core.service_scopes import SCOPE_MEDIA_SUBMIT
 from app.models.service_token import ServiceToken
 from app.models.user import User
-from app.services import service_token_queries
-from app.services import service_token_service
-from app.services.service_token_service import VerifyOutcome
+from app.services.accounts import service_token_queries
+from app.services.accounts import service_token_service
+from app.services.accounts.service_token_service import VerifyOutcome
 
 logger = logging.getLogger(__name__)
 

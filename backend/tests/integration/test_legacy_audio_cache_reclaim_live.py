@@ -43,7 +43,7 @@ KEPT = [
 
 
 def _root():
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     return minio_client
 
@@ -106,7 +106,7 @@ def versioned_bucket(monkeypatch):
 
 
 def test_the_sweep_removes_only_legacy_audio_keys_and_is_safe_to_rerun(plain_bucket):
-    from app.services import cache_management_service as cms
+    from app.services.system import cache_management_service as cms
 
     first = cms.reclaim_legacy_audio_cache()
 
@@ -119,7 +119,7 @@ def test_the_sweep_removes_only_legacy_audio_keys_and_is_safe_to_rerun(plain_buc
 
 
 def test_a_pass_cut_at_the_limit_is_incomplete_and_the_next_one_finishes(plain_bucket):
-    from app.services import cache_management_service as cms
+    from app.services.system import cache_management_service as cms
 
     cut = cms.reclaim_legacy_audio_cache(limit=1)
     assert (cut.deleted, cut.complete) == (1, False)
@@ -130,7 +130,7 @@ def test_a_pass_cut_at_the_limit_is_incomplete_and_the_next_one_finishes(plain_b
 
 
 def test_on_a_versioned_bucket_every_version_of_a_legacy_key_is_gone(versioned_bucket):
-    from app.services import cache_management_service as cms
+    from app.services.system import cache_management_service as cms
 
     _put(versioned_bucket, LEGACY[0], b"second version")
     assert sum(1 for n, _ in _versions(versioned_bucket) if n == LEGACY[0]) == 2
@@ -144,8 +144,8 @@ def test_on_a_versioned_bucket_every_version_of_a_legacy_key_is_gone(versioned_b
 
 
 def test_deleting_a_file_also_removes_its_legacy_audio_keys(plain_bucket):
-    from app.services.minio_bucket_admin import MinIOService
-    from app.services.video_processing_service import VideoProcessingService
+    from app.services.media.video_processing_service import VideoProcessingService
+    from app.services.storage.minio_bucket_admin import MinIOService
 
     VideoProcessingService(MinIOService()).clear_derived_cache(12, "meeting.mp4")
 
@@ -157,7 +157,7 @@ def test_deleting_a_file_also_removes_its_legacy_audio_keys(plain_bucket):
 
 
 def test_a_takedown_removes_and_reports_the_files_legacy_audio_keys(plain_bucket):
-    from app.services import media_revocation_cache as cache
+    from app.services.takedown import media_revocation_cache as cache
 
     results = cache.remove_cache_copies(12, filename="meeting.mp4", client=_root())
 

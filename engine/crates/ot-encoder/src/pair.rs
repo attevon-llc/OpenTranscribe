@@ -34,7 +34,7 @@ pub struct PairTemplate {
 impl PairTemplate {
     /// One row's ids and token types for `(query, passage)`.
     #[must_use]
-    pub fn row(&self, query: &[u32], passage: &[u32]) -> (Vec<u32>, Vec<u32>) {
+    pub(crate) fn row(&self, query: &[u32], passage: &[u32]) -> (Vec<u32>, Vec<u32>) {
         let (cls, sep) = (self.cls, self.sep);
         let mut ids = Vec::with_capacity(query.len() + passage.len() + 4);
         ids.push(cls);

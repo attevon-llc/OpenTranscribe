@@ -21,7 +21,7 @@ from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
 from app.models.media import TranscriptSegment
-from app.tasks.redaction_task import redaction_detect_task
+from app.tasks.redaction.redaction_task import redaction_detect_task
 
 
 @contextmanager
@@ -100,7 +100,7 @@ def redaction_env(db_session, monkeypatch):
     The WebSocket notification is a real side path this suite doesn't cover.
     """
     monkeypatch.setattr("app.db.session_utils.session_scope", lambda: _real_scope(db_session))
-    monkeypatch.setattr("app.tasks.redaction_task._notify", lambda *a, **kw: None)
+    monkeypatch.setattr("app.tasks.redaction.redaction_task._notify", lambda *a, **kw: None)
 
 
 def test_normal_completion_creates_and_completes_task_row(

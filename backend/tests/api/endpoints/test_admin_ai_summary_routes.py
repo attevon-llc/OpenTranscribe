@@ -8,7 +8,7 @@ for three reasons:
 * it is the switch a self-hoster uses to stop the app spending money at an LLM
   provider, so a PUT that shapes a response without persisting costs real money;
 * the value is DB-backed ``SystemSettings`` (``ai.summary_enabled``, coded default
-  in ``core/constants.py``) read by ``utils/summary_settings.py`` — a round trip
+  in ``core/constants.py``) read by ``services/summaries/summary_settings.py`` — a round trip
   is the only assertion that proves the write and the read agree on the key;
 * ``enabled`` is a **bare ``bool`` after a keyword-only marker**, which makes it a
   *query* parameter, not a body field. A test that posted it as JSON would get a
@@ -24,9 +24,9 @@ from __future__ import annotations
 import pytest
 from fastapi import status
 
-from app.core.constants import DEFAULT_AI_SUMMARY_ENABLED
+from app.core.constants.summaries import DEFAULT_AI_SUMMARY_ENABLED
 from app.models.system_settings import SystemSettings
-from app.utils.summary_settings import is_summary_enabled_system
+from app.services.summaries.summary_settings import is_summary_enabled_system
 
 BASE = "/api/admin/system/ai-summary"
 SETTING_KEY = "ai.summary_enabled"

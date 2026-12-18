@@ -78,7 +78,7 @@ impl LaneRules {
 
     /// The full rules of a group.
     #[must_use]
-    pub fn with(&self, repetition_penalty: f32, timestamps: Option<u32>) -> LogitRules {
+    pub(crate) fn with(&self, repetition_penalty: f32, timestamps: Option<u32>) -> LogitRules {
         LogitRules {
             special: self.special,
             suppress: self.suppress.clone(),
@@ -93,7 +93,7 @@ impl LaneRules {
 
 /// A group's `ctl` record, decoded.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct GroupCtl {
+pub(crate) struct GroupCtl {
     /// [`ctl::MODE_BEAM`], [`ctl::MODE_GREEDY`] or [`ctl::MODE_SAMPLE`].
     pub mode: u32,
     /// Beams or rows used.
@@ -128,7 +128,7 @@ fn word(value: usize) -> u32 {
 impl GroupCtl {
     /// The record for a validated plan.
     #[must_use]
-    pub fn from_plan(plan: &WindowPlan, search: &WindowSearch) -> Self {
+    pub(crate) fn from_plan(plan: &WindowPlan, search: &WindowSearch) -> Self {
         let mut c = Self {
             mode: ctl::MODE_GREEDY,
             width: word(plan.mode.rows()),
@@ -164,7 +164,7 @@ impl GroupCtl {
 
     /// The record as device words.
     #[must_use]
-    pub fn to_words(self) -> [u32; ctl::WORDS] {
+    pub(crate) fn to_words(self) -> [u32; ctl::WORDS] {
         let mut w = [0u32; ctl::WORDS];
         w[ctl::WIDTH] = self.width;
         w[ctl::TEMPERATURE] = self.temperature.to_bits();
@@ -185,7 +185,7 @@ impl GroupCtl {
 
     /// Decodes device words.
     #[must_use]
-    pub fn from_words(w: &[u32; ctl::WORDS]) -> Self {
+    pub(crate) fn from_words(w: &[u32; ctl::WORDS]) -> Self {
         Self {
             mode: w[ctl::MODE],
             width: w[ctl::WIDTH],
@@ -204,7 +204,7 @@ impl GroupCtl {
 
     /// Beam parameters of a beam group.
     #[must_use]
-    pub fn beam_params(&self, rules: &LaneRules) -> BeamParams {
+    pub(crate) fn beam_params(&self, rules: &LaneRules) -> BeamParams {
         BeamParams {
             width: self.width as usize,
             max_candidates: self.candidates as usize,
@@ -218,7 +218,7 @@ impl GroupCtl {
 
     /// The rule of row `row` of a greedy or sampled group.
     #[must_use]
-    pub fn row_rule(&self, rules: &LaneRules, row: usize) -> RowRule {
+    pub(crate) fn row_rule(&self, rules: &LaneRules, row: usize) -> RowRule {
         let choice = if self.mode == ctl::MODE_SAMPLE {
             Choice::Sample {
                 temperature: self.temperature,
@@ -247,7 +247,7 @@ impl GroupCtl {
 ///
 /// [`LaneError::Fit`] when its rules differ from the lane's, it needs more rows or finished
 /// candidates than a group has, or its prompt and steps exceed the lane's positions.
-pub fn check_fit(
+pub(crate) fn check_fit(
     plan: &WindowPlan,
     prompt_len: usize,
     shape: &LaneShape,

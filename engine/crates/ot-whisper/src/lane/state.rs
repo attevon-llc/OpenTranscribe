@@ -3,7 +3,7 @@
 //!
 //! This is the contract between the step kernels, the search kernels and the
 //! lane (first with a fixed set of `W = 1` rows, then with refill and beams): each side
-//! computes a buffer's address from the same [`LaneLayout`]. Everything that changes between
+//! computes a buffer's address from the same `LaneLayout`. Everything that changes between
 //! steps lives here, never in launch arguments, so one captured graph replays every
 //! step. Every buffer and every row of a buffer starts on a 16-byte boundary (F7).
 //!
@@ -15,10 +15,11 @@
 //!
 //! Refill and beams added to the original table: the `ctl` words after [`ctl::MAX_LENGTH`], the per-group
 //! search counters `gstate` ([`gstate`]), and room for `C + W - 1` finished candidates per group
-//! ([`LaneShape::finished_slots`]), because up to `W` can finish in the step that reaches `C`.
+//! (`LaneShape::finished_slots`), because up to `W` can finish in the step that reaches `C`.
 
 /// Alignment of every buffer start and row pitch, bytes (cudakit `MATMUL_ALIGNMENT`).
-pub const ALIGN: usize = 16;
+#[cfg(test)]
+pub(crate) const ALIGN: usize = 16;
 
 /// Bits of a row's `flags` word.
 pub mod flag {
@@ -63,7 +64,7 @@ pub mod ctl {
     /// How the rows choose tokens, `u32`: [`MODE_BEAM`], [`MODE_GREEDY`] or [`MODE_SAMPLE`].
     pub const MODE: usize = 12;
     /// Words per record (three reserved, so a record is 64 bytes).
-    pub const WORDS: usize = 16;
+    pub(crate) const WORDS: usize = 16;
 
     /// Beam search over `WIDTH` beams.
     pub const MODE_BEAM: u32 = 0;
@@ -86,7 +87,7 @@ pub mod gstate {
     /// 0 while the prompt is fed, 1 once the first token has been chosen.
     pub const PHASE: usize = 4;
     /// Words per record (three reserved).
-    pub const WORDS: usize = 8;
+    pub(crate) const WORDS: usize = 8;
 
     /// The group is decoding.
     pub const RUNNING: u32 = 0;
@@ -95,8 +96,9 @@ pub mod gstate {
 }
 
 /// Element type of a buffer.
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Elem {
+pub(crate) enum Elem {
     /// `i32`.
     I32,
     /// `u32`.
@@ -107,10 +109,12 @@ pub enum Elem {
     F16,
 }
 
+#[cfg(test)]
 impl Elem {
     /// Bytes per element.
+    #[cfg(test)]
     #[must_use]
-    pub fn bytes(self) -> usize {
+    pub(crate) fn bytes(self) -> usize {
         match self {
             Self::F16 => 2,
             Self::I32 | Self::U32 | Self::F32 => 4,
@@ -187,7 +191,7 @@ impl LaneShape {
     /// Finished candidates kept per group, `C = round(W × patience)` (CTranslate2
     /// `src/decoding.cc:355-357`), at least 1.
     #[must_use]
-    pub fn candidates(&self) -> usize {
+    pub(crate) fn candidates(&self) -> usize {
         ((self.width as f32 * self.patience).round() as usize).max(1)
     }
 
@@ -195,13 +199,13 @@ impl LaneShape {
     /// count reaches `C`, and up to `W` finish in that step. With a length penalty of 0 more can
     /// finish (the window then ends on the top beam); the store keeps the best of them.
     #[must_use]
-    pub fn finished_slots(&self) -> usize {
+    pub(crate) fn finished_slots(&self) -> usize {
         self.candidates() + self.width - 1
     }
 
     /// The spans a lane launches step graphs for: the powers of two below `G`, then `G`.
     #[must_use]
-    pub fn spans(&self) -> Vec<usize> {
+    pub(crate) fn spans(&self) -> Vec<usize> {
         let mut spans: Vec<usize> = (0..usize::BITS)
             .map(|k| 1usize << k)
             .take_while(|s| *s < self.groups)
@@ -236,14 +240,15 @@ impl LaneShape {
     /// The span that covers groups `0..=last`: the next power of two, at most `G` (scriptrs'
     /// `DecodeLane::span`, `src/cuda/decoder.rs:960-967`).
     #[must_use]
-    pub fn span_of(&self, last: usize) -> usize {
+    pub(crate) fn span_of(&self, last: usize) -> usize {
         (last + 1).next_power_of_two().min(self.groups)
     }
 }
 
 /// One buffer of the arena.
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Buffer {
+pub(crate) struct Buffer {
     /// The name in the plan's table.
     pub name: &'static str,
     /// Element type.
@@ -258,17 +263,20 @@ pub struct Buffer {
     pub offset: usize,
 }
 
+#[cfg(test)]
 impl Buffer {
     /// Bytes the buffer spans.
+    #[cfg(test)]
     #[must_use]
-    pub fn bytes(&self) -> usize {
+    pub(crate) fn bytes(&self) -> usize {
         self.rows * self.pitch
     }
 }
 
 /// Every lane buffer at its offset.
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq)]
-pub struct LaneLayout {
+pub(crate) struct LaneLayout {
     /// The shape it was built for.
     pub shape: LaneShape,
     /// Buffers in the plan's order.
@@ -277,10 +285,12 @@ pub struct LaneLayout {
     pub bytes: usize,
 }
 
+#[cfg(test)]
 impl LaneLayout {
     /// Lays out the lane buffers for `shape`.
+    #[cfg(test)]
     #[must_use]
-    pub fn new(shape: LaneShape) -> Self {
+    pub(crate) fn new(shape: LaneShape) -> Self {
         let (r, g, t) = (shape.rows(), shape.groups, shape.positions);
         let c = shape.finished_slots();
         let specs: [(&'static str, Elem, usize, usize); 19] = [
@@ -334,8 +344,9 @@ impl LaneLayout {
     }
 
     /// The buffer called `name`.
+    #[cfg(test)]
     #[must_use]
-    pub fn buffer(&self, name: &str) -> Option<&Buffer> {
+    pub(crate) fn buffer(&self, name: &str) -> Option<&Buffer> {
         self.buffers.iter().find(|b| b.name == name)
     }
 }

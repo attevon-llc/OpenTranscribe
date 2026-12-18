@@ -26,7 +26,7 @@ from unittest.mock import patch
 
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
-from app.services.imohash_service import compute_from_path
+from app.services.files.imohash_service import compute_from_path
 from app.services.watch_sources import processing
 
 #: The committed 10 s / mono / 16 kHz fixture — see ``tests/fixtures/media/README.md``.

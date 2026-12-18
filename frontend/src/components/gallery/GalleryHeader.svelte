@@ -76,7 +76,7 @@
 
   <div class="toolbar-row toolbar-row-bottom">
     <div class="toolbar-row-left">
-      <GalleryCountChip loading={loading} filesLoaded={files.length} />
+      <GalleryCountChip {loading} filesLoaded={files.length} />
       <GallerySelectionActions {files} />
     </div>
     <div class="toolbar-row-right">

@@ -25,21 +25,21 @@ from sqlalchemy.orm import Session
 
 from app.legal import processing_gate
 from app.legal.registry import LegalDocument
-from app.services import asr_config_queries
-from app.services import collection_queries
-from app.services import content_hold_queries
-from app.services import erasure_ledger_service
-from app.services import invitation_queries
-from app.services import permission_queries
-from app.services import pipeline_timing_queries
-from app.services import support_access_queries
-from app.services import user_queries
+from app.services.access import permission_queries
+from app.services.access import support_access_queries
+from app.services.accounts import user_queries
+from app.services.asr import asr_config_queries
+from app.services.auth import invitation_queries
+from app.services.holds import content_hold_queries
 from app.services.live import checkpoint_queries
+from app.services.media_collections import collection_queries
 from app.services.privacy import consent_record_queries
 from app.services.privacy import dsr_queries
+from app.services.privacy import erasure_ledger_service
 from app.services.privacy import export_queries
 from app.services.search import tenant_move_queries
-from app.utils import stats_helpers
+from app.services.system import stats_helpers
+from app.services.transcription import pipeline_timing_queries
 
 pytestmark = pytest.mark.unit
 

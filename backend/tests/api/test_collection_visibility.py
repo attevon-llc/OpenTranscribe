@@ -86,7 +86,7 @@ def test_unknown_and_hidden_collections_answer_identically(client, gov, restrict
 
 
 def test_named_people_hold_the_expected_permission(gov, restricted):
-    from app.services.permission_service import PermissionService
+    from app.services.access.permission_service import PermissionService
 
     gov.share(restricted.collection, gov.bob, "viewer")
     perms = {
@@ -147,7 +147,7 @@ def test_files_reachable_only_through_a_restricted_collection_stay_unreadable(
 def test_gallery_counts_and_tag_facets_exclude_restricted_only_files(gov, restricted):
     from sqlalchemy import select
 
-    from app.services.permission_service import PermissionService
+    from app.services.access.permission_service import PermissionService
 
     sub = PermissionService.get_accessible_file_ids_subquery(
         gov.db, gov.bob.id, organization_id=gov.org.id
@@ -161,8 +161,8 @@ def test_gallery_counts_and_tag_facets_exclude_restricted_only_files(gov, restri
 
 
 def test_search_with_hidden_collection_id_returns_nothing(gov, restricted):
-    from app.services.collection_visibility import NO_VISIBLE_COLLECTION
-    from app.services.collection_visibility import resolve_collection_filter
+    from app.services.media_collections.collection_visibility import NO_VISIBLE_COLLECTION
+    from app.services.media_collections.collection_visibility import resolve_collection_filter
 
     for kwargs in (
         {"collection_uuid": restricted.collection.uuid},
@@ -183,8 +183,8 @@ def test_search_with_hidden_collection_id_returns_nothing(gov, restricted):
 
 
 def test_chat_scope_refuses_restricted_collection_for_unnamed_member(gov, restricted):
+    from app.services.access.request_context import RequestContext
     from app.services.chat.context_resolver import _resolve_collections
-    from app.services.request_context import RequestContext
 
     def scope(user, role="org:member"):
         ctx = RequestContext(user=user, org_id=gov.org.id, org_role=role)
@@ -196,7 +196,7 @@ def test_chat_scope_refuses_restricted_collection_for_unnamed_member(gov, restri
 
 def test_upload_into_hidden_collection_is_skipped_exactly_like_a_missing_one(gov, restricted):
     """The import is not refused, so the answer carries no existence signal either way."""
-    from app.services.upload_prepare_queries import add_file_to_collections
+    from app.services.files.upload_prepare_queries import add_file_to_collections
 
     new_file = gov.file(gov.bob)
     add_file_to_collections(gov.db, new_file.id, gov.bob.id, [restricted.collection.uuid])
@@ -210,7 +210,7 @@ def test_upload_into_hidden_collection_is_skipped_exactly_like_a_missing_one(gov
 
 
 def test_auto_label_never_matches_or_adds_to_hidden_collection(gov, restricted):
-    from app.services.auto_label_service import AutoLabelService
+    from app.services.tags.auto_label_service import AutoLabelService
 
     bob_file = gov.file(gov.bob)
     suggestion = TopicSuggestion(
@@ -237,7 +237,7 @@ def test_auto_label_never_matches_or_adds_to_hidden_collection(gov, restricted):
 
 
 def test_auto_label_still_uses_a_collection_the_owner_can_see(gov):
-    from app.services.auto_label_service import AutoLabelService
+    from app.services.tags.auto_label_service import AutoLabelService
 
     visible = gov.collection(gov.alice, name="Weekly sync")
     bob_file = gov.file(gov.bob)
@@ -267,10 +267,10 @@ def test_org_grant_cannot_see_restricted_collection(gov, restricted, db_session)
     """A platform bypass is consulted AFTER the need-to-know rule, never before it."""
 
     from app.core.exceptions import ResourceNotFoundError
-    from app.services.platform_access import TenancyMode
-    from app.services.platform_bypass import PlatformBypass
-    from app.services.uuid_helpers import get_collection_by_uuid_with_permission
-    from app.services.uuid_helpers import get_collection_by_uuid_with_sharing
+    from app.services.access.platform_access import TenancyMode
+    from app.services.access.platform_bypass import PlatformBypass
+    from app.services.access.uuid_helpers import get_collection_by_uuid_with_permission
+    from app.services.access.uuid_helpers import get_collection_by_uuid_with_sharing
 
     staff = gov.user("staff")
     staff.role = "admin"
@@ -300,8 +300,8 @@ class _Recorder:
 
 @pytest.fixture
 def side_effects(monkeypatch):
-    from app.api.endpoints import media_collections
-    from app.services import audit_outbox
+    from app.api.endpoints.media_collections import media_collections
+    from app.services.audit import audit_outbox
     from app.services.chat import retrieval_cache
 
     ws, audit, bumps = _Recorder(), _Recorder(), _Recorder()

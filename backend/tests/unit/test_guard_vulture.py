@@ -48,10 +48,22 @@ def _tree(tmp_path: Path, files: dict[str, str] | None = None) -> Path:
     return tmp_path
 
 
-def _run(root: Path, baseline: str = "", *extra: str) -> int:
+def _run(root: Path, baseline: str = "", *extra: str, stale: str = "") -> int:
     path = root / "baseline.txt"
     path.write_text(baseline, encoding="utf-8")
-    code: int = guard.main(["--root", str(root), "--baseline", str(path), *extra])
+    stale_path = root / "stale.txt"
+    stale_path.write_text(stale, encoding="utf-8")
+    code: int = guard.main(
+        [
+            "--root",
+            str(root),
+            "--baseline",
+            str(path),
+            "--stale-baseline",
+            str(stale_path),
+            *extra,
+        ]
+    )
     return code
 
 
@@ -81,6 +93,40 @@ def test_whitelisted_name_passes(tmp_path: Path) -> None:
             guard.WHITELIST: TAGGED_WHITELIST,
         },
     )
+    assert _run(root) == 0
+
+
+#: The whitelisted function has a caller, so vulture reports nothing without the whitelist.
+CALLED = UNUSED + "\n\n_unused_probe_function()\n"
+STALE_KEY = f"{guard.WHITELIST}::whitelist::_unused_probe_function"
+STALE_REASON = "stale when the whitelist check landed; the owner of the whitelist deletes it"
+
+
+def test_whitelisted_name_that_is_no_longer_needed_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _tree(tmp_path, {"backend/app/_probe.py": CALLED, guard.WHITELIST: TAGGED_WHITELIST})
+    assert _run(root) == 1
+    err = capsys.readouterr().err
+    assert "stale entry in scripts/guards/vulture_whitelist.py" in err
+    assert f"{STALE_KEY}: 1 stale whitelist entry (new violation" in err
+
+
+def test_baselined_stale_name_passes_and_tighten_drops_it_once_deleted(tmp_path: Path) -> None:
+    root = _tree(tmp_path, {"backend/app/_probe.py": CALLED, guard.WHITELIST: TAGGED_WHITELIST})
+    baselined = f"{STALE_KEY}\t1\t{STALE_REASON}\n"
+    assert _run(root, stale=baselined) == 0
+    assert _run(root, "", "--empty", stale=baselined) == 1
+    (root / guard.WHITELIST).write_text("W = ()\n", encoding="utf-8")
+    assert _run(root, stale=baselined) == 1
+    assert _run(root, "", "--tighten", stale=baselined) == 0
+    assert (root / "stale.txt").read_text(encoding="utf-8") == ""
+
+
+def test_whitelisted_attribute_is_needed_though_its_kind_is_not_ratcheted(tmp_path: Path) -> None:
+    body = "class Box:\n    def __init__(self) -> None:\n        self.unread_attr = 1\n\n\nBox()\n"
+    whitelist = TAGGED_WHITELIST.replace("_unused_probe_function", "unread_attr")
+    root = _tree(tmp_path, {"backend/app/_probe.py": body, guard.WHITELIST: whitelist})
     assert _run(root) == 0
 
 

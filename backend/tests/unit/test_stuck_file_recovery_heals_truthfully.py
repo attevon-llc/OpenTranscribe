@@ -56,11 +56,11 @@ def _processing_file(db, owner, *, segments: bool, quarantined: bool = False) ->
 
 
 def _celery_says(state: str):
-    return patch("app.utils.stuck_file_recovery.AsyncResult", return_value=_Result(state))
+    return patch("app.services.jobs.stuck_file_recovery.AsyncResult", return_value=_Result(state))
 
 
 def test_success_without_a_transcript_is_stuck_not_completed(db_session, normal_user):
-    from app.utils.stuck_file_recovery import check_for_stuck_files
+    from app.services.jobs.stuck_file_recovery import check_for_stuck_files
 
     media = _processing_file(db_session, normal_user, segments=False)
     with _celery_says("SUCCESS"):
@@ -72,7 +72,7 @@ def test_success_without_a_transcript_is_stuck_not_completed(db_session, normal_
 
 
 def test_success_with_a_transcript_is_completed(db_session, normal_user):
-    from app.utils.stuck_file_recovery import check_for_stuck_files
+    from app.services.jobs.stuck_file_recovery import check_for_stuck_files
 
     media = _processing_file(db_session, normal_user, segments=True)
     with _celery_says("SUCCESS"):
@@ -85,7 +85,7 @@ def test_success_with_a_transcript_is_completed(db_session, normal_user):
 
 
 def test_a_quarantined_file_keeps_its_takedown_status(db_session, normal_user):
-    from app.utils.stuck_file_recovery import check_for_stuck_files
+    from app.services.jobs.stuck_file_recovery import check_for_stuck_files
 
     media = _processing_file(db_session, normal_user, segments=True, quarantined=True)
     with _celery_says("SUCCESS"):

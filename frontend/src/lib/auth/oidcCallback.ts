@@ -1,5 +1,5 @@
 import { get } from 'svelte/store';
-import { handleOIDCCallback, isAuthenticated } from '$stores/auth';
+import { handleOIDCCallback, isAuthenticated } from '$stores/auth/auth';
 
 export type OidcCallbackOutcome =
   /** Already handled (or already signed in): send the browser home with a full navigation. */

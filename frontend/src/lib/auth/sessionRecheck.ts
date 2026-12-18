@@ -10,7 +10,7 @@
  */
 import { get } from 'svelte/store';
 import axiosInstance from '$lib/axios';
-import { isAuthenticated } from '$stores/auth';
+import { isAuthenticated } from '$stores/auth/auth';
 
 /** Close code for a socket ended by a session revocation (`SESSION_REVOKED_CLOSE`). */
 export const SESSION_REVOKED_CLOSE_CODE = 4004;

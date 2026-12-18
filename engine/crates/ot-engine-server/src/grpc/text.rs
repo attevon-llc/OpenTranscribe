@@ -23,14 +23,14 @@ use crate::state::Features;
 
 /// The gRPC `TextService` service.
 #[derive(Debug)]
-pub struct TextGrpc {
+pub(crate) struct TextGrpc {
     service: Arc<TextService>,
     features: Features,
 }
 
 /// The tonic server for `service`, with message sizes set from `server.max_message_bytes`.
 #[must_use]
-pub fn service(
+pub(crate) fn service(
     service: Arc<TextService>,
     max_message_bytes: usize,
 ) -> pb::text_service_server::TextServiceServer<TextGrpc> {
@@ -44,7 +44,7 @@ pub fn service(
 
 /// The status of a failed `Text` call.
 #[must_use]
-pub fn text_status(e: &TextError, service: &TextService) -> Status {
+pub(crate) fn text_status(e: &TextError, service: &TextService) -> Status {
     match e {
         TextError::Engine(e) => to_status(e, &service.readiness_state()),
         TextError::RoleNotServed(_) => status_with_reason(

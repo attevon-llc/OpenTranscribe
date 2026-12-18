@@ -13,7 +13,7 @@
 import { get, writable, type Writable } from 'svelte/store';
 import axiosInstance from '$lib/axios';
 import { AdminApi } from '$lib/api/admin';
-import type { ConfirmDialog } from '$lib/confirmDialog';
+import type { ConfirmDialog } from '$lib/ui/confirmDialog';
 import { getErrorMessage } from '$lib/utils/apiError';
 import { t } from '$stores/locale';
 import { toastStore } from '$stores/toast';

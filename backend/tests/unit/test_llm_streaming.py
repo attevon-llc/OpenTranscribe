@@ -1,4 +1,4 @@
-"""Unit tests for LLM streaming parsers (``app.services.llm_stream``).
+"""Unit tests for LLM streaming parsers (``app.services.llm.llm_stream``).
 
 The parsers are pure functions over decoded lines, so every provider dialect is
 exercised against canned streams — no HTTP, no mocks. Regressions here would show
@@ -13,14 +13,14 @@ from collections.abc import Iterable
 import httpx
 import pytest
 
-from app.services import llm_budget
-from app.services.llm_stream import USAGE_OPTION_PROVIDERS
-from app.services.llm_stream import AnthropicSSEParser
-from app.services.llm_stream import LLMStreamEvent
-from app.services.llm_stream import OllamaNDJSONParser
-from app.services.llm_stream import OpenAISSEParser
-from app.services.llm_stream import apply_stream_payload
-from app.services.llm_stream import get_stream_parser
+from app.services.llm import llm_budget
+from app.services.llm.llm_stream import USAGE_OPTION_PROVIDERS
+from app.services.llm.llm_stream import AnthropicSSEParser
+from app.services.llm.llm_stream import LLMStreamEvent
+from app.services.llm.llm_stream import OllamaNDJSONParser
+from app.services.llm.llm_stream import OpenAISSEParser
+from app.services.llm.llm_stream import apply_stream_payload
+from app.services.llm.llm_stream import get_stream_parser
 from tests.llm_stream_helpers import drain
 from tests.llm_stream_helpers import parse_anthropic_sse
 from tests.llm_stream_helpers import parse_ollama_ndjson
@@ -74,7 +74,7 @@ class _Transport:
 @pytest.fixture(autouse=True)
 def sleeps(monkeypatch) -> list[float]:
     """The retry waits, recorded instead of slept."""
-    from app.services import llm_http_stream
+    from app.services.llm import llm_http_stream
 
     waited: list[float] = []
 
@@ -341,7 +341,7 @@ def test_get_stream_parser_parametrize_covers_every_llmprovider_member():
     """A future provider added to `LLMProvider` without a matching parametrize entry
     above must fail loudly here, not fall through untested to the OpenAI dialect.
     """
-    from app.services.llm_types import LLMProvider
+    from app.services.llm.llm_types import LLMProvider
 
     covered = {
         "openai",
@@ -368,18 +368,18 @@ def test_bedrock_stream_never_reaches_get_stream_parser_or_the_http_client():
     """
     from unittest.mock import patch
 
-    from app.services.llm_service import LLMService
-    from app.services.llm_types import LLMConfig
-    from app.services.llm_types import LLMProvider
+    from app.services.llm.llm_service import LLMService
+    from app.services.llm.llm_types import LLMConfig
+    from app.services.llm.llm_types import LLMProvider
 
     service = LLMService(LLMConfig(provider=LLMProvider.BEDROCK, model="test-model"))
     transport = _transport(service)
 
     with patch(
-        "app.services.llm_bedrock.stream_converse",
+        "app.services.llm.llm_bedrock.stream_converse",
         return_value=iter([LLMStreamEvent(type="done", finish_reason="stop")]),
     ) as mock_stream_converse:
-        with patch("app.services.llm_http_stream.get_stream_parser") as mock_get_parser:
+        with patch("app.services.llm.llm_http_stream.get_stream_parser") as mock_get_parser:
             events = drain(service.chat_completion_stream([{"role": "user", "content": "hi"}]))
 
     mock_stream_converse.assert_called_once()
@@ -406,9 +406,9 @@ def test_apply_stream_payload_requests_usage_only_where_supported():
 
 
 def _service(provider: str = "openai"):
-    from app.services.llm_service import LLMService
-    from app.services.llm_types import LLMConfig
-    from app.services.llm_types import LLMProvider
+    from app.services.llm.llm_service import LLMService
+    from app.services.llm.llm_types import LLMConfig
+    from app.services.llm.llm_types import LLMProvider
 
     return LLMService(
         LLMConfig(

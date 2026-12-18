@@ -181,7 +181,7 @@ class TestSearchParameterContract:
     def test_a_page_size_above_the_cap_is_422(self, client, user_token_headers):
         """An unbounded page size is a cheap way to pull the whole index in one
         request; the cap is the control."""
-        from app.core.constants import SEARCH_MAX_PAGE_SIZE
+        from app.core.constants.search import SEARCH_MAX_PAGE_SIZE
 
         response = client.get(
             SEARCH_PATH,
@@ -457,7 +457,7 @@ class TestCollectionFilter:
     ):
         """Not a 403/404 and not an unfiltered page: either would tell the caller the
         collection exists, or widen the search past what they asked for."""
-        from app.services.collection_visibility import NO_VISIBLE_COLLECTION
+        from app.services.media_collections.collection_visibility import NO_VISIBLE_COLLECTION
 
         theirs = _make_collection(db_session, other_user)
         # Read before the request: the handler releases the session the test client shares

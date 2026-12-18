@@ -8,14 +8,14 @@ use crate::secret::{AUTHORIZATION, Secret};
 
 /// Refuses a call whose `authorization` metadata is not `Bearer <secret>`.
 #[derive(Debug, Clone)]
-pub struct RequireSecret {
+pub(crate) struct RequireSecret {
     secret: Secret,
 }
 
 impl RequireSecret {
     /// An interceptor for `secret`.
     #[must_use]
-    pub const fn new(secret: Secret) -> Self {
+    pub(crate) const fn new(secret: Secret) -> Self {
         Self { secret }
     }
 }

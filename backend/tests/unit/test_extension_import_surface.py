@@ -79,7 +79,7 @@ def parse_surface(text: str) -> Surface:
     entries: list[Ref] = []
     moved: list[Moved] = []
     for raw in text.splitlines():
-        line = raw.strip()
+        line = raw.split("  #", 1)[0].strip()
         if not line or line.startswith("#"):
             continue
         if line.startswith("seam_version "):

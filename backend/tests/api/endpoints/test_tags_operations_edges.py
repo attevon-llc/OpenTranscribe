@@ -319,7 +319,7 @@ def test_merge_leaves_the_survivors_own_grants_alone(
 @pytest.fixture
 def vanishing_rows(monkeypatch):
     """Make the row lock find nothing, as if a concurrent request deleted the tags."""
-    monkeypatch.setattr("app.services.tag_operations.lock_tags", lambda db, tag_ids: {})
+    monkeypatch.setattr("app.services.tags.tag_operations.lock_tags", lambda db, tag_ids: {})
 
 
 def test_delete_404_detail_carries_no_internal_id(

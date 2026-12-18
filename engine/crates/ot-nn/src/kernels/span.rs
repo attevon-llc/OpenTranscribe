@@ -11,18 +11,18 @@ use super::{NnKernels, NnRuntime};
 use crate::reference::span::MarkerShape;
 
 /// The `nspan` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[FIRST_SUBTOKEN, FIRST_SUBTOKEN_F32, MARKERV0];
+pub(crate) const ENTRIES: &[&str] = &[FIRST_SUBTOKEN, FIRST_SUBTOKEN_F32, MARKERV0];
 
 const FIRST_SUBTOKEN: &str = "nspan_first_subtoken";
 const FIRST_SUBTOKEN_F32: &str = "nspan_first_subtoken_f32";
 const MARKERV0: &str = "nspan_markerv0";
 
 /// Threads per block of both kernels (one per word of a row, one per column).
-pub const SPAN_THREADS: u32 = 128;
+pub(crate) const SPAN_THREADS: u32 = 128;
 
 /// The FP32 inputs of [`SpanKernels::markerv0`]: `A`, `B` `[rows · words, wide]`, the bias
 /// `[wide]` and the text lengths in words `[rows]`.
-pub type MarkerInputs<'a, 'b> = (
+pub(crate) type MarkerInputs<'a, 'b> = (
     &'a CudaView<'b, f32>,
     &'a CudaView<'b, f32>,
     &'a CudaView<'b, f32>,

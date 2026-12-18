@@ -15,14 +15,14 @@ import math
 import time
 import uuid
 
-from app.core import constants
+import app.core.constants.playback as playback_constants
 from app.core.config import settings
 from app.db.session_utils import session_scope
 from app.engine_client import playback as engine_playback
-from app.services.minio_service import get_internal_presigned_url
 from app.services.playback import queries
 from app.services.playback import tokens
 from app.services.playback.decision import PlaybackRoute
+from app.services.storage.minio_service import get_internal_presigned_url
 
 #: How long the engine has to fetch the original after a registration.
 _SOURCE_URL_TTL_SECONDS = 3600
@@ -36,8 +36,8 @@ def segment_bound(duration: float | None) -> int:
     between the stored and the engine's duration.
     """
     if not duration or duration <= 0:
-        return constants.PLAYBACK_UNKNOWN_DURATION_SEGMENTS
-    return math.ceil(duration / constants.PLAYBACK_SEGMENT_SECONDS) + 1
+        return playback_constants.PLAYBACK_UNKNOWN_DURATION_SEGMENTS
+    return math.ceil(duration / playback_constants.PLAYBACK_SEGMENT_SECONDS) + 1
 
 
 def _spec(token: tokens.PlaybackToken, storage_path: str) -> engine_playback.SessionSpec:

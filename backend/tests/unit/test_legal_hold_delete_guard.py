@@ -33,8 +33,8 @@ from fastapi import HTTPException
 
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.services import file_cleanup_service
-from app.tasks import cleanup
+from app.services.files import file_cleanup_service
+from app.tasks.files import cleanup
 from tests.helpers import detail_dict
 
 #: The sweep window every test in this module measures against: a file whose
@@ -101,7 +101,7 @@ def _sweep_candidate_ids(db_session) -> set[int]:
     Returns:
         The set of ``media_file.id`` values the sweep would hand to the purger.
     """
-    from app.core.tenant_limits import resolve_retention_days
+    from app.services.organizations.tenant_limits import resolve_retention_days
 
     cutoff = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=_RETENTION_DAYS)
     config = {"delete_error_files": False}
@@ -271,8 +271,8 @@ def test_the_sweep_keeps_a_file_whose_retention_override_cannot_be_resolved(
     db_session, sample_user
 ):
     """An unknown per-org retention is not the global one: keep the file this pass."""
-    from app.core.tenant_limits import resolve_retention_days
-    from app.core.tenant_limits import set_retention_resolver
+    from app.services.organizations.tenant_limits import resolve_retention_days
+    from app.services.organizations.tenant_limits import set_retention_resolver
 
     def _unavailable(_org_id):
         raise RuntimeError("retention resolver unavailable")
@@ -298,8 +298,8 @@ def test_a_resolver_outage_logs_one_traceback_per_pass_not_one_per_file(
     """Every candidate is kept with a short warning; the cause is logged once."""
     import logging
 
-    from app.core.tenant_limits import resolve_retention_days
-    from app.core.tenant_limits import set_retention_resolver
+    from app.services.organizations.tenant_limits import resolve_retention_days
+    from app.services.organizations.tenant_limits import set_retention_resolver
     from tests.state_resets import reset_resolvers
 
     def _unavailable(_org_id):

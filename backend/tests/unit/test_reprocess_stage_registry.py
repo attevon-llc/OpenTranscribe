@@ -39,8 +39,8 @@ def test_the_api_schema_enumerates_exactly_the_registry():
 
 def test_every_stage_has_a_dispatcher_or_is_a_media_stage():
     """A stage with neither would be accepted by the API and then silently do nothing."""
-    from app.api.endpoints.files.reprocess_dispatch import STAGE_DISPATCHERS
     from app.core.pipeline_stages import MEDIA_REQUIRING_STAGES
+    from app.services.transcription.stage_dispatch import STAGE_DISPATCHERS
 
     covered = set(STAGE_DISPATCHERS) | MEDIA_REQUIRING_STAGES
 
@@ -49,7 +49,7 @@ def test_every_stage_has_a_dispatcher_or_is_a_media_stage():
 
 
 def test_dispatching_an_unregistered_stage_fails_loudly(monkeypatch):
-    from app.api.endpoints.files.reprocess_dispatch import dispatch_task_by_name
+    from app.services.transcription.stage_dispatch import dispatch_task_by_name
 
     monkeypatch.delenv("SKIP_CELERY", raising=False)
     with pytest.raises(ValueError, match="not_a_stage"):

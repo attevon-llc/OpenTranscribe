@@ -4,7 +4,7 @@
 hand-copied ``_session`` context manager, bool/int parsers over the ``get_settings_map``
 result, and a JSON ``last_result`` decode. These tests pin what callers observe through
 each service's public ``get_settings`` / ``update_settings_last_run`` so the copies can be
-folded into ``app.services.scheduled_job_settings`` without a behaviour change.
+folded into ``app.services.system.scheduled_job_settings`` without a behaviour change.
 
 DB-free on purpose: the settings map is injected, so no shared ``system_settings`` row is
 touched and no cross-worker lock ordering applies.
@@ -14,11 +14,13 @@ from __future__ import annotations
 
 import pytest
 
-from app.core import constants as app_constants
-from app.services import backup_config
-from app.services import directory_sync_service
-from app.services import system_settings_service
-from app.services import watch_settings_service
+import app.core.constants.auth as auth_constants
+import app.core.constants.backup as backup_constants
+import app.core.constants.watch_sources as watch_sources_constants
+from app.services.auth import directory_sync_service
+from app.services.backup import backup_config
+from app.services.system import system_settings_service
+from app.services.watch_sources import watch_settings_service
 
 
 @pytest.fixture
@@ -33,19 +35,19 @@ _BOOL_SERVICES = [
     pytest.param(
         lambda db: backup_config.get_settings(db)["enabled"],
         "backup.enabled",
-        app_constants.DEFAULT_BACKUP_ENABLED,
+        backup_constants.DEFAULT_BACKUP_ENABLED,
         id="backup",
     ),
     pytest.param(
         lambda db: directory_sync_service.get_settings(db)["enabled"],
         "directory_sync.enabled",
-        app_constants.DEFAULT_DIRECTORY_SYNC_ENABLED,
+        auth_constants.DEFAULT_DIRECTORY_SYNC_ENABLED,
         id="directory_sync",
     ),
     pytest.param(
         lambda db: watch_settings_service.get_global_settings(db)["enabled"],
         "watch.enabled",
-        app_constants.DEFAULT_WATCH_ENABLED,
+        watch_sources_constants.DEFAULT_WATCH_ENABLED,
         id="watch",
     ),
 ]
@@ -54,19 +56,19 @@ _INT_SERVICES = [
     pytest.param(
         lambda db: backup_config.get_settings(db)["retention_daily"],
         "backup.retention_daily",
-        app_constants.DEFAULT_BACKUP_RETENTION_DAILY,
+        backup_constants.DEFAULT_BACKUP_RETENTION_DAILY,
         id="backup",
     ),
     pytest.param(
         lambda db: directory_sync_service.get_settings(db)["max_disables_per_run"],
         "directory_sync.max_disables_per_run",
-        app_constants.DEFAULT_DIRECTORY_SYNC_MAX_DISABLES_PER_RUN,
+        auth_constants.DEFAULT_DIRECTORY_SYNC_MAX_DISABLES_PER_RUN,
         id="directory_sync",
     ),
     pytest.param(
         lambda db: watch_settings_service.get_global_settings(db)["file_stability_seconds"],
         "watch.file_stability_seconds",
-        app_constants.DEFAULT_WATCH_FILE_STABILITY_SECONDS,
+        watch_sources_constants.DEFAULT_WATCH_FILE_STABILITY_SECONDS,
         id="watch",
     ),
 ]

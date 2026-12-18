@@ -11,11 +11,11 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
-  import { liveSession } from '$stores/liveSession';
+  import { liveSession } from '$stores/live/liveSession';
   import { toastStore } from '$stores/toast';
   import Banner from '$components/ui/Banner.svelte';
   import Button from '$components/ui/Button.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import LiveRecordingAssembling from '$components/live/LiveRecordingAssembling.svelte';
   import { describeLiveFailure, LiveApi, type LiveRecordingState } from '$lib/api/live';
   import { reportHoldRefusal } from '$lib/legalHold/refusal';
@@ -78,7 +78,9 @@
 {#if offered && recording}
   <Banner tone="warning" testid="live-recording-recovery">
     <p class="title">
-      {recording.assembly_failed ? $t('liveRecording.failedTitle') : $t('liveRecording.incompleteTitle')}
+      {recording.assembly_failed
+        ? $t('liveRecording.failedTitle')
+        : $t('liveRecording.incompleteTitle')}
     </p>
     {#if missingSeconds !== null}
       <p>{$t('liveRecording.missing', { seconds: missingSeconds })}</p>
@@ -86,14 +88,28 @@
       <p>{$t('liveRecording.missingUnknown')}</p>
     {/if}
     <p>{$t('liveRecording.hint')}</p>
-    {#if errorKey}<p class="failed" role="alert" data-testid="live-recording-error">{$t(errorKey)}</p>{/if}
+    {#if errorKey}<p class="failed" role="alert" data-testid="live-recording-error">
+        {$t(errorKey)}
+      </p>{/if}
     <div class="actions">
       {#if kept}
-        <Button size="sm" variant="primary" disabled={busy} on:click={() => ask(kept)} data-testid="live-recording-use-browser">
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={busy}
+          on:click={() => ask(kept)}
+          data-testid="live-recording-use-browser"
+        >
           {$t('liveRecording.useBrowserCopy')}
         </Button>
       {/if}
-      <Button size="sm" variant={kept ? 'secondary' : 'primary'} disabled={busy} on:click={() => picker?.click()} data-testid="live-recording-choose">
+      <Button
+        size="sm"
+        variant={kept ? 'secondary' : 'primary'}
+        disabled={busy}
+        on:click={() => picker?.click()}
+        data-testid="live-recording-choose"
+      >
         {$t('liveRecording.chooseFile')}
       </Button>
       <input

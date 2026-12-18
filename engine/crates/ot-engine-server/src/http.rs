@@ -3,7 +3,7 @@
 //!
 //! - `/healthz` is 200 in every state while the process serves (the v0.7.0 sidecar's guarantee);
 //!   its JSON is the version oracle.
-//! - `/readyz` is 200 only in `Ready`, 503 otherwise ([`not_ready_reason`] is the one rule). While
+//! - `/readyz` is 200 only in `Ready`, 503 otherwise (`not_ready_reason` is the one rule). While
 //!   ready, a configured role that cannot serve right now ([`crate::role_health`]) is named in
 //!   the body (`ready; degraded roles: text.embed degraded`), and `/readyz?verbose` lists every
 //!   role, one `[+]`/`[-]` line each. A degraded role does not make the engine unready: the
@@ -61,14 +61,14 @@ use crate::state::Shared;
 
 /// The admission class of a request on any engine HTTP route: `interactive` (the default),
 /// `bulk` or `backfill`.
-pub const X_PRIORITY: HeaderName = HeaderName::from_static("x-ot-priority");
+pub(crate) const X_PRIORITY: HeaderName = HeaderName::from_static("x-ot-priority");
 
 /// The admission class a priority value names; none is `interactive`.
 ///
 /// # Errors
 ///
 /// The message of the 400 for any other value.
-pub fn class_of_value(value: Option<&str>) -> Result<Class, String> {
+pub(crate) fn class_of_value(value: Option<&str>) -> Result<Class, String> {
     match value.map(str::to_ascii_lowercase).as_deref() {
         None | Some("interactive") => Ok(Class::Interactive),
         Some("bulk") => Ok(Class::Bulk),
@@ -85,14 +85,14 @@ pub fn class_of_value(value: Option<&str>) -> Result<Class, String> {
 /// # Errors
 ///
 /// See [`class_of_value`].
-pub fn class_of(headers: &HeaderMap) -> Result<Class, String> {
+pub(crate) fn class_of(headers: &HeaderMap) -> Result<Class, String> {
     class_of_value(headers.get(&X_PRIORITY).and_then(|v| v.to_str().ok()))
 }
 
 /// Longest an HTTP request may take.
-pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// HTTP requests in flight before new ones wait.
-pub const CONCURRENCY: usize = 256;
+pub(crate) const CONCURRENCY: usize = 256;
 
 fn state_name(s: &ReadyState) -> &'static str {
     match s {
@@ -132,7 +132,7 @@ async fn healthz(State(s): State<Arc<Shared>>) -> Json<serde_json::Value> {
 /// Why the engine should not be sent work now, or `None` when it is ready: the one rule behind
 /// `/readyz`, the Open Inference Protocol's server and model ready, and `grpc.health.v1`.
 #[must_use]
-pub fn not_ready_reason(s: &Shared) -> Option<String> {
+pub(crate) fn not_ready_reason(s: &Shared) -> Option<String> {
     let state = s.readiness.state();
     if state == ReadyState::Ready {
         return degraded(&s.metrics);
@@ -185,7 +185,7 @@ async fn startupz(State(s): State<Arc<Shared>>) -> (StatusCode, String) {
 /// ignored SIGTERM still hold their slots (`ot_engine_decode_unreaped_children`), so
 /// capacity shrinks until the process is restarted.
 #[must_use]
-pub fn degraded(metrics: &EngineMetrics) -> Option<String> {
+pub(crate) fn degraded(metrics: &EngineMetrics) -> Option<String> {
     let n = metrics.decode_unreaped_children.get();
     (n > 0).then(|| format!("degraded: {n} decoder child(ren) outlived their session"))
 }
@@ -221,7 +221,12 @@ pub(crate) async fn require_secret(
 
 /// The router: the open health and metrics routes, plus `extra` behind the secret when
 /// `protect_extra` is set.
-pub fn router(shared: Arc<Shared>, extra: Router, secret: Secret, protect_extra: bool) -> Router {
+pub(crate) fn router(
+    shared: Arc<Shared>,
+    extra: Router,
+    secret: Secret,
+    protect_extra: bool,
+) -> Router {
     let extra = if protect_extra {
         extra.layer(middleware::from_fn_with_state(secret, require_secret))
     } else {
@@ -249,7 +254,7 @@ pub fn router(shared: Arc<Shared>, extra: Router, secret: Secret, protect_extra:
 /// # Errors
 ///
 /// An I/O error from the listener.
-pub async fn serve(
+pub(crate) async fn serve(
     listener: TcpListener,
     router: Router,
     stop: impl Future<Output = ()> + Send + 'static,

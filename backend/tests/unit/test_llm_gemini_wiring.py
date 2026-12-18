@@ -14,16 +14,16 @@ import asyncio
 
 import pytest
 
-from app.api.endpoints.llm_model_discovery import _fetch_and_parse_models
-from app.api.endpoints.llm_model_discovery import _models_url
+from app.api.endpoints.llm.llm_model_discovery import _fetch_and_parse_models
+from app.api.endpoints.llm.llm_model_discovery import _models_url
 from app.core.config import settings
 from app.core.enums import LLMProvider
 from app.core.llm_providers import AuthScheme
 from app.core.llm_providers import LLMModelDiscovery
 from app.core.llm_providers import find_spec
 from app.core.llm_providers import spec
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
 from app.utils.url_validation import resolve_pinned_target
 from tests.fixtures.llm_provider_replay import ReplayServer
 

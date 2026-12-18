@@ -19,7 +19,7 @@
   import {
     optionWithFlags,
     type DiarizerChoice,
-    type SavedProviderRow
+    type SavedProviderRow,
   } from '$lib/settings/asrCapabilities';
   import { PIPELINE_ISSUE_KEYS } from '$lib/settings/pipelineKeys';
   import { fixTargets, isPipelineIssueCode } from '$lib/settings/pipelineIssues';
@@ -28,7 +28,7 @@
     selectionNotices,
     selectionWhere,
     speakerSourceOptions,
-    transcriptionFacts
+    transcriptionFacts,
   } from '$lib/settings/speakerSources';
   import type { SettingsSection } from '$stores/settingsModalStore';
   import { t } from '$stores/locale';
@@ -64,23 +64,18 @@
   $: options = speakerSourceOptions({
     mode,
     current: diarizationSource,
-    asrConfigEnabled: keyEnabled
+    asrConfigEnabled: keyEnabled,
   });
   $: selected = options.find((option) => option.value === diarizationSource);
   $: chosen = choices.find((choice) => choice.uuid === diarizationAsrConfigUuid);
-  $: notices = selectionNotices(
-    diarizationSource,
-    transcriptionFacts(pipeline),
-    mode,
-    chosen
-  ).map(
+  $: notices = selectionNotices(diarizationSource, transcriptionFacts(pipeline), mode, chosen).map(
     (notice) => ({
       ...notice,
       messageKey: isPipelineIssueCode(notice.code) ? PIPELINE_ISSUE_KEYS[notice.code] : null,
       // This card is the Speaker Detection tab: only offer the jump to the OTHER tab.
       sections: fixTargets({ code: notice.code, step: 'diarization' }).filter(
         (section) => section !== 'speaker-identification'
-      )
+      ),
     })
   );
   $: billingNote = billingNoteKey(diarizationSource, pipeline);
@@ -97,7 +92,11 @@
   title={$t('settings.speakerIdentification.detectionHeading')}
   description={$t('settings.speakerIdentification.detectionDesc')}
 >
-  <FormField id="diarization-source" label={$t('settings.speakerIdentification.source.label')} labelSize="sm">
+  <FormField
+    id="diarization-source"
+    label={$t('settings.speakerIdentification.source.label')}
+    labelSize="sm"
+  >
     <select
       id="diarization-source"
       class="form-select"
@@ -154,12 +153,12 @@
             {$t('settings.speakerIdentification.credential.provider')}
             <button
               type="button"
-              class="link-button"
+              class="link-btn-inline"
               on:click={() => dispatch('navigate', 'asr-cloud-providers')}
             >
               {$t('settings.speakerIdentification.credential.providerLink', {
                 section: $t('settings.transcription.title'),
-                tab: $t('settings.transcription.tabs.cloud')
+                tab: $t('settings.transcription.tabs.cloud'),
               })}
             </button>
           {:else if diarizationSource === 'local'}
@@ -174,35 +173,41 @@
 
       {#if diarizationSource === 'asr_config'}
         {#if choices.length > 0}
-          <FormField class="sub-field" id="diarization-asr-config" label={$t('settings.speakerIdentification.source.asrConfigSelect')}>
-          <select
+          <FormField
+            class="sub-field"
             id="diarization-asr-config"
-            class="form-select"
-            bind:value={diarizationAsrConfigUuid}
-            disabled={disabled}
+            label={$t('settings.speakerIdentification.source.asrConfigSelect')}
           >
-            {#each choices as choice (choice.uuid)}
-              <option value={choice.uuid}>
-                {optionWithFlags(
-                  `${choice.name} (${choice.providerLabel}, ${choice.modelName})`,
-                  choice.timing ? { returnsSpeakers: choice.returnsSpeakers, timing: choice.timing } : null,
-                  $t
-                )}
-              </option>
-            {/each}
-          </select>
-          {#if chosen}
-            <p class="chosen-flags" data-testid="asr-config-flags">
-              <CapabilityBadges returnsSpeakers={chosen.returnsSpeakers} timing={chosen.timing} />
-            </p>
-          {/if}
+            <select
+              id="diarization-asr-config"
+              class="form-select"
+              bind:value={diarizationAsrConfigUuid}
+              {disabled}
+            >
+              {#each choices as choice (choice.uuid)}
+                <option value={choice.uuid}>
+                  {optionWithFlags(
+                    `${choice.name} (${choice.providerLabel}, ${choice.modelName})`,
+                    choice.timing
+                      ? { returnsSpeakers: choice.returnsSpeakers, timing: choice.timing }
+                      : null,
+                    $t
+                  )}
+                </option>
+              {/each}
+            </select>
+            {#if chosen}
+              <p class="chosen-flags" data-testid="asr-config-flags">
+                <CapabilityBadges returnsSpeakers={chosen.returnsSpeakers} timing={chosen.timing} />
+              </p>
+            {/if}
           </FormField>
         {:else}
           <p class="field-desc">
             {$t('settings.speakerIdentification.source.asrConfigNone')}
             <button
               type="button"
-              class="link-button"
+              class="link-btn-inline"
               data-testid="asr-config-add-link"
               on:click={() => dispatch('navigate', 'asr-provider')}
             >
@@ -211,15 +216,22 @@
           </p>
         {/if}
         {#if saved.length > 0}
-          <p class="field-desc saved-heading">{$t('settings.speakerIdentification.source.asrConfigSaved')}</p>
+          <p class="field-desc saved-heading">
+            {$t('settings.speakerIdentification.source.asrConfigSaved')}
+          </p>
           <ul class="saved-list" data-testid="asr-config-saved">
             {#each saved as row (row.uuid)}
-              <li data-testid="asr-config-saved-row" data-qualifies={row.returnsSpeakers && !row.transcribing}>
+              <li
+                data-testid="asr-config-saved-row"
+                data-qualifies={row.returnsSpeakers && !row.transcribing}
+              >
                 <span class="saved-name">{row.name}</span>
                 <span class="saved-meta">{row.providerLabel}, {row.modelName}</span>
                 <CapabilityBadges returnsSpeakers={row.returnsSpeakers} timing={row.timing} />
                 {#if row.transcribing}
-                  <span class="saved-meta">{$t('settings.speakerIdentification.source.asrConfigTranscribing')}</span>
+                  <span class="saved-meta">
+                    {$t('settings.speakerIdentification.source.asrConfigTranscribing')}
+                  </span>
                 {/if}
               </li>
             {/each}
@@ -299,31 +311,7 @@
     color: var(--text-secondary);
   }
 
-  .link-button {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--target-min);
+  .link-btn-inline {
     margin-inline-start: var(--space-1);
-    padding: 0;
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
-    background: none;
-    color: var(--primary-on-surface);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
-  }
-
-  .link-button:hover,
-  .link-button:focus {
-    background: none;
-    box-shadow: none;
-    transform: none;
-  }
-
-  .link-button:focus-visible {
-    outline: 2px solid var(--focus-ring-color);
-    outline-offset: 2px;
   }
 </style>

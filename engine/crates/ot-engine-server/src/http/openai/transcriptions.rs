@@ -42,7 +42,7 @@ use crate::http::class_of;
 use crate::state::{Jobs, Shared};
 
 /// The alias OpenAI clients send by default; it names the engine's default Whisper model.
-pub const DEFAULT_ALIAS: &str = "whisper-1";
+pub(crate) const DEFAULT_ALIAS: &str = "whisper-1";
 /// Longest text field, bytes.
 const MAX_FIELD_BYTES: usize = 64 * 1024;
 /// Most fields in one request.
@@ -51,7 +51,7 @@ const MAX_FIELDS: usize = 32;
 const FORM_SLACK: u64 = 1024 * 1024;
 
 /// The facade's configuration and the state it submits through.
-pub struct Facade {
+pub(crate) struct Facade {
     /// The engine's shared state (the job registry).
     pub shared: Arc<Shared>,
     /// `openai.upload_dir`.
@@ -75,7 +75,7 @@ impl std::fmt::Debug for Facade {
 impl Facade {
     /// Whether the route is mounted: the engine serves a recogniser and runs jobs.
     #[must_use]
-    pub fn serves(&self) -> bool {
+    pub(crate) fn serves(&self) -> bool {
         !self.models.is_empty() && self.shared.jobs.is_some()
     }
 
@@ -84,7 +84,7 @@ impl Facade {
     /// # Errors
     ///
     /// The directory cannot be created.
-    pub async fn prepare(&self) -> Result<(), crate::routes::RouteError> {
+    pub(crate) async fn prepare(&self) -> Result<(), crate::routes::RouteError> {
         if !self.serves() {
             return Ok(());
         }
@@ -101,7 +101,7 @@ impl Facade {
 }
 
 /// The route; mounted only when the engine serves a recogniser.
-pub fn router(facade: Facade) -> Router {
+pub(crate) fn router(facade: Facade) -> Router {
     if !facade.serves() {
         return Router::new();
     }

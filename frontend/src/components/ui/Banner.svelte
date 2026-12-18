@@ -67,7 +67,12 @@
     <div class="banner-actions"><slot name="actions" /></div>
   {/if}
   {#if dismissible}
-    <button type="button" class="banner-dismiss" aria-label={closeName} on:click={() => dispatch('dismiss')}>
+    <button
+      type="button"
+      class="banner-dismiss"
+      aria-label={closeName}
+      on:click={() => dispatch('dismiss')}
+    >
       <MenuIcon name="close" size="sm" />
     </button>
   {/if}

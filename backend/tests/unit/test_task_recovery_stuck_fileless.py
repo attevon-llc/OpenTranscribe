@@ -9,7 +9,7 @@ from unittest.mock import patch
 import pytest
 
 from app.models.media import Task
-from app.services import task_recovery_stuck as mod
+from app.services.jobs import task_recovery_stuck as mod
 
 
 @pytest.mark.unit

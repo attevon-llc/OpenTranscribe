@@ -132,7 +132,7 @@ def persist_receipt(
     """Insert one receipt row and append a numeric line to the journal. Never raises: the
     erasure already happened, and a receipt that cannot be stored must not undo that."""
     from app.models.erasure import ErasureReceipt
-    from app.services import erasure_ledger_service as ledger
+    from app.services.privacy import erasure_ledger_service as ledger
 
     try:
         row = ErasureReceipt(

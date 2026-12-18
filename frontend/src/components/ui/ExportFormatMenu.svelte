@@ -81,7 +81,13 @@
       use:anchoredPanel={{ anchor: button, width: 'content', gap: 8 }}
     >
       {#each formats as format (format.value)}
-        <button type="button" role="menuitem" class="export-item" disabled={busy} on:click={() => choose(format.value)}>
+        <button
+          type="button"
+          role="menuitem"
+          class="export-item"
+          disabled={busy}
+          on:click={() => choose(format.value)}
+        >
           {#if format.icon}<MenuIcon name={format.icon} size={16} />{/if}
           <span dir="ltr">{format.label}</span>
         </button>

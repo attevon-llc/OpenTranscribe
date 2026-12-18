@@ -1,7 +1,7 @@
 """How ``MediaDownloadService`` routes a URL to a protected-media provider, credentials included.
 
 Characterization tests for the protected-media branches
-in ``services/media_download_service.py``: provider selection, the fetch-time URL check that
+in ``services/media_sources/media_download_service.py``: provider selection, the fetch-time URL check that
 runs before any provider is consulted, and the keyword hand-off of the import's site
 credentials from ``process_media_url_sync`` down to the provider. yt-dlp is replaced by a
 stand-in that fails the test if it is ever used.
@@ -19,16 +19,15 @@ from app.core.exceptions import InvalidInputError
 from app.core.exceptions import UpstreamServiceError
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services import media_download_service as mds
-from app.services import media_download_staging as staging
-from app.services import media_download_ytdlp as ytdlp
-from app.services.media_download_formats import DownloadOptions
-from app.services.media_download_service import MediaDownloadService
-from app.services.protected_media_protocol import ProtectedMediaProvider
-from app.services.protected_media_providers import ProviderRegistry
-from app.services.protected_media_types import DownloadedMedia
-from app.services.protected_media_types import MediaCredentials
-from app.services.protected_media_types import MediaRequest
+from app.services.media_sources import media_download_service as mds
+from app.services.media_sources import media_download_staging as staging
+from app.services.media_sources import media_download_ytdlp as ytdlp
+from app.services.media_sources.media_download_formats import DownloadOptions
+from app.services.media_sources.media_download_service import MediaDownloadService
+from app.services.media_sources.protected_media_protocol import ProtectedMediaProvider
+from app.services.media_sources.protected_media_types import DownloadedMedia
+from app.services.media_sources.protected_media_types import MediaCredentials
+from app.services.media_sources.protected_media_types import MediaRequest
 from tests.helpers import stub_public_dns
 
 URL = "https://m.example.com/view?m=vid1"
@@ -92,7 +91,9 @@ def test_the_first_claiming_provider_wins_and_a_raising_one_is_skipped(monkeypat
     _registry(monkeypatch, [raising, declining, first, second])
 
     request = MediaRequest(URL, user_id=4)
-    with caplog.at_level(logging.WARNING, logger="app.services.protected_media_providers"):
+    with caplog.at_level(
+        logging.WARNING, logger="app.services.media_sources.protected_media_providers"
+    ):
         chosen = mds.registry.provider_for(request)
 
     assert chosen is first
@@ -105,18 +106,6 @@ def test_the_first_claiming_provider_wins_and_a_raising_one_is_skipped(monkeypat
 def test_no_claiming_provider_means_none(monkeypatch, providers):
     _registry(monkeypatch, providers)
     assert mds.registry.provider_for(MediaRequest(URL)) is None
-
-
-def test_the_service_sees_a_registry_reload(monkeypatch):
-    first, second = _Provider(), _Provider()
-    loads = iter([[first], [second]])
-    monkeypatch.setattr(mds, "registry", ProviderRegistry(lambda: next(loads)))
-    request = MediaRequest(URL)
-
-    assert mds.registry.provider_for(request) is first
-    assert mds.registry.provider_for(request) is first
-    mds.registry.reload()
-    assert mds.registry.provider_for(request) is second
 
 
 # ---------------------------------------------------------------- extract / download delegation

@@ -9,11 +9,11 @@
   import SpeakerBadge from '$components/transcriptCore/SpeakerBadge.svelte';
   import { ordinalsForSpeakers } from '$lib/transcriptCore/speakerPalette';
   import { formatClock } from '$lib/utils/formatting';
-  import SpeakerMerge from '$components/SpeakerMerge.svelte';
+  import SpeakerMerge from '$components/transcript/SpeakerMerge.svelte';
   import SpeakerPrivacyNotice from '$components/privacy/SpeakerPrivacyNotice.svelte';
   import SpeakerIdentityHistory from '$components/speakers/SpeakerIdentityHistory.svelte';
   import FileVoiceprintConsent from '$components/privacy/FileVoiceprintConsent.svelte';
-  import { user } from '$stores/auth';
+  import { user } from '$stores/auth/auth';
   import { t } from '$stores/locale';
   import Spinner from '$components/ui/Spinner.svelte';
   import { translateSpeakerLabel } from '$lib/i18n';
@@ -35,7 +35,7 @@
   // finishes on its own schedule with no request/response the coordinator can
   // hand down as a prop, only a WebSocket completion event
   // (`speaker_rename_propagation` -> `speaker-rename-propagation` window
-  // event, `$stores/websocket`). Listening for it here, scoped to "did I just
+  // event, `$stores/websocket/websocket`). Listening for it here, scoped to "did I just
   // save", is the narrow exception rather than threading a new prop through
   // TranscriptDisplay for a purely informational status line.
   let propagationPending = false;
@@ -79,7 +79,7 @@
   // Create a reactive key based on speakerList to force re-renders of speaker sections
   // This ensures Edit Speakers and Merge Speakers sections update when speakers change
   $: showsGender = speakerList.some((s) => s.predicted_gender && s.predicted_gender !== 'unknown');
-  $: speakerListKey = speakerList.map(s => s.uuid).join('-');
+  $: speakerListKey = speakerList.map((s) => s.uuid).join('-');
 
   // Helper function to translate speaker input placeholder
   function translatePlaceholder(placeholder: string | undefined, speakerName: string): string {
@@ -101,8 +101,11 @@
     return placeholder;
   }
 
-
-  function handleSpeakerTimestampClick(startTime: number, segmentUuid: string | undefined, segmentIndex: number | undefined) {
+  function handleSpeakerTimestampClick(
+    startTime: number,
+    segmentUuid: string | undefined,
+    segmentIndex: number | undefined
+  ) {
     // Seek the media player to this timestamp
     dispatch('segmentClick', { startTime });
 
@@ -148,7 +151,14 @@
     <h4>
       {$t('transcript.editSpeakerNames')}
       {#if speakerNamesChanged}
-        <span class="unsaved-indicator" role="img" aria-label={$t('transcript.unsavedChanges')} title={$t('transcript.unsavedChanges')}><MenuIcon name="dot" size={10} /></span>
+        <span
+          class="unsaved-indicator"
+          role="img"
+          aria-label={$t('transcript.unsavedChanges')}
+          title={$t('transcript.unsavedChanges')}
+        >
+          <MenuIcon name="dot" size={10} />
+        </span>
       {/if}
     </h4>
 
@@ -194,45 +204,75 @@
 
   <!-- Speaker Merge UI and Edit Speakers - keyed by speakerListKey to force re-render when speakers change -->
   {#key speakerListKey}
-  {#if speakerList && speakerList.length > 1}
-    <SpeakerMerge
-      speakers={speakerList}
-      transcriptSegments={file?.transcript_segments || []}
-      on:merged={handleSpeakersMerged}
-    />
-  {/if}
+    {#if speakerList && speakerList.length > 1}
+      <SpeakerMerge
+        speakers={speakerList}
+        transcriptSegments={file?.transcript_segments || []}
+        on:merged={handleSpeakersMerged}
+      />
+    {/if}
 
-  {#if speakerList && speakerList.length > 0}
-    <div class="speaker-list">
-      {#each speakerList as speaker (speaker.uuid)}
-        <div class="speaker-item">
-          <div class="speaker-header">
-            <span class="speaker-original">
-              <SpeakerBadge
-                ordinal={speakerOrdinals.get(speaker.uuid) ?? 1}
-                label={translateSpeakerLabel(speaker.name)}
-                size="sm"
-              />
-            </span>
-            {#if speaker.predicted_gender && speaker.predicted_gender !== 'unknown'}
-              <span
-                class="gender-badge"
-                title={$t('speaker.predictedGenderTooltip', {
-                  gender: speaker.predicted_gender,
-                  confidence: Math.round((speaker.attribute_confidence?.gender ?? 0) * 100),
-                })}
-              >
-                {#if speaker.predicted_gender === 'male'}
-                  <svg class="gender-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="14" r="7"/><line x1="15" y1="9" x2="21" y2="3"/><polyline points="15 3 21 3 21 9"/></svg>
-                  {$t('speakers.member.male')}
-                {:else}
-                  <svg class="gender-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="7"/><line x1="12" y1="16" x2="12" y2="23"/><line x1="9" y1="20" x2="15" y2="20"/></svg>
-                  {$t('speakers.member.female')}
-                {/if}
+    {#if speakerList && speakerList.length > 0}
+      <div class="speaker-list">
+        {#each speakerList as speaker (speaker.uuid)}
+          <div class="speaker-item">
+            <div class="speaker-header">
+              <span class="speaker-original">
+                <SpeakerBadge
+                  ordinal={speakerOrdinals.get(speaker.uuid) ?? 1}
+                  label={translateSpeakerLabel(speaker.name)}
+                  size="sm"
+                />
               </span>
-            {/if}
-            <div class="speaker-input-wrapper">
-            <!--
+              {#if speaker.predicted_gender && speaker.predicted_gender !== 'unknown'}
+                <span
+                  class="gender-badge"
+                  title={$t('speaker.predictedGenderTooltip', {
+                    gender: speaker.predicted_gender,
+                    confidence: Math.round((speaker.attribute_confidence?.gender ?? 0) * 100),
+                  })}
+                >
+                  {#if speaker.predicted_gender === 'male'}
+                    <svg
+                      class="gender-svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <circle cx="10" cy="14" r="7" /><line
+                        x1="15"
+                        y1="9"
+                        x2="21"
+                        y2="3"
+                      /><polyline points="15 3 21 3 21 9" />
+                    </svg>
+                    {$t('speakers.member.male')}
+                  {:else}
+                    <svg
+                      class="gender-svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <circle cx="12" cy="9" r="7" /><line x1="12" y1="16" x2="12" y2="23" /><line
+                        x1="9"
+                        y1="20"
+                        x2="15"
+                        y2="20"
+                      />
+                    </svg>
+                    {$t('speakers.member.female')}
+                  {/if}
+                </span>
+              {/if}
+              <div class="speaker-input-wrapper">
+                <!--
               Deliberately NO `on:focus` auto-fill here. This field used to write
               `speaker.suggested_name` into `speaker.display_name` the moment the
               input received focus whenever `is_high_confidence` was true — which
@@ -245,311 +285,463 @@
               and the greyed-out placeholder are enough of a visual hint without
               silently writing a value nobody clicked to accept.
             -->
-            <input
-              type="text"
-              bind:value={speaker.display_name}
-              placeholder={translatePlaceholder(speaker.input_placeholder, speaker.name)}
-              title={$t('transcript.enterSpeakerName', { speaker: translateSpeakerLabel(speaker.name) })}
-              class:suggested-high={speaker.is_high_confidence}
-              class:suggested-medium={speaker.is_medium_confidence}
-              data-speaker-id={speaker.uuid}
-              on:input={() => {
-                // Dispatch event to notify parent of speaker name change
-                dispatch('speakerNameChanged', { speakerId: speaker.uuid, newName: speaker.display_name });
-              }}
-            />
-            {#if speaker.show_profile_badge}
-              <!-- Links to the speakers-page profile view rather than being a
+                <input
+                  type="text"
+                  bind:value={speaker.display_name}
+                  placeholder={translatePlaceholder(speaker.input_placeholder, speaker.name)}
+                  title={$t('transcript.enterSpeakerName', {
+                    speaker: translateSpeakerLabel(speaker.name),
+                  })}
+                  class:suggested-high={speaker.is_high_confidence}
+                  class:suggested-medium={speaker.is_medium_confidence}
+                  data-speaker-id={speaker.uuid}
+                  on:input={() => {
+                    // Dispatch event to notify parent of speaker name change
+                    dispatch('speakerNameChanged', {
+                      speakerId: speaker.uuid,
+                      newName: speaker.display_name,
+                    });
+                  }}
+                />
+                {#if speaker.show_profile_badge}
+                  <!-- Links to the speakers-page profile view rather than being a
                    dead-end badge — a labeled speaker's cross-recording profile
                    (occurrences, avatar, verified voiceprint) lives there, not here. -->
-              <a
-                class="speaker-profile-badge"
-                href={resolve('/speakers?tab=profiles')}
-                title={$t('transcript.speakerHasProfile')}
-              >
-                <svg class="profile-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                  <circle cx="12" cy="7" r="4"></circle>
-                </svg>
-                <span class="profile-text">{$t('transcript.profile')}</span>
-              </a>
-            {/if}
+                  <a
+                    class="speaker-profile-badge"
+                    href={resolve('/speakers?tab=profiles')}
+                    title={$t('transcript.speakerHasProfile')}
+                  >
+                    <svg
+                      class="profile-icon"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                      <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                    <span class="profile-text">{$t('transcript.profile')}</span>
+                  </a>
+                {/if}
+              </div>
             </div>
-          </div>
 
-          <!-- Speaker Timestamp Links -->
-          {#if speaker.segment_timestamps && speaker.segment_timestamps.length > 0}
-            <div class="speaker-timestamps">
-              {#each speaker.segment_timestamps as ts, i (i)}
-                <button
-                  class="timestamp-link"
-                  title={$t('transcript.jumpToTimestampTitle', { time: formatClock(ts.start_time) })}
-                  on:click={() => handleSpeakerTimestampClick(ts.start_time, ts.uuid, ts.segment_index)}
-                >
-                  {formatClock(ts.start_time)}
-                </button>
-              {/each}
-              {#if (speaker.segment_count ?? 0) > speaker.segment_timestamps.length}
-                <span class="timestamp-more">
-                  {(speaker.segment_count ?? 0) - speaker.segment_timestamps.length === 1
-                    ? $t('transcript.moreSegmentsSingular')
-                    : $t('transcript.moreSegments', { count: (speaker.segment_count ?? 0) - speaker.segment_timestamps.length })}
-                </span>
-              {/if}
-            </div>
-          {/if}
-
-          {#if speaker.uuid}
-            <SpeakerIdentityHistory speakerUuid={speaker.uuid} />
-          {/if}
-
-          <div class="speaker-content-below">
-            <!-- Unified Suggestions Section -->
-            {#if speaker.show_suggestions_section}
-              <div class="suggestions-section">
-                <button
-                  class="suggestions-toggle"
-                  on:click={() => speaker.showSuggestions = !speaker.showSuggestions}
-                  title={$t('transcript.viewAvailableSuggestions')}
-                >
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class:rotated={speaker.showSuggestions}>
-                    <polyline points="6 9 12 15 18 9"></polyline>
-                  </svg>
-                  {speaker.total_suggestions !== 1 ? $t('transcript.suggestionsCountPlural', { count: speaker.total_suggestions }) : $t('transcript.suggestionsCount', { count: speaker.total_suggestions })}
-                  {#if !speaker.display_name}
-                    <span class="expand-hint">{$t('transcript.clickToExpand')}</span>
-                  {/if}
-                </button>
-
-                {#if speaker.showSuggestions}
-                  <div class="suggestions-dropdown" transition:slide={{ duration: 200 }}>
-                    <!-- Horizontal chip layout -->
-                    <div class="suggestion-chips-container">
-                      {#if speaker.metadata_hints && speaker.metadata_hints.length > 0}
-                        <div class="chip-row">
-                          <span class="chip-label metadata-label">{$t('transcript.metadataHints')}</span>
-                          <div class="chips-wrap">
-                            {#each speaker.metadata_hints.slice(0, 4) as hint, i (i)}
-                              <button
-                                class="suggestion-chip metadata-chip"
-                                on:click={() => {
-                                  speaker.display_name = hint.name;
-                                  dispatch('speakerNameChanged', { speakerId: speaker.uuid, newName: hint.name });
-                                }}
-                                title="{$t('transcript.metadataHintTooltip')} ({hint.source})"
-                              >
-                                <svg class="source-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                  <polyline points="14 2 14 8 20 8"></polyline>
-                                </svg>
-                                {hint.name}
-                                {#if hint.role && hint.role !== 'unknown'}
-                                  <span class="chip-role">{hint.role}</span>
-                                {/if}
-                                <span class="chip-confidence" dir="ltr">{Math.round(hint.confidence * 100)}%</span>
-                              </button>
-                            {/each}
-                          </div>
-                        </div>
-                      {/if}
-
-                      {#if speaker.has_llm_suggestion}
-                        <div class="chip-row">
-                          <span class="chip-label">{$t('transcript.aiSuggestion')}</span>
-                          <button
-                            class="suggestion-chip llm-chip"
-                            class:high-confidence={(speaker.confidence ?? 0) >= 0.75}
-                            class:medium-confidence={(speaker.confidence ?? 0) >= 0.5 && (speaker.confidence ?? 0) < 0.75}
-                            class:low-confidence={(speaker.confidence ?? 0) < 0.5}
-                            on:click={() => {
-                              // Unlike the metadata/profile chips beside it, this one only
-                              // mutated `speaker.display_name` in place and never told the
-                              // parent — `speakerNamesChanged` never flipped true, so Save
-                              // stayed disabled until the user separately typed into the
-                              // input. One click was supposed to be enough.
-                              speaker.display_name = speaker.suggested_name ?? '';
-                              dispatch('speakerNameChanged', { speakerId: speaker.uuid, newName: speaker.suggested_name ?? '' });
-                            }}
-                            title={speaker.suggestion_source === 'llm_analysis' ? $t('transcript.aiSuggestedBasedOnContent') : $t('transcript.aiSuggestedBasedOnSimilarity')}
-                          >
-                            {#if speaker.suggestion_source === 'llm_analysis'}
-                              <svg class="source-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
-                                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-                                <line x1="12" y1="19" x2="12" y2="23"/>
-                                <line x1="8" y1="23" x2="16" y2="23"/>
-                              </svg>
-                            {:else}
-                              <svg class="source-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
-                                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-                                <line x1="12" y1="19" x2="12" y2="23"/>
-                                <line x1="8" y1="23" x2="16" y2="23"/>
-                              </svg>
-                            {/if}
-                            {#if speaker.gender_alignment === 'match'}
-                              <span class="alignment-dot match" title={$t('speaker.genderMatchesHint')}></span>
-                            {:else if speaker.gender_alignment === 'mismatch'}
-                              <span class="alignment-dot mismatch" title={$t('speaker.genderConflictsHint')}></span>
-                            {/if}
-                            {speaker.suggested_name}
-                            <span class="chip-source-label">
-                              {speaker.suggestion_source === 'llm_analysis'
-                                ? $t('transcript.sourceContentAnalysis')
-                                  : $t('transcript.sourceVoiceSimilarity')}
-                            </span>
-                            <span class="chip-confidence" dir="ltr">{Math.round((speaker.confidence ?? 0) * 100)}%</span>
-                          </button>
-                        </div>
-                      {/if}
-
-                      {#if speaker.profile_suggestions && speaker.profile_suggestions.length > 0}
-                        <div class="chip-row">
-                          <span class="chip-label profile-label">{$t('transcript.profileMatch')}</span>
-                          <div class="chips-wrap">
-                            {#each speaker.profile_suggestions.slice(0, 4) as suggestion, i (i)}
-                              <button
-                                class="suggestion-chip profile-chip"
-                                class:high-confidence={suggestion.confidence >= 0.75}
-                                class:medium-confidence={suggestion.confidence >= 0.5 && suggestion.confidence < 0.75}
-                                class:low-confidence={suggestion.confidence < 0.5}
-                                on:click={() => {
-                                  speaker.display_name = suggestion.name;
-                                  dispatch('speakerUpdate', { speakerId: speaker.uuid, newName: suggestion.name });
-                                }}
-                                title="{suggestion.reason}"
-                              >
-                                <svg class="source-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                                  <circle cx="12" cy="7" r="4"/>
-                                </svg>
-                                {suggestion.name}
-                                <span class="chip-confidence">{suggestion.confidence_percentage}</span>
-                              </button>
-                            {/each}
-                          </div>
-                        </div>
-                      {/if}
-                    </div>
-                  </div>
+            <!-- Speaker Timestamp Links -->
+            {#if speaker.segment_timestamps && speaker.segment_timestamps.length > 0}
+              <div class="speaker-timestamps">
+                {#each speaker.segment_timestamps as ts, i (i)}
+                  <button
+                    class="timestamp-link"
+                    title={$t('transcript.jumpToTimestampTitle', {
+                      time: formatClock(ts.start_time),
+                    })}
+                    on:click={() =>
+                      handleSpeakerTimestampClick(ts.start_time, ts.uuid, ts.segment_index)}
+                  >
+                    {formatClock(ts.start_time)}
+                  </button>
+                {/each}
+                {#if (speaker.segment_count ?? 0) > speaker.segment_timestamps.length}
+                  <span class="timestamp-more">
+                    {(speaker.segment_count ?? 0) - speaker.segment_timestamps.length === 1
+                      ? $t('transcript.moreSegmentsSingular')
+                      : $t('transcript.moreSegments', {
+                          count: (speaker.segment_count ?? 0) - speaker.segment_timestamps.length,
+                        })}
+                  </span>
                 {/if}
               </div>
             {/if}
 
-            <!-- Cross-video speaker detection - Below text input -->
-            {#if hasCrossVideoMatches(speaker)}
-              <div class="cross-video-compact">
-                <div class="compact-header" role="presentation" on:click={() => speaker.showMatches = !speaker.showMatches}>
-                  <span class="compact-text">
-                    {speaker.cross_video_matches.length !== 1 ? $t('transcript.speakerAppearsInVideosPlural', { name: speaker.display_name, count: speaker.cross_video_matches.length }) : $t('transcript.speakerAppearsInVideos', { name: speaker.display_name, count: speaker.cross_video_matches.length })}
-                  </span>
-                  <div class="compact-controls">
-                    <button
-                      class="info-btn-consistent"
-                      title={$t('transcript.clickForDetails')}
-                      on:click|stopPropagation={() => speaker.showMatches = !speaker.showMatches}
-                    >
-                      <InfoIcon size={12} />
-                    </button>
-                    <button
-                      class="dropdown-arrow"
-                      title={$t('transcript.showHideMatches')}
-                      on:click|stopPropagation={() => speaker.showMatches = !speaker.showMatches}
-                    >
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class:rotated={speaker.showMatches}>
-                        <polyline points="6 9 12 15 18 9"></polyline>
-                      </svg>
-                    </button>
-                  </div>
-                </div>
+            {#if speaker.uuid}
+              <SpeakerIdentityHistory speakerUuid={speaker.uuid} />
+            {/if}
 
-                {#if speaker.showMatches}
-                  <div class="compact-dropdown" transition:slide={{ duration: 200 }}>
-                    {#if speaker.cross_video_matches && speaker.cross_video_matches.length > 0}
-                      {@const visibleMatches = speaker.cross_video_matches.slice(0, 3)}
-                      {@const remainingMatches = speaker.cross_video_matches.slice(3, 8)}
-                      {@const remainingCount = speaker.cross_video_matches.length - 3}
+            <div class="speaker-content-below">
+              <!-- Unified Suggestions Section -->
+              {#if speaker.show_suggestions_section}
+                <div class="suggestions-section">
+                  <button
+                    class="suggestions-toggle"
+                    on:click={() => (speaker.showSuggestions = !speaker.showSuggestions)}
+                    title={$t('transcript.viewAvailableSuggestions')}
+                  >
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      class:rotated={speaker.showSuggestions}
+                    >
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                    {speaker.total_suggestions !== 1
+                      ? $t('transcript.suggestionsCountPlural', {
+                          count: speaker.total_suggestions,
+                        })
+                      : $t('transcript.suggestionsCount', { count: speaker.total_suggestions })}
+                    {#if !speaker.display_name}
+                      <span class="expand-hint">{$t('transcript.clickToExpand')}</span>
+                    {/if}
+                  </button>
 
-                      <div class="matches-help">
-                        {$t('transcript.filesWhereAppears', { name: speaker.display_name })}
-                      </div>
-                      <div class="compact-matches">
-                        <div class="matches-scroll-container">
-                        {#each visibleMatches as match, i (i)}
-                          <div class="compact-match" title={match.title || match.media_file_title || $t('transcript.unknownVideo')}>
-                            <span class="match-text">{((match.title || match.media_file_title || $t('transcript.unknownVideo')).length > 35 ? (match.title || match.media_file_title || $t('transcript.unknownVideo')).substring(0, 35) + '...' : (match.title || match.media_file_title || $t('transcript.unknownVideo')))}</span>
-                            <span class="match-confidence">
-                              <MenuIcon name="check" size={10} />
-                              {#if match.same_speaker}
-                                {$t('transcript.currentVideo')}
-                              {:else if match.confidence}
-                                <bdi dir="ltr">{Math.round(match.confidence * 100)}%</bdi>
-                              {:else}
-                                {$t('transcript.profileMatch')}
-                              {/if}
+                  {#if speaker.showSuggestions}
+                    <div class="suggestions-dropdown" transition:slide={{ duration: 200 }}>
+                      <!-- Horizontal chip layout -->
+                      <div class="suggestion-chips-container">
+                        {#if speaker.metadata_hints && speaker.metadata_hints.length > 0}
+                          <div class="chip-row">
+                            <span class="chip-label metadata-label">
+                              {$t('transcript.metadataHints')}
                             </span>
-                          </div>
-                        {/each}
-                      </div>
-
-                        {#if remainingCount > 0}
-                          <div class="more-matches-compact hover-container">
-                            <span class="more-matches-text">{$t('transcript.moreMatches', { count: remainingCount })}</span>
-                            <div class="hover-popup">
-                              {#each remainingMatches as match, i (i)}
-                                <div class="popup-match">
-                                  <span class="popup-match-text">{match.title || match.media_file_title || $t('transcript.unknownVideo')}</span>
-                                  <span class="popup-match-confidence">
-                                    <MenuIcon name="check" size={10} />
-                                    {#if match.same_speaker}
-                                      {$t('transcript.currentVideo')}
-                                    {:else if match.confidence}
-                                      <bdi dir="ltr">{Math.round(match.confidence * 100)}%</bdi>
-                                    {:else}
-                                      {$t('transcript.profileMatch')}
-                                    {/if}
+                            <div class="chips-wrap">
+                              {#each speaker.metadata_hints.slice(0, 4) as hint, i (i)}
+                                <button
+                                  class="suggestion-chip metadata-chip"
+                                  on:click={() => {
+                                    speaker.display_name = hint.name;
+                                    dispatch('speakerNameChanged', {
+                                      speakerId: speaker.uuid,
+                                      newName: hint.name,
+                                    });
+                                  }}
+                                  title="{$t('transcript.metadataHintTooltip')} ({hint.source})"
+                                >
+                                  <svg
+                                    class="source-icon"
+                                    width="12"
+                                    height="12"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                  >
+                                    <path
+                                      d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+                                    ></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                  </svg>
+                                  {hint.name}
+                                  {#if hint.role && hint.role !== 'unknown'}
+                                    <span class="chip-role">{hint.role}</span>
+                                  {/if}
+                                  <span class="chip-confidence" dir="ltr">
+                                    {Math.round(hint.confidence * 100)}%
                                   </span>
-                                </div>
+                                </button>
+                              {/each}
+                            </div>
+                          </div>
+                        {/if}
+
+                        {#if speaker.has_llm_suggestion}
+                          <div class="chip-row">
+                            <span class="chip-label">{$t('transcript.aiSuggestion')}</span>
+                            <button
+                              class="suggestion-chip llm-chip"
+                              class:high-confidence={(speaker.confidence ?? 0) >= 0.75}
+                              class:medium-confidence={(speaker.confidence ?? 0) >= 0.5 &&
+                                (speaker.confidence ?? 0) < 0.75}
+                              class:low-confidence={(speaker.confidence ?? 0) < 0.5}
+                              on:click={() => {
+                                // Unlike the metadata/profile chips beside it, this one only
+                                // mutated `speaker.display_name` in place and never told the
+                                // parent — `speakerNamesChanged` never flipped true, so Save
+                                // stayed disabled until the user separately typed into the
+                                // input. One click was supposed to be enough.
+                                speaker.display_name = speaker.suggested_name ?? '';
+                                dispatch('speakerNameChanged', {
+                                  speakerId: speaker.uuid,
+                                  newName: speaker.suggested_name ?? '',
+                                });
+                              }}
+                              title={speaker.suggestion_source === 'llm_analysis'
+                                ? $t('transcript.aiSuggestedBasedOnContent')
+                                : $t('transcript.aiSuggestedBasedOnSimilarity')}
+                            >
+                              {#if speaker.suggestion_source === 'llm_analysis'}
+                                <svg
+                                  class="source-icon"
+                                  width="12"
+                                  height="12"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  stroke-width="2"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                >
+                                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                                  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                                  <line x1="12" y1="19" x2="12" y2="23" />
+                                  <line x1="8" y1="23" x2="16" y2="23" />
+                                </svg>
+                              {:else}
+                                <svg
+                                  class="source-icon"
+                                  width="12"
+                                  height="12"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  stroke-width="2"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                >
+                                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                                  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                                  <line x1="12" y1="19" x2="12" y2="23" />
+                                  <line x1="8" y1="23" x2="16" y2="23" />
+                                </svg>
+                              {/if}
+                              {#if speaker.gender_alignment === 'match'}
+                                <span
+                                  class="alignment-dot match"
+                                  title={$t('speaker.genderMatchesHint')}
+                                ></span>
+                              {:else if speaker.gender_alignment === 'mismatch'}
+                                <span
+                                  class="alignment-dot mismatch"
+                                  title={$t('speaker.genderConflictsHint')}
+                                ></span>
+                              {/if}
+                              {speaker.suggested_name}
+                              <span class="chip-source-label">
+                                {speaker.suggestion_source === 'llm_analysis'
+                                  ? $t('transcript.sourceContentAnalysis')
+                                  : $t('transcript.sourceVoiceSimilarity')}
+                              </span>
+                              <span class="chip-confidence" dir="ltr">
+                                {Math.round((speaker.confidence ?? 0) * 100)}%
+                              </span>
+                            </button>
+                          </div>
+                        {/if}
+
+                        {#if speaker.profile_suggestions && speaker.profile_suggestions.length > 0}
+                          <div class="chip-row">
+                            <span class="chip-label profile-label">
+                              {$t('transcript.profileMatch')}
+                            </span>
+                            <div class="chips-wrap">
+                              {#each speaker.profile_suggestions.slice(0, 4) as suggestion, i (i)}
+                                <button
+                                  class="suggestion-chip profile-chip"
+                                  class:high-confidence={suggestion.confidence >= 0.75}
+                                  class:medium-confidence={suggestion.confidence >= 0.5 &&
+                                    suggestion.confidence < 0.75}
+                                  class:low-confidence={suggestion.confidence < 0.5}
+                                  on:click={() => {
+                                    speaker.display_name = suggestion.name;
+                                    dispatch('speakerUpdate', {
+                                      speakerId: speaker.uuid,
+                                      newName: suggestion.name,
+                                    });
+                                  }}
+                                  title={suggestion.reason}
+                                >
+                                  <svg
+                                    class="source-icon"
+                                    width="12"
+                                    height="12"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                  >
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                    <circle cx="12" cy="7" r="4" />
+                                  </svg>
+                                  {suggestion.name}
+                                  <span class="chip-confidence">
+                                    {suggestion.confidence_percentage}
+                                  </span>
+                                </button>
                               {/each}
                             </div>
                           </div>
                         {/if}
                       </div>
-                    {/if}
+                    </div>
+                  {/if}
+                </div>
+              {/if}
+
+              <!-- Cross-video speaker detection - Below text input -->
+              {#if hasCrossVideoMatches(speaker)}
+                <div class="cross-video-compact">
+                  <div
+                    class="compact-header"
+                    role="presentation"
+                    on:click={() => (speaker.showMatches = !speaker.showMatches)}
+                  >
+                    <span class="compact-text">
+                      {speaker.cross_video_matches.length !== 1
+                        ? $t('transcript.speakerAppearsInVideosPlural', {
+                            name: speaker.display_name,
+                            count: speaker.cross_video_matches.length,
+                          })
+                        : $t('transcript.speakerAppearsInVideos', {
+                            name: speaker.display_name,
+                            count: speaker.cross_video_matches.length,
+                          })}
+                    </span>
+                    <div class="compact-controls">
+                      <button
+                        class="info-btn-consistent"
+                        title={$t('transcript.clickForDetails')}
+                        on:click|stopPropagation={() =>
+                          (speaker.showMatches = !speaker.showMatches)}
+                      >
+                        <InfoIcon size={12} />
+                      </button>
+                      <button
+                        class="dropdown-arrow"
+                        title={$t('transcript.showHideMatches')}
+                        on:click|stopPropagation={() =>
+                          (speaker.showMatches = !speaker.showMatches)}
+                      >
+                        <svg
+                          width="10"
+                          height="10"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          class:rotated={speaker.showMatches}
+                        >
+                          <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                      </button>
+                    </div>
                   </div>
-                {/if}
-              </div>
-            {/if}
+
+                  {#if speaker.showMatches}
+                    <div class="compact-dropdown" transition:slide={{ duration: 200 }}>
+                      {#if speaker.cross_video_matches && speaker.cross_video_matches.length > 0}
+                        {@const visibleMatches = speaker.cross_video_matches.slice(0, 3)}
+                        {@const remainingMatches = speaker.cross_video_matches.slice(3, 8)}
+                        {@const remainingCount = speaker.cross_video_matches.length - 3}
+
+                        <div class="matches-help">
+                          {$t('transcript.filesWhereAppears', { name: speaker.display_name })}
+                        </div>
+                        <div class="compact-matches">
+                          <div class="matches-scroll-container">
+                            {#each visibleMatches as match, i (i)}
+                              <div
+                                class="compact-match"
+                                title={match.title ||
+                                  match.media_file_title ||
+                                  $t('transcript.unknownVideo')}
+                              >
+                                <span class="match-text">
+                                  {(
+                                    match.title ||
+                                    match.media_file_title ||
+                                    $t('transcript.unknownVideo')
+                                  ).length > 35
+                                    ? (
+                                        match.title ||
+                                        match.media_file_title ||
+                                        $t('transcript.unknownVideo')
+                                      ).substring(0, 35) + '...'
+                                    : match.title ||
+                                      match.media_file_title ||
+                                      $t('transcript.unknownVideo')}
+                                </span>
+                                <span class="match-confidence">
+                                  <MenuIcon name="check" size={10} />
+                                  {#if match.same_speaker}
+                                    {$t('transcript.currentVideo')}
+                                  {:else if match.confidence}
+                                    <bdi dir="ltr">{Math.round(match.confidence * 100)}%</bdi>
+                                  {:else}
+                                    {$t('transcript.profileMatch')}
+                                  {/if}
+                                </span>
+                              </div>
+                            {/each}
+                          </div>
+
+                          {#if remainingCount > 0}
+                            <div class="more-matches-compact hover-container">
+                              <span class="more-matches-text">
+                                {$t('transcript.moreMatches', { count: remainingCount })}
+                              </span>
+                              <div class="hover-popup">
+                                {#each remainingMatches as match, i (i)}
+                                  <div class="popup-match">
+                                    <span class="popup-match-text">
+                                      {match.title ||
+                                        match.media_file_title ||
+                                        $t('transcript.unknownVideo')}
+                                    </span>
+                                    <span class="popup-match-confidence">
+                                      <MenuIcon name="check" size={10} />
+                                      {#if match.same_speaker}
+                                        {$t('transcript.currentVideo')}
+                                      {:else if match.confidence}
+                                        <bdi dir="ltr">{Math.round(match.confidence * 100)}%</bdi>
+                                      {:else}
+                                        {$t('transcript.profileMatch')}
+                                      {/if}
+                                    </span>
+                                  </div>
+                                {/each}
+                              </div>
+                            </div>
+                          {/if}
+                        </div>
+                      {/if}
+                    </div>
+                  {/if}
+                </div>
+              {/if}
+            </div>
           </div>
-        </div>
-      {/each}
-      <button
-        class="save-speakers-button"
-        on:click={saveSpeakerNames}
-        disabled={savingSpeakers || !speakerNamesChanged}
-        title={speakerNamesChanged ? $t('transcript.saveSpeakerNamesTitle') : $t('transcript.noChangesToSave')}
-      >
-        {#if savingSpeakers}
-          <Spinner size="inline" color="currentColor" />
-          {$t('common.saving')}
-        {:else}
-          {$t('transcript.saveSpeakerNames')}
-        {/if}
-      </button>
-      {#if propagationPending}
-        <span
-          class="propagation-pending"
-          data-testid="rename-propagation-pending"
-          title={$t('speakers.renamePropagationPending')}
+        {/each}
+        <button
+          class="save-speakers-button"
+          on:click={saveSpeakerNames}
+          disabled={savingSpeakers || !speakerNamesChanged}
+          title={speakerNamesChanged
+            ? $t('transcript.saveSpeakerNamesTitle')
+            : $t('transcript.noChangesToSave')}
         >
-          <span class="propagation-pending-spinner" aria-hidden="true"></span>
-          {$t('speakers.renamePropagationPending')}
-        </span>
-      {/if}
-    </div>
-  {:else}
-    <p>{$t('transcript.noSpeakersFound')}</p>
-  {/if}
+          {#if savingSpeakers}
+            <Spinner size="inline" color="currentColor" />
+            {$t('common.saving')}
+          {:else}
+            {$t('transcript.saveSpeakerNames')}
+          {/if}
+        </button>
+        {#if propagationPending}
+          <span
+            class="propagation-pending"
+            data-testid="rename-propagation-pending"
+            title={$t('speakers.renamePropagationPending')}
+          >
+            <span class="propagation-pending-spinner" aria-hidden="true"></span>
+            {$t('speakers.renamePropagationPending')}
+          </span>
+        {/if}
+      </div>
+    {:else}
+      <p>{$t('transcript.noSpeakersFound')}</p>
+    {/if}
   {/key}
 </div>
 
@@ -738,7 +930,6 @@
     flex: 1;
   }
 
-
   /* Embedding Suggestion Interface */
 
   .gender-badge {
@@ -778,7 +969,9 @@
     flex-shrink: 0; /* Don't shrink the badge */
     text-decoration: none;
     cursor: pointer;
-    transition: background var(--duration-fast) ease, transform var(--duration-fast) ease;
+    transition:
+      background var(--duration-fast) ease,
+      transform var(--duration-fast) ease;
   }
 
   .speaker-profile-badge:hover {
@@ -796,9 +989,6 @@
     line-height: 1;
     font-weight: var(--font-weight-semibold);
   }
-
-
-
 
   .match-confidence {
     display: inline-flex;
@@ -885,7 +1075,8 @@
   }
 
   @keyframes pulse {
-    0%, 100% {
+    0%,
+    100% {
       opacity: 1;
     }
     50% {
@@ -923,7 +1114,8 @@
     gap: var(--space-1);
   }
 
-  .info-btn-consistent, .dropdown-arrow {
+  .info-btn-consistent,
+  .dropdown-arrow {
     background: none;
     border: none;
     cursor: pointer;
@@ -936,7 +1128,8 @@
     justify-content: center;
   }
 
-  .info-btn-consistent:hover, .dropdown-arrow:hover {
+  .info-btn-consistent:hover,
+  .dropdown-arrow:hover {
     background-color: var(--border-color-soft);
   }
 
@@ -1092,7 +1285,6 @@
     background: var(--text-secondary);
   }
 
-
   .suggestions-toggle {
     display: flex;
     align-items: center;
@@ -1130,7 +1322,6 @@
     background: var(--surface-color);
     padding: var(--space-1-5);
   }
-
 
   /* Unified Suggestions Section */
   .suggestions-section {
@@ -1201,7 +1392,6 @@
   .suggestion-chip.llm-chip:hover {
     background: var(--primary-color);
   }
-
 
   /* Profile chip: the amber warning fill, labelled with the dark on-warning text */
   .suggestion-chip.profile-chip.high-confidence,
@@ -1286,7 +1476,6 @@
   .alignment-dot.mismatch {
     background: var(--warning-color);
   }
-
 
   @media (max-width: 768px) {
     .speaker-item {

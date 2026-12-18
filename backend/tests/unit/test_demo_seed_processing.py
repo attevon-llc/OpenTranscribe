@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from app.models.media import Task
 from app.scripts.demo_seed import processing
-from app.services.file_provenance_view import build_processing_steps
+from app.services.files.file_provenance_view import build_processing_steps
 
 
 def test_the_transcription_step_is_recorded_and_not_reported_as_untracked(db_session, normal_user):
@@ -53,7 +53,7 @@ def test_a_video_goes_through_the_production_thumbnail_task(monkeypatch):
         seen.append(kwargs)
         return SimpleNamespace(result={"success": True})
 
-    from app.tasks import thumbnail
+    from app.tasks.media import thumbnail
 
     monkeypatch.setattr(thumbnail.generate_thumbnail_task, "apply", apply)
 
@@ -62,7 +62,7 @@ def test_a_video_goes_through_the_production_thumbnail_task(monkeypatch):
 
 
 def test_a_failed_thumbnail_is_reported_and_audio_is_skipped(monkeypatch):
-    from app.tasks import thumbnail
+    from app.tasks.media import thumbnail
 
     monkeypatch.setattr(
         thumbnail.generate_thumbnail_task,

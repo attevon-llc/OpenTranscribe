@@ -13,7 +13,7 @@ vi.mock('$stores/locale', async () =>
 );
 const state = vi.hoisted(() => ({ store: null as unknown }));
 const setHiddenMode = vi.hoisted(() => vi.fn());
-vi.mock('$stores/gallery', () => {
+vi.mock('$stores/gallery/gallery', () => {
   state.store = writable({ filterHiddenMode: 'exclude' });
   return { galleryState: state.store, galleryStore: { setHiddenMode } };
 });

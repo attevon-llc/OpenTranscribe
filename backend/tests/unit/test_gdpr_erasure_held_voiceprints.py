@@ -17,10 +17,10 @@ from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
 from app.models.speaker import SpeakerProfile
-from app.services import gdpr_erasure_service as erasure
 from app.services.erasure_receipt import stores_external
 from app.services.erasure_receipt.capture import capture
 from app.services.erasure_receipt.types import ErasureScope
+from app.services.privacy import gdpr_erasure_service as erasure
 from tests.fixtures.fake_speaker_index import FakeOpenSearch
 from tests.fixtures.tag_world import make_file
 from tests.fixtures.tag_world import make_org
@@ -41,7 +41,7 @@ def index(monkeypatch) -> FakeOpenSearch:
         ),
     )
     monkeypatch.setattr(
-        "app.services.gdpr_erasure_steps.purge_media_file",
+        "app.services.privacy.gdpr_erasure_steps.purge_media_file",
         lambda db, media_file, **kw: {"deleted": True, "residual_errors": []},
     )
     return fake

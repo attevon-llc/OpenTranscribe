@@ -36,7 +36,7 @@ def test_detection_arm_returns_v471_or_later_on_current_schema(db_session):
 def test_every_model_the_transfer_re_owns_has_the_column_and_the_revision_adds_it():
     """A table the transfer starts re-owning without ``owner_since`` would be judged by its
     creation time again; the revision, the ORM and the transfer must name the same tables."""
-    from app.services import org_content_transfer as transfer
+    from app.services.organizations import org_content_transfer as transfer
 
     moved = {
         model.__tablename__ for _key, model, _column in (*transfer._FILE_TABLES, *transfer._TABLES)

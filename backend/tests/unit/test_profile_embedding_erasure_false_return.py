@@ -15,7 +15,7 @@ import pytest
 from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 from opensearchpy.exceptions import NotFoundError
 
-from app.services import gdpr_voiceprint_erasure
+from app.services.privacy import gdpr_voiceprint_erasure
 
 
 def _erase(monkeypatch, returns: bool) -> list[dict]:

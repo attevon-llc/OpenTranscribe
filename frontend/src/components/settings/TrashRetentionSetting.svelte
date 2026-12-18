@@ -46,7 +46,9 @@
   onMount(async () => {
     adopt(peekSectionData<TrashWindow>(SectionDataKey.retention));
     try {
-      adopt(await loadSectionData(SectionDataKey.retention, () => fetchRetentionConfig<TrashWindow>()));
+      adopt(
+        await loadSectionData(SectionDataKey.retention, () => fetchRetentionConfig<TrashWindow>())
+      );
     } catch (err) {
       console.error('Error loading the trash window:', err);
     }

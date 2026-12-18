@@ -15,8 +15,8 @@ from typing import Any
 
 import pytest
 
-from app.services import erasure_index_reconcile as reconcile
-from app.services.erasure_index_reconcile import IndexSubject
+from app.services.privacy import erasure_index_reconcile as reconcile
+from app.services.privacy.erasure_index_reconcile import IndexSubject
 
 ERASED_AT = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
 BEFORE = (ERASED_AT - timedelta(days=5)).isoformat()
@@ -202,7 +202,7 @@ def test_the_audit_index_is_never_touched(opensearch):
 
 
 def test_a_live_user_with_the_same_id_is_ambiguous_not_deleted(db_session, normal_user):
-    from app.services import erasure_ledger_service as ledger
+    from app.services.privacy import erasure_ledger_service as ledger
 
     entry = ledger.record_request(
         db_session,
@@ -225,7 +225,7 @@ def test_a_live_user_with_the_same_id_is_ambiguous_not_deleted(db_session, norma
 def test_org_member_documents_handed_over_after_the_erasure_survive(opensearch):
     """Documents of rows handed to the member after the erasure carry the member's id and their
     content's older creation time; they are excluded by id, never re-deleted (v471)."""
-    from app.services.erasure_org_member_rerun import AcquiredAfter
+    from app.services.privacy.erasure_org_member_rerun import AcquiredAfter
 
     handed = {"user_id": 7, "organization_id": 3, "upload_time": BEFORE, "file_id": 11}
     restored = {"user_id": 7, "organization_id": 3, "upload_time": BEFORE, "file_id": 12}
@@ -248,8 +248,8 @@ def test_select_subjects_names_what_an_org_member_was_handed(db_session, monkeyp
     from app.models.media import MediaFile
     from app.models.organization import Organization
     from app.models.organization import OrganizationMembership
-    from app.services import erasure_ledger_service as ledger
-    from app.services import org_content_transfer
+    from app.services.organizations import org_content_transfer
+    from app.services.privacy import erasure_ledger_service as ledger
     from tests.user_owned_rows import make_user
 
     monkeypatch.setattr("app.core.celery.celery_app.send_task", lambda *a, **k: None)

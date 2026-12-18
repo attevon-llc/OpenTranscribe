@@ -64,31 +64,25 @@ impl<'a> Normalised<'a> {
 
     /// Number of kept rows.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.norms.len()
-    }
-
-    /// True when no row was usable.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.norms.is_empty()
     }
 
     /// The vector dimension.
     #[must_use]
-    pub fn dim(&self) -> usize {
+    pub(crate) fn dim(&self) -> usize {
         self.dim
     }
 
     /// The unit rows of the kept rows, row-major, in f32.
     #[must_use]
-    pub fn unit(&self) -> &[f32] {
+    pub(crate) fn unit(&self) -> &[f32] {
         &self.unit
     }
 
     /// Request row of kept row `k`.
     #[must_use]
-    pub fn request_row(&self, k: usize) -> usize {
+    pub(crate) fn request_row(&self, k: usize) -> usize {
         self.request_rows[k]
     }
 
@@ -99,7 +93,7 @@ impl<'a> Normalised<'a> {
 
     /// Kept row `k` as an f64 unit vector.
     #[must_use]
-    pub fn unit_f64(&self, k: usize) -> Vec<f64> {
+    pub(crate) fn unit_f64(&self, k: usize) -> Vec<f64> {
         let n = self.norms[k];
         self.raw_row(k).iter().map(|&x| f64::from(x) / n).collect()
     }
@@ -108,7 +102,7 @@ impl<'a> Normalised<'a> {
     /// order, divided by the product of the f64 norms. A pure function of the two rows, so every
     /// caller and every block layout gets the same number.
     #[must_use]
-    pub fn exact_dot(&self, a: usize, b: usize) -> f64 {
+    pub(crate) fn exact_dot(&self, a: usize, b: usize) -> f64 {
         let dot: f64 = self
             .raw_row(a)
             .iter()

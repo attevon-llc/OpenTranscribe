@@ -19,8 +19,8 @@ from app.core.capabilities import reset_capability_resolver
 from app.core.capabilities import set_capability_resolver
 from app.services.privacy import purge
 from app.services.privacy.policy import clear_write_backstop_cache
-from app.tasks import privacy_purge_task as task_module
-from app.tasks.privacy_purge_task import privacy_purge_task
+from app.tasks.privacy import privacy_purge_task as task_module
+from app.tasks.privacy.privacy_purge_task import privacy_purge_task
 from tests.fixtures.fake_speaker_index import FakeOpenSearch
 from tests.fixtures.privacy_purge import REVERIFY_LEASE_KEY
 

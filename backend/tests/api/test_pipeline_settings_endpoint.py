@@ -142,7 +142,7 @@ def test_requires_authentication(client):
 
 
 def test_llm_step_matches_the_llm_resolution(client, user_token_headers, normal_user, db_session):
-    from app.services.llm_service import LLMService
+    from app.services.llm.llm_service import LLMService
 
     llm = _step(_view(client, user_token_headers), "llm")
     configured = LLMService.is_configured_for_user(db_session, normal_user.id)

@@ -36,8 +36,8 @@ from app.core.auth_types import AUTH_TYPE_OIDC
 from app.core.auth_types import AUTH_TYPE_PKI
 from app.core.config import settings
 from app.models.user import User
-from app.services import audit_outbox
-from app.services.mfa_queries import get_user_mfa
+from app.services.audit import audit_outbox
+from app.services.auth.mfa_queries import get_user_mfa
 
 logger = logging.getLogger(__name__)
 

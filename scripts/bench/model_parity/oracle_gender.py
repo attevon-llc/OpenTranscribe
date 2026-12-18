@@ -94,13 +94,10 @@ def main() -> int:
     def compute():
         oc.bootstrap_app()
         import torch
-        from transformers import (
-            Wav2Vec2FeatureExtractor,
-            Wav2Vec2ForSequenceClassification,
-        )
+        from transformers import Wav2Vec2FeatureExtractor, Wav2Vec2ForSequenceClassification
 
-        from app.core.constants import SPEAKER_SHORT_SEGMENT_MIN_DURATION
-        from app.services.audio_segment_utils import (
+        from app.core.constants.speakers import SPEAKER_SHORT_SEGMENT_MIN_DURATION
+        from app.services.voiceprint_upgrade.audio_segment_utils import (
             merge_adjacent_segments,
             select_top_segments,
         )

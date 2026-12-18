@@ -24,7 +24,7 @@ import pytest
 from fastapi import status
 
 from app.models.media import MediaFile
-from app.services.task_recovery_service import TaskRecoveryService
+from app.services.jobs.task_recovery_service import TaskRecoveryService
 
 pytestmark = pytest.mark.usefixtures("engine_deployed")
 
@@ -309,7 +309,7 @@ def test_retry_honours_admin_ceiling(client, user_token_headers, normal_user, db
     runaway-cost retry loop did not stop anything reachable from the product's own
     retry button.
     """
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.update_retry_config(db_session, max_retries=1)
     mf = _make_file(db_session, normal_user, file_status="error", retry_count=2)
@@ -328,7 +328,7 @@ def test_retry_below_admin_ceiling_still_succeeds(
     client, user_token_headers, normal_user, db_session
 ):
     """Control for the ceiling test above: below the (lowered) ceiling, retry works."""
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.update_retry_config(db_session, max_retries=5)
     mf = _make_file(db_session, normal_user, file_status="error", retry_count=1)

@@ -4,7 +4,7 @@
 on a Celery queue", read directly off the Redis broker (db 0, the same
 singleton the app uses everywhere else) in ONE round trip. Both
 ``update_queue_depths`` (the ``/metrics`` gauges) and
-``app.utils.stats_helpers.get_queue_depths`` (the admin Statistics API) call
+``app.services.system.stats_helpers.get_queue_depths`` (the admin Statistics API) call
 it — issue #892 found two separate implementations of this measurement that
 disagreed, not that nobody knew how to measure it.
 
@@ -249,7 +249,7 @@ def update_queue_depths() -> None:
     and alerts depend on that. ``celery_queue_reserved`` is unacked-from-the-broker
     with a live holder, with the ``acks_late`` caveat in this module's docstring.
     Autoscale on ``celery_queue_depth + celery_queue_reserved``, which is exactly
-    what the admin Statistics UI displays via ``app.utils.stats_helpers.get_queue_depths``.
+    what the admin Statistics UI displays via ``app.services.system.stats_helpers.get_queue_depths``.
     ``celery_queue_orphaned`` and ``celery_queue_oldest_unacked_age_seconds`` are for
     alerting, never for scaling: an orphan is work no worker holds, and the reaper puts
     it back on the queue (where it counts as depth) within about one sweep.

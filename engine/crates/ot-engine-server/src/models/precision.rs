@@ -20,7 +20,7 @@ use super::ModelsError;
 
 /// A precision a native Whisper model can be served at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Precision {
+pub(crate) enum Precision {
     /// FP32 arithmetic: the CPU lane (from the FP16 export). The CUDA kernels have no FP32 path.
     Fp32,
     /// FP16 weights and operands: the CUDA lane's default.
@@ -32,7 +32,7 @@ pub enum Precision {
 impl Precision {
     /// The `native.weights` storage that serves it on the CUDA lane; `None` for FP32.
     #[must_use]
-    pub const fn weights(self) -> Option<NativeWeights> {
+    pub(crate) const fn weights(self) -> Option<NativeWeights> {
         match self {
             Self::Fp32 => None,
             Self::Fp16 => Some(NativeWeights::F16),
@@ -42,7 +42,7 @@ impl Precision {
 
     /// The precision a CUDA model stored as `weights` is served at.
     #[must_use]
-    pub const fn of(weights: NativeWeights) -> Self {
+    pub(crate) const fn of(weights: NativeWeights) -> Self {
         match weights {
             NativeWeights::F16 => Self::Fp16,
             NativeWeights::I8 => Self::Int8,
@@ -52,7 +52,7 @@ impl Precision {
 
 /// Where the engine runs its native Whisper models, which decides the precisions it can serve.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Lane {
+pub(crate) enum Lane {
     /// The native CPU backend: FP32 only.
     Cpu,
     /// The CUDA kernels: FP16, and INT8 when the build has the INT8 encoder.
@@ -65,7 +65,7 @@ pub enum Lane {
 impl Lane {
     /// The precisions this lane serves, the default first.
     #[must_use]
-    pub fn precisions(self) -> Vec<Precision> {
+    pub(crate) fn precisions(self) -> Vec<Precision> {
         match self {
             Self::Cpu => vec![Precision::Fp32],
             Self::Cuda { int8: false } => vec![Precision::Fp16],
@@ -83,7 +83,8 @@ pub struct StartedAt(Arc<Mutex<BTreeMap<String, NativeWeights>>>);
 
 impl StartedAt {
     /// `model` was started at `weights`.
-    pub fn note(&self, model: &str, weights: NativeWeights) {
+    #[cfg(any(test, feature = "whisper-cpu", feature = "native-whisper"))]
+    pub(crate) fn note(&self, model: &str, weights: NativeWeights) {
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -92,7 +93,7 @@ impl StartedAt {
 
     /// The storage `model` was last started at, `None` when it has not been started.
     #[must_use]
-    pub fn get(&self, model: &str) -> Option<NativeWeights> {
+    pub(crate) fn get(&self, model: &str) -> Option<NativeWeights> {
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -102,9 +103,9 @@ impl StartedAt {
 }
 
 /// File name of the record under the models root.
-pub const FILE: &str = "model-precision.json";
+pub(crate) const FILE: &str = "model-precision.json";
 /// `schema` of the record.
-pub const SCHEMA: &str = "ot-model-precision/v1";
+pub(crate) const SCHEMA: &str = "ot-model-precision/v1";
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -136,7 +137,7 @@ fn read(root: &Path) -> BTreeMap<String, NativeWeights> {
 
 /// The precision recorded for `model`, or `None` when none was chosen.
 #[must_use]
-pub fn chosen(root: &Path, model: &str) -> Option<NativeWeights> {
+pub(crate) fn chosen(root: &Path, model: &str) -> Option<NativeWeights> {
     read(root).get(model).copied()
 }
 
@@ -164,7 +165,7 @@ fn write(root: &Path, models: BTreeMap<String, NativeWeights>) -> Result<(), Mod
 /// # Errors
 ///
 /// The record cannot be written (an I/O error).
-pub fn record(root: &Path, model: &str, weights: NativeWeights) -> Result<(), ModelsError> {
+pub(crate) fn record(root: &Path, model: &str, weights: NativeWeights) -> Result<(), ModelsError> {
     let mut models = read(root);
     models.insert(model.to_owned(), weights);
     write(root, models)
@@ -175,7 +176,7 @@ pub fn record(root: &Path, model: &str, weights: NativeWeights) -> Result<(), Mo
 /// # Errors
 ///
 /// The record cannot be written (an I/O error).
-pub fn forget(root: &Path, model: &str) -> Result<(), ModelsError> {
+pub(crate) fn forget(root: &Path, model: &str) -> Result<(), ModelsError> {
     let mut models = read(root);
     if models.remove(model).is_none() {
         return Ok(());

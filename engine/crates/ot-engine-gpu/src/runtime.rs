@@ -17,7 +17,7 @@ pub use cudakit::Options;
 
 /// The build policy: the tiers these features embed, the tiers with shipped kernels, and the
 /// feature to name when a tier is missing.
-pub static PROFILE: Profile = Profile {
+pub(crate) static PROFILE: Profile = Profile {
     consumer: "ot-engine",
     compiled: TierSet::EMPTY
         .with_if(PtxTier::Sm75, cfg!(feature = "kernels-sm75"))

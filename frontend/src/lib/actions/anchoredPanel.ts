@@ -1,4 +1,4 @@
-import { computePopoverPlacement } from '$lib/popoverPosition';
+import { computePopoverPlacement } from '$lib/actions/popoverPosition';
 
 export interface AnchoredPanelOptions {
   /** The trigger (or field) the panel hangs off. Nothing is placed until it is set. */

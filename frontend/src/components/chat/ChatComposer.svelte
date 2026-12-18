@@ -27,7 +27,11 @@
 
   let textarea: HTMLTextAreaElement;
 
-  $: isStreaming = status === 'submitting' || status === 'retrieving' || status === 'thinking' || status === 'streaming';
+  $: isStreaming =
+    status === 'submitting' ||
+    status === 'retrieving' ||
+    status === 'thinking' ||
+    status === 'streaming';
   $: tooLong = value.length > maxLength;
   $: canSend = value.trim().length > 0 && !tooLong && !disabled && !isStreaming && blockedFor <= 0;
   $: showCounter = value.length > maxLength * 0.9;
@@ -112,8 +116,7 @@
       {placeholder}
       aria-label={$t('chat.composer.placeholder')}
       {disabled}
-      data-testid="chat-composer-input"
-    ></textarea>
+      data-testid="chat-composer-input"></textarea>
 
     <button
       type="button"
@@ -299,5 +302,4 @@
     font-size: var(--font-size-xs);
     color: var(--text-secondary);
   }
-
 </style>

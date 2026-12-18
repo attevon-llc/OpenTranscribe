@@ -24,7 +24,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 /// `schema` of the first line.
-pub const SCHEMA: &str = "ot-live-run/v1";
+pub(crate) const SCHEMA: &str = "ot-live-run/v1";
 
 /// One line of the log.
 #[derive(Debug, Clone, Serialize)]
@@ -33,7 +33,7 @@ pub enum Line {
     /// First line.
     #[serde(rename = "run")]
     Run {
-        /// [`SCHEMA`].
+        /// `SCHEMA`.
         schema: &'static str,
         /// Wall-clock time of the run's zero, microseconds since the Unix epoch.
         started_unix_us: u64,
@@ -98,13 +98,13 @@ pub struct Lateness {
 
 /// Writes lines to any sink, one JSON object per line, flushed on drop.
 #[derive(Debug)]
-pub struct Recorder<W: Write> {
+pub(crate) struct Recorder<W: Write> {
     out: W,
 }
 
 impl<W: Write> Recorder<W> {
     /// A recorder over `out`.
-    pub const fn new(out: W) -> Self {
+    pub(crate) const fn new(out: W) -> Self {
         Self { out }
     }
 
@@ -113,7 +113,7 @@ impl<W: Write> Recorder<W> {
     /// # Errors
     ///
     /// The sink's I/O error.
-    pub fn write(&mut self, line: &Line) -> std::io::Result<()> {
+    pub(crate) fn write(&mut self, line: &Line) -> std::io::Result<()> {
         serde_json::to_writer(&mut self.out, line).map_err(std::io::Error::other)?;
         self.out.write_all(b"\n")
     }
@@ -123,7 +123,7 @@ impl<W: Write> Recorder<W> {
     /// # Errors
     ///
     /// The sink's I/O error.
-    pub fn flush(&mut self) -> std::io::Result<()> {
+    pub(crate) fn flush(&mut self) -> std::io::Result<()> {
         self.out.flush()
     }
 
@@ -132,7 +132,8 @@ impl<W: Write> Recorder<W> {
     /// # Errors
     ///
     /// The sink's I/O error.
-    pub fn finish(mut self) -> std::io::Result<W> {
+    #[cfg(test)]
+    pub(crate) fn finish(mut self) -> std::io::Result<W> {
         self.out.flush()?;
         Ok(self.out)
     }

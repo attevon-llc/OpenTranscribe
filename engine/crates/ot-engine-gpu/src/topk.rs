@@ -27,16 +27,17 @@ use crate::GpuError;
 /// The kernel entry points of the `topk` area that the host looks up by name.
 pub mod device_entries {
     /// Pass 1: each chunk's `k` best keys.
-    pub const CHUNKS: &str = "topk_chunks";
+    pub(crate) const CHUNKS: &str = "topk_chunks";
     /// Pass 2: each row's final `k`.
-    pub const MERGE: &str = "topk_merge";
+    pub(crate) const MERGE: &str = "topk_merge";
 }
 
 /// The id of a padding slot.
 pub const PAD_ID: u32 = u32::MAX;
 
 /// The largest `k` `TopK` accepts: each rank costs the kernels one scan of their input.
-pub const MAX_K: usize = 64;
+#[cfg(feature = "kernels-sm75")]
+pub(crate) const MAX_K: usize = 64;
 
 /// The `k` best of each row.
 #[derive(Debug, Clone, PartialEq)]

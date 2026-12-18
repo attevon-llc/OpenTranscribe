@@ -45,7 +45,7 @@ from app.legal.processing_gate import refusal_error
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.file_route_queries import get_owned_file_by_uuid
+from app.services.files.file_route_queries import get_owned_file_by_uuid
 from app.services.local_models.model_choice import require_servable_whisper_model
 from app.services.privacy import file_consent
 from app.utils import benchmark_timing
@@ -138,7 +138,7 @@ def _assemble_multipart(req: CompleteUploadRequest, object_name: str) -> None:
     A genuinely dead ``upload_id`` surfaces as 400 here instead of the misleading
     "no object at storage_path" the next step would raise.
     """
-    from app.services import multipart_upload
+    from app.services.files import multipart_upload
 
     parts = [{"part_number": p.part_number, "etag": p.etag} for p in (req.parts or [])]
     try:
@@ -176,7 +176,7 @@ def _fingerprint_object(task_id: str | None, storage_path: str, size: int) -> st
     Returns:
         The fingerprint, or None when it could not be computed (non-fatal).
     """
-    from app.services.imohash_service import compute_from_minio
+    from app.services.files.imohash_service import compute_from_minio
 
     try:
         with benchmark_timing.stage(task_id, "imohash"):
@@ -193,7 +193,7 @@ def _read_header_or_503(file_id: str, storage_path: str) -> bytes:
     The row survives so the documented idempotent retry of /complete can validate it.
     """
     from app.api.overload_response import retry_after_headers
-    from app.services.minio_service import range_read
+    from app.services.storage.minio_service import range_read
     from app.utils.file_validation import HEADER_READ_SIZE
 
     try:
@@ -218,7 +218,7 @@ def _verify_object_landed(
     """
     from urllib3.exceptions import MaxRetryError
 
-    from app.services.minio_service import object_exists_and_size
+    from app.services.storage.minio_service import object_exists_and_size
 
     # Verify the object actually landed in MinIO — trust but verify. A confirmed
     # NoSuchKey (None) means the presigned PUT never completed; anything else
@@ -286,7 +286,7 @@ def complete_upload(
     transaction — multipart assembly of a 15 GB upload included.
     """
     from app.api.endpoints.files.upload import _update_file_hash
-    from app.api.endpoints.files.upload_dispatch import dispatch_upload_pipeline_or_mark_error
+    from app.services.files.upload_dispatch import dispatch_upload_pipeline_or_mark_error
 
     benchmark_timing.mark(request.task_id, "http_request_received")
     _record_client_markers(request.task_id, request)
@@ -346,7 +346,7 @@ def complete_upload(
             request.file_id,
             minio_size,
         )
-        from app.services.minio_service import delete_file
+        from app.services.storage.minio_service import delete_file
 
         with contextlib.suppress(Exception):
             delete_file(storage_path)
@@ -369,7 +369,7 @@ def complete_upload(
         )
         benchmark_timing.mark(request.task_id, "http_validation_end")
         if not is_valid:
-            from app.services.minio_service import delete_file
+            from app.services.storage.minio_service import delete_file
 
             logger.warning(f"Rejecting presigned upload {request.file_id}: {validation_detail}")
             try:
@@ -431,7 +431,7 @@ def complete_upload(
 
     # Invalidate caches so gallery picks up the new file
     try:
-        from app.services.redis_cache_service import redis_cache
+        from app.services.system.redis_cache_service import redis_cache
 
         redis_cache.invalidate_user_files(current_user.id)
     except RedisError as cache_err:

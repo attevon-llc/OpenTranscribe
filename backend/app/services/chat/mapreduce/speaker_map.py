@@ -43,7 +43,7 @@ def _speaker_summary_entry(
     already knows exactly which canonical name it wants (this map's own
     ``speaker_names``), so a single best-fuzzy-match is the correct shape.
     """
-    from app.core.constants import FUZZY_MATCH_THRESHOLD
+    from app.core.constants.tags import FUZZY_MATCH_THRESHOLD
 
     entries = summary_data.get("speakers_analysis") or []
     wanted = speaker_name.strip().casefold()
@@ -67,7 +67,7 @@ def _speaker_summary_entry(
 
 def _owner_matched_action_items(summary_data: dict[str, Any], speaker_name: str) -> list[str]:
     """Action items whose ``assigned_to`` names ``speaker_name`` (same ladder)."""
-    from app.core.constants import FUZZY_MATCH_THRESHOLD
+    from app.core.constants.tags import FUZZY_MATCH_THRESHOLD
 
     items = summary_data.get("action_items") or []
     wanted = speaker_name.strip().casefold()
@@ -197,7 +197,7 @@ def scope_speaker_digest_hits(
 
     from app.models.file_facts import FileFacts
     from app.models.media import MediaFile
-    from app.services.file_availability import available_pred
+    from app.services.files.file_availability import available_pred
     from app.services.search.chunk_retrieval import ChunkHit
     from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABELS
 

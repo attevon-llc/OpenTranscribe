@@ -5,7 +5,7 @@ vi.mock('$lib/axios', async () => (await import('$testMocks/serviceMocks')).axio
 
 vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 
-vi.mock('$stores/auth', () => ({
+vi.mock('$stores/auth/auth', () => ({
   logout: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -14,7 +14,7 @@ vi.mock('$stores/locale', async () =>
 );
 
 import axiosInstance from '$lib/axios';
-import { logout } from '$stores/auth';
+import { logout } from '$stores/auth/auth';
 import { toastStore } from '$stores/toast';
 import ActiveSessionsPanel from './ActiveSessionsPanel.svelte';
 

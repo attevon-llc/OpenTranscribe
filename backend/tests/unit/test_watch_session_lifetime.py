@@ -19,7 +19,7 @@ from fixtures.media_rows import add_watch_source
 from app.models.email_notification_config import EmailNotificationConfig
 from app.models.email_notification_config import WatchSourceEmail
 from app.models.watch_source import WatchSource
-from app.tasks import watch_source_tasks as wst
+from app.tasks.watch_sources import watch_source_tasks as wst
 from tests.unit._session_lifetime_trackers import ScopeTracker
 from tests.unit._session_lifetime_trackers import leak
 from tests.unit._session_lifetime_trackers import make_transcribed_file
@@ -161,7 +161,7 @@ def test_send_notification_sends_mail_outside_the_session(db_session, normal_use
         return True, "ok"
 
     monkeypatch.setattr(wst, "session_scope", tracker.scope)
-    monkeypatch.setattr("app.services.watch_email_service.send_email", _send_email)
+    monkeypatch.setattr("app.services.watch_sources.watch_email_service.send_email", _send_email)
 
     result = wst.send_notification.apply(
         args=[source.id, {"found": 1, "imported": 1, "skipped": 0, "errors": 0}]

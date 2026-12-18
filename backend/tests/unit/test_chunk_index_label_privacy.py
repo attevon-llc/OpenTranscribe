@@ -34,7 +34,7 @@ def _reset_ceiling():
 def indexed(monkeypatch, db_session):
     """Run ``index_transcript_search_task`` for a file; return the segments it would index."""
     from app.services.search import indexing_service
-    from app.tasks import search_indexing_task
+    from app.tasks.search import search_indexing_task
 
     captured: dict[str, Any] = {}
 
@@ -103,7 +103,7 @@ def test_an_on_file_is_indexed_with_every_name_and_link(db_session, normal_user,
 
 
 def test_reindex_metadata_applies_the_same_rule(db_session, normal_user):
-    from app.tasks.reindex_task import _extract_file_metadata
+    from app.tasks.search.reindex_task import _extract_file_metadata
 
     off = build_world(db_session, normal_user, organization=make_org(db_session, voiceprints=False))
     on = build_world(db_session, normal_user, organization=make_org(db_session, voiceprints=True))
@@ -171,7 +171,7 @@ def test_an_unreadable_policy_hides_the_voiceprint_label(
 def test_an_unreadable_policy_hides_the_voiceprint_label_in_the_reindex_metadata(
     db_session, normal_user, monkeypatch
 ):
-    from app.tasks.reindex_task import _extract_file_metadata
+    from app.tasks.search.reindex_task import _extract_file_metadata
 
     world = build_world(
         db_session, normal_user, organization=make_org(db_session, voiceprints=True)

@@ -73,8 +73,8 @@ def fake_redis():
     fake = _StandInRedis()
     with (
         patch("app.core.redis.get_request_redis", return_value=fake),
-        patch("app.tasks.reindex_task.get_redis", return_value=fake),
-        patch("app.tasks.reindex_run_state.get_redis", return_value=fake),
+        patch("app.tasks.search.reindex_task.get_redis", return_value=fake),
+        patch("app.tasks.search.reindex_run_state.get_redis", return_value=fake),
     ):
         yield fake
 
@@ -135,7 +135,7 @@ def test_a_bytes_valued_flag_still_matches_its_run(fake_redis):
 # The batch worker's read — the same run-naming rule, mid-run
 # ---------------------------------------------------------------------------
 def test_a_batch_worker_stops_on_a_flag_naming_its_own_run(fake_redis):
-    from app.tasks import reindex_task as rix
+    from app.tasks.search import reindex_task as rix
 
     fake_redis.store["reindex_cancel:7"] = "run-mine"
 
@@ -145,7 +145,7 @@ def test_a_batch_worker_stops_on_a_flag_naming_its_own_run(fake_redis):
 def test_a_batch_worker_stops_on_the_legacy_flag(fake_redis):
     """``stop`` writes ``"1"`` for a run it has no id for — a maintenance-dispatched
     coordinator. Its workers must still stop, exactly as before #691."""
-    from app.tasks import reindex_task as rix
+    from app.tasks.search import reindex_task as rix
 
     fake_redis.store["reindex_cancel:7"] = reindex_cancel.LEGACY_CANCEL_VALUE
 
@@ -161,7 +161,7 @@ def test_a_batch_worker_ignores_a_flag_naming_a_finished_run(fake_redis):
     own schedule — cancelling a live, unrelated reindex. Before #691 ``stop``
     could only ever flag the caller, so this could not happen.
     """
-    from app.tasks import reindex_task as rix
+    from app.tasks.search import reindex_task as rix
 
     fake_redis.store["reindex_cancel:7"] = "run-that-already-finished"
 
@@ -172,7 +172,7 @@ def test_a_caller_with_no_run_identity_still_honours_any_flag(fake_redis):
     """The legacy batch message: a pre-upgrade coordinator queued it without a
     ``run_id``, and it must keep behaving as it did rather than becoming
     uncancellable."""
-    from app.tasks import reindex_task as rix
+    from app.tasks.search import reindex_task as rix
 
     fake_redis.store["reindex_cancel:7"] = "run-that-already-finished"
 
@@ -269,7 +269,7 @@ def _run_coordinator(*, user_id: int, task_id: str):
     handler turns into ``{"error": ...}`` — so "it proceeded" and "it aborted" are
     two different return values from one unmodified code path.
     """
-    from app.tasks import reindex_task as rix
+    from app.tasks.search import reindex_task as rix
 
     # ``session_scope`` is patched at its DEFINING module, not on ``rix``: the
     # coordinator re-imports it in its own body, so a module-attribute patch is

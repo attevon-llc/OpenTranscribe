@@ -36,17 +36,17 @@ RESOLVING_FUNCTIONS = frozenset({"is_llm_available", "planned_llm_egress"})
 #: the service for the task it names. If the two differ, text masked for a local default is sent
 #: to a remote connection assigned to the task (``ensure_prepared_for`` then refuses forever).
 EGRESS_SITES: dict[str, str] = {
-    "tasks/summarization_inputs.py": "SUMMARY",
-    "tasks/summarization.py": "SUMMARY",
-    "tasks/speaker_identification_task.py": "SPEAKER_SUGGESTIONS",
-    "tasks/topic_extraction.py": "TOPICS",
-    "services/topic_extraction_service.py": "TOPICS",
+    "tasks/summaries/summarization_inputs.py": "SUMMARY",
+    "tasks/summaries/summarization.py": "SUMMARY",
+    "tasks/speakers/speaker_identification_task.py": "SPEAKER_SUGGESTIONS",
+    "tasks/summaries/topic_extraction.py": "TOPICS",
+    "services/summaries/topic_extraction_service.py": "TOPICS",
 }
 
 #: Files that may pass ``task=None``: each reports the user's DEFAULT connection.
 DEFAULT_REPORTERS: dict[str, str] = {
-    "api/endpoints/llm_status.py": "status and connection test of the user's default connection",
-    "api/endpoints/pipeline_settings.py": "the pipeline page describes the default connection",
+    "api/endpoints/llm/llm_status.py": "status and connection test of the user's default connection",
+    "api/endpoints/transcription/pipeline_settings.py": "the pipeline page describes the default connection",
 }
 
 

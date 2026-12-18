@@ -9,7 +9,7 @@
 //!
 //! - [`encoder`]: features to the encoder output, with every stage on request.
 //! - [`decoder`]: cross K/V of a window, one decoder step over a KV cache, teacher forcing, and
-//!   a [`HostDecoder`] that serves logits for any token sequence.
+//!   a `HostDecoder` that serves logits for any token sequence.
 
 pub mod decoder;
 pub mod encoder;
@@ -18,7 +18,8 @@ use std::collections::BTreeMap;
 
 use thiserror::Error;
 
-pub use decoder::{CrossKv, DecoderCache, HostDecoder, StepOutput};
+pub(crate) use decoder::HostDecoder;
+pub use decoder::{CrossKv, DecoderCache, StepOutput};
 
 use crate::layout::{self, part};
 use crate::manifest::Dims;
@@ -45,7 +46,7 @@ pub type Stages = BTreeMap<String, Vec<f32>>;
 
 /// One transformer block's weights; the cross-attention ones are empty in the encoder.
 #[derive(Debug, Clone, Default)]
-pub struct Block {
+pub(crate) struct Block {
     pub(crate) attn_ln: (Vec<f32>, Vec<f32>),
     pub(crate) qkv: (Vec<f32>, Vec<f32>),
     pub(crate) out: (Vec<f32>, Vec<f32>),

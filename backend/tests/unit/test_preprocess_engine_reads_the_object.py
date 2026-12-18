@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services import minio_service
+from app.services.storage import minio_service
 from app.tasks.transcription import preprocess
 
 URL = "http://minio:9000/media/user_7/a.flac?X-Amz-Signature=x"

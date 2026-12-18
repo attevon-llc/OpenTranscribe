@@ -16,7 +16,7 @@ import pytest
 from fastapi import status
 
 from app.models.media import MediaFile
-from app.services import multipart_upload
+from app.services.files import multipart_upload
 
 ENDPOINT = "/api/files/multipart/parts"
 

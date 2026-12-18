@@ -74,12 +74,12 @@ def test_orm_query_outside_the_layer_counts_and_a_call_into_a_repository_does_no
     assert _count(orm, "backend/app/tasks/t.py") == {"orm_query": 1}
     via_repo = (
         "from sqlalchemy.orm import Session\n"
-        "from app.services.user_queries import find_users\n\n\n"
+        "from app.services.accounts.user_queries import find_users\n\n\n"
         "def f(db):\n    return db.execute(find_users(db))\n"
     )
     assert _count(via_repo, "backend/app/tasks/t.py") == {}
     raw = via_repo.replace("find_users(db)", "build(db)").replace(
-        "from app.services.user_queries import find_users", "from app.x import build"
+        "from app.services.accounts.user_queries import find_users", "from app.x import build"
     )
     assert _count(raw, "backend/app/tasks/t.py") == {"execute": 1}
 

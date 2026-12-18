@@ -13,9 +13,9 @@ from datetime import UTC
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from app.core import constants
+import app.core.constants.live as live_constants
 from app.services.live import session_queries as q
-from app.services.system_settings_service import get_setting_bool
+from app.services.system.system_settings_service import get_setting_bool
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -49,7 +49,9 @@ def record_heartbeat(
         ``open``.
     """
     session_uuid = uuid_pkg.UUID(claims.sid)
-    if not get_setting_bool(db, constants.LIVE_ENABLED_KEY, constants.DEFAULT_LIVE_ENABLED):
+    if not get_setting_bool(
+        db, live_constants.LIVE_ENABLED_KEY, live_constants.DEFAULT_LIVE_ENABLED
+    ):
         q.mark_ending(db, session_uuid, REASON_REVOKED)
         return REASON_REVOKED
     if duration_s > claims.max_s + MAX_DURATION_GRACE_S:

@@ -11,7 +11,7 @@ import { openOrganizeMenu } from '$testMocks/organizeMenu';
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/galleryToolbarMocks')).englishLocale()
 );
-vi.mock('$stores/gallery', async () =>
+vi.mock('$stores/gallery/gallery', async () =>
   (await import('$testMocks/galleryToolbarMocks')).galleryStoreMock()
 );
 const setHiddenMany = vi.hoisted(() => vi.fn());

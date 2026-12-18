@@ -2,7 +2,7 @@
 
 ``stage_timing.record`` appends one JSON entry per finished stage to a capped Redis list,
 ``stage_records:{task_id}``, with the TTL of the benchmark timing hash. The task's timing flush
-(``app/services/pipeline_stage_record_service``) takes the list once and inserts every entry
+(``app/services/transcription/pipeline_stage_record_service``) takes the list once and inserts every entry
 in one statement. Taking is one ``MULTI``/``EXEC`` (``LRANGE`` then ``DEL``), so two flushes of
 one task never both see an entry: a second flush finds nothing.
 

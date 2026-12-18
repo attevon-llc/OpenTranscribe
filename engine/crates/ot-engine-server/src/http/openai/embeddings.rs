@@ -51,7 +51,7 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 const BODY_LIMIT: usize = 4 * 1024 * 1024;
 
 /// `/v1/embeddings` and `/info` over `service`. Mounted only when `text.embed` is served.
-pub fn router(service: Arc<TextService>) -> Router {
+pub(crate) fn router(service: Arc<TextService>) -> Router {
     if service.embedders().is_empty() {
         return Router::new();
     }

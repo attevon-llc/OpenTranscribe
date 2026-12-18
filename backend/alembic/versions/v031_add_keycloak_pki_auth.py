@@ -1,4 +1,4 @@
-"""v0.3.1 - Add Keycloak and PKI authentication columns
+"""v0.3.1 - Add Keycloak and PKI authentication columns.
 
 Revision ID: v031_add_keycloak_pki_auth
 Revises: v030_add_ldap_auth

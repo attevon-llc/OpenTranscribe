@@ -204,31 +204,12 @@ def test_parse_allows_null_only_in_a_nullable_key():
     assert keyset.parse(ks.encode_cursor((None, 3))) == (None, 3)
 
 
-# --- next_cursor ---------------------------------------------------------------------------
+# --- rows for the page tests -----------------------------------------------------------------
 
 
 class _Row:
     def __init__(self, a, b):
         self.a, self.b = a, b
-
-
-def test_next_cursor_continues_after_the_last_row_of_a_full_page():
-    keyset = Keyset([A, B])
-    rows = [_Row(1, 1), _Row(1, 2), _Row(2, 7)]
-    token = ks.next_cursor(rows, 3, keyset)
-    assert token is not None
-    assert ks.decode_cursor(token) == (2, 7)
-
-
-def test_next_cursor_is_none_on_a_short_or_empty_page():
-    keyset = Keyset([A, B])
-    assert ks.next_cursor([_Row(1, 1), _Row(1, 2)], 3, keyset) is None
-    assert ks.next_cursor([], 3, keyset) is None
-
-
-def test_next_cursor_refuses_a_non_positive_limit():
-    with pytest.raises(ValueError):
-        ks.next_cursor([], 0, Keyset([A]))
 
 
 # --- the single-id cursor the privacy lists use ---------------------------------------------

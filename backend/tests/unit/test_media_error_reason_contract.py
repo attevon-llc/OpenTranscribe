@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.error_categorization_service import UserErrorReason
+from app.services.transcription.error_categorization_service import UserErrorReason
 
 pytestmark = pytest.mark.unit
 
@@ -89,13 +89,11 @@ class TestBackendFrontendReasonParity:
         assert not missing, f"i18n keys with no en.json entry: {missing}"
 
     def test_backend_enum_is_a_closed_ast_walkable_set(self):
-        """Sanity check on the extraction itself: parse `error_categorization_service.py`'s
+        """Sanity check on the extraction itself: parse `core/enums.py`'s
         `UserErrorReason` class body directly, independent of importing the enum, so a
         change to how the enum is defined (e.g. swapping StrEnum for a plain str subclass)
         cannot silently make `backend_user_error_reasons()` under-count."""
-        source = (_BACKEND_ROOT / "services" / "error_categorization_service.py").read_text(
-            encoding="utf-8"
-        )
+        source = (_BACKEND_ROOT / "core" / "enums.py").read_text(encoding="utf-8")
         tree = ast.parse(source)
         class_node = next(
             node

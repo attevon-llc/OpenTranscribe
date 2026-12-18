@@ -29,7 +29,7 @@ vi.mock('$lib/api/watchSourcesApi', async (importOriginal) => ({
   ...api,
 }));
 
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const { writable } = await import('svelte/store');
   return { user: writable<{ role: string } | null>(null) };
 });
@@ -48,13 +48,13 @@ vi.mock('$components/settings/watchSources/WatchSourceFilesModal.svelte', async 
 vi.mock('$components/settings/watchSources/WatchSourceEmailLinksModal.svelte', async () => ({
   default: (await import('$testMocks/EmptyComponent.svelte')).default,
 }));
-vi.mock('$components/ConfirmationModal.svelte', async () => ({
+vi.mock('$components/ui/ConfirmationModal.svelte', async () => ({
   default: (await import('$testMocks/EmptyComponent.svelte')).default,
 }));
 
 import WatchSourcesSettings from './WatchSourcesSettings.svelte';
 import { toastStore } from '$stores/toast';
-import { user } from '$stores/auth';
+import { user } from '$stores/auth/auth';
 
 const setRole = (role: string) => (user as unknown as { set: (v: unknown) => void }).set({ role });
 

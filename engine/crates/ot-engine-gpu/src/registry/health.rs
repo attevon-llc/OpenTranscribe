@@ -26,7 +26,7 @@ pub enum FailureReason {
 impl FailureReason {
     /// The snake-case name used as a metric label and in the health JSON.
     #[must_use]
-    pub const fn as_str(self) -> &'static str {
+    pub(crate) const fn as_str(self) -> &'static str {
         match self {
             Self::OutOfMemory => "out_of_memory",
             Self::InsufficientMemory => "insufficient_memory",

@@ -21,10 +21,10 @@ from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.models.topic import TopicSuggestion
 from app.models.upload_batch import UploadBatch
-from app.services.auto_label_service import AutoLabelService
-from app.services.auto_label_settings import get_user_auto_label_settings
-from app.services.auto_label_settings import save_user_auto_label_settings
-from app.services.tag_scope import TagScope
+from app.services.tags.auto_label_service import AutoLabelService
+from app.services.tags.auto_label_settings import get_user_auto_label_settings
+from app.services.tags.auto_label_settings import save_user_auto_label_settings
+from app.services.tags.tag_scope import TagScope
 
 
 def _u(prefix: str) -> str:

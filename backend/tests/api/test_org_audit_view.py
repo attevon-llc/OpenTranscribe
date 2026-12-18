@@ -66,7 +66,7 @@ def queries(monkeypatch) -> _Queries:
         total = calls.total if calls.total is not None else len(calls.logs)
         return {"logs": calls.logs, "total": total, "offset": 0, "limit": kwargs["limit"]}
 
-    for module in ("org_admin", "org_admin_audit"):
+    for module in ("organizations.org_admin", "audit.org_admin_audit"):
         monkeypatch.setattr(f"app.api.endpoints.{module}.query_audit_logs", _fake)
     return calls
 
@@ -333,7 +333,7 @@ def test_an_export_is_itself_audited_without_the_rows(
 
 def test_a_failed_query_is_a_503_that_echoes_nothing(client, gov, monkeypatch, caps_on):
     monkeypatch.setattr(
-        "app.api.endpoints.org_admin_audit.query_audit_logs",
+        "app.api.endpoints.audit.org_admin_audit.query_audit_logs",
         lambda **kw: {"error": "connection to 10.0.0.5:9200 refused", "logs": [], "total": 0},
     )
     with gov.acting_as(gov.admin):

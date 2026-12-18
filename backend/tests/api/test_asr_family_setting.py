@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.constants import DEFAULT_ASR_FAMILY
-from app.core.constants import VALID_ASR_FAMILIES
+from app.core.constants.asr import DEFAULT_ASR_FAMILY
+from app.core.constants.asr import VALID_ASR_FAMILIES
 from app.tasks.transcription.user_settings import _get_user_transcription_settings
 
 USER_URL = "/api/user-settings/transcription"
@@ -21,7 +21,8 @@ DEFAULTS_URL = "/api/admin/transcription-defaults"
 @pytest.fixture(autouse=True)
 def _engine_state(monkeypatch):
     monkeypatch.setattr(
-        "app.api.endpoints.user_settings_transcription.engine_backend_active", lambda: False
+        "app.api.endpoints.accounts.user_settings_transcription.engine_backend_active",
+        lambda: False,
     )
 
 
@@ -52,7 +53,7 @@ def test_the_response_says_whether_the_engine_backend_is_active(
 ):
     assert client.get(USER_URL, headers=user_token_headers).json()["engine_backend_active"] is False
     monkeypatch.setattr(
-        "app.api.endpoints.user_settings_transcription.engine_backend_active", lambda: True
+        "app.api.endpoints.accounts.user_settings_transcription.engine_backend_active", lambda: True
     )
     assert client.get(USER_URL, headers=user_token_headers).json()["engine_backend_active"] is True
 

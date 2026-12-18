@@ -30,17 +30,26 @@
       step={0.05}
       bind:value={vadThreshold}
     >
-      <InfoTip slot="label-extra" inline>{$t('settings.transcription.vadThresholdTooltip')}</InfoTip>
+      <InfoTip slot="label-extra" inline>
+        {$t('settings.transcription.vadThresholdTooltip')}
+      </InfoTip>
     </RangeSlider>
   </div>
 
-  <FormField id="vad-min-silence" label={$t('settings.transcription.vadMinSilence')} labelSize="sm" hint={$t('settings.transcription.vadMinSilenceHint')} let:describedby>
+  <FormField
+    id="vad-min-silence"
+    label={$t('settings.transcription.vadMinSilence')}
+    labelSize="sm"
+    hint={$t('settings.transcription.vadMinSilenceHint')}
+    let:describedby
+  >
     <svelte:fragment slot="label-inline">
       <InfoTip inline>{$t('settings.transcription.vadMinSilenceTooltip')}</InfoTip>
     </svelte:fragment>
     <div class="inline-input">
       <input
-        id="vad-min-silence" aria-describedby={describedby}
+        id="vad-min-silence"
+        aria-describedby={describedby}
         type="number"
         min="100"
         max="5000"
@@ -52,13 +61,20 @@
     </div>
   </FormField>
 
-  <FormField id="vad-min-speech" label={$t('settings.transcription.vadMinSpeech')} labelSize="sm" hint={$t('settings.transcription.vadMinSpeechHint')} let:describedby>
+  <FormField
+    id="vad-min-speech"
+    label={$t('settings.transcription.vadMinSpeech')}
+    labelSize="sm"
+    hint={$t('settings.transcription.vadMinSpeechHint')}
+    let:describedby
+  >
     <svelte:fragment slot="label-inline">
       <InfoTip inline>{$t('settings.transcription.vadMinSpeechTooltip')}</InfoTip>
     </svelte:fragment>
     <div class="inline-input">
       <input
-        id="vad-min-speech" aria-describedby={describedby}
+        id="vad-min-speech"
+        aria-describedby={describedby}
         type="number"
         min="50"
         max="5000"
@@ -70,13 +86,20 @@
     </div>
   </FormField>
 
-  <FormField id="vad-speech-pad" label={$t('settings.transcription.vadSpeechPad')} labelSize="sm" hint={$t('settings.transcription.vadSpeechPadHint')} let:describedby>
+  <FormField
+    id="vad-speech-pad"
+    label={$t('settings.transcription.vadSpeechPad')}
+    labelSize="sm"
+    hint={$t('settings.transcription.vadSpeechPadHint')}
+    let:describedby
+  >
     <svelte:fragment slot="label-inline">
       <InfoTip inline>{$t('settings.transcription.vadSpeechPadTooltip')}</InfoTip>
     </svelte:fragment>
     <div class="inline-input">
       <input
-        id="vad-speech-pad" aria-describedby={describedby}
+        id="vad-speech-pad"
+        aria-describedby={describedby}
         type="number"
         min="0"
         max="2000"
@@ -96,7 +119,7 @@
           vad: systemDefaults.vad_threshold,
           silence: systemDefaults.vad_min_silence_ms,
           speech: systemDefaults.vad_min_speech_ms,
-          pad: systemDefaults.vad_speech_pad_ms
+          pad: systemDefaults.vad_speech_pad_ms,
         })}
       </span>
     </div>
@@ -107,7 +130,13 @@
   title={$t('settings.transcription.accuracyTitle')}
   description={$t('settings.transcription.accuracyDesc')}
 >
-  <FormField id="hallucination-toggle" label={$t('settings.transcription.hallucinationFilter')} labelSize="sm" hint={$t('settings.transcription.hallucinationHint')} let:describedby>
+  <FormField
+    id="hallucination-toggle"
+    label={$t('settings.transcription.hallucinationFilter')}
+    labelSize="sm"
+    hint={$t('settings.transcription.hallucinationHint')}
+    let:describedby
+  >
     <svelte:fragment slot="label-inline">
       <InfoTip inline>{$t('settings.transcription.hallucinationFilterTooltip')}</InfoTip>
     </svelte:fragment>
@@ -115,7 +144,8 @@
       <div class="setting-controls">
         <label class="toggle-label">
           <input
-            id="hallucination-toggle" aria-describedby={describedby}
+            id="hallucination-toggle"
+            aria-describedby={describedby}
             type="checkbox"
             bind:checked={hallucinationEnabled}
             class="toggle-input"
@@ -125,7 +155,9 @@
         </label>
         {#if hallucinationEnabled}
           <div class="inline-input">
-            <span class="input-label">{$t('settings.transcription.hallucinationThresholdLabel')}</span>
+            <span class="input-label">
+              {$t('settings.transcription.hallucinationThresholdLabel')}
+            </span>
             <input
               type="number"
               min="0.5"
@@ -151,7 +183,9 @@
       step={0.05}
       bind:value={repetitionPenalty}
     >
-      <InfoTip slot="label-extra" inline>{$t('settings.transcription.repetitionPenaltyTooltip')}</InfoTip>
+      <InfoTip slot="label-extra" inline>
+        {$t('settings.transcription.repetitionPenaltyTooltip')}
+      </InfoTip>
     </RangeSlider>
   </div>
 
@@ -160,7 +194,7 @@
       <span class="defaults-label">{$t('settings.transcription.advancedDefaults')}</span>
       <span class="defaults-value">
         {$t('settings.transcription.repetitionDefaultsValue', {
-          repetition: systemDefaults.repetition_penalty
+          repetition: systemDefaults.repetition_penalty,
         })}
       </span>
     </div>

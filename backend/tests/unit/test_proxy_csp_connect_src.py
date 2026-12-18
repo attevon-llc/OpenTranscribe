@@ -3,7 +3,7 @@
 ``nginx/site.conf.template`` sends its own ``Content-Security-Policy`` header on top of the
 SPA's ``<meta>`` policy. A bare ``ws:``/``wss:`` (or ``http:``/``https:``) source allows a
 connection to ANY host; ``'self'`` already covers same-host ws:/wss: in CSP Level 3. The SPA's
-meta policy is pinned separately by ``frontend/src/csp.test.ts`` and the ``postbuild`` check.
+meta policy is pinned separately by ``frontend/src/build-checks/csp.test.ts`` and the ``postbuild`` check.
 """
 
 from __future__ import annotations

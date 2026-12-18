@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING
 from fontTools.ttLib import TTCollection
 from fpdf.fonts import TTFFont
 
-from app.core.constants import DOCUMENT_FONT_DIR
+from app.core.constants.transcript_document import DOCUMENT_FONT_DIR
 from app.services.captions.scripts import CJK
 from app.services.captions.scripts import HANGUL
 from app.services.transcript_document.model import FontsUnavailableError

@@ -13,12 +13,12 @@ the three media-source panels (file / URL / record) and the wizard steps of the 
 - `MediaUrlPanel.svelte` — URL field, protected-media credentials, download-quality overrides.
   Exposes `getUrlPayloadExtras()` / `resetState()` as **component methods** (the parent holds a
   `urlPanelRef`); only values differing from the user's saved download settings are sent.
-- `MediaRecordPanel.svelte` — in-browser recorder; state lives in `$stores/recording`, not in props.
+- `MediaRecordPanel.svelte` — in-browser recorder; state lives in `$stores/live/recording`, not in props.
 - `UploadStepExtraction.svelte` — large-video "extract audio vs upload full" choice. The parent
   splices this step into/out of the `steps` array when a video crosses `extraction_threshold_mb`.
 - `UploadStepTags.svelte` / `UploadStepCollections.svelte` — the optional/skippable steps; both
   import `upload-shared.css` (unscoped, so `.step-hint`/`.previous-banner` are global). Both are
-  **pickers**, so they use `$components/SearchableMultiSelect.svelte` (the filter sidebar's
+  **pickers**, so they use `$components/ui/SearchableMultiSelect.svelte` (the filter sidebar's
   dropdown) plus a removable-chip row for the selection. The dropdown closes on any outside click,
   chip-remove included. Collections is the one child that calls the API itself
   (`GET /prompts` on opening the create modal, `POST /collections`), and its **Create collection**
@@ -32,7 +32,7 @@ the three media-source panels (file / URL / record) and the wizard steps of the 
   settings, the Fast model is chosen, or voiceprints are off for the caller**, so the Model step comes
   BEFORE Speakers.
 - `UploadStepModel.svelte`, `UploadStepReview.svelte` — model/summary toggles and final summary. The model
-  choice is `$components/PerFileModelSelect.svelte` (shared with the reprocess dialog): each option names what
+  choice is `$components/reprocess/PerFileModelSelect.svelte` (shared with the reprocess dialog): each option names what
   will really run (the user's saved cloud provider, else this server's model; no Fast option on lite) and
   carries its speaker/timing flags from the ASR catalog (#1243). The Review row reads the same options so the
   two steps agree.
@@ -46,8 +46,8 @@ addRecording` → `$lib/services/uploadService`; the progress UI is `UploadManag
 
 ## How it connects
 
-- Parent: `$components/FileUploader.svelte` (imports these as `./upload/...`). Stores:
-  `$stores/uploads`, `$stores/recording`, `$stores/network` (offline banner), `$stores/toast`.
+- Parent: `$components/upload/FileUploader.svelte` (imports these as `./upload/...`). Stores:
+  `$stores/upload/uploads`, `$stores/live/recording`, `$stores/app/network` (offline banner), `$stores/toast`.
 - Upload path: `POST /files/prepare` (`use_presigned: true`) → direct `PUT` to the presigned MinIO
   URL → `POST /files/complete`, falling back to legacy multipart `POST /files` if no `upload_url`
   comes back or the PUT throws. No chunking; progress is axios `onUploadProgress`, capped at 99%.

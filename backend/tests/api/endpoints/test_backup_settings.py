@@ -34,10 +34,10 @@ from datetime import timedelta
 import pytest
 from fastapi import status
 
-from app.core import constants
+import app.core.constants.backup as backup_constants
 from app.models.system_settings import SystemSettings
-from app.services import backup_config
-from app.services import system_settings_service as sss
+from app.services.backup import backup_config
+from app.services.system import system_settings_service as sss
 from app.utils.encryption import decrypt_api_key
 
 pytestmark = pytest.mark.xdist_group("backup_system_settings")
@@ -108,10 +108,10 @@ def test_get_returns_coded_defaults_and_no_secret_field(
     body = response.json()
     assert "s3_secret_key" not in body
     assert body["s3_secret_key_set"] is False
-    assert body["schedule"] == constants.DEFAULT_BACKUP_SCHEDULE
-    assert body["destination"] == constants.DEFAULT_BACKUP_DESTINATION
-    assert body["destination_type"] == constants.DEFAULT_BACKUP_DESTINATION_TYPE
-    assert body["destination_status"]["destination"] == constants.DEFAULT_BACKUP_DESTINATION
+    assert body["schedule"] == backup_constants.DEFAULT_BACKUP_SCHEDULE
+    assert body["destination"] == backup_constants.DEFAULT_BACKUP_DESTINATION
+    assert body["destination_type"] == backup_constants.DEFAULT_BACKUP_DESTINATION_TYPE
+    assert body["destination_status"]["destination"] == backup_constants.DEFAULT_BACKUP_DESTINATION
     assert body["s3_status"] is None
 
 
@@ -243,7 +243,7 @@ def test_status_omits_the_opensearch_probe_when_snapshots_are_off(
     nowhere else and are not "derived data"), so a test that inferred "off" from the
     default would silently stop exercising the off path.
     """
-    from app.services import backup_config
+    from app.services.backup import backup_config
 
     backup_config.update_settings(db_session, include_opensearch=False)
 

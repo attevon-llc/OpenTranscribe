@@ -31,7 +31,9 @@
     errorText = '';
     try {
       await acceptModelLicence(entry.id, entry.licence_version);
-      toastStore.success($t('settings.localModels.licence.accepted', { model: entry.display_name }));
+      toastStore.success(
+        $t('settings.localModels.licence.accepted', { model: entry.display_name })
+      );
       dispatch('accepted', entry.id);
     } catch (err) {
       errorText = $t(errorKeyFor(apiErrorCode(err)));

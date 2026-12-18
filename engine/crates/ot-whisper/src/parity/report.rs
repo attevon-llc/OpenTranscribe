@@ -7,7 +7,7 @@ use serde::Serialize;
 use super::{Agreement, ParityError, TokenAgreement};
 
 /// The schema name `scripts/bench/parity_gate.py` accepts
-pub const SCORE_SCHEMA: &str = "ot-parity-score/v1";
+pub(crate) const SCORE_SCHEMA: &str = "ot-parity-score/v1";
 
 const DECIMALS: f64 = 1e6;
 

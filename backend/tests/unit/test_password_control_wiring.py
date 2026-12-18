@@ -565,7 +565,7 @@ class TestBootstrapAdminPassword:
         """Guard on the seeding itself: the history row must not have cost the row
         any of the properties that make this the break-glass account."""
         from app.auth.approval import APPROVAL_APPROVED
-        from app.auth.roles import ROLE_SUPER_ADMIN
+        from app.core.role_names import ROLE_SUPER_ADMIN
 
         user = seed(ORIGINAL_PASSWORD, False)
 

@@ -12,19 +12,19 @@ from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerClusterMember
 from app.models.speaker import SpeakerProfile
-from app.services.hold_guard import hold_states
-from app.services.permission_service import file_ids_in_scope
-from app.services.speaker_cleanup import SpeakerImpact
-from app.services.speaker_cleanup import raise_if_incomplete
-from app.services.speaker_cleanup import reconcile_speaker_impact
-from app.services.speaker_identity_moves import detach_from_cluster
-from app.services.speaker_profile_activity import touch_profile_interaction
+from app.services.access.permission_service import file_ids_in_scope
+from app.services.holds.hold_guard import hold_states
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
+from app.services.speakers.speaker_cleanup import SpeakerImpact
+from app.services.speakers.speaker_cleanup import raise_if_incomplete
+from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
+from app.services.speakers.speaker_identity_moves import detach_from_cluster
+from app.services.speakers.speaker_profile_activity import touch_profile_interaction
 from app.utils.speaker_identity_detail import ORIGIN_CLUSTER_PROMOTED
 from app.utils.speaker_identity_source import record_human_identity
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 
 if TYPE_CHECKING:
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
 logger = logging.getLogger(__name__)
 

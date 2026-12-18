@@ -15,7 +15,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { render } from '@testing-library/svelte';
 
 import ChatThreadDisambiguateTestHost from './ChatThreadDisambiguateTestHost.svelte';
-import type { ChatMessage as ChatMessageType } from '$lib/types/chat';
+import { assistantMessage, expandPanel } from '$testMocks/chatMessageFixtures';
 
 // jsdom implements no scroll layout at all, so `Element.scrollTo` does not
 // exist — `ChatThread`'s auto-scroll-to-bottom effect calls it on every
@@ -24,22 +24,6 @@ beforeAll(() => {
   Element.prototype.scrollTo =
     Element.prototype.scrollTo || ((() => {}) as typeof Element.prototype.scrollTo);
 });
-
-function assistantMessage(overrides: Partial<ChatMessageType> = {}): ChatMessageType {
-  return {
-    uuid: 'assistant-1',
-    role: 'assistant',
-    content: 'The team shipped on Tuesday.',
-    status: 'complete',
-    ...overrides,
-  };
-}
-
-async function expandPanel(getByTestId: (id: string) => HTMLElement) {
-  const toggle = getByTestId('chat-meta-toggle');
-  toggle.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-  await new Promise((r) => setTimeout(r, 0));
-}
 
 describe('ChatThread — disambiguation chip forwarding', () => {
   it('a chip click inside a rendered thread reaches the ChatThread consumer', async () => {

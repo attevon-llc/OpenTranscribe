@@ -53,7 +53,7 @@ def record_chat_usage(ctx: ChatCompletionContext) -> None:
     session — and this runs immediately after the reply is persisted.
     """
     from app.db.session_utils import session_scope
-    from app.services.usage_service import record_event
+    from app.services.llm.usage_service import record_event
 
     total = ctx.total_tokens or (ctx.prompt_tokens + ctx.completion_tokens)
 

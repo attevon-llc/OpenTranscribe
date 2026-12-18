@@ -212,10 +212,10 @@ Postprocess does not hold the GPU for enrichment: speaker embedding, indexing, s
 # Error handling
 from app.api.error_handlers import ErrorHandler
 
-raise ErrorHandler.not_found_error("Resource")
+raise ErrorHandler.internal_error()
 
 # Authorization — a FastAPI dependency, never a decorator
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 
 file_obj = get_file_by_uuid_with_permission(db, file_uuid, current_user.id)
 

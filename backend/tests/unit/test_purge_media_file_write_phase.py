@@ -1,6 +1,6 @@
 """``purge_media_file``'s write phase: the citation scrub, the rollback, the owner's caches.
 
-A HEAD-vs-split mutation comparison of ``services/file_cleanup_service.py`` (repo cleanup,
+A HEAD-vs-split mutation comparison of ``services/files/file_cleanup_service.py`` (repo cleanup,
 wave b10) found these branches pinned by nothing the throwaway-DB suite runs. The only test
 that observed the chat-citation scrub was the live-stack residue suite, which skips without
 OpenSearch and MinIO, so deleting the scrub outright left every other test green:
@@ -26,7 +26,7 @@ import pytest
 from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
 from app.models.media import MediaFile
-from app.services import file_cleanup_service as fcs
+from app.services.files import file_cleanup_service as fcs
 
 
 @pytest.fixture
@@ -151,7 +151,7 @@ def test_a_failed_destroy_rolls_the_session_back(db_session, normal_user, monkey
 def test_the_cache_invalidation_names_the_files_owner(
     db_session, normal_user, quiet_stores, monkeypatch
 ):
-    from app.services.redis_cache_service import redis_cache
+    from app.services.system.redis_cache_service import redis_cache
 
     media_file = _file(db_session, normal_user)
     invalidated: list[int] = []
@@ -200,7 +200,7 @@ def test_a_hold_placed_during_the_external_destroy_keeps_the_row(
     (no lock is held then) stops the row delete, which would otherwise cascade the hold away."""
     from app.models.content_hold import AUTHORITY_PLATFORM
     from app.models.content_hold import ContentHoldFile
-    from app.services import content_hold_service
+    from app.services.holds import content_hold_service
 
     monkeypatch.setattr(fcs, "_refresh_surviving_centroids", lambda db, owner_id, plan: [])
     doomed = _file(db_session, normal_user)

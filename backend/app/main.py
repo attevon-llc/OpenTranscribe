@@ -23,11 +23,11 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.responses import Response
 
-from app.api.endpoints.alertmanager_webhook import router as alertmanager_webhook_router
-from app.api.endpoints.metrics import router as metrics_router
 from app.api.endpoints.scim import router as scim_router
 from app.api.endpoints.scim.errors import SCIMError
 from app.api.endpoints.scim.errors import scim_error_handler
+from app.api.endpoints.system.alertmanager_webhook import router as alertmanager_webhook_router
+from app.api.endpoints.system.metrics import router as metrics_router
 from app.api.health import router as health_router
 from app.api.hold_refusal import hold_refused_handler
 from app.api.overload_response import handle_db_overload
@@ -58,7 +58,7 @@ from app.middleware.observability import ObservabilityMiddleware
 from app.middleware.request_deadline import RequestDeadlineMiddleware
 from app.middleware.robots import RobotsHeaderMiddleware
 from app.middleware.upload_limit import UploadBodyLimitMiddleware
-from app.services.hold_guard import HoldRefusedError
+from app.services.holds.hold_guard import HoldRefusedError
 from app.startup.maintenance import _apply_derived_cache_policy
 from app.startup.maintenance import _clear_stale_task_state
 from app.startup.maintenance import _import_model_licence_acceptances
@@ -120,7 +120,7 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
     configure_api_threadpool()
 
     from app.engine_client.playback import close_async_client as close_playback_proxy_client
-    from app.services import audit_spool
+    from app.services.audit import audit_spool
 
     # Audit events are recorded in PostgreSQL and indexed off the request. Also in test mode:
     # the unit suite turns the spool off with AUDIT_LOG_ASYNC_INDEXING, not by skipping this.
@@ -206,7 +206,9 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
     # Sync speaker profile data from PostgreSQL to OpenSearch. A worker task, once per boot
     # window: at scale the sync takes minutes and must not hold up API health (#1337).
     try:
-        from app.tasks.speaker_profile_sync_task import speaker_profile_opensearch_sync_task
+        from app.tasks.speakers.speaker_profile_sync_task import (
+            speaker_profile_opensearch_sync_task,
+        )
         from app.utils.boot_once import run_once_per_boot
 
         if run_once_per_boot("speaker_profile_sync_dispatch"):

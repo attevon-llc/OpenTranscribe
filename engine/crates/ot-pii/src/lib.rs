@@ -17,7 +17,7 @@
 //! - [`gliner`]: the optional `GLiNERRecognizer` around a [`SpanModel`] (the model is lane
 //!   the encoder runtime's), with Presidio's chunker (`chunker`).
 //! - [`context`]: the lemma context enhancer and [`NlpArtifacts`].
-//! - `dedup`: `EntityRecognizer.remove_duplicates`, also public as [`remove_duplicates`].
+//! - `dedup`: `EntityRecognizer.remove_duplicates`, also public as `remove_duplicates`.
 //! - [`Pipeline`]: `ot-spacy`'s `en_core_web_sm` and the [`Analyzer`] together, which is what
 //!   `AnalyzerEngine.analyze(text, language="en")` does.
 //! - `pyregex`: Python `re` and `regex` semantics on `fancy-regex`.
@@ -46,13 +46,12 @@ mod registry;
 mod unicode;
 mod validators;
 
-use std::collections::BTreeSet;
 use std::sync::Arc;
 
 pub use context::{NlpArtifacts, Token};
 pub use gliner::{GlinerConfig, GlinerRecognizer, SpanModel, SpanOptions, SpanPrediction};
 pub use ner::NerEntity;
-pub use pipeline::{MAX_CHARS, Pipeline, chunks, lemma_is_stop_or_punct};
+pub use pipeline::{Pipeline, chunks, lemma_is_stop_or_punct};
 
 use crate::offsets::Offsets;
 use crate::recognizers::Recognizers;
@@ -65,14 +64,6 @@ use crate::unicode::Unicode;
 /// the data, the enhancer, duplicate removal, the NER mapping); the rest names the behaviour
 /// it reproduces. Stored beside detected spans, it tells a re-scan which spans are stale.
 pub const PII_REVISION: &str = "ot-pii-1+presidio-analyzer-2.2.366+en_core_web_sm-3.8.0";
-
-/// `EntityRecognizer.remove_duplicates`: drop zero scores, exact duplicates (the first in
-/// input order survives) and results contained in a same-type result with an equal or higher
-/// score; return them highest score first. For results produced outside the analyzer, so they
-/// merge exactly as Presidio merges a recognizer's.
-pub fn remove_duplicates(results: Vec<RecognizerResult>) -> Vec<RecognizerResult> {
-    dedup::remove_duplicates(results)
-}
 
 /// Everything that can fail while loading the data or analysing a text.
 #[derive(Debug, thiserror::Error)]
@@ -129,12 +120,12 @@ pub struct RecognizerResult {
 
 impl RecognizerResult {
     /// `end - start`.
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.end - self.start
     }
 
     /// Whether the span is empty (never, for a result Presidio returns).
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.end == self.start
     }
 }
@@ -160,27 +151,9 @@ impl Analyzer {
         })
     }
 
-    /// The recognizer names, in the order Presidio runs them (`SpacyRecognizer` included).
-    pub fn recognizer_names(&self) -> Vec<&str> {
-        let mut names: Vec<&str> = self
-            .recognizers
-            .list
-            .iter()
-            .map(|r| r.name.as_str())
-            .collect();
-        let at = self.registry.ner_at.min(names.len());
-        names.insert(at, self.registry.ner.name.as_str());
-        names
-    }
-
-    /// The entity types [`Analyzer::analyze`] returns (`_ENTITY_MAP`'s keys).
-    pub fn entities(&self) -> &BTreeSet<String> {
-        &self.registry.app
-    }
-
     /// `AnalyzerEngine.analyze(text, language="en", nlp_artifacts=nlp)` of the app's analyzer
     /// without GLiNER: the results after context enhancement, the score threshold and duplicate
-    /// removal, in Presidio's order, for the entity types in [`Analyzer::entities`].
+    /// removal, in Presidio's order, for the entity types in `Analyzer::entities`.
     ///
     /// # Errors
     ///

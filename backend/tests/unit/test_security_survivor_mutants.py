@@ -172,13 +172,11 @@ it has no production caller at all (``grep`` finds only ``test_fips_140_3.py`` a
 this file) -- it may be intended for a not-yet-built FIPS-readiness admin tool. Its
 own behaviour, as written, is internally consistent (verified above), so this is
 noted as a scope observation, not a defect.
+
+BE-7 later deleted ``needs_rehash_for_fips_v3`` and its tests: passlib's ``verify_and_update``
+already rehashes a low-round pbkdf2 hash, so the function duplicated a library feature.
 """
 
-# mypy: disable-error-code="arg-type"
-# This suite passes a stub `pwd_context` (an object with only `needs_update`, not a
-# real `CryptContext`) to isolate `needs_rehash_for_fips_v3`'s own logic from
-# passlib's -- the same reasoning as `test_dependencies_survivor_mutants.py`'s
-# suppression for structural stand-ins.
 from __future__ import annotations
 
 import time
@@ -303,72 +301,6 @@ class TestCreatePasswordContextStandardMode:
 
         pbkdf2_hash = ctx.hash(PROBE_PASSWORD, scheme="pbkdf2_sha256")
         assert int(pbkdf2_hash.split("$")[2]) == 210777
-
-
-# ── needs_rehash_for_fips_v3: isolate its OWN logic from pwd_context.needs_update ─
-
-
-class _NeverNeedsUpdate:
-    """A ``pwd_context`` stand-in whose ``needs_update`` never fires.
-
-    ``needs_rehash_for_fips_v3``'s first line already delegates to
-    ``pwd_context.needs_update()``, which -- verified against the real passlib
-    context -- independently flags ANY pbkdf2_sha256 rounds mismatch (over or
-    under its own configured value) as needing update, and raises outright on a
-    structurally incomplete hash. That makes the function's OWN ``$``-split and
-    threshold comparison unreachable through the real ``pwd_context`` for most
-    synthetic inputs. Substituting this stand-in isolates the function's own
-    parsing/threshold code, the same way the worked examples pull a mutant
-    function out of ``backend/mutants/`` to test it standalone.
-    """
-
-    def needs_update(self, hashed_password: str) -> bool:
-        return False
-
-
-class TestNeedsRehashForFipsV3OwnLogic:
-    def test_a_hash_matching_the_apps_own_policy_but_below_the_fips_threshold_needs_rehash(
-        self, monkeypatch
-    ):
-        monkeypatch.setattr(security, "pwd_context", _NeverNeedsUpdate())
-        monkeypatch.setattr(security.settings, "PBKDF2_ITERATIONS_V3", 600000)
-
-        assert security.needs_rehash_for_fips_v3("$pbkdf2-sha256$210000$salt$digest") is True
-
-    def test_a_hash_at_exactly_the_fips_threshold_does_not_need_rehash(self, monkeypatch):
-        """``rounds < ...``, not ``<=``: equality already satisfies the requirement."""
-        monkeypatch.setattr(security, "pwd_context", _NeverNeedsUpdate())
-        monkeypatch.setattr(security.settings, "PBKDF2_ITERATIONS_V3", 600000)
-
-        assert security.needs_rehash_for_fips_v3("$pbkdf2-sha256$600000$salt$digest") is False
-
-    def test_a_three_field_hash_is_still_parsed_not_silently_skipped(self, monkeypatch):
-        """``len(parts) >= 3``, not ``> 3``/``>= 4``: a hash with no salt/digest
-        fields (3 elements after splitting on ``$``) sits exactly on that boundary.
-        """
-        monkeypatch.setattr(security, "pwd_context", _NeverNeedsUpdate())
-        monkeypatch.setattr(security.settings, "PBKDF2_ITERATIONS_V3", 600000)
-
-        assert security.needs_rehash_for_fips_v3("$pbkdf2-sha256$100000") is True
-
-    def test_an_unparseable_rounds_field_fails_safe_to_needs_rehash(self, monkeypatch):
-        """The ``except (ValueError, IndexError): return True`` fallback -- flipped
-        to ``False`` by a mutant, which would treat a corrupted hash as compliant."""
-        monkeypatch.setattr(security, "pwd_context", _NeverNeedsUpdate())
-
-        assert security.needs_rehash_for_fips_v3("$pbkdf2-sha256$not-a-number$salt$digest") is True
-
-    def test_a_hash_the_app_does_not_flag_and_that_is_not_pbkdf2_reports_no_fips_gap(
-        self, monkeypatch
-    ):
-        """The trailing ``return False`` -- the only remaining exit -- flipped to
-        ``True`` would make every non-pbkdf2, non-deprecated hash falsely need
-        rehash."""
-        monkeypatch.setattr(security, "pwd_context", _NeverNeedsUpdate())
-
-        assert (
-            security.needs_rehash_for_fips_v3("$bcrypt-sha256$v=2,t=2b,r=12$salt$digest") is False
-        )
 
 
 # ── authenticate_user: the allow_local_fallback flag actually reaching the check ─

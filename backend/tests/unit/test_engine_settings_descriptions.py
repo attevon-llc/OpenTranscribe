@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from app.api.endpoints.engine_settings import _DESCRIPTIONS
-from app.api.endpoints.engine_settings import _ENV_DEFAULTS
-from app.api.endpoints.engine_settings import _KEYS
+from app.api.endpoints.engine_roles.engine_settings import _DESCRIPTIONS
+from app.api.endpoints.engine_roles.engine_settings import _ENV_DEFAULTS
+from app.api.endpoints.engine_roles.engine_settings import _KEYS
 
 
 def test_every_setting_has_a_description_and_a_default() -> None:

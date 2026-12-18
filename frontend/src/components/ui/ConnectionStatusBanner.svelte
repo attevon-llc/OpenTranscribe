@@ -6,9 +6,9 @@
    * *observes* {@link connectionStatus} and tells the user when live updates are paused so a
    * silent disconnect doesn't look like a frozen app. Hidden entirely while connected.
    */
-  import { connectionStatus, websocketStore } from '$stores/websocket';
+  import { connectionStatus, websocketStore } from '$stores/websocket/websocket';
   import { t } from '$stores/locale';
-  import { demoMode } from '$stores/demo';
+  import { demoMode } from '$stores/demo/demo';
 
   $: status = $connectionStatus;
   // A first connect in flight is not a lost connection; saying "Reconnecting" there
@@ -16,9 +16,7 @@
   // The public demo has no live updates by design, so there is nothing to report as lost.
   $: visible = !$demoMode && (status === 'reconnecting' || status === 'disconnected');
   $: message =
-    status === 'reconnecting'
-      ? $t('connection.reconnecting')
-      : $t('connection.disconnected');
+    status === 'reconnecting' ? $t('connection.reconnecting') : $t('connection.disconnected');
 
   function retryNow() {
     websocketStore.connect();

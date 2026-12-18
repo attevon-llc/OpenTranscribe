@@ -66,6 +66,14 @@ def svelte(style: str = "", markup: str = "", script: str = "") -> dict[str, int
         ("spacing", ".a { padding: 0.5rem 1rem; }", 2),
         ("spacing", ".a { margin-inline-start: 12px; }", 1),
         ("spacing", ".a { gap: 8px; }", 1),
+        # A literal beside a var() inside calc/min/max/clamp is still a literal.
+        ("spacing", ".a { padding: calc(var(--space-2) + 2px); }", 1),
+        ("spacing", ".a { margin-top: calc(var(--gap) - 0.75rem); }", 1),
+        ("spacing", ".a { margin-block-end: max(var(--space-6), 10vh); }", 1),
+        ("spacing", ".a { padding-inline-end: calc(min(24rem, 92vw) + var(--gutter)); }", 2),
+        ("spacing", ".a { margin: 0 calc(-1 * var(--space-1)) 0 0.05rem; }", 1),
+        ("radius", ".a { border-radius: calc(var(--radius-lg) - 2px); }", 1),
+        ("font-size", ".a { font-size: calc(var(--font-size-md) + 2px); }", 1),
         ("font-size", ".a { font-size: 0.875rem; }", 1),
         ("font-weight", ".a { font-weight: 600; }", 1),
         ("font-weight", ".a { font-weight: bold; }", 1),
@@ -104,11 +112,16 @@ def test_category_fires(category: str, css: str, expected: int) -> None:
         ("shadow", ".a { box-shadow: var(--shadow-sm), var(--shadow-lg); }"),
         ("radius", ".a { border-radius: 0; }"),
         ("radius", ".a { border-radius: var(--radius-lg); }"),
-        ("radius", ".a { border-radius: calc(var(--radius-lg) - 2px); }"),
+        # A bare number in a math function is a factor, not a length.
+        ("radius", ".a { border-radius: calc(var(--radius-lg) * 2); }"),
+        ("radius", ".a { border-radius: calc(var(--radius-lg) - var(--border-width)); }"),
         ("spacing", ".a { padding: 0 1px; margin: -1px auto; }"),
         ("spacing", ".a { padding: var(--space-2) var(--space-3); gap: var(--space-2); }"),
         ("spacing", ".a { margin: 0 auto; padding: 50% 0; padding-block: 1em; }"),
-        ("spacing", ".a { padding: calc(var(--space-2) + 2px); }"),
+        ("spacing", ".a { margin: calc(-1 * var(--space-2)); }"),
+        ("spacing", ".a { padding: calc(var(--space-4) + 1px); margin: calc(100% - var(--x)); }"),
+        ("spacing", ".a { padding-bottom: max(var(--space-3), env(safe-area-inset-bottom)); }"),
+        ("font-size", ".a { font-size: calc(var(--font-size-md) * 1.1); }"),
         ("font-size", ".a { font-size: var(--font-size-md); }"),
         ("font-size", ".a { font-size: inherit; }"),
         ("font-weight", ".a { font-weight: var(--font-weight-medium); }"),
@@ -133,6 +146,23 @@ def test_a_literal_inside_a_fallback_is_counted_once_by_fallback() -> None:
     """``var(--x, 8px)`` is a fallback, not also a spacing literal."""
     found = counts(".a { padding: var(--space-2, 8px); }")
     assert found == {"fallback": 1}
+
+
+@pytest.mark.unit
+def test_the_reduced_motion_override_is_not_a_design_value() -> None:
+    """A near-zero time under ``prefers-reduced-motion: reduce`` switches motion off."""
+    override = (
+        "@media (prefers-reduced-motion: reduce) {"
+        " *, *::before { transition-duration: 0.001ms !important; } }"
+    )
+    assert counts(override).get("duration", 0) == 0
+    assert counts(override.replace("0.001ms", "0.01ms")).get("duration", 0) == 0
+    # A real duration in the same block, and the near-zero one outside it, still count.
+    assert counts(override.replace("0.001ms", "0.2s")) == {"duration": 1}
+    assert counts(".a { transition-duration: 0.001ms; }") == {"duration": 1}
+    assert counts("@media (max-width: 600px) { .a { transition-duration: 0.001ms; } }") == {
+        "duration": 1
+    }
 
 
 # --- constructs (R12) ---------------------------------------------------------------------------

@@ -148,7 +148,7 @@ def test_finalize_chain_writes_usage_event():
     from app.models.media import MediaFile
     from app.models.usage_event import UsageEvent
     from app.models.user import User
-    from app.services.usage_service import record_event
+    from app.services.llm.usage_service import record_event
     from app.tasks.transcription.hooks import register_transcription_complete
     from app.tasks.transcription.postprocess import finalize_transcription
     from tests.unit._plan_contexts import plan_context

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import pytest
 
+import app.core.constants.auth as auth_constants
 from app.auth.ldap_auth import LdapConfig
 from app.auth.ldap_probe import DIRECTORY_ABSENT
 from app.auth.ldap_probe import DIRECTORY_DISABLED
@@ -35,9 +36,8 @@ from app.auth.ldap_probe import DIRECTORY_UNDETERMINED
 from app.auth.ldap_probe import LdapDirectoryUnavailableError
 from app.auth.ldap_probe import LdapProbe
 from app.auth.ldap_probe import probe_ldap_user
-from app.core import constants
 from app.models.system_settings import SystemSettings
-from app.services import directory_sync_service as svc
+from app.services.auth import directory_sync_service as svc
 
 # TestUpdateSettings below uses the real `db_session` fixture (a savepoint-backed
 # Postgres session), unlike the rest of this file's FakeSession-based tests, and
@@ -520,7 +520,10 @@ class TestUpdateSettings:
         self, clean_directory_sync_settings
     ):
         cfg = svc.get_settings(clean_directory_sync_settings)
-        assert cfg["enabled"] == constants.DEFAULT_DIRECTORY_SYNC_ENABLED
-        assert cfg["dry_run"] == constants.DEFAULT_DIRECTORY_SYNC_DRY_RUN
-        assert cfg["schedule"] == constants.DEFAULT_DIRECTORY_SYNC_SCHEDULE
-        assert cfg["max_disables_per_run"] == constants.DEFAULT_DIRECTORY_SYNC_MAX_DISABLES_PER_RUN
+        assert cfg["enabled"] == auth_constants.DEFAULT_DIRECTORY_SYNC_ENABLED
+        assert cfg["dry_run"] == auth_constants.DEFAULT_DIRECTORY_SYNC_DRY_RUN
+        assert cfg["schedule"] == auth_constants.DEFAULT_DIRECTORY_SYNC_SCHEDULE
+        assert (
+            cfg["max_disables_per_run"]
+            == auth_constants.DEFAULT_DIRECTORY_SYNC_MAX_DISABLES_PER_RUN
+        )

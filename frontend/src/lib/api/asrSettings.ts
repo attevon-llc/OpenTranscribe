@@ -699,6 +699,16 @@ export class CustomVocabularyApi {
   }
 
   /**
+   * Export the user's terms as the JSON attachment `GET /custom-vocabulary/export` answers with.
+   */
+  static async exportVocabulary(): Promise<Blob> {
+    const response = await axiosInstance.get(`${this.BASE_PATH}/export`, {
+      responseType: 'blob',
+    });
+    return response.data;
+  }
+
+  /**
    * Create a new vocabulary term
    */
   static async createTerm(data: CustomVocabularyCreate): Promise<CustomVocabularyItem> {

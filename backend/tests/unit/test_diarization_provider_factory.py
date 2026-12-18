@@ -11,14 +11,14 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.constants import DEFAULT_DIARIZATION_SOURCE
-from app.core.constants import VALID_DIARIZATION_SOURCES
+from app.core.constants.diarization import DEFAULT_DIARIZATION_SOURCE
+from app.core.constants.diarization import VALID_DIARIZATION_SOURCES
 from app.services.diarization.engine_provider import EngineDiarizationProvider
 from app.services.diarization.factory import DiarizationProviderFactory
 from app.services.diarization.factory import DiarizerConfigUnusableError
-from app.services.error_categorization_service import DIARIZER_CONFIG_UNUSABLE_MESSAGE
-from app.services.error_categorization_service import ErrorCategorizationService
-from app.services.error_categorization_service import UserErrorReason
+from app.services.transcription.error_categorization_service import DIARIZER_CONFIG_UNUSABLE_MESSAGE
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
+from app.services.transcription.error_categorization_service import UserErrorReason
 from app.utils.error_classification import ErrorCategory
 
 

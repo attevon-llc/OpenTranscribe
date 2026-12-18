@@ -59,7 +59,7 @@ ENTRY_PREFIXES = ("app.api", "app.middleware")
 
 #: ``<module>::<function>`` -> why it keeps a session of its own. Each is reached from a route.
 SANCTIONED: dict[str, str] = {
-    "app.services.support_access_service::record_use": (
+    "app.services.access.support_access_service::record_use": (
         "Writes the support-access use row in its own session ON PURPOSE: the row must survive a "
         "request that later rolls back, and the request fails closed (503) when it cannot be "
         "written. A shared session would drop the record with the failed request."
@@ -69,7 +69,7 @@ SANCTIONED: dict[str, str] = {
         "not poison the next. On the request's session that rollback would discard the erase's "
         "own pending work, so the measurement keeps its own read session."
     ),
-    "app.services.media_revocation_cache::hidden_from_requester": (
+    "app.services.takedown.media_revocation_cache::hidden_from_requester": (
         "Called from the SSE frame generator of the subtitle export, which runs after the "
         "response has started and so outlives the request's get_db session."
     ),
@@ -81,10 +81,6 @@ SANCTIONED: dict[str, str] = {
     "app.api.websockets::_authenticate_in_session": (
         "A WebSocket has no request-scoped session (no get_db); authentication reads in one "
         "short session and releases it before the socket is served."
-    ),
-    "app.api.endpoints.speakers_profile_workflow::_clear_video_cache_for_speaker": (
-        "Only the Celery speaker-update and speaker-merge tasks call it (it lives beside the "
-        "workflow it serves); it reads one filename in a short session before the MinIO deletes."
     ),
     "app.services.search.space_admin::cancel_move": (
         "Cancelling a move removes the tenant's documents from the target in OpenSearch, which no "
@@ -105,11 +101,11 @@ SANCTIONED: dict[str, str] = {
         "Runs as a BackgroundTask after the response, when the request's session is already "
         "closed; it queues debounced follow-ups and owns its own short reads for their lifetime."
     ),
-    "app.tasks.opensearch_integrity_task::get_integrity_counts": (
+    "app.tasks.search.opensearch_integrity_task::get_integrity_counts": (
         "The dry run of the orphan sweep, run inline for the admin page: it reads whole id sets "
         "in short sessions so no transaction spans the OpenSearch scan between them."
     ),
-    "app.tasks.storage_orphan_sweep_task::get_storage_orphan_counts": (
+    "app.tasks.storage.storage_orphan_sweep_task::get_storage_orphan_counts": (
         "The dry run of the storage sweep, run inline for the admin page; it shares the sweep's "
         "short id-set reads so no transaction spans the object-store listing."
     ),

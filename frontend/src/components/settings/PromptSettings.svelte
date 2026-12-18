@@ -8,8 +8,8 @@
   import { onMount } from 'svelte';
   import { PromptsApi, type SummaryPrompt } from '$lib/api/prompts';
   import BaseModal from '$components/ui/BaseModal.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import Spinner from '$components/ui/Spinner.svelte';
   import TagInput from '$components/ui/TagInput.svelte';
   import PromptCopyButton from './PromptCopyButton.svelte';
@@ -22,7 +22,7 @@
     findPromptById,
     splitLoadedPrompts,
     userPromptsOf,
-    visibleSystemPrompts
+    visibleSystemPrompts,
   } from '$lib/settings/promptList';
   import {
     blankPromptForm,
@@ -30,7 +30,7 @@
     isPromptFormDirty,
     isPromptFormValid,
     promptFormFrom,
-    type PromptFormData
+    type PromptFormData,
   } from '$lib/settings/promptForm';
   import { withShareState } from '$lib/settings/shareState';
   import EmptyState from '$components/ui/EmptyState.svelte';
@@ -43,7 +43,7 @@
 
   let allPrompts: SummaryPrompt[] = [];
   let activePrompt: SummaryPrompt | null = null;
-  let selectedPromptId: string | null = null;  // UUID
+  let selectedPromptId: string | null = null; // UUID
 
   // Create/Edit prompt form
   let showCreateForm = false;
@@ -82,7 +82,7 @@
     { value: 'podcast', label: $t('prompts.contentTypePodcast') },
     { value: 'documentary', label: $t('prompts.contentTypeDocumentary') },
     { value: 'qa_panel', label: $t('prompts.contentTypeQaPanel') },
-    { value: 'speaker_identification', label: $t('prompts.contentTypeSpeakerIdentification') }
+    { value: 'speaker_identification', label: $t('prompts.contentTypeSpeakerIdentification') },
   ];
 
   // A prompt card shows its type by label; an unknown type keeps its code, an empty one is general.
@@ -135,7 +135,7 @@
 
     try {
       await PromptsApi.setActivePrompt({
-        prompt_id: promptId
+        prompt_id: promptId,
       });
 
       selectedPromptId = promptId;
@@ -168,8 +168,7 @@
     } catch (err: unknown) {
       console.error('Error cloning prompt:', err);
       const status = (err as { response?: { status?: number } })?.response?.status;
-      const fallback =
-        status === 400 ? $t('prompts.cloneLimitReached') : $t('prompts.cloneFailed');
+      const fallback = status === 400 ? $t('prompts.cloneLimitReached') : $t('prompts.cloneFailed');
       toastStore.error(getErrorMessage(err, fallback));
     } finally {
       saving = false;
@@ -234,7 +233,7 @@
         const updatedPrompt = await PromptsApi.updatePrompt(editingPrompt.uuid, formData);
 
         // Update in the list
-        const index = allPrompts.findIndex(p => p.uuid === updatedPrompt.uuid);
+        const index = allPrompts.findIndex((p) => p.uuid === updatedPrompt.uuid);
         if (index >= 0) {
           allPrompts[index] = updatedPrompt;
           allPrompts = [...allPrompts]; // Trigger reactivity
@@ -288,7 +287,7 @@
       await PromptsApi.deletePrompt(prompt.uuid);
 
       // Remove from list
-      allPrompts = allPrompts.filter(p => p.uuid !== prompt.uuid);
+      allPrompts = allPrompts.filter((p) => p.uuid !== prompt.uuid);
 
       // Check if we deleted the active prompt
       const wasActivePrompt = selectedPromptId === prompt.uuid;
@@ -304,7 +303,9 @@
           activePrompt = activeResponse.active_prompt;
 
           if (activePrompt && activePrompt.name) {
-            toastStore.success($t('prompts.promptDeletedWithFallback', { name: activePrompt.name }));
+            toastStore.success(
+              $t('prompts.promptDeletedWithFallback', { name: activePrompt.name })
+            );
           } else {
             toastStore.success($t('prompts.promptDeletedDefaultActive'));
           }
@@ -350,9 +351,7 @@
     saving = true;
     try {
       await PromptsApi.sharePrompt(prompt.uuid, newShared);
-      toastStore.success(
-        newShared ? $t('prompts.shareEnabled') : $t('prompts.shareDisabled')
-      );
+      toastStore.success(newShared ? $t('prompts.shareEnabled') : $t('prompts.shareDisabled'));
     } catch (err: unknown) {
       // Rollback on failure
       allPrompts = withShareState(allPrompts, prompt.uuid, !newShared, prevSharedAt);
@@ -406,53 +405,79 @@
 </script>
 
 {#snippet activateControl(prompt: SummaryPrompt)}
-    {#if selectedPromptId === prompt.uuid}
-      <div class="config-status currently-active">
-        <div class="status-indicator">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="20,6 9,17 4,12"/>
-          </svg>
-        </div>
-        <span class="status-text">{$t('prompts.currentlyActive')}</span>
+  {#if selectedPromptId === prompt.uuid}
+    <div class="config-status currently-active">
+      <div class="status-indicator">
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <polyline points="20,6 9,17 4,12" />
+        </svg>
       </div>
-    {:else}
-      <button
-        class="btn btn-success activate-button"
-        on:click={() => setActivePrompt(prompt.uuid)}
-        disabled={saving}
-        title={$t('prompts.makeActive')}
-      >
-        <ActivateIcon strokeLinecap="round" />
-        {$t('prompts.activate')}
-      </button>
-    {/if}
+      <span class="status-text">{$t('prompts.currentlyActive')}</span>
+    </div>
+  {:else}
+    <button
+      class="btn btn-success activate-button"
+      on:click={() => setActivePrompt(prompt.uuid)}
+      disabled={saving}
+      title={$t('prompts.makeActive')}
+    >
+      <ActivateIcon strokeLinecap="round" />
+      {$t('prompts.activate')}
+    </button>
+  {/if}
 {/snippet}
 
 {#snippet viewButton(prompt: SummaryPrompt)}
-    <button
-      class="btn btn-secondary view-button"
-      on:click={() => viewPrompt(prompt)}
-      title={$t('prompts.viewPrompt')}
+  <button
+    class="btn btn-secondary view-button"
+    on:click={() => viewPrompt(prompt)}
+    title={$t('prompts.viewPrompt')}
+  >
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
     >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-        <circle cx="12" cy="12" r="3"/>
-      </svg>
-    </button>
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  </button>
 {/snippet}
 
 <div class="prompt-settings provider-panel">
   {#if loading}
     <SettingsSkeleton variant="form" count={3} label={$t('prompts.loading')} />
   {:else}
-
     <!-- System Prompts -->
     {#if systemPrompts.length > 0}
       <div class="saved-configs-section">
         <div class="section-header">
           <h4>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             {$t('prompts.systemPrompts')}
           </h4>
@@ -470,14 +495,25 @@
                     data-tooltip={$t('prompts.systemPromptTooltip')}
                     on:mouseenter={removeTitle}
                   >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <circle cx="12" cy="12" r="10"/>
-                      <path d="M12 16v-4"/>
-                      <path d="M12 8h.01"/>
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <circle cx="12" cy="12" r="10" />
+                      <path d="M12 16v-4" />
+                      <path d="M12 8h.01" />
                     </svg>
                   </span>
                 </div>
-                <div class="config-provider">{contentTypeLabel(prompt.content_type, contentTypes)}</div>
+                <div class="config-provider">
+                  {contentTypeLabel(prompt.content_type, contentTypes)}
+                </div>
                 {#if prompt.description}
                   <div class="config-url">{prompt.description}</div>
                 {/if}
@@ -505,20 +541,42 @@
     <div class="saved-configs-section">
       <div class="section-header">
         <h4>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-            <polyline points="14,2 14,8 20,8"/>
-            <line x1="16" y1="13" x2="8" y2="13"/>
-            <line x1="16" y1="17" x2="8" y2="17"/>
-            <polyline points="10,9 9,9 8,9"/>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14,2 14,8 20,8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+            <polyline points="10,9 9,9 8,9" />
           </svg>
           {$t('prompts.customPrompts')}
         </h4>
         {#if userPrompts.length > 0 || sharedPrompts.length > 0}
-          <button class="btn btn-primary create-config-button" on:click={openCreateForm} title={$t('prompts.createNew')}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="12" y1="5" x2="12" y2="19"/>
-              <line x1="5" y1="12" x2="19" y2="12"/>
+          <button
+            class="btn btn-primary create-config-button"
+            on:click={openCreateForm}
+            title={$t('prompts.createNew')}
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
             {$t('prompts.createPrompt')}
           </button>
@@ -534,7 +592,9 @@
                   {prompt.name}
                   {#if prompt.is_shared}<span class="share-badge">{$t('prompts.shared')}</span>{/if}
                 </div>
-                <div class="config-provider">{contentTypeLabel(prompt.content_type, contentTypes)}</div>
+                <div class="config-provider">
+                  {contentTypeLabel(prompt.content_type, contentTypes)}
+                </div>
                 {#if prompt.description}
                   <div class="config-url">{prompt.description}</div>
                 {/if}
@@ -555,8 +615,15 @@
                 {/if}
                 <div class="provider-share-row">
                   <div class="toggle-label">
-                    <Toggle id="share-prompt-{prompt.uuid}" checked={!!prompt.is_shared} onchange={() => handleShareToggle(prompt)} disabled={saving} />
-                    <label class="toggle-text" for="share-prompt-{prompt.uuid}">{$t('prompts.shareGlobally')}</label>
+                    <Toggle
+                      id="share-prompt-{prompt.uuid}"
+                      checked={!!prompt.is_shared}
+                      onchange={() => handleShareToggle(prompt)}
+                      disabled={saving}
+                    />
+                    <label class="toggle-text" for="share-prompt-{prompt.uuid}">
+                      {$t('prompts.shareGlobally')}
+                    </label>
                   </div>
                 </div>
               </div>
@@ -570,9 +637,18 @@
                   disabled={saving}
                   title={$t('prompts.editPrompt')}
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                    <path d="m18.5 2.5 a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                    <path d="m18.5 2.5 a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                   </svg>
                 </button>
                 <button
@@ -581,11 +657,22 @@
                   disabled={saving}
                   title={`Delete prompt: ${prompt.name}`}
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="3,6 5,6 21,6"/>
-                    <path d="m19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2"/>
-                    <line x1="10" y1="11" x2="10" y2="17"/>
-                    <line x1="14" y1="11" x2="14" y2="17"/>
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <polyline points="3,6 5,6 21,6" />
+                    <path
+                      d="m19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2"
+                    />
+                    <line x1="10" y1="11" x2="10" y2="17" />
+                    <line x1="14" y1="11" x2="14" y2="17" />
                   </svg>
                 </button>
               </div>
@@ -593,18 +680,43 @@
           {/each}
         </div>
       {:else}
-        <EmptyState bordered titleSize="xl" padding="var(--space-12) var(--space-8)" title={$t('prompts.noCustomPrompts')} description={$t('prompts.noCustomPromptsDesc')}>
-          <svg slot="icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-            <polyline points="14,2 14,8 20,8"/>
-            <line x1="16" y1="13" x2="8" y2="13"/>
-            <line x1="16" y1="17" x2="8" y2="17"/>
-            <polyline points="10,9 9,9 8,9"/>
+        <EmptyState
+          bordered
+          titleSize="xl"
+          padding="var(--space-12) var(--space-8)"
+          title={$t('prompts.noCustomPrompts')}
+          description={$t('prompts.noCustomPromptsDesc')}
+        >
+          <svg
+            slot="icon"
+            width="48"
+            height="48"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14,2 14,8 20,8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+            <polyline points="10,9 9,9 8,9" />
           </svg>
           <button class="btn btn-primary" on:click={openCreateForm}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="12" y1="5" x2="12" y2="19"/>
-              <line x1="5" y1="12" x2="19" y2="12"/>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
             {$t('prompts.createFirstPrompt')}
           </button>
@@ -617,10 +729,21 @@
       <div class="saved-configs-section">
         <div class="section-header shared-section-header">
           <h4>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"/>
-              <line x1="2" y1="12" x2="22" y2="12"/>
-              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <line x1="2" y1="12" x2="22" y2="12" />
+              <path
+                d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+              />
             </svg>
             {$t('prompts.sharedByOthers')}
           </h4>
@@ -637,7 +760,9 @@
                     <span class="admin-badge">{$t('settings.sharing.adminBadge')}</span>
                   {/if}
                 </div>
-                <div class="config-provider">{contentTypeLabel(prompt.content_type, contentTypes)}</div>
+                <div class="config-provider">
+                  {contentTypeLabel(prompt.content_type, contentTypes)}
+                </div>
                 {#if prompt.description}
                   <div class="config-url">{prompt.description}</div>
                 {/if}
@@ -649,10 +774,14 @@
                   </div>
                 {/if}
                 {#if prompt.author_name}
-                  <div class="shared-by">{$t('prompts.sharedBy', { name: prompt.author_name })}</div>
+                  <div class="shared-by">
+                    {$t('prompts.sharedBy', { name: prompt.author_name })}
+                  </div>
                 {/if}
                 {#if prompt.shared_by_name && prompt.shared_by_name !== prompt.author_name}
-                  <div class="shared-by">{$t('prompts.sharedByAttribution', { admin: prompt.shared_by_name })}</div>
+                  <div class="shared-by">
+                    {$t('prompts.sharedByAttribution', { admin: prompt.shared_by_name })}
+                  </div>
                 {/if}
               </div>
               <div class="prompt-actions">
@@ -664,9 +793,18 @@
                   disabled={saving}
                   title={$t('prompts.clone')}
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
-                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                   </svg>
                   {$t('prompts.clone')}
                 </button>
@@ -681,15 +819,20 @@
   {/if}
 
   <!-- Create/Edit Form Modal -->
-  <BaseModal
-    isOpen={showCreateForm}
-    onClose={() => closeForm()}
-    size="md"
-  >
+  <BaseModal isOpen={showCreateForm} onClose={() => closeForm()} size="md">
     <svelte:fragment slot="header">
-      <h2 class="modal-title">{editingPrompt ? $t('prompts.editExisting') : $t('prompts.createNew')}</h2>
+      <h2 class="modal-title">
+        {editingPrompt ? $t('prompts.editExisting') : $t('prompts.createNew')}
+      </h2>
       {#if isDirty}
-        <span class="unsaved-dot" role="img" aria-label={$t('prompts.unsavedChanges')} title={$t('prompts.unsavedChanges')}><MenuIcon name="dot" size={10} /></span>
+        <span
+          class="unsaved-dot"
+          role="img"
+          aria-label={$t('prompts.unsavedChanges')}
+          title={$t('prompts.unsavedChanges')}
+        >
+          <MenuIcon name="dot" size={10} />
+        </span>
       {/if}
     </svelte:fragment>
     <form id="prompt-form" on:submit|preventDefault={savePrompt} class="prompt-form">
@@ -730,18 +873,37 @@
       </FormField>
 
       <FormField id="tags" label={$t('prompts.tags')} hint={$t('prompts.tagsHelp')} let:describedby>
-        <TagInput id="tags" {describedby} bind:tags={formData.tags} placeholder={$t('prompts.tagsPlaceholder')} disabled={saving} />
+        <TagInput
+          id="tags"
+          {describedby}
+          bind:tags={formData.tags}
+          placeholder={$t('prompts.tagsPlaceholder')}
+          disabled={saving}
+        />
       </FormField>
 
       <!-- Share with all users -->
       <div class="provider-share-row">
         <div class="toggle-label">
-          <Toggle id="promptsettings-toggle-1" checked={formData.is_shared} onchange={(v) => (formData.is_shared = v)} disabled={saving} />
-          <label class="toggle-text" for="promptsettings-toggle-1">{$t('prompts.shareGlobally')}</label>
+          <Toggle
+            id="promptsettings-toggle-1"
+            checked={formData.is_shared}
+            onchange={(v) => (formData.is_shared = v)}
+            disabled={saving}
+          />
+          <label class="toggle-text" for="promptsettings-toggle-1">
+            {$t('prompts.shareGlobally')}
+          </label>
         </div>
       </div>
 
-      <FormField id="prompt_text" label={$t('prompts.promptText')} labelSize="sm" hint={$t('prompts.promptTextHelp')} let:describedby>
+      <FormField
+        id="prompt_text"
+        label={$t('prompts.promptText')}
+        labelSize="sm"
+        hint={$t('prompts.promptTextHelp')}
+        let:describedby
+      >
         <svelte:fragment slot="label-after">
           {#if formData.prompt_text.trim()}
             <PromptCopyButton text={formData.prompt_text} />
@@ -755,11 +917,21 @@
           class="form-control textarea"
           rows="8"
           placeholder={$t('prompts.promptTextPlaceholder')}
-          required
-        ></textarea>
+          required></textarea>
         <div class="llm-hint">
           <strong>
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tip-icon">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="tip-icon"
+            >
               <circle cx="12" cy="12" r="5"></circle>
               <line x1="12" y1="1" x2="12" y2="3"></line>
               <line x1="12" y1="21" x2="12" y2="23"></line>
@@ -771,18 +943,26 @@
               <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
             </svg>
             {$t('prompts.llmTip')}
-          </strong> {$t('prompts.llmTipText')}
+          </strong>
+          {$t('prompts.llmTipText')}
         </div>
       </FormField>
     </form>
     <svelte:fragment slot="footer">
-      <button type="button" class="btn btn-secondary"
-              on:click={() => closeForm()} disabled={saving}>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        on:click={() => closeForm()}
+        disabled={saving}
+      >
         {$t('prompts.cancel')}
       </button>
-      <button type="submit" form="prompt-form"
-              class="btn btn-primary"
-              disabled={saving || !isFormValid}>
+      <button
+        type="submit"
+        form="prompt-form"
+        class="btn btn-primary"
+        disabled={saving || !isFormValid}
+      >
         {#if saving}<Spinner size="small" color="white" />{/if}
         {editingPrompt ? $t('prompts.updatePrompt') : $t('prompts.createPromptBtn')}
       </button>
@@ -799,15 +979,18 @@
     {#if viewingPrompt}
       <div class="prompt-details">
         <div class="detail-row">
-          <strong>{$t('prompts.type')}</strong> {viewingPrompt.content_type || $t('prompts.contentTypeGeneral')}
+          <strong>{$t('prompts.type')}</strong>
+          {viewingPrompt.content_type || $t('prompts.contentTypeGeneral')}
         </div>
         {#if viewingPrompt.description}
           <div class="detail-row">
-            <strong>{$t('common.description')}:</strong> {viewingPrompt.description}
+            <strong>{$t('common.description')}:</strong>
+            {viewingPrompt.description}
           </div>
         {/if}
         <div class="detail-row">
-          <strong>{$t('prompts.systemPrompt')}</strong> {viewingPrompt.is_system_default ? $t('common.yes') : $t('common.no')}
+          <strong>{$t('prompts.systemPrompt')}</strong>
+          {viewingPrompt.is_system_default ? $t('common.yes') : $t('common.no')}
         </div>
         {#if viewingPrompt.linked_collections && viewingPrompt.linked_collections.length > 0}
           <div class="detail-row">
@@ -848,8 +1031,6 @@
   .prompt-settings {
     max-width: 800px;
   }
-
-
 
   .prompt-actions {
     display: flex;
@@ -1024,7 +1205,6 @@
     .prompt-actions button {
       min-height: 44px;
     }
-
   }
 
   /* LLM Hint Styling */

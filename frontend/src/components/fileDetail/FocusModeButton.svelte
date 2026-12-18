@@ -15,8 +15,16 @@
   const dialogOpen = () => document.querySelector('[role="dialog"]') !== null;
 
   onMount(() => {
-    const removeToggle = attachDocumentKey('t', () => setFocusMode(!$focusMode), () => $singleKeyShortcuts);
-    const removeEscape = attachDocumentKey('escape', () => setFocusMode(false), () => $focusMode && !dialogOpen());
+    const removeToggle = attachDocumentKey(
+      't',
+      () => setFocusMode(!$focusMode),
+      () => $singleKeyShortcuts
+    );
+    const removeEscape = attachDocumentKey(
+      'escape',
+      () => setFocusMode(false),
+      () => $focusMode && !dialogOpen()
+    );
     return () => {
       removeToggle();
       removeEscape();

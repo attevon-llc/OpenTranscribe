@@ -9,7 +9,7 @@ use super::{TILE_ROWS, UNITS};
 /// blocks fit an SM, and gives each SM more independent items to switch between while one tile
 /// waits for the exchange (speakrs's `Schedule::TILE_HEIGHTS`, with 4 added for GLiNER's few
 /// items at width 384). All even, as the kernel's product requires.
-pub const TILE_HEIGHTS: [usize; 4] = [4, 8, 16, TILE_ROWS];
+pub(crate) const TILE_HEIGHTS: [usize; 4] = [4, 8, 16, TILE_ROWS];
 
 /// Where a block reads its 16 rows of `W_hh` from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,13 +23,13 @@ pub enum WeightsIn {
 
 impl WeightsIn {
     /// Preferred first.
-    pub const ORDER: [Self; 2] = [Self::Shared, Self::Global];
+    pub(crate) const ORDER: [Self; 2] = [Self::Shared, Self::Global];
 }
 
 /// Dynamic shared memory of one block: its `16 × hidden` recurrent weights when staged, the
 /// `tile_rows × hidden` hidden tile and the `tile_rows × 16` recurrent sums, FP32.
 #[must_use]
-pub const fn shared_bytes(hidden: usize, tile_rows: usize, weights: WeightsIn) -> usize {
+pub(crate) const fn shared_bytes(hidden: usize, tile_rows: usize, weights: WeightsIn) -> usize {
     let staged = match weights {
         WeightsIn::Shared => 4 * UNITS * hidden,
         WeightsIn::Global => 0,
@@ -50,7 +50,7 @@ pub struct Schedule {
     pub concurrent: bool,
     /// Where the blocks keep `W_hh`.
     pub weights: WeightsIn,
-    /// Dynamic shared memory per block, [`shared_bytes`].
+    /// Dynamic shared memory per block, `shared_bytes`.
     pub shared_bytes: usize,
     /// The hidden width the schedule was made for.
     pub hidden: usize,
@@ -69,7 +69,7 @@ impl Schedule {
     ///
     /// [`Error::Unsupported`] for a width that is not a positive multiple of [`UNITS`], or when
     /// no placement and height fit one tile's `hidden / UNITS` blocks; `capacity`'s error.
-    pub fn plan(
+    pub(crate) fn plan(
         (batch, hidden): (usize, usize),
         placements: &[WeightsIn],
         max_shared: usize,
@@ -148,7 +148,7 @@ impl Schedule {
     }
 
     /// `(first tile, tiles)` of each launch of one direction.
-    pub fn launches(&self) -> impl Iterator<Item = (usize, usize)> {
+    pub(crate) fn launches(&self) -> impl Iterator<Item = (usize, usize)> {
         let (tiles, step) = (self.tiles, self.tiles_per_launch.max(1));
         (0..tiles)
             .step_by(step)
@@ -158,7 +158,7 @@ impl Schedule {
     /// The exchange words one direction's launches need: two step parities of
     /// `[tile_rows, hidden]` per tile.
     #[must_use]
-    pub const fn state_words(&self) -> usize {
+    pub(crate) const fn state_words(&self) -> usize {
         2 * self.tiles * self.tile_rows * self.hidden
     }
 }

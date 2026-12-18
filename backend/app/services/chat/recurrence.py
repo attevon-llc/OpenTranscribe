@@ -26,10 +26,10 @@ Two kinds of item feed the detector:
 The **default** summary prompt (``core/default_prompts.py``, the
 ``action_items`` block) emits
 ``{item, owner, due_date, priority, context, mentioned_timestamp}``.
-``schemas/summary.py``'s ``ActionItem`` model declares a **different** shape —
-``{text, assigned_to, due_date, priority, context, status}`` — and that model
-is exported but **dead**: nothing validates or renders it (``SummaryData`` is
-``extra="allow"`` and accepts either shape, or neither). So the normalizer
+Earlier prompts and hand-edited summaries use a **different** shape —
+``{text, assigned_to, due_date, priority, context, status}``; nothing validates
+either one (``SummaryData`` is ``extra="allow"`` and accepts either shape, or
+neither). So the normalizer
 tries, in order, ``item`` → ``text`` → ``description`` for the text and
 ``owner`` → ``assigned_to`` for who it is assigned to, and separately accepts
 a **bare string** (``follow_up_items`` genuinely are strings; a custom prompt's
@@ -40,9 +40,8 @@ rather than a guess, and an empty token set is never grouped with anything
 (see :func:`token_set` and :func:`build_inverted_index`).
 
 **"Open vs completed" is a disclosed heuristic, not a fact.** The default
-``action_items`` shape carries no ``status`` field at all — only
-``schemas/summary.py``'s dead ``ActionItem`` model has one, and nothing
-produces it. Nothing in this module infers or reports a completion state; a
+``action_items`` shape carries no ``status`` field at all, and nothing
+produces one. Nothing in this module infers or reports a completion state; a
 caller rendering these groups must say the corpus does not track it, not imply
 that "recurring" means "still open".
 

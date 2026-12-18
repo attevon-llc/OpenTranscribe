@@ -1,6 +1,6 @@
 """The chunk index's synonym search analyzer (#1076 SQ-L): updatable, search-time only."""
 
-from app.core import constants
+import app.core.constants.search as search_constants
 from app.services.search import synonym_analysis
 from app.services.search.index_schema import TRANSCRIPT_CHUNKS_INDEX_BODY
 
@@ -15,7 +15,7 @@ def test_the_synonym_filter_is_an_updatable_graph_filter_over_the_shared_file():
     # `updateable` is what lets _refresh_search_analyzers reload it; the page also says an
     # updateable filter is legal only in a SEARCH analyzer.
     assert flt["updateable"] is True
-    assert flt["synonyms_path"] == f"analysis/{constants.SEARCH_SYNONYMS_FILE_NAME}"
+    assert flt["synonyms_path"] == f"analysis/{search_constants.SEARCH_SYNONYMS_FILE_NAME}"
     assert flt["lenient"] is True
 
 

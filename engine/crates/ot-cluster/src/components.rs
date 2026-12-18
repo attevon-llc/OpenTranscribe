@@ -25,7 +25,7 @@ pub struct Cut {
 impl Cut {
     /// The cut of a raw-cosine threshold.
     #[must_use]
-    pub fn new(min_raw_cosine: f64) -> Self {
+    pub(crate) fn new(min_raw_cosine: f64) -> Self {
         Self {
             max_distance: 1.0 - min_raw_cosine,
         }
@@ -33,14 +33,14 @@ impl Cut {
 
     /// The cosine at the cut, `1 - max_distance`.
     #[must_use]
-    pub fn cosine(&self) -> f64 {
+    pub(crate) fn cosine(&self) -> f64 {
         1.0 - self.max_distance
     }
 
     /// Whether two vectors with cosine `dot` are joined: the distance v0.7.0 would compute, in
     /// f32, widened and compared with the cut in f64.
     #[must_use]
-    pub fn joins(&self, dot: f64) -> bool {
+    pub(crate) fn joins(&self, dot: f64) -> bool {
         f64::from(crate::condensed::distance_f32(dot)) <= self.max_distance
     }
 }
@@ -71,7 +71,7 @@ pub trait PairSource {
 /// Union-find with path halving and union by size
 /// (<https://en.wikipedia.org/wiki/Disjoint-set_data_structure>).
 #[derive(Debug, Clone)]
-pub struct Components {
+pub(crate) struct Components {
     parent: Vec<usize>,
     size: Vec<usize>,
 }
@@ -79,7 +79,7 @@ pub struct Components {
 impl Components {
     /// `n` singletons.
     #[must_use]
-    pub fn new(n: usize) -> Self {
+    pub(crate) fn new(n: usize) -> Self {
         Self {
             parent: (0..n).collect(),
             size: vec![1; n],
@@ -87,7 +87,7 @@ impl Components {
     }
 
     /// The representative of `x`'s component.
-    pub fn find(&mut self, mut x: usize) -> usize {
+    pub(crate) fn find(&mut self, mut x: usize) -> usize {
         while self.parent[x] != x {
             self.parent[x] = self.parent[self.parent[x]];
             x = self.parent[x];
@@ -96,7 +96,7 @@ impl Components {
     }
 
     /// The components as lists of members, each in ascending order, ordered by smallest member.
-    pub fn groups(&mut self) -> Vec<Vec<usize>> {
+    pub(crate) fn groups(&mut self) -> Vec<Vec<usize>> {
         let mut index = vec![usize::MAX; self.parent.len()];
         let mut groups: Vec<Vec<usize>> = Vec::new();
         for x in 0..self.parent.len() {

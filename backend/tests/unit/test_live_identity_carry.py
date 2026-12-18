@@ -15,7 +15,7 @@ from app.models.speaker import Speaker
 from app.services.live import finalise
 from app.services.live import session_queries as q
 from app.services.live.draft import DraftSegment
-from app.tasks.live_handoff import PORTS
+from app.tasks.live.live_handoff import PORTS
 from app.tasks.transcription.speaker_processor import create_speaker_mapping
 from app.tasks.transcription.speaker_processor import extract_unique_speakers
 from app.tasks.transcription.speaker_processor import process_segments_with_speakers

@@ -104,26 +104,26 @@ def world(support_world, org_takedown_on):
 def audit(monkeypatch):
     """Capture every takedown audit event instead of writing it."""
     fake = MagicMock()
-    monkeypatch.setattr("app.services.takedown_notices.audit_logger", fake)
+    monkeypatch.setattr("app.services.takedown.takedown_notices.audit_logger", fake)
     return fake
 
 
 @pytest.fixture
 def storage(monkeypatch):
     """Record every storage and cache side effect a takedown has."""
-    from app.services.minio_service import QuarantineTagWrite
+    from app.services.storage.minio_service import QuarantineTagWrite
 
     tag = MagicMock(return_value=QuarantineTagWrite("applied"))
     hold = MagicMock()
     bump = MagicMock()
-    monkeypatch.setattr("app.services.minio_service.write_object_quarantine_tag", tag)
+    monkeypatch.setattr("app.services.storage.minio_service.write_object_quarantine_tag", tag)
     monkeypatch.setattr(
-        "app.services.storage_presign_identity.presign_identity_available", lambda: True
+        "app.services.storage.storage_presign_identity.presign_identity_available", lambda: True
     )
     monkeypatch.setattr(
-        "app.services.media_revocation_cache.remove_cache_copies", lambda *_a, **_k: []
+        "app.services.takedown.media_revocation_cache.remove_cache_copies", lambda *_a, **_k: []
     )
-    monkeypatch.setattr("app.services.minio_service.set_object_legal_hold", hold)
+    monkeypatch.setattr("app.services.storage.minio_service.set_object_legal_hold", hold)
     monkeypatch.setattr("app.services.chat.retrieval_cache.bump_corpus_version", bump)
     return MagicMock(tag=tag, hold=hold, bump=bump)
 
@@ -132,7 +132,9 @@ def storage(monkeypatch):
 def notices(monkeypatch):
     """Capture the owner notices."""
     fake = MagicMock()
-    monkeypatch.setattr("app.services.notification_service.send_task_notification", fake)
+    monkeypatch.setattr(
+        "app.services.notifications.notification_service.send_task_notification", fake
+    )
     return fake
 
 
@@ -393,7 +395,7 @@ class TestOrganizationTakedown:
             "exposure_seconds": body["media_revocation"]["exposure_seconds"],
         }
 
-        monkeypatch.setattr("app.services.media_revocation.UNTAG_BACKOFF_SECONDS", 0)
+        monkeypatch.setattr("app.services.takedown.media_revocation.UNTAG_BACKOFF_SECONDS", 0)
         response = _release(w.client, w.admin_a_headers, w.file.uuid)
         assert response.status_code == 200, response.text
         body = response.json()
@@ -432,7 +434,7 @@ class TestOrganizationTakedown:
             ),
             native_s3=True,
         )
-        monkeypatch.setattr("app.services.media_revocation.UNTAG_BACKOFF_SECONDS", 0)
+        monkeypatch.setattr("app.services.takedown.media_revocation.UNTAG_BACKOFF_SECONDS", 0)
         assert _quarantine(w.client, w.admin_a_headers, w.file.uuid).status_code == 200
         assert _platform_quarantine(w.client, w.admin_headers, w.file.uuid).status_code == 200
         released = w.client.post(
@@ -461,9 +463,9 @@ class TestOrganizationTakedown:
         def _serve(**kwargs):
             return {"logs": stored, "total": len(stored), "offset": 0, "limit": kwargs["limit"]}
 
-        for module in ("org_admin", "org_admin_audit"):
+        for module in ("organizations.org_admin", "audit.org_admin_audit"):
             monkeypatch.setattr(f"app.api.endpoints.{module}.query_audit_logs", _serve)
-        monkeypatch.setattr("app.api.endpoints.org_admin_audit.audit_logger", MagicMock())
+        monkeypatch.setattr("app.api.endpoints.audit.org_admin_audit.audit_logger", MagicMock())
 
         bodies = [
             w.client.get("/api/org-admin/audit-logs", headers=w.admin_a_headers),
@@ -710,9 +712,9 @@ class TestAudit:
         self, world, audit
     ):
         """The service re-checks the tenant itself; its denial must not land in the victim's log."""
-        from app.services.takedown_service import TakedownActor
-        from app.services.takedown_service import TakedownRefusedError
-        from app.services.takedown_service import quarantine_file
+        from app.services.takedown.takedown_service import TakedownActor
+        from app.services.takedown.takedown_service import TakedownRefusedError
+        from app.services.takedown.takedown_service import quarantine_file
 
         w = world
         foreign = make_file(w.db, w.owner, w.other_org.id)
@@ -833,7 +835,7 @@ class TestRouteTable:
 
 class TestRateLimit:
     def test_organization_actions_are_limited_per_user(self, world, rate_limiting_enabled):
-        from app.core.constants import ORG_TAKEDOWN_RATE_LIMIT
+        from app.core.constants.takedown import ORG_TAKEDOWN_RATE_LIMIT
 
         w = world
         budget = int(ORG_TAKEDOWN_RATE_LIMIT.split("/")[0])

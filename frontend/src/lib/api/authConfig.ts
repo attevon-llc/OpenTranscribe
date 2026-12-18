@@ -2,7 +2,7 @@
  * API client for authentication configuration management.
  */
 import axiosInstance from '$lib/axios';
-import { invalidateAuthMethods } from '$stores/auth';
+import { invalidateAuthMethods } from '$stores/auth/auth';
 
 export interface AuthConfigResponse {
   id: number;
@@ -211,7 +211,7 @@ export interface SessionConfig {
 
 /**
  * Page ceiling the audit endpoint enforces (`MAX_AUDIT_LOG_LIMIT` in
- * `backend/app/services/auth_config_service.py`). Keep in sync with the backend.
+ * `backend/app/services/auth/auth_config_service.py`). Keep in sync with the backend.
  */
 export const AUTH_CONFIG_AUDIT_MAX_LIMIT = 500;
 

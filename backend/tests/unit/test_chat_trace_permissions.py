@@ -24,12 +24,12 @@ import uuid as uuid_pkg
 
 from app.models.media import MediaFile
 from app.schemas.chat import ChatScope
+from app.services.access.request_context import RequestContext
 from app.services.chat.context_resolver import ChatScopeUnavailableError
 from app.services.chat.context_resolver import resolve_scope_file_uuids
 from app.services.chat.trace import Outcome
 from app.services.chat.trace import QueryStage
 from app.services.chat.trace import emit
-from app.services.request_context import RequestContext
 from tests.fixtures.list_trace_recorder import ListTraceRecorder
 
 #: A title distinctive enough that a substring search for it cannot match by

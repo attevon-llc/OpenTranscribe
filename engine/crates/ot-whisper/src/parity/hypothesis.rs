@@ -8,7 +8,7 @@ use serde::Serialize;
 use super::ParityError;
 
 /// The schema name `scripts/bench/score_asr_parity.py` accepts
-pub const HYPOTHESIS_SCHEMA: &str = "ot-parity-hyp/v1";
+pub(crate) const HYPOTHESIS_SCHEMA: &str = "ot-parity-hyp/v1";
 
 /// One hypothesis word with times in seconds from the start of the recording
 #[derive(Debug, Clone, PartialEq, Serialize)]

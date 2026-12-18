@@ -458,7 +458,7 @@ def test_speaker_fixtures_have_exactly_the_keys_their_serializers_send() -> None
         ),
         (
             _serializer_keys(
-                "api/endpoints/speaker_profiles.py", "_profile_list_entry", "is_shared"
+                "api/endpoints/speakers/speaker_profiles.py", "_profile_list_entry", "is_shared"
             ),
             profiles,
         ),

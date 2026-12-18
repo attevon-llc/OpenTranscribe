@@ -165,7 +165,9 @@
       <span class="search-bar-loading">
         {#if counterText}<span class="search-bar-counter">{counterText}</span>{/if}
         <Spinner size="small" />
-        {#if statusText}<span class="search-bar-counter search-bar-status-text">{statusText}</span>{/if}
+        {#if statusText}<span class="search-bar-counter search-bar-status-text">
+            {statusText}
+          </span>{/if}
       </span>
     {:else if counterText}
       <span class="search-bar-counter" class:no-results={noResults}>{counterText}</span>

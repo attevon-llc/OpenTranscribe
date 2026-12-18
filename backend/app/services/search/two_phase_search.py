@@ -8,7 +8,7 @@ from typing import Any
 from opensearchpy.exceptions import OpenSearchException
 
 from app.core.config import settings
-from app.core.constants import SEARCH_MAX_SNIPPETS_PER_FILE
+from app.core.constants.search import SEARCH_MAX_SNIPPETS_PER_FILE
 from app.services.search.result_processing import _process_inner_hits
 from app.services.search.search_types import SearchHit
 from app.services.search.search_types import SearchResponse

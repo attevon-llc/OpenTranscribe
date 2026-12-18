@@ -11,7 +11,7 @@
     GRANTABLE_ROLES,
     type GroupMapping,
     type GroupMappingSource,
-    type GrantableRole
+    type GrantableRole,
   } from '$lib/api/groupMappings';
   import type { Group } from '$lib/types/groups';
 
@@ -67,14 +67,14 @@
             claim_value: claimValue.trim(),
             group_uuid: groupUuid || null,
             grants_role: grantsRole || null,
-            description: description.trim() || null
+            description: description.trim() || null,
           })
         : await GroupMappingsApi.create({
             source,
             claim_value: claimValue.trim(),
             group_uuid: groupUuid || null,
             grants_role: grantsRole || null,
-            description: description.trim() || null
+            description: description.trim() || null,
           });
       toastStore.success(
         mapping
@@ -93,9 +93,7 @@
 
 <BaseModal
   {isOpen}
-  title={mapping
-    ? $t('settings.groupMappings.editTitle')
-    : $t('settings.groupMappings.addTitle')}
+  title={mapping ? $t('settings.groupMappings.editTitle') : $t('settings.groupMappings.addTitle')}
   size="md"
   zIndex={1300}
   onClose={handleClose}
@@ -103,7 +101,8 @@
   <form id="group-mapping-form" on:submit|preventDefault={handleSubmit}>
     <div class="modal-body">
       <FormField id="mapping-claim" label={$t('settings.groupMappings.claimValue')}>
-        <input dir="ltr"
+        <input
+          dir="ltr"
           type="text"
           id="mapping-claim"
           class="form-control"
@@ -121,8 +120,18 @@
         </span>
       </FormField>
 
-      <FormField id="mapping-group" label={$t('settings.groupMappings.targetGroup')} hint={$t('settings.groupMappings.targetGroupHelp')} let:describedby>
-        <select id="mapping-group" aria-describedby={describedby} class="form-control" bind:value={groupUuid}>
+      <FormField
+        id="mapping-group"
+        label={$t('settings.groupMappings.targetGroup')}
+        hint={$t('settings.groupMappings.targetGroupHelp')}
+        let:describedby
+      >
+        <select
+          id="mapping-group"
+          aria-describedby={describedby}
+          class="form-control"
+          bind:value={groupUuid}
+        >
           <option value="">{$t('settings.groupMappings.noGroup')}</option>
           {#each groups as group (group.uuid)}
             <option value={group.uuid}>{group.name}</option>
@@ -130,8 +139,18 @@
         </select>
       </FormField>
 
-      <FormField id="mapping-role" label={$t('settings.groupMappings.grantsRole')} hint={$t('settings.groupMappings.grantsRoleHelp')} let:describedby>
-        <select id="mapping-role" aria-describedby={describedby} class="form-control" bind:value={grantsRole}>
+      <FormField
+        id="mapping-role"
+        label={$t('settings.groupMappings.grantsRole')}
+        hint={$t('settings.groupMappings.grantsRoleHelp')}
+        let:describedby
+      >
+        <select
+          id="mapping-role"
+          aria-describedby={describedby}
+          class="form-control"
+          bind:value={grantsRole}
+        >
           <option value="">{$t('settings.groupMappings.noRole')}</option>
           {#each GRANTABLE_ROLES as role (role)}
             <option value={role}>{$t(GROUP_MAPPING_ROLE_KEYS[role])}</option>
@@ -146,8 +165,7 @@
           bind:value={description}
           rows="2"
           maxlength="2000"
-          placeholder={$t('settings.groupMappings.descriptionPlaceholder')}
-        ></textarea>
+          placeholder={$t('settings.groupMappings.descriptionPlaceholder')}></textarea>
       </FormField>
 
       {#if grantsNothing}

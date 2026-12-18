@@ -18,7 +18,7 @@ use crate::mel::{
 
 /// The power spectrum of a window: `[max_frames][201]`, f64.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Power {
+pub(crate) struct Power {
     /// The window's frames in its padding mode.
     pub frames: WindowFrames,
     /// `|X|²` per frame and bin.
@@ -30,7 +30,7 @@ pub struct Power {
 /// # Errors
 ///
 /// [`MelError::WindowTooLong`] above 30 s.
-pub fn power(pcm: &[i16], mode: PadMode) -> Result<Power, MelError> {
+pub(crate) fn power(pcm: &[i16], mode: PadMode) -> Result<Power, MelError> {
     let frames = mode.frames(pcm.len())?;
     let sample = |j: usize| pcm.get(j).map_or(0.0, |s| f64::from(*s) / 32768.0);
     let window = hann();
@@ -60,7 +60,7 @@ pub fn power(pcm: &[i16], mode: PadMode) -> Result<Power, MelError> {
 /// # Errors
 ///
 /// [`MelError::MelBins`] for a count that is not a filterbank.
-pub fn log_energies(power: &Power, n_mels: usize) -> Result<Vec<f64>, MelError> {
+pub(crate) fn log_energies(power: &Power, n_mels: usize) -> Result<Vec<f64>, MelError> {
     check_mel_bins(n_mels)?;
     let filters = mel_filters(n_mels)?;
     let max_frames = power.frames.max_frames;
@@ -80,7 +80,7 @@ pub fn log_energies(power: &Power, n_mels: usize) -> Result<Vec<f64>, MelError> 
 /// # Errors
 ///
 /// [`MelError::MelBins`] for a count that is not a filterbank.
-pub fn features(power: &Power, n_mels: usize) -> Result<Vec<f64>, MelError> {
+pub(crate) fn features(power: &Power, n_mels: usize) -> Result<Vec<f64>, MelError> {
     let log = log_energies(power, n_mels)?;
     let WindowFrames {
         max_frames,

@@ -11,7 +11,7 @@ use std::sync::Arc;
 use subtle::ConstantTimeEq;
 
 /// The header the secret travels in.
-pub const AUTHORIZATION: &str = "authorization";
+pub(crate) const AUTHORIZATION: &str = "authorization";
 const BEARER: &[u8] = b"Bearer ";
 
 /// Why the secret file could not be used. Never carries the file's content.
@@ -80,13 +80,13 @@ impl Secret {
 
     /// True when `header` is exactly `Bearer <secret>`, compared in constant time.
     #[must_use]
-    pub fn accepts(&self, header: Option<&[u8]>) -> bool {
+    pub(crate) fn accepts(&self, header: Option<&[u8]>) -> bool {
         header.is_some_and(|h| bool::from(h.ct_eq(&self.expected)))
     }
 
     /// The header value a client sends (for the healthcheck and tests).
     #[must_use]
-    pub fn header_value(&self) -> &[u8] {
+    pub(crate) fn header_value(&self) -> &[u8] {
         &self.expected
     }
 }

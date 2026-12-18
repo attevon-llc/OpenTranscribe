@@ -20,7 +20,7 @@ def _spy_storage_reclaim_phase(monkeypatch):
     asserts the plan is shaped like an ``AccountPurgePlan`` before reporting a clean
     sweep.
     """
-    import app.services.account_purge as ap
+    import app.services.accounts.account_purge as ap
 
     calls: list[ap.AccountPurgePlan] = []
 
@@ -345,7 +345,7 @@ def test_deleting_a_user_does_not_log_their_email(client, admin_token_headers, n
     """
     email = str(normal_user.email)
     user_id = int(normal_user.id)
-    caplog.set_level(logging.INFO, logger="app.services.user_deletion_service")
+    caplog.set_level(logging.INFO, logger="app.services.accounts.user_deletion_service")
 
     response = client.delete(f"/api/users/{normal_user.uuid}", headers=admin_token_headers)
 
@@ -353,7 +353,7 @@ def test_deleting_a_user_does_not_log_their_email(client, admin_token_headers, n
     deletion_lines = [
         r.getMessage()
         for r in caplog.records
-        if r.name == "app.services.user_deletion_service"
+        if r.name == "app.services.accounts.user_deletion_service"
         and r.getMessage().startswith("Deleting user with ID")
     ]
     assert deletion_lines == [f"Deleting user with ID {user_id}"]

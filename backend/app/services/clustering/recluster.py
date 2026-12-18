@@ -23,10 +23,10 @@ from app.services.clustering.similarity import Report
 from app.services.clustering.similarity import ahc_groups_per_tenant
 from app.services.clustering.similarity import load_unlabeled_embeddings
 from app.services.clustering.thresholds import CLUSTER_ASSIGNMENT_THRESHOLD
-from app.services.speaker_cleanup import SpeakerImpact
+from app.services.speakers.speaker_cleanup import SpeakerImpact
 
 if TYPE_CHECKING:
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
 logger = logging.getLogger(__name__)
 

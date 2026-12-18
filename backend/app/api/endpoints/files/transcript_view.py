@@ -11,11 +11,11 @@ from sqlalchemy.orm import Session
 
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
-from app.services.formatting_service import FormattingService
+from app.services.files.formatting_service import FormattingService
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import redact_speaker_rows
-from app.services.speaker_provenance_view import ProvenanceViewer
-from app.services.speaker_provenance_view import attach_speaker_provenance
+from app.services.speakers.speaker_provenance_view import ProvenanceViewer
+from app.services.speakers.speaker_provenance_view import attach_speaker_provenance
 
 
 def _build_grouped_segments(formatted_segments: list[Any], index_offset: int = 0) -> list[Any]:

@@ -5,7 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
-import type { LLMStatusState } from '$stores/llmStatus';
+import type { LLMStatusState } from '$stores/app/llmStatus';
 
 vi.mock('$lib/axios', async () => (await import('$testMocks/serviceMocks')).axiosInstanceMock());
 
@@ -15,7 +15,7 @@ const llmState = writable<LLMStatusState>({
   checking: false,
   lastChecked: new Date(),
 });
-vi.mock('$stores/llmStatus', () => ({
+vi.mock('$stores/app/llmStatus', () => ({
   llmStatusStore: {
     subscribe: (run: (value: LLMStatusState) => void) => llmState.subscribe(run),
     initialize: vi.fn().mockResolvedValue(undefined),

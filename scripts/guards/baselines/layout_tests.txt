@@ -675,7 +675,6 @@ backend/tests/unit/test_engine_model_catalog_generated.py	1	a loose test file th
 backend/tests/unit/test_engine_object_source.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_engine_object_source_leaves_integration_alone.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_engine_openai_embeddings_shape.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
-backend/tests/unit/test_engine_patched_cargo_paths.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_engine_placement.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_engine_playback_contract.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_engine_probe_rss.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
@@ -863,7 +862,6 @@ backend/tests/unit/test_guard_process_ids.py	1	a loose test file that TST-8 move
 backend/tests/unit/test_guard_query_bounds.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_guard_raw_env.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_guard_ruff_ratchet.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
-backend/tests/unit/test_guard_rust_lint_ratchet.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_guard_scripts_mypy.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_guard_size_report.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_guard_sql_layer.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty

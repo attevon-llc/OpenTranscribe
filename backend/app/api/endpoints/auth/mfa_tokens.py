@@ -47,8 +47,8 @@ from app.core.security import accepted_algorithms
 from app.core.security import signing_algorithm
 from app.models.user import User
 from app.models.user_mfa import UserMFA
-from app.services.mfa_queries import get_user_mfa
-from app.services.user_queries import get_user_by_uuid
+from app.services.accounts.user_queries import get_user_by_uuid
+from app.services.auth.mfa_queries import get_user_mfa
 
 logger = logging.getLogger(__name__)
 

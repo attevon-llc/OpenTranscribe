@@ -16,7 +16,7 @@ from unittest.mock import patch
 
 import pytest
 
-from app.services import voiceprint_orphan_sweep as sweep
+from app.services.speakers import voiceprint_orphan_sweep as sweep
 
 _INDEX = "speakers_v4"
 _OLD_ORPHAN = "44444444-4444-4444-4444-444444444444"

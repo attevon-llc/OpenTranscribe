@@ -11,8 +11,8 @@ import logging
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
-from app.core.constants import NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS
-from app.core.constants import NEURAL_BOOTSTRAP_STARTUP_DELAY_SECONDS
+from app.core.constants.search import NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS
+from app.core.constants.search import NEURAL_BOOTSTRAP_STARTUP_DELAY_SECONDS
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +27,7 @@ async def _initialize_neural_search() -> None:
 
     Waits for OpenSearch to come up, then runs the same idempotent
     :func:`~app.services.search.neural_bootstrap.ensure_neural_search_bootstrap` that
-    ``app.tasks.search_maintenance_task.neural_search_bootstrap_task`` runs every 10 minutes
+    ``app.tasks.search.search_maintenance_task.neural_search_bootstrap_task`` runs every 10 minutes
     from Celery beat. This is no longer the only attempt: a cold or slow OpenSearch boot that
     outlasts this one shot self-heals on the next beat tick instead of losing neural search
     permanently. All the actual bootstrap logic (adopting the registered ML Commons model,
@@ -51,7 +51,7 @@ async def _initialize_neural_search() -> None:
         await asyncio.sleep(NEURAL_BOOTSTRAP_STARTUP_DELAY_SECONDS)
 
         from app.services.search.neural_bootstrap import ensure_neural_search_bootstrap
-        from app.tasks.search_maintenance_task import NEURAL_BOOTSTRAP_LOCK_KEY
+        from app.tasks.search.search_maintenance_task import NEURAL_BOOTSTRAP_LOCK_KEY
         from app.utils.task_lock import task_lock_manager
 
         # `run_once_per_boot` above only stops N replicas booting together from
@@ -166,8 +166,8 @@ def _enforce_database_role_or_exit() -> None:
 def _log_tenancy_mode_at_startup() -> None:
     """Log the resolved tenancy mode, warning when TENANCY_MODE=single hides active orgs."""
     from app.db.session_utils import session_scope
-    from app.services.platform_access import tenancy_mode
-    from app.services.platform_access import warn_if_forced_single_with_orgs
+    from app.services.access.platform_access import tenancy_mode
+    from app.services.access.platform_access import warn_if_forced_single_with_orgs
 
     try:
         with session_scope() as db:

@@ -142,28 +142,12 @@ class UserSettingBase(BaseModel):
     setting_value: str | None = Field(None, description="Setting value (JSON or simple value)")
 
 
-class UserSettingCreate(UserSettingBase):
-    """Schema for creating a new user setting"""
-
-
-class UserSettingUpdate(BaseModel):
-    """Schema for updating an existing user setting"""
-
-    setting_value: str | None = None
-
-
 class UserSetting(UserSettingBase, UUIDBaseSchema):
     """Schema for user setting responses with UUID as public identifier"""
 
     user_id: UUID
     created_at: datetime
     updated_at: datetime
-
-
-class UserSettingsList(BaseModel):
-    """Schema for user settings list"""
-
-    settings: list[UserSetting]
 
 
 # Summary prompt selection schemas

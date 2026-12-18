@@ -9,7 +9,7 @@ const mockInstance = vi.hoisted(() => ({
   get: vi.fn(),
 }));
 
-vi.mock('../axios', () => ({ default: mockInstance }));
+vi.mock('$lib/axios', () => ({ default: mockInstance }));
 
 import { getCertificateInfo } from './certificate';
 

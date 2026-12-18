@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockInstance = vi.hoisted(() => ({ post: vi.fn() }));
-vi.mock('../axios', () => ({ default: mockInstance }));
+vi.mock('$lib/axios', () => ({ default: mockInstance }));
 
 import { reprocessFile, reprocessFiles } from './reprocess';
 

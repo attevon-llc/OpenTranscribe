@@ -15,12 +15,8 @@ Authorization tiers:
 
 from __future__ import annotations
 
-ROLE_USER = "user"
-ROLE_ADMIN = "admin"
-ROLE_SUPER_ADMIN = "super_admin"
-
-#: All valid role values (order = ascending privilege).
-VALID_ROLES = (ROLE_USER, ROLE_ADMIN, ROLE_SUPER_ADMIN)
+from app.core.role_names import ROLE_ADMIN
+from app.core.role_names import ROLE_SUPER_ADMIN
 
 #: Roles that count as "admin or above" (the get_current_admin_user tier).
 ELEVATED_ROLES = (ROLE_ADMIN, ROLE_SUPER_ADMIN)

@@ -2,17 +2,17 @@
  * Per-file post-processing state: the reducer behind the card's "Finishing up" / "Complete".
  *
  * The backend reports every task that runs after the transcript is committed through ONE
- * event, `post_processing_status` (`backend/app/services/post_processing_status.py`):
+ * event, `post_processing_status` (`backend/app/services/files/post_processing_status.py`):
  * a frame with `run_at` is a plan that opens a new run (each dispatch decision, queued or
  * skipped), a frame without it is one task's state. `GET /files/{uuid}/post-processing`
  * returns the same shape, so a snapshot read after a missed frame merges exactly like a plan.
  *
  * Ordering is by SERVER timestamp, never by arrival: last write wins per task, and a plan
- * drops every entry older than its `run_at` (the previous run). Pure; `stores/websocket.ts`
+ * drops every entry older than its `run_at` (the previous run). Pure; `stores/websocket/websocket.ts`
  * keeps the result on a `post_processing_status` record that the file's card folds in.
  * Kept small on purpose: it sits in the root bundle with the store.
  */
-import type { Notification, NotificationData } from '$stores/websocket';
+import type { Notification, NotificationData } from '$stores/websocket/websocket';
 
 type PostProcessingWireState = 'queued' | 'started' | 'done' | 'failed' | 'skipped';
 

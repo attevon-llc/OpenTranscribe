@@ -17,12 +17,12 @@ use hyper_util::rt::TokioIo;
 use tokio::net::TcpStream;
 
 /// The whole check (connect, request, response) must finish within this.
-pub const TIMEOUT: Duration = Duration::from_secs(3);
+pub(crate) const TIMEOUT: Duration = Duration::from_secs(3);
 
 /// Why the check failed.
 #[derive(Debug, thiserror::Error)]
 pub enum CheckError {
-    /// No answer within [`TIMEOUT`].
+    /// No answer within `TIMEOUT`.
     #[error("no answer from {0} within {TIMEOUT:?}")]
     Timeout(SocketAddr),
     /// Could not connect.

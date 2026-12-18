@@ -1,4 +1,4 @@
-"""Tests for ``app/services/migration_progress_service.py`` (issue #474).
+"""Tests for ``app/services/embeddings/migration_progress_service.py`` (issue #474).
 
 ``MigrationProgressService`` backs the Redis-tracked progress panel for four
 migration orchestrators (v3->v4 embeddings, speaker attributes, combined
@@ -40,7 +40,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 import redis
 
-from app.services.migration_progress_service import MigrationProgressService
+from app.services.embeddings.migration_progress_service import MigrationProgressService
 from tests.docker_ops import remove_container
 from tests.docker_ops import run_container
 from tests.fixtures.net import free_port
@@ -168,7 +168,7 @@ def test_start_migration_writes_full_status_and_clears_completion_flag(svc, redi
     assert redis_container.get(svc._get_key("completed")) is None
     # Safety-net TTL is actually set on the status key (issue #657, defect 6:
     # raised from 24h to MIGRATION_STATUS_TTL_SECONDS, currently 72h).
-    from app.services.migration_progress_service import MIGRATION_STATUS_TTL_SECONDS
+    from app.services.embeddings.migration_progress_service import MIGRATION_STATUS_TTL_SECONDS
 
     ttl = redis_container.ttl(svc._get_key("status"))
     assert 0 < ttl <= MIGRATION_STATUS_TTL_SECONDS
@@ -369,7 +369,9 @@ def unreachable_svc(monkeypatch):
     def _boom():
         raise redis.exceptions.ConnectionError("no redis for this test")
 
-    monkeypatch.setattr("app.services.migration_progress_service.get_request_redis", _boom)
+    monkeypatch.setattr(
+        "app.services.embeddings.migration_progress_service.get_request_redis", _boom
+    )
     return MigrationProgressService(key_prefix=f"test_mps_unreachable_{uuid.uuid4().hex[:8]}")
 
 

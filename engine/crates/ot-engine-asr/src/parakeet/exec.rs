@@ -50,13 +50,13 @@ use crate::types::{WindowResult, WindowStats};
 const RATE: f64 = 16_000.0;
 
 /// Mel features per frame of the Parakeet front end (`FrontendSpec::feature_size`).
-pub const MEL_BINS: u64 = 128;
+pub(crate) const MEL_BINS: u64 = 128;
 
 /// Samples per mel frame (`MEL_HOP_SAMPLES`).
 const MEL_HOP: u64 = 160;
 
 /// Bytes the host reads back per token: its id and its duration, both 32-bit.
-pub const TOKEN_RECORD_BYTES: u64 = 8;
+pub(crate) const TOKEN_RECORD_BYTES: u64 = 8;
 
 /// How long a load that the registry asks to wait is retried before the slice fails.
 const LOAD_RETRY_CAP: Duration = Duration::from_secs(1);
@@ -65,7 +65,7 @@ const LOAD_RETRY_CAP: Duration = Duration::from_secs(1);
 const PERMIT_POLL: Duration = Duration::from_secs(1);
 
 /// The scheduler of the model the registry has loaded.
-pub struct LoadedParakeet {
+pub(crate) struct LoadedParakeet {
     /// scriptrs' scheduler, shared by every job.
     pub scheduler: Arc<dyn SliceScheduler>,
 }
@@ -94,7 +94,7 @@ struct InFlight {
 }
 
 /// The in-flight bounds of the backend, per kind of work (module docs, step 1).
-pub struct Slots {
+pub(crate) struct Slots {
     state: Mutex<InFlight>,
     freed: Condvar,
     max: u32,
@@ -116,7 +116,7 @@ impl Slots {
     /// `max` batch slices and `max` live windows; `live_open_batch` batch slices while `gate`
     /// is open.
     #[must_use]
-    pub fn new(max: u32, live_open_batch: u32, gate: Arc<Gate>) -> Arc<Self> {
+    pub(crate) fn new(max: u32, live_open_batch: u32, gate: Arc<Gate>) -> Arc<Self> {
         Arc::new(Self {
             state: Mutex::new(InFlight::default()),
             freed: Condvar::new(),
@@ -128,7 +128,7 @@ impl Slots {
     }
 
     /// Called after every slot is given back (the runner's wake); later calls are ignored.
-    pub fn on_free(&self, f: impl Fn() + Send + Sync + 'static) {
+    pub(crate) fn on_free(&self, f: impl Fn() + Send + Sync + 'static) {
         let _ = self.on_free.set(Box::new(f));
     }
 
@@ -154,14 +154,18 @@ impl Slots {
 
     /// Whether a slice of `class` would get a slot now.
     #[must_use]
-    pub fn admits(&self, class: Class) -> bool {
+    pub(crate) fn admits(&self, class: Class) -> bool {
         self.has_room(*lock(&self.state), class)
     }
 
     /// A slot for a slice of `class`, waiting until one is free; `None` when `stop()` turns true
     /// while waiting. The runner only hands over slices [`Self::admits`], so this waits only for
     /// a gate that closed in between.
-    pub fn acquire(self: &Arc<Self>, class: Class, stop: impl Fn() -> bool) -> Option<Permit> {
+    pub(crate) fn acquire(
+        self: &Arc<Self>,
+        class: Class,
+        stop: impl Fn() -> bool,
+    ) -> Option<Permit> {
         let live = class == Class::Live;
         let mut now = lock(&self.state);
         loop {
@@ -190,7 +194,7 @@ impl Slots {
 
 /// One in-flight slot; released on drop.
 #[derive(Debug)]
-pub struct Permit {
+pub(crate) struct Permit {
     slots: Arc<Slots>,
     live: bool,
     group: u32,
@@ -199,7 +203,7 @@ pub struct Permit {
 impl Permit {
     /// Slices on the device, this one included, when it was taken: its launch group.
     #[must_use]
-    pub fn group(&self) -> u32 {
+    pub(crate) fn group(&self) -> u32 {
         self.group
     }
 }
@@ -224,7 +228,7 @@ impl Drop for Permit {
 /// The cap on batch encoder launches: `live_open_launch_windows` while a live session is open,
 /// none otherwise (module docs, step 3).
 #[derive(Debug)]
-pub struct LaunchCap {
+pub(crate) struct LaunchCap {
     gate: Arc<Gate>,
     windows: NonZeroU32,
 }
@@ -232,7 +236,7 @@ pub struct LaunchCap {
 impl LaunchCap {
     /// `windows` per batch launch while `gate` is open; zero is read as one.
     #[must_use]
-    pub fn new(windows: u32, gate: Arc<Gate>) -> Self {
+    pub(crate) fn new(windows: u32, gate: Arc<Gate>) -> Self {
         Self {
             gate,
             windows: NonZeroU32::new(windows).unwrap_or(NonZeroU32::MIN),
@@ -241,13 +245,13 @@ impl LaunchCap {
 
     /// The cap in force now.
     #[must_use]
-    pub fn now(&self) -> Option<NonZeroU32> {
+    pub(crate) fn now(&self) -> Option<NonZeroU32> {
         self.gate.live_open().then_some(self.windows)
     }
 }
 
 /// A slice on the device, waiting for its tokens.
-pub struct Dispatched {
+pub(crate) struct Dispatched {
     pending: Box<dyn PendingSlice>,
     slice: Slice,
     // Held until the result is sent: the model stays resident and the slot stays taken.
@@ -270,7 +274,7 @@ impl std::fmt::Debug for Dispatched {
 /// with it (`ot_engine_model_batch_size{model,op="slice"}`, with the exec and inference counts).
 /// A model with no `model` label is not counted rather than recorded under a free string.
 #[derive(Debug, Clone)]
-pub struct SliceMeter {
+pub(crate) struct SliceMeter {
     metrics: Arc<EngineMetrics>,
     model: Option<ModelLabel>,
 }
@@ -278,7 +282,7 @@ pub struct SliceMeter {
 impl SliceMeter {
     /// The meter of the model whose engine id is `engine_id`.
     #[must_use]
-    pub fn new(engine_id: &str, metrics: Arc<EngineMetrics>) -> Self {
+    pub(crate) fn new(engine_id: &str, metrics: Arc<EngineMetrics>) -> Self {
         Self {
             metrics,
             model: ModelLabel::from_id(engine_id),
@@ -304,7 +308,7 @@ impl SliceMeter {
 }
 
 /// Everything the runner thread's closure needs.
-pub struct Executor {
+pub(crate) struct Executor {
     /// Where each dispatched slice is counted.
     pub meter: SliceMeter,
     /// The registry the model is loaded through.
@@ -332,7 +336,7 @@ impl std::fmt::Debug for Executor {
 impl Executor {
     /// Runs one batch (always one slice: scriptrs' scheduler is the batcher, see the module
     /// docs of [`crate::parakeet`]).
-    pub fn run(&self, batch: Batch<Slice, ()>) {
+    pub(crate) fn run(&self, batch: Batch<Slice, ()>) {
         for item in batch.items {
             self.dispatch(item.item, item.queued);
         }
@@ -444,12 +448,12 @@ fn fail(slice: &Slice, error: AsrError) {
 
 /// Feature bytes the front end uploads for `samples` of audio, exact from the shapes.
 #[must_use]
-pub fn feature_bytes(samples: u64) -> u64 {
+pub(crate) fn feature_bytes(samples: u64) -> u64 {
     (samples / MEL_HOP + 1) * MEL_BINS * 4
 }
 
 /// The waiter thread's loop: finish each dispatched slice as its tokens arrive.
-pub fn wait_loop(rx: &Mutex<Receiver<Dispatched>>, feed: &Feed) {
+pub(crate) fn wait_loop(rx: &Mutex<Receiver<Dispatched>>, feed: &Feed) {
     loop {
         let next = lock(rx).recv();
         let Ok(done) = next else { return };

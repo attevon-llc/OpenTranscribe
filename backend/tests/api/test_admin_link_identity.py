@@ -27,13 +27,13 @@ from datetime import timedelta
 
 import pytest
 
-from app.api.endpoints import admin_identity
+from app.api.endpoints.auth import admin_identity
 from app.auth.audit_events import AuditOutcome
-from app.auth.roles import ROLE_SUPER_ADMIN
 from app.core.auth_types import AUTH_TYPE_LDAP
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.auth_types import AUTH_TYPE_OIDC
 from app.core.auth_types import AUTH_TYPE_PKI
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.core.security import get_password_hash
 from app.models.refresh_token import RefreshToken
 from app.models.user import User

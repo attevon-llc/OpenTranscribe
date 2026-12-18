@@ -13,7 +13,7 @@ Why a media sweep cannot be pure SQL: child rows (``transcript_segment``,
 ``ON DELETE NO ACTION``, and MinIO objects + OpenSearch documents (transcript index,
 ``transcript_chunks``, speaker embeddings) are unreachable from Postgres at all. The
 single canonical destroyer is ``purge_media_file()``
-(``backend/app/services/file_cleanup_service.py``), reached only via
+(``backend/app/services/files/file_cleanup_service.py``), reached only via
 ``DELETE /api/files/{uuid}`` (falling back to ``/force``). So candidates are read
 from Postgres (authoritative, sees every owner, no pagination) and deletions are
 issued over the HTTP API — for media AND for every other Tier A resource type below,

@@ -8,17 +8,12 @@ const h = vi.hoisted(() => ({
   session: { grantUuid: null as string | null },
 }));
 
-vi.mock('$stores/locale', () => ({
-  t: {
-    subscribe: (run: (value: (key: string, o?: Record<string, unknown>) => string) => void) => (
-      run((k, o) => (o ? `${k} ${JSON.stringify(o)}` : k)), () => {}
-    ),
-  },
-  locale: { subscribe: (run: (value: string) => void) => (run('en-GB'), () => {}) },
-}));
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).keyWithOptionsLocale({ code: 'en-GB' })
+);
 vi.mock('$stores/toast', () => ({ toastStore: { info: h.info, warning: h.warning } }));
 vi.mock('$stores/settingsModalStore', () => ({ settingsModalStore: { open: h.open } }));
-vi.mock('$stores/supportSession', async () => {
+vi.mock('$stores/supportAccess/supportSession', async () => {
   const { readable } = await import('svelte/store');
   return {
     supportSession: {

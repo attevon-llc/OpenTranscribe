@@ -24,15 +24,15 @@ def test_revision_chain_has_one_head():
 
 
 def test_the_revision_mirrors_the_application_constants():
-    from app.core import constants
+    import app.core.constants.search as search_constants
 
     module = load_revision_module(REVISION)
-    assert module.TARGET_KEY == constants.SEARCH_CHUNK_TARGET_WORDS_KEY
-    assert module.OVERLAP_KEY == constants.SEARCH_CHUNK_OVERLAP_WORDS_KEY
-    assert module.DEFAULT_TARGET == constants.DEFAULT_SEARCH_CHUNK_TARGET_WORDS
-    assert module.DEFAULT_OVERLAP == constants.DEFAULT_SEARCH_CHUNK_OVERLAP_WORDS
-    assert module.TARGET_RANGE == constants.SEARCH_CHUNK_TARGET_WORDS_RANGE
-    assert module.OVERLAP_RANGE == constants.SEARCH_CHUNK_OVERLAP_WORDS_RANGE
+    assert module.TARGET_KEY == search_constants.SEARCH_CHUNK_TARGET_WORDS_KEY
+    assert module.OVERLAP_KEY == search_constants.SEARCH_CHUNK_OVERLAP_WORDS_KEY
+    assert module.DEFAULT_TARGET == search_constants.DEFAULT_SEARCH_CHUNK_TARGET_WORDS
+    assert module.DEFAULT_OVERLAP == search_constants.DEFAULT_SEARCH_CHUNK_OVERLAP_WORDS
+    assert module.TARGET_RANGE == search_constants.SEARCH_CHUNK_TARGET_WORDS_RANGE
+    assert module.OVERLAP_RANGE == search_constants.SEARCH_CHUNK_OVERLAP_WORDS_RANGE
 
 
 @pytest.mark.parametrize(

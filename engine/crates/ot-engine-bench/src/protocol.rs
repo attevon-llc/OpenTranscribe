@@ -7,21 +7,21 @@
 use serde::Serialize;
 
 /// The subprotocol the engine answers with.
-pub const SUBPROTOCOL: &str = "ot-live.v1";
+pub(crate) const SUBPROTOCOL: &str = "ot-live.v1";
 /// Prefix of the subprotocol that carries the token (`ot-live.token.<JWS>`).
-pub const TOKEN_SUBPROTOCOL_PREFIX: &str = "ot-live.token.";
+pub(crate) const TOKEN_SUBPROTOCOL_PREFIX: &str = "ot-live.token.";
 /// Sample rate of the stream.
-pub const SAMPLE_RATE: u32 = 16_000;
+pub(crate) const SAMPLE_RATE: u32 = 16_000;
 /// Length of the little-endian header before each audio payload.
-pub const AUDIO_HEADER_LEN: usize = 20;
+pub(crate) const AUDIO_HEADER_LEN: usize = 20;
 /// Frame kind of PCM audio.
-pub const KIND_AUDIO: u8 = 1;
+pub(crate) const KIND_AUDIO: u8 = 1;
 /// Protocol version in the header.
-pub const VERSION: u8 = 1;
+pub(crate) const VERSION: u8 = 1;
 
 /// The `start` frame.
 #[derive(Debug, Clone, Serialize)]
-pub struct Start<'a> {
+pub(crate) struct Start<'a> {
     /// Always `start`.
     #[serde(rename = "type")]
     pub kind: &'static str,
@@ -44,7 +44,7 @@ pub struct Start<'a> {
 impl<'a> Start<'a> {
     /// A `start` for a stream of `frame_ms` frames.
     #[must_use]
-    pub const fn new(language: &'a str, engine: &'a str, frame_ms: u32) -> Self {
+    pub(crate) const fn new(language: &'a str, engine: &'a str, frame_ms: u32) -> Self {
         Self {
             kind: "start",
             v: 1,
@@ -60,17 +60,17 @@ impl<'a> Start<'a> {
 
 /// A `clock` frame (the estimate of the offset between the two clocks starts here).
 #[must_use]
-pub fn clock_frame(t0_us: u64) -> String {
+pub(crate) fn clock_frame(t0_us: u64) -> String {
     format!(r#"{{"type":"clock","t0_us":{t0_us}}}"#)
 }
 
 /// The `stop` frame.
-pub const STOP_FRAME: &str = r#"{"type":"stop"}"#;
+pub(crate) const STOP_FRAME: &str = r#"{"type":"stop"}"#;
 
 /// An audio frame: the 20-byte header (`u8 kind`, `u8 version`, `u16 flags`, `u64
 /// first_sample_index`, `u64 send_unix_us`, all little-endian) then the PCM.
 #[must_use]
-pub fn audio_frame(first_sample_index: u64, send_unix_us: u64, pcm: &[i16]) -> Vec<u8> {
+pub(crate) fn audio_frame(first_sample_index: u64, send_unix_us: u64, pcm: &[i16]) -> Vec<u8> {
     let mut out = Vec::with_capacity(AUDIO_HEADER_LEN + pcm.len() * 2);
     out.push(KIND_AUDIO);
     out.push(VERSION);

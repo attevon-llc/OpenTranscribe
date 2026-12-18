@@ -48,8 +48,8 @@ SANITIZERS = frozenset({'user_message_for', 'error_fields_for', 'get_error_info'
 # Paths (relative to the scanned app root) whose functions build client-facing payloads.
 WIRE_PREFIXES = (
     'api/',
-    'services/formatting_service.py',
-    'tasks/transcription/notifications.py',
+    'services/files/formatting_service.py',
+    'services/notifications/transcription_notifications.py',
 )
 
 
@@ -198,12 +198,12 @@ SELFTEST_CASES: tuple[tuple[str, str, str], ...] = (
     ),
     (
         'raw-error-read',
-        'services/formatting_service.py',
+        'services/files/formatting_service.py',
         'class S:\n    def f(self, m):\n        return getattr(m, "last_error_message", None)\n',
     ),
     (
         'prose-retry-rederivation',
-        'services/task_recovery_service.py',
+        'services/jobs/task_recovery_service.py',
         'def f(m):\n    return categorize_error(m.last_error_message or "")\n',
     ),
 )
@@ -223,9 +223,9 @@ SELFTEST_CLEAN: tuple[tuple[str, str], ...] = (
     # A watch-source row's error_message is another table, not a task's.
     ('api/endpoints/x.py', 'def f(r):\n    return {"error_message": r.error_message}\n'),
     # Outside the wire layer, reading the column server-side is fine.
-    ('services/task_detection_service.py', 'def f(m):\n    return m.last_error_message\n'),
+    ('services/jobs/task_detection_service.py', 'def f(m):\n    return m.last_error_message\n'),
     (
-        'tasks/youtube_processing.py',
+        'tasks/media_sources/youtube_processing.py',
         'def f(e):\n    return categorize_error(str(e))\n',
     ),
 )

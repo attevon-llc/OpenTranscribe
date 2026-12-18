@@ -7,7 +7,7 @@ import pytest
 
 from app.engine_client import client as engine_client
 from app.engine_client._gen import engine_pb2 as pb
-from app.services import file_cleanup_service as cleanup
+from app.services.files import file_cleanup_service as cleanup
 from tests.unit._engine_fakes import FakeEngine
 from tests.unit._engine_fakes import serve
 

@@ -1,6 +1,6 @@
 """Characterization tests for the content-redaction settings endpoints.
 
-Covers ``app/api/endpoints/redaction_settings.py`` — two routers:
+Covers ``app/api/endpoints/redaction/redaction_settings.py`` — two routers:
 - user prefs at ``/api/user-settings/redaction`` (GET/PUT/DELETE + /defaults)
 - admin governance floor at ``/api/admin/redaction-policy`` (GET/POST update)
 

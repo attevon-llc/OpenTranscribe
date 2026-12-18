@@ -19,7 +19,7 @@ from typing import Any
 import ldap3
 import pytest
 
-from app.api.endpoints.auth_config_connection_tests import _test_ldap_connection
+from app.api.endpoints.auth.auth_config_connection_tests import _test_ldap_connection
 from app.auth import ldap_directory
 from app.auth.ldap_directory import CLEARTEXT_REFUSAL
 from tests.fixtures.ldap_directory_fake import effective_ssl

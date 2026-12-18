@@ -1,4 +1,4 @@
-"""v0.9.0 - Add error_category column to media_file table
+"""v0.9.0 - Add error_category column to media_file table.
 
 Revision ID: v090_add_error_category
 Revises: v080_add_auth_config

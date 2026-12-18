@@ -12,7 +12,7 @@ vi.mock('$lib/api/live', async (orig) => ({
   ...(await orig<typeof import('$lib/api/live')>()),
   LiveApi: { recoverSession: (...a: unknown[]) => recoverSession(...a) },
 }));
-vi.mock('$stores/uploads', () => ({
+vi.mock('$stores/upload/uploads', () => ({
   uploadsStore: { addRecording: (...a: unknown[]) => addRecording(...a) },
 }));
 

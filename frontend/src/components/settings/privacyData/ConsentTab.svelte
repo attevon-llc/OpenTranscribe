@@ -138,7 +138,13 @@
           <tr data-testid="consent-row">
             <td dir="auto">{row.name}</td>
             <td>
-              <Badge variant={row.state === 'granted' ? 'success' : row.state === 'withdrawn' ? 'warning' : 'default'}>
+              <Badge
+                variant={row.state === 'granted'
+                  ? 'success'
+                  : row.state === 'withdrawn'
+                    ? 'warning'
+                    : 'default'}
+              >
                 {$t(STATE_KEY[row.state])}
               </Badge>
               {#if row.restricted}

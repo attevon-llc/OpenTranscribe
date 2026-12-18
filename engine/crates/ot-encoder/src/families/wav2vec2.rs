@@ -11,7 +11,7 @@
 //! clip's own length.
 //!
 //! The clips are normalised on the host (`f64` statistics) before they are padded. Scratch is
-//! sized once for the largest pass ([`plan::PASS_SAMPLES`] samples, about 0.46 GB for the 20 s
+//! sized once for the largest pass (`plan::PASS_SAMPLES` samples, about 0.46 GB for the 20 s
 //! model), and a mutex serialises passes, as the backend trait requires (`Send + Sync`, one
 //! stream).
 
@@ -64,7 +64,7 @@ pub fn padded_kernel(k: usize) -> usize {
 
 /// A `[out, k]` single-channel convolution weight with zero taps appended to `[out, k_pad]`.
 #[must_use]
-pub fn pad_taps(w: &[f32], k: usize, k_pad: usize) -> Vec<f32> {
+pub(crate) fn pad_taps(w: &[f32], k: usize, k_pad: usize) -> Vec<f32> {
     w.chunks_exact(k.max(1))
         .flat_map(|row| {
             row.iter()
@@ -111,7 +111,11 @@ pub fn scratch_lens(manifest: &Manifest, audio: &AudioDims, samples: usize) -> [
 /// Element counts of the scratch of the largest pass of a model with these `buckets`:
 /// [`scratch_lens`] of each bucket times each class that fits, the largest of each buffer.
 #[must_use]
-pub fn pass_scratch(manifest: &Manifest, audio: &AudioDims, buckets: &[usize]) -> [usize; 4] {
+pub(crate) fn pass_scratch(
+    manifest: &Manifest,
+    audio: &AudioDims,
+    buckets: &[usize],
+) -> [usize; 4] {
     plan::keys(buckets).into_iter().fold([0; 4], |most, key| {
         let one = scratch_lens(manifest, audio, key.bucket);
         std::array::from_fn(|i| most[i].max(key.class * one[i]))
@@ -124,7 +128,7 @@ fn buckets_of(manifest: &Manifest, audio: &AudioDims) -> Vec<usize> {
 }
 
 /// Device bytes [`DeviceWav2vec2::new`] allocates for `manifest`: every weight in FP16 (the first
-/// convolution at [`padded_kernel`] taps) and the scratch of the largest pass ([`pass_scratch`]). What
+/// convolution at [`padded_kernel`] taps) and the scratch of the largest pass (`pass_scratch`). What
 /// the driver and libraries add (the context, the kernel modules, cuBLASLt's workspace) is not
 /// in it: it is the part the model's own shapes decide.
 ///

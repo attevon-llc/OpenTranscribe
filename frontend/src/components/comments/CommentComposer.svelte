@@ -1,7 +1,8 @@
 <script lang="ts">
+  import './comment-fields.css';
   import { domId } from '$lib/utils/domId';
   import { t } from '$stores/locale';
-  import { demoMode } from '$stores/demo';
+  import { demoMode } from '$stores/demo/demo';
   import { formatClock } from '$lib/utils/formatting';
   import CommentKindHelp from './CommentKindHelp.svelte';
   import CommentTimeField from './CommentTimeField.svelte';
@@ -91,8 +92,7 @@
     placeholder={$t('comments.placeholder')}
     rows="2"
     aria-invalid={showEmptyError}
-    aria-describedby="{id}-summary {id}-keys{showEmptyError ? ` ${id}-error` : ''}"
-  ></textarea>
+    aria-describedby="{id}-summary {id}-keys{showEmptyError ? ` ${id}-error` : ''}"></textarea>
   {#if showEmptyError}
     <p id="{id}-error" class="form-error" role="alert">{$t('comments.emptyTextError')}</p>
   {/if}
@@ -175,26 +175,6 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--space-2);
-  }
-
-  .timestamp-toggle {
-    display: inline-flex;
-    gap: var(--space-2);
-    align-items: center;
-    font-size: var(--font-size-sm);
-    color: var(--text-color);
-    cursor: pointer;
-  }
-
-  .timestamp-toggle input {
-    margin: 0;
-    accent-color: var(--primary-color);
-  }
-
-  .kind-summary {
-    color: var(--text-secondary);
-    font-size: var(--font-size-sm);
-    margin: 0;
   }
 
   .kind-summary.general {

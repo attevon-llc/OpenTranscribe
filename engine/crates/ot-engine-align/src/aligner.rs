@@ -13,7 +13,7 @@ use crate::text::{Vocabulary, targets};
 
 /// The longest chunk the aligner accepts as a setting, seconds: the encoder's clip limit
 /// (`ot_encoder::audio::MAX_CLIP_SECONDS`).
-pub const MAX_CHUNK_SECONDS: f64 = ot_encoder::audio::MAX_CLIP_SECONDS as f64;
+pub(crate) const MAX_CHUNK_SECONDS: f64 = ot_encoder::audio::MAX_CLIP_SECONDS as f64;
 
 /// Chunks sent to the model in one call: the encoder's largest pass. The model groups them by
 /// length bucket itself.

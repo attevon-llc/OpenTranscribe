@@ -4,7 +4,7 @@ DEFECT THIS CATCHES: the backend image ships no ffprobe since v0.8.0, yet the pl
 was still probed by a Python ``subprocess`` (so every profile failed in the image), and a
 mapping that read cover art as a picture would send every MP3 with artwork to a video transcode.
 The replies are shaped as ffprobe prints those files; that the engine passes ffprobe's names on
-unchanged is ``ot-engine-audio/tests/ffmpeg_media.rs``.
+unchanged is ``ot-engine-audio/tests/ffmpeg_probe.rs``.
 """
 
 from __future__ import annotations

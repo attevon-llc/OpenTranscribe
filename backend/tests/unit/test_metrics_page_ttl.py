@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from app.api.endpoints import metrics as m
+from app.api.endpoints.system import metrics as m
 
 _SESSION: Any = object()  # the stubs never touch it
 
@@ -73,8 +73,8 @@ def test_every_db_projection_shares_the_scrape_request_session(monkeypatch):
 def test_the_projections_never_open_a_session_of_their_own(monkeypatch):
     from unittest.mock import MagicMock
 
-    from app.core import backup_metrics
     from app.db import base
+    from app.services.system import backup_metrics
 
     def refuse():
         raise AssertionError("a scrape projection opened its own session")

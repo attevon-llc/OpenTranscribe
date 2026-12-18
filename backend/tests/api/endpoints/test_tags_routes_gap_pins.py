@@ -82,7 +82,7 @@ class _Cache:
 
 
 def test_a_support_grant_neither_reads_nor_writes_the_list_cache(support_world, monkeypatch):
-    from app.services.redis_cache_service import redis_cache
+    from app.services.system.redis_cache_service import redis_cache
 
     w = support_world
     cache = _Cache()

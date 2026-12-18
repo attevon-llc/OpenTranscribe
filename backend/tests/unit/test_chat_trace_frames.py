@@ -31,7 +31,7 @@ from app.services.chat import service as chat_service
 from app.services.chat.settings import ChatSettings
 from app.services.chat.trace import QueryStage
 from app.services.chat.trace import emit
-from app.services.llm_stream import LLMStreamEvent
+from app.services.llm.llm_stream import LLMStreamEvent
 
 pytestmark = pytest.mark.unit
 

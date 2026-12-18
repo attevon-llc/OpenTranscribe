@@ -19,7 +19,7 @@ use crate::grpc::status::status_with_reason;
 #[error(
     "model {model:?} is not offered under the hosted catalog profile: its licence does not allow commercial use"
 )]
-pub struct NotOffered {
+pub(crate) struct NotOffered {
     /// The model as the client named it.
     pub model: String,
 }
@@ -27,7 +27,7 @@ pub struct NotOffered {
 impl NotOffered {
     /// `FAILED_PRECONDITION` with reason `MODEL_NOT_OFFERED`.
     #[must_use]
-    pub fn status(&self) -> Status {
+    pub(crate) fn status(&self) -> Status {
         status_with_reason(
             Code::FailedPrecondition,
             &self.to_string(),
@@ -50,7 +50,7 @@ impl CatalogPolicy {
     /// # Errors
     ///
     /// [`DescriptorError`] when the embedded descriptors do not parse (a test keeps them valid).
-    pub fn new(floor: CatalogProfile) -> Result<Self, DescriptorError> {
+    pub(crate) fn new(floor: CatalogProfile) -> Result<Self, DescriptorError> {
         Ok(Self {
             floor,
             descriptors: Descriptors::embedded()?,
@@ -59,7 +59,7 @@ impl CatalogPolicy {
 
     /// Whether the floor alone offers `model`: what a listing may advertise.
     #[must_use]
-    pub fn offers(&self, model: &str) -> bool {
+    pub(crate) fn offers(&self, model: &str) -> bool {
         self.check(pb::CatalogProfile::Unspecified, model).is_ok()
     }
 
@@ -71,7 +71,7 @@ impl CatalogPolicy {
     /// # Errors
     ///
     /// [`NotOffered`] when `hosted` is in force and the model's licence is not commercial.
-    pub fn check(&self, job: pb::CatalogProfile, model: &str) -> Result<(), NotOffered> {
+    pub(crate) fn check(&self, job: pb::CatalogProfile, model: &str) -> Result<(), NotOffered> {
         let hosted = self.floor == CatalogProfile::Hosted || job == pb::CatalogProfile::Hosted;
         if !hosted || model.is_empty() {
             return Ok(());

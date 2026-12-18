@@ -114,8 +114,10 @@ ALTER TABLE search_index_run VALIDATE CONSTRAINT ck_search_index_run_state;
 
 
 def upgrade() -> None:
+    """Apply this revision."""
     op.execute(UPGRADE_SQL)
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

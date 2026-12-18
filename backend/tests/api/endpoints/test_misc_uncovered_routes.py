@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 from app.models.prompt import UserSetting
 from app.schemas.scim import SCHEMA_GROUP
 from app.schemas.scim import SCHEMA_USER
-from app.services import scim_token_service
+from app.services.scim import scim_token_service
 
 DATA_INTEGRITY = "/api/admin/data-integrity"
 CLEAR_ACTIVE_ASR = "/api/asr-settings/clear-active"
@@ -73,14 +73,14 @@ class _StandInRedis:
 def integrity_seams():
     """Substitute the sweep task and the lock store together.
 
-    Both live in ``app.tasks.opensearch_integrity_task``; the module binds
+    Both live in ``app.tasks.search.opensearch_integrity_task``; the module binds
     ``get_redis`` at import, so the patch target is the module attribute.
     """
     sweep = _RecordingSweep()
     fake_redis = _StandInRedis()
     with (
-        patch("app.tasks.opensearch_integrity_task.opensearch_orphan_cleanup_task", sweep),
-        patch("app.tasks.opensearch_integrity_task.get_redis", return_value=fake_redis),
+        patch("app.tasks.search.opensearch_integrity_task.opensearch_orphan_cleanup_task", sweep),
+        patch("app.tasks.search.opensearch_integrity_task.get_redis", return_value=fake_redis),
     ):
         yield SimpleNamespace(sweep=sweep, redis=fake_redis)
 

@@ -32,7 +32,7 @@ def open_run(db_session):
 def test_recluster_all_is_refused_with_409_while_a_run_is_open(
     open_run, client, user_token_headers, monkeypatch
 ):
-    from app.tasks import speaker_clustering
+    from app.tasks.clustering import speaker_clustering
 
     published: list[object] = []
     monkeypatch.setattr(
@@ -47,7 +47,7 @@ def test_recluster_all_is_refused_with_409_while_a_run_is_open(
 
 
 def test_a_recluster_queued_before_the_run_opened_skips(open_run, db_session, monkeypatch):
-    from app.tasks import speaker_clustering
+    from app.tasks.clustering import speaker_clustering
 
     monkeypatch.setattr(speaker_clustering, "session_scope", ScopeTracker(db_session).scope)
     result = speaker_clustering.recluster_all_speakers.run(1)

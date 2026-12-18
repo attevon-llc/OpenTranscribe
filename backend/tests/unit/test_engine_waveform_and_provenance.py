@@ -7,8 +7,8 @@ import pytest
 from app.core import stage_records
 from app.engine_client import mapping
 from app.engine_client._gen import engine_pb2 as pb
-from app.services import pipeline_stage_record_service as stage_service
-from app.services.file_provenance import transcription_facts
+from app.services.files.file_provenance import transcription_facts
+from app.services.transcription import pipeline_stage_record_service as stage_service
 from app.tasks.transcription import core
 from app.tasks.transcription import engine_save
 from app.tasks.transcription import engine_task

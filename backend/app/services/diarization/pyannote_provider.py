@@ -17,8 +17,8 @@ from collections.abc import Callable
 
 import httpx
 
-from app.core.constants import PYANNOTE_DEFAULT_DIARIZATION_MODEL
-from app.services.pipeline_plan import PYANNOTE_AI
+from app.core.constants.diarization import PYANNOTE_DEFAULT_DIARIZATION_MODEL
+from app.services.transcription.pipeline_plan import PYANNOTE_AI
 
 from .base import DiarizationProvider
 from .types import DiarizeConfig
@@ -108,7 +108,7 @@ class PyAnnoteCloudDiarizationProvider(DiarizationProvider):
                 headers=self._auth_headers(),
                 timeout=_HTTP_TIMEOUT,
             )
-        except Exception as exc:
+        except httpx.HTTPError as exc:
             ms = (time.time() - start) * 1000
             logger.warning(
                 "pyannote.ai connection test failed: %s",
@@ -522,6 +522,6 @@ class PyAnnoteCloudDiarizationProvider(DiarizationProvider):
         """
         try:
             text = resp.text[:500]
-        except Exception:
+        except httpx.StreamError:
             text = "<unreadable response body>"
         return self._sanitize_error(text, api_key)

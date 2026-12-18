@@ -1,6 +1,6 @@
 """``FileCleanupService``'s selection and recovery guards: what the unattended sweeps may destroy.
 
-A HEAD-vs-split mutation comparison of ``services/file_cleanup_service.py`` (repo cleanup,
+A HEAD-vs-split mutation comparison of ``services/files/file_cleanup_service.py`` (repo cleanup,
 wave b10) found the predicates of ``cleanup.deep_cleanup``'s force delete and of the
 recovery cycle pinned by nothing: the one force-delete suite seeds a single eligible orphan,
 so dropping the ``force_delete_eligible`` filter, widening the status filter to every file,
@@ -20,8 +20,8 @@ import pytest
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.services import file_cleanup_cycle
-from app.services import file_cleanup_service as fcs
+from app.services.files import file_cleanup_cycle
+from app.services.files import file_cleanup_service as fcs
 
 pytestmark = pytest.mark.xdist_group("force_cleanup_orphaned")
 
@@ -111,7 +111,7 @@ def test_force_cleanup_cancels_an_attached_task_first(
         cancelled.append(file_id)
         return True  # recorded, as cancel_active_task reports it
 
-    monkeypatch.setattr("app.utils.task_cancel.cancel_active_task", cancel)
+    monkeypatch.setattr("app.services.jobs.task_cancel.cancel_active_task", cancel)
 
     results = file_cleanup_cycle.cleanup_service.force_cleanup_orphaned_files(db_session)
 

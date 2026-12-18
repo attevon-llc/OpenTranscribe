@@ -9,7 +9,7 @@ use crate::{Error, Result};
 
 /// One maxout layer.
 #[derive(Clone, Debug)]
-pub struct Maxout {
+pub(crate) struct Maxout {
     w: Array2<f32>,
     b: Array1<f32>,
     n_o: usize,
@@ -21,7 +21,7 @@ impl Maxout {
     ///
     /// # Errors
     /// [`Error::Structure`] when a parameter is missing or misshapen.
-    pub fn from_node(node: &Node) -> Result<Self> {
+    pub(crate) fn from_node(node: &Node) -> Result<Self> {
         let n_o = node.dim("nO")?;
         let n_p = node.dim("nP")?;
         let n_i = node.dim("nI")?;
@@ -38,19 +38,19 @@ impl Maxout {
 
     /// Input width.
     #[must_use]
-    pub fn n_in(&self) -> usize {
+    pub(crate) fn n_in(&self) -> usize {
         self.w.ncols()
     }
 
     /// Output width.
     #[must_use]
-    pub fn n_out(&self) -> usize {
+    pub(crate) fn n_out(&self) -> usize {
         self.n_o
     }
 
     /// Applies the layer to every row.
     #[must_use]
-    pub fn forward(&self, x: ArrayView2<'_, f32>) -> Array2<f32> {
+    pub(crate) fn forward(&self, x: ArrayView2<'_, f32>) -> Array2<f32> {
         let pieces = affine(x, self.w.view(), self.b.view());
         let mut out = Array2::<f32>::zeros((x.nrows(), self.n_o));
         for (src, mut dst) in pieces.rows().into_iter().zip(out.rows_mut()) {

@@ -20,11 +20,11 @@ import pytest
 import requests
 
 from app.schemas.summary import SummaryData
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
-from app.services.llm_types import LLMResponse
-from app.services.topic_extraction_service import TopicExtractionService
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
+from app.services.llm.llm_types import LLMResponse
+from app.services.summaries.topic_extraction_service import TopicExtractionService
 
 pytestmark = pytest.mark.unit
 

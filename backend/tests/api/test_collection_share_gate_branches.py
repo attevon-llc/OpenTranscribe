@@ -6,8 +6,8 @@ survived the existing suites, and keeps a control so a refusal cannot be a broke
 
 from __future__ import annotations
 
-from app.core.constants import NOTIFICATION_TYPE_COLLECTION_SHARE_UPDATED
-from app.core.constants import NOTIFICATION_TYPE_COLLECTION_SHARED
+from app.core.constants.notifications import NOTIFICATION_TYPE_COLLECTION_SHARE_UPDATED
+from app.core.constants.notifications import NOTIFICATION_TYPE_COLLECTION_SHARED
 from app.models.group import UserGroup
 from app.models.group import UserGroupMember
 from app.models.sharing import CollectionShare
@@ -69,7 +69,7 @@ def test_a_group_cannot_be_shared_the_same_collection_twice(client, gov):
 
 
 def test_each_share_change_reindexes_the_collection_and_notifies(client, gov, monkeypatch):
-    from app.api.endpoints import media_collections_shares as shares
+    from app.api.endpoints.media_collections import media_collections_shares as shares
 
     reindexed: list[int] = []
     notified: list[tuple[int, str]] = []
@@ -138,7 +138,7 @@ def test_any_member_removes_any_file_of_an_org_collection(client, gov):
 
 
 def test_the_transcript_search_is_scoped_to_the_tenant_and_owner(client, gov, monkeypatch):
-    from app.services import file_list_filters as filtering
+    from app.services.files import file_list_filters as filtering
 
     seen: list[dict] = []
 

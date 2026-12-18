@@ -100,18 +100,45 @@ class CustomVocabularyUpdate(BaseModel):
         return _check_category(v)
 
 
-class CustomVocabularyResponse(CustomVocabularyBase):
-    """A term as the API returns it."""
+class CustomVocabularyResponse(BaseModel):
+    """A term as the API returns it (no input validators: stored rows are not re-judged)."""
 
     id: int
     user_id: int | None = None
+    term: str
+    domain: str
+    category: str | None = None
+    is_active: bool
     is_system: bool = False
     created_at: datetime | None = None
+    updated_at: datetime | None = None
 
     model_config = {"from_attributes": True}
 
 
-class CustomVocabularyBulkImport(BaseModel):
-    """A bulk-import request."""
+class CustomVocabularyList(BaseModel):
+    """The caller's own terms and the shared ones visible in the active tenant."""
 
-    terms: list[CustomVocabularyCreate]
+    terms: list[CustomVocabularyResponse]
+    system_terms: list[CustomVocabularyResponse]
+    total: int
+    total_system: int
+
+
+class CustomVocabularyBulkImport(BaseModel):
+    """A bulk-import request.
+
+    ``terms`` stays untyped on purpose: the route validates each item on its own and reports the
+    bad ones in ``errors``, so one bad item must not refuse the whole request with a 422.
+    """
+
+    terms: Any = []
+
+
+class CustomVocabularyBulkResult(BaseModel):
+    """What a bulk import did."""
+
+    created: int
+    skipped: int
+    errors: list[str]
+    message: str

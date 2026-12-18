@@ -142,7 +142,7 @@ class TestApprovalUnblocksTheAccount:
         self, client, db_session, admin_token_headers, super_admin_user
     ):
         """End to end: held -> 403 with the code -> approved -> 200, same token."""
-        from app.services.auth_config_service import AuthConfigService
+        from app.services.auth.auth_config_service import AuthConfigService
 
         AuthConfigService.bulk_update_category(
             db=db_session,

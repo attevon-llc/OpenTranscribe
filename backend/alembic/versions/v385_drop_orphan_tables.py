@@ -55,6 +55,7 @@ ORPHAN_TABLES = (
 
 
 def upgrade():
+    """Apply this revision."""
     for table in ORPHAN_TABLES:
         # CASCADE removes the table's own indexes and any FK constraints that
         # point AT it. Each is unreferenced, so in practice this drops only the

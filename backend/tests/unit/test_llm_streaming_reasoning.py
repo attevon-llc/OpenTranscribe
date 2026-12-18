@@ -1,4 +1,4 @@
-"""Unit tests for reasoning/"thinking" extraction in ``app.services.llm_stream``.
+"""Unit tests for reasoning/"thinking" extraction in ``app.services.llm.llm_stream``.
 
 Covers the collapsible reasoning display feature: a dedicated wire field per
 provider (vLLM's ``reasoning_content``, OpenRouter's ``reasoning``, Anthropic's
@@ -8,8 +8,8 @@ tag fallback shared by all three HTTP-based parsers via
 byte streams, no HTTP, no mocks.
 """
 
-from app.services.llm_stream import InlineThinkExtractor
-from app.services.llm_stream import LLMStreamEvent
+from app.services.llm.llm_stream import InlineThinkExtractor
+from app.services.llm.llm_stream import LLMStreamEvent
 from tests.llm_stream_helpers import parse_anthropic_sse
 from tests.llm_stream_helpers import parse_ollama_ndjson
 from tests.llm_stream_helpers import parse_openai_sse

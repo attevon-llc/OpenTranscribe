@@ -15,10 +15,10 @@ from typing import Any
 
 import pytest
 
-from app.api.endpoints import speaker_update
-from app.api.endpoints import speakers_profile_workflow
-from app.tasks import speaker_clustering
-from app.tasks import speaker_merge_task
+from app.services.speakers import speaker_update
+from app.services.speakers import speakers_profile_workflow
+from app.tasks.clustering import speaker_clustering
+from app.tasks.speakers import speaker_merge_task
 from tests.fixtures.privacy_switches import file_in
 from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.privacy_switches import note
@@ -67,7 +67,7 @@ def test_a_label_folds_the_voice_into_the_new_profile_only_when_allowed(
     speaker = make_speaker(db_session, normal_user, file_in(db_session, normal_user, org))
     rebuilt: list[Any] = []
     monkeypatch.setattr(
-        "app.services.speaker_cleanup.reconcile_speaker_impact",
+        "app.services.speakers.speaker_cleanup.reconcile_speaker_impact",
         lambda db, impact: note(rebuilt, impact, []),
     )
 
@@ -107,7 +107,7 @@ def _moved_out_of_a_profile(db, user, org, seams):
 
 
 def _call_speakers_endpoint(db, speaker, old, new):
-    from app.api.endpoints.speakers_profile_workflow import _handle_profile_embedding_updates
+    from app.services.speakers.speakers_profile_workflow import _handle_profile_embedding_updates
 
     return _handle_profile_embedding_updates(db, speaker.id, old.id, new.id, False)
 
@@ -202,21 +202,23 @@ def test_the_merge_plan_carries_the_policy_answer_for_the_survivors_file(
 @pytest.fixture
 def merge_downstream(monkeypatch) -> list[str]:
     """Stand in for everything the merge task does after the plan; returns the averaged sources."""
-    from app.api.endpoints import speakers_merge
+    from app.services.speakers import speaker_merge_steps
 
     averaged: list[str] = []
     monkeypatch.setattr(
-        speakers_merge, "_merge_speaker_embeddings", lambda src, target: averaged.append(src)
+        speaker_merge_steps, "_merge_speaker_embeddings", lambda src, target: averaged.append(src)
     )
     for name in ("_clear_speaker_video_cache", "_update_opensearch_speaker_merge"):
-        monkeypatch.setattr(speakers_merge, name, lambda *a, **k: None)
-    monkeypatch.setattr(speakers_merge, "_reconcile_speakers_after_merge", lambda *a, **k: [])
-    monkeypatch.setattr(speakers_merge, "_refresh_analytics_after_merge", lambda *a, **k: None)
+        monkeypatch.setattr(speaker_merge_steps, name, lambda *a, **k: None)
+    monkeypatch.setattr(speaker_merge_steps, "_reconcile_speakers_after_merge", lambda *a, **k: [])
+    monkeypatch.setattr(speaker_merge_steps, "_refresh_analytics_after_merge", lambda *a, **k: None)
     monkeypatch.setattr(
         speaker_merge_task, "session_scope", lambda: contextlib.nullcontext(object())
     )
     monkeypatch.setattr("app.utils.websocket_notify.send_ws_event", lambda *a, **k: True)
-    monkeypatch.setattr("app.utils.websocket_notify.send_ws_event_for_file", lambda *a, **k: True)
+    monkeypatch.setattr(
+        "app.services.notifications.file_ws_event.send_ws_event_for_file", lambda *a, **k: True
+    )
     return averaged
 
 
@@ -259,7 +261,7 @@ def test_the_clustering_task_clusters_a_file_only_when_allowed(
     monkeypatch.setattr(speaker_clustering, "session_scope", _bridge(db_session))
     monkeypatch.setattr(speaker_clustering, "send_ws_event_for_file", lambda *a, **k: True)
     monkeypatch.setattr(
-        "app.services.speaker_clustering_service.SpeakerClusteringService"
+        "app.services.clustering.speaker_clustering_service.SpeakerClusteringService"
         ".cluster_speakers_for_file",
         lambda self, media_file_id, user_id: note(clustered, media_file_id, []),
     )

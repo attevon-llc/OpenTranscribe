@@ -144,24 +144,5 @@ class UserLLMSettings(Base):
         """
         return bool(self.api_key) and not uses_aws_credentials(self.provider)
 
-    @property
-    def aws_region(self) -> str | None:
-        """Bedrock only: the region stored in the encrypted blob (not a secret)."""
-        return self._bedrock_public()[0]
-
-    @property
-    def has_aws_credentials(self) -> bool:
-        """Bedrock only: whether the row stores its own AWS key pair. Never the key itself."""
-        return self._bedrock_public()[1]
-
-    def _bedrock_public(self) -> tuple[str | None, bool]:
-        if not uses_aws_credentials(self.provider) or not self.api_key:
-            return None, False
-        # Lazy: the blob format lives with the Bedrock service, and this keeps the models
-        # package free of an import-time dependency on it.
-        from app.services.bedrock_settings import public_view
-
-        return public_view(str(self.api_key))
-
     def __repr__(self) -> str:
         return f"<UserLLMSettings(user_id={self.user_id}, name={self.name}, provider={self.provider}, model={self.model_name})>"

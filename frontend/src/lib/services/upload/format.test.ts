@@ -3,13 +3,14 @@ import { describe, it, expect, vi } from 'vitest';
 vi.mock('axios', () => ({
   default: { isCancel: (e: unknown) => (e as { cancel?: boolean })?.cancel === true },
 }));
+vi.mock('$lib/axios');
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import {
   formatTimeRemaining,
-  getErrorMessage,
   getSourceName,
   isConsentNoticeProblem,
+  uploadErrorMessage,
 } from './format';
 
 describe('formatTimeRemaining', () => {
@@ -39,12 +40,23 @@ describe('getSourceName', () => {
   });
 });
 
-describe('getErrorMessage', () => {
+describe('uploadErrorMessage', () => {
   it('prefers cancel, then server detail, then message, then fallback', () => {
-    expect(getErrorMessage({ cancel: true })).toBe('upload.cancelled');
-    expect(getErrorMessage({ response: { data: { detail: 'boom' } }, message: 'm' })).toBe('boom');
-    expect(getErrorMessage({ message: 'm' })).toBe('m');
-    expect(getErrorMessage({})).toBe('common.unknownError');
+    expect(uploadErrorMessage({ cancel: true })).toBe('upload.cancelled');
+    expect(uploadErrorMessage({ response: { data: { detail: 'boom' } }, message: 'm' })).toBe(
+      'boom'
+    );
+    expect(uploadErrorMessage({ message: 'm' })).toBe('m');
+    expect(uploadErrorMessage({})).toBe('common.unknownError');
+  });
+
+  it('translates a refusal with a known code instead of echoing the server sentence', () => {
+    const refusal = {
+      response: {
+        data: { detail: { code: 'summary_in_progress', message: 'A summary is already running' } },
+      },
+    };
+    expect(uploadErrorMessage(refusal)).toBe('summary.alreadyInProgress');
   });
 });
 

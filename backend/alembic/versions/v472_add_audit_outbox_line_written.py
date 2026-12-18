@@ -47,8 +47,10 @@ ALTER TABLE audit_outbox DROP COLUMN IF EXISTS line_written;
 
 
 def upgrade() -> None:
+    """Apply this revision."""
     op.execute(UPGRADE_SQL)
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

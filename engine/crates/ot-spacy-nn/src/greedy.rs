@@ -46,7 +46,7 @@ impl Step {
 
 /// The first valid move with the highest score, or `None`.
 #[must_use]
-pub fn arg_max_if_valid(scores: &[f32], valid: &[bool]) -> Option<usize> {
+pub(crate) fn arg_max_if_valid(scores: &[f32], valid: &[bool]) -> Option<usize> {
     let mut best: Option<usize> = None;
     for (i, (&score, &ok)) in scores.iter().zip(valid).enumerate() {
         if ok && best.is_none_or(|b| score > scores[b]) {
@@ -57,7 +57,7 @@ pub fn arg_max_if_valid(scores: &[f32], valid: &[bool]) -> Option<usize> {
 }
 
 /// Runs the loop to the end, recording every step when `trace` is given.
-pub fn parse<T: TransitionSystem>(
+pub(crate) fn parse<T: TransitionSystem>(
     model: &ParserModel,
     pre: &Precomputed,
     system: &T,
@@ -86,22 +86,4 @@ pub fn parse<T: TransitionSystem>(
             });
         }
     }
-}
-
-/// Replays a recorded move sequence without the model (the transition-system replay test).
-/// Returns the index of the first move that is not valid in its state, if any.
-pub fn replay<T: TransitionSystem>(
-    system: &T,
-    state: &mut State<'_>,
-    actions: &[usize],
-) -> Option<usize> {
-    let mut valid = vec![false; system.n_moves()];
-    for (step, &class) in actions.iter().enumerate() {
-        system.set_valid(state, &mut valid);
-        if !valid.get(class).copied().unwrap_or(false) {
-            return Some(step);
-        }
-        system.apply(state, class);
-    }
-    None
 }

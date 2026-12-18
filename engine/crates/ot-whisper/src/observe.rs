@@ -7,11 +7,11 @@
 //!
 //! | Report | Metric |
 //! |---|---|
-//! | [`ModelObserver::transfer`] | `ot_engine_h2d_bytes_total{kind}`, `ot_engine_d2h_bytes_total{kind}` (`TransferMeter`), kind by [`TransferKind::engine_label`] |
+//! | [`ModelObserver::transfer`] | `ot_engine_h2d_bytes_total{kind}`, `ot_engine_d2h_bytes_total{kind}` (`TransferMeter`), kind by `TransferKind::engine_label` |
 //! | [`ModelObserver::exec`] | `ot_engine_model_compute_seconds{model,op,phase="infer"}`, `ot_engine_model_batch_size{model,op}`, `ot_engine_model_exec_count_total{model,op}`, `ot_engine_model_inference_count_total{model,op}` |
-//! | [`ModelObserver::check_phase`] | `ot_engine_whisper_check_seconds{model,phase}`, phase by [`CheckPhase::as_str`] |
+//! | [`ModelObserver::check_phase`] | `ot_engine_whisper_check_seconds{model,phase}`, phase by `CheckPhase::as_str` |
 //! | [`ModelObserver::tune_file`] | `ot_engine_tune_file_total{model,outcome}` |
-//! | [`ModelObserver::group_steps`] | `ot_engine_whisper_lane_group_steps_total{model,kind}`, kind by [`StepKind::as_str`] |
+//! | [`ModelObserver::group_steps`] | `ot_engine_whisper_lane_group_steps_total{model,kind}`, kind by `StepKind::as_str` |
 //!
 //! The bench reads a [`TransferCounts`].
 
@@ -68,8 +68,9 @@ impl TransferKind {
 
     /// The engine's `kind` label (`ot-engine-core`'s `TransferKind`), which has no separate
     /// weights or control kind.
+    #[cfg(test)]
     #[must_use]
-    pub const fn engine_label(self) -> &'static str {
+    pub(crate) const fn engine_label(self) -> &'static str {
         match self {
             Self::Pcm => "pcm",
             Self::Features => "features",
@@ -117,16 +118,6 @@ pub enum StepKind {
 impl StepKind {
     /// Every kind.
     pub const ALL: [Self; 3] = [Self::Prompt, Self::Search, Self::Replay];
-
-    /// The label value.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Prompt => "prompt",
-            Self::Search => "search",
-            Self::Replay => "replay",
-        }
-    }
 }
 
 /// A part of the device thread's work around one check of the decode lane (the `phase` label
@@ -160,19 +151,6 @@ impl CheckPhase {
         Self::Encode,
         Self::Featurise,
     ];
-
-    /// The label value.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::WaitGraph => "wait_graph",
-            Self::ReadState => "read_state",
-            Self::Deliver => "deliver",
-            Self::Admit => "admit",
-            Self::Encode => "encode",
-            Self::Featurise => "featurise",
-        }
-    }
 }
 
 /// Receives what a model reports.
@@ -235,8 +213,9 @@ impl TransferCounts {
     }
 
     /// Bytes copied `direction` of every kind but weights: what a run moves per audio.
+    #[cfg(test)]
     #[must_use]
-    pub fn streamed(&self, direction: Direction) -> u64 {
+    pub(crate) fn streamed(&self, direction: Direction) -> u64 {
         TransferKind::ALL
             .iter()
             .filter(|k| **k != TransferKind::Weights)

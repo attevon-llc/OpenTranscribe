@@ -57,7 +57,7 @@ depends_on = None
 logger = logging.getLogger("alembic.runtime.migration")
 
 #: ``system_settings`` key of the record. Mirrors
-#: ``app.core.constants.ASR_MODEL_REPLACEMENT_RECORD_KEY`` (pinned equal by the consistency test;
+#: ``app.core.constants.asr.ASR_MODEL_REPLACEMENT_RECORD_KEY`` (pinned equal by the consistency test;
 #: a migration does not import application code).
 RECORD_KEY = "asr.unserved_model_replacement"
 

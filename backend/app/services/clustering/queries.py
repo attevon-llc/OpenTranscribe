@@ -23,16 +23,16 @@ from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
+from app.services.access.permission_service import org_scope_pred
 from app.services.clustering.gender import compute_gender_composition
-from app.services.file_availability import available_pred
-from app.services.file_availability import exclude_unavailable
-from app.services.file_availability import is_unavailable
-from app.services.permission_service import org_scope_pred
+from app.services.files.file_availability import available_pred
+from app.services.files.file_availability import exclude_unavailable
+from app.services.files.file_availability import is_unavailable
 from app.services.privacy.redact_view import redact_speaker_rows
 from app.utils.sql_like import escape_like
 
 if TYPE_CHECKING:
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
 logger = logging.getLogger(__name__)
 
@@ -206,7 +206,7 @@ def list_clusters(
         promoted_avatar_url = None
         if promoted_profile and promoted_profile.avatar_path:
             try:
-                from app.services.minio_service import get_file_url
+                from app.services.storage.minio_service import get_file_url
 
                 promoted_avatar_url = get_file_url(promoted_profile.avatar_path, expires=3600)
             except StorageError:

@@ -33,20 +33,22 @@ from celery.utils.time import get_exponential_backoff_interval
 from app.core import local_asr_catalog
 from app.core import stage_timing
 from app.core.celery import celery_app
-from app.core.constants import ENGINE_BUSY_BACKOFF_BASE_S
-from app.core.constants import ENGINE_BUSY_JITTER_S
-from app.core.constants import ENGINE_BUSY_MAX_RETRIES
-from app.core.constants import ENGINE_BUSY_RETRY_CAP_S
-from app.core.constants import ENGINE_STREAM_TIMEOUT_S
+from app.core.constants.engine_roles import ENGINE_BUSY_BACKOFF_BASE_S
+from app.core.constants.engine_roles import ENGINE_BUSY_JITTER_S
+from app.core.constants.engine_roles import ENGINE_BUSY_MAX_RETRIES
+from app.core.constants.engine_roles import ENGINE_BUSY_RETRY_CAP_S
+from app.core.constants.engine_roles import ENGINE_STREAM_TIMEOUT_S
 from app.core.enums import TranscriptionStage
 from app.core.queues import CPUPriority
 from app.core.task_cancellation import TranscriptionCancelledError
 from app.core.task_cancellation import cancellation_scope
 from app.core.task_cancellation import stand_down_if_requested
 from app.core.task_liveness import run_heartbeat
+from app.core.task_policy import DurableTask
 from app.core.worker_shutdown import TranscriptionAbortedError
 from app.db.session_utils import session_scope
 from app.engine_client._gen import engine_pb2 as pb
+from app.engine_client.audio_loader import cleanup_shared_volume_wav
 from app.engine_client.client import EngineClient
 from app.engine_client.client import get_client
 from app.engine_client.errors import EngineError
@@ -60,13 +62,13 @@ from app.engine_client.request_builder import translation_available
 from app.engine_client.stream import consume_job
 from app.models.media import MediaFile
 from app.models.user import User
+from app.services.diarization.boundary_resolver import BoundarySmoothingConfig
 from app.services.local_models.catalog_profile import HOSTED
 from app.services.local_models.catalog_profile import catalog_profile
 from app.services.local_models.catalog_profile import require_offered
 from app.services.local_models.licence_acceptance import require_accepted
-from app.services.transcription_defaults import get_deployment_verbatim_fillers
-from app.transcription.boundary_resolver import BoundarySmoothingConfig
-from app.transcription.engine.audio_loader import cleanup_shared_volume_wav
+from app.services.notifications.transcription_notifications import send_progress_notification
+from app.services.transcription.transcription_defaults import get_deployment_verbatim_fillers
 from app.utils.task_utils import update_task_status
 
 from .cancellation import finish_cancelled
@@ -76,7 +78,6 @@ from .context import is_cancelled
 from .context import plan_of
 from .context import requeue_after_abort
 from .engine_routing import EngineRoute
-from .notifications import send_progress_notification
 from .pipelines import _build_engine_config
 from .pipelines import _build_stage_overrides
 from .run_ownership import superseded_or_none as _superseded_or_none
@@ -247,7 +248,7 @@ def run_engine_job(
     # The engine has read the staged WAV; a retry before this point still finds it.
     cleanup_shared_volume_wav(inputs.scratch_path or None)
     provenance = _note_translate_fallback(_provenance(result), inputs)
-    from app.services.pipeline_stage_record_service import record_engine_timings
+    from app.services.transcription.pipeline_stage_record_service import record_engine_timings
 
     record_engine_timings(
         ctx.task_id,
@@ -269,9 +270,8 @@ def run_engine_job(
 @celery_app.task(
     bind=True,
     name="transcription.engine_job",
+    base=DurableTask,
     priority=CPUPriority.PIPELINE_CRITICAL,
-    acks_late=True,
-    reject_on_worker_lost=True,
     max_retries=ENGINE_BUSY_MAX_RETRIES,
 )
 def engine_job(self: Any, preprocess_context: dict) -> dict:
@@ -369,8 +369,8 @@ def _on_engine_error(task: Any, ctx: TranscriptionContext, exc: EngineError) -> 
     if exc.outcome is Outcome.RETRY_ONCE and _first_deadline(ctx.task_id):
         _retry_engine_stage(task, exc, _DEADLINE_RETRY_S)
     if exc.outcome is Outcome.REQUEUE_INFRA:
-        from app.services.transcription_retry import allow_infra_requeue
-        from app.services.transcription_retry import fail_interrupted_run
+        from app.services.transcription.transcription_retry import allow_infra_requeue
+        from app.services.transcription.transcription_retry import fail_interrupted_run
 
         allowed, _count = allow_infra_requeue(ctx.file_uuid)
         if allowed:

@@ -48,7 +48,7 @@ Taint tracking (shared by all three scanners): the exception variable bound in
 through a function call** (``safe = clean(str(e))`` must still taint ``safe``).
 There is deliberately NO trusted-sanitizer-name escape hatch: the investigation
 found a function literally named ``create_user_friendly_error``
-(``services/media_download_service.py``) that is NOT actually a sanitizer — it only
+(``services/media_sources/media_download_service.py``) that is NOT actually a sanitizer — it only
 strips four literal prefixes on the non-auth-error branch. A name-based escape
 hatch would hide exactly this class of false confidence, so the scanner never looks
 at a callee's name, only at whether an expression's AST subtree references a
@@ -58,7 +58,7 @@ tainted variable.
 Scanners 1-3 track taint through *assignment* and check it at ``visit_Return``, so they
 see ``return {"error": str(e)}`` and are blind to ``failures.append({"error": str(e)})``
 followed by ``return failures`` several lines later. That is not hypothetical: it is how
-``api/endpoints/tasks.py::recover_all_stuck_tasks`` returned the raw Celery re-dispatch
+``api/endpoints/jobs/tasks.py::recover_all_stuck_tasks`` returned the raw Celery re-dispatch
 exception — which on the broker path names the transport URL and its embedded password —
 past a gate written to stop exactly that. Scanner 4 tracks a tainted value into a
 CONTAINER (``.append``/``.extend``/``.add``/``.update``/``.insert``/``.setdefault``, a
@@ -85,7 +85,7 @@ Two scoping decisions, both measured rather than assumed:
   Direct mutation only: measured **zero** false positives across the whole tree.
 * **Rooted at ``app/api/`` + ``app/services/``, not ``app/tasks/``.** A Celery task's
   return value goes to the result backend, and this application reads it back in exactly
-  two places — ``app/utils/file_retry.py:52`` and ``app/utils/stuck_file_recovery.py:83`` — both of which read
+  two places — ``app/services/jobs/file_retry.py:52`` and ``app/services/jobs/stuck_file_recovery.py:83`` — both of which read
   ``.state`` and never ``.result``. So a task return is not a response body here.
   ``test_a_celery_result_is_never_read_into_a_response`` pins that premise mechanically,
   so the scope stays honest if someone ever wires a task result into an endpoint.
@@ -662,22 +662,22 @@ def _scan_container_returns() -> dict[str, list[int]]:
 #: Every entry here raises/echoes OUR OWN authored message, never a caught library
 #: exception's raw text — verified against the real source, not copied blind.
 _RAISE_ALLOWLIST: dict[str, tuple[int, str]] = {
-    "api/endpoints/llm_config_helpers.py::_apply_provider_options": (
+    "api/endpoints/llm/llm_config_helpers.py::_apply_provider_options": (
         1,
         "validate_options' own ValueError, whose sentences are authored there and never echo a "
         "value: the option NAME the caller sent, or '<name> is required / is not valid' "
         "(tests/api/test_llm_vertex_settings.py::test_create_refuses_an_api_key_and_a_bad_region)",
     ),
-    "api/endpoints/admin_group_mappings.py::create_group_mapping": (
+    "api/endpoints/auth/admin_group_mappings.py::create_group_mapping": (
         1,
         "our own RoleNotGrantableError message (assert_grantable_role's refusal), "
         "never a caught library exception",
     ),
-    "api/endpoints/admin_group_mappings.py::update_group_mapping": (
+    "api/endpoints/auth/admin_group_mappings.py::update_group_mapping": (
         1,
         "same RoleNotGrantableError re-check after a patch",
     ),
-    "api/endpoints/admin_group_mappings.py::_ldap_claims_for": (
+    "api/endpoints/auth/admin_group_mappings.py::_ldap_claims_for": (
         1,
         "our own LdapDirectoryUnavailableError message — superuser-only diagnostic "
         "describing the admin's own directory configuration, not a caller-triggered leak",
@@ -690,7 +690,7 @@ _RAISE_ALLOWLIST: dict[str, tuple[int, str]] = {
         "subclass a real EACCES anywhere in this call chain could raise, which this "
         "narrowing keeps out of the except clause that echoes str(e) into the response",
     ),
-    "api/endpoints/privacy.py::put_instance_privacy_policy": (
+    "api/endpoints/privacy/privacy.py::put_instance_privacy_policy": (
         1,
         "PrivacySettingError.detail(): codes only, every one a literal at its raise site in "
         "services/privacy/settings_registry.py and settings_admin.py (unknown_setting, "
@@ -699,28 +699,28 @@ _RAISE_ALLOWLIST: dict[str, tuple[int, str]] = {
         "settings_bounds.SettingBound documents as a short code, never free text; the class "
         "carries no caught library exception (tests/api/test_admin_privacy_policy_settings.py)",
     ),
-    "api/endpoints/privacy.py::apply_privacy_preset": (
+    "api/endpoints/privacy/privacy.py::apply_privacy_preset": (
         1,
         "PresetError.code only: preset_not_found or preset_diff_changed, the two literals "
         "services/privacy/presets.py raises; the class wraps no caught exception",
     ),
-    "api/endpoints/auth_config.py::update_config_category": (
+    "api/endpoints/auth/auth_config.py::update_config_category": (
         1,
         "already has a written justification in the source: 'A rejected payload is "
         "the caller's fault and its detail is safe to return: it names the offending "
         "keys so the admin can fix the request' — a ValueError from our own "
         "bulk_update_category validator",
     ),
-    "api/endpoints/auth_email_delivery.py::update_auth_mail_designation": (
+    "api/endpoints/auth/auth_email_delivery.py::update_auth_mail_designation": (
         1,
         "our own ValueError from designation.set_designation (malformed UUID, "
         "unknown or disabled config) — a validator message, not a caught library error",
     ),
-    "api/endpoints/backup_settings.py::update_backup_settings": (
+    "api/endpoints/backup/backup_settings.py::update_backup_settings": (
         1,
         "our own ValueError from backup_config.update_settings — a validator message",
     ),
-    "api/endpoints/directory_sync_settings.py::update_directory_sync_settings": (
+    "api/endpoints/auth/directory_sync_settings.py::update_directory_sync_settings": (
         1,
         "our own ValueError from directory_sync_service.update_settings — a validator message",
     ),
@@ -734,45 +734,45 @@ _RAISE_ALLOWLIST: dict[str, tuple[int, str]] = {
         "narrow ValueError from our own build_export_content service, not a caught "
         "third-party exception",
     ),
-    "api/endpoints/media_mirror_settings.py::update_mirror_settings": (
+    "api/endpoints/backup/media_mirror_settings.py::update_mirror_settings": (
         1,
         "our own ValueError from media_mirror_service.update_settings — a validator message",
     ),
-    "api/endpoints/search.py::search_transcripts": (
+    "api/endpoints/search/search.py::search_transcripts": (
         1,
         "our own SummaryMaskingUnavailableError — a fail-closed masking-outage "
         "message we author, not a caught library exception",
     ),
-    "api/endpoints/search_reindex.py::trigger_reindex": (
+    "api/endpoints/search/search_reindex.py::trigger_reindex": (
         1,
         "our own ReindexDispatchError message — only true now that "
         "services/search/model_switch.py::dispatch_reindex_for_every_owner (#891 "
         "exemplar) no longer interpolates the raw broker exception into that message",
     ),
-    "api/endpoints/search_rebuild.py::_start_copy": (
+    "api/endpoints/search/search_rebuild.py::_start_copy": (
         2,
         "our own UnknownEmbeddingModelError / EmbeddingModelNotDeployedError (authored by "
         "model_switch.validate_switch) and the RebuildConflictError literal raised in this "
         "function; the broker failure is the separate fixed-literal 503 branch",
     ),
-    "api/endpoints/search_models.py::switch_model": (
+    "api/endpoints/search/search_models.py::switch_model": (
         3,
         "our own UnknownEmbeddingModelError / EmbeddingModelNotDeployedError / "
         "ReindexDispatchError messages, all authored by model_switch.py itself",
     ),
-    "api/endpoints/search_synonyms.py::put_synonyms": (
+    "api/endpoints/search/search_synonyms.py::put_synonyms": (
         2,
         "only the .code of our own SynonymRuleError / SynonymsUnavailableError (one of "
         "synonym_rules.py's or synonyms.py's fixed KEY_* i18n codes) and SynonymRuleError.line "
         "(an int rule number) reach the detail; str(exc), which for SynonymsUnavailableError "
         "carries a path or the OpenSearch error, goes to the server log only",
     ),
-    "api/endpoints/speaker_clusters.py::analyze_outliers": (
+    "api/endpoints/clustering/speaker_clusters.py::analyze_outliers": (
         1,
         "verified: SpeakerClusteringService.analyze_gender_outliers raises only the "
         "fixed literal 'Cluster not found', never a path/uuid-carrying message",
     ),
-    "api/endpoints/speaker_clusters.py::unassign_speakers": (
+    "api/endpoints/clustering/speaker_clusters.py::unassign_speakers": (
         1,
         "verified: SpeakerClusteringService.unassign_speakers raises only fixed "
         "literals like 'No valid speakers found'",
@@ -781,7 +781,7 @@ _RAISE_ALLOWLIST: dict[str, tuple[int, str]] = {
         1,
         "our own TagShareError message from services/tag_sharing.share_tag",
     ),
-    "api/endpoints/watch_sources_settings.py::browse_directories": (
+    "api/endpoints/watch_sources/watch_sources_settings.py::browse_directories": (
         1,
         "verified: folder_browser.list_directories raises only three fixed-literal "
         "ValueErrors, never a host path",
@@ -794,7 +794,7 @@ _RAISE_ALLOWLIST: dict[str, tuple[int, str]] = {
         "surfaced because ExternalIdentityLinkRefusedError is itself an "
         "OpenTranscribeError subclass the raise-scanner now tracks",
     ),
-    "services/email_service.py::_send_via_env_smtp": (
+    "services/auth/email_service.py::_send_via_env_smtp": (
         2,
         "both raises (EmailTransientError for a retryable fault, EmailDeliveryError for a "
         "final one) interpolate only `reason`, which scrub_addresses(str(e)) has already "
@@ -804,12 +804,12 @@ _RAISE_ALLOWLIST: dict[str, tuple[int, str]] = {
 
 #: (expected_count, written reason) per ``"<path>::<function>"`` key, return-path.
 _RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
-    "api/endpoints/asr_connection_tests.py::test_asr_connection": (
+    "api/endpoints/asr/asr_connection_tests.py::test_asr_connection": (
         1,
         "already calls sanitize_provider_error(str(exc), api_key) (services/asr/base.py, the "
         "one credential scrubber) before returning it",
     ),
-    "api/endpoints/asr_connection_tests.py::test_saved_asr_config": (
+    "api/endpoints/asr/asr_connection_tests.py::test_saved_asr_config": (
         1,
         "same as test_asr_connection beside it: already calls "
         "sanitize_provider_error(str(exc), api_key) before storing/returning it. Only "
@@ -821,21 +821,21 @@ _RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         "re-surfaces e.detail of an HTTPException WE raised ourselves two lines "
         "above (the 422 'Transcript is not ready yet'), not a caught library error",
     ),
-    "api/endpoints/llm_model_discovery.py::get_ollama_models": (
+    "api/endpoints/llm/llm_model_discovery.py::get_ollama_models": (
         1,
         "narrow aiohttp.ClientError against a caller-SUPPLIED base_url; the dial "
         "result IS the product this endpoint exists to report",
     ),
-    "api/endpoints/llm_model_discovery.py::get_openai_compatible_models": (
+    "api/endpoints/llm/llm_model_discovery.py::get_openai_compatible_models": (
         1,
         "same: narrow aiohttp.ClientError against a caller-supplied base_url, the "
         "dial result IS the product",
     ),
-    "api/endpoints/llm_model_discovery.py::get_anthropic_models": (
+    "api/endpoints/llm/llm_model_discovery.py::get_anthropic_models": (
         1,
         "same: narrow aiohttp.ClientError, the dial result IS the product",
     ),
-    "api/endpoints/watch_sources_settings.py::test_multipart_regex": (
+    "api/endpoints/watch_sources/watch_sources_settings.py::test_multipart_regex": (
         1,
         "narrow ValueError echoing the caller's OWN regex back — the entire point "
         "of a regex-test endpoint",
@@ -873,27 +873,27 @@ _SERVICE_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         "same EmbeddingProviderError.reason label as embeddings/parity.py::check_parity, in "
         "ProviderHealth.detail, which feeds that verdict's detail",
     ),
-    "services/minio_service.py::write_object_quarantine_tag": (
+    "services/storage/minio_service.py::write_object_quarantine_tag": (
         1,
         "the S3 error CODE only (S3Error.code, e.g. AccessDenied / NoSuchKey), never its message: a short identifier from the storage API's fixed vocabulary, falling back to type(e).__name__. It reaches the platform-admin quarantine response (media_revocation.objects[].error_code) and the server log; the organization route's OrgMediaRevocation and the org-visible audit event drop it (test_org_takedown_endpoints::test_the_org_audit_read_and_export_carry_no_storage_detail)",
     ),
-    "services/minio_service.py::remove_object_reported": (
+    "services/storage/minio_service.py::remove_object_reported": (
         1,
         "the S3 error CODE only (S3Error.code, e.g. AccessDenied / NoSuchKey), never its message: a short identifier from the storage API's fixed vocabulary, falling back to type(e).__name__. It reaches the platform-admin quarantine response (media_revocation.objects[].error_code) and the server log; the organization route's OrgMediaRevocation and the org-visible audit event drop it (test_org_takedown_endpoints::test_the_org_audit_read_and_export_carry_no_storage_detail)",
     ),
-    "services/media_revocation_probe.py::_run": (
+    "services/takedown/media_revocation_probe.py::_run": (
         2,
         "internal-only: the startup probe's error string is the S3 error CODE (or "
         "type(e).__name__) plus the action and bucket name; its only consumer is "
         "report_native_s3_tagging_posture's log line at startup, never a response",
     ),
-    "services/storage_presign_identity.py::read_native_s3_revocation_policy": (
+    "services/storage/storage_presign_identity.py::read_native_s3_revocation_policy": (
         1,
         "internal-only: returns the S3 error CODE of a refused GetBucketPolicy; consumed by "
         "media_revocation.resolve_enforcement (only compares it to 'AccessDenied') and the "
         "startup posture WARNING log, never a response body",
     ),
-    "services/llm_bedrock.py::check_connection": (
+    "services/llm/llm_bedrock.py::check_connection": (
         1,
         "dial result the user asked for, and NOT echo: the exception only SELECTS a key of "
         "bedrock_settings.FAILURE_MESSAGES (classify_failure on the botocore exception type "
@@ -901,7 +901,7 @@ _SERVICE_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         "contains exception text. tests/api/test_bedrock_credentials_api.py asserts the raw "
         "AWS message and the submitted secret are absent from the response",
     ),
-    "services/llm_health.py::diagnose_connection": (
+    "services/llm/llm_health.py::diagnose_connection": (
         2,
         "one site is AdcCredentialsError's own str(): one of two FIXED sentences about THIS "
         "server's Google credentials (llm_vertex_auth, which logs only the cause's class name) "
@@ -962,12 +962,12 @@ _SERVICE_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         1,
         "dial result, same self._sanitize_error path as assemblyai_provider.py",
     ),
-    "services/backup_s3.py::test_s3_connection": (
+    "services/backup/backup_s3.py::test_s3_connection": (
         1,
         "dial result: the admin's own S3 destination test, via "
         "POST /admin/backup/test-s3 -- the connection outcome IS the product",
     ),
-    "services/media_mirror_service.py::test_s3_connection": (
+    "services/backup/media_mirror_service.py::test_s3_connection": (
         1,
         "dial result: the admin's own S3 destination test, via the media-mirror "
         "settings test action -- the connection outcome IS the product",
@@ -995,21 +995,21 @@ _SERVICE_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         "internal-only: the one call site (:657) reads the result into a logger "
         "call only, never a response",
     ),
-    "services/watch_email_service.py::send_email": (
+    "services/watch_sources/watch_email_service.py::send_email": (
         1,
         "internal-only: both callers discard or pre-scrub the message before any "
         "HTTP surface sees it -- email_service.py:416 runs it through scrub_addresses() "
         "before logging, watch_source_tasks.py:634 unpacks it as `_msg` and never "
         "reads it at all",
     ),
-    "services/backup_recovery.py::write_companion": (
+    "services/backup/backup_recovery.py::write_companion": (
         1,
         "exc.returncode is a small int (the gpg process exit code) interpolated "
         "into our own authored 'gpg failed (exit N)' message, never message text -- "
         "the same authored-safe-fact shape as the type(e).__name__ prune (4a), for "
         "a different attribute the scanner has no structural exemption for",
     ),
-    "services/backup_service.py::_perform_backup_local": (
+    "services/backup/backup_service.py::_perform_backup_local": (
         1,
         "same exc.cmd[0]/exc.returncode safe-attribute shape as "
         "backup_recovery.py::write_companion -- 'result' is tainted only because "
@@ -1017,11 +1017,11 @@ _SERVICE_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         "'pg_dump') and exc.returncode, both ints/literals, never message text; "
         "the shared `return result` also serves the (untainted) success path",
     ),
-    "services/backup_service.py::_perform_backup_s3": (
+    "services/backup/backup_service.py::_perform_backup_s3": (
         1,
         "same as _perform_backup_local -- the S3 backend's twin CalledProcessError branch",
     ),
-    "services/directory_sync_service.py::sweep_ldap": (
+    "services/auth/directory_sync_service.py::sweep_ldap": (
         1,
         "already-sanitized upstream: error = str(e) where e is "
         "LdapDirectoryUnavailableError, scrubbed at the auth/ldap_probe.py raiser "
@@ -1029,7 +1029,7 @@ _SERVICE_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         "OWN already-sanitized exception' shape as the raise-allowlist's "
         "email_service.py::_send_via_env_smtp entry",
     ),
-    "services/tag_bulk.py::_refusal": (
+    "services/tags/tag_bulk.py::_refusal": (
         1,
         "our own HTTPException.detail from PermissionService.check_file_access, "
         "which raises only two fixed literals ('Not authorized to access this "
@@ -1057,11 +1057,11 @@ _SERVICE_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
 #: §4c — internal-only. The container never reaches an HTTP response body; every
 #: entry names the real consumer(s), traced by hand to a terminating read.
 _CONTAINER_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
-    "services/media_revocation_cache.py::remove_cache_copies": (
+    "services/takedown/media_revocation_cache.py::remove_cache_copies": (
         2,
         "the S3 error CODE only (S3Error.code, e.g. AccessDenied / NoSuchKey), never its message: a short identifier from the storage API's fixed vocabulary, falling back to type(e).__name__. It reaches the platform-admin quarantine response (media_revocation.objects[].error_code) and the server log; the organization route's OrgMediaRevocation and the org-visible audit event drop it (test_org_takedown_endpoints::test_the_org_audit_read_and_export_carry_no_storage_detail)",
     ),
-    "api/endpoints/asr_connection_tests.py::test_saved_asr_config": (
+    "api/endpoints/asr/asr_connection_tests.py::test_saved_asr_config": (
         1,
         "dial result, and the SAME finding _RETURN_ALLOWLIST already carries for this "
         "function -- scanner 4 re-surfaces it through the `config.test_message = "
@@ -1080,7 +1080,7 @@ _CONTAINER_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         "raise can put caught library text into one. The sibling `except Exception` "
         "branch WAS a real leak and is fixed (type(e).__name__ + logger.exception)",
     ),
-    "services/backup_s3.py::s3_bucket_status": (
+    "services/backup/backup_s3.py::s3_bucket_status": (
         1,
         "dial result: reachability of the ADMIN'S OWN S3 backup destination, reached "
         "via backup_settings.py::_s3_status (:192) -> S3Status(error=raw.get('error')) "
@@ -1089,20 +1089,20 @@ _CONTAINER_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         "the bucket and the endpoint URL -- are already explicit sibling FIELDS of the "
         "same S3Status response. The secret key is never interpolated by botocore",
     ),
-    "services/media_mirror_service.py::s3_bucket_status": (
+    "services/backup/media_mirror_service.py::s3_bucket_status": (
         1,
         "dial result, the media-mirror twin of backup_s3.py::s3_bucket_status: "
         "media_mirror_settings.py::_s3_status (:124) -> MirrorS3Status(**...), whose "
         "s3_endpoint_url/s3_bucket are likewise already fields of the same settings "
         "response (and s3_secret_key_set is a bool, never the secret)",
     ),
-    "services/file_cleanup_service.py::_load_purge_plan": (
+    "services/files/file_cleanup_service.py::_load_purge_plan": (
         1,
         "internal-only: `plan['speaker_read_error']` is read at :465 by "
         "_purge_external_copies, folded into `residual` (:467), and residual's only "
         "consumers are purge_account_external_copies' -- see that entry below",
     ),
-    "services/account_purge.py::purge_account_external_copies": (
+    "services/accounts/account_purge.py::purge_account_external_copies": (
         2,
         "internal-only: the two call sites are admin.py:1022 and users.py:872, and "
         "BOTH pass it only to audit_user_deleted(..., residual_errors), which "
@@ -1111,24 +1111,24 @@ _CONTAINER_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         "its own docstring at :297-300). The HTTP responses carry "
         "len(residual_errors) (admin.py:1034) and None (users.py:877)",
     ),
-    "services/file_cleanup_cycle.py::force_cleanup_orphaned_files": (
+    "services/files/file_cleanup_cycle.py::force_cleanup_orphaned_files": (
         2,
-        "internal-only: one call site, tasks/cleanup.py:88 inside the "
+        "internal-only: one call site, tasks/files/cleanup.py:88 inside the "
         "`cleanup.deep_cleanup` Celery task, which logs the errors (:98) and returns "
         "them as the TASK result -- never read back (see "
         "test_a_celery_result_is_never_read_into_a_response)",
     ),
-    "services/file_cleanup_cycle.py::run_cleanup_cycle": (
+    "services/files/file_cleanup_cycle.py::run_cleanup_cycle": (
         2,
-        "internal-only: one call site, tasks/cleanup.py:49 inside the "
+        "internal-only: one call site, tasks/files/cleanup.py:49 inside the "
         "`cleanup.periodic` Celery task; same log-and-return-as-task-result shape as "
         "force_cleanup_orphaned_files above",
     ),
-    "services/media_download_playlist.py::_process_playlist_videos": (
+    "services/media_sources/media_download_playlist.py::_process_playlist_videos": (
         1,
         "internal-only: `skipped_videos` is returned to process_youtube_playlist_sync "
         "(media_download_playlist.py:339), which puts it on its result dict (:372); the one consumer of that "
-        "dict, tasks/media_playlist_processing.py::_handle_playlist_result (via :292), reads "
+        "dict, tasks/media_sources/media_playlist_processing.py::_handle_playlist_result (via :292), reads "
         "`result.get('skipped_count', 0)` (:341) and never the per-video reasons",
     ),
 }
@@ -1389,8 +1389,8 @@ def test_a_celery_result_is_never_read_into_a_response() -> None:
     # Non-vacuity: a scan that found no AsyncResult binding at all would pass the
     # assertion below while proving nothing.
     assert binding_count >= 2, (
-        "expected at least 2 AsyncResult bindings under app/ (they live in utils/file_retry.py "
-        f"and utils/stuck_file_recovery.py), found {binding_count} — either they moved or this "
+        "expected at least 2 AsyncResult bindings under app/ (they live in services/jobs/file_retry.py "
+        f"and services/jobs/stuck_file_recovery.py), found {binding_count} — either they moved or this "
         "guard stopped matching, and scanner 4's app/tasks/ exclusion is unproven"
     )
     assert not bindings, (
@@ -1423,12 +1423,12 @@ def test_the_scan_root_includes_the_service_layer() -> None:
     # #1232 Lane A apply_embedding_model_switch raises a fixed literal instead of
     # re-wrapping it. The email-delivery raise is the live service-layer finding
     # that remains (allowlisted: it interpolates only an already-scrubbed reason).
-    assert "services/email_service.py::_send_via_env_smtp" in service_keys_found, (
+    assert "services/auth/email_service.py::_send_via_env_smtp" in service_keys_found, (
         "the email_service.py raise is no longer a live raise-path finding — "
         "either it regressed to interpolating something new, or the scan root was "
         "narrowed back to app/api/ (update this test deliberately only in the latter case)"
     )
-    assert "services/email_service.py::_send_via_env_smtp" in service_keys_allowlisted, (
+    assert "services/auth/email_service.py::_send_via_env_smtp" in service_keys_allowlisted, (
         "the raise-path allowlist lost its services/-prefixed entry for the "
         "already-scrubbed email-delivery raise — same #891 regression check as "
         "above, applied to the allowlist rather than the live findings"
@@ -1466,9 +1466,9 @@ def test_logging_is_not_a_finding() -> None:
 
 def test_fixed_sentence_accessors_return_the_constant_table():
     """The exemption above is only honest while each accessor is a lookup in a constant table."""
-    from app.services.llm_service import _LLM_CONFIG_FAILURE_MESSAGES
-    from app.services.llm_service import LLMConfigFailure
-    from app.services.llm_service import LLMConfigurationError
+    from app.services.llm.llm_service import _LLM_CONFIG_FAILURE_MESSAGES
+    from app.services.llm.llm_service import LLMConfigFailure
+    from app.services.llm.llm_service import LLMConfigurationError
 
     assert {"LLMConfigurationError": frozenset({"user_message"})} == _FIXED_SENTENCE_ACCESSORS
     assert set(_LLM_CONFIG_FAILURE_MESSAGES) == set(LLMConfigFailure)

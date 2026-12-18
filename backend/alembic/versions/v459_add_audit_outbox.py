@@ -10,7 +10,7 @@ legal hold that is the record the hold exists to keep.
 
 ``audit_outbox`` is the documented Transactional Outbox pattern: the request inserts the event
 row in the SAME database transaction as the change, so the two commit or roll back together, and
-a relay (``app.services.audit_outbox``, run after the commit and by the ``audit.outbox_relay``
+a relay (``app.services.audit.audit_outbox``, run after the commit and by the ``audit.outbox_relay``
 beat task) copies pending rows to the sink, marks them ``sent``, and retries with backoff while
 the sink is down. ``event_uuid`` is the sink document's id, so a resend after a crash never
 indexes a second copy.
@@ -76,8 +76,10 @@ DOWNGRADE_SQL = "DROP TABLE IF EXISTS audit_outbox;"
 
 
 def upgrade() -> None:
+    """Apply this revision."""
     op.execute(UPGRADE_SQL)
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

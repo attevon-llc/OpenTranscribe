@@ -7,7 +7,7 @@ answer against the recording. They are built from OUR chunk data and only
 
 from __future__ import annotations
 
-from app.core.constants import DEFAULT_SEARCH_CHUNK_TARGET_WORDS
+from app.core.constants.search import DEFAULT_SEARCH_CHUNK_TARGET_WORDS
 from app.services.chat.citations import DIGEST_SNIPPET_CHARS
 from app.services.chat.citations import OVERVIEW_SNIPPET_CHARS
 from app.services.chat.citations import SNIPPET_CHARS

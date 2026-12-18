@@ -4,9 +4,9 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 
-from app.core.constants import SEARCH_SYNONYMS_MAX_RULE_CHARS
-from app.core.constants import SEARCH_SYNONYMS_MAX_RULES
-from app.core.constants import SEARCH_SYNONYMS_MAX_TERMS_PER_RULE
+from app.core.constants.search import SEARCH_SYNONYMS_MAX_RULE_CHARS
+from app.core.constants.search import SEARCH_SYNONYMS_MAX_RULES
+from app.core.constants.search import SEARCH_SYNONYMS_MAX_TERMS_PER_RULE
 
 
 class SearchSynonymsUpdate(BaseModel):

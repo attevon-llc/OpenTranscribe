@@ -9,9 +9,9 @@ import pytest
 from app.models.media import MediaFile
 from app.models.topic import TopicSuggestion
 from app.models.upload_batch import UploadBatch
-from app.services.file_summary_writes import clear_summary_columns
-from app.services.topic_suggestion_queries import link_files_to_new_batch
-from app.services.topic_suggestion_queries import suggestion_for_file
+from app.services.summaries.file_summary_writes import clear_summary_columns
+from app.services.summaries.topic_suggestion_queries import link_files_to_new_batch
+from app.services.summaries.topic_suggestion_queries import suggestion_for_file
 
 
 def _file(db, owner, **kw) -> MediaFile:

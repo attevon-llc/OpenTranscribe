@@ -3,14 +3,12 @@
 //! Rust's `char` methods follow a newer Unicode version and other definitions
 //! (`char::is_alphabetic` is the Alphabetic property, Python's `str.isalpha` is the categories
 //! Lm/Lt/Lu/Ll/Lo), so every predicate here reads a table recorded from the oracle interpreter
-//! (`build.rs`, `scripts/bench/spacy_oracle/gen_tables.py`), Unicode [`UNIDATA_VERSION`].
+//! (`build.rs`, `scripts/bench/spacy_oracle/gen_tables.py`), the Unicode version
+//! `build.rs` pins (`UNIDATA_VERSION`).
 
 pub(crate) mod tables {
     include!(concat!(env!("OUT_DIR"), "/tables.rs"));
 }
-
-/// The Unicode version of the recorded tables (`unicodedata.unidata_version` of the oracle).
-pub const UNIDATA_VERSION: &str = tables::UNIDATA_VERSION;
 
 /// Whether `c` lies in one of the sorted, disjoint inclusive `ranges`.
 #[must_use]
@@ -35,7 +33,7 @@ pub fn is_space(c: char) -> bool {
 }
 
 /// `c.isalpha()`: general categories Lm, Lt, Lu, Ll, Lo.
-pub fn is_alpha(c: char) -> bool {
+pub(crate) fn is_alpha(c: char) -> bool {
     in_ranges(tables::ISALPHA, c)
 }
 
@@ -45,22 +43,22 @@ pub fn is_digit(c: char) -> bool {
 }
 
 /// `c.isupper()` for one character (the Uppercase property).
-pub fn is_upper(c: char) -> bool {
+pub(crate) fn is_upper(c: char) -> bool {
     in_ranges(tables::ISUPPER, c)
 }
 
 /// `unicodedata.category(c).startswith("P")`.
-pub fn is_punct_char(c: char) -> bool {
+pub(crate) fn is_punct_char(c: char) -> bool {
     in_ranges(tables::PUNCT, c)
 }
 
 /// `s.isspace()`: non-empty and every character whitespace.
-pub fn str_is_space(s: &str) -> bool {
+pub(crate) fn str_is_space(s: &str) -> bool {
     !s.is_empty() && s.chars().all(is_space)
 }
 
 /// `s.isdigit()`: non-empty and every character a digit.
-pub fn str_is_digit(s: &str) -> bool {
+pub(crate) fn str_is_digit(s: &str) -> bool {
     !s.is_empty() && s.chars().all(is_digit)
 }
 

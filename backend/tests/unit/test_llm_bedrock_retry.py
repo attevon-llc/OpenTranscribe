@@ -17,9 +17,9 @@ from botocore.exceptions import ClientError
 
 from app.core.config import Settings
 from app.core.config import settings
-from app.services import llm_bedrock
-from app.services.llm_bedrock import stream_converse
-from app.services.llm_bedrock import translate_stream_event
+from app.services.llm import llm_bedrock
+from app.services.llm.llm_bedrock import stream_converse
+from app.services.llm.llm_bedrock import translate_stream_event
 
 MODEL = "anthropic.claude-haiku-4-5-20251001-v1:0"
 
@@ -113,7 +113,7 @@ def test_blank_env_values_keep_the_defaults(monkeypatch):
 def test_a_failed_converse_stream_call_is_flagged_by_error_code(code, transient):
     fake = MagicMock()
     fake.converse_stream.side_effect = _client_error(code)
-    with patch("app.services.llm_bedrock._client", return_value=fake):
+    with patch("app.services.llm.llm_bedrock._client", return_value=fake):
         out = list(
             stream_converse(
                 model=MODEL,

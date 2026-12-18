@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { writable } from 'svelte/store';
-import { createConfirmDialog } from '$lib/confirmDialog';
+import { createConfirmDialog } from '$lib/ui/confirmDialog';
 import { createAccountSessionActions } from './accountSessionActions';
 import type { AccountRow } from './accountActionContext';
 

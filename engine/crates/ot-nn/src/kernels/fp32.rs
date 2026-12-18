@@ -11,13 +11,13 @@ use ot_whisper::kernels::launch::{elements, u32_of};
 use super::{NnKernels, NnRuntime};
 
 /// The `nf32` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[ADD_LAYERNORM, GELU_ERF];
+pub(crate) const ENTRIES: &[&str] = &[ADD_LAYERNORM, GELU_ERF];
 
 const ADD_LAYERNORM: &str = "nf32_add_layernorm";
 const GELU_ERF: &str = "nf32_gelu_erf";
 
 /// Threads per block of the layer norm, one block per row (as `wenc_add_layernorm`).
-pub const ROW_THREADS: u32 = 128;
+pub(crate) const ROW_THREADS: u32 = 128;
 
 /// A layer norm's FP32 weight and bias, `[d]` each, and its epsilon.
 #[derive(Debug, Clone, Copy)]

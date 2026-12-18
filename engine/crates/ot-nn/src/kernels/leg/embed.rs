@@ -31,7 +31,10 @@ const BAD_ROW: usize = 200;
 /// # Errors
 ///
 /// A device error.
-pub fn rows(runtime: &NnRuntime, tolerances: &ToleranceFile) -> Result<Vec<LegRow>, LegError> {
+pub(crate) fn rows(
+    runtime: &NnRuntime,
+    tolerances: &ToleranceFile,
+) -> Result<Vec<LegRow>, LegError> {
     let stream = runtime.stream();
     let kernel = EmbedNorm::load(runtime)?;
     let (batch, seq, d, vocab) = (4, 128, 768, 1000);

@@ -25,7 +25,7 @@ from app.services.chat.trace import Outcome as TraceOutcome
 from app.services.chat.trace import QueryStage
 from app.services.chat.trace import TraceRecorder
 from app.services.chat.trace import emit as emit_trace
-from app.services.file_availability import unavailable_among
+from app.services.files.file_availability import unavailable_among
 from app.services.search.chunk_retrieval import ChunkHit
 
 if TYPE_CHECKING:

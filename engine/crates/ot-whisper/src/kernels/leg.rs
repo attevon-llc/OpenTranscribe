@@ -135,7 +135,7 @@ pub fn judge(
 
 /// Each value's magnitude as its own scale: the scale of a sum of positive terms, such as a
 /// softmax probability, where no cancellation can make the value smaller than its terms.
-pub fn magnitudes(values: &[f32]) -> Vec<f64> {
+pub(crate) fn magnitudes(values: &[f32]) -> Vec<f64> {
     values.iter().map(|v| f64::from(v.abs())).collect()
 }
 

@@ -13,13 +13,14 @@ from opensearchpy.exceptions import OpenSearchException
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
-from app.core.constants import NOTIFICATION_TYPE_MIGRATION_FINALIZED
+from app.core.constants.notifications import NOTIFICATION_TYPE_MIGRATION_FINALIZED
 from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v4
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
-from app.services.embedding_mode_service import EmbeddingModeService
-from app.services.migration_progress_service import migration_progress
+from app.services.embeddings.embedding_mode_service import EmbeddingModeService
+from app.services.embeddings.migration_progress_service import migration_progress
 from app.services.privacy.policy import declined_file_ids
 from app.services.privacy.redact_view import PrivacyView
 from app.tasks.embedding_migration_v4_scope import _off_scope_exclusion
@@ -242,7 +243,9 @@ def _count_profile_docs(
         return None
 
 
-@celery_app.task(bind=True, name="finalize_v4_migration", priority=UtilityPriority.BACKGROUND)
+@celery_app.task(
+    bind=True, name="finalize_v4_migration", base=OneShotTask, priority=UtilityPriority.BACKGROUND
+)
 def finalize_v4_migration_task(self: Any, user_id: int = 1) -> dict[str, Any]:
     """Finalize the v4 migration by swapping indices.
 
@@ -406,7 +409,7 @@ def finalize_v4_migration_task(self: Any, user_id: int = 1) -> dict[str, Any]:
         # for this run (e.g. a manual /force-complete with no orchestrator
         # run in between) - it floors the ref count at 0 rather than going
         # negative.
-        from app.services.migration_lock_service import migration_lock
+        from app.services.embeddings.migration_lock_service import migration_lock
 
         EmbeddingModeService.clear_cache()
         migration_progress.clear_status()

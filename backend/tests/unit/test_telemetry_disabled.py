@@ -480,7 +480,7 @@ def report_sends(monkeypatch):
 
 
 def _run_report_task() -> str:
-    from app.tasks.telemetry import usage_report_task
+    from app.tasks.system.telemetry import usage_report_task
 
     result: dict[str, str] = usage_report_task.run()
     return result["status"]
@@ -488,12 +488,14 @@ def _run_report_task() -> str:
 
 def _force_enabled(db) -> None:
     """The admin's switch ON, written directly, as if it was turned on before a switch changed."""
-    from app.core import constants
-    from app.services.system_settings_service import set_setting
+    import app.core.constants.system as system_constants
+    from app.services.system.system_settings_service import set_setting
 
     # Same row order as telemetry.set_enabled, so the two never take these locks crosswise.
-    set_setting(db, constants.TELEMETRY_INSTALL_ID_KEY, "11111111-1111-4111-8111-111111111111")
-    set_setting(db, constants.TELEMETRY_ENABLED_KEY, True)
+    set_setting(
+        db, system_constants.TELEMETRY_INSTALL_ID_KEY, "11111111-1111-4111-8111-111111111111"
+    )
+    set_setting(db, system_constants.TELEMETRY_ENABLED_KEY, True)
 
 
 @pytest.fixture

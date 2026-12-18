@@ -50,6 +50,10 @@ def org_context(monkeypatch) -> Callable[..., None]:
             return org_id, org_role
 
         monkeypatch.setattr("app.api.deps_context.resolve_org_context", _fake_resolve)
+        # The pipeline preview resolves the scope through the service module, not the route's.
+        monkeypatch.setattr(
+            "app.services.organizations.org_context.resolve_org_context", _fake_resolve
+        )
 
     return _install
 
@@ -238,7 +242,7 @@ def uncached_metrics_page(monkeypatch):
     load-dependent failure). A zero TTL disables the reuse (the check is a strict ``<``) and the cached page is
     dropped so a scrape from an earlier test cannot answer this one.
     """
-    from app.api.endpoints import metrics as metrics_endpoint
+    from app.api.endpoints.system import metrics as metrics_endpoint
 
     monkeypatch.setattr(metrics_endpoint, "METRICS_PAGE_TTL_SECONDS", 0.0)
     monkeypatch.setattr(metrics_endpoint, "_page", None)

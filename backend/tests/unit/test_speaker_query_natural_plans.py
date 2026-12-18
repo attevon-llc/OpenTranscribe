@@ -50,15 +50,15 @@ from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerCollectionMember
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
-from app.services import speaker_cluster_queries as scq
-from app.services import speaker_label_queries as slab
-from app.services import speaker_list_queries as slq
-from app.services import speaker_profile_queries as spq
+from app.services.access.permission_queries import file_ids_in_scope
+from app.services.access.permission_queries import org_scope_pred
 from app.services.clustering import queries as cq
-from app.services.file_availability import file_is_available
-from app.services.permission_queries import file_ids_in_scope
-from app.services.permission_queries import org_scope_pred
+from app.services.clustering import speaker_cluster_queries as scq
+from app.services.files.file_availability import file_is_available
 from app.services.speaker_matching import match_queries as mq
+from app.services.speakers import speaker_label_queries as slab
+from app.services.speakers import speaker_list_queries as slq
+from app.services.speakers import speaker_profile_queries as spq
 from tests.query_budget import count_at_two_sizes
 
 pytestmark = pytest.mark.unit
@@ -207,8 +207,8 @@ def test_a_profiles_occurrences_are_read_through_the_profile_link(seed_session, 
 
 
 def test_speakers_sharing_a_display_name_are_found_by_the_name(seed_session, seed_handle):
-    """``speakers_named`` / ``speakers_with_display_name``: a name is held by a few speakers of
-    each owner; neither may read the owner's 200,000 speakers to find them."""
+    """``speakers_named``: a name is held by a few speakers of each owner; it may not read the
+    owner's 200,000 speakers to find them."""
     db, h = seed_session, seed_handle
     name = "Person 1"
     tenant = org_scope_pred(MediaFile.organization_id, h["org_a"])
@@ -229,91 +229,13 @@ def test_speakers_sharing_a_display_name_are_found_by_the_name(seed_session, see
     plan = _plans(db, named)[0][1]
     assert rows_read(plan, "speaker") <= 2 * held, render(plan)
 
-    in_scope = Speaker.media_file_id.in_(file_ids_in_scope(h["org_a"]))
-
-    def with_name() -> list[Speaker]:
-        return slq.speakers_with_display_name(
-            db, name, owner_user_id=h["big_a"], tenant_pred=in_scope, limit=10 * held
-        )
-
-    assert {s.id for s in with_name()} == {s.id for s in rows}
-    plan = plan_of(db, with_name)
-    assert rows_read(plan, "speaker") <= 2 * held, render(plan)
-
-
-def test_the_diagnostic_reads_stay_inside_the_owners_rows(seed_session, seed_handle):
-    db, h = seed_session, seed_handle
-    me = h["small_member_a"]
-
-    cap = 10 * pw.SMALL_FILES
-    assert len(slq.user_media_file_summaries(db, me, limit=cap)) == pw.SMALL_FILES
-    plan = plan_of(db, lambda: slq.user_media_file_summaries(db, me, limit=cap))
-    assert_scope_in_index_cond(plan, "media_file", "user_id")
-    assert len(slq.user_media_file_summaries(db, me, limit=3)) == 3, "the cap is honoured"
-
-    speakers = slq.user_speakers_for_diagnostics(db, me, limit=cap * pw.SPEAKERS_PER_FILE)
-    assert len(speakers) == pw.SMALL_FILES * pw.SPEAKERS_PER_FILE
-    plan = plan_of(db, lambda: slq.user_speakers_for_diagnostics(db, me, limit=PAGE))
-    assert_scope_in_index_cond(plan, "speaker", "user_id")
-    assert rows_read(plan, "speaker") <= 10 * PAGE, render(plan)
-    assert len(slq.user_speakers_for_diagnostics(db, me, limit=PAGE)) == PAGE
-
-    assert len(slq.user_profiles(db, me, limit=PAGE)) == pw.PROFILES_SMALL
-    plan_of(db, lambda: slq.user_profiles(db, me, limit=PAGE))
-    assert len(slq.user_profiles(db, me, limit=2)) == 2, "the cap is honoured"
-
-
-def test_the_speakers_of_many_profiles_and_names_are_read_in_one_capped_statement_each(
-    seed_session, seed_handle
-):
-    """``speakers_linked_to_profiles`` / ``speakers_named_among`` replace one query per matching
-    speaker in the by-name diagnostic: any number of groups, one statement (plus the file load),
-    every group capped by ``ROW_NUMBER``, none reading another owner's speakers."""
-    db, h = seed_session, seed_handle
-    tenant = org_scope_pred(MediaFile.organization_id, h["org_a"])
-    scope: dict[str, Any] = {
-        "owner_user_id": h["big_a"],
-        "tenant_pred": tenant,
-        "include_quarantined": None,
-    }
-    profile_ids = sql_ids(
-        db,
-        "SELECT DISTINCT profile_id FROM speaker WHERE user_id = :o AND profile_id IS NOT NULL "
-        "ORDER BY profile_id LIMIT 40",
-        o=h["big_a"],
-    )
-    assert len(profile_ids) > 20, "control: many profiles"
-
-    def linked(per: int) -> list[Speaker]:
-        return slq.speakers_linked_to_profiles(db, profile_ids, per_profile=per, **scope)
-
-    one = linked(1)
-    assert {s.profile_id for s in one} == set(profile_ids) and len(one) == len(profile_ids)
-    assert len(linked(1000)) >= len(one)
-    pairs = _plans(db, lambda: linked(2))
-    assert len(pairs) <= 2, (
-        "the groups and the files they sit in: two statements, not one per group"
-    )
-    reads_one_of(pairs[0][1], indexes_led_by(db, "speaker", "profile_id"))
-
-    names = ["Person 1", "Person 2", "Person 3"]
-
-    def named(per: int) -> list[Speaker]:
-        return slq.speakers_named_among(db, names, per_name=per, **scope)
-
-    got = named(1)
-    assert {s.display_name for s in got} <= set(names) and len(got) <= len(names)
-    assert len(_plans(db, lambda: named(2))) <= 2
-    assert slq.speakers_linked_to_profiles(db, [], per_profile=1, **scope) == []
-    assert slq.speakers_named_among(db, [], per_name=1, **scope) == []
-
 
 def test_a_personal_owners_picker_ranks_only_their_readable_speakers(
     seed_session, seed_handle, monkeypatch
 ):
     """The filter picker (``_get_unique_speakers_for_filter``) for a personal owner: their files
     plus the one collection another light owner shared with them."""
-    from app.api.endpoints import speakers_list_filters as filters
+    from app.api.endpoints.speakers import speakers_list_filters as filters
 
     db, h = seed_session, seed_handle
     user = db.get(User, h["small_personal"])
@@ -524,7 +446,7 @@ def test_the_label_selections_read_one_owners_in_tenant_speakers(seed_session, s
 
 
 def _clustering(db) -> Any:
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
     return SpeakerClusteringService(db)
 
@@ -599,7 +521,7 @@ def test_a_light_owners_inbox_page_reads_only_their_speakers(seed_session, seed_
 
 
 def _matcher(db, monkeypatch, org: int) -> Any:
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
     service = SpeakerMatchingService(db)
     # The privacy gate reads its own settings; the statements under test are the match reads.
@@ -610,7 +532,7 @@ def _matcher(db, monkeypatch, org: int) -> Any:
 def test_an_individual_voice_match_is_one_primary_key_read(seed_session, seed_handle, monkeypatch):
     import numpy as np
 
-    from app.services.profile_embedding_service import ProfileEmbeddingService
+    from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
 
     db, h = seed_session, seed_handle
     named = sql_one(
@@ -644,7 +566,7 @@ def test_a_profile_voice_match_reads_the_profile_and_one_linked_speaker(
 ):
     import numpy as np
 
-    from app.services.profile_embedding_service import ProfileEmbeddingService
+    from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
 
     db, h = seed_session, seed_handle
     profile = sql_one(

@@ -39,13 +39,12 @@ pub mod service;
 pub mod tokenize;
 
 pub use backend::{
-    Backends, Classifier, CodePointRange, Embedder, EmbedderInfo, Embeddings, LabelScores, Lexical,
-    ModelInfo, NerOptions, PiiDetector, Reranker, SentenceSplitter, SpanNer, TextSpan,
+    Backends, Classifier, CodePointRange, Embedder, EmbedderInfo, Embeddings, Lexical, ModelInfo,
+    NerOptions, PiiDetector, Reranker, SentenceSplitter, SpanNer, TextSpan,
 };
 pub use error::TextError;
-pub use lane::{AudioBacklog, LaneConfig, NoAudio};
-pub use limits::{MAX_CODE_POINTS, MAX_DOCUMENT_CODE_POINTS, MAX_TEXTS, MAX_WORDS};
-pub use offsets::CodePointIndex;
+pub use lane::{AudioBacklog, LaneConfig};
+pub use limits::MAX_TEXTS;
 pub use roles::{MissingRoles, Role, RoleSelection};
 pub use service::{Admit, Revised, TextService};
 pub use tokenize::{Encoded, TextTokenizer, TokenizeError, TokenizerOptions};

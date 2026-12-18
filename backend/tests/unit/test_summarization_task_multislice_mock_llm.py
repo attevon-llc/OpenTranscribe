@@ -30,9 +30,9 @@ from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.schemas.summary import SummaryData
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
 from tests.unit._session_lifetime_trackers import ScopeTracker
 
 pytestmark = pytest.mark.unit
@@ -100,8 +100,8 @@ def _merged_sections(merge_call: dict[str, Any]) -> list[dict[str, Any]]:
 @pytest.fixture
 def world(db_session, normal_user, monkeypatch: pytest.MonkeyPatch, mock_llm_url: str):
     """A transcribed file, the task's seams pointed at the test session, and a clean mock log."""
-    from app.tasks import search_file_field_tasks
-    from app.tasks import summarization as summ
+    from app.tasks.search import search_file_field_tasks
+    from app.tasks.summaries import summarization as summ
 
     root = mock_llm_url.removesuffix("/v1")
     requests.post(f"{root}/_mock/requests/clear", timeout=10)
@@ -112,8 +112,10 @@ def world(db_session, normal_user, monkeypatch: pytest.MonkeyPatch, mock_llm_url
     state = SimpleNamespace(model="mock-summary-json")
 
     monkeypatch.setattr(summ, "session_scope", tracker.scope)
-    monkeypatch.setattr("app.tasks.summarization_inputs.session_scope", tracker.scope)
-    monkeypatch.setattr("app.tasks.summarization_inputs.resolve_llm_masking", lambda *a, **k: None)
+    monkeypatch.setattr("app.tasks.summaries.summarization_inputs.session_scope", tracker.scope)
+    monkeypatch.setattr(
+        "app.tasks.summaries.summarization_inputs.resolve_llm_masking", lambda *a, **k: None
+    )
     # The usage ledger opens its own scope; give it the test session rather than a second one.
     monkeypatch.setattr("app.db.session_utils.session_scope", tracker.scope)
 
@@ -126,7 +128,7 @@ def world(db_session, normal_user, monkeypatch: pytest.MonkeyPatch, mock_llm_url
     monkeypatch.setattr(summ, "send_summary_notification", record_notification)
     monkeypatch.setattr(search_file_field_tasks.index_file_summary, "delay", indexed.append)
     monkeypatch.setattr(
-        "app.utils.prompt_manager.get_user_active_prompt",
+        "app.services.summaries.prompt_manager.get_user_active_prompt",
         lambda *a, **kw: UNIVERSAL_CONTENT_ANALYZER_PROMPT,
     )
 

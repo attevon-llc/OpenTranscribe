@@ -37,14 +37,14 @@ from typing import Any
 import pytest
 from fastapi import HTTPException
 
-from app.api.endpoints import auth_config as endpoint
+from app.api.endpoints.auth import auth_config as endpoint
 from app.schemas.auth_config import CATEGORY_SCHEMAS
 from app.schemas.auth_config_validation import MAX_CONFIG_KEY_LENGTH
 from app.schemas.auth_config_validation import coded_default
 from app.schemas.auth_config_validation import validate_category_config
-from app.services import auth_config_keys
-from app.services.auth_config_service import MAX_AUDIT_LOG_LIMIT
-from app.services.auth_config_service import AuthConfigService
+from app.services.auth import auth_config_keys
+from app.services.auth.auth_config_service import MAX_AUDIT_LOG_LIMIT
+from app.services.auth.auth_config_service import AuthConfigService
 
 
 # Fakes — these tests never touch a database.

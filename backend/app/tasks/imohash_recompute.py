@@ -27,13 +27,14 @@ from typing import TypedDict
 from app.core.celery import celery_app
 from app.core.queues import CeleryQueues
 from app.core.queues import CPUPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.services.imohash_service import compute_from_minio
-from app.services.migration_progress_service import MigrationProgressService
-from app.services.system_settings_service import get_setting_bool
-from app.services.system_settings_service import set_setting
+from app.services.embeddings.migration_progress_service import MigrationProgressService
+from app.services.files.imohash_service import compute_from_minio
+from app.services.system.system_settings_service import get_setting_bool
+from app.services.system.system_settings_service import set_setting
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -145,7 +146,10 @@ def _store_fingerprints(fingerprints: dict[int, str]) -> None:
 
 
 @celery_app.task(
-    name="imohash_recompute.recompute_all", bind=True, priority=CPUPriority.ADMIN_BATCH
+    name="imohash_recompute.recompute_all",
+    base=OneShotTask,
+    bind=True,
+    priority=CPUPriority.ADMIN_BATCH,
 )
 def recompute_all(self: Any, batch_size: int = 100, after_id: int = 0) -> dict:
     """Recompute ``media_file.imohash`` for all eligible rows, batch by batch.

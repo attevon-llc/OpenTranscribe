@@ -18,7 +18,6 @@ depends_on = None
 
 def upgrade() -> None:
     """Create user_group, user_group_member, and collection_share tables."""
-
     # =========================================================================
     # 1. Create user_group table
     # =========================================================================

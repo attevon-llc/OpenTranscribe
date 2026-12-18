@@ -12,8 +12,6 @@ verified, with ``live.nvidia_streaming.multilingual`` when the set is the multil
 
 from __future__ import annotations
 
-from app.core.live_streaming_catalog import STREAMING_MODELS
-from app.core.live_streaming_catalog import StreamingModel
 from app.engine_client._gen import engine_pb2 as pb
 from app.schemas.local_models import StreamingModelEntry
 from app.services.live import engine_pick
@@ -21,6 +19,8 @@ from app.services.live.engine_catalog import NEMOTRON_35_STREAMING_LANGUAGES
 from app.services.live.engine_pick import LiveCapacity
 from app.services.live.errors import NoFreeSlotError
 from app.services.local_models import engine_install
+from app.services.local_models.live_streaming_catalog import STREAMING_MODELS
+from app.services.local_models.live_streaming_catalog import StreamingModel
 
 
 def _served_sets() -> tuple[bool, bool] | None:

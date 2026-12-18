@@ -14,7 +14,7 @@ import uuid
 import pytest
 from fastapi import status
 
-from app.core.constants import LEGAL_PROCESSING_REQUIRED_KEYS_KEY
+from app.core.constants.accounts import LEGAL_PROCESSING_REQUIRED_KEYS_KEY
 from app.legal import registry
 from app.legal.acceptance import record_acceptance
 from app.models.media import MediaFile

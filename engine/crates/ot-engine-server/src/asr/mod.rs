@@ -2,7 +2,7 @@
 //! configuration, one copy on the card (placed by the card's model registry) shared by every job,
 //! the Silero VAD its windows are planned from, and the [`Recogniser`] the job pipeline runs.
 //!
-//! [`register`] loads it from `[models.whisper-large-v3-turbo]` (the Whisper slot: `native.model` names the model it serves) and `[vad]`, and the Parakeet
+//! `register` loads it from `[models.whisper-large-v3-turbo]` (the Whisper slot: `native.model` names the model it serves) and `[vad]`, and the Parakeet
 //! models of `[models.parakeet-*]` beside it when the card and the files allow; [`install`] adds a
 //! loaded recogniser to the job pipeline's parts (tests pass one built on the host lane). A
 //! Whisper model that cannot load leaves the engine without `jobs.asr`, and `/healthz` says why;
@@ -30,14 +30,13 @@ use ot_engine_config::{EngineConfig, Residency};
 use ot_engine_core::metrics::{EngineMetrics, RoleLabel};
 
 pub use lease::whisper_sizer;
-pub use load::load_from_config;
-pub use recognise::{
-    Accepted, Decoding, LidSettings, ParakeetModel, Recogniser, Served, Transcript, WhisperModel,
-};
-pub use vad::{
-    EarlyScan, PlanFeed, Planned, PlannedScan, ScanTask, Scanned, SileroDevice, SileroFile,
-    VadPool, VadSource,
-};
+use load::load_from_config;
+pub(crate) use recognise::{Accepted, Decoding, LidSettings, Transcript};
+pub use recognise::{ParakeetModel, Recogniser, Served, WhisperModel};
+pub(crate) use vad::EarlyScan;
+#[cfg(any(feature = "whisper-cpu", feature = "native-whisper"))]
+pub(crate) use vad::{SileroDevice, SileroFile};
+pub use vad::{VadPool, VadSource};
 
 use crate::align::{ALIGN_FEATURE, Alignment};
 use crate::diar::PipelineSizes;
@@ -49,10 +48,10 @@ use crate::settings::need;
 
 /// The table of the Whisper slot in the configuration (`models.<SLOT>`); the model it serves is
 /// `native.model`.
-pub const SLOT: &str = "whisper-large-v3-turbo";
+pub(crate) const SLOT: &str = "whisper-large-v3-turbo";
 /// `Provenance.asr_provider`: `ot-engine/<runtime>`, the runtime as the model catalog names it
 /// (`native`), which the app and the benchmark check.
-pub const PROVIDER: &str = "ot-engine/native";
+pub(crate) const PROVIDER: &str = "ot-engine/native";
 
 /// A loaded recogniser and what the job pipeline needs with it.
 pub struct AsrWiring {
@@ -206,7 +205,7 @@ fn count(key: &str, v: u32) -> Result<usize, String> {
 /// # Errors
 ///
 /// A value that is still pending.
-pub fn sizes(cfg: &EngineConfig) -> Result<PipelineSizes, String> {
+pub(crate) fn sizes(cfg: &EngineConfig) -> Result<PipelineSizes, String> {
     let e = &cfg.pipeline.edges;
     Ok(PipelineSizes {
         head: count("pipeline.edges.fetch_decode", e.fetch_decode)?,
@@ -230,7 +229,7 @@ pub fn sizes(cfg: &EngineConfig) -> Result<PipelineSizes, String> {
 /// # Errors
 ///
 /// The real ingest cannot be built (its scratch directory cannot be created).
-pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
+pub(crate) fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
     let cfg = &ctx.settings.config;
     let loaded = load_from_config(ctx, components.card.clone(), &components.served_precision)
         .and_then(|(recogniser, model, card)| Ok((recogniser, model, card, sizes(cfg)?)));

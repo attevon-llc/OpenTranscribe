@@ -17,8 +17,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi import HTTPException
 
-from app.api.endpoints import search as search_endpoints
-from app.api.endpoints.search_params import search_filter_params
+from app.api.endpoints.search import search as search_endpoints
+from app.api.endpoints.search.search_params import search_filter_params
 
 pytestmark = [pytest.mark.unit]
 

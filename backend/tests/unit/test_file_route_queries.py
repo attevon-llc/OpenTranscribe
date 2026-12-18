@@ -1,4 +1,4 @@
-"""Pins for ``app/services/file_route_queries.py`` and ``upload_prepare_queries.py``.
+"""Pins for ``app/services/files/file_route_queries.py`` and ``upload_prepare_queries.py``.
 
 The statements the ``/api/files`` routes used to run inline. Each test runs against the real
 database; none of the helpers may commit, so every route keeps its own transaction boundary.
@@ -19,8 +19,8 @@ from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.upload_batch import UploadBatch
 from app.models.user import User
-from app.services import file_route_queries as q
-from app.services import upload_prepare_queries as up
+from app.services.files import file_route_queries as q
+from app.services.files import upload_prepare_queries as up
 
 
 @pytest.fixture
@@ -144,8 +144,6 @@ def test_segment_reads_scope_to_the_file_and_order_by_time(db_session, no_commit
     assert [s.id for s in q.list_ordered_segments(db_session, media.id)] == [early.id, late.id]
     assert _id(q.get_segment_with_speaker(db_session, early.uuid, media.id)) == early.id
     assert q.get_segment_with_speaker(db_session, early.uuid, other.id) is None
-    assert q.segment_stats(db_session, media.id) == (2, 6.0)
-    assert q.segment_stats(db_session, -1) == (0, 0.0)
 
 
 def test_page_transcript_segments_pages_and_reports_the_full_total(db_session, no_commit):
@@ -231,23 +229,6 @@ def test_find_imported_duplicate_matches_url_then_legacy_keys_in_the_callers_ten
     assert find(other, "https://example.com/v/1", "vid-2") is None
 
 
-def test_waveform_reads_cover_only_completed_audio_and_video(db_session, no_commit):
-    owner = _user(db_session)
-    audio = _file(db_session, owner)
-    video = _file(db_session, owner, content_type="video/mp4")
-    video.waveform_data = {"peaks": []}
-    _file(db_session, owner, status=FileStatus.PENDING)
-    _file(db_session, owner, content_type="application/pdf")
-    db_session.flush()
-
-    needing = {f.id for f in q.waveform_candidates(db_session, force_regenerate=False)}
-    everything = {f.id for f in q.waveform_candidates(db_session, force_regenerate=True)}
-    assert audio.id in needing and video.id not in needing
-    assert {audio.id, video.id} <= everything
-    total, completed, with_waveform = q.waveform_counts(db_session)
-    assert completed >= 2 and with_waveform >= 1 and total >= completed
-
-
 def test_gallery_base_query_scopes_by_ownership(db_session, no_commit):
     owner, other = _user(db_session), _user(db_session)
     mine, theirs = _file(db_session, owner), _file(db_session, other)
@@ -296,7 +277,7 @@ def test_attach_tags_to_file_skips_tags_already_attached(db_session, no_commit):
 def test_reprocess_clear_keeps_its_single_commit_per_clear(db_session, monkeypatch):
     """Transaction boundary: the clear commits once, after the deletes, as it did inline."""
     from app.api.endpoints.files import reprocess_clear
-    from app.tasks import search_file_field_tasks
+    from app.tasks.search import search_file_field_tasks
 
     monkeypatch.setattr(search_file_field_tasks.index_file_summary, "delay", lambda *_a: None)
     monkeypatch.setattr(reprocess_clear, "reconcile_speaker_impact", lambda *_a: [])

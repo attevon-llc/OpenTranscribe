@@ -84,7 +84,7 @@ export function isCapabilityEnabled(state: CapabilitiesState, key: string): bool
  * Registered in `$lib/session/clearUserState`. Without it, the cloud edition
  * leaked one user's TIER-SCOPED capability map into the next session on the same
  * tab: the map is per viewer (the backend also overlays platform surfaces for staff,
- * issue #1274), and the sign-in flows in `stores/auth.ts` re-fetch it once a session
+ * issue #1274), and the sign-in flows in `stores/auth/auth.ts` re-fetch it once a session
  * exists, so User B would otherwise keep seeing User A's enabled surfaces until that
  * fetch lands.
  *

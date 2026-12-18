@@ -18,12 +18,10 @@ scope                                                        slow work formerly 
                                                              ONE ``session_scope``
 ``process_speaker_merge_background``                         voiceprint average, MinIO
                                                              purge, index merge, ditto
-``speakers_profile_workflow._clear_video_cache_for_speaker`` / ``speakers_merge._clear_speaker_video_cache``
+``speakers_profile_workflow._clear_video_cache_for_speaker`` / ``speaker_merge_steps._clear_speaker_video_cache``
                                                              storage client + object
                                                              deletes on the caller's
                                                              session
-``speakers_debug.debug_cross_media_data``                    2 index searches on the
-                                                             REQUEST session
 ``speaker_update._apply_high_confidence_match``              index write per match
 ``speaker_update._sync_suggestion_speakers_to_opensearch``   index write per suggestion
 ``speaker_update.trigger_retroactive_matching``              1 voiceprint READ per
@@ -66,16 +64,15 @@ from typing import Any
 import pytest
 from sqlalchemy.orm import Session
 
-from app.api.endpoints import speaker_update as su
-from app.api.endpoints import speakers_debug as spk_debug
-from app.api.endpoints import speakers_merge as spk_merge
-from app.api.endpoints import speakers_profile_workflow as spk_workflow
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
-from app.services import smart_speaker_suggestion_service as smart
-from app.tasks import speaker_merge_task as smt
-from app.tasks import speaker_update_task as spt
+from app.services.speakers import smart_speaker_suggestion_service as smart
+from app.services.speakers import speaker_merge_steps as spk_merge
+from app.services.speakers import speaker_update as su
+from app.services.speakers import speakers_profile_workflow as spk_workflow
+from app.tasks.speakers import speaker_merge_task as smt
+from app.tasks.speakers import speaker_update_task as spt
 from tests.unit._session_lifetime_trackers import ScopeTracker
 from tests.unit._session_lifetime_trackers import leak
 
@@ -89,12 +86,12 @@ _SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts"
 _KNOWN_RESIDUAL_SCOPES: set[str] = set()
 
 _SPEAKER_PLANE_FILES = (
-    "api/endpoints/speakers_profile_workflow.py",
-    "api/endpoints/speaker_update.py",
-    "tasks/speaker_update_task.py",
-    "tasks/speaker_merge_task.py",
-    "services/smart_speaker_suggestion_service.py",
-    "services/profile_embedding_service.py",
+    "services/speakers/speakers_profile_workflow.py",
+    "services/speakers/speaker_update.py",
+    "tasks/speakers/speaker_update_task.py",
+    "tasks/speakers/speaker_merge_task.py",
+    "services/speakers/smart_speaker_suggestion_service.py",
+    "services/speakers/profile_embedding_service.py",
 )
 
 
@@ -224,7 +221,7 @@ def update_task_env(db_session, monkeypatch):
     # a second session, so this session-lifetime suite stays focused on what
     # it actually measures (scope depth), not quarantine visibility.
     monkeypatch.setattr(
-        "app.services.file_availability.is_notification_suppressed_for_uuid",
+        "app.services.files.file_availability.is_notification_suppressed_for_uuid",
         lambda *a, **kw: False,
     )
     monkeypatch.setattr(
@@ -393,7 +390,7 @@ def merge_task_env(db_session, monkeypatch):
     # a second session, so this session-lifetime suite stays focused on what
     # it actually measures (scope depth), not quarantine visibility.
     monkeypatch.setattr(
-        "app.services.file_availability.is_notification_suppressed_for_uuid",
+        "app.services.files.file_availability.is_notification_suppressed_for_uuid",
         lambda *a, **kw: False,
     )
     monkeypatch.setattr(
@@ -494,7 +491,7 @@ def test_clear_video_cache_opens_its_own_short_session(db_session, normal_user, 
     storage client is constructed before any scope exists. The session-taking
     ``clear_cache_for_media_file`` it used to call has been deleted.
     """
-    from app.services import video_processing_service as vps
+    from app.services.media import video_processing_service as vps
 
     tracker = ScopeTracker(db_session)
     recorded: dict = {}
@@ -515,7 +512,7 @@ def test_clear_video_cache_opens_its_own_short_session(db_session, normal_user, 
             recorded["file_id"] = file_id
             recorded["filename"] = filename
 
-    monkeypatch.setattr("app.services.minio_bucket_admin.MinIOService", _FakeMinIO)
+    monkeypatch.setattr("app.services.storage.minio_bucket_admin.MinIOService", _FakeMinIO)
     monkeypatch.setattr(vps, "VideoProcessingService", _FakeVideoService)
 
     spk_workflow._clear_video_cache_for_speaker(media_file.id)
@@ -531,7 +528,7 @@ def test_clear_video_cache_opens_its_own_short_session(db_session, normal_user, 
 
 def test_clear_speaker_video_cache_uses_one_session_per_file(db_session, normal_user, monkeypatch):
     """The merge path purges each file in its OWN transaction, not one across both."""
-    from app.services import video_processing_service as vps
+    from app.services.media import video_processing_service as vps
 
     tracker = ScopeTracker(db_session)
     purged: list[int] = []
@@ -548,7 +545,7 @@ def test_clear_speaker_video_cache_uses_one_session_per_file(db_session, normal_
             tracker.observe("clear_cache")
             purged.append(file_id)
 
-    monkeypatch.setattr("app.services.minio_bucket_admin.MinIOService", lambda: object())
+    monkeypatch.setattr("app.services.storage.minio_bucket_admin.MinIOService", lambda: object())
     monkeypatch.setattr(vps, "VideoProcessingService", _FakeVideoService)
 
     spk_merge._clear_speaker_video_cache({first.id, second.id})
@@ -752,43 +749,6 @@ def test_profile_rename_read_returns_plain_data(db_session, normal_user):
     for row in rows:
         for field in row:
             assert isinstance(field, str)
-
-
-# --------------------------------------------------------------------------- #
-# 6. debug_cross_media_data — a REQUEST session held across two index searches
-# --------------------------------------------------------------------------- #
-def test_debug_cross_media_reads_the_index_after_committing(db_session, normal_user, monkeypatch):
-    """The diagnostic endpoint ends its read transaction before the index hop.
-
-    Its ``db`` comes from ``Depends(get_db)`` and lives for the whole REQUEST, so
-    there is no scope to close — the fix is to finish the Postgres reads, commit,
-    and only then talk to the cluster. The response shape is unchanged.
-    """
-    tracker = _CommitTracker(db_session)
-    media_file = _make_file(db_session, normal_user)
-    _make_speaker(db_session, normal_user, media_file, display_name="Ada")
-    db_session.flush()
-
-    monkeypatch.setattr(db_session, "commit", tracker.commit)
-
-    def _collect(user_id):
-        tracker.observe("index_read")
-        return {
-            "opensearch_speakers": [{"opensearch_id": "s1", "user_id": user_id}],
-            "opensearch_profiles": [],
-        }
-
-    monkeypatch.setattr(spk_debug, "_collect_index_debug_documents", _collect)
-
-    report = spk_debug.debug_cross_media_data(db=db_session, current_user=normal_user)
-
-    assert tracker.at("index_read") == [1], _held(tracker, "index_read")
-
-    # The Postgres half still ran — otherwise "committed first" is trivially true.
-    assert report["analysis"]["total_speakers"] >= 1
-    assert report["analysis"]["total_media_files"] >= 1
-    assert report["opensearch_speakers"] == [{"opensearch_id": "s1", "user_id": normal_user.id}]
-    assert report["analysis"]["opensearch_speaker_count"] == 1
 
 
 # --------------------------------------------------------------------------- #

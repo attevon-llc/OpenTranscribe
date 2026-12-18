@@ -18,7 +18,7 @@ import pytest
 
 from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
-from app.services.organization_service import resolve_owner_org_id
+from app.services.organizations.organization_service import resolve_owner_org_id
 
 
 def _mk_org(db_session, *, active: bool = True) -> Organization:

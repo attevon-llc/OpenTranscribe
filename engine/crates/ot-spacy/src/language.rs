@@ -28,10 +28,10 @@ use crate::package::Package;
 use crate::tokenizer::{Doc, Tokenizer};
 
 /// `Language.max_length`'s default (`spacy/language.py`, `max_length=10**6`).
-pub const MAX_LENGTH: usize = 1_000_000;
+pub(crate) const MAX_LENGTH: usize = 1_000_000;
 
 /// The enabled components, in order, that this port reproduces.
-pub const PIPELINE: [&str; 6] = [
+pub(crate) const PIPELINE: [&str; 6] = [
     "tok2vec",
     "tagger",
     "parser",
@@ -90,7 +90,7 @@ pub struct Language {
 }
 
 /// The token features `Doc.to_array` gives the model components.
-pub fn token_features(doc: &Doc) -> Vec<TokenFeatures> {
+pub(crate) fn token_features(doc: &Doc) -> Vec<TokenFeatures> {
     doc.tokens
         .iter()
         .map(|t| TokenFeatures {
@@ -154,7 +154,7 @@ impl Language {
     /// # Errors
     ///
     /// As [`Language::load`].
-    pub fn from_package(package: &Package) -> Result<Self, Error> {
+    pub(crate) fn from_package(package: &Package) -> Result<Self, Error> {
         check_config(package)?;
         let nn = NnPipeline::load_with(|rel| {
             package
@@ -178,7 +178,7 @@ impl Language {
     ///
     /// # Errors
     ///
-    /// [`Error::TooLong`] past [`MAX_LENGTH`] code points (E088), and the tokenizer's and the
+    /// [`Error::TooLong`] past `MAX_LENGTH` code points (E088), and the tokenizer's and the
     /// rule components' errors.
     pub fn call(&self, text: &str) -> Result<Document, Error> {
         let length = text.chars().count();
@@ -301,7 +301,7 @@ fn annotations_from(
 }
 
 /// An entity over tokens `start..end` with its code-point offsets.
-pub fn entity(doc: &Doc, start: usize, end: usize, label: String) -> Entity {
+pub(crate) fn entity(doc: &Doc, start: usize, end: usize, label: String) -> Entity {
     let start_char = doc.tokens.get(start).map_or(0, |t| t.idx);
     let end_char = end
         .checked_sub(1)

@@ -1,6 +1,6 @@
 """End-to-end proof for the scheduled/S3 `-Fc` backup's restore path (issue #600).
 
-``backend/app/services/backup_service.run_pg_dump`` runs ``pg_dump --format=custom`` for
+``backend/app/services/backup/backup_service.run_pg_dump`` runs ``pg_dump --format=custom`` for
 the in-app scheduled/S3 backup feature. Before this fix, ``pg_restore`` — the only tool
 that reads that format — appeared nowhere in this repo: ``./opentr.sh restore`` sniffed
 the file's ``PGDMP`` magic bytes and printed a hint command that was itself corrupting

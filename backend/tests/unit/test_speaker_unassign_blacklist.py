@@ -64,7 +64,7 @@ def _mean(*voices: list[float]) -> list[float]:
 
 
 def _service(db):
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
     return SpeakerClusteringService(db)
 
@@ -391,7 +391,7 @@ def test_recluster_grouping_honours_the_cannot_link(
 
 
 def _retroactive(db, monkeypatch, labelled) -> dict[str, int]:
-    from app.api.endpoints import speaker_update
+    from app.services.speakers import speaker_update
 
     monkeypatch.setattr(speaker_update, "_send_bulk_update_notification", lambda *a: None)
     return speaker_update.trigger_retroactive_matching(labelled, db)
@@ -510,7 +510,7 @@ def test_merging_clusters_leaves_a_corrected_member_behind_and_links_the_rest(
 
 
 def _matching_service(db):
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
     return SpeakerMatchingService(db)
 
@@ -585,7 +585,7 @@ def test_segment_reassignment_rebuilds_the_drifted_aggregates_and_relinks_nothin
     db_session, normal_user, speaker_os_seams, monkeypatch
 ):
     """Item 3: the target's voiceprint drifts; every centroid and profile averaging it follows."""
-    from app.tasks import speaker_embedding_reassignment_task as seb
+    from app.tasks.speakers import speaker_embedding_reassignment_task as seb
 
     trio = _trio(db_session, normal_user, speaker_os_seams)
     _unassign_c(db_session, normal_user, trio)
@@ -628,7 +628,7 @@ def test_an_llm_suggestion_never_brings_back_a_name_the_user_unassigned(
     db_session, normal_user, speaker_os_seams, monkeypatch
 ):
     """A >=0.75 suggestion moves the canonical label, so it is a re-label, not a hint."""
-    from app.tasks import speaker_identification_task as sit
+    from app.tasks.speakers import speaker_identification_task as sit
 
     trio = _trio(db_session, normal_user, speaker_os_seams)
     _unassign_c(db_session, normal_user, trio)
@@ -656,7 +656,7 @@ def test_an_llm_suggestion_never_brings_back_a_name_the_user_unassigned(
 def test_typing_the_name_on_one_speaker_overrides_the_correction(
     db_session, normal_user, speaker_os_seams
 ):
-    from app.api.endpoints.speakers_profile_workflow import auto_create_or_assign_profile
+    from app.services.speakers.speakers_profile_workflow import auto_create_or_assign_profile
 
     trio = _trio(db_session, normal_user, speaker_os_seams)
     _unassign_c(db_session, normal_user, trio)

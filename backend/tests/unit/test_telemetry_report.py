@@ -1,4 +1,4 @@
-"""The opt-in anonymous usage report (issue #1019, ``app/services/telemetry.py``).
+"""The opt-in anonymous usage report (issue #1019, ``app/services/system/telemetry.py``).
 
 Every network call is intercepted at ``httpx.Client.send``; nothing here reaches a real host.
 The "sends nothing by default" proofs live in ``test_telemetry_disabled.py``; this file covers
@@ -19,8 +19,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from app.core import constants
-from app.services import telemetry
+import app.core.constants.system as system_constants
+from app.services.system import telemetry
 
 # Opting in writes the unique telemetry `system_settings` rows inside the test's open
 # transaction; every module that does so shares one xdist group (see test_admin_telemetry.py).
@@ -87,7 +87,7 @@ def test_the_payload_has_exactly_the_four_documented_fields(db_session):
         "app_version",
         "files_last_7d_bucket",
     )
-    assert payload["schema_version"] == constants.TELEMETRY_SCHEMA_VERSION == 1
+    assert payload["schema_version"] == system_constants.TELEMETRY_SCHEMA_VERSION == 1
 
 
 def test_the_request_is_the_payload_plus_the_three_privacy_directives(db_session, allowed):
@@ -96,7 +96,7 @@ def test_the_request_is_the_payload_plus_the_three_privacy_directives(db_session
 
     assert set(body) == {"api_key", "event", "distinct_id", "properties"}
     assert body["distinct_id"] == install_id
-    assert body["event"] == constants.TELEMETRY_EVENT_NAME
+    assert body["event"] == system_constants.TELEMETRY_EVENT_NAME
     props = body["properties"]
     assert {k: v for k, v in props.items() if k.startswith("$")} == {
         "$ip": None,
@@ -307,19 +307,19 @@ def test_a_rejected_report_is_not_recorded_as_sent(db_session, allowed, monkeypa
 def test_the_daily_offset_stays_within_an_hour_either_side():
     offsets = {telemetry.jitter_seconds(str(uuid.uuid4())) for _ in range(500)}
 
-    assert min(offsets) >= -constants.TELEMETRY_JITTER_SECONDS
-    assert max(offsets) <= constants.TELEMETRY_JITTER_SECONDS
+    assert min(offsets) >= -system_constants.TELEMETRY_JITTER_SECONDS
+    assert max(offsets) <= system_constants.TELEMETRY_JITTER_SECONDS
     assert len(offsets) > 400, "the offset must spread installs, not pin them"
 
 
 def test_the_request_timeout_is_short():
-    assert constants.TELEMETRY_TIMEOUT_SECONDS <= 5
+    assert system_constants.TELEMETRY_TIMEOUT_SECONDS <= 5
 
 
 def test_the_task_reports_instead_of_raising_on_a_database_error(monkeypatch):
     from sqlalchemy.exc import OperationalError
 
-    from app.tasks import telemetry as task_module
+    from app.tasks.system import telemetry as task_module
 
     def broken(_db):
         raise OperationalError("SELECT 1", {}, Exception("db down"))
@@ -340,7 +340,7 @@ def test_the_report_is_scheduled_routed_and_classified():
     from app.core.task_replay import is_replayable
 
     celery_app.loader.import_default_modules()
-    assert "app.tasks.telemetry" in celery_app.conf.include
+    assert "app.tasks.system.telemetry" in celery_app.conf.include
     assert "telemetry.usage_report" in celery_app.tasks
     assert BEAT_SCHEDULE["usage-report"]["task"] == "telemetry.usage_report"
     assert BEAT_SCHEDULE["usage-report"]["options"]["queue"] == "utility"
@@ -359,4 +359,4 @@ def test_the_docs_page_lists_exactly_the_fields_that_are_sent():
     documented = tuple(re.findall(r"^\| `([a-z0-9_]+)` \|", section, flags=re.MULTILINE))
 
     assert documented == telemetry.PAYLOAD_FIELDS
-    assert f"schema_version` | `{constants.TELEMETRY_SCHEMA_VERSION}`" in section
+    assert f"schema_version` | `{system_constants.TELEMETRY_SCHEMA_VERSION}`" in section

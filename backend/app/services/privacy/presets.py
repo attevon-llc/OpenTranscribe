@@ -26,7 +26,8 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import Literal
 
-from app.core import constants as c
+import app.core.constants.audit as audit_constants
+import app.core.constants.privacy as privacy_constants
 from app.core import privacy_defaults as d
 from app.services.privacy import settings_linked as linked
 from app.services.privacy import settings_registry as registry
@@ -45,8 +46,12 @@ EU_STRICT: PresetName = "eu_strict"
 
 def _defaults() -> dict[str, SettingValue]:
     values: dict[str, SettingValue] = {s.key: s.default for s in registry.PRIVACY_SETTINGS}
-    values[c.AUDIT_CONTENT_ACCESS_SETTING_KEY] = c.AUDIT_CONTENT_ACCESS_DEFAULT
-    values[c.GDPR_SELF_ERASURE_ENABLED_KEY] = c.DEFAULT_GDPR_SELF_ERASURE_ENABLED
+    values[audit_constants.AUDIT_CONTENT_ACCESS_SETTING_KEY] = (
+        audit_constants.AUDIT_CONTENT_ACCESS_DEFAULT
+    )
+    values[privacy_constants.GDPR_SELF_ERASURE_ENABLED_KEY] = (
+        privacy_constants.DEFAULT_GDPR_SELF_ERASURE_ENABLED
+    )
     return values
 
 
@@ -60,13 +65,13 @@ _SELF_HOSTED: dict[str, SettingValue] = _defaults()
 #: deletion right and 1798.130 45-day response). Counsel to confirm.
 _US_BIOMETRIC: dict[str, SettingValue] = {
     **_SELF_HOSTED,
-    c.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY: True,
+    privacy_constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY: True,
     d.PRIVACY_PROFILE_CONSENT_REQUIRED_KEY: True,
     d.PRIVACY_PROFILE_SHARING_CONSENT_REQUIRED_KEY: True,
     d.PRIVACY_VOICEPRINT_LAWFUL_BASIS_KEY: "consent",
     d.PRIVACY_UPLOAD_NOTICE_KEY_KEY: d.NOTICE_US_BIOMETRIC_RELEASE,
     d.PRIVACY_PROFILE_NOTICE_KEY_KEY: d.NOTICE_US_BIOMETRIC_RELEASE,
-    c.PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY: 12,
+    privacy_constants.PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY: 12,
     # The stricter of CUBI (a year after the purpose ends) and BIPA (3 years after last use).
     d.PRIVACY_PROFILE_INACTIVITY_EXPIRY_DAYS_KEY: 365,
     d.PRIVACY_PROFILE_EXPIRY_ACTION_KEY: d.PROFILE_EXPIRY_ERASE_VOICEPRINTS,
@@ -75,8 +80,8 @@ _US_BIOMETRIC: dict[str, SettingValue] = {
     d.PRIVACY_DSR_LOG_RETENTION_DAYS_KEY: 1095,
     d.PRIVACY_EXPORT_SELF_SERVICE_ENABLED_KEY: True,
     d.PRIVACY_EXPORT_RETENTION_HOURS_KEY: 168,
-    c.AUDIT_CONTENT_ACCESS_SETTING_KEY: True,
-    c.GDPR_SELF_ERASURE_ENABLED_KEY: True,
+    audit_constants.AUDIT_CONTENT_ACCESS_SETTING_KEY: True,
+    privacy_constants.GDPR_SELF_ERASURE_ENABLED_KEY: True,
 }
 
 #: GDPR Art. 9(2)(a) explicit consent for biometric data used for unique identification;
@@ -85,7 +90,7 @@ _US_BIOMETRIC: dict[str, SettingValue] = {
 #: portability; Art. 17 erasure. Counsel to confirm.
 _EU_STRICT: dict[str, SettingValue] = {
     **_US_BIOMETRIC,
-    c.PRIVACY_GENDER_INFERENCE_KEY: False,
+    privacy_constants.PRIVACY_GENDER_INFERENCE_KEY: False,
     d.PRIVACY_VOICEPRINT_LAWFUL_BASIS_KEY: "explicit_consent",
     d.PRIVACY_UPLOAD_NOTICE_KEY_KEY: d.NOTICE_EU_ART9_EXPLICIT_CONSENT,
     d.PRIVACY_PROFILE_NOTICE_KEY_KEY: d.NOTICE_EU_ART9_EXPLICIT_CONSENT,
@@ -231,7 +236,7 @@ def _keys(rows: list[dict[str, str]]) -> set[str]:
 
 
 def _record_applied(db: Session, name: str, keys: list[str]) -> None:
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import set_setting
 
     current = _current_values(db)
     record = {
@@ -245,7 +250,7 @@ def _record_applied(db: Session, name: str, keys: list[str]) -> None:
 
 def preset_state(db: Session) -> PresetState | None:
     """The last preset applied, or None (never applied, or an unreadable record)."""
-    from app.services.system_settings_service import get_setting
+    from app.services.system.system_settings_service import get_setting
 
     raw = get_setting(db, d.PRIVACY_PRESET_APPLIED_KEY, None)
     if not raw:

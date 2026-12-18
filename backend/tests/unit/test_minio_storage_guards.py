@@ -11,11 +11,11 @@ import datetime
 
 import pytest
 
-from app.core.constants import STORAGE_QUARANTINE_TAG_KEY
-from app.services import minio_bucket_admin
-from app.services import minio_service
-from app.services import storage_backend
-from app.services import storage_presign_identity
+from app.core.constants.storage import STORAGE_QUARANTINE_TAG_KEY
+from app.services.storage import minio_bucket_admin
+from app.services.storage import minio_service
+from app.services.storage import storage_backend
+from app.services.storage import storage_presign_identity
 
 _CEILING = storage_backend.max_presigned_seconds()
 _OVER_CEILING = _CEILING + 100_000

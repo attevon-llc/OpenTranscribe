@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.chat_flag_registry import CHAT_FLAG_REGISTRY
+from app.services.chat.chat_flag_registry import CHAT_FLAG_REGISTRY
 from app.services.chat.settings import BOUNDS
 from app.services.chat.settings import DEFAULTS
 from app.services.chat.settings import _coerce

@@ -250,7 +250,7 @@ class TestLdapSyncProviderIdGuard:
 
         with (
             patch.object(ldap_auth, "_update_ldap_user", return_value=user) as update,
-            patch("app.services.idp_group_mapping_service.reconcile_user", return_value=None),
+            patch("app.services.auth.idp_group_mapping_service.reconcile_user", return_value=None),
         ):
             result = ldap_auth.sync_ldap_user_to_db(db, _ldap_data("victim@example.com"))
 
@@ -350,10 +350,10 @@ class TestOidcSyncProviderIdGuard:
                 return_value=None,
             ),
             patch(
-                "app.services.idp_group_mapping_service.resolve_grants",
+                "app.services.auth.idp_group_mapping_service.resolve_grants",
                 return_value=type("G", (), {"grants_admin": False})(),
             ),
-            patch("app.services.idp_group_mapping_service.reconcile_user", return_value=None),
+            patch("app.services.auth.idp_group_mapping_service.reconcile_user", return_value=None),
         ):
             with pytest.raises(AuthenticationError) as exc:
                 oidc_provisioning.sync_oidc_user_to_db(
@@ -374,10 +374,10 @@ class TestOidcSyncProviderIdGuard:
                 return_value=None,
             ),
             patch(
-                "app.services.idp_group_mapping_service.resolve_grants",
+                "app.services.auth.idp_group_mapping_service.resolve_grants",
                 return_value=type("G", (), {"grants_admin": False})(),
             ),
-            patch("app.services.idp_group_mapping_service.reconcile_user", return_value=None),
+            patch("app.services.auth.idp_group_mapping_service.reconcile_user", return_value=None),
         ):
             result = oidc_provisioning.sync_oidc_user_to_db(
                 db, cast("Any", _oidc_data("victim@example.com"))

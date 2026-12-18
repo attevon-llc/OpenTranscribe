@@ -210,7 +210,7 @@ describe('error fill carrying white text (speakers inbox badge)', () => {
 
 describe('upload tray header counts clear AA on the primary-blue header (UX review item 12)', () => {
   const tray = fs.readFileSync(
-    path.resolve(__dirname, '../components/UploadManager.svelte'),
+    path.resolve(__dirname, '../components/upload/UploadManager.svelte'),
     'utf8'
   );
 

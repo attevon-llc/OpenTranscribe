@@ -11,7 +11,7 @@ import pytest
 from app.services.redaction.config import resolve_effective_config
 from app.services.redaction.masked_media import MaskState
 from app.services.redaction.masked_media import decide_masked_media
-from app.services.system_settings_service import set_setting
+from app.services.system.system_settings_service import set_setting
 from tests.fixtures.masked_media_files import make_masked_file
 from tests.fixtures.masked_media_files import opt_in_to_redaction
 

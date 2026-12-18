@@ -70,7 +70,10 @@ const ROWS: [Row; 7] = [
 /// # Errors
 ///
 /// A message when a histogram went down between the scrapes: the engine restarted.
-pub fn live_rows(before: &Scrape, after: &Scrape) -> Result<BTreeMap<String, LiveP95>, String> {
+pub(crate) fn live_rows(
+    before: &Scrape,
+    after: &Scrape,
+) -> Result<BTreeMap<String, LiveP95>, String> {
     ROWS.iter()
         .map(|row| {
             let (b, a) = (
@@ -117,7 +120,7 @@ fn client_lag_rows(report: &LoadReport) -> impl Iterator<Item = (String, LiveP95
 
 /// What one run left behind.
 #[derive(Debug)]
-pub struct Observed<'a> {
+pub(crate) struct Observed<'a> {
     /// The load generator's report.
     pub report: &'a LoadReport,
     /// `/metrics` before the load.
@@ -136,7 +139,7 @@ pub struct Observed<'a> {
 ///
 /// A message when the engine restarted during the run, or when no job completed and none ran out
 /// of memory (the harness is wrong, not the candidate: the tuner must stop, not score a zero).
-pub fn measurement(seen: &Observed<'_>) -> Result<Measurement, String> {
+pub(crate) fn measurement(seen: &Observed<'_>) -> Result<Measurement, String> {
     let mut live = live_rows(seen.before, seen.after)?;
     live.extend(client_lag_rows(seen.report));
     let batch = seen.report.batch.as_ref();

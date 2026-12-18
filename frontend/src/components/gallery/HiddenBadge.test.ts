@@ -8,7 +8,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/galleryToolbarMocks')).englishLocale()
 );
-vi.mock('$stores/gallery', async () =>
+vi.mock('$stores/gallery/gallery', async () =>
   (await import('$testMocks/galleryToolbarMocks')).galleryStoreMock()
 );
 const setHidden = vi.hoisted(() => vi.fn());

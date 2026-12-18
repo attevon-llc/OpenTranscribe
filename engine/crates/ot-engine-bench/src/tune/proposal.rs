@@ -13,7 +13,7 @@ use toml_edit::{DocumentMut, Item, Table, TableLike};
 
 /// A key that changed: its path and the new value.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Change {
+pub(crate) struct Change {
     /// Dotted-path segments from the document root.
     pub path: Vec<String>,
     /// The new value.
@@ -25,14 +25,14 @@ pub struct Change {
 impl Change {
     /// The dotted path.
     #[must_use]
-    pub fn key(&self) -> String {
+    pub(crate) fn key(&self) -> String {
         self.path.join(".")
     }
 }
 
 /// Why a proposal could not be made.
 #[derive(Debug, thiserror::Error)]
-pub enum ProposalError {
+pub(crate) enum ProposalError {
     /// The starting profile's text is not TOML.
     #[error("starting profile: {0}")]
     Parse(#[from] toml_edit::TomlError),
@@ -49,7 +49,10 @@ pub enum ProposalError {
 /// # Errors
 ///
 /// [`ProposalError::Convert`] if a configuration does not serialise.
-pub fn changes(from: &EngineConfig, to: &EngineConfig) -> Result<Vec<Change>, ProposalError> {
+pub(crate) fn changes(
+    from: &EngineConfig,
+    to: &EngineConfig,
+) -> Result<Vec<Change>, ProposalError> {
     let mut out = Vec::new();
     diff(
         &mut Vec::new(),
@@ -90,7 +93,7 @@ fn diff(
 /// # Errors
 ///
 /// [`ProposalError`] if the text is not TOML or a change cannot be placed.
-pub fn apply(
+pub(crate) fn apply(
     profile_text: &str,
     changes: &[Change],
     note: &dyn Fn(&Change) -> String,

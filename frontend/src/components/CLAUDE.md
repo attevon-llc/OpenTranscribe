@@ -8,14 +8,14 @@ sharing, etc.) that the routes compose. Primitives live in `ui/`.
 
 ## Key files
 
-- `TranscriptDisplay.svelte`, `VideoPlayer.svelte`, `Navbar.svelte`, `SettingsModal.svelte`,
-  `FileUploader.svelte`, `UserFileStatus.svelte`, `CollectionsPanel.svelte` — coordinators
+- `transcript/TranscriptDisplay.svelte`, `player/VideoPlayer.svelte`, `navbar/Navbar.svelte`, `settings/SettingsModal.svelte`,
+  `upload/FileUploader.svelte`, `fileStatus/UserFileStatus.svelte`, `collections/CollectionsPanel.svelte` — coordinators
   that own data + state and delegate rendering to thin children.
-- `ConfirmationModal.svelte` — state for it comes from `createConfirmDialog()` in
-  `$lib/confirmDialog` (`request(title, message, onConfirm)`; bind the stores), never a native
+- `ui/ConfirmationModal.svelte` — state for it comes from `createConfirmDialog()` in
+  `$lib/ui/confirmDialog` (`request(title, message, onConfirm)`; bind the stores), never a native
   `confirm()` and not hand-rolled `isOpen` + pending-target variables.
-- `SummaryDisplay.svelte` — draws a summary section by section in `$lib/utils/summarySections` order: dedicated blocks for the six envelope keys (plus `major_topics`), one generic recursive block for every other key, so a note template's own sections (Q&A `Questions`, stand-up `participant_updates`) appear. Views are built once per query/summary in page order, so search match indices follow reading order. It shows the template name from `metadata.template` and, when the summary endpoint says `template_outdated`, a notice (never an automatic regeneration). `SummaryActions.svelte`'s template picker is disabled, not hidden, with the AI-unavailable explanation when no LLM is configured. Order, titles and the Q&A render are held by `SummaryDisplay.sections.test.ts` against `backend/tests/fixtures/summary_shapes/`.
-- `RetrievalQualityNotice.svelte` — the honest "results may be imperfect" note, shared by chat,
+- `summary/SummaryDisplay.svelte` — draws a summary section by section in `$lib/utils/summarySections` order: dedicated blocks for the six envelope keys (plus `major_topics`), one generic recursive block for every other key, so a note template's own sections (Q&A `Questions`, stand-up `participant_updates`) appear. Views are built once per query/summary in page order, so search match indices follow reading order. It shows the template name from `metadata.template` and, when the summary endpoint says `template_outdated`, a notice (never an automatic regeneration). `summary/SummaryActions.svelte`'s template picker is disabled, not hidden, with the AI-unavailable explanation when no LLM is configured. Order, titles and the Q&A render are held by `summary/SummaryDisplay.sections.test.ts` against `backend/tests/fixtures/summary_shapes/`.
+- `search/RetrievalQualityNotice.svelte` — the honest "results may be imperfect" note, shared by chat,
   search, and (issue #756) the speakers page. **The `surface` prop is not cosmetic**: the
   cross-encoder reranker runs only on the chat retrieval path, so the chat copy names it and the
   search copy must not — `/search` is ranked by OpenSearch RRF fusion; the speakers surface names
@@ -24,10 +24,10 @@ sharing, etc.) that the routes compose. Primitives live in `ui/`.
   through to one branch's copy for any surface it wasn't written to handle. Dismissal is
   per-surface in `localStorage` (`opentr:retrievalQualityNotice:<surface>`) and, being a UI
   preference, is deliberately NOT cleared by `clearUserState`.
-- `NotificationsPanel.svelte` — bell panel **shell** (open state, scroll lock, click-outside,
+- `notifications/NotificationsPanel.svelte` — bell panel **shell** (open state, scroll lock, click-outside,
   backdrop). Its contents, `notifications/NotificationsPanelBody.svelte`, load with a dynamic
   `import()` on first open so the card model stays out of the root bundle (bundle budget; a
-  source test in `NotificationsPanel.test.ts` pins it). **One card per file**: a file's
+  source test in `notifications/NotificationsPanel.test.ts` pins it). **One card per file**: a file's
   `transcription_status` / `summarization_status` / `topic_extraction_status` / `redaction_status` /
   `youtube_processing_status` / `post_processing_status` records render as ONE
   `notifications/ProcessingJobCard.svelte` (weighted bar, one chip per tier: Main processing /
@@ -44,11 +44,11 @@ sharing, etc.) that the routes compose. Primitives live in `ui/`.
   the file's own card. Design: `docs/design/consolidated_processing_notification_plan.md`.
   Icons: `ICON_BY_TYPE` (`$lib/notifications/display.ts`) maps types to icon names and **each name needs a
   render branch** in `notifications/NotificationIcon.svelte` (an unmapped name silently shows the bell;
-  `NotificationsPanel.test.ts` asserts coverage). `transcription_status` is the `logo` icon, an
+  `notifications/NotificationsPanel.test.ts` asserts coverage). `transcription_status` is the `logo` icon, an
   `<img>` of `assets/logo-icon.png` (the only non-SVG entry, so tests query `.notification-icon img`);
   topic/auto-label share the tag glyph and collection notifications use the folder glyph.
   **Retention (issue #1217):** the list is an inbox, pruned — never animated away. The policy is a
-  pure function in `$lib/notifications/retention.ts` (injected `now`, no timers); `stores/notificationStorage.ts`
+  pure function in `$lib/notifications/retention.ts` (injected `now`, no timers); `stores/notifications/notificationStorage.ts`
   runs it on load, on add and on panel close, and it is a no-op while the panel is open. Never
   removed: errors/warnings (`status`/`data.status` anything but completed), in-flight items,
   `persistent` types, unread items under 14 days. A file's card is retained as ONE unit (all its
@@ -63,8 +63,8 @@ sharing, etc.) that the routes compose. Primitives live in `ui/`.
   `clearedNotice`, whose count is fixed at panel open and acknowledged at close **in the store**:
   the store is the source of truth because the panel is app chrome that must not keep its own
   copy. **Mounted exactly once, by `routes/+layout.svelte`** (issue #1222): it used to be mounted
-  again by `Navbar.svelte`, so the markup, the click-outside listener and the scroll lock all
-  doubled while it was open. `Navbar.notificationsMount.test.ts` fails on a second mount. The
+  again by `navbar/Navbar.svelte`, so the markup, the click-outside listener and the scroll lock all
+  doubled while it was open. `navbar/Navbar.notificationsMount.test.ts` fails on a second mount. The
   bell button (`.notifications-btn`, a visual-regression mask) stays in the navbar and only toggles
   `showNotificationsPanel`; `.notifications-panel` / `.notifications-backdrop` are unchanged.
 - Subfolders: `transcript/`, `speakers/`, `settings/`, `gallery/`, `navbar/`,
@@ -87,7 +87,7 @@ sharing, etc.) that the routes compose. Primitives live in `ui/`.
   `src/lib/export/` contains no serializer at all: `requestTranscriptExport.ts` asks the
   server. Every transcript byte a user can copy or download must come from
   `GET /api/files/{uuid}/export`. **The summary path now complies too (issue #885):**
-  `SummaryModal.svelte`'s copy button used to build its own markdown client-side and dropped
+  `summary/SummaryModal.svelte`'s copy button used to build its own markdown client-side and dropped
   the action-items/speaker-analysis sections doing so; it now calls
   `requestSummaryExport.ts` -> `GET /api/files/{uuid}/summary/export`, which renders from the
   same masked copy the summary read endpoint returns.

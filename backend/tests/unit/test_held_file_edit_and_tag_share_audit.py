@@ -28,18 +28,18 @@ import pytest
 from fastapi import HTTPException
 
 from app.api import hold_refusal
-from app.api.endpoints import transcript_segments
 from app.api.endpoints.files import crud
 from app.api.endpoints.tags import sharing
+from app.api.endpoints.transcripts import transcript_segments
 from app.auth.audit_events import AuditEventType
 from app.schemas.transcript import SegmentSpeakerUpdate
 from app.schemas.transcript import TranscriptSegmentUpdate
-from app.services import audit_outbox
-from app.services import content_audit
-from app.services.hold_guard import FREEZE_REFUSAL
-from app.services.hold_guard import LEGAL_HOLD_ERROR_CODE
-from app.services.hold_guard import HoldState
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
+from app.services.audit import audit_outbox
+from app.services.audit import content_audit
+from app.services.holds.hold_guard import FREEZE_REFUSAL
+from app.services.holds.hold_guard import LEGAL_HOLD_ERROR_CODE
+from app.services.holds.hold_guard import HoldState
 
 pytestmark = pytest.mark.unit
 
@@ -133,7 +133,7 @@ def _edit_text(monkeypatch, file: Any, segment: Any, db: MagicMock):
         "app.services.search.reindex_dispatch.dispatch_transcript_reindex", lambda **k: None
     )
     monkeypatch.setattr(
-        "app.services.analytics_service.AnalyticsService.refresh_analytics", lambda *a: True
+        "app.services.files.analytics_service.AnalyticsService.refresh_analytics", lambda *a: True
     )
     return crud.update_single_transcript_segment(
         db,
@@ -186,7 +186,9 @@ def speaker_edit_collaborators(monkeypatch: pytest.MonkeyPatch) -> Any:
     """Everything ``update_segment_speaker`` touches except the hold path, faked."""
     file, segment = _file(), _segment()
     monkeypatch.setattr(transcript_segments, "get_by_uuid", lambda *a, **k: segment)
-    monkeypatch.setattr("app.services.file_availability.is_unavailable", lambda *a, **k: False)
+    monkeypatch.setattr(
+        "app.services.files.file_availability.is_unavailable", lambda *a, **k: False
+    )
     monkeypatch.setattr(transcript_segments, "_resource_in_tenant_scope", lambda *a: True)
     monkeypatch.setattr(transcript_segments, "_get_new_speaker_id", lambda *a, **k: 99)
     monkeypatch.setattr(transcript_segments, "_handle_speaker_change", lambda *a, **k: None)

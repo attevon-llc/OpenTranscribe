@@ -8,7 +8,7 @@
 //! kernel tests check their kernels against; the model in [`super::model`] is built from them.
 
 /// Layer-norm epsilon of every Whisper `nn.LayerNorm`.
-pub const LAYER_NORM_EPS: f64 = 1e-5;
+pub(crate) const LAYER_NORM_EPS: f64 = 1e-5;
 
 /// `f64` dot product with four partial sums (fixed order, so the result is reproducible).
 #[must_use]
@@ -45,7 +45,7 @@ pub fn linear(x: &[f32], inputs: usize, w: &[f32], b: Option<&[f32]>) -> Vec<f32
 
 /// `nn.LayerNorm` over the last dimension `d`: biased variance, epsilon [`LAYER_NORM_EPS`].
 #[must_use]
-pub fn layer_norm(x: &[f32], d: usize, weight: &[f32], bias: &[f32]) -> Vec<f32> {
+pub(crate) fn layer_norm(x: &[f32], d: usize, weight: &[f32], bias: &[f32]) -> Vec<f32> {
     layer_norm_eps(x, d, weight, bias, LAYER_NORM_EPS)
 }
 
@@ -88,7 +88,7 @@ pub fn add_inplace(acc: &mut [f32], x: &[f32]) {
 /// conv1's im2col: features `[channels][frames]` (mel-major, as the front end writes them) to
 /// `[frames][3 * channels]`, tap-major, zero padding of one frame on each side.
 #[must_use]
-pub fn im2col_conv1(features: &[f32], channels: usize, frames: usize) -> Vec<f32> {
+pub(crate) fn im2col_conv1(features: &[f32], channels: usize, frames: usize) -> Vec<f32> {
     let mut out = vec![0.0; frames * 3 * channels];
     for t in 0..frames {
         for k in 0..3 {
@@ -106,7 +106,7 @@ pub fn im2col_conv1(features: &[f32], channels: usize, frames: usize) -> Vec<f32
 /// conv2's im2col: `[frames][d]` channel-last to `[frames / 2][3 * d]`, stride 2, tap-major,
 /// zero padding of one frame on each side.
 #[must_use]
-pub fn im2col_conv2(x: &[f32], frames: usize, d: usize) -> Vec<f32> {
+pub(crate) fn im2col_conv2(x: &[f32], frames: usize, d: usize) -> Vec<f32> {
     let outputs = frames.div_ceil(2);
     let mut out = vec![0.0; outputs * 3 * d];
     for t in 0..outputs {
@@ -123,7 +123,7 @@ pub fn im2col_conv2(x: &[f32], frames: usize, d: usize) -> Vec<f32> {
 
 /// One attention call: queries `[q_rows][d]` against keys and values `[k_rows][d]`, `heads`
 /// heads of `d / heads` columns each, without a mask (the decoder attends to the keys it has).
-pub struct Attention<'a> {
+pub(crate) struct Attention<'a> {
     /// Queries, already projected.
     pub q: &'a [f32],
     /// Keys.
@@ -150,7 +150,7 @@ impl Attention<'_> {
     /// queries first, as `WhisperAttention` does (`modeling_whisper.py:309`). When `probs` is
     /// given it receives the probabilities `[heads][q_rows][k_rows]`.
     #[must_use]
-    pub fn run(&self, mut probs: Option<&mut Vec<f32>>) -> Vec<f32> {
+    pub(crate) fn run(&self, mut probs: Option<&mut Vec<f32>>) -> Vec<f32> {
         let (d, heads) = (self.d, self.heads.max(1));
         let hd = d / heads;
         let scale = (hd as f32).powf(-0.5);

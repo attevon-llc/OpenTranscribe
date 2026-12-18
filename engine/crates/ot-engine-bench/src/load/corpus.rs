@@ -36,7 +36,7 @@ pub struct Skipped {
 
 /// What a corpus came to.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Loaded {
+pub(crate) enum Loaded {
     /// The recordings, in manifest order.
     Recordings(Vec<Recording>),
     /// An optional manifest that is not there.
@@ -49,7 +49,7 @@ pub enum Loaded {
 ///
 /// A message naming a manifest that is unreadable, malformed or empty, or that is missing and not
 /// optional.
-pub fn load(corpus: &Corpus, base: &Path) -> Result<Loaded, String> {
+pub(crate) fn load(corpus: &Corpus, base: &Path) -> Result<Loaded, String> {
     let manifest = if corpus.manifest.is_absolute() {
         corpus.manifest.clone()
     } else {

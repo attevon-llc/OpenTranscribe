@@ -1,5 +1,5 @@
 //! Speech recognition and diarization of one recording, at the same time once recognition has
-//! started to decode ([`Decoding`]): a job whose recognition model is refused runs no
+//! started to decode (`Decoding`): a job whose recognition model is refused runs no
 //! diarization.
 //!
 //! Both read the one decoded copy. Recognition queues the job's windows on the shared Whisper
@@ -23,7 +23,7 @@ use crate::diar::diarization_stage;
 use crate::ingest::JobPcm;
 
 /// Diarization of a job, with what the request asked to see of it.
-pub struct Diarized {
+pub(crate) struct Diarized {
     /// The diarizer's result.
     pub done: DiarDone<()>,
     /// Return the overlapping-speech regions.
@@ -42,7 +42,7 @@ impl std::fmt::Debug for Diarized {
 }
 
 /// The recording's work, done.
-pub struct Worked {
+pub(crate) struct Worked {
     /// Its duration.
     pub duration: AudioSeconds,
     /// Recognition, when it was asked for.
@@ -67,7 +67,7 @@ impl std::fmt::Debug for Worked {
 }
 
 /// Runs recognition beside diarization.
-pub struct WorkStage {
+pub(crate) struct WorkStage {
     recogniser: Option<Arc<Recogniser>>,
     align: Option<Arc<Alignment>>,
     diarizer: Option<DiarizationStage<()>>,
@@ -85,7 +85,7 @@ impl std::fmt::Debug for WorkStage {
 impl WorkStage {
     /// A stage over the registered parts.
     #[must_use]
-    pub fn new(parts: &JobParts) -> Self {
+    pub(crate) fn new(parts: &JobParts) -> Self {
         Self {
             recogniser: parts.asr.as_ref().map(|a| Arc::clone(&a.recogniser)),
             align: parts.asr.as_ref().map(|a| Arc::clone(&a.align)),

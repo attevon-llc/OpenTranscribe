@@ -244,11 +244,6 @@ PLATFORM_OP_RULES: tuple[tuple[str, str, str], ...] = (
         "admin-gated per-user LLM spend (issue #790): each user's email, token counts and an "
         "estimated USD figure; no conversation, file or prompt identifiers",
     ),
-    (
-        r"^GET /api/speakers/debug/cross-media-data",
-        "self-scoped",
-        "admin-gated diagnostic that reads only the caller's own speakers (user_id filter)",
-    ),
 )
 
 #: Categories whose rows must be backed by ``audit_metadata_access`` in the handler.
@@ -710,29 +705,29 @@ def route_rows(app: Any) -> list[Row]:
 
 #: ``allows`` call sites, by the kind of row they decide. ``rel::function`` -> chokepoint kind.
 ALLOWS_KINDS: dict[str, str] = {
-    "services/uuid_helpers.py::require_resource_owner": "media_file",
-    "services/uuid_helpers.py::get_file_by_uuid_with_permission": "media_file",
-    "services/uuid_helpers.py::get_collection_by_uuid_with_permission": "collection",
-    "services/uuid_helpers.py::get_collection_by_uuid_with_sharing": "collection",
-    "services/uuid_helpers.py::require_speaker_access": "speaker",
-    "services/uuid_helpers.py::require_profile_in_scope": "speaker_profile",
+    "services/access/uuid_helpers.py::require_resource_owner": "media_file",
+    "services/access/uuid_helpers.py::get_file_by_uuid_with_permission": "media_file",
+    "services/access/uuid_helpers.py::get_collection_by_uuid_with_permission": "collection",
+    "services/access/uuid_helpers.py::get_collection_by_uuid_with_sharing": "collection",
+    "services/access/uuid_helpers.py::require_speaker_access": "speaker",
+    "services/access/uuid_helpers.py::require_profile_in_scope": "speaker_profile",
     "services/privacy/profile_authority.py::require_manageable_profile": "speaker_profile",
-    "services/delete_permissions.py::get_deletable_file": "media_file",
-    "services/delete_permissions.py::can_delete_file": "media_file",
-    "services/trash_access.py::_platform_reaches": "media_file",
-    "services/tag_bulk.py::_refusal": "media_file",
-    "api/endpoints/transcript_segments.py::_get_new_speaker_id": "speaker",
-    "api/endpoints/media_collections_membership.py::get_collection_media": "collection",
-    "api/endpoints/comments.py::_assert_comment_file_in_scope": "comment",
-    "api/endpoints/comments.py::delete_comment": "comment",
-    "api/endpoints/watch_sources_access.py::_get_source_or_404": "watch_source",
-    "api/endpoints/watch_sources.py::create_watch_source": "watch_source_owner",
-    "api/endpoints/prompts_sharing.py::share_prompt": "prompt",
+    "services/access/delete_permissions.py::get_deletable_file": "media_file",
+    "services/access/delete_permissions.py::can_delete_file": "media_file",
+    "services/trash/trash_access.py::_platform_reaches": "media_file",
+    "services/tags/tag_bulk.py::_refusal": "media_file",
+    "api/endpoints/transcripts/transcript_segments.py::_get_new_speaker_id": "speaker",
+    "api/endpoints/media_collections/media_collections_membership.py::get_collection_media": "collection",
+    "api/endpoints/files/comments.py::_assert_comment_file_in_scope": "comment",
+    "api/endpoints/files/comments.py::delete_comment": "comment",
+    "api/endpoints/watch_sources/watch_sources_access.py::_get_source_or_404": "watch_source",
+    "api/endpoints/watch_sources/watch_sources.py::create_watch_source": "watch_source_owner",
+    "api/endpoints/summaries/prompts_sharing.py::share_prompt": "prompt",
     "api/endpoints/files/crud.py::get_media_file_by_id": "media_file",
     "api/endpoints/files/detail_response.py::get_media_file_detail": "media_file",
     "api/endpoints/files/media_delivery.py::get_thumbnail": "thumbnail",
-    "services/speaker_provenance_view.py::_can_see_actor": "media_file",
-    "services/takedown_predicates.py::quarantine_exempt": "media_file",
+    "services/speakers/speaker_provenance_view.py::_can_see_actor": "media_file",
+    "services/takedown/takedown_predicates.py::quarantine_exempt": "media_file",
 }
 
 #: Attribute reads that widen a request's reach, and the call names that create one.
@@ -771,7 +766,7 @@ SITE_FORMS: dict[str, dict[str, str]] = {
     "bypass-builder": {
         "api/deps_context.py::get_base_context": "no grant: the platform role alone, mode-gated",
         "api/deps_context.py::resolve_request_bypass": "the only place a grant becomes a bypass",
-        "services/support_access_service.py::resolve_active_grant": (
+        "services/access/support_access_service.py::resolve_active_grant": (
             "builds the frozen view of a grant that has just passed every check"
         ),
     },
@@ -828,8 +823,8 @@ def scan_source(source: str, rel_path: str) -> set[tuple[str, str]]:
 
 
 #: The implementation of the gate reads its own flags by definition; the constant is declared in
-#: core/constants.py and re-exported nowhere else.
-EXCLUDED_FILES = frozenset({"services/platform_bypass.py", "core/constants.py"})
+#: core/constants/access.py and re-exported nowhere else.
+EXCLUDED_FILES = frozenset({"services/access/platform_bypass.py", "core/constants/access.py"})
 
 
 def scan_tree(app_root: Path = APP_ROOT) -> set[tuple[str, str]]:

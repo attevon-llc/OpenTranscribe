@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.services.privacy import policy
 from app.services.privacy.consent import VoiceprintConsentRequest
 from app.services.privacy.consent import clear_voiceprint_consent_hooks
@@ -77,7 +77,7 @@ def test_granted_file_does_not_override_the_instance_switch(db_session, normal_u
 
 def test_required_setting_denies_everything_but_granted(db_session, normal_user):
     upsert_system_setting(
-        db_session, constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY, "true"
+        db_session, privacy_constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY, "true"
     )
     unspecified = file_in(db_session, normal_user, None)
     granted = file_in(db_session, normal_user, None)
@@ -90,7 +90,7 @@ def test_required_setting_denies_everything_but_granted(db_session, normal_user)
 
 
 def test_required_setting_defaults_off(db_session, normal_user):
-    assert constants.DEFAULT_PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED is False
+    assert privacy_constants.DEFAULT_PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED is False
     mf = file_in(db_session, normal_user, None)
 
     assert policy.voiceprints_allowed_for_file(db_session, mf.id)
@@ -127,6 +127,6 @@ def test_declined_file_ids_excludes_declined_unknown_and_required(db_session, no
     assert policy.declined_file_ids(db_session, [2_000_000_000]) == {2_000_000_000}
 
     upsert_system_setting(
-        db_session, constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY, "true"
+        db_session, privacy_constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY, "true"
     )
     assert policy.declined_file_ids(db_session, [a.id, b.id]) == {a.id, b.id}

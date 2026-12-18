@@ -1,7 +1,7 @@
 """``audio_processor.write_wav``: the engine decodes, the file's fault keeps its sentence.
 
 Against the fake ``Media`` service (``fixtures/fake_media_engine.py``); the engine's own tests
-prove the WAV it writes (``ot-engine-audio/tests/ffmpeg_media.rs``).
+prove the WAV it writes (``ot-engine-audio/tests/ffmpeg_export.rs``).
 """
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ import pytest
 from app.engine_client import errors
 from app.engine_client import media
 from app.engine_client._gen import engine_pb2 as pb
-from app.services.error_categorization_service import CORRUPTED_MEDIA_MESSAGE
-from app.services.error_categorization_service import NO_AUDIO_TRACKS_MESSAGE
+from app.services.transcription.error_categorization_service import CORRUPTED_MEDIA_MESSAGE
+from app.services.transcription.error_categorization_service import NO_AUDIO_TRACKS_MESSAGE
 from app.tasks.transcription import audio_processor
 
 pytestmark = pytest.mark.unit

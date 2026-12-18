@@ -33,11 +33,11 @@ def retention_sessions(monkeypatch, db_session):
         yield db_session
         db_session.commit()
 
-    monkeypatch.setattr("app.tasks.cleanup.session_scope", _same_session)
+    monkeypatch.setattr("app.tasks.files.cleanup.session_scope", _same_session)
 
 
 def _expired(db_session, cutoff_days=30):
-    from app.tasks.cleanup import _select_expired_files
+    from app.tasks.files.cleanup import _select_expired_files
 
     now = datetime.now(UTC)
     cutoff = now - timedelta(days=cutoff_days)
@@ -49,7 +49,7 @@ def _expired(db_session, cutoff_days=30):
 def test_retention_still_hard_deletes_and_never_uses_the_trash(
     normal_user, db_session, destroyed, retention_sessions
 ):
-    from app.tasks.cleanup import _purge_expired_files
+    from app.tasks.files.cleanup import _purge_expired_files
 
     media_file = make_file(db_session, normal_user, completed_days_ago=60)
     expired = _expired(db_session)
@@ -74,7 +74,7 @@ def test_retention_never_takes_a_file_already_in_the_trash(normal_user, db_sessi
 def test_the_retention_preview_agrees_with_the_sweep(normal_user, db_session):
     from sqlalchemy import select
 
-    from app.api.endpoints.admin_settings import _retention_eligible
+    from app.api.endpoints.system.admin_settings import _retention_eligible
     from app.models.media import MediaFile
 
     trashed = make_file(db_session, normal_user, completed_days_ago=60)
@@ -100,7 +100,7 @@ def test_the_retention_preview_agrees_with_the_sweep(normal_user, db_session):
 
 
 def test_a_trashed_file_is_not_a_duplicate_of_a_re_upload(normal_user, db_session):
-    from app.utils.file_hash import check_duplicate_by_fingerprint
+    from app.services.files.file_hash import check_duplicate_by_fingerprint
 
     media_file = make_file(db_session, normal_user)
     media_file.file_hash = "ab" * 32

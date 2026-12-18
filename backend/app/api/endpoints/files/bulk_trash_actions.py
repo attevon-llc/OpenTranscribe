@@ -14,12 +14,12 @@ from sqlalchemy.orm import Session
 from app.api.endpoints.files.bulk_action_handlers import BulkActionResult
 from app.core.exceptions import AccessDeniedError
 from app.core.exceptions import ResourceNotFoundError
-from app.services import trash_access
-from app.services import trash_service
-from app.services.hold_guard import LEGAL_HOLD_ERROR_CODE
-from app.services.hold_guard import LEGAL_HOLD_REFUSAL
-from app.services.hold_guard import hold_state
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
+from app.services.holds.hold_guard import LEGAL_HOLD_ERROR_CODE
+from app.services.holds.hold_guard import LEGAL_HOLD_REFUSAL
+from app.services.holds.hold_guard import hold_state
+from app.services.trash import trash_access
+from app.services.trash import trash_service
 
 TRASH_BULK_ACTIONS = frozenset({"restore", "purge"})
 

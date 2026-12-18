@@ -171,7 +171,7 @@ fn absolute_paths(args: &CapacityArgs) -> Result<CapacityArgs, Failure> {
 
 /// How one engine's search is run.
 #[derive(Debug, Clone, Copy)]
-pub struct Plan {
+pub(crate) struct Plan {
     /// The most sessions to try.
     pub ceiling: u32,
     /// Length of one run, seconds.
@@ -185,7 +185,7 @@ pub struct Plan {
 /// # Errors
 ///
 /// [`CellError`] when a count could not be measured.
-pub fn sweep(
+pub(crate) fn sweep(
     cells: &mut dyn LiveCell,
     engine: Engine,
     bounds: &Bounds,
@@ -214,7 +214,7 @@ pub fn sweep(
 /// has its own `live.la<L>.streaming.*` rows. A row of another engine is the same at every
 /// lookahead.
 #[must_use]
-pub fn bound_row(key: &str, lookahead: u32) -> String {
+pub(crate) fn bound_row(key: &str, lookahead: u32) -> String {
     match key.strip_prefix("live.streaming.") {
         Some(rest) if lookahead != 1 => format!("live.la{lookahead}.streaming.{rest}"),
         _ => key.to_owned(),

@@ -17,10 +17,10 @@ from __future__ import annotations
 
 from fastapi import status
 
-from app.core.constants import DEFAULT_AUDIO_QUALITY
-from app.core.constants import DEFAULT_RECORDING_MAX_DURATION
-from app.core.constants import DEFAULT_RECORDING_QUALITY
-from app.core.constants import DEFAULT_VIDEO_QUALITY
+from app.core.constants.accounts import DEFAULT_RECORDING_MAX_DURATION
+from app.core.constants.accounts import DEFAULT_RECORDING_QUALITY
+from app.core.constants.media_sources import DEFAULT_AUDIO_QUALITY
+from app.core.constants.media_sources import DEFAULT_VIDEO_QUALITY
 
 _BASE = "/api/user-settings"
 

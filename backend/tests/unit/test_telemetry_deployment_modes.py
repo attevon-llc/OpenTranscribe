@@ -14,7 +14,7 @@ import yaml
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.services import telemetry
+from app.services.system import telemetry
 
 _DB = MagicMock(spec=Session)
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -125,7 +125,7 @@ def test_debug_logs_the_request_and_sends_nothing(allowed, posts, stored_on, mon
     assert result == "debug"
     assert posts == []
     assert "opentranscribe_heartbeat" in caplog.text
-    assert telemetry.constants.TELEMETRY_LAST_SENT_AT_KEY not in stored_on
+    assert telemetry.system_constants.TELEMETRY_LAST_SENT_AT_KEY not in stored_on
 
 
 def test_without_debug_the_same_state_sends(allowed, posts, stored_on):

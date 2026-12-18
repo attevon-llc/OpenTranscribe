@@ -6,7 +6,7 @@ per file/model). The in-process GPU stage that used to capture them is gone (the
 the only model runtime) and no engine capture tool exists yet, so a cache miss is refused.
 For each (file, model) it produces speaker-assigned segments via
 ``scripts/boundary_replay.py``, then evaluates boundary smoothing OFF vs ON with
-:func:`app.utils.segment_postprocess.finalize_segments`.
+:func:`app.services.diarization.segment_postprocess.finalize_segments`.
 
 The headline metric is WSER (word-speaker error rate, alignment-free — words/timings
 are frozen so every word has an identity). cpWER (meeteval) and DER (pyannote.metrics)
@@ -98,7 +98,7 @@ def _make_configs() -> tuple[Any, Any]:
     Imported lazily so the harness still parses/--help even before the smoother
     module is committed by the lead.
     """
-    from app.transcription.boundary_resolver import BoundarySmoothingConfig
+    from app.services.diarization.boundary_resolver import BoundarySmoothingConfig
 
     off_cfg = BoundarySmoothingConfig(enabled=False)
     on_cfg = BoundarySmoothingConfig(**SMOOTHING_ON_KWARGS)
@@ -107,7 +107,7 @@ def _make_configs() -> tuple[Any, Any]:
 
 def _smoothing_variants(mode: str) -> list[tuple[str, Any]]:
     """Return labelled (variant, cfg) pairs for the requested --smoothing mode."""
-    from app.transcription.boundary_resolver import BoundarySmoothingConfig
+    from app.services.diarization.boundary_resolver import BoundarySmoothingConfig
 
     off_cfg, on_cfg = _make_configs()
     if mode == "off":
@@ -273,7 +273,7 @@ def score_variant(
 
     Returns None on a fatal reference mismatch (caller logs + skips the file).
     """
-    from app.utils.rttm import words_to_rttm
+    from app.services.transcription.rttm import words_to_rttm
     from scripts.der_metric import der
     from tests.diarization_scoring import boundary_prf
     from tests.diarization_scoring import count_bleed_islands
@@ -610,7 +610,7 @@ def main(argv: list[str] | None = None) -> int:
             scored: dict[str, dict[str, Any]] = {}
             skip_file = False
             for variant, cfg in variants:
-                from app.utils.segment_postprocess import finalize_segments
+                from app.services.diarization.segment_postprocess import finalize_segments
 
                 smoothed = finalize_segments(deepcopy(assigned), cfg)
                 block = score_variant(smoothed, reference, rec.get("duration_s", 0.0))

@@ -23,13 +23,13 @@ use super::ModelsError;
 use super::manifest::ModelSet;
 
 /// Directory of the log under the models root.
-pub const LOG_DIR: &str = "licences";
+pub(crate) const LOG_DIR: &str = "licences";
 /// File name of the log.
-pub const LOG_FILE: &str = "acceptances.jsonl";
+pub(crate) const LOG_FILE: &str = "acceptances.jsonl";
 /// `schema` of every line.
-pub const SCHEMA: &str = "ot-licence-acceptance/v1";
+pub(crate) const SCHEMA: &str = "ot-licence-acceptance/v1";
 /// How many hex digits of the licence hash the non-interactive flag carries.
-pub const TOKEN_HEX: usize = 12;
+pub(crate) const TOKEN_HEX: usize = 12;
 
 /// The manifest's `[sets.<name>.acceptance]` table.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,7 +78,7 @@ impl Acceptance {
 impl ModelSet {
     /// The licence version of a set that needs acceptance: the pinned sha256 of its licence file.
     #[must_use]
-    pub fn licence_version(&self) -> Option<&str> {
+    pub(crate) fn licence_version(&self) -> Option<&str> {
         let a = self.acceptance.as_ref()?;
         self.files
             .iter()
@@ -118,19 +118,7 @@ pub enum Method {
     AdminUi,
 }
 
-impl Method {
-    /// The value of `--method` and of `method` in a record.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::SetupScript => "setup_script",
-            Self::DownloadScript => "download_script",
-            Self::Flag => "flag",
-            Self::FirstRunUi => "first_run_ui",
-            Self::AdminUi => "admin_ui",
-        }
-    }
-}
+impl Method {}
 
 /// Who accepted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -166,13 +154,13 @@ impl AcceptedBy {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Record {
-    /// [`SCHEMA`].
+    /// `SCHEMA`.
     pub schema: String,
     /// The manifest set the acceptance is for.
     pub model_id: String,
     /// [`Acceptance::licence_id`].
     pub licence_id: String,
-    /// The full licence version ([`ModelSet::licence_version`]).
+    /// The full licence version (`ModelSet::licence_version`).
     pub licence_sha256: String,
     /// UTC, RFC 3339, whole seconds.
     pub accepted_at: String,
@@ -212,7 +200,7 @@ pub fn log_path(root: &Path) -> PathBuf {
 /// The valid records of the log and how many lines were skipped. A missing file is an empty log
 /// (nothing accepted); a malformed line is skipped, never fatal and never counted as consent.
 #[must_use]
-pub fn read_log(root: &Path) -> (Vec<Record>, usize) {
+pub(crate) fn read_log(root: &Path) -> (Vec<Record>, usize) {
     let Ok(text) = std::fs::read_to_string(log_path(root)) else {
         return (Vec::new(), 0);
     };

@@ -6,7 +6,7 @@
  * GPU-stats tick.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { apiCache } from '$lib/apiCache';
+import { apiCache } from '$lib/api/apiCache';
 import { routeFrame } from './frameRouting';
 
 vi.mock('$lib/supportAccess/wsHandlers', () => ({ handleSupportAccessMessage: vi.fn() }));

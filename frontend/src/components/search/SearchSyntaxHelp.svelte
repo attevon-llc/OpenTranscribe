@@ -13,7 +13,7 @@
     { example: 'collection:Interviews', key: 'searchSyntax.collection' },
     { example: 'date:2026-11  date:>2026-01-01  date:2026-01..2026-03', key: 'searchSyntax.date' },
     { example: 'type:audio', key: 'searchSyntax.type' },
-    { example: 'lang:en', key: 'searchSyntax.lang' }
+    { example: 'lang:en', key: 'searchSyntax.lang' },
   ];
 
   let open = false;

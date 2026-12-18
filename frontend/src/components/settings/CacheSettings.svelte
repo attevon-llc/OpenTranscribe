@@ -92,75 +92,83 @@
       clearing = false;
     }
   }
-
 </script>
 
 <div class="cache-settings ops-panel">
   <SettingsCard title={$t('settings.cache.title')} description={$t('settings.cache.description')}>
-
-  {#if loading}
-    <SettingsSkeleton variant="form" count={2} label={$t('common.loading')} />
-  {:else}
-    <!-- Current usage -->
-    <div class="status-block">
-      <div class="status-item">
-        <span class="status-label">{$t('settings.cache.currentUsage')}:</span>
-        <span class="status-value">
-          {$t('settings.cache.usageValue', { count: objectCount, size: formatFileSize(totalBytes) })}
-        </span>
+    {#if loading}
+      <SettingsSkeleton variant="form" count={2} label={$t('common.loading')} />
+    {:else}
+      <!-- Current usage -->
+      <div class="status-block">
+        <div class="status-item">
+          <span class="status-label">{$t('settings.cache.currentUsage')}:</span>
+          <span class="status-value">
+            {$t('settings.cache.usageValue', {
+              count: objectCount,
+              size: formatFileSize(totalBytes),
+            })}
+          </span>
+        </div>
       </div>
-    </div>
 
-    <!-- Retention -->
-    <div class="field-group">
-      <label class="field-label" for="cache-retention-days">{$t('settings.cache.retentionDays')}</label>
-      <div class="inline-input">
-        <input
-          id="cache-retention-days"
-          type="number"
-          bind:value={retentionDays}
-          min="0"
-          max="3650"
-          class="ops-form-input number-input"
-        />
-        <span class="ops-input-suffix">{$t('settings.cache.daysUnit')}</span>
+      <!-- Retention -->
+      <div class="field-group">
+        <label class="field-label" for="cache-retention-days">
+          {$t('settings.cache.retentionDays')}
+        </label>
+        <div class="inline-input">
+          <input
+            id="cache-retention-days"
+            type="number"
+            bind:value={retentionDays}
+            min="0"
+            max="3650"
+            class="ops-form-input number-input"
+          />
+          <span class="ops-input-suffix">{$t('settings.cache.daysUnit')}</span>
+        </div>
+        <p class="hint">{$t('settings.cache.retentionHint')}</p>
       </div>
-      <p class="hint">{$t('settings.cache.retentionHint')}</p>
-    </div>
 
-    <!-- Clear now -->
-    <div class="action-row">
-      {#if !confirmClear}
+      <!-- Clear now -->
+      <div class="action-row">
+        {#if !confirmClear}
+          <button
+            type="button"
+            class="btn btn-danger-outline"
+            on:click={() => (confirmClear = true)}
+            disabled={clearing || objectCount === 0}
+          >
+            {$t('settings.cache.clearButton')}
+          </button>
+        {:else}
+          <span class="run-confirm-text">{$t('settings.cache.clearConfirmBody')}</span>
+          <button type="button" class="btn btn-secondary" on:click={() => (confirmClear = false)}>
+            {$t('settings.cache.cancel')}
+          </button>
+          <button type="button" class="btn btn-danger" on:click={clearCache} disabled={clearing}>
+            {#if clearing}<Spinner size="small" />{/if}
+            {$t('settings.cache.clearConfirmButton')}
+          </button>
+        {/if}
+      </div>
+
+      <!-- Save / Reset -->
+      <div class="button-row">
+        <button type="button" class="btn btn-secondary" on:click={loadConfig} disabled={saving}>
+          {$t('settings.cache.resetButton')}
+        </button>
         <button
           type="button"
-          class="btn btn-danger-outline"
-          on:click={() => (confirmClear = true)}
-          disabled={clearing || objectCount === 0}
+          class="btn btn-primary"
+          on:click={saveConfig}
+          disabled={saving || !hasChanges}
         >
-          {$t('settings.cache.clearButton')}
+          {saving ? $t('settings.cache.savingButton') : $t('settings.cache.saveButton')}
         </button>
-      {:else}
-        <span class="run-confirm-text">{$t('settings.cache.clearConfirmBody')}</span>
-        <button type="button" class="btn btn-secondary" on:click={() => (confirmClear = false)}>
-          {$t('settings.cache.cancel')}
-        </button>
-        <button type="button" class="btn btn-danger" on:click={clearCache} disabled={clearing}>
-          {#if clearing}<Spinner size="small" />{/if}
-          {$t('settings.cache.clearConfirmButton')}
-        </button>
-      {/if}
-    </div>
-
-    <!-- Save / Reset -->
-    <div class="button-row">
-      <button type="button" class="btn btn-secondary" on:click={loadConfig} disabled={saving}>
-        {$t('settings.cache.resetButton')}
-      </button>
-      <button type="button" class="btn btn-primary" on:click={saveConfig} disabled={saving || !hasChanges}>
-        {saving ? $t('settings.cache.savingButton') : $t('settings.cache.saveButton')}
-      </button>
-    </div>
-  {/if}
+      </div>
+    {/if}
   </SettingsCard>
 </div>
 
@@ -170,9 +178,6 @@
   }
 
   .field-group {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
     margin-bottom: var(--space-4);
   }
 
@@ -192,26 +197,5 @@
   .number-input {
     width: 70px;
     text-align: center;
-  }
-
-  .button-row .btn-secondary {
-    margin-inline-end: auto;
-  }
-
-  @media (max-width: 768px) {
-    .action-row {
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .action-row .btn {
-      width: 100%;
-      min-height: 44px;
-    }
-
-    .button-row .btn {
-      flex: 1;
-      min-height: 44px;
-    }
   }
 </style>

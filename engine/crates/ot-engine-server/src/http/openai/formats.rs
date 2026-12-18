@@ -35,7 +35,7 @@ use crate::jobs::assigned::to_assembly;
 
 /// A `response_format`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Format {
+pub(crate) enum Format {
     /// `json`.
     Json,
     /// `text`.
@@ -53,7 +53,7 @@ pub enum Format {
 impl Format {
     /// The format a form value names.
     #[must_use]
-    pub fn parse(value: &str) -> Option<Self> {
+    pub(crate) fn parse(value: &str) -> Option<Self> {
         Some(match value {
             "json" => Self::Json,
             "text" => Self::Text,
@@ -67,7 +67,7 @@ impl Format {
 
     /// The response's content type.
     #[must_use]
-    pub const fn content_type(self) -> &'static str {
+    pub(crate) const fn content_type(self) -> &'static str {
         match self {
             Self::Json | Self::VerboseJson | Self::DiarizedJson => "application/json",
             Self::Text | Self::Srt => "text/plain; charset=utf-8",
@@ -78,7 +78,7 @@ impl Format {
 
 /// Seconds rounded to three decimals.
 #[must_use]
-pub fn ms(seconds: f64) -> f64 {
+pub(crate) fn ms(seconds: f64) -> f64 {
     (seconds * 1000.0).round() / 1000.0
 }
 
@@ -96,7 +96,7 @@ fn frames(seconds: f64) -> u64 {
 
 /// One output segment.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Seg {
+pub(crate) struct Seg {
     /// Its text, as the recogniser wrote it (Whisper's leading space included).
     pub text: String,
     /// Start, seconds.
@@ -113,7 +113,7 @@ pub struct Seg {
 /// (`ot-engine-assemble`'s `assign_speakers`, the Python pipeline's rule, at segment
 /// granularity), and word times rounded and made monotonic.
 #[must_use]
-pub fn segments(result: &pb::JobResult, diarize: bool) -> Vec<Seg> {
+pub(crate) fn segments(result: &pb::JobResult, diarize: bool) -> Vec<Seg> {
     let mut asm = to_assembly(&result.segments);
     if diarize {
         let turns: Vec<Turn> = result
@@ -151,7 +151,7 @@ pub fn segments(result: &pb::JobResult, diarize: bool) -> Vec<Seg> {
 
 /// The transcript text: the segments' texts joined, trimmed.
 #[must_use]
-pub fn full_text(segs: &[Seg]) -> String {
+pub(crate) fn full_text(segs: &[Seg]) -> String {
     segs.iter()
         .map(|s| s.text.as_str())
         .collect::<String>()
@@ -161,7 +161,7 @@ pub fn full_text(segs: &[Seg]) -> String {
 
 /// `verbose_json`.
 #[must_use]
-pub fn verbose_json(result: &pb::JobResult, segs: &[Seg], words: bool) -> Value {
+pub(crate) fn verbose_json(result: &pb::JobResult, segs: &[Seg], words: bool) -> Value {
     let segments: Vec<Value> = segs
         .iter()
         .enumerate()
@@ -208,7 +208,7 @@ fn letter(n: usize, label: &str) -> String {
 
 /// `diarized_json`.
 #[must_use]
-pub fn diarized_json(result: &pb::JobResult, segs: &[Seg]) -> Value {
+pub(crate) fn diarized_json(result: &pb::JobResult, segs: &[Seg]) -> Value {
     let mut letters: BTreeMap<&str, String> = BTreeMap::new();
     let segments: Vec<Value> = segs
         .iter()
@@ -263,7 +263,7 @@ fn clock(seconds: f64, decimal: char) -> String {
 
 /// SubRip: numbered cues, `HH:MM:SS,mmm --> HH:MM:SS,mmm`.
 #[must_use]
-pub fn srt(segs: &[Seg]) -> String {
+pub(crate) fn srt(segs: &[Seg]) -> String {
     let mut out = String::new();
     for (i, s) in segs.iter().enumerate() {
         let _ = write!(
@@ -280,7 +280,7 @@ pub fn srt(segs: &[Seg]) -> String {
 
 /// WebVTT: the `WEBVTT` header, then cues `HH:MM:SS.mmm --> HH:MM:SS.mmm`.
 #[must_use]
-pub fn vtt(segs: &[Seg]) -> String {
+pub(crate) fn vtt(segs: &[Seg]) -> String {
     let mut out = String::from("WEBVTT\n\n");
     for s in segs {
         let _ = write!(

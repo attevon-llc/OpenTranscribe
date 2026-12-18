@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.schemas.protected_media import AuthField
 from app.schemas.protected_media import ProtectedMediaAuthConfig
-from app.services.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.media_sources.protected_media_plugins.mediacms import MediacmsProvider
 
 _WIRE = [
     {

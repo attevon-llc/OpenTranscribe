@@ -62,7 +62,7 @@ NEGATIVE_CONTROL_PROPS = ("padding-left", "padding-right")
 
 SETTINGS_ATTR_HINT = (
     "SettingsModal has no data-section attribute on .nav-item. Add data-section={item.id} to "
-    "the nav button in frontend/src/components/SettingsModal.svelte (one attribute, no "
+    "the nav button in frontend/src/components/settings/SettingsModal.svelte (one attribute, no "
     "visual change); see the styling layer design notes."
 )
 

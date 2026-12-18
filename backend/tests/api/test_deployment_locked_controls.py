@@ -44,8 +44,10 @@ def complete_without_storage(monkeypatch):
     def _wav_header(*args, **kwargs):
         return b"RIFF" + (4096).to_bytes(4, "little") + b"WAVEfmt " + bytes(240)
 
-    monkeypatch.setattr("app.services.minio_service.object_exists_and_size", lambda path: 4096)
-    monkeypatch.setattr("app.services.minio_service.range_read", _wav_header)
+    monkeypatch.setattr(
+        "app.services.storage.minio_service.object_exists_and_size", lambda path: 4096
+    )
+    monkeypatch.setattr("app.services.storage.minio_service.range_read", _wav_header)
     monkeypatch.setattr(
         "app.api.endpoints.files.complete_upload._fingerprint_object", lambda *a, **k: None
     )
@@ -99,7 +101,7 @@ class TestUrlIngest:
 
     def test_youtube_quota_reachable_by_default(self, client, user_token_headers):
         with patch(
-            "app.services.youtube_rate_limiter.youtube_rate_limiter.get_remaining_quota",
+            "app.services.media_sources.youtube_rate_limiter.youtube_rate_limiter.get_remaining_quota",
             return_value={"hourly_remaining": -1},
         ):
             response = client.get("/api/files/youtube/quota", headers=user_token_headers)
@@ -165,14 +167,14 @@ class TestModelChoice:
         media_file = _seed_prepared_file(db_session, normal_user, requested_whisper_model="base")
         dispatch = MagicMock()
         with (
-            patch("app.services.minio_service.object_exists_and_size", return_value=4096),
+            patch("app.services.storage.minio_service.object_exists_and_size", return_value=4096),
             patch(
-                "app.services.minio_service.range_read",
+                "app.services.storage.minio_service.range_read",
                 return_value=b"RIFF" + (4096).to_bytes(4, "little") + b"WAVEfmt " + bytes(240),
             ),
             patch("app.api.endpoints.files.complete_upload._fingerprint_object", return_value=None),
             patch(
-                "app.api.endpoints.files.upload_dispatch.dispatch_upload_pipeline_or_mark_error",
+                "app.services.files.upload_dispatch.dispatch_upload_pipeline_or_mark_error",
                 dispatch,
             ),
         ):
@@ -313,8 +315,8 @@ class TestTranscriptionSettingLocks:
         assert response.json()["diarization_source"] == "off"
 
     def test_advanced_writes_ignored_when_off(self, client, user_token_headers, caps_off):
-        from app.core.constants import DEFAULT_REPETITION_PENALTY
-        from app.core.constants import DEFAULT_VAD_THRESHOLD
+        from app.core.constants.transcription import DEFAULT_REPETITION_PENALTY
+        from app.core.constants.transcription import DEFAULT_VAD_THRESHOLD
 
         caps_off("transcription.advanced")
         response = client.put(
@@ -349,9 +351,9 @@ class TestTaskTimeSettingLocks:
     }
 
     def test_locked_values_fall_back_to_defaults(self, db_session, normal_user, caps_off):
-        from app.core.constants import DEFAULT_REPETITION_PENALTY
-        from app.core.constants import DEFAULT_VAD_THRESHOLD
-        from app.services.pipeline_plan_inputs import load_plan_inputs
+        from app.core.constants.transcription import DEFAULT_REPETITION_PENALTY
+        from app.core.constants.transcription import DEFAULT_VAD_THRESHOLD
+        from app.services.transcription.pipeline_plan_inputs import load_plan_inputs
         from app.tasks.transcription.user_settings import _get_user_transcription_settings
 
         _store_user_settings(db_session, normal_user, self._STORED)
@@ -369,7 +371,7 @@ class TestTaskTimeSettingLocks:
         assert resolved["repetition_penalty"] == DEFAULT_REPETITION_PENALTY
 
     def test_stored_values_apply_by_default(self, db_session, normal_user):
-        from app.services.pipeline_plan_inputs import load_plan_inputs
+        from app.services.transcription.pipeline_plan_inputs import load_plan_inputs
         from app.tasks.transcription.user_settings import _get_user_transcription_settings
 
         _store_user_settings(db_session, normal_user, self._STORED)
@@ -403,7 +405,7 @@ class TestSurfaceGates:
         self, client, super_admin_token_headers
     ):
         with patch(
-            "app.api.endpoints.speaker_attribute_migration.attribute_migration_progress"
+            "app.api.endpoints.embeddings.speaker_attribute_migration.attribute_migration_progress"
         ) as progress:
             progress.get_status.return_value = {"running": False}
             response = client.get(
@@ -443,7 +445,7 @@ class TestSurfaceGates:
         self, db_session, normal_user, caps_off
     ):
         from app.models.user_media_source import UserMediaSource
-        from app.services.media_source_access import query_user_media_sources
+        from app.services.media_sources.media_source_access import query_user_media_sources
 
         db_session.add(
             UserMediaSource(

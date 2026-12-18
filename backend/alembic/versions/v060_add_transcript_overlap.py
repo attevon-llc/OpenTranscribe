@@ -1,4 +1,4 @@
-"""v0.6.0 - Add transcript overlap support for PyAnnote v4
+"""v0.6.0 - Add transcript overlap support for PyAnnote v4.
 
 Revision ID: v060_add_transcript_overlap
 Revises: v050_add_search_settings

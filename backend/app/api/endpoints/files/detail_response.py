@@ -32,21 +32,21 @@ from app.schemas.collection import Collection as CollectionSchema
 from app.schemas.media import MediaFileDetail
 from app.schemas.speaker import Speaker as SpeakerResponseSchema
 from app.schemas.tag import Tag as TagSchema
-from app.services.content_hold_queries import file_hold_summary
-from app.services.file_progress import attach_live_progress
-from app.services.file_provenance_view import build_processing_steps
-from app.services.file_route_queries import count_speaker_turns
-from app.services.file_route_queries import get_file_analytics
-from app.services.file_route_queries import list_file_speakers_with_profile
-from app.services.file_route_queries import list_file_tags
-from app.services.file_route_queries import page_transcript_segments
-from app.services.formatting_service import FormattingService
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.files.file_progress import attach_live_progress
+from app.services.files.file_provenance_view import build_processing_steps
+from app.services.files.file_route_queries import count_speaker_turns
+from app.services.files.file_route_queries import get_file_analytics
+from app.services.files.file_route_queries import list_file_speakers_with_profile
+from app.services.files.file_route_queries import list_file_tags
+from app.services.files.file_route_queries import page_transcript_segments
+from app.services.files.formatting_service import FormattingService
+from app.services.holds.content_hold_queries import file_hold_summary
 from app.services.live import recording_state
-from app.services.platform_bypass import PlatformBypass
-from app.services.speaker_provenance_view import ProvenanceViewer
-from app.services.speaker_status_service import SpeakerStatusService
-from app.services.tag_scope import TagWriteRights
-from app.services.tag_scope import tag_ownership
+from app.services.speakers.speaker_provenance_view import ProvenanceViewer
+from app.services.speakers.speaker_status_service import SpeakerStatusService
+from app.services.tags.tag_scope import TagWriteRights
+from app.services.tags.tag_scope import tag_ownership
 from app.services.transcript_import.parsers.registry import FORMATS
 from app.utils.audio_stream import language_mismatch
 from app.utils.audio_stream import transcribed_track
@@ -142,7 +142,7 @@ def get_file_collections(
     itself is ``collection_visibility.collections_on_files``, shared with the
     search result card so the two surfaces always name the same collections.
     """
-    from app.services.collection_visibility import collections_on_files
+    from app.services.media_collections.collection_visibility import collections_on_files
 
     try:
         collection_objs = collections_on_files(
@@ -181,8 +181,8 @@ def set_file_urls(db_file: MediaFile, bypass: PlatformBypass = PlatformBypass.no
         bypass: The request's platform bypass; under a support-access grant the presigned
             thumbnail URL is capped to a few minutes (issue #1122).
     """
-    from app.services.file_availability import is_unavailable_for
-    from app.services.minio_service import get_file_url
+    from app.services.files.file_availability import is_unavailable_for
+    from app.services.storage.minio_service import get_file_url
 
     # Fail closed: a taken-down file gets no media URLs here, whoever called. Callers filter
     # quarantined rows first, but this is the one place a thumbnail URL is minted for a list
@@ -250,7 +250,7 @@ def _get_or_compute_analytics(
         # every publish, so queueing here would turn the GET into a 500.
         return None
 
-    from app.tasks.analytics_dispatch import dispatch_analytics
+    from app.tasks.files.analytics_dispatch import dispatch_analytics
 
     logger.info(f"Queueing missing analytics for file {file_id}")
     dispatch_analytics(file_uuid)
@@ -265,7 +265,7 @@ def _add_error_info_to_response(response: MediaFileDetail, db_file: MediaFile) -
         response: MediaFileDetail response to update
         db_file: MediaFile object
     """
-    from app.services.error_categorization_service import ErrorCategorizationService
+    from app.services.transcription.error_categorization_service import ErrorCategorizationService
 
     fields = ErrorCategorizationService.error_fields_for(db_file)
     if fields is None:
@@ -502,7 +502,7 @@ def get_media_file_detail(
         ):
             my_permission = "owner"  # Admin viewing someone else's file
         else:
-            from app.services.permission_service import PermissionService
+            from app.services.access.permission_service import PermissionService
 
             my_permission = PermissionService.get_file_permission(
                 db, file_id, current_user.id, organization_id=organization_id

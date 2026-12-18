@@ -11,7 +11,7 @@ database half of the self-healing that covers any row that still slips through.
 What
 ----
 1. Resolve the rows that would violate the guard, with the same rule the recovery sweep applies
-   (``app/services/task_row_supersede.py``):
+   (``app/services/jobs/task_row_supersede.py``):
    a. an active (``pending`` / ``in_progress``) row is marked ``failed`` with the reason
       ``superseded by <task id>`` when a NEWER row of the same ``task_type`` for the same
       ``media_file_id`` is ``completed``;
@@ -145,8 +145,10 @@ DOWNGRADE_SQL = f"""
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute(UPGRADE_SQL)
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

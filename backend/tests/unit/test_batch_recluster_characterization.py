@@ -24,7 +24,7 @@ from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCannotLink
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
-from app.services.speaker_clustering_service import SpeakerClusteringService
+from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
 from tests.fixtures.speaker_cleanup_seams import make_speaker

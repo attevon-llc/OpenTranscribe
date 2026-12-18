@@ -103,7 +103,7 @@ def resolve_config(*, strict: bool) -> ProbeConfig:
     from app.services.chat.reranker_probe import rerank_enabled
     from app.services.embeddings.types import PROVIDER_REMOTE
     from app.services.redaction.config import redaction_is_in_use
-    from app.services.system_settings_service import get_setting_bool
+    from app.services.system.system_settings_service import get_setting_bool
 
     with session_scope() as db:
         redaction = redaction_is_in_use(db)

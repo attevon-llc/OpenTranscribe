@@ -34,22 +34,22 @@ from app.core.exceptions import ConflictError
 from app.core.exceptions import InvalidInputError
 from app.core.exceptions import ResourceNotFoundError
 from app.models.speaker import Speaker
-from app.services import permission_queries
-from app.services import speaker_lookup_queries
+from app.services.access import permission_queries
 from app.services.privacy.redact_view import PrivacyView
-from app.services.speaker_cleanup import SpeakerImpact
-from app.services.speaker_cleanup import capture_speaker_impact
-from app.services.speaker_cleanup import profile_move_impact
-from app.services.speaker_cleanup import raise_if_incomplete
-from app.services.speaker_cleanup import reconcile_speaker_impact
-from app.services.speaker_identity_moves import detach_from_cluster
-from app.services.speaker_identity_moves import unlink_from_profile
-from app.services.speaker_identity_rules import REASON_REJECTED
-from app.services.speaker_identity_rules import record_unassignment
-from app.services.speaker_identity_rules import speaker_blocked_from_profile
 from app.services.speaker_matching.profiles import BLOCKED_FROM_PROFILE_MESSAGE
-from app.services.speaker_matching_service import SpeakerMatchingService
-from app.services.speaker_rename_tracker import SpeakerRenameTracker
+from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
+from app.services.speakers import speaker_lookup_queries
+from app.services.speakers.speaker_cleanup import SpeakerImpact
+from app.services.speakers.speaker_cleanup import capture_speaker_impact
+from app.services.speakers.speaker_cleanup import profile_move_impact
+from app.services.speakers.speaker_cleanup import raise_if_incomplete
+from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
+from app.services.speakers.speaker_identity_moves import detach_from_cluster
+from app.services.speakers.speaker_identity_moves import unlink_from_profile
+from app.services.speakers.speaker_identity_rules import REASON_REJECTED
+from app.services.speakers.speaker_identity_rules import record_unassignment
+from app.services.speakers.speaker_identity_rules import speaker_blocked_from_profile
+from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 from app.services.voiceprint_upgrade import repository as repo
 from app.services.voiceprint_upgrade.repository import review_display as display
 from app.services.voiceprint_upgrade.repository.reviews import ReviewRow

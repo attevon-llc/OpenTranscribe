@@ -14,8 +14,8 @@ from typing import Any
 
 import pytest
 
-from app.api.endpoints.auth_config_connection_tests import _test_ldap_connection
-from app.api.endpoints.auth_config_connection_tests import _test_oidc_connection
+from app.api.endpoints.auth.auth_config_connection_tests import _test_ldap_connection
+from app.api.endpoints.auth.auth_config_connection_tests import _test_oidc_connection
 
 _real_import = builtins.__import__
 

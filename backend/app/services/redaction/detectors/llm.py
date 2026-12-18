@@ -25,7 +25,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.enums import LLMTask
 from app.core.metrics import count_llm_detector_skipped
-from app.services.llm_budget import LLMBudgetExceededError
+from app.services.llm.llm_budget import LLMBudgetExceededError
 from app.services.redaction.llm_guard import is_local_provider
 from app.services.redaction.spans import RedactionSpan
 from app.services.redaction.spans import build_word_offsets
@@ -33,7 +33,7 @@ from app.services.redaction.spans import map_char_span_to_words
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
 
 if TYPE_CHECKING:
-    from app.services.llm_service import LLMService
+    from app.services.llm.llm_service import LLMService
 
 logger = logging.getLogger(__name__)
 # Detector and masking errors can quote the transcript text they were handed (issue #1022).
@@ -87,7 +87,7 @@ def detect_with_llm(
         SQLAlchemyError: the provider settings could not be read.
     """
     try:
-        from app.services.llm_service import LLMService
+        from app.services.llm.llm_service import LLMService
 
         service = LLMService.create_from_settings(user_id, task=LLMTask.REDACTION_DETECTION)
     except SQLAlchemyError:

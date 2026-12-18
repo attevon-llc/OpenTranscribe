@@ -67,13 +67,13 @@ impl SpecialTokens {
 
     /// The vocabulary size, one past the last timestamp token.
     #[must_use]
-    pub fn vocab_size(&self) -> usize {
+    pub(crate) fn vocab_size(&self) -> usize {
         self.timestamp_end as usize + 1
     }
 
     /// Whether `token` is a timestamp token.
     #[must_use]
-    pub fn is_timestamp(&self, token: u32) -> bool {
+    pub(crate) fn is_timestamp(&self, token: u32) -> bool {
         token >= self.timestamp_begin
     }
 }

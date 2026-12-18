@@ -30,18 +30,18 @@ import pytest
 from app.core.enums import FileStatus
 from app.engine_client.health import DIARIZATION_MODEL_NAME
 from app.engine_client.health import ENGINE_ID
+from app.engine_client.job import EngineResult
+from app.engine_client.job import JobResult
 from app.models.media import MediaFile
 from app.tasks.transcription import finalize as finalize_mod
 from app.tasks.transcription.context import TranscriptionContext
-from app.transcription.engine.job import EngineResult
-from app.transcription.engine.job import JobResult
 from tests.unit._plan_contexts import plan_context
 
 pytestmark = pytest.mark.unit
 
 
 # ---------------------------------------------------------------------------
-# 1. transcription/engine/job.py dataclasses carry the two fields through unchanged
+# 1. engine_client/job.py dataclasses carry the two fields through unchanged
 # ---------------------------------------------------------------------------
 
 

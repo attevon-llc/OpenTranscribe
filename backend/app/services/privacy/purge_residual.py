@@ -65,7 +65,7 @@ def measure_voiceprint_residual(
     from app.models.speaker import SpeakerMatch
     from app.models.speaker import SpeakerProfile
     from app.models.speaker_identity_event import SpeakerIdentityEvent
-    from app.services.gdpr_voiceprint_erasure import count_speaker_docs_by_ids
+    from app.services.privacy.gdpr_voiceprint_erasure import count_speaker_docs_by_ids
     from app.utils.speaker_name_rules import EMBEDDING_SUGGESTION_SOURCES
 
     result = Residual()

@@ -7,7 +7,7 @@ from opensearchpy.exceptions import NotFoundError
 from opensearchpy.exceptions import OpenSearchException
 
 from app.core.config import settings
-from app.core.constants import SPEAKER_CONFIDENCE_HIGH
+from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_HIGH
 from app.services.opensearch_service import client as _client
 from app.services.opensearch_service.aliases import get_active_speaker_index
 from app.services.opensearch_service.client import OpenSearchUnavailableError

@@ -25,7 +25,7 @@
  *   (`ssoButtonsEnabled`). The "forgot password" link is gated separately on
  *   `authMethods.local_enabled` alone (an LDAP-only deployment has no local
  *   passwords to reset).
- * - `handleSubmit` calls `login(email, password)` from `$stores/auth`.
+ * - `handleSubmit` calls `login(email, password)` from `$stores/auth/auth`.
  *   Invalid credentials do NOT render any inline error text in the DOM —
  *   there is no error-message element for this path. The component instead
  *   calls `toastStore.error(result.message)` and, only for `status === 401 ||
@@ -38,7 +38,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
-import type { AuthMethods } from '$stores/auth';
+import type { AuthMethods } from '$stores/auth/auth';
 
 const mockLogin = vi.hoisted(() => vi.fn());
 const mockGetAuthMethods = vi.hoisted(() => vi.fn());
@@ -51,7 +51,7 @@ const mockChangeOwnPassword = vi.hoisted(() => vi.fn());
 const mockLoginWithExternalAuth = vi.hoisted(() => vi.fn());
 const mockHandleOIDCCallback = vi.hoisted(() => vi.fn());
 
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const { writable } = await import('svelte/store');
   return {
     login: mockLogin,
@@ -78,15 +78,15 @@ vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 vi.mock('$lib/api/invitations', () => ({ resendEmailVerification: vi.fn() }));
-vi.mock('$lib/passwordPolicy', async () =>
+vi.mock('$lib/auth/passwordPolicy', async () =>
   (await import('$testMocks/passwordPolicyMocks')).passwordPolicyMock()
 );
 
 function noopComponent() {
   return () => {};
 }
-vi.mock('$lib/components/ClassificationBanner.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/LoginBanner.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/auth/ClassificationBanner.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/auth/LoginBanner.svelte', () => ({ default: noopComponent() }));
 vi.mock('$components/mfa/MfaEnrollment.svelte', () => ({ default: noopComponent() }));
 
 import Page from './+page.svelte';
@@ -406,7 +406,7 @@ describe('login/+page — auth-method branches', () => {
 
 describe('login/+page — why the last session ended (#1106)', () => {
   afterEach(async () => {
-    const { sessionEndReason } = await import('$stores/auth');
+    const { sessionEndReason } = await import('$stores/auth/auth');
     (sessionEndReason as unknown as { set: (v: unknown) => void }).set(null);
   });
 
@@ -414,7 +414,7 @@ describe('login/+page — why the last session ended (#1106)', () => {
     ['idle_timeout', 'auth.sessionTimeout.endedIdle'],
     ['absolute_timeout', 'auth.sessionTimeout.endedAbsolute'],
   ])('explains a %s sign-out', async (reason, key) => {
-    const { sessionEndReason } = await import('$stores/auth');
+    const { sessionEndReason } = await import('$stores/auth/auth');
     (sessionEndReason as unknown as { set: (v: unknown) => void }).set(reason);
 
     const { container } = await renderLogin();

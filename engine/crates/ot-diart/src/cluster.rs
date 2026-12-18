@@ -117,7 +117,7 @@ impl LocalMap {
     /// without a centre are dropped and unfilled columns are 0. The result has one column per
     /// centre known so far (the cap, when there is one), so it widens as speakers appear.
     #[must_use]
-    pub fn apply(&self, seg: &Segmentation) -> Scores {
+    pub(crate) fn apply(&self, seg: &Segmentation) -> Scores {
         let mut out = Scores::zeros(seg.frames(), self.width);
         for (local, target) in self.targets.iter().enumerate() {
             if let Some(global) = *target {

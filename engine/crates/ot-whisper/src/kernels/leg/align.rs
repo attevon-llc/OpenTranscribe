@@ -39,7 +39,10 @@ const PITCH: usize = 1504;
 /// # Errors
 ///
 /// A device error.
-pub fn rows(runtime: &WhisperRuntime, tolerances: &ToleranceFile) -> Result<Vec<LegRow>, LegError> {
+pub(crate) fn rows(
+    runtime: &WhisperRuntime,
+    tolerances: &ToleranceFile,
+) -> Result<Vec<LegRow>, LegError> {
     let mut rows = vec![post_row(runtime, tolerances, AlignPost::default())?];
     let crisper = AlignPost {
         normalise: false,

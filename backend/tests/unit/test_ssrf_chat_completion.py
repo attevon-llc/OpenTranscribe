@@ -200,9 +200,9 @@ def rebinding_llm(monkeypatch) -> Iterator[tuple[int, list[str], Any, Any]]:
 def _service(base_url: str, *, allow_private: bool, monkeypatch):
     """An `LLMService` pointed at *base_url*, with the private-endpoint flag set."""
     from app.core.config import settings
-    from app.services import llm_service as llm_module
-    from app.services.llm_types import LLMConfig
-    from app.services.llm_types import LLMProvider
+    from app.services.llm import llm_service as llm_module
+    from app.services.llm.llm_types import LLMConfig
+    from app.services.llm.llm_types import LLMProvider
 
     monkeypatch.setattr(settings, "LLM_ALLOW_PRIVATE_ENDPOINTS", allow_private, raising=False)
     return llm_module.LLMService(

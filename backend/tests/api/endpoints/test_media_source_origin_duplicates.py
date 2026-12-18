@@ -13,7 +13,6 @@ from app.models.user_media_source import UserMediaSource
 from tests.helpers import stub_public_dns
 
 USER_PATH = "/api/user-settings/media-sources"
-ADMIN_PATH = "/api/admin/settings/media-sources"
 
 
 @pytest.fixture(autouse=True)
@@ -93,28 +92,3 @@ def test_user_source_renamed_to_its_own_origin_is_allowed(
 
     assert resp.status_code == 200
     assert resp.json()["hostname"] == "https://self.example.com"
-
-
-def test_admin_system_source_is_unique_per_origin(client, admin_token_headers):
-    first = client.post(
-        ADMIN_PATH, json={"hostname": "sysdup.example.com"}, headers=admin_token_headers
-    )
-    assert first.status_code == 200, first.text
-
-    for same in ("https://sysdup.example.com", "https://SysDup.example.com:443"):
-        resp = client.post(ADMIN_PATH, json={"hostname": same}, headers=admin_token_headers)
-        assert resp.status_code == 400, same
-        assert "already exists" in resp.json()["detail"]
-
-    plain = client.post(
-        ADMIN_PATH, json={"hostname": "http://sysdup.example.com"}, headers=admin_token_headers
-    )
-    assert plain.status_code == 200, plain.text
-
-    moved = client.put(
-        f"{ADMIN_PATH}/{plain.json()['id']}",
-        json={"hostname": "sysdup.example.com:443"},
-        headers=admin_token_headers,
-    )
-    assert moved.status_code == 400
-    assert "already exists" in moved.json()["detail"]

@@ -148,7 +148,7 @@ impl Goldens {
     /// # Errors
     ///
     /// [`LegError::Oracle`] when the recorded ids are not in Whisper's order.
-    pub fn special(&self) -> Result<SpecialTokens, LegError> {
+    pub(crate) fn special(&self) -> Result<SpecialTokens, LegError> {
         let s = &self.special;
         SpecialTokens::new(s.eot, s.sot, s.no_speech, s.no_timestamps, s.vocab_size).map_err(|e| {
             LegError::Oracle {
@@ -166,7 +166,7 @@ impl Goldens {
     }
 
     /// Every sampled case with its model's name.
-    pub fn sampled(&self) -> impl Iterator<Item = (&str, &Case)> {
+    pub(crate) fn sampled(&self) -> impl Iterator<Item = (&str, &Case)> {
         self.models
             .iter()
             .flat_map(|(name, m)| m.sampled.iter().map(move |c| (name.as_str(), c)))
@@ -185,7 +185,7 @@ impl Goldens {
     ///
     /// # Errors
     ///
-    /// As [`Self::special`].
+    /// As `Self::special`.
     pub fn rules(&self, options: &Options, arithmetic: Arithmetic) -> Result<LogitRules, LegError> {
         let mut suppress = Vec::new();
         for id in &options.suppress_tokens {
@@ -215,7 +215,7 @@ impl Goldens {
     ///
     /// # Errors
     ///
-    /// As [`Self::special`].
+    /// As `Self::special`.
     pub fn search(&self, case: &Case, arithmetic: Arithmetic) -> Result<WindowSearch, LegError> {
         let o = &case.options;
         let prompt = u32::try_from(case.prompt.len()).unwrap_or(u32::MAX);

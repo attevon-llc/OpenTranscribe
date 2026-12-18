@@ -19,7 +19,11 @@
   import { getErrorMessage } from '$lib/utils/apiError';
   import type { DiarizationSource } from '$lib/api/transcriptionSettings';
   import { PIPELINE_ISSUE_KEYS } from '$lib/settings/pipelineKeys';
-  import { modelCapability, optionWithFlags, providerCapability } from '$lib/settings/asrCapabilities';
+  import {
+    modelCapability,
+    optionWithFlags,
+    providerCapability,
+  } from '$lib/settings/asrCapabilities';
   import { selectionNotices } from '$lib/settings/speakerSources';
   import { notAutoActivatedMessages } from '$lib/settings/asrOutcome';
   import { pipelineFailureKey } from '$lib/settings/pipelineIssues';
@@ -62,8 +66,23 @@
   let originalFormData = { ...formData };
   let lastEditingConfigId: string | null = null;
 
-  const AZURE_REGIONS = ['westus', 'eastus', 'eastus2', 'westeurope', 'northeurope', 'uksouth', 'australiaeast'];
-  const AWS_REGIONS = ['us-east-1', 'us-west-2', 'eu-west-1', 'eu-central-1', 'ap-southeast-1', 'ap-northeast-1'];
+  const AZURE_REGIONS = [
+    'westus',
+    'eastus',
+    'eastus2',
+    'westeurope',
+    'northeurope',
+    'uksouth',
+    'australiaeast',
+  ];
+  const AWS_REGIONS = [
+    'us-east-1',
+    'us-west-2',
+    'eu-west-1',
+    'eu-central-1',
+    'ap-southeast-1',
+    'ap-northeast-1',
+  ];
 
   function syncEditingConfig(isShown: boolean, config: typeof editingConfig) {
     if (!isShown) {
@@ -108,15 +127,18 @@
   $: isDirty = JSON.stringify(formData) !== JSON.stringify(originalFormData);
 
   // Lite has no local transcription: that provider is not offered at all.
-  $: selectableProviders = providers.filter((p) => !(deploymentMode === 'lite' && p.provider === 'local'));
-  $: selectedProvider = providers.find(p => p.provider === formData.provider) || null;
+  $: selectableProviders = providers.filter(
+    (p) => !(deploymentMode === 'lite' && p.provider === 'local')
+  );
+  $: selectedProvider = providers.find((p) => p.provider === formData.provider) || null;
   $: availableModels = selectedProvider?.models || [];
 
   // A server we do not know has no model catalogue: the one `custom` entry means "type the name".
   $: isCompatible = formData.provider === 'openai_compatible';
-  $: freeTextModel = availableModels.length === 0 || availableModels.every((m) => m.id === 'custom');
+  $: freeTextModel =
+    availableModels.length === 0 || availableModels.every((m) => m.id === 'custom');
 
-  $: selectedModel = availableModels.find(m => m.id === formData.model_name) || null;
+  $: selectedModel = availableModels.find((m) => m.id === formData.model_name) || null;
 
   // What the chosen model returns (the provider's values until a model is picked), and what
   // that means for the user's current speaker detection choice.
@@ -130,14 +152,15 @@
           returnsSpeakers: capability.returnsSpeakers,
           timing: capability.timing,
           provider: formData.provider,
-          model: formData.model_name
+          model: formData.model_name,
         },
         deploymentMode
       ).map((notice) => ({
         ...notice,
-        messageKey: notice.code in PIPELINE_ISSUE_KEYS
-          ? PIPELINE_ISSUE_KEYS[notice.code as keyof typeof PIPELINE_ISSUE_KEYS]
-          : null
+        messageKey:
+          notice.code in PIPELINE_ISSUE_KEYS
+            ? PIPELINE_ISSUE_KEYS[notice.code as keyof typeof PIPELINE_ISSUE_KEYS]
+            : null,
       }))
     : [];
 
@@ -150,12 +173,18 @@
     formData.provider &&
     formData.model_name.trim() &&
     (!isCompatible || formData.base_url.trim()) &&
-    (formData.provider === 'local' || !selectedProvider?.requires_api_key || formData.api_key.trim() || editingConfig?.has_api_key) &&
-    (!selectedProvider?.requires_access_key_id || formData.access_key_id.trim() || editingConfig?.has_access_key_id)
+    (formData.provider === 'local' ||
+      !selectedProvider?.requires_api_key ||
+      formData.api_key.trim() ||
+      editingConfig?.has_api_key) &&
+    (!selectedProvider?.requires_access_key_id ||
+      formData.access_key_id.trim() ||
+      editingConfig?.has_access_key_id)
   );
 
   $: needsRegion = formData.provider === 'azure' || formData.provider === 'aws';
-  $: regionOptions = formData.provider === 'azure' ? AZURE_REGIONS : formData.provider === 'aws' ? AWS_REGIONS : [];
+  $: regionOptions =
+    formData.provider === 'azure' ? AZURE_REGIONS : formData.provider === 'aws' ? AWS_REGIONS : [];
 
   function populateForm(config: UserASRSettingsResponse) {
     formData = {
@@ -230,7 +259,7 @@
         toastStore.success(`"${created.name}" created`);
         // A first config is made active only when speaker detection keeps working with it.
         for (const m of notAutoActivatedMessages(created, firstConfig)) {
-          const text = m.key ? $t(m.key) : (m.fallbackText ?? '');
+          const text = m.key ? $t(m.key) : m.fallbackText ?? '';
           if (m.severity === 'error') toastStore.error(text, 8000);
           else toastStore.warning(text, 8000);
         }
@@ -266,7 +295,10 @@
       const result = await ASRSettingsApi.testConnection(params);
       testResult = { success: result.success, message: result.message };
     } catch (err: unknown) {
-      testResult = { success: false, message: getErrorMessage(err, $t('settings.asrProvider.testFailed')) };
+      testResult = {
+        success: false,
+        message: getErrorMessage(err, $t('settings.asrProvider.testFailed')),
+      };
     } finally {
       testing = false;
     }
@@ -277,235 +309,305 @@
     dispatch('close');
     resetForm();
   }
-
 </script>
 
 <BaseModal isOpen={show} onClose={handleClose} size="sm">
   <svelte:fragment slot="header">
-    <h2 class="modal-title">{editingConfig ? $t('settings.asrProvider.editConfig') : $t('settings.asrProvider.addConfig')}</h2>
+    <h2 class="modal-title">
+      {editingConfig ? $t('settings.asrProvider.editConfig') : $t('settings.asrProvider.addConfig')}
+    </h2>
     {#if isDirty}
-      <span class="unsaved-dot" role="img" aria-label={$t('settings.asrProvider.unsavedChanges')} title={$t('settings.asrProvider.unsavedChanges')}><MenuIcon name="dot" size={10} /></span>
+      <span
+        class="unsaved-dot"
+        role="img"
+        aria-label={$t('settings.asrProvider.unsavedChanges')}
+        title={$t('settings.asrProvider.unsavedChanges')}
+      >
+        <MenuIcon name="dot" size={10} />
+      </span>
     {/if}
   </svelte:fragment>
-        <!-- Name -->
-        <FormField id="asr-name" label={$t('settings.asrProvider.fields.name')}>
-          <input
-            id="asr-name"
-            type="text"
-            bind:value={formData.name}
-            placeholder={$t('settings.asrProvider.fields.namePlaceholder')}
-            class="form-input"
-          />
-        </FormField>
+  <!-- Name -->
+  <FormField id="asr-name" label={$t('settings.asrProvider.fields.name')}>
+    <input
+      id="asr-name"
+      type="text"
+      bind:value={formData.name}
+      placeholder={$t('settings.asrProvider.fields.namePlaceholder')}
+      class="form-input"
+    />
+  </FormField>
 
-        <!-- Provider -->
-        <FormField id="asr-provider" label={$t('settings.asrProvider.fields.provider')}>
-          <select
-            id="asr-provider"
-            bind:value={formData.provider}
-            on:change={onProviderChange}
-            class="form-select"
-            disabled={!!editingConfig}
-            title={editingConfig ? $t('settings.asrProvider.providerLockedOnEdit') : undefined}
-          >
-            <option value="">{$t('settings.asrProvider.selectProvider')}</option>
-            {#each selectableProviders as p (p.provider)}
-              <option value={p.provider}>
-                {optionWithFlags(
-                  ASRSettingsApi.getProviderDisplayName(p.provider),
-                  providerCapability(providers, p.provider),
-                  $t
-                )}
-                {#if p.status === 'experimental'} ({$t('settings.asrProvider.experimentalShort')}){/if}
-                {#if !p.sdk_available} ({$t('settings.asrProvider.missingSDK')}){/if}
-              </option>
+  <!-- Provider -->
+  <FormField id="asr-provider" label={$t('settings.asrProvider.fields.provider')}>
+    <select
+      id="asr-provider"
+      bind:value={formData.provider}
+      on:change={onProviderChange}
+      class="form-select"
+      disabled={!!editingConfig}
+      title={editingConfig ? $t('settings.asrProvider.providerLockedOnEdit') : undefined}
+    >
+      <option value="">{$t('settings.asrProvider.selectProvider')}</option>
+      {#each selectableProviders as p (p.provider)}
+        <option value={p.provider}>
+          {optionWithFlags(
+            ASRSettingsApi.getProviderDisplayName(p.provider),
+            providerCapability(providers, p.provider),
+            $t
+          )}
+          {#if p.status === 'experimental'}
+            ({$t('settings.asrProvider.experimentalShort')}){/if}
+          {#if !p.sdk_available}
+            ({$t('settings.asrProvider.missingSDK')}){/if}
+        </option>
+      {/each}
+    </select>
+    {#if editingConfig}
+      <p class="field-hint">{$t('settings.asrProvider.providerLockedOnEdit')}</p>
+    {/if}
+  </FormField>
+
+  {#if selectedProvider}
+    <!-- Provider capabilities -->
+    <div class="capabilities">
+      {#if selectedProvider.supports_vocabulary}
+        <span class="cap-badge">{$t('settings.asrProvider.capVocabulary')}</span>
+      {/if}
+      {#if selectedProvider.supports_translation}
+        <span class="cap-badge">{$t('settings.asrProvider.capTranslation')}</span>
+      {/if}
+    </div>
+
+    {#if selectedProvider.status === 'experimental'}
+      <div class="experimental-warning">
+        <span class="warning-icon" aria-hidden="true"><MenuIcon name="warning" size="md" /></span>
+        <span>
+          {selectedProvider.status_note || $t('settings.asrProvider.experimentalWarning')}
+        </span>
+      </div>
+    {/if}
+
+    {#if selectedProvider.diarization_quality}
+      <p class="diarization-quality-note">
+        <strong>{$t('settings.asrProvider.diarizationQuality')}:</strong>
+        {selectedProvider.diarization_quality}
+      </p>
+    {/if}
+
+    <!-- Model -->
+    <FormField id="asr-model" label={$t('settings.asrProvider.fields.model')}>
+      {#if !freeTextModel}
+        <select
+          id="asr-model"
+          bind:value={formData.model_name}
+          on:change={onModelChange}
+          class="form-select"
+        >
+          <option value="">{$t('settings.asrProvider.selectModel')}</option>
+          {#each availableModels as m (m.id)}
+            <option value={m.id}>
+              {optionWithFlags(
+                m.name,
+                modelCapability(providers, formData.provider, m.id),
+                $t
+              )}{m.price_per_min_batch
+                ? ` — $${m.price_per_min_batch}/min`
+                : ''}{localWhisperDescription($t, m) ? ` — ${localWhisperDescription($t, m)}` : ''}
+            </option>
+          {/each}
+        </select>
+      {:else}
+        <input
+          dir="ltr"
+          id="asr-model"
+          type="text"
+          bind:value={formData.model_name}
+          placeholder={$t(
+            isCompatible
+              ? 'settings.asrProvider.customModelPlaceholder'
+              : 'settings.asrProvider.modelNamePlaceholder'
+          )}
+          class="form-input"
+        />
+      {/if}
+      {#if capability}
+        <div class="model-capabilities" data-testid="model-capabilities">
+          <CapabilityBadges
+            returnsSpeakers={capability.returnsSpeakers}
+            timing={capability.timing}
+            local={formData.provider === 'local'}
+            lite={deploymentMode === 'lite'}
+            explain
+          />
+        </div>
+        {#if modelNotices.length > 0}
+          <ul class="model-notices" data-testid="model-notices">
+            {#each modelNotices as notice (notice.code)}
+              <IssueRow
+                code={notice.code}
+                severity={notice.severity}
+                messageKey={notice.messageKey}
+                rowTestId="model-notice"
+              />
             {/each}
-          </select>
-          {#if editingConfig}
-            <p class="field-hint">{$t('settings.asrProvider.providerLockedOnEdit')}</p>
-          {/if}
-        </FormField>
-
-        {#if selectedProvider}
-          <!-- Provider capabilities -->
-          <div class="capabilities">
-            {#if selectedProvider.supports_vocabulary}
-              <span class="cap-badge">{$t('settings.asrProvider.capVocabulary')}</span>
-            {/if}
-            {#if selectedProvider.supports_translation}
-              <span class="cap-badge">{$t('settings.asrProvider.capTranslation')}</span>
-            {/if}
-          </div>
-
-          {#if selectedProvider.status === 'experimental'}
-            <div class="experimental-warning">
-              <span class="warning-icon" aria-hidden="true"><MenuIcon name="warning" size="md" /></span>
-              <span>{selectedProvider.status_note || $t('settings.asrProvider.experimentalWarning')}</span>
-            </div>
-          {/if}
-
-          {#if selectedProvider.diarization_quality}
-            <p class="diarization-quality-note">
-              <strong>{$t('settings.asrProvider.diarizationQuality')}:</strong> {selectedProvider.diarization_quality}
-            </p>
-          {/if}
-
-          <!-- Model -->
-          <FormField id="asr-model" label={$t('settings.asrProvider.fields.model')}>
-            {#if !freeTextModel}
-              <select id="asr-model" bind:value={formData.model_name} on:change={onModelChange} class="form-select">
-                <option value="">{$t('settings.asrProvider.selectModel')}</option>
-                {#each availableModels as m (m.id)}
-                  <option value={m.id}>
-                    {optionWithFlags(m.name, modelCapability(providers, formData.provider, m.id), $t)}{m.price_per_min_batch ? ` — $${m.price_per_min_batch}/min` : ''}{localWhisperDescription($t, m) ? ` — ${localWhisperDescription($t, m)}` : ''}
-                  </option>
-                {/each}
-              </select>
-            {:else}
-              <input dir="ltr"
-                id="asr-model"
-                type="text"
-                bind:value={formData.model_name}
-                placeholder={$t(isCompatible ? 'settings.asrProvider.customModelPlaceholder' : 'settings.asrProvider.modelNamePlaceholder')}
-                class="form-input"
-              />
-            {/if}
-            {#if capability}
-              <div class="model-capabilities" data-testid="model-capabilities">
-                <CapabilityBadges
-                  returnsSpeakers={capability.returnsSpeakers}
-                  timing={capability.timing}
-                  local={formData.provider === 'local'}
-                  lite={deploymentMode === 'lite'}
-                  explain
-                />
-              </div>
-              {#if modelNotices.length > 0}
-                <ul class="model-notices" data-testid="model-notices">
-                  {#each modelNotices as notice (notice.code)}
-                    <IssueRow
-                      code={notice.code}
-                      severity={notice.severity}
-                      messageKey={notice.messageKey}
-                      rowTestId="model-notice"
-                    />
-                  {/each}
-                </ul>
-              {/if}
-            {/if}
-            {#if estimatedCostPerHour}
-              <p class="cost-hint">{$t('settings.asrProvider.estimatedCost')}: <strong>{estimatedCostPerHour}</strong></p>
-            {/if}
-          </FormField>
-
-          <!-- Access Key ID (AWS) -->
-          {#if selectedProvider.requires_access_key_id}
-            <FormField id="asr-access-key-id" label={$t('settings.asrProvider.fields.accessKeyId')}>
-              <input dir="ltr"
-                id="asr-access-key-id"
-                type="text"
-                bind:value={formData.access_key_id}
-                placeholder={editingConfig?.has_access_key_id ? '(stored — leave blank to keep)' : 'Enter Access Key ID'}
-                class="form-input"
-                autocomplete="off"
-              />
-            </FormField>
-          {/if}
-
-          <!-- API Key / Secret Access Key -->
-          {#if selectedProvider.requires_api_key || isCompatible}
-            <FormField id="asr-apikey" label={selectedProvider.requires_access_key_id ? $t('settings.asrProvider.fields.secretAccessKey') : $t(isCompatible ? 'settings.asrProvider.fields.apiKeyOptional' : 'settings.asrProvider.fields.apiKey')}>
-              <div class="input-with-toggle">
-                <input dir="ltr"
-                  id="asr-apikey"
-                  type={showApiKey ? 'text' : 'password'}
-                  bind:value={formData.api_key}
-                  placeholder={editingConfig?.has_api_key ? '(stored — leave blank to keep)' : 'Enter API key'}
-                  class="form-input"
-                  autocomplete="off"
-                />
-                <button type="button" class="toggle-visibility" on:click={() => showApiKey = !showApiKey}>
-                  {showApiKey ? 'Hide' : 'Show'}
-                </button>
-              </div>
-            </FormField>
-          {/if}
-
-          <!-- Region (Azure / AWS) -->
-          {#if needsRegion}
-            <FormField id="asr-region" label={$t('settings.asrProvider.fields.region')}>
-              <select id="asr-region" bind:value={formData.region} class="form-select">
-                <option value="">{$t('settings.asrProvider.selectRegion')}</option>
-                {#each regionOptions as r (r)}
-                  <option value={r}>{r}</option>
-                {/each}
-              </select>
-            </FormField>
-          {/if}
-
-          <!-- Base URL -->
-          {#if selectedProvider.supports_base_url}
-            <FormField id="asr-baseurl" label={$t(isCompatible ? 'settings.asrProvider.fields.baseUrlRequired' : 'settings.asrProvider.fields.baseUrl')}>
-              <input dir="ltr"
-                id="asr-baseurl"
-                type="url"
-                bind:value={formData.base_url}
-                placeholder="https://..."
-                class="form-input"
-                required={isCompatible}
-              />
-            </FormField>
-          {/if}
-          {#if isCompatible}
-            <p class="pricing-disclaimer">{$t('settings.asrProvider.compatibleEgressNote')}</p>
-          {/if}
+          </ul>
         {/if}
+      {/if}
+      {#if estimatedCostPerHour}
+        <p class="cost-hint">
+          {$t('settings.asrProvider.estimatedCost')}: <strong>{estimatedCostPerHour}</strong>
+        </p>
+      {/if}
+    </FormField>
 
-        <!-- Test result — aria-live so screen readers announce it after test completes -->
-        <div role="status" aria-live="polite" aria-atomic="true">
-          {#if testResult}
-            <div class="test-result" class:success={testResult.success} class:failure={!testResult.success}>
-              <MenuIcon name={testResult.success ? 'status-success' : 'status-error'} size="md" />
-              <span>{testResult.message}</span>
-            </div>
-          {/if}
-        </div>
+    <!-- Access Key ID (AWS) -->
+    {#if selectedProvider.requires_access_key_id}
+      <FormField id="asr-access-key-id" label={$t('settings.asrProvider.fields.accessKeyId')}>
+        <input
+          dir="ltr"
+          id="asr-access-key-id"
+          type="text"
+          bind:value={formData.access_key_id}
+          placeholder={editingConfig?.has_access_key_id
+            ? '(stored — leave blank to keep)'
+            : 'Enter Access Key ID'}
+          class="form-input"
+          autocomplete="off"
+        />
+      </FormField>
+    {/if}
 
-        <!-- Pricing disclaimer -->
-        {#if estimatedCostPerHour}
-          <p class="pricing-disclaimer">{$t('settings.asrProvider.pricingDisclaimer')}</p>
-        {/if}
-
-        <!-- Share with all users -->
-        <div class="share-toggle-row">
-          <Toggle
-            checked={formData.is_shared}
-            onchange={(next) => (formData.is_shared = next)}
-            disabled={saving}
-            id="asr-share-globally-label"
+    <!-- API Key / Secret Access Key -->
+    {#if selectedProvider.requires_api_key || isCompatible}
+      <FormField
+        id="asr-apikey"
+        label={selectedProvider.requires_access_key_id
+          ? $t('settings.asrProvider.fields.secretAccessKey')
+          : $t(
+              isCompatible
+                ? 'settings.asrProvider.fields.apiKeyOptional'
+                : 'settings.asrProvider.fields.apiKey'
+            )}
+      >
+        <div class="input-with-toggle">
+          <input
+            dir="ltr"
+            id="asr-apikey"
+            type={showApiKey ? 'text' : 'password'}
+            bind:value={formData.api_key}
+            placeholder={editingConfig?.has_api_key
+              ? '(stored — leave blank to keep)'
+              : 'Enter API key'}
+            class="form-input"
+            autocomplete="off"
           />
-          <label class="toggle-text" for="asr-share-globally-label">{$t('settings.asrProvider.shareGlobally')}</label>
+          <button
+            type="button"
+            class="toggle-visibility"
+            on:click={() => (showApiKey = !showApiKey)}
+          >
+            {showApiKey ? 'Hide' : 'Show'}
+          </button>
         </div>
+      </FormField>
+    {/if}
+
+    <!-- Region (Azure / AWS) -->
+    {#if needsRegion}
+      <FormField id="asr-region" label={$t('settings.asrProvider.fields.region')}>
+        <select id="asr-region" bind:value={formData.region} class="form-select">
+          <option value="">{$t('settings.asrProvider.selectRegion')}</option>
+          {#each regionOptions as r (r)}
+            <option value={r}>{r}</option>
+          {/each}
+        </select>
+      </FormField>
+    {/if}
+
+    <!-- Base URL -->
+    {#if selectedProvider.supports_base_url}
+      <FormField
+        id="asr-baseurl"
+        label={$t(
+          isCompatible
+            ? 'settings.asrProvider.fields.baseUrlRequired'
+            : 'settings.asrProvider.fields.baseUrl'
+        )}
+      >
+        <input
+          dir="ltr"
+          id="asr-baseurl"
+          type="url"
+          bind:value={formData.base_url}
+          placeholder="https://..."
+          class="form-input"
+          required={isCompatible}
+        />
+      </FormField>
+    {/if}
+    {#if isCompatible}
+      <p class="pricing-disclaimer">{$t('settings.asrProvider.compatibleEgressNote')}</p>
+    {/if}
+  {/if}
+
+  <!-- Test result — aria-live so screen readers announce it after test completes -->
+  <div role="status" aria-live="polite" aria-atomic="true">
+    {#if testResult}
+      <div
+        class="test-result"
+        class:success={testResult.success}
+        class:failure={!testResult.success}
+      >
+        <MenuIcon name={testResult.success ? 'status-success' : 'status-error'} size="md" />
+        <span>{testResult.message}</span>
+      </div>
+    {/if}
+  </div>
+
+  <!-- Pricing disclaimer -->
+  {#if estimatedCostPerHour}
+    <p class="pricing-disclaimer">{$t('settings.asrProvider.pricingDisclaimer')}</p>
+  {/if}
+
+  <!-- Share with all users -->
+  <div class="share-toggle-row">
+    <Toggle
+      checked={formData.is_shared}
+      onchange={(next) => (formData.is_shared = next)}
+      disabled={saving}
+      id="asr-share-globally-label"
+    />
+    <label class="toggle-text" for="asr-share-globally-label">
+      {$t('settings.asrProvider.shareGlobally')}
+    </label>
+  </div>
 
   <svelte:fragment slot="footer">
     <div class="footer-row">
-        <button
-          class="btn btn-primary btn-test-conn"
-          on:click={handleTest}
-          disabled={testing || !formData.provider || !formData.model_name}
-        >
-          {#if testing}
-            <Spinner size="small" /> {$t('common.testing')}
-          {:else}
-            {$t('settings.asrProvider.testConnection')}
-          {/if}
+      <button
+        class="btn btn-primary btn-test-conn"
+        on:click={handleTest}
+        disabled={testing || !formData.provider || !formData.model_name}
+      >
+        {#if testing}
+          <Spinner size="small" /> {$t('common.testing')}
+        {:else}
+          {$t('settings.asrProvider.testConnection')}
+        {/if}
+      </button>
+      <div class="footer-actions">
+        <button class="btn btn-secondary btn-cancel" on:click={handleClose}>
+          {$t('common.cancel')}
         </button>
-        <div class="footer-actions">
-          <button class="btn btn-secondary btn-cancel" on:click={handleClose}>{$t('common.cancel')}</button>
-          <button class="btn btn-primary btn-save" on:click={handleSave} disabled={saving || !isFormValid}>
-            {saving ? 'Saving...' : (editingConfig ? 'Update' : 'Save')}
-          </button>
-        </div>
+        <button
+          class="btn btn-primary btn-save"
+          on:click={handleSave}
+          disabled={saving || !isFormValid}
+        >
+          {saving ? 'Saving...' : editingConfig ? 'Update' : 'Save'}
+        </button>
+      </div>
     </div>
   </svelte:fragment>
 </BaseModal>
@@ -538,7 +640,8 @@
     flex-shrink: 0;
   }
 
-  .form-input, .form-select {
+  .form-input,
+  .form-select {
     padding: var(--space-2) var(--space-3);
     font-size: var(--font-size-sm);
   }
@@ -568,7 +671,9 @@
     white-space: nowrap;
   }
 
-  .toggle-visibility:hover { color: var(--text-color); }
+  .toggle-visibility:hover {
+    color: var(--text-color);
+  }
 
   .capabilities {
     display: flex;
@@ -711,5 +816,4 @@
       font-size: var(--font-size-base);
     }
   }
-
 </style>

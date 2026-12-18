@@ -14,10 +14,10 @@ import pytest
 
 from app.schemas.transcript_export_v2 import ExportFile
 from app.schemas.transcript_export_v2 import ExportSpeaker
-from app.services.transcript_export_json import build_json
 from app.services.transcript_import.parsers.base import ParseHints
 from app.services.transcript_import.parsers.base import TranscriptParseError
 from app.services.transcript_import.parsers.registry import get_parser
+from app.services.transcripts.transcript_export_json import build_json
 
 pytestmark = pytest.mark.unit
 

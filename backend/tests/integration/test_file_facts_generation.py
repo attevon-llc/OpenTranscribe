@@ -132,7 +132,7 @@ def test_no_llm_provider_is_configured_while_this_runs(db_session, transcribed_f
     one ever grows that gate, the Stage 2 gate silently stops being met on exactly the
     deployments it exists for — so the test states the precondition it ran under.
     """
-    from app.services.llm_service import LLMService
+    from app.services.llm.llm_service import LLMService
 
     media_file, _ = transcribed_file
     assert LLMService.create_from_system_settings() is None, (

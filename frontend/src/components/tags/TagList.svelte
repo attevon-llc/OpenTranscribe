@@ -73,7 +73,11 @@
     const chosen = new Set(selectedUuids);
     const inFlight = new Set(pendingUuids);
     let position = 0;
-    const rowOf = (entry: TagListEntry | null, uuids: string[], suggestedSurvivor = false): Row => ({
+    const rowOf = (
+      entry: TagListEntry | null,
+      uuids: string[],
+      suggestedSurvivor = false
+    ): Row => ({
       index: position++,
       entry,
       uuids,
@@ -93,9 +97,7 @@
           null,
           cluster.members.map((member) => member.uuid)
         ),
-        ...cluster.members.map((member) =>
-          rowOf(member, [member.uuid], member.suggested_survivor)
-        ),
+        ...cluster.members.map((member) => rowOf(member, [member.uuid], member.suggested_survivor)),
       ],
     }));
   });
@@ -187,7 +189,12 @@
 {/snippet}
 
 {#snippet listbox(group: Group)}
-  <div class="listbox" role="listbox" aria-multiselectable="true" aria-label={group.cluster?.normalized_name ?? label}>
+  <div
+    class="listbox"
+    role="listbox"
+    aria-multiselectable="true"
+    aria-label={group.cluster?.normalized_name ?? label}
+  >
     {#each group.rows as row (row.entry ? row.entry.uuid : `header:${group.key}`)}
       <div
         class="row"

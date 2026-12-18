@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import ServiceUnavailableError
 from app.models.user import User
 from app.schemas.llm_settings import ConnectionTestRequest
-from app.services.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
+from app.services.llm.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
 
 pytestmark = pytest.mark.unit
 
@@ -30,7 +30,7 @@ def _unreadable(*_a: Any, **_kw: Any) -> None:
 
 
 def test_model_discovery_key_lookup_outage_is_a_503(monkeypatch):
-    from app.api.endpoints import llm_model_discovery as mod
+    from app.api.endpoints.llm import llm_model_discovery as mod
 
     monkeypatch.setattr(mod, "find_own_llm_config_by_uuid", _unreadable)
 
@@ -43,7 +43,7 @@ def test_model_discovery_key_lookup_outage_is_a_503(monkeypatch):
 
 
 def test_model_discovery_without_a_stored_key_still_returns_none(monkeypatch):
-    from app.api.endpoints import llm_model_discovery as mod
+    from app.api.endpoints.llm import llm_model_discovery as mod
 
     monkeypatch.setattr(mod, "find_own_llm_config_by_uuid", lambda *a, **kw: None)
 
@@ -51,7 +51,7 @@ def test_model_discovery_without_a_stored_key_still_returns_none(monkeypatch):
 
 
 def test_connection_test_key_lookup_outage_is_a_503(monkeypatch):
-    from app.api.endpoints import llm_connection_tests as mod
+    from app.api.endpoints.llm import llm_connection_tests as mod
 
     monkeypatch.setattr(mod, "find_own_llm_config_by_uuid", _unreadable)
     monkeypatch.setattr(mod, "_assert_safe_llm_endpoint", lambda *a, **kw: None)

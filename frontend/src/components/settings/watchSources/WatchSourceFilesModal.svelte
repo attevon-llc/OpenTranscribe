@@ -16,8 +16,8 @@
    */
   import { createEventDispatcher, onDestroy } from 'svelte';
   import BaseModal from '$components/ui/BaseModal.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import CursorPager from '$components/ui/CursorPager.svelte';
@@ -306,7 +306,9 @@
 
     {#if selectedUuids.size > 0}
       <div class="bulk-bar">
-        <span>{$t('settings.watchSources.files.selectedCount', { count: selectedUuids.size })}</span>
+        <span>
+          {$t('settings.watchSources.files.selectedCount', { count: selectedUuids.size })}
+        </span>
         <button class="btn btn-secondary" on:click={() => retry([...selectedUuids])}>
           {$t('settings.watchSources.files.retrySelected')}
         </button>

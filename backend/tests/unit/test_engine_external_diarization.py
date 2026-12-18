@@ -9,13 +9,13 @@ from fixtures.engine_object_source import PresignCalls
 
 from app.engine_client import client as engine_client
 from app.engine_client._gen import engine_pb2 as pb
-from app.services import engine_switch
 from app.services.diarization import engine_provider as provider_module
 from app.services.diarization.engine_provider import EngineDiarizationProvider
 from app.services.diarization.errors import DiarizerConfigUnusableError
 from app.services.diarization.factory import DiarizationProviderFactory
 from app.services.diarization.types import DiarizeConfig
 from app.services.diarization.types import EngineJobRef
+from app.services.engine_roles import engine_switch
 from tests.unit._engine_fakes import FakeEngine
 from tests.unit._engine_fakes import serve
 
@@ -147,7 +147,7 @@ def test_a_deployment_with_no_engine_refuses_local_detection(families, monkeypat
 
 
 def test_the_post_stage_detects_through_the_engine_without_staging_audio(engine):
-    from app.tasks import rediarize_task
+    from app.tasks.diarization import rediarize_task
 
     detection = rediarize_task._detect(
         "local",
@@ -164,7 +164,7 @@ def test_the_post_stage_detects_through_the_engine_without_staging_audio(engine)
 
 
 def test_the_job_reference_names_the_file_and_never_the_owner_id(monkeypatch):
-    from app.tasks import rediarize_task
+    from app.tasks.diarization import rediarize_task
 
     meta = {
         "storage_path": "user_7/file_9.mp3",

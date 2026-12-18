@@ -27,8 +27,8 @@ from app.models.user_diarization_settings import UserDiarizationSettings
 from app.services.diarization.factory import DiarizationNotConfiguredError
 from app.services.diarization.factory import DiarizationProviderFactory
 from app.services.diarization.pyannote_provider import PyAnnoteCloudDiarizationProvider
-from app.services.error_categorization_service import ErrorCategorizationService
-from app.services.error_categorization_service import UserErrorReason
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
+from app.services.transcription.error_categorization_service import UserErrorReason
 from app.utils.encryption import encrypt_api_key
 from app.utils.error_classification import ErrorCategory
 from tests.unit._asr_stubs import StubASRProvider
@@ -200,7 +200,7 @@ def test_pipeline_fails_before_calling_cloud_asr(
 def test_failure_is_recorded_on_the_file_as_a_fixed_non_retried_reason(
     db_session, normal_user, processing_file, monkeypatch
 ):
-    from app.services.task_recovery_service import TaskRecoveryService
+    from app.services.jobs.task_recovery_service import TaskRecoveryService
     from app.tasks.transcription import context as transcription_context
 
     media_file, task = processing_file
@@ -208,10 +208,11 @@ def test_failure_is_recorded_on_the_file_as_a_fixed_non_retried_reason(
     retried: list[int] = []
     monkeypatch.setattr(transcription_context, "session_scope", lambda: _bridged_scope(db_session))
     monkeypatch.setattr(
-        "app.services.transcription_retry.session_scope", lambda: _bridged_scope(db_session)
+        "app.services.transcription.transcription_retry.session_scope",
+        lambda: _bridged_scope(db_session),
     )
     monkeypatch.setattr(
-        "app.tasks.transcription.notifications.send_error_notification",
+        "app.services.notifications.transcription_notifications.send_error_notification",
         lambda _u, _f, msg: notified.append(msg),
     )
 

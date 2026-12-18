@@ -21,14 +21,14 @@ from sqlalchemy.orm import Session
 from app.auth.approval import APPROVAL_APPROVED
 from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.password_history import add_password_to_history
-from app.auth.roles import ROLE_SUPER_ADMIN
 from app.auth.roles import role_implies_superuser
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.core.security import get_password_hash
 from app.db.base import get_db
 from app.models.prompt import SummaryPrompt
 from app.models.tag import Tag
 from app.models.user import User
-from app.services.tag_service import normalize_tag_name
+from app.services.tags.tag_service import normalize_tag_name
 from app.utils.identity_email import normalize_identity_email
 
 # No module-level basicConfig: this module is imported during app startup and
@@ -308,7 +308,7 @@ def _seed_deprecated_env_settings(db: Session) -> None:
 
     Removed in a later release, together with the environment read.
     """
-    from app.services import youtube_policy
+    from app.services.media_sources import youtube_policy
 
     youtube_policy.seed_from_env(db)
 

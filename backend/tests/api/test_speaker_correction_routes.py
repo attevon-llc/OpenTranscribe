@@ -166,7 +166,7 @@ def test_the_speaker_list_never_suggests_an_identity_the_user_unassigned(
     )
     monkeypatch.setattr("app.services.opensearch_service.msearch_profile_knn_batch", knn)
     monkeypatch.setattr(
-        "app.services.smart_speaker_suggestion_service._check_opensearch_profiles_exist",
+        "app.services.speakers.smart_speaker_suggestion_service._check_opensearch_profiles_exist",
         lambda *a, **k: True,
     )
 

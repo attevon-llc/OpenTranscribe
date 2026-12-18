@@ -294,7 +294,9 @@ def _constant(text: str, name: str) -> float:
 
 
 def test_the_bands_are_the_apps():
-    constants = (_SCRIPTS.parents[1] / "backend" / "app" / "core" / "constants.py").read_text()
+    constants = (
+        _SCRIPTS.parents[1] / "backend" / "app" / "core" / "constants" / "speaker_matching.py"
+    ).read_text()
     assert _constant(constants, "SPEAKER_CONFIDENCE_HIGH") == space.BAND_HIGH
     assert _constant(constants, "SPEAKER_CONFIDENCE_MEDIUM") == space.BAND_MEDIUM
     assert [space.band(c) for c in (0.8, 0.75, 0.6, 0.5, 0.49)] == [

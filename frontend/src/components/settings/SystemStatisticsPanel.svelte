@@ -1,5 +1,6 @@
 <script context="module" lang="ts">
   import { formatDateTime, formatElapsed } from '$lib/utils/formatting';
+  import { taskStatusLabel } from '$lib/fileStatus/statusLabel';
   export interface SearchIndexStatus {
     indexed_files: number;
     total_files: number;
@@ -14,7 +15,7 @@
 <script lang="ts">
   import type { SystemStats } from '$lib/settings/adminLoaders';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
-  import { taskStatusIcon } from '$lib/ui/menuIcons';
+  import TaskStatusLabel from '$components/settings/TaskStatusLabel.svelte';
   import { createEventDispatcher } from 'svelte';
   import { t, locale } from '$stores/locale';
   import { diarEngineLabel } from '$lib/i18n/backendLabels';
@@ -55,25 +56,6 @@
 
   // Narrow screens show a status glyph (named for screen readers) instead of the word.
   const isMobileView = typeof window !== 'undefined' && window.innerWidth < 768;
-
-  function formatStatus(status: string): string {
-    const statusMap: Record<string, string> = {
-      'completed': $t('common.completed'),
-      'processing': $t('common.processing'),
-      'pending': $t('common.pending'),
-      'error': $t('common.error'),
-      'failed': $t('fileStatus.failed'),
-      'in_progress': $t('fileStatus.inProgress'),
-      'success': $t('common.success'),
-      // Task.status values the backend writes (core/constants.py TASK_STATUS_*: pending,
-      // in_progress, completed, failed, skipped) plus the Celery states a task can surface.
-      'skipped': $t('notifications.job.state.skipped'),
-      'cancelled': $t('common.cancelled'),
-      'canceled': $t('common.cancelled'),
-      'revoked': $t('common.cancelled'),
-    };
-    return statusMap[status.toLowerCase()] || status.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-  }
 </script>
 
 <div class="content-section">
@@ -88,8 +70,22 @@
       on:click={refreshStats}
       disabled={statsLoading || statsRefreshing}
     >
-      <svg class="refresh-icon" class:spinning={statsRefreshing} xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+      <svg
+        class="refresh-icon"
+        class:spinning={statsRefreshing}
+        xmlns="http://www.w3.org/2000/svg"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path
+          d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"
+        />
       </svg>
       {$t('settings.statistics.refresh')}
     </button>
@@ -145,66 +141,128 @@
         <h4>{$t('settings.statistics.mediaFiles')}</h4>
         <div class="stat-value">{stats.files?.total || 0}</div>
         <div class="stat-detail">{$t('settings.statistics.new')}: {stats.files?.new || 0}</div>
-        <div class="stat-detail">{$t('settings.statistics.segments')}: {stats.transcripts?.total_segments_is_estimate ? '≈' : ''}{stats.files?.segments || 0}</div>
+        <div class="stat-detail">
+          {$t('settings.statistics.segments')}: {stats.transcripts?.total_segments_is_estimate
+            ? '≈'
+            : ''}{stats.files?.segments || 0}
+        </div>
       </div>
 
       <!-- Task Stats -->
       <div class="stat-card">
         <h4>{$t('settings.statistics.tasks')}</h4>
-        <div class="stat-detail">{$t('settings.statistics.pending')}: {stats.tasks?.pending || 0}</div>
-        <div class="stat-detail">{$t('settings.statistics.running')}: {stats.tasks?.running || 0}</div>
-        <div class="stat-detail">{$t('settings.statistics.completed')}: {stats.tasks?.completed || 0}</div>
-        <div class="stat-detail">{$t('settings.statistics.failed')}: {stats.tasks?.failed || 0}</div>
-        <div class="stat-detail">{$t('settings.statistics.successRate')}: <bdi dir="ltr">{stats.tasks?.success_rate || 0}%</bdi></div>
+        <div class="stat-detail">
+          {$t('settings.statistics.pending')}: {stats.tasks?.pending || 0}
+        </div>
+        <div class="stat-detail">
+          {$t('settings.statistics.running')}: {stats.tasks?.running || 0}
+        </div>
+        <div class="stat-detail">
+          {$t('settings.statistics.completed')}: {stats.tasks?.completed || 0}
+        </div>
+        <div class="stat-detail">
+          {$t('settings.statistics.failed')}: {stats.tasks?.failed || 0}
+        </div>
+        <div class="stat-detail">
+          {$t('settings.statistics.successRate')}:
+          <bdi dir="ltr">{stats.tasks?.success_rate || 0}%</bdi>
+        </div>
       </div>
 
       <!-- Performance Stats -->
       <div class="stat-card stat-card-clickable">
         <h4>{$t('settings.statistics.performance')}</h4>
-        <div class="stat-detail">{$t('settings.statistics.avgProcessTime')}: {formatElapsed(stats.tasks?.avg_processing_time || 0)}</div>
-        <div class="stat-detail">{$t('settings.statistics.fileTimingAvg')}: {formatElapsed(stats.file_timing?.avg_secs || 0)}</div>
-        <div class="stat-detail">{$t('settings.statistics.fileTimingMin')}: {formatElapsed(stats.file_timing?.min_secs || 0)}</div>
-        <div class="stat-detail">{$t('settings.statistics.fileTimingMax')}: {formatElapsed(stats.file_timing?.max_secs || 0)}</div>
-        <div class="stat-detail">{$t('common.speakers')}: {stats.speakers?.total_is_estimate ? '≈' : ''}{stats.speakers?.total || 0}</div>
-        <button type="button" class="stat-detail stat-detail-hint stat-card-open" on:click={() => openProcessingDetails('performance')}>{$t('settings.statistics.viewDetails')}</button>
+        <div class="stat-detail">
+          {$t('settings.statistics.avgProcessTime')}: {formatElapsed(
+            stats.tasks?.avg_processing_time || 0
+          )}
+        </div>
+        <div class="stat-detail">
+          {$t('settings.statistics.fileTimingAvg')}: {formatElapsed(
+            stats.file_timing?.avg_secs || 0
+          )}
+        </div>
+        <div class="stat-detail">
+          {$t('settings.statistics.fileTimingMin')}: {formatElapsed(
+            stats.file_timing?.min_secs || 0
+          )}
+        </div>
+        <div class="stat-detail">
+          {$t('settings.statistics.fileTimingMax')}: {formatElapsed(
+            stats.file_timing?.max_secs || 0
+          )}
+        </div>
+        <div class="stat-detail">
+          {$t('common.speakers')}: {stats.speakers?.total_is_estimate ? '≈' : ''}{stats.speakers
+            ?.total || 0}
+        </div>
+        <button
+          type="button"
+          class="stat-detail stat-detail-hint stat-card-open"
+          on:click={() => openProcessingDetails('performance')}
+        >
+          {$t('settings.statistics.viewDetails')}
+        </button>
       </div>
 
       <!-- Throughput & ETA -->
       <div class="stat-card stat-card-clickable">
         <h4>{$t('settings.statistics.throughput')}</h4>
-        <div class="stat-value">{stats.throughput?.rate_1h || 0} <span class="stat-unit">{$t('settings.statistics.filesPerHour')}</span></div>
-        <div class="stat-detail">{$t('settings.statistics.avgRate3h')}: {stats.throughput?.rate_3h || 0} {$t('settings.statistics.filesPerHour')}</div>
+        <div class="stat-value">
+          {stats.throughput?.rate_1h || 0}
+          <span class="stat-unit">{$t('settings.statistics.filesPerHour')}</span>
+        </div>
+        <div class="stat-detail">
+          {$t('settings.statistics.avgRate3h')}: {stats.throughput?.rate_3h || 0}
+          {$t('settings.statistics.filesPerHour')}
+        </div>
         {#if stats.eta?.remaining > 0}
-          <div class="stat-detail">{$t('settings.statistics.remaining')}: {stats.eta.remaining} {$t('settings.statistics.filesUnit')}</div>
+          <div class="stat-detail">
+            {$t('settings.statistics.remaining')}: {stats.eta.remaining}
+            {$t('settings.statistics.filesUnit')}
+          </div>
           {#if stats.eta.hours_remaining !== null}
-            <div class="stat-detail">{$t('settings.statistics.hoursRemaining')}: {stats.eta.hours_remaining}{$t('settings.statistics.hoursUnit')}</div>
+            <div class="stat-detail">
+              {$t('settings.statistics.hoursRemaining')}: {stats.eta.hours_remaining}{$t(
+                'settings.statistics.hoursUnit'
+              )}
+            </div>
           {/if}
         {:else}
           <div class="stat-detail">{$t('settings.statistics.noActiveProcessing')}</div>
         {/if}
-        <button type="button" class="stat-detail stat-detail-hint stat-card-open" on:click={() => openProcessingDetails('throughput')}>{$t('settings.statistics.viewDetails')}</button>
+        <button
+          type="button"
+          class="stat-detail stat-detail-hint stat-card-open"
+          on:click={() => openProcessingDetails('throughput')}
+        >
+          {$t('settings.statistics.viewDetails')}
+        </button>
       </div>
 
       <!-- Queue Depths -->
       <div class="stat-card stat-card-clickable">
         <h4>{$t('settings.statistics.queueDepths')}</h4>
-        <div class="stat-value">{stats.queues_available === false ? '—' : stats.queues?.total || 0} <span class="stat-unit">{$t('settings.statistics.queueTotal')}</span></div>
+        <div class="stat-value">
+          {stats.queues_available === false ? '—' : stats.queues?.total || 0}
+          <span class="stat-unit">{$t('settings.statistics.queueTotal')}</span>
+        </div>
         {#if (stats.queues?.total ?? 0) > 0}
           <div class="queue-bars">
-            {#each [
-              { key: 'gpu', label: $t('settings.statistics.queueGpu') },
-              { key: 'download', label: $t('settings.statistics.queueDownload') },
-              { key: 'nlp', label: $t('settings.statistics.queueNlp') },
-              { key: 'embedding', label: $t('settings.statistics.queueEmbedding') },
-              { key: 'cpu', label: $t('settings.statistics.queueCpu') }
-            ] as queue (queue.key)}
+            {#each [{ key: 'gpu', label: $t('settings.statistics.queueGpu') }, { key: 'download', label: $t('settings.statistics.queueDownload') }, { key: 'nlp', label: $t('settings.statistics.queueNlp') }, { key: 'embedding', label: $t('settings.statistics.queueEmbedding') }, { key: 'cpu', label: $t('settings.statistics.queueCpu') }] as queue (queue.key)}
               {#if (stats.queues?.[queue.key] ?? 0) > 0}
                 <div class="stat-detail">{queue.label}: {stats.queues?.[queue.key]}</div>
               {/if}
             {/each}
           </div>
         {/if}
-        <button type="button" class="stat-detail stat-detail-hint stat-card-open" on:click={() => openProcessingDetails('queues')}>{$t('settings.statistics.viewDetails')}</button>
+        <button
+          type="button"
+          class="stat-detail stat-detail-hint stat-card-open"
+          on:click={() => openProcessingDetails('queues')}
+        >
+          {$t('settings.statistics.viewDetails')}
+        </button>
       </div>
 
       <!-- AI Models -->
@@ -214,15 +272,26 @@
           <div class="model-info">
             <div class="model-item">
               <span class="model-label">{$t('settings.statistics.whisperModel')}:</span>
-              <span class="model-value">{stats.models.whisper?.name || $t('common.notAvailable')}</span>
+              <span class="model-value">
+                {stats.models.whisper?.name || $t('common.notAvailable')}
+              </span>
             </div>
             <div class="model-item">
               <span class="model-label">{$t('settings.statistics.diarization')}:</span>
               <span class="model-value">
-                {diarEngineLabel($t, stats.models.diarization?.effective_backend, stats.models.diarization?.description) || stats.models.diarization?.name || $t('common.notAvailable')}
+                {diarEngineLabel(
+                  $t,
+                  stats.models.diarization?.effective_backend,
+                  stats.models.diarization?.description
+                ) ||
+                  stats.models.diarization?.name ||
+                  $t('common.notAvailable')}
               </span>
               {#if stats.models.diarization?.refusing}
-                <span class="model-not-ready-badge" title={$t('settings.statistics.diarizationNotReady')}>
+                <span
+                  class="model-not-ready-badge"
+                  title={$t('settings.statistics.diarizationNotReady')}
+                >
                   <MenuIcon name="warning" size="xs" />
                   {$t('settings.statistics.diarizationNotReadyBadge')}
                 </span>
@@ -244,7 +313,13 @@
         {:else}
           <div class="stat-detail">{$t('settings.statistics.modelNotAvailable')}</div>
         {/if}
-        <button type="button" class="stat-detail stat-detail-hint stat-card-open" on:click={() => openProcessingDetails('models')}>{$t('settings.statistics.viewDetails')}</button>
+        <button
+          type="button"
+          class="stat-detail stat-detail-hint stat-card-open"
+          on:click={() => openProcessingDetails('models')}
+        >
+          {$t('settings.statistics.viewDetails')}
+        </button>
       </div>
 
       <!-- Search Index Status -->
@@ -255,20 +330,34 @@
             {searchIndexStatus.indexed_files}/{searchIndexStatus.total_files}
             <span class="stat-unit">{$t('settings.statistics.indexed')}</span>
           </div>
-          <div class="stat-detail">{$t('settings.statistics.model')}: {searchIndexStatus.current_model}</div>
+          <div class="stat-detail">
+            {$t('settings.statistics.model')}: {searchIndexStatus.current_model}
+          </div>
           {#if searchIndexStatus.pending_files > 0}
-            <div class="stat-detail stat-detail-warning">{searchIndexStatus.pending_files} {$t('settings.statistics.pendingReindex')}</div>
+            <div class="stat-detail stat-detail-warning">
+              {searchIndexStatus.pending_files}
+              {$t('settings.statistics.pendingReindex')}
+            </div>
           {/if}
           {#if searchIndexStatus.in_progress}
-            <div class="stat-detail stat-detail-active">{$t('settings.statistics.reindexingActive')}</div>
+            <div class="stat-detail stat-detail-active">
+              {$t('settings.statistics.reindexingActive')}
+            </div>
           {/if}
           {#if searchHealthStatus}
             <div class="search-health-row">
               {#each Object.entries(searchHealthStatus) as [name, info] (name)}
-                <span class="search-health-dot" class:healthy={info.status === 'green'} class:error={info.status === 'red'} title="{name}: {info.status === 'green' ? $t('settings.search.indexGreen') : $t('settings.search.indexRed')}"></span>
+                <span
+                  class="search-health-dot"
+                  class:healthy={info.status === 'green'}
+                  class:error={info.status === 'red'}
+                  title="{name}: {info.status === 'green'
+                    ? $t('settings.search.indexGreen')
+                    : $t('settings.search.indexRed')}"
+                ></span>
               {/each}
               <span class="search-health-label">
-                {#if Object.values(searchHealthStatus).every(i => i.status === 'green')}
+                {#if Object.values(searchHealthStatus).every((i) => i.status === 'green')}
                   {$t('settings.statistics.allHealthy')}
                 {:else}
                   {$t('settings.statistics.needsRepair')}
@@ -292,7 +381,10 @@
             aria-valuemax="100"
             aria-valuenow={meterValue(stats.system?.cpu?.total_percent)}
           >
-            <div class="meter-fill" style="width: {meterValue(stats.system?.cpu?.total_percent)}%"></div>
+            <div
+              class="meter-fill"
+              style="width: {meterValue(stats.system?.cpu?.total_percent)}%"
+            ></div>
           </div>
         </div>
 
@@ -300,7 +392,10 @@
           <h4>{$t('settings.statistics.memoryUsage')}</h4>
           <div class="stat-value">{stats.system?.memory?.percent || '0%'}</div>
           <div class="stat-detail-compact">
-            <bdi dir="ltr">{stats.system?.memory?.used || $t('common.unknown')} / {stats.system?.memory?.total || $t('common.unknown')}</bdi>
+            <bdi dir="ltr">
+              {stats.system?.memory?.used || $t('common.unknown')} / {stats.system?.memory?.total ||
+                $t('common.unknown')}
+            </bdi>
           </div>
           <div
             class="meter"
@@ -310,7 +405,10 @@
             aria-valuemax="100"
             aria-valuenow={meterValue(stats.system?.memory?.percent)}
           >
-            <div class="meter-fill" style="width: {meterValue(stats.system?.memory?.percent)}%"></div>
+            <div
+              class="meter-fill"
+              style="width: {meterValue(stats.system?.memory?.percent)}%"
+            ></div>
           </div>
         </div>
       </div>
@@ -320,9 +418,18 @@
           <h4>{$t('settings.statistics.diskUsage')}</h4>
           <div class="stat-value">{stats.system?.disk?.percent || '0%'}</div>
           <div class="stat-detail">
-            <span>{$t('settings.statistics.total')}: <bdi dir="ltr">{stats.system?.disk?.total || $t('common.unknown')}</bdi></span>
-            <span>{$t('settings.statistics.used')}: <bdi dir="ltr">{stats.system?.disk?.used || $t('common.unknown')}</bdi></span>
-            <span>{$t('settings.statistics.free')}: <bdi dir="ltr">{stats.system?.disk?.free || $t('common.unknown')}</bdi></span>
+            <span>
+              {$t('settings.statistics.total')}:
+              <bdi dir="ltr">{stats.system?.disk?.total || $t('common.unknown')}</bdi>
+            </span>
+            <span>
+              {$t('settings.statistics.used')}:
+              <bdi dir="ltr">{stats.system?.disk?.used || $t('common.unknown')}</bdi>
+            </span>
+            <span>
+              {$t('settings.statistics.free')}:
+              <bdi dir="ltr">{stats.system?.disk?.free || $t('common.unknown')}</bdi>
+            </span>
           </div>
         </div>
         <div
@@ -345,23 +452,53 @@
               <span>{$t('settings.statistics.gpuVram')}</span>
               {#if gpuCount > 1}
                 <div class="gpu-stepper">
-                  <button class="gpu-step-btn" on:click={() => currentGpuIndex = (currentGpuIndex - 1 + gpuCount) % gpuCount} aria-label={$t('settings.statistics.previousGpu')}><MenuIcon name="chevron-left" size="xs" /></button>
+                  <button
+                    class="gpu-step-btn"
+                    on:click={() => (currentGpuIndex = (currentGpuIndex - 1 + gpuCount) % gpuCount)}
+                    aria-label={$t('settings.statistics.previousGpu')}
+                  >
+                    <MenuIcon name="chevron-left" size="xs" />
+                  </button>
                   <span class="gpu-step-label">GPU {currentGpuIndex + 1}/{gpuCount}</span>
-                  <button class="gpu-step-btn" on:click={() => currentGpuIndex = (currentGpuIndex + 1) % gpuCount} aria-label={$t('settings.statistics.nextGpu')}><MenuIcon name="chevron-right" size="xs" /></button>
+                  <button
+                    class="gpu-step-btn"
+                    on:click={() => (currentGpuIndex = (currentGpuIndex + 1) % gpuCount)}
+                    aria-label={$t('settings.statistics.nextGpu')}
+                  >
+                    <MenuIcon name="chevron-right" size="xs" />
+                  </button>
                 </div>
               {/if}
             </h4>
             <div class="stat-value">{activeGpu.memory_percent || '0%'}</div>
             <div class="stat-detail">
-              <span>{$t('settings.statistics.gpu')}: <bdi dir="ltr">{activeGpu.name || $t('common.unknown')}</bdi></span>
-              <span>{$t('settings.statistics.total')}: <bdi dir="ltr">{activeGpu.memory_total || $t('common.unknown')}</bdi></span>
-              <span>{$t('settings.statistics.used')}: <bdi dir="ltr">{activeGpu.memory_used || $t('common.unknown')}</bdi></span>
-              <span>{$t('settings.statistics.free')}: <bdi dir="ltr">{activeGpu.memory_free || $t('common.unknown')}</bdi></span>
+              <span>
+                {$t('settings.statistics.gpu')}:
+                <bdi dir="ltr">{activeGpu.name || $t('common.unknown')}</bdi>
+              </span>
+              <span>
+                {$t('settings.statistics.total')}:
+                <bdi dir="ltr">{activeGpu.memory_total || $t('common.unknown')}</bdi>
+              </span>
+              <span>
+                {$t('settings.statistics.used')}:
+                <bdi dir="ltr">{activeGpu.memory_used || $t('common.unknown')}</bdi>
+              </span>
+              <span>
+                {$t('settings.statistics.free')}:
+                <bdi dir="ltr">{activeGpu.memory_free || $t('common.unknown')}</bdi>
+              </span>
               {#if activeGpu.utilization_percent && activeGpu.utilization_percent !== 'N/A'}
-                <span>{$t('settings.statistics.gpuUtilization')}: <bdi dir="ltr">{activeGpu.utilization_percent}</bdi></span>
+                <span>
+                  {$t('settings.statistics.gpuUtilization')}:
+                  <bdi dir="ltr">{activeGpu.utilization_percent}</bdi>
+                </span>
               {/if}
               {#if activeGpu.temperature_celsius !== null && activeGpu.temperature_celsius !== undefined}
-                <span>{$t('settings.statistics.gpuTemperature')}: <bdi dir="ltr">{activeGpu.temperature_celsius}°C</bdi></span>
+                <span>
+                  {$t('settings.statistics.gpuTemperature')}:
+                  <bdi dir="ltr">{activeGpu.temperature_celsius}°C</bdi>
+                </span>
               {/if}
             </div>
           </div>
@@ -412,7 +549,17 @@
                   <td>{task.id.substring(0, 8)}...</td>
                   <td>{taskTypeLabel(task.type, $t)}</td>
                   <td>
-                    <Badge variant={badgeVariantForStatus(task.status)} size="md" class="status-badge">{#if isMobileView && taskStatusIcon(task.status)}<span class="status-glyph" role="img" aria-label={formatStatus(task.status)} title={formatStatus(task.status)}><MenuIcon name={taskStatusIcon(task.status) ?? 'status-queued'} size="xs" /></span>{:else}{formatStatus(task.status)}{/if}</Badge>
+                    <Badge
+                      variant={badgeVariantForStatus(task.status)}
+                      size="md"
+                      class="status-badge"
+                    >
+                      <TaskStatusLabel
+                        status={task.status}
+                        label={taskStatusLabel($t, task.status)}
+                        compact={isMobileView}
+                      />
+                    </Badge>
                   </td>
                   <td>{formatDateTime(task.created_at, '', $locale)}</td>
                   <td>{formatElapsed(task.elapsed)}</td>
@@ -425,7 +572,10 @@
     {:else}
       <div class="recent-tasks" class:stats-refreshing={statsRefreshing}>
         <h4>{$t('settings.statistics.recentTasks')}</h4>
-        <EmptyState padding="var(--space-4)" description={$t('settings.statistics.noRecentTasks')} />
+        <EmptyState
+          padding="var(--space-4)"
+          description={$t('settings.statistics.noRecentTasks')}
+        />
       </div>
     {/if}
   {/if}
@@ -565,7 +715,9 @@
   .stat-card-clickable {
     position: relative;
     cursor: pointer;
-    transition: border-color var(--duration-base), box-shadow var(--duration-base);
+    transition:
+      border-color var(--duration-base),
+      box-shadow var(--duration-base);
   }
 
   .stat-card-clickable:hover {
@@ -636,8 +788,13 @@
   }
 
   @keyframes pulse {
-    0%, 100% { opacity: 0.6; }
-    50% { opacity: 1; }
+    0%,
+    100% {
+      opacity: 0.6;
+    }
+    50% {
+      opacity: 1;
+    }
   }
 
   .stat-detail {
@@ -756,7 +913,9 @@
     font-size: var(--settings-text-size);
     line-height: 1;
     padding: 0 var(--space-1);
-    transition: background-color var(--duration-fast), color var(--duration-fast);
+    transition:
+      background-color var(--duration-fast),
+      color var(--duration-fast);
   }
 
   .gpu-step-btn:hover {

@@ -12,7 +12,7 @@
 //!   (`[UM]`, `[UH]`); v0.7.0's `normalize_crisperwhisper` kept them and lower-cased them to
 //!   `[um]`. Spacing and pauses are the tokenizer split's business (`whisper::split`). A batch
 //!   window's timeline applies it as it builds the segments; a live AlignAtt update, which never
-//!   reaches a timeline, gets it through [`normalise_segments`], so live and batch read alike.
+//!   reaches a timeline, gets it through `normalise_segments`, so live and batch read alike.
 
 use ot_whisper::search::hallucination::{self, SeekContext, Word, WordSegment};
 
@@ -21,7 +21,7 @@ use crate::whisper::words::{FRAMES_PER_SECOND, Subsegment};
 
 /// Where a window sits on the speech timeline.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct WindowFacts {
+pub(crate) struct WindowFacts {
     /// The window's start, seconds.
     pub offset_s: f64,
     /// Seconds of speech in the window.
@@ -38,7 +38,7 @@ const WINDOW_S: f64 = 30.0;
 /// Whether the rule drops the window's segment: its words look invented and sit between
 /// silences longer than `threshold` seconds.
 #[must_use]
-pub fn drops_hallucination(sub: &Subsegment, at: &WindowFacts, threshold: f64) -> bool {
+pub(crate) fn drops_hallucination(sub: &Subsegment, at: &WindowFacts, threshold: f64) -> bool {
     let (Some(first), Some(last)) = (sub.words.first(), sub.words.last()) else {
         return false;
     };
@@ -82,7 +82,7 @@ fn frames(seconds: f64) -> i64 {
 
 /// A word or text with the model's bracket tokens normalised as `normaliser` says.
 #[must_use]
-pub fn normalise_text(normaliser: WordNormaliser, text: &str) -> String {
+pub(crate) fn normalise_text(normaliser: WordNormaliser, text: &str) -> String {
     match normaliser {
         WordNormaliser::None => text.to_owned(),
         WordNormaliser::Crisperwhisper => lower_case_brackets(text),
@@ -90,7 +90,10 @@ pub fn normalise_text(normaliser: WordNormaliser, text: &str) -> String {
 }
 
 /// `segments` with their text and every word normalised as `normaliser` says.
-pub fn normalise_segments(normaliser: WordNormaliser, segments: &mut [crate::types::Segment]) {
+pub(crate) fn normalise_segments(
+    normaliser: WordNormaliser,
+    segments: &mut [crate::types::Segment],
+) {
     if normaliser == WordNormaliser::None {
         return;
     }

@@ -23,12 +23,23 @@
     bind:value={name}
     placeholder={$t('speakers.promote.namePlaceholder')}
     aria-label={$t('speakers.promote.title')}
-    on:keydown={(e) => { if (e.key === 'Enter') dispatch('confirm'); }}
+    on:keydown={(e) => {
+      if (e.key === 'Enter') dispatch('confirm');
+    }}
     use:focusOnMount
   />
   <svelte:fragment slot="footer">
-    <button type="button" class="btn btn-secondary" on:click={() => dispatch('close')}>{$t('modal.cancel')}</button>
-    <button type="button" class="btn btn-primary" on:click={() => dispatch('confirm')} disabled={!name.trim()}>{$t('speakers.promote.confirm')}</button>
+    <button type="button" class="btn btn-secondary" on:click={() => dispatch('close')}>
+      {$t('modal.cancel')}
+    </button>
+    <button
+      type="button"
+      class="btn btn-primary"
+      on:click={() => dispatch('confirm')}
+      disabled={!name.trim()}
+    >
+      {$t('speakers.promote.confirm')}
+    </button>
   </svelte:fragment>
 </BaseModal>
 

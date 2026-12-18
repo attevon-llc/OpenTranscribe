@@ -6,7 +6,7 @@ import dataclasses
 
 import pytest
 
-from app.services.protected_media_types import MediaCredentials
+from app.services.media_sources.protected_media_types import MediaCredentials
 
 SECRET = "hunter2-not-a-real-password"
 

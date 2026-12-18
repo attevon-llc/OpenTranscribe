@@ -28,9 +28,9 @@ from redis.exceptions import RedisError
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app.core.constants import ENGINE_ROLE_MAX_REDRIVES
-from app.core.constants import ENGINE_ROLE_REDRIVE_BATCH
-from app.core.constants import ENGINE_ROLE_REDRIVE_SPACING_S
+from app.core.constants.engine_roles import ENGINE_ROLE_MAX_REDRIVES
+from app.core.constants.engine_roles import ENGINE_ROLE_REDRIVE_BATCH
+from app.core.constants.engine_roles import ENGINE_ROLE_REDRIVE_SPACING_S
 from app.models.media import MediaFile
 from app.models.media import Task
 from app.services.engine_roles.roles import ROLE_LABELS
@@ -39,7 +39,7 @@ from app.services.engine_roles.targets import RedriveTarget
 from app.services.engine_roles.waiting import WaitingState
 from app.services.engine_roles.waiting import parse_waiting
 from app.services.engine_roles.waiting import waiting_message
-from app.services.task_row_supersede import reopen_if_slot_free
+from app.services.jobs.task_row_supersede import reopen_if_slot_free
 from app.utils.task_utils import TASK_STATUS_FAILED
 from app.utils.task_utils import TASK_STATUS_PENDING
 from app.utils.task_utils import TASK_STATUS_WAITING
@@ -175,7 +175,7 @@ def redrive_waiting(
 
     Args:
         db: The session.
-        targets: Task type -> how to re-send it (``app.tasks.engine_role_targets``).
+        targets: Task type -> how to re-send it (``app.tasks.engine_roles.engine_role_targets``).
         batch: Rows re-sent (or given up) at most per pass.
         spacing_s: Seconds between two dispatches of the pass.
         max_redrives: Re-drives of one row before it is failed for good.

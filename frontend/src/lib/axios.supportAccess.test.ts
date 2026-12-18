@@ -18,7 +18,7 @@ const h = vi.hoisted(() => ({
   end: vi.fn(),
   toastError: vi.fn(),
 }));
-vi.mock('$stores/supportSession', () => ({ supportSession: { end: h.end } }));
+vi.mock('$stores/supportAccess/supportSession', () => ({ supportSession: { end: h.end } }));
 vi.mock('$stores/toast', () => ({ toastStore: { error: h.toastError } }));
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 

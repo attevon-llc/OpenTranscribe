@@ -20,8 +20,8 @@ import app.api.endpoints.files.url_processing as url_processing
 import app.api.endpoints.files.url_video_import as url_video_import
 import app.utils.url_validation as url_validation
 from app.models.media import MediaFile
-from app.services.media_download_service import MediaDownloadService
-from app.services.protected_media_types import MediaRequest
+from app.services.media_sources.media_download_service import MediaDownloadService
+from app.services.media_sources.protected_media_types import MediaRequest
 from tests.helpers import media_file_count
 from tests.helpers import set_youtube_policy
 

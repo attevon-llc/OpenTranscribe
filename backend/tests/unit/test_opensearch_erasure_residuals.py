@@ -1,6 +1,6 @@
 """``opensearch_erasure``: every eraser deletes the right documents and reports what survives.
 
-A HEAD-vs-split mutation comparison of ``services/file_cleanup_service.py`` (repo cleanup,
+A HEAD-vs-split mutation comparison of ``services/files/file_cleanup_service.py`` (repo cleanup,
 wave b10) found most of the speaker-family erasers pinned by nothing the throwaway-DB suite
 runs: the only suite that drives them against a cluster
 (``integration/test_voiceprint_erasure_opensearch.py``) skips without OpenSearch, and every
@@ -22,8 +22,8 @@ from typing import Any
 
 import pytest
 
-from app.services import opensearch_erasure as ose
 from app.services.opensearch_service import settings as os_settings
+from app.services.privacy import opensearch_erasure as ose
 from tests.fixtures.speaker_family_cluster import SpeakerFamilyCluster
 
 # The real list has the alias, v3, v4 and the legacy v3 backup.

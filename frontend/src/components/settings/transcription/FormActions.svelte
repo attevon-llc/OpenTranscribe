@@ -40,7 +40,9 @@
     on:click={() => dispatch('reset')}
     disabled={saving || resetting}
   >
-    {resetting ? $t('settings.transcription.resetting') : $t('settings.transcription.resetToDefaults')}
+    {resetting
+      ? $t('settings.transcription.resetting')
+      : $t('settings.transcription.resetToDefaults')}
   </button>
   <button
     type="button"

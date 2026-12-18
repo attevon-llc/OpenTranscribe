@@ -28,25 +28,25 @@ use serde::{Deserialize, Serialize};
 use crate::protocol::{Captions, IdentityDisplay, LiveEngineKind};
 
 /// `iss` of every live token.
-pub const ISSUER: &str = "opentranscribe-api";
+pub(crate) const ISSUER: &str = "opentranscribe-api";
 /// `aud` of every live token.
-pub const AUDIENCE: &str = "ot-engine-live";
+pub(crate) const AUDIENCE: &str = "ot-engine-live";
 /// The JWS `typ`.
 pub const TOKEN_TYPE: &str = "ot-live+jwt";
 /// Clock leeway for `nbf` and `exp`, s.
-pub const LEEWAY_S: u64 = 5;
+pub(crate) const LEEWAY_S: u64 = 5;
 /// Longest `exp − iat` the API mints, s.
-pub const MAX_LIFETIME_S: u64 = 60;
+pub(crate) const MAX_LIFETIME_S: u64 = 60;
 /// How long a burnt `jti` is remembered, s (longer than any token lives).
-pub const JTI_TTL_S: u64 = 120;
+pub(crate) const JTI_TTL_S: u64 = 120;
 
 /// The claims of a live token.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LiveClaims {
-    /// Always [`ISSUER`].
+    /// Always `ISSUER`.
     pub iss: String,
-    /// Always [`AUDIENCE`].
+    /// Always `AUDIENCE`.
     pub aud: String,
     /// User uuid.
     pub sub: String,

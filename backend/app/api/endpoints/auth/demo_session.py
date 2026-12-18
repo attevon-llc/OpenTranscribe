@@ -31,18 +31,18 @@ from app.api.rate_limit import get_auth_rate_limit
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
 from app.auth.audit import audit_logger
-from app.auth.roles import ROLE_USER
 from app.core.config import settings
 from app.core.demo_info import last_upgrade_at
 from app.core.demo_info import next_reset_at
+from app.core.role_names import ROLE_USER
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import DemoAttribution
 from app.schemas.user import DemoAttributionsResponse
 from app.schemas.user import DemoInfoResponse
 from app.schemas.user import Token
-from app.services.demo_session_service import find_demo_user
-from app.services.demo_session_service import list_demo_attributions
+from app.services.auth.demo_session_service import find_demo_user
+from app.services.auth.demo_session_service import list_demo_attributions
 
 logger = logging.getLogger(__name__)
 

@@ -98,7 +98,7 @@ def _completed_file(db, user) -> MediaFile:
 def world(db_session, normal_user, monkeypatch):
     """The fake engine wired in, real task rows, and a way to run the indexing task."""
     import app.services.engine_roles.redrive  # noqa: F401 - import before get_redis is patched
-    from app.tasks.search_indexing_task import index_transcript_search_task
+    from app.tasks.search.search_indexing_task import index_transcript_search_task
 
     install_fake_redis(monkeypatch)
     monkeypatch.setattr(settings, "SEARCH_EMBEDDING_PROVIDER", "remote")
@@ -158,7 +158,7 @@ def world(db_session, normal_user, monkeypatch):
         patch("app.services.search.index_inputs.requeue_if_inputs_moved"),
         patch("app.services.privacy.gates.voiceprints_allowed", return_value=False),
         patch.object(FileIndexMetadata, "from_media_file", return_value=meta),
-        patch("app.services.post_processing_status.report"),
+        patch("app.services.files.post_processing_status.report"),
         patch("app.engine_client.health.engine_health", side_effect=engine.healthz),
         patch.object(index_transcript_search_task, "apply_async", side_effect=redispatch),
     ):
@@ -193,7 +193,7 @@ def test_unloaded_embedder_ends_waiting_after_bounded_retries(world):
 
 def test_recovered_engine_is_redriven_once_and_completes(world):
     from app.services.engine_roles.redrive import redrive_waiting
-    from app.tasks.engine_role_targets import redrive_targets
+    from app.tasks.engine_roles.engine_role_targets import redrive_targets
 
     engine, run, task_id, db = world
     run()
@@ -226,7 +226,7 @@ def test_recovered_engine_is_redriven_once_and_completes(world):
 
 def test_role_that_reports_ready_but_keeps_failing_stops_at_the_ceiling(world):
     from app.services.engine_roles.redrive import redrive_waiting
-    from app.tasks.engine_role_targets import redrive_targets
+    from app.tasks.engine_roles.engine_role_targets import redrive_targets
 
     engine, run, task_id, db = world
     engine.reports_ready_while_failing = True
@@ -260,7 +260,7 @@ def test_waiting_file_is_left_to_the_redrive_by_the_sweep_and_recovery(world, db
 def test_sweep_pauses_while_the_embedder_cannot_serve(world, normal_user, monkeypatch):
     from unittest.mock import MagicMock
 
-    from app.tasks.search_index_sweep_task import run_search_index_sweep
+    from app.tasks.search.search_index_sweep_task import run_search_index_sweep
 
     engine, _run, _task_id, db = world
     failed = _completed_file(db, normal_user)
@@ -294,7 +294,7 @@ def test_sweep_pauses_while_the_embedder_cannot_serve(world, normal_user, monkey
 def voiceprint_world(db_session, normal_user, monkeypatch):
     """The voiceprint stage against an engine whose ``Embed`` answers UNAVAILABLE."""
     from app.engine_client.errors import engine_error_for
-    from app.tasks import speaker_embedding_task as mod
+    from app.tasks.speakers import speaker_embedding_task as mod
     from app.utils import task_utils
 
     install_fake_redis(monkeypatch)
@@ -335,7 +335,7 @@ def voiceprint_world(db_session, normal_user, monkeypatch):
         patch("app.utils.task_utils.create_task_record", side_effect=create_or_reuse),
         patch.object(mod, "voiceprints_allowed", return_value=True),
         patch.object(mod, "_extract_aggregated_embeddings", side_effect=unavailable),
-        patch("app.services.minio_service.cleanup_temp_audio"),
+        patch("app.services.storage.minio_service.cleanup_temp_audio"),
     ):
         yield mod.extract_speaker_embeddings_task, media, pipeline_id, calls, db_session
 

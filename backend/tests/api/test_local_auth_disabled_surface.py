@@ -11,7 +11,7 @@ What must hold with local auth off:
 
 * ``verify-email`` / ``verify-email/resend`` answer 404 without reaching the service.
   Email verification only ever gates local-password login (see
-  ``app/auth/email_verification.py``), so there is nothing for them to do.
+  ``app/services/auth/email_verification.py``), so there is nothing for them to do.
 * ``register`` is refused even when the env fallback for open registration is on.
 * ``password-reset/*`` keep serving exactly one account class — the active
   ``super_admin`` break-glass account (``app/auth/CLAUDE.md``, issue #910) — and for
@@ -35,7 +35,7 @@ import pytest
 from app.auth import audit as audit_module
 from app.models.invitation import UserInvitation
 from app.models.password_reset import PasswordResetToken
-from app.services.auth_config_service import AuthConfigService
+from app.services.auth.auth_config_service import AuthConfigService
 
 STRONG_PASSWORD = "Correct-Horse-9Battery!"  # test fixture, not a credential
 
@@ -62,8 +62,8 @@ class _Mailer:
 @pytest.fixture
 def mailer(monkeypatch, run_auth_mail_inline) -> _Mailer:
     recorder = _Mailer()
-    monkeypatch.setattr("app.auth.password_reset.email_service", recorder)
-    monkeypatch.setattr("app.auth.email_verification.email_service", recorder)
+    monkeypatch.setattr("app.services.auth.password_reset.email_service", recorder)
+    monkeypatch.setattr("app.services.auth.email_verification.email_service", recorder)
     return recorder
 
 
@@ -161,7 +161,7 @@ class TestPasswordResetKeepsOnlyTheBreakGlassPath:
     def test_an_ordinary_account_does_no_work_and_writes_no_audit_event(
         self, client, local_auth_off, normal_user, mailer, monkeypatch, audit_events
     ):
-        _forbid(monkeypatch, "app.auth.password_reset.request_password_reset")
+        _forbid(monkeypatch, "app.services.auth.password_reset.request_password_reset")
         response = client.post(RESET_REQUEST_PATH, json={"email": normal_user.email})
         assert response.status_code == 200, response.text
         assert mailer.resets == []
@@ -200,7 +200,7 @@ class TestPasswordResetKeepsOnlyTheBreakGlassPath:
         """A token issued before local auth was switched off must not be redeemable
         once it is off, and a probe must not cost an audit write."""
         token = _issue_reset_token(db_session, normal_user)
-        _forbid(monkeypatch, "app.auth.password_reset.confirm_password_reset")
+        _forbid(monkeypatch, "app.services.auth.password_reset.confirm_password_reset")
         response = client.post(
             RESET_CONFIRM_PATH, json={"token": token, "new_password": STRONG_PASSWORD}
         )

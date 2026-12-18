@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.core.exceptions import DomainError
 from app.models.organization import Organization
 from app.models.organization_policy import OrganizationPolicy
@@ -25,7 +25,7 @@ from app.services.privacy.consent import clear_voiceprint_consent_hooks
 from app.services.privacy.consent import register_voiceprint_consent_hook
 from app.services.privacy.policy import reset_privacy_ceiling_resolver
 from app.services.privacy.redact_view import PrivacyView
-from app.utils.speaker_labels import canonical_speaker_label_for_row
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_speaker
 from tests.helpers import persist_speaker_status
@@ -97,7 +97,7 @@ def test_the_owners_own_switch_turns_their_files_off_and_names_the_user_layer(
     db_session.add(
         UserSetting(
             user_id=normal_user.id,
-            setting_key=constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+            setting_key=privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
             setting_value="false",
         )
     )
@@ -415,7 +415,7 @@ def _identity_view(speaker) -> tuple:
 def test_a_voiceprint_made_identity_is_hidden_in_memory_and_kept_in_the_database(
     db_session, normal_user
 ):
-    from app.services.speaker_status_service import SpeakerStatusService
+    from app.services.speakers.speaker_status_service import SpeakerStatusService
 
     speaker = _identified(
         db_session, normal_user, _org(db_session, voiceprints=False), source="voiceprint"
@@ -504,7 +504,7 @@ def _columns_row(db, speaker, *, with_identity: bool):
 def test_a_columns_only_row_that_forgot_identity_source_fails_loudly_when_off(
     db_session, normal_user
 ):
-    from app.utils.speaker_labels import canonical_speaker_label_for_row
+    from app.services.privacy.redact_view import canonical_speaker_label_for_row
 
     speaker = _identified(
         db_session, normal_user, _org(db_session, voiceprints=False), source="voiceprint"
@@ -523,7 +523,7 @@ def test_a_columns_only_row_that_forgot_identity_source_fails_loudly_when_off(
 
 
 def test_a_columns_only_row_without_identity_source_still_labels_while_on(db_session, normal_user):
-    from app.utils.speaker_labels import canonical_speaker_label_for_row
+    from app.services.privacy.redact_view import canonical_speaker_label_for_row
 
     speaker = _identified(db_session, normal_user, _org(db_session), source="voiceprint")
 
@@ -542,7 +542,7 @@ def test_machine_identity_clauses_select_exactly_the_off_scope_rows(
     db_session.add(
         UserSetting(
             user_id=normal_user.id,
-            setting_key=constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+            setting_key=privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
             setting_value="false",
         )
     )
@@ -601,7 +601,7 @@ def test_machine_identity_clauses_cost_nothing_when_no_scope_is_off(db_session, 
 def test_a_stored_status_describes_the_data_and_a_response_the_policy(db_session, normal_user):
     """Hiding is decided per read and never written down (D5): the persisted
     ``resolved_display_name`` keeps the name while voiceprints are off, the response does not."""
-    from app.services.speaker_status_service import SpeakerStatusService
+    from app.services.speakers.speaker_status_service import SpeakerStatusService
 
     speaker = _identified(
         db_session, normal_user, _org(db_session, voiceprints=False), source="voiceprint"
@@ -669,7 +669,7 @@ def test_a_policy_read_that_raises_reads_as_off(db_session, normal_user, monkeyp
 def test_a_row_that_did_not_select_verified_hides_its_voice_suggestion():
     from types import SimpleNamespace
 
-    from app.utils.speaker_labels import canonical_speaker_label_for_row
+    from app.services.privacy.redact_view import canonical_speaker_label_for_row
 
     row = SimpleNamespace(
         name="SPEAKER_00",

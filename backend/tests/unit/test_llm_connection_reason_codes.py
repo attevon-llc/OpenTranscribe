@@ -14,11 +14,11 @@ import pytest
 import requests
 
 from app.core.enums import LLMTestReason
-from app.services import bedrock_settings
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
-from app.services.llm_vertex_auth import AdcCredentialsError
+from app.services.llm import bedrock_settings
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
+from app.services.llm.llm_vertex_auth import AdcCredentialsError
 
 
 class _Session:

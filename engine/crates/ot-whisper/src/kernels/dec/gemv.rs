@@ -10,9 +10,6 @@ use crate::kernels::launch::{u32_of, words};
 /// The entry points, by the largest row count each serves.
 pub(super) const ENTRIES: [&str; 4] = ["wdec_gemv_1", "wdec_gemv_2", "wdec_gemv_4", "wdec_gemv_8"];
 
-/// Most rows a GEMV takes; more go to a cuBLASLt plan.
-pub const MAX_ROWS: usize = 8;
-
 /// Threads per block: eight warps of four output columns each.
 const THREADS: u32 = 256;
 
@@ -21,7 +18,7 @@ const BLOCK_COLUMNS: usize = 32;
 
 /// One linear layer's FP16 weights: `w` `[outputs][inputs]` and an optional bias `[outputs]`.
 #[derive(Debug, Clone, Copy)]
-pub struct Linear<'a> {
+pub(crate) struct Linear<'a> {
     /// The weight, row-major.
     pub w: &'a CudaView<'a, u16>,
     /// The bias, if the layer has one.
@@ -38,15 +35,16 @@ fn variant(rows: usize) -> Option<usize> {
 }
 
 impl DecoderStep {
-    /// `y = round(x · wᵀ + bias)` for `x` `[rows][inputs]` FP16 with `rows <= MAX_ROWS`, into
+    /// `y = round(x · wᵀ + bias)` for `x` `[rows][inputs]` FP16 with at most 8 rows (more go to a
+    /// cuBLASLt plan), into
     /// `y` `[rows][outputs]` FP16.
     ///
     /// # Errors
     ///
     /// [`Error::BufferLength`] for a buffer that does not match `linear` or an input width that
-    /// is not a multiple of 8, [`Error::DimensionOverflow`] for more than [`MAX_ROWS`] rows; a
+    /// is not a multiple of 8, [`Error::DimensionOverflow`] for more than 8 rows; a
     /// launch error.
-    pub fn gemv(
+    pub(crate) fn gemv(
         &self,
         stream: &CudaStream,
         x: &CudaView<'_, u16>,

@@ -453,7 +453,7 @@ def test_delete_file_with_live_active_task_cancels_it_and_trashes(
         file_status="completed",
         active_task_id="11111111-1111-1111-1111-111111111111",
     )
-    with patch("app.utils.task_cancel.cancel_active_task", return_value=True) as cancel:
+    with patch("app.services.jobs.task_cancel.cancel_active_task", return_value=True) as cancel:
         response = client.delete(f"/api/files/{media_file.uuid}", headers=user_token_headers)
     assert response.status_code == status.HTTP_204_NO_CONTENT
     cancel.assert_called_once()

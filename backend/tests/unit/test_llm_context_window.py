@@ -28,13 +28,13 @@ from sqlalchemy.orm import Session
 
 from app.core.llm_defaults import LLM_CONTEXT_WINDOW_KEY_PREFIX
 from app.core.llm_defaults import LLM_REASONING_CAPABILITY_KEY_PREFIX
-from app.services import llm_context_window
-from app.services.llm_context_window import ContextWindowStatus
-from app.services.llm_context_window import discovery_key
-from app.services.llm_context_window import measured_window
-from app.services.llm_context_window import probe
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
+from app.services.llm import llm_context_window
+from app.services.llm.llm_context_window import ContextWindowStatus
+from app.services.llm.llm_context_window import discovery_key
+from app.services.llm.llm_context_window import measured_window
+from app.services.llm.llm_context_window import probe
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
 from app.utils.url_validation import PinnedTarget
 
 
@@ -339,7 +339,7 @@ class TestRecordRoundTrip:
         def fake_get(db, key, default=None):
             return stored.get(key, default)
 
-        import app.services.system_settings_service as sss
+        import app.services.system.system_settings_service as sss
 
         monkeypatch.setattr(sss, "set_setting", fake_set)
         monkeypatch.setattr(sss, "get_setting", fake_get)
@@ -361,7 +361,7 @@ class TestRecordRoundTrip:
         assert measured_window(read) == 60000
 
     def test_an_unreadable_record_reads_as_unprobed(self, monkeypatch):
-        import app.services.system_settings_service as sss
+        import app.services.system.system_settings_service as sss
 
         monkeypatch.setattr(sss, "get_setting", lambda db, key, default=None: "{not json")
         assert llm_context_window.read_record(cast(Session, None), "vllm", "http://x/v1", "m") == {}

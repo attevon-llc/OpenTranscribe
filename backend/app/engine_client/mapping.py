@@ -21,7 +21,7 @@ from google.protobuf.message import DecodeError
 
 from app.core.enums import TranscriptionStage
 from app.engine_client._gen import engine_pb2 as pb
-from app.transcription.engine.job import EngineResult
+from app.engine_client.job import EngineResult
 
 #: The engine's progress stages as the notification card's stages (fetch and decode are the
 #: card's "prepare", assembly its "finalize").

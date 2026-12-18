@@ -12,9 +12,9 @@ from typing import cast
 
 import pytest
 
-from app.services import email_service as mod
-from app.services.email_service import EmailService
-from app.services.watch_email_service import build_scan_summary_html
+from app.services.auth import email_service as mod
+from app.services.auth.email_service import EmailService
+from app.services.watch_sources.watch_email_service import build_scan_summary_html
 
 PAYLOAD = "<script>alert(1)</script>"
 ESCAPED = "&lt;script&gt;alert(1)&lt;/script&gt;"

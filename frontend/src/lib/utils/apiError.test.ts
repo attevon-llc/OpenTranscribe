@@ -10,7 +10,7 @@ vi.mock('$stores/toast', () => ({
     error: (...args: unknown[]) => toastError(...args),
   },
 }));
-vi.mock('$stores/auth', () => ({
+vi.mock('$stores/auth/auth', () => ({
   readAccountLifecycle: () => null,
 }));
 

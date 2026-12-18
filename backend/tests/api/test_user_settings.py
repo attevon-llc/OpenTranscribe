@@ -1,6 +1,6 @@
 """Characterization tests for the user-settings endpoints.
 
-Covers ``app/api/endpoints/user_settings.py`` mounted at ``/api/user-settings``:
+Covers ``app/api/endpoints/accounts/user_settings.py`` mounted at ``/api/user-settings``:
 recording, audio-extraction, transcription (+ system-defaults), organization
 context (+ sharing), speaker-attributes, download (+ system-defaults),
 ai-summary, and per-user media sources (write-only credentials).
@@ -208,7 +208,7 @@ def test_transcription_update_round_trip(client, user_token_headers):
 
 def test_transcription_setting_groups_cover_every_updatable_field():
     """A new transcription field must be assigned a reset group."""
-    from app.core.constants import TRANSCRIPTION_SETTING_GROUPS
+    from app.core.constants.transcription import TRANSCRIPTION_SETTING_GROUPS
     from app.schemas.transcription_settings import TranscriptionSettingsUpdate
 
     grouped = [f for fields in TRANSCRIPTION_SETTING_GROUPS.values() for f in fields]

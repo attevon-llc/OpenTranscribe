@@ -16,7 +16,7 @@
 # Everything below was measured on 2026-08-13, when the six worst instances (summarization,
 # speaker identification, watch-source scan, media download/ffmpeg, retention cleanup and
 # v4 profile staging) were fixed. None of these entries covers those. The fix pattern is in
-# backend/app/tasks/CLAUDE.md; backend/app/tasks/speaker_attribute_task.py is the example.
+# backend/app/tasks/CLAUDE.md; backend/app/tasks/speakers/speaker_attribute_task.py is the example.
 
 # --------------------------------------------------------------------------------------
 # Services — the callee half of the interprocedural rule.

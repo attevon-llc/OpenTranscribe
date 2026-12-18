@@ -3,7 +3,7 @@
  *
  * Every `expect(...).toBe('…')` below is a vector produced by the **backend's own**
  * hasher — the `imohash` PyPI package driven through
- * `app/services/imohash_service.py`'s parameters (`sample_threshhold=128 KiB`,
+ * `app/services/files/imohash_service.py`'s parameters (`sample_threshhold=128 KiB`,
  * `sample_size=16 KiB`). If this file ever goes red, the browser and the server
  * have stopped agreeing on what "same file" means and duplicate detection is
  * broken in one direction or the other.

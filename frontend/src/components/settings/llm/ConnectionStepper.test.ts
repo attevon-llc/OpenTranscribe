@@ -37,7 +37,7 @@ vi.mock('$lib/api/llmSettings', async () =>
 
 vi.mock('$stores/toast', async () => (await import('$testMocks/llmStepper')).toastModule());
 
-vi.mock('$stores/auth', async () => (await import('$testMocks/llmStepper')).authModule());
+vi.mock('$stores/auth/auth', async () => (await import('$testMocks/llmStepper')).authModule());
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 

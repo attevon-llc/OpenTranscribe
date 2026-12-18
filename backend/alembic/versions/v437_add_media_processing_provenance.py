@@ -12,7 +12,7 @@ speaker-name suggestions. Those steps run in different tasks, sometimes concurre
 
 ``media_file.processing_provenance`` is one JSONB document,
 ``{"v": 1, "steps": {"<step>": {...facts...}}}``, written by exactly one function
-(``app/services/file_provenance.record_stage``) as a single atomic ``jsonb_set`` so two
+(``app/services/files/file_provenance.record_stage``) as a single atomic ``jsonb_set`` so two
 stages finishing at once cannot overwrite each other. It never holds a URL, a key or a
 configuration id.
 
@@ -47,8 +47,10 @@ DOWNGRADE_SQL = """
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute(UPGRADE_SQL)
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

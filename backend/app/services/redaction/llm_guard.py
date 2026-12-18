@@ -211,7 +211,7 @@ def planned_llm_egress(db: Session, user_id: int, *, task: LLMTask | None) -> LL
     The service phase 2 builds is resolved again, later, so the two can differ (the person
     switched connections in between). :func:`ensure_prepared_for` is what makes that safe.
     """
-    from app.services.llm_service import LLMService
+    from app.services.llm.llm_service import LLMService
 
     described = LLMService.describe_for_user(db, user_id, task=task)
     if described is None:
@@ -292,7 +292,7 @@ def defer_for_redaction(task: Any, exc: RedactionNotReadyError, *, countdown: in
 def _dispatch_detection(file_id: int) -> None:
     """Queue the scan this file never got. Best-effort — the deferral stands either way."""
     try:
-        from app.tasks.redaction_task import redaction_detect_task
+        from app.tasks.redaction.redaction_task import redaction_detect_task
 
         redaction_detect_task.delay(file_id=file_id)
         logger.info("Dispatched missing redaction detection for file %s", file_id)

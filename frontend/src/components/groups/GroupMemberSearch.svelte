@@ -29,9 +29,7 @@
     debouncedSearch.cleanup();
   });
 
-  $: filteredResults = searchResults.filter(
-    (user) => !existingMemberUuids.includes(user.uuid)
-  );
+  $: filteredResults = searchResults.filter((user) => !existingMemberUuids.includes(user.uuid));
 
   function handleSearchInput() {
     debouncedSearch.cleanup();
@@ -86,17 +84,27 @@
       addingUserUuid = null;
     }
   }
-
 </script>
 
-<div class="member-search">
+<div class="member-search people-search">
   <div class="search-header">
     <h4 class="search-title">{$t('groups.addMembers')}</h4>
   </div>
 
   <div class="search-controls">
     <div class="search-input-wrapper">
-      <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg
+        class="search-icon"
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
         <circle cx="11" cy="11" r="8"></circle>
         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
       </svg>
@@ -211,35 +219,6 @@
     padding: var(--space-2) var(--space-2-5);
     flex-shrink: 0;
     max-width: 120px;
-  }
-
-  .search-results {
-    list-style: none;
-    margin: var(--space-1) 0 0 0;
-    padding: 0;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    max-height: 200px;
-    overflow-y: auto;
-    background: var(--surface-color);
-  }
-
-  .search-results li + li {
-    border-top: 1px solid var(--border-color);
-  }
-
-  .result-item {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2-5);
-    width: 100%;
-    padding: var(--space-2) var(--space-3);
-    border: none;
-    background: transparent;
-    color: var(--text-color);
-    cursor: pointer;
-    text-align: start;
-    transition: background-color var(--duration-fast) ease;
   }
 
   .result-item:disabled {

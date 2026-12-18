@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { get } from 'svelte/store';
-import { dispatchLive, idleLiveSession, liveSession } from '$stores/liveSession';
-import { websocketStore } from '$stores/websocket';
+import { dispatchLive, idleLiveSession, liveSession } from '$stores/live/liveSession';
+import { websocketStore } from '$stores/websocket/websocket';
 import { ready, toLive } from '$testMocks/liveSessionView';
 
 vi.mock('$stores/locale', async () =>
@@ -19,7 +19,7 @@ const nameSpeaker = vi.fn(async () => undefined);
 const listSpeakers = vi.fn(async () => [] as { uuid: string; name: string }[]);
 const recoverSession = vi.fn();
 const addRecording = vi.fn();
-vi.mock('$stores/uploads', () => ({
+vi.mock('$stores/upload/uploads', () => ({
   uploadsStore: { addRecording: (...a: unknown[]) => addRecording(...a) },
 }));
 const toastSuccess = vi.fn();
@@ -65,7 +65,7 @@ vi.mock('$stores/toast', () => ({
     error: (...a: unknown[]) => toastError(...a),
   },
 }));
-vi.mock('$stores/privacyPolicy', () => ({ loadEffectivePrivacy: vi.fn(async () => null) }));
+vi.mock('$stores/privacy/privacyPolicy', () => ({ loadEffectivePrivacy: vi.fn(async () => null) }));
 
 import LiveSessionView from '$components/live/LiveSessionView.svelte';
 

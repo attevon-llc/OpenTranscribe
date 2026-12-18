@@ -89,11 +89,6 @@ EXEMPT: dict[str, str] = {
         "added are member names and file or collection titles resolved from Postgres inside the "
         "caller's own organization, which is not transcript-derived content."
     ),
-    "GET /api/files/{file_uuid}/subtitles/validate": (
-        "Emits a timing report — 'Segment 4: Overlaps with previous segment' — built by "
-        "SubtitleService.validate_subtitle_timing from indices and float offsets. No "
-        "transcript text reaches the response."
-    ),
     "POST /api/files/bulk-export/prepare": (
         "Dispatches the ZIP build; the artifact is produced in a Celery task which resolves "
         "the policy at RUN time from a user_id, never from a config serialized into the "
@@ -252,7 +247,7 @@ def _imported_resolver_aliases(module_name: str) -> dict[str, str]:
     import (``subtitles.py``'s ``prepare_bulk_export`` importing
     ``prepare_bulk_subtitles_task`` inside its own body, right before dispatching it) is
     exactly the shape this exists to catch, and whether some EARLIER, unrelated test in the
-    same process happened to import ``app.tasks.media_download`` first must not change the
+    same process happened to import ``app.tasks.files.media_download`` first must not change the
     verdict — that is what made the bulk-export route's "redundant exemption" verdict
     depend on test execution ORDER.
     """
@@ -389,7 +384,7 @@ def test_the_dedent_survives_a_nested_handler_source():
 # --------------------------------------------------------------------------------------
 # Order-independence + deferred-dispatch regression tests (the fix for the false
 # "redundant exemption" verdict on POST /api/files/bulk-export/prepare, which depended on
-# whether an earlier test in the same process had already imported app.tasks.media_download)
+# whether an earlier test in the same process had already imported app.tasks.files.media_download)
 # --------------------------------------------------------------------------------------
 
 
@@ -418,7 +413,7 @@ def test_the_alias_map_does_not_depend_on_what_is_already_imported(tmp_path, mon
 
     ``outer.py`` imports ``helper_with_resolver`` from ``inner.py`` INSIDE a function body
     -- the exact shape of ``subtitles.py:295``'s function-local
-    ``from app.tasks.media_download import prepare_bulk_subtitles_task``. The alias must be
+    ``from app.tasks.files.media_download import prepare_bulk_subtitles_task``. The alias must be
     recorded even though ``inner`` has never been imported by anything: that is precisely
     the condition the old ``node.module in sys.modules`` gate got wrong, and it is why the
     bulk-export route's verdict used to depend on which OTHER test ran first.

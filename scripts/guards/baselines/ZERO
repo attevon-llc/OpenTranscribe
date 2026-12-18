@@ -9,9 +9,11 @@ madge_cycles.txt
 migration_safety.txt
 process_ids.txt
 raw_env.txt
-rust_lints.txt
+rust_unused_pub.txt
 stylelint.txt
 suppressions.txt
 svelte_unused.txt
 type_ignore.txt
 vulture.txt
+broad_except.txt
+vulture_whitelist_stale.txt

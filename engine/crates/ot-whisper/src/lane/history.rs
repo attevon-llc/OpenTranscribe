@@ -8,7 +8,7 @@ use std::ops::Range;
 /// Returns `None` when an entry names a row outside `tok` or a token is negative, which only a
 /// corrupt state gives.
 #[must_use]
-pub fn walk(
+pub(crate) fn walk(
     tok: &[i32],
     t: usize,
     base: usize,

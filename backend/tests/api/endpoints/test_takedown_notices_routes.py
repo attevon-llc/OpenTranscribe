@@ -24,7 +24,7 @@ from app.core.enums import FileStatus
 from app.core.exceptions import EmailDeliveryError
 from app.models.media import MediaFile
 from app.models.takedown import TakedownNotification
-from app.services import takedown_notification_service as notify_mod
+from app.services.takedown import takedown_notification_service as notify_mod
 from tests.fixtures.support_world import login_headers
 from tests.fixtures.support_world import make_user
 
@@ -37,19 +37,19 @@ _FORMULA = ("=", "+", "-", "@", "\t", "\r", "\n")
 @pytest.fixture(autouse=True)
 def _no_side_effects(monkeypatch):
     monkeypatch.setattr("app.services.chat.retrieval_cache.bump_corpus_version", MagicMock())
-    from app.services.minio_service import QuarantineTagWrite
+    from app.services.storage.minio_service import QuarantineTagWrite
 
     monkeypatch.setattr(
-        "app.services.minio_service.write_object_quarantine_tag",
+        "app.services.storage.minio_service.write_object_quarantine_tag",
         MagicMock(return_value=QuarantineTagWrite("applied")),
     )
     monkeypatch.setattr(
-        "app.services.storage_presign_identity.presign_identity_available", lambda: True
+        "app.services.storage.storage_presign_identity.presign_identity_available", lambda: True
     )
     monkeypatch.setattr(
-        "app.services.media_revocation_cache.remove_cache_copies", lambda *_a, **_k: []
+        "app.services.takedown.media_revocation_cache.remove_cache_copies", lambda *_a, **_k: []
     )
-    monkeypatch.setattr("app.services.minio_service.set_object_legal_hold", MagicMock())
+    monkeypatch.setattr("app.services.storage.minio_service.set_object_legal_hold", MagicMock())
 
 
 def _file(db, owner) -> MediaFile:
@@ -141,7 +141,7 @@ def test_creating_a_notice_changes_no_file_and_is_audited(
     client, admin_token_headers, normal_user, db_session, monkeypatch
 ):
     fake = MagicMock()
-    monkeypatch.setattr("app.api.endpoints.admin_takedown_notices.audit_logger", fake)
+    monkeypatch.setattr("app.api.endpoints.takedown.admin_takedown_notices.audit_logger", fake)
     file = _file(db_session, normal_user)
 
     notice = _make_notice(client, admin_token_headers)
@@ -413,8 +413,10 @@ def test_an_export_over_the_cap_says_it_is_partial_and_is_audited(
     client, admin_token_headers, normal_user, db_session, monkeypatch
 ):
     fake = MagicMock()
-    monkeypatch.setattr("app.api.endpoints.admin_takedown_notices.audit_logger", fake)
-    monkeypatch.setattr("app.api.endpoints.admin_takedown_notices.TAKEDOWN_EXPORT_MAX_ROWS", 1)
+    monkeypatch.setattr("app.api.endpoints.takedown.admin_takedown_notices.audit_logger", fake)
+    monkeypatch.setattr(
+        "app.api.endpoints.takedown.admin_takedown_notices.TAKEDOWN_EXPORT_MAX_ROWS", 1
+    )
     notice = _make_notice(client, admin_token_headers)
     for _ in range(2):
         _quarantine(

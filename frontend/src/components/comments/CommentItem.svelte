@@ -1,12 +1,13 @@
 <script lang="ts">
+  import './comment-fields.css';
   import { domId } from '$lib/utils/domId';
   import { createEventDispatcher } from 'svelte';
   import { slide } from 'svelte/transition';
   import { t, locale } from '$stores/locale';
   import { formatClock, formatDate } from '$lib/utils/formatting';
-  import TruncatedText from '$components/TruncatedText.svelte';
+  import TruncatedText from '$components/ui/TruncatedText.svelte';
   import CommentTimeField from './CommentTimeField.svelte';
-  import FrozenNote from '$components/legal-hold/FrozenNote.svelte';
+  import FrozenNote from '$components/legalHold/FrozenNote.svelte';
 
   export let comment: {
     uuid: string;
@@ -69,9 +70,9 @@
     <div class="comment-user">{author}</div>
     <div class="comment-meta">
       {#if isGeneral}
-        <span class="general-label" title={$t('comments.generalLabelHint')}
-          >{$t('comments.generalLabel')}</span
-        >
+        <span class="general-label" title={$t('comments.generalLabelHint')}>
+          {$t('comments.generalLabel')}
+        </span>
       {:else}
         <button
           type="button"
@@ -93,8 +94,7 @@
         bind:value={draftText}
         rows="2"
         aria-label={$t('comments.editHint')}
-        aria-describedby="{id}-summary"
-      ></textarea>
+        aria-describedby="{id}-summary"></textarea>
       <div class="edit-row">
         <label class="timestamp-toggle">
           <input
@@ -125,7 +125,11 @@
         >
           {$t('comments.cancel')}
         </button>
-        <button type="submit" class="btn btn-primary save-button" title={$t('comments.saveChangesHint')}>
+        <button
+          type="submit"
+          class="btn btn-primary save-button"
+          title={$t('comments.saveChangesHint')}
+        >
           {$t('common.save')}
         </button>
       </div>
@@ -258,26 +262,6 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--space-2);
-  }
-
-  .timestamp-toggle {
-    display: inline-flex;
-    gap: var(--space-2);
-    align-items: center;
-    font-size: var(--font-size-sm);
-    color: var(--text-color);
-    cursor: pointer;
-  }
-
-  .timestamp-toggle input {
-    margin: 0;
-    accent-color: var(--primary-color);
-  }
-
-  .kind-summary {
-    color: var(--text-secondary);
-    font-size: var(--font-size-sm);
-    margin: 0;
   }
 
   .comment-actions .btn {

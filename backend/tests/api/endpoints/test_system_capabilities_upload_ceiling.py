@@ -13,11 +13,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.api.endpoints import system
-from app.core import tenant_limits
+from app.api.endpoints.system import system
 from app.core.config import settings
-from app.core.tenant_limits import TenantUploadLimits
-from app.core.tenant_limits import set_upload_limits_resolver
+from app.services.organizations import tenant_limits
+from app.services.organizations.tenant_limits import TenantUploadLimits
+from app.services.organizations.tenant_limits import set_upload_limits_resolver
 from tests.state_resets import reset_resolvers
 
 GLOBAL = 15 * 1024**3
@@ -34,7 +34,7 @@ def _resolvers_restored():
 @pytest.fixture
 def _stubbed_capabilities(monkeypatch):
     from app.core import capabilities
-    from app.services import platform_access
+    from app.services.access import platform_access
 
     monkeypatch.setattr(settings, "MAX_UPLOAD_BYTES", GLOBAL)
     monkeypatch.setattr(capabilities, "get_capabilities_for_viewer", lambda *_: {})
@@ -51,13 +51,13 @@ def _call(*, user, org_id):
 
 @pytest.fixture
 def _org_member(monkeypatch):
-    from app.api import deps_context
+    from app.services.organizations import org_context
 
     monkeypatch.setattr(
-        deps_context, "find_active_org_by_external_id", lambda _db, _ext: SimpleNamespace(id=ORG_ID)
+        org_context, "find_active_org_by_external_id", lambda _db, _ext: SimpleNamespace(id=ORG_ID)
     )
     monkeypatch.setattr(
-        deps_context, "find_membership", lambda _db, _org, _uid: SimpleNamespace(role="org:member")
+        org_context, "find_membership", lambda _db, _org, _uid: SimpleNamespace(role="org:member")
     )
 
 

@@ -4,7 +4,7 @@ Owner report: files uploaded before any LLM provider existed had topic extractio
 provider), then a provider was added and "Generate summary" produced only the summary. The
 summary request now also queues topic extraction when the file never had it, the owner's
 automatic topic extraction switch is on, and no run is already in flight
-(``services/ai_insights_companion.py``, docs/design/llm_added_regenerate_plan.md).
+(``services/summaries/ai_insights_companion.py``, docs/design/llm_added_regenerate_plan.md).
 
 Real ``MediaFile`` / ``TopicSuggestion`` / ``UserSetting`` / ``Task`` rows on the savepoint
 session. Only the edges are replaced: the Celery ``.delay`` (recorded), the WebSocket send
@@ -93,20 +93,27 @@ def _make_file(db_session, owner, **overrides) -> MediaFile:
 @contextmanager
 def _stack(*, llm_configured: bool = True, redis=None):
     """LLM available to the caller, owner configured or not, Celery + WS recorded."""
-    from app.tasks import topic_extraction
-
     fake_redis = redis if redis is not None else _NxRedis()
     delay = MagicMock(return_value=MagicMock(id="topic-task"))
     notify = MagicMock(return_value=True)
     with (
-        patch("app.api.endpoints.summarization.is_llm_available", new=AsyncMock(return_value=True)),
         patch(
-            "app.services.llm_service.LLMService.is_configured_for_user",
+            "app.api.endpoints.summaries.summarization.is_llm_available",
+            new=AsyncMock(return_value=True),
+        ),
+        patch(
+            "app.services.llm.llm_service.LLMService.is_configured_for_user",
             return_value=llm_configured,
         ),
         patch("app.core.redis.get_request_redis", return_value=fake_redis),
-        patch.object(topic_extraction.extract_topics_task, "delay", delay),
-        patch.object(topic_extraction, "send_topic_extraction_notification", notify),
+        patch(
+            "app.services.summaries.ai_insights_companion.celery_app.send_task",
+            lambda name, **kw: delay(**kw["kwargs"]) if name == "ai.extract_topics" else None,
+        ),
+        patch(
+            "app.services.summaries.ai_insights_companion.send_topic_extraction_notification",
+            notify,
+        ),
     ):
         yield delay, notify
 

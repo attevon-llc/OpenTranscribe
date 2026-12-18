@@ -161,52 +161,6 @@ def set_manual_date(media_file: MediaFile, when: Any, *, evidence: str = "set by
     media_file.recorded_date_locked = True
 
 
-def provenance_from_columns(
-    *,
-    source: str | None,
-    confidence: float | None,
-    locked: bool | None,
-    candidates: list[dict[str, Any]] | None,
-) -> dict[str, Any] | None:
-    """The wire shape of a recorded-date provenance, or ``None``.
-
-    Takes the four columns rather than a row so the serialisation layer can call it
-    without importing a model, and so it is testable without a database.
-
-    ``None`` means the resolver has never run on this row — genuinely unknown, and
-    distinct from ``source='none'``, which means every source was consulted and none
-    answered. Collapsing the two would make an un-swept library indistinguishable from a
-    library of undatable recordings, and only one of those is fixable.
-
-    Shaped as :class:`~app.schemas.media.DerivedFieldProvenance`, which is deliberately
-    field-agnostic: participants, topics and titles are the same problem and reuse it.
-    """
-    if not source:
-        return None
-    stored = list(candidates or [])
-    return {
-        "source": source,
-        "confidence": confidence,
-        "locked": bool(locked),
-        # Recomputed from the stored candidates rather than kept as its own column: a
-        # conflict is a function of the candidates, and a second copy is a second thing
-        # to keep in sync with them. Compared on the calendar DAY (the ISO prefix), the
-        # same unit the resolver uses — comparing instants would flag nearly every file.
-        "conflict": len({str(c.get("date"))[:10] for c in stored if c.get("date")}) > 1,
-        "candidates": stored,
-    }
-
-
-def provenance_payload(media_file: MediaFile) -> dict[str, Any] | None:
-    """:func:`provenance_from_columns` for a row. Convenience for model-side callers."""
-    return provenance_from_columns(
-        source=media_file.recorded_date_source,
-        confidence=media_file.recorded_date_confidence,
-        locked=media_file.recorded_date_locked,
-        candidates=media_file.recorded_date_candidates,
-    )
-
-
 def _stored_resolution(media_file: MediaFile) -> Resolution:
     """Rebuild a :class:`Resolution` from the row, for the locked short-circuit."""
     from .recorded_date import DateCandidate

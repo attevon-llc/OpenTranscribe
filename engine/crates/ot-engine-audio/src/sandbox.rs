@@ -1,9 +1,9 @@
 //! The sandbox the media child runs under, entered between `fork` and `exec`.
 //!
 //! The child is the ffmpeg CLI (decision record DR-4, design (b)), so it cannot sandbox itself:
-//! the parent builds everything that allocates ([`Prepared::new`]: the Landlock ruleset and the
+//! the parent builds everything that allocates (`Prepared::new`: the Landlock ruleset and the
 //! seccomp programs) before it forks, and the forked child only makes system calls
-//! ([`Prepared::enter`], called from `pre_exec`), in this order, each fatal if it fails:
+//! (`Prepared::enter`, called from `pre_exec`), in this order, each fatal if it fails:
 //!
 //! 1. resource limits: `RLIMIT_CPU` (soft, the hard limit five seconds later), `RLIMIT_AS`,
 //!    `RLIMIT_NOFILE`, `RLIMIT_CORE = 0`, `RLIMIT_FSIZE` (0, or the output cap of a child that
@@ -49,7 +49,7 @@ use seccompiler::{
 
 /// The sandbox could not be prepared; the child is never started.
 #[derive(Debug, thiserror::Error)]
-pub enum SandboxError {
+pub(crate) enum SandboxError {
     /// Landlock is not available or the ruleset could not be built.
     #[error("landlock: {0}")]
     Landlock(String),
@@ -106,23 +106,31 @@ const NEWEST_ABI: ABI = ABI::V5;
 
 /// One denied syscall and why.
 #[derive(Debug)]
-pub struct Denied {
+pub(crate) struct Denied {
     /// The syscall number on this architecture.
     pub nr: i64,
     /// The name, for diagnosis.
+    #[cfg(test)]
     pub name: &'static str,
     /// Why the child must not make it.
+    #[cfg(test)]
     pub reason: &'static str,
 }
 
 macro_rules! deny {
     ($($name:ident: $reason:literal),* $(,)?) => {
-        &[$(Denied { nr: libc::$name, name: stringify!($name), reason: $reason }),*]
+        &[$(Denied {
+            nr: libc::$name,
+            #[cfg(test)]
+            name: stringify!($name),
+            #[cfg(test)]
+            reason: $reason,
+        }),*]
     };
 }
 
 /// Syscalls that kill the child, unconditionally.
-pub const DENIED: &[Denied] = deny! {
+pub(crate) const DENIED: &[Denied] = deny! {
     SYS_socket: "no network and no local sockets",
     SYS_socketpair: "no new channels",
     SYS_connect: "no network",
@@ -193,7 +201,7 @@ const RULE_PATH_BENEATH: u32 = 1;
 const READ_FILE_AND_DIR: u64 = (1 << 2) | (1 << 3);
 
 /// Everything the child needs, built in the parent before the fork.
-pub struct Prepared {
+pub(crate) struct Prepared {
     ruleset: OwnedFd,
     programs: Vec<BpfProgram>,
     limits: [(Resource, u64, u64); 5],
@@ -221,7 +229,7 @@ impl Prepared {
     /// # Errors
     /// [`SandboxError`] when Landlock is missing (ABI 1 is required: a kernel without it fails
     /// every child, never runs one unsandboxed) or a filter cannot be built.
-    pub fn new(policy: &SandboxPolicy) -> Result<Self, SandboxError> {
+    pub(crate) fn new(policy: &SandboxPolicy) -> Result<Self, SandboxError> {
         let parent_pid = i32::try_from(std::process::id()).unwrap_or(0);
         let cpu = u64::from(policy.cpu_seconds);
         let address_space = u64::from(policy.address_space_mib) << 20;
@@ -256,7 +264,7 @@ impl Prepared {
         reason = "landlock_add_rule and landlock_restrict_self have no safe wrapper that takes a \
                   borrowed ruleset"
     )]
-    pub fn enter(&self) -> io::Result<()> {
+    pub(crate) fn enter(&self) -> io::Result<()> {
         if self.own_proc {
             // The CUDA driver reads `/proc/self/maps` and `/proc/self/status` in `cuInit` and
             // fails without them. Only the child knows its pid, so it adds this rule itself:
@@ -384,7 +392,7 @@ fn ruleset(policy: &SandboxPolicy) -> Result<OwnedFd, SandboxError> {
 ///
 /// # Errors
 /// [`SandboxError::Seccomp`].
-pub fn programs(parent_pid: u32, gpu: bool) -> Result<Vec<BpfProgram>, SandboxError> {
+pub(crate) fn programs(parent_pid: u32, gpu: bool) -> Result<Vec<BpfProgram>, SandboxError> {
     let fail = |e: &dyn std::fmt::Display| SandboxError::Seccomp(e.to_string());
     let mut rules: BTreeMap<i64, Vec<SeccompRule>> = DENIED
         .iter()
@@ -465,7 +473,7 @@ pub fn programs(parent_pid: u32, gpu: bool) -> Result<Vec<BpfProgram>, SandboxEr
 
 /// Whether the text of `/proc/<pid>/status` shows a child that really is sandboxed: a seccomp
 /// filter installed (`Seccomp: 2`) and no-new-privs set. The parent asks before it gives a child
-/// its first byte, so a spawn that skipped [`Prepared::enter`] never gets media.
+/// its first byte, so a spawn that skipped `Prepared::enter` never gets media.
 pub fn status_confirms_sandbox(status: &str) -> bool {
     let field = |name: &str| {
         status

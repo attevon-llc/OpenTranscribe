@@ -12,9 +12,9 @@ from unittest import mock
 
 import pytest
 
-from app.services import backup_alerts
-from app.services import backup_config
-from app.services import system_settings_service as sss
+from app.services.backup import backup_alerts
+from app.services.backup import backup_config
+from app.services.system import system_settings_service as sss
 from tests.helpers import does_not_raise
 
 # This file, test_backup_metrics.py, and test_backup_service.py all upsert the same
@@ -67,7 +67,9 @@ def test_failure_sends_admin_notification(db_session, admin_user):
     admin_ids = backup_alerts._admin_user_ids(db_session)
     assert admin_user.id in admin_ids
 
-    with mock.patch("app.services.notification_service.send_task_notification") as sender:
+    with mock.patch(
+        "app.services.notifications.notification_service.send_task_notification"
+    ) as sender:
         backup_alerts.notify_backup_result(
             db_session, {"ok": False, "status": "error", "error": "pg_dump exit 1"}
         )
@@ -84,7 +86,9 @@ def test_failure_sends_admin_notification(db_session, admin_user):
 def test_clean_success_sends_nothing(db_session):
     _clear_backup_keys(db_session)
     result = {"ok": True, "status": "success", "recovery": {"status": "keys_included"}}
-    with mock.patch("app.services.notification_service.send_task_notification") as sender:
+    with mock.patch(
+        "app.services.notifications.notification_service.send_task_notification"
+    ) as sender:
         backup_alerts.notify_backup_result(db_session, result)
     sender.assert_not_called()
 
@@ -97,7 +101,9 @@ def test_success_with_warnings_notifies(db_session, admin_user):
         "prune_error": "disk gone",
         "recovery": {"status": "keys_included"},
     }
-    with mock.patch("app.services.notification_service.send_task_notification") as sender:
+    with mock.patch(
+        "app.services.notifications.notification_service.send_task_notification"
+    ) as sender:
         backup_alerts.notify_backup_result(db_session, result)
     assert sender.call_count >= 1
     assert sender.call_args.kwargs["status"] == "warning"
@@ -108,7 +114,7 @@ def test_failure_alerting_never_raises(db_session, admin_user):
     # Even if the notification layer explodes, the backup run must not. Needs a
     # real recipient or the raising mock is never called (vacuous on a fresh DB).
     with mock.patch(
-        "app.services.notification_service.send_task_notification",
+        "app.services.notifications.notification_service.send_task_notification",
         side_effect=RuntimeError("redis down"),
     ) as notify:
         with does_not_raise("a failing notification layer must not fail the backup run"):
@@ -126,7 +132,9 @@ def test_keys_notice_sent_once(db_session, admin_user):
     _clear_backup_keys(db_session)
     result = {"ok": True, "status": "success", "recovery": {"status": "readme_written"}}
 
-    with mock.patch("app.services.notification_service.send_task_notification") as sender:
+    with mock.patch(
+        "app.services.notifications.notification_service.send_task_notification"
+    ) as sender:
         backup_alerts.notify_backup_result(db_session, result)
         first_count = sender.call_count
         backup_alerts.notify_backup_result(db_session, result)
@@ -142,7 +150,9 @@ def test_keys_notice_sent_once(db_session, admin_user):
 def test_keys_notice_not_sent_when_keys_included(db_session):
     _clear_backup_keys(db_session)
     result = {"ok": True, "status": "success", "recovery": {"status": "keys_included"}}
-    with mock.patch("app.services.notification_service.send_task_notification") as sender:
+    with mock.patch(
+        "app.services.notifications.notification_service.send_task_notification"
+    ) as sender:
         backup_alerts.notify_backup_result(db_session, result)
     sender.assert_not_called()
     assert sss.get_setting_bool(db_session, backup_config.KEY_RECOVERY_NOTICE_SENT) is False

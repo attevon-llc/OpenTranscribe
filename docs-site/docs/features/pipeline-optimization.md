@@ -96,11 +96,11 @@ The replacement measured below (and contributed upstream) used an **interval tre
 | 150 segments, 1,349 words | 10.2 seconds | 0.037 seconds | **273x** |
 | Algorithm complexity | O(n * m) per word | O(n log m) total | -- |
 
-This optimization was contributed upstream as a pull request to the WhisperX repository. The implementation is in `backend/app/transcription/speaker_assigner.py` (`assign_speakers`). It is now the single place speaker turns are merged into text for every detector (this server's engine, pyannote.ai, or a cloud provider's speakers): per word when the transcription model returns word timestamps, per segment when it returns segment timing only.
+This optimization was contributed upstream as a pull request to the WhisperX repository. The implementation is in `backend/app/services/diarization/speaker_assigner.py` (`assign_speakers`). It is now the single place speaker turns are merged into text for every detector (this server's engine, pyannote.ai, or a cloud provider's speakers): per word when the transcription model returns word timestamps, per segment when it returns segment timing only.
 
 ### Vectorized Segment Deduplication
 
-The transcription pipeline produces both coarse VAD-chunked segments and fine-grained subsegments for the same time ranges. The deduplication module (`backend/app/transcription/segment_dedup.py`) handles this using vectorized NumPy operations:
+The transcription pipeline produces both coarse VAD-chunked segments and fine-grained subsegments for the same time ranges. The deduplication module (`backend/app/services/diarization/segment_dedup.py`) handles this using vectorized NumPy operations:
 
 1. NLTK punkt sentence splitting (takes over the sentence splitting the removed WAV2VEC2 alignment step used to provide)
 2. Containment detection -- removes coarse "parent" segments covered by finer children

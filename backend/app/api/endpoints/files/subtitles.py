@@ -33,18 +33,16 @@ from app.core.redaction_config import EffectiveRedactionConfig
 from app.db.base import get_db
 from app.models.media import MediaFile
 from app.models.user import User
-from app.schemas.media import SubtitleValidationResult
-from app.services.content_audit import AuditedResource
-from app.services.content_audit import record_content_event
-from app.services.content_audit import record_file_event
-from app.services.download_events import DOCUMENT_EXPORT_ERRORS
-from app.services.file_route_queries import segment_stats
-from app.services.platform_bypass import PlatformBypass
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.audit.content_audit import AuditedResource
+from app.services.audit.content_audit import record_content_event
+from app.services.audit.content_audit import record_file_event
+from app.services.captions.subtitle_service import SubtitleService
+from app.services.files.download_events import DOCUMENT_EXPORT_ERRORS
 from app.services.redaction.export_policy import resolve_export_reveal
 from app.services.redaction.reveal_audit import audit_unredacted_reveal
-from app.services.request_context import RequestContext
-from app.services.subtitle_service import SubtitleService
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
 from app.utils.content_disposition import attachment_header
 from app.utils.download_names import download_base_name
 
@@ -223,47 +221,6 @@ def get_subtitles(
         raise HTTPException(status_code=500, detail="Failed to generate subtitles.") from e
 
 
-@router.get("/{file_uuid}/subtitles/validate", response_model=SubtitleValidationResult)
-def validate_subtitles(
-    file_uuid: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-    ctx: RequestContext = Depends(get_current_context),
-) -> SubtitleValidationResult:
-    """
-    Validate subtitle timing and content for a media file.
-
-    Returns validation results including any timing issues or problems found.
-    """
-    # Get media file and check permissions (tenant-gated via ctx.org_id)
-    media_file = get_file_by_uuid_with_permission(
-        db, file_uuid, current_user.id, bypass=ctx.bypass, organization_id=ctx.org_id
-    )
-    file_id = media_file.id  # Get internal ID for validation
-
-    if media_file.status != "completed":
-        raise HTTPException(status_code=400, detail="Transcription not completed yet")
-
-    try:
-        # Validate subtitle timing
-        issues = SubtitleService.validate_subtitle_timing(db, file_id)
-
-        total_segments, total_duration = segment_stats(db, file_id)
-
-        return SubtitleValidationResult(
-            is_valid=len(issues) == 0,
-            issues=issues,
-            total_segments=total_segments,
-            total_duration=float(total_duration),
-        )
-
-    except (HTTPException, DomainError):
-        raise
-    except Exception as e:
-        logger.exception(f"Failed to validate subtitles for file {file_uuid}")
-        raise HTTPException(status_code=500, detail="Failed to validate subtitles.") from e
-
-
 def _bulk_job_signature(user_id: int | None, nonce: str) -> str:
     """HMAC binding a bulk-export job id to the user who prepared it."""
     import hashlib
@@ -356,7 +313,7 @@ def prepare_bulk_export(
             detail="No accessible completed files to export.",
         )
 
-    from app.tasks.media_download import prepare_bulk_subtitles_task
+    from app.tasks.files.media_download import prepare_bulk_subtitles_task
 
     # One event per file, so "everything that happened to this file" finds a bulk export; the
     # archive is built on a worker, so the request IS the event.
@@ -430,7 +387,7 @@ def _cached_outcome_frame(cached: bytes | str, requester_id: int) -> str:
     """
     import json as _json
 
-    from app.services.media_revocation_cache import hidden_from_requester
+    from app.services.takedown.media_revocation_cache import hidden_from_requester
 
     outcome = _json.loads(cached)
     if outcome.get("status") == "error":
@@ -472,7 +429,7 @@ def bulk_export_stream(
     from redis.exceptions import TimeoutError as RedisTimeoutError
 
     from app.core.redis import get_async_redis
-    from app.services.download_events import bulk_export_channel
+    from app.services.files.download_events import bulk_export_channel
 
     async def event_stream() -> AsyncIterator[str]:
         # The whole generator is iterated ON the event loop, so every Redis call in it
@@ -565,16 +522,3 @@ def bulk_export_stream(
             "X-Accel-Buffering": "no",
         },
     )
-
-
-@router.get("/supported-formats")
-def get_supported_formats() -> dict[str, list[str]]:
-    """
-    Get list of supported subtitle formats.
-
-    Formats:
-    - srt: SubRip Text (most compatible)
-    - webvtt: Web Video Text Tracks (web-friendly)
-    - txt: Plain text with timestamps (human-readable)
-    """
-    return {"subtitle_formats": ["srt", "webvtt", "txt"]}

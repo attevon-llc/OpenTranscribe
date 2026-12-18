@@ -28,7 +28,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
-from app.services.file_availability import available_pred
+from app.services.files.file_availability import available_pred
 from app.services.playback.pre_render_storage import RENDER_KEY
 
 #: Suffix of the stored AAC/M4A renditions v0.8.0 retires (plan section 7).

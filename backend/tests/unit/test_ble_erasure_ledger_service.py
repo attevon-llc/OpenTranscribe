@@ -14,7 +14,7 @@ import pytest
 from sqlalchemy.exc import OperationalError
 
 from app.models.erasure import ErasureLedgerEntry
-from app.services import erasure_ledger_service as ledger
+from app.services.privacy import erasure_ledger_service as ledger
 
 
 def _traceback_records(caplog, level=logging.WARNING):

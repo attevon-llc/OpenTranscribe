@@ -34,10 +34,10 @@ from app.core.exceptions import ConflictError
 from app.core.exceptions import DomainError
 from app.core.exceptions import InvalidInputError
 from app.schemas.chat import ChatScope
+from app.services.access.request_context import RequestContext
 from app.services.chat import scope_queries
 from app.services.chat.conversation_queries import reachable_file_count
-from app.services.hidden_media_service import hidden_uuids
-from app.services.request_context import RequestContext
+from app.services.files.hidden_media_service import hidden_uuids
 
 logger = logging.getLogger(__name__)
 
@@ -137,7 +137,7 @@ def _resolve_collections(db: Session, ctx: RequestContext, collection_uuids: lis
     if not collection_uuids:
         return set()
 
-    from app.services.collection_visibility import visible_collections_by_uuid
+    from app.services.media_collections.collection_visibility import visible_collections_by_uuid
 
     # The caller's visible collections of THIS tenant (owned, their org's, shared in): a
     # restricted collection they cannot see is simply not among them.

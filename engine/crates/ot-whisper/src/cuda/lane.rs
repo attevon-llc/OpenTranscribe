@@ -8,8 +8,8 @@
 //! | `write_groups` | the host image's admission (`LaneArrays::start`), then that group's rows uploaded |
 //! | `launch` | the span's graph replayed |
 //! | `read_state`, `read_group` | downloads of the check's buffers |
-//! | `align` | [`DeviceAligner::align`]: the windows' sequences as passes of rows, `walign_*`, the matrices and probabilities home |
-//! | `read_capture` | [`DeviceAligner::read_capture`]: a decoding row's capture, one download |
+//! | `align` | `DeviceAligner::align`: the windows' sequences as passes of rows, `walign_*`, the matrices and probabilities home |
+//! | `read_capture` | `DeviceAligner::read_capture`: a decoding row's capture, one download |
 //!
 //! A lane built [`CudaLane::with_alignment`] aligns decoded windows in passes of rows outside
 //! the step graphs (plan W1, [`super::pass`]), and captures the alignment heads of decoding rows
@@ -130,7 +130,7 @@ impl<'m, 'r> CudaLane<'m, 'r> {
     ///
     /// # Errors
     ///
-    /// As [`DeviceAligner::new`].
+    /// As `DeviceAligner::new`.
     pub fn with_alignment(
         mut self,
         heads: &[[usize; 2]],
@@ -156,12 +156,6 @@ impl<'m, 'r> CudaLane<'m, 'r> {
         self.encoder.with_device_input(self.model)?;
         self.model.runtime().stream().synchronize()?;
         Ok(self)
-    }
-
-    /// Steps graphs captured so far.
-    #[must_use]
-    pub fn graphs(&self) -> usize {
-        self.graphs.len()
     }
 
     /// Queues `steps` steps over `span` groups.

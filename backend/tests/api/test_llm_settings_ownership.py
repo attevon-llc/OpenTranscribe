@@ -7,7 +7,7 @@ infrastructure and never drives the routes themselves, so the question "can a
 different authenticated user read or trigger a probe against someone else's
 config" had no test.
 
-Read ``app/api/endpoints/llm_settings.py``: all four handlers resolve
+Read ``app/api/endpoints/llm/llm_settings.py``: all four handlers resolve
 ``config_uuid`` via ``_get_accessible_config`` — an unscoped uuid lookup followed
 by an owner check (or, for a non-owner, "shared within the caller's tenant"; see
 ``tests/api/test_cross_tenant_sharing.py``). That gate raises **403**, not 404, like the

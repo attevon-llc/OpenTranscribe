@@ -66,7 +66,7 @@ def queued_rescans(monkeypatch):
     Edits queue it with ``apply_async`` and a debounce ``countdown``
     (``RedactionService.queue_rescan``); only the task kwargs are recorded.
     """
-    from app.tasks import redaction_task
+    from app.tasks.redaction import redaction_task
 
     calls: list[dict] = []
 
@@ -151,7 +151,7 @@ def _seed_scanned_file(db_session, user):
 def _edit(db_session, media, segment, user, text=EDITED_TEXT):
     """Drive the REAL endpoint function, not the helper it calls."""
     from app.api.endpoints.files.crud import update_single_transcript_segment
-    from app.services.platform_bypass import build_bypass
+    from app.services.access.platform_bypass import build_bypass
 
     return update_single_transcript_segment(
         db_session,

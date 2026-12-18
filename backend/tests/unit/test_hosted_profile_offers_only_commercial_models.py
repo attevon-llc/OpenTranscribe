@@ -13,11 +13,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.api.endpoints import asr_provider_catalog
-from app.api.endpoints import local_models
+from app.api.endpoints.asr import asr_provider_catalog
+from app.api.endpoints.local_models import local_models
 from app.core import local_asr_catalog as catalog
 from app.core.exceptions import AccessDeniedError
-from app.services import asr_provider_policy
+from app.services.asr import asr_provider_policy
 from app.services.local_models import catalog_profile
 from app.services.local_models import engine_install
 from app.services.local_models import licence_acceptance

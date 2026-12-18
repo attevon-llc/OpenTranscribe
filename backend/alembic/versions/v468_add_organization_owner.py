@@ -68,8 +68,10 @@ ALTER TABLE organization DROP COLUMN IF EXISTS owner_user_id;
 
 
 def upgrade() -> None:
+    """Apply this revision."""
     op.execute(UPGRADE_SQL)
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

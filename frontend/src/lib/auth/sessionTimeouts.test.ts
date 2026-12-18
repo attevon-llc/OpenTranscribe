@@ -19,7 +19,7 @@ const auth = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/cloud', () => cloud);
-vi.mock('$stores/auth', () => auth);
+vi.mock('$stores/auth/auth', () => auth);
 
 import { gotoCalls } from '$testMocks/app-navigation';
 import {

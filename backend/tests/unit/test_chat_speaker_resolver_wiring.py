@@ -30,7 +30,7 @@ from app.services.chat.retrieval import RetrievalResult
 from app.services.chat.router import Route
 from app.services.chat.settings import ChatSettings
 from app.services.chat.speaker_resolver import SpeakerMentionResolution
-from app.services.llm_stream import LLMStreamEvent
+from app.services.llm.llm_stream import LLMStreamEvent
 from app.services.search.chunk_retrieval import ChunkHit
 
 pytestmark = pytest.mark.unit

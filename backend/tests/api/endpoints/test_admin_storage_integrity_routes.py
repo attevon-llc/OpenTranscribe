@@ -17,7 +17,7 @@ import pytest
 from fastapi import status
 
 BASE = "/api/admin/data-integrity/storage"
-MODULE = "app.tasks.storage_orphan_sweep_task"
+MODULE = "app.tasks.storage.storage_orphan_sweep_task"
 
 _REPORT = {
     "dry_run": True,
@@ -155,8 +155,8 @@ def test_status_reports_running_and_last_run(client, admin_token_headers, seams)
 
 def test_a_failed_listing_returns_a_fixed_code_not_the_exception_text(monkeypatch):
     """The sweep reports ``storage_listing_failed``; the cause stays in the server log."""
-    from app.services import minio_service
-    from app.tasks import storage_orphan_sweep_task as sweeper
+    from app.services.storage import minio_service
+    from app.tasks.storage import storage_orphan_sweep_task as sweeper
 
     class _Boom:
         def list_objects(self, *args, **kwargs):

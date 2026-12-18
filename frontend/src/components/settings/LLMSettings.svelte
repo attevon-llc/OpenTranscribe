@@ -7,10 +7,10 @@
   import { onMount } from 'svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import Banner from '$components/ui/Banner.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import { toastStore } from '$stores/toast';
-  import { llmStatusStore } from '$stores/llmStatus';
+  import { llmStatusStore } from '$stores/app/llmStatus';
   import { t, locale } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import {
@@ -24,7 +24,11 @@
     resolveActiveConfiguration,
   } from '$lib/settings/llmSettingsView';
   import { deleteMessage } from '$lib/settings/llmConnectionView';
-  import { runConnectionTest, runContextWindowProbe, runReasoningProbe } from '$lib/settings/llmProbes';
+  import {
+    runConnectionTest,
+    runContextWindowProbe,
+    runReasoningProbe,
+  } from '$lib/settings/llmProbes';
   import { withShareState } from '$lib/settings/shareState';
   import ConnectionStepper from './llm/ConnectionStepper.svelte';
   import LLMConnectionList from './llm/LLMConnectionList.svelte';
@@ -331,11 +335,18 @@
     try {
       await LLMSettingsApi.toggleShare(config.uuid, newShared);
       toastStore.success(
-        newShared ? $t('settings.llmProvider.shareEnabled') : $t('settings.llmProvider.shareDisabled'),
+        newShared
+          ? $t('settings.llmProvider.shareEnabled')
+          : $t('settings.llmProvider.shareDisabled'),
         3000
       );
     } catch (err: unknown) {
-      savedConfigurations = withShareState(savedConfigurations, config.uuid, !newShared, prevSharedAt);
+      savedConfigurations = withShareState(
+        savedConfigurations,
+        config.uuid,
+        !newShared,
+        prevSharedAt
+      );
       toastStore.error(getErrorMessage(err, $t('settings.llmProvider.shareFailed')), 5000);
     } finally {
       saving = false;

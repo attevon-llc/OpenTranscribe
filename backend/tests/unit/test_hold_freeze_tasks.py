@@ -22,8 +22,8 @@ import pytest
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.topic import TopicSuggestion
-from app.services.hold_guard import frozen_states
-from app.tasks.hold_skip import SKIPPED_LEGAL_HOLD
+from app.services.holds.hold_guard import frozen_states
+from app.tasks.holds.hold_skip import SKIPPED_LEGAL_HOLD
 
 
 @pytest.fixture
@@ -97,21 +97,25 @@ def test_held_and_finished_is_frozen_held_and_in_flight_is_not(scoped, normal_us
 
 _PER_FILE = {
     "summary": (
-        "app.tasks.summarization",
+        "app.tasks.summaries.summarization",
         "summarize_transcript_task",
-        "app.tasks.summarization._load_summarization_inputs",
+        "app.tasks.summaries.summarization._load_summarization_inputs",
     ),
     "topics": (
-        "app.tasks.topic_extraction",
+        "app.tasks.summaries.topic_extraction",
         "extract_topics_task",
-        "app.tasks.topic_extraction._load_file_context",
+        "app.tasks.summaries.topic_extraction._load_file_context",
     ),
     "speaker_identification": (
-        "app.tasks.speaker_identification_task",
+        "app.tasks.speakers.speaker_identification_task",
         "identify_speakers_llm_task",
-        "app.tasks.speaker_identification_task._load_identification_inputs",
+        "app.tasks.speakers.speaker_identification_task._load_identification_inputs",
     ),
-    "rediarize": ("app.tasks.rediarize_task", "rediarize_task", "app.tasks.rediarize_task._start"),
+    "rediarize": (
+        "app.tasks.diarization.rediarize_task",
+        "rediarize_task",
+        "app.tasks.diarization.rediarize_task._start",
+    ),
 }
 
 
@@ -160,9 +164,9 @@ def test_a_manual_rediarize_of_a_held_file_is_skipped_even_mid_run(
 ):
     """A re-detection REPLACES speakers: refused whatever the status (the pipeline's own
     post stage, ``pipeline_completion=True``, is the initial run and is not)."""
-    from app.tasks import rediarize_task
+    from app.tasks.diarization import rediarize_task
 
-    _trip(monkeypatch, "app.tasks.rediarize_task._start")
+    _trip(monkeypatch, "app.tasks.diarization.rediarize_task._start")
     running = _file(scoped, normal_user, held=True, status="processing")
 
     result = rediarize_task.rediarize_task.run(str(running.uuid))
@@ -171,9 +175,9 @@ def test_a_manual_rediarize_of_a_held_file_is_skipped_even_mid_run(
 
 
 def test_speaker_attribute_detection_skips_a_frozen_file(scoped, normal_user, monkeypatch):
-    from app.tasks import speaker_attribute_task as sat
+    from app.tasks.speakers import speaker_attribute_task as sat
 
-    _trip(monkeypatch, "app.tasks.speaker_attribute_task._resolve_file_id_for_tracking")
+    _trip(monkeypatch, "app.tasks.speakers.speaker_attribute_task._resolve_file_id_for_tracking")
     held = _file(scoped, normal_user, held=True)
 
     result = sat.detect_speaker_attributes_task.run(str(held.uuid), normal_user.id)
@@ -185,7 +189,7 @@ def test_speaker_attribute_detection_skips_a_frozen_file(scoped, normal_user, mo
 
 
 def test_a_redaction_rescan_of_a_frozen_file_is_skipped(scoped, normal_user, monkeypatch):
-    from app.tasks import redaction_task
+    from app.tasks.redaction import redaction_task
 
     _trip(monkeypatch, "app.services.redaction.service.RedactionService.detect_and_store")
     held = _file(scoped, normal_user, held=True, redaction_model_version="v1")
@@ -196,7 +200,7 @@ def test_a_redaction_rescan_of_a_frozen_file_is_skipped(scoped, normal_user, mon
 
 
 def test_the_redaction_reindex_sweep_leaves_held_files_out(scoped, normal_user, monkeypatch):
-    from app.tasks import redaction_task
+    from app.tasks.redaction import redaction_task
 
     held = _file(scoped, normal_user, held=True)
     free = _file(scoped, normal_user, held=False)
@@ -218,7 +222,7 @@ def test_the_redaction_reindex_sweep_leaves_held_files_out(scoped, normal_user, 
 
 
 def test_the_auto_label_backlog_leaves_held_files_out(scoped, normal_user):
-    from app.tasks.auto_labeling import pending_suggestion_ids
+    from app.tasks.tags.auto_labeling import pending_suggestion_ids
 
     held = _file(scoped, normal_user, held=True)
     free = _file(scoped, normal_user, held=False)
@@ -233,7 +237,7 @@ def test_the_auto_label_backlog_leaves_held_files_out(scoped, normal_user):
 
 
 def test_auto_apply_writes_nothing_to_a_frozen_file(scoped, normal_user, monkeypatch):
-    from app.services.auto_label_service import AutoLabelService
+    from app.services.tags.auto_label_service import AutoLabelService
 
     held = _file(scoped, normal_user, held=True)
     suggestion = TopicSuggestion(
@@ -245,7 +249,7 @@ def test_auto_apply_writes_nothing_to_a_frozen_file(scoped, normal_user, monkeyp
     scoped.add(suggestion)
     scoped.commit()
     service = AutoLabelService(scoped)
-    _trip(monkeypatch, "app.services.auto_label_service.attach")
+    _trip(monkeypatch, "app.services.tags.auto_label_service.attach")
 
     result = service.auto_apply_suggestions(held, suggestion, normal_user.id)
 
@@ -261,7 +265,7 @@ def test_the_attribute_reset_leaves_held_files_speakers_alone(scoped, normal_use
     from datetime import UTC
     from datetime import datetime
 
-    from app.tasks.speaker_attribute_migration_task import _reset_all_speaker_attributes
+    from app.tasks.embeddings.speaker_attribute_migration_task import _reset_all_speaker_attributes
 
     held = _file(scoped, normal_user, held=True)
     free = _file(scoped, normal_user, held=False)
@@ -291,7 +295,7 @@ def test_the_attribute_reset_leaves_held_files_speakers_alone(scoped, normal_use
 
 
 def test_voice_matching_never_offers_a_held_files_speaker_as_a_candidate(scoped, normal_user):
-    from app.api.endpoints.speaker_update import _load_candidates
+    from app.services.speakers.speaker_update import _load_candidates
 
     held = _file(scoped, normal_user, held=True)
     free = _file(scoped, normal_user, held=False)

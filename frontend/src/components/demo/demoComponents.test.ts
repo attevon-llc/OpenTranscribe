@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({
   getDemoInfo: vi.fn(),
   getServerVersion: vi.fn(),
 }));
-vi.mock('$stores/auth', () => ({ loginAsDemo: h.loginAsDemo }));
+vi.mock('$stores/auth/auth', () => ({ loginAsDemo: h.loginAsDemo }));
 vi.mock('$stores/toast', () => ({ toastStore: { error: h.error } }));
 vi.mock('$lib/api/version', () => ({ getServerVersion: h.getServerVersion }));
 vi.mock('$lib/demo/demoApi', () => ({
@@ -20,7 +20,7 @@ vi.mock('$lib/demo/demoApi', () => ({
 import DemoSignIn from './DemoSignIn.svelte';
 import DemoBanner from './DemoBanner.svelte';
 import DemoAttribution from './DemoAttribution.svelte';
-import { demoAttributions, demoInfo, demoMode } from '$stores/demo';
+import { demoAttributions, demoInfo, demoMode } from '$stores/demo/demo';
 
 beforeEach(() => {
   vi.clearAllMocks();

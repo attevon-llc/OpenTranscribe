@@ -13,12 +13,12 @@
 //! `streaming_config`, `write_vocab`). This module is the same conversion, run on the operator's
 //! machine by `ot-engine models convert` (download the original, convert locally):
 //!
-//! - **weights** ([`STREAMING_WEIGHTS`]): every tensor under the prefixes the native runtime reads
+//! - **weights** (`STREAMING_WEIGHTS`): every tensor under the prefixes the native runtime reads
 //!   (`encoder.`, `decoder.`, `joint.`, `preprocessor.featurizer.`, `prompt_kernel.`) except
 //!   BatchNorm's batch counters, as f32, under its NeMo name; the header carries the exporter's
 //!   metadata, whose `config` is the model's settings with NeMo's defaults filled in. The tensors
 //!   are not changed: layout work (folding, transposes) is the runtime's, at load.
-//! - **vocabulary** ([`STREAMING_VOCAB`]): the SentencePiece pieces in id order, `<piece> <id>` per
+//! - **vocabulary** (`STREAMING_VOCAB`): the SentencePiece pieces in id order, `<piece> <id>` per
 //!   line, then the RNNT blank `<blk> <vocab_size>`. The pieces are read from the archive's
 //!   `_tokenizer.model` (SentencePiece's `ModelProto`, whose `pieces` are in id order), the file
 //!   the exporter's `write_vocab` reads through `SentencePieceProcessor.id_to_piece`; not every
@@ -58,13 +58,13 @@ use super::ModelsError;
 use archive::copy_member;
 
 /// `model.safetensors` of a streaming set, from its `.nemo`.
-pub const STREAMING_WEIGHTS: &str = "nemo-streaming-weights";
+pub(crate) const STREAMING_WEIGHTS: &str = "nemo-streaming-weights";
 /// `vocab.txt` of a streaming set, from its `.nemo`.
-pub const STREAMING_VOCAB: &str = "nemo-streaming-vocab";
+pub(crate) const STREAMING_VOCAB: &str = "nemo-streaming-vocab";
 /// `model.safetensors` of a Parakeet TDT set, from its `.nemo`.
-pub const TDT_WEIGHTS: &str = "nemo-tdt-weights";
+pub(crate) const TDT_WEIGHTS: &str = "nemo-tdt-weights";
 /// `vocab.txt` of a Parakeet TDT set, from its `.nemo`.
-pub const TDT_VOCAB: &str = "nemo-tdt-vocab";
+pub(crate) const TDT_VOCAB: &str = "nemo-tdt-vocab";
 
 /// The checkpoint prefixes the native runtime reads (`STREAMING_PREFIXES` of the exporter).
 const PREFIXES: [&str; 5] = [
@@ -293,7 +293,7 @@ fn declared(c: &Checkpoint) -> Result<(usize, bool, usize), ModelsError> {
 /// [`ModelsError::Convert`] for an unknown checkpoint, an archive without exactly one
 /// `_tokenizer.model`, a tokenizer that is not a SentencePiece model, or a piece count that is
 /// not the model's vocabulary; an I/O error.
-pub fn streaming_vocab(
+pub(crate) fn streaming_vocab(
     source: &Path,
     source_sha256: &str,
     target: &Path,
@@ -310,7 +310,11 @@ pub fn streaming_vocab(
 /// # Errors
 ///
 /// As [`streaming_vocab`], and [`ModelsError::Convert`] for a checkpoint that is not a TDT.
-pub fn tdt_vocab(source: &Path, source_sha256: &str, target: &Path) -> Result<(), ModelsError> {
+pub(crate) fn tdt_vocab(
+    source: &Path,
+    source_sha256: &str,
+    target: &Path,
+) -> Result<(), ModelsError> {
     vocab_from(checkpoint(source_sha256, Family::Tdt)?, source, target)
 }
 
@@ -350,7 +354,7 @@ fn vocab_from(c: &Checkpoint, source: &Path, target: &Path) -> Result<(), Models
 ///
 /// [`ModelsError::Convert`] for an unknown checkpoint, a pickle candle cannot read, a non-float
 /// tensor, or a joint or prompt that disagrees with the config; an I/O error.
-pub fn streaming_weights(
+pub(crate) fn streaming_weights(
     source: &Path,
     source_sha256: &str,
     target: &Path,
@@ -369,7 +373,11 @@ pub fn streaming_weights(
 /// # Errors
 ///
 /// As [`streaming_weights`], and [`ModelsError::Convert`] for a checkpoint that is not a TDT.
-pub fn tdt_weights(source: &Path, source_sha256: &str, target: &Path) -> Result<(), ModelsError> {
+pub(crate) fn tdt_weights(
+    source: &Path,
+    source_sha256: &str,
+    target: &Path,
+) -> Result<(), ModelsError> {
     weights_from(checkpoint(source_sha256, Family::Tdt)?, source, target)
 }
 

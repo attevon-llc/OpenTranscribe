@@ -16,9 +16,11 @@ from sqlalchemy import select
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+import app.core.constants.accounts as accounts_constants
+import app.core.constants.live as live_constants
+import app.core.constants.privacy as privacy_constants
 from app.auth.audit import AuditEventType
 from app.auth.audit import audit_logger
-from app.core import constants
 from app.engine_client import http_auth
 from app.engine_client._gen import engine_pb2 as pb
 from app.models.live_session import LiveSession
@@ -216,7 +218,7 @@ def test_auto_prefers_the_operator_default_then_the_fastest_offered(
     assert row.engine_resolved == "parakeet"
 
     row.state = "ended"
-    _setting(db_session, constants.LIVE_DEFAULT_ENGINE_KEY, "whisper")
+    _setting(db_session, live_constants.LIVE_DEFAULT_ENGINE_KEY, "whisper")
     second = _start(client, auth_headers)
 
     assert second.status_code == 201
@@ -230,7 +232,7 @@ def test_auto_prefers_the_operator_default_then_the_fastest_offered(
 
 
 def test_live_off_answers_403_before_anything_else(client, auth_headers, db_session, engine):
-    _setting(db_session, constants.LIVE_ENABLED_KEY, "false")
+    _setting(db_session, live_constants.LIVE_ENABLED_KEY, "false")
 
     response = _start(client, auth_headers)
 
@@ -240,7 +242,7 @@ def test_live_off_answers_403_before_anything_else(client, auth_headers, db_sess
 
 
 def test_the_legal_gate_answers_403_and_writes_nothing(client, auth_headers, db_session, engine):
-    _setting(db_session, constants.LEGAL_PROCESSING_REQUIRED_KEYS_KEY, TERMS)
+    _setting(db_session, accounts_constants.LEGAL_PROCESSING_REQUIRED_KEYS_KEY, TERMS)
 
     response = _start(client, auth_headers)
 
@@ -341,7 +343,7 @@ def test_vp_is_true_and_a_match_is_a_suggestion_by_default(client, auth_headers,
 def test_an_administrator_raises_the_display_to_the_unconfirmed_name(
     client, auth_headers, db_session, engine
 ):
-    _setting(db_session, constants.LIVE_IDENTITY_DISPLAY_KEY, "follow_batch")
+    _setting(db_session, live_constants.LIVE_IDENTITY_DISPLAY_KEY, "follow_batch")
 
     claims = _claims(_start(client, auth_headers))
 
@@ -351,7 +353,7 @@ def test_an_administrator_raises_the_display_to_the_unconfirmed_name(
 def test_vp_is_false_when_the_instance_switched_voiceprints_off(
     client, auth_headers, db_session, engine
 ):
-    _setting(db_session, constants.PRIVACY_VOICEPRINT_MATCHING_KEY, "false")
+    _setting(db_session, privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY, "false")
 
     claims = _claims(_start(client, auth_headers))
 
@@ -368,8 +370,8 @@ def test_vp_is_false_for_a_file_the_user_declined_voiceprints_on(client, auth_he
 def test_the_identity_setting_never_outranks_a_batch_that_forbids_voiceprints(
     client, auth_headers, db_session, engine
 ):
-    _setting(db_session, constants.LIVE_IDENTITY_DISPLAY_KEY, "follow_batch")
-    _setting(db_session, constants.PRIVACY_VOICEPRINT_MATCHING_KEY, "false")
+    _setting(db_session, live_constants.LIVE_IDENTITY_DISPLAY_KEY, "follow_batch")
+    _setting(db_session, privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY, "false")
 
     claims = _claims(_start(client, auth_headers))
 
@@ -524,11 +526,11 @@ class _Backup:
 
 @pytest.fixture
 def backup(monkeypatch) -> _Backup:
-    from app.api.endpoints import live as live_endpoint
     from app.api.endpoints.files import upload as upload_module
-    from app.services import minio_service
+    from app.api.endpoints.live import live as live_endpoint
     from app.services.live import archive_recovery
     from app.services.live import finalise
+    from app.services.storage import minio_service
 
     fake = _Backup()
 
@@ -792,7 +794,7 @@ def test_a_held_file_keeps_its_incomplete_recording(
 def test_a_failed_dispatch_puts_the_engine_recording_back(
     client, auth_headers, db_session, engine, backup, monkeypatch
 ) -> None:
-    from app.api.endpoints import live as live_endpoint
+    from app.api.endpoints.live import live as live_endpoint
     from app.services.live import finalise
 
     created, row, media = _ended_with_engine_recording(

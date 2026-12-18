@@ -11,48 +11,21 @@ import { tick } from 'svelte';
 
 const COLLECTION = '01a1719e-0000-7000-8000-00000000c011';
 
-const mockAxios = vi.hoisted(() => ({
-  get: vi.fn(),
-  post: vi.fn(),
-  put: vi.fn(),
-  delete: vi.fn(),
-}));
-vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
+vi.mock('$lib/axios');
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocaleEn());
+vi.mock('$stores/locale');
 
-const mockGoto = vi.hoisted(() => vi.fn());
-vi.mock('$app/navigation', () => ({ goto: mockGoto, beforeNavigate: vi.fn() }));
+import { mockGoto, mockSearchPageModules } from '$testMocks/searchPageMocks';
 
-vi.mock('$app/state', () => ({
-  page: {
-    url: new URL(
-      'http://localhost/search?q=roadmap&collection=01a1719e-0000-7000-8000-00000000c011'
-    ),
-  },
-}));
-
-vi.mock('$lib/api/mediaUrl', () => ({
-  getMediaStreamUrl: vi.fn(),
-  getCachedUrlInfo: () => null,
-  createUrlRefresher: () => ({ stop: vi.fn() }),
-  clearMediaUrlCache: vi.fn(),
-}));
-
-function noopComponent() {
-  return () => {};
-}
-vi.mock('$components/search/SearchResultsBody.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/transcript/TranscriptViewModal.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/search/SearchPagination.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/SummaryModal.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/FilterSidebar.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/search/SearchAutocomplete.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/ui/SortDropdown.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/FloatingPreviewPlayer.svelte', () => ({ default: noopComponent() }));
-vi.mock('../../components/ui/CardGridSkeleton.svelte', () => ({ default: noopComponent() }));
-
-import Page from './+page.svelte';
+mockSearchPageModules({
+  url: 'http://localhost/search?q=roadmap&collection=01a1719e-0000-7000-8000-00000000c011',
+  stubs: [
+    '$components/search/SearchResultsBody.svelte',
+    '$components/gallery/FilterSidebar.svelte',
+  ],
+});
+const { default: Page } = await import('./+page.svelte');
+import { mockAxios } from '$testMocks/serviceMocks';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -101,7 +74,7 @@ describe('search/+page — collection filter', () => {
     await settle();
 
     expect(mockGoto).toHaveBeenCalled();
-    const written = new URL(String(mockGoto.mock.calls[0][0]), 'http://localhost');
+    const written = new URL(String(mockGoto.mock.lastCall?.[0]), 'http://localhost');
     expect(written.searchParams.get('collection')).toBe(COLLECTION);
     expect(written.searchParams.get('q')).toBe('roadmap');
   });

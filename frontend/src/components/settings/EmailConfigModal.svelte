@@ -80,7 +80,8 @@
   $: isValid = (() => {
     if (!form.name?.trim() || !form.from_address?.trim()) return false;
     if (form.provider === 'smtp') return !!form.smtp_host?.trim();
-    if (form.provider === 'm365') return !!(form.m365_tenant_id?.trim() && form.m365_client_id?.trim());
+    if (form.provider === 'm365')
+      return !!(form.m365_tenant_id?.trim() && form.m365_client_id?.trim());
     if (form.provider === 'exchange') return !!form.exchange_server?.trim();
     return false;
   })();
@@ -118,8 +119,21 @@
         ? $t('settings.emailNotifications.editTitle')
         : $t('settings.emailNotifications.addTitle')}
     </h2>
-    <span class="settings-experimental-badge" title={$t('settings.emailNotifications.experimentalNote')}>
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <span
+      class="settings-experimental-badge"
+      title={$t('settings.emailNotifications.experimentalNote')}
+    >
+      <svg
+        width="13"
+        height="13"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
         <path d="M9 3h6M10 3v6.5L5.2 18a2 2 0 0 0 1.8 3h10a2 2 0 0 0 1.8-3L14 9.5V3" />
         <path d="M7.5 14h9" />
       </svg>
@@ -131,8 +145,17 @@
     <FormField id="em-name" label={$t('settings.emailNotifications.fields.name')} labelSize="md">
       <input id="em-name" type="text" class="form-input" bind:value={form.name} />
     </FormField>
-    <FormField id="em-provider" label={$t('settings.emailNotifications.fields.provider')} labelSize="md">
-      <select id="em-provider" class="form-select" bind:value={form.provider} disabled={!!editingConfig}>
+    <FormField
+      id="em-provider"
+      label={$t('settings.emailNotifications.fields.provider')}
+      labelSize="md"
+    >
+      <select
+        id="em-provider"
+        class="form-select"
+        bind:value={form.provider}
+        disabled={!!editingConfig}
+      >
         <option value="smtp">SMTP</option>
         <option value="m365">Microsoft 365</option>
         <option value="exchange">Exchange (on-prem)</option>
@@ -148,62 +171,192 @@
     {/if}
 
     <div class="form-row">
-      <FormField id="em-from" label={$t('settings.emailNotifications.fields.fromAddress')} labelSize="md">
-        <input dir="ltr" id="em-from" type="email" class="form-input" bind:value={form.from_address} />
+      <FormField
+        id="em-from"
+        label={$t('settings.emailNotifications.fields.fromAddress')}
+        labelSize="md"
+      >
+        <input
+          dir="ltr"
+          id="em-from"
+          type="email"
+          class="form-input"
+          bind:value={form.from_address}
+        />
       </FormField>
-      <FormField id="em-rcpt" label={$t('settings.emailNotifications.fields.defaultRecipients')} labelSize="md">
-        <input dir="ltr" id="em-rcpt" type="text" class="form-input" bind:value={form.default_recipients} placeholder="a@x.com, b@x.com" />
+      <FormField
+        id="em-rcpt"
+        label={$t('settings.emailNotifications.fields.defaultRecipients')}
+        labelSize="md"
+      >
+        <input
+          dir="ltr"
+          id="em-rcpt"
+          type="text"
+          class="form-input"
+          bind:value={form.default_recipients}
+          placeholder="a@x.com, b@x.com"
+        />
       </FormField>
     </div>
 
     {#if form.provider === 'smtp'}
       <div class="form-row">
-        <FormField id="em-host" label={$t('settings.emailNotifications.fields.smtpHost')} labelSize="md">
-          <input dir="ltr" id="em-host" type="text" class="form-input" bind:value={form.smtp_host} />
+        <FormField
+          id="em-host"
+          label={$t('settings.emailNotifications.fields.smtpHost')}
+          labelSize="md"
+        >
+          <input
+            dir="ltr"
+            id="em-host"
+            type="text"
+            class="form-input"
+            bind:value={form.smtp_host}
+          />
         </FormField>
-        <FormField id="em-port" label={$t('settings.emailNotifications.fields.smtpPort')} labelSize="md">
+        <FormField
+          id="em-port"
+          label={$t('settings.emailNotifications.fields.smtpPort')}
+          labelSize="md"
+        >
           <input id="em-port" type="number" class="form-input" bind:value={form.smtp_port} />
         </FormField>
       </div>
-      <FormField id="em-user" label={$t('settings.emailNotifications.fields.smtpUsername')} labelSize="md">
+      <FormField
+        id="em-user"
+        label={$t('settings.emailNotifications.fields.smtpUsername')}
+        labelSize="md"
+      >
         <input id="em-user" type="text" class="form-input" bind:value={form.smtp_username} />
       </FormField>
-      <FormField id="em-pass" label={$t('settings.emailNotifications.fields.smtpPassword')} labelSize="md">
-        <input dir="ltr" id="em-pass" type="password" class="form-input" bind:value={form.smtp_password} placeholder={editingConfig?.has_smtp_password ? $t('settings.watchSources.secretStored') : ''} />
+      <FormField
+        id="em-pass"
+        label={$t('settings.emailNotifications.fields.smtpPassword')}
+        labelSize="md"
+      >
+        <input
+          dir="ltr"
+          id="em-pass"
+          type="password"
+          class="form-input"
+          bind:value={form.smtp_password}
+          placeholder={editingConfig?.has_smtp_password
+            ? $t('settings.watchSources.secretStored')
+            : ''}
+        />
       </FormField>
       <label class="checkbox-row">
         <input type="checkbox" bind:checked={form.smtp_use_tls} />
         <span>{$t('settings.emailNotifications.fields.useTls')}</span>
       </label>
     {:else if form.provider === 'm365'}
-      <FormField id="em-tenant" label={$t('settings.emailNotifications.fields.tenantId')} labelSize="md">
-        <input dir="ltr" id="em-tenant" type="text" class="form-input" bind:value={form.m365_tenant_id} />
+      <FormField
+        id="em-tenant"
+        label={$t('settings.emailNotifications.fields.tenantId')}
+        labelSize="md"
+      >
+        <input
+          dir="ltr"
+          id="em-tenant"
+          type="text"
+          class="form-input"
+          bind:value={form.m365_tenant_id}
+        />
       </FormField>
-      <FormField id="em-client" label={$t('settings.emailNotifications.fields.clientId')} labelSize="md">
-        <input dir="ltr" id="em-client" type="text" class="form-input" bind:value={form.m365_client_id} />
+      <FormField
+        id="em-client"
+        label={$t('settings.emailNotifications.fields.clientId')}
+        labelSize="md"
+      >
+        <input
+          dir="ltr"
+          id="em-client"
+          type="text"
+          class="form-input"
+          bind:value={form.m365_client_id}
+        />
       </FormField>
-      <FormField id="em-secret" label={$t('settings.emailNotifications.fields.clientSecret')} labelSize="md">
-        <input dir="ltr" id="em-secret" type="password" class="form-input" bind:value={form.m365_client_secret} placeholder={editingConfig?.has_m365_secret ? $t('settings.watchSources.secretStored') : ''} />
+      <FormField
+        id="em-secret"
+        label={$t('settings.emailNotifications.fields.clientSecret')}
+        labelSize="md"
+      >
+        <input
+          dir="ltr"
+          id="em-secret"
+          type="password"
+          class="form-input"
+          bind:value={form.m365_client_secret}
+          placeholder={editingConfig?.has_m365_secret
+            ? $t('settings.watchSources.secretStored')
+            : ''}
+        />
       </FormField>
     {:else if form.provider === 'exchange'}
       <div class="form-row">
-        <FormField id="em-exsrv" label={$t('settings.emailNotifications.fields.exchangeServer')} labelSize="md">
-          <input dir="ltr" id="em-exsrv" type="text" class="form-input" bind:value={form.exchange_server} />
+        <FormField
+          id="em-exsrv"
+          label={$t('settings.emailNotifications.fields.exchangeServer')}
+          labelSize="md"
+        >
+          <input
+            dir="ltr"
+            id="em-exsrv"
+            type="text"
+            class="form-input"
+            bind:value={form.exchange_server}
+          />
         </FormField>
-        <FormField id="em-export" label={$t('settings.emailNotifications.fields.smtpPort')} labelSize="md">
+        <FormField
+          id="em-export"
+          label={$t('settings.emailNotifications.fields.smtpPort')}
+          labelSize="md"
+        >
           <input id="em-export" type="number" class="form-input" bind:value={form.smtp_port} />
         </FormField>
       </div>
       <div class="form-row">
-        <FormField id="em-exdom" label={$t('settings.emailNotifications.fields.exchangeDomain')} labelSize="md">
-          <input dir="ltr" id="em-exdom" type="text" class="form-input" bind:value={form.exchange_domain} />
+        <FormField
+          id="em-exdom"
+          label={$t('settings.emailNotifications.fields.exchangeDomain')}
+          labelSize="md"
+        >
+          <input
+            dir="ltr"
+            id="em-exdom"
+            type="text"
+            class="form-input"
+            bind:value={form.exchange_domain}
+          />
         </FormField>
-        <FormField id="em-exuser" label={$t('settings.emailNotifications.fields.exchangeUsername')} labelSize="md">
-          <input id="em-exuser" type="text" class="form-input" bind:value={form.exchange_username} />
+        <FormField
+          id="em-exuser"
+          label={$t('settings.emailNotifications.fields.exchangeUsername')}
+          labelSize="md"
+        >
+          <input
+            id="em-exuser"
+            type="text"
+            class="form-input"
+            bind:value={form.exchange_username}
+          />
         </FormField>
       </div>
-      <FormField id="em-expass" label={$t('settings.emailNotifications.fields.exchangePassword')} labelSize="md">
-        <input id="em-expass" type="password" class="form-input" bind:value={form.exchange_password} placeholder={editingConfig?.has_exchange_password ? $t('settings.watchSources.secretStored') : ''} />
+      <FormField
+        id="em-expass"
+        label={$t('settings.emailNotifications.fields.exchangePassword')}
+        labelSize="md"
+      >
+        <input
+          id="em-expass"
+          type="password"
+          class="form-input"
+          bind:value={form.exchange_password}
+          placeholder={editingConfig?.has_exchange_password
+            ? $t('settings.watchSources.secretStored')
+            : ''}
+        />
       </FormField>
     {/if}
 
@@ -214,7 +367,9 @@
   </div>
 
   <svelte:fragment slot="footer">
-    <button class="btn btn-secondary" on:click={() => dispatch('close')}>{$t('common.cancel')}</button>
+    <button class="btn btn-secondary" on:click={() => dispatch('close')}>
+      {$t('common.cancel')}
+    </button>
     <button class="btn btn-primary" on:click={handleSave} disabled={saving || !isValid}>
       {saving ? $t('common.saving') : editingConfig ? $t('common.update') : $t('common.save')}
     </button>

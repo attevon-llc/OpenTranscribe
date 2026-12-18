@@ -47,7 +47,7 @@ def _stored(db_session, speaker_id: int) -> tuple:
 def _surfaces(actor, world, db_session) -> dict[str, str]:
     """What each name-printing surface says about the voiceprint-named speaker."""
     from app.services.privacy.gates import voiceprints_allowed
-    from app.tasks.search_indexing_task import resolve_chunk_speaker_name
+    from app.tasks.search.search_indexing_task import resolve_chunk_speaker_name
 
     detail = actor.get(f"/api/files/{world.file.uuid}")
     speakers = actor.get("/api/speakers")

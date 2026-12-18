@@ -22,10 +22,10 @@ from typing import TYPE_CHECKING
 
 from app.core import local_asr_catalog as catalog
 from app.core.capabilities import edition
-from app.core.constants import ASR_MODEL_CATALOG_PROFILE_KEY
+from app.core.constants.asr import ASR_MODEL_CATALOG_PROFILE_KEY
 from app.core.exceptions import AccessDeniedError
 from app.core.exceptions import InvalidInputError
-from app.services import system_settings_service
+from app.services.system import system_settings_service
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

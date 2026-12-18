@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { galleryStore, galleryViewMode, type ViewMode } from '$stores/gallery';
+  import { galleryStore, galleryViewMode, type ViewMode } from '$stores/gallery/gallery';
   import { t } from '$stores/locale';
 
   function setViewMode(mode: ViewMode) {

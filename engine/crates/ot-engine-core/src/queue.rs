@@ -26,7 +26,7 @@ use tokio::time::Instant;
 use crate::class::{AudioSeconds, Class, FairnessKey};
 
 /// Pops remembered for the backfill share (N = 200).
-pub const DEFAULT_SHARE_WINDOW: usize = 200;
+pub(crate) const DEFAULT_SHARE_WINDOW: usize = 200;
 
 /// Sizing and policy of one queue.
 #[derive(Debug, Clone, PartialEq)]

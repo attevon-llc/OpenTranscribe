@@ -68,7 +68,7 @@ impl SchedulerSettings {
     ///
     /// The first key that breaks a rule: a zero size, `min_batch > max_batch`, or
     /// `decoder_rows < max_batch`.
-    pub fn validate(&self) -> Result<(), ConfigError> {
+    pub(crate) fn validate(&self) -> Result<(), ConfigError> {
         for (key, v) in [
             ("batching.max_batch", self.max_batch),
             ("scriptrs.decoder_rows", self.decoder_rows),

@@ -62,7 +62,13 @@
 
 <li class="card" class:speaking data-testid="live-speaker-{chip.speaker}">
   <div class="head">
-    <SpeakerBadge ordinal={chip.speaker} label={display.label} state={display.state} {speaking} {ring} />
+    <SpeakerBadge
+      ordinal={chip.speaker}
+      label={display.label}
+      state={display.state}
+      {speaking}
+      {ring}
+    />
     <span class="time">{formatDuration(talkS)}</span>
   </div>
   <div class="share" aria-hidden="true"><i style:inline-size="{Math.round(share * 100)}%"></i></div>
@@ -72,7 +78,9 @@
       {#if suggestion}
         <p class="ask" title={$t('live.identity.confidence', { percent })}>
           {$t('live.identity.suggestion', { name: candidateName })}
-          <span class="band">{band === 'high' ? $t('live.identity.bandHigh') : $t('live.identity.bandMedium')}</span>
+          <span class="band">
+            {band === 'high' ? $t('live.identity.bandHigh') : $t('live.identity.bandMedium')}
+          </span>
         </p>
       {:else}
         <p class="ask" title={$t('live.identity.confidence', { percent })}>
@@ -80,11 +88,21 @@
         </p>
       {/if}
       <div class="buttons">
-        <Button size="sm" variant="primary" on:click={() => dispatch('confirm', { speaker: chip.speaker, profileUuid: promptUuid })}>
+        <Button
+          size="sm"
+          variant="primary"
+          on:click={() => dispatch('confirm', { speaker: chip.speaker, profileUuid: promptUuid })}
+        >
           {$t('live.identity.confirm')}
         </Button>
-        <Button size="sm" variant="ghost" on:click={() => dispatch('dismiss', { speaker: chip.speaker, profileUuid: promptUuid })}>
-          {suggestion ? $t('live.identity.dismiss') : $t('live.identity.notThem', { name: candidateName })}
+        <Button
+          size="sm"
+          variant="ghost"
+          on:click={() => dispatch('dismiss', { speaker: chip.speaker, profileUuid: promptUuid })}
+        >
+          {suggestion
+            ? $t('live.identity.dismiss')
+            : $t('live.identity.notThem', { name: candidateName })}
         </Button>
       </div>
     </div>

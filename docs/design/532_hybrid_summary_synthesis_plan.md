@@ -305,7 +305,7 @@ findings before any commit. One writer commits (root `CLAUDE.md`).
 1. `backend/app/core/constants.py`: add `DEFAULT_CHAT_MAP_TIER_HYBRID = False  #
    chat.rag.map_tier_hybrid` next to `DEFAULT_CHAT_MAP_TIER_SUMMARIES` (~`:1335`), with a
    comment naming #532, this plan, and "delete after measurement".
-2. `backend/app/core/chat_flag_registry.py`: add a `ChatFlagSpec(field="map_tier_hybrid", …)`
+2. `backend/app/services/chat/chat_flag_registry.py`: add a `ChatFlagSpec(field="map_tier_hybrid", …)`
    immediately after `map_tier_summaries` (~`:215`). Set `experimental=` **per Q5**.
 3. `backend/app/services/chat/settings.py`: add a `map_tier_hybrid: bool =
    C.DEFAULT_CHAT_MAP_TIER_HYBRID` field after `map_tier_summaries` (`:71`), same field order as

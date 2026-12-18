@@ -10,7 +10,7 @@ use crate::search::{Hypothesis, best_first, final_score, step_limit};
 
 /// Every lane buffer the search kernels touch, on the host.
 #[derive(Debug, Clone, PartialEq)]
-pub struct LaneImage {
+pub(crate) struct LaneImage {
     /// The geometry it was built for.
     pub geo: SearchGeometry,
     /// `[R][T]`.
@@ -55,7 +55,7 @@ fn word(value: usize) -> u32 {
 impl LaneImage {
     /// A lane with every row cleared.
     #[must_use]
-    pub fn new(geo: SearchGeometry) -> Self {
+    pub(crate) fn new(geo: SearchGeometry) -> Self {
         let (r, g, t, f) = (geo.rows(), geo.groups, geo.positions, geo.finished_slots);
         Self {
             geo,
@@ -81,7 +81,7 @@ impl LaneImage {
     ///
     /// [`LegError::Oracle`] for a search the lane cannot hold (a prompt past `T`, more rows
     /// than `W`, more finished candidates than the store).
-    pub fn admit(
+    pub(crate) fn admit(
         &mut self,
         g: usize,
         prompt: &[u32],
@@ -143,13 +143,13 @@ impl LaneImage {
 
     /// Whether group `g` has finished.
     #[must_use]
-    pub fn done(&self, g: usize) -> bool {
+    pub(crate) fn done(&self, g: usize) -> bool {
         self.gstate[g * self.geo.gstate_words + gstate::STATUS] == gstate::DONE
     }
 
     /// The rows of group `g` the next step reads logits for, each with the token it is fed.
     #[must_use]
-    pub fn fed(&self, g: usize) -> Vec<(usize, u32)> {
+    pub(crate) fn fed(&self, g: usize) -> Vec<(usize, u32)> {
         let (t, w) = (self.geo.positions, self.geo.width);
         let row0 = g * w;
         let phase = self.gstate[g * self.geo.gstate_words + gstate::PHASE];
@@ -180,7 +180,7 @@ impl LaneImage {
     /// Group `g`'s hypotheses, best first, as the reference returns them; `None` for a history
     /// that does not walk (a corrupt state).
     #[must_use]
-    pub fn hypotheses(&self, g: usize, search: &WindowSearch) -> Option<Vec<Hypothesis>> {
+    pub(crate) fn hypotheses(&self, g: usize, search: &WindowSearch) -> Option<Vec<Hypothesis>> {
         let (t, w, f) = (self.geo.positions, self.geo.width, self.geo.finished_slots);
         let row0 = g * w;
         let plen = usize::try_from(self.plen[row0]).ok()?;

@@ -19,10 +19,10 @@ from sqlalchemy.orm import Session
 from app.core import local_asr_catalog
 from app.engine_client.client import get_client
 from app.engine_client.errors import EngineError
-from app.services.engine_switch import enabled_families
+from app.services.engine_roles.engine_switch import enabled_families
 from app.services.local_models.catalog_profile import require_offered
 from app.services.local_models.licence_acceptance import require_accepted
-from app.services.pipeline_plan import PipelinePlan
+from app.services.transcription.pipeline_plan import PipelinePlan
 
 from .hooks import DispatchBlockedError
 from .user_settings import _get_user_transcription_settings

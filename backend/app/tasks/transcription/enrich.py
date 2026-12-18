@@ -14,7 +14,8 @@ from app.core.celery import celery_app
 from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.core.queues import CPUPriority
-from app.services import post_processing_status
+from app.core.task_policy import OneShotTask
+from app.services.files import post_processing_status
 from app.services.privacy.gates import voiceprints_allowed
 
 logger = logging.getLogger(__name__)
@@ -25,6 +26,7 @@ logger = logging.getLogger(__name__)
 # never fire and would only duplicate work if it did.
 @celery_app.task(
     name="transcription.enrich_and_dispatch",
+    base=OneShotTask,
     priority=CPUPriority.SYSTEM,
     ignore_result=True,
 )
@@ -62,7 +64,7 @@ def enrich_and_dispatch(
     # Deterministic ingest artifacts (facts / extractive digest / keyphrases). NOT gated
     # on an LLM provider — this is the tier that exists precisely so a deployment without
     # one still has a summary and exact per-file statistics (#403 D6).
-    from app.tasks.ingest_artifacts_task import dispatch_file_facts
+    from app.tasks.ingest_artifacts.ingest_artifacts_task import dispatch_file_facts
 
     plan[PostProcessingTask.FILE_FACTS] = (
         PostProcessingState.QUEUED
@@ -115,7 +117,7 @@ def _index_transcript(
     return as soon as speaker matching finishes.
     """
     try:
-        from app.tasks.search_indexing_task import index_transcript_search_task
+        from app.tasks.search.search_indexing_task import index_transcript_search_task
 
         index_transcript_search_task.delay(
             file_id=file_id,
@@ -156,7 +158,7 @@ def _dispatch_redaction(
             logger.info(f"Redaction off for owner of file {file_id}; skipping detection")
             return PostProcessingState.SKIPPED
 
-        from app.tasks.redaction_task import redaction_detect_task
+        from app.tasks.redaction.redaction_task import redaction_detect_task
 
         redaction_detect_task.delay(
             file_id=file_id,
@@ -186,7 +188,7 @@ def _dispatch_speaker_attributes(
     if downstream_tasks is not None and "speaker_llm" not in downstream_tasks:
         return {}
     try:
-        from app.tasks.speaker_attribute_task import dispatch_speaker_attribute_pipeline
+        from app.tasks.speakers.speaker_attribute_task import dispatch_speaker_attribute_pipeline
 
         queued = dispatch_speaker_attribute_pipeline(
             str(file_uuid),
@@ -214,7 +216,7 @@ def _dispatch_speaker_clustering(
         logger.info("Voiceprints are off by policy for file %s; no speaker clustering", file_id)
         return PostProcessingState.SKIPPED
     try:
-        from app.tasks.speaker_clustering import cluster_speakers_for_file
+        from app.tasks.clustering.speaker_clustering import cluster_speakers_for_file
 
         cluster_speakers_for_file.delay(str(file_uuid), user_id)
         logger.info(f"Dispatched speaker clustering for {file_uuid}")

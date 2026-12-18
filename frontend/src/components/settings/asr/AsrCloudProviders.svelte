@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
@@ -19,8 +19,8 @@
   import { changeMessages } from '$lib/settings/asrOutcome';
   import { announceChanges, failureText } from '$lib/settings/asrChangeToasts';
   import type { AsrSettingsStore } from '$lib/settings/asrSettingsState';
-  import { createConfirmDialog } from '$lib/confirmDialog';
-  import { lockScroll, unlockScroll } from '$lib/scrollLock';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
+  import { lockScroll, unlockScroll } from '$lib/ui/scrollLock';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
@@ -54,23 +54,27 @@
   function notEnabled(id: string): boolean {
     return !isAdmin && state.providers.length > 0 && !enabledIds.has(id);
   }
-  $: noCloudEnabled = !isAdmin && state.providers.length > 0 && state.providers.every((p) => p.provider === 'local');
+  $: noCloudEnabled =
+    !isAdmin && state.providers.length > 0 && state.providers.every((p) => p.provider === 'local');
   $: hasAny = state.configurations.length > 0 || state.sharedConfigurations.length > 0;
 
-  const experimental = (id: string) => state.providers.find((p) => p.id === id)?.status === 'experimental';
+  const experimental = (id: string) =>
+    state.providers.find((p) => p.id === id)?.status === 'experimental';
 
   function capabilitiesFor(config: UserASRSettingsResponse) {
     const capability = modelCapability(state.providers, config.provider, config.model_name);
     return {
       returnsSpeakers: capability?.returnsSpeakers ?? null,
       timing: capability?.timing ?? null,
-      adapterBilling: state.diarizationSource === 'asr_config' && state.diarizerConfigUuid === config.uuid,
+      adapterBilling:
+        state.diarizationSource === 'asr_config' && state.diarizerConfigUuid === config.uuid,
     };
   }
 
   /** A deleted config that was the speaker detector sends the source back to Automatic. */
   function afterDelete(reverted: boolean) {
-    if (reverted) asr.update((s) => ({ ...s, diarizationSource: 'provider', diarizerConfigUuid: null }));
+    if (reverted)
+      asr.update((s) => ({ ...s, diarizationSource: 'provider', diarizerConfigUuid: null }));
   }
 
   async function run(work: () => Promise<void>) {
@@ -102,7 +106,10 @@
       if (result.success) toastStore.success(`${config.name}: ${result.message}`, 5000);
       else toastStore.error(`${config.name}: ${result.message}`, 8000);
     } catch (err: unknown) {
-      toastStore.error(`${config.name}: ${getErrorMessage(err, $t('settings.asrProvider.testFailed'))}`, 8000);
+      toastStore.error(
+        `${config.name}: ${getErrorMessage(err, $t('settings.asrProvider.testFailed'))}`,
+        8000
+      );
     } finally {
       setTesting(config.uuid, false);
     }
@@ -116,10 +123,15 @@
         asr.update((s) => ({
           ...s,
           configurations: s.configurations.map((c) =>
-            c.uuid === config.uuid ? { ...c, is_shared: next, shared_at: next ? new Date().toISOString() : undefined } : c
+            c.uuid === config.uuid
+              ? { ...c, is_shared: next, shared_at: next ? new Date().toISOString() : undefined }
+              : c
           ),
         }));
-        toastStore.success($t(next ? 'settings.asrProvider.shareEnabled' : 'settings.asrProvider.shareDisabled'), 3000);
+        toastStore.success(
+          $t(next ? 'settings.asrProvider.shareEnabled' : 'settings.asrProvider.shareDisabled'),
+          3000
+        );
       } catch (err: unknown) {
         toastStore.error(getErrorMessage(err, $t('settings.asrProvider.shareFailed')), 5000);
       }
@@ -134,12 +146,17 @@
           const offActive = !enable && config.uuid === s.activeConfigurationId;
           return {
             ...s,
-            configurations: s.configurations.map((c) => (c.uuid === config.uuid ? { ...c, is_active: enable } : c)),
+            configurations: s.configurations.map((c) =>
+              c.uuid === config.uuid ? { ...c, is_active: enable } : c
+            ),
             // An off configuration is treated as absent: the account is on the default now.
             ...(offActive ? { activeConfigurationId: null, usingLocalDefault: true } : {}),
           };
         });
-        toastStore.success($t(enable ? 'settings.asrProvider.enableOn' : 'settings.asrProvider.enableOff'), 3000);
+        toastStore.success(
+          $t(enable ? 'settings.asrProvider.enableOn' : 'settings.asrProvider.enableOff'),
+          3000
+        );
       } catch (err: unknown) {
         toastStore.error(failureText(err, 'settings.asrProvider.enableFailed', $t), 5000);
       }
@@ -173,7 +190,12 @@
         run(async () => {
           try {
             const result = await ASRSettingsApi.deleteAll();
-            asr.update((s) => ({ ...s, configurations: [], activeConfigurationId: null, usingLocalDefault: true }));
+            asr.update((s) => ({
+              ...s,
+              configurations: [],
+              activeConfigurationId: null,
+              usingLocalDefault: true,
+            }));
             toastStore.success($t('settings.asrProvider.deletedAll'));
             afterDelete(result.diarizer_source_reverted);
             announceChanges(changeMessages(result), $t);
@@ -216,13 +238,19 @@
     <SettingsSkeleton variant="rows" label={$t('settings.asrProvider.loading')} />
   {:else}
     {#if noCloudEnabled}
-      <p class="settings-panel-note" data-testid="asr-policy-none-enabled">{$t('settings.asrPolicy.noneEnabled')}</p>
+      <p class="settings-panel-note" data-testid="asr-policy-none-enabled">
+        {$t('settings.asrPolicy.noneEnabled')}
+      </p>
     {/if}
 
     {#if hasAny}
       <div class="list-head">
         <h4 class="list-title">{$t('settings.asrProvider.inUse.yours')}</h4>
-        <button class="btn btn-primary btn-sm add-button" on:click={() => openEditor(null)} disabled={saving}>
+        <button
+          class="btn btn-primary btn-sm add-button"
+          on:click={() => openEditor(null)}
+          disabled={saving}
+        >
           <MenuIcon name="plus" size="sm" />
           {$t('settings.asrProvider.addConfig')}
         </button>
@@ -270,13 +298,21 @@
 
       {#if state.configurations.length > 0}
         <div class="delete-all">
-          <button class="btn btn-danger-outline btn-sm" on:click={confirmDeleteAll} disabled={saving}>
+          <button
+            class="btn btn-danger-outline btn-sm"
+            on:click={confirmDeleteAll}
+            disabled={saving}
+          >
             {$t('settings.asrProvider.deleteAll')}
           </button>
         </div>
       {/if}
     {:else}
-      <EmptyState bordered title={$t('settings.asrProvider.emptyTitle')} description={$t('settings.asrProvider.emptyDescription')}>
+      <EmptyState
+        bordered
+        title={$t('settings.asrProvider.emptyTitle')}
+        description={$t('settings.asrProvider.emptyDescription')}
+      >
         <span slot="icon"><MenuIcon name="audio-wav" size="xl" /></span>
         <button class="btn btn-primary add-button" on:click={() => openEditor(null)}>
           <MenuIcon name="plus" size="sm" />

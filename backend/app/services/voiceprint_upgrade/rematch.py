@@ -23,12 +23,12 @@ from collections import defaultdict
 
 import numpy as np
 
+from app.services.access.permission_service import PermissionService
 from app.services.opensearch_service.profiles import msearch_profile_knn_batch
 from app.services.opensearch_service.speaker_read import get_speaker_embeddings_batch
-from app.services.permission_service import PermissionService
-from app.services.speaker_identity_rules import blacklisted_profile_ids
-from app.services.speaker_identity_rules import cannot_link_partners
 from app.services.speaker_matching.thresholds import ConfidenceLevel
+from app.services.speakers.speaker_identity_rules import blacklisted_profile_ids
+from app.services.speakers.speaker_identity_rules import cannot_link_partners
 from app.services.voiceprint_upgrade import _db
 from app.services.voiceprint_upgrade import repository as repo
 from app.services.voiceprint_upgrade.repository import worker_reads as reads

@@ -42,6 +42,7 @@ ORG_SCOPED_TABLES = (
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute(
         """
         CREATE TABLE IF NOT EXISTS organization (
@@ -135,6 +136,7 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     for table in ORG_SCOPED_TABLES:
         op.execute(f"ALTER TABLE {table} DROP COLUMN IF EXISTS organization_id")
     op.execute("DROP INDEX IF EXISTS uq_user_external_id")

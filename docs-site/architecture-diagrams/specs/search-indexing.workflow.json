@@ -3,6 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "OpenTranscribe — Search & Indexing",
+    "output": "search-indexing.html",
     "quality_profile": "showcase",
     "views": [
       { "id": "query-path", "label": "Query path", "focus": ["user", "search_api", "fusion", "opensearch", "filter", "response"], "note": "A search request from the browser to a ranked, filtered result." },

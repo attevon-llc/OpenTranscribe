@@ -61,7 +61,7 @@ depends_on = None
 logger = logging.getLogger("alembic.runtime.migration")
 
 #: ``system_settings`` key of the record. Mirrors
-#: ``app.core.constants.EMAIL_CASE_RECORD_KEY`` (pinned equal by the consistency test; a
+#: ``app.core.constants.auth.EMAIL_CASE_RECORD_KEY`` (pinned equal by the consistency test; a
 #: migration does not import application code).
 RECORD_KEY = "auth.email_case_normalisation"
 

@@ -13,16 +13,16 @@ from typing import Any
 import pytest
 from sqlalchemy import func
 
+import app.core.constants.privacy as privacy_constants
 from app.auth.audit import AuditEventType
 from app.auth.audit import audit_logger
-from app.core import constants
 from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
 from app.models.prompt import UserSetting
 from app.models.speaker import SpeakerProfileBlacklist
 from app.models.speaker_identity_event import SpeakerIdentityEvent
 from app.models.voiceprint_upgrade import SpeakerIdentityReview
-from app.services.speaker_identity_rules import record_unassignment
+from app.services.speakers.speaker_identity_rules import record_unassignment
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
 from tests.fixtures.speaker_cleanup_seams import make_speaker
@@ -237,7 +237,7 @@ def test_voiceprints_off_hides_the_candidate_the_score_and_the_machine_link(
     db_session.add(
         UserSetting(
             user_id=normal_user.id,
-            setting_key=constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+            setting_key=privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
             setting_value="false",
         )
     )

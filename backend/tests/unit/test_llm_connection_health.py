@@ -23,15 +23,15 @@ from app.core.exceptions import LLMResponseError
 from app.core.exceptions import LLMUnavailableError
 from app.models.usage_event import UsageEvent
 from app.models.user_llm_settings import UserLLMSettings
-from app.services import llm_connection_health as health
-from app.services import llm_usage
-from app.services.llm_budget import LLMBudgetExceededError
-from app.services.llm_service import LLMEndpointBlockedError
-from app.services.llm_service import LLMService
-from app.services.llm_stream import LLMStreamEvent
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
-from app.services.llm_types import LLMResponse
+from app.services.llm import llm_connection_health as health
+from app.services.llm import llm_usage
+from app.services.llm.llm_budget import LLMBudgetExceededError
+from app.services.llm.llm_service import LLMEndpointBlockedError
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_stream import LLMStreamEvent
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
+from app.services.llm.llm_types import LLMResponse
 from tests.fixtures.tag_world import make_user
 
 pytestmark = pytest.mark.unit
@@ -289,7 +289,7 @@ def test_a_task_run_folds_the_connection_into_its_single_usage_event(
 def test_a_connection_deleted_while_the_call_ran_detaches_the_event_instead_of_losing_it(
     db_session,
 ):
-    from app.services.usage_service import record_event
+    from app.services.llm.usage_service import record_event
 
     recorded = record_event(
         db_session,
@@ -349,7 +349,7 @@ def test_a_finished_stream_stamps_health_and_an_abandoned_one_does_not(
 def test_the_stream_opener_reports_a_timeout_apart_from_a_refused_connection(
     monkeypatch, failure, timed_out
 ):
-    from app.services import llm_http_stream
+    from app.services.llm import llm_http_stream
 
     def _refuse(request: httpx.Request) -> httpx.Response:
         raise failure

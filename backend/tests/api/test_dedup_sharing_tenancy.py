@@ -38,7 +38,7 @@ from app.models.tag import Tag
 from app.models.user import User
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
-from app.services.imohash_service import compute_from_path
+from app.services.files.imohash_service import compute_from_path
 from app.services.watch_sources import processing
 from tests.fixtures.tag_world import join
 from tests.fixtures.tag_world import make_org
@@ -127,7 +127,7 @@ def _acting_as(user: User, org_id: int | None, org_role: str | None = "org:membe
     from app.api.deps_context import get_current_context
     from app.api.endpoints.auth import get_current_active_user
     from app.main import app
-    from app.services.request_context import RequestContext
+    from app.services.access.request_context import RequestContext
 
     app.dependency_overrides[get_current_active_user] = lambda: user
     app.dependency_overrides[get_current_context] = lambda: RequestContext(
@@ -269,7 +269,7 @@ def test_watch_import_is_refused_and_source_disabled_after_owner_leaves_org(worl
 
 
 def test_scan_plan_disables_source_whose_owner_left_org(world):
-    from app.tasks import watch_source_tasks
+    from app.tasks.watch_sources import watch_source_tasks
 
     w = world
     source = _mk_source(w.db, w.bob, w.org_a.id)
@@ -382,7 +382,7 @@ def test_prepare_upload_duplicate_is_tenant_scoped(client, world, file_org, call
 
 
 def test_failed_duplicate_cleanup_only_touches_the_active_tenant(world):
-    from app.utils.file_hash import cleanup_failed_duplicates
+    from app.services.files.file_hash import cleanup_failed_duplicates
 
     w = world
     digest = uuid_pkg.uuid4().hex
@@ -391,8 +391,13 @@ def test_failed_duplicate_cleanup_only_touches_the_active_tenant(world):
     other_id, same_id = other_org_failed.id, same_org_failed.id
 
     with (
-        patch("app.services.file_cleanup_service.delete_file_storage_artifacts", return_value=True),
-        patch("app.services.file_cleanup_service._cleanup_opensearch_for_file", return_value=[]),
+        patch(
+            "app.services.files.file_cleanup_service.delete_file_storage_artifacts",
+            return_value=True,
+        ),
+        patch(
+            "app.services.files.file_cleanup_service._cleanup_opensearch_for_file", return_value=[]
+        ),
     ):
         cleaned = cleanup_failed_duplicates(w.db, digest, w.alice.id, organization_id=w.org_a.id)
 
@@ -420,7 +425,7 @@ def test_url_duplicate_is_tenant_scoped(world, file_org, caller_org, duplicate):
 
 @pytest.mark.parametrize(("file_org", "caller_org", "duplicate"), _UPLOAD_CASES)
 def test_playlist_duplicate_is_tenant_scoped(world, file_org, caller_org, duplicate):
-    from app.services.media_download_playlist import _check_existing_youtube_video
+    from app.services.media_sources.media_download_playlist import _check_existing_youtube_video
 
     w = world
     video_id = uuid_pkg.uuid4().hex[:11]
@@ -461,7 +466,7 @@ def _group_share(db, collection: Collection, group: UserGroup, sharer: User) -> 
 
 
 def test_org_collection_share_notifies_only_org_members(world):
-    from app.services.collection_queries import share_target_user_ids
+    from app.services.media_collections.collection_queries import share_target_user_ids
 
     w = world
     group = _mk_group(w.db, w.alice, [w.bob, w.carol])
@@ -478,7 +483,7 @@ def test_org_collection_share_notifies_only_org_members(world):
 
 
 def test_personal_collection_share_notifies_every_group_member(world):
-    from app.services.collection_queries import share_target_user_ids
+    from app.services.media_collections.collection_queries import share_target_user_ids
 
     w = world
     group = _mk_group(w.db, w.carol, [w.dave, w.bob])
@@ -504,8 +509,10 @@ def test_revoke_of_org_collection_share_notifies_only_org_members(client, world)
     share = _group_share(w.db, collection, group, w.alice)
 
     with (
-        patch("app.api.endpoints.media_collections_shares.send_ws_event") as send,
-        patch("app.api.endpoints.media_collections_shares.update_file_access_index_for_collection"),
+        patch("app.api.endpoints.media_collections.media_collections_shares.send_ws_event") as send,
+        patch(
+            "app.api.endpoints.media_collections.media_collections_shares.update_file_access_index_for_collection"
+        ),
         _acting_as(w.alice, w.org_a.id, "org:admin"),
     ):
         response = client.delete(f"/api/collections/{collection.uuid}/shares/{share.uuid}")

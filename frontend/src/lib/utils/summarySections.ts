@@ -1,6 +1,6 @@
 /**
  * How a summary reads top to bottom: the TypeScript twin of
- * `backend/app/services/summary_envelope.ordered_sections`.
+ * `backend/app/services/summaries/summary_envelope.ordered_sections`.
  *
  * The six envelope keys come first in a fixed order, then every other top-level key in the order
  * the model emitted it; `metadata` and `content_type_detected` are never sections and an empty

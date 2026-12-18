@@ -23,8 +23,8 @@ from unittest import mock
 import pytest
 
 from app.scripts import fetch_backup as fb
-from app.services import backup_config
-from app.services import backup_s3
+from app.services.backup import backup_config
+from app.services.backup import backup_s3
 from tests.fixtures.fake_s3 import FakeS3Client
 
 pytestmark = pytest.mark.xdist_group("backup_system_settings")
@@ -90,7 +90,7 @@ def test_fetch_downloads_into_the_configured_destination(db_session, tmp_path: P
     body = b"PGDMP" + b"\x00" * 100
     fake = FakeS3Client(contents={"ot/opentranscribe-20260827-030000.dump": body})
 
-    with mock.patch("app.services.backup_s3._build_s3_client", return_value=fake):
+    with mock.patch("app.services.backup.backup_s3._build_s3_client", return_value=fake):
         target = fb._fetch(cfg, None, "opentranscribe-20260827-030000.dump", force=False)
 
     assert target == dest / "opentranscribe-20260827-030000.dump"
@@ -129,7 +129,7 @@ def test_fetch_refuses_to_overwrite_an_existing_file_without_force(
 
     fake = FakeS3Client(contents={"ot/opentranscribe-x.dump": b"PGDMP" + b"\x00" * 10})
     with (
-        mock.patch("app.services.backup_s3._build_s3_client", return_value=fake),
+        mock.patch("app.services.backup.backup_s3._build_s3_client", return_value=fake),
         pytest.raises(fb.FetchError, match="already exists"),
     ):
         fb._fetch(cfg, None, "opentranscribe-x.dump", force=False)
@@ -145,7 +145,7 @@ def test_fetch_force_overwrites_an_existing_file(db_session, tmp_path: Path) -> 
 
     fresh_body = b"PGDMP" + b"\x00" * 20
     fake = FakeS3Client(contents={"ot/opentranscribe-x.dump": fresh_body})
-    with mock.patch("app.services.backup_s3._build_s3_client", return_value=fake):
+    with mock.patch("app.services.backup.backup_s3._build_s3_client", return_value=fake):
         target = fb._fetch(cfg, None, "opentranscribe-x.dump", force=True)
 
     assert target.read_bytes() == fresh_body
@@ -165,7 +165,7 @@ def test_fetch_rejects_a_truncated_download(db_session, tmp_path: Path) -> None:
     fake.objects["ot/opentranscribe-x.dump"] = 1_000_000
 
     with (
-        mock.patch("app.services.backup_s3._build_s3_client", return_value=fake),
+        mock.patch("app.services.backup.backup_s3._build_s3_client", return_value=fake),
         pytest.raises(fb.FetchError, match="truncated|interrupted"),
     ):
         fb._fetch(cfg, None, "opentranscribe-x.dump", force=False)
@@ -190,7 +190,7 @@ def test_fetch_rejects_a_body_without_our_magic_bytes(db_session, tmp_path: Path
     fake = FakeS3Client(contents={"ot/opentranscribe-x.dump": junk})
 
     with (
-        mock.patch("app.services.backup_s3._build_s3_client", return_value=fake),
+        mock.patch("app.services.backup.backup_s3._build_s3_client", return_value=fake),
         pytest.raises(fb.FetchError, match="does not look like"),
     ):
         fb._fetch(cfg, None, "opentranscribe-x.dump", force=False)
@@ -226,7 +226,7 @@ def test_do_list_matches_list_backups_s3(db_session, tmp_path: Path, capsys) -> 
     fake = FakeS3Client(
         contents={"ot/opentranscribe-20260827-030000.dump": b"PGDMP" + b"\x00" * 10}
     )
-    with mock.patch("app.services.backup_s3._build_s3_client", return_value=fake):
+    with mock.patch("app.services.backup.backup_s3._build_s3_client", return_value=fake):
         expected = backup_s3.list_backups_s3(cfg, db_session)
         exit_code = fb._do_list(cfg)
 
@@ -265,7 +265,7 @@ def test_secret_never_printed_or_logged(db_session, tmp_path: Path, capsys, capl
     fake = FakeS3Client(contents={"ot/opentranscribe-x.dump": b"PGDMP" + b"\x00" * 10})
     with (
         caplog.at_level("DEBUG"),
-        mock.patch("app.services.backup_s3._build_s3_client", return_value=fake),
+        mock.patch("app.services.backup.backup_s3._build_s3_client", return_value=fake),
     ):
         fb._fetch(cfg, secret, "opentranscribe-x.dump", force=False)
 

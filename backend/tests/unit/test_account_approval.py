@@ -36,7 +36,7 @@ from app.auth.approval import is_rejected
 from app.auth.oidc.config import OIDCConfig
 from app.auth.oidc.provisioning import sync_oidc_user_to_db
 from app.models.user import User
-from app.services.auth_config_service import AuthConfigService
+from app.services.auth.auth_config_service import AuthConfigService
 
 pytestmark = pytest.mark.xdist_group("account_approval")
 
@@ -161,7 +161,7 @@ class TestNewAccountsAreHeld:
     def test_an_admin_created_account_is_not_held(self, client, db_session, super_admin_user):
         """The administrator typing it in IS the approval; holding it is absurd."""
         _require_approval(db_session, super_admin_user, True)
-        from app.api.endpoints.users import create_user
+        from app.api.endpoints.accounts.users import create_user
         from app.schemas.user import UserCreate
 
         email = f"provisioned-{uuid_pkg.uuid4().hex[:8]}@example.com"
@@ -259,7 +259,7 @@ class TestTheBootstrapAdminIsNeverHeld:
         assert "approval_status=APPROVAL_APPROVED" in source
 
     def test_the_live_bootstrap_admin_is_approved(self, db_session):
-        from app.auth.roles import ROLE_SUPER_ADMIN
+        from app.core.role_names import ROLE_SUPER_ADMIN
 
         held = (
             db_session.query(User)

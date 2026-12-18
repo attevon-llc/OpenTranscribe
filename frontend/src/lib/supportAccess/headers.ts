@@ -3,7 +3,7 @@
  *
  * Deliberately imports nothing from `$stores` or `$lib/api`, so `$lib/axios` and
  * `thumbnailCache` can depend on it without an import cycle. The active grant is set only
- * by `$stores/supportSession`.
+ * by `$stores/supportAccess/supportSession`.
  */
 
 export const SUPPORT_GRANT_HEADER = 'X-Support-Access-Grant';

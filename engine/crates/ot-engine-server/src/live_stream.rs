@@ -4,13 +4,13 @@
 //!
 //! The engine exists only when `live.max_streams` gives it slots **and** a streaming model set is
 //! provisioned: the set's licence accepted, the set pulled, converted and verified
-//! ([`provision::serve_status`] reads the acceptance first). The set `live.streaming.set` names is
-//! preferred; when only the other one is provisioned, that one is served ([`served`]), so
+//! (`provision::serve_status` reads the acceptance first). The set `live.streaming.set` names is
+//! preferred; when only the other one is provisioned, that one is served (`served`), so
 //! installing either model is enough. Otherwise it is left out with the reason in the log, and
 //! `auto` falls through to the re-decode engines; nothing advertises a streaming slot that cannot
 //! be served.
 //!
-//! Each lookahead sessions run at is a model of the card's registry ([`RegistryStreaming`]), its
+//! Each lookahead sessions run at is a model of the card's registry (`RegistryStreaming`), its
 //! weights leased from the card's VRAM governor like every other model's. With
 //! `live.streaming.residency = "lazy"` it loads when a session's first audio needs it and is given
 //! back once no session holds it and it has been idle (the card's idle reaper, or another model
@@ -23,19 +23,29 @@
 use std::path::{Path, PathBuf};
 
 use ot_engine_config::{EngineConfig, LiveStreamingPrecision, LiveStreamingSet};
-use ot_engine_gpu::Residency;
 use ot_engine_gpu::registry::residency;
+use ot_engine_gpu::{ModelId, Residency};
 
 use crate::models::manifest::Manifest;
 use crate::models::provision::{self, State};
 
 mod languages;
+#[cfg(any(test, feature = "parakeet"))]
 mod registry;
 
 pub use languages::languages;
-pub use registry::{Claim, Held, RegistryStreaming, model_id, register};
+
+#[cfg(feature = "parakeet")]
+pub(crate) use registry::register;
 
 const MIB: u64 = 1024 * 1024;
+
+/// The registry id of the streaming model of `set` at `lookahead` encoder frames: each lookahead a
+/// session runs at is its own model on the card.
+#[must_use]
+pub(crate) fn model_id(set: &str, lookahead: usize) -> ModelId {
+    ModelId::new(&format!("{set}-lookahead-{lookahead}"))
+}
 
 /// How the streaming model is loaded (`[live.streaming]`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,7 +71,7 @@ pub struct StreamingSettings {
 
 /// The settings `[live.streaming]` gives, a stream per `live.max_streams` slot.
 #[must_use]
-pub fn settings(cfg: &EngineConfig) -> StreamingSettings {
+pub(crate) fn settings(cfg: &EngineConfig) -> StreamingSettings {
     let s = &cfg.live.streaming;
     let max_streams = usize::try_from(cfg.live.max_streams).unwrap_or(usize::MAX);
     let max_batch = usize::try_from(s.max_batch).unwrap_or(usize::MAX);
@@ -80,8 +90,9 @@ pub fn settings(cfg: &EngineConfig) -> StreamingSettings {
 impl StreamingSettings {
     /// These settings for the model of `lookahead`: pinned only when it is the default one, since
     /// each lookahead is its own copy of the weights and the budget commits one.
+    #[cfg(any(test, feature = "parakeet"))]
     #[must_use]
-    pub fn for_lookahead(&self, lookahead: usize) -> Self {
+    pub(crate) fn for_lookahead(&self, lookahead: usize) -> Self {
         Self {
             lookahead,
             residency: if lookahead == self.lookahead {
@@ -96,8 +107,9 @@ impl StreamingSettings {
 
 /// Audio samples of one chunk at `lookahead`: `1 + lookahead` encoder frames of 80 ms at 16 kHz
 /// (scriptrs `StreamingConfig::lookahead`), known before the model loads.
+#[cfg(any(test, feature = "parakeet"))]
 #[must_use]
-pub const fn chunk_samples(lookahead: usize) -> usize {
+pub(crate) const fn chunk_samples(lookahead: usize) -> usize {
     1_280 * (1 + lookahead)
 }
 
@@ -109,14 +121,15 @@ pub const fn chunk_samples(lookahead: usize) -> usize {
 /// `k * chunk - 1280 + 200 = k * chunk - 1080` samples (`chunk = 1280 * frames`). The margin of
 /// one 160-sample hop keeps a rounding or a frontend change from running a chunk before it is
 /// complete; it costs 10 ms.
-pub const READY_LEAD_SAMPLES: usize = 1_080 - 160;
+#[cfg(any(test, feature = "parakeet"))]
+pub(crate) const READY_LEAD_SAMPLES: usize = 1_080 - 160;
 
 /// Whether `set` at `dir` may be served: accepted, pulled, converted and verified.
 ///
 /// # Errors
 ///
 /// The reason it may not, naming the command that fixes it.
-pub fn provisioned(set: LiveStreamingSet, dir: &Path) -> Result<(), String> {
+pub(crate) fn provisioned(set: LiveStreamingSet, dir: &Path) -> Result<(), String> {
     let status = provision::serve_status(set.name(), "the streaming model directory", dir);
     match status.state {
         State::Verified => Ok(()),
@@ -133,7 +146,7 @@ pub fn provisioned(set: LiveStreamingSet, dir: &Path) -> Result<(), String> {
 /// # Errors
 ///
 /// The configured set's reason when no streaming set may be served.
-pub fn served(cfg: &EngineConfig) -> Result<StreamingSettings, String> {
+pub(crate) fn served(cfg: &EngineConfig) -> Result<StreamingSettings, String> {
     let configured = settings(cfg);
     let Err(reason) = provisioned(configured.set, &configured.dir) else {
         return Ok(configured);

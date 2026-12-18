@@ -9,7 +9,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from requests.structures import CaseInsensitiveDict
 
-from app.services.media_download_thumbnails import _download_media_thumbnail_sync
+from app.services.media_sources.media_download_thumbnails import _download_media_thumbnail_sync
 from tests.helpers import stub_public_dns
 
 _FILE_KEY = re.compile(r"^user_(\d+)/file_(\d+)/")
@@ -19,7 +19,7 @@ _FILE_KEY = re.compile(r"^user_(\d+)/file_(\d+)/")
 def uploads(monkeypatch) -> list[str]:
     recorded: list[str] = []
     monkeypatch.setattr(
-        "app.services.media_download_thumbnails.upload_file",
+        "app.services.media_sources.media_download_thumbnails.upload_file",
         lambda *, file_content, file_size, object_name, content_type: recorded.append(object_name),
     )
     stub_public_dns(monkeypatch, domain="thumbs.example.com")

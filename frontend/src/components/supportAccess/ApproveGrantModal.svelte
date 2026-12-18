@@ -56,8 +56,13 @@
         duration: durationLabel(requested, $t),
       })}
     </p>
-    <form id="approve-form" on:submit|preventDefault={() => dispatch('submit', { duration_minutes: duration })}>
-      <label for="approve-duration" class="support-field-label">{$t('supportAccess.approve.grantFor')}</label>
+    <form
+      id="approve-form"
+      on:submit|preventDefault={() => dispatch('submit', { duration_minutes: duration })}
+    >
+      <label for="approve-duration" class="support-field-label">
+        {$t('supportAccess.approve.grantFor')}
+      </label>
       <select id="approve-duration" bind:value={duration}>
         {#each choices as minutes (minutes)}
           <option value={minutes}>{durationLabel(minutes, $t)}</option>

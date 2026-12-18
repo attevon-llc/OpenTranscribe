@@ -57,7 +57,7 @@ impl Manifest {
     /// # Errors
     ///
     /// [`ManifestError`] when the file is unreadable, not a manifest, or inconsistent.
-    pub fn load(dir: &Path) -> Result<Self, ManifestError> {
+    pub(crate) fn load(dir: &Path) -> Result<Self, ManifestError> {
         let manifest: Self = read_manifest(dir)?;
         manifest.validate()?;
         Ok(manifest)
@@ -79,7 +79,7 @@ impl Manifest {
     /// # Errors
     ///
     /// [`ManifestError::Invalid`] on the first inconsistency.
-    pub fn validate(&self) -> Result<(), ManifestError> {
+    pub(crate) fn validate(&self) -> Result<(), ManifestError> {
         if self.format != MANIFEST_FORMAT {
             return Err(ManifestError::Invalid(format!(
                 "format is `{}`, expected `{MANIFEST_FORMAT}`",

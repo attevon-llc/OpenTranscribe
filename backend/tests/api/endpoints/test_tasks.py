@@ -111,7 +111,7 @@ def test_get_task_for_uploaded_file(client, user_token_headers, upload_test_file
 
 
 def test_tasks_retry_honours_admin_ceiling(client, user_token_headers, normal_user, db_session):
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.update_retry_config(db_session, max_retries=1)
     media_file = _make_file(db_session, normal_user, file_status="error", retry_count=2)
@@ -125,7 +125,7 @@ def test_tasks_retry_below_ceiling_increments_retry_count(
 ):
     """Control: below the ceiling, retry succeeds and retry_count is tracked —
     it used to never be written by this endpoint at all."""
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.update_retry_config(db_session, max_retries=5)
     media_file = _make_file(db_session, normal_user, file_status="error", retry_count=1)
@@ -138,7 +138,7 @@ def test_tasks_retry_below_ceiling_increments_retry_count(
 def test_tasks_retry_admin_bypasses_ceiling(client, admin_token_headers, admin_user, db_session):
     """Control: an admin is not subject to the ceiling here either, matching the
     other two retry endpoints."""
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.update_retry_config(db_session, max_retries=1)
     media_file = _make_file(db_session, admin_user, file_status="error", retry_count=5)

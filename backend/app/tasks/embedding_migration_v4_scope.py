@@ -12,14 +12,14 @@ from opensearchpy.exceptions import OpenSearchException
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
-from app.core.constants import SPEAKER_SHORT_SEGMENT_MIN_DURATION
+from app.core.constants.speakers import SPEAKER_SHORT_SEGMENT_MIN_DURATION
 from app.core.embedding_models import get_speaker_index_v3
 from app.core.embedding_models import get_speaker_index_v3_backup
 from app.core.embedding_models import get_speaker_index_v4
 from app.db.session_utils import session_or_own
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
-from app.services.embedding_mode_service import EmbeddingModeService
+from app.services.embeddings.embedding_mode_service import EmbeddingModeService
 from app.services.privacy.redact_view import PrivacyView
 
 logger = logging.getLogger(__name__)

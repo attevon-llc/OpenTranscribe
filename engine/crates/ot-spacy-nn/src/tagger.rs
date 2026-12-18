@@ -20,7 +20,7 @@ impl Tagger {
     ///
     /// # Errors
     /// [`Error::Structure`] or [`Error::Config`] when the files do not fit.
-    pub fn from_files(model: &[u8], cfg: &[u8]) -> Result<Self> {
+    pub(crate) fn from_files(model: &[u8], cfg: &[u8]) -> Result<Self> {
         let cfg: serde_json::Value =
             serde_json::from_slice(cfg).map_err(|e| Error::Config(format!("tagger cfg: {e}")))?;
         let labels = cfg
@@ -49,7 +49,7 @@ impl Tagger {
 
     /// Tag names, in class order.
     #[must_use]
-    pub fn labels(&self) -> &[String] {
+    pub(crate) fn labels(&self) -> &[String] {
         &self.labels
     }
 
@@ -61,7 +61,7 @@ impl Tagger {
 
     /// The tag class of every token.
     #[must_use]
-    pub fn predict(&self, tokvecs: ArrayView2<'_, f32>) -> Vec<usize> {
+    pub(crate) fn predict(&self, tokvecs: ArrayView2<'_, f32>) -> Vec<usize> {
         self.scores(tokvecs)
             .rows()
             .into_iter()

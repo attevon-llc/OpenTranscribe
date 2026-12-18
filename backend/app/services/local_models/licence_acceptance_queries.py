@@ -2,30 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime
-from uuid import UUID
-
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-
-
-@dataclass(frozen=True)
-class AcceptanceRow:
-    """One accepted licence, as stored."""
-
-    uuid: UUID
-    model_id: str
-    licence_id: str
-    licence_sha256: str
-    accepted_at: datetime
-    accepted_by_kind: str
-    accepted_by_user_uuid: UUID | None
-    accepted_by_os_user: str | None
-    accepted_by_host: str | None
-    method: str
-    tool_version: str
-    id: int
 
 
 def insert_if_new(db: Session, params: dict[str, object]) -> bool:
@@ -71,24 +49,3 @@ def accepted_versions(db: Session, model_ids: list[str]) -> set[tuple[str, str]]
         {"ids": model_ids},
     )
     return {(str(r[0]), str(r[1])) for r in rows}
-
-
-def page(db: Session, *, after: tuple[datetime, int] | None, limit: int) -> list[AcceptanceRow]:
-    """Newest first, keyset-paged on ``(accepted_at, id)``; never OFFSET."""
-    if after is None:
-        sql = text(
-            "SELECT uuid, model_id, licence_id, licence_sha256, accepted_at, accepted_by_kind, "
-            "accepted_by_user_uuid, accepted_by_os_user, accepted_by_host, method, tool_version, "
-            "id FROM model_licence_acceptance "
-            "ORDER BY accepted_at DESC, id DESC LIMIT :limit"
-        )
-        params: dict[str, object] = {"limit": limit}
-    else:
-        sql = text(
-            "SELECT uuid, model_id, licence_id, licence_sha256, accepted_at, accepted_by_kind, "
-            "accepted_by_user_uuid, accepted_by_os_user, accepted_by_host, method, tool_version, "
-            "id FROM model_licence_acceptance "
-            "WHERE (accepted_at, id) < (:at, :id) ORDER BY accepted_at DESC, id DESC LIMIT :limit"
-        )
-        params = {"at": after[0], "id": after[1], "limit": limit}
-    return [AcceptanceRow(*row) for row in db.execute(sql, params)]

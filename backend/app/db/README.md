@@ -317,7 +317,7 @@ The database layer provides a robust foundation for data persistence with proper
 
 `Keyset(columns, directions, nulls)` derives the
 `ORDER BY` and the "rows after this one" predicate together, `after(stmt, keyset, cursor)`,
-`next_cursor`, and the opaque cursor (`encode_cursor`/`decode_cursor`, `Keyset.parse`;
+`split_page`, and the opaque cursor (`encode_cursor`/`decode_cursor`, `Keyset.parse`;
 `InvalidCursorError` is a `ValueError`, map it to 422). All non-null keys in one direction compile
 to a row comparison `(a, b) > (x, y)`; mixed directions or a nullable key use the expanded OR form
 with explicit `NULLS FIRST/LAST` (build the index the same way). `decode_id_cursor`/`next_id_cursor`

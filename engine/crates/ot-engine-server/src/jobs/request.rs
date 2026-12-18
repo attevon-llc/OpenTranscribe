@@ -18,10 +18,10 @@ use crate::asr::{Accepted, EarlyScan, Recogniser};
 use crate::ingest::{self, Ingest, IngestAsk, JobPcm};
 
 /// The shortest overlap region returned when the request names none (the Python default).
-pub const DEFAULT_OVERLAP_MIN_S: f64 = 0.25;
+pub(crate) const DEFAULT_OVERLAP_MIN_S: f64 = 0.25;
 
 /// What diarization was asked for.
-pub struct DiarAsk {
+pub(crate) struct DiarAsk {
     /// Centroids and gender; centroids are also computed when the acoustic re-check needs them.
     pub opts: DiarOptions,
     /// The request asked for the centroids, so they go into the result.
@@ -42,7 +42,7 @@ impl std::fmt::Debug for DiarAsk {
 }
 
 /// A decoded recording and the work the request asks of it.
-pub struct Planned {
+pub(crate) struct Planned {
     /// The recording.
     pub pcm: Arc<dyn JobPcm>,
     /// Recognition, or `None` for a diarization-only job.
@@ -74,7 +74,7 @@ fn unsupported(what: &str, feature: &str) -> EngineError {
 }
 
 /// The first stage: checks the request against what is loaded, then fetches and decodes.
-pub struct RequestStage {
+pub(crate) struct RequestStage {
     ingest: Option<Arc<dyn Ingest>>,
     recogniser: Option<Arc<Recogniser>>,
     diarizer: bool,
@@ -91,7 +91,7 @@ impl std::fmt::Debug for RequestStage {
 impl RequestStage {
     /// A stage over the registered parts.
     #[must_use]
-    pub fn new(parts: &JobParts) -> Self {
+    pub(crate) fn new(parts: &JobParts) -> Self {
         Self {
             ingest: parts.ingest.clone(),
             recogniser: parts.asr.as_ref().map(|a| Arc::clone(&a.recogniser)),

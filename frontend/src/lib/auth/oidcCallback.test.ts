@@ -3,7 +3,7 @@ import { writable } from 'svelte/store';
 
 const handle = vi.hoisted(() => vi.fn());
 const authed = vi.hoisted(() => ({ value: null as unknown }));
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const { writable: w } = await import('svelte/store');
   authed.value = w(false);
   return { handleOIDCCallback: handle, isAuthenticated: authed.value };

@@ -15,7 +15,7 @@ from fastapi import status
 from fixtures.media_rows import add_collection_share
 
 from app.models.media import MediaFile
-from app.services.file_provenance import record_stage
+from app.services.files.file_provenance import record_stage
 
 STEPS = ["transcription", "diarization", "voiceprints", "summary", "topics", "speaker_names"]
 

@@ -33,29 +33,34 @@ pub type Vector = [f32; EMBEDDING_DIM];
 pub struct SpeakerLabel(String);
 
 impl SpeakerLabel {
+    #[cfg(any(test, feature = "test-support"))]
     const PREFIX: &'static str = "SPEAKER_";
 
     /// The label of cluster `index` (`SPEAKER_00`, `SPEAKER_01`, ...).
+    #[cfg(any(test, feature = "test-support"))]
     #[must_use]
-    pub fn from_index(index: usize) -> Self {
+    pub(crate) fn from_index(index: usize) -> Self {
         Self(format!("{}{index:02}", Self::PREFIX))
     }
 
     /// Wraps a label produced elsewhere (speakrs, a request) without checking its form.
+    #[cfg(any(test, feature = "test-support", feature = "backend"))]
     #[must_use]
-    pub fn new(label: impl Into<String>) -> Self {
+    pub(crate) fn new(label: impl Into<String>) -> Self {
         Self(label.into())
     }
 
     /// The label text.
+    #[cfg(test)]
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
 
     /// The cluster index when the label has the `SPEAKER_NN` form.
+    #[cfg(test)]
     #[must_use]
-    pub fn index(&self) -> Option<usize> {
+    pub(crate) fn index(&self) -> Option<usize> {
         self.0.strip_prefix(Self::PREFIX)?.parse().ok()
     }
 }

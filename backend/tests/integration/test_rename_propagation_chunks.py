@@ -123,7 +123,7 @@ def _sources(client, file_uuid: str) -> list[dict[str, Any]]:
 
 def test_speaker_rename_rewrites_chunk_speaker_and_speakers_array(chunk_index):
     """The rename rewrites the per-chunk ``speaker`` AND the file-level array."""
-    from app.tasks.rename_propagation_task import propagate_speaker_rename
+    from app.tasks.search.rename_propagation_task import propagate_speaker_rename
 
     file_uuid = str(uuid.uuid4())
     _index_docs(
@@ -152,7 +152,7 @@ def test_speaker_rename_rewrites_chunk_speaker_and_speakers_array(chunk_index):
 
 def test_rename_leaves_other_files_and_other_speakers_alone(chunk_index):
     """A rename is scoped to one file — a same-named speaker elsewhere is untouched."""
-    from app.tasks.rename_propagation_task import propagate_speaker_rename
+    from app.tasks.search.rename_propagation_task import propagate_speaker_rename
 
     renamed_uuid = str(uuid.uuid4())
     untouched_uuid = str(uuid.uuid4())
@@ -180,7 +180,7 @@ def test_chat_speaker_scope_finds_pre_rename_content_under_the_new_name(chunk_in
     assertion here IS the pre-#405 behaviour, measured against a real cluster.
     """
     from app.services.search.chunk_retrieval import retrieve_chunks
-    from app.tasks.rename_propagation_task import propagate_speaker_rename
+    from app.tasks.search.rename_propagation_task import propagate_speaker_rename
 
     file_uuid = str(uuid.uuid4())
     _index_docs(
@@ -216,7 +216,7 @@ def test_chat_speaker_scope_finds_pre_rename_content_under_the_new_name(chunk_in
 
 def test_batch_accept_collapses_several_speakers_in_one_pass(chunk_index):
     """A batch accept maps several diarized labels onto one person, in one query."""
-    from app.tasks.rename_propagation_task import propagate_speaker_rename
+    from app.tasks.search.rename_propagation_task import propagate_speaker_rename
 
     file_uuid = str(uuid.uuid4())
     _index_docs(
@@ -241,7 +241,7 @@ def test_batch_accept_collapses_several_speakers_in_one_pass(chunk_index):
 
 def test_rename_is_a_noop_when_no_chunk_carries_the_old_name(chunk_index):
     """Nothing to rewrite must not rewrite everything (or bump versions for free)."""
-    from app.tasks.rename_propagation_task import propagate_speaker_rename
+    from app.tasks.search.rename_propagation_task import propagate_speaker_rename
 
     file_uuid = str(uuid.uuid4())
     _index_docs(chunk_index, [_doc(file_uuid, 0, OTHER_NAME, [OTHER_NAME], "nothing to do")])
@@ -254,7 +254,7 @@ def test_rename_is_a_noop_when_no_chunk_carries_the_old_name(chunk_index):
 
 def test_title_rename_rewrites_every_chunk_of_the_file(chunk_index):
     """``update_transcript_title`` only touches the full-doc index; chunks need this."""
-    from app.tasks.rename_propagation_task import propagate_title_rename
+    from app.tasks.search.rename_propagation_task import propagate_title_rename
 
     file_uuid = str(uuid.uuid4())
     other_uuid = str(uuid.uuid4())
@@ -279,8 +279,8 @@ def test_title_rename_rewrites_every_chunk_of_the_file(chunk_index):
 def test_propagation_bumps_the_chat_corpus_version(chunk_index, monkeypatch):
     """Otherwise chat serves the pre-rename retrieval for the length of the cache TTL."""
     from app.services.chat import retrieval_cache
-    from app.tasks.rename_propagation_task import propagate_speaker_rename
-    from app.tasks.rename_propagation_task import propagate_title_rename
+    from app.tasks.search.rename_propagation_task import propagate_speaker_rename
+    from app.tasks.search.rename_propagation_task import propagate_title_rename
 
     bumps: list[int] = []
     monkeypatch.setattr(retrieval_cache, "bump_corpus_version", lambda: bumps.append(1))
@@ -313,7 +313,7 @@ def test_speaker_rename_is_built_through_chunk_plane_query(chunk_index, monkeypa
     (#383 addendum G1) is the real fix.
     """
     from app.services.search import plane_queries
-    from app.tasks import rename_propagation_task as task_module
+    from app.tasks.search import rename_propagation_task as task_module
 
     file_uuid = str(uuid.uuid4())
     _index_docs(
@@ -353,7 +353,7 @@ def test_title_rename_covers_the_digest_plane_too(chunk_index):
     rewriting it leaves the digest internally consistent. That asymmetry is why
     this task uses ``file_plane_query`` and its sibling above does not.
     """
-    from app.tasks import rename_propagation_task as task_module
+    from app.tasks.search import rename_propagation_task as task_module
 
     file_uuid = str(uuid.uuid4())
     _index_docs(
@@ -387,7 +387,7 @@ def test_the_speakers_roster_is_still_sorted_after_a_rename(chunk_index):
     ``["Zoe", "Zed"]`` — a document a reindex would never produce, and the
     invariant #455 exists to hold silently broken by the rename path.
     """
-    from app.tasks.rename_propagation_task import propagate_speaker_rename
+    from app.tasks.search.rename_propagation_task import propagate_speaker_rename
 
     file_uuid = str(uuid.uuid4())
     _index_docs(chunk_index, [_doc(file_uuid, 0, "Bob", ["Bob", "Zed"], "sorted roster")])
@@ -417,7 +417,7 @@ def test_out_of_order_renames_converge_on_the_current_name(chunk_index, db_sessi
     The task now re-reads the speaker's current name at run time, so either order
     converges. This drives the worse order deliberately.
     """
-    from app.tasks import rename_propagation_task as task_module
+    from app.tasks.search import rename_propagation_task as task_module
 
     file_uuid = str(uuid.uuid4())
     _index_docs(chunk_index, [_doc(file_uuid, 0, "A", ["A"], "spoken by A")])
@@ -445,7 +445,7 @@ def test_without_a_speaker_id_the_dispatched_name_is_still_used(chunk_index):
     The re-resolution is an improvement, not a precondition — making it mandatory
     would strand every task already on the queue at deploy time.
     """
-    from app.tasks.rename_propagation_task import propagate_speaker_rename
+    from app.tasks.search.rename_propagation_task import propagate_speaker_rename
 
     file_uuid = str(uuid.uuid4())
     _index_docs(chunk_index, [_doc(file_uuid, 0, "A", ["A"], "spoken by A")])
@@ -462,7 +462,7 @@ def test_a_deleted_speaker_falls_back_to_the_dispatched_name(chunk_index, monkey
     ``None``. Skipping the rewrite would leave the pre-rename name in the index
     forever; the dispatched name is at least closer to the truth.
     """
-    from app.tasks import rename_propagation_task as task_module
+    from app.tasks.search import rename_propagation_task as task_module
 
     file_uuid = str(uuid.uuid4())
     _index_docs(chunk_index, [_doc(file_uuid, 0, "A", ["A"], "spoken by A")])
@@ -475,7 +475,7 @@ def test_a_deleted_speaker_falls_back_to_the_dispatched_name(chunk_index, monkey
 
 def test_a_title_rename_also_re_resolves_the_current_title(chunk_index, monkeypatch):
     """Same inversion, same fix, on the title path."""
-    from app.tasks import rename_propagation_task as task_module
+    from app.tasks.search import rename_propagation_task as task_module
 
     file_uuid = str(uuid.uuid4())
     _index_docs(chunk_index, [_doc(file_uuid, 0, OLD_NAME, [OLD_NAME], "body")])
@@ -499,7 +499,7 @@ def test_version_conflicts_are_retried_rather_than_reported_as_success(chunk_ind
     SUBSET of its chunks carrying the old value while the task returned
     ``status: success``. The count was never read.
     """
-    from app.tasks import rename_propagation_task as task_module
+    from app.tasks.search import rename_propagation_task as task_module
 
     file_uuid = str(uuid.uuid4())
     _index_docs(chunk_index, [_doc(file_uuid, 0, OLD_NAME, [OLD_NAME], "body")])
@@ -545,7 +545,7 @@ def test_speaker_rename_leaves_the_chunk_vector_unchanged(chunk_index):
     looks like an unfinished rewrite — it fails loudly here instead of quietly
     changing a trade nobody re-decided.
     """
-    from app.tasks.rename_propagation_task import propagate_speaker_rename
+    from app.tasks.search.rename_propagation_task import propagate_speaker_rename
 
     file_uuid = str(uuid.uuid4())
     embedding = [round(0.001 * i, 6) for i in range(384)]

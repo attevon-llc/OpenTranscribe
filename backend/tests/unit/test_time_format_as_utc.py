@@ -1,7 +1,7 @@
 """``as_utc``: the one naive-to-aware coercion for timestamps read back from the database.
 
 It replaced identical copies in ``auth/token_service.py`` (the calls now live in
-``auth/refresh_tokens.py``) and ``services/support_access_service.py``. A naive value
+``auth/refresh_tokens.py``) and ``services/access/support_access_service.py``. A naive value
 compared with an aware one raises ``TypeError``, which inside an auth path surfaces as a 500
 instead of a denial.
 """

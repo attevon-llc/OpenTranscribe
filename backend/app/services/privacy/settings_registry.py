@@ -28,7 +28,7 @@ from typing import Literal
 
 from sqlalchemy import select
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.core import privacy_defaults as d
 from app.core.env import parse_bool
 from app.models.system_settings import SystemSettings
@@ -100,20 +100,20 @@ def _enum(
 
 PRIVACY_SETTINGS: tuple[PrivacySetting, ...] = (
     _bool(
-        constants.PRIVACY_VOICEPRINT_MATCHING_KEY,
-        constants.DEFAULT_PRIVACY_VOICEPRINT_MATCHING_ENABLED,
+        privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY,
+        privacy_constants.DEFAULT_PRIVACY_VOICEPRINT_MATCHING_ENABLED,
         "voiceprints",
         "Allow speaker voiceprints to be created and matched",
     ),
     _bool(
-        constants.PRIVACY_GENDER_INFERENCE_KEY,
-        constants.DEFAULT_PRIVACY_GENDER_INFERENCE_ENABLED,
+        privacy_constants.PRIVACY_GENDER_INFERENCE_KEY,
+        privacy_constants.DEFAULT_PRIVACY_GENDER_INFERENCE_ENABLED,
         "voiceprints",
         "Allow speaker gender to be inferred from voice or names",
     ),
     _bool(
-        constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY,
-        constants.DEFAULT_PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED,
+        privacy_constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY,
+        privacy_constants.DEFAULT_PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED,
         "consent",
         "Treat a file as opted out of voice identification unless its uploader recorded consent",
         restricts_when_true=True,
@@ -154,8 +154,8 @@ PRIVACY_SETTINGS: tuple[PrivacySetting, ...] = (
         "Notice shown with a speaker profile consent",
     ),
     _int(
-        constants.PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY,
-        constants.DEFAULT_PRIVACY_VOICEPRINT_RETENTION_MONTHS,
+        privacy_constants.PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY,
+        privacy_constants.DEFAULT_PRIVACY_VOICEPRINT_RETENTION_MONTHS,
         (0, d.MAX_PRIVACY_VOICEPRINT_RETENTION_MONTHS),
         "retention",
         "Delete file voiceprints of profiles unused for this many months (0 = keep)",
@@ -373,7 +373,7 @@ def write_privacy_settings(
     from app.services.privacy.label_reindex import ResyncScope
     from app.services.privacy.label_reindex import request_label_resync
     from app.services.privacy.policy import clear_write_backstop_cache
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import set_setting
 
     current = read_privacy_settings(db)
     records: list[ChangeRecord] = []
@@ -385,7 +385,7 @@ def write_privacy_settings(
         records.append(ChangeRecord(key, old, value))
     clear_write_backstop_cache()
     for record in records:
-        if record.key == constants.PRIVACY_VOICEPRINT_MATCHING_KEY:
+        if record.key == privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY:
             request_label_resync(
                 db,
                 ResyncScope("instance"),

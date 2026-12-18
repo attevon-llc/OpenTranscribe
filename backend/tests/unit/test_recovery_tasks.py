@@ -1,4 +1,4 @@
-"""Tests for ``app/tasks/recovery_tasks.py`` — the post-data-loss re-ingestion tasks.
+"""Tests for ``app/tasks/storage/recovery_tasks.py`` — the post-data-loss re-ingestion tasks.
 
 These two tasks exist because this deployment lost its Postgres and OpenSearch volumes
 while 484 GB of media survived in MinIO. They run against the *irreplaceable* remainder, and
@@ -37,8 +37,8 @@ from typing import cast
 import pytest
 
 from app.models.media import MediaFile
-from app.tasks import recovery_tasks
-from app.tasks.recovery_tasks import _looks_unenriched
+from app.tasks.storage import recovery_tasks
+from app.tasks.storage.recovery_tasks import _looks_unenriched
 
 
 class _Row:
@@ -100,9 +100,9 @@ def recovery_seams(monkeypatch):
     monkeypatch.setattr(recovery_tasks.recovery, "fetch_youtube_metadata", _fetch)
 
     # The task constructs these inside its body; neither stub is ever called by the stubs above.
-    import app.services.minio_service as minio_service
+    import app.services.storage.minio_service as minio_service
 
-    monkeypatch.setattr("app.services.minio_bucket_admin.MinIOService", lambda: object())
+    monkeypatch.setattr("app.services.storage.minio_bucket_admin.MinIOService", lambda: object())
     monkeypatch.setattr(minio_service, "minio_client", object(), raising=False)
 
     return rec
@@ -343,7 +343,7 @@ def test_backfill_short_circuits_on_an_empty_sidecar_without_opening_a_session(m
     library on the CPU worker.
     """
 
-    monkeypatch.setattr("app.services.minio_bucket_admin.MinIOService", lambda: object())
+    monkeypatch.setattr("app.services.storage.minio_bucket_admin.MinIOService", lambda: object())
     monkeypatch.setattr(recovery_tasks.recovery, "load_metadata_sidecar", lambda _svc: {})
 
     def _explode():
@@ -405,7 +405,7 @@ def test_backfill_only_offers_unenriched_rows_to_the_matcher(monkeypatch, db_ses
     db_session.add_all([named, placeholder, no_duration])
     db_session.commit()
 
-    monkeypatch.setattr("app.services.minio_bucket_admin.MinIOService", lambda: object())
+    monkeypatch.setattr("app.services.storage.minio_bucket_admin.MinIOService", lambda: object())
     monkeypatch.setattr(
         recovery_tasks.recovery,
         "load_metadata_sidecar",
@@ -445,7 +445,7 @@ def test_backfill_reports_the_row_count_the_apply_step_actually_wrote(monkeypatc
     """
     import contextlib
 
-    monkeypatch.setattr("app.services.minio_bucket_admin.MinIOService", lambda: object())
+    monkeypatch.setattr("app.services.storage.minio_bucket_admin.MinIOService", lambda: object())
     monkeypatch.setattr(
         recovery_tasks.recovery,
         "load_metadata_sidecar",
@@ -564,7 +564,7 @@ def test_dry_run_reports_counts_and_writes_nothing(monkeypatch, db_session, norm
 
 def test_tier_a_corrects_from_metadata_with_no_minio_call(monkeypatch, db_session, normal_user):
     """A row with a usable ``metadata_important.Duration`` is corrected by a pure dict read."""
-    import app.services.minio_service as minio_service
+    import app.services.storage.minio_service as minio_service
 
     def _boom(*_a, **_k):
         raise AssertionError("Tier A must not touch MinIO")
@@ -595,8 +595,8 @@ def _probed(duration: float):
 
 def test_tier_b_probes_minio_when_metadata_has_no_duration(monkeypatch, db_session, normal_user):
     """No usable metadata Duration -> the MinIO object is re-probed in the engine."""
-    import app.services.minio_service as minio_service
-    import app.tasks.transcription.probe_metadata as probe_metadata
+    import app.services.media.probe_metadata as probe_metadata
+    import app.services.storage.minio_service as minio_service
 
     monkeypatch.setattr(
         minio_service, "get_internal_presigned_url", lambda path, expires=3600: f"https://x/{path}"
@@ -619,8 +619,8 @@ def test_unrecoverable_leaves_duration_untouched_and_labels_it_transcript_extent
     monkeypatch, db_session, normal_user
 ):
     """When neither tier produces a duration, the row is labelled honestly, not silently skipped."""
-    import app.services.minio_service as minio_service
-    import app.tasks.transcription.probe_metadata as probe_metadata
+    import app.services.media.probe_metadata as probe_metadata
+    import app.services.storage.minio_service as minio_service
 
     monkeypatch.setattr(
         minio_service, "get_internal_presigned_url", lambda path, expires=3600: f"https://x/{path}"
@@ -641,7 +641,7 @@ def test_unrecoverable_leaves_duration_untouched_and_labels_it_transcript_extent
 
 def test_a_second_run_is_a_no_op(monkeypatch, db_session, normal_user):
     """Idempotency: ``duration_source`` cleared on the first run means nothing matches the second."""
-    import app.services.minio_service as minio_service
+    import app.services.storage.minio_service as minio_service
 
     monkeypatch.setattr(
         minio_service, "get_internal_presigned_url", lambda path, expires=3600: f"https://x/{path}"
@@ -703,8 +703,8 @@ def test_quarantined_or_legal_hold_rows_are_never_touched(
 
 def test_updated_files_are_dispatched_for_reindexing(monkeypatch, db_session, normal_user):
     """Issue #969: duration is indexed and copied into every chunk's metadata."""
-    import app.services.minio_service as minio_service
-    import app.tasks.search_indexing_task as search_indexing_task
+    import app.services.storage.minio_service as minio_service
+    import app.tasks.search.search_indexing_task as search_indexing_task
 
     monkeypatch.setattr(
         minio_service, "get_internal_presigned_url", lambda path, expires=3600: f"https://x/{path}"

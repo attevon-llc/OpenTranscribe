@@ -1,4 +1,4 @@
-"""v0.2.0 - Add system_settings table
+"""v0.2.0 - Add system_settings table.
 
 Revision ID: v020_add_system_settings
 Revises: v010_baseline

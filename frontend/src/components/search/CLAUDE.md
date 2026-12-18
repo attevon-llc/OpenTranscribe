@@ -83,8 +83,8 @@ coordinator). Its request-shaping and preview logic lives in `$lib/mediaSearch/`
 
 ## How it connects
 
-- Parent/coordinator: `src/routes/search/+page.svelte`. Store + types: `$stores/search`. Prefetch:
-  `$lib/prefetch`. Backend: `GET /search`, `/search/suggestions`, `/files/{uuid}` (paged segments).
+- Parent/coordinator: `src/routes/search/+page.svelte`. Store + types: `$stores/search/search`. Prefetch:
+  `$lib/gallery/prefetch`. Backend: `GET /search`, `/search/suggestions`, `/files/{uuid}` (paged segments).
 
 ## Gotchas
 

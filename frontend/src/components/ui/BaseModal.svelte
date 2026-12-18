@@ -32,7 +32,7 @@
 <script lang="ts">
   import { t } from '$stores/locale';
   import { onDestroy } from 'svelte';
-  import { lockScroll, unlockScroll } from '$lib/scrollLock';
+  import { lockScroll, unlockScroll } from '$lib/ui/scrollLock';
   import { focusTrap } from '$lib/actions/focusTrap';
 
   export let isOpen = false;
@@ -132,11 +132,20 @@
 <svelte:window on:keydown={handleKeydown} />
 
 {#if isOpen}
-  <div role="presentation" class="modal-backdrop" style="z-index: {zIndex}; --modal-instance-z-index: {zIndex};" on:click={handleBackdropClick} on:wheel|preventDefault|self on:touchmove|preventDefault|self>
+  <div
+    role="presentation"
+    class="modal-backdrop"
+    style="z-index: {zIndex}; --modal-instance-z-index: {zIndex};"
+    on:click={handleBackdropClick}
+    on:wheel|preventDefault|self
+    on:touchmove|preventDefault|self
+  >
     <div
       class="modal-container"
       class:fullscreen
-      style="{fullscreen ? '' : `max-width: ${maxWidth}`}{height && !fullscreen ? `; height: ${height}` : ''}"
+      style="{fullscreen ? '' : `max-width: ${maxWidth}`}{height && !fullscreen
+        ? `; height: ${height}`
+        : ''}"
       {role}
       aria-modal="true"
       aria-describedby={describedBy}
@@ -158,7 +167,17 @@
           </div>
         {/if}
         <button class="modal-close-button" on:click={onClose} aria-label={$t('modal.closeDialog')}>
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
@@ -183,7 +202,7 @@
   .modal-backdrop {
     position: fixed;
     top: 0;
-    left: 0;
+    inset-inline-start: 0;
     width: 100%;
     height: 100%;
     background-color: var(--modal-backdrop);
@@ -260,7 +279,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: color var(--duration-base) ease, background-color var(--duration-base) ease;
+    transition:
+      color var(--duration-base) ease,
+      background-color var(--duration-base) ease;
     flex-shrink: 0;
   }
 
@@ -345,7 +366,7 @@
      (never render below the navbar) still holds. */
   @media (max-width: 1200px) {
     .modal-backdrop {
-      z-index: max(var(--z-modal), var(--modal-instance-z-index, var(--z-modal))) !important;
+      z-index: max(var(--z-modal), var(--modal-instance-z-index)) !important;
     }
   }
 

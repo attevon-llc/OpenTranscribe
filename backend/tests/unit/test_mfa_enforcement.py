@@ -48,7 +48,7 @@ from app.models.user import User
 from app.models.user_mfa import UserMFA
 from app.schemas.user import MFADisableRequest
 from app.schemas.user import MFAVerifySetupRequest
-from app.services import audit_outbox
+from app.services.audit import audit_outbox
 from tests.helpers import fake_request
 from tests.jwt_compat import jwt
 

@@ -14,7 +14,7 @@ struct Slot<T> {
 }
 
 /// The list.
-pub struct HotList<T>(RwLock<Vec<Slot<T>>>);
+pub(crate) struct HotList<T>(RwLock<Vec<Slot<T>>>);
 
 impl<T> std::fmt::Debug for HotList<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -31,7 +31,7 @@ impl<T> Default for HotList<T> {
 impl<T> HotList<T> {
     /// A list holding `items`, in order.
     #[must_use]
-    pub fn new(items: Vec<T>) -> Self {
+    pub(crate) fn new(items: Vec<T>) -> Self {
         Self(RwLock::new(
             items
                 .into_iter()
@@ -47,6 +47,12 @@ impl<T> HotList<T> {
         self.0.read().unwrap_or_else(PoisonError::into_inner)
     }
 
+    #[cfg(any(
+        test,
+        feature = "whisper-cpu",
+        feature = "native-whisper",
+        feature = "parakeet"
+    ))]
     fn write(&self) -> std::sync::RwLockWriteGuard<'_, Vec<Slot<T>>> {
         self.0.write().unwrap_or_else(PoisonError::into_inner)
     }
@@ -54,13 +60,13 @@ impl<T> HotList<T> {
     /// Every entry ever added, withdrawn ones included, in order: index `i` of the snapshot is
     /// index `i` of [`Self::get`].
     #[must_use]
-    pub fn snapshot(&self) -> Vec<Arc<T>> {
+    pub(crate) fn snapshot(&self) -> Vec<Arc<T>> {
         self.read().iter().map(|s| Arc::clone(&s.item)).collect()
     }
 
     /// The entries not withdrawn, in order.
     #[must_use]
-    pub fn live(&self) -> Vec<Arc<T>> {
+    pub(crate) fn live(&self) -> Vec<Arc<T>> {
         self.read()
             .iter()
             .filter(|s| !s.withdrawn)
@@ -70,7 +76,7 @@ impl<T> HotList<T> {
 
     /// The entry at `index`; `None` past the end or once withdrawn.
     #[must_use]
-    pub fn get(&self, index: usize) -> Option<Arc<T>> {
+    pub(crate) fn get(&self, index: usize) -> Option<Arc<T>> {
         self.read()
             .get(index)
             .filter(|s| !s.withdrawn)
@@ -79,19 +85,19 @@ impl<T> HotList<T> {
 
     /// The first entry (a family's default), unless withdrawn.
     #[must_use]
-    pub fn first(&self) -> Option<Arc<T>> {
+    pub(crate) fn first(&self) -> Option<Arc<T>> {
         self.get(0)
     }
 
     /// The index of the first entry not withdrawn that `matches` accepts.
-    pub fn position(&self, matches: impl Fn(&T) -> bool) -> Option<usize> {
+    pub(crate) fn position(&self, matches: impl Fn(&T) -> bool) -> Option<usize> {
         self.read()
             .iter()
             .position(|s| !s.withdrawn && matches(&s.item))
     }
 
     /// Whether `matches` accepts a withdrawn entry and no live one.
-    pub fn is_withdrawn(&self, matches: impl Fn(&T) -> bool) -> bool {
+    pub(crate) fn is_withdrawn(&self, matches: impl Fn(&T) -> bool) -> bool {
         let slots = self.read();
         slots.iter().any(|s| s.withdrawn && matches(&s.item))
             && !slots.iter().any(|s| !s.withdrawn && matches(&s.item))
@@ -99,18 +105,25 @@ impl<T> HotList<T> {
 
     /// How many entries were ever added.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.read().len()
     }
 
     /// Whether nothing was ever added.
+    #[cfg(test)]
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
     /// Appends `item` unless a live entry `same` accepts is already there; true when it was added.
-    pub fn push_unless(&self, item: T, same: impl Fn(&T) -> bool) -> bool {
+    #[cfg(any(
+        test,
+        feature = "whisper-cpu",
+        feature = "native-whisper",
+        feature = "parakeet"
+    ))]
+    pub(crate) fn push_unless(&self, item: T, same: impl Fn(&T) -> bool) -> bool {
         let mut slots = self.write();
         if slots.iter().any(|s| !s.withdrawn && same(&s.item)) {
             return false;
@@ -123,15 +136,33 @@ impl<T> HotList<T> {
     }
 
     /// Withdraws the live entry at `index`; false when there is none.
-    pub fn withdraw(&self, index: usize) -> bool {
+    #[cfg(any(
+        test,
+        feature = "whisper-cpu",
+        feature = "native-whisper",
+        feature = "parakeet"
+    ))]
+    pub(crate) fn withdraw(&self, index: usize) -> bool {
         self.set_withdrawn(index, true)
     }
 
     /// Puts back the entry at `index` withdrawn by [`Self::withdraw`]; false when there is none.
-    pub fn restore(&self, index: usize) -> bool {
+    #[cfg(any(
+        test,
+        feature = "whisper-cpu",
+        feature = "native-whisper",
+        feature = "parakeet"
+    ))]
+    pub(crate) fn restore(&self, index: usize) -> bool {
         self.set_withdrawn(index, false)
     }
 
+    #[cfg(any(
+        test,
+        feature = "whisper-cpu",
+        feature = "native-whisper",
+        feature = "parakeet"
+    ))]
     fn set_withdrawn(&self, index: usize, withdrawn: bool) -> bool {
         let mut slots = self.write();
         match slots.get_mut(index) {

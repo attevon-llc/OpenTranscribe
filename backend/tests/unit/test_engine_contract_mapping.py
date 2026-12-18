@@ -20,11 +20,11 @@ import pytest
 
 from app.core.enums import TranscriptionStage
 from app.engine_client._gen import engine_pb2 as pb
+from app.engine_client.job import EngineResult
 from app.engine_client.mapping import PROGRESS_STAGES
 from app.engine_client.mapping import ResultAssembler
 from app.engine_client.mapping import ResultChunkError
 from app.engine_client.mapping import job_result_to_engine_result
-from app.transcription.engine.job import EngineResult
 from tests.unit.engine_assembly_goldens import assigned_wire
 from tests.unit.engine_assembly_goldens import golden_stage
 from tests.unit.engine_assembly_goldens import saved_segments

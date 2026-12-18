@@ -18,11 +18,11 @@ repo root; `app/` means `backend/app/`. Line numbers drift: search for the quote
 
 The four issues share three primitives. Build each **once**, then hang the features on them:
 
-1. **One collection-visibility predicate** (`app/services/collection_visibility.py`) used by every
+1. **One collection-visibility predicate** (`app/services/media_collections/collection_visibility.py`) used by every
    surface that can name a collection or reach a file through one.
-2. **One content-audit write path** (`app/services/content_audit.py`) with typed top-level fields,
+2. **One content-audit write path** (`app/services/audit/content_audit.py`) with typed top-level fields,
    a fixed tenant-scope rule, and Redis de-dup for view-class events.
-3. **One hold check** (`app/services/hold_guard.py`): "is this file deletion-blocked, and by whom",
+3. **One hold check** (`app/services/holds/hold_guard.py`): "is this file deletion-blocked, and by whom",
    consulted by every delete/purge/retention/erasure path. Org holds live in their **own tables**;
    the platform takedown `media_file.legal_hold` column keeps its meaning, so quarantine, platform
    hold and org hold stay three distinct things.
@@ -41,7 +41,7 @@ directly on them.
 
 ### 1.1 Collections (#1275)
 
-- `org_collection_permission` (`app/services/permission_service.py:43-55`): any member = `editor`,
+- `org_collection_permission` (`app/services/access/permission_service.py:43-55`): any member = `editor`,
   creator / `org:admin` = `owner`. `get_collection_permission` (`:95-173`) and
   `get_accessible_collection_ids` (`:376-435`) apply it with no visibility notion.
 - **"Named" people already exist:** `CollectionShare` (`app/models/sharing.py:30-60`, user or group
@@ -279,7 +279,7 @@ dependency and (ii) every `.allows(` call site by AST. It fails on any unlisted 
 
 ### 3.1 Shared visibility predicate (WP-1)
 
-New `app/services/collection_visibility.py` (≤ 300 lines):
+New `app/services/media_collections/collection_visibility.py` (≤ 300 lines):
 
 ```python
 def visible_collection_pred(user_id: int, org_id: int | None, org_role: str | None) -> ColumnElement[bool]:
@@ -372,7 +372,7 @@ PK(hold_id, media_file_id))`, plus index `(media_file_id)`.
 `erase_organization` must not delete the org row while any active hold exists. It already defers
 held files; add an explicit assert and a test.
 
-New `app/services/hold_guard.py` (the **only** answer):
+New `app/services/holds/hold_guard.py` (the **only** answer):
 
 ```python
 @dataclass(frozen=True)
@@ -401,7 +401,7 @@ Add scan test `tests/unit/test_hold_guard_single_source.py`: no `MediaFile.legal
 **Platform side, kept correct:** in `takedown_service.release_file`, clear the S3 object lock only
 when `not hold_state(...).held` after the column update. `quarantine_file` is unchanged.
 
-Service `app/services/content_hold_service.py`: `place_file_hold`, `place_collection_hold`,
+Service `app/services/holds/content_hold_service.py`: `place_file_hold`, `place_collection_hold`,
 `release_hold`, `on_collection_media_added` (materialize rows), `list_holds`.
 - Writes never commit inside helpers. The endpoint commits once.
 - S3 lock best-effort on place, and on release only if no hold remains.
@@ -432,7 +432,7 @@ Service `app/services/content_hold_service.py`: `place_file_hold`, `place_collec
     them, log a WARNING; the next month's index is correct.
   - `build_org_scope_clause` adds `must_not exists tenant_scope` to the legacy branch (F5).
   - `query_audit_logs` gains `resource_type` / `resource_uuid` filters.
-- New `app/services/content_audit.py`:
+- New `app/services/audit/content_audit.py`:
 
   ```python
   def content_audit_enabled(db, request) -> bool     # capability AND SystemSettings, settings_cache 30 s

@@ -21,7 +21,10 @@ use crate::reference::scale;
 /// # Errors
 ///
 /// A device error.
-pub fn rows(runtime: &NnRuntime, tolerances: &ToleranceFile) -> Result<Vec<LegRow>, LegError> {
+pub(crate) fn rows(
+    runtime: &NnRuntime,
+    tolerances: &ToleranceFile,
+) -> Result<Vec<LegRow>, LegError> {
     let kernels = ConvKernels::load(runtime)?;
     let mut rows = im2col_rows(runtime, &kernels, tolerances)?;
     for lens in [[12_799, 12_799], [12_799, 7_001]] {

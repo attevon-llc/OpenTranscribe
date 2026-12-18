@@ -12,7 +12,7 @@ vi.mock('$lib/live/micPreview', () => ({
   startMicPreview: (...a: unknown[]) => startMicPreview(...a),
 }));
 const privacy = vi.fn();
-vi.mock('$stores/privacyPolicy', () => ({ loadEffectivePrivacy: () => privacy() }));
+vi.mock('$stores/privacy/privacyPolicy', () => ({ loadEffectivePrivacy: () => privacy() }));
 
 import LiveSetupCard from '$components/live/LiveSetupCard.svelte';
 

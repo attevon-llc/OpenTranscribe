@@ -133,7 +133,7 @@ fn count(n: u32) -> usize {
 
 /// The recogniser's segments as the assembly's types.
 #[must_use]
-pub fn to_assembly(segments: &[pb::Segment]) -> Vec<Segment> {
+pub(crate) fn to_assembly(segments: &[pb::Segment]) -> Vec<Segment> {
     segments
         .iter()
         .map(|s| {
@@ -196,14 +196,14 @@ fn assigned_wire(segments: Vec<Segment>) -> Vec<pb::AssignedSegment> {
 
 /// The segments without their hesitation sounds, for a `RAW` result.
 #[must_use]
-pub fn without_fillers(segments: &[pb::Segment]) -> Vec<pb::Segment> {
+pub(crate) fn without_fillers(segments: &[pb::Segment]) -> Vec<pb::Segment> {
     to_wire(drop_fillers(to_assembly(segments)))
 }
 
 /// A transcript with speakers assigned, before boundary smoothing: where the acoustic re-check
 /// may still move words.
 #[derive(Debug)]
-pub struct Prepared {
+pub(crate) struct Prepared {
     segments: Vec<Segment>,
     config: AssembleConfig,
     /// The words the re-check wants embedded; empty without a re-check.
@@ -219,7 +219,7 @@ pub struct Prepared {
 /// # Errors
 ///
 /// A time in the transcript or the turns is not finite.
-pub fn prepare(
+pub(crate) fn prepare(
     plan: &AssemblyPlan,
     segments: &[pb::Segment],
     records: &[pb::DiarizeRecord],
@@ -257,7 +257,7 @@ pub fn prepare(
 /// [`Prepared::candidates`] entry) match another speaker, then smooths boundaries, splits at
 /// speaker changes and merges. Returns the transcript and how many words moved.
 #[must_use]
-pub fn finish(
+pub(crate) fn finish(
     mut prepared: Prepared,
     recheck: Option<(&Recheck, &[Option<Vec<f32>>])>,
 ) -> (Vec<pb::AssignedSegment>, usize) {
@@ -270,7 +270,7 @@ pub fn finish(
 
 /// The transcript with speakers assigned: cleaned (sentences, duplicates, overlaps), each word
 /// given the speaker it overlaps most, boundary-smoothed, split at speaker changes and merged.
-/// With no turns every segment and word is `SPEAKER_00`. This is [`prepare`] then [`finish`]
+/// With no turns every segment and word is `SPEAKER_00`. This is `prepare` then `finish`
 /// without the acoustic re-check, which needs the speaker model between the two.
 ///
 /// # Errors

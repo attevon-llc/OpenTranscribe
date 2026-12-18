@@ -11,8 +11,8 @@ vi.mock('$lib/axios', () => ({
   default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
   isRequestCancelled: () => false,
 }));
-vi.mock('$lib/passwordPolicy', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('$lib/passwordPolicy')>();
+vi.mock('$lib/auth/passwordPolicy', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('$lib/auth/passwordPolicy')>();
   return { ...actual, loadPasswordPolicy: () => Promise.resolve(actual.FALLBACK_PASSWORD_POLICY) };
 });
 
@@ -25,7 +25,7 @@ vi.mock('$components/settings/SecuritySettings.svelte', () => ({ default: noopCo
 vi.mock('$components/settings/ActiveSessionsPanel.svelte', () => ({ default: noopComponent() }));
 
 import UserProfileSettings from './UserProfileSettings.svelte';
-import { authStore } from '$stores/auth';
+import { authStore } from '$stores/auth/auth';
 
 type AuthUser = NonNullable<Parameters<typeof authStore.setUser>[0]>;
 

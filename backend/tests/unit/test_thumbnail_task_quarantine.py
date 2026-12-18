@@ -22,7 +22,7 @@ import pytest
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.tasks.thumbnail import generate_thumbnail_task
+from app.tasks.media.thumbnail import generate_thumbnail_task
 
 
 def _mk_user(db) -> User:
@@ -70,12 +70,14 @@ def thumbnail_pipeline_seams(monkeypatch, db_session):
     """Patch every seam the task touches BEFORE the notify block, real DB write included."""
     fake_minio = MagicMock()
     fake_minio.client.presigned_get_object.return_value = "http://minio/fake-presigned"
-    monkeypatch.setattr("app.tasks.thumbnail.MinIOService", lambda: fake_minio)
+    monkeypatch.setattr("app.tasks.media.thumbnail.MinIOService", lambda: fake_minio)
     monkeypatch.setattr(
-        "app.tasks.thumbnail.generate_thumbnail_from_url", lambda **_kw: b"fake-webp-bytes"
+        "app.tasks.media.thumbnail.generate_thumbnail_from_url", lambda **_kw: b"fake-webp-bytes"
     )
-    monkeypatch.setattr("app.tasks.thumbnail.upload_file", lambda **_kw: None)
-    monkeypatch.setattr("app.tasks.thumbnail.session_scope", lambda: _yield_session(db_session))
+    monkeypatch.setattr("app.tasks.media.thumbnail.upload_file", lambda **_kw: None)
+    monkeypatch.setattr(
+        "app.tasks.media.thumbnail.session_scope", lambda: _yield_session(db_session)
+    )
 
 
 def test_no_presigned_url_is_minted_for_a_quarantined_file(
@@ -85,16 +87,17 @@ def test_no_presigned_url_is_minted_for_a_quarantined_file(
     file = _mk_file(db_session, owner=owner)
 
     get_file_url = MagicMock()
-    monkeypatch.setattr("app.services.minio_service.get_file_url", get_file_url)
+    monkeypatch.setattr("app.services.storage.minio_service.get_file_url", get_file_url)
     # The quarantine check itself is covered by test_notification_quarantine.py; here we only
     # need it to report "suppressed" so the task's behaviour around that verdict is what's
     # under test.
     monkeypatch.setattr(
-        "app.services.file_availability.is_notification_suppressed", lambda *_a, **_kw: True
+        "app.services.files.file_availability.is_notification_suppressed", lambda *_a, **_kw: True
     )
     send_task_notification = MagicMock(return_value=False)
     monkeypatch.setattr(
-        "app.services.notification_service.send_task_notification", send_task_notification
+        "app.services.notifications.notification_service.send_task_notification",
+        send_task_notification,
     )
 
     result = generate_thumbnail_task(file.id, owner.id, file.storage_path)

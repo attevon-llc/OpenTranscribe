@@ -9,8 +9,8 @@ import pytest
 from app.core.config import settings
 from app.core.enums import TakedownNotifyEvent
 from app.core.exceptions import EmailDeliveryError
-from app.services import takedown_notification_service as notify_mod
-from app.services.email_service import EmailService
+from app.services.auth.email_service import EmailService
+from app.services.takedown import takedown_notification_service as notify_mod
 
 HOSTILE_TITLE = '<script>alert("t")</script> & "Quarterly" <b>'
 HOSTILE_REASON = "<img src=x onerror=alert(1)> & more"

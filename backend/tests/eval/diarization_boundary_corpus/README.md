@@ -38,7 +38,7 @@ documented form for this workflow; the stack must already be up through `./opent
 3. **Hand-label** in the segment UI (fix wrong-speaker fragments), then run the
    ±2 s seam audit in Audacity (`python -m scripts.make_seam_labels emit transcript.json --out seams.txt`).
 4. **Export the reference** (in-container, DB session) via
-   `app.utils.transcript_comparison.export_word_reference(db, file_id, "reference.words.json", "reference.rttm")`,
+   `app.services.transcription.transcript_comparison.export_word_reference(db, file_id, "reference.words.json", "reference.rttm")`,
    and build `reference.turns.rttm` from the corrected seam audit
    (`python -m scripts.make_seam_labels to-rttm corrected.txt --out reference.turns.rttm`).
 5. **Public datasets** ship RTTM directly (AMI, VoxConverse) or via `nlp_to_rttm.py` (Earnings-21).
@@ -94,7 +94,7 @@ in MinIO (substitute that file's object key):
 
 ```bash
 docker compose exec -T celery-worker python -c \
-  "from app.services.minio_service import download_file_to_path; \
+  "from app.services.storage.minio_service import download_file_to_path; \
    download_file_to_path('<object-key>.mp4','/tmp/karp_src.mp4')"
 docker compose exec -T celery-worker bash -lc \
   'ffmpeg -y -i /tmp/karp_src.mp4 -ar 16000 -ac 1 -t 600 /tmp/karpathy_10m.wav && \

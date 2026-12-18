@@ -33,7 +33,7 @@ from urllib.parse import urlsplit
 
 import httpx2
 
-from app.core.constants import ASR_OPENAI_COMPATIBLE_READ_TIMEOUT_S
+from app.core.constants.asr import ASR_OPENAI_COMPATIBLE_READ_TIMEOUT_S
 from app.core.exceptions import ASRConfigurationError
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
 
@@ -101,9 +101,6 @@ class OpenAICompatibleProvider(ASRProvider):
         return _PROVIDER
 
     def supports_diarization(self) -> bool:
-        return False
-
-    def supports_vocabulary(self) -> bool:
         return False
 
     def supports_translation(self) -> bool:

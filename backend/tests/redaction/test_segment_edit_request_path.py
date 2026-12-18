@@ -48,8 +48,8 @@ def edit(monkeypatch):
     from app.api.endpoints.files import crud
     from app.api.endpoints.files import segment_edit_guard
     from app.services.search import reindex_dispatch
-    from app.tasks import analytics_dispatch
-    from app.tasks import redaction_task
+    from app.tasks.files import analytics_dispatch
+    from app.tasks.redaction import redaction_task
 
     log: list[str] = []
 

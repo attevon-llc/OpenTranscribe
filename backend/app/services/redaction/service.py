@@ -21,8 +21,8 @@ from app.models.media import TranscriptSegment
 from app.services.engine_roles.roles import EngineRole
 from app.services.engine_roles.unavailable import RoleUnavailable
 from app.services.engine_roles.unavailable import role_unavailable
-from app.services.llm_budget import LLMBudgetExceededError
-from app.services.llm_usage import llm_usage_run
+from app.services.llm.llm_budget import LLMBudgetExceededError
+from app.services.llm.llm_usage import llm_usage_run
 from app.services.redaction.config import detection_config_for_all
 from app.services.redaction.config import detector_language_support
 from app.services.redaction.config import normalize_language
@@ -295,7 +295,7 @@ class RedactionService:
         det_cfg["language"] = media.language
         # GLiNER (enhanced name detection) is an admin toggle; default from the env constant.
         try:
-            from app.services.system_settings_service import get_setting_bool
+            from app.services.system.system_settings_service import get_setting_bool
 
             det_cfg["pii_use_gliner"] = get_setting_bool(
                 db, "redaction.pii_use_gliner", settings.REDACTION_PII_USE_GLINER
@@ -500,7 +500,7 @@ class RedactionService:
         ``pending``: withheld rather than read as clean.
         """
         try:
-            from app.tasks.redaction_task import redaction_detect_task
+            from app.tasks.redaction.redaction_task import redaction_detect_task
 
             redaction_detect_task.apply_async(
                 kwargs={"file_id": file_id, "user_id": user_id},

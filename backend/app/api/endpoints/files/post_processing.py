@@ -12,9 +12,9 @@ from app.api.endpoints.auth import get_current_active_user
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.post_processing import PostProcessingStatusResponse
-from app.services.post_processing_status import read_status
-from app.services.request_context import RequestContext
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.files.post_processing_status import read_status
 
 logger = logging.getLogger(__name__)
 

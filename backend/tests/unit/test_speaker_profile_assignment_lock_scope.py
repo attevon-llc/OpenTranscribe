@@ -19,7 +19,7 @@ from typing import cast
 import pytest
 from sqlalchemy.orm import Session
 
-from app.api.endpoints import speakers_profile_workflow as workflow
+from app.services.speakers import speakers_profile_workflow as workflow
 
 
 class _RecordingSession:
@@ -44,10 +44,10 @@ class _RecordingSession:
 def run(monkeypatch):
     """Label one speaker; returns the ordered log of reads, writes, commits and the rebuild."""
     from app.services import opensearch_service
-    from app.services import permission_queries
-    from app.services import speaker_cleanup
-    from app.services import speaker_identity_rules
-    from app.services import speaker_lookup_queries
+    from app.services.access import permission_queries
+    from app.services.speakers import speaker_cleanup
+    from app.services.speakers import speaker_identity_rules
+    from app.services.speakers import speaker_lookup_queries
 
     log: list[str] = []
 

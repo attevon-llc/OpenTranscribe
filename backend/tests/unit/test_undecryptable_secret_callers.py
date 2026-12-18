@@ -41,7 +41,7 @@ def test_totp_secret_decrypt_failure_is_a_value_error(stale_token):
 
 
 def test_llm_row_with_undecryptable_key_raises_value_error(stale_token):
-    from app.services.llm_factory import LLMFactoryMixin
+    from app.services.llm.llm_factory import LLMFactoryMixin
 
     row = UserLLMSettings(provider="openai", api_key=stale_token)
     with pytest.raises(ValueError, match="could not be decrypted"):
@@ -59,7 +59,7 @@ def test_asr_config_with_undecryptable_key_raises_instead_of_unauthenticated(sta
 
 
 def test_smtp_password_failure_does_not_fall_back_to_unauthenticated(stale_token):
-    from app.services import watch_email_service as svc
+    from app.services.watch_sources import watch_email_service as svc
 
     cfg = EmailNotificationConfig(
         provider="smtp",
@@ -100,7 +100,7 @@ def test_watch_source_smb_password_failure_raises(stale_token):
 
 
 def test_scheduled_job_secret_failure_raises_not_none(stale_token, monkeypatch):
-    from app.services import scheduled_job_settings as sjs
+    from app.services.system import scheduled_job_settings as sjs
 
     monkeypatch.setattr(sjs.sss, "get_setting", lambda _s, _k: stale_token)
     with pytest.raises(enc.SecretDecryptionError):
@@ -108,7 +108,7 @@ def test_scheduled_job_secret_failure_raises_not_none(stale_token, monkeypatch):
 
 
 def test_bedrock_blob_failure_raises_not_empty_connection(stale_token):
-    from app.services.bedrock_settings import connection_from_encrypted
+    from app.services.llm.bedrock_settings import connection_from_encrypted
 
     with pytest.raises(enc.SecretDecryptionError):
         connection_from_encrypted(stale_token)
@@ -127,7 +127,7 @@ def test_task_secret_handoff_wrong_key_is_unavailable(stale_token, monkeypatch):
 
 
 def test_auth_config_undecryptable_secret_reads_unset_and_keeps_ciphertext(stale_token):
-    from app.services.auth_config_service import AuthConfigService
+    from app.services.auth.auth_config_service import AuthConfigService
 
     row = AuthConfig(config_key="ldap.bind_password", config_value=stale_token, is_sensitive=True)
 
@@ -139,7 +139,7 @@ def test_auth_config_undecryptable_secret_reads_unset_and_keeps_ciphertext(stale
 
 def test_queue_depths_outage_is_unknown_not_zero(monkeypatch):
     import app.core.celery_metrics as cm
-    from app.utils.stats_helpers import get_queue_depths
+    from app.services.system.stats_helpers import get_queue_depths
 
     def _down(**_kwargs):
         raise RedisError("down")

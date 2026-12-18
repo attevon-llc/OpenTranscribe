@@ -11,7 +11,7 @@
   A failed or pending read renders nothing. Not an alert: neither statement is an error.
 -->
 <script lang="ts">
-  import { loadEffectivePrivacy } from '$stores/privacyPolicy';
+  import { loadEffectivePrivacy } from '$stores/privacy/privacyPolicy';
   import type { EffectivePrivacy } from '$lib/api/privacy';
   import { LOCKED_BY_KEYS } from '$lib/settings/privacyPolicy';
   import { settingsModalStore } from '$stores/settingsModalStore';
@@ -34,8 +34,7 @@
 
   $: voiceprintsOff =
     effective !== null && !effective.voiceprint_matching.enabled && show !== 'gender';
-  $: genderOn =
-    effective !== null && effective.gender_inference.enabled && show !== 'voiceprints';
+  $: genderOn = effective !== null && effective.gender_inference.enabled && show !== 'voiceprints';
   $: voiceLayer = effective?.voiceprint_matching.locked_by ?? null;
 
   function openSwitch() {

@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.api.endpoints.speakers_list import _compute_display_flags
+from app.api.endpoints.speakers.speakers_list import _compute_display_flags
 from app.models.speaker import Speaker
 
 pytestmark = pytest.mark.unit

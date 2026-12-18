@@ -127,7 +127,7 @@ def broker(monkeypatch):
     An unreachable broker is the only condition that produces the permanent
     withholding, and there is no way to reach it through a working stack.
     """
-    from app.tasks import redaction_task
+    from app.tasks.redaction import redaction_task
 
     class _Task:
         id = "test-task-id"
@@ -178,7 +178,7 @@ def _redact_through_the_batch(db_session, user, media):
     """
     from app.api.endpoints.files.bulk_actions import BulkActionRequest
     from app.api.endpoints.files.bulk_actions import bulk_file_action
-    from app.services.request_context import RequestContext
+    from app.services.access.request_context import RequestContext
     from tests.helpers import fake_request
 
     results = bulk_file_action(

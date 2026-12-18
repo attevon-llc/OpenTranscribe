@@ -22,7 +22,7 @@ KEY = d.NOTICE_UPLOAD_STATEMENT
 @pytest.fixture
 def audited(monkeypatch):
     seen: list[dict] = []
-    from app.api.endpoints import privacy_consent
+    from app.api.endpoints.privacy import privacy_consent
 
     monkeypatch.setattr(privacy_consent.audit_logger, "log", lambda **kwargs: seen.append(kwargs))
     return seen

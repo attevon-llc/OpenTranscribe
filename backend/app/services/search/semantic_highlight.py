@@ -33,8 +33,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from app.core.constants import SEARCH_SEMANTIC_HIGHLIGHT_BUDGET_MS
-from app.core.constants import SEARCH_SEMANTIC_HIGHLIGHT_MAX_SENTENCES
+from app.core.constants.search import SEARCH_SEMANTIC_HIGHLIGHT_BUDGET_MS
+from app.core.constants.search import SEARCH_SEMANTIC_HIGHLIGHT_MAX_SENTENCES
 from app.services.embeddings import telemetry
 from app.services.embeddings.types import EmbeddingProviderError
 from app.services.search.search_types import SearchHit

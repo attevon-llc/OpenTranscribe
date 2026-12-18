@@ -8,7 +8,7 @@
  */
 import axiosInstance from '$lib/axios';
 import { listTags as fetchTags } from '$lib/api/tags';
-import { apiCache, cacheKey, CacheTTL } from '$lib/apiCache';
+import { apiCache, cacheKey, CacheTTL } from '$lib/api/apiCache';
 import { fetchMetadataFilters } from '$lib/api/metadataFilters';
 import type { TagWithCount } from '$lib/types/tag';
 

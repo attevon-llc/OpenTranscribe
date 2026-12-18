@@ -43,8 +43,10 @@ def detections(monkeypatch) -> list[int]:
     monkeypatch.setattr(
         "app.services.redaction.service.RedactionService.detect_and_store", staticmethod(_detect)
     )
-    monkeypatch.setattr("app.tasks.redaction_task._notify", lambda *a: None)
-    monkeypatch.setattr("app.tasks.redaction_task._mark_redaction_task", lambda *a, **k: None)
+    monkeypatch.setattr("app.tasks.redaction.redaction_task._notify", lambda *a: None)
+    monkeypatch.setattr(
+        "app.tasks.redaction.redaction_task._mark_redaction_task", lambda *a, **k: None
+    )
     # Task-row bookkeeping needs a Celery request id; it is not what is under test.
     monkeypatch.setattr("app.utils.task_utils.create_task_record", lambda *a, **k: None)
     monkeypatch.setattr("app.utils.task_utils.update_task_status", lambda *a, **k: None)
@@ -59,7 +61,7 @@ def _held(db, owner, *, version: str | None) -> MediaFile:
 
 
 def test_the_first_scan_of_a_held_file_runs(scoped, normal_user, detections):
-    from app.tasks import redaction_task
+    from app.tasks.redaction import redaction_task
 
     never_scanned = _held(scoped, normal_user, version=None)
 
@@ -70,7 +72,7 @@ def test_the_first_scan_of_a_held_file_runs(scoped, normal_user, detections):
 
 
 def test_a_rescan_of_a_held_file_is_skipped(scoped, normal_user, detections):
-    from app.tasks import redaction_task
+    from app.tasks.redaction import redaction_task
 
     scanned = _held(scoped, normal_user, version="v1")
 

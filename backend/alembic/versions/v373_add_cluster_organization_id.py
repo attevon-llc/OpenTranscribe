@@ -37,6 +37,7 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute("""
         DO $$
         BEGIN
@@ -58,5 +59,6 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("DROP INDEX IF EXISTS ix_speaker_cluster_organization_id")
     op.execute("ALTER TABLE speaker_cluster DROP COLUMN IF EXISTS organization_id")

@@ -13,14 +13,14 @@ from unittest.mock import MagicMock
 import pytest
 from sqlalchemy.orm import Session
 
-from app.transcription.engine.config import EngineConfig
+from app.engine_client.config import EngineConfig
 
 
 @pytest.fixture(autouse=True)
 def _no_stored_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     """No admin override is stored, so the environment is what resolves."""
     monkeypatch.setattr(
-        "app.services.system_settings_service.get_settings_map", lambda _db, _keys: {}
+        "app.services.system.system_settings_service.get_settings_map", lambda _db, _keys: {}
     )
 
 

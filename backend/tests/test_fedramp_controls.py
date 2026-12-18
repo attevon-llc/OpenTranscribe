@@ -203,7 +203,7 @@ class TestLoginBannerAcknowledgmentAC8:
 
     def test_get_login_banner_when_disabled(self, client, db_session, admin_user):
         """Test banner endpoint returns disabled state when banner is off."""
-        from app.services.auth_config_service import AuthConfigService
+        from app.services.auth.auth_config_service import AuthConfigService
 
         AuthConfigService.set_config(
             db=db_session,
@@ -222,7 +222,7 @@ class TestLoginBannerAcknowledgmentAC8:
 
     def test_get_login_banner_when_enabled(self, client, db_session, admin_user):
         """Test banner endpoint returns banner content when enabled."""
-        from app.services.auth_config_service import AuthConfigService
+        from app.services.auth.auth_config_service import AuthConfigService
 
         test_banner_text = "This is a US Government system. Unauthorized access prohibited."
         test_classification = "UNCLASSIFIED"
@@ -393,7 +393,7 @@ class TestAuditLogQueryExportAU6:
         import pytest
 
         from app.core.config import Settings
-        from app.core.constants import AUDIT_RETENTION_FLOOR_DAYS
+        from app.core.constants.audit import AUDIT_RETENTION_FLOOR_DAYS
 
         assert Settings().AUDIT_LOG_RETENTION_DAYS == 0
         assert AUDIT_RETENTION_FLOOR_DAYS >= 365

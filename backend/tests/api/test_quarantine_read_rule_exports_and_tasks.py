@@ -24,7 +24,7 @@ from app.models.media import TranscriptSegment
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.schemas.transcript_export import TranscriptDocumentExportRequest
-from app.services.takedown_service import is_review_admin
+from app.services.takedown.takedown_service import is_review_admin
 from app.services.transcript_document.build import DocumentExportRefusedError
 from app.services.transcript_document.build import prepare_document
 

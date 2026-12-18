@@ -142,10 +142,10 @@ def test_schema_key_follows_an_app_module_a_revision_imports_from_outside_app_db
 ) -> None:
     """A constant a revision reads from ``app.core`` shapes its DDL, so the key must move with it."""
     root = _tree(tmp_path)
-    constants = root / "app" / "core" / "constants.py"
+    constants = root / "app" / "core" / "limits.py"
     constants.parent.mkdir(parents=True)
     constants.write_text("LIMIT = 1\n")
-    _revision_importing(root, "from app.core.constants import LIMIT")
+    _revision_importing(root, "from app.core.limits import LIMIT")
     first = tpl.schema_key("server_version_num=170012;", root)
     constants.write_text("LIMIT = 2\n")
     assert tpl.schema_key("server_version_num=170012;", root) != first
@@ -167,12 +167,12 @@ def test_schema_key_follows_a_submodule_imported_by_name(tmp_path: Path) -> None
 def test_schema_key_ignores_an_app_module_no_revision_imports(tmp_path: Path) -> None:
     """The control: the key is not the whole of ``app/``, so an unrelated edit costs no rebuild."""
     root = _tree(tmp_path)
-    constants = root / "app" / "core" / "constants.py"
+    constants = root / "app" / "core" / "limits.py"
     unrelated = root / "app" / "core" / "unrelated.py"
     constants.parent.mkdir(parents=True)
     constants.write_text("LIMIT = 1\n")
     unrelated.write_text("X = 1\n")
-    _revision_importing(root, "from app.core.constants import LIMIT")
+    _revision_importing(root, "from app.core.limits import LIMIT")
     first = tpl.schema_key("server_version_num=170012;", root)
     unrelated.write_text("X = 2\n")
     assert tpl.schema_key("server_version_num=170012;", root) == first

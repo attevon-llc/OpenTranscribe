@@ -12,15 +12,15 @@ use super::{WhisperArea, WhisperKernels};
 use crate::reference::attn::EncAttention;
 
 /// The `wattn` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[ENC_FLASH];
+pub(crate) const ENTRIES: &[&str] = &[ENC_FLASH];
 
 const ENC_FLASH: &str = "wattn_enc_flash_f16";
 
 /// Head width the kernel is unrolled for; the kernel's `HEAD_DIM`.
-pub const HEAD_DIM: usize = 64;
+pub(crate) const HEAD_DIM: usize = 64;
 
 /// Most warps per block the launcher accepts (128 query rows per block).
-pub const MAX_WARPS: usize = 8;
+pub(crate) const MAX_WARPS: usize = 8;
 
 /// Dynamic shared memory of a block of `warps` warps: the kernel's `shared_bytes`, `16 · warps`
 /// query rows and two double-buffered 64-key tiles of K and V, rows of 72 halves.
@@ -42,7 +42,7 @@ pub struct EncoderAttention {
 }
 
 impl EncoderAttention {
-    /// Loads the `wattn` area for blocks of `warps` warps (1 to [`MAX_WARPS`]; mimizuku uses
+    /// Loads the `wattn` area for blocks of `warps` warps (1 to `MAX_WARPS`; mimizuku uses
     /// 4), opting the kernel in to more than 48 KiB of shared memory when `warps` needs it,
     /// through any runtime that carries the area ([`WhisperArea`]).
     ///

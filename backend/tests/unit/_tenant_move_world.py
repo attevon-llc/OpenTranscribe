@@ -285,7 +285,7 @@ def build_world(monkeypatch: pytest.MonkeyPatch, *, fake_cluster: bool = True):
     monkeypatch.setattr("app.services.chat.retrieval_cache.bump_corpus_version", lambda: None)
     monkeypatch.setattr(runs, "store", MemoryRunStore())
     db, cluster = FakeMoveDb(), FakeCluster()
-    from app.tasks import tenant_move_task
+    from app.tasks.search import tenant_move_task
 
     for module in (tenant_move, tenant_move_end, tenant_move_task):
         monkeypatch.setattr(module, "db", db)

@@ -214,16 +214,16 @@ def test_the_six_fixed_tasks_are_clean(auditor):
     """
     app_root = Path(__file__).resolve().parents[2] / "app"
     fixed = [
-        "tasks/summarization.py",
-        "tasks/summarization_inputs.py",
-        "tasks/speaker_identification_task.py",
-        "tasks/watch_source_tasks.py",
-        "tasks/media_download.py",
-        "tasks/cleanup.py",
+        "tasks/summaries/summarization.py",
+        "tasks/summaries/summarization_inputs.py",
+        "tasks/speakers/speaker_identification_task.py",
+        "tasks/watch_sources/watch_source_tasks.py",
+        "tasks/files/media_download.py",
+        "tasks/files/cleanup.py",
         "tasks/transcription/embeddings.py",
-        "services/video_processing_service.py",
-        "services/video_subtitle_burn.py",
-        "services/audio_extraction.py",
+        "services/media/video_processing_service.py",
+        "services/captions/video_subtitle_burn.py",
+        "services/media/audio_extraction.py",
     ]
     offenders: list[str] = []
     for rel in fixed:

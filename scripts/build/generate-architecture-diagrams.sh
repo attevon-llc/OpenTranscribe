@@ -37,7 +37,19 @@ if [ -z "$ARCHIFY_DIR" ] || [ ! -f "$ARCHIFY_DIR/bin/archify.mjs" ]; then
     exit 1
 fi
 
-mkdir -p "$OUT_DIR"
+# The specs are written for one Archify major (docs-site/architecture-diagrams/archify-version.txt):
+# another major renders them differently or rejects them, so refuse it rather than re-render.
+want_version="$(tr -d '[:space:]' <"$REPO_ROOT/docs-site/architecture-diagrams/archify-version.txt")"
+have_version="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['version'])" "$ARCHIFY_DIR/package.json" 2>/dev/null || true)"
+if [ -z "$have_version" ] || [ "${have_version%%.*}" != "${want_version%%.*}" ]; then
+    echo "error: the specs need Archify ${want_version%%.*}.x (archify-version.txt: $want_version);" >&2
+    echo "  $ARCHIFY_DIR is ${have_version:-of unknown version}. Install that major or update the specs." >&2
+    exit 1
+fi
+
+# Validation reports go to the checkout's scratch folder, never /tmp (cleaned mid-session).
+VALIDATE_DIR="$REPO_ROOT/.claude/tmp/archify-validate"
+mkdir -p "$OUT_DIR" "$VALIDATE_DIR"
 
 shopt -s nullglob
 specs=("$SPEC_DIR"/*.json)
@@ -64,8 +76,9 @@ for spec in "${specs[@]}"; do
     if [ "$diagram_type" = "architecture" ]; then
         evidence_args=(--repo-root "$REPO_ROOT")
     fi
-    if ! node "$ARCHIFY_DIR/bin/archify.mjs" validate "$diagram_type" "$spec" --quality showcase "${evidence_args[@]}" --json >/tmp/archify-validate-"$name".json 2>&1; then
-        echo "    VALIDATION FAILED — see /tmp/archify-validate-$name.json" >&2
+    report="$VALIDATE_DIR/$name.json"
+    if ! node "$ARCHIFY_DIR/bin/archify.mjs" validate "$diagram_type" "$spec" --quality showcase "${evidence_args[@]}" --json >"$report" 2>&1; then
+        echo "    VALIDATION FAILED — see $report" >&2
         status=1
         continue
     fi
@@ -75,6 +88,8 @@ for spec in "${specs[@]}"; do
     # this stamp with the spec's current hash; it cannot re-render without Archify.
     spec_sha="$(sha256sum "$spec" | cut -d' ' -f1)"
     printf '<!-- spec-sha256: %s -->\n' "$spec_sha" >>"$out"
+    # `deliver` writes a receipt beside the page (<name>.delivery.json); the page is the artifact.
+    rm -f "${out%.html}.delivery.json"
 done
 
 exit $status

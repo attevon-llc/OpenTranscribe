@@ -99,7 +99,10 @@
   <div class="tag-share">
     <p class="share-note">{$t('tags.manager.share.description')}</p>
 
-    <ShareTargetSearch existingShareTargets={existingTargets} on:select={(event) => addTarget(event.detail)} />
+    <ShareTargetSearch
+      existingShareTargets={existingTargets}
+      on:select={(event) => addTarget(event.detail)}
+    />
 
     {#if loading}
       <div class="share-loading"><Spinner size="small" /></div>

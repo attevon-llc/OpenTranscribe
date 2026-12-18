@@ -14,7 +14,10 @@ use crate::reference::span::{MarkerShape, first_subtoken, markerv0};
 /// # Errors
 ///
 /// A device error.
-pub fn rows(runtime: &NnRuntime, tolerances: &ToleranceFile) -> Result<Vec<LegRow>, LegError> {
+pub(crate) fn rows(
+    runtime: &NnRuntime,
+    tolerances: &ToleranceFile,
+) -> Result<Vec<LegRow>, LegError> {
     let stream = runtime.stream();
     let kernels = SpanKernels::load(runtime)?;
     let mut rows = Vec::new();

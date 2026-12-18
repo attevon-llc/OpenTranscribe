@@ -10,7 +10,7 @@ See ``tests/unit/_session_lifetime_trackers.py`` for the depth-tracking scope st
 and the measured incident behind this family of tests.
 """
 
-from app.tasks import media_download as mdl
+from app.tasks.files import media_download as mdl
 from tests.unit._session_lifetime_trackers import ScopeTracker
 from tests.unit._session_lifetime_trackers import leak
 from tests.unit._session_lifetime_trackers import make_transcribed_file
@@ -69,13 +69,13 @@ def test_video_service_reads_use_their_own_short_sessions(db_session, normal_use
     Without this, "the task holds no session" above would be satisfied by the
     service holding one instead — the leak moved, not removed.
     """
-    from app.services import video_processing_service as vps
+    from app.services.media import video_processing_service as vps
 
     tracker = ScopeTracker(db_session)
     media_file, _ = make_transcribed_file(db_session, normal_user, speakers=1)
 
     monkeypatch.setattr(vps, "session_scope", tracker.scope)
-    monkeypatch.setattr("app.services.video_subtitle_burn.session_scope", tracker.scope)
+    monkeypatch.setattr("app.services.captions.video_subtitle_burn.session_scope", tracker.scope)
     filename = vps.VideoProcessingService._media_filename(int(media_file.id))
 
     assert filename == "meeting.mp4"
@@ -90,7 +90,7 @@ def test_video_service_reads_use_their_own_short_sessions(db_session, normal_use
             written["depth_during_render"] = tracker.depth
             return "1\n00:00:00,000 --> 00:00:04,000\nhello there\n"
 
-    monkeypatch.setattr("app.services.video_subtitle_burn.SubtitleService", _FakeSubtitles)
+    monkeypatch.setattr("app.services.captions.video_subtitle_burn.SubtitleService", _FakeSubtitles)
 
     service = vps.VideoProcessingService.__new__(vps.VideoProcessingService)
     from app.core.redaction_config import EffectiveRedactionConfig
@@ -120,9 +120,9 @@ def test_cleanup_expired_files_purges_each_file_in_its_own_session(
     import datetime as dt
 
     from app.models.media import FileStatus
-    from app.services import file_cleanup_service as fcs
-    from app.services import system_settings_service as sss
-    from app.tasks import cleanup as cl
+    from app.services.files import file_cleanup_service as fcs
+    from app.services.system import system_settings_service as sss
+    from app.tasks.files import cleanup as cl
 
     tracker = ScopeTracker(db_session)
     monkeypatch.setattr(cl, "session_scope", tracker.scope)
@@ -196,7 +196,7 @@ def test_cleanup_expired_selection_returns_plain_data(db_session, normal_user, m
     import datetime as dt
 
     from app.models.media import FileStatus
-    from app.tasks import cleanup as cl
+    from app.tasks.files import cleanup as cl
 
     media_file, _ = make_transcribed_file(db_session, normal_user, speakers=1)
     media_file.status = FileStatus.COMPLETED.value

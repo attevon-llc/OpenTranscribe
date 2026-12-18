@@ -12,7 +12,6 @@ organization for this request:
 query uses: org context -> filter by organization_id, else by user_id.
 """
 
-import logging
 from dataclasses import replace
 
 from fastapi import Depends
@@ -22,65 +21,22 @@ from fastapi import status
 from sqlalchemy.orm import Session
 
 from app.api.endpoints.auth import get_current_active_user
-from app.core.constants import SUPPORT_ACCESS_GRANT_HEADER
-from app.core.request_scope import RequestScope
+from app.core.constants.access import SUPPORT_ACCESS_GRANT_HEADER
 from app.core.route_template import route_label
 from app.db.base import get_db
 from app.models.user import User
-from app.services import organization_owner
-from app.services.organization_service import find_active_org_by_external_id
-from app.services.organization_service import find_membership
-from app.services.platform_access import TenancyMode
-from app.services.platform_access import tenancy_mode
-from app.services.platform_bypass import PlatformBypass
-from app.services.platform_bypass import build_bypass
-from app.services.request_context import RequestContext
-from app.services.support_access_service import coded_error
-from app.services.support_access_service import record_use
-from app.services.support_access_service import resolve_active_grant
+from app.services.access.platform_access import TenancyMode
+from app.services.access.platform_access import tenancy_mode
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.platform_bypass import build_bypass
+from app.services.access.request_context import RequestContext
+from app.services.access.support_access_service import coded_error
+from app.services.access.support_access_service import record_use
+from app.services.access.support_access_service import resolve_active_grant
+from app.services.organizations import organization_owner
+from app.services.organizations.org_context import resolve_org_context
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
-
-logger = logging.getLogger(__name__)
-
-
-def resolve_org_context(
-    request: RequestScope, db: Session, user: User
-) -> tuple[int | None, str | None]:
-    """Resolve ``(org_id, org_role)`` for ``user`` on this request (None = personal).
-
-    The SINGLE source of org-scope resolution, reused by ``get_current_context``
-    AND by optional-auth routes (e.g. the thumbnail) so the membership-mirror
-    authorization rule is never reimplemented divergently. Authorization follows
-    the mirror, not the token alone: a removed member resolves to personal scope.
-    """
-    identity = getattr(request.state, "external_identity", None)
-    if identity is None or not getattr(identity, "org_id", None):
-        return None, None
-
-    org = find_active_org_by_external_id(db, identity.org_id)
-    if org is None:
-        # Org not mirrored (webhook lag) — fall back to personal scope rather
-        # than failing the request; the next webhook/login sync repairs it.
-        logger.warning(f"Unknown org in token: {identity.org_id} (falling back to personal)")
-        return None, None
-
-    membership = find_membership(db, org.id, user.id)
-    if membership is None:
-        # Token claims an org the mirror doesn't confirm (e.g. member just
-        # removed). Authorization follows the mirror: personal scope only.
-        logger.warning(
-            f"User {user.id} carries org {identity.org_id} in token "
-            "but has no membership row — personal scope applied"
-        )
-        return None, None
-
-    # Cloud contract: refine the access-log org_id from the provider's raw
-    # string (stashed by get_current_user) to OUR local Organization.id, now
-    # that org context is confirmed against the membership mirror. Access log
-    # only — never a Prometheus label. Cloud inherits this on submodule bump.
-    request.state.org_id = org.id
-    return org.id, membership.role
 
 
 def get_base_context(

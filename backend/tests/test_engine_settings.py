@@ -8,7 +8,7 @@ key and be reflected on the subsequent GET with ``source == "db"``. Uses the rea
 
 import pytest
 
-from app.services.system_settings_service import get_setting
+from app.services.system.system_settings_service import get_setting
 
 _BASE = "/api/admin/engine-settings"
 _DB_KEY = "engine.boundary_smoothing_enabled"

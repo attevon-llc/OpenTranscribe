@@ -242,7 +242,7 @@ _STORE_IMPORT_RE = re.compile(r"/src/stores/([A-Za-z0-9_.-]+?)\.ts\?t=(\d+)")
 def split_store_modules(sources: dict[str, str]) -> dict[str, dict[str, list[str]]]:
     """Find shared stores the dev server is serving under MORE THAN ONE URL.
 
-    ES modules are keyed by URL, so two importers that resolve ``$stores/auth`` to
+    ES modules are keyed by URL, so two importers that resolve ``$stores/auth/auth`` to
     two different ``?t=`` stamps each get their own copy of the module — and
     therefore their own copy of every store it creates. The layout writes the
     signed-in user into one instance; a component holding the other sees ``$user``
@@ -812,7 +812,7 @@ def wait_until_safe_to_delete(
 ) -> bool:
     """Poll until *file_uuid* has no live ``active_task_id``, not merely ``completed``.
 
-    ``is_file_safe_to_delete`` (``app/utils/file_retry.py``) is deliberately NOT gated
+    ``is_file_safe_to_delete`` (``app/services/jobs/file_retry.py``) is deliberately NOT gated
     on ``status == PROCESSING``: a selective follow-on stage on an already-completed
     file (search_indexing/analytics/speaker_llm/summarization/topic_extraction/
     speaker_clustering) sets ``active_task_id`` via ``create_task_record`` without ever
@@ -1107,7 +1107,7 @@ def second_user(backend_url: str, admin_token: str) -> Iterator[dict[str, str]]:
     user_uuid = str(body["uuid"])
 
     # Admin-created local accounts always come back with must_change_password=True
-    # (app/api/endpoints/users.py create_user) — the created-by-admin path assumes an
+    # (app/api/endpoints/accounts/users.py create_user) — the created-by-admin path assumes an
     # admin knows the password and forces a change before the account is usable. A
     # browser login for this fixture would otherwise land on the forced-change screen
     # instead of the app, so clear the flag the same way an admin would from the UI.

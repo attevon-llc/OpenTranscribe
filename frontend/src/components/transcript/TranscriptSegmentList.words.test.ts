@@ -90,9 +90,8 @@ describe('click a word to seek', () => {
   it('seeks to the segment from the keyboard (Enter), which has no point', async () => {
     pick.wordIndexAtPoint.mockReturnValue(1);
     const { container, clicks } = mount({ wordTimings: timings });
-    await fireEvent.keyDown(container.querySelector('.segment-content') as HTMLElement, {
-      key: 'Enter',
-    });
+    // Enter on a native button arrives as a click with no pointer position.
+    await fireEvent.click(container.querySelector('button.segment-time') as HTMLElement);
     expect(clicks).toEqual([{ startTime: 10 }]);
   });
 });

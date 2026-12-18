@@ -60,7 +60,7 @@ pub mod search;
 /// The build policy: the tiers the `kernels-*` features embed, the tiers with shipped kernels,
 /// and the feature to name when a tier is missing. GEMMs are cuBLASLt `MatmulPlan`s (plan F7),
 /// so the numerical libraries may load.
-pub static PROFILE: Profile = Profile {
+pub(crate) static PROFILE: Profile = Profile {
     consumer: "ot-whisper",
     compiled: TierSet::EMPTY
         .with_if(PtxTier::Sm75, cfg!(feature = "kernels-sm75"))

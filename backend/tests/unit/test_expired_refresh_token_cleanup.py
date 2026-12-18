@@ -44,7 +44,7 @@ def test_the_task_is_scheduled_daily_on_the_utility_queue():
     assert len(entries) == 1
     assert entries[0]["options"]["queue"] == "utility"
     assert celery_app.conf.task_routes[TASK]["queue"] == "utility"
-    assert "app.tasks.token_cleanup" in celery_app.conf.include
+    assert "app.tasks.auth.token_cleanup" in celery_app.conf.include
     assert TASK in celery_app.tasks
 
 
@@ -77,7 +77,7 @@ def test_a_database_failure_is_not_reported_as_zero_deleted():
 
 
 def test_the_task_skips_when_the_lock_is_held(monkeypatch):
-    from app.tasks import token_cleanup as task_mod
+    from app.tasks.auth import token_cleanup as task_mod
 
     @contextlib.contextmanager
     def _never_acquire(_key, timeout=0, blocking_timeout=0):

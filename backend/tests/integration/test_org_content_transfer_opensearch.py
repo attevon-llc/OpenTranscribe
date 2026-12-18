@@ -14,7 +14,7 @@ import uuid
 
 import pytest
 
-from app.services.org_content_transfer import restamp_documents
+from app.services.organizations.org_content_transfer import restamp_documents
 from app.services.search.availability_field import AVAILABILITY_FIELD
 from app.services.search.availability_field import exclude_unavailable_clause
 from tests.fixtures.chunks_plane import point_chunks_plane

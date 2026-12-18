@@ -86,7 +86,7 @@ def _acting_as(user: User, org_id: int | None, org_role: str | None = "org:membe
     from app.api.deps_context import get_current_context
     from app.api.endpoints.auth import get_current_active_user
     from app.main import app
-    from app.services.request_context import RequestContext
+    from app.services.access.request_context import RequestContext
 
     app.dependency_overrides[get_current_active_user] = lambda: user
     app.dependency_overrides[get_current_context] = lambda: RequestContext(
@@ -188,7 +188,7 @@ def test_task_listing_and_lookup_follow_the_active_tenant(
 def test_active_progress_names_only_files_of_the_active_tenant(
     client, world, monkeypatch, relation, stamped, visible
 ):
-    from app.services.progress_tracker import ProgressTracker
+    from app.services.jobs.progress_tracker import ProgressTracker
 
     w = world
     media_file = _mk_file(w.db, w.alice, _row_org(w, stamped))
@@ -236,7 +236,7 @@ def test_my_files_status_counts_only_the_active_tenant(client, world, relation, 
 def test_problem_file_sweep_for_a_user_request_stays_in_its_tenant(
     world, relation, stamped, visible
 ):
-    from app.services.task_detection_service import task_detection_service
+    from app.services.jobs.task_detection_service import task_detection_service
 
     w = world
     stuck = _mk_file(
@@ -253,7 +253,7 @@ def test_problem_file_sweep_for_a_user_request_stays_in_its_tenant(
 
 
 def test_request_recovery_passes_the_active_tenant(client, world, monkeypatch):
-    from app.tasks import recovery
+    from app.tasks.jobs import recovery
 
     w = world
     captured: dict = {}
@@ -414,7 +414,7 @@ def test_transcription_vocabulary_comes_from_the_files_tenant(world):
 def test_retroactive_auto_label_only_picks_files_of_the_active_tenant(
     world, relation, stamped, visible
 ):
-    from app.tasks.auto_labeling import pending_suggestion_ids
+    from app.tasks.tags.auto_labeling import pending_suggestion_ids
 
     w = world
     media_file = _mk_file(w.db, w.alice, _row_org(w, stamped))
@@ -429,7 +429,7 @@ def test_retroactive_auto_label_only_picks_files_of_the_active_tenant(
 
 
 def test_retroactive_auto_label_endpoint_passes_the_active_tenant(client, world, monkeypatch):
-    from app.tasks import auto_labeling
+    from app.tasks.tags import auto_labeling
 
     w = world
     captured: dict = {}
@@ -484,7 +484,7 @@ def test_usage_reports_only_the_active_tenant(client, world, relation, stamped, 
 def test_reindex_status_counts_only_the_active_tenant(
     client, world, monkeypatch, relation, stamped, visible
 ):
-    from app.api.endpoints import search_reindex as search
+    from app.api.endpoints.search import search_reindex as search
     from app.db import session_utils
     from app.models.media import TranscriptSegment
 
@@ -607,7 +607,7 @@ def test_bulk_export_job_is_bound_to_the_user_who_prepared_it(client, world):
 
 def test_bulk_export_prepare_issues_a_job_bound_to_the_caller(client, world, monkeypatch):
     from app.api.endpoints.files.subtitles import bulk_job_owned_by
-    from app.tasks import media_download
+    from app.tasks.files import media_download
 
     w = world
     media_file = _mk_file(w.db, w.alice, w.org_a.id)
@@ -631,7 +631,7 @@ def test_bulk_export_prepare_issues_a_job_bound_to_the_caller(client, world, mon
 
 @pytest.mark.parametrize(("relation", "stamped", "visible"), RELATIONS)
 def test_check_file_access_honours_an_explicit_tenant(world, relation, stamped, visible):
-    from app.services.permission_service import PermissionService
+    from app.services.access.permission_service import PermissionService
 
     w = world
     media_file = _mk_file(w.db, w.alice, _row_org(w, stamped))
@@ -656,7 +656,7 @@ def test_check_file_access_honours_an_explicit_tenant(world, relation, stamped, 
 
 def test_collection_sharing_gate_honours_an_explicit_tenant(world):
     from app.models.collection import Collection
-    from app.services.uuid_helpers import get_collection_by_uuid_with_sharing
+    from app.services.access.uuid_helpers import get_collection_by_uuid_with_sharing
 
     w = world
     coll = Collection(name=f"c-{uuid_pkg.uuid4().hex[:6]}", user_id=w.alice.id)

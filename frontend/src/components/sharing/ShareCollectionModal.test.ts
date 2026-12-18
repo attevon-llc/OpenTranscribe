@@ -17,16 +17,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', () => ({
-  t: {
-    subscribe: (run: (value: (key: string, vars?: Record<string, unknown>) => string) => void) => {
-      run((key: string, vars?: Record<string, unknown>) =>
-        vars ? `${key}:${JSON.stringify(vars)}` : key
-      );
-      return () => {};
-    },
-  },
-}));
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).keyColonVarsLocale()
+);
 
 const mockSharingApi = vi.hoisted(() => ({
   fetchCollectionShares: vi.fn(),
@@ -36,26 +29,11 @@ const mockSharingApi = vi.hoisted(() => ({
 }));
 vi.mock('$lib/api/sharing', () => ({ SharingApi: mockSharingApi }));
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
 import ShareCollectionModal from './ShareCollectionModal.svelte';
-import { sharingStore } from '$stores/sharing';
-import type { Share } from '$lib/types/groups';
-
-function makeShare(overrides: Partial<Share> = {}): Share {
-  return {
-    uuid: 'share-1',
-    target_type: 'user',
-    target_uuid: 'user-1',
-    target_name: 'Alice',
-    target_email: 'alice@example.com',
-    member_count: null,
-    permission: 'viewer',
-    shared_by: { uuid: 'owner-1', full_name: 'Owner', email: 'owner@example.com' },
-    created_at: '2026-01-01T00:00:00Z',
-    ...overrides,
-  };
-}
+import { sharingStore } from '$stores/sharing/sharing';
+import { makeShare } from '$testMocks/shareFixtures';
 
 beforeEach(() => {
   vi.clearAllMocks();

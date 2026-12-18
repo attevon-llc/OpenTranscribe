@@ -49,14 +49,14 @@ from sqlalchemy import select
 from sqlalchemy import update
 
 from app.services.privacy import purge_pending
-from app.services.speaker_identity_history import forget_voiceprint_events
-from app.services.speaker_identity_history import record_bulk_identity_events
+from app.services.speakers.speaker_identity_history import forget_voiceprint_events
+from app.services.speakers.speaker_identity_history import record_bulk_identity_events
+from app.services.speakers.speaker_suggestion_values import cleared_suggestion_values
 from app.utils.speaker_identity_history import ORIGIN_PURGE
 from app.utils.speaker_identity_source import MACHINE_IDENTITY_SOURCES
 from app.utils.speaker_identity_source import VOICEPRINT
 from app.utils.speaker_identity_source import VOICEPRINT_LINK
 from app.utils.speaker_identity_source import cleared_provenance_values
-from app.utils.speaker_identity_source import cleared_suggestion_values
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import CursorResult
@@ -771,8 +771,8 @@ def rebuild_trimmed_clusters(db: Session, targets: VoiceprintTargets) -> list[di
         ``{"stage", "error"}`` per centroid that may still carry the purged voices.
     """
     from app.models.speaker import SpeakerCluster
-    from app.services.speaker_cleanup import SpeakerImpact
-    from app.services.speaker_cleanup import reconcile_speaker_impact
+    from app.services.speakers.speaker_cleanup import SpeakerImpact
+    from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
 
     if not targets.rebuild_cluster_uuids:
         return []
@@ -801,8 +801,8 @@ def purge_voiceprint_docs(
         ``{"speaker_docs_deleted", "profile_docs_deleted", "cluster_docs_deleted"}``: what
         OpenSearch reports as deleted, never the number of ids asked for.
     """
-    from app.services.gdpr_voiceprint_erasure import delete_speaker_docs_by_ids
-    from app.services.gdpr_voiceprint_erasure import delete_speaker_docs_by_query
+    from app.services.privacy.gdpr_voiceprint_erasure import delete_speaker_docs_by_ids
+    from app.services.privacy.gdpr_voiceprint_erasure import delete_speaker_docs_by_query
 
     if scope.kind == "instance_all" and not targets.keeps_protected:
         # Everything: no ids to enumerate, and orphan documents with no Postgres row go too.

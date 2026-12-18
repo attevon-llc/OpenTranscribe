@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.pipeline_plan import ISSUE_MESSAGES
-from app.services.pipeline_plan import PlanInputs
-from app.services.pipeline_plan import resolve_pipeline_plan
+from app.core.pipeline_constants import ISSUE_MESSAGES
+from app.services.transcription.pipeline_plan import PlanInputs
+from app.services.transcription.pipeline_plan import resolve_pipeline_plan
 from tests.unit.test_pipeline_plan import _errors
 from tests.unit.test_pipeline_plan import _inputs
 
@@ -78,7 +78,7 @@ def test_transcription_provider_that_also_detects_speakers_reports_only_the_asr_
 
 
 def test_both_codes_have_a_fixed_sentence_and_block():
-    from app.services.pipeline_plan import BLOCKING_CODES
+    from app.services.transcription.pipeline_plan import BLOCKING_CODES
 
     for code in (NOT_ALLOWED_ASR, NOT_ALLOWED_DIAR):
         assert code in ISSUE_MESSAGES

@@ -40,10 +40,10 @@ import app.auth.ldap_auth as ldap_auth
 import app.auth.oidc.provisioning as oidc_provisioning
 import app.auth.pki_provisioning as pki_provisioning
 import app.initial_data as initial_data
-from app.auth.roles import ROLE_ADMIN
-from app.auth.roles import ROLE_SUPER_ADMIN
-from app.auth.roles import ROLE_USER
 from app.auth.roles import role_implies_superuser
+from app.core.role_names import ROLE_ADMIN
+from app.core.role_names import ROLE_SUPER_ADMIN
+from app.core.role_names import ROLE_USER
 
 # ---------------------------------------------------------------------------
 # Fakes
@@ -167,7 +167,7 @@ def _convert_ldap(db, user, is_admin: bool):
     pinning the end state of a real login rather than of one internal helper.
     """
     from app.models.group import MAPPING_SOURCE_LDAP
-    from app.services.idp_group_mapping_service import reconcile_user
+    from app.services.auth.idp_group_mapping_service import reconcile_user
 
     data = _ldap_data(is_admin)
     ldap_auth._convert_local_user_to_ldap(db, user, data["username"], data["email"], data)
@@ -178,7 +178,7 @@ def _convert_ldap(db, user, is_admin: bool):
 def _convert_oidc(db, user, is_admin: bool):
     """Conversion + reconciliation — see :func:`_convert_ldap`."""
     from app.models.group import MAPPING_SOURCE_OIDC
-    from app.services.idp_group_mapping_service import reconcile_user
+    from app.services.auth.idp_group_mapping_service import reconcile_user
 
     data = _oidc_data(is_admin)
     oidc_provisioning._convert_local_user_to_oidc(db, user, data)

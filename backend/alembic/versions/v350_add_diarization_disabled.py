@@ -14,6 +14,7 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute("""
         DO $$
         BEGIN
@@ -30,4 +31,5 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("ALTER TABLE media_file DROP COLUMN IF EXISTS diarization_disabled")

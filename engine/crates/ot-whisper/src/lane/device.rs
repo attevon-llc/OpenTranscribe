@@ -105,7 +105,7 @@ pub struct LaneMirror {
 impl LaneMirror {
     /// A mirror of a fresh lane: every row cleared.
     #[must_use]
-    pub fn new(shape: &LaneShape) -> Self {
+    pub(crate) fn new(shape: &LaneShape) -> Self {
         Self {
             flags: vec![0; shape.rows()],
             pos: vec![0; shape.rows()],

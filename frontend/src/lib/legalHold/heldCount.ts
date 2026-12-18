@@ -5,7 +5,7 @@
  * and the entry disappears by itself once the last hold is released.
  */
 import { writable } from 'svelte/store';
-import { apiCache } from '$lib/apiCache';
+import { apiCache } from '$lib/api/apiCache';
 import { fetchMetadataFilters } from '$lib/api/metadataFilters';
 
 export const heldCount = writable(0);

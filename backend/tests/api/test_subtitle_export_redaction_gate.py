@@ -69,7 +69,7 @@ def redacting_user(db_session, normal_user):
 @pytest.fixture
 def queued_scans(monkeypatch):
     """Capture ``redaction_detect_task.delay`` — this suite has no broker."""
-    from app.tasks import redaction_task
+    from app.tasks.redaction import redaction_task
 
     calls: list[dict] = []
     monkeypatch.setattr(

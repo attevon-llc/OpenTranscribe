@@ -15,7 +15,7 @@ After this revision a deleted user's rows stay, **pseudonymised, not anonymous**
   nothing until a backup restores the account, so the row is pseudonymised personal data);
 * ``subject_erased_at`` = the deletion time, ``retain_until`` = that plus
   ``legal.acceptance_retention_days`` (``system_settings``; default 2190 = 6 years; floor 365).
-  The retention sweep (``app/tasks/legal_retention.py``) deletes the row after that.
+  The retention sweep (``app/tasks/accounts/legal_retention.py``) deletes the row after that.
 
 The rule lives in the DATABASE (trigger ``trg_legal_acceptance_guard``) so every deletion path,
 including ones that bypass the services, behaves the same. The same trigger makes the table
@@ -50,7 +50,7 @@ down_revision = "v450_legal_acceptance_context_and_profile_interaction"
 branch_labels = None
 depends_on = None
 
-#: Frozen copies of ``core/constants.py`` values at the time of writing; the consistency test
+#: Frozen copies of ``core/constants/accounts.py`` values at the time of writing; the consistency test
 #: asserts they still agree.
 DEFAULT_RETENTION_DAYS = 2190
 MIN_RETENTION_DAYS = 365
@@ -215,8 +215,10 @@ DOWNGRADE_SQL = """
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute(UPGRADE_SQL)
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

@@ -12,7 +12,7 @@ const BYTES_PER_SAMPLE: u64 = 4;
 
 /// What one recording costs in uploads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct UpstreamTransfer {
+pub(crate) struct UpstreamTransfer {
     /// Bytes uploaded for segmentation.
     pub segmentation_bytes: u64,
     /// Bytes uploaded for embedding.
@@ -24,14 +24,14 @@ pub struct UpstreamTransfer {
 impl UpstreamTransfer {
     /// Total bytes.
     #[must_use]
-    pub const fn bytes(&self) -> u64 {
+    pub(crate) const fn bytes(&self) -> u64 {
         self.segmentation_bytes + self.embedding_bytes
     }
 }
 
 /// The geometry the estimate needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Geometry {
+pub(crate) struct Geometry {
     /// Samples between two window starts (1 s or 2 s at 16 kHz).
     pub step_samples: usize,
     /// Windows per upload batch (from the tune file; M0 row S1).
@@ -40,7 +40,7 @@ pub struct Geometry {
 
 /// Estimates the uploads of a recording of `samples` samples.
 #[must_use]
-pub fn estimate(samples: usize, geometry: Geometry) -> UpstreamTransfer {
+pub(crate) fn estimate(samples: usize, geometry: Geometry) -> UpstreamTransfer {
     let step = geometry.step_samples.max(1);
     let batch = geometry.batch_windows.max(1);
     // A recording shorter than one window is one (zero-padded) window.

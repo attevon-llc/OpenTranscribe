@@ -11,8 +11,8 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.core.enums import TranscriptionStage
 from app.models.media import FileStatus
-from app.services import file_progress
-from app.tasks.transcription import notifications
+from app.services.files import file_progress
+from app.services.notifications import transcription_notifications as notifications
 
 pytestmark = pytest.mark.unit
 
@@ -157,7 +157,7 @@ def test_redis_error_does_not_fail_the_job_notification(monkeypatch):
 def test_completion_clears_the_frame_so_a_reprocess_does_not_show_the_old_percentage(
     fake, monkeypatch
 ):
-    from app.services import file_availability
+    from app.services.files import file_availability
 
     monkeypatch.setattr(notifications, "send_notification_with_retry", lambda *a, **k: True)
     monkeypatch.setattr(file_availability, "is_notification_suppressed", lambda *a: True)
@@ -178,7 +178,7 @@ def test_an_error_clears_the_frame(fake, monkeypatch):
 
 
 def test_a_redis_error_does_not_fail_the_completion_notification(monkeypatch):
-    from app.services import file_availability
+    from app.services.files import file_availability
 
     monkeypatch.setattr(file_progress, "get_request_redis", lambda: _Down())
     sent: list[tuple] = []

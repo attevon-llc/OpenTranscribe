@@ -1,4 +1,4 @@
-"""The three live sweep Celery shells (``app/tasks/live_sweeper.py``).
+"""The three live sweep Celery shells (``app/tasks/live/live_sweeper.py``).
 
 What each sweep does is covered where it lives (``test_live_sweeper.py`` and the service
 modules). These tests cover what the shell adds: the setting it reads, what it passes on, and the
@@ -14,11 +14,11 @@ from typing import Any
 
 import pytest
 
-from app.core import constants
+import app.core.constants.live as live_constants
 from app.services.live import archive_orphans
 from app.services.live import assembly_redispatch
 from app.services.live import sweeper
-from app.tasks import live_sweeper
+from app.tasks.live import live_sweeper
 
 
 @pytest.fixture
@@ -51,8 +51,8 @@ def test_session_sweep_passes_the_abandon_setting_and_returns_the_report(
 
     assert result == {"discarded": 2, "abandoned": 3, "failed": 0}
     assert seen["setting"] == (
-        constants.LIVE_ABANDON_AFTER_S_KEY,
-        constants.DEFAULT_LIVE_ABANDON_AFTER_S,
+        live_constants.LIVE_ABANDON_AFTER_S_KEY,
+        live_constants.DEFAULT_LIVE_ABANDON_AFTER_S,
     )
     assert seen["kwargs"]["abandon_after_s"] == 4321
     assert seen["kwargs"]["now"].tzinfo is UTC

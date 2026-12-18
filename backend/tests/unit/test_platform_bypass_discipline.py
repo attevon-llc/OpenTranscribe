@@ -2,7 +2,7 @@
 
 ``User.is_admin`` used to be consulted in front of every tenant gate, so one admin
 credential read, edited and deleted every tenant's content by UUID. The content bypass now
-lives in exactly one place, ``PlatformBypass.allows`` (``services/platform_bypass.py``),
+lives in exactly one place, ``PlatformBypass.allows`` (``services/access/platform_bypass.py``),
 which a site calls AFTER it has loaded the row, passing the row's own tenant.
 
 This gate keeps it that way. It AST-scans ``app/api``, ``app/services`` and ``app/utils``
@@ -40,7 +40,7 @@ _APP_ROOT = Path(__file__).resolve().parents[2] / "app"
 _SCANNED_DIRS = ("api", "services", "utils")
 
 #: The module that IMPLEMENTS the gate reads the flag by definition.
-_EXCLUDED_FILES = {"services/platform_bypass.py"}
+_EXCLUDED_FILES = {"services/access/platform_bypass.py"}
 
 _FLAG_KWARGS = {"is_admin", "allow_admin"}
 
@@ -116,28 +116,28 @@ def scan_tree() -> set[str]:
 #: ``key -> reason``. Classes: P = platform operation, Q = quarantine review, N = not the
 #: platform-admin flag at all (an unrelated field that happens to share the name).
 ALLOWLIST: dict[str, str] = {
-    "services/support_access_lifecycle.py::_refuse_if_not_independent": (
+    "services/access/support_access_lifecycle.py::_refuse_if_not_independent": (
         "P: decides who may approve a request for platform staff (a platform admin must not "
         "approve another platform admin's request, decision D2); a role check on the approver, "
         "never a content decision"
     ),
-    "services/support_access_service.py::resolve_active_grant": (
+    "services/access/support_access_service.py::resolve_active_grant": (
         "P: a grant is usable only while its grantee still holds the platform role, so a "
         "demoted admin's grant dies with the role; it narrows access, it never widens it"
     ),
-    "api/endpoints/admin_quarantine.py::quarantine_media_file": (
+    "api/endpoints/takedown/admin_quarantine.py::quarantine_media_file": (
         "P: abuse/DMCA takedown is an admin-gated platform operation; it flips a quarantine "
         "flag on the named file and returns no tenant content (plan 3.3)"
     ),
-    "api/endpoints/admin_quarantine.py::release_media_file": (
+    "api/endpoints/takedown/admin_quarantine.py::release_media_file": (
         "P: the inverse of the takedown above, same admin gate, state change only, no content "
         "returned"
     ),
-    "api/endpoints/admin_group_mappings.py::_ldap_claims_for": (
+    "api/endpoints/auth/admin_group_mappings.py::_ldap_claims_for": (
         "N: reads the is_admin field of an LDAP probe result; not the User flag and not a "
         "content decision"
     ),
-    "api/endpoints/llm_config_helpers.py::assert_provider_allowed": (
+    "api/endpoints/llm/llm_config_helpers.py::assert_provider_allowed": (
         "P: only an administrator may configure or test a provider whose spec says "
         "requires_admin (Vertex signs with the server's own credentials); it refuses a "
         "non-admin and loads and returns no row"
@@ -163,21 +163,17 @@ ALLOWLIST: dict[str, str] = {
         "an instance administrator placed; display only, after get_media_file_by_uuid(bypass=) "
         "resolved the file in the caller's tenant scope"
     ),
-    "api/endpoints/media_collections_access.py::_collection_held": (
+    "api/endpoints/media_collections/media_collections_access.py::_collection_held": (
         "P: whether a collection's hold badge carries the platform hold uuids; display only, "
         "the collection was already authorized by the caller's collection permission check"
     ),
-    "api/endpoints/media_collections_access.py::_hold_refusal": (
+    "api/endpoints/media_collections/media_collections_access.py::_hold_refusal": (
         "P: whether the 409 for a held collection carries the platform hold uuids; display "
         "only, it refuses a change and never grants one"
     ),
     "api/endpoints/files/management.py::recover_stuck_files_bulk": (
         "P: admin-gated bulk stuck-file recovery (plan 3.3); repairs pipeline state and "
         "returns counts, no tenant content"
-    ),
-    "api/endpoints/files/management.py::retry_file_processing": (
-        "P: only an admin may pass reset_retry_count and skip the retry ceiling, evaluated "
-        "after the chokepoint passed with ctx.bypass"
     ),
     "api/endpoints/files/reprocess_dispatch.py::_owner_ids": (
         "P: internal re-fetch of a file the caller's chokepoint already authorized "
@@ -187,41 +183,35 @@ ALLOWLIST: dict[str, str] = {
         "P: admins skip the retry ceiling, evaluated after "
         "get_file_by_uuid_with_permission(bypass=) passed"
     ),
-    "api/endpoints/files/waveform.py::generate_waveforms_for_files": (
-        "P: admin-gated bulk waveform backfill (plan 3.3)"
-    ),
-    "api/endpoints/files/waveform.py::get_waveform_status": (
-        "P: admin-gated instance-wide waveform coverage counts, no tenant content"
-    ),
-    "api/endpoints/search_helpers.py::_source_counts": (
+    "api/endpoints/search/search_helpers.py::_source_counts": (
         "Q: quarantine visibility of per-source counts inside the caller's own tenant filter; "
         "argument is ctx.bypass.user_is_admin"
     ),
-    "api/endpoints/search.py::get_search_facets": (
+    "api/endpoints/search/search.py::get_search_facets": (
         "Q: quarantine visibility of facet counts inside the caller's own tenant filter; "
         "argument is ctx.bypass.user_is_admin"
     ),
-    "api/endpoints/search_index_health.py::get_index_health": (
+    "api/endpoints/search/search_index_health.py::get_index_health": (
         "P: instance index health; non-admins get doc counts scoped to themselves, admins the "
         "platform totals (counts, no content)"
     ),
-    "api/endpoints/search.py::search_match_count": (
+    "api/endpoints/search/search.py::search_match_count": (
         "Q: quarantine visibility of a count inside the caller's own tenant filter; argument "
         "is ctx.bypass.user_is_admin"
     ),
-    "api/endpoints/search.py::search_suggestions": (
+    "api/endpoints/search/search.py::search_suggestions": (
         "Q: quarantine visibility of suggestions inside the caller's own tenant filter; "
         "argument is ctx.bypass.user_is_admin"
     ),
-    "api/endpoints/tasks_file_repair.py::retry_file_processing": (
+    "api/endpoints/jobs/tasks_file_repair.py::retry_file_processing": (
         "P: admins skip the retry ceiling, evaluated after the chokepoint passed with "
         "ctx.bypass and min_permission=editor"
     ),
-    "services/directory_sync_service.py::_reconcile": (
+    "services/auth/directory_sync_service.py::_reconcile": (
         "N: passes legacy_admin from an LDAP probe result to the group-mapping resolver; not "
         "the User flag"
     ),
-    "services/takedown_predicates.py::is_review_admin": (
+    "services/takedown/takedown_predicates.py::is_review_admin": (
         "Q: defines who may review quarantined content (the Q class itself); never consulted "
         "for tenant scope"
     ),

@@ -101,7 +101,6 @@
     border-radius: var(--radius-lg);
   }
 
-
   /* ── Responsive ── */
   @media (max-width: 640px) {
     .skel-actions .skel-action:nth-child(2) {

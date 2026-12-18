@@ -35,8 +35,8 @@ from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.models.user import User
 from app.models.voiceprint_consent_record import VoiceprintConsentRecord
-from app.services.file_availability import available_pred
-from app.services.file_availability import unavailable_pred
+from app.services.files.file_availability import available_pred
+from app.services.files.file_availability import unavailable_pred
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

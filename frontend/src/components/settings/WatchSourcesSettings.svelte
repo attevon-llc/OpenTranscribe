@@ -10,8 +10,8 @@
   import { onMount } from 'svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import Tabs, { type TabItem } from '$components/ui/Tabs.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import WatchSourceModal from './WatchSourceModal.svelte';
   import EmailConfigModal from './EmailConfigModal.svelte';
   import WatchSourceCard from './watchSources/WatchSourceCard.svelte';
@@ -21,9 +21,13 @@
   import WatchSourceEmailLinksModal from './watchSources/WatchSourceEmailLinksModal.svelte';
   import { t } from '$stores/locale';
   import { toastStore } from '$stores/toast';
-  import { user } from '$stores/auth';
+  import { user } from '$stores/auth/auth';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { watchSourcesTabs, resolveWatchSourcesTab, type WatchSourcesTabId } from '$lib/settings/watchSourcesTabs';
+  import {
+    watchSourcesTabs,
+    resolveWatchSourcesTab,
+    type WatchSourcesTabId,
+  } from '$lib/settings/watchSourcesTabs';
   import {
     getCapabilities,
     getWatchSources,
@@ -304,106 +308,120 @@
     aria-labelledby={tabItems.length > 1 ? 'tab-sources' : undefined}
     hidden={activeTab !== 'sources'}
   >
-  {#if activeTab === 'sources'}
-    {#if isAdmin}
-      <div class="scope-toggle">
-        <button
-          class="btn"
-          class:btn-primary={scope === 'own'}
-          class:btn-secondary={scope !== 'own'}
-          on:click={() => {
-            scope = 'own';
-            void reloadSources();
-          }}
-        >
-          {$t('settings.watchSources.myScope')}
-        </button>
-        <button
-          class="btn"
-          class:btn-primary={scope === 'all'}
-          class:btn-secondary={scope !== 'all'}
-          on:click={() => {
-            scope = 'all';
-            void reloadSources();
-          }}
-        >
-          {$t('settings.watchSources.allScope')}
-        </button>
-      </div>
-    {/if}
-
-    <div class="section-head">
-      <h4>{$t('settings.watchSources.sourcesHeading')}</h4>
-      <button class="btn btn-primary" on:click={openCreate}>
-        + {$t('settings.watchSources.addSource')}
-      </button>
-    </div>
-
-    {#if sources.length === 0}
-      <EmptyState
-        title={$t('settings.watchSources.emptyTitle')}
-        description={$t('settings.watchSources.emptyDescription')}
-      >
-        <svelte:fragment slot="icon">
-          <svg
-            width="40"
-            height="40"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
+    {#if activeTab === 'sources'}
+      {#if isAdmin}
+        <div class="scope-toggle">
+          <button
+            class="btn"
+            class:btn-primary={scope === 'own'}
+            class:btn-secondary={scope !== 'own'}
+            on:click={() => {
+              scope = 'own';
+              void reloadSources();
+            }}
           >
-            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
-            <circle cx="12" cy="12" r="3" />
-          </svg>
-        </svelte:fragment>
-      </EmptyState>
-    {:else}
-      <div class="source-list">
-        {#each sources as s (s.uuid)}
-          <WatchSourceCard
-            source={s}
-            stats={statsMap[s.uuid]}
-            {capabilities}
-            {saving}
-            testing={testingUuid === s.uuid}
-            on:toggle={(e) => toggleEnabled(e.detail)}
-            on:test={(e) => handleTest(e.detail)}
-            on:scan={(e) => handleScan(e.detail)}
-            on:edit={(e) => openEdit(e.detail)}
-            on:delete={(e) => confirmDelete(e.detail)}
-            on:files={(e) => (filesSource = e.detail)}
-            on:notifications={(e) => (linksSource = e.detail)}
-          />
-        {/each}
+            {$t('settings.watchSources.myScope')}
+          </button>
+          <button
+            class="btn"
+            class:btn-primary={scope === 'all'}
+            class:btn-secondary={scope !== 'all'}
+            on:click={() => {
+              scope = 'all';
+              void reloadSources();
+            }}
+          >
+            {$t('settings.watchSources.allScope')}
+          </button>
+        </div>
+      {/if}
+
+      <div class="section-head">
+        <h4>{$t('settings.watchSources.sourcesHeading')}</h4>
+        <button class="btn btn-primary" on:click={openCreate}>
+          + {$t('settings.watchSources.addSource')}
+        </button>
       </div>
+
+      {#if sources.length === 0}
+        <EmptyState
+          title={$t('settings.watchSources.emptyTitle')}
+          description={$t('settings.watchSources.emptyDescription')}
+        >
+          <svelte:fragment slot="icon">
+            <svg
+              width="40"
+              height="40"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </svelte:fragment>
+        </EmptyState>
+      {:else}
+        <div class="source-list">
+          {#each sources as s (s.uuid)}
+            <WatchSourceCard
+              source={s}
+              stats={statsMap[s.uuid]}
+              {capabilities}
+              {saving}
+              testing={testingUuid === s.uuid}
+              on:toggle={(e) => toggleEnabled(e.detail)}
+              on:test={(e) => handleTest(e.detail)}
+              on:scan={(e) => handleScan(e.detail)}
+              on:edit={(e) => openEdit(e.detail)}
+              on:delete={(e) => confirmDelete(e.detail)}
+              on:files={(e) => (filesSource = e.detail)}
+              on:notifications={(e) => (linksSource = e.detail)}
+            />
+          {/each}
+        </div>
+      {/if}
     {/if}
-  {/if}
   </div>
 
   {#if isSuperAdmin}
-  <div id="tabpanel-email" role="tabpanel" aria-labelledby="tab-email" hidden={activeTab !== 'email'}>
-  {#if activeTab === 'email'}
-    <EmailConfigList
-      configs={emailConfigs}
-      showHelp={showEmailHelp}
-      on:create={openEmailCreate}
-      on:edit={(e) => openEmailEdit(e.detail)}
-      on:test={(e) => handleEmailTest(e.detail)}
-      on:delete={(e) => confirmDeleteEmailConfig(e.detail)}
-      on:toggleHelp={() => (showEmailHelp = !showEmailHelp)}
-    />
-  {/if}
-  </div>
+    <div
+      id="tabpanel-email"
+      role="tabpanel"
+      aria-labelledby="tab-email"
+      hidden={activeTab !== 'email'}
+    >
+      {#if activeTab === 'email'}
+        <EmailConfigList
+          configs={emailConfigs}
+          showHelp={showEmailHelp}
+          on:create={openEmailCreate}
+          on:edit={(e) => openEmailEdit(e.detail)}
+          on:test={(e) => handleEmailTest(e.detail)}
+          on:delete={(e) => confirmDeleteEmailConfig(e.detail)}
+          on:toggleHelp={() => (showEmailHelp = !showEmailHelp)}
+        />
+      {/if}
+    </div>
 
-  <div id="tabpanel-global" role="tabpanel" aria-labelledby="tab-global" hidden={activeTab !== 'global'}>
-  {#if activeTab === 'global' && globalSettings}
-    <GlobalWatchSettingsForm bind:settings={globalSettings} {saving} on:save={saveGlobalSettings} />
-  {/if}
-  </div>
+    <div
+      id="tabpanel-global"
+      role="tabpanel"
+      aria-labelledby="tab-global"
+      hidden={activeTab !== 'global'}
+    >
+      {#if activeTab === 'global' && globalSettings}
+        <GlobalWatchSettingsForm
+          bind:settings={globalSettings}
+          {saving}
+          on:save={saveGlobalSettings}
+        />
+      {/if}
+    </div>
   {/if}
 {/if}
 

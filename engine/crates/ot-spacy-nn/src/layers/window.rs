@@ -6,7 +6,7 @@ use ndarray::{Array2, ArrayView2, s};
 
 /// `seq2col(X, n_w)` over one contiguous array.
 #[must_use]
-pub fn seq2col(x: ArrayView2<'_, f32>, n_w: usize) -> Array2<f32> {
+pub(crate) fn seq2col(x: ArrayView2<'_, f32>, n_w: usize) -> Array2<f32> {
     let (rows, width) = x.dim();
     let n_f = 2 * n_w + 1;
     let mut out = Array2::<f32>::zeros((rows, n_f * width));

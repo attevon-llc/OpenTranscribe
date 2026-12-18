@@ -1,4 +1,4 @@
-"""Characterization tests for ``api/endpoints/speaker_clusters.py``.
+"""Characterization tests for ``api/endpoints/clustering/speaker_clusters.py``.
 
 Wave-3 (speakers domain). Pins the CURRENT observable behavior of the speaker
 clustering endpoints (prefix ``/api/speaker-clusters``):

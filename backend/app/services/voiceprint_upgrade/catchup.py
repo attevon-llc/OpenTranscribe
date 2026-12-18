@@ -15,9 +15,9 @@ from __future__ import annotations
 import logging
 from collections import defaultdict
 
+from app.services.access.permission_service import PermissionService
 from app.services.opensearch_service.profiles import msearch_profile_knn_batch
 from app.services.opensearch_service.speaker_read import get_speaker_embeddings_batch
-from app.services.permission_service import PermissionService
 from app.services.privacy.policy import declined_file_ids
 from app.services.privacy.policy import voiceprint_decisions
 from app.services.speaker_matching.thresholds import ConfidenceLevel

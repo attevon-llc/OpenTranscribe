@@ -15,7 +15,7 @@ The browser side of `/v1/live` (the v0.8.0 live transcription design notes). Pre
   never re-split; a speaker match is only ever a SUGGESTION until the user confirms it (`identity_display` decides
   whether an engine identity may show as an "unconfirmed" name).
 - `sessionController.ts` — microphone first (the token lives 60 s), then the session API, then the socket; owns
-  teardown. State is in `$stores/liveSession` (pure reducer). `liveAvailability` (store) hides the entry points.
+  teardown. State is in `$stores/live/liveSession` (pure reducer). `liveAvailability` (store) hides the entry points.
 - `refinement.ts` — `isRefinementComplete(notifications, fileUuid)`: the batch pass after Stop is done when the file's
   `transcription_status` notification says completed (the realtime socket the app already holds; nothing is polled).
 - `applyIdentities.ts` — `applyPendingIdentities(writer, fileUuid, pending, names)`: a confirmed `(speaker, profile)` pair

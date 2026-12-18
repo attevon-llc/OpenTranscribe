@@ -75,8 +75,8 @@ Import from here rather than reimplementing formatting. Export formats (SRT, VTT
 Resource-level authorization. There are **no authorization decorators**; the `auth_decorators.py` module that used to live here was deleted in issue #450 (unreferenced by any route, and silently bypassed by positional calls). Do not reintroduce that shape. Authorization is a FastAPI dependency or an explicit call.
 
 ```python
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
-from app.services.uuid_helpers import require_resource_owner
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.access.uuid_helpers import require_resource_owner
 from app.utils.db_helpers import apply_tenant_scope
 
 
@@ -160,12 +160,11 @@ In endpoints, validate input and raise `fastapi.HTTPException` (400) directly or
 Utility tests live in `backend/tests/unit/` and run with `./scripts/test/run-backend-tests.sh tests/unit` (see `backend/README.md`). For example:
 
 ```python
-def test_not_found_error():
+def test_internal_error():
     with pytest.raises(HTTPException) as exc_info:
-        raise ErrorHandler.not_found_error("TestResource")
+        raise ErrorHandler.internal_error()
 
-    assert exc_info.value.status_code == 404
-    assert "TestResource not found" in str(exc_info.value.detail)
+    assert exc_info.value.status_code == 500
 ```
 
 ## 🚀 Performance Considerations

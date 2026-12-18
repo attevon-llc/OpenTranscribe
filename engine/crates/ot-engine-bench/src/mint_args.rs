@@ -53,14 +53,14 @@ pub struct MintArgs {
 impl MintArgs {
     /// Points a local-token run with no `--ws-url` at `http` (`host:port`), the engine's own
     /// listener.
-    pub fn default_ws_url(&mut self, http: &str) {
+    pub(crate) fn default_ws_url(&mut self, http: &str) {
         if matches!(self.mint, MintMode::Local) && self.ws_url.is_none() {
             self.ws_url = Some(format!("ws://{http}/v1/live"));
         }
     }
 
     /// Names the engine instance of a local-token run with no `--engine-name`.
-    pub fn default_engine_name(&mut self, name: &str) {
+    pub(crate) fn default_engine_name(&mut self, name: &str) {
         if self.engine_name.is_none() {
             self.engine_name = Some(name.to_owned());
         }

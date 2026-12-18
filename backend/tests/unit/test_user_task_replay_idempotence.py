@@ -94,8 +94,8 @@ def _assert_second_run_repeats_the_first(
 
 
 def test_access_index_update_is_a_pure_overwrite(client, monkeypatch):
-    from app.services.permission_service import PermissionService
-    from app.tasks.search_file_field_tasks import update_file_access_index
+    from app.services.access.permission_service import PermissionService
+    from app.tasks.search.search_file_field_tasks import update_file_access_index
 
     monkeypatch.setattr("app.db.session_utils.session_scope", _scope([(3,)]))
     monkeypatch.setattr(
@@ -111,7 +111,7 @@ def test_access_index_update_is_a_pure_overwrite(client, monkeypatch):
 
 
 def test_tag_index_update_is_a_pure_overwrite(client, monkeypatch):
-    from app.tasks.search_file_field_tasks import update_file_tags_index
+    from app.tasks.search.search_file_field_tasks import update_file_tags_index
 
     monkeypatch.setattr("app.db.session_utils.session_scope", _scope([(7, "alpha"), (7, "beta")]))
 
@@ -123,7 +123,7 @@ def test_tag_index_update_is_a_pure_overwrite(client, monkeypatch):
 
 
 def _patch_rename_context(monkeypatch, *, current_name=None, current_title=None):
-    from app.tasks import rename_propagation_task as rp
+    from app.tasks.search import rename_propagation_task as rp
 
     monkeypatch.setattr(rp, "_current_speaker_name", lambda _sid: current_name)
     monkeypatch.setattr(rp, "_current_file_title", lambda _uuid: current_title)
@@ -171,7 +171,7 @@ def test_a_replayed_rename_writes_the_name_current_at_replay_time(client, monkey
 def test_digest_regeneration_replay_issues_the_same_index_calls(monkeypatch):
     from app.services.search import indexing_service as idx
     from app.services.search.file_index_metadata import FileIndexMetadata
-    from app.tasks.rename_digest_task import regenerate_rename_digests
+    from app.tasks.search.rename_digest_task import regenerate_rename_digests
 
     calls: list[tuple[str, int, str]] = []
 
@@ -218,8 +218,10 @@ def test_digest_regeneration_replay_issues_the_same_index_calls(monkeypatch):
         ("app.services.search.pipelines", "is_neural_pipeline_available"): lambda: False,
         ("app.db.session_utils", "session_scope"): scope,
         (FileIndexMetadata, "from_media_file"): lambda *_a: meta,
-        ("app.services.file_availability", "filter_suppressed_file_uuids"): lambda f, _u: f,
-        ("app.utils.websocket_notify", "send_ws_event_for_file"): lambda *_a, **_k: None,
+        ("app.services.files.file_availability", "filter_suppressed_file_uuids"): lambda f, _u: f,
+        ("app.services.notifications.file_ws_event", "send_ws_event_for_file"): lambda *_a, **_k: (
+            None
+        ),
     }
     for (target, attr), stub in stubs.items():
         if isinstance(target, str):
@@ -310,13 +312,13 @@ _MERGE_TARGET = {
 
 def test_the_speaker_merge_voiceprint_average_is_a_fixed_point(monkeypatch):
     """A merge replayed after it finished changes nothing."""
-    from app.api.endpoints import speakers_merge
+    from app.services.speakers import speaker_merge_steps
 
     store = _VoiceprintStore(monkeypatch)
 
-    speakers_merge._merge_speaker_embeddings("source", _MERGE_TARGET)
+    speaker_merge_steps._merge_speaker_embeddings("source", _MERGE_TARGET)
     after_first = list(store.docs["target"]["embedding"])
-    speakers_merge._merge_speaker_embeddings("source", _MERGE_TARGET)
+    speaker_merge_steps._merge_speaker_embeddings("source", _MERGE_TARGET)
 
     assert after_first == [0.5, 0.5]
     assert store.docs["target"]["embedding"] == after_first
@@ -327,15 +329,15 @@ def test_a_merge_lost_between_the_average_and_the_source_delete_is_not_averaged_
     monkeypatch,
 ):
     """The average landed, the source delete did not; the replay must not average it in again."""
-    from app.api.endpoints import speakers_merge
+    from app.services.speakers import speaker_merge_steps
 
     store = _VoiceprintStore(monkeypatch, failing_removes=1)
 
-    speakers_merge._merge_speaker_embeddings("source", _MERGE_TARGET)
+    speaker_merge_steps._merge_speaker_embeddings("source", _MERGE_TARGET)
     assert "source" in store.docs, "the simulated loss did not leave the source behind"
     assert store.docs["target"]["embedding"] == [0.5, 0.5]
 
-    speakers_merge._merge_speaker_embeddings("source", _MERGE_TARGET)
+    speaker_merge_steps._merge_speaker_embeddings("source", _MERGE_TARGET)
 
     # A second average would have written 0.25 * target + 0.75 * source = [0.75, 0.25].
     assert store.docs["target"]["embedding"] == [0.5, 0.5]
@@ -345,15 +347,15 @@ def test_a_merge_lost_between_the_average_and_the_source_delete_is_not_averaged_
 
 def test_a_later_merge_into_the_same_target_keeps_the_earlier_stamp(monkeypatch):
     """A replay of the first merge that runs after a second one must still see its stamp."""
-    from app.api.endpoints import speakers_merge
+    from app.services.speakers import speaker_merge_steps
 
     store = _VoiceprintStore(monkeypatch, failing_removes=1)
     store.docs["other"] = {"embedding": [1.0, 1.0]}
 
-    speakers_merge._merge_speaker_embeddings("source", _MERGE_TARGET)
-    speakers_merge._merge_speaker_embeddings("other", _MERGE_TARGET)
+    speaker_merge_steps._merge_speaker_embeddings("source", _MERGE_TARGET)
+    speaker_merge_steps._merge_speaker_embeddings("other", _MERGE_TARGET)
     settled = list(store.docs["target"]["embedding"])
-    speakers_merge._merge_speaker_embeddings("source", _MERGE_TARGET)
+    speaker_merge_steps._merge_speaker_embeddings("source", _MERGE_TARGET)
 
     assert store.docs["target"]["merged_from"] == ["source", "other"]
     assert store.docs["target"]["embedding"] == settled
@@ -415,9 +417,9 @@ def test_a_replayed_matching_pass_does_not_relabel_a_speaker_it_already_labeled(
 
     from sqlalchemy.orm import Session
 
-    from app.api.endpoints import speaker_update as su
     from app.models.speaker import Speaker
-    from app.services.speaker_rename_tracker import SpeakerRenameTracker
+    from app.services.speakers import speaker_update as su
+    from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 
     speaker = Speaker(
         id=5,
@@ -465,13 +467,13 @@ def test_the_speaker_labeling_workflow_run_twice_changes_nothing_the_second_time
     """``process_speaker_update_background``'s matching step against Postgres, run twice."""
     import uuid as uuid_module
 
-    from app.api.endpoints import speaker_update as su
-    from app.api.endpoints.speakers_profile_workflow import _handle_speaker_labeling_workflow
     from app.models.media import MediaFile
     from app.models.speaker import Speaker
     from app.models.speaker import SpeakerMatch
     from app.models.speaker import SpeakerProfile
     from app.models.speaker_identity_event import SpeakerIdentityEvent
+    from app.services.speakers import speaker_update as su
+    from app.services.speakers.speakers_profile_workflow import _handle_speaker_labeling_workflow
 
     files = [
         MediaFile(
@@ -545,7 +547,9 @@ def placeholder(**over):
 
 
 def test_a_replayed_playlist_adopts_placeholders_it_never_dispatched():
-    from app.services.media_download_playlist import _is_unstarted_playlist_placeholder
+    from app.services.media_sources.media_download_playlist import (
+        _is_unstarted_playlist_placeholder,
+    )
 
     info = {"playlist_id": "PL1"}
     assert _is_unstarted_playlist_placeholder(placeholder(), info)
@@ -553,7 +557,9 @@ def test_a_replayed_playlist_adopts_placeholders_it_never_dispatched():
 
 def test_a_replayed_playlist_leaves_dispatched_or_foreign_placeholders_alone():
     from app.models.media import FileStatus
-    from app.services.media_download_playlist import _is_unstarted_playlist_placeholder
+    from app.services.media_sources.media_download_playlist import (
+        _is_unstarted_playlist_placeholder,
+    )
 
     info = {"playlist_id": "PL1"}
     assert not _is_unstarted_playlist_placeholder(
@@ -571,7 +577,7 @@ def _dispatch_with(monkeypatch, *, claimed: bool) -> tuple[bool, list[str], list
     from sqlalchemy.orm import Session
 
     from app.models.media import MediaFile
-    from app.tasks import media_playlist_processing as mpp
+    from app.tasks.media_sources import media_playlist_processing as mpp
 
     events: list[str] = []
     statements: list[Any] = []
@@ -621,7 +627,7 @@ def test_dispatching_one_placeholder_twice_sends_one_download(db_session, normal
 
     from app.models.media import FileStatus
     from app.models.media import MediaFile
-    from app.tasks import media_playlist_processing as mpp
+    from app.tasks.media_sources import media_playlist_processing as mpp
 
     sent: list[Any] = []
     monkeypatch.setattr(

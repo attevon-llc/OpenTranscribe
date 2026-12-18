@@ -79,7 +79,7 @@ published and `engine/Cargo.toml` never names a path.
 - To change a patch: work in a local clone, regenerate the patch file and its sha256, update
   `engine/upstream/UPSTREAM_PRS.md`.
 - Tests that load the speakrs models need the patched crate: run them through
-  `scripts/lib/engine-patched-cargo.sh`, which vendors, patches and restores `Cargo.lock`.
+  `cargo xtask patched <cargo args...>`, which vendors, patches and restores `Cargo.lock`.
 - Never commit a `Cargo.lock` changed by a path patch, and never `engine/.cargo/patches.local.toml`.
 
 ## GPU test rules
@@ -98,7 +98,7 @@ published and `engine/Cargo.toml` never names a path.
 
 ```bash
 cd engine && cargo test -p ot-engine-server --test layering --locked   # crate map, layering, lints
-scripts/engine/engine-cargo-hook.sh fmt      # also clippy | test | doc | deny | shear | ratchet | kernels
+scripts/engine/engine-cargo-hook.sh fmt      # also clippy | test | doc | deny | shear | kernels
 scripts/dev/lane-check.sh                 # the repository's fast guards
 ```
 

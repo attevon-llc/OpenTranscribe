@@ -18,7 +18,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.engine import Engine
 from sqlalchemy.pool import NullPool
 
-from app.services.opensearch_snapshot import REPO_LOCATION
+from app.services.backup.opensearch_snapshot import REPO_LOCATION
 
 REPO = "loadtest_snapshots"
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_]{0,30}$")

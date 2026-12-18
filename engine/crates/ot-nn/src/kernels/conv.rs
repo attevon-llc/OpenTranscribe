@@ -11,14 +11,14 @@ use super::{NnKernels, NnRuntime};
 use crate::reference::conv::{ChannelNorm, Conv1d, GroupedConv};
 
 /// The `nconv` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[IM2COL, GROUPNORM, GROUPED];
+pub(crate) const ENTRIES: &[&str] = &[IM2COL, GROUPNORM, GROUPED];
 
 const IM2COL: &str = "nconv_im2col1d";
 const GROUPNORM: &str = "nconv_groupnorm_time";
 const GROUPED: &str = "nconv_grouped";
 
 /// Threads per `nconv_groupnorm_time` block: 8 warps striding over time.
-pub const NORM_THREADS: u32 = 256;
+pub(crate) const NORM_THREADS: u32 = 256;
 
 /// Channels per `nconv_groupnorm_time` block; the kernel's `NORM_CHANNELS`.
 const NORM_CHANNELS: usize = 32;
@@ -26,7 +26,7 @@ const NORM_CHANNELS: usize = 32;
 /// The kernel's `GROUPED_FRAMES`, `GROUPED_MAX_CHANNELS` and `GROUPED_THREADS`.
 const GROUPED_FRAMES: usize = 64;
 /// Most channels per group `nconv_grouped` takes.
-pub const GROUPED_MAX_CHANNELS: usize = 64;
+pub(crate) const GROUPED_MAX_CHANNELS: usize = 64;
 const GROUPED_THREADS: u32 = 256;
 
 /// A channel norm's FP16 weight and bias `[channels]`.
@@ -193,7 +193,7 @@ impl ConvKernels {
     /// # Errors
     ///
     /// [`Error::BufferLength`] when `channels` is not a multiple of `groups`, a group is wider
-    /// than [`GROUPED_MAX_CHANNELS`], or a buffer does not match; a launch error.
+    /// than `GROUPED_MAX_CHANNELS`, or a buffer does not match; a launch error.
     pub fn grouped(
         &self,
         stream: &CudaStream,

@@ -41,6 +41,7 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute("""
         CREATE TABLE IF NOT EXISTS chat_project (
             id              SERIAL PRIMARY KEY,
@@ -92,6 +93,7 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("DROP INDEX IF EXISTS ix_chat_conversation_project")
     op.execute("ALTER TABLE chat_conversation DROP COLUMN IF EXISTS project_id")
     op.execute("DROP INDEX IF EXISTS ix_chat_project_organization_id")

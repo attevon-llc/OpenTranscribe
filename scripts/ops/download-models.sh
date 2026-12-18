@@ -252,7 +252,7 @@ pull_optional_engine_sets() {
 
 # The measured trade of serving a Whisper model (engine id) from its INT8 copy instead of FP16, or
 # "not measured". The same facts as the model library's table
-# (backend/app/core/local_asr_precision.py); tests/unit/test_download_engine_int8.py keeps them equal.
+# (backend/app/services/local_models/local_asr_precision.py); tests/unit/test_download_engine_int8.py keeps them equal.
 int8_disclosure() {
     case "$1" in
         whisper-large-v3-turbo)

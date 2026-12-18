@@ -104,16 +104,16 @@ PLANTS = [
     ),
     pytest.param(
         "app/db/_probe.py",
-        "def f():\n    from app.tasks.thumbnail import generate_thumbnail_task\n"
+        "def f():\n    from app.tasks.media.thumbnail import generate_thumbnail_task\n"
         "    return generate_thumbnail_task\n",
-        "app/tasks/thumbnail.py",
+        "app/tasks/media/thumbnail.py",
         {C_TASKS, C_LAYERS},
         id="db-to-tasks",
     ),
     pytest.param(
         "app/models/_probe.py",
-        "def f():\n    from app.services.minio_service import upload_file\n    return upload_file\n",
-        "app/services/minio_service.py",
+        "def f():\n    from app.services.storage.minio_service import upload_file\n    return upload_file\n",
+        "app/services/storage/minio_service.py",
         {C_MODELS, C_LAYERS},
         id="models-to-services",
     ),
@@ -172,7 +172,6 @@ def test_api_contract_covers_every_lower_package() -> None:
         "app.utils",
         "app.services",
         "app.tasks",
-        "app.transcription",
         "app.auth",
         "app.middleware",
     }
@@ -191,18 +190,18 @@ def test_schemas_sit_above_models_in_the_layer_order() -> None:
 
 
 def test_stale_ignore_fails_the_contract() -> None:
-    # app.models.user_llm_settings -> app.services.bedrock_settings is an ignored edge.
-    # Removing the import in the copy makes the ignore stale, which must be an error,
-    # not a silent pass.
+    # app.models.media -> app.services.takedown.media_revocation is an ignored edge (a
+    # TYPE_CHECKING-only annotation import). Removing the import in the copy makes the ignore
+    # stale, which must be an error, not a silent pass.
     with _backend_copy() as root:
-        target = root / "app/models/user_llm_settings.py"
+        target = root / "app/models/media.py"
         source = target.read_text()
-        import_line = "from app.services.bedrock_settings import public_view"
+        import_line = "from app.services.takedown.media_revocation import MediaRevocationReport"
         assert import_line in source
-        target.write_text(source.replace(import_line, "public_view = str"))
+        target.write_text(source.replace(import_line, "MediaRevocationReport = str"))
         result = _run(root)
     output = result.stdout + result.stderr
     assert result.returncode != 0, output
     flat = " ".join(output.split())  # the CLI wraps long lines
     assert "No matches for ignored import" in flat, output
-    assert "app.models.user_llm_settings -> app.services.bedrock_settings" in flat, output
+    assert "app.models.media -> app.services.takedown.media_revocation" in flat, output

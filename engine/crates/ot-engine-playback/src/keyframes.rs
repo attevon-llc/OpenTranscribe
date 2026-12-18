@@ -28,7 +28,7 @@ use crate::boxes::{BoxStream, MOOF, SplitError, fragment_start_s, parse_init};
 const REACH_TOLERANCE_S: f64 = 1e-3;
 
 /// Most segments a scan may produce; a longer file has a bad `target_s` or a bad duration.
-pub const MAX_SEGMENTS: usize = 200_000;
+pub(crate) const MAX_SEGMENTS: usize = 200_000;
 
 /// Reads the scan's stdout and keeps the segment boundaries.
 #[derive(Debug)]
@@ -57,7 +57,7 @@ impl KeyframeScan {
     ///
     /// # Errors
     /// [`SplitError`] for a stream that is not fragmented MP4, a box over the limit, or more
-    /// than [`MAX_SEGMENTS`] boundaries.
+    /// than `MAX_SEGMENTS` boundaries.
     pub fn push(&mut self, data: &[u8]) -> Result<(), SplitError> {
         self.boxes.push(data);
         while let Some((kind, bytes)) = self.boxes.next_box()? {

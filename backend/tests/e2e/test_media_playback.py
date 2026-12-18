@@ -115,7 +115,7 @@ def owned_late_speech_audio(backend_url: str, admin_token: str) -> Iterator[dict
 
     ``owned_transcribed_file`` cannot back the segment-click test: its clip is one voice
     talking from 0.2 s, and the pipeline merges a speaker's consecutive sentences into one
-    segment (``app/utils/segment_postprocess.py``, ``merge_consecutive_segments``), so its
+    segment (``app/services/diarization/segment_postprocess.py``, ``merge_consecutive_segments``), so its
     only segment starts at 0.2 s: a click on it seeks (with the 0.5 s lead-in) to 0 s, where
     a freshly opened player already is. The silence moves the speech, and so the segment,
     to ~3 s.
@@ -258,7 +258,7 @@ class TestAudioPlayback:
         # The timestamp, not the middle of the row: a click on a word seeks to THAT word's start
         # (word timings), a click on anything else in the row to the segment's start less the
         # 0.5 s lead-in, which is what this asserts.
-        row.locator("button.segment-content .segment-time").click()
+        row.locator(".segment-content button.segment-time").click()
         player.wait_until_near(max(0.0, target["start_time"] - 0.5), 0.3)
 
         # Play into the segment: the active highlight must move onto it.

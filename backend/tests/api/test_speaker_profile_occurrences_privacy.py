@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import uuid as uuid_pkg
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.models.organization import Organization
 from app.models.organization_policy import OrganizationPolicy
 from app.models.prompt import UserSetting
-from app.services.speaker_matching_service import SpeakerMatchingService
+from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
 from tests.fixtures.speaker_cleanup_seams import make_speaker
@@ -50,7 +50,7 @@ def _switch_off(db, user) -> None:
     db.add(
         UserSetting(
             user_id=user.id,
-            setting_key=constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+            setting_key=privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
             setting_value="false",
         )
     )

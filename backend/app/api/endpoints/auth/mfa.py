@@ -43,7 +43,7 @@ from app.schemas.user import MFAVerifyRequest
 from app.schemas.user import MFAVerifyResponse
 from app.schemas.user import MFAVerifySetupRequest
 from app.schemas.user import MFAVerifySetupResponse
-from app.services.mfa_queries import get_user_mfa
+from app.services.auth.mfa_queries import get_user_mfa
 
 router = APIRouter()
 

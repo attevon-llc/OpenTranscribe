@@ -67,7 +67,7 @@ impl CardRules {
     /// The guard's [`GpuError`]: [`GpuError::RefusedHostCard`] for a forbidden card,
     /// [`GpuError::CardMismatch`] for a card other than the declared one, and
     /// [`GpuError::UnverifiableDevice`] when a rule cannot be proven here.
-    pub fn resolve(
+    pub(crate) fn resolve(
         &self,
         ordinal: u32,
         env: &VisibleDevices,
@@ -87,7 +87,7 @@ impl CardRules {
     /// # Errors
     ///
     /// As [`Self::resolve`]; [`GpuError::Nvml`] when NVML is present but fails to start.
-    pub fn resolve_system(&self, ordinal: u32) -> Result<SelectedDevice, GpuError> {
+    pub(crate) fn resolve_system(&self, ordinal: u32) -> Result<SelectedDevice, GpuError> {
         let nvml = NvmlLib::load()?;
         let nvml = nvml.as_ref().map(|n| n as &dyn NvmlSource);
         self.resolve(ordinal, &VisibleDevices::from_env(), &DriverIdentity, nvml)
@@ -103,7 +103,7 @@ impl CardRules {
 ///
 /// A failed driver or NVML call, or [`GpuError::UnverifiableDevice`] when NVML does not know
 /// the card CUDA reports.
-pub fn card_facts(
+pub(crate) fn card_facts(
     ordinal: u32,
     cuda: &dyn CudaIdentity,
     nvml: Option<&dyn NvmlSource>,
@@ -133,11 +133,11 @@ pub fn card_facts(
     }))
 }
 
-/// [`card_facts`] on this host: NVML first, so a host without the driver never loads CUDA.
+/// `card_facts` on this host: NVML first, so a host without the driver never loads CUDA.
 ///
 /// # Errors
 ///
-/// As [`card_facts`]; [`GpuError::Nvml`] when NVML is present but fails to start.
+/// As `card_facts`; [`GpuError::Nvml`] when NVML is present but fails to start.
 pub fn card_facts_system(ordinal: u32) -> Result<Option<GpuFacts>, GpuError> {
     let Some(nvml) = NvmlLib::load()? else {
         return Ok(None);

@@ -6,7 +6,7 @@ the pieces that no other test drove end to end, against the fake engine ``Media`
 path) and a recording stand-in for object storage, so a method that fell out of the composition
 (or a helper that lost its caller's module) fails here rather than at the first user download.
 That the real child writes these files is proven by the engine's own tests
-(``ot-engine-audio/tests/ffmpeg_media.rs``).
+(``ot-engine-audio/tests/ffmpeg_export.rs``).
 """
 
 from pathlib import Path
@@ -20,12 +20,12 @@ from app.core.exceptions import StorageError
 from app.core.redaction_config import EffectiveRedactionConfig
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.errors import engine_error_for
-from app.services import audio_extraction
-from app.services.audio_extraction import AudioExtractionMixin
-from app.services.audio_extraction import NoAudioTrackError
-from app.services.minio_bucket_admin import MinIOService
-from app.services.video_processing_service import VideoProcessingService
-from app.services.video_subtitle_burn import VideoSubtitleBurnMixin
+from app.services.captions.video_subtitle_burn import VideoSubtitleBurnMixin
+from app.services.media import audio_extraction
+from app.services.media.audio_extraction import AudioExtractionMixin
+from app.services.media.audio_extraction import NoAudioTrackError
+from app.services.media.video_processing_service import VideoProcessingService
+from app.services.storage.minio_bucket_admin import MinIOService
 
 
 class _Storage:
@@ -64,7 +64,10 @@ def _service(storage: _Storage) -> VideoProcessingService:
 
 @pytest.fixture(autouse=True)
 def _presigned_original(monkeypatch):
-    for module in ("app.services.audio_extraction", "app.services.video_subtitle_burn"):
+    for module in (
+        "app.services.media.audio_extraction",
+        "app.services.captions.video_subtitle_burn",
+    ):
         monkeypatch.setattr(
             f"{module}.get_internal_presigned_url",
             lambda key, expires=3600, bucket_name=None: f"https://objects.example/{key}?sig",

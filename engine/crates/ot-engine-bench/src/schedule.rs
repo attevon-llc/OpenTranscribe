@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 /// Seconds into a meeting the second copy of it starts.
-pub const COPY_OFFSET_S: f64 = 300.0;
+pub(crate) const COPY_OFFSET_S: f64 = 300.0;
 
 /// One recording a session can play.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

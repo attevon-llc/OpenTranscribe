@@ -59,14 +59,14 @@ const EXEMPT: Record<string, string> = {
     'Stateless helpers; `clearSelection` is a hook parameter passed by the caller, not a ' +
     'store held here. The Undo closure is per delete and unreachable after the toast ends.',
   // ── Reset by a different, deliberate mechanism in logout() ──
-  'stores/auth':
+  'stores/auth/auth':
     'authStore.reset() is called explicitly by logout() and every failed-login path; ' +
     'clearUserState must NOT reset auth or it would race the caller.',
   'lib/axios':
     'sessionAbortController / isRefreshing / refreshQueue are reset by abortAllRequests(), ' +
     'which logout() calls before clearUserState() precisely so in-flight responses cannot ' +
     'repopulate a store afterwards.',
-  'lib/passwordPolicy':
+  'lib/auth/passwordPolicy':
     'Caches the deployment-wide password policy (GET /auth/password-policy, served to ' +
     'unauthenticated visitors on the register page). It is identical for every user, so ' +
     'the previous user cannot leak anything through it.',
@@ -74,7 +74,7 @@ const EXEMPT: Record<string, string> = {
     'The only module-level state is `wake`, the resolver of the pending retry-backoff timer ' +
     'for the session probe, and the `unreachable` flag. Neither holds a user or a response: ' +
     'the probe runs before any session exists and the flag is cleared by the next answer.',
-  'lib/prefetch':
+  'lib/gallery/prefetch':
     'inflight / failedCache only hold file UUIDs and timestamps, and every prefetch request ' +
     'goes through axiosInstance without its own signal, so abortAllRequests() cancels them ' +
     'before clearUserState() runs. No response body is retained here.',
@@ -127,7 +127,7 @@ const EXEMPT: Record<string, string> = {
 
   // ── Covered transitively by a registered module ──
   'lib/supportAccess/headers':
-    'activeGrantUuid is written only by stores/supportSession, which IS registered: ' +
+    'activeGrantUuid is written only by stores/supportAccess/supportSession, which IS registered: ' +
     "clearUserState calls supportSession.end('logout'), and end() sets it to null.",
   'lib/services/uploadService':
     'uploadService.reset() is called by uploadsStore.reset(), which IS registered.',
@@ -157,7 +157,7 @@ const EXEMPT: Record<string, string> = {
     'file-detail page mount gets its own manager and calls cleanup() from onDestroy, which ' +
     'closes every EventSource and clears every timer before the page (and any session) ends. ' +
     "No previous user's data can survive here between sessions.",
-  'stores/websocketNotifications':
+  'stores/notifications/websocketNotifications':
     'createNotificationActions() is a FACTORY bound to the websocket store; it holds no ' +
     'module-level state. The list lives in websocketStore, whose clearAll() clearUserState ' +
     'already calls.',
@@ -178,7 +178,7 @@ const EXEMPT: Record<string, string> = {
     'server’s processed-video cache, not module state.',
   'lib/chat/streamActions':
     'Per-store factory: the stream bookkeeping (AbortController, pending context) lives in ' +
-    'the ChatSession that stores/chat creates, and chatStore.reset(), which IS registered, ' +
+    'the ChatSession that stores/chat/chat creates, and chatStore.reset(), which IS registered, ' +
     'aborts and clears it. The detector matched `reset: false`, a SvelteKit goto() option.',
   'lib/fileDetail/speakerSave':
     'createSpeakerSaveFlow() is a FACTORY: the profile-decision queue and bulk decisions live ' +
@@ -192,7 +192,7 @@ const EXEMPT: Record<string, string> = {
   'lib/i18n/index':
     'loadedLanguages / inFlightLoads hold locale CHUNKS. Locale is a preserved preference, and ' +
     'a translation bundle contains no user data.',
-  'lib/monitoring':
+  'lib/app/monitoring':
     'initialized is a one-shot bootstrap flag; re-running init on logout would double-register ' +
     'error handlers.',
   'lib/utils/chatMarkdown':
@@ -200,13 +200,14 @@ const EXEMPT: Record<string, string> = {
     'the next session sanitising with a weaker profile.',
 
   // ── Pure UI state with no user data ──
-  'lib/scrollLock': 'A nesting counter for overflow:hidden. Reset per navigation by afterNavigate.',
-  'stores/notificationRetention':
+  'lib/ui/scrollLock':
+    'A nesting counter for overflow:hidden. Reset per navigation by afterNavigate.',
+  'stores/notifications/notificationRetention':
     'The retention choice is a browser UI preference (like theme/locale) and is kept on ' +
     'purpose: it holds no user data. The only per-session value, the cleared-notice count, ' +
     'is reset by websocketStore.clearAll(), which clearUserState already calls.',
   'stores/toast': 'toastCounter is a monotonic id source; toastStore.clear() IS registered.',
-  'stores/recording':
+  'stores/live/recording':
     'The module-level `toastStore` binding is an imported reference, not state; the recording ' +
     'blob and tracks ARE cleared via recordingManager, which is registered.',
 
@@ -323,16 +324,16 @@ describe('clearUserState completeness', () => {
 
   it('registers the two stores whose omission caused the known leaks', () => {
     // apiCache: User B saw User A's file list/tags/collections for the 5 min TTL.
-    expect(registered.has('lib/apiCache')).toBe(true);
+    expect(registered.has('lib/api/apiCache')).toBe(true);
     // capabilities: cloud User B inherited User A's tier-scoped surface map.
     expect(registered.has('stores/capabilities')).toBe(true);
   });
 
   it('registers the privacy-policy cache (issue #1280), which holds the previous tenant’s policy', () => {
-    expect(registered.has('stores/privacyPolicy')).toBe(true);
+    expect(registered.has('stores/privacy/privacyPolicy')).toBe(true);
     // And it really is a detected candidate, so the "registered or exempted" sweep covers it
     // rather than the store silently falling outside the detectors.
-    expect(candidates.map((c) => c.id)).toContain('stores/privacyPolicy');
+    expect(candidates.map((c) => c.id)).toContain('stores/privacy/privacyPolicy');
   });
 
   it('every module holding module-level state is registered or exempted with a reason', () => {

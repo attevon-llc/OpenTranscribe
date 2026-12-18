@@ -9,7 +9,7 @@ LLM provider: ``redaction/spans.py::placeholder`` embeds the ORIGINAL,
 UNMASKED text inside the ``blur`` markup, and ``chat/redactor.py`` used to
 pass ``cfg.style`` straight through to ``RedactionService.mask_segment`` on
 every egress path — so a user who set their redaction style to ``blur``
-(a user-settable preference, see ``api/endpoints/redaction_settings.py``) had
+(a user-settable preference, see ``api/endpoints/redaction/redaction_settings.py``) had
 100% of "masked" chunk/digest text sent to a third-party provider verbatim.
 
 These tests assert on the OUTGOING TEXT the egress functions produce — never
@@ -316,9 +316,9 @@ def test_the_secret_never_reaches_the_provider_over_the_wire(mock_llm_url):
     response IS asserting on the bytes the app actually sent — not on whether
     a masking function was invoked.
     """
-    from app.services.llm_service import LLMService
-    from app.services.llm_types import LLMConfig
-    from app.services.llm_types import LLMProvider
+    from app.services.llm.llm_service import LLMService
+    from app.services.llm.llm_types import LLMConfig
+    from app.services.llm.llm_types import LLMProvider
 
     segment = SimpleNamespace(text=CONTENT, redactions=[_SPAN], words=None)
     db = _chunk_db(segment)

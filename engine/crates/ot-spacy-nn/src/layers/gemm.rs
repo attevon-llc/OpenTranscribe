@@ -11,13 +11,13 @@ use ndarray::{Array2, ArrayView1, ArrayView2};
 
 /// `X · Wᵀ` with `X` of shape `(m, k)` and `W` of shape `(n, k)`.
 #[must_use]
-pub fn matmul_nt(x: ArrayView2<'_, f32>, w: ArrayView2<'_, f32>) -> Array2<f32> {
+pub(crate) fn matmul_nt(x: ArrayView2<'_, f32>, w: ArrayView2<'_, f32>) -> Array2<f32> {
     x.dot(&w.t())
 }
 
 /// `X · Wᵀ + b`, the bias added after the product as `Y += b` does in numpy.
 #[must_use]
-pub fn affine(
+pub(crate) fn affine(
     x: ArrayView2<'_, f32>,
     w: ArrayView2<'_, f32>,
     b: ArrayView1<'_, f32>,

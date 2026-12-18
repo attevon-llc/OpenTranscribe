@@ -104,7 +104,7 @@ def _run_normalize(r, monkeypatch, body):
 
 
 def _run_integrity(r, monkeypatch, body):
-    from app.tasks import opensearch_integrity_task as integrity
+    from app.tasks.search import opensearch_integrity_task as integrity
 
     monkeypatch.setattr(integrity, "_notify", lambda *a, **k: None)
     # Bound at import time, so it needs the test Redis too.
@@ -114,7 +114,7 @@ def _run_integrity(r, monkeypatch, body):
 
 
 def _run_attrs(r, monkeypatch, body):
-    from app.tasks import speaker_attribute_migration_task as attrs
+    from app.tasks.embeddings import speaker_attribute_migration_task as attrs
 
     monkeypatch.setattr(attrs.attribute_migration_progress, "is_running", lambda: False)
     monkeypatch.setattr(attrs.attribute_migration_progress, "_redis_client", r)

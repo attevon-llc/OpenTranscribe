@@ -884,6 +884,9 @@ detail, rationale and destructive-operation notes are in [scripts/CLAUDE.md](CLA
 
 | Script | What it does |
 |--------|--------------|
+| `reset-retries.sh [file_uuid]` | `UPDATE media_file SET retry_count = 0` in the `opentranscribe-postgres` container. With no argument it hits every file; no confirmation or dry-run. |
+| `fix-database-issues.sql`, `fix-false-error-files.sql` | Manual status-repair SQL. The backend recovery tasks (`backend/app/tasks/jobs/recovery.py`) now do this automatically; run only for emergency repair, by hand through `psql`. |
+| `comprehensive-database-review.sql` | Read-only duplicate/stuck-task/index/integrity report. |
 | `cleanup-test-users.py` | Removes orphaned test users. Dry-run by default; `--execute-unambiguous` or `--execute` deletes. Prints its `Target:` first; check it. |
 | `cleanup-test-data.py` | Signature-scoped sweep of orphaned test media, collections, tags, watch sources, speaker profiles, conversations and test stores. Dry-run by default; `--execute-unambiguous` (Tier A) / `--execute` (Tier A + B), `--planes`, `--min-age-minutes`. |
 | `cleanup-test-leftovers.sh` | Unattended wrapper around the Tier A sweep; also `./opentr.sh test-cleanup`. Requires `--project` or `--fresh`. |

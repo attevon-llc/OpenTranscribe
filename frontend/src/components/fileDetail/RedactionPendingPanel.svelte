@@ -43,8 +43,13 @@
     animation: redaction-pulse 1.2s ease-in-out infinite;
   }
   @keyframes redaction-pulse {
-    0%, 100% { opacity: 0.4; }
-    50% { opacity: 1; }
+    0%,
+    100% {
+      opacity: 0.4;
+    }
+    50% {
+      opacity: 1;
+    }
   }
   .redaction-pending-msg {
     color: var(--text-secondary);

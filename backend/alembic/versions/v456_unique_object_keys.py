@@ -42,6 +42,7 @@ logger = logging.getLogger("alembic.runtime.migration")
 
 
 def upgrade() -> None:
+    """Apply this revision."""
     conn = op.get_bind()
     cleared = object_key_indexes.clear_regenerable_duplicates(conn)
     if any(cleared.values()):
@@ -53,5 +54,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     for index in object_key_indexes.INDEXES:
         op.execute(f"DROP INDEX IF EXISTS {index.name}")

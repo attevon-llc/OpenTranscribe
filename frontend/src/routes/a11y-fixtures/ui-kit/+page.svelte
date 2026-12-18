@@ -6,8 +6,9 @@
   import LiveProgressCard from '$components/ui/LiveProgressCard.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import Banner from '$components/ui/Banner.svelte';
-  import Toast from '$components/Toast.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import Toast from '$components/ui/Toast.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
+  import CursorPager from '$components/ui/CursorPager.svelte';
   import PrivacySwitchCard from '$components/privacy/PrivacySwitchCard.svelte';
   import { t } from '$stores/locale';
 
@@ -153,7 +154,12 @@
     <ProgressBar percent={42} label={$t('common.processing')} />
     <ProgressBar percent={100} label={$t('common.completed')} />
     <ProgressBar percent={null} label={$t('common.loading')} />
-    <LiveProgressCard state="starting" title={$t('common.loading')} barLabel={$t('common.loading')} message={$t('upload.queued')} />
+    <LiveProgressCard
+      state="starting"
+      title={$t('common.loading')}
+      barLabel={$t('common.loading')}
+      message={$t('upload.queued')}
+    />
     <LiveProgressCard
       title={$t('common.processing')}
       done={21}
@@ -204,8 +210,12 @@
       <Banner {tone} live="off" title={$t('common.status')} dismissible>
         {$t('common.moreInformation')}
         <svelte:fragment slot="actions">
-          <button type="button" class="btn btn-secondary btn-sm" on:click={noop}>{$t('common.cancel')}</button>
-          <button type="button" class="btn btn-primary btn-sm" on:click={noop}>{$t('common.save')}</button>
+          <button type="button" class="btn btn-secondary btn-sm" on:click={noop}>
+            {$t('common.cancel')}
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" on:click={noop}>
+            {$t('common.save')}
+          </button>
         </svelte:fragment>
       </Banner>
     {/each}
@@ -261,6 +271,37 @@
         {$t('common.confirm')}
       </button>
     </div>
+  </section>
+
+  <section data-kit-section="tables" aria-labelledby="kit-tables">
+    <h2 id="kit-tables">{$t('common.status')}</h2>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">{$t('common.name')}</th>
+          <th scope="col">{$t('common.type')}</th>
+          <th scope="col">{$t('common.status')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>{$t('common.audio')}</td>
+          <td>{$t('common.type')}</td>
+          <td>{$t('common.enabled')}</td>
+        </tr>
+        <tr>
+          <td>{$t('common.video')}</td>
+          <td>{$t('common.type')}</td>
+          <td>{$t('common.disabled')}</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section data-kit-section="pagers" aria-labelledby="kit-pagers">
+    <h2 id="kit-pagers">{$t('pagination.nav')}</h2>
+    <!-- One pager only: two would be two nav landmarks with one name. Page 1 shows both states. -->
+    <CursorPager page={1} hasPrevious={false} hasNext={true} onprevious={noop} onnext={noop} />
   </section>
 </div>
 

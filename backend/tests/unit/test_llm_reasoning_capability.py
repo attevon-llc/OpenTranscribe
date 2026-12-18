@@ -1,15 +1,8 @@
 """The reasoning off-switch is a MEASUREMENT, not a parameter the provider accepts (#64).
 
 The numbers these tests are calibrated against were measured against a real vLLM
-serving ``gemma-4-e4b`` at temperature 0, summing both response spellings:
-
-===========================  =========  =======  ======
-arm                          reasoning  content  tokens
-===========================  =========  =======  ======
-``enable_thinking: true``         1656      843    1123
-``enable_thinking: false``         931      378     562
-kwarg omitted (the control)        931      378     562
-===========================  =========  =======  ======
+serving ``gemma-4-e4b`` at temperature 0, summing both response spellings; the table is in
+the docstring of ``app/services/llm/llm_reasoning.py``.
 
 ``false`` is byte-identical to the control. vLLM answered 200 to all three, so
 **accepting the parameter proved nothing**; only the comparison did. Every
@@ -28,10 +21,10 @@ from app.core.enums import ReasoningOffSwitch
 from app.core.llm_defaults import LLM_REASONING_CAPABILITY_KEY_PREFIX
 from app.core.llm_defaults import LLM_REASONING_PROBE_MIN_CHARS
 from app.core.llm_defaults import LLM_REASONING_PROBE_TEMPERATURE
-from app.services import llm_reasoning
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
+from app.services.llm import llm_reasoning
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
 
 #: The measured gemma-4-e4b arms, as (on, off, omitted) reasoning characters.
 GEMMA_ARMS = (1656, 931, 931)

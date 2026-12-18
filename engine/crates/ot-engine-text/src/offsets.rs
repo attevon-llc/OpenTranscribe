@@ -2,15 +2,16 @@
 //!
 //! The contract's offsets are code points (Python `str` indices), never UTF-8 bytes: Python
 //! slices `text[start:end]` with them. Rust string searches (regexes, `str::find`) report byte
-//! offsets, so a span producer converts through [`CodePointIndex`] before a span leaves the
+//! offsets, so a span producer converts through `CodePointIndex` before a span leaves the
 //! engine. The tokenizer does not need it: `tokenizers` reports code point offsets itself
 //! (`Tokenizer::encode_batch_char_offsets`).
 
+#[cfg(any(test, feature = "test-fakes"))]
 use std::ops::Range;
 
 /// The byte offset of every code point of one text, for conversions in both directions.
 #[derive(Debug, Clone)]
-pub struct CodePointIndex {
+pub(crate) struct CodePointIndex {
     /// `starts[i]` is the byte offset of code point `i`; the last entry is the text's length.
     starts: Vec<usize>,
 }
@@ -18,40 +19,37 @@ pub struct CodePointIndex {
 impl CodePointIndex {
     /// The index of `text`.
     #[must_use]
-    pub fn new(text: &str) -> Self {
+    pub(crate) fn new(text: &str) -> Self {
         let mut starts: Vec<usize> = text.char_indices().map(|(b, _)| b).collect();
         starts.push(text.len());
         Self { starts }
     }
 
     /// The text's length in code points.
+    #[cfg(test)]
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.starts.len() - 1
     }
 
-    /// True for the empty text.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-
     /// The code point offset of a byte offset; `None` inside a character or past the end.
+    #[cfg(any(test, feature = "test-fakes"))]
     #[must_use]
-    pub fn code_point(&self, byte: usize) -> Option<usize> {
+    pub(crate) fn code_point(&self, byte: usize) -> Option<usize> {
         self.starts.binary_search(&byte).ok()
     }
 
     /// The byte offset of a code point offset; `None` past the end.
     #[must_use]
-    pub fn byte(&self, code_point: usize) -> Option<usize> {
+    pub(crate) fn byte(&self, code_point: usize) -> Option<usize> {
         self.starts.get(code_point).copied()
     }
 
     /// A byte range as a code point range; `None` when either end is not a character boundary
     /// of this text or the range is reversed.
+    #[cfg(any(test, feature = "test-fakes"))]
     #[must_use]
-    pub fn span(&self, bytes: Range<usize>) -> Option<Range<usize>> {
+    pub(crate) fn span(&self, bytes: Range<usize>) -> Option<Range<usize>> {
         let start = self.code_point(bytes.start)?;
         let end = self.code_point(bytes.end)?;
         (start <= end).then_some(start..end)

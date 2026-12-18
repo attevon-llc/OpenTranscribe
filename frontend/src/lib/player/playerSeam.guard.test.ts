@@ -102,7 +102,7 @@ describe('the scanner (guarding the guard)', () => {
 
   it('keeps hls.js behind hlsSource', () => {
     const source = "const { default: Hls } = await import('hls.js');";
-    expect(seamViolations('components/VideoPlayer.svelte', source)).toEqual(['hls.js']);
+    expect(seamViolations('components/player/VideoPlayer.svelte', source)).toEqual(['hls.js']);
     expect(seamViolations('lib/player/hlsPlayback.ts', source)).toEqual(['hls.js']);
     expect(seamViolations('lib/player/hlsSource.ts', source)).toEqual([]);
     expect(seamViolations('components/Foo.svelte', "import x from 'hls.json';")).toEqual([]);
@@ -118,7 +118,7 @@ describe('the scanner (guarding the guard)', () => {
 
   it('reads the real tree (the walk is not empty)', () => {
     expect(FILES.length).toBeGreaterThan(500);
-    expect(FILES.some(({ file }) => file === 'components/VideoPlayer.svelte')).toBe(true);
+    expect(FILES.some(({ file }) => file === 'components/player/VideoPlayer.svelte')).toBe(true);
     expect(FILES.some(({ file }) => file === SELF)).toBe(false);
   });
 });

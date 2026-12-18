@@ -1,12 +1,13 @@
 /**
- * Factories for the modules `$stores/auth` pulls in. `vi.mock` is hoisted and stays in each test
- * file; the factory bodies live here: `vi.mock('$lib/axios', async () =>
- * (await import('$testMocks/authMocks')).authAxiosMock())`.
+ * Factories for the modules `$stores/auth/auth` pulls in. `vi.mock` is hoisted and stays in each test
+ * file; the factory bodies live here:
+ * `const mocks = await vi.hoisted(() => import('$testMocks/authMocks'));` then
+ * `vi.mock('$lib/axios', () => mocks.authAxiosMock())`. Imports no app module.
  */
 import { vi } from 'vitest';
 
 /**
- * The axios module as `$stores/auth` uses it. With `answering: true` GET/POST resolve `200 {}` and
+ * The axios module as `$stores/auth/auth` uses it. With `answering: true` GET/POST resolve `200 {}` and
  * the interceptor registry exists, for suites that run `logout()`/`login()` end to end.
  */
 export const authAxiosMock = (options: { answering?: boolean } = {}) => {

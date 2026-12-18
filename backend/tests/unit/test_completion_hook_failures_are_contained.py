@@ -15,8 +15,8 @@ from unittest.mock import MagicMock
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.models.media import MediaFile
-from app.services import transcription_retry
-from app.tasks.transcription import cancellation
+from app.services.transcription import cancelled_run
+from app.services.transcription import transcription_retry
 from app.tasks.transcription import hooks
 from app.tasks.transcription import postprocess
 
@@ -41,13 +41,13 @@ def test_cancelled_run_still_finalizes_when_the_hook_raises(monkeypatch, caplog)
         yield MagicMock()
 
     cleared: list[str] = []
-    monkeypatch.setattr(cancellation, "session_scope", _scope)
-    monkeypatch.setattr(cancellation, "get_refreshed_object", lambda *_a, **_k: None)
-    monkeypatch.setattr(cancellation, "clear_cancel", cleared.append)
+    monkeypatch.setattr(cancelled_run, "session_scope", _scope)
+    monkeypatch.setattr(cancelled_run, "get_refreshed_object", lambda *_a, **_k: None)
+    monkeypatch.setattr(cancelled_run, "clear_cancel", cleared.append)
     monkeypatch.setattr(hooks, "fire_transcription_complete", _exploding_hook)
 
-    with caplog.at_level(logging.ERROR, logger=cancellation.logger.name):
-        result = cancellation.finalize_cancelled_run("task-1", 7, "u-7", 3)
+    with caplog.at_level(logging.ERROR, logger=transcription_retry.logger.name):
+        result = cancelled_run.finalize_cancelled_run("task-1", 7, "u-7", 3)
 
     assert result["status"] == "cancelled"
     assert cleared == ["task-1"]

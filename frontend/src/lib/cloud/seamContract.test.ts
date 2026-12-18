@@ -6,8 +6,11 @@
  * header of `index.ts`). Two things must therefore not drift by accident: the exported
  * symbol list the overlay has to mirror, and the set of files that import the seam statically
  * (a new static importer drags the overlay's graph into another chunk's closure).
+ *
+ * The contract runs the other way too: the overlay imports six core modules by alias, so those
+ * six files keep their paths (contract C20 in docs/design/repo-hardening/README.md).
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
@@ -89,13 +92,29 @@ const EXPECTED_SEAM_EXPORTS = [
 ];
 
 const EXPECTED_STATIC_IMPORTERS: Record<string, string[]> = {
-  'components/FileUploader.svelte': ['$lib/cloud'],
-  'components/Navbar.svelte': [
+  'components/upload/FileUploader.svelte': ['$lib/cloud'],
+  'components/navbar/Navbar.svelte': [
     '$lib/cloud/components/UpgradeButton.svelte',
     '$lib/cloud/components/UsageBadge.svelte',
   ],
   'components/navbar/UserDropdown.svelte': ['$lib/cloud/components/UserMenuExtras.svelte'],
 };
+
+/** Core modules the overlay imports as `$lib/...` and `$stores/...`: moving one breaks its build. */
+const OVERLAY_IMPORTED_MODULES = [
+  'lib/edition.ts',
+  'lib/axios.ts',
+  'stores/locale.ts',
+  'stores/capabilities.ts',
+  'stores/toast.ts',
+  'stores/settingsModalStore.ts',
+];
+
+describe('core modules the overlay imports', () => {
+  it.each(OVERLAY_IMPORTED_MODULES)('%s is at its path', (module) => {
+    expect(existsSync(join(SRC, module)), `src/${module} moved or is gone`).toBe(true);
+  });
+});
 
 describe('seam export list', () => {
   it('matches the documented contract', () => {

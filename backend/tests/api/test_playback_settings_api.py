@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.services import system_settings_service
 from app.services.playback import settings as playback_settings
+from app.services.system import system_settings_service
 
 pytestmark = pytest.mark.unit
 

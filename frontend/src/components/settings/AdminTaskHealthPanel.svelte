@@ -1,5 +1,6 @@
 <script context="module" lang="ts">
   import { formatDateTime } from '$lib/utils/formatting';
+  import { taskStatusLabel } from '$lib/fileStatus/statusLabel';
   export interface ConfirmRequest {
     title: string;
     message: string;
@@ -8,8 +9,7 @@
 </script>
 
 <script lang="ts">
-  import MenuIcon from '$components/ui/MenuIcon.svelte';
-  import { taskStatusIcon } from '$lib/ui/menuIcons';
+  import TaskStatusLabel from '$components/settings/TaskStatusLabel.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import { onMount, createEventDispatcher } from 'svelte';
   import { toastStore } from '$stores/toast';
@@ -206,20 +206,6 @@
 
   // Narrow screens show a status glyph (named for screen readers) instead of the word.
   const isMobileView = typeof window !== 'undefined' && window.innerWidth < 768;
-
-  function formatStatus(rawStatus: string | null): string {
-    const status = rawStatus ?? '';
-    const statusMap: Record<string, string> = {
-      'completed': $t('common.completed'),
-      'processing': $t('common.processing'),
-      'pending': $t('common.pending'),
-      'error': $t('common.error'),
-      'failed': $t('fileStatus.failed'),
-      'in_progress': $t('fileStatus.inProgress'),
-      'success': $t('common.success'),
-    };
-    return statusMap[status.toLowerCase()] || status.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-  }
 </script>
 
 <div class="recovery-tab tx-form">
@@ -231,8 +217,23 @@
       on:click={refreshTaskHealth}
       disabled={taskHealthLoading}
     >
-      <svg class="refresh-icon" class:spinning={taskHealthLoading} xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+      <svg
+        class="refresh-icon"
+        class:spinning={taskHealthLoading}
+        xmlns="http://www.w3.org/2000/svg"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path
+          d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"
+        />
       </svg>
       {taskHealthLoading ? $t('settings.taskHealth.loading') : $t('settings.taskHealth.refresh')}
     </button>
@@ -254,34 +255,36 @@
         description={$t('settings.taskHealth.systemRecoveryDesc')}
       >
         <div class="recovery-actions">
-        <RecoveryActionRow
-          id="stuck"
-          title={$t('settings.taskHealth.recoverStuck')}
-          help={$t('settings.taskHealth.recoverStuckHelp')}
-          buttonLabel={`${$t('settings.taskHealth.recoverStuckButton')} (${stuckCount})`}
-          on:run={recoverStuckTasks}
-        />
-        <RecoveryActionRow
-          id="inconsistent"
-          title={$t('settings.taskHealth.fixInconsistent')}
-          help={$t('settings.taskHealth.fixInconsistentHelp')}
-          buttonLabel={`${$t('settings.taskHealth.fixInconsistentButton')} (${inconsistentCount})`}
-          on:run={fixInconsistentFiles}
-        />
-        <RecoveryActionRow
-          id="startup"
-          title={$t('settings.taskHealth.startupRecovery')}
-          help={$t('settings.taskHealth.startupRecoveryHelp')}
-          buttonLabel={$t('settings.taskHealth.startupRecoveryButton')}
-          on:run={startupRecovery}
-        />
-        <RecoveryActionRow
-          id="all-users"
-          title={$t('settings.taskHealth.recoverAllUsers')}
-          help={$t('settings.taskHealth.recoverAllUsersHelp')}
-          buttonLabel={$t('settings.taskHealth.recoverAllUsersButton')}
-          on:run={recoverAllUserFiles}
-        />
+          <RecoveryActionRow
+            id="stuck"
+            title={$t('settings.taskHealth.recoverStuck')}
+            help={$t('settings.taskHealth.recoverStuckHelp')}
+            buttonLabel={`${$t('settings.taskHealth.recoverStuckButton')} (${stuckCount})`}
+            on:run={recoverStuckTasks}
+          />
+          <RecoveryActionRow
+            id="inconsistent"
+            title={$t('settings.taskHealth.fixInconsistent')}
+            help={$t('settings.taskHealth.fixInconsistentHelp')}
+            buttonLabel={`${$t(
+              'settings.taskHealth.fixInconsistentButton'
+            )} (${inconsistentCount})`}
+            on:run={fixInconsistentFiles}
+          />
+          <RecoveryActionRow
+            id="startup"
+            title={$t('settings.taskHealth.startupRecovery')}
+            help={$t('settings.taskHealth.startupRecoveryHelp')}
+            buttonLabel={$t('settings.taskHealth.startupRecoveryButton')}
+            on:run={startupRecovery}
+          />
+          <RecoveryActionRow
+            id="all-users"
+            title={$t('settings.taskHealth.recoverAllUsers')}
+            help={$t('settings.taskHealth.recoverAllUsersHelp')}
+            buttonLabel={$t('settings.taskHealth.recoverAllUsersButton')}
+            on:run={recoverAllUserFiles}
+          />
         </div>
       </SettingsCard>
 
@@ -303,10 +306,22 @@
                   <tr>
                     <td>{task.id}</td>
                     <td>{task.task_type}</td>
-                    <td><Badge variant={badgeVariant(task.status)}>{#if isMobileView && taskStatusIcon(task.status)}<span class="status-glyph" role="img" aria-label={formatStatus(task.status)} title={formatStatus(task.status)}><MenuIcon name={taskStatusIcon(task.status) ?? 'status-queued'} size="xs" /></span>{:else}{formatStatus(task.status)}{/if}</Badge></td>
+                    <td>
+                      <Badge variant={badgeVariant(task.status)}>
+                        <TaskStatusLabel
+                          status={task.status}
+                          label={taskStatusLabel($t, task.status)}
+                          compact={isMobileView}
+                        />
+                      </Badge>
+                    </td>
                     <td>{formatDateTime(task.created_at, '', $locale)}</td>
                     <td>
-                      <button type="button" class="btn btn-secondary btn-sm" on:click={() => retryTask(task.id)}>
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        on:click={() => retryTask(task.id)}
+                      >
                         {$t('settings.taskHealth.retry')}
                       </button>
                     </td>
@@ -335,9 +350,21 @@
                   <tr>
                     <td>{file.uuid}</td>
                     <td>{file.filename}</td>
-                    <td><Badge variant={badgeVariant(file.status)}>{#if isMobileView && taskStatusIcon(file.status)}<span class="status-glyph" role="img" aria-label={formatStatus(file.status)} title={formatStatus(file.status)}><MenuIcon name={taskStatusIcon(file.status) ?? 'status-queued'} size="xs" /></span>{:else}{formatStatus(file.status)}{/if}</Badge></td>
                     <td>
-                      <button type="button" class="btn btn-secondary btn-sm" on:click={() => retryFile(file.uuid)}>
+                      <Badge variant={badgeVariant(file.status)}>
+                        <TaskStatusLabel
+                          status={file.status}
+                          label={taskStatusLabel($t, file.status)}
+                          compact={isMobileView}
+                        />
+                      </Badge>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        on:click={() => retryFile(file.uuid)}
+                      >
                         {$t('settings.taskHealth.retry')}
                       </button>
                     </td>
@@ -421,10 +448,5 @@
       padding: var(--space-1-5) var(--space-2);
       font-size: var(--settings-badge-size);
     }
-  }
-
-  .status-glyph {
-    display: inline-flex;
-    align-items: center;
   }
 </style>

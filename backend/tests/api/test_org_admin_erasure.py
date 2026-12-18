@@ -19,7 +19,7 @@ import pytest
 from app.models.erasure import ErasureLedgerEntry
 from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
-from app.services import erasure_ledger_service as ledger
+from app.services.privacy import erasure_ledger_service as ledger
 
 ERASE_ORG = "/api/org-admin/gdpr/erase-organization?confirm=true"
 LIST = "/api/org-admin/gdpr/erasures"
@@ -104,7 +104,9 @@ def test_a_member_erasure_is_scheduled_72_hours_out_and_nothing_is_erased(
     def _must_not_run(*_args, **_kwargs):
         raise AssertionError("nothing may be erased at request time")
 
-    monkeypatch.setattr("app.services.gdpr_erasure_service.erase_org_member_data", _must_not_run)
+    monkeypatch.setattr(
+        "app.services.privacy.gdpr_erasure_service.erase_org_member_data", _must_not_run
+    )
 
     response = client.post(_erase_user(member.uuid), headers=admin_headers, json=REAUTH)
 
@@ -323,7 +325,7 @@ def test_schedule_and_cancel_write_org_stamped_events(
     from sqlalchemy import text
 
     from app.core.config import settings
-    from app.services import audit_outbox
+    from app.services.audit import audit_outbox
 
     monkeypatch.setattr(settings, "AUDIT_LOG_ENABLED", True)
     monkeypatch.setattr(audit_outbox, "deliver_staged", lambda db: None)

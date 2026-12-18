@@ -132,7 +132,7 @@ def test_the_subscriber_task_is_referenced(monkeypatch):
 
 
 def test_handshakes_per_ip_are_counted_across_processes_in_redis(local_model_redis, monkeypatch):
-    from app.services import ws_admission
+    from app.services.notifications import ws_admission
 
     monkeypatch.setattr(settings, "WS_HANDSHAKES_PER_IP_PER_MINUTE", 3)
     kwargs = local_model_redis.connection_pool.connection_kwargs
@@ -160,7 +160,7 @@ def test_handshakes_per_ip_are_counted_across_processes_in_redis(local_model_red
 
 
 def test_the_rate_limit_fails_open_when_redis_is_unreachable(monkeypatch):
-    from app.services import ws_admission
+    from app.services.notifications import ws_admission
 
     monkeypatch.setattr(settings, "WS_HANDSHAKES_PER_IP_PER_MINUTE", 1)
 
@@ -191,7 +191,7 @@ def _refused_before_accept(client: TestClient, headers: dict[str, str] | None = 
 
 
 def test_a_handshake_over_the_ip_rate_limit_is_refused_before_accept(client, monkeypatch):
-    from app.services import ws_admission
+    from app.services.notifications import ws_admission
 
     async def _spent(*_args: Any) -> bool:
         return False

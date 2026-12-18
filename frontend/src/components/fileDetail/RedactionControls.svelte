@@ -8,7 +8,7 @@
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
   import Spinner from '$components/ui/Spinner.svelte';
-  import FrozenNote from '$components/legal-hold/FrozenNote.svelte';
+  import FrozenNote from '$components/legalHold/FrozenNote.svelte';
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';
 
   export let showRedactionToggle = false;
@@ -54,7 +54,9 @@
           on:click={() => dispatch('rescan')}
           disabled={$frozen}
           aria-describedby={$frozen ? 'redaction-frozen-note' : undefined}
-          title={$frozen ? $t('holds.frozenControl') : $t('settings.contentRedaction.rescanTooltip')}
+          title={$frozen
+            ? $t('holds.frozenControl')
+            : $t('settings.contentRedaction.rescanTooltip')}
         >
           {$t('settings.contentRedaction.rescan')}
         </button>

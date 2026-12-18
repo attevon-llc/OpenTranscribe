@@ -27,24 +27,24 @@ from app.models.media import MediaFile
 from app.models.user import User
 from app.schemas.media import PaginatedMediaFileResponse
 from app.schemas.user import UserSearchResult
-from app.services.content_hold_queries import list_hold_summaries
-from app.services.delete_permissions import can_delete_file
-from app.services.file_availability import unavailable_list_exempt
-from app.services.file_list_filters import LIST_SPEAKER_COLUMNS
-from app.services.file_list_filters import apply_all_filters
-from app.services.file_list_filters import hidden_speaker_name_clause
-from app.services.file_progress import attach_live_progress
-from app.services.file_route_queries import gallery_base_query
-from app.services.file_route_queries import gallery_page
-from app.services.formatting_service import FormattingService
-from app.services.gallery_queries import get_accessible_owners
-from app.services.gallery_queries import get_metadata_filters
-from app.services.gallery_queries import resolve_owner_user_ids
-from app.services.hidden_media_service import HIDDEN_MODE_PATTERN
-from app.services.hidden_media_service import apply_hidden_mode
-from app.services.hidden_media_service import hidden_file_ids_among
+from app.services.access.delete_permissions import can_delete_file
+from app.services.access.request_context import RequestContext
+from app.services.files.file_availability import unavailable_list_exempt
+from app.services.files.file_list_filters import LIST_SPEAKER_COLUMNS
+from app.services.files.file_list_filters import apply_all_filters
+from app.services.files.file_list_filters import hidden_speaker_name_clause
+from app.services.files.file_progress import attach_live_progress
+from app.services.files.file_route_queries import gallery_base_query
+from app.services.files.file_route_queries import gallery_page
+from app.services.files.formatting_service import FormattingService
+from app.services.files.gallery_queries import get_accessible_owners
+from app.services.files.gallery_queries import get_metadata_filters
+from app.services.files.gallery_queries import resolve_owner_user_ids
+from app.services.files.hidden_media_service import HIDDEN_MODE_PATTERN
+from app.services.files.hidden_media_service import apply_hidden_mode
+from app.services.files.hidden_media_service import hidden_file_ids_among
+from app.services.holds.content_hold_queries import list_hold_summaries
 from app.services.privacy.redact_view import PrivacyView
-from app.services.request_context import RequestContext
 
 from .detail_response import set_file_urls
 
@@ -174,7 +174,7 @@ def list_media_files(
     user_id = current_user.id
     org_scope = ctx.org_id  # int -> org scope, None -> personal scope (org-less rows)
 
-    from app.services.file_availability import exclude_unavailable
+    from app.services.files.file_availability import exclude_unavailable
 
     base_query, effective_user_id = gallery_base_query(
         db,

@@ -22,16 +22,16 @@ from app.models.content_hold import SCOPE_COLLECTION
 from app.models.content_hold import SCOPE_FILE
 from app.models.content_hold import ContentHold
 from app.models.content_hold import ContentHoldFile
-from app.services.content_hold_queries import collection_hold_states
-from app.services.content_hold_queries import collection_hold_summaries
-from app.services.content_hold_queries import file_hold_summary
-from app.services.content_hold_queries import list_holds
-from app.services.content_hold_queries import list_platform_holds
-from app.services.hold_guard import HoldRefusedError
-from app.services.hold_guard import HoldState
-from app.services.hold_guard import assert_not_held
-from app.services.hold_guard import hold_state
-from app.services.hold_guard import refusal_detail
+from app.services.holds.content_hold_queries import collection_hold_states
+from app.services.holds.content_hold_queries import collection_hold_summaries
+from app.services.holds.content_hold_queries import file_hold_summary
+from app.services.holds.content_hold_queries import list_holds
+from app.services.holds.content_hold_queries import list_platform_holds
+from app.services.holds.hold_guard import HoldRefusedError
+from app.services.holds.hold_guard import HoldState
+from app.services.holds.hold_guard import assert_not_held
+from app.services.holds.hold_guard import hold_state
+from app.services.holds.hold_guard import refusal_detail
 
 REASON = "Preservation demand 2026-77 (privileged)"
 

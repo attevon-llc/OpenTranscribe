@@ -69,19 +69,6 @@ impl EncoderWeights {
     pub fn digest(&self) -> &str {
         &self.digest
     }
-
-    /// One tensor's stored little-endian bytes, borrowed from the mapping (the device upload).
-    ///
-    /// # Errors
-    ///
-    /// [`WeightsError::Mismatch`] for a name the model does not have.
-    pub fn bytes(&self, name: &str) -> Result<&[u8], WeightsError> {
-        let parsed = self.file.tensors()?;
-        let view = parsed
-            .tensor(name)
-            .map_err(|e| WeightsError::Mismatch(format!("`{name}`: {e}")))?;
-        Ok(view.data())
-    }
 }
 
 impl TensorSource for EncoderWeights {
@@ -100,7 +87,7 @@ impl TensorSource for EncoderWeights {
 
 /// The digest of a tensor table: sha256 over the sorted `(name, sha256)` pairs.
 #[must_use]
-pub fn table_digest(manifest: &Manifest) -> String {
+pub(crate) fn table_digest(manifest: &Manifest) -> String {
     let mut table = Sha256::new();
     for (name, entry) in &manifest.tensors {
         table.update(name.as_bytes());

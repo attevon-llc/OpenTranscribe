@@ -47,4 +47,5 @@ pub mod settings;
 pub mod speakers;
 pub mod state;
 pub mod text;
+pub mod trace_context;
 pub mod vram_table;

@@ -31,7 +31,7 @@ const POLL: Duration = Duration::from_millis(250);
 
 /// Starts one cell-runner process per run.
 #[derive(Debug, Clone)]
-pub struct ProcessEvaluator {
+pub(crate) struct ProcessEvaluator {
     runner: PathBuf,
     fixed_args: Vec<OsString>,
     mix: PathBuf,
@@ -45,7 +45,12 @@ pub struct ProcessEvaluator {
 impl ProcessEvaluator {
     /// An evaluator for `runner` playing `mix`, keeping each run's files under `work`.
     #[must_use]
-    pub fn new(runner: PathBuf, fixed_args: Vec<OsString>, mix: PathBuf, work: PathBuf) -> Self {
+    pub(crate) fn new(
+        runner: PathBuf,
+        fixed_args: Vec<OsString>,
+        mix: PathBuf,
+        work: PathBuf,
+    ) -> Self {
         Self {
             runner,
             fixed_args,
@@ -57,8 +62,9 @@ impl ProcessEvaluator {
     }
 
     /// Replace the time allowed beyond `3 * seconds`, and the grace after SIGTERM.
+    #[cfg(test)]
     #[must_use]
-    pub fn with_limits(mut self, slack: Duration, grace: Duration) -> Self {
+    pub(crate) fn with_limits(mut self, slack: Duration, grace: Duration) -> Self {
         self.slack = slack;
         self.grace = grace;
         self

@@ -31,11 +31,11 @@ use ot_engine_core::Class;
 pub use tensor::{Data, Datatype, Tensor};
 
 /// The server name reported by server metadata.
-pub const SERVER_NAME: &str = "ot-engine";
+pub(crate) const SERVER_NAME: &str = "ot-engine";
 
 /// The platform reported for the engine's own models. The specification lists frameworks as
 /// `<project>_<format>` and says the value is information only.
-pub const PLATFORM: &str = "ot-engine_native";
+pub(crate) const PLATFORM: &str = "ot-engine_native";
 
 /// A tensor a model takes or returns, as model metadata describes it (`-1` is a variable
 /// dimension).
@@ -68,7 +68,7 @@ impl InferRequest {
     /// # Errors
     ///
     /// [`InferError::bad`] when the request has no such input.
-    pub fn input(&self, name: &str) -> Result<&Tensor, InferError> {
+    pub(crate) fn input(&self, name: &str) -> Result<&Tensor, InferError> {
         self.inputs
             .iter()
             .find(|t| t.name == name)
@@ -112,7 +112,7 @@ pub enum ErrorKind {
 impl InferError {
     /// A malformed request.
     #[must_use]
-    pub fn bad(message: impl Into<String>) -> Self {
+    pub(crate) fn bad(message: impl Into<String>) -> Self {
         Self {
             kind: ErrorKind::BadRequest,
             message: message.into(),
@@ -122,7 +122,7 @@ impl InferError {
 
     /// No such model or version.
     #[must_use]
-    pub fn not_found(message: impl Into<String>) -> Self {
+    pub(crate) fn not_found(message: impl Into<String>) -> Self {
         Self {
             kind: ErrorKind::NotFound,
             message: message.into(),
@@ -167,7 +167,7 @@ impl std::fmt::Debug for Repository {
 impl Repository {
     /// A repository of `models`; a later model of the same name replaces an earlier one.
     #[must_use]
-    pub fn new(models: impl IntoIterator<Item = Arc<dyn Model>>) -> Self {
+    pub(crate) fn new(models: impl IntoIterator<Item = Arc<dyn Model>>) -> Self {
         Self {
             models: models
                 .into_iter()
@@ -176,18 +176,16 @@ impl Repository {
         }
     }
 
-    /// The names, sorted.
-    #[must_use]
-    pub fn names(&self) -> Vec<&str> {
-        self.models.keys().map(String::as_str).collect()
-    }
-
     /// The model `name` at `version` (any version when `None` or empty).
     ///
     /// # Errors
     ///
     /// [`InferError::not_found`] for an unknown name or a version it does not have.
-    pub fn get(&self, name: &str, version: Option<&str>) -> Result<&Arc<dyn Model>, InferError> {
+    pub(crate) fn get(
+        &self,
+        name: &str,
+        version: Option<&str>,
+    ) -> Result<&Arc<dyn Model>, InferError> {
         let model = self
             .models
             .get(name)
@@ -210,7 +208,7 @@ impl Repository {
     ///
     /// Unknown model or version, an input the model does not take or with the wrong type, an
     /// unknown output, or the model's own error.
-    pub async fn infer(
+    pub(crate) async fn infer(
         &self,
         name: &str,
         version: Option<&str>,

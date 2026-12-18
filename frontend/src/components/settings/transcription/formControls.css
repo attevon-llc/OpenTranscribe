@@ -103,7 +103,7 @@
   inset-inline-start: 2px;
   width: 16px;
   height: 16px;
-  background-color: white;
+  background-color: var(--text-on-solid);
   border-radius: var(--radius-round);
   transition: transform var(--duration-base) ease;
   box-shadow: var(--shadow-thumb);

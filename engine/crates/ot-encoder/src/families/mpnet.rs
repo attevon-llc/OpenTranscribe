@@ -9,7 +9,7 @@
 //!   (`MPNetEncoder.compute_position_bias`: `relative_position_bucket(key - query)` with 32
 //!   buckets and maximum distance 128 over the plain positions `0..seq`, padding included, then
 //!   `relative_attention_bias` per head). `nattn_flash_relbias_h64` buckets in-kernel and reads
-//!   the table transposed, `[heads][32]` in FP32 ([`crate::layout::REL_BIAS`]).
+//!   the table transposed, `[heads][32]` in FP32 (`crate::layout::REL_BIAS`).
 //!
 //! The pooling and `Normalize` of the sentence-transformers model are the shared heads.
 
@@ -24,7 +24,7 @@ use crate::manifest::Manifest;
 use crate::program::Op;
 
 /// The only head width `nattn_flash_relbias_h64` takes.
-pub const HEAD_DIM: usize = 64;
+pub(crate) const HEAD_DIM: usize = 64;
 
 /// Why `manifest` cannot run on the device, if it cannot.
 ///
@@ -32,7 +32,7 @@ pub const HEAD_DIM: usize = 64;
 ///
 /// A message naming the first limit: the shared widths, heads other than 64, a relative
 /// setting other than MPNet's 32 buckets to distance 128, or the head's.
-pub fn support(manifest: &Manifest) -> Result<(), String> {
+pub(crate) fn support(manifest: &Manifest) -> Result<(), String> {
     block::support_widths(manifest)?;
     let head_dim = manifest.dims.head_dim();
     if head_dim != HEAD_DIM {
@@ -54,7 +54,7 @@ pub fn support(manifest: &Manifest) -> Result<(), String> {
 /// # Errors
 ///
 /// A model that is not an MPNet.
-pub fn encoder(manifest: &Manifest, key: PassKey) -> Result<Vec<Op>, String> {
+pub(crate) fn encoder(manifest: &Manifest, key: PassKey) -> Result<Vec<Op>, String> {
     if manifest.family != Family::Mpnet {
         return Err(format!("{:?} is not an MPNet", manifest.family));
     }

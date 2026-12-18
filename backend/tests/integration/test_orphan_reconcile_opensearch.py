@@ -105,7 +105,7 @@ def sandbox(monkeypatch) -> Iterator[tuple[object, str]]:
     """Point every index the sweep scans at throwaway names; create only the chunks one."""
     from app.core.config import settings
     from app.services.opensearch_service import get_opensearch_client
-    from app.tasks import opensearch_integrity_task as sweeper
+    from app.tasks.search import opensearch_integrity_task as sweeper
 
     client = get_opensearch_client()
     assert client is not None, "SKIP_OPENSEARCH said a cluster was reachable but it is not"
@@ -153,7 +153,7 @@ def _uuids_in(client, index: str) -> dict[str, int]:
 def test_dry_run_lists_the_orphans_and_a_forced_run_spares_a_file_that_exists(
     engine, existing_file, anchor_file, sandbox, monkeypatch
 ):
-    from app.tasks import opensearch_integrity_task as sweeper
+    from app.tasks.search import opensearch_integrity_task as sweeper
 
     client, chunks = sandbox
     orphans = sorted(str(uuid_pkg.uuid4()) for _ in range(_ORPHANS))
@@ -188,7 +188,7 @@ def test_dry_run_lists_the_orphans_and_a_forced_run_spares_a_file_that_exists(
 
 def test_force_never_overrides_an_empty_postgres_side(sandbox, monkeypatch):
     """The other refusal: with NO files in the comparison, every document is an orphan."""
-    from app.tasks import opensearch_integrity_task as sweeper
+    from app.tasks.search import opensearch_integrity_task as sweeper
 
     client, chunks = sandbox
     _index_docs(client, chunks, str(uuid_pkg.uuid4()), 40)

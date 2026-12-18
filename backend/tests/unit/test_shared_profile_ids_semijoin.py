@@ -7,7 +7,7 @@ import re
 import pytest
 
 from app.core.tenancy import UNSCOPED
-from app.services.permission_service import PermissionService
+from app.services.access.permission_service import PermissionService
 from tests.query_budget import count_statements
 from tests.unit.test_speaker_profiles_list_query_budget import _shared_profile
 

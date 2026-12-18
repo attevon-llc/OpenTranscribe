@@ -3,35 +3,30 @@ from datetime import UTC
 from datetime import datetime
 from typing import Any
 
+from sqlalchemy import func as sa_func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.enums import TaskStatus
 from app.db.session_utils import get_refreshed_object
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
-from app.services.task_row_supersede import is_active_row_conflict
-from app.services.task_row_supersede import record_superseded
-from app.services.task_row_supersede import reopen_if_slot_free
-from app.services.task_row_supersede import supersede_active_siblings
+from app.services.jobs.task_row_supersede import is_active_row_conflict
+from app.services.jobs.task_row_supersede import record_superseded
+from app.services.jobs.task_row_supersede import reopen_if_slot_free
+from app.services.jobs.task_row_supersede import supersede_active_siblings
 
 logger = logging.getLogger(__name__)
 
-# Task status constants
-TASK_STATUS_PENDING = "pending"
-TASK_STATUS_IN_PROGRESS = "in_progress"
-TASK_STATUS_COMPLETED = "completed"
-TASK_STATUS_FAILED = "failed"
-#: A terminal, non-error outcome: the task ran but deliberately did no real work
-#: (e.g. an idempotency guard found the result already present, or a duplicate
-#: dispatch was caught mid-flight). Distinct from COMPLETED so the Tasks UI can
-#: tell "did the work" apart from "correctly decided not to" — see issue #622.
-TASK_STATUS_SKIPPED = "skipped"
-#: Parked because the engine role the task needs could not serve after its bounded retries;
-#: ``system.health_check`` re-queues it when the role reports ready
-#: (``app/services/engine_roles``). Not active: the re-driven run opens a new row.
-TASK_STATUS_WAITING = "waiting"
+# Task status names; the values live in ``TaskStatus``.
+TASK_STATUS_PENDING = TaskStatus.PENDING
+TASK_STATUS_IN_PROGRESS = TaskStatus.IN_PROGRESS
+TASK_STATUS_COMPLETED = TaskStatus.COMPLETED
+TASK_STATUS_FAILED = TaskStatus.FAILED
+TASK_STATUS_SKIPPED = TaskStatus.SKIPPED
+TASK_STATUS_WAITING = TaskStatus.WAITING
 
 _ACTIVE_TASK_STATUSES = (TASK_STATUS_PENDING, TASK_STATUS_IN_PROGRESS)
 #: Statuses after which nothing runs for the row any more, so the file's active-task fields clear.
@@ -379,8 +374,8 @@ def update_media_file_status(db: Session, file_id: int, status: FileStatus) -> M
     # write, and this function would clobber QUARANTINED with COMPLETED/PROCESSING
     # moments later on the very same request. Function-local import: see
     # storage.py's identical note on why takedown_service isn't a module-level import.
-    from app.services.takedown_service import apply_processing_status
-    from app.services.takedown_service import stamp_completion_time
+    from app.services.takedown.takedown_service import apply_processing_status
+    from app.services.takedown.takedown_service import stamp_completion_time
 
     apply_processing_status(media_file, status)
 
@@ -391,6 +386,20 @@ def update_media_file_status(db: Session, file_id: int, status: FileStatus) -> M
     db.commit()
     db.refresh(media_file)
     return media_file
+
+
+def _task_status_counts(db: Session, file_id: int, *, with_progress: bool = False) -> Any:
+    """One row of per-status Task counts for a media file (plus the mean progress on request)."""
+    columns = [
+        sa_func.count().label("total"),
+        sa_func.count().filter(Task.status == TASK_STATUS_PENDING).label("pending"),
+        sa_func.count().filter(Task.status == TASK_STATUS_IN_PROGRESS).label("in_progress"),
+        sa_func.count().filter(Task.status == TASK_STATUS_COMPLETED).label("completed"),
+        sa_func.count().filter(Task.status == TASK_STATUS_FAILED).label("failed"),
+    ]
+    if with_progress:
+        columns.append(sa_func.coalesce(sa_func.avg(Task.progress), 0.0).label("avg_progress"))
+    return db.query(*columns).filter(Task.media_file_id == file_id).first()
 
 
 def update_media_file_from_task_status(db: Session, file_id: int) -> MediaFile | None:
@@ -406,8 +415,6 @@ def update_media_file_from_task_status(db: Session, file_id: int) -> MediaFile |
     Returns:
         Updated MediaFile object or None if not found
     """
-    from sqlalchemy import func as sa_func
-
     media_file: MediaFile | None = get_refreshed_object(db, MediaFile, file_id)
     if not media_file:
         logger.warning(f"Media file {file_id} not found")
@@ -418,17 +425,7 @@ def update_media_file_from_task_status(db: Session, file_id: int) -> MediaFile |
         return media_file
 
     # Single SQL query: conditional counts per status
-    row = (
-        db.query(
-            sa_func.count().label("total"),
-            sa_func.count().filter(Task.status == TASK_STATUS_PENDING).label("pending"),
-            sa_func.count().filter(Task.status == TASK_STATUS_IN_PROGRESS).label("in_progress"),
-            sa_func.count().filter(Task.status == TASK_STATUS_COMPLETED).label("completed"),
-            sa_func.count().filter(Task.status == TASK_STATUS_FAILED).label("failed"),
-        )
-        .filter(Task.media_file_id == file_id)
-        .first()
-    )
+    row = _task_status_counts(db, file_id)
 
     if not row or row.total == 0:
         logger.warning(f"No tasks found for media file {file_id}")
@@ -462,20 +459,7 @@ def get_task_summary_for_media_file(db: Session, file_id: int) -> dict[str, Any]
     Returns:
         Dictionary with task status counts and overall progress
     """
-    from sqlalchemy import func as sa_func
-
-    row = (
-        db.query(
-            sa_func.count().label("total"),
-            sa_func.count().filter(Task.status == TASK_STATUS_PENDING).label("pending"),
-            sa_func.count().filter(Task.status == TASK_STATUS_IN_PROGRESS).label("in_progress"),
-            sa_func.count().filter(Task.status == TASK_STATUS_COMPLETED).label("completed"),
-            sa_func.count().filter(Task.status == TASK_STATUS_FAILED).label("failed"),
-            sa_func.coalesce(sa_func.avg(Task.progress), 0.0).label("avg_progress"),
-        )
-        .filter(Task.media_file_id == file_id)
-        .first()
-    )
+    row = _task_status_counts(db, file_id, with_progress=True)
 
     if not row or row.total == 0:
         return {

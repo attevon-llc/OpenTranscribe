@@ -18,7 +18,7 @@ from fixtures.tag_world import word
 from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 
 from app.services.search.chunk_index_topology import all_alias
-from app.tasks.search_file_field_tasks import update_file_tags_index
+from app.tasks.search.search_file_field_tasks import update_file_tags_index
 
 
 class _Indices:

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import './speaker-pagination.css';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { createEventDispatcher } from 'svelte';
   import { t, locale } from '$stores/locale';
@@ -8,15 +9,17 @@
   import ProgressBar from '$components/ui/ProgressBar.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import ListRowSkeleton from '$components/ui/ListRowSkeleton.svelte';
-  import type {
-    SpeakerCluster,
-    SpeakerClusterMember
-  } from '$lib/types/speakerCluster';
+  import type { SpeakerCluster, SpeakerClusterMember } from '$lib/types/speakerCluster';
 
   export let clusterSearch: string;
   export let reclustering = false;
   export let lastClusteredAt: string | null = null;
-  export let clusteringProgress: { step: number; total_steps: number; message: string; progress: number } | null = null;
+  export let clusteringProgress: {
+    step: number;
+    total_steps: number;
+    message: string;
+    progress: number;
+  } | null = null;
   export let loadingClusters = false;
   export let clusters: SpeakerCluster[] = [];
   export let identifiedClusters: SpeakerCluster[] = [];
@@ -58,11 +61,24 @@
       {#if clusterSearch}
         <button
           class="search-clear-btn"
-          on:click={() => { clusterSearch = ''; dispatch('search'); }}
+          on:click={() => {
+            clusterSearch = '';
+            dispatch('search');
+          }}
           title={$t('common.clear')}
           aria-label={$t('common.clear')}
         >
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <circle cx="12" cy="12" r="10"></circle>
             <line x1="15" y1="9" x2="9" y2="15"></line>
             <line x1="9" y1="9" x2="15" y2="15"></line>
@@ -70,12 +86,21 @@
         </button>
       {/if}
     </div>
-    <button class="btn-recluster" on:click={() => dispatch('recluster')} disabled={reclustering} title={$t('speakers.tooltip.recluster')}>
+    <button
+      class="btn-recluster"
+      on:click={() => dispatch('recluster')}
+      disabled={reclustering}
+      title={$t('speakers.tooltip.recluster')}
+    >
       {reclustering ? $t('speakers.clusters.reclustering') : $t('speakers.clusters.recluster')}
     </button>
     {#if lastClusteredAt}
       <span class="last-clustered-chip" title={formatDateTime(lastClusteredAt, '', $locale)}>
-        {$t('speakers.clusters.lastRun')}: {formatRelativeTime(new Date(lastClusteredAt), Date.now(), $t)}
+        {$t('speakers.clusters.lastRun')}: {formatRelativeTime(
+          new Date(lastClusteredAt),
+          Date.now(),
+          $t
+        )}
       </span>
     {/if}
   </div>
@@ -94,7 +119,8 @@
           ariaLabel={$t('speakers.clusters.reclustering')}
         />
         <span class="progress-text">
-          {clusteringProgress.message} ({Math.round(clusteringProgress.progress * 100)}%)
+          {clusteringProgress.message}
+          (<bdi dir="ltr">{Math.round(clusteringProgress.progress * 100)}%</bdi>)
         </span>
       {/if}
     </div>
@@ -111,7 +137,14 @@
       padding="60px 20px"
     >
       <svelte:fragment slot="icon">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <svg
+          width="48"
+          height="48"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+        >
           <circle cx="12" cy="12" r="10" /><path d="M8 12h8" /><path d="M12 8v8" />
         </svg>
       </svelte:fragment>
@@ -124,64 +157,91 @@
   {:else}
     {#if mergeMode}
       <div class="merge-banner">
-        <span>{$t('speakers.merge.selectTargetWithName', { name: clusters.find(c => c.uuid === mergeSourceUuid)?.label || $t('speakers.cluster.unlabeled') })}</span>
-        <button class="btn-cancel-merge" on:click={() => dispatch('cancelMerge')}>{$t('modal.cancel')}</button>
+        <span>
+          {$t('speakers.merge.selectTargetWithName', {
+            name:
+              clusters.find((c) => c.uuid === mergeSourceUuid)?.label ||
+              $t('speakers.cluster.unlabeled'),
+          })}
+        </span>
+        <button class="btn-cancel-merge" on:click={() => dispatch('cancelMerge')}>
+          {$t('modal.cancel')}
+        </button>
       </div>
     {/if}
 
-  {#snippet clusterItem(cluster: SpeakerCluster)}
-        <div class:merge-source-highlight={mergeMode && mergeSourceUuid === cluster.uuid}>
-          <SpeakerClusterCard
-            {cluster}
-            expanded={expandedCluster === cluster.uuid}
-
-            unassignActive={unassignMode && unassignTargetUuid === cluster.uuid}
-            unassignSelectedCount={unassignMode && unassignTargetUuid === cluster.uuid ? unassignSelectedMembers.size : 0}
-            unassignTotalCount={clusterMembers[cluster.uuid]?.length ?? cluster.member_count}
-            {unassignBlacklist}
-            on:expand
-            on:update
-            on:promote
-            on:delete
-            on:merge
-            on:split
-            on:unassign
-            on:cancelUnassign
-            on:confirmUnassign
-            on:toggleBlacklist
-          >
-            <div slot="members">
-              {#if clusterMembers[cluster.uuid]}
-                <ClusterMemberList
-                  members={clusterMembers[cluster.uuid] ?? []}
-                  {cluster}
-                  {splitMode}
-                  {splitTargetUuid}
-                  {splitSelectedMembers}
-                  {unassignMode}
-                  {unassignTargetUuid}
-                  {unassignSelectedMembers}
-                  on:preview
-                  on:prefetch
-                  on:toggleSplitMember
-                  on:toggleUnassignMember
-                  on:cancelSplit
-                  on:confirmSplit
-                  on:outlierAnalysisComplete
-                />
-              {:else}
-                <div class="loading-members">{$t('speakers.members.loading')}</div>
-              {/if}
-            </div>
-          </SpeakerClusterCard>
-        </div>
-  {/snippet}
+    {#snippet clusterItem(cluster: SpeakerCluster)}
+      <div class:merge-source-highlight={mergeMode && mergeSourceUuid === cluster.uuid}>
+        <SpeakerClusterCard
+          {cluster}
+          expanded={expandedCluster === cluster.uuid}
+          unassignActive={unassignMode && unassignTargetUuid === cluster.uuid}
+          unassignSelectedCount={unassignMode && unassignTargetUuid === cluster.uuid
+            ? unassignSelectedMembers.size
+            : 0}
+          unassignTotalCount={clusterMembers[cluster.uuid]?.length ?? cluster.member_count}
+          {unassignBlacklist}
+          on:expand
+          on:update
+          on:promote
+          on:delete
+          on:merge
+          on:split
+          on:unassign
+          on:cancelUnassign
+          on:confirmUnassign
+          on:toggleBlacklist
+        >
+          <div slot="members">
+            {#if clusterMembers[cluster.uuid]}
+              <ClusterMemberList
+                members={clusterMembers[cluster.uuid] ?? []}
+                {cluster}
+                {splitMode}
+                {splitTargetUuid}
+                {splitSelectedMembers}
+                {unassignMode}
+                {unassignTargetUuid}
+                {unassignSelectedMembers}
+                on:preview
+                on:prefetch
+                on:toggleSplitMember
+                on:toggleUnassignMember
+                on:cancelSplit
+                on:confirmSplit
+                on:outlierAnalysisComplete
+              />
+            {:else}
+              <div class="loading-members">{$t('speakers.members.loading')}</div>
+            {/if}
+          </div>
+        </SpeakerClusterCard>
+      </div>
+    {/snippet}
 
     <div class="cluster-list">
       {#if labeledCount > 0}
-        <button class="section-heading-btn identified" aria-expanded={!identifiedCollapsed} on:click={() => dispatch('toggleSection', 'identified')} title={identifiedCollapsed ? $t('speakers.tooltip.expandSection') : $t('speakers.tooltip.collapseSection')}>
-          <span class="section-chevron" class:collapsed={identifiedCollapsed} aria-hidden="true"><MenuIcon name={identifiedCollapsed ? 'chevron-right' : 'chevron-down'} size="xs" /></span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <button
+          class="section-heading-btn identified"
+          aria-expanded={!identifiedCollapsed}
+          on:click={() => dispatch('toggleSection', 'identified')}
+          title={identifiedCollapsed
+            ? $t('speakers.tooltip.expandSection')
+            : $t('speakers.tooltip.collapseSection')}
+        >
+          <span class="section-chevron" class:collapsed={identifiedCollapsed} aria-hidden="true">
+            <MenuIcon name={identifiedCollapsed ? 'chevron-right' : 'chevron-down'} size="xs" />
+          </span>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
+          </svg>
           {$t('speakers.cluster.identifiedSpeakers')} ({labeledCount})
         </button>
         {#if !identifiedCollapsed}
@@ -196,9 +256,31 @@
       {/if}
 
       {#if unlabeledCount > 0}
-        <button class="section-heading-btn unidentified" aria-expanded={!unidentifiedCollapsed} on:click={() => dispatch('toggleSection', 'unidentified')} title={unidentifiedCollapsed ? $t('speakers.tooltip.expandSection') : $t('speakers.tooltip.collapseSection')}>
-          <span class="section-chevron" class:collapsed={unidentifiedCollapsed} aria-hidden="true"><MenuIcon name={unidentifiedCollapsed ? 'chevron-right' : 'chevron-down'} size="xs" /></span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <button
+          class="section-heading-btn unidentified"
+          aria-expanded={!unidentifiedCollapsed}
+          on:click={() => dispatch('toggleSection', 'unidentified')}
+          title={unidentifiedCollapsed
+            ? $t('speakers.tooltip.expandSection')
+            : $t('speakers.tooltip.collapseSection')}
+        >
+          <span class="section-chevron" class:collapsed={unidentifiedCollapsed} aria-hidden="true">
+            <MenuIcon name={unidentifiedCollapsed ? 'chevron-right' : 'chevron-down'} size="xs" />
+          </span>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle
+              cx="9"
+              cy="7"
+              r="4"
+            /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
           {$t('speakers.cluster.unidentifiedClusters')} ({unlabeledCount})
         </button>
         {#if !unidentifiedCollapsed}
@@ -214,7 +296,7 @@
     </div>
 
     {#if clusterHasPrevious || clusterHasNext}
-      <div class="pagination">
+      <div class="speaker-pagination">
         <button disabled={!clusterHasPrevious} on:click={() => dispatch('prevPage')}>
           {$t('speakers.pagination.prev')}
         </button>
@@ -256,7 +338,9 @@
     color: var(--text-secondary);
     padding: var(--space-1);
     border-radius: var(--radius-round);
-    transition: color var(--duration-fast), background var(--duration-fast);
+    transition:
+      color var(--duration-fast),
+      background var(--duration-fast);
   }
 
   .search-clear-btn:hover {
@@ -327,8 +411,13 @@
   }
 
   @keyframes pulse {
-    0%, 100% { opacity: 0.3; }
-    50% { opacity: 0.6; }
+    0%,
+    100% {
+      opacity: 0.3;
+    }
+    50% {
+      opacity: 0.6;
+    }
   }
 
   .progress-text {
@@ -405,38 +494,6 @@
     padding: var(--space-3);
     color: var(--text-secondary);
     font-size: var(--font-size-sm);
-  }
-
-  .pagination {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-4);
-    margin-top: var(--space-4);
-    font-size: var(--font-size-md);
-    color: var(--text-secondary);
-  }
-
-  .pagination button {
-    padding: var(--space-1-5) var(--space-3-5);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    background: var(--card-background);
-    color: var(--text-color);
-    cursor: pointer;
-    box-shadow: none;
-    font-size: var(--font-size-md);
-  }
-
-  .pagination button:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-
-  .pagination button:hover:not(:disabled) {
-    background: var(--hover-color);
-    transform: none;
-    box-shadow: none;
   }
 
   .merge-banner {
@@ -521,16 +578,6 @@
     .section-heading-btn {
       font-size: var(--font-size-xs);
       padding: var(--space-1) var(--space-0-5);
-    }
-
-    .pagination {
-      gap: var(--space-2);
-      font-size: var(--font-size-sm);
-    }
-
-    .pagination button {
-      padding: var(--space-1-5) var(--space-2-5);
-      font-size: var(--font-size-sm);
     }
   }
 </style>

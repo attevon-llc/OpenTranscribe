@@ -27,10 +27,10 @@ from app.core.config import settings
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
+from app.services.jobs.file_retry import reset_file_for_retry
 from app.utils.error_classification import ErrorCategory
 from app.utils.error_classification import categorize_error
 from app.utils.error_classification import should_retry
-from app.utils.file_retry import reset_file_for_retry
 from app.utils.task_utils import update_media_file_status
 
 logger = logging.getLogger(__name__)

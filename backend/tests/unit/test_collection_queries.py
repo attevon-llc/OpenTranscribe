@@ -12,7 +12,7 @@ from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.sharing import CollectionShare
 from app.models.user import User
-from app.services import collection_queries as cq
+from app.services.media_collections import collection_queries as cq
 from tests.fixtures.cursor_pages import walk_pages
 
 

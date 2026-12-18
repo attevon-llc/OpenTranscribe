@@ -19,7 +19,7 @@ from fastapi import status
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
-from app.services import system_settings_service
+from app.services.system import system_settings_service
 
 
 def _file(db_session, owner, **overrides) -> MediaFile:
@@ -113,7 +113,7 @@ def test_a_held_file_is_refused_before_its_task_is_cancelled_or_its_data_cleared
     )
     media_id = _with_speaker(db_session, normal_user, media)
 
-    with patch("app.utils.task_cancel.cancel_active_task") as cancel:
+    with patch("app.services.jobs.task_cancel.cancel_active_task") as cancel:
         response = _rediarize(client, user_token_headers, media)
 
     assert response.status_code == status.HTTP_409_CONFLICT
@@ -133,7 +133,7 @@ def test_control_the_same_processing_file_unheld_is_cancelled_and_reprocessed(
     )
     media_id = _with_speaker(db_session, normal_user, media)
 
-    with patch("app.utils.task_cancel.cancel_active_task") as cancel:
+    with patch("app.services.jobs.task_cancel.cancel_active_task") as cancel:
         response = _rediarize(client, user_token_headers, media)
 
     assert response.status_code == status.HTTP_200_OK
@@ -148,7 +148,7 @@ def test_a_failed_reset_is_a_500_and_clears_nothing(
     media_id = _with_speaker(db_session, normal_user, media)
 
     with (
-        patch("app.utils.file_retry.reset_file_for_retry", return_value=False),
+        patch("app.services.jobs.file_retry.reset_file_for_retry", return_value=False),
         patch("app.api.endpoints.files.reprocess.clear_selective_data") as clear,
     ):
         selective = client.post(
@@ -176,7 +176,7 @@ def test_transcription_stage_resets_the_file_before_it_clears_data(
         return True
 
     with (
-        patch("app.utils.file_retry.reset_file_for_retry", side_effect=_reset),
+        patch("app.services.jobs.file_retry.reset_file_for_retry", side_effect=_reset),
         patch(
             "app.api.endpoints.files.reprocess.clear_selective_data",
             side_effect=lambda *a, **k: order.append("clear"),

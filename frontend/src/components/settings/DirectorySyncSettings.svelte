@@ -160,8 +160,14 @@
     <!-- Enable toggle -->
     <div class="field-row">
       <div class="toggle-label">
-        <Toggle checked={enabled} onchange={(next) => (enabled = next)} id="dirsync-toggle-label-1" />
-        <label class="toggle-text" for="dirsync-toggle-label-1">{$t('settings.directorySync.enableLabel')}</label>
+        <Toggle
+          checked={enabled}
+          onchange={(next) => (enabled = next)}
+          id="dirsync-toggle-label-1"
+        />
+        <label class="toggle-text" for="dirsync-toggle-label-1">
+          {$t('settings.directorySync.enableLabel')}
+        </label>
       </div>
       <span class="field-hint enable-hint">{$t('settings.directorySync.enableHint')}</span>
     </div>
@@ -169,8 +175,11 @@
     <!-- Schedule -->
     <div class="fields-grid">
       <div class="field-group">
-        <label class="field-label" for="dirsync-schedule">{$t('settings.directorySync.schedule')}</label>
-        <input dir="ltr"
+        <label class="field-label" for="dirsync-schedule">
+          {$t('settings.directorySync.schedule')}
+        </label>
+        <input
+          dir="ltr"
           id="dirsync-schedule"
           type="text"
           bind:value={schedule}
@@ -200,7 +209,9 @@
     <div class="field-row dry-run-row">
       <div class="toggle-label">
         <Toggle checked={dryRun} onchange={(next) => (dryRun = next)} id="dirsync-toggle-label-2" />
-        <label class="toggle-text" for="dirsync-toggle-label-2">{$t('settings.directorySync.dryRunLabel')}</label>
+        <label class="toggle-text" for="dirsync-toggle-label-2">
+          {$t('settings.directorySync.dryRunLabel')}
+        </label>
       </div>
       <span class="field-hint enable-hint">{$t('settings.directorySync.dryRunHint')}</span>
     </div>
@@ -209,17 +220,26 @@
     <div class="status-block">
       <div class="status-item">
         <span class="status-label">{$t('settings.directorySync.lastRunSection')}:</span>
-        <span class="status-value">{formatDateTime(lastRunAt, $t('settings.directorySync.lastRunNever'), $locale)}</span>
+        <span class="status-value">
+          {formatDateTime(lastRunAt, $t('settings.directorySync.lastRunNever'), $locale)}
+        </span>
         {#if lastResult}
           {#if lastResult.status === 'ok'}
             <Badge variant="success" size="md" class="status-badge">
               {$t('settings.directorySync.lastRunOk', {
-                disabled: lastResult.dry_run ? (lastResult.would_disable ?? 0) : (lastResult.disabled ?? 0),
+                disabled: lastResult.dry_run
+                  ? lastResult.would_disable ?? 0
+                  : lastResult.disabled ?? 0,
                 reconciled: lastResult.reconciled ?? 0,
               })}
             </Badge>
           {:else if lastResult.status === 'degraded'}
-            <Badge variant="warning" size="md" class="status-badge" title={lastResult.error || null}>
+            <Badge
+              variant="warning"
+              size="md"
+              class="status-badge"
+              title={lastResult.error || null}
+            >
               {$t('settings.directorySync.lastRunDegraded')}
             </Badge>
           {:else}
@@ -234,13 +254,18 @@
       {/if}
       {#if lastResult?.capped}
         <div class="status-item">
-          <Badge variant="error" size="md" class="status-badge">{$t('settings.directorySync.cappedWarning')}</Badge>
+          <Badge variant="error" size="md" class="status-badge">
+            {$t('settings.directorySync.cappedWarning')}
+          </Badge>
         </div>
       {/if}
       <div class="status-item">
         <span class="status-label">{$t('settings.directorySync.nextDueSection')}:</span>
         {#if nextDue}
-          <span class="mount-ok"><MenuIcon name="dot" size={10} /> {$t('settings.directorySync.due')}</span>
+          <span class="mount-ok">
+            <MenuIcon name="dot" size={10} />
+            {$t('settings.directorySync.due')}
+          </span>
         {:else}
           <span class="status-value">{$t('settings.directorySync.notDue')}</span>
         {/if}
@@ -250,7 +275,12 @@
     <!-- Actions -->
     <div class="action-row">
       {#if !runNowPending}
-        <button type="button" class="btn btn-secondary" on:click={() => (runNowPending = true)} disabled={runNowLoading}>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          on:click={() => (runNowPending = true)}
+          disabled={runNowLoading}
+        >
           {$t('settings.directorySync.runNowButton')}
         </button>
       {:else}
@@ -267,8 +297,15 @@
           {$t('settings.directorySync.runNowButton')}
         </button>
       {/if}
-      <button type="button" class="btn btn-secondary" on:click={() => refreshStatus(true)} disabled={statusLoading}>
-        {statusLoading ? $t('settings.directorySync.refreshingStatus') : $t('settings.directorySync.refreshStatus')}
+      <button
+        type="button"
+        class="btn btn-secondary"
+        on:click={() => refreshStatus(true)}
+        disabled={statusLoading}
+      >
+        {statusLoading
+          ? $t('settings.directorySync.refreshingStatus')
+          : $t('settings.directorySync.refreshStatus')}
       </button>
     </div>
 
@@ -278,7 +315,9 @@
         {$t('settings.directorySync.resetButton')}
       </button>
       <button type="button" class="btn btn-primary" on:click={saveSettings} disabled={saveDisabled}>
-        {saving ? $t('settings.directorySync.savingButton') : $t('settings.directorySync.saveButton')}
+        {saving
+          ? $t('settings.directorySync.savingButton')
+          : $t('settings.directorySync.saveButton')}
       </button>
     </div>
   {/if}
@@ -302,14 +341,6 @@
     margin-inline-start: var(--space-12);
   }
 
-  .fields-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: var(--space-3) var(--space-5);
-    margin-top: var(--space-3);
-    margin-bottom: var(--space-3);
-  }
-
   .toggle-label {
     display: flex;
     align-items: center;
@@ -328,36 +359,4 @@
   }
 
   /* Status */
-  .button-row .btn-secondary {
-    margin-inline-end: auto;
-  }
-
-  @media (max-width: 768px) {
-    .fields-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .action-row {
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .action-row .btn {
-      width: 100%;
-      min-height: 44px;
-    }
-
-    .button-row {
-      flex-wrap: wrap;
-    }
-
-    .button-row .btn-secondary {
-      margin-inline-end: 0;
-    }
-
-    .button-row .btn {
-      flex: 1;
-      min-height: 44px;
-    }
-  }
 </style>

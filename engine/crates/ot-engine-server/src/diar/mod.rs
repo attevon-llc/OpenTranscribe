@@ -22,7 +22,7 @@ use ot_engine_diar::embed::WindowRule;
 use ot_engine_diar::{Runner, RunnerHandle, SpeakerGender};
 use ot_engine_proto::v1 as pb;
 
-pub use embedder::{EmbedAudio, EmbedIn, EmbedSetup, Embedder};
+pub(crate) use embedder::{EmbedAudio, EmbedIn, EmbedSetup, Embedder};
 pub use health::ModelInfo;
 pub(crate) use pipelines::diarization_stage;
 
@@ -32,18 +32,19 @@ use crate::models::provision::{self, State};
 use crate::routes::{Components, RouteCtx, RouteError};
 
 /// The model id of the one diarization and embedding model.
-pub const MODEL_ID: &str = "speakrs-community1";
+pub(crate) const MODEL_ID: &str = "speakrs-community1";
 /// The ledger id of the live diarizer's own copy of it (`live.diar.workspace_mb`).
-pub const LIVE_MODEL_ID: &str = "speakrs-community1-live";
+#[cfg(feature = "diar-backend")]
+pub(crate) const LIVE_MODEL_ID: &str = "speakrs-community1-live";
 /// `Provenance.diarization_provider`.
-pub const PROVIDER: &str = "ot-engine/speakrs";
+pub(crate) const PROVIDER: &str = "ot-engine/speakrs";
 /// The features the diarization wiring serves.
-pub const FEATURES: [&str; 3] = ["jobs.diarize", "embed.windows", "embed.quality"];
+pub(crate) const FEATURES: [&str; 3] = ["jobs.diarize", "embed.windows", "embed.quality"];
 /// The features served only while a gender model is loaded.
-pub const GENDER_FEATURES: [&str; 2] = ["jobs.gender", "embed.gender"];
+pub(crate) const GENDER_FEATURES: [&str; 2] = ["jobs.gender", "embed.gender"];
 
 /// The gender model's name in `loaded_models` (its config table, `models.gender`).
-pub const GENDER_MODEL_ID: &str = "gender";
+pub(crate) const GENDER_MODEL_ID: &str = "gender";
 
 /// Bounds of `Embed`, from `[models.speakrs-community1.embed]`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -207,7 +208,7 @@ pub fn install(
 /// # Errors
 ///
 /// Registration failures other than a model that cannot be made ready.
-pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
+pub(crate) fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
     // Models are only loaded from a set `ot-engine models verify` has hashed against the
     // manifest; anything else is reported with the command that fixes it.
     let provisioned = provision::serve_status(

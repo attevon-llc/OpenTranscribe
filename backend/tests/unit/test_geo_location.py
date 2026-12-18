@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.tasks.transcription.geo_location import parse_iso6709
+from app.services.media.geo_location import parse_iso6709
 
 
 @pytest.mark.parametrize(

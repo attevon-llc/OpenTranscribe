@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 /// One sample line.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Sample {
+pub(crate) struct Sample {
     /// Metric name, `_bucket`, `_sum`, `_count` and `_total` suffixes included.
     pub name: String,
     /// Labels.
@@ -23,19 +23,19 @@ pub struct Sample {
 
 /// All samples of one scrape.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Scrape {
+pub(crate) struct Scrape {
     samples: Vec<Sample>,
     text: String,
 }
 
 /// Cumulative buckets `(le, count)`, ascending by `le`.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Buckets(Vec<(f64, f64)>);
+pub(crate) struct Buckets(Vec<(f64, f64)>);
 
 impl Scrape {
     /// Parses an exposition; a line that is not a sample is ignored.
     #[must_use]
-    pub fn parse(text: &str) -> Self {
+    pub(crate) fn parse(text: &str) -> Self {
         Self {
             samples: text.lines().filter_map(sample).collect(),
             text: text.to_owned(),
@@ -44,13 +44,13 @@ impl Scrape {
 
     /// The exposition as scraped, kept with a run so a cell can be diagnosed afterwards.
     #[must_use]
-    pub fn text(&self) -> &str {
+    pub(crate) fn text(&self) -> &str {
         &self.text
     }
 
     /// Sum of the samples called `name` whose labels include every `(key, value)` of `filter`.
     #[must_use]
-    pub fn sum(&self, name: &str, filter: &[(&str, &str)]) -> f64 {
+    pub(crate) fn sum(&self, name: &str, filter: &[(&str, &str)]) -> f64 {
         self.samples
             .iter()
             .filter(|s| s.name == name && matches(s, filter))
@@ -61,7 +61,7 @@ impl Scrape {
     /// The cumulative buckets of histogram `base` (without `_bucket`), summed over every label
     /// but `le`, over the samples matching `filter`.
     #[must_use]
-    pub fn buckets(&self, base: &str, filter: &[(&str, &str)]) -> Buckets {
+    pub(crate) fn buckets(&self, base: &str, filter: &[(&str, &str)]) -> Buckets {
         let name = format!("{base}_bucket");
         let mut by_le: BTreeMap<u64, (f64, f64)> = BTreeMap::new();
         for s in self
@@ -150,7 +150,7 @@ impl Buckets {
     /// This scrape minus `before`; `None` when any bucket went down, which means the engine
     /// restarted between the two scrapes and the difference means nothing.
     #[must_use]
-    pub fn since(&self, before: &Self) -> Option<Self> {
+    pub(crate) fn since(&self, before: &Self) -> Option<Self> {
         let earlier: BTreeMap<u64, f64> =
             before.0.iter().map(|(le, c)| (le.to_bits(), *c)).collect();
         let delta: Vec<(f64, f64)> = self
@@ -165,21 +165,22 @@ impl Buckets {
     }
 
     /// The scrape held no bucket of the series: the engine does not export it.
+    #[cfg(test)]
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
     /// Observations (the `+Inf` bucket, or the largest count).
     #[must_use]
-    pub fn count(&self) -> u64 {
+    pub(crate) fn count(&self) -> u64 {
         self.0.last().map_or(0, |(_, c)| *c as u64)
     }
 
     /// `q` in `[0, 1]`: linear interpolation inside the bucket the rank falls in; a rank in the
     /// `+Inf` bucket gives the highest finite bound. `None` with no observations.
     #[must_use]
-    pub fn quantile(&self, q: f64) -> Option<f64> {
+    pub(crate) fn quantile(&self, q: f64) -> Option<f64> {
         let total = self.0.last().map(|(_, c)| *c).filter(|c| *c > 0.0)?;
         let rank = q * total;
         let (mut prev_bound, mut prev_count) = (0.0, 0.0);

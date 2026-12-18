@@ -19,7 +19,7 @@ id ``1`` is not special-cased into skipping the send.
 
 from __future__ import annotations
 
-from app.services import migration_admin_notify
+from app.services.embeddings import migration_admin_notify
 
 
 def test_none_user_id_logs_and_sends_nothing(monkeypatch):

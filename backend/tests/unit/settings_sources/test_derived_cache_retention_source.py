@@ -13,7 +13,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 from app.core.config import settings
-from app.services.video_processing_service import VideoProcessingService
+from app.services.media.video_processing_service import VideoProcessingService
 
 
 def test_constructing_the_service_never_writes_the_env_retention_rule(monkeypatch):

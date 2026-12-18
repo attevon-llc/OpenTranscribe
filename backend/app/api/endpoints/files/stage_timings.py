@@ -14,10 +14,10 @@ from app.db.base import get_db
 from app.models.user import User
 from app.schemas.stage_timing import StageRecordOut
 from app.schemas.stage_timing import StageTimingsResponse
-from app.services.pipeline_timing_queries import stage_record_position
-from app.services.pipeline_timing_queries import stage_waterfall_page
-from app.services.request_context import RequestContext
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.transcription.pipeline_timing_queries import stage_record_position
+from app.services.transcription.pipeline_timing_queries import stage_waterfall_page
 
 router = APIRouter()
 

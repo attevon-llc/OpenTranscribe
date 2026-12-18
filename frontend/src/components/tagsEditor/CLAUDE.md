@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The presentational pieces of `components/TagsEditor.svelte`, the file-detail tag editor.
+The presentational pieces of `components/tags/TagsEditor.svelte`, the file-detail tag editor.
 The editor owns the library, the file's tags and every request; these take props and call
 callback props.
 

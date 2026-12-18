@@ -22,9 +22,9 @@ from __future__ import annotations
 import logging
 from collections import defaultdict
 
-from app.services.profile_embedding_service import ProfileEmbeddingService
-from app.services.speaker_cleanup import SpeakerImpact
-from app.services.speaker_cleanup import reconcile_speaker_impact
+from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
+from app.services.speakers.speaker_cleanup import SpeakerImpact
+from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
 from app.services.voiceprint_upgrade import _db
 from app.services.voiceprint_upgrade import repository as repo
 from app.services.voiceprint_upgrade.repository import holds

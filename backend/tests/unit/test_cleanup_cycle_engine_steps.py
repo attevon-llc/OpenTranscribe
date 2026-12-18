@@ -13,7 +13,7 @@ from unittest.mock import patch
 import pytest
 
 from app.engine_client.errors import EngineError
-from app.services import file_cleanup_cycle as cycle
+from app.services.files import file_cleanup_cycle as cycle
 
 pytestmark = pytest.mark.unit
 
@@ -47,7 +47,7 @@ def no_sleep():
 
 def _run(file: MagicMock, *, cancel, purge):
     with (
-        patch("app.utils.task_cancel.cancel_active_task", cancel),
+        patch("app.services.jobs.task_cancel.cancel_active_task", cancel),
         patch.object(cycle, "purge_media_file", purge),
         patch.object(cycle, "scrub_chat_citations"),
     ):
@@ -101,7 +101,7 @@ def test_an_engine_forget_that_never_succeeds_is_bounded_and_reported():
 
 
 def test_forget_engine_state_reports_a_failed_erase_without_the_engines_text():
-    from app.services import file_cleanup_service as svc
+    from app.services.files import file_cleanup_service as svc
 
     client = MagicMock()
     client.erase_file_state.side_effect = EngineError("/secret/path", status="UNAVAILABLE")

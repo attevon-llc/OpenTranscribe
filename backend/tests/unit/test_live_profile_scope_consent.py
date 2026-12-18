@@ -17,9 +17,9 @@ from datetime import datetime
 import pytest
 
 from app.core import privacy_defaults as d
+from app.services.access.permission_service import PermissionService
 from app.services.live import profile_scope
 from app.services.live import profile_scope_queries as queries
-from app.services.permission_service import PermissionService
 from app.services.privacy import policy
 from tests.fixtures.privacy_switches import upsert_system_setting
 from tests.unit.test_live_profile_scope import _profile

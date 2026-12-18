@@ -59,7 +59,7 @@ def recording_resolver(monkeypatch):
 
 
 def test_model_discovery_pin_does_not_resolve_on_the_event_loop(recording_resolver):
-    from app.api.endpoints.llm_endpoint_safety import _pin_llm_endpoint
+    from app.api.endpoints.llm.llm_endpoint_safety import _pin_llm_endpoint
 
     target = asyncio.run(_pin_llm_endpoint("http://models.slow-zone.example/api/tags", "test"))
 

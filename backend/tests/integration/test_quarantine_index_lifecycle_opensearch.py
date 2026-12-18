@@ -29,10 +29,10 @@ from sqlalchemy import insert
 
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services import trash_service
-from app.services.takedown_service import TakedownActor
-from app.services.takedown_service import quarantine_file
-from app.services.takedown_service import release_file
+from app.services.takedown.takedown_service import TakedownActor
+from app.services.takedown.takedown_service import quarantine_file
+from app.services.takedown.takedown_service import release_file
+from app.services.trash import trash_service
 from tests.fixtures.availability_index_world import PHRASE
 from tests.fixtures.availability_index_world import SPEAKER
 from tests.fixtures.availability_index_world import docs_of
@@ -193,7 +193,7 @@ def test_the_boot_reconcile_stamps_a_takedown_that_predates_the_field(
     """A file taken down before the index carried quarantine has documents with no value; the
     unscoped reconcile (beat and once per boot) stamps it."""
     from app.core.config import settings
-    from app.tasks import search_availability_task
+    from app.tasks.search import search_availability_task
 
     user = make_user(db_session)
     media_file = make_media_file(db_session, user)

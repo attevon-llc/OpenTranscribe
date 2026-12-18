@@ -12,7 +12,7 @@ import uuid as uuid_pkg
 import pytest
 
 from app.models.media import MediaFile
-from app.utils.file_hash import cleanup_failed_duplicates
+from app.services.files.file_hash import cleanup_failed_duplicates
 
 
 @pytest.fixture
@@ -29,17 +29,17 @@ def storage(monkeypatch):
         cleared.append(file_id)
         return 0
 
-    monkeypatch.setattr("app.services.minio_service.delete_file", _record_delete)
+    monkeypatch.setattr("app.services.storage.minio_service.delete_file", _record_delete)
     monkeypatch.setattr(
-        "app.services.video_processing_service.VideoProcessingService.__init__",
+        "app.services.media.video_processing_service.VideoProcessingService.__init__",
         lambda self, *args, **kwargs: None,
     )
     monkeypatch.setattr(
-        "app.services.video_processing_service.VideoProcessingService.clear_derived_cache",
+        "app.services.media.video_processing_service.VideoProcessingService.clear_derived_cache",
         _record_clear,
     )
     monkeypatch.setattr(
-        "app.services.file_cleanup_service._cleanup_opensearch_for_file",
+        "app.services.files.file_cleanup_service._cleanup_opensearch_for_file",
         lambda plan, file_uuid: [],
     )
     return type("Storage", (), {"deleted": deleted, "cleared": cleared})

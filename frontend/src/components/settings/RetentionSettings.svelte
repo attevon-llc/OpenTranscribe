@@ -193,10 +193,9 @@
     previewLoading = true;
     previewResult = null;
     try {
-      const res = await axiosInstance.get<PreviewResult>(
-        `${BASE}/preview`,
-        { params: { retention_days: retentionDays, delete_error_files: deleteErrorFiles } }
-      );
+      const res = await axiosInstance.get<PreviewResult>(`${BASE}/preview`, {
+        params: { retention_days: retentionDays, delete_error_files: deleteErrorFiles },
+      });
       previewResult = res.data;
     } catch (err: unknown) {
       console.error('Error loading preview:', err);
@@ -282,232 +281,275 @@
 
 <div class="retention-settings ops-panel">
   <SettingsCard title={$t('settings.retention.title')}>
-  <p class="section-desc warning-banner">{$t('settings.retention.warningBanner')}</p>
+    <p class="section-desc warning-banner">{$t('settings.retention.warningBanner')}</p>
 
-  {#if loading}
-    <SettingsSkeleton variant="form" count={3} label={$t('common.loading')} />
-  {:else}
-    <!-- Enable toggle -->
-    <div class="field-row">
-      <div class="toggle-label">
-        <Toggle id="retentionsettings-toggle-1" checked={retentionEnabled} onchange={(v) => { retentionEnabled = v; handleEnableToggle(); }} />
-        <label class="toggle-text" for="retentionsettings-toggle-1">{$t('settings.retention.enableLabel')}</label>
+    {#if loading}
+      <SettingsSkeleton variant="form" count={3} label={$t('common.loading')} />
+    {:else}
+      <!-- Enable toggle -->
+      <div class="field-row">
+        <div class="toggle-label">
+          <Toggle
+            id="retentionsettings-toggle-1"
+            checked={retentionEnabled}
+            onchange={(v) => {
+              retentionEnabled = v;
+              handleEnableToggle();
+            }}
+          />
+          <label class="toggle-text" for="retentionsettings-toggle-1">
+            {$t('settings.retention.enableLabel')}
+          </label>
+        </div>
       </div>
-    </div>
 
-    <!-- Opt-in confirmation block -->
-    {#if showEnableConfirm}
-      <div class="confirm-block">
-        <p class="confirm-warning">
-          {$t('settings.retention.confirmEnableBody', { days: retentionDays })}
-        </p>
-        <label class="confirm-check-label">
-          <input type="checkbox" bind:checked={enableConfirmChecked} />
-          <span>{$t('settings.retention.confirmEnableCheckbox')}</span>
-        </label>
-        <div class="confirm-actions">
-          <button type="button" class="btn btn-secondary" on:click={cancelEnable}>
-            {$t('settings.retention.cancel')}
-          </button>
+      <!-- Opt-in confirmation block -->
+      {#if showEnableConfirm}
+        <div class="confirm-block">
+          <p class="confirm-warning">
+            {$t('settings.retention.confirmEnableBody', { days: retentionDays })}
+          </p>
+          <label class="confirm-check-label">
+            <input type="checkbox" bind:checked={enableConfirmChecked} />
+            <span>{$t('settings.retention.confirmEnableCheckbox')}</span>
+          </label>
+          <div class="confirm-actions">
+            <button type="button" class="btn btn-secondary" on:click={cancelEnable}>
+              {$t('settings.retention.cancel')}
+            </button>
+            <button
+              type="button"
+              class="btn btn-danger"
+              disabled={!enableConfirmChecked}
+              on:click={confirmEnable}
+            >
+              {$t('settings.retention.confirmEnableConfirm')}
+            </button>
+          </div>
+        </div>
+      {/if}
+
+      <!-- Config fields (always visible) -->
+      <div class="fields-grid">
+        <div class="field-group">
+          <label class="field-label" for="retention-days">
+            {$t('settings.retention.retentionDays')}
+          </label>
+          <div class="inline-input">
+            <input
+              id="retention-days"
+              type="number"
+              bind:value={retentionDays}
+              min="1"
+              max="3650"
+              class="ops-form-input number-input"
+              disabled={!retentionEnabled}
+            />
+            <span class="ops-input-suffix">{$t('settings.retention.daysUnit')}</span>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="run-time">{$t('settings.retention.runTime')}</label>
+          <input
+            id="run-time"
+            type="time"
+            bind:value={runTime}
+            class="ops-form-input"
+            disabled={!retentionEnabled}
+          />
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="timezone">{$t('settings.retention.timezone')}</label>
+          <select
+            id="timezone"
+            bind:value={timezone}
+            class="ops-form-input"
+            disabled={!retentionEnabled}
+          >
+            {#each TIMEZONES as tz (tz)}
+              <option value={tz}>{tz}</option>
+            {/each}
+          </select>
+        </div>
+
+        <div class="field-group toggle-field">
+          <div class="toggle-label">
+            <Toggle
+              id="retentionsettings-toggle-2"
+              checked={deleteErrorFiles}
+              onchange={(v) => (deleteErrorFiles = v)}
+              disabled={!retentionEnabled}
+            />
+            <label class="toggle-text" for="retentionsettings-toggle-2">
+              {$t('settings.retention.deleteErrorFiles')}
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Status display -->
+      <div class="status-block">
+        <div class="status-item">
+          <span class="status-label">{$t('settings.retention.lastRunSection')}:</span>
+          <span class="status-value">
+            {formatDateTime(lastRun, $t('settings.retention.lastRunNever'), $locale)}
+          </span>
+          {#if lastRun && lastRunDeleted !== null}
+            <Badge variant="info" size="md" class="status-badge">
+              {$t('settings.retention.lastRunLabel', {
+                datetime: formatDateTime(lastRun, $t('settings.retention.lastRunNever'), $locale),
+                count: lastRunDeleted,
+              })}
+            </Badge>
+          {/if}
+        </div>
+        <div class="status-item">
+          <span class="status-label">{$t('settings.retention.nextRunSection')}:</span>
+          <span class="status-value">
+            {retentionEnabled
+              ? $t('settings.retention.nextRunLabel', { time: runTime, timezone })
+              : $t('settings.retention.disabledStatus')}
+          </span>
+        </div>
+      </div>
+
+      <!-- Preview section -->
+      <div class="action-row">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          on:click={loadPreview}
+          disabled={previewLoading}
+        >
+          {#if previewLoading}
+            <Spinner size="small" />
+          {/if}
+          {$t('settings.retention.previewButton')}
+        </button>
+
+        <!-- Run now -->
+        {#if !runNowPending}
           <button
             type="button"
             class="btn btn-danger"
-            disabled={!enableConfirmChecked}
-            on:click={confirmEnable}
+            on:click={() => {
+              runNowPending = true;
+            }}
+            disabled={runNowLoading}
           >
-            {$t('settings.retention.confirmEnableConfirm')}
+            {$t('settings.retention.runNowButton')}
           </button>
-        </div>
-      </div>
-    {/if}
-
-    <!-- Config fields (always visible) -->
-    <div class="fields-grid">
-      <div class="field-group">
-        <label class="field-label" for="retention-days">{$t('settings.retention.retentionDays')}</label>
-        <div class="inline-input">
-          <input
-            id="retention-days"
-            type="number"
-            bind:value={retentionDays}
-            min="1"
-            max="3650"
-            class="ops-form-input number-input"
-            disabled={!retentionEnabled}
-          />
-          <span class="ops-input-suffix">{$t('settings.retention.daysUnit')}</span>
-        </div>
-      </div>
-
-      <div class="field-group">
-        <label class="field-label" for="run-time">{$t('settings.retention.runTime')}</label>
-        <input
-          id="run-time"
-          type="time"
-          bind:value={runTime}
-          class="ops-form-input"
-          disabled={!retentionEnabled}
-        />
-      </div>
-
-      <div class="field-group">
-        <label class="field-label" for="timezone">{$t('settings.retention.timezone')}</label>
-        <select id="timezone" bind:value={timezone} class="ops-form-input" disabled={!retentionEnabled}>
-          {#each TIMEZONES as tz (tz)}
-            <option value={tz}>{tz}</option>
-          {/each}
-        </select>
-      </div>
-
-      <div class="field-group toggle-field">
-        <div class="toggle-label">
-          <Toggle id="retentionsettings-toggle-2" checked={deleteErrorFiles} onchange={(v) => (deleteErrorFiles = v)} disabled={!retentionEnabled} />
-          <label class="toggle-text" for="retentionsettings-toggle-2">{$t('settings.retention.deleteErrorFiles')}</label>
-        </div>
-      </div>
-    </div>
-
-    <!-- Status display -->
-    <div class="status-block">
-      <div class="status-item">
-        <span class="status-label">{$t('settings.retention.lastRunSection')}:</span>
-        <span class="status-value">{formatDateTime(lastRun, $t('settings.retention.lastRunNever'), $locale)}</span>
-        {#if lastRun && lastRunDeleted !== null}
-          <Badge variant="info" size="md" class="status-badge">{$t('settings.retention.lastRunLabel', { datetime: formatDateTime(lastRun, $t('settings.retention.lastRunNever'), $locale), count: lastRunDeleted })}</Badge>
-        {/if}
-      </div>
-      <div class="status-item">
-        <span class="status-label">{$t('settings.retention.nextRunSection')}:</span>
-        <span class="status-value">
-          {retentionEnabled
-            ? $t('settings.retention.nextRunLabel', { time: runTime, timezone })
-            : $t('settings.retention.disabledStatus')}
-        </span>
-      </div>
-    </div>
-
-    <!-- Preview section -->
-    <div class="action-row">
-      <button
-        type="button"
-        class="btn btn-secondary"
-        on:click={loadPreview}
-        disabled={previewLoading}
-      >
-        {#if previewLoading}
-          <Spinner size="small" />
-        {/if}
-        {$t('settings.retention.previewButton')}
-      </button>
-
-      <!-- Run now -->
-      {#if !runNowPending}
-        <button
-          type="button"
-          class="btn btn-danger"
-          on:click={() => { runNowPending = true; }}
-          disabled={runNowLoading}
-        >
-          {$t('settings.retention.runNowButton')}
-        </button>
-      {:else}
-        <span class="run-confirm-text">{$t('settings.retention.runNowConfirmBody', { days: retentionDays })}</span>
-        <button type="button" class="btn btn-secondary" on:click={() => { runNowPending = false; }}>
-          {$t('settings.retention.cancel')}
-        </button>
-        <button
-          type="button"
-          class="btn btn-danger"
-          on:click={runNow}
-          disabled={runNowLoading}
-        >
-          {#if runNowLoading}<Spinner size="small" />{/if}
-          {$t('settings.retention.runNowButton')}
-        </button>
-      {/if}
-
-      {#if runNowTaskId}
-        <button type="button" class="btn btn-secondary" on:click={refreshStatus} disabled={statusLoading}>
-          {statusLoading ? $t('settings.retention.refreshingStatus') : $t('settings.retention.refreshStatus')}
-        </button>
-      {/if}
-    </div>
-
-    <!-- Preview results -->
-    {#if previewResult !== null}
-      <div class="preview-block">
-        {#if previewResult.file_count === 0}
-          <p class="preview-empty">{$t('settings.retention.previewEmpty')}</p>
         {:else}
-          <p class="preview-note">{$t('settings.retention.previewNote')}</p>
-          <p class="preview-summary">
-            {$t('settings.retention.previewCount', { count: previewResult.file_count, size: formatFileSize(previewResult.total_size_bytes) })}
-            {#if previewResult.file_count > previewResult.files.length}
-              &nbsp;{$t('settings.retention.previewMore', { count: previewResult.file_count - previewResult.files.length })}
-            {/if}
-          </p>
-          <div class="preview-table-wrap">
-            <table class="preview-table">
-              <thead>
-                <tr>
-                  <th>{$t('settings.retention.columns.title')}</th>
-                  <th>{$t('settings.retention.columns.owner')}</th>
-                  <th>{$t('settings.retention.columns.completed')}</th>
-                  <th>{$t('settings.retention.columns.age')}</th>
-                  <th>{$t('settings.retention.columns.size')}</th>
-                  <th>{$t('settings.retention.columns.status')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {#each previewResult.files as file (file.uuid)}
-                  <tr>
-                    <td class="col-title">{file.title}</td>
-                    <td>{file.owner_email}</td>
-                    <td>{formatDateTime(file.completed_at, $t('settings.retention.lastRunNever'), $locale)}</td>
-                    <td>{file.age_days}d</td>
-                    <td>{formatFileSize(file.size_bytes)}</td>
-                    <td>{file.status}</td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
-          </div>
+          <span class="run-confirm-text">
+            {$t('settings.retention.runNowConfirmBody', { days: retentionDays })}
+          </span>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            on:click={() => {
+              runNowPending = false;
+            }}
+          >
+            {$t('settings.retention.cancel')}
+          </button>
+          <button type="button" class="btn btn-danger" on:click={runNow} disabled={runNowLoading}>
+            {#if runNowLoading}<Spinner size="small" />{/if}
+            {$t('settings.retention.runNowButton')}
+          </button>
+        {/if}
+
+        {#if runNowTaskId}
+          <button
+            type="button"
+            class="btn btn-secondary"
+            on:click={refreshStatus}
+            disabled={statusLoading}
+          >
+            {statusLoading
+              ? $t('settings.retention.refreshingStatus')
+              : $t('settings.retention.refreshStatus')}
+          </button>
         {/if}
       </div>
+
+      <!-- Preview results -->
+      {#if previewResult !== null}
+        <div class="preview-block">
+          {#if previewResult.file_count === 0}
+            <p class="preview-empty">{$t('settings.retention.previewEmpty')}</p>
+          {:else}
+            <p class="preview-note">{$t('settings.retention.previewNote')}</p>
+            <p class="preview-summary">
+              {$t('settings.retention.previewCount', {
+                count: previewResult.file_count,
+                size: formatFileSize(previewResult.total_size_bytes),
+              })}
+              {#if previewResult.file_count > previewResult.files.length}
+                &nbsp;{$t('settings.retention.previewMore', {
+                  count: previewResult.file_count - previewResult.files.length,
+                })}
+              {/if}
+            </p>
+            <div class="preview-table-wrap">
+              <table class="preview-table">
+                <thead>
+                  <tr>
+                    <th>{$t('settings.retention.columns.title')}</th>
+                    <th>{$t('settings.retention.columns.owner')}</th>
+                    <th>{$t('settings.retention.columns.completed')}</th>
+                    <th>{$t('settings.retention.columns.age')}</th>
+                    <th>{$t('settings.retention.columns.size')}</th>
+                    <th>{$t('settings.retention.columns.status')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each previewResult.files as file (file.uuid)}
+                    <tr>
+                      <td class="col-title">{file.title}</td>
+                      <td>{file.owner_email}</td>
+                      <td>
+                        {formatDateTime(
+                          file.completed_at,
+                          $t('settings.retention.lastRunNever'),
+                          $locale
+                        )}
+                      </td>
+                      <td>{file.age_days}d</td>
+                      <td>{formatFileSize(file.size_bytes)}</td>
+                      <td>{file.status}</td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+          {/if}
+        </div>
+      {/if}
+
+      <!-- Save / Reset buttons -->
+      <div class="button-row">
+        <button type="button" class="btn btn-secondary" on:click={loadConfig} disabled={saving}>
+          {$t('settings.retention.resetButton')}
+        </button>
+        <button type="button" class="btn btn-primary" on:click={saveConfig} disabled={saveDisabled}>
+          {saving ? $t('settings.retention.savingButton') : $t('settings.retention.saveButton')}
+        </button>
+      </div>
+
+      <TrashRetentionSetting />
     {/if}
-
-    <!-- Save / Reset buttons -->
-    <div class="button-row">
-      <button
-        type="button"
-        class="btn btn-secondary"
-        on:click={loadConfig}
-        disabled={saving}
-      >
-        {$t('settings.retention.resetButton')}
-      </button>
-      <button
-        type="button"
-        class="btn btn-primary"
-        on:click={saveConfig}
-        disabled={saveDisabled}
-      >
-        {saving ? $t('settings.retention.savingButton') : $t('settings.retention.saveButton')}
-      </button>
-    </div>
-
-    <TrashRetentionSetting />
-  {/if}
   </SettingsCard>
 </div>
 
 <style>
-  .fields-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: var(--space-3) var(--space-5);
-    margin-top: var(--space-3);
-    margin-bottom: var(--space-3);
+  /* Narrower columns than the other ops panels. Above the mobile width only: this rule ties with the
+     shared single-column rule and would win it. */
+  @media (min-width: 769px) {
+    .fields-grid {
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    }
   }
 
   .toggle-field {
@@ -585,7 +627,9 @@
     background-color: var(--background-color);
     cursor: pointer;
     position: relative;
-    transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease;
+    transition:
+      background-color var(--duration-fast) ease,
+      border-color var(--duration-fast) ease;
   }
 
   .confirm-check-label input[type='checkbox']:checked {
@@ -596,7 +640,10 @@
   .confirm-check-label input[type='checkbox']:checked::after {
     content: '';
     position: absolute;
-    left: 3px;
+    /* A tick does not mirror. The drawing is pinned left to right, so the offset and the
+       missing border below name the same side in every language. */
+    direction: ltr;
+    inset-inline-start: 3px;
     top: 0;
     width: 5px;
     height: 9px;
@@ -649,29 +696,6 @@
     overflow-x: auto;
   }
 
-  .preview-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--settings-help-size);
-  }
-
-  .preview-table th {
-    background-color: var(--background-secondary);
-    color: var(--text-secondary);
-    font-weight: var(--font-weight-semibold);
-    text-align: start;
-    padding: var(--space-1-5) var(--space-2-5);
-    border-bottom: 1px solid var(--border-color);
-    white-space: nowrap;
-  }
-
-  .preview-table td {
-    padding: var(--space-1) var(--space-2-5);
-    border-bottom: 1px solid var(--border-color);
-    color: var(--text-color);
-    vertical-align: middle;
-  }
-
   .col-title {
     max-width: 200px;
     overflow: hidden;
@@ -679,40 +703,9 @@
     white-space: nowrap;
   }
 
-  .button-row .btn-secondary {
-    margin-inline-end: auto;
-  }
-
   @media (max-width: 768px) {
-    .fields-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .action-row {
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .action-row .btn {
-      width: 100%;
-      min-height: 44px;
-    }
-
     .run-confirm-text {
       text-align: center;
-    }
-
-    .button-row {
-      flex-wrap: wrap;
-    }
-
-    .button-row .btn-secondary {
-      margin-inline-end: 0;
-    }
-
-    .button-row .btn {
-      flex: 1;
-      min-height: 44px;
     }
 
     .preview-table-wrap {

@@ -11,7 +11,7 @@
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { HiddenMediaApi } from '$lib/api/hiddenMedia';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { galleryStore } from '$stores/gallery';
+  import { galleryStore } from '$stores/gallery/gallery';
   import { t } from '$stores/locale';
   import { toastStore } from '$stores/toast';
   import type { MediaFile } from '$lib/types/media';
@@ -47,15 +47,15 @@
       {$t('gallery.hidden.badge')}
     </Badge>
     {#if showUnhide}
-    <button
-      type="button"
-      class="unhide-btn"
-      on:click={unhide}
-      disabled={busy}
-      title={$t('gallery.hidden.unhideTooltip')}
-    >
-      {$t('gallery.hidden.unhide')}
-    </button>
+      <button
+        type="button"
+        class="unhide-btn"
+        on:click={unhide}
+        disabled={busy}
+        title={$t('gallery.hidden.unhideTooltip')}
+      >
+        {$t('gallery.hidden.unhide')}
+      </button>
     {/if}
   </span>
 {/if}

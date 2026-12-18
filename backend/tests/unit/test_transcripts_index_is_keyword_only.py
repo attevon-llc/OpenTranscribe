@@ -110,7 +110,7 @@ def test_the_module_exposes_no_search_function_at_all() -> None:
 
     The deleted ``search_transcripts`` had zero callers and a semantic branch the
     mapping could not serve, and it hid behind a live, working function of the same
-    name in ``api/endpoints/search.py``. Reintroducing a searcher here would recreate
+    name in ``api/endpoints/search/search.py``. Reintroducing a searcher here would recreate
     both problems at once — a second implementation of a capability
     ``files/filtering.py`` already provides, under a name that greps to the wrong file.
     """

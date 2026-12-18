@@ -12,7 +12,7 @@ from typing import Any
 
 import numpy as np
 
-# The app's batched call (backend/app/transcription/config.py, transcriber.py): a dict that keeps
+# The app's batched call (backend/app/services/transcription/config.py, transcriber.py): a dict that keeps
 # the caller's silence and speech minimums; the pipeline forces max_speech_duration_s = 30.
 A0_OPTIONS: dict[str, Any] = {
     'threshold': 0.5,

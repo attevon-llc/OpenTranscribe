@@ -13,7 +13,7 @@
 //! - `IN` / `NOT_IN`: membership of the token's id in the set of the values' ids
 //!   (`_SetPredicate`, `matcher.pyx:945-1015`).
 //! - `REGEX`: `re.compile(value).search(token string)` (`_RegexPredicate`, `:923-942`), here
-//!   through [`PyRegex`] with Python's `$`.
+//!   through `PyRegex` with Python's `$`.
 //! - without operators a pattern of `n` tokens matches at every start where each of its `n`
 //!   tokens satisfies every key of its spec.
 
@@ -26,7 +26,7 @@ use crate::regex_compat::{Mode, PyRegex};
 
 /// The token attributes a pattern may read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Key {
+pub(crate) enum Key {
     /// `ORTH`.
     Orth,
     /// `LOWER`.
@@ -54,7 +54,7 @@ impl Key {
 
 /// What the matcher reads of one token.
 #[derive(Debug, Clone, Copy)]
-pub struct TokenView<'a> {
+pub(crate) struct TokenView<'a> {
     /// `ORTH` text.
     pub orth: &'a str,
     /// `LOWER` text.
@@ -109,7 +109,7 @@ impl Predicate {
 
 /// One token of a pattern: every key must hold.
 #[derive(Debug)]
-pub struct TokenSpec {
+pub(crate) struct TokenSpec {
     checks: Vec<(Key, Predicate)>,
 }
 
@@ -125,7 +125,7 @@ impl TokenSpec {
 }
 
 /// A token pattern: consecutive tokens, one spec each.
-pub type Pattern = Vec<TokenSpec>;
+pub(crate) type Pattern = Vec<TokenSpec>;
 
 fn bad(detail: impl Into<String>) -> Error {
     Error::Pattern(detail.into())
@@ -175,7 +175,7 @@ fn parse_value(key: Key, value: &Value) -> Result<Predicate, Error> {
 ///
 /// [`Error::Pattern`] for a key, operator or value outside the supported subset, and
 /// [`Error::Regex`] for a `REGEX` that does not compile.
-pub fn parse_pattern(pattern: &Value) -> Result<Pattern, Error> {
+pub(crate) fn parse_pattern(pattern: &Value) -> Result<Pattern, Error> {
     let specs = pattern
         .as_array()
         .filter(|a| !a.is_empty())
@@ -204,7 +204,10 @@ pub fn parse_pattern(pattern: &Value) -> Result<Pattern, Error> {
 /// # Errors
 ///
 /// [`Error::Regex`] when a `REGEX` hits its backtracking limit.
-pub fn find(pattern: &Pattern, tokens: &[TokenView<'_>]) -> Result<Vec<(usize, usize)>, Error> {
+pub(crate) fn find(
+    pattern: &Pattern,
+    tokens: &[TokenView<'_>],
+) -> Result<Vec<(usize, usize)>, Error> {
     let len = pattern.len();
     let mut out = Vec::new();
     if len == 0 || tokens.len() < len {

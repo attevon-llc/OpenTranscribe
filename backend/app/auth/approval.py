@@ -87,7 +87,7 @@ def approval_required(db: Session | None) -> bool | None:
 
         return bool(get_process_auth_settings().require_account_approval)
 
-    from app.services.auth_config_service import AuthConfigService
+    from app.services.auth.auth_config_service import AuthConfigService
 
     # Read inside a savepoint so a SQL error here cannot abort the caller's
     # transaction (PostgreSQL refuses every later statement in an aborted one).

@@ -76,7 +76,7 @@ All writes of a speaker's name, link and suggestion already go through the helpe
 
 1. **ORM writes.** The helpers stay pure (no session), and each one now also leaves a small
    attribution note on the row's `InstanceState.info` (actor, kind override). A Session
-   `before_flush` listener (`app/services/speaker_identity_history.py`, registered from
+   `before_flush` listener (`app/services/speakers/speaker_identity_history.py`, registered from
    `app/models/speaker.py` exactly like `core/infra_requeue_reset.py` is from `models/media.py`)
    reads each dirty or new `Speaker`'s attribute history (SQLAlchemy's documented
    "versioning with a history table" pattern: `before_flush` + `attributes.get_history`) and

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.api.endpoints import asr_connection_tests
+from app.api.endpoints.asr import asr_connection_tests
 from app.services.asr.base import sanitize_provider_error
 
 # Built from parts so the secrets scanner does not read a fixture as a real AWS key id.

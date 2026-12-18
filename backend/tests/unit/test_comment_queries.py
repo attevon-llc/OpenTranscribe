@@ -1,4 +1,4 @@
-"""Pins for ``app/services/comment_queries.py``, the lookups behind the comment routes."""
+"""Pins for ``app/services/files/comment_queries.py``, the lookups behind the comment routes."""
 
 from __future__ import annotations
 
@@ -7,13 +7,13 @@ from typing import Any
 
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.comment_queries import add_comment
-from app.services.comment_queries import file_org_and_owner
-from app.services.comment_queries import file_organization_id
-from app.services.comment_queries import file_owner_id
-from app.services.comment_queries import get_comment_file
-from app.services.comment_queries import list_file_comments
-from app.services.comment_queries import load_comment
+from app.services.files.comment_queries import add_comment
+from app.services.files.comment_queries import file_org_and_owner
+from app.services.files.comment_queries import file_organization_id
+from app.services.files.comment_queries import file_owner_id
+from app.services.files.comment_queries import get_comment_file
+from app.services.files.comment_queries import list_file_comments
+from app.services.files.comment_queries import load_comment
 
 
 def _id(row: Any) -> int:

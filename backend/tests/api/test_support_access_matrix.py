@@ -207,7 +207,7 @@ HELPER_ONLY = {
 
 
 def _collection_helper(db, w, res, bypass, org_id):
-    from app.services.uuid_helpers import get_collection_by_uuid_with_permission
+    from app.services.access.uuid_helpers import get_collection_by_uuid_with_permission
 
     return get_collection_by_uuid_with_permission(
         db, res.resource_uuid, w.admin.id, organization_id=org_id, bypass=bypass
@@ -215,7 +215,7 @@ def _collection_helper(db, w, res, bypass, org_id):
 
 
 def _profile_helper(db, w, res, bypass, org_id):
-    from app.services.uuid_helpers import require_profile_in_scope
+    from app.services.access.uuid_helpers import require_profile_in_scope
 
     return require_profile_in_scope(
         db, res.resource_uuid, w.admin, organization_id=org_id, owner_only=False, bypass=bypass
@@ -224,8 +224,8 @@ def _profile_helper(db, w, res, bypass, org_id):
 
 def _bypass_for(w, grant_uuid: str):
     """The bypass the real resolver builds for this grant; it raises for an unusable one."""
-    from app.services.platform_bypass import build_bypass
-    from app.services.support_access_service import resolve_active_grant
+    from app.services.access.platform_bypass import build_bypass
+    from app.services.access.support_access_service import resolve_active_grant
 
     view = resolve_active_grant(w.db, grant_uuid, w.admin)
     org_id = view.organization_id
@@ -396,7 +396,6 @@ def test_the_sweep_covers_the_platform_surface():
     for must in (
         "/api/files",
         "/api/speakers",
-        "/api/speakers/debug/cross-media-by-name",
         "/api/admin/stats",
         "/api/admin/files/quarantined",
         "/api/tasks",
@@ -420,8 +419,6 @@ def _degraded_survey(w, *extra):
 
 def test_a_platform_admin_without_a_grant_sees_no_tenant_content(support_world, seeded):
     w = support_world
-    # The sweep is only as strong as what it can find: seed a name every diagnostic route matches.
-    probe_name = f"{seeded.canaries['personal']}-spk"
     paths = _sweepable_paths()
     answered = 0
     unreachable: list[str] = []
@@ -430,8 +427,6 @@ def test_a_platform_admin_without_a_grant_sees_no_tenant_content(support_world, 
         for who, headers in (("admin", w.admin_headers), ("super_admin", w.super_headers)):
             for path in paths:
                 params = dict(QUERY_FILL.get(path, {}))
-                if path == "/api/speakers/debug/cross-media-by-name":
-                    params["speaker_name"] = probe_name
                 try:
                     response = w.client.get(path, headers=headers, params=params)
                 except Exception:  # a route needing Redis or a worker; counted, never ignored
@@ -445,45 +440,6 @@ def test_a_platform_admin_without_a_grant_sees_no_tenant_content(support_world, 
     # a sweep that answered nothing proves nothing
     assert answered > len(paths), f"only {answered} answers over {len(paths)} routes"
     assert len(set(unreachable)) <= 6, f"too many routes could not be called: {set(unreachable)}"
-
-
-def test_the_diagnostic_speaker_route_is_scoped_to_the_caller_in_a_multi_tenant_deployment(
-    support_world, seeded
-):
-    """The one route in the sweep that takes a name; checked alone so its failure says why."""
-    w = support_world
-    name = f"{seeded.canaries['personal']}-spk"
-    response = w.client.get(
-        "/api/speakers/debug/cross-media-by-name",
-        params={"speaker_name": name},
-        headers=w.admin_headers,
-    )
-    assert response.status_code == 200
-    assert response.json()["speakers_found"] == 0
-    assert seeded.canaries["personal"] not in response.text
-
-
-def test_the_diagnostic_speaker_route_under_an_org_grant_stays_in_that_tenant(
-    support_world, seeded
-):
-    w = support_world
-    headers = w.with_grant(w.active_grant())
-    own = w.client.get(
-        "/api/speakers/debug/cross-media-by-name",
-        params={"speaker_name": f"{seeded.canaries['org']}-spk"},
-        headers=headers,
-    )
-    assert own.status_code == 200
-    assert own.json()["speakers_found"] == 1
-    for label in ("other", "personal"):
-        foreign = w.client.get(
-            "/api/speakers/debug/cross-media-by-name",
-            params={"speaker_name": f"{seeded.canaries[label]}-spk"},
-            headers=headers,
-        )
-        assert foreign.status_code == 200
-        assert foreign.json()["speakers_found"] == 0, label
-        assert seeded.canaries[label] not in foreign.text
 
 
 # ---------------------------------------------------------------------------

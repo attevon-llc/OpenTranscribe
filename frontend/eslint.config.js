@@ -118,9 +118,11 @@ export default tseslint.config(
       'svelte/no-useless-mustaches': 'error',
       'svelte/no-immutable-reactive-statements': 'error',
       'svelte/no-reactive-reassign': 'error',
-      // Repo convention is the $lib/$components/$stores aliases. Assets and the build scripts
-      // in frontend/scripts (imported by the src/bundleBudget*.test.ts gate tests) have no alias, and
-      // neither has the project-root vite.config / kit.config.js (imported by src/viteConfig.test.ts).
+      // Repo convention is the $lib/$components/$stores aliases. Assets have no alias, and
+      // neither have the build scripts in frontend/scripts and the project-root vite.config /
+      // kit.config.js, which the gate tests in src/build-checks/ import two levels up. The
+      // patterns are gitignore-style: '!../..' opens that folder and '../../*' closes all of it
+      // but the four entries named after it.
       'no-restricted-imports': [
         'error',
         {
@@ -130,10 +132,12 @@ export default tseslint.config(
                 '../*',
                 '!../assets',
                 '!../assets/*',
-                '!../scripts',
-                '!../scripts/*',
-                '!../vite.config',
-                '!../kit.config.js',
+                '!../..',
+                '../../*',
+                '!../../scripts',
+                '!../../scripts/*',
+                '!../../vite.config',
+                '!../../kit.config.js',
               ],
               message:
                 'Use the $lib, $components or $stores alias instead of a relative ../ import.',

@@ -1,6 +1,6 @@
 """Every handler that persists or dials a caller-chosen LLM ``base_url`` must run the SSRF guard.
 
-The guard lives in ``app.api.endpoints.llm_endpoint_safety``. The endpoint file was split by
+The guard lives in ``app.api.endpoints.llm.llm_endpoint_safety``. The endpoint file was split by
 concern, so the handlers that need it are spread over several modules; this pins, from the
 source, that none of them stops calling it. Behaviour (the guard actually refusing a loopback
 URL) is covered by ``tests/api/endpoints/test_llm_settings_routes.py``.
@@ -15,18 +15,18 @@ import pytest
 
 ENDPOINTS = Path(__file__).resolve().parents[2] / "app" / "api" / "endpoints"
 
-# (module file, handler, guard it must call)
+# (module path under app/api/endpoints, handler, guard it must call)
 GUARDED_HANDLERS = [
-    ("llm_settings.py", "create_user_llm_configuration", "_assert_safe_llm_endpoint"),
-    ("llm_settings.py", "update_user_llm_configuration", "_assert_safe_llm_endpoint"),
+    ("llm/llm_settings.py", "create_user_llm_configuration", "_assert_safe_llm_endpoint"),
+    ("llm/llm_settings.py", "update_user_llm_configuration", "_assert_safe_llm_endpoint"),
     # Every route that dials a caller-chosen URL funnels through _run_connection_test, which
     # runs the guard before any outbound call; pin both hops.
-    ("llm_connection_tests.py", "_run_connection_test", "_assert_safe_llm_endpoint"),
-    ("llm_connection_tests.py", "test_llm_connection", "_run_connection_test"),
-    ("llm_connection_tests.py", "test_active_configuration", "_run_connection_test"),
-    ("llm_connection_tests.py", "test_specific_configuration", "_run_connection_test"),
-    ("llm_model_discovery.py", "get_ollama_models", "_pin_llm_endpoint"),
-    ("llm_model_discovery.py", "get_openai_compatible_models", "_pin_llm_endpoint"),
+    ("llm/llm_connection_tests.py", "_run_connection_test", "_assert_safe_llm_endpoint"),
+    ("llm/llm_connection_tests.py", "test_llm_connection", "_run_connection_test"),
+    ("llm/llm_connection_tests.py", "test_active_configuration", "_run_connection_test"),
+    ("llm/llm_connection_tests.py", "test_specific_configuration", "_run_connection_test"),
+    ("llm/llm_model_discovery.py", "get_ollama_models", "_pin_llm_endpoint"),
+    ("llm/llm_model_discovery.py", "get_openai_compatible_models", "_pin_llm_endpoint"),
 ]
 
 
@@ -65,11 +65,14 @@ def test_call_site_detector_reports_a_missing_guard() -> None:
 
 def test_guard_is_defined_only_in_the_safety_module() -> None:
     """A second copy of the guard would drift from the one the tests and callers trust."""
+    scanned = sorted(ENDPOINTS.rglob("*.py"))
+    # The endpoint modules live in domain packages; a flat glob here once scanned nothing.
+    assert len(scanned) >= 150, f"the scan saw only {len(scanned)} endpoint modules"
     definers = {
-        path.name
-        for path in ENDPOINTS.glob("*.py")
+        path.relative_to(ENDPOINTS).as_posix()
+        for path in scanned
         for node in ast.walk(ast.parse(path.read_text()))
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         and node.name in {"_assert_safe_llm_endpoint", "_pin_llm_endpoint"}
     }
-    assert definers == {"llm_endpoint_safety.py"}
+    assert definers == {"llm/llm_endpoint_safety.py"}

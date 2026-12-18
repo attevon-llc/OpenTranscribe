@@ -70,7 +70,7 @@ async def test_disconnect_removes_admin_socket(mgr):
 def test_publisher_marks_gpu_stats_admin_only():
     import inspect
 
-    from app.tasks import utility
+    from app.tasks.system import utility
 
     src = inspect.getsource(utility.update_gpu_stats)
     assert '"admin_only": True' in src

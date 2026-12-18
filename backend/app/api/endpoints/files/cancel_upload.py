@@ -11,8 +11,8 @@ from app.api.service_scopes import MediaDeleteContext
 from app.api.service_scopes import MediaDeleteUser
 from app.core.exceptions import DomainError
 from app.db.base import get_db
-from app.services.file_route_queries import get_pending_upload
-from app.services.file_route_queries import is_unfinished_upload
+from app.services.files.file_route_queries import get_pending_upload
+from app.services.files.file_route_queries import is_unfinished_upload
 
 logger = logging.getLogger(__name__)
 
@@ -85,16 +85,16 @@ def cancel_upload(
     # copies — including the verbatim transcript in the search index. The destroy is
     # therefore the canonical one; the only step this branch adds is aborting a
     # browser-side multipart upload, whose parts no other path knows to look for.
-    from app.services.content_audit import AuditedResource
-    from app.services.content_hold_service import record_hold_refusal
-    from app.services.file_cleanup_service import purge_media_file
-    from app.services.hold_guard import refusal_detail
+    from app.services.audit.content_audit import AuditedResource
+    from app.services.files.file_cleanup_service import purge_media_file
+    from app.services.holds.content_hold_service import record_hold_refusal
+    from app.services.holds.hold_guard import refusal_detail
 
     try:
         if db_file.storage_path:
             # A cancelled multipart upload leaves its parts in the bucket, billed until
             # aborted; the upload_id is client state, so they are found by key.
-            from app.services.multipart_upload import abort_uploads_for_object
+            from app.services.files.multipart_upload import abort_uploads_for_object
 
             abort_uploads_for_object(str(db_file.storage_path))
 

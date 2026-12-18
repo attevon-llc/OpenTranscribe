@@ -40,10 +40,10 @@ detection is paired with a text-only provider).
 | Axis | Who sets it | Storage | Values | Reader |
 |---|---|---|---|---|
 | **Where** speakers are detected | each user | `UserSetting["transcription_diarization_source"]` | `provider` \| `local` \| `pyannote` \| `off`, default `provider` (`backend/app/core/constants.py:812-813`, duplicated at `backend/app/services/diarization/factory.py:19-20`) | see A3 |
-| **Which local engine** runs when "local" | super_admin | `SystemSettings["engine.diarizer_backend"]` -> env `ENGINE_DIARIZER_BACKEND` -> `native` (`backend/app/transcription/config.py:358-399`, `backend/app/api/endpoints/engine_settings.py:36,46,202-214`) | `native` (diar-native sidecar, in-process PyAnnote failover) \| `pyannote` | `backend/app/transcription/model_manager.py:99-180` |
+| **Which local engine** runs when "local" | super_admin | `SystemSettings["engine.diarizer_backend"]` -> env `ENGINE_DIARIZER_BACKEND` -> `native` (`backend/app/services/transcription/config.py:358-399`, `backend/app/api/endpoints/engine_roles/engine_settings.py:36,46,202-214`) | `native` (diar-native sidecar, in-process PyAnnote failover) \| `pyannote` | `backend/app/transcription/model_manager.py:99-180` |
 | **Which transcription engine** | each user | `UserSetting["active_asr_config_id"]` -> `UserASRSettings` row (own or shared) -> env `ASR_PROVIDER` -> `local` (`backend/app/services/asr/factory.py:540-614`) | `local` or one of 9 vendors | `dispatch.py:_resolve_gpu_queue`, `core.py:_resolve_asr_provider_or_none` |
 | Local Whisper model | super_admin, deployment-wide | `SystemSettings["asr.local_model"]` | any faster-whisper model | `transcription/config.py` |
-| Per-file model | per upload/reprocess | `media_file.requested_whisper_model` | admin model, or `tiny`/`tiny.en`/`base`/`base.en` (`backend/app/transcription/config.py:17`) | `dispatch.py:349` routes lightweight models to CPU |
+| Per-file model | per upload/reprocess | `media_file.requested_whisper_model` | admin model, or `tiny`/`tiny.en`/`base`/`base.en` (`backend/app/services/transcription/config.py:17`) | `dispatch.py:349` routes lightweight models to CPU |
 
 The pyannote.ai credential is its own table, one row per user: `user_diarization_settings`
 (`provider='pyannote'`), read by `get_pyannote_credential` / `has_pyannote_credential`
@@ -356,7 +356,7 @@ the vendor returns them; a vendor with segment-only timing yields segment-granul
 Today the composition is decided in seven places by string comparison (A3). Replace that with one
 pure resolver, computed once per dispatch and carried in the task context.
 
-New module `backend/app/services/pipeline_plan.py` (pure, no DB, no imports of model code;
+New module `backend/app/services/transcription/pipeline_plan.py` (pure, no DB, no imports of model code;
 target < 300 lines) plus a loader:
 
 ```python
@@ -566,7 +566,7 @@ def rediarize_task(self, file_uuid, min_speakers=None, max_speakers=None, num_sp
   failure of a configured engine stays non-fatal (transcript kept, no speakers), matching
   `cloud_asr.py:166-169`, and records `diarization_provider=None` so the UI shows nothing ran.
 - Routing: `queue = gpu_preferred_queue()` for `local`, `CeleryQueues.CLOUD_ASR` otherwise.
-  Confirm `celery-cloud-asr-worker`'s import list includes `app.tasks.rediarize_task`
+  Confirm `celery-cloud-asr-worker`'s import list includes `app.tasks.diarization.rediarize_task`
   (`core/celery.py` include) and that the module has no model-loading top-level import.
 - Manual "rediarize" reprocess stage (`api/endpoints/files/reprocess.py`): uses the user's current
   plan engine (decided Q9; `asr` -> `local` on the full image; on lite `asr`/`local` -> 409
@@ -694,7 +694,7 @@ the `word` and `segment` rows, with the equivalence test in WP4 as the gate.
 ## E. API and schema changes
 
 1. `GET /api/user-settings/pipeline` (new router module
-   `backend/app/api/endpoints/pipeline_settings.py`, registered in `backend/app/api/router.py`
+   `backend/app/api/endpoints/transcription/pipeline_settings.py`, registered in `backend/app/api/router.py`
    beside `diarization_settings`; role user; capability `transcription.prefs`). Response
    `PipelineView` (new `backend/app/schemas/pipeline.py`):
 
@@ -774,7 +774,7 @@ the `word` and `segment` rows, with the equivalence test in WP4 as the gate.
 ### F1. Placement
 
 New sidebar row **"Processing pipeline"** (section id `processing-pipeline`) at the top of the
-Transcription group (`frontend/src/components/SettingsModal.svelte:352-359`), visible when
+Transcription group (`frontend/src/components/settings/SettingsModal.svelte:352-359`), visible when
 `transcription.prefs` is on. It is **read-only** (Q4): each step has a "Change" link that deep-
 links to the single place that edits it (`settingsModalStore.open('asr-provider')` ->
 Transcription > Provider tab; `'speaker-identification'` -> Speakers > Detection tab;
@@ -941,8 +941,8 @@ refusal is correct, tiny, and WP3 deletes it.
 
 ### WP2: `PipelinePlan` resolver + `GET /user-settings/pipeline` + capability fields. **M, ~2 days, backend only**
 
-Files: new `backend/app/services/pipeline_plan.py`, new `backend/app/schemas/pipeline.py`, new
-`backend/app/api/endpoints/pipeline_settings.py`, `backend/app/api/router.py`,
+Files: new `backend/app/services/transcription/pipeline_plan.py`, new `backend/app/schemas/pipeline.py`, new
+`backend/app/api/endpoints/transcription/pipeline_settings.py`, `backend/app/api/router.py`,
 `backend/app/services/asr/factory.py` (`speaker_count_hints` and `timestamp_granularity` in
 catalog; `resolve_active_config`; `get_model_capabilities` gains `supports_diarization`,
 `speaker_count_hints`, `timestamp_granularity`), `backend/app/schemas/asr_settings.py` (capabilities typing),
@@ -1232,9 +1232,9 @@ names -> `not_recorded`.
 the file responses, so it inherits the file read gate, sharing and quarantine
 (`takedown_service.exclude_quarantined`) unchanged. No URLs, keys or config ids (above).
 
-**UI.** New `frontend/src/components/ProcessingProvenance.svelte` (one row per step: step name,
+**UI.** New `frontend/src/components/fileDetail/ProcessingProvenance.svelte` (one row per step: step name,
 provider + model, This server / Cloud chip, "Not recorded" for historical gaps), used in:
-- file details: replace the models block in `frontend/src/components/MetadataDisplay.svelte:239-275`
+- file details: replace the models block in `frontend/src/components/fileDetail/MetadataDisplay.svelte:239-275`
   (delete it, including the hardcoded "Whisper:" label and the `native`-else-PyAnnote ternary,
   A11), rendered on `frontend/src/routes/files/[id]/+page.svelte`;
 - file status: `frontend/src/components/fileStatus/FileDetailModal.svelte` (data from

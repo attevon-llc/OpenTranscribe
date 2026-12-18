@@ -15,7 +15,7 @@ from app.models.speaker import Speaker
 from app.services.ingest_artifacts import textrank
 from app.services.ingest_artifacts.facts import build_facts
 from app.services.ingest_artifacts.keyphrases import extract_keyphrases
-from app.utils.transcript_builders import compute_speaker_stats
+from app.services.transcripts.transcript_builders import compute_speaker_stats
 
 pytestmark = pytest.mark.usefixtures("fake_text_engine")
 
@@ -184,7 +184,7 @@ def test_compute_speaker_stats_still_matches_build_transcript_and_stats():
     ``build_transcript_and_stats`` had the aggregation inlined; Stage 2 pulled it out so
     the no-LLM path could call it. Both must still return the same dict.
     """
-    from app.utils.transcript_builders import build_transcript_and_stats
+    from app.services.transcripts.transcript_builders import build_transcript_and_stats
 
     segments = [
         _segment("hello there friend", 0.0, 4.0, "Dana"),
@@ -251,7 +251,7 @@ def empty_stopword_cache():
 def test_stopwords_come_from_the_engine_with_the_transcript_filler(
     fake_text_engine, empty_stopword_cache
 ):
-    from app.services.text_preprocessing import TRANSCRIPT_FILLER
+    from app.services.summaries.text_preprocessing import TRANSCRIPT_FILLER
 
     words = textrank.stopwords_for("en")
 

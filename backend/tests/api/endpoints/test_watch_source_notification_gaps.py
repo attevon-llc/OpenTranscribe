@@ -33,7 +33,7 @@ from app.models.email_notification_config import EmailNotificationConfig
 from app.models.email_notification_config import WatchSourceEmail
 from app.models.watch_source import WatchSource
 from app.schemas.watch_source import EmailLinkCreate
-from app.tasks import watch_source_tasks
+from app.tasks.watch_sources import watch_source_tasks
 
 BASE = "/api/watch-sources"
 
@@ -144,7 +144,7 @@ def _no_mail():
     ``send_notification`` imports ``send_email`` inside the function body, so the name
     is resolved on the module at call time and patching it there is what takes effect.
     """
-    with patch("app.services.watch_email_service.send_email") as send:
+    with patch("app.services.watch_sources.watch_email_service.send_email") as send:
         send.return_value = (True, "ok")
         yield send
 
@@ -257,7 +257,7 @@ def test_a_failed_send_is_logged_with_provider_and_config_not_discarded(
 
     with (
         patch(
-            "app.services.watch_email_service.send_email",
+            "app.services.watch_sources.watch_email_service.send_email",
             return_value=(False, "refused for ops@example.com"),
         ),
         caplog.at_level(logging.WARNING),

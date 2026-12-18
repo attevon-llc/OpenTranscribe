@@ -16,9 +16,9 @@ from celery.exceptions import Reject
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.session_utils import session_scope
-from app.services.error_categorization_service import NO_SPEECH_DETECTED_MESSAGE
-from app.services.error_categorization_service import ErrorCategorizationService
-from app.services.pipeline_plan import PipelinePlan
+from app.services.transcription.error_categorization_service import NO_SPEECH_DETECTED_MESSAGE
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
+from app.services.transcription.pipeline_plan import PipelinePlan
 from app.utils.task_utils import update_task_status
 
 if TYPE_CHECKING:
@@ -184,8 +184,8 @@ def _handle_transcription_failure(
         superseded marker when a replacement run now owns the file -- the next stage then
         stands down without touching the temp audio that run is using.
     """
-    from app.services.transcription_retry import RunOutcome
-    from app.services.transcription_retry import finish_failed_run
+    from app.services.transcription.transcription_retry import RunOutcome
+    from app.services.transcription.transcription_retry import finish_failed_run
 
     from .run_ownership import SUPERSEDED
 

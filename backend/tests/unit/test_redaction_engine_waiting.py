@@ -100,7 +100,7 @@ def _world(db_session, normal_user, monkeypatch, error: Exception):
         yield db_session
         db_session.commit()
 
-    from app.tasks.redaction_task import redaction_detect_task
+    from app.tasks.redaction.redaction_task import redaction_detect_task
     from app.utils import task_utils
 
     real_create = task_utils.create_task_record
@@ -120,8 +120,8 @@ def _world(db_session, normal_user, monkeypatch, error: Exception):
             side_effect=lambda items, *_a, **_k: [[] for _ in items],
         ),
         patch("app.utils.task_utils.create_task_record", side_effect=create_or_reuse),
-        patch("app.services.post_processing_status.report"),
-        patch("app.services.notification_service.send_task_notification"),
+        patch("app.services.files.post_processing_status.report"),
+        patch("app.services.notifications.notification_service.send_task_notification"),
         patch("app.legal.processing_gate.check_processing_allowed_for_file", return_value=None),
         patch("app.engine_client.health.engine_health", side_effect=engine.healthz),
         patch.object(redaction_detect_task, "apply_async", side_effect=redispatch),
@@ -192,7 +192,7 @@ def test_task_retries_parks_waiting_and_a_redrive_completes_it(
     db_session, normal_user, monkeypatch
 ):
     from app.services.engine_roles.redrive import redrive_waiting
-    from app.tasks.engine_role_targets import redrive_targets
+    from app.tasks.engine_roles.engine_role_targets import redrive_targets
 
     engine, media, patches, task = _world(db_session, normal_user, monkeypatch, _unavailable())
     task_id = f"rw-{uuid_pkg.uuid4()}"

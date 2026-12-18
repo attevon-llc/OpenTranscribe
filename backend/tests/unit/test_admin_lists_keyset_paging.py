@@ -20,10 +20,10 @@ from app.core.tenancy import UNSCOPED
 from app.db.keyset import InvalidCursorError
 from app.models.content_hold import AUTHORITY_ORGANIZATION
 from app.models.content_hold import ContentHold
-from app.services import admin_file_queries as afq
-from app.services import content_hold_queries as chq
-from app.services import org_takedown_queries as otq
-from app.services.admin_file_search import search_files_for_admin
+from app.services.files import admin_file_queries as afq
+from app.services.files.admin_file_search import search_files_for_admin
+from app.services.holds import content_hold_queries as chq
+from app.services.takedown import org_takedown_queries as otq
 from tests.fixtures.cursor_pages import walk_pages
 from tests.fixtures.tag_world import make_file
 from tests.fixtures.tag_world import make_org

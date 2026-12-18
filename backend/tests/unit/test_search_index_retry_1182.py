@@ -197,7 +197,7 @@ def _task_harness(*, retries: int, index_error: Exception):
     Yields ``(task, retry_mock, statuses)`` where ``statuses`` collects every
     ``update_task_status`` call as ``(status, error_message)``.
     """
-    from app.tasks import search_indexing_task as mod
+    from app.tasks.search import search_indexing_task as mod
 
     statuses: list[tuple[str, str | None]] = []
 
@@ -247,7 +247,7 @@ def _task_harness(*, retries: int, index_error: Exception):
             ),
             patch("app.services.search.pipelines.reset_neural_pipeline_state"),
             patch("app.services.opensearch_service.index_transcript"),
-            patch("app.services.post_processing_status.report"),
+            patch("app.services.files.post_processing_status.report"),
             patch.object(task, "retry", retry_mock),
         ):
             yield task, retry_mock, statuses
@@ -306,7 +306,7 @@ class TestTaskRetriesUntilIndexed:
         assert _sample("search_indexing_failures_total", {"reason": "exhausted"}) == before + 1
 
     def test_deleted_file_is_terminal_not_retried_for_hours(self):
-        from app.tasks.search_indexing_task import FileGoneError
+        from app.tasks.search.search_indexing_task import FileGoneError
 
         with _task_harness(retries=0, index_error=FileGoneError("gone")) as (task, retry, st):
             # The service is never reached for a vanished file; raise it from there
@@ -389,7 +389,7 @@ def sweep_env(monkeypatch):
     # rest of the worker's life, and the process-wide ``task_lock_manager`` then hands this
     # fake (which has no ``lock``) to every later test (test_reindex_run_scoped_state failed
     # with "'_FakeRedis' object has no attribute 'lock'" when it ran after this class).
-    importlib.import_module("app.tasks.search_index_sweep_task")
+    importlib.import_module("app.tasks.search.search_index_sweep_task")
     monkeypatch.setattr(settings, "OPENSEARCH_ENABLED", True)
     monkeypatch.setattr(settings, "SEARCH_INDEX_SWEEP_BATCH_SIZE", 50)
     redis = _FakeRedis()
@@ -399,7 +399,7 @@ def sweep_env(monkeypatch):
     with (
         patch("app.core.redis.get_redis", return_value=redis),
         patch("app.core.redis.get_request_redis", return_value=redis),
-        patch("app.tasks.search_indexing_task.index_transcript_search_task", task_mock),
+        patch("app.tasks.search.search_indexing_task.index_transcript_search_task", task_mock),
         # The embedder is up; ``test_engine_role_self_healing`` covers the sweep's pause.
         patch("app.services.engine_roles.targets.embedder_ready", return_value=True),
     ):
@@ -410,7 +410,7 @@ class TestSweep:
     def test_redispatches_failed_and_missing_but_not_healthy_files(
         self, db_session, normal_user, sweep_env
     ):
-        from app.tasks.search_index_sweep_task import run_search_index_sweep
+        from app.tasks.search.search_index_sweep_task import run_search_index_sweep
 
         _, task_mock = sweep_env
         failed = _make_file(db_session, normal_user)
@@ -436,7 +436,7 @@ class TestSweep:
     def test_a_later_success_supersedes_an_earlier_failure(
         self, db_session, normal_user, sweep_env
     ):
-        from app.tasks.search_index_sweep_task import run_search_index_sweep
+        from app.tasks.search.search_index_sweep_task import run_search_index_sweep
 
         _, task_mock = sweep_env
         f = _make_file(db_session, normal_user)
@@ -449,7 +449,7 @@ class TestSweep:
         task_mock.apply_async.assert_not_called()
 
     def test_idempotent_second_run_does_not_redispatch(self, db_session, normal_user, sweep_env):
-        from app.tasks.search_index_sweep_task import run_search_index_sweep
+        from app.tasks.search.search_index_sweep_task import run_search_index_sweep
 
         _, task_mock = sweep_env
         f = _make_file(db_session, normal_user)
@@ -463,7 +463,7 @@ class TestSweep:
         assert task_mock.apply_async.call_count == 1
 
     def test_batch_is_bounded(self, db_session, normal_user, sweep_env, monkeypatch):
-        from app.tasks.search_index_sweep_task import run_search_index_sweep
+        from app.tasks.search.search_index_sweep_task import run_search_index_sweep
 
         _, task_mock = sweep_env
         monkeypatch.setattr(settings, "SEARCH_INDEX_SWEEP_BATCH_SIZE", 2)
@@ -479,7 +479,7 @@ class TestSweep:
     def test_files_older_than_the_lookback_without_a_row_are_left_alone(
         self, db_session, normal_user, sweep_env, monkeypatch
     ):
-        from app.tasks.search_index_sweep_task import run_search_index_sweep
+        from app.tasks.search.search_index_sweep_task import run_search_index_sweep
 
         _, task_mock = sweep_env
         monkeypatch.setattr(settings, "SEARCH_INDEX_SWEEP_LOOKBACK_HOURS", 24)
@@ -491,7 +491,7 @@ class TestSweep:
         task_mock.apply_async.assert_not_called()
 
     def test_disabled_when_opensearch_is_off(self, db_session, normal_user, sweep_env, monkeypatch):
-        from app.tasks.search_index_sweep_task import run_search_index_sweep
+        from app.tasks.search.search_index_sweep_task import run_search_index_sweep
 
         _, task_mock = sweep_env
         monkeypatch.setattr(settings, "OPENSEARCH_ENABLED", False)
@@ -507,7 +507,7 @@ class TestSweep:
         self, db_session, normal_user, sweep_env
     ):
         """The row a spent retry budget leaves behind is exactly what the sweep picks up."""
-        from app.tasks.search_index_sweep_task import run_search_index_sweep
+        from app.tasks.search.search_index_sweep_task import run_search_index_sweep
 
         _, task_mock = sweep_env
         f = _make_file(db_session, normal_user)
@@ -530,7 +530,7 @@ class TestDispatchPriority:
         task_mock = MagicMock()
         with (
             patch("app.core.redis.get_request_redis", return_value=_FakeRedis()),
-            patch("app.tasks.search_indexing_task.index_transcript_search_task", task_mock),
+            patch("app.tasks.search.search_indexing_task.index_transcript_search_task", task_mock),
         ):
             assert dispatch_transcript_reindex(
                 file_id=1, file_uuid="u", user_id=2, priority=EmbeddingPriority.PIPELINE_RETRY
@@ -543,7 +543,7 @@ class TestDispatchPriority:
         task_mock = MagicMock()
         with (
             patch("app.core.redis.get_request_redis", return_value=_FakeRedis()),
-            patch("app.tasks.search_indexing_task.index_transcript_search_task", task_mock),
+            patch("app.tasks.search.search_indexing_task.index_transcript_search_task", task_mock),
         ):
             queued = dispatch_transcript_reindex(file_id=1, file_uuid="u2", user_id=2)
         assert queued is True
@@ -555,7 +555,7 @@ class TestDispatchPriority:
 
 class TestObservabilityAndSchedule:
     def test_awaiting_gauge_counts_failed_and_missing_files(self, db_session, normal_user):
-        from app.core.backup_metrics import update_search_indexing_metrics
+        from app.services.system.backup_metrics import update_search_indexing_metrics
 
         failed = _make_file(db_session, normal_user)
         _add_index_task(db_session, normal_user, failed, "failed")

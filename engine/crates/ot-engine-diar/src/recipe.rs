@@ -3,7 +3,7 @@
 //!
 //! A voiceprint is only comparable with voiceprints of the same model **and** the same embedding
 //! computation. The engine reports both as one string, `Provenance.diarization_model`
-//! ([`model_identity`]); the backend stores it in the speaker index's `_meta` and refuses vectors
+//! (`model_identity`); the backend stores it in the speaker index's `_meta` and refuses vectors
 //! of any other identity, and its voiceprint upgrade re-embeds an index written under another one
 //! (`backend/app/services/voiceprint_upgrade`). So a change to the embedding computation that
 //! moves the vectors changes [`VOICEPRINT_RECIPE`] in the same commit.
@@ -15,7 +15,7 @@ use crate::embed::WINDOW_SAMPLES;
 use crate::error::DiarError;
 use crate::speakrs_backend::classify;
 
-/// The embedding computation of this build, after the model revision in [`model_identity`].
+/// The embedding computation of this build, after the model revision in `model_identity`.
 ///
 /// `real-frame-cmn`: speakrs with the U16 patch (`engine/upstream/UPSTREAM_PRS.md`), which
 /// normalizes the filterbank of a window shorter than 10 s (the zero-padded last chunk of a
@@ -27,7 +27,7 @@ pub const VOICEPRINT_RECIPE: &str = "real-frame-cmn";
 /// `<repository>@<revision>+<recipe>`: the speaker model of the provisioned set and the
 /// computation of this build.
 #[must_use]
-pub fn model_identity() -> String {
+pub(crate) fn model_identity() -> String {
     format!(
         "{}@{}+{VOICEPRINT_RECIPE}",
         speakrs::models::MODEL_REPOSITORY,

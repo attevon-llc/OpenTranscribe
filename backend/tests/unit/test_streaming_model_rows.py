@@ -6,11 +6,11 @@ from __future__ import annotations
 
 import pytest
 
-from app.core import live_streaming_catalog as catalog
 from app.services.live import engine_pick
 from app.services.live.engine_catalog import NEMOTRON_35_STREAMING_LANGUAGES
 from app.services.live.engine_pick import LiveCapacity
 from app.services.live.errors import NoFreeSlotError
+from app.services.local_models import live_streaming_catalog as catalog
 from app.services.local_models import streaming_models
 
 pytestmark = pytest.mark.unit

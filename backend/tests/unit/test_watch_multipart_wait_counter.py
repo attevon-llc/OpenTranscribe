@@ -42,7 +42,7 @@ from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
 from app.services.watch_sources.base import RemoteFileInfo
 from app.services.watch_sources.multipart import MultipartGroup
-from app.tasks import watch_source_tasks
+from app.tasks.watch_sources import watch_source_tasks
 
 #: The shipped default (``WatchSource.multipart_wait_scans``). Pinned rather than
 #: imported so a future change to the default surfaces here as a decision instead of

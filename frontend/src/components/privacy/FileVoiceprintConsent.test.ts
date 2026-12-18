@@ -15,11 +15,13 @@ vi.mock('$lib/api/privacy', async (importOriginal) => {
   const actual = await importOriginal<typeof import('$lib/api/privacy')>();
   return { ...actual, PrivacyApi: api };
 });
-const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/toast');
 
 import FileVoiceprintConsent from './FileVoiceprintConsent.svelte';
 import enMessages from '$lib/i18n/locales/en.json';
+import { toastStore } from '$stores/toast';
+
+const toast = vi.mocked(toastStore);
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -11,7 +11,7 @@ from typing import Any
 from opensearchpy.exceptions import OpenSearchException
 
 from app.core.config import settings
-from app.core.constants import SEARCH_MAX_SNIPPETS_PER_FILE
+from app.core.constants.search import SEARCH_MAX_SNIPPETS_PER_FILE
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
 from app.services.search.query_building import _build_highlight_fields
 from app.services.search.query_building import _build_text_query

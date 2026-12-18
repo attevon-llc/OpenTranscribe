@@ -16,8 +16,8 @@ import pytest
 from app.core.exceptions import StorageError
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.services import storage_recovery_service as recovery
-from app.services.minio_service import storage_failure
+from app.services.storage import storage_recovery_service as recovery
+from app.services.storage.minio_service import storage_failure
 
 
 class _FakeObj:
@@ -222,7 +222,7 @@ def test_reingest_dispatches_per_file(db_session, normal_user):
     with (
         patch.object(recovery, "fingerprint_object", lambda mf: None),
         patch(
-            "app.api.endpoints.files.upload_dispatch.dispatch_upload_pipeline",
+            "app.services.files.upload_dispatch.dispatch_upload_pipeline",
             return_value="task-1",
         ) as mock_dispatch,
     ):

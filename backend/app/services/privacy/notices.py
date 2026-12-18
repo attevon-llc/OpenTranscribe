@@ -36,8 +36,8 @@ from typing import Literal
 from app.core import privacy_defaults as d
 from app.legal.registry import parse_front_matter
 from app.legal.registry import strip_front_matter
-from app.services.system_settings_service import get_settings_map
-from app.services.system_settings_service import set_setting
+from app.services.system.system_settings_service import get_settings_map
+from app.services.system.system_settings_service import set_setting
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

@@ -38,7 +38,9 @@
   $: model = view ? buildPipelineSteps(view) : null;
   $: vendors = view ? audioVendors(view) : [];
   // Presentational list joining ("A and B") in the active language.
-  $: vendorList = new Intl.ListFormat($locale, { style: 'long', type: 'conjunction' }).format(vendors);
+  $: vendorList = new Intl.ListFormat($locale, { style: 'long', type: 'conjunction' }).format(
+    vendors
+  );
 
   async function load() {
     // A retry after a failure goes back to the skeleton; a refresh behind a shown view does not.
@@ -91,7 +93,9 @@
             class="connector"
             class:off={!step.enabled}
             class:boundary={step.enabled && step.where === 'cloud'}
-            class:caution={step.enabled && step.where !== 'cloud' && step.issues.some((i) => i.severity !== 'info')}
+            class:caution={step.enabled &&
+              step.where !== 'cloud' &&
+              step.issues.some((i) => i.severity !== 'info')}
             data-testid="pipeline-connector"
             aria-hidden="true"
           >
@@ -128,7 +132,7 @@
             {#if step.enabled}
               <p class="engine-line">
                 <span class="engine-name">
-                  {step.engineLabelKey ? $t(step.engineLabelKey) : (step.engineText ?? '')}
+                  {step.engineLabelKey ? $t(step.engineLabelKey) : step.engineText ?? ''}
                 </span>
                 {#if step.model}<code class="engine-model">{step.model}</code>{/if}
               </p>
@@ -161,7 +165,7 @@
             <footer class="step-foot">
               <button
                 type="button"
-                class="link-button"
+                class="link-btn-inline"
                 data-testid="pipeline-change"
                 data-section={step.settingsSection}
                 on:click={() => dispatch('navigate', step.settingsSection)}
@@ -375,31 +379,7 @@
     justify-content: flex-end;
   }
 
-  .link-button {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--target-min);
-    padding: 0;
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
-    background: none;
-    color: var(--primary-on-surface);
-    font: inherit;
+  .link-btn-inline {
     font-size: var(--settings-help-size);
-    text-decoration: underline;
-    cursor: pointer;
-  }
-
-  .link-button:hover,
-  .link-button:focus {
-    background: none;
-    box-shadow: none;
-    transform: none;
-  }
-
-  .link-button:focus-visible {
-    outline: 2px solid var(--focus-ring-color);
-    outline-offset: 2px;
   }
 </style>

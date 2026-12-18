@@ -1,4 +1,4 @@
-"""Characterization tests for ``api/endpoints/admin_timing.py``.
+"""Characterization tests for ``api/endpoints/transcription/admin_timing.py``.
 
 Routes (mounted at ``/api/admin``, guarded by ``get_current_admin_user``):
 
@@ -24,7 +24,7 @@ import uuid
 import pytest
 from fastapi import status
 
-from app.api.endpoints.admin_timing import _row_to_dict
+from app.api.endpoints.transcription.admin_timing import _row_to_dict
 from app.models.media import MediaFile
 from app.models.pipeline_timing import FilePipelineTiming
 

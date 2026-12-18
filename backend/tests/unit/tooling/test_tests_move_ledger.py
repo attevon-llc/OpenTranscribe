@@ -391,7 +391,7 @@ def test_a_module_home_is_read_from_the_app_ledgers() -> None:
     domains = rule.load_domains()
     homes = rule.Homes(domains, rule.load_module_homes(domains))
     assert len(homes.modules) > 1000
-    assert homes.of("app.tasks.account_lifecycle") == "accounts"
+    assert homes.of("app.tasks.accounts.account_lifecycle") == "accounts"
     assert homes.of("app.tasks.accounts.account_lifecycle") == "accounts"
     assert homes.of("app.core.config.settings") == "core"
     assert homes.of("application.thing") is None

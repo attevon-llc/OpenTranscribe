@@ -22,10 +22,10 @@ from urllib3.util import Retry
 from app.core.config import settings
 from app.models.media import Task as TaskModel
 from app.models.speaker import Speaker
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
-from app.utils.speaker_labels import canonical_speaker_label_for_row
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from tests.unit._session_lifetime_trackers import ScopeTracker
 from tests.unit._session_lifetime_trackers import make_transcribed_file
 
@@ -41,7 +41,7 @@ def _allow_the_loopback_mock(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def identify(db_session, normal_user, monkeypatch: pytest.MonkeyPatch, mock_llm_url: str):
     """Run the real task against the mock; returns ``(run, calls)``."""
-    from app.tasks import speaker_identification_task as sid
+    from app.tasks.speakers import speaker_identification_task as sid
 
     root = mock_llm_url.removesuffix("/v1")
     requests.post(f"{root}/_mock/requests/clear", timeout=10)
@@ -54,13 +54,14 @@ def identify(db_session, normal_user, monkeypatch: pytest.MonkeyPatch, mock_llm_
     monkeypatch.setattr("app.db.session_utils.session_scope", tracker.scope)
     # The status report and quarantine check resolve the file through their OWN session, which
     # cannot see this test's savepointed rows.
-    monkeypatch.setattr("app.services.post_processing_status.report", lambda *a, **kw: False)
+    monkeypatch.setattr("app.services.files.post_processing_status.report", lambda *a, **kw: False)
     monkeypatch.setattr(
-        "app.services.file_availability.is_notification_suppressed", lambda *a, **kw: False
+        "app.services.files.file_availability.is_notification_suppressed", lambda *a, **kw: False
     )
     # Nothing here reindexes: the rename tracker's flush would dispatch Celery work.
     monkeypatch.setattr(
-        "app.services.speaker_rename_tracker.SpeakerRenameTracker.flush", lambda self, db: None
+        "app.services.speakers.speaker_rename_tracker.SpeakerRenameTracker.flush",
+        lambda self, db: None,
     )
 
     def make_service(user_id):

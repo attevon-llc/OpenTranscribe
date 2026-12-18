@@ -2,7 +2,7 @@
 //! `wsearch_logsoftmax_topk`, `wsearch_argmax` / `wsearch_sample` and `wsearch_beam_apply`
 //! (rows 19-23), given the step's logits.
 //!
-//! The decisions are the host reference's ([`beam_step`], [`crate::reference::search::RowRule::decide`]);
+//! The decisions are the host reference's (`beam_step`, `crate::reference::search::RowRule::decide`);
 //! only where they are written differs. A beam reorder copies history rows, never a cache;
 //! a finished hypothesis is recorded as a snapshot of its history row.
 //!
@@ -24,7 +24,7 @@ use crate::reference::search::{BeamCounters, BeamStep, LogitRules, beam_step};
 /// # Errors
 ///
 /// [`LaneError::Device`] when the state is inconsistent (a missing logit row, a broken history).
-pub fn group_step(
+pub(crate) fn group_step(
     a: &mut LaneArrays,
     lane_rules: &LaneRules,
     g: usize,

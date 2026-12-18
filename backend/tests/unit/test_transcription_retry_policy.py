@@ -1,4 +1,4 @@
-"""One retry policy for a transcription run that ended early (services/transcription_retry.py).
+"""One retry policy for a transcription run that ended early (services/transcription/transcription_retry.py).
 
 Owner requirement this pins: no file may hang or silently fail because a worker died, and
 every processing failure is sorted into one of two classes --
@@ -33,8 +33,8 @@ from app.core.task_liveness import INFRA_REQUEUES_KEY
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
-from app.services.error_categorization_service import ErrorCategorizationService
-from app.services.task_recovery_service import TaskRecoveryService
+from app.services.jobs.task_recovery_service import TaskRecoveryService
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.utils.error_classification import ErrorCategory
 from app.utils.error_classification import is_transient
 from app.utils.error_classification import transient_retry_delay
@@ -79,7 +79,8 @@ def _bridged_scope(db_session):
 def policy_db(db_session, monkeypatch):
     """Route the policy's own sessions onto the test's savepoint-backed session."""
     monkeypatch.setattr(
-        "app.services.transcription_retry.session_scope", lambda: _bridged_scope(db_session)
+        "app.services.transcription.transcription_retry.session_scope",
+        lambda: _bridged_scope(db_session),
     )
     return db_session
 
@@ -88,11 +89,11 @@ def policy_db(db_session, monkeypatch):
 def notifications(monkeypatch) -> dict[str, list]:
     sent: dict[str, list] = {"error": [], "progress": []}
     monkeypatch.setattr(
-        "app.tasks.transcription.notifications.send_error_notification",
+        "app.services.notifications.transcription_notifications.send_error_notification",
         lambda user_id, file_id, message: sent["error"].append(message),
     )
     monkeypatch.setattr(
-        "app.tasks.transcription.notifications.send_progress_notification",
+        "app.services.notifications.transcription_notifications.send_progress_notification",
         lambda user_id, file_id, progress, message, **_kw: sent["progress"].append(message),
     )
     return sent
@@ -202,8 +203,8 @@ def test_retry_backoff_grows_is_jittered_and_stays_within_minutes():
 def test_a_permanent_failure_fails_fast_and_is_never_retried(
     raw, policy_db, normal_user, fake_redis, notifications, dispatched
 ):
-    from app.services.transcription_retry import RunOutcome
-    from app.services.transcription_retry import finish_failed_run
+    from app.services.transcription.transcription_retry import RunOutcome
+    from app.services.transcription.transcription_retry import finish_failed_run
 
     media_file = _file(policy_db, normal_user)
     run = _run(policy_db, normal_user, media_file)
@@ -226,8 +227,8 @@ def test_a_permanent_failure_fails_fast_and_is_never_retried(
 def test_a_transient_failure_is_requeued_not_errored(
     raw, category, policy_db, normal_user, fake_redis, notifications, dispatched
 ):
-    from app.services.transcription_retry import RunOutcome
-    from app.services.transcription_retry import finish_failed_run
+    from app.services.transcription.transcription_retry import RunOutcome
+    from app.services.transcription.transcription_retry import finish_failed_run
 
     media_file = _file(policy_db, normal_user)
     run = _run(policy_db, normal_user, media_file)
@@ -254,9 +255,9 @@ def test_transient_retries_respect_the_admin_retry_limit(
 ):
     """The budget is the existing admin setting, not a new knob: with max_retries=2 the
     third failure is final, and it says it was interrupted and retried."""
-    from app.services import system_settings_service
-    from app.services.transcription_retry import RunOutcome
-    from app.services.transcription_retry import finish_failed_run
+    from app.services.system import system_settings_service
+    from app.services.transcription.transcription_retry import RunOutcome
+    from app.services.transcription.transcription_retry import finish_failed_run
 
     system_settings_service.set_setting(policy_db, "transcription.max_retries", 2)
     media_file = _file(policy_db, normal_user)
@@ -281,9 +282,9 @@ def test_transient_retries_respect_the_admin_retry_limit(
 def test_an_unlimited_admin_retry_setting_keeps_retrying(
     policy_db, normal_user, fake_redis, notifications, dispatched
 ):
-    from app.services import system_settings_service
-    from app.services.transcription_retry import RunOutcome
-    from app.services.transcription_retry import finish_failed_run
+    from app.services.system import system_settings_service
+    from app.services.transcription.transcription_retry import RunOutcome
+    from app.services.transcription.transcription_retry import finish_failed_run
 
     system_settings_service.set_setting(policy_db, "transcription.max_retries", 0)
     media_file = _file(policy_db, normal_user, retry_count=25)
@@ -322,10 +323,11 @@ def test_a_run_whose_worker_died_is_requeued_not_errored(
     db_session, normal_user, fake_redis, notifications, dispatched, monkeypatch
 ):
     """No lease, no queued marker: the worker died. The file must be requeued, not ERROR."""
-    from app.services.task_detection_service import TaskDetectionService
+    from app.services.jobs.task_detection_service import TaskDetectionService
 
     monkeypatch.setattr(
-        "app.services.transcription_retry.session_scope", lambda: _bridged_scope(db_session)
+        "app.services.transcription.transcription_retry.session_scope",
+        lambda: _bridged_scope(db_session),
     )
     media_file, run = _stuck_dead_run(db_session, normal_user)
 
@@ -397,7 +399,7 @@ def test_recovery_concludes_nothing_when_the_lease_store_is_unreadable(
 def test_the_error_retry_sweep_skips_permanent_and_exhausted_files(
     category, db_session, normal_user
 ):
-    from app.services.task_detection_service import TaskDetectionService
+    from app.services.jobs.task_detection_service import TaskDetectionService
 
     media_file = _file(
         db_session,
@@ -472,7 +474,7 @@ def test_the_pipeline_errback_leaves_a_replaced_run_alone(
     db_session.commit()
     cleaned: list[str] = []
     monkeypatch.setattr(
-        "app.services.minio_service.cleanup_temp_audio", lambda uuid_: cleaned.append(uuid_)
+        "app.services.storage.minio_service.cleanup_temp_audio", lambda uuid_: cleaned.append(uuid_)
     )
 
     pipeline_error.on_pipeline_error(str(media_file.uuid), old.id)
@@ -489,7 +491,7 @@ def test_a_cancelled_runs_status_is_cancelled_not_current(
     db_session, normal_user, policy_db, fake_redis
 ):
     """Its Task row is still ``in_progress``: only the file's cancel state says otherwise."""
-    from app.services.transcription_retry import run_status
+    from app.services.transcription.transcription_retry import run_status
 
     media_file = _file(db_session, normal_user)
     run = _run(db_session, normal_user, media_file)
@@ -508,7 +510,7 @@ def test_a_cancel_aimed_at_another_task_of_the_file_does_not_cancel_this_run(
 ):
     """``active_task_id`` can name any task of the file; a cancel armed against a different
     one says nothing about this run, which stays current (and recoverable)."""
-    from app.services.transcription_retry import run_status
+    from app.services.transcription.transcription_retry import run_status
 
     media_file = _file(db_session, normal_user)
     run = _run(db_session, normal_user, media_file)
@@ -528,10 +530,11 @@ def test_the_health_check_never_redispatches_a_dead_run_of_a_cancelled_file(
 ):
     """A replacement run carries no cancellation flag, so it would transcribe the file the
     user stopped. ``reconcile_cancellation`` resolves the file instead."""
-    from app.services.transcription_retry import recover_lost_run
+    from app.services.transcription.transcription_retry import recover_lost_run
 
     monkeypatch.setattr(
-        "app.services.transcription_retry.session_scope", lambda: _bridged_scope(db_session)
+        "app.services.transcription.transcription_retry.session_scope",
+        lambda: _bridged_scope(db_session),
     )
     media_file, run = _stuck_dead_run(db_session, normal_user)
     media_file.active_task_id = run.id

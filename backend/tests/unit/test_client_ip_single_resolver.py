@@ -82,9 +82,9 @@ def test_known_client_ip_is_none_when_nothing_is_known():
 @pytest.mark.parametrize(
     ("module", "helper"),
     [
-        ("app.api.endpoints.admin_quarantine", "_request_meta"),
-        ("app.api.endpoints.org_admin_takedown", "_request_meta"),
-        ("app.api.endpoints.admin_takedown_notices", "_meta"),
+        ("app.api.endpoints.takedown.admin_quarantine", "_request_meta"),
+        ("app.api.endpoints.takedown.org_admin_takedown", "_request_meta"),
+        ("app.api.endpoints.takedown.admin_takedown_notices", "_meta"),
     ],
 )
 def test_takedown_audit_records_the_visitor_not_nginx(nginx_trusted, module, helper):

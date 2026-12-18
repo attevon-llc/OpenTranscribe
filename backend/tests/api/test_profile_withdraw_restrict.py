@@ -18,7 +18,7 @@ from app.models.media import Task
 from app.models.speaker import SpeakerProfile
 from app.models.voiceprint_consent_record import VoiceprintConsentRecord
 from app.services.live import voiceprint_events
-from app.tasks.privacy_purge_task import privacy_purge_task
+from app.tasks.privacy.privacy_purge_task import privacy_purge_task
 from tests.fixtures.speaker_cleanup_seams import make_speaker
 
 WITHDRAW = {"confirm": "WITHDRAW"}
@@ -170,7 +170,7 @@ def test_a_purge_that_cannot_be_queued_still_withdraws_and_a_repeat_queues_it(
 
 
 def test_the_withdrawal_is_audited_without_a_name(gov, client, profile, queued, monkeypatch):
-    from app.services import audit_outbox
+    from app.services.audit import audit_outbox
 
     staged: list[dict[str, Any]] = []
     real = audit_outbox.stage

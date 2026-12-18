@@ -1,6 +1,6 @@
-"""Tests for ``app/tasks/directory_sync_task.py`` (issue #474).
+"""Tests for ``app/tasks/auth/directory_sync_task.py`` (issue #474).
 
-Two Celery tasks. ``services/directory_sync_service.py`` (own tests in
+Two Celery tasks. ``services/auth/directory_sync_service.py`` (own tests in
 ``test_directory_sync.py``) owns the actual policy — fail closed on ambiguity
 not error, never touch ``super_admin``/``local`` accounts, disable-not-delete,
 bounded by a per-run cap, revoke sessions on disable. This file's job is
@@ -58,8 +58,8 @@ from app.auth.ldap_probe import LdapDirectoryUnavailableError
 from app.auth.ldap_probe import LdapProbe
 from app.core.queues import CeleryQueues
 from app.core.queues import CPUPriority
-from app.services import directory_sync_service as svc
-from app.tasks import directory_sync_task as task_mod
+from app.services.auth import directory_sync_service as svc
+from app.tasks.auth import directory_sync_task as task_mod
 
 pytestmark = pytest.mark.xdist_group("directory_sync_task_system_settings")
 
@@ -79,7 +79,7 @@ def use_test_session(monkeypatch, db_session):
 
 
 def test_check_schedule_disabled_dispatches_nothing(use_test_session):
-    from app.services import system_settings_service as sss
+    from app.services.system import system_settings_service as sss
 
     sss.set_setting(use_test_session, svc.KEY_ENABLED, "false", "disabled for this test")
 
@@ -91,12 +91,12 @@ def test_check_schedule_disabled_dispatches_nothing(use_test_session):
 
 
 def test_check_schedule_not_due_dispatches_nothing_and_does_not_stamp(use_test_session):
-    from app.services import system_settings_service as sss
+    from app.services.system import system_settings_service as sss
 
     sss.set_setting(use_test_session, svc.KEY_ENABLED, "true", "enabled for this test")
     sss.set_setting(use_test_session, svc.KEY_SCHEDULE, "0 3 * * *", "cron for this test")
 
-    from app.services import backup_cron
+    from app.services.backup import backup_cron
 
     # "Does not stamp" means UNCHANGED, not None: this is a SystemSettings row in the shared
     # dev DB that the running celery-beat commits whenever a sync window is claimed. The
@@ -115,8 +115,8 @@ def test_check_schedule_not_due_dispatches_nothing_and_does_not_stamp(use_test_s
 
 
 def test_check_schedule_due_stamps_last_run_and_dispatches_on_cpu_queue(use_test_session):
-    from app.services import backup_cron
-    from app.services import system_settings_service as sss
+    from app.services.backup import backup_cron
+    from app.services.system import system_settings_service as sss
 
     sss.set_setting(use_test_session, svc.KEY_ENABLED, "true", "enabled for this test")
     sss.set_setting(use_test_session, svc.KEY_SCHEDULE, "0 3 * * *", "cron for this test")

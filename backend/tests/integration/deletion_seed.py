@@ -170,7 +170,7 @@ def redis_client(db: int) -> Any:
 
 
 def _put(bucket: str, key: str, payload: bytes, content_type: str) -> None:
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     if not minio_client.bucket_exists(bucket):
         raise RuntimeError(f"bucket {bucket!r} is missing on the target MinIO")
@@ -229,10 +229,10 @@ def seed_complete_file(  # one linear recipe; splitting it hides the inventory
     from app.models.media import MediaFile
     from app.models.media import TranscriptSegment
     from app.models.speaker import Speaker
+    from app.services.media.video_processing_service import VideoProcessingService
     from app.services.opensearch_service import add_speaker_embedding
     from app.services.opensearch_service import store_cluster_embedding
     from app.services.opensearch_service import store_profile_embedding
-    from app.services.video_processing_service import VideoProcessingService
 
     tag = new_tag()
     filename = f"{DELRES_PREFIX}{tag}.wav"
@@ -572,7 +572,7 @@ def seed_complete_file(  # one linear recipe; splitting it hides the inventory
 
     # OpenSearch: the real indexing task writes the transcript doc and the chunk,
     # digest and summary planes, and creates the Task row and file_facts row on the way.
-    from app.tasks.search_indexing_task import index_transcript_search_task
+    from app.tasks.search.search_indexing_task import index_transcript_search_task
 
     result = index_transcript_search_task.apply(args=(fid, seeded.file_uuid, owner_id)).get()
     if result.get("status") != "success":

@@ -36,7 +36,7 @@ def test_dispatch_reindex_for_every_owner_never_leaks_the_broker_credential(capl
     """Direct call: the raised message carries progress facts, never the credential."""
     with (
         patch(
-            "app.tasks.reindex_task.reindex_transcripts_task.delay",
+            "app.tasks.search.reindex_task.reindex_transcripts_task.delay",
             side_effect=_raise_with_broker_url,
         ),
         caplog.at_level(logging.ERROR),
@@ -67,7 +67,7 @@ def test_reindex_http_route_never_leaks_the_broker_credential(client, admin_toke
     """
     with (
         patch(
-            "app.tasks.reindex_task.reindex_transcripts_task.delay",
+            "app.tasks.search.reindex_task.reindex_transcripts_task.delay",
             side_effect=_raise_with_broker_url,
         ),
         caplog.at_level(logging.ERROR),

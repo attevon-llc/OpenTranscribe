@@ -11,7 +11,7 @@
 -->
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { lockScroll, unlockScroll } from '$lib/scrollLock';
+  import { lockScroll, unlockScroll } from '$lib/ui/scrollLock';
   import { settingsModalStore } from '$stores/settingsModalStore';
   import { t } from '$stores/locale';
   import SkeletonLoader from '$components/ui/SkeletonLoader.svelte';
@@ -40,7 +40,12 @@
 </script>
 
 <SettingsModalFrame busy on:close={close}>
-  <div slot="sidebar" class="sidebar-skeleton" role="status" aria-label={$t('settings.modal.sectionLoading')}>
+  <div
+    slot="sidebar"
+    class="sidebar-skeleton"
+    role="status"
+    aria-label={$t('settings.modal.sectionLoading')}
+  >
     <div class="search-skeleton"></div>
     {#each groups as rows, i (i)}
       <div class="group-skeleton">

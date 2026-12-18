@@ -86,10 +86,10 @@ Tier 3: No match found
 | Service | File | Purpose |
 |---------|------|---------|
 | SpeakerEmbeddingService | `backend/app/services/speaker_embedding_service.py` | PyAnnote embedding extraction, warm model cache |
-| SpeakerMatchingService | `backend/app/services/speaker_matching_service.py` | Three-tier matching, profile propagation |
-| ProfileEmbeddingService | `backend/app/services/profile_embedding_service.py` | Profile-level embedding consolidation |
-| SmartSpeakerSuggestionService | `backend/app/services/smart_speaker_suggestion_service.py` | LLM + Profile + Voice suggestion consolidation |
-| SpeakerStatusService | `backend/app/services/speaker_status_service.py` | Computed status (verified/suggested/unverified) |
+| SpeakerMatchingService | `backend/app/services/speaker_matching/speaker_matching_service.py` | Three-tier matching, profile propagation |
+| ProfileEmbeddingService | `backend/app/services/speakers/profile_embedding_service.py` | Profile-level embedding consolidation |
+| SmartSpeakerSuggestionService | `backend/app/services/speakers/smart_speaker_suggestion_service.py` | LLM + Profile + Voice suggestion consolidation |
+| SpeakerStatusService | `backend/app/services/speakers/speaker_status_service.py` | Computed status (verified/suggested/unverified) |
 | OpenSearchService | `backend/app/services/opensearch_service/` | kNN search, bulk operations, index management |
 
 ### Data Model

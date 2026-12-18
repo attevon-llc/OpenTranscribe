@@ -8,7 +8,6 @@ detection are the production ones.
 from __future__ import annotations
 
 import uuid
-from contextlib import contextmanager
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -19,7 +18,8 @@ import pytest
 from app.core.enums import LLMTask
 from app.models.usage_event import UsageEvent
 from app.models.user_llm_settings import UserLLMSettings
-from app.services import llm_task_queries
+from app.services.llm import llm_task_queries
+from tests.fixtures.tag_world import acting_as
 from tests.fixtures.tag_world import join
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user
@@ -30,22 +30,8 @@ TASKS = "/api/llm-settings/task-assignments"
 LOCAL_URL = "http://ollama:11434/v1"
 
 
-@contextmanager
 def _acting_as(user, org_id):
-    from app.api.deps_context import get_current_context
-    from app.api.endpoints.auth import get_current_active_user
-    from app.main import app
-    from app.services.request_context import RequestContext
-
-    app.dependency_overrides[get_current_active_user] = lambda: user
-    app.dependency_overrides[get_current_context] = lambda: RequestContext(
-        user=user, org_id=org_id, org_role="org:member" if org_id is not None else None
-    )
-    try:
-        yield
-    finally:
-        app.dependency_overrides.pop(get_current_active_user, None)
-        app.dependency_overrides.pop(get_current_context, None)
+    return acting_as(user, org_id, "org:member")
 
 
 def _config(db, owner, *, provider="ollama", base_url=LOCAL_URL, shared=False, **over):

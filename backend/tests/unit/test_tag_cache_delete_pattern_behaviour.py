@@ -11,8 +11,8 @@ from typing import Any
 
 import pytest
 
-from app.services import redis_cache_service
-from app.services.redis_cache_service import RedisCacheService
+from app.services.system import redis_cache_service
+from app.services.system.redis_cache_service import RedisCacheService
 
 
 class _FakeRedis:

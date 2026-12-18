@@ -112,6 +112,298 @@
         "title": "ASRConnectionTestRequest",
         "type": "object"
       },
+      "ASRModelCapabilities": {
+        "description": "What the active transcription model can do (``/asr-settings/status``).\n\nModel-level values win over provider-level ones (``ASRProviderFactory.get_model_\ncapabilities``): OpenAI as a provider returns no speakers, its ``-diarize`` model does.",
+        "properties": {
+          "language_support": {
+            "title": "Language Support",
+            "type": "string"
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languages"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "supports_diarization": {
+            "title": "Supports Diarization",
+            "type": "boolean"
+          },
+          "supports_translation": {
+            "title": "Supports Translation",
+            "type": "boolean"
+          },
+          "timestamp_granularity": {
+            "enum": [
+              "word",
+              "segment",
+              "none"
+            ],
+            "title": "Timestamp Granularity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model_id",
+          "supports_translation",
+          "language_support",
+          "supports_diarization",
+          "timestamp_granularity"
+        ],
+        "title": "ASRModelCapabilities",
+        "type": "object"
+      },
+      "ASRModelInfo": {
+        "properties": {
+          "approx_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approx Bytes"
+          },
+          "commercial_use": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commercial Use"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "downloaded": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Downloaded"
+          },
+          "family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Family"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_default": {
+            "default": false,
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "is_medical": {
+            "default": false,
+            "title": "Is Medical",
+            "type": "boolean"
+          },
+          "language_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Count"
+          },
+          "language_support": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Support"
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languages"
+          },
+          "licence_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Id"
+          },
+          "licence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Url"
+          },
+          "max_file_size_mb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max File Size Mb"
+          },
+          "price_per_min_batch": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Per Min Batch"
+          },
+          "price_per_min_stream": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Per Min Stream"
+          },
+          "recommended_for": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended For"
+          },
+          "supports_confidence": {
+            "default": false,
+            "title": "Supports Confidence",
+            "type": "boolean"
+          },
+          "supports_diarization": {
+            "default": false,
+            "title": "Supports Diarization",
+            "type": "boolean"
+          },
+          "supports_translation": {
+            "default": false,
+            "title": "Supports Translation",
+            "type": "boolean"
+          },
+          "supports_vocabulary": {
+            "default": false,
+            "title": "Supports Vocabulary",
+            "type": "boolean"
+          },
+          "timestamp_granularity": {
+            "anyOf": [
+              {
+                "enum": [
+                  "word",
+                  "segment",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp Granularity"
+          },
+          "timestamp_grid_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp Grid Ms"
+          },
+          "vram_hint_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vram Hint Gb"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "description"
+        ],
+        "title": "ASRModelInfo",
+        "type": "object"
+      },
       "ASRProvider": {
         "enum": [
           "local",
@@ -128,6 +420,264 @@
         ],
         "title": "ASRProvider",
         "type": "string"
+      },
+      "ASRProviderCatalog": {
+        "properties": {
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ASRProviderInfo"
+            },
+            "title": "Providers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "providers"
+        ],
+        "title": "ASRProviderCatalog",
+        "type": "object"
+      },
+      "ASRProviderInfo": {
+        "properties": {
+          "allowed_for_users": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed For Users"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "diarization_quality": {
+            "default": "",
+            "title": "Diarization Quality",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ASRModelInfo"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "requires_access_key_id": {
+            "default": false,
+            "title": "Requires Access Key Id",
+            "type": "boolean"
+          },
+          "requires_api_key": {
+            "title": "Requires Api Key",
+            "type": "boolean"
+          },
+          "requires_region": {
+            "default": false,
+            "title": "Requires Region",
+            "type": "boolean"
+          },
+          "status": {
+            "default": "experimental",
+            "title": "Status",
+            "type": "string"
+          },
+          "status_note": {
+            "default": "",
+            "title": "Status Note",
+            "type": "string"
+          },
+          "supports_custom_url": {
+            "default": false,
+            "title": "Supports Custom Url",
+            "type": "boolean"
+          },
+          "supports_diarization": {
+            "title": "Supports Diarization",
+            "type": "boolean"
+          },
+          "supports_translation": {
+            "title": "Supports Translation",
+            "type": "boolean"
+          },
+          "supports_vocabulary": {
+            "title": "Supports Vocabulary",
+            "type": "boolean"
+          },
+          "timestamp_granularity": {
+            "enum": [
+              "word",
+              "segment",
+              "none"
+            ],
+            "title": "Timestamp Granularity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "requires_api_key",
+          "supports_diarization",
+          "timestamp_granularity",
+          "supports_vocabulary",
+          "supports_translation",
+          "models"
+        ],
+        "title": "ASRProviderInfo",
+        "type": "object"
+      },
+      "ASRSettingsList": {
+        "properties": {
+          "active_config_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Config Id"
+          },
+          "active_config_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Config Uuid"
+          },
+          "configs": {
+            "items": {
+              "$ref": "#/components/schemas/UserASRSettingsResponse"
+            },
+            "title": "Configs",
+            "type": "array"
+          },
+          "shared_configs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/UserASRSettingsResponse"
+            },
+            "title": "Shared Configs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "configs"
+        ],
+        "title": "ASRSettingsList",
+        "type": "object"
+      },
+      "ASRStatusResponse": {
+        "properties": {
+          "active_config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserASRSettingsResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active_config_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Config Uuid"
+          },
+          "active_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Model"
+          },
+          "active_model_capabilities": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ASRModelCapabilities"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Provider"
+          },
+          "asr_configured": {
+            "title": "Asr Configured",
+            "type": "boolean"
+          },
+          "deployment_mode": {
+            "title": "Deployment Mode",
+            "type": "string"
+          },
+          "engine_backend_active": {
+            "default": false,
+            "description": "Whether the engine backend serves local transcription, so any downloaded catalog model can be chosen per file.",
+            "title": "Engine Backend Active",
+            "type": "boolean"
+          },
+          "has_settings": {
+            "title": "Has Settings",
+            "type": "boolean"
+          },
+          "is_cloud_provider": {
+            "default": false,
+            "title": "Is Cloud Provider",
+            "type": "boolean"
+          },
+          "using_local_default": {
+            "title": "Using Local Default",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "has_settings",
+          "using_local_default",
+          "deployment_mode",
+          "asr_configured"
+        ],
+        "title": "ASRStatusResponse",
+        "type": "object"
       },
       "ASRSwitchResult": {
         "description": "Response of the ASR-side switches (``set-active``, ``clear-active``, issue #1225) and of\ndeleting a config (``DELETE /asr-settings/config/{uuid}``, issue #1236).\n\n``pipeline_issues`` is the caller's pipeline AFTER the change: warnings, and errors the\nchange did not introduce (a switch that would introduce a diarization-step error, or on\nlite any switch onto local transcription, #1228, is refused with 409 ``{code, message}``\ninstead). ``config_uuid`` is the config active afterwards (``null``: none).",
@@ -1061,48 +1611,6 @@
           "updated_at"
         ],
         "title": "AuthConfigResponse",
-        "type": "object"
-      },
-      "AuthConfigStatusResponse": {
-        "description": "Response schema for overall auth configuration status.",
-        "properties": {
-          "ldap_enabled": {
-            "default": false,
-            "title": "Ldap Enabled",
-            "type": "boolean"
-          },
-          "login_banner_enabled": {
-            "default": false,
-            "title": "Login Banner Enabled",
-            "type": "boolean"
-          },
-          "mfa_enabled": {
-            "default": false,
-            "title": "Mfa Enabled",
-            "type": "boolean"
-          },
-          "oidc_enabled": {
-            "default": false,
-            "title": "Oidc Enabled",
-            "type": "boolean"
-          },
-          "password_policy_enabled": {
-            "default": true,
-            "title": "Password Policy Enabled",
-            "type": "boolean"
-          },
-          "pki_enabled": {
-            "default": false,
-            "title": "Pki Enabled",
-            "type": "boolean"
-          },
-          "proxy_enabled": {
-            "default": false,
-            "title": "Proxy Enabled",
-            "type": "boolean"
-          }
-        },
-        "title": "AuthConfigStatusResponse",
         "type": "object"
       },
       "AuthField": {
@@ -4985,56 +5493,6 @@
         "title": "ContentAccessAuditUpdate",
         "type": "object"
       },
-      "ContentTypePromptsResponse": {
-        "description": "Schema for getting prompts by content type",
-        "properties": {
-          "active_prompt_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Active Prompt Id"
-          },
-          "content_type": {
-            "title": "Content Type",
-            "type": "string"
-          },
-          "shared_prompts": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/SummaryPrompt"
-            },
-            "title": "Shared Prompts",
-            "type": "array"
-          },
-          "system_prompts": {
-            "items": {
-              "$ref": "#/components/schemas/SummaryPrompt"
-            },
-            "title": "System Prompts",
-            "type": "array"
-          },
-          "user_prompts": {
-            "items": {
-              "$ref": "#/components/schemas/SummaryPrompt"
-            },
-            "title": "User Prompts",
-            "type": "array"
-          }
-        },
-        "required": [
-          "content_type",
-          "system_prompts",
-          "user_prompts"
-        ],
-        "title": "ContentTypePromptsResponse",
-        "type": "object"
-      },
       "ContextEstimate": {
         "description": "How much of the model's context window a scope would occupy.\n\n``context_window`` is ``None`` when no model window is known and the caller supplied no\n``assumed_context_window``: a made-up number would read as a measurement (it once\nunder-measured several evaluation runs at 8192), so ``pct`` is ``None`` and\n``warning_level`` is ``\"unknown\"`` instead.",
         "properties": {
@@ -5712,6 +6170,49 @@
         "title": "CsvKind",
         "type": "string"
       },
+      "CustomVocabularyBulkImport": {
+        "description": "A bulk-import request.\n\n``terms`` stays untyped on purpose: the route validates each item on its own and reports the\nbad ones in ``errors``, so one bad item must not refuse the whole request with a 422.",
+        "properties": {
+          "terms": {
+            "default": [],
+            "title": "Terms"
+          }
+        },
+        "title": "CustomVocabularyBulkImport",
+        "type": "object"
+      },
+      "CustomVocabularyBulkResult": {
+        "description": "What a bulk import did.",
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created",
+          "skipped",
+          "errors",
+          "message"
+        ],
+        "title": "CustomVocabularyBulkResult",
+        "type": "object"
+      },
       "CustomVocabularyCreate": {
         "description": "Body of the create route and of each bulk-import item.",
         "properties": {
@@ -5745,6 +6246,121 @@
           "term"
         ],
         "title": "CustomVocabularyCreate",
+        "type": "object"
+      },
+      "CustomVocabularyList": {
+        "description": "The caller's own terms and the shared ones visible in the active tenant.",
+        "properties": {
+          "system_terms": {
+            "items": {
+              "$ref": "#/components/schemas/CustomVocabularyResponse"
+            },
+            "title": "System Terms",
+            "type": "array"
+          },
+          "terms": {
+            "items": {
+              "$ref": "#/components/schemas/CustomVocabularyResponse"
+            },
+            "title": "Terms",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "total_system": {
+            "title": "Total System",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "terms",
+          "system_terms",
+          "total",
+          "total_system"
+        ],
+        "title": "CustomVocabularyList",
+        "type": "object"
+      },
+      "CustomVocabularyResponse": {
+        "description": "A term as the API returns it (no input validators: stored rows are not re-judged).",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_system": {
+            "default": false,
+            "title": "Is System",
+            "type": "boolean"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "id",
+          "term",
+          "domain",
+          "is_active"
+        ],
+        "title": "CustomVocabularyResponse",
         "type": "object"
       },
       "CustomVocabularyUpdate": {
@@ -12711,13 +13327,12 @@
           "error_reason": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/UserErrorReason"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Error Reason"
+            ]
           },
           "error_suggestions": {
             "anyOf": [
@@ -13431,13 +14046,12 @@
           "error_reason": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/UserErrorReason"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Error Reason"
+            ]
           },
           "error_suggestions": {
             "anyOf": [
@@ -14720,188 +15334,6 @@
           "outcome"
         ],
         "title": "MediaRevocationObject",
-        "type": "object"
-      },
-      "MediaSource": {
-        "description": "A protected media source as the API returns it: the password is write-only.",
-        "properties": {
-          "has_password": {
-            "default": false,
-            "description": "Whether a password is stored (it is never returned)",
-            "title": "Has Password",
-            "type": "boolean"
-          },
-          "hostname": {
-            "description": "Address: host[:port], or http(s)://host[:port] (default https)",
-            "minLength": 1,
-            "title": "Hostname",
-            "type": "string"
-          },
-          "id": {
-            "description": "Unique identifier for this source",
-            "title": "Id",
-            "type": "string"
-          },
-          "label": {
-            "default": "",
-            "description": "Optional display label",
-            "title": "Label",
-            "type": "string"
-          },
-          "provider_type": {
-            "default": "mediacms",
-            "description": "Provider plugin type (mediacms, etc.)",
-            "title": "Provider Type",
-            "type": "string"
-          },
-          "username": {
-            "default": "",
-            "description": "Default username for this source",
-            "title": "Username",
-            "type": "string"
-          },
-          "verify_ssl": {
-            "default": true,
-            "description": "Verify SSL certificates",
-            "title": "Verify Ssl",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "hostname"
-        ],
-        "title": "MediaSource",
-        "type": "object"
-      },
-      "MediaSourceCreate": {
-        "description": "Schema for creating a new media source.",
-        "properties": {
-          "hostname": {
-            "minLength": 1,
-            "title": "Hostname",
-            "type": "string"
-          },
-          "label": {
-            "default": "",
-            "title": "Label",
-            "type": "string"
-          },
-          "password": {
-            "default": "",
-            "title": "Password",
-            "type": "string"
-          },
-          "provider_type": {
-            "default": "mediacms",
-            "title": "Provider Type",
-            "type": "string"
-          },
-          "username": {
-            "default": "",
-            "title": "Username",
-            "type": "string"
-          },
-          "verify_ssl": {
-            "default": true,
-            "title": "Verify Ssl",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "hostname"
-        ],
-        "title": "MediaSourceCreate",
-        "type": "object"
-      },
-      "MediaSourceUpdate": {
-        "description": "Schema for updating a media source.",
-        "properties": {
-          "hostname": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hostname"
-          },
-          "label": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Label"
-          },
-          "password": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Password"
-          },
-          "provider_type": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Provider Type"
-          },
-          "username": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Username"
-          },
-          "verify_ssl": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Verify Ssl"
-          }
-        },
-        "title": "MediaSourceUpdate",
-        "type": "object"
-      },
-      "MediaSourcesList": {
-        "description": "Response schema for the list of media sources.",
-        "properties": {
-          "sources": {
-            "items": {
-              "$ref": "#/components/schemas/MediaSource"
-            },
-            "title": "Sources",
-            "type": "array"
-          }
-        },
-        "required": [
-          "sources"
-        ],
-        "title": "MediaSourcesList",
         "type": "object"
       },
       "MessageCreate": {
@@ -17478,7 +17910,7 @@
         "type": "object"
       },
       "PostProcessingTask": {
-        "description": "A per-file task that runs after the transcript is committed.\n\nThe single source of truth for the ``tasks`` keys of the ``post_processing_status``\nWebSocket event and of ``GET /api/files/{uuid}/post-processing``\n(``app/services/post_processing_status.py``). The notification card files each key under\na tier (``frontend/src/lib/notifications/processingJob.ts`` ``POST_PROCESSING_TIERS``,\npinned to this enum by ``tests/unit/test_post_processing_status.py``), so a new member\nwithout a tier fails there rather than rendering nowhere.\n\nVoiceprints and speaker matching are not here: the stage that owns them sends\n``transcription_status`` frames (stage ``speakers``) and the run's completion.",
+        "description": "A per-file task that runs after the transcript is committed.\n\nThe single source of truth for the ``tasks`` keys of the ``post_processing_status``\nWebSocket event and of ``GET /api/files/{uuid}/post-processing``\n(``app/services/files/post_processing_status.py``). The notification card files each key under\na tier (``frontend/src/lib/notifications/processingJob.ts`` ``POST_PROCESSING_TIERS``,\npinned to this enum by ``tests/unit/test_post_processing_status.py``), so a new member\nwithout a tier fails there rather than rendering nowhere.\n\nVoiceprints and speaker matching are not here: the stage that owns them sends\n``transcription_status`` frames (stage ``speakers``) and the run's completion.",
         "enum": [
           "search_indexing",
           "file_facts",
@@ -25966,41 +26398,6 @@
         "title": "StreamingModelEntry",
         "type": "object"
       },
-      "SubtitleValidationResult": {
-        "description": "Result of subtitle validation.",
-        "properties": {
-          "is_valid": {
-            "description": "Whether subtitles are valid",
-            "title": "Is Valid",
-            "type": "boolean"
-          },
-          "issues": {
-            "description": "List of validation issues found",
-            "items": {
-              "type": "string"
-            },
-            "title": "Issues",
-            "type": "array"
-          },
-          "total_duration": {
-            "description": "Total duration of subtitles in seconds",
-            "title": "Total Duration",
-            "type": "number"
-          },
-          "total_segments": {
-            "description": "Total number of subtitle segments",
-            "title": "Total Segments",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "is_valid",
-          "total_segments",
-          "total_duration"
-        ],
-        "title": "SubtitleValidationResult",
-        "type": "object"
-      },
       "SuggestedCollection": {
         "description": "AI-suggested collection for organizing media\n\nAttributes:\n    name: Suggested collection name\n    confidence: LLM confidence score (0.0-1.0)\n    rationale: Brief reasoning for this suggestion (optional)",
         "properties": {
@@ -27994,8 +28391,7 @@
             "type": "number"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/TaskStatus"
           },
           "status_display": {
             "anyOf": [
@@ -28040,6 +28436,19 @@
         ],
         "title": "Task",
         "type": "object"
+      },
+      "TaskStatus": {
+        "description": "The lifecycle word of a ``Task`` row, on the wire as ``Task.status``.",
+        "enum": [
+          "pending",
+          "in_progress",
+          "completed",
+          "failed",
+          "skipped",
+          "waiting"
+        ],
+        "title": "TaskStatus",
+        "type": "string"
       },
       "TelemetryStatus": {
         "description": "What the admin card shows. ``preview`` is the exact request body that would be sent.",
@@ -30146,6 +30555,189 @@
         "title": "UserASRSettingsCreate",
         "type": "object"
       },
+      "UserASRSettingsResponse": {
+        "properties": {
+          "access_key_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Key Id"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "has_access_key_id": {
+            "default": false,
+            "title": "Has Access Key Id",
+            "type": "boolean"
+          },
+          "has_api_key": {
+            "title": "Has Api Key",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_own": {
+            "default": true,
+            "title": "Is Own",
+            "type": "boolean"
+          },
+          "is_shared": {
+            "default": false,
+            "title": "Is Shared",
+            "type": "boolean"
+          },
+          "last_tested": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Tested"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "owner_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Role"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ASRProvider"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "shared_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared At"
+          },
+          "test_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test Message"
+          },
+          "test_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test Status"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "provider",
+          "model_name",
+          "id",
+          "uuid",
+          "has_api_key"
+        ],
+        "title": "UserASRSettingsResponse",
+        "type": "object"
+      },
       "UserASRSettingsUpdate": {
         "properties": {
           "access_key_id": {
@@ -30366,6 +30958,26 @@
         ],
         "title": "UserCreate",
         "type": "object"
+      },
+      "UserErrorReason": {
+        "description": "User-facing error reasons for classification (the wire ``error_reason``).",
+        "enum": [
+          "file_quality",
+          "no_audio_track",
+          "empty_file",
+          "no_speech",
+          "format_issue",
+          "processing_error",
+          "interrupted",
+          "network_error",
+          "permission_error",
+          "diarization_not_configured",
+          "pipeline_not_runnable",
+          "live_recording_failed",
+          "unclassified"
+        ],
+        "title": "UserErrorReason",
+        "type": "string"
       },
       "UserLLMConfigurationsList": {
         "description": "Response containing all user's LLM configurations",
@@ -34317,33 +34929,6 @@
         ]
       }
     },
-    "/api/admin/auth-config/status": {
-      "get": {
-        "description": "Get the enabled/disabled status of each authentication method.\n\nReturns a summary of which authentication methods are currently enabled.\n\nReturns:\n    Status object with boolean flags for each auth method",
-        "operationId": "get_auth_status_api_admin_auth_config_status_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthConfigStatusResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Auth Status",
-        "tags": [
-          "auth-config"
-        ]
-      }
-    },
     "/api/admin/auth-config/{category}": {
       "get": {
         "description": "Get configuration for a specific category.\n\nArgs:\n    category: Configuration category (ldap, oidc, pki, etc.)\n\nReturns:\n    Dictionary of configuration key-value pairs for the category\n\nRaises:\n    HTTPException: If category is not valid",
@@ -36684,64 +37269,6 @@
         ]
       }
     },
-    "/api/admin/imohash-recompute/start": {
-      "post": {
-        "description": "Manually (re)trigger the imohash fingerprint recompute (admin only).\n\nClears the completion flag and dispatches the batched recompute task. Safe\nto run any time; it overwrites every ``media_file.imohash`` via fast ranged\nreads. No-op guard if a recompute is already running.",
-        "operationId": "start_imohash_recompute_api_admin_imohash_recompute_start_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Start Imohash Recompute Api Admin Imohash Recompute Start Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Start Imohash Recompute",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/imohash-recompute/status": {
-      "get": {
-        "description": "Status of the one-time imohash fingerprint recompute (admin only).\n\nCross-pipeline dedup (watch sources, re-upload detection) is unreliable\nuntil this completes, so surface it in the admin Data Integrity panel.",
-        "operationId": "get_imohash_recompute_status_api_admin_imohash_recompute_status_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Imohash Recompute Status Api Admin Imohash Recompute Status Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Imohash Recompute Status",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
     "/api/admin/legal-processing-gate": {
       "get": {
         "description": "The gate's configuration (super_admin).",
@@ -37306,7 +37833,7 @@
     },
     "/api/admin/media-duration-backfill": {
       "post": {
-        "description": "Start the issue #969 media-duration provenance backfill. Super-admin only.\n\nRestores the container duration on rows the pre-#969 pipeline overwrote with\nthe transcript's speech extent. ``dry_run=true`` (the default) reports what\nwould change without writing anything or dispatching a reindex — see\n``app.tasks.recovery_tasks.media_duration_backfill`` for the full tiering,\nsafety guarantees, and why quarantined/legal-hold rows are never touched.",
+        "description": "Start the issue #969 media-duration provenance backfill. Super-admin only.\n\nRestores the container duration on rows the pre-#969 pipeline overwrote with\nthe transcript's speech extent. ``dry_run=true`` (the default) reports what\nwould change without writing anything or dispatching a reindex — see\n``app.tasks.storage.recovery_tasks.media_duration_backfill`` for the full tiering,\nsafety guarantees, and why quarantined/legal-hold rows are never touched.",
         "operationId": "start_media_duration_backfill_api_admin_media_duration_backfill_post",
         "parameters": [
           {
@@ -39260,184 +39787,6 @@
           }
         ],
         "summary": "Update Garbage Cleanup Configuration",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/settings/media-sources": {
-      "get": {
-        "description": "Get all configured protected media sources (admin only).",
-        "operationId": "get_media_sources_api_admin_settings_media_sources_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MediaSourcesList"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Media Sources",
-        "tags": [
-          "admin"
-        ]
-      },
-      "post": {
-        "description": "Add a new protected media source (admin only).",
-        "operationId": "add_media_source_api_admin_settings_media_sources_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MediaSourceCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MediaSource"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Add Media Source",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/settings/media-sources/{source_id}": {
-      "delete": {
-        "description": "Delete a protected media source (admin only).",
-        "operationId": "delete_media_source_api_admin_settings_media_sources__source_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "source_id",
-            "required": true,
-            "schema": {
-              "title": "Source Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Delete Media Source Api Admin Settings Media Sources  Source Id  Delete",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Delete Media Source",
-        "tags": [
-          "admin"
-        ]
-      },
-      "put": {
-        "description": "Update an existing protected media source (admin only).",
-        "operationId": "update_media_source_api_admin_settings_media_sources__source_id__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "source_id",
-            "required": true,
-            "schema": {
-              "title": "Source Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MediaSourceUpdate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MediaSource"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Update Media Source",
         "tags": [
           "admin"
         ]
@@ -42018,7 +42367,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response List Asr Settings Api Asr Settings Get"
+                  "$ref": "#/components/schemas/ASRSettingsList"
                 }
               }
             },
@@ -42203,7 +42552,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Get Asr Config Api Asr Settings Config  Config Uuid  Get"
+                  "$ref": "#/components/schemas/UserASRSettingsResponse"
                 }
               }
             },
@@ -42260,7 +42609,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Update Asr Config Api Asr Settings Config  Config Uuid  Put"
+                  "$ref": "#/components/schemas/UserASRSettingsResponse"
                 }
               }
             },
@@ -42382,33 +42731,6 @@
         ]
       }
     },
-    "/api/asr-settings/local-models": {
-      "get": {
-        "description": "Return the local models the engine serves now that this deployment offers.",
-        "operationId": "get_local_models_api_asr_settings_local_models_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "title": "Response Get Local Models Api Asr Settings Local Models Get"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Local Models",
-        "tags": [
-          "asr-settings"
-        ]
-      }
-    },
     "/api/asr-settings/providers": {
       "get": {
         "description": "Return the ASR provider catalog with models, pricing, and capabilities.\n\nFor the local provider, each model entry includes a ``downloaded`` boolean\nindicating whether the model weights are already present on disk. A plain user\nsees only the cloud providers the administrator enabled; an admin sees all, each\nwith ``allowed_for_users`` (``services/asr_provider_policy``).",
@@ -42418,7 +42740,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Get Providers Api Asr Settings Providers Get"
+                  "$ref": "#/components/schemas/ASRProviderCatalog"
                 }
               }
             },
@@ -42492,7 +42814,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Get Asr Status Api Asr Settings Status Get"
+                  "$ref": "#/components/schemas/ASRStatusResponse"
                 }
               }
             },
@@ -46551,7 +46873,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response List Vocabulary Api Custom Vocabulary Get"
+                  "$ref": "#/components/schemas/CustomVocabularyList"
                 }
               }
             },
@@ -46596,7 +46918,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Create Vocabulary Term Api Custom Vocabulary Post"
+                  "$ref": "#/components/schemas/CustomVocabularyResponse"
                 }
               }
             },
@@ -46680,9 +47002,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": true,
-                "title": "Body",
-                "type": "object"
+                "$ref": "#/components/schemas/CustomVocabularyBulkImport"
               }
             }
           },
@@ -46693,7 +47013,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Bulk Import Vocabulary Api Custom Vocabulary Bulk Post"
+                  "$ref": "#/components/schemas/CustomVocabularyBulkResult"
                 }
               }
             },
@@ -46882,7 +47202,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Update Vocabulary Term Api Custom Vocabulary  Term Id  Put"
+                  "$ref": "#/components/schemas/CustomVocabularyResponse"
                 }
               }
             },
@@ -48271,36 +48591,6 @@
         ]
       }
     },
-    "/api/files/supported-formats": {
-      "get": {
-        "description": "Get list of supported subtitle formats.\n\nFormats:\n- srt: SubRip Text (most compatible)\n- webvtt: Web Video Text Tracks (web-friendly)\n- txt: Plain text with timestamps (human-readable)",
-        "operationId": "get_supported_formats_api_files_supported_formats_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "title": "Response Get Supported Formats Api Files Supported Formats Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Get Supported Formats",
-        "tags": [
-          "files",
-          "subtitles"
-        ]
-      }
-    },
     "/api/files/trash": {
       "get": {
         "description": "The caller's trash in the active tenant, newest deletion first.",
@@ -48396,88 +48686,6 @@
         "tags": [
           "files",
           "files"
-        ]
-      }
-    },
-    "/api/files/waveforms/generate": {
-      "post": {
-        "description": "Generate waveform data for all eligible files that don't have it.\nOnly admin users can trigger this operation.",
-        "operationId": "generate_waveforms_for_files_api_files_waveforms_generate_post",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "force_regenerate",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Force Regenerate",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Generate Waveforms For Files Api Files Waveforms Generate Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Generate Waveforms For Files",
-        "tags": [
-          "files",
-          "waveform"
-        ]
-      }
-    },
-    "/api/files/waveforms/status": {
-      "get": {
-        "description": "Get status of waveform data across all files.\nShows how many files have/don't have waveform data.",
-        "operationId": "get_waveform_status_api_files_waveforms_status_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Waveform Status Api Files Waveforms Status Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Waveform Status",
-        "tags": [
-          "files",
-          "waveform"
         ]
       }
     },
@@ -50298,64 +50506,6 @@
         ]
       }
     },
-    "/api/files/{file_uuid}/retry": {
-      "post": {
-        "description": "Retry processing for a failed file.",
-        "operationId": "retry_file_processing_api_files__file_uuid__retry_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "title": "File Uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Reset retry count to 0",
-            "in": "query",
-            "name": "reset_retry_count",
-            "required": false,
-            "schema": {
-              "default": false,
-              "description": "Reset retry count to 0",
-              "title": "Reset Retry Count",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Retry File Processing",
-        "tags": [
-          "file-management"
-        ]
-      }
-    },
     "/api/files/{file_uuid}/retry-summary": {
       "post": {
         "description": "Retry failed summary generation for a file",
@@ -50860,55 +51010,6 @@
           }
         ],
         "summary": "Get Subtitles",
-        "tags": [
-          "files",
-          "subtitles"
-        ]
-      }
-    },
-    "/api/files/{file_uuid}/subtitles/validate": {
-      "get": {
-        "description": "Validate subtitle timing and content for a media file.\n\nReturns validation results including any timing issues or problems found.",
-        "operationId": "validate_subtitles_api_files__file_uuid__subtitles_validate_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "title": "File Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubtitleValidationResult"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Validate Subtitles",
         "tags": [
           "files",
           "subtitles"
@@ -51659,146 +51760,6 @@
           }
         ],
         "summary": "Get Audio Waveform",
-        "tags": [
-          "files",
-          "waveform"
-        ]
-      }
-    },
-    "/api/files/{file_uuid}/waveform/generate": {
-      "post": {
-        "description": "Generate waveform data for a specific file.\nCan be used to create missing waveform data or force regeneration.",
-        "operationId": "generate_waveform_for_file_api_files__file_uuid__waveform_generate_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "title": "File Uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "force_regenerate",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Force Regenerate",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Generate Waveform For File Api Files  File Uuid  Waveform Generate Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Generate Waveform For File",
-        "tags": [
-          "files",
-          "waveform"
-        ]
-      }
-    },
-    "/api/files/{file_uuid}/waveform/peaks": {
-      "get": {
-        "description": "Peaks for a display size, derived from the stored waveform.\n\nAnswers 202 and queues generation when the file has no stored waveform.",
-        "operationId": "get_audio_waveform_peaks_api_files__file_uuid__waveform_peaks_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "title": "File Uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Target width in pixels",
-            "in": "query",
-            "name": "width",
-            "required": false,
-            "schema": {
-              "default": 1000,
-              "description": "Target width in pixels",
-              "maximum": 10000,
-              "minimum": 100,
-              "title": "Width",
-              "type": "integer"
-            }
-          },
-          {
-            "description": "Target height in pixels",
-            "in": "query",
-            "name": "height",
-            "required": false,
-            "schema": {
-              "default": 100,
-              "description": "Target height in pixels",
-              "maximum": 500,
-              "minimum": 50,
-              "title": "Height",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Audio Waveform Peaks Api Files  File Uuid  Waveform Peaks Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Audio Waveform Peaks",
         "tags": [
           "files",
           "waveform"
@@ -57569,54 +57530,6 @@
         ]
       }
     },
-    "/api/prompts/by-content-type/{content_type}": {
-      "get": {
-        "description": "Get prompts organized by content type with active prompt indication.\n\nThis endpoint provides a structured view of prompts for a specific content type,\nseparating system prompts from user-created prompts, and indicating which\nprompt is currently active for the user.\n\nArgs:\n    content_type: The content type to filter by ('meeting', 'interview', etc.)\n    db: Database session dependency\n    current_user: Current authenticated user\n\nReturns:\n    ContentTypePromptsResponse: Organized prompts with active prompt ID\n\nRaises:\n    HTTPException: If content_type is invalid or database query fails",
-        "operationId": "get_prompts_by_content_type_api_prompts_by_content_type__content_type__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "content_type",
-            "required": true,
-            "schema": {
-              "title": "Content Type",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContentTypePromptsResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Prompts By Content Type",
-        "tags": [
-          "prompts"
-        ]
-      }
-    },
     "/api/prompts/shared/library": {
       "get": {
         "description": "Browse shared prompts with filtering, one keyset page at a time.",
@@ -62176,116 +62089,6 @@
         ]
       }
     },
-    "/api/speakers/cleanup-orphaned-embeddings": {
-      "post": {
-        "description": "Clean up orphaned speaker embeddings in OpenSearch for non-existent MediaFiles.",
-        "operationId": "cleanup_orphaned_embeddings_api_speakers_cleanup_orphaned_embeddings_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Cleanup Orphaned Embeddings Api Speakers Cleanup Orphaned Embeddings Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Cleanup Orphaned Embeddings",
-        "tags": [
-          "speakers"
-        ]
-      }
-    },
-    "/api/speakers/debug/cross-media-by-name": {
-      "get": {
-        "description": "Debug endpoint to test cross-media logic for a specific speaker name.\n\nThe route is admin-gated, but it returns speaker names and file titles, so it stays\ninside the request's active tenant, and reads other users' rows there only where the\nrequest's bypass sees all of the scope (single-tenant mode, or an organization\nsupport-access grant). Otherwise it is the caller's own.",
-        "operationId": "debug_cross_media_by_name_api_speakers_debug_cross_media_by_name_get",
-        "parameters": [
-          {
-            "description": "Speaker display name to search for",
-            "in": "query",
-            "name": "speaker_name",
-            "required": true,
-            "schema": {
-              "description": "Speaker display name to search for",
-              "title": "Speaker Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Debug Cross Media By Name Api Speakers Debug Cross Media By Name Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Debug Cross Media By Name",
-        "tags": [
-          "speakers"
-        ]
-      }
-    },
-    "/api/speakers/debug/cross-media-data": {
-      "get": {
-        "description": "Debug endpoint to examine cross-media matching data in PostgreSQL and OpenSearch.",
-        "operationId": "debug_cross_media_data_api_speakers_debug_cross_media_data_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Debug Cross Media Data Api Speakers Debug Cross Media Data Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Debug Cross Media Data",
-        "tags": [
-          "speakers"
-        ]
-      }
-    },
     "/api/speakers/{speaker_uuid}": {
       "delete": {
         "description": "Delete one speaker row from a media file's diarization result.\n\nConsumed by the file-detail speaker panel. Authorization is broader than\nownership: the owner or an admin always passes, and a non-owner needs\n``editor`` on the underlying media file via ``PermissionService`` — a ``viewer``\non a shared file gets 403, since deleting a speaker rewrites the transcript's\nattribution for everyone the file is shared with.\n\nThis removes the per-file speaker, not the cross-media ``SpeakerProfile`` it may\nbe assigned to; the profile and its other occurrences survive. After the row\ndelete commits, ``speaker_cleanup`` removes every copy of the voice (issue #1214):\nthe speaker's voiceprint from every speaker index (verified), its clusters'\ncentroids rebuilt from the remaining members (an emptied cluster is deleted with\nits centroid), its profile's embedding rebuilt from the remaining members, and the\nfile re-indexed so no index plane still names the speaker. An aggregate that can be\nneither rebuilt nor erased answers 503 with a fixed message — the delete itself has\ncommitted — and is logged at ERROR for repair.",
@@ -64654,56 +64457,6 @@
           }
         ],
         "summary": "Retry File Processing",
-        "tags": [
-          "tasks"
-        ]
-      }
-    },
-    "/api/tasks/system/fix-file/{file_uuid}": {
-      "post": {
-        "description": "Attempt to fix a media file with inconsistent state",
-        "operationId": "fix_inconsistent_file_api_tasks_system_fix_file__file_uuid__post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "title": "File Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Fix Inconsistent File Api Tasks System Fix File  File Uuid  Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Fix Inconsistent File",
         "tags": [
           "tasks"
         ]

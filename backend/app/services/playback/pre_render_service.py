@@ -20,19 +20,19 @@ from typing import Any
 
 from kombu.exceptions import KombuError
 
-from app.core import constants
+import app.core.constants.playback as playback_constants
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
 from app.db.session_utils import session_scope
 from app.engine_client import playback as engine_playback
-from app.services import minio_service
-from app.services.minio_service import get_internal_presigned_url
 from app.services.playback import pre_render_storage
 from app.services.playback import queries
 from app.services.playback.decision import PlaybackRoute
 from app.services.playback.decision import effective_route
 from app.services.playback.settings import PlaybackSettings
 from app.services.playback.settings import get_settings
+from app.services.storage import minio_service
+from app.services.storage.minio_service import get_internal_presigned_url
 
 logger = logging.getLogger(__name__)
 
@@ -92,7 +92,7 @@ def _store(row: queries.PreRenderRow, total: int) -> None:
     # The playlist is what marks the render as complete, so it goes last.
     _upload(
         pre_render_storage.playlist_key(row.storage_path),
-        engine_playback.read_rendered(sid, constants.PLAYBACK_PRE_RENDER_PLAYLIST),
+        engine_playback.read_rendered(sid, playback_constants.PLAYBACK_PRE_RENDER_PLAYLIST),
     )
 
 

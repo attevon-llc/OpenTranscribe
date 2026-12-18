@@ -30,7 +30,7 @@ use crate::backend::Lexical;
 use crate::offsets::CodePointIndex;
 
 /// The revision of the stemmer, the lists and the tokenizer.
-pub const LEXICAL_REVISION: &str =
+pub(crate) const LEXICAL_REVISION: &str =
     "rust-stemmers-1.2.0+nltk-stopwords-3.10.4+nltk-word_tokenize-3.10.4";
 
 /// NLTK's stopword files by corpus name.

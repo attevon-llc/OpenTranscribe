@@ -21,8 +21,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.services import opensearch_erasure as ose
-from app.services import speaker_cleanup as sc
+from app.services.privacy import opensearch_erasure as ose
+from app.services.speakers import speaker_cleanup as sc
 from tests.fixtures.speaker_family_cluster import SpeakerFamilyCluster
 
 PROFILE_ID = 5
@@ -66,9 +66,11 @@ def cluster(monkeypatch) -> SpeakerFamilyCluster:
         "app.services.opensearch_service.speaker_maintenance.speaker_embedding_indices",
         lambda: ["speakers", "speakers_v3", "speakers_v4", "speakers_v3_backup"],
     )
-    monkeypatch.setattr("app.services.profile_embedding_service.file_ids_in_scope", lambda o: [])
     monkeypatch.setattr(
-        "app.services.profile_embedding_service.declined_file_ids", lambda db, ids: set()
+        "app.services.speakers.profile_embedding_service.file_ids_in_scope", lambda o: []
+    )
+    monkeypatch.setattr(
+        "app.services.speakers.profile_embedding_service.declined_file_ids", lambda db, ids: set()
     )
     monkeypatch.setattr(sc, "_invalidate_caches", lambda impact: None)
     return fake

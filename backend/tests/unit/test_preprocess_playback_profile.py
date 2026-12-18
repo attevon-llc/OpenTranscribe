@@ -99,7 +99,8 @@ def test_the_metadata_probe_is_the_one_the_profile_uses(monkeypatch, fake_media_
     fake_media_engine.probe_reply = pb.ProbeResponse(format_name="avi")
     monkeypatch.setattr(preprocess, "send_progress_notification", lambda *a, **k: None)
     monkeypatch.setattr(
-        "app.services.minio_service.get_internal_presigned_url", lambda *_a, **_k: "http://m/x"
+        "app.services.storage.minio_service.get_internal_presigned_url",
+        lambda *_a, **_k: "http://m/x",
     )
     monkeypatch.setattr(preprocess, "session_scope", contextlib.nullcontext)
     monkeypatch.setattr(preprocess, "get_refreshed_object", lambda *_a: None)

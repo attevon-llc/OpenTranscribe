@@ -8,7 +8,7 @@ Three defects:
   the audit logger read the other, always found it empty, and substituted a fresh
   ``uuid4()`` per event. Nothing could be correlated: not login -> MFA -> session, not
   request -> failure -> lockout.
-* ``auth/password_reset.py`` emitted no audit events at all. A password reset is the
+* ``services/auth/password_reset.py`` emitted no audit events at all. A password reset is the
   first thing a reviewer looks for when investigating a takeover.
 * ``AUTH_SESSION_LIMIT_EXCEEDED`` had zero emitters; the concurrent-session eviction
   logged ``AUTH_SESSION_EXPIRED``, so AC-10 enforcement was indistinguishable from an
@@ -29,10 +29,10 @@ from app.api.endpoints.auth import login as login_module
 from app.api.endpoints.auth import registration as registration_module
 from app.auth import audit as audit_module
 from app.auth import audit_events
-from app.auth import password_reset as pr_module
 from app.auth.audit_events import AuditEventType
 from app.core import request_context
 from app.middleware import audit as middleware_audit
+from app.services.auth import password_reset as pr_module
 
 
 @pytest.mark.unit

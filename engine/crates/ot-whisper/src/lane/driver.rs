@@ -195,13 +195,9 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
     }
 
     /// The device.
-    pub fn device(&self) -> &D {
+    #[cfg(test)]
+    pub(crate) fn device(&self) -> &D {
         &self.device
-    }
-
-    /// The state read at the last check.
-    pub fn mirror(&self) -> &LaneMirror {
-        &self.mirror
     }
 
     /// Groups that can take a window now.

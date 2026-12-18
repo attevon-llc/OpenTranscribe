@@ -19,12 +19,12 @@ import pytest
 
 from app.services.ingest_artifacts.digest import build_digest
 from app.services.ingest_artifacts.facts import build_facts
-from app.services.speaker_status_service import SpeakerStatusService
+from app.services.speakers.speaker_status_service import SpeakerStatusService
+from app.services.transcripts.transcript_builders import compute_speaker_stats
+from app.services.transcripts.transcript_builders import get_speaker_name
 from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABEL
 from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABELS
 from app.utils.speaker_labels import canonical_speaker_label
-from app.utils.transcript_builders import compute_speaker_stats
-from app.utils.transcript_builders import get_speaker_name
 
 pytestmark = pytest.mark.usefixtures("fake_text_engine")
 
@@ -280,8 +280,8 @@ def test_the_chunk_index_writers_agree_with_get_speaker_name():
     second call to `canonical_speaker_label`, so a writer that reverted to its
     own ad hoc chain would make THIS comparison fail rather than trivially
     re-proving the helper against itself."""
-    from app.tasks.reindex_task import _resolve_reindex_speaker_name
-    from app.tasks.search_indexing_task import resolve_chunk_speaker_name
+    from app.tasks.search.reindex_task import _resolve_reindex_speaker_name
+    from app.tasks.search.search_indexing_task import resolve_chunk_speaker_name
 
     speaker = _StatsSpeaker(
         "SPEAKER_00", display_name="Priya", suggested_name="Someone Else", confidence=0.99
@@ -295,7 +295,7 @@ def test_the_chunk_index_writers_agree_with_get_speaker_name():
 
 def test_files_crud_and_formatting_service_agree_with_get_speaker_name():
     from app.api.endpoints.files.crud import _resolve_segment_speaker_name
-    from app.services.formatting_service import FormattingService
+    from app.services.files.formatting_service import FormattingService
 
     # `_speaker()` (defined above), not `_StatsSpeaker`: the functions under
     # test here are typed against the real ORM `Speaker`, and `_speaker()`'s
@@ -323,7 +323,7 @@ def test_every_plane_agrees_on_the_canonical_unknown_spelling():
     speaker"`` — a THIRD and FOURTH spelling next to `file_facts`'s
     ``"Unknown Speaker"``. All must now agree on `UNKNOWN_SPEAKER_LABEL`."""
     from app.api.endpoints.files.crud import _resolve_segment_speaker_name
-    from app.tasks.search_indexing_task import resolve_chunk_speaker_name
+    from app.tasks.search.search_indexing_task import resolve_chunk_speaker_name
 
     assert resolve_chunk_speaker_name(None, voiceprint_names=True) == UNKNOWN_SPEAKER_LABEL
     assert _resolve_segment_speaker_name(None) == UNKNOWN_SPEAKER_LABEL
@@ -334,7 +334,7 @@ def test_a_drifted_plane_would_be_caught_by_the_agreement_tests_above(monkeypatc
     plane to its old ad hoc chain (in-process, restored by monkeypatch's own
     teardown — no source file is edited) and prove the agreement assertion
     would have failed had the drift been real."""
-    import app.tasks.search_indexing_task as sit
+    import app.tasks.search.search_indexing_task as sit
 
     def _old_ad_hoc_resolution(speaker, *, voiceprint_names=True):
         if speaker is None:

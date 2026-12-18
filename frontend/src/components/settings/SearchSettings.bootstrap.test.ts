@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$lib/axios', async () => (await import('$testMocks/serviceMocks')).axiosInstanceMock());
+vi.mock('$lib/axios');
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyColonVarsLocale()
@@ -14,8 +14,12 @@ import SearchSettings from './SearchSettings.svelte';
 
 const get = vi.mocked(axiosInstance.get);
 
-function mockRoutes(bootstrap: Record<string, unknown> | null) {
+/** Answers every GET the panel makes on mount; `failing` is the one URL that rejects instead. */
+function mockRoutes(bootstrap: Record<string, unknown> | null, failing?: string) {
   get.mockImplementation((url: string) => {
+    if (url === failing) {
+      return Promise.reject(new Error('network error'));
+    }
     if (url === '/search/models') {
       return Promise.resolve({ data: { models: [], current_model_id: 'm1' } });
     }
@@ -97,31 +101,7 @@ describe('SearchSettings — neural bootstrap banner (#625)', () => {
   });
 
   it('degrades gracefully (no banner, no crash) when the status call fails', async () => {
-    get.mockImplementation((url: string) => {
-      if (url === '/search/models/neural/status') {
-        return Promise.reject(new Error('network error'));
-      }
-      if (url === '/search/models') {
-        return Promise.resolve({ data: { models: [], current_model_id: 'm1' } });
-      }
-      if (url === '/search/reindex/status') {
-        return Promise.resolve({
-          data: {
-            total_files: 0,
-            indexed_files: 0,
-            pending_files: 0,
-            in_progress: false,
-            current_model: 'all-MiniLM-L6-v2',
-            current_dimension: 384,
-            last_indexed_at: null,
-          },
-        });
-      }
-      if (url === '/search/index-health') {
-        return Promise.resolve({ data: {} });
-      }
-      return Promise.reject(new Error(`unexpected GET ${url}`));
-    });
+    mockRoutes(null, '/search/models/neural/status');
 
     render(SearchSettings);
 

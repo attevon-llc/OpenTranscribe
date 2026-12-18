@@ -12,7 +12,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.tasks import migration_pipeline as pipeline_mod
+from app.tasks.embeddings import migration_pipeline as pipeline_mod
 
 
 def _make_query_db(speakers, segments):
@@ -50,7 +50,7 @@ class TestPrepareFileDistinguishesSkipFromFailure:
 
         monkeypatch.setattr(pipeline_mod, "session_scope", lambda: _FakeSessionCtx(db))
         monkeypatch.setattr(
-            "app.services.uuid_helpers.get_file_by_uuid", lambda db_arg, uuid: media_file
+            "app.services.access.uuid_helpers.get_file_by_uuid", lambda db_arg, uuid: media_file
         )
 
         with pytest.raises(pipeline_mod.PermanentFileError):
@@ -65,12 +65,12 @@ class TestPrepareFileDistinguishesSkipFromFailure:
 
         monkeypatch.setattr(pipeline_mod, "session_scope", lambda: _FakeSessionCtx(db))
         monkeypatch.setattr(
-            "app.services.uuid_helpers.get_file_by_uuid", lambda db_arg, uuid: media_file
+            "app.services.access.uuid_helpers.get_file_by_uuid", lambda db_arg, uuid: media_file
         )
 
         fake_minio = MagicMock()
         fake_minio.stat_object.side_effect = Exception("NoSuchKey")
-        monkeypatch.setattr("app.services.minio_service.minio_client", fake_minio)
+        monkeypatch.setattr("app.services.storage.minio_service.minio_client", fake_minio)
 
         with pytest.raises(pipeline_mod.PermanentFileError):
             pipeline_mod.prepare_file("file-uuid-1")
@@ -81,7 +81,7 @@ class TestPrepareFileDistinguishesSkipFromFailure:
 
         monkeypatch.setattr(pipeline_mod, "session_scope", lambda: _FakeSessionCtx(db))
         monkeypatch.setattr(
-            "app.services.uuid_helpers.get_file_by_uuid", lambda db_arg, uuid: media_file
+            "app.services.access.uuid_helpers.get_file_by_uuid", lambda db_arg, uuid: media_file
         )
 
         assert pipeline_mod.prepare_file("file-uuid-1") is None

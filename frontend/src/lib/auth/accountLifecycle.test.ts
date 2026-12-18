@@ -1,6 +1,6 @@
 /**
  * Pins the full account-lifecycle code contract with
- * `backend/app/api/endpoints/auth/lifecycle_gates.py`. `$stores/auth`'s tests cover the
+ * `backend/app/api/endpoints/auth/lifecycle_gates.py`. `$stores/auth/auth`'s tests cover the
  * password and expiry codes through the store; until this file nothing pinned the
  * approval pair (v381), so dropping `account_rejected` from the list passed the whole
  * suite while a rejected user got a toast per refused request instead of the blocking

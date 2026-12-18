@@ -7,10 +7,11 @@ clause; every reader of ``transcript_chunks`` that takes a filter list takes thi
 
 import logging
 from typing import Any
+from typing import TypedDict
 
 from sqlalchemy.orm import Session
 
-from app.core.constants import FILE_TYPE_MIME_PREFIXES
+from app.core.constants.files import FILE_TYPE_MIME_PREFIXES
 from app.db.session_utils import end_read_transaction
 from app.db.session_utils import session_or_own
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
@@ -40,7 +41,7 @@ def _collection_filter_clause(collection_id: int, db: Session | None = None) -> 
 
     ``db`` is the request's session; its read transaction ends before the OpenSearch call.
     """
-    from app.services.collection_visibility import collection_member_file_uuids
+    from app.services.media_collections.collection_visibility import collection_member_file_uuids
 
     with session_or_own(db) as session:
         uuids = collection_member_file_uuids(session, collection_id, _COLLECTION_FILTER_UUID_CAP)
@@ -179,12 +180,36 @@ def _collect_filters_applied(
     return {key: value for key, value in candidates if value is not None}
 
 
+class SearchFilterKwargs(TypedDict, total=False):
+    """The caller's selection of files: the filters every search reader accepts.
+
+    One definition for ``search_summaries``, ``search_summary_plane`` and ``count_matches``,
+    each of which takes these as keywords and forwards them to :func:`_build_filters`. Every
+    key is optional; an absent one is an unfiltered dimension.
+    """
+
+    speakers: list[str] | None
+    tags: list[str] | None
+    date_from: str | None
+    date_to: str | None
+    file_type: list[str] | None
+    collection_id: int | None
+    min_duration: float | None
+    max_duration: float | None
+    min_file_size: int | None
+    max_file_size: int | None
+    language: str | None
+    title_filter: str | None
+    file_uuid: str | None
+    exclude_file_uuids: list[str] | None
+
+
 def _build_filters(
     user_id: int,
-    speakers: list[str] | None,
-    tags: list[str] | None,
-    date_from: str | None,
-    date_to: str | None,
+    speakers: list[str] | None = None,
+    tags: list[str] | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
     file_type: list[str] | None = None,
     collection_id: int | None = None,
     min_duration: float | None = None,

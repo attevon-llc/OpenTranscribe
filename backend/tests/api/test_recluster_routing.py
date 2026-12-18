@@ -44,7 +44,7 @@ def _add_unlabeled_speakers(db_session, owner, count: int) -> None:
 
 @pytest.fixture
 def mock_recluster_task(monkeypatch):
-    from app.tasks import speaker_clustering
+    from app.tasks.clustering import speaker_clustering
 
     task = MagicMock()
     task.apply_async.return_value = MagicMock(id="task-1")

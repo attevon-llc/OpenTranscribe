@@ -9,8 +9,8 @@
     resetSpeakerAttributeSettings,
     type SpeakerAttributeSettings,
   } from '$lib/api/speakerAttributeSettings';
-  import { refreshSpeakerAttributePrefs } from '$stores/speakerAttributePrefs';
-  import { llmStatusStore } from '$stores/llmStatus';
+  import { refreshSpeakerAttributePrefs } from '$stores/speakers/speakerAttributePrefs';
+  import { llmStatusStore } from '$stores/app/llmStatus';
   import { PrivacyApi, type PrivacyLayer } from '$lib/api/privacy';
   import { LOCKED_BY_KEYS, isLockedAboveUser } from '$lib/settings/privacyPolicy';
   import Banner from '$components/ui/Banner.svelte';
@@ -131,8 +131,10 @@
   }
 </script>
 
-<SettingsCard title={$t('settings.speakerAttributes.title')} description={$t('settings.speakerAttributes.description')}>
-
+<SettingsCard
+  title={$t('settings.speakerAttributes.title')}
+  description={$t('settings.speakerAttributes.description')}
+>
   {#if loading}
     <SettingsSkeleton variant="rows" count={3} label={$t('common.loading')} />
   {:else}
@@ -149,7 +151,11 @@
             {$t('settings.speakerAttributes.llmIndependentNote')}
           </p>
         </div>
-        <Toggle id="detection-enabled" checked={settings.detection_enabled} onchange={(v) => (settings.detection_enabled = v)} />
+        <Toggle
+          id="detection-enabled"
+          checked={settings.detection_enabled}
+          onchange={(v) => (settings.detection_enabled = v)}
+        />
       </div>
 
       {#if settings.detection_enabled}
@@ -197,7 +203,11 @@
               {$t('settings.speakerAttributes.showOnCardsDesc')}
             </p>
           </div>
-          <Toggle id="show-on-cards" checked={settings.show_attributes_on_cards} onchange={(v) => (settings.show_attributes_on_cards = v)} />
+          <Toggle
+            id="show-on-cards"
+            checked={settings.show_attributes_on_cards}
+            onchange={(v) => (settings.show_attributes_on_cards = v)}
+          />
         </div>
       {/if}
     </div>
@@ -238,11 +248,7 @@
       <button class="btn btn-secondary" on:click={resetToDefaults} disabled={saving}>
         {$t('settings.speakerAttributes.resetDefaults')}
       </button>
-      <button
-        class="btn btn-primary"
-        on:click={saveSettings}
-        disabled={saving || !isDirty}
-      >
+      <button class="btn btn-primary" on:click={saveSettings} disabled={saving || !isDirty}>
         {saving ? $t('common.saving') : $t('settings.speakerAttributes.save')}
       </button>
     </div>

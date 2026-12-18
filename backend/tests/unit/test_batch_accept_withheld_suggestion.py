@@ -18,7 +18,7 @@ import pytest
 
 from app.services.clustering import verification
 from app.services.privacy.policy import Decision
-from app.services.speaker_cleanup import SpeakerImpact
+from app.services.speakers.speaker_cleanup import SpeakerImpact
 
 pytestmark = pytest.mark.unit
 

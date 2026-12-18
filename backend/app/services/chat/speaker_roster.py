@@ -27,14 +27,14 @@ from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.services.chat.speaker_name_text import _FUZZY_MAX_LENGTH_DELTA
 from app.services.chat.speaker_name_text import _normalize
-from app.services.file_availability import available_pred
+from app.services.files.file_availability import available_pred
 from app.services.privacy.redact_view import PrivacyView
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.privacy.redact_view import hidden_suggestion_clause
 from app.services.privacy.redact_view import machine_identity_clauses
 from app.services.privacy.redact_view import visible_display_name_expr
 from app.utils.speaker_identity_source import visible_profile_id
 from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABELS
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 from app.utils.speaker_name_rules import EMBEDDING_SUGGESTION_SOURCES
 from app.utils.sql_like import escape_like
 
@@ -324,7 +324,7 @@ def build_candidate_roster(
         after normalization. ``declined=True`` only when a candidate's own
         bounded lookup could not be resolved safely.
     """
-    from app.services.permission_service import PermissionService
+    from app.services.access.permission_service import PermissionService
 
     norm_candidates: list[str] = []
     seen_candidates: set[str] = set()

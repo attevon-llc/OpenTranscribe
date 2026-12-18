@@ -20,11 +20,11 @@ from app.core.redaction_config import EffectiveRedactionConfig
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.schemas.transcript_export_v2 import TranscriptExportV2
-from app.services.transcript_export_markdown import MarkdownMeta
-from app.services.transcript_export_service import build_export_content
 from app.services.transcript_import.parsers.base import ParseHints
 from app.services.transcript_import.parsers.opentranscribe_json import OpenTranscribeJsonParser
 from app.services.transcript_import.parsers.opentranscribe_json import _ExportV1
+from app.services.transcripts.transcript_export_markdown import MarkdownMeta
+from app.services.transcripts.transcript_export_service import build_export_content
 
 pytestmark = pytest.mark.unit
 

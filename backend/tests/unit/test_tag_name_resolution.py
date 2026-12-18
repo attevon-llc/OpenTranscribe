@@ -20,15 +20,15 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions import OpenTranscribeError
 from app.models.tag import Tag
-from app.services.tag_scope import TagScope
-from app.services.tag_service import MAX_TAG_NAME_LENGTH
-from app.services.tag_service import InvalidTagNameError
-from app.services.tag_service import TagName
-from app.services.tag_service import TagResolver
-from app.services.tag_service import clean_tag_name
-from app.services.tag_service import names_are_similar
-from app.services.tag_service import normalize_tag_name
-from app.services.tag_service import stored_normalized_name
+from app.services.tags.tag_scope import TagScope
+from app.services.tags.tag_service import MAX_TAG_NAME_LENGTH
+from app.services.tags.tag_service import InvalidTagNameError
+from app.services.tags.tag_service import TagName
+from app.services.tags.tag_service import TagResolver
+from app.services.tags.tag_service import clean_tag_name
+from app.services.tags.tag_service import names_are_similar
+from app.services.tags.tag_service import normalize_tag_name
+from app.services.tags.tag_service import stored_normalized_name
 
 # ---------------------------------------------------------------------------
 # Pure name functions

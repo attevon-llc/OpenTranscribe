@@ -21,7 +21,7 @@ use crate::lexeme::Vocab;
 use crate::strings::StringStore;
 
 /// The only model this crate reproduces (scope).
-pub const MODEL: (&str, &str, &str) = ("en", "core_web_sm", "3.8.0");
+pub(crate) const MODEL: (&str, &str, &str) = ("en", "core_web_sm", "3.8.0");
 
 /// `ORTH` and `NORM`, the only attributes a tokenizer exception may set
 /// (`Tokenizer._validate_special_case`, `tokenizer.pyx:573-589`).

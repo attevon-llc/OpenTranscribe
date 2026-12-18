@@ -129,7 +129,7 @@ Model: `backend/app/models/media.py` `MediaFile` gains the three columns; consta
    v4 mapping). `profiles.py`/`clusters.py`: no file id; unchanged.
 3. Centroids: `services/profile_embedding_service.py` (and cluster centroid computation) must
    exclude speakers whose `media_file.voiceprint_consent = 'declined'`. Find every aggregation with
-   `rg -n 'embedding' backend/app/services/profile_embedding_service.py backend/app/services/opensearch_service/clusters.py`.
+   `rg -n 'embedding' backend/app/services/speakers/profile_embedding_service.py backend/app/services/opensearch_service/clusters.py`.
    Without this, a declined file's voice survives inside a profile average.
 4. Uploads: `prepare_upload.py` request model gains `voiceprint_consent`; set the three columns
    when the field is present (`by_user_id` = current user). `complete_upload.py` per D4.

@@ -19,27 +19,27 @@ from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.tags._common import _tag_errors
 from app.api.endpoints.tags._common import router
 from app.api.hold_refusal import refuse_if_frozen
-from app.core.constants import TAG_SOURCE_MANUAL
+from app.core.constants.tags import TAG_SOURCE_MANUAL
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.tag import Tag
 from app.schemas.tag import TagBase
 from app.schemas.tag import TagWithCount
-from app.services.request_context import RequestContext
-from app.services.tag_bulk import REQUIRED_PERMISSION
-from app.services.tag_catalog import TagCatalog
-from app.services.tag_files import attach
-from app.services.tag_files import attached_tag_named
-from app.services.tag_files import detach
-from app.services.tag_operations import TAG_NOT_FOUND
-from app.services.tag_operations import TagMutations
-from app.services.tag_scope import TagScope
-from app.services.tag_scope import TagWriteRights
-from app.services.tag_service import TAG_NAME_REQUIRED
-from app.services.tag_service import TagChange
-from app.services.tag_service import TagResolver
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.tags.tag_bulk import REQUIRED_PERMISSION
+from app.services.tags.tag_catalog import TagCatalog
+from app.services.tags.tag_files import attach
+from app.services.tags.tag_files import attached_tag_named
+from app.services.tags.tag_files import detach
+from app.services.tags.tag_operations import TAG_NOT_FOUND
+from app.services.tags.tag_operations import TagMutations
+from app.services.tags.tag_scope import TagScope
+from app.services.tags.tag_scope import TagWriteRights
+from app.services.tags.tag_service import TAG_NAME_REQUIRED
+from app.services.tags.tag_service import TagChange
+from app.services.tags.tag_service import TagResolver
 
 logger = logging.getLogger(__name__)
 

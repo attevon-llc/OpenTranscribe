@@ -21,20 +21,20 @@ from app.legal.processing_gate import require_processing_allowed
 from app.models.media import MediaFile
 from app.models.user import User
 from app.schemas.processing_request import PrepareUploadRequest
+from app.services.files.file_hash import check_duplicate_by_fingerprint
+from app.services.files.file_hash import cleanup_failed_duplicates
+from app.services.files.upload_prepare_queries import UploadBatchInUseError
+from app.services.files.upload_prepare_queries import add_file_to_collections
+from app.services.files.upload_prepare_queries import add_tags_to_file
+from app.services.files.upload_prepare_queries import bump_upload_batch_file_count
+from app.services.files.upload_prepare_queries import get_or_create_upload_batch
 from app.services.local_models.model_choice import require_servable_whisper_model
 from app.services.privacy import consent_service
 from app.services.privacy import file_consent
 from app.services.privacy.notices import Notice
 from app.services.privacy.notices import NoticeError
 from app.services.privacy.notices import NoticeRef
-from app.services.upload_prepare_queries import UploadBatchInUseError
-from app.services.upload_prepare_queries import add_file_to_collections
-from app.services.upload_prepare_queries import add_tags_to_file
-from app.services.upload_prepare_queries import bump_upload_batch_file_count
-from app.services.upload_prepare_queries import get_or_create_upload_batch
 from app.utils import benchmark_timing
-from app.utils.file_hash import check_duplicate_by_fingerprint
-from app.utils.file_hash import cleanup_failed_duplicates
 from app.utils.media_types import normalize_media_content_type
 
 logger = logging.getLogger(__name__)
@@ -279,7 +279,7 @@ async def prepare_upload(
         # the benchmark:{task_id} Redis hash with the downstream pipeline.
         if request.use_presigned:
             from app.core.config import settings as app_settings
-            from app.services.multipart_upload import build_upload_plan
+            from app.services.files.multipart_upload import build_upload_plan
 
             plan = await run_in_threadpool(
                 build_upload_plan,

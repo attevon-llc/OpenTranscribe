@@ -31,11 +31,11 @@ use crate::whisper::{
 
 /// The file-level state of the word timing of one job.
 ///
-/// A window is timed in two steps. [`time`](Self::time) runs the alignment and the word timing
+/// A window is timed in two steps. `time` runs the alignment and the word timing
 /// on the speech timeline, which carries state from window to window in decode order;
-/// [`restore`](Self::restore) maps the words to the file through every speech chunk of the file
+/// `restore` maps the words to the file through every speech chunk of the file
 /// and clamps them to its length. The second step needs the whole file
-/// ([`place`](Self::place)): a word can end past its window's speech and so map through the
+/// (`place`): a word can end past its window's speech and so map through the
 /// next window's first chunk. A job opened while its plan grows times each window as it is
 /// decoded and restores it once the job is sealed.
 #[derive(Debug)]
@@ -55,7 +55,7 @@ struct PlacedFile {
 
 /// A window timed on the speech timeline, waiting for [`FileTimeline::restore`].
 #[derive(Debug)]
-pub struct TimedWindow {
+pub(crate) struct TimedWindow {
     subsegments: Vec<TimedSubsegment>,
     avg_logprob: f32,
     no_speech_prob: f32,
@@ -103,7 +103,7 @@ impl FileTimeline {
 
     /// The timeline of a file not yet complete: windows can be timed, not restored.
     #[must_use]
-    pub fn unplaced() -> Self {
+    pub(crate) fn unplaced() -> Self {
         Self {
             file: None,
             last_speech: 0.0,
@@ -113,7 +113,7 @@ impl FileTimeline {
     }
 
     /// The file is complete: `chunks` are all its speech chunks and it is `audio_len_s` long.
-    pub fn place(&mut self, chunks: &[[u64; 2]], audio_len_s: f64) {
+    pub(crate) fn place(&mut self, chunks: &[[u64; 2]], audio_len_s: f64) {
         self.file = Some(PlacedFile {
             map: SpeechTimestampsMap::new(chunks),
             audio_len_s,
@@ -122,7 +122,7 @@ impl FileTimeline {
 
     /// Whether [`place`](Self::place) has been called.
     #[must_use]
-    pub fn is_placed(&self) -> bool {
+    pub(crate) fn is_placed(&self) -> bool {
         self.file.is_some()
     }
 
@@ -142,12 +142,12 @@ impl FileTimeline {
         self
     }
 
-    /// The segments of the next window in decode order, before calibration: [`time`](Self::time)
-    /// then [`restore`](Self::restore).
+    /// The segments of the next window in decode order, before calibration: `time`
+    /// then `restore`.
     ///
     /// # Errors
     ///
-    /// As [`time`](Self::time) and [`restore`](Self::restore).
+    /// As `time` and `restore`.
     pub fn window(
         &mut self,
         text: &WhisperText,
@@ -168,7 +168,7 @@ impl FileTimeline {
         clippy::cast_possible_truncation,
         reason = "int(offset * 100) as faster-whisper takes the seek; probabilities are f32"
     )]
-    pub fn time(
+    pub(crate) fn time(
         &mut self,
         text: &WhisperText,
         language: &str,
@@ -276,7 +276,7 @@ impl FileTimeline {
         clippy::cast_possible_truncation,
         reason = "word probabilities are f32 on the wire"
     )]
-    pub fn restore(&self, timed: TimedWindow) -> Result<Vec<Segment>, AsrError> {
+    pub(crate) fn restore(&self, timed: TimedWindow) -> Result<Vec<Segment>, AsrError> {
         let Some(file) = &self.file else {
             return Err(AsrError::Backend(
                 "a window cannot reach the file's timeline before the file is placed".into(),

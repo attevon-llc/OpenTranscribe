@@ -4,7 +4,7 @@ GDPR erasure, account deletion, the account purge plan, the erasure receipt and
 ``purge_media_file`` select files by owner or organization and destroy them. A trashed file is
 still the person's data, and Art. 17 says "without undue delay": erasure must destroy it now, not
 wait for the trash window. A quarantined file is handled by the hold rules, not by hiding it. So
-none of these modules may filter through ``app.services.file_availability``: one call there and
+none of these modules may filter through ``app.services.files.file_availability``: one call there and
 an erasure would silently skip every trashed file and report success.
 
 Self-tested: the scanner must fire on each import form and stay quiet on an unrelated module.
@@ -16,14 +16,14 @@ import ast
 from pathlib import Path
 
 _APP_ROOT = Path(__file__).resolve().parents[2] / "app"
-_MODULE = "app.services.file_availability"
+_MODULE = "app.services.files.file_availability"
 
 #: Paths under ``app/`` (a directory means every module below it).
 DESTROY_PATHS = (
-    "services/gdpr_erasure_service.py",
-    "services/user_deletion_service.py",
-    "services/account_purge.py",
-    "services/file_cleanup_service.py",
+    "services/privacy/gdpr_erasure_service.py",
+    "services/accounts/user_deletion_service.py",
+    "services/accounts/account_purge.py",
+    "services/files/file_cleanup_service.py",
     "services/erasure_receipt",
 )
 
@@ -71,14 +71,16 @@ def test_no_erasure_or_purge_module_filters_by_availability():
 
 
 def test_scanner_fires_on_every_import_form():
-    assert imports_availability("from app.services.file_availability import exclude_unavailable")
-    assert imports_availability("from app.services import file_availability")
-    assert imports_availability("import app.services.file_availability as fa")
     assert imports_availability(
-        "def f():\n    from app.services.file_availability import available_pred\n"
+        "from app.services.files.file_availability import exclude_unavailable"
+    )
+    assert imports_availability("from app.services import file_availability")
+    assert imports_availability("import app.services.files.file_availability as fa")
+    assert imports_availability(
+        "def f():\n    from app.services.files.file_availability import available_pred\n"
     )
 
 
 def test_scanner_stays_quiet_on_other_imports():
-    assert not imports_availability("from app.services.hold_guard import held_pred")
+    assert not imports_availability("from app.services.holds.hold_guard import held_pred")
     assert not imports_availability("from app.services import file_cleanup_service")

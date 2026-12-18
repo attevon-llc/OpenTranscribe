@@ -70,7 +70,7 @@ from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.system_settings import SystemSettings
-from app.services.speaker_identity_history import record_bulk_identity_events
+from app.services.speakers.speaker_identity_history import record_bulk_identity_events
 from app.utils.speaker_identity_detail import ORIGIN_V449_BACKFILL
 from app.utils.speaker_identity_source import BACKFILL_RECORD_SETTING_KEY
 from app.utils.speaker_identity_source import VOICEPRINT

@@ -7,8 +7,8 @@
   import { onMount } from 'svelte';
   import { t } from '$stores/locale';
   import { toastStore } from '$stores/toast';
-  import { loginAsDemo } from '$stores/auth';
-  import { demoInfo, loadDemoInfo } from '$stores/demo';
+  import { loginAsDemo } from '$stores/auth/auth';
+  import { demoInfo, loadDemoInfo } from '$stores/demo/demo';
   import { getServerVersion } from '$lib/api/version';
   import { formatDateTime } from '$lib/utils/formatting';
   import Spinner from '$components/ui/Spinner.svelte';

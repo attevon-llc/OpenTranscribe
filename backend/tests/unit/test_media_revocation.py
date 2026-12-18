@@ -18,12 +18,12 @@ from fixtures.fake_tagging_store import install
 from fixtures.fake_tagging_store import quarantine_deny_policy
 
 from app.core.config import settings
-from app.core.constants import STORAGE_QUARANTINE_TAG_KEY
+from app.core.constants.storage import STORAGE_QUARANTINE_TAG_KEY
 from app.models.media import MediaFile
-from app.services import media_revocation
-from app.services import minio_service
-from app.services import storage_backend
-from app.services import storage_presign_identity
+from app.services.storage import minio_service
+from app.services.storage import storage_backend
+from app.services.storage import storage_presign_identity
+from app.services.takedown import media_revocation
 
 BUCKET = "media-under-test"
 GET_TAGS = "s3:GetObjectTagging"
@@ -108,7 +108,7 @@ class TestRevokeMedia:
         file = _file()
         _s3(monkeypatch, file, deny=[PUT_TAGS])
 
-        with caplog.at_level("WARNING", logger="app.services.media_revocation"):
+        with caplog.at_level("WARNING", logger="app.services.takedown.media_revocation"):
             report = media_revocation.revoke_media(file)
 
         assert report.complete is False
@@ -126,7 +126,7 @@ class TestRevokeMedia:
         file = _file(playback=True)
         store = _s3(monkeypatch, file)
 
-        with caplog.at_level("WARNING", logger="app.services.media_revocation"):
+        with caplog.at_level("WARNING", logger="app.services.takedown.media_revocation"):
             report = media_revocation.revoke_media(file)
 
         assert report.complete is True
@@ -249,7 +249,7 @@ class TestRestoreMedia:
         store = _s3(monkeypatch, file, deny=[PUT_TAGS])
         store.tags[file.storage_path] = {STORAGE_QUARANTINE_TAG_KEY: "true"}
 
-        with caplog.at_level("ERROR", logger="app.services.media_revocation"):
+        with caplog.at_level("ERROR", logger="app.services.takedown.media_revocation"):
             report = media_revocation.restore_media(file)
 
         puts = [c for c in store.calls if c[0] == PUT_TAGS]
@@ -297,7 +297,7 @@ class TestRestoreMedia:
 def test_unreadable_bucket_policy_warning_names_get_bucket_policy(caplog):
     store = FakeTaggingStore(deny=[GET_POLICY])
 
-    with caplog.at_level("WARNING", logger="app.services.storage_presign_identity"):
+    with caplog.at_level("WARNING", logger="app.services.storage.storage_presign_identity"):
         enforced = storage_presign_identity.report_native_s3_revocation_posture(store)
 
     assert enforced is False

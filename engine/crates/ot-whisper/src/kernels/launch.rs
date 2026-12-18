@@ -4,7 +4,7 @@ use cudakit::Error;
 use cudakit::cudarc::driver::LaunchConfig;
 
 /// Threads per block of the one-thread-per-element kernels.
-pub const ELEMENT_THREADS: u32 = 256;
+pub(crate) const ELEMENT_THREADS: u32 = 256;
 
 /// `value` as a 32-bit launch argument or grid dimension.
 ///
@@ -15,7 +15,7 @@ pub fn u32_of(context: &'static str, value: usize) -> Result<u32, Error> {
     u32::try_from(value).map_err(|_| Error::DimensionOverflow { context, value })
 }
 
-/// A 1-D grid of [`ELEMENT_THREADS`]-thread blocks covering `count` threads.
+/// A 1-D grid of `ELEMENT_THREADS`-thread blocks covering `count` threads.
 ///
 /// # Errors
 ///
@@ -46,7 +46,7 @@ pub fn words(context: &'static str, len: usize) -> Result<u64, Error> {
 }
 
 /// Bytes of the 16-byte loads (`cuda_device::vector::U32x4`) a kernel reads a buffer with.
-pub const QUAD_BYTES: usize = 16;
+pub(crate) const QUAD_BYTES: usize = 16;
 
 /// Checks a buffer a kernel reads as 16-byte quads: its device `address` is 16-byte aligned and
 /// its `bytes` are a whole number of quads. Device allocations are 256-byte aligned, so this
@@ -55,7 +55,7 @@ pub const QUAD_BYTES: usize = 16;
 /// # Errors
 ///
 /// [`Error::Unsupported`] naming `context` when either does not hold.
-pub fn check_quads(context: &'static str, address: u64, bytes: usize) -> Result<(), Error> {
+pub(crate) fn check_quads(context: &'static str, address: u64, bytes: usize) -> Result<(), Error> {
     if !address.is_multiple_of(QUAD_BYTES as u64) {
         return Err(Error::Unsupported {
             context,

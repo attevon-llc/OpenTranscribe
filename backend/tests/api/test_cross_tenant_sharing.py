@@ -74,7 +74,7 @@ def _acting_as(user: User, org_id: int | None):
     from app.api.deps_context import get_current_context
     from app.api.endpoints.auth import get_current_active_user
     from app.main import app
-    from app.services.request_context import RequestContext
+    from app.services.access.request_context import RequestContext
 
     app.dependency_overrides[get_current_active_user] = lambda: user
     app.dependency_overrides[get_current_context] = lambda: RequestContext(
@@ -159,9 +159,9 @@ def _llm_use(client, cfg_uuid: str) -> bool:
 
 
 def _llm_worker(db, user: User, cfg_uuid: str) -> bool:
-    from app.services.llm_service import LLMConfigFailure
-    from app.services.llm_service import LLMConfigurationError
-    from app.services.llm_service import LLMService
+    from app.services.llm.llm_service import LLMConfigFailure
+    from app.services.llm.llm_service import LLMConfigurationError
+    from app.services.llm.llm_service import LLMService
 
     cfg = db.query(UserLLMSettings).filter(UserLLMSettings.uuid == cfg_uuid).one()
     _set_setting(db, user, "active_llm_config_id", str(cfg.id))
@@ -244,7 +244,7 @@ def _media_listed(client) -> set:
 
 
 def _media_worker(db, user: User, hostname: str) -> bool:
-    from app.services.media_source_access import query_user_media_sources
+    from app.services.media_sources.media_source_access import query_user_media_sources
 
     return hostname in {s.hostname for s in query_user_media_sources(db, user.id)}
 
@@ -275,11 +275,14 @@ def _org_context_use(client, owner_id: str) -> bool:
 def _org_context_worker(db, user: User, owner_id: str) -> bool:
     from unittest.mock import patch
 
-    from app.tasks.summarization_inputs import _get_organization_context
+    from app.tasks.summaries.summarization_inputs import _get_organization_context
 
     _set_setting(db, user, "org_context_use_shared_from", owner_id)
     owner = db.get(User, int(owner_id))
-    with patch("app.utils.prompt_manager.get_user_active_prompt_info", return_value=("p", True)):
+    with patch(
+        "app.services.summaries.prompt_manager.get_user_active_prompt_info",
+        return_value=("p", True),
+    ):
         return _get_organization_context(db, user.id) == f"context of {owner.email}"
 
 
@@ -308,13 +311,8 @@ def _prompt_listed(client) -> set:
     listing = client.get(
         "/api/prompts", params={"include_system": "false", "include_user": "false"}
     )
-    by_type = client.get("/api/prompts/by-content-type/general")
     assert listing.status_code == 200, listing.text
-    assert by_type.status_code == 200, by_type.text
-    a = {str(p["uuid"]) for p in listing.json()["prompts"]}
-    b = {str(p["uuid"]) for p in by_type.json()["shared_prompts"]}
-    assert a == b
-    return a
+    return {str(p["uuid"]) for p in listing.json()["prompts"]}
 
 
 def _prompt_use(client, prompt_uuid: str) -> bool:
@@ -328,7 +326,7 @@ def _prompt_use(client, prompt_uuid: str) -> bool:
 
 
 def _prompt_worker(db, user: User, prompt_uuid: str) -> bool:
-    from app.utils.prompt_manager import resolve_active_prompt_record
+    from app.services.summaries.prompt_manager import resolve_active_prompt_record
 
     prompt = db.query(SummaryPrompt).filter(SummaryPrompt.uuid == prompt_uuid).one()
     _set_setting(db, user, "active_summary_prompt_id", str(prompt.id))
@@ -427,7 +425,7 @@ def test_owner_never_lists_own_item_as_shared(client, world, surface):
 def test_llm_test_connection_never_lends_a_shared_configs_key(client, world, monkeypatch):
     """``POST /llm-settings/test`` takes the caller's ``base_url``; a shared config's
     stored key must not ride along, even inside the owner's organization."""
-    from app.api.endpoints import llm_connection_tests
+    from app.api.endpoints.llm import llm_connection_tests
     from app.utils.encryption import encrypt_api_key
 
     cfg_uuid = _share_llm(world.db, world.users["a1"])
@@ -464,7 +462,7 @@ def test_llm_test_connection_never_lends_a_shared_configs_key(client, world, mon
 
 
 def test_model_discovery_never_lends_a_shared_configs_key(world):
-    from app.api.endpoints.llm_model_discovery import _get_stored_api_key
+    from app.api.endpoints.llm.llm_model_discovery import _get_stored_api_key
     from app.utils.encryption import encrypt_api_key
 
     cfg_uuid = _share_llm(world.db, world.users["a1"])
@@ -486,7 +484,7 @@ def test_chat_llm_override_scoped(world, viewer, tenant, owner, expected):
     from fastapi import HTTPException
 
     from app.api.endpoints.chat.common import resolve_llm_config_id
-    from app.services.request_context import RequestContext
+    from app.services.access.request_context import RequestContext
 
     cfg_uuid = _share_llm(world.db, world.users[owner])
     ctx = RequestContext(user=world.users[viewer], org_id=world.org_id(tenant))
@@ -502,9 +500,9 @@ def test_chat_llm_override_scoped(world, viewer, tenant, owner, expected):
 def test_chat_pinned_config_rechecked_at_message_time(world, monkeypatch, viewer, owner, expected):
     """``create_from_config_id`` runs on every chat turn against a stored config id."""
     from app.db import base as db_base
-    from app.services.llm_service import LLMConfigFailure
-    from app.services.llm_service import LLMConfigurationError
-    from app.services.llm_service import LLMService
+    from app.services.llm.llm_service import LLMConfigFailure
+    from app.services.llm.llm_service import LLMConfigurationError
+    from app.services.llm.llm_service import LLMService
 
     class _Borrowed:
         def __init__(self, session):
@@ -592,8 +590,8 @@ def test_prompt_stamped_for_another_org_stays_there(client, world):
 def test_explicit_prompt_on_summarize_scoped(world, viewer, tenant, owner, expected):
     from fastapi import HTTPException
 
-    from app.api.endpoints.prompts_access import require_usable_prompt_uuid
-    from app.services.request_context import RequestContext
+    from app.api.endpoints.summaries.prompts_access import require_usable_prompt_uuid
+    from app.services.access.request_context import RequestContext
 
     prompt_uuid = _share_prompt(world.db, world.users[owner])
     ctx = RequestContext(user=world.users[viewer], org_id=world.org_id(tenant))

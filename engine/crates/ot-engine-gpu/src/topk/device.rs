@@ -56,7 +56,7 @@ impl TopKShape {
 /// with one copy of `8 · q · k` bytes through a block of the engine's download pool
 /// ([`PinnedPool`]), on the copy stream of the [`CudaDevice`], ordered after the kernels by an
 /// event, and reported to the caller's [`TransferSink`] like every other engine copy. A score
-/// matrix written on another stream must be ordered before [`TopK::launch`] by the caller.
+/// matrix written on another stream must be ordered before `TopK::launch` by the caller.
 pub struct TopK {
     runtime: Arc<OtRuntime>,
     device: Arc<CudaDevice>,
@@ -89,7 +89,7 @@ impl TopK {
     ///
     /// # Errors
     ///
-    /// [`GpuError::Limit`] when `k` is 0 or above [`MAX_K`], `max_q` above the grid limit
+    /// [`GpuError::Limit`] when `k` is 0 or above `MAX_K`, `max_q` above the grid limit
     /// (65 535), `max_n` above [`MAX_N`], or the pool's blocks are too small;
     /// [`GpuError::Cudakit`] when the area cannot load (for example a build without the
     /// `kernels-*` features) or `device` is another card; [`GpuError::Driver`] when an
@@ -153,11 +153,6 @@ impl TopK {
         })
     }
 
-    /// Results per row.
-    pub fn k(&self) -> usize {
-        self.k
-    }
-
     /// Queues both kernels for `scores` (`[q, n]`) on the runtime's stream, without reading
     /// the result back; [`Self::select`] is `launch` plus the one copy. `n == 0` queues nothing.
     ///
@@ -165,7 +160,7 @@ impl TopK {
     ///
     /// [`GpuError::Shape`] or [`GpuError::Limit`] for a matrix that does not fit;
     /// [`GpuError::Driver`] when a launch fails.
-    pub fn launch(
+    pub(crate) fn launch(
         &mut self,
         scores: &DeviceTensor<f32>,
         q: usize,
@@ -229,7 +224,7 @@ impl TopK {
         Ok(())
     }
 
-    /// The `k` best of each row of `scores` (`[q, n]`): [`Self::launch`], then one
+    /// The `k` best of each row of `scores` (`[q, n]`): `Self::launch`, then one
     /// device-to-host copy of `8 · q · k` bytes through a block of the download pool, reported
     /// to `sink`, and a wait for that copy.
     ///
@@ -237,7 +232,7 @@ impl TopK {
     ///
     /// # Errors
     ///
-    /// As [`Self::launch`]; [`GpuError::Driver`] when ordering, the copy or the wait fails.
+    /// As `Self::launch`; [`GpuError::Driver`] when ordering, the copy or the wait fails.
     pub async fn select(
         &mut self,
         scores: &DeviceTensor<f32>,

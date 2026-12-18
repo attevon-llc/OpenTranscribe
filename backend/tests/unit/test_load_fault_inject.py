@@ -12,7 +12,7 @@ import sys
 
 import pytest
 
-from app.tasks.engine_role_targets import redrive_targets
+from app.tasks.engine_roles.engine_role_targets import redrive_targets
 from tests.fixtures.locust_stub import LOAD_DIR
 
 pytestmark = pytest.mark.unit

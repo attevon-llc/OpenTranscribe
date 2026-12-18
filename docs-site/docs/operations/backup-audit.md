@@ -32,7 +32,7 @@ your scheduled backups are gpg-encrypted, the backup itself is unrecoverable wit
 ## PostgreSQL
 
 The relational store is the authoritative state of the system. The scheduled backup
-(`backend/app/services/backup_service.py`) runs `pg_dump --format=custom` from the worker on the
+(`backend/app/services/backup/backup_service.py`) runs `pg_dump --format=custom` from the worker on the
 existing `celery-beat` schedule (no host cron), applies grandfather-father-son retention, optionally
 gpg-encrypts (AES-256), and writes to a mounted folder or an S3-compatible bucket; the latter already
 gets the dump off the host.

@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from app.api.endpoints import search_reindex
-from app.services.platform_bypass import PlatformBypass
-from app.services.request_context import RequestContext
+from app.api.endpoints.search import search_reindex
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.request_context import RequestContext
 from app.services.search.embedding_provenance import DegradedFile
-from app.services.search_reindex_queries import titles_for_uuids
+from app.services.search.search_reindex_queries import titles_for_uuids
 from tests.fixtures.tag_world import make_file
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user

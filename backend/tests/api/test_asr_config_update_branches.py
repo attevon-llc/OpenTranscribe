@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.api.endpoints import asr_settings as endpoint
+from app.api.endpoints.asr import asr_settings as endpoint
 from app.models.user_asr_settings import UserASRSettings
 
 _ASR = "/api/asr-settings"

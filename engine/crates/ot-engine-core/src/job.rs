@@ -53,9 +53,9 @@ pub struct Progress {
 }
 
 /// The least time between two progress events of one job.
-pub const PROGRESS_INTERVAL: Duration = Duration::from_secs(1);
+pub(crate) const PROGRESS_INTERVAL: Duration = Duration::from_secs(1);
 
-/// Reports progress: rate-limited to one event per [`PROGRESS_INTERVAL`] and lossy (a report
+/// Reports progress: rate-limited to one event per `PROGRESS_INTERVAL` and lossy (a report
 /// inside the interval is dropped; the next one after it carries the newer value).
 #[derive(Debug, Clone)]
 pub struct ProgressTx {
@@ -66,7 +66,7 @@ pub struct ProgressTx {
 impl ProgressTx {
     /// A sender and the receiver the job's subscribers read.
     #[must_use]
-    pub fn channel() -> (Self, watch::Receiver<Option<Progress>>) {
+    pub(crate) fn channel() -> (Self, watch::Receiver<Option<Progress>>) {
         let (tx, rx) = watch::channel(None);
         (
             Self {
@@ -213,11 +213,16 @@ pub struct JobCtx {
     pub progress: ProgressTx,
     /// Stage timings and transfer totals of this job.
     pub meter: Arc<JobMeter>,
+    /// The job's tracing span: the one current where the job was admitted. Each stage run is a
+    /// child of it, so a request's trace reaches the stages.
+    pub span: tracing::Span,
     hold: PermitHold,
 }
 
 impl JobCtx {
     /// The context of an admitted job, and the receiver of its progress reports.
+    ///
+    /// The job's span is the current span of the caller (`tracing::Span::current()`).
     ///
     /// The job registry builds one per job; a caller that runs a pipeline directly (the
     /// `Embed` RPC) builds its own from the permit admission gave it.
@@ -238,6 +243,7 @@ impl JobCtx {
             deadline,
             progress,
             meter: Arc::new(JobMeter::default()),
+            span: tracing::Span::current(),
             hold: permit.defer_release(),
         };
         (ctx, rx)

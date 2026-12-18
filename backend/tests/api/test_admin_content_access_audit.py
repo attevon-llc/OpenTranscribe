@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.constants import AUDIT_CONTENT_ACCESS_SETTING_KEY
-from app.services.system_settings_service import get_setting_bool
+from app.core.constants.audit import AUDIT_CONTENT_ACCESS_SETTING_KEY
+from app.services.system.system_settings_service import get_setting_bool
 
 URL = "/api/admin/audit/content-access"
 
@@ -15,7 +15,7 @@ pytestmark = pytest.mark.xdist_group("content_access_audit_setting")
 
 @pytest.fixture
 def audit_events(monkeypatch):
-    from app.api.endpoints import admin_audit_content_access
+    from app.api.endpoints.audit import admin_audit_content_access
 
     captured: list[dict] = []
     monkeypatch.setattr(
@@ -65,7 +65,7 @@ def test_turning_it_on_and_off_is_stored_and_audited(
 def test_an_edition_that_withholds_the_capability_is_reported_inactive(
     client, super_admin_token_headers, monkeypatch
 ):
-    from app.api.endpoints import admin_audit_content_access
+    from app.api.endpoints.audit import admin_audit_content_access
 
     client.put(URL, headers=super_admin_token_headers, json={"enabled": True})
     monkeypatch.setattr(admin_audit_content_access, "capability_enabled", lambda *a, **k: False)

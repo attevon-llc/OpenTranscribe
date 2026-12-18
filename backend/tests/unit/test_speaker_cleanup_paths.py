@@ -14,7 +14,7 @@ import pytest
 
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerProfile
-from app.services import file_cleanup_service as fcs
+from app.services.files import file_cleanup_service as fcs
 from tests.fixtures.speaker_cleanup_seams import VOICE_A
 from tests.fixtures.speaker_cleanup_seams import VOICE_B
 from tests.fixtures.speaker_cleanup_seams import VOICE_C
@@ -29,7 +29,7 @@ MATCH = 0.99999
 
 
 def _service(db):
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
     return SpeakerClusteringService(db)
 
@@ -138,11 +138,11 @@ def test_purge_rebuilds_the_profile_of_a_deleted_files_speaker(
 def test_retry_reset_erases_the_voiceprints_it_deletes(
     db_session, normal_user, speaker_os_seams, monkeypatch
 ):
-    from app.utils import file_retry
+    from app.services.jobs import file_retry
 
     monkeypatch.setattr(file_retry, "transcript_is_regenerable", lambda db, mf: True)
     monkeypatch.setattr(
-        "app.tasks.search_file_field_tasks.index_file_summary.delay", lambda *a: None
+        "app.tasks.search.search_file_field_tasks.index_file_summary.delay", lambda *a: None
     )
     _fa, fb, _sa, sb, cluster = make_pair(db_session, normal_user, speaker_os_seams)
     victim = str(sb.uuid)
@@ -160,7 +160,7 @@ def test_reprocess_clear_erases_voiceprints_and_rebuilds_clusters(
     from app.api.endpoints.files import reprocess_clear
 
     monkeypatch.setattr(
-        "app.tasks.search_file_field_tasks.index_file_summary.delay", lambda *a: None
+        "app.tasks.search.search_file_field_tasks.index_file_summary.delay", lambda *a: None
     )
     _fa, fb, _sa, sb, cluster = make_pair(db_session, normal_user, speaker_os_seams)
     victim = str(sb.uuid)

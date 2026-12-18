@@ -29,7 +29,7 @@ from app.auth.oidc.provisioning import LINK_REFUSED_DETAIL
 from app.auth.oidc.provisioning import sync_oidc_user_to_db
 from app.core.exceptions import AuthenticationError
 from app.models.user import User
-from app.services.auth_config_service import AuthConfigService
+from app.services.auth.auth_config_service import AuthConfigService
 
 pytestmark = pytest.mark.xdist_group("oidc_admission")
 

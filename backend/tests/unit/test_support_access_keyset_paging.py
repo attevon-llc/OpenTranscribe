@@ -15,7 +15,7 @@ from app.db.keyset import InvalidCursorError
 from app.db.keyset import encode_cursor
 from app.models.support_access import SupportAccessGrant
 from app.models.support_access import SupportAccessUse
-from app.services import support_access_queries as saq
+from app.services.access import support_access_queries as saq
 from tests.fixtures.cursor_pages import LIMIT
 from tests.fixtures.cursor_pages import SEEDED
 from tests.fixtures.cursor_pages import TIED

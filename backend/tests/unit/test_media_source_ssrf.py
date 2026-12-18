@@ -30,12 +30,12 @@ from pydantic import ValidationError
 from app.core.exceptions import DomainError
 from app.schemas.media_source import UserMediaSourceCreate
 from app.schemas.media_source import UserMediaSourceUpdate
-from app.services.protected_media_plugins.mediacms import MediacmsProvider
-from app.services.protected_media_types import MediaRequest
+from app.services.media_sources.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.media_sources.protected_media_types import MediaRequest
 from tests.helpers import stub_pinned_session
 from tests.helpers import stub_public_dns
 
-_MEDIACMS_MODULE = "app.services.protected_media_plugins.mediacms"
+_MEDIACMS_MODULE = "app.services.media_sources.protected_media_plugins.mediacms"
 
 # ---------------------------------------------------------------------------
 # Schema-level guard

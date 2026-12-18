@@ -22,7 +22,7 @@ enum Item {
     Failed(DecodeError),
 }
 
-/// A bounded block channel ([`BLOCK_CHANNEL_CAPACITY`]): the decode's sender and the reader's
+/// A bounded block channel (`BLOCK_CHANNEL_CAPACITY`): the decode's sender and the reader's
 /// stream.
 #[must_use]
 pub fn block_channel() -> (BlockSender, BlockStream) {
@@ -30,8 +30,8 @@ pub fn block_channel() -> (BlockSender, BlockStream) {
     (BlockSender { tx }, BlockStream { rx, done: false })
 }
 
-/// The decode's side: blocks, then exactly one [`finish`](Self::finish) or
-/// [`fail`](Self::fail). Dropping it without either reads as an interrupted decode.
+/// The decode's side: blocks, then exactly one `finish` or
+/// `fail`. Dropping it without either reads as an interrupted decode.
 #[derive(Debug)]
 pub struct BlockSender {
     tx: mpsc::Sender<Item>,
@@ -53,34 +53,34 @@ impl BlockSender {
     ///
     /// # Errors
     /// [`DecodeError::Cancelled`] when the reader is gone.
-    pub fn blocking_send(&self, block: PcmBlock) -> Result<(), DecodeError> {
+    pub(crate) fn blocking_send(&self, block: PcmBlock) -> Result<(), DecodeError> {
         self.tx
             .blocking_send(Item::Block(block))
             .map_err(|_| DecodeError::Cancelled)
     }
 
     /// Ends the stream after a complete decode. A reader that is gone no longer cares.
-    pub async fn finish(&self) {
+    pub(crate) async fn finish(&self) {
         let _ = self.tx.send(Item::End).await;
     }
 
     /// [`finish`](Self::finish) from a blocking-pool thread.
-    pub fn blocking_finish(&self) {
+    pub(crate) fn blocking_finish(&self) {
         let _ = self.tx.blocking_send(Item::End);
     }
 
     /// Ends the stream with the decode's failure.
-    pub async fn fail(&self, error: DecodeError) {
+    pub(crate) async fn fail(&self, error: DecodeError) {
         let _ = self.tx.send(Item::Failed(error)).await;
     }
 
     /// [`fail`](Self::fail) from a blocking-pool thread.
-    pub fn blocking_fail(&self, error: DecodeError) {
+    pub(crate) fn blocking_fail(&self, error: DecodeError) {
         let _ = self.tx.blocking_send(Item::Failed(error));
     }
 
     /// Resolves when the reader is gone (the decode was cancelled).
-    pub async fn closed(&self) {
+    pub(crate) async fn closed(&self) {
         self.tx.closed().await;
     }
 }

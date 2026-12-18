@@ -1,4 +1,4 @@
-"""Convert FileStatus native enum to VARCHAR(50)
+"""Convert FileStatus native enum to VARCHAR(50).
 
 On databases where the status column was created as a PostgreSQL native enum type
 (via SQLAlchemy Enum(FileStatus)), convert it to VARCHAR(50) for consistency with

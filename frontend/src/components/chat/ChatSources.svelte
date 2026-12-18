@@ -158,8 +158,10 @@
                     class="source-snippet"
                     class:clamped={!expandedSnippets.has(source.id)}
                     id={snippetRegionId(source)}
-                    data-testid="chat-source-snippet">{source.snippet}</span
+                    data-testid="chat-source-snippet"
                   >
+                    {source.snippet}
+                  </span>
                 {/if}
               </span>
             </a>

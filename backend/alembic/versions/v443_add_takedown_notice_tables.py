@@ -199,6 +199,7 @@ DOWNGRADE_SQL = """
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute(CREATE_SQL)
     from sqlalchemy import text
 
@@ -206,4 +207,5 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

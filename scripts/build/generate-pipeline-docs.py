@@ -216,7 +216,11 @@ def _cell(plan) -> str:
 def _matrix_rows(mode: str) -> list[list[str]]:
     from app.services.asr.catalog import ASR_PROVIDER_CATALOG
     from app.services.asr.factory import ASRProviderFactory
-    from app.services.pipeline_plan import DiarizerConfigInfo, PlanInputs, resolve_pipeline_plan
+    from app.services.transcription.pipeline_plan import (
+        DiarizerConfigInfo,
+        PlanInputs,
+        resolve_pipeline_plan,
+    )
 
     d_caps = ASRProviderFactory.get_model_capabilities(*DIARIZER_EXAMPLE)
     diarizer = DiarizerConfigInfo(
@@ -328,7 +332,11 @@ def render_model_licences() -> str:
 def render_validity_matrix() -> str:
     _prepare_environment()
     header = ['Transcription \\ Speaker detection'] + [title for _s, title in COLUMNS]
-    parts = [HEADER.format(source='resolve_pipeline_plan in backend/app/services/pipeline_plan.py')]
+    parts = [
+        HEADER.format(
+            source='resolve_pipeline_plan in backend/app/services/transcription/pipeline_plan.py'
+        )
+    ]
     for mode, title in (('full', 'Full image (GPU or CPU-only)'), ('lite', 'Lite image')):
         parts.append(f'**{title}**\n\n')
         parts.append(_table(header, _matrix_rows(mode)))

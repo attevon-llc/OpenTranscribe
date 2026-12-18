@@ -21,7 +21,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.models.media import MediaFile
@@ -31,21 +31,23 @@ from app.models.organization_policy import OrganizationPolicy
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
 from app.models.system_settings import SystemSettings
-from app.services import migration_admin_notify
-from app.services import post_processing_status
-from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags
-from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags_for_file
-from app.services.speaker_gender import GenderVerdict
-from app.tasks import speaker_attribute_migration_task as migration
-from app.tasks import speaker_attribute_task as sat
-from app.tasks import speaker_identification_task as sid
+from app.services.embeddings import migration_admin_notify
+from app.services.files import post_processing_status
+from app.services.speakers.speaker_attribute_settings import resolve_speaker_attribute_flags
+from app.services.speakers.speaker_attribute_settings import (
+    resolve_speaker_attribute_flags_for_file,
+)
+from app.services.speakers.speaker_gender import GenderVerdict
+from app.tasks.embeddings import speaker_attribute_migration_task as migration
+from app.tasks.speakers import speaker_attribute_task as sat
+from app.tasks.speakers import speaker_identification_task as sid
 from app.tasks.transcription.speaker_processor import apply_sidecar_gender_for_user
 from tests.helpers import StoreBackedTaskLocks
 
 pytestmark = pytest.mark.xdist_group("privacy_system_settings")
 
 SIDECAR = {"SPEAKER_00": {"label": "female", "confidence": 0.9}}
-USER_KEY = constants.PRIVACY_USER_GENDER_DETECTION_KEY
+USER_KEY = privacy_constants.PRIVACY_USER_GENDER_DETECTION_KEY
 
 
 @contextlib.contextmanager
@@ -177,7 +179,9 @@ def test_the_users_own_switch_is_not_reported_as_a_lock(db_session, normal_user)
 def test_the_instance_switch_is_a_ceiling_not_a_default(db_session, normal_user):
     """``speaker_attribute.*`` is a default a user may override; ``privacy.*`` is a ceiling."""
     _user_on(db_session, normal_user)
-    db_session.add(SystemSettings(key=constants.PRIVACY_GENDER_INFERENCE_KEY, value="false"))
+    db_session.add(
+        SystemSettings(key=privacy_constants.PRIVACY_GENDER_INFERENCE_KEY, value="false")
+    )
     db_session.commit()
 
     flags = resolve_speaker_attribute_flags(db_session, normal_user.id)
@@ -287,7 +291,7 @@ def task_env(db_session, monkeypatch):
     monkeypatch.setattr(sat, "_dispatch_llm_speaker_identification", lambda file_uuid: None)
     monkeypatch.setattr(sat, "send_ws_event_for_file", lambda *a, **kw: None)
     monkeypatch.setattr(
-        "app.services.file_availability.is_notification_suppressed_for_uuid",
+        "app.services.files.file_availability.is_notification_suppressed_for_uuid",
         lambda *a, **kw: False,
     )
     state: dict[str, Any] = {"inference": 0, "during_inference": None}
@@ -495,7 +499,7 @@ def test_a_batch_that_waited_in_the_queue_skips_a_file_forbidden_since(
     monkeypatch.setattr(migration, "ProgressTracker", MagicMock())
     monkeypatch.setattr(migration, "_emit_attr_progress", lambda *a, **kw: None)
     prepared = MagicMock(side_effect=AssertionError("a forbidden file must not be prepared"))
-    monkeypatch.setattr("app.tasks.migration_pipeline.prepare_file", prepared)
+    monkeypatch.setattr("app.tasks.embeddings.migration_pipeline.prepare_file", prepared)
 
     result = migration.detect_speaker_attributes_batch_task.run([str(media_file.uuid)])
 

@@ -16,7 +16,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from app.core.constants import ENGINE_STREAM_TIMEOUT_S
+from app.core.constants.engine_roles import ENGINE_STREAM_TIMEOUT_S
 from app.engine_client.client import get_client
 from app.engine_client.errors import EngineError
 from app.engine_client.errors import EnginePreconditionError
@@ -112,7 +112,7 @@ class EngineDiarizationProvider(DiarizationProvider):
 
 
 def _diarize_result(result, job_id: str) -> DiarizeResult:
-    from app.transcription.speaker_assigner import diarize_segments_to_frame
+    from app.services.diarization.speaker_assigner import diarize_segments_to_frame
 
     raw = job_result_to_engine_result(result, task_id=job_id)
     segments = [

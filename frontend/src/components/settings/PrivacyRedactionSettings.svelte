@@ -58,7 +58,13 @@
         ? $t('settings.contentRedaction.title')
         : $t('settings.redactionPolicy.title');
     return spec.locked
-      ? { id: spec.id, label, disabled: true, marker: { icon: 'lock', label: $t('settings.nav.requiresSuperAdmin') }, title: $t('settings.nav.requiresSuperAdmin') }
+      ? {
+          id: spec.id,
+          label,
+          disabled: true,
+          marker: { icon: 'lock', label: $t('settings.nav.requiresSuperAdmin') },
+          title: $t('settings.nav.requiresSuperAdmin'),
+        }
       : { id: spec.id, label };
   });
 

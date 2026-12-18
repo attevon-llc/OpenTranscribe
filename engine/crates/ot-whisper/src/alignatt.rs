@@ -63,7 +63,7 @@ impl Default for AlignAttConfig {
 impl AlignAttConfig {
     /// `last_attend_frame` before the first update of an utterance (`-rewind_threshold`).
     #[must_use]
-    pub fn first_attend_frame(&self) -> i64 {
+    pub(crate) fn first_attend_frame(&self) -> i64 {
         -i64::from(self.rewind_threshold)
     }
 }
@@ -82,7 +82,7 @@ pub struct Decode<'a> {
     /// Whether this is the utterance's last update (its audio is complete).
     pub is_last: bool,
     /// The most attended frame of the previous update's last step, or
-    /// [`AlignAttConfig::first_attend_frame`].
+    /// `AlignAttConfig::first_attend_frame`.
     pub last_attend_frame: i64,
     /// Ids at or above this are special tokens (`<|endoftext|>`).
     pub special_from: u32,

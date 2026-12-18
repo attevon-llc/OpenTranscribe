@@ -38,7 +38,7 @@
   }
 
   function followShowingTrack() {
-    const next = media ? (captionTracks(media).find((t) => t.mode === 'showing') ?? null) : null;
+    const next = media ? captionTracks(media).find((t) => t.mode === 'showing') ?? null : null;
     if (next !== showing) {
       showing?.removeEventListener('cuechange', render);
       showing = next;
@@ -96,7 +96,9 @@
     flex-direction: column;
     align-items: center;
     padding-inline: 4%;
-    font-size: calc(clamp(var(--font-size-md), 2.6cqi, var(--font-size-2xl)) * var(--caption-scale));
+    font-size: calc(
+      clamp(var(--font-size-md), 2.6cqi, var(--font-size-2xl)) * var(--caption-scale)
+    );
     text-align: center;
     unicode-bidi: plaintext;
     pointer-events: none;

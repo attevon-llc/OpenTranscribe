@@ -16,7 +16,7 @@ use super::measure::{CellEvaluator, EvalError, Measurement, RunSpec};
 
 /// The measurements of one candidate.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct CellRecord {
+pub(crate) struct CellRecord {
     /// Cache key.
     pub key: String,
     /// sha256 of the candidate's effective configuration.
@@ -30,13 +30,13 @@ pub struct CellRecord {
 impl CellRecord {
     /// Mean throughput of the runs, audio seconds per second.
     #[must_use]
-    pub fn throughput(&self) -> f64 {
+    pub(crate) fn throughput(&self) -> f64 {
         self.runs.iter().map(|m| m.audio_s_per_s).sum::<f64>() / self.runs.len().max(1) as f64
     }
 
     /// Run-to-run spread: the range of the throughputs.
     #[must_use]
-    pub fn spread(&self) -> f64 {
+    pub(crate) fn spread(&self) -> f64 {
         let (lo, hi) = self
             .runs
             .iter()
@@ -49,13 +49,17 @@ impl CellRecord {
 
     /// Highest NVML peak of any run, MB.
     #[must_use]
-    pub fn vram_peak_mb(&self) -> u64 {
+    pub(crate) fn vram_peak_mb(&self) -> u64 {
         self.runs.iter().map(|m| m.vram_peak_mb).max().unwrap_or(0)
     }
 
     /// Every constraint any run broke, once each. A cell is feasible only if every run is.
     #[must_use]
-    pub fn violations(&self, constraints: &Constraints, vram_budget_mb: u64) -> Vec<Violation> {
+    pub(crate) fn violations(
+        &self,
+        constraints: &Constraints,
+        vram_budget_mb: u64,
+    ) -> Vec<Violation> {
         let mut found: Vec<Violation> = Vec::new();
         for run in &self.runs {
             for v in constraints.check(run, vram_budget_mb) {
@@ -79,7 +83,7 @@ fn same_kind(a: &Violation, b: &Violation) -> bool {
 
 /// What a cell's key is made of besides the configuration.
 #[derive(Debug, Clone)]
-pub struct CellContext {
+pub(crate) struct CellContext {
     /// Identifies the load mix (the sha256 of the mix file).
     pub mix_id: String,
     /// Runs per cell.
@@ -106,7 +110,7 @@ impl CellContext {
 
 /// Why a cell could not be run or stored.
 #[derive(Debug, thiserror::Error)]
-pub enum CellError {
+pub(crate) enum CellError {
     /// The evaluator produced no measurement.
     #[error(transparent)]
     Eval(#[from] EvalError),
@@ -132,7 +136,7 @@ pub enum CellError {
 
 /// A cell and whether its measurements came from the cache.
 #[derive(Debug, Clone)]
-pub struct Cell {
+pub(crate) struct Cell {
     /// The measurements.
     pub record: CellRecord,
     /// True when no run was made for it this time.
@@ -141,14 +145,14 @@ pub struct Cell {
 
 /// The on-disk cache, one JSON file per cell.
 #[derive(Debug, Clone)]
-pub struct CellCache {
+pub(crate) struct CellCache {
     dir: PathBuf,
 }
 
 impl CellCache {
     /// A cache in `dir`, created on first store.
     #[must_use]
-    pub fn new(dir: &Path) -> Self {
+    pub(crate) fn new(dir: &Path) -> Self {
         Self {
             dir: dir.to_path_buf(),
         }
@@ -200,7 +204,7 @@ impl CellCache {
     /// # Errors
     ///
     /// [`CellError`] when a run fails or the cache cannot be read or written.
-    pub fn cell(
+    pub(crate) fn cell(
         &self,
         evaluator: &mut dyn CellEvaluator,
         ctx: &CellContext,

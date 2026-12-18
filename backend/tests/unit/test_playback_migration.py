@@ -17,7 +17,7 @@ from app.engine_client.errors import EngineMediaError
 from app.models.media import MediaFile
 from app.services.playback import decision
 from app.services.playback import queries
-from app.tasks import playback_migration as migration
+from app.tasks.playback import playback_migration as migration
 
 pytestmark = pytest.mark.unit
 
@@ -228,15 +228,15 @@ def test_the_backfill_never_overwrites_a_profile_a_pipeline_run_stored_meanwhile
 
 @pytest.fixture
 def startup(monkeypatch):
-    from app.core import constants
+    import app.core.constants.playback as playback_constants
 
     class Startup:
         done: set[str] = set()
         engine = True
         claimed = True
         dispatched: list[str] = []
-        retire_key = constants.PLAYBACK_LEGACY_RETIRE_DONE_KEY
-        backfill_key = constants.PLAYBACK_PROFILE_BACKFILL_DONE_KEY
+        retire_key = playback_constants.PLAYBACK_LEGACY_RETIRE_DONE_KEY
+        backfill_key = playback_constants.PLAYBACK_PROFILE_BACKFILL_DONE_KEY
 
     state = Startup()
     state.done, state.dispatched = set(), []
@@ -246,7 +246,7 @@ def startup(monkeypatch):
         return type("R", (), {"id": "x"})()
 
     monkeypatch.setattr(
-        "app.tasks.thumbnail_migration.one_time_pass_done", lambda k: k in state.done
+        "app.tasks.media.thumbnail_migration.one_time_pass_done", lambda k: k in state.done
     )
     monkeypatch.setattr("app.utils.boot_once.run_once_per_boot", lambda _s: state.claimed)
     monkeypatch.setattr("app.engine_client.playback.playback_available", lambda: state.engine)

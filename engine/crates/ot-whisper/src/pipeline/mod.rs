@@ -33,7 +33,7 @@ pub struct Origin<T> {
 
 /// The largest preferred batch size (a captured encoder class) not above `available`.
 #[must_use]
-pub fn preferred_take(available: usize) -> usize {
+pub(crate) fn preferred_take(available: usize) -> usize {
     BATCH_CLASSES
         .iter()
         .copied()
@@ -63,11 +63,6 @@ impl<D: LaneDevice, S: AdmissionSource<T>, T> Transcriber<D, S, T> {
             source,
             order: Reorder::default(),
         }
-    }
-
-    /// The lane.
-    pub fn lane(&self) -> &WhisperLane<D, Origin<T>> {
-        &self.lane
     }
 
     /// Whether every window taken has been delivered and the source has nothing waiting.

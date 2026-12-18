@@ -51,7 +51,7 @@ impl CudaEncoder {
     /// # Errors
     ///
     /// [`EncoderError::Unsupported`] when the model does not fit the kernels
-    /// ([`families::support`]); [`EncoderError::Weights`] or [`EncoderError::Device`] when a tensor
+    /// (`families::support`); [`EncoderError::Weights`] or [`EncoderError::Device`] when a tensor
     /// cannot be read or uploaded.
     pub fn new(
         device: Arc<EncoderDevice>,
@@ -102,18 +102,6 @@ impl CudaEncoder {
         })
     }
 
-    /// The precision the model runs in.
-    #[must_use]
-    pub fn precision(&self) -> Precision {
-        self.precision
-    }
-
-    /// Device bytes of the model's weights.
-    #[must_use]
-    pub fn weight_bytes(&self) -> usize {
-        self.weights.bytes()
-    }
-
     /// Graphs captured so far.
     ///
     /// # Errors
@@ -127,7 +115,7 @@ impl CudaEncoder {
     ///
     /// # Errors
     ///
-    /// As [`runner::stages`].
+    /// As `runner::stages`.
     pub fn stages(&self, batch: &TokenBatch) -> Result<(Stages, Output), EncoderError> {
         self.with_exec(|exec, programs, tail| runner::stages(exec, programs, batch, tail))
     }

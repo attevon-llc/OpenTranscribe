@@ -29,9 +29,9 @@ from types import SimpleNamespace
 import pytest
 
 from app.api.endpoints.auth import authenticators
-from app.auth.roles import ROLE_ADMIN
-from app.auth.roles import ROLE_SUPER_ADMIN
-from app.auth.roles import ROLE_USER
+from app.core.role_names import ROLE_ADMIN
+from app.core.role_names import ROLE_SUPER_ADMIN
+from app.core.role_names import ROLE_USER
 
 
 def _user(role=ROLE_USER, is_active=True):
@@ -84,7 +84,7 @@ class TestLocalAuthPermitted:
 class TestLocalEnabledDoesNotGateThePasswordResetChain:
     """Issue #910(c) Part 1: ``local_enabled`` is enforced in exactly one place —
     ``_local_auth_permitted`` — and the password-reset chain
-    (``auth/password_reset.py``) checks only ``auth_type == 'local'`` and
+    (``services/auth/password_reset.py``) checks only ``auth_type == 'local'`` and
     ``is_active``, never ``local_enabled``, for ANY role. That is intentional
     for an active ``super_admin`` (the break-glass path: an operator who
     disabled local auth while their IdP was misconfigured, and who has also
@@ -97,7 +97,7 @@ class TestLocalEnabledDoesNotGateThePasswordResetChain:
     def test_the_reset_chain_is_not_gated_by_local_enabled(
         self, local_enabled, normal_user, db_session, monkeypatch, run_auth_mail_inline
     ):
-        from app.auth import password_reset as password_reset_module
+        from app.services.auth import password_reset as password_reset_module
 
         local_enabled(False)
         sent: list[str] = []
@@ -118,7 +118,7 @@ class TestLocalEnabledDoesNotGateThePasswordResetChain:
     ):
         """The composed claim nothing else asserts: request, confirm, AND the
         resulting login exemption, all under one local_enabled(False)."""
-        from app.auth import password_reset as password_reset_module
+        from app.services.auth import password_reset as password_reset_module
 
         local_enabled(False)
         sent: list[str] = []
@@ -146,7 +146,7 @@ class TestLocalEnabledDoesNotGateThePasswordResetChain:
     ):
         """Negative control for the test above: an ordinary account completes the
         identical reset chain and is still refused login — the dead end."""
-        from app.auth import password_reset as password_reset_module
+        from app.services.auth import password_reset as password_reset_module
 
         local_enabled(False)
         sent: list[str] = []

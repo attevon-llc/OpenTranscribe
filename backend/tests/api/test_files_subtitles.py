@@ -1,6 +1,6 @@
 """Characterization tests for ``files/subtitles.py``.
 
-Covers subtitle export (SRT/VTT/TXT), validation, supported-formats, the async
+Covers subtitle export (SRT/VTT/TXT), the async
 bulk-export prepare endpoint, and the bulk-export SSE stream wired under
 ``/api/files``.
 
@@ -170,58 +170,6 @@ def test_subtitles_malformed_uuid_400(client, user_token_headers):
 
 
 # ---------------------------------------------------------------------------
-# GET /api/files/{uuid}/subtitles/validate
-# ---------------------------------------------------------------------------
-
-
-def test_subtitles_validate_owner(client, user_token_headers, normal_user, db_session):
-    """Validation returns the SubtitleValidationResult envelope for the owner."""
-    media_file = _make_file(db_session, normal_user)
-    _add_segments(db_session, media_file)
-    response = client.get(
-        f"/api/files/{media_file.uuid}/subtitles/validate", headers=user_token_headers
-    )
-    assert response.status_code == status.HTTP_200_OK
-    body = response.json()
-    assert set(body) == {"is_valid", "issues", "total_segments", "total_duration"}
-    assert body["total_segments"] == 2
-    assert body["total_duration"] == 3.0
-
-
-def test_subtitles_validate_not_completed_400(client, user_token_headers, normal_user, db_session):
-    media_file = _make_file(db_session, normal_user, file_status="pending")
-    response = client.get(
-        f"/api/files/{media_file.uuid}/subtitles/validate", headers=user_token_headers
-    )
-    assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert response.json()["detail"] == "Transcription not completed yet"
-
-
-def test_subtitles_validate_other_user_forbidden(
-    client, other_user_auth_headers, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user)
-    response = client.get(
-        f"/api/files/{media_file.uuid}/subtitles/validate", headers=other_user_auth_headers
-    )
-    assert response.status_code == status.HTTP_404_NOT_FOUND
-    assert response.json()["detail"] == "File not found"
-
-
-# ---------------------------------------------------------------------------
-# GET /api/files/supported-formats
-# ---------------------------------------------------------------------------
-
-
-def test_supported_formats(client, user_token_headers):
-    response = client.get("/api/files/supported-formats", headers=user_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    assert response.json() == {"subtitle_formats": ["srt", "webvtt", "txt"]}
-
-
-# ---------------------------------------------------------------------------
-# POST /api/files/bulk-export/prepare
-# ---------------------------------------------------------------------------
 
 
 def test_bulk_export_empty_list_400(client, user_token_headers):
@@ -365,7 +313,7 @@ def test_bulk_export_stream_recovers_a_completion_during_subscribe(monkeypatch):
     }
     fake_redis = _RaceyRedis({**result, "file_ids": [1, 2]})
     monkeypatch.setattr(
-        "app.services.media_revocation_cache.hidden_from_requester", lambda *_a: False
+        "app.services.takedown.media_revocation_cache.hidden_from_requester", lambda *_a: False
     )
     monkeypatch.setattr("redis.asyncio.from_url", lambda *args, **kwargs: fake_redis)
 

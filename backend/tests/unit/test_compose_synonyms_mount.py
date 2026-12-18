@@ -12,7 +12,7 @@ from pathlib import PurePosixPath
 
 import yaml
 
-from app.core.constants import SEARCH_SYNONYMS_DIR
+from app.core.constants.search import SEARCH_SYNONYMS_DIR
 from app.services.search.synonym_analysis import SYNONYMS_ANALYSIS_PATH
 
 REPO_ROOT = Path(__file__).resolve().parents[3]

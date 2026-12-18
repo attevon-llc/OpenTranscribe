@@ -7,7 +7,7 @@
  * external stylesheet plus Svelte-scoped component CSS).
  *
  * 1. The theme is applied as `data-theme="dark"` on <html> plus `theme-dark` on
- *    <body> (see `src/stores/theme.js` and `static/theme.js`). No element in the
+ *    <body> (see `src/stores/app/theme.js` and `static/theme.js`). No element in the
  *    app is ever given the class `dark`, so every `:global(.dark) …` rule a
  *    component wrote as its dark-mode override was dead code: the light-mode
  *    value stayed applied in dark mode. This scan originally only looked at
@@ -63,7 +63,7 @@ const KNOWN_DEAD_DARK_SELECTOR_FILES: string[] = [
   //
   // `routes/+page.svelte` left this list when its hand-rolled modal chrome was
   // replaced by BaseModal (#739): the dead `:global(.dark)` rules went with it.
-  // `components/FileUploader.svelte` left in #751: its three `:global(.dark)`
+  // `components/upload/FileUploader.svelte` left in #751: its three `:global(.dark)`
   // rules were migrated to `:global([data-theme='dark'])`.
   // `components/search/SearchTranscriptModal.svelte` left in #755, which deleted
   // the file outright (consolidated into

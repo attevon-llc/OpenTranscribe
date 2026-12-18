@@ -99,7 +99,7 @@ def test_legacy_upload_keeps_the_row_at_error_when_asr_is_refused(
     # The upload closes the shared session, detaching fixture rows; read the id first.
     owner_id = normal_user.id
     from app.api.endpoints.files import upload as upload_mod
-    from app.api.endpoints.files import upload_dispatch as dispatch_mod
+    from app.services.files import upload_dispatch as dispatch_mod
 
     filename = f"legacy-asr-refused-{uuid.uuid4().hex[:8]}.wav"
     monkeypatch.setattr(upload_mod, "upload_file_to_storage", lambda *a, **k: None)
@@ -124,14 +124,16 @@ def test_legacy_upload_keeps_the_row_at_error_when_asr_is_refused(
 def test_presigned_complete_keeps_the_row_at_error_when_asr_is_refused(
     client, user_token_headers, normal_user, db_session, monkeypatch
 ):
-    from app.api.endpoints.files import upload_dispatch as dispatch_mod
+    from app.services.files import upload_dispatch as dispatch_mod
 
     seeded = _seed_pending_file_with_storage_path(
         db_session, normal_user.id, f"complete-asr-refused-{uuid.uuid4().hex[:8]}.wav"
     )
-    monkeypatch.setattr("app.services.minio_service.object_exists_and_size", lambda *a, **k: 4096)
     monkeypatch.setattr(
-        "app.services.minio_service.range_read",
+        "app.services.storage.minio_service.object_exists_and_size", lambda *a, **k: 4096
+    )
+    monkeypatch.setattr(
+        "app.services.storage.minio_service.range_read",
         lambda *a, **k: b"RIFF" + (4096).to_bytes(4, "little") + b"WAVEfmt " + bytes(240),
     )
     monkeypatch.setattr(dispatch_mod, "dispatch_upload_pipeline", _raise_asr_configuration_error)
@@ -170,7 +172,7 @@ def test_legacy_upload_keeps_the_row_at_error_on_a_generic_dispatch_failure(
     # The upload closes the shared session, detaching fixture rows; read the id first.
     owner_id = normal_user.id
     from app.api.endpoints.files import upload as upload_mod
-    from app.api.endpoints.files import upload_dispatch as dispatch_mod
+    from app.services.files import upload_dispatch as dispatch_mod
 
     filename = f"legacy-generic-failure-{uuid.uuid4().hex[:8]}.wav"
     monkeypatch.setattr(upload_mod, "upload_file_to_storage", lambda *a, **k: None)
@@ -201,14 +203,16 @@ def test_presigned_complete_keeps_the_row_at_error_on_a_generic_dispatch_failure
     app_for_raising_client, user_token_headers, normal_user, db_session, monkeypatch
 ):
     """This is the test that catches the previously-unfiled PENDING-forever bug."""
-    from app.api.endpoints.files import upload_dispatch as dispatch_mod
+    from app.services.files import upload_dispatch as dispatch_mod
 
     seeded = _seed_pending_file_with_storage_path(
         db_session, normal_user.id, f"complete-generic-failure-{uuid.uuid4().hex[:8]}.wav"
     )
-    monkeypatch.setattr("app.services.minio_service.object_exists_and_size", lambda *a, **k: 4096)
     monkeypatch.setattr(
-        "app.services.minio_service.range_read",
+        "app.services.storage.minio_service.object_exists_and_size", lambda *a, **k: 4096
+    )
+    monkeypatch.setattr(
+        "app.services.storage.minio_service.range_read",
         lambda *a, **k: b"RIFF" + (4096).to_bytes(4, "little") + b"WAVEfmt " + bytes(240),
     )
     monkeypatch.setattr(dispatch_mod, "dispatch_upload_pipeline", _raise_generic_failure)
@@ -239,7 +243,7 @@ def test_both_upload_paths_report_the_same_outcome_for_one_refusal(
     # The upload closes the shared session, detaching fixture rows; read the id first.
     owner_id = normal_user.id
     from app.api.endpoints.files import upload as upload_mod
-    from app.api.endpoints.files import upload_dispatch as dispatch_mod
+    from app.services.files import upload_dispatch as dispatch_mod
 
     monkeypatch.setattr(upload_mod, "upload_file_to_storage", lambda *a, **k: None)
     monkeypatch.setattr(dispatch_mod, "dispatch_upload_pipeline", _raise_asr_configuration_error)
@@ -250,9 +254,11 @@ def test_both_upload_paths_report_the_same_outcome_for_one_refusal(
     seeded = _seed_pending_file_with_storage_path(
         db_session, owner_id, f"parity-presigned-{uuid.uuid4().hex[:8]}.wav"
     )
-    monkeypatch.setattr("app.services.minio_service.object_exists_and_size", lambda *a, **k: 4096)
     monkeypatch.setattr(
-        "app.services.minio_service.range_read",
+        "app.services.storage.minio_service.object_exists_and_size", lambda *a, **k: 4096
+    )
+    monkeypatch.setattr(
+        "app.services.storage.minio_service.range_read",
         lambda *a, **k: b"RIFF" + (4096).to_bytes(4, "little") + b"WAVEfmt " + bytes(240),
     )
     presigned = client.post(
@@ -312,9 +318,9 @@ def test_presigned_complete_still_drops_the_row_when_the_object_is_oversized(
     assert app_settings.MAX_UPLOAD_BYTES is not None, "the ceiling must be enabled for this test"
     oversized = app_settings.MAX_UPLOAD_BYTES + 1
     monkeypatch.setattr(
-        "app.services.minio_service.object_exists_and_size", lambda *a, **k: oversized
+        "app.services.storage.minio_service.object_exists_and_size", lambda *a, **k: oversized
     )
-    monkeypatch.setattr("app.services.minio_service.delete_file", lambda *a, **k: None)
+    monkeypatch.setattr("app.services.storage.minio_service.delete_file", lambda *a, **k: None)
 
     response = client.post(
         "/api/files/complete",
@@ -351,7 +357,7 @@ def test_dispatch_failure_pushes_a_live_ws_update_and_invalidates_cache(
     # The upload closes the shared session, detaching fixture rows; read the id first.
     owner_id = normal_user.id
     from app.api.endpoints.files import upload as upload_mod
-    from app.api.endpoints.files import upload_dispatch as dispatch_mod
+    from app.services.files import upload_dispatch as dispatch_mod
 
     ws_mock = mock.Mock(return_value=True)
     cache_mock = mock.Mock()
@@ -359,7 +365,7 @@ def test_dispatch_failure_pushes_a_live_ws_update_and_invalidates_cache(
     monkeypatch.setattr(upload_mod, "upload_file_to_storage", lambda *a, **k: None)
     monkeypatch.setattr(dispatch_mod, "dispatch_upload_pipeline", _raise_asr_configuration_error)
     monkeypatch.setattr(dispatch_mod, "send_ws_event_for_file", ws_mock)
-    monkeypatch.setattr("app.services.redis_cache_service.redis_cache", cache_mock)
+    monkeypatch.setattr("app.services.system.redis_cache_service.redis_cache", cache_mock)
 
     filename = f"ws-push-{uuid.uuid4().hex[:8]}.wav"
     response = _post_legacy_upload(client, user_token_headers, sample_wav_bytes, filename)
@@ -398,7 +404,7 @@ def test_dispatch_failure_still_invalidates_cache_when_the_ws_push_fails(
     # The upload closes the shared session, detaching fixture rows; read the id first.
     owner_id = normal_user.id
     from app.api.endpoints.files import upload as upload_mod
-    from app.api.endpoints.files import upload_dispatch as dispatch_mod
+    from app.services.files import upload_dispatch as dispatch_mod
 
     cache_mock = mock.Mock()
 
@@ -408,7 +414,7 @@ def test_dispatch_failure_still_invalidates_cache_when_the_ws_push_fails(
     monkeypatch.setattr(upload_mod, "upload_file_to_storage", lambda *a, **k: None)
     monkeypatch.setattr(dispatch_mod, "dispatch_upload_pipeline", _raise_asr_configuration_error)
     monkeypatch.setattr(dispatch_mod, "send_ws_event_for_file", _raise_ws_failure)
-    monkeypatch.setattr("app.services.redis_cache_service.redis_cache", cache_mock)
+    monkeypatch.setattr("app.services.system.redis_cache_service.redis_cache", cache_mock)
 
     filename = f"ws-push-failure-{uuid.uuid4().hex[:8]}.wav"
     response = _post_legacy_upload(client, user_token_headers, sample_wav_bytes, filename)

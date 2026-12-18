@@ -54,8 +54,10 @@
 # (/a11y-fixtures/status-badges) that renders TasksGrid.svelte's four status-badge states
 # unconditionally, replacing dependence on the live task queue's contents for this rule.
 
-gallery::light::aria-input-field-name::2       # BACKLOG #785 — measured 2026-11-08: 2 nodes in light (was 4); same structural finding as the dark entry
-gallery::dark::aria-input-field-name::2        # BACKLOG #785 #972 — measured 2026-10-11: 2 nodes in dark (light still 4); same structural finding as the light entry above (missing accessible name is not theme-dependent); re-keyed, not independently re-measured
+# *::aria-input-field-name (gallery, settings-modal, search, upload; 2 nodes each, both
+# themes) — REMOVED by FE-7 (2026-12-18): all eight lines were one node pair, the two
+# role="slider" handles of the gallery sidebar's duration slider, which sits under every one
+# of those surfaces. FilterSidebar.svelte now names them through the slider's `ariaLabels`.
 # gallery::aria-required-children / gallery::aria-required-parent — REMOVED by #967:
 # VirtualGrid.svelte now wraps each visual row of `.file-card`s in a `role="row"` element
 # (`display: contents`, so the CSS Grid layout is unaffected) between the existing
@@ -66,24 +68,18 @@ gallery::dark::aria-input-field-name::2        # BACKLOG #785 #972 — measured 
 # out of FilterSidebar into GalleryHeader's toolbar (a SearchBar with a real aria-label).
 # Observed 0 nodes on the gallery surface after that change.
 
-settings-modal::light::aria-input-field-name::2  # BACKLOG #785 — measured 2026-11-08: 2 nodes in light (was 4); same structural finding as the dark entry
-settings-modal::dark::aria-input-field-name::2   # BACKLOG #785 #972 — measured 2026-10-11: 2 nodes in dark (light still 4); same structural finding as the light entry above; re-keyed, not independently re-measured
 # settings-modal::label-title-only — REMOVED by #747, same root cause as gallery above:
 # this surface's modal capture leaks the gallery page underneath it (see the settings/gallery
 # note on `.count-chip` in test_visual_regression.py), so it inherited the same input.
 
 
-search::light::aria-input-field-name::2        # BACKLOG #785 — measured 2026-11-08: 2 nodes in light (was 4); same structural finding as the dark entry
-search::dark::aria-input-field-name::2         # BACKLOG #785 #972 — measured 2026-10-11: 2 nodes in dark (light still 4); same structural finding as the light entry above; re-keyed, not independently re-measured
-search::light::color-contrast::1               # BACKLOG #785 — theme-token work (frontend/src/styles/theme.css), tracked for #747-#757
+search::light::color-contrast::1               # BACKLOG #785 — still open after FE-7 (2026-12-18): the node cannot be named. A contrast failure depends on rendered colours, and the last wave run passed on this line, so its junit holds no axe `target`. Next step: print the target from one run of test_search_page_a11y[light], then fix the token in frontend/src/styles/theme.css
 
 
-file-detail::light::nested-interactive::1      # BACKLOG #785 — an interactive control nested inside another, tracked for #747-#757
-file-detail::dark::nested-interactive::1       # BACKLOG #785 #972 — same structural finding as the light entry above; re-keyed, not independently re-measured
+# file-detail::nested-interactive — REMOVED by FE-7 (2026-12-18): the transcript row was a
+# <button> holding the speaker dropdown's trigger <button>. TranscriptSegmentList.svelte now
+# renders the row as a plain element whose timestamp is the seek button.
 
-
-upload::light::aria-input-field-name::2        # BACKLOG #785 — measured 2026-11-08: 2 nodes in light (was 4); same structural finding as the dark entry
-upload::dark::aria-input-field-name::2         # BACKLOG #785 #972 — measured 2026-10-11: 2 nodes in dark (light still 4); same structural finding as the light entry above; re-keyed, not independently re-measured
 # upload::label-title-only — REMOVED by #747, same root cause as gallery above: this
 # surface's scan is the upload modal open OVER the gallery page, which inherited the same
 # input before #747 moved it out of FilterSidebar.

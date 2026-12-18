@@ -115,29 +115,3 @@ def test_missing_waveform_queues_generation_once_and_answers_202(
     assert second.status_code == status.HTTP_202_ACCEPTED
     assert first.json()["status"] == "generating"
     assert no_decode == [str(row.uuid)]
-
-
-def test_peaks_come_from_the_stored_waveform(
-    client, user_token_headers, normal_user, db_session, no_decode
-):
-    row = _file(db_session, normal_user, {"waveform_2000": _entry([0, 255])})
-
-    response = client.get(
-        f"/api/files/{row.uuid}/waveform/peaks?width=1000&height=100", headers=user_token_headers
-    )
-
-    assert response.status_code == status.HTTP_200_OK
-    body = response.json()
-    assert body["peaks"] == [0, 100]
-    assert body["duration"] == 5.0
-
-
-def test_peaks_without_a_stored_waveform_queue_generation(
-    client, user_token_headers, normal_user, db_session, no_decode
-):
-    row = _file(db_session, normal_user, None)
-
-    response = client.get(f"/api/files/{row.uuid}/waveform/peaks", headers=user_token_headers)
-
-    assert response.status_code == status.HTTP_202_ACCEPTED
-    assert no_decode == [str(row.uuid)]

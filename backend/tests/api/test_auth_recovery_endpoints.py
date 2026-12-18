@@ -119,9 +119,9 @@ def mailer(monkeypatch, run_auth_mail_inline) -> RecordingMailer:
     ``DELIVERY_FAILED`` branch and never produce a token URL to redeem.
     """
     recorder = RecordingMailer()
-    monkeypatch.setattr("app.auth.password_reset.email_service", recorder)
-    monkeypatch.setattr("app.auth.invitations.email_service", recorder)
-    monkeypatch.setattr("app.auth.email_verification.email_service", recorder)
+    monkeypatch.setattr("app.services.auth.password_reset.email_service", recorder)
+    monkeypatch.setattr("app.services.auth.invitations.email_service", recorder)
+    monkeypatch.setattr("app.services.auth.email_verification.email_service", recorder)
     return recorder
 
 
@@ -286,8 +286,8 @@ class TestPasswordResetConfirm:
         fourth argument — every completed reset was audited with ``source_ip=None``
         (#910). Under ``TestClient`` the peer is literally ``"testclient"``, so this
         asserts the field is populated at all, not an exact value."""
-        from app.auth import password_reset as password_reset_module
         from app.auth.audit_events import AuditEventType
+        from app.services.auth import password_reset as password_reset_module
 
         captured: list[dict] = []
         monkeypatch.setattr(
@@ -314,8 +314,8 @@ class TestPasswordResetConfirm:
     def test_a_failed_reset_also_records_the_ip(self, client, monkeypatch):
         """The FAILURE branch — a bogus token — must carry a source_ip too; the bug
         was in the wiring shared by every exit path, not just the success path."""
-        from app.auth import password_reset as password_reset_module
         from app.auth.audit_events import AuditEventType
+        from app.services.auth import password_reset as password_reset_module
 
         captured: list[dict] = []
         monkeypatch.setattr(
@@ -358,7 +358,7 @@ class TestPasswordResetConfirm:
 # --------------------------------------------------------------------------- #
 class TestEmailVerification:
     def _issue(self, db_session, user, mailer) -> str:
-        from app.auth.email_verification import issue_verification_token
+        from app.services.auth.email_verification import issue_verification_token
 
         issue_verification_token(db_session, user, "10.0.0.1")
         return RecordingMailer.token_of(mailer.verifications[-1])

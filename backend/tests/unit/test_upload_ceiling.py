@@ -61,7 +61,7 @@ def test_unknown_size_is_not_rejected_here(size):
 
 def test_tenant_ceiling_tightens_the_global_one(monkeypatch):
     """A per-tier limit may lower the ceiling."""
-    from app.core import tenant_limits
+    from app.services.organizations import tenant_limits
 
     class _Limits:
         max_file_bytes = 2 * GB
@@ -76,7 +76,7 @@ def test_tenant_ceiling_tightens_the_global_one(monkeypatch):
 
 def test_tenant_ceiling_cannot_loosen_the_global_one(monkeypatch):
     """A per-tier limit must never raise the ceiling above the global one."""
-    from app.core import tenant_limits
+    from app.services.organizations import tenant_limits
 
     class _Limits:
         max_file_bytes = 100 * GB

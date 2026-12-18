@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from app.auth.audit_events import AuditEventType
 from app.schemas.media_source import UserMediaSourceCreate
-from app.services import media_private_hosts
+from app.services.media_sources import media_private_hosts
 
 URL = "/api/admin/media-private-hosts"
 
@@ -98,7 +98,8 @@ def test_put_is_audited_and_malformed_entries_are_rejected(
 ):
     events = []
     monkeypatch.setattr(
-        "app.api.endpoints.media_private_hosts.audit_logger.log", lambda **kw: events.append(kw)
+        "app.api.endpoints.media_sources.media_private_hosts.audit_logger.log",
+        lambda **kw: events.append(kw),
     )
     ok = client.put(URL, json={"hosts": ["media.lan"]}, headers=super_admin_token_headers)
     assert ok.status_code == 200

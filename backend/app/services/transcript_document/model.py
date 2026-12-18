@@ -15,7 +15,7 @@ from datetime import date
 from datetime import datetime
 from typing import Literal
 
-from app.core.constants import DOCUMENT_LINES_PER_PAGE
+from app.core.constants.transcript_document import DOCUMENT_LINES_PER_PAGE
 
 Direction = Literal["ltr", "rtl"]
 LineKind = Literal["header", "body", "comment", "blank"]

@@ -9,7 +9,7 @@ from opensearchpy.exceptions import OpenSearchException
 from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.core.constants import SPEAKER_CONFIDENCE_MEDIUM
+from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_MEDIUM
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.models.speaker import Speaker
@@ -19,7 +19,7 @@ from app.services.search.availability_field import exclude_unavailable_clause
 from app.utils.cosine_space import raw_cosine_from_opensearch_score
 
 if TYPE_CHECKING:
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
 logger = logging.getLogger(__name__)
 

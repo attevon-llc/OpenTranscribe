@@ -344,7 +344,7 @@ def _purge_from_trash(api: Api, sf: SeededFile) -> None:
     the second run finds no row. A cancelled (PENDING) upload is destroyed by the delete itself,
     which ``/purge`` reports as 404.
     """
-    from app.services.trash_purge import purge_due
+    from app.services.trash.trash_purge import purge_due
 
     resp = api.delete(f"/api/files/{sf.file_uuid}/purge")
     assert resp.status_code in (202, 404), resp.text
@@ -548,7 +548,7 @@ def test_retention_purge_leaves_no_residue(engine, admin_id, created):
     In-process only: ``POST /admin/settings/retention-config/run`` sweeps every expired
     file on the stack, which on a shared stack would destroy real data.
     """
-    from app.tasks.cleanup import _purge_expired_files
+    from app.tasks.files.cleanup import _purge_expired_files
 
     sf = _seed(engine, created, admin_id)
     reached, edge_rows = _assert_seed_reaches_every_store(engine, sf, include_owner=False)
@@ -625,7 +625,7 @@ def test_surviving_cluster_centroid_forgets_a_deleted_file(api, engine, admin_id
 
 
 def test_surviving_cluster_centroid_forgets_a_retention_purged_file(engine, admin_id, created):
-    from app.tasks.cleanup import _purge_expired_files
+    from app.tasks.files.cleanup import _purge_expired_files
 
     a, b, cluster = _seed_shared_pair(engine, created, admin_id)
     remaining = _assert_centroid_still_averages_both(cluster, a, b)
@@ -961,7 +961,7 @@ def test_unassigning_from_a_promoted_cluster_unlinks_blacklists_and_sticks(api, 
     assign (over the transport) and upload-time clustering (in-process, real kNN) must
     both leave it where the user put it.
     """
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
     owner = _as_throwaway_owner(api, engine, created)
     a, b, cluster = _seed_shared_pair(engine, created, owner)
@@ -1110,7 +1110,7 @@ def _seed_account(engine, created: Ledger, admin_id: int) -> tuple[str, SeededFi
     """A throwaway account owning a full file, an avatar, and a chat; plus an admin chat
     that cites the account's file (a shared file's quotes live in OTHER users' history)."""
     from app.core.config import settings
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     with Session(engine) as db:
         uid, user_uuid, _email = create_throwaway_user(db)

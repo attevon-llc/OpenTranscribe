@@ -19,11 +19,11 @@ import requests
 from requests.adapters import HTTPAdapter
 from requests.structures import CaseInsensitiveDict
 
-from app.services import media_download_service as mds
-from app.services import media_download_ytdlp as ytdlp
-from app.services.media_download_thumbnails import _download_media_thumbnail_sync
-from app.services.protected_media_plugins import mediacms
-from app.services.protected_media_types import MediaRequest
+from app.services.media_sources import media_download_service as mds
+from app.services.media_sources import media_download_ytdlp as ytdlp
+from app.services.media_sources.media_download_thumbnails import _download_media_thumbnail_sync
+from app.services.media_sources.protected_media_plugins import mediacms
+from app.services.media_sources.protected_media_types import MediaRequest
 from app.services.watch_sources import processing
 from app.services.watch_sources.base import RemoteFileInfo
 from app.services.watch_sources.s3_client import S3WatchClient
@@ -124,7 +124,7 @@ def test_an_oversized_thumbnail_is_dropped_not_buffered(monkeypatch):
     stub_public_dns(monkeypatch, domain="thumbs.example.com")
     uploads: list[bytes] = []
     monkeypatch.setattr(
-        "app.services.media_download_thumbnails.upload_file",
+        "app.services.media_sources.media_download_thumbnails.upload_file",
         lambda **kw: uploads.append(kw["file_content"].read()),
     )
 
@@ -182,8 +182,8 @@ def test_ytdlp_uses_the_given_ceiling_and_not_a_hardcoded_one(monkeypatch, tmp_p
 
 
 def test_the_download_service_resolves_the_ceiling_from_the_requests_tenant(monkeypatch, tmp_path):
-    from app.core import tenant_limits
     from app.core.config import settings
+    from app.services.organizations import tenant_limits
 
     monkeypatch.setattr(settings, "MAX_UPLOAD_BYTES", 10**12)
     monkeypatch.setattr(

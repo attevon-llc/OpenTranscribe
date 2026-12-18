@@ -3,7 +3,7 @@
 FP16 stays the only precision provisioned by default. ``OT_ENGINE_INT8_MODELS`` (or ``--int8``)
 names Whisper models whose INT8 copy is written after their FP16 sets verify, by the engine image's
 ``models export-whisper --dtype i8``. Before each one the script prints the measured trade from the
-same facts as the model library (``app.core.local_asr_precision``) or "not measured", never a guess.
+same facts as the model library (``app.services.local_models.local_asr_precision``) or "not measured", never a guess.
 ``docker`` is a stub that records each call, as in ``test_download_engine_models``.
 """
 
@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from app.core import local_asr_catalog as catalog
-from app.core import local_asr_precision
+from app.services.local_models import local_asr_precision
 from tests.unit._shell_extract import DOWNLOADER
 from tests.unit._shell_extract import extract_function
 from tests.unit.test_download_engine_models import _stub_docker

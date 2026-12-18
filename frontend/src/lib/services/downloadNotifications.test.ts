@@ -1,6 +1,6 @@
 /**
- * `downloadNotifications.ts` bridges `$stores/downloads` (in-memory download-tray
- * state) into the persistent bell (`$stores/websocket`) — issue #569. These tests
+ * `downloadNotifications.ts` bridges `$stores/export/downloads` (in-memory download-tray
+ * state) into the persistent bell (`$stores/websocket/websocket`) — issue #569. These tests
  * drive `downloadStore`'s real transitions and assert what the bridge pushes,
  * because the risk here is entirely in the mapping: the wrong message key, a
  * status that doesn't colour the row (N2), a `dismissible: false` that would make
@@ -8,7 +8,7 @@
  * (the bug this issue's currency review found in `addNotification` itself, fixed
  * separately in `websocket.test.ts`).
  *
- * `$stores/websocket` is mocked rather than real: the real module opens an actual
+ * `$stores/websocket/websocket` is mocked rather than real: the real module opens an actual
  * WebSocket on import side effects, which is `websocket.test.ts`'s job to drive
  * with `FakeWebSocket`. This file only needs to observe what the bridge CALLS.
  */
@@ -18,7 +18,7 @@ const mockWsState = vi.hoisted(() => ({ notifications: [] as Array<Record<string
 const addNotification = vi.hoisted(() => vi.fn());
 const updateNotification = vi.hoisted(() => vi.fn());
 
-vi.mock('$stores/websocket', () => ({
+vi.mock('$stores/websocket/websocket', () => ({
   websocketStore: {
     subscribe: (run: (value: typeof mockWsState) => void) => {
       run(mockWsState);
@@ -42,7 +42,7 @@ vi.mock('$stores/locale', () => ({
   },
 }));
 
-import { downloadStore } from '$stores/downloads';
+import { downloadStore } from '$stores/export/downloads';
 import { initDownloadNotifications } from './downloadNotifications';
 
 function lastCall() {

@@ -88,12 +88,12 @@ def new_file(db, owner, org_id: int | None = None):
 
 
 def set_instance_switch(db, feature: str, value: str) -> None:
-    from app.core import constants
+    import app.core.constants.privacy as privacy_constants
     from app.models.system_settings import SystemSettings
 
     key = {
-        "voiceprints": constants.PRIVACY_VOICEPRINT_MATCHING_KEY,
-        "gender": constants.PRIVACY_GENDER_INFERENCE_KEY,
+        "voiceprints": privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY,
+        "gender": privacy_constants.PRIVACY_GENDER_INFERENCE_KEY,
     }[feature]
     row = db.query(SystemSettings).filter(SystemSettings.key == key).first()
     if row is None:
@@ -117,12 +117,12 @@ def set_org_switches(db, org_id: int, **flags: bool) -> None:
 
 
 def set_user_switch(db, user, feature: str, value: str | None) -> None:
-    from app.core import constants
+    import app.core.constants.privacy as privacy_constants
     from app.models.prompt import UserSetting
 
     key = {
-        "voiceprints": constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
-        "gender": constants.PRIVACY_USER_GENDER_DETECTION_KEY,
+        "voiceprints": privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+        "gender": privacy_constants.PRIVACY_USER_GENDER_DETECTION_KEY,
     }[feature]
     row = (
         db.query(UserSetting)

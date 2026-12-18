@@ -308,42 +308,6 @@ def verify_and_update_password(
     return is_valid, new_hash
 
 
-def needs_rehash_for_fips_v3(hashed_password: str) -> bool:
-    """
-    Check if a password hash needs to be upgraded for FIPS 140-3 compliance.
-
-    FIPS 140-3 requires PBKDF2-SHA256 with 600,000 iterations (NIST SP 800-132 2024).
-    This function checks if:
-    1. The hash is not using PBKDF2-SHA256 (e.g., bcrypt)
-    2. The hash is using PBKDF2-SHA256 but with fewer iterations than required
-
-    Args:
-        hashed_password: The stored password hash
-
-    Returns:
-        True if the hash needs to be upgraded for FIPS 140-3 compliance
-    """
-    # First check if it needs basic rehash (wrong algorithm)
-    if pwd_context.needs_update(hashed_password):
-        return True
-
-    # Check if it's a PBKDF2 hash with insufficient iterations
-    if hashed_password.startswith("$pbkdf2-sha256$"):
-        try:
-            # PBKDF2 hash format: $pbkdf2-sha256$<rounds>$<salt>$<hash>
-            parts = hashed_password.split("$")
-            if len(parts) >= 3:
-                rounds = int(parts[2])
-                # Check against FIPS 140-3 iteration requirement
-                if hasattr(settings, "PBKDF2_ITERATIONS_V3"):
-                    return rounds < settings.PBKDF2_ITERATIONS_V3
-        except (ValueError, IndexError):
-            # If we can't parse, assume it needs rehash to be safe
-            return True
-
-    return False
-
-
 def get_password_hash(password: str) -> str:
     """
     Hash a password for storing

@@ -8,12 +8,12 @@ from typing import TYPE_CHECKING
 
 from app.core.enums import TranscriptionStage
 from app.db.session_utils import session_scope
-from app.services.file_provenance import inline_speakers_by
-from app.services.pipeline_plan import PipelinePlan
+from app.services.files.file_provenance import inline_speakers_by
+from app.services.notifications.transcription_notifications import send_progress_notification
+from app.services.transcription.pipeline_plan import PipelinePlan
 from app.utils.task_utils import update_task_status
 
 from .context import TranscriptionContext
-from .notifications import send_progress_notification
 from .user_settings import _get_user_language_settings
 from .user_settings import load_vocabulary_terms
 
@@ -193,8 +193,8 @@ def _merge_turns(
     midpoint would win a 30-second segment, and a midpoint in a pause between two turns
     would leave it with no speaker (#1236).
     """
-    from app.transcription.speaker_assigner import assign_speakers
-    from app.transcription.speaker_assigner import diarize_segments_to_frame
+    from app.services.diarization.speaker_assigner import assign_speakers
+    from app.services.diarization.speaker_assigner import diarize_segments_to_frame
 
     assign_speakers(
         diarize_segments_to_frame(diarize_result.segments),

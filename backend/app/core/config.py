@@ -17,18 +17,18 @@ from app.core.auth_settings_checks import validate_ldap_settings
 from app.core.auth_settings_checks import validate_oidc_settings
 from app.core.auth_settings_checks import validate_pki_settings
 from app.core.broker_connection import assemble_redis_url
-from app.core.constants import AUDIT_RETENTION_FLOOR_DAYS
+from app.core.constants.audit import AUDIT_RETENTION_FLOOR_DAYS
 from app.core.env import env_bool
-from app.core.settings_capacity import CapacitySettings
-from app.core.settings_concurrency import ConcurrencySettings
-from app.core.settings_deployment import DeploymentSettings
-from app.core.settings_identity import IdentitySettings
-from app.core.settings_providers import ProviderSettings
-from app.core.settings_proxy_auth import ProxyAuthSettings
-from app.core.settings_request_limits import RequestLimitSettings
-from app.core.settings_search import SearchSettings
-from app.core.settings_security import SecuritySettings
-from app.core.settings_storage import StorageSettings
+from app.core.settings.settings_capacity import CapacitySettings
+from app.core.settings.settings_concurrency import ConcurrencySettings
+from app.core.settings.settings_deployment import DeploymentSettings
+from app.core.settings.settings_identity import IdentitySettings
+from app.core.settings.settings_providers import ProviderSettings
+from app.core.settings.settings_proxy_auth import ProxyAuthSettings
+from app.core.settings.settings_request_limits import RequestLimitSettings
+from app.core.settings.settings_search import SearchSettings
+from app.core.settings.settings_security import SecuritySettings
+from app.core.settings.settings_storage import StorageSettings
 
 _config_logger = logging.getLogger(__name__)
 
@@ -208,7 +208,7 @@ class Settings(
     DEPLOYMENT_EDITION: str = os.getenv("DEPLOYMENT_EDITION", "community")
 
     # Tenancy mode: "auto" (default), "single" or "multi". Read by
-    # app.services.platform_access.tenancy_mode, which fails closed (unknown -> multi).
+    # app.services.access.platform_access.tenancy_mode, which fails closed (unknown -> multi).
     # Deliberately an env var and not a SystemSettings row: it constrains platform admins, so
     # an admin must not be able to switch it off from the UI.
     TENANCY_MODE: str = os.getenv("TENANCY_MODE", "auto")

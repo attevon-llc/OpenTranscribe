@@ -10,9 +10,15 @@ export const toastStoreMock = () => ({
   toastStore: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
 });
 
-/** An axios instance with the four verbs the API modules use, plus the cancellation probe. */
+/**
+ * The axios instance behind `vi.mock('$lib/axios')`: the four verbs the API modules use, as loosely
+ * typed spies. A suite imports it to program and assert requests.
+ */
+export const mockAxios = { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() };
+
+/** `$lib/axios` handing out `mockAxios`, plus the cancellation probe. */
 export const axiosInstanceMock = () => ({
-  default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
+  default: mockAxios,
   isRequestCancelled: () => false,
 });
 
@@ -23,4 +29,16 @@ export const axiosInstanceMock = () => ({
 export const axiosModuleWith = async (instance: unknown) => ({
   ...(await vi.importActual<typeof import('$lib/axios')>('$lib/axios')),
   default: instance,
+});
+
+/**
+ * `$lib/axios` for a store that fetches in the background: GET answers an empty list, POST
+ * answers 200, and `abortAllRequests` is a spy.
+ */
+export const backgroundAxiosModule = () => ({
+  default: {
+    get: vi.fn().mockResolvedValue({ data: [] }),
+    post: vi.fn().mockResolvedValue({ status: 200, data: {} }),
+  },
+  abortAllRequests: vi.fn(),
 });

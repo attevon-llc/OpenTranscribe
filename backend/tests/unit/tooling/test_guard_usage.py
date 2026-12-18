@@ -244,6 +244,15 @@ def test_g1_a_one_segment_tail_credits_only_a_route_that_ends_in_that_literal(
     assert "DELETE /api/items/{item_id}" in missing
 
 
+def test_g1b_a_label_template_that_starts_with_a_placeholder_is_not_a_call(
+    tmp_path: Path,
+) -> None:
+    ts = "const l = `${labelFor($t, KEYS, k)} (${\n  phase.done\n}/${phase.total})`;\n"
+    missing = _no_caller(tmp_path, **{"frontend/src/lib/api/t.ts": ts})
+    assert "GET /api/things/{thing_id}" in missing, "a label with spaces and parentheses is no URL"
+    assert "DELETE /api/items/{item_id}" in missing
+
+
 def test_g2_a_literal_does_not_credit_a_parameter_route_when_a_literal_route_spells_it(
     tmp_path: Path,
 ) -> None:
@@ -260,6 +269,30 @@ def test_g3_the_http_method_must_agree(tmp_path: Path) -> None:
     assert "GET /api/items/{item_id}" not in missing
     assert "DELETE /api/items/{item_id}" in missing, "only GET is called"
     assert "GET /api/things/{thing_id}" in missing, "only DELETE is called"
+
+
+def test_g3b_the_verb_is_read_from_the_whole_call_however_it_is_wrapped(tmp_path: Path) -> None:
+    one_line = "fetch(`/things/${id}`, { method: 'DELETE' });\nx({ method: 'put', url: `/items/${id}/edit` });\n"
+    wrapped = (
+        "fetch(\n  `/things/${id}`,\n  {\n    method: 'DELETE',\n  }\n);\n"
+        "x({\n  method: 'put',\n  url: `/items/${id}/edit`,\n});\n"
+        "axios.delete(\n  `/items/${id}`\n);\n"
+        "function later() {\n  const u = '/dup/other';\n  return { method: 'POST' };\n}\n"
+    )
+    for name, ts in (("one", one_line), ("wrapped", wrapped)):
+        missing = _no_caller(tmp_path / name, **{"frontend/src/lib/api/t.ts": ts})
+        assert "GET /api/things/{thing_id}" in missing, f"{name}: only DELETE is called"
+        assert "PUT /api/items/{item_id}/edit" not in missing, name
+    assert "GET /api/items/{item_id}" in missing, "the wrapped axios call is a DELETE"
+    assert "DELETE /api/items/{item_id}" not in missing
+    assert "GET /api/dup/other" not in missing, "a verb in the same block is not this URL's verb"
+
+
+def test_g3c_a_template_wrapped_inside_a_placeholder_is_still_one_literal(tmp_path: Path) -> None:
+    ts = "axios.put(`/items/${\n  item.id\n}/edit`);\nconst label = `a\nb ${x}/edit`;\n"
+    missing = _no_caller(tmp_path, **{"frontend/src/lib/api/t.ts": ts})
+    assert "PUT /api/items/{item_id}/edit" not in missing
+    assert "GET /api/items/{item_id}" in missing
 
 
 def test_g4_a_base_constant_means_its_nearest_preceding_definition(tmp_path: Path) -> None:

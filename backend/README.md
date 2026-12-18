@@ -309,7 +309,7 @@ python scripts/db_inspect.py       # Debug dump of the tag tables (scripts/READM
 ### Task System
 - **Celery** with a Redis broker; queues are declared once in `CeleryQueues` (`app/core/queues.py`) and routed in `app/core/celery.py`
 - **Flower** monitoring at http://localhost:5175/flower
-- **Composed transcription pipeline**: a per-file plan (`app/services/pipeline_plan.py`) chains the stage tasks in `app/tasks/transcription/` (`transcription.preprocess` -> `transcription.gpu_transcribe` / `transcription.diarize_gpu` or a cloud-ASR task -> `transcription.postprocess`), so a file only visits the stages and queues its settings require
+- **Composed transcription pipeline**: a per-file plan (`app/services/transcription/pipeline_plan.py`) chains the stage tasks in `app/tasks/transcription/` (`transcription.preprocess` -> `transcription.gpu_transcribe` / `transcription.diarize_gpu` or a cloud-ASR task -> `transcription.postprocess`), so a file only visits the stages and queues its settings require
 - Enrichment (embeddings, indexing, summaries, redaction, ...) is dispatched asynchronously after postprocess, so it does not hold the GPU
 
 ### Worker Services

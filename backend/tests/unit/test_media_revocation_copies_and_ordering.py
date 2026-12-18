@@ -19,10 +19,10 @@ import pytest
 from fixtures.fake_tagging_store import FakeTaggingStore
 from fixtures.fake_tagging_store import install
 
-from app.core.constants import STORAGE_QUARANTINE_TAG_KEY
+from app.core.constants.storage import STORAGE_QUARANTINE_TAG_KEY
 from app.models.media import MediaFile
-from app.services import media_revocation
-from app.services import media_revocation_cache as cache
+from app.services.takedown import media_revocation
+from app.services.takedown import media_revocation_cache as cache
 
 PUT_TAGS = "s3:PutObjectTagging"
 
@@ -210,7 +210,7 @@ class TestOrdering:
         assert [a for a, _ in store.calls].count("s3:PutObjectTagging") == 1
 
     def test_storage_calls_use_the_bounded_takedown_client(self, monkeypatch):
-        from app.services import minio_service
+        from app.services.storage import minio_service
 
         file = _file()
         bounded = _store(monkeypatch, file)
@@ -223,7 +223,7 @@ class TestOrdering:
         assert bounded.quarantined(file.storage_path) is True
 
     def test_a_concurrent_writer_that_undoes_the_tag_is_caught_by_the_read_back(self, monkeypatch):
-        from app.services.minio_service import write_object_quarantine_tag
+        from app.services.storage.minio_service import write_object_quarantine_tag
 
         store = install(monkeypatch, FakeTaggingStore(objects=["k"]), native_s3=False)
         real_set = store.set_object_tags

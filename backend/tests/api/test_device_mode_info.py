@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.api.endpoints.system import _device_mode_info
+from app.api.endpoints.system.system import _device_mode_info
 from app.core.config import settings
 
 

@@ -20,7 +20,7 @@ from unittest.mock import MagicMock
 from minio.commonconfig import Tags
 from minio.error import S3Error
 
-from app.core.constants import STORAGE_QUARANTINE_TAG_KEY
+from app.core.constants.storage import STORAGE_QUARANTINE_TAG_KEY
 
 
 def s3_error(code: str, resource: str = "/media/key") -> S3Error:
@@ -152,13 +152,13 @@ def install(
     whether the MinIO presign identity is (pretended to be) provisioned.
     """
     from app.core.config import settings
-    from app.services import minio_service
-    from app.services import storage_presign_identity
+    from app.services.storage import minio_service
+    from app.services.storage import storage_presign_identity
 
     monkeypatch.setattr(minio_service, "minio_client", store)
     monkeypatch.setattr(minio_service, "get_takedown_client", lambda: store)
     # A removed export's cached result lives in Redis; record instead of reaching a live one.
-    from app.services import media_revocation_cache
+    from app.services.takedown import media_revocation_cache
 
     monkeypatch.setattr(media_revocation_cache, "drop_bulk_result", store.dropped_results.append)
     monkeypatch.setattr(settings, "STORAGE_BACKEND", "s3" if native_s3 else "minio")

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from app.core import search_model_baselines as baselines
+from app.services.search import search_model_baselines as baselines
 from app.services.search.space_overview import summarize_mix
 
 pytestmark = pytest.mark.unit

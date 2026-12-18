@@ -187,7 +187,7 @@ class User(Base):
 
     # Proof that THIS deployment sent mail to `email` and someone holding it came
     # back. Gates local login when the `require_email_verification` auth-config
-    # key is on (app/auth/email_verification.py) — that key had no reader at all
+    # key is on (app/services/auth/email_verification.py) — that key had no reader at all
     # before v377. Not to be confused with ExternalIdentity.email_verified, which
     # records an IdP's assertion about an address (app/auth/external_sync.py).
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

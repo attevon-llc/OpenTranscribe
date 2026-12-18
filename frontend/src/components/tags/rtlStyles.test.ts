@@ -17,7 +17,7 @@ const FILES = [
   'components/tags/TagBulkSummary.svelte',
   'components/tags/ImpactConfirm.svelte',
   'components/tags/tag-panels.css',
-  'components/TagsEditor.svelte',
+  'components/tags/TagsEditor.svelte',
   'components/tagsEditor/AppliedTags.svelte',
   'components/tagsEditor/NearMatchPrompt.svelte',
   'components/tagsEditor/LibraryPicker.svelte',

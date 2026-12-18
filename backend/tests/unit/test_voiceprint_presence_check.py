@@ -10,7 +10,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-from app.services import gdpr_voiceprint_erasure as gve
+from app.services.privacy import gdpr_voiceprint_erasure as gve
 
 
 class _TwoIndexClient:

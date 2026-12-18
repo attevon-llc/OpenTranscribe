@@ -3,25 +3,25 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "OpenTranscribe — Celery Queues (inside \"Celery Workers\")",
-    "quality_profile": "showcase",
     "output": "celery-queues.html",
-    "repository": { "url": "https://github.com/attevon-llc/OpenTranscribe", "revision": "d2586b493458490684744045a24ebeed9277349d" },
+    "quality_profile": "showcase",
+    "repository": { "url": "https://github.com/attevon-llc/OpenTranscribe", "revision": "d51af8e02cd4cbcf38a938fda884bc83f9e5c516" },
     "views": [
-      { "id": "gpu-work", "label": "Transcription + speakers", "focus": ["dispatch", "gpu", "cloud_asr", "cpu"], "note": "The pipeline plan picks the queue per run: gpu for local work, cloud-asr for any vendor, cpu-transcribe for tiny/base." },
+      { "id": "gpu-work", "label": "Transcription + speakers", "focus": ["dispatch", "gpu", "cloud_asr", "cpu"], "note": "The pipeline plan picks the queue per run: engine for local files, cloud-asr for any vendor, gpu for GPU-preferred tasks." },
       { "id": "cpu-work", "label": "CPU post-processing", "focus": ["dispatch", "cpu", "redaction", "utility", "minio"], "note": "Voiceprint stage, gender detection, thumbnails, reindex maintenance, backups; several read/write MinIO directly." },
       { "id": "enrichment", "label": "LLM + search enrichment", "focus": ["dispatch", "nlp", "embedding"], "note": "Summaries/topics/speaker-ID call an LLM; chunk-level search indexing needs its own embedding-model queue." }
     ]
   },
   "components": [
-    { "id": "dispatch", "type": "messagebus", "label": "Task Router", "sublabel": "task_routes + plan", "pos": [40, 300], "size": [150, 60], "sources": [{ "path": "backend/app/core/celery.py", "line": 441, "label": "task_routes" }, { "path": "backend/app/services/pipeline_plan.py", "line": 329, "label": "_queues" }] },
-    { "id": "gpu", "type": "backend", "label": "gpu", "sublabel": "local Whisper + speakers", "tag": "concurrency=1", "pos": [280, 120], "size": [170, 64], "sources": [{ "path": "docker-compose.yml", "line": 390, "label": "celery-worker -Q gpu" }, { "path": "backend/app/core/celery.py", "line": 131, "label": "GPU_PREFERRED_TASKS" }] },
-    { "id": "cloud_asr", "type": "cloud", "label": "cloud-asr", "sublabel": "cloud ASR + cloud speakers", "tag": "concurrency=16", "pos": [280, 220], "size": [170, 64], "sources": [{ "path": "docker-compose.yml", "line": 716, "label": "celery-cloud-asr-worker" }, { "path": "backend/app/services/pipeline_plan.py", "line": 228, "label": "post_stage_queue" }] },
-    { "id": "cpu", "type": "backend", "label": "cpu", "sublabel": "voiceprints, cpu-transcribe", "tag": "concurrency=8", "pos": [280, 320], "size": [170, 64], "sources": [{ "path": "docker-compose.yml", "line": 526, "label": "-Q cpu,utility,cpu-transcribe" }, { "path": "backend/app/core/celery.py", "line": 511, "label": "extract_speaker_embeddings" }] },
-    { "id": "download", "type": "backend", "label": "download", "sublabel": "yt-dlp URL/playlist fetch", "tag": "concurrency=5", "pos": [280, 420], "size": [170, 64], "sources": [{ "path": "docker-compose.yml", "line": 466, "label": "celery-download-worker" }] },
-    { "id": "nlp", "type": "external", "label": "nlp", "sublabel": "summary, topics, speaker-ID", "tag": "concurrency=4", "pos": [560, 120], "size": [170, 64], "sources": [{ "path": "docker-compose.yml", "line": 765, "label": "-Q nlp,celery" }] },
-    { "id": "embedding", "type": "database", "label": "embedding", "sublabel": "chunk-level search indexing", "tag": "concurrency=1", "pos": [560, 220], "size": [170, 64], "sources": [{ "path": "docker-compose.yml", "line": 818, "label": "-Q embedding" }] },
-    { "id": "redaction", "type": "security", "label": "redaction", "sublabel": "PII/toxicity detection", "pos": [560, 320], "size": [170, 64], "sources": [{ "path": "docker-compose.yml", "line": 644, "label": "celery-redaction" }] },
-    { "id": "utility", "type": "backend", "label": "utility", "sublabel": "backups, pipeline errors, index writes", "pos": [560, 420], "size": [170, 64], "sources": [{ "path": "backend/app/core/constants.py", "line": 40, "label": "CeleryQueues.UTILITY" }] },
+    { "id": "dispatch", "type": "messagebus", "label": "Task Router", "sublabel": "TASK_ROUTES + plan", "pos": [40, 300], "size": [150, 60], "sources": [{ "path": "backend/app/core/celery_routing.py", "line": 42, "label": "TASK_ROUTES" }, { "path": "backend/app/services/transcription/pipeline_plan.py", "line": 289, "label": "_queues" }] },
+    { "id": "gpu", "type": "backend", "label": "gpu", "sublabel": "GPU-preferred tasks", "tag": "concurrency=1", "pos": [280, 120], "size": [170, 64], "sources": [{ "path": "docker-compose.yml", "line": 591, "label": "celery-worker -Q gpu" }, { "path": "backend/app/core/celery_routing.py", "line": 26, "label": "GPU_PREFERRED_TASKS" }] },
+    { "id": "cloud_asr", "type": "cloud", "label": "cloud-asr", "sublabel": "cloud ASR, engine jobs", "tag": "concurrency=16", "pos": [280, 220], "size": [170, 64], "sources": [{ "path": "docker-compose.yml", "line": 867, "label": "celery-cloud-asr-worker" }, { "path": "backend/app/services/transcription/pipeline_plan.py", "line": 188, "label": "post_stage_queue" }] },
+    { "id": "cpu", "type": "backend", "label": "cpu", "sublabel": "voiceprints, thumbnails", "tag": "concurrency=8", "pos": [280, 320], "size": [170, 64], "sources": [{ "path": "docker-compose.yml", "line": 730, "label": "-Q cpu,utility,voiceprint-upgrade" }, { "path": "backend/app/core/celery_routing.py", "line": 147, "label": "extract_speaker_embeddings" }] },
+    { "id": "download", "type": "backend", "label": "download", "sublabel": "yt-dlp URL/playlist fetch", "tag": "concurrency=5", "pos": [280, 420], "size": [170, 64], "sources": [{ "path": "docker-compose.yml", "line": 654, "label": "celery-download-worker" }] },
+    { "id": "nlp", "type": "external", "label": "nlp", "sublabel": "summary, topics, speaker-ID", "tag": "concurrency=4", "pos": [560, 120], "size": [170, 64], "sources": [{ "path": "docker-compose.yml", "line": 937, "label": "-Q nlp,celery" }] },
+    { "id": "embedding", "type": "database", "label": "embedding", "sublabel": "chunk-level search indexing", "tag": "concurrency=1", "pos": [560, 220], "size": [170, 64], "sources": [{ "path": "docker-compose.yml", "line": 994, "label": "-Q embedding" }] },
+    { "id": "redaction", "type": "security", "label": "redaction", "sublabel": "PII/toxicity detection", "pos": [560, 320], "size": [170, 64], "sources": [{ "path": "docker-compose.yml", "line": 804, "label": "celery-redaction" }] },
+    { "id": "utility", "type": "backend", "label": "utility", "sublabel": "backups, pipeline errors, index writes", "pos": [560, 420], "size": [170, 64], "sources": [{ "path": "backend/app/core/queues.py", "line": 31, "label": "CeleryQueues.UTILITY" }] },
     { "id": "minio", "type": "database", "label": "MinIO", "sublabel": "audio, thumbnails, waveforms", "pos": [850, 270], "size": [170, 64] }
   ],
   "boundaries": [
@@ -39,7 +39,7 @@
     { "id": "workers-minio", "from": "dispatch", "to": "minio", "label": "gpu/cpu/download read+write media", "variant": "default", "fromSide": "top", "toSide": "top", "via": [[115, 50], [935, 50]] }
   ],
   "cards": [
-    { "dot": "cyan", "title": "The plan picks the pipeline queues", "items": ["task_create_missing_queues=False: an unknown queue raises at dispatch instead of creating a phantom queue", "pipeline_plan._queues: gpu (or gpu-transcribe/gpu-diarize when split), cpu-transcribe, cloud-asr; the speaker post stage goes to cloud-asr for a vendor, gpu for this server"] },
+    { "dot": "cyan", "title": "The plan picks the pipeline queues", "items": ["task_create_missing_queues=False: an unknown queue raises at dispatch instead of creating a phantom queue", "pipeline_plan._queues: engine for every local file, cloud-asr for a vendor; the speaker post stage goes to cloud-asr for a vendor, engine for this server"] },
     { "dot": "rose", "title": "Voiceprints run on cpu", "items": ["The voiceprint stage (extract_speaker_embeddings) only embeds known speaker turns, so it needs no GPU", "It runs after every cloud or post-stage detector, on full and lite alike"] },
     { "dot": "emerald", "title": "Lite has no gpu consumers", "items": ["deploy/compose/docker-compose.lite.yml sets DEPLOYMENT_MODE=lite and scales both gpu workers to 0; gpu_preferred_queue() then resolves to cpu", "The plan never routes local transcription or local speaker detection on lite: it refuses them before dispatch"] }
   ]

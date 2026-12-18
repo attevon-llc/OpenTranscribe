@@ -881,11 +881,6 @@ class TestLocalModelDiscovery:
 
         assert served_local_models() == []
 
-    def test_local_models_endpoint(self, client, user_token_headers):
-        resp = client.get("/api/asr-settings/local-models", headers=user_token_headers)
-        assert resp.status_code == 200
-        assert "models" in resp.json()
-
     def test_providers_catalog_includes_downloaded_flag(self, client, user_token_headers):
         """The /providers endpoint should annotate local models with a 'downloaded' field."""
         resp = client.get("/api/asr-settings/providers", headers=user_token_headers)
@@ -1004,7 +999,7 @@ class TestAdminLocalModelControl:
         self, client, super_admin_token_headers, db_session, unserved_model
     ):
         """A stored model the engine does not serve reads as the default, and says so."""
-        from app.services import system_settings_service
+        from app.services.system import system_settings_service
 
         system_settings_service.set_setting(db_session, "asr.local_model", unserved_model)
         resp = client.get(
@@ -1026,8 +1021,8 @@ class TestAdminLocalModelControl:
     ):
         import json
 
-        from app.core.constants import ASR_MODEL_REPLACEMENT_RECORD_KEY
-        from app.services import system_settings_service
+        from app.core.constants.asr import ASR_MODEL_REPLACEMENT_RECORD_KEY
+        from app.services.system import system_settings_service
 
         system_settings_service.set_setting(db_session, "asr.local_model", "large-v3-turbo")
         system_settings_service.set_setting(
@@ -1060,7 +1055,7 @@ class TestTranscriptionConfigResolvesModel:
     def test_resolve_falls_back_to_env(self, monkeypatch):
         """Without a DB setting, falls back to WHISPER_MODEL env var."""
         monkeypatch.setattr("app.core.config.settings.WHISPER_MODEL", "tiny")
-        from app.transcription.config import TranscriptionConfig
+        from app.services.transcription.config import TranscriptionConfig
 
         result = TranscriptionConfig._resolve_model_name()
         # May return DB value if one exists; if not, env var
@@ -1069,7 +1064,7 @@ class TestTranscriptionConfigResolvesModel:
 
     def test_resolve_returns_string(self):
         """_resolve_model_name always returns a non-empty string."""
-        from app.transcription.config import TranscriptionConfig
+        from app.services.transcription.config import TranscriptionConfig
 
         result = TranscriptionConfig._resolve_model_name()
         assert isinstance(result, str)

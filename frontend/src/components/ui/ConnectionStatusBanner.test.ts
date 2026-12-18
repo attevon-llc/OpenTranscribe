@@ -22,10 +22,10 @@ vi.mock('$lib/axios', () => ({
   abortAllRequests: vi.fn(),
 }));
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale');
 
 import { FakeWebSocket, installFakeWebSocket, restoreWebSocket } from '$testMocks/fakeWebSocket';
-import { authStore } from '$stores/auth';
+import { authStore } from '$stores/auth/auth';
 import ConnectionStatusBanner from './ConnectionStatusBanner.svelte';
 
 async function signIn(): Promise<FakeWebSocket> {
@@ -99,7 +99,7 @@ describe('ConnectionStatusBanner across sign-in', () => {
 
 describe('ConnectionStatusBanner in the public demo', () => {
   it('stays hidden when there is no socket, while a normal deployment shows the loss', async () => {
-    const { demoMode } = await import('$stores/demo');
+    const { demoMode } = await import('$stores/demo/demo');
     render(ConnectionStatusBanner);
     const first = await signIn();
     first.simulateServerClose(1006);

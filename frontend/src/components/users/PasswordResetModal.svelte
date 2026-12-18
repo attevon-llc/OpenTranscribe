@@ -43,7 +43,7 @@
 
     try {
       await axiosInstance.put(`/users/${target.uuid}`, {
-        password: resetPassword
+        password: resetPassword,
       });
 
       const userName = target.full_name || target.email;
@@ -58,61 +58,68 @@
   }
 </script>
 
-<BaseModal
-  isOpen={true}
-  title={$t('userManagement.resetPassword')}
-  size="sm"
-  {onClose}
->
+<BaseModal isOpen={true} title={$t('userManagement.resetPassword')} size="sm" {onClose}>
   <p class="modal-description">
     {$t('userManagement.setNewPasswordFor')} <strong>{target.full_name || target.email}</strong>
   </p>
 
-  <form id="password-reset-form" on:submit|preventDefault={executePasswordReset} class="password-reset-form">
+  <form
+    id="password-reset-form"
+    on:submit|preventDefault={executePasswordReset}
+    class="password-reset-form"
+  >
     <div class="form-stack">
-    <FormField id="reset-password" label={$t('userManagement.newPassword')} hint={$t('userManagement.minimumCharacters', { min: passwordMinLength })} let:describedby>
-      <svelte:fragment slot="label-after">
-        <button
-          type="button"
-          class="settings-toggle-password"
-          on:click={() => showResetPassword = !showResetPassword}
-          aria-label={showResetPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
-        >
-          <EyeIcon visible={showResetPassword} />
-        </button>
-      </svelte:fragment>
-      <input
-        type={showResetPassword ? 'text' : 'password'}
-        id="reset-password" aria-describedby={describedby}
-        class="form-control"
-        bind:value={resetPassword}
-        placeholder={$t('userManagement.enterNewPassword')}
-        required
-        minlength={passwordMinLength}
-      />
-    </FormField>
+      <FormField
+        id="reset-password"
+        label={$t('userManagement.newPassword')}
+        hint={$t('userManagement.minimumCharacters', { min: passwordMinLength })}
+        let:describedby
+      >
+        <svelte:fragment slot="label-after">
+          <button
+            type="button"
+            class="settings-toggle-password"
+            on:click={() => (showResetPassword = !showResetPassword)}
+            aria-label={showResetPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
+          >
+            <EyeIcon visible={showResetPassword} />
+          </button>
+        </svelte:fragment>
+        <input
+          type={showResetPassword ? 'text' : 'password'}
+          id="reset-password"
+          aria-describedby={describedby}
+          class="form-control"
+          bind:value={resetPassword}
+          placeholder={$t('userManagement.enterNewPassword')}
+          required
+          minlength={passwordMinLength}
+        />
+      </FormField>
 
-    <FormField id="confirm-reset-password" label={$t('userManagement.confirmPassword')}>
-      <svelte:fragment slot="label-after">
-        <button
-          type="button"
-          class="settings-toggle-password"
-          on:click={() => showConfirmResetPassword = !showConfirmResetPassword}
-          aria-label={showConfirmResetPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
-        >
-          <EyeIcon visible={showConfirmResetPassword} />
-        </button>
-      </svelte:fragment>
-      <input
-        type={showConfirmResetPassword ? 'text' : 'password'}
-        id="confirm-reset-password"
-        class="form-control"
-        bind:value={confirmResetPassword}
-        placeholder={$t('userManagement.confirmNewPassword')}
-        required
-        minlength={passwordMinLength}
-      />
-    </FormField>
+      <FormField id="confirm-reset-password" label={$t('userManagement.confirmPassword')}>
+        <svelte:fragment slot="label-after">
+          <button
+            type="button"
+            class="settings-toggle-password"
+            on:click={() => (showConfirmResetPassword = !showConfirmResetPassword)}
+            aria-label={showConfirmResetPassword
+              ? $t('auth.hidePassword')
+              : $t('auth.showPassword')}
+          >
+            <EyeIcon visible={showConfirmResetPassword} />
+          </button>
+        </svelte:fragment>
+        <input
+          type={showConfirmResetPassword ? 'text' : 'password'}
+          id="confirm-reset-password"
+          class="form-control"
+          bind:value={confirmResetPassword}
+          placeholder={$t('userManagement.confirmNewPassword')}
+          required
+          minlength={passwordMinLength}
+        />
+      </FormField>
     </div>
   </form>
 
@@ -131,7 +138,9 @@
       class="btn btn-primary"
       disabled={passwordResetLoading || !resetPassword || !confirmResetPassword}
     >
-      {passwordResetLoading ? $t('userManagement.resetting') : $t('userManagement.resetPasswordButton')}
+      {passwordResetLoading
+        ? $t('userManagement.resetting')
+        : $t('userManagement.resetPasswordButton')}
     </button>
   </svelte:fragment>
 </BaseModal>
@@ -162,10 +171,8 @@
     gap: var(--space-4);
   }
 
-
   .password-reset-form .form-control {
     padding: var(--space-2) var(--space-2-5);
     font-size: var(--font-size-sm);
   }
-
 </style>

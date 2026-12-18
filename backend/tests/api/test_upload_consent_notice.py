@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from fastapi import status
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.core import privacy_defaults as d
 from app.models.media import MediaFile
 from app.models.voiceprint_consent_record import VoiceprintConsentRecord
@@ -58,7 +58,9 @@ def _records(db, file_uuid: str) -> list[VoiceprintConsentRecord]:
 
 def _require(db, on: bool) -> None:
     upsert_system_setting(
-        db, constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY, "true" if on else "false"
+        db,
+        privacy_constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY,
+        "true" if on else "false",
     )
 
 
@@ -153,7 +155,7 @@ def test_a_decline_is_recorded_and_needs_no_notice_even_when_consent_is_required
 
 
 def test_the_owner_changing_the_state_later_adds_one_record_per_change(as_owner, monkeypatch):
-    from app.tasks.privacy_purge_task import privacy_purge_task
+    from app.tasks.privacy.privacy_purge_task import privacy_purge_task
 
     monkeypatch.setattr(privacy_purge_task, "apply_async", lambda *a, **k: None)
     file_uuid = _prepare(as_owner, voiceprint_consent="granted").json()["file_id"]

@@ -59,10 +59,10 @@ def _get_user_language_settings(db: Session, user_id: int) -> dict:
 def _get_user_transcription_settings(db: Session, user_id: int) -> dict:
     """Retrieve user's transcription tuning settings from the database."""
     from app import models
-    from app.core.constants import DEFAULT_HALLUCINATION_SILENCE_THRESHOLD
-    from app.core.constants import DEFAULT_REPETITION_PENALTY
-    from app.services.transcription_defaults import effective_asr_family
-    from app.services.transcription_defaults import get_deployment_vad_defaults
+    from app.core.constants.transcription import DEFAULT_HALLUCINATION_SILENCE_THRESHOLD
+    from app.core.constants.transcription import DEFAULT_REPETITION_PENALTY
+    from app.services.transcription.transcription_defaults import effective_asr_family
+    from app.services.transcription.transcription_defaults import get_deployment_vad_defaults
 
     setting_keys = [
         "transcription_vad_threshold",

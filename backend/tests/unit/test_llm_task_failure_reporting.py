@@ -34,7 +34,7 @@ def _task_error_message(db_session, task_id: str) -> str | None:
 
 @pytest.fixture
 def summary_failure(db_session, normal_user, monkeypatch):
-    from app.tasks import summarization as summ
+    from app.tasks.summaries import summarization as summ
 
     tracker = ScopeTracker(db_session)
     sent: list[tuple] = []
@@ -75,7 +75,7 @@ def test_summary_database_failure_is_recorded_by_class_name(db_session, summary_
 
 @pytest.fixture
 def topic_task(db_session, monkeypatch):
-    from app.tasks import topic_extraction as tex
+    from app.tasks.summaries import topic_extraction as tex
 
     tracker = ScopeTracker(db_session)
     sent: list[dict] = []

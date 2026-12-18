@@ -13,10 +13,10 @@ import uuid
 
 import pytest
 
-from app.auth.invitations import create_invitation
-from app.auth.password_reset import request_password_reset
 from app.core.security import get_password_hash
 from app.models.user import User
+from app.services.auth.invitations import create_invitation
+from app.services.auth.password_reset import request_password_reset
 
 STRONG_PASSWORD = "Str0ng-Passw0rd!9xQ"  # test fixture, not a credential
 

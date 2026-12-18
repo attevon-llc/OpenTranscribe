@@ -5,9 +5,9 @@
   import type { Tag } from '$lib/types/tag';
   import { guardUnsavedChanges } from '$lib/navigation/unsavedChangesGuard';
   import axiosInstance from '$lib/axios';
-  import { websocketStore, type Notification } from '$stores/websocket';
+  import { websocketStore, type Notification } from '$stores/websocket/websocket';
   import { handleFileNotification } from '$lib/fileDetail/notificationHandler';
-  import { isForFile, latestNotificationForFile, notificationSignature } from '$lib/fileDetail/notificationSelect';
+  import { createChangedNotificationPicker } from '$lib/fileDetail/notificationSelect';
   import { createPageTimers } from '$lib/fileDetail/pageTimers';
   import {
     asFileDetailState,
@@ -38,23 +38,23 @@
   import FilePlayer from '$components/fileDetail/FilePlayer.svelte';
   import ImportedTranscriptPanel from '$components/fileDetail/ImportedTranscriptPanel.svelte';
   import { hasPlayableMedia } from '$lib/media/hasPlayableMedia';
-  import MetadataDisplay from '$components/MetadataDisplay.svelte';
+  import MetadataDisplay from '$components/fileDetail/MetadataDisplay.svelte';
   import ProcessingSection from '$components/fileDetail/ProcessingSection.svelte';
   import AudioTracksNotice from '$components/fileDetail/AudioTracksNotice.svelte';
-  import AnalyticsSection from '$components/AnalyticsSection.svelte';
-  import TranscriptDisplay from '$components/TranscriptDisplay.svelte';
+  import AnalyticsSection from '$components/fileDetail/AnalyticsSection.svelte';
+  import TranscriptDisplay from '$components/transcript/TranscriptDisplay.svelte';
   import TranscriptActionsBar from '$components/transcript/TranscriptActionsBar.svelte';
   import SpeakerEditorPanel from '$components/transcript/SpeakerEditorPanel.svelte';
   import { createDownloadStreamManager, type DownloadMode } from '$lib/fileDetail/downloadStream';
-  import FileHeader from '$components/FileHeader.svelte';
+  import FileHeader from '$components/fileDetail/FileHeader.svelte';
   import LiveRecordingRecovery from '$components/live/LiveRecordingRecovery.svelte';
-  import TagsSection from '$components/TagsSection.svelte';
-  import CommentSection from '$components/CommentSection.svelte';
-  import CollectionsSection from '$components/CollectionsSection.svelte';
-  import SelectiveReprocessModal from '$components/SelectiveReprocessModal.svelte';
+  import TagsSection from '$components/tags/TagsSection.svelte';
+  import CommentSection from '$components/comments/CommentSection.svelte';
+  import CollectionsSection from '$components/collections/CollectionsSection.svelte';
+  import SelectiveReprocessModal from '$components/reprocess/SelectiveReprocessModal.svelte';
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
-  import { getErrorMessage, getErrorStatus } from '$lib/utils/apiError';
+  import { getErrorStatus } from '$lib/utils/apiError';
   import FileSummary from '$components/fileDetail/FileSummary.svelte';
   import TranscriptViewModal from '$components/transcript/TranscriptViewModal.svelte';
   import TranscriptExportDialogs from '$components/fileDetail/TranscriptExportDialogs.svelte';
@@ -66,10 +66,10 @@
   import MediaPreparingNotice from '$components/fileDetail/MediaPreparingNotice.svelte';
   import RedactionPendingPanel from '$components/fileDetail/RedactionPendingPanel.svelte';
   import SpeakerProfileConfirmModal from '$components/fileDetail/SpeakerProfileConfirmModal.svelte';
-  import { isLLMAvailable, isLLMSettingsUnavailable } from '$stores/llmStatus';
-  import { transcriptStore } from '$stores/transcriptStore';
-  import { downloadStore } from '$stores/downloads';
-  import { supportSessionGate } from '$stores/supportSession';
+  import { isLLMAvailable, isLLMSettingsUnavailable } from '$stores/app/llmStatus';
+  import { transcriptStore } from '$stores/transcript/transcriptStore';
+  import { downloadStore } from '$stores/export/downloads';
+  import { supportSessionGate } from '$stores/supportAccess/supportSession';
   import type { TagSuggestion, CollectionSuggestion } from '$lib/api/suggestions';
   import type { TransportState } from '$lib/player/transport';
   import {
@@ -79,7 +79,7 @@
   } from '$lib/fileDetail/mediaStream';
   import { applyReprocessStart, reprocessRegeneratesSummary } from '$lib/fileDetail/reprocess';
   import Spinner from '$components/ui/Spinner.svelte';
-  import FileDetailSkeleton from '$components/FileDetailSkeleton.svelte';
+  import FileDetailSkeleton from '$components/fileDetail/FileDetailSkeleton.svelte';
   import { provideFileFrozen } from '$lib/legalHold/fileHoldContext';
   import { onHoldRefused } from '$lib/legalHold/refusal';
   import { markHeld } from '$lib/legalHold/summary';
@@ -93,7 +93,11 @@
   const fileFrozenStore = provideFileFrozen();
   $: fileFrozenStore.set(file?.hold?.held === true);
   // A hold placed while this page is open: a refused edit switches the page to the frozen view.
-  onDestroy(onHoldRefused((heldBy) => { if (file) file = { ...file, hold: markHeld(file.hold, heldBy) }; }));
+  onDestroy(
+    onHoldRefused((heldBy) => {
+      if (file) file = { ...file, hold: markHeld(file.hold, heldBy) };
+    })
+  );
   let fileId = '';
   let stream: MediaStreamTarget = EMPTY_STREAM;
   let playerTransport: TransportState = 'ready';
@@ -131,24 +135,17 @@
   // modules; `TranscriptActionsBar`, which triggers it, renders on this page.
   const downloadManager = createDownloadStreamManager();
   $: downloadState = $downloadStore;
-  $: currentDownload = (file ? downloadState[file.uuid] : undefined);
-  $: isDownloading = !!currentDownload && ['preparing', 'processing', 'downloading'].includes(currentDownload.status);
+  $: currentDownload = file ? downloadState[file.uuid] : undefined;
+  $: isDownloading =
+    !!currentDownload &&
+    ['preparing', 'processing', 'downloading'].includes(currentDownload.status);
   // An imported transcript has no media: no player, no stream URL, no waveform (one gate for all).
   $: mediaPresent = hasPlayableMedia(file);
   $: isVideoFile = mediaPresent && (file?.content_type?.startsWith('video/') ?? false);
   $: canEmbedSubtitles = isVideoFile && file?.status === 'completed';
 
-  async function handleDownloadFromBar(event: CustomEvent<{ mode: DownloadMode }>) {
-    if (isDownloading) {
-      toastStore.warning($t('transcript.downloadAlreadyProcessing', { filename: file?.filename }));
-      return;
-    }
-    try {
-      await downloadManager.downloadMedia(file, event.detail.mode);
-    } catch (error: unknown) {
-      toastStore.error(getErrorMessage(error, $t('transcript.fileNotAvailable')));
-    }
-  }
+  const handleDownloadFromBar = (event: CustomEvent<{ mode: DownloadMode }>) =>
+    downloadManager.requestDownload(file, event.detail.mode, isDownloading);
 
   let speakerList: SpeakerItem[] = [];
   let originalSpeakerNames: SpeakerNameBaseline = new Map(); // Last-saved names, for change detection
@@ -185,7 +182,8 @@
   let generatingSummary = false;
   let summaryGenerating = false; // WebSocket-driven summary generation status
   let currentProcessingStep = ''; // Current processing step from WebSocket notifications
-  let lastProcessedNotificationState = ''; // Track processed notification state globally
+  // Acts on a websocket notification once per change of its content.
+  const changedNotification = createChangedNotificationPicker();
 
   let totalSegments = 0;
   let totalSpeakerSegments = 0;
@@ -429,7 +427,7 @@
   function refreshCaptionTrack(reason: string): void {
     tick()
       .then(() => filePlayer?.updateSubtitles())
-      .catch(error => console.warn(`Failed to update captions after ${reason}:`, error));
+      .catch((error) => console.warn(`Failed to update captions after ${reason}:`, error));
   }
 
   // Inline segment editing; the state stays here so an open edit survives a reload.
@@ -437,7 +435,11 @@
     getFileId: () => fileId,
     getFile: () => file,
     setFile: (f) => (file = asFileDetailState(f)),
-    getEdit: () => ({ id: editingSegmentId, text: editingSegmentText, originalText: editingSegmentOriginalText }),
+    getEdit: () => ({
+      id: editingSegmentId,
+      text: editingSegmentText,
+      originalText: editingSegmentOriginalText,
+    }),
     setEdit: (edit) => {
       editingSegmentId = edit.id;
       editingSegmentText = edit.text;
@@ -491,13 +493,15 @@
   // Handle reprocess event from the SelectiveReprocessModal (header button). The modal has
   // already made the API call; this is the optimistic UI, and websocket notifications
   // carry the rest (no immediate refetch).
-  async function handleReprocessFromModal(event: CustomEvent<{ fileId: string; stages?: string[] }>) {
+  async function handleReprocessFromModal(
+    event: CustomEvent<{ fileId: string; stages?: string[] }>
+  ) {
     const { fileId: reprocessFileId, stages } = event.detail;
 
     try {
       reprocessing = true;
 
-      lastProcessedNotificationState = '';
+      changedNotification.forget();
 
       if (file) {
         file = applyReprocessStart(file, stages);
@@ -523,14 +527,8 @@
   let stopSpeakerEvents: () => void;
 
   function handleNotifications(notifications: Notification[]) {
-    const latest = latestNotificationForFile(notifications, fileId);
+    const latest = changedNotification.pick(notifications, fileId);
     if (!latest) return;
-    // Only act when the content changed (progressive notifications update in place).
-    const signature = notificationSignature(latest);
-    if (signature === lastProcessedNotificationState) return;
-    lastProcessedNotificationState = signature;
-    // Skip if fileId is not set yet (component still initializing)
-    if (!fileId || !isForFile(latest, fileId)) return;
 
     handleFileNotification(latest, {
       getFileId: () => fileId,
@@ -568,11 +566,11 @@
     }
 
     if (fileId) {
-      fetchFileDetails(undefined, true).catch(err => {
+      fetchFileDetails(undefined, true).catch((err) => {
         console.error('Error loading file details:', err);
       });
 
-      loadAISuggestions().catch(err => {
+      loadAISuggestions().catch((err) => {
         console.error('Error loading AI suggestions:', err);
       });
     } else {
@@ -599,12 +597,13 @@
 
     transcriptStore.clear();
   });
-
 </script>
 
 <svelte:head>
-  <title>{file?.filename ||
-    (fileNotFound ? $t('fileDetail.notFoundTitle') : $t('fileDetail.loadingFile'))}</title>
+  <title
+    >{file?.filename ||
+      (fileNotFound ? $t('fileDetail.notFoundTitle') : $t('fileDetail.loadingFile'))}</title
+  >
 </svelte:head>
 
 <div class="file-detail-page">
@@ -618,10 +617,9 @@
       {#if fileNotFound}
         <a href={resolve('/')} class="back-to-gallery-link">{$t('nav.backToGallery')}</a>
       {:else}
-        <button
-          on:click={() => fetchFileDetails()}
-          title={$t('fileDetail.retryTooltip')}
-        >{$t('fileDetail.tryAgain')}</button>
+        <button on:click={() => fetchFileDetails()} title={$t('fileDetail.retryTooltip')}>
+          {$t('fileDetail.tryAgain')}
+        </button>
       {/if}
     </div>
   {:else if file}
@@ -633,9 +631,15 @@
           {file}
           {currentProcessingStep}
           sharedPermission={myPermission ?? null}
-          on:titleUpdated={(e) => { if (file) file.title = e.detail.title; }}
+          on:cancelled={() => fetchFileDetails()}
+          on:titleUpdated={(e) => {
+            if (file) file.title = e.detail.title;
+          }}
         />
-        <LiveRecordingRecovery recording={file.live_recording} on:recovered={() => fetchFileDetails()} />
+        <LiveRecordingRecovery
+          recording={file.live_recording}
+          on:recovered={() => fetchFileDetails()}
+        />
 
         <div class="video-header">
           <div class="video-title">
@@ -727,7 +731,8 @@
               {speakerList}
               {speakerNamesChanged}
               {savingSpeakers}
-              on:speakerNameChanged={() => (speakerList = [...speakerList] /* edited in place: recompute speakerNamesChanged */)}
+              on:speakerNameChanged={(/* edited in place: recompute speakerNamesChanged */) =>
+                (speakerList = [...speakerList])}
               on:speakerUpdate={handleSpeakerUpdate}
               on:speakersMerged={speakers.refreshAfterMerge}
               on:saveSpeakerNames={speakers.saveAllSpeakerNames}
@@ -736,7 +741,8 @@
             />
           {:else}
             <TagsSection
-              {file} {canEdit}
+              {file}
+              {canEdit}
               bind:isTagsExpanded
               {aiTagSuggestions}
               on:tagsUpdated={handleTagsUpdated}
@@ -769,10 +775,7 @@
               canReprocess={canEdit && file?.hold?.held !== true}
               on:chooseTrack={() => reprocessModal.open(['transcription'])}
             />
-            <MetadataDisplay
-              {file}
-              bind:showMetadata
-            />
+            <MetadataDisplay {file} bind:showMetadata />
             <ProcessingSection steps={file?.processing_steps ?? []} fileUuid={file?.uuid ?? ''} />
           {/if}
         </div>
@@ -786,35 +789,35 @@
             <RedactionPendingPanel />
           {:else if file && file.transcript_segments}
             <TranscriptDisplay
-            bind:file
-            {currentTime}
-            fill={$focusMode}
-            media={filePlayer?.getMedia() ?? null}
-            {showOriginal}
-            {savingTranscript}
-            {editingSegmentId}
-            bind:editingSegmentText
-            {speakerList}
-            {diarizationDisabled}
-            {totalSegments}
-            {hasMoreSegments}
-            {loadingMoreSegments}
-            initialSearchQuery={searchQueryFromSearch(window.location.search) ?? ''}
-            on:seekTo={handleSeekTo}
-            on:segmentClick={(e) => seekToTime(e.detail.startTime, e.detail.exact)}
-            on:editSegment={(e) => segmentEditor.open(e.detail.segment)}
-            on:saveSegment={(e) => segmentEditor.save(e.detail.segment)}
-            on:cancelEditSegment={segmentEditor.cancel}
-            on:speakerUpdate={handleSpeakerUpdate}
-            on:speakerCreated={loadSpeakers}
-            on:speakerDeleted={handleSpeakerDeleted}
-            on:analyticsRefreshNeeded={() => {
-              // Fired after a committed segment-speaker change: the cues' names moved too.
-              void handleAnalyticsRefreshNeeded();
-              refreshCaptionTrack('segment speaker change');
-            }}
-            on:loadMore={loadMoreSegments}
-          />
+              bind:file
+              {currentTime}
+              fill={$focusMode}
+              media={filePlayer?.getMedia() ?? null}
+              {showOriginal}
+              {savingTranscript}
+              {editingSegmentId}
+              bind:editingSegmentText
+              {speakerList}
+              {diarizationDisabled}
+              {totalSegments}
+              {hasMoreSegments}
+              {loadingMoreSegments}
+              initialSearchQuery={searchQueryFromSearch(window.location.search) ?? ''}
+              on:seekTo={handleSeekTo}
+              on:segmentClick={(e) => seekToTime(e.detail.startTime, e.detail.exact)}
+              on:editSegment={(e) => segmentEditor.open(e.detail.segment)}
+              on:saveSegment={(e) => segmentEditor.save(e.detail.segment)}
+              on:cancelEditSegment={segmentEditor.cancel}
+              on:speakerUpdate={handleSpeakerUpdate}
+              on:speakerCreated={loadSpeakers}
+              on:speakerDeleted={handleSpeakerDeleted}
+              on:analyticsRefreshNeeded={() => {
+                // Fired after a committed segment-speaker change: the cues' names moved too.
+                void handleAnalyticsRefreshNeeded();
+                refreshCaptionTrack('segment speaker change');
+              }}
+              on:loadMore={loadMoreSegments}
+            />
             <!-- Content-redaction controls: kept BELOW the transcript so the video and -->
             <!-- transcript columns stay top-aligned. -->
             <RedactionControls
@@ -857,7 +860,6 @@
         </div>
       </section>
     </div>
-
   {:else}
     <div class="no-file-container">
       <p>{$t('fileDetail.fileNotFound')}</p>
@@ -925,7 +927,7 @@
     {copyStatus}
     on:toggleRedaction={toggleShowOriginal}
     on:copyTranscript={() => exportDialogs.copyTranscript()}
-    on:close={() => showTranscriptModal = false}
+    on:close={() => (showTranscriptModal = false)}
     on:loadMore={loadMoreSegments}
   />
 {/if}
@@ -980,7 +982,6 @@
     text-decoration: underline;
   }
 
-
   .main-content-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1025,7 +1026,6 @@
     flex-direction: column;
     gap: var(--space-4);
   }
-
 
   .panels-block {
     display: flex;
@@ -1166,5 +1166,4 @@
     background-color: rgba(var(--accent-rgb), 0.16);
     border-color: rgba(var(--accent-rgb), 0.4);
   }
-
 </style>

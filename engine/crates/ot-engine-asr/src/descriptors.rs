@@ -17,7 +17,7 @@ use serde::Deserialize;
 use crate::types::{Family, Task};
 
 /// The schema name this reader accepts.
-pub const SCHEMA: &str = "ot-engine-models/v1";
+pub(crate) const SCHEMA: &str = "ot-engine-models/v1";
 
 /// The generated descriptors compiled into the binary.
 const EMBEDDED: &str = include_str!("../../../config/models.gen.json");

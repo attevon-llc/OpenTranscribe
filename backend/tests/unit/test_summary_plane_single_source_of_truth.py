@@ -82,9 +82,9 @@ def test_the_dual_write_detector_discriminates() -> None:
 def test_no_function_writes_summary_data_and_indexes_it_in_one_frame() -> None:
     """T-G1: sweep the three modules #67's defect actually lived in."""
     files = [
-        _BACKEND_APP / "tasks" / "summarization.py",
-        _BACKEND_APP / "tasks" / "summary_retry.py",
-        _BACKEND_APP / "api" / "endpoints" / "summarization.py",
+        _BACKEND_APP / "tasks" / "summaries" / "summarization.py",
+        _BACKEND_APP / "tasks" / "summaries" / "summary_retry.py",
+        _BACKEND_APP / "api" / "endpoints" / "summaries" / "summarization.py",
     ]
     offenders: dict[str, set[str]] = {}
     for path in files:
@@ -118,7 +118,7 @@ def test_index_summary_plane_has_no_summary_data_parameter() -> None:
 
 def test_index_file_summary_task_never_receives_a_summary_payload() -> None:
     """The Celery dispatch mirrors T-G2: it carries a file id, nothing more."""
-    from app.tasks.search_file_field_tasks import index_file_summary
+    from app.tasks.search.search_file_field_tasks import index_file_summary
 
     sig = inspect.signature(index_file_summary.run)
     forbidden = {"summary_data", "summary", "summary_payload", "summary_json"}
@@ -135,11 +135,11 @@ def test_every_summary_data_clear_dispatches_the_reindex_task() -> None:
     test's expectations.
     """
     sites = {
-        _BACKEND_APP / "tasks" / "summarization.py": True,
-        _BACKEND_APP / "tasks" / "summary_retry.py": True,
-        _BACKEND_APP / "utils" / "file_retry.py": True,
+        _BACKEND_APP / "tasks" / "summaries" / "summarization.py": True,
+        _BACKEND_APP / "tasks" / "summaries" / "summary_retry.py": True,
+        _BACKEND_APP / "services" / "jobs" / "file_retry.py": True,
         _BACKEND_APP / "api" / "endpoints" / "files" / "reprocess_clear.py": True,
-        _BACKEND_APP / "api" / "endpoints" / "summarization.py": True,
+        _BACKEND_APP / "api" / "endpoints" / "summaries" / "summarization.py": True,
     }
     for path in sites:
         source = path.read_text(encoding="utf-8")

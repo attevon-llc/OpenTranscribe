@@ -22,7 +22,7 @@
 //! that took an upsert. That is the price of never claiming a version the rows do not have.
 //!
 //! Every call is bounded by a deadline and retried a bounded number of times through
-//! [`with_retry`]; the event queue is bounded and, when full, falls back to a full validation.
+//! `with_retry`; the event queue is bounded and, when full, falls back to a full validation.
 //!
 //! Docs: <https://docs.rs/redis/1.8.4/redis/aio/struct.PubSub.html> (`subscribe`,
 //! `into_on_message`), <https://redis.io/docs/latest/develop/pubsub/> (at-most-once delivery),
@@ -48,7 +48,7 @@ use crate::control::{Retryable, with_retry};
 use crate::protocol::VoiceprintState;
 
 /// The Redis channel Python publishes on.
-pub const CHANNEL: &str = "voiceprint_changes";
+pub(crate) const CHANNEL: &str = "voiceprint_changes";
 /// Events waiting for the slow path (`upsert`, `scope_changed`).
 const QUEUE: usize = 1024;
 /// Tokens tried for one validation when the first is refused.
@@ -143,7 +143,7 @@ struct Wire {
     published_unix_us: Option<u64>,
 }
 
-/// Parses one message of [`CHANNEL`]: the change and when Python published it (Unix µs). A
+/// Parses one message of `CHANNEL`: the change and when Python published it (Unix µs). A
 /// message of another version, or one that is not an event, is `None`.
 #[must_use]
 pub fn parse_change(payload: &[u8]) -> Option<(Change, Option<u64>)> {
@@ -217,12 +217,6 @@ impl IndexSync {
             owners: Mutex::new(HashMap::new()),
             wake: Notify::new(),
         })
-    }
-
-    /// The store.
-    #[must_use]
-    pub const fn store(&self) -> &Arc<IndexStore> {
-        &self.store
     }
 
     // ---- session start ------------------------------------------------------------------
@@ -536,7 +530,7 @@ impl IndexSync {
 
     // ---- the Redis side ---------------------------------------------------------------------
 
-    /// Runs until `shutdown`: subscribes to [`CHANNEL`] (reconnecting with a capped backoff, 1 s
+    /// Runs until `shutdown`: subscribes to `CHANNEL` (reconnecting with a capped backoff, 1 s
     /// doubling to 30 s), applies every event, and re-validates every `revalidate`.
     ///
     /// A lost subscription pauses matching on every index; each (re)subscription is followed by

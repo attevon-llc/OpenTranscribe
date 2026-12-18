@@ -8,7 +8,7 @@ from typing import Any
 
 import requests
 
-from app.services import watch_email_service as wes
+from app.services.watch_sources import watch_email_service as wes
 
 BODY_SECRET = "tenant-detail-and-ops@example.com-in-the-response-body"
 

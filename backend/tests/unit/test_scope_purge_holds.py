@@ -29,7 +29,7 @@ from app.services.privacy.purge_residual import measure_voiceprint_residual
 from app.services.privacy.purge_voiceprints import VoiceprintTargets
 from app.services.privacy.purge_voiceprints import org_stamp_clause
 from app.services.privacy.purge_voiceprints import purge_voiceprints_postgres
-from app.tasks.privacy_purge_task import privacy_purge_task
+from app.tasks.privacy.privacy_purge_task import privacy_purge_task
 from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.speaker_cleanup_seams import make_file as _make_file
 from tests.fixtures.speaker_cleanup_seams import make_speaker
@@ -230,7 +230,7 @@ def task_seams(db_session, monkeypatch):
         return purge.Residual(counts=dict.fromkeys(purge.VOICEPRINT_RESIDUAL_KEYS, 0))
 
     replaced: dict[Any, dict[str, Any]] = {
-        importlib.import_module("app.tasks.privacy_purge_task"): {
+        importlib.import_module("app.tasks.privacy.privacy_purge_task"): {
             "session_scope": session_scope,
             "SessionLocal": lambda: _KeepOpen(db_session),
         },

@@ -21,7 +21,7 @@ pub use stream::{BlockSender, BlockStream, block_channel};
 pub const MAX_BLOCK_SAMPLES: usize = 16_000;
 
 /// Capacity of the block channel; a full channel stops the child (backpressure).
-pub const BLOCK_CHANNEL_CAPACITY: usize = 4;
+pub(crate) const BLOCK_CHANNEL_CAPACITY: usize = 4;
 
 /// The container family, a label of `ot_engine_decode_first_audio_seconds`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -44,21 +44,7 @@ pub enum ContainerKind {
     Other,
 }
 
-impl ContainerKind {
-    /// The label value.
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Mp4 => "mp4",
-            Self::Matroska => "matroska",
-            Self::Ogg => "ogg",
-            Self::Mp3 => "mp3",
-            Self::Flac => "flac",
-            Self::Wav => "wav",
-            Self::Aac => "aac",
-            Self::Other => "other",
-        }
-    }
-}
+impl ContainerKind {}
 
 /// A decoder the child opened. A video codec here is a bug in the child, and a test asserts it
 /// never happens.

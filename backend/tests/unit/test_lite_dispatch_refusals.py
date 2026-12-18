@@ -22,13 +22,13 @@ import pytest
 
 from app.core.config import settings
 from app.core.exceptions import PipelinePlanRefusedError
+from app.core.pipeline_constants import ISSUE_MESSAGES
 from app.core.queues import CeleryQueues
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
 from app.models.prompt import UserSetting
 from app.models.user_asr_settings import UserASRSettings
-from app.services.pipeline_plan import ISSUE_MESSAGES
 from app.utils.error_classification import ErrorCategory
 
 _DISPATCH = "app.tasks.transcription.dispatch"

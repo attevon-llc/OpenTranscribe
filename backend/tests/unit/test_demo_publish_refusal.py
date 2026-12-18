@@ -41,7 +41,7 @@ def celery_app(monkeypatch):
 
 @pytest.fixture
 def a_task(celery_app, monkeypatch):
-    from app.tasks.redaction_task import redaction_detect_task
+    from app.tasks.redaction.redaction_task import redaction_detect_task
 
     # An earlier test's ``monkeypatch.setattr(redaction_detect_task, "delay" | "apply_async")``
     # is undone by setting the OLD bound method back on the instance, and that bound method is
@@ -110,7 +110,7 @@ def test_a_get_that_would_scan_redaction_claims_nothing_in_demo(demo_on, monkeyp
 
 def test_a_get_missing_analytics_queues_nothing_in_demo(demo_on, monkeypatch):
     from app.api.endpoints.files import detail_response
-    from app.tasks import analytics_dispatch
+    from app.tasks.files import analytics_dispatch
 
     queued: list[str] = []
     monkeypatch.setattr(analytics_dispatch, "dispatch_analytics", queued.append)

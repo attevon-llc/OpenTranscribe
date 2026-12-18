@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import { t } from '$stores/locale';
-  import { user as userStore } from '$stores/auth';
+  import { user as userStore } from '$stores/auth/auth';
   import { toastStore } from '$stores/toast';
-  import { supportSession } from '$stores/supportSession';
+  import { supportSession } from '$stores/supportAccess/supportSession';
   import { settingsModalStore } from '$stores/settingsModalStore';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { createPoller } from '$lib/utils/poller';
@@ -135,7 +135,10 @@
         {$t('supportAccess.action.request')}
       </button>
       <!-- A disabled button shows no tooltip in several browsers, so the title lives on the wrapper. -->
-      <span class="bg-wrap" title={isSuperAdmin ? undefined : $t('supportAccess.breakGlass.superAdminOnly')}>
+      <span
+        class="bg-wrap"
+        title={isSuperAdmin ? undefined : $t('supportAccess.breakGlass.superAdminOnly')}
+      >
         <button
           type="button"
           class="btn btn-danger"
@@ -144,12 +147,29 @@
           on:click={() => (breakGlassOpen = true)}
         >
           {#if !isSuperAdmin}
-            <svg class="lock" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            <svg
+              class="lock"
+              aria-hidden="true"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <rect x="3" y="11" width="18" height="11" rx="2"></rect><path
+                d="M7 11V7a5 5 0 0 1 10 0v4"
+              ></path>
+            </svg>
           {/if}
           {$t('supportAccess.action.breakGlass')}
         </button>
         {#if !isSuperAdmin}
-          <span id="bg-locked-reason" class="sr-only">{$t('supportAccess.breakGlass.superAdminOnly')}</span>
+          <span id="bg-locked-reason" class="sr-only">
+            {$t('supportAccess.breakGlass.superAdminOnly')}
+          </span>
         {/if}
       </span>
     </div>
@@ -164,39 +184,48 @@
     id={isSuperAdmin ? `tabpanel-${scope}` : undefined}
     aria-labelledby={isSuperAdmin ? `tab-${scope}` : undefined}
   >
-  {#if loading && !loaded}
-    <div class="state"><Spinner /></div>
-  {:else if loadFailed}
-    <p class="state error" role="alert">{$t('supportAccess.loadFailed')}</p>
-  {:else if grants.length === 0}
-    <p class="state">{$t('supportAccess.empty.staff')}</p>
-  {:else}
-    <GrantList
-      {grants}
-      perspective="staff"
-      caption={$t('settings.supportAccess.title')}
-      activeGrantUuid={$supportSession.grantUuid}
-      {busyUuid}
-      on:start={(e) => start(e.detail)}
-      on:revoke={(e) => (revoking = e.detail)}
-      on:viewLog={(e) => {
-        logGrant = e.detail;
-        logOpen = true;
-      }}
-    />
-    {#if nextCursor !== null}
-      <button type="button" class="btn btn-secondary more" disabled={loading} on:click={() => load(false, true)}>
-        {$t('supportAccess.loadMore')}
-      </button>
+    {#if loading && !loaded}
+      <div class="state"><Spinner /></div>
+    {:else if loadFailed}
+      <p class="state error" role="alert">{$t('supportAccess.loadFailed')}</p>
+    {:else if grants.length === 0}
+      <p class="state">{$t('supportAccess.empty.staff')}</p>
+    {:else}
+      <GrantList
+        {grants}
+        perspective="staff"
+        caption={$t('settings.supportAccess.title')}
+        activeGrantUuid={$supportSession.grantUuid}
+        {busyUuid}
+        on:start={(e) => start(e.detail)}
+        on:revoke={(e) => (revoking = e.detail)}
+        on:viewLog={(e) => {
+          logGrant = e.detail;
+          logOpen = true;
+        }}
+      />
+      {#if nextCursor !== null}
+        <button
+          type="button"
+          class="btn btn-secondary more"
+          disabled={loading}
+          on:click={() => load(false, true)}
+        >
+          {$t('supportAccess.loadMore')}
+        </button>
+      {/if}
+      {#if openPersonal.length > 0}
+        <OpenFileByUuid />
+      {/if}
     {/if}
-    {#if openPersonal.length > 0}
-      <OpenFileByUuid />
-    {/if}
-  {/if}
   </div>
 </div>
 
-<RequestAccessModal isOpen={requestOpen} onClose={() => (requestOpen = false)} on:created={onCreated} />
+<RequestAccessModal
+  isOpen={requestOpen}
+  onClose={() => (requestOpen = false)}
+  on:created={onCreated}
+/>
 <BreakGlassModal
   isOpen={breakGlassOpen}
   onClose={() => (breakGlassOpen = false)}

@@ -1,7 +1,7 @@
 //! One encoder model shared by every call: registered once per card, loaded lazily, batched
 //! dynamically by length bucket, evicted when idle.
 //!
-//! - **Once per card.** [`EncoderPool::add`] registers the model with the engine's
+//! - **Once per card.** `EncoderPool::add` registers the model with the engine's
 //!   [`ModelRegistry`]: the registry leases its weights from the VRAM
 //!   governor before it loads (`EncoderLoader`), keeps one copy, and evicts it by class and
 //!   recency when another model needs the room or it has been idle for
@@ -229,14 +229,8 @@ impl EncoderPool {
 
     /// Where the pool's models run.
     #[must_use]
-    pub fn placement(&self) -> &Arc<dyn Placement> {
+    pub(crate) fn placement(&self) -> &Arc<dyn Placement> {
         &self.placement
-    }
-
-    /// The registry the pool's models load through.
-    #[must_use]
-    pub fn registry(&self) -> &ModelRegistry {
-        &self.registry
     }
 
     /// The dynamic batcher every model of the pool runs (`[text]`'s settings).
@@ -297,7 +291,7 @@ impl EncoderPool {
     ///
     /// [`NativeError`] when the set's JSON files do not describe a supported model, the id is
     /// registered twice, the batching settings are invalid or the thread cannot start.
-    pub fn add(&self, spec: &EncoderSpec) -> Result<EncoderModel, NativeError> {
+    pub(crate) fn add(&self, spec: &EncoderSpec) -> Result<EncoderModel, NativeError> {
         let model_err = |reason: String| NativeError::Model {
             set: spec.set.clone(),
             reason,
@@ -338,7 +332,7 @@ pub(super) fn label(set: &str) -> Option<ModelLabel> {
 }
 
 /// A registered encoder: what the role adapters call.
-pub struct EncoderModel {
+pub(crate) struct EncoderModel {
     id: ModelId,
     info: ModelInfo,
     manifest: Manifest,
@@ -372,13 +366,13 @@ impl Drop for EncoderModel {
 impl EncoderModel {
     /// The id requests name and the revision replies report.
     #[must_use]
-    pub fn info(&self) -> &ModelInfo {
+    pub(crate) fn info(&self) -> &ModelInfo {
         &self.info
     }
 
     /// The model as described before loading: family, dimensions, head and row limit.
     #[must_use]
-    pub fn manifest(&self) -> &Manifest {
+    pub(crate) fn manifest(&self) -> &Manifest {
         &self.manifest
     }
 
@@ -389,7 +383,7 @@ impl EncoderModel {
     ///
     /// `RESOURCE_EXHAUSTED` when the class is full or the model cannot be loaded in time,
     /// `UNAVAILABLE` when it fails to load, `INTERNAL` when the pass fails.
-    pub fn run(
+    pub(crate) fn run(
         &self,
         class: Class,
         rows: Vec<Vec<u32>>,

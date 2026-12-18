@@ -228,7 +228,7 @@
 
   $: isS3 = destinationType === 's3';
   $: mountOk = destinationStatus?.mounted ?? false;
-  $: destinationReady = isS3 ? (s3Status?.reachable ?? false) : mountOk;
+  $: destinationReady = isS3 ? s3Status?.reachable ?? false : mountOk;
   $: saveDisabled = saving || !hasChanges;
 </script>
 
@@ -256,16 +256,25 @@
     <!-- Enable toggle -->
     <div class="field-row">
       <div class="toggle-label">
-        <Toggle id="mediamirrorsettings-toggle-1" checked={enabled} onchange={(v) => (enabled = v)} />
-        <label class="toggle-text" for="mediamirrorsettings-toggle-1">{$t('settings.backup.mirror.enableLabel')}</label>
+        <Toggle
+          id="mediamirrorsettings-toggle-1"
+          checked={enabled}
+          onchange={(v) => (enabled = v)}
+        />
+        <label class="toggle-text" for="mediamirrorsettings-toggle-1">
+          {$t('settings.backup.mirror.enableLabel')}
+        </label>
       </div>
     </div>
 
     <!-- Schedule + throttle -->
     <div class="fields-grid">
       <div class="field-group">
-        <label class="field-label" for="mirror-schedule">{$t('settings.backup.mirror.schedule')}</label>
-        <input dir="ltr"
+        <label class="field-label" for="mirror-schedule">
+          {$t('settings.backup.mirror.schedule')}
+        </label>
+        <input
+          dir="ltr"
           id="mirror-schedule"
           type="text"
           bind:value={schedule}
@@ -276,7 +285,9 @@
         <span class="field-hint">{$t('settings.backup.mirror.scheduleHint')}</span>
       </div>
       <div class="field-group">
-        <label class="field-label" for="mirror-throttle">{$t('settings.backup.mirror.throttle')}</label>
+        <label class="field-label" for="mirror-throttle">
+          {$t('settings.backup.mirror.throttle')}
+        </label>
         <input
           id="mirror-throttle"
           type="number"
@@ -291,7 +302,9 @@
 
     <!-- Destination type -->
     <div class="field-group destination-type-group">
-      <label class="field-label" for="mirror-dest-type">{$t('settings.backup.mirror.destinationType')}</label>
+      <label class="field-label" for="mirror-dest-type">
+        {$t('settings.backup.mirror.destinationType')}
+      </label>
       <select id="mirror-dest-type" class="ops-form-input" bind:value={destinationType}>
         <option value="local">{$t('settings.backup.mirror.destinationLocal')}</option>
         <option value="s3">{$t('settings.backup.mirror.destinationS3')}</option>
@@ -301,13 +314,28 @@
     {#if !isS3}
       <div class="fields-grid">
         <div class="field-group">
-          <label class="field-label" for="mirror-destination">{$t('settings.backup.mirror.destination')}</label>
-          <input dir="ltr" id="mirror-destination" type="text" bind:value={destination} class="ops-form-input" spellcheck="false" />
+          <label class="field-label" for="mirror-destination">
+            {$t('settings.backup.mirror.destination')}
+          </label>
+          <input
+            dir="ltr"
+            id="mirror-destination"
+            type="text"
+            bind:value={destination}
+            class="ops-form-input"
+            spellcheck="false"
+          />
           <span class="field-hint">
             {#if mountOk}
-              <span class="mount-ok"><MenuIcon name="dot" size={10} /> {$t('settings.backup.mirror.mountOk')}</span>
+              <span class="mount-ok">
+                <MenuIcon name="dot" size={10} />
+                {$t('settings.backup.mirror.mountOk')}
+              </span>
             {:else}
-              <span class="mount-bad"><MenuIcon name="dot" size={10} /> {$t('settings.backup.mirror.mountNotReady')}</span>
+              <span class="mount-bad">
+                <MenuIcon name="dot" size={10} />
+                {$t('settings.backup.mirror.mountNotReady')}
+              </span>
             {/if}
           </span>
         </div>
@@ -316,28 +344,80 @@
       <p class="subsection-desc">{$t('settings.backup.mirror.s3Hint')}</p>
       <div class="fields-grid">
         <div class="field-group">
-          <label class="field-label" for="mirror-s3-endpoint">{$t('settings.backup.mirror.s3Endpoint')}</label>
-          <input dir="ltr" id="mirror-s3-endpoint" type="text" bind:value={s3EndpointUrl} class="ops-form-input" placeholder="https://s3.amazonaws.com" spellcheck="false" />
+          <label class="field-label" for="mirror-s3-endpoint">
+            {$t('settings.backup.mirror.s3Endpoint')}
+          </label>
+          <input
+            dir="ltr"
+            id="mirror-s3-endpoint"
+            type="text"
+            bind:value={s3EndpointUrl}
+            class="ops-form-input"
+            placeholder="https://s3.amazonaws.com"
+            spellcheck="false"
+          />
         </div>
         <div class="field-group">
-          <label class="field-label" for="mirror-s3-region">{$t('settings.backup.mirror.s3Region')}</label>
-          <input dir="ltr" id="mirror-s3-region" type="text" bind:value={s3Region} class="ops-form-input" placeholder="us-east-1" spellcheck="false" />
+          <label class="field-label" for="mirror-s3-region">
+            {$t('settings.backup.mirror.s3Region')}
+          </label>
+          <input
+            dir="ltr"
+            id="mirror-s3-region"
+            type="text"
+            bind:value={s3Region}
+            class="ops-form-input"
+            placeholder="us-east-1"
+            spellcheck="false"
+          />
         </div>
         <div class="field-group">
-          <label class="field-label" for="mirror-s3-bucket">{$t('settings.backup.mirror.s3Bucket')}</label>
-          <input dir="ltr" id="mirror-s3-bucket" type="text" bind:value={s3Bucket} class="ops-form-input" spellcheck="false" />
+          <label class="field-label" for="mirror-s3-bucket">
+            {$t('settings.backup.mirror.s3Bucket')}
+          </label>
+          <input
+            dir="ltr"
+            id="mirror-s3-bucket"
+            type="text"
+            bind:value={s3Bucket}
+            class="ops-form-input"
+            spellcheck="false"
+          />
         </div>
         <div class="field-group">
-          <label class="field-label" for="mirror-s3-prefix">{$t('settings.backup.mirror.s3Prefix')}</label>
-          <input dir="ltr" id="mirror-s3-prefix" type="text" bind:value={s3Prefix} class="ops-form-input" placeholder="opentranscribe-media/" spellcheck="false" />
+          <label class="field-label" for="mirror-s3-prefix">
+            {$t('settings.backup.mirror.s3Prefix')}
+          </label>
+          <input
+            dir="ltr"
+            id="mirror-s3-prefix"
+            type="text"
+            bind:value={s3Prefix}
+            class="ops-form-input"
+            placeholder="opentranscribe-media/"
+            spellcheck="false"
+          />
         </div>
         <div class="field-group">
-          <label class="field-label" for="mirror-s3-access-key">{$t('settings.backup.mirror.s3AccessKey')}</label>
-          <input dir="ltr" id="mirror-s3-access-key" type="text" bind:value={s3AccessKeyId} class="ops-form-input" autocomplete="off" spellcheck="false" />
+          <label class="field-label" for="mirror-s3-access-key">
+            {$t('settings.backup.mirror.s3AccessKey')}
+          </label>
+          <input
+            dir="ltr"
+            id="mirror-s3-access-key"
+            type="text"
+            bind:value={s3AccessKeyId}
+            class="ops-form-input"
+            autocomplete="off"
+            spellcheck="false"
+          />
         </div>
         <div class="field-group">
-          <label class="field-label" for="mirror-s3-secret-key">{$t('settings.backup.mirror.s3SecretKey')}</label>
-          <input dir="ltr"
+          <label class="field-label" for="mirror-s3-secret-key">
+            {$t('settings.backup.mirror.s3SecretKey')}
+          </label>
+          <input
+            dir="ltr"
             id="mirror-s3-secret-key"
             type="password"
             bind:value={s3SecretKey}
@@ -348,23 +428,40 @@
           />
           <span class="field-hint">
             {#if s3SecretKeySet}
-              <span class="mount-ok"><MenuIcon name="dot" size={10} /> {$t('settings.backup.mirror.s3SecretConfigured')}</span>
+              <span class="mount-ok">
+                <MenuIcon name="dot" size={10} />
+                {$t('settings.backup.mirror.s3SecretConfigured')}
+              </span>
             {:else}
-              <span class="mount-bad"><MenuIcon name="dot" size={10} /> {$t('settings.backup.mirror.s3SecretNotSet')}</span>
+              <span class="mount-bad">
+                <MenuIcon name="dot" size={10} />
+                {$t('settings.backup.mirror.s3SecretNotSet')}
+              </span>
             {/if}
           </span>
         </div>
       </div>
       <div class="action-row">
-        <button type="button" class="btn btn-secondary" on:click={testS3} disabled={s3TestLoading || !s3Bucket}>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          on:click={testS3}
+          disabled={s3TestLoading || !s3Bucket}
+        >
           {#if s3TestLoading}<Spinner size="small" />{/if}
           {$t('settings.backup.mirror.s3TestButton')}
         </button>
         {#if s3TestResult}
           {#if s3TestResult.ok}
-            <span class="mount-ok"><MenuIcon name="dot" size={10} /> {$t('settings.backup.mirror.s3TestOk')}</span>
+            <span class="mount-ok">
+              <MenuIcon name="dot" size={10} />
+              {$t('settings.backup.mirror.s3TestOk')}
+            </span>
           {:else}
-            <span class="mount-bad" title={s3TestResult.error ?? ''}><MenuIcon name="dot" size={10} /> {$t('settings.backup.mirror.s3TestFailed')}</span>
+            <span class="mount-bad" title={s3TestResult.error ?? ''}>
+              <MenuIcon name="dot" size={10} />
+              {$t('settings.backup.mirror.s3TestFailed')}
+            </span>
           {/if}
         {/if}
       </div>
@@ -374,9 +471,13 @@
     <div class="status-block">
       <div class="status-item">
         <span class="status-label">{$t('settings.backup.mirror.lastRunSection')}:</span>
-        <span class="status-value">{formatDateTime(lastRunAt, $t('settings.backup.mirror.lastRunNever'), $locale)}</span>
+        <span class="status-value">
+          {formatDateTime(lastRunAt, $t('settings.backup.mirror.lastRunNever'), $locale)}
+        </span>
         {#if running}
-          <Badge variant="info" size="md" class="status-badge">{$t('settings.backup.mirror.runningBadge')}</Badge>
+          <Badge variant="info" size="md" class="status-badge">
+            {$t('settings.backup.mirror.runningBadge')}
+          </Badge>
         {/if}
         {#if lastResult}
           {#if lastResult.ok}
@@ -388,7 +489,9 @@
               })}
             </Badge>
           {:else}
-            <Badge variant="error" size="md" class="status-badge" title={lastResult.error || null}>{$t('settings.backup.mirror.lastRunFailed')}</Badge>
+            <Badge variant="error" size="md" class="status-badge" title={lastResult.error || null}>
+              {$t('settings.backup.mirror.lastRunFailed')}
+            </Badge>
           {/if}
         {/if}
       </div>
@@ -428,8 +531,15 @@
           {$t('settings.backup.mirror.runNowButton')}
         </button>
       {/if}
-      <button type="button" class="btn btn-secondary" on:click={refreshStatus} disabled={statusLoading}>
-        {statusLoading ? $t('settings.backup.mirror.refreshingStatus') : $t('settings.backup.mirror.refreshStatus')}
+      <button
+        type="button"
+        class="btn btn-secondary"
+        on:click={refreshStatus}
+        disabled={statusLoading}
+      >
+        {statusLoading
+          ? $t('settings.backup.mirror.refreshingStatus')
+          : $t('settings.backup.mirror.refreshStatus')}
       </button>
     </div>
 
@@ -439,7 +549,9 @@
         {$t('settings.backup.mirror.resetButton')}
       </button>
       <button type="button" class="btn btn-primary" on:click={saveSettings} disabled={saveDisabled}>
-        {saving ? $t('settings.backup.mirror.savingButton') : $t('settings.backup.mirror.saveButton')}
+        {saving
+          ? $t('settings.backup.mirror.savingButton')
+          : $t('settings.backup.mirror.saveButton')}
       </button>
     </div>
   {/if}
@@ -473,14 +585,6 @@
     font-style: italic;
   }
 
-  .fields-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: var(--space-3) var(--space-5);
-    margin-top: var(--space-3);
-    margin-bottom: var(--space-3);
-  }
-
   .toggle-label {
     display: flex;
     align-items: center;
@@ -497,38 +601,5 @@
   .number-input {
     width: 110px;
     text-align: center;
-  }
-
-  .button-row .btn-secondary {
-    margin-inline-end: auto;
-  }
-
-  @media (max-width: 768px) {
-    .fields-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .action-row {
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .action-row .btn {
-      width: 100%;
-      min-height: 44px;
-    }
-
-    .button-row {
-      flex-wrap: wrap;
-    }
-
-    .button-row .btn-secondary {
-      margin-inline-end: 0;
-    }
-
-    .button-row .btn {
-      flex: 1;
-      min-height: 44px;
-    }
   }
 </style>

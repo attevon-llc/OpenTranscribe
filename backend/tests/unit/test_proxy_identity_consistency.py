@@ -552,7 +552,7 @@ class TestAMismatchRevokesAndReports:
     ):
         """``reason`` is the revocation's only label in the session-service logs and
         the one string an operator greps for after a proxy mismatch."""
-        from app.services import account_security_service
+        from app.services.accounts import account_security_service
 
         real = account_security_service.revoke_all_sessions
         reasons: list[object] = []

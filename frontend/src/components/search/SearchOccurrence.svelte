@@ -1,7 +1,7 @@
 <script lang="ts">
   import SanitizedHtml from '$components/ui/SanitizedHtml.svelte';
   import { resolve } from '$app/paths';
-  import type { SearchOccurrence } from '$stores/search';
+  import type { SearchOccurrence } from '$stores/search/search';
   import { t } from '$stores/locale';
   import { formatClock } from '$lib/utils/formatting';
   import { translateSpeakerLabel } from '$lib/i18n';
@@ -30,7 +30,12 @@
     {/if}
   </div>
   {#if occurrence.snippet}
-    <div class="snippet" dir="auto" class:context-only={occurrence.match_type === 'title' || occurrence.match_type === 'speaker'} class:semantic-snippet={occurrence.highlight_type === 'semantic'}>
+    <div
+      class="snippet"
+      dir="auto"
+      class:context-only={occurrence.match_type === 'title' || occurrence.match_type === 'speaker'}
+      class:semantic-snippet={occurrence.highlight_type === 'semantic'}
+    >
       <SanitizedHtml html={occurrence.snippet} />
     </div>
   {/if}

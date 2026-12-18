@@ -23,9 +23,9 @@ _APP_ROOT = Path(__file__).resolve().parents[2] / "app"
 
 #: Where the rule is implemented; it reads the table by definition.
 _EXCLUDED_FILES = {
-    "services/collection_visibility.py",
-    "services/permission_service.py",
-    "services/permission_queries.py",
+    "services/media_collections/collection_visibility.py",
+    "services/access/permission_service.py",
+    "services/access/permission_queries.py",
 }
 
 
@@ -88,80 +88,80 @@ def scan_tree() -> set[str]:
 
 #: ``key -> reason``; see the module docstring for the classes.
 ALLOWLIST: dict[str, str] = {
-    "services/user_deletion_service.py::_delete_user_owned_records": (
+    "services/accounts/user_deletion_service.py::_delete_user_owned_records": (
         "W: account deletion removes the user's personal collections and de-attributes the "
         "organization ones; it deletes rows, it names no collection to anyone"
     ),
-    "services/collection_queries.py::ids_in_tenant_of_user": (
+    "services/media_collections/collection_queries.py::ids_in_tenant_of_user": (
         "A: narrows ids PermissionService.get_accessible_collection_ids already derived from "
         "collection_visibility to the caller's own tenant"
     ),
-    "services/collection_queries.py::ids_matching": (
+    "services/media_collections/collection_queries.py::ids_matching": (
         "A: narrows ids PermissionService.get_accessible_collection_ids already derived from "
         "collection_visibility to the request's tenant"
     ),
-    "services/collection_queries.py::page_own_collection_ids": (
+    "services/media_collections/collection_queries.py::page_own_collection_ids": (
         "A: pages the caller's accessible ids from collection_visibility, intersected with the "
         "tenant"
     ),
-    "services/collection_queries.py::page_matching_ids": (
+    "services/media_collections/collection_queries.py::page_matching_ids": (
         "A: pages the caller's accessible ids from collection_visibility, intersected with the "
         "tenant"
     ),
-    "services/collection_queries.py::collections_for_listing": (
+    "services/media_collections/collection_queries.py::collections_for_listing": (
         "A: loads the page of ids list_collections derived from collection_visibility, "
         "re-gated by the tenant predicate"
     ),
-    "services/collection_queries.py::collections_with_owners": (
+    "services/media_collections/collection_queries.py::collections_with_owners": (
         "A: loads only the ids _explicitly_shared_entries derived from the predicate"
     ),
-    "services/collection_queries.py::collections_holding_files": (
+    "services/media_collections/collection_queries.py::collections_holding_files": (
         "A: restricted to visible_collection_ids in the same statement"
     ),
-    "services/collection_queries.py::collection_name_taken_for_creator": (
+    "services/media_collections/collection_queries.py::collection_name_taken_for_creator": (
         "W: the same-name check inside the tenant before an insert; the 400 echoes the name the "
         "caller just submitted and no other field (the accepted name-exists residual, Q6)"
     ),
-    "services/collection_queries.py::collection_name_taken_in_tenant_of": (
+    "services/media_collections/collection_queries.py::collection_name_taken_in_tenant_of": (
         "W: the same-name check inside the tenant before a rename; the 400 echoes the name the "
         "caller just submitted (Q6); the collection itself was authorized by "
         "get_collection_by_uuid_with_sharing"
     ),
-    "services/collection_queries.py::labels_for_ids": (
+    "services/media_collections/collection_queries.py::labels_for_ids": (
         "A: labels only the ids search/facet_collections.py already narrowed to "
         "visible_collection_ids"
     ),
-    "services/collection_queries.py::ids_named_among": (
+    "services/media_collections/collection_queries.py::ids_named_among": (
         "A: restricted to the ids query_syntax_apply derived from visible_collection_ids, in the "
         "same statement"
     ),
-    "services/summary_prompt_queries.py::linked_collection_rows": (
+    "services/summaries/summary_prompt_queries.py::linked_collection_rows": (
         "O: lists the collections linked to the caller's own prompts and filters on "
         "Collection.user_id == the caller, so it can only show collections they created"
     ),
-    "services/auto_label_service.py::_matches_unusable_collection": (
+    "services/tags/auto_label_service.py::_matches_unusable_collection": (
         "W: reads the tenant's collection names only to REFUSE an LLM suggestion that matches "
         "one the file owner cannot use; the result is a boolean that is never shown"
     ),
-    "services/gdpr_erasure_steps.py::_delete_owner_scoped_rows": (
+    "services/privacy/gdpr_erasure_steps.py::_delete_owner_scoped_rows": (
         "W: Art. 17 erasure deletes the subject's collections"
     ),
-    "services/gdpr_erasure_service.py::erase_org_member_data": (
+    "services/privacy/gdpr_erasure_service.py::erase_org_member_data": (
         "W: Art. 17 erasure of one member's organization rows"
     ),
-    "services/gdpr_erasure_service.py::erase_organization": (
+    "services/privacy/gdpr_erasure_service.py::erase_organization": (
         "W: Art. 17 erasure of an organization deletes its collections"
     ),
-    "services/content_hold_records.py::collection_by_uuid": (
+    "services/holds/content_hold_records.py::collection_by_uuid": (
         "A: the target of a platform legal hold, looked up by the uuid the operator submitted; "
-        "its one caller (api/endpoints/admin_holds.py::place_admin_hold) is behind "
+        "its one caller (api/endpoints/holds/admin_holds.py::place_admin_hold) is behind "
         "get_current_admin_user, and a platform hold reaches every tenant by design"
     ),
     "services/privacy/export_collect_queries.py::collections_by_file": (
         "O: the data-subject export (#1132) lists, per file, only the collections the subject "
         "created (Collection.user_id == the subject), so it can only name collections they own"
     ),
-    "services/summary_prompt_queries.py::collection_default_prompt_uuid": (
+    "services/summaries/summary_prompt_queries.py::collection_default_prompt_uuid": (
         "A: applies the default summary prompt of a collection the file is already in, for the "
         "file's own summary; no collection is named to any caller"
     ),

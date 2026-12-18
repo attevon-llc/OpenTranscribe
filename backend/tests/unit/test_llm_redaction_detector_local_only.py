@@ -15,7 +15,7 @@ import pytest
 from prometheus_client import REGISTRY
 
 from app.core.enums import LLMTask
-from app.services.llm_service import LLMService
+from app.services.llm.llm_service import LLMService
 from app.services.redaction.detectors.llm import detect_with_llm
 
 SEGMENTS = [{"text": "Call Alice Smith at 555-0100", "words": None}]

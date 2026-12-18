@@ -18,10 +18,10 @@ from google.rpc import error_details_pb2
 from grpc_status import rpc_status
 
 from app.engine_client._gen import engine_pb2 as pb
-from app.services.error_categorization_service import CORRUPTED_MEDIA_MESSAGE
-from app.services.error_categorization_service import EXTRACT_AUDIO_FAILED_MESSAGE
-from app.services.error_categorization_service import MODEL_EXCEEDS_GPU_MESSAGE
-from app.services.error_categorization_service import NO_AUDIO_TRACKS_MESSAGE
+from app.services.transcription.error_categorization_service import CORRUPTED_MEDIA_MESSAGE
+from app.services.transcription.error_categorization_service import EXTRACT_AUDIO_FAILED_MESSAGE
+from app.services.transcription.error_categorization_service import MODEL_EXCEEDS_GPU_MESSAGE
+from app.services.transcription.error_categorization_service import NO_AUDIO_TRACKS_MESSAGE
 
 logger = logging.getLogger(__name__)
 

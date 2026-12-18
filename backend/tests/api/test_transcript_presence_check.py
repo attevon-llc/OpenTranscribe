@@ -40,9 +40,12 @@ def _file(db_session, owner, segments: int) -> MediaFile:
 @pytest.fixture
 def llm_available():
     with (
-        patch("app.api.endpoints.summarization.is_llm_available", new=AsyncMock(return_value=True)),
         patch(
-            "app.api.endpoints.topics.TopicExtractionService.create_from_settings",
+            "app.api.endpoints.summaries.summarization.is_llm_available",
+            new=AsyncMock(return_value=True),
+        ),
+        patch(
+            "app.api.endpoints.summaries.topics.TopicExtractionService.create_from_settings",
             return_value=MagicMock(),
         ),
     ):

@@ -10,8 +10,8 @@ from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerMatch
 from app.models.speaker import SpeakerProfile
-from app.services import speaker_label_queries
-from app.services import speaker_lookup_queries
+from app.services.speakers import speaker_label_queries
+from app.services.speakers import speaker_lookup_queries
 
 
 def _file(db, owner, *, organization_id=None) -> MediaFile:

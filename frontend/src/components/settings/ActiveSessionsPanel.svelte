@@ -1,13 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import axiosInstance from '$lib/axios';
-  import { logout } from '$stores/auth';
+  import { logout } from '$stores/auth/auth';
   import { toastStore } from '$stores/toast';
   import { t, locale } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { formatDateTime } from '$lib/utils/formatting';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import { describeUserAgent } from '$lib/settings/userAgent';
@@ -133,73 +133,79 @@
   }
 </script>
 
-<SettingsCard title={$t('settings.sessions.title')} description={$t('settings.sessions.description')}>
-<div class="sessions-panel">
-
-  {#if loading}
-    <p class="settings-panel-text">{$t('settings.sessions.loading')}</p>
-  {:else if sessions.length === 0}
-    <EmptyState
-      title={$t('settings.sessions.empty')}
-      description={$t('settings.sessions.emptyDescription')}
-      padding="1.5rem"
-    />
-  {:else}
-    <p class="settings-panel-text">{$t('settings.sessions.count', { count: total })}</p>
-    <div class="table-scroll">
-      <table class="sessions-table">
-        <thead>
-          <tr>
-            <th>{$t('settings.sessions.device')}</th>
-            <th>{$t('settings.sessions.ipAddress')}</th>
-            <th>{$t('settings.sessions.started')}</th>
-            <th>{$t('settings.sessions.expires')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each sessions as session (session.jti)}
+<SettingsCard
+  title={$t('settings.sessions.title')}
+  description={$t('settings.sessions.description')}
+>
+  <div class="sessions-panel">
+    {#if loading}
+      <p class="settings-panel-text">{$t('settings.sessions.loading')}</p>
+    {:else if sessions.length === 0}
+      <EmptyState
+        title={$t('settings.sessions.empty')}
+        description={$t('settings.sessions.emptyDescription')}
+        padding="1.5rem"
+      />
+    {:else}
+      <p class="settings-panel-text">{$t('settings.sessions.count', { count: total })}</p>
+      <div class="table-scroll">
+        <table class="sessions-table">
+          <thead>
             <tr>
-              <td>
-                <span class="device">{deviceLabel(session.user_agent)}</span>
-                {#if session.is_current}
-                  <span class="current-badge">{$t('settings.sessions.current')}</span>
-                {/if}
-              </td>
-              <td class="mono">{session.ip_address || $t('settings.sessions.unknownIp')}</td>
-              <td title={absoluteTime(session.created_at)}>
-                {relativeFromNow(session.created_at, $locale)}
-              </td>
-              <td title={absoluteTime(session.expires_at)}>
-                {relativeFromNow(session.expires_at, $locale)}
-              </td>
+              <th>{$t('settings.sessions.device')}</th>
+              <th>{$t('settings.sessions.ipAddress')}</th>
+              <th>{$t('settings.sessions.started')}</th>
+              <th>{$t('settings.sessions.expires')}</th>
             </tr>
-          {/each}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {#each sessions as session (session.jti)}
+              <tr>
+                <td>
+                  <span class="device">{deviceLabel(session.user_agent)}</span>
+                  {#if session.is_current}
+                    <span class="current-badge">{$t('settings.sessions.current')}</span>
+                  {/if}
+                </td>
+                <td class="mono">{session.ip_address || $t('settings.sessions.unknownIp')}</td>
+                <td title={absoluteTime(session.created_at)}>
+                  {relativeFromNow(session.created_at, $locale)}
+                </td>
+                <td title={absoluteTime(session.expires_at)}>
+                  {relativeFromNow(session.expires_at, $locale)}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+
+    <p class="settings-panel-text settings-panel-note panel-note">
+      {$t('settings.sessions.readOnlyNote')}
+    </p>
+
+    <div class="panel-actions">
+      <button
+        type="button"
+        class="btn btn-secondary"
+        on:click={loadSessions}
+        disabled={loading || signingOut}
+      >
+        {$t('settings.sessions.refresh')}
+      </button>
+      <button
+        type="button"
+        class="btn btn-danger"
+        on:click={askSignOutEverywhere}
+        disabled={signingOut || loading || sessions.length === 0}
+      >
+        {signingOut
+          ? $t('settings.sessions.signingOut')
+          : $t('settings.sessions.signOutEverywhere')}
+      </button>
     </div>
-  {/if}
-
-  <p class="settings-panel-text settings-panel-note panel-note">{$t('settings.sessions.readOnlyNote')}</p>
-
-  <div class="panel-actions">
-    <button
-      type="button"
-      class="btn btn-secondary"
-      on:click={loadSessions}
-      disabled={loading || signingOut}
-    >
-      {$t('settings.sessions.refresh')}
-    </button>
-    <button
-      type="button"
-      class="btn btn-danger"
-      on:click={askSignOutEverywhere}
-      disabled={signingOut || loading || sessions.length === 0}
-    >
-      {signingOut ? $t('settings.sessions.signingOut') : $t('settings.sessions.signOutEverywhere')}
-    </button>
   </div>
-</div>
 </SettingsCard>
 
 <ConfirmationModal

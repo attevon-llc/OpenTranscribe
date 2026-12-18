@@ -1,5 +1,5 @@
 //! The speaker-vector window rule of the v4 embedding migration, ported from
-//! `backend/app/services/audio_segment_utils.py` (`merge_adjacent_segments`,
+//! `backend/app/services/voiceprint_upgrade/audio_segment_utils.py` (`merge_adjacent_segments`,
 //! `select_top_segments`, `center_window`) and `SpeakerEmbeddingService.
 //! extract_embeddings_for_segments`, with the constants of `backend/app/core/constants.py`.
 //!

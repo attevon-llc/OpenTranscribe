@@ -72,7 +72,7 @@ class LocalWatchClient(BaseWatchSourceClient):
         recursive: bool = True,
         min_modified: datetime | None = None,
     ) -> list[RemoteFileInfo]:
-        from app.services import watch_settings_service
+        from app.services.watch_sources import watch_settings_service
 
         root = self.root
         results: list[RemoteFileInfo] = []

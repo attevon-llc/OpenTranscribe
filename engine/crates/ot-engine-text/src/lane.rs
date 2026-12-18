@@ -51,7 +51,7 @@ pub trait AudioBacklog: Send + Sync + 'static {
 
 /// A process without audio work: backfill is never throttled.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct NoAudio;
+pub(crate) struct NoAudio;
 
 impl AudioBacklog for NoAudio {
     fn audio_busy(&self) -> bool {
@@ -74,7 +74,7 @@ pub struct LaneConfig {
 }
 
 /// One role's queue and workers.
-pub struct Lane {
+pub(crate) struct Lane {
     role: Role,
     queue: ClassQueue<Work>,
     workers: usize,
@@ -120,7 +120,7 @@ impl Lane {
 
     /// Calls waiting in `class`.
     #[must_use]
-    pub fn depth(&self, class: Class) -> usize {
+    pub(crate) fn depth(&self, class: Class) -> usize {
         self.queue.depth(class)
     }
 
@@ -155,7 +155,7 @@ impl Lane {
     ///
     /// `RESOURCE_EXHAUSTED` (queue full, with the retry hint), `INTERNAL` when the backend
     /// panicked, or the backend's own error.
-    pub async fn run<T: Send + 'static>(
+    pub(crate) async fn run<T: Send + 'static>(
         &self,
         class: Class,
         key: FairnessKey,

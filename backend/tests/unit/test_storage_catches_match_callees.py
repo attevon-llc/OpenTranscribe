@@ -12,7 +12,7 @@ from app.core.exceptions import StorageError
 
 
 def test_thumbnail_migration_survives_a_refused_delete_of_the_old_jpeg(monkeypatch):
-    from app.tasks import thumbnail_migration as tm
+    from app.tasks.media import thumbnail_migration as tm
 
     monkeypatch.setattr(tm, "get_file_url", lambda *a, **k: "http://storage/video")
     monkeypatch.setattr(tm, "generate_thumbnail_from_url", lambda url: b"webp-bytes")

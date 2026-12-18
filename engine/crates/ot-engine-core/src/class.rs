@@ -71,7 +71,7 @@ pub struct AudioSeconds(pub f64);
 impl AudioSeconds {
     /// The value, clamped to a finite, non-negative number (a NaN or negative cost is zero).
     #[must_use]
-    pub fn sanitized(self) -> f64 {
+    pub(crate) fn sanitized(self) -> f64 {
         if self.0.is_finite() && self.0 > 0.0 {
             self.0
         } else {

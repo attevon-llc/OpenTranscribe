@@ -72,13 +72,13 @@ of that page. They render the file grid/list, header, filters, sort, and bulk-ac
 
 ## Conventions / patterns
 
-- Import via `$components/gallery/...`; shared selection/view state from `$stores/gallery`; i18n via `$t`.
+- Import via `$components/gallery/...`; shared selection/view state from `$stores/gallery/gallery`; i18n via `$t`.
 - Children take props + `createEventDispatcher`; the page owns fetching and pagination.
 
 ## How it connects
 
-- Parent/coordinator: `src/routes/+page.svelte`. Stores: `$stores/gallery`. Thumbnails:
-  `$lib/thumbnailCache`; detail prefetch: `$lib/prefetch`.
+- Parent/coordinator: `src/routes/+page.svelte`. Stores: `$stores/gallery/gallery`. Thumbnails:
+  `$lib/gallery/thumbnailCache`; detail prefetch: `$lib/gallery/prefetch`.
 
 ## Gotchas
 

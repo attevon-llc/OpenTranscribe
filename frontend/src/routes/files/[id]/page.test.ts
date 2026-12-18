@@ -26,17 +26,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 
-const mockAxios = vi.hoisted(() => ({
-  get: vi.fn(),
-  post: vi.fn(),
-  put: vi.fn(),
-  delete: vi.fn(),
-}));
-vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
+vi.mock('$lib/axios');
 
-vi.mock('$stores/locale', async () =>
-  (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
-);
+vi.mock('$stores/locale');
 
 const mockGetAISuggestions = vi.hoisted(() => vi.fn());
 vi.mock('$lib/api/suggestions', () => ({ getAISuggestions: mockGetAISuggestions }));
@@ -55,21 +47,23 @@ vi.mock('$lib/api/mediaUrl', () => ({
 function noopComponent() {
   return () => {};
 }
-vi.mock('$components/VideoPlayer.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/WaveformPlayer.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/MetadataDisplay.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/AnalyticsSection.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/TranscriptDisplay.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/FileHeader.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/TagsSection.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/player/VideoPlayer.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/player/WaveformPlayer.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/fileDetail/MetadataDisplay.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/fileDetail/AnalyticsSection.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/transcript/TranscriptDisplay.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/fileDetail/FileHeader.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/tags/TagsSection.svelte', () => ({ default: noopComponent() }));
 // A spy rather than a no-op: the comment-availability suite below asserts the page mounts it.
 // A Svelte 5 component is a function called with (anchor, props), so the calls are the mounts.
 const commentSectionStub = vi.hoisted(() => vi.fn());
-vi.mock('$components/CommentSection.svelte', () => ({ default: commentSectionStub }));
-vi.mock('$components/CollectionsSection.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/SelectiveReprocessModal.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/ConfirmationModal.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/SummaryModal.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/comments/CommentSection.svelte', () => ({ default: commentSectionStub }));
+vi.mock('$components/collections/CollectionsSection.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/reprocess/SelectiveReprocessModal.svelte', () => ({
+  default: noopComponent(),
+}));
+vi.mock('$components/ui/ConfirmationModal.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/summary/SummaryModal.svelte', () => ({ default: noopComponent() }));
 vi.mock('$components/transcript/TranscriptViewModal.svelte', () => ({ default: noopComponent() }));
 // Issue #748: these now render directly on the page (moved out of TranscriptDisplay).
 vi.mock('$components/transcript/TranscriptActionsBar.svelte', () => ({ default: noopComponent() }));
@@ -95,7 +89,8 @@ vi.mock('$components/ui/Spinner.svelte', () => ({ default: noopComponent() }));
 import Page from './+page.svelte';
 import FileActionButtons from '$components/fileDetail/FileActionButtons.svelte';
 import type { MediaFileDetail } from '$lib/types/media';
-import { apiCache, cacheKey, CacheTTL } from '$lib/apiCache';
+import { apiCache, cacheKey, CacheTTL } from '$lib/api/apiCache';
+import { mockAxios } from '$testMocks/serviceMocks';
 
 function completeFileResponse(overrides: Record<string, unknown> = {}) {
   return {
@@ -297,59 +292,40 @@ describe('files/[id]/+page — deferred DOM work is cancelled on destroy', () =>
 });
 
 describe('files/[id]/+page — edit-permission gating', () => {
-  it('owner (my_permission: null) sees the reprocess and generate-summary buttons', async () => {
+  /**
+   * Renders the page for `file-1` answered by `response` and waits for the title, which proves
+   * the page loaded (so a missing button is a decision, not an empty render).
+   */
+  async function renderLoadedFile(response: ReturnType<typeof completeFileResponse>) {
     mockAxios.get.mockImplementation((url: string) => {
-      if (url === '/files/file-1') {
-        return Promise.resolve(completeFileResponse({ my_permission: null }));
-      }
+      if (url === '/files/file-1') return Promise.resolve(response);
       if (url === '/speakers') return Promise.resolve({ data: [] });
       return Promise.resolve({ data: {} });
     });
 
     const { container } = render(Page, { props: { data: { id: 'file-1' } } });
-
     await waitFor(() => {
       expect(document.title).toBe('meeting-notes.mp4');
     });
+    return container;
+  }
+
+  it('owner (my_permission: null) sees the reprocess and generate-summary buttons', async () => {
+    const container = await renderLoadedFile(completeFileResponse({ my_permission: null }));
 
     expect(container.querySelector('.reprocess-button-header')).not.toBeNull();
     expect(container.querySelector('.generate-summary-btn')).not.toBeNull();
   });
 
   it('editor (my_permission: "editor") sees the reprocess and generate-summary buttons', async () => {
-    mockAxios.get.mockImplementation((url: string) => {
-      if (url === '/files/file-1') {
-        return Promise.resolve(completeFileResponse({ my_permission: 'editor' }));
-      }
-      if (url === '/speakers') return Promise.resolve({ data: [] });
-      return Promise.resolve({ data: {} });
-    });
-
-    const { container } = render(Page, { props: { data: { id: 'file-1' } } });
-
-    await waitFor(() => {
-      expect(document.title).toBe('meeting-notes.mp4');
-    });
+    const container = await renderLoadedFile(completeFileResponse({ my_permission: 'editor' }));
 
     expect(container.querySelector('.reprocess-button-header')).not.toBeNull();
     expect(container.querySelector('.generate-summary-btn')).not.toBeNull();
   });
 
   it('viewer (my_permission: "viewer") never sees the reprocess or generate-summary buttons', async () => {
-    mockAxios.get.mockImplementation((url: string) => {
-      if (url === '/files/file-1') {
-        return Promise.resolve(completeFileResponse({ my_permission: 'viewer' }));
-      }
-      if (url === '/speakers') return Promise.resolve({ data: [] });
-      return Promise.resolve({ data: {} });
-    });
-
-    const { container } = render(Page, { props: { data: { id: 'file-1' } } });
-
-    // Confirm the page actually loaded (not just that nothing rendered).
-    await waitFor(() => {
-      expect(document.title).toBe('meeting-notes.mp4');
-    });
+    const container = await renderLoadedFile(completeFileResponse({ my_permission: 'viewer' }));
 
     expect(container.querySelector('.reprocess-button-header')).toBeNull();
     expect(container.querySelector('.generate-summary-btn')).toBeNull();
@@ -362,17 +338,7 @@ describe('files/[id]/+page — edit-permission gating', () => {
     const response = completeFileResponse();
     delete (response.data as { my_permission?: string | null }).my_permission;
 
-    mockAxios.get.mockImplementation((url: string) => {
-      if (url === '/files/file-1') return Promise.resolve(response);
-      if (url === '/speakers') return Promise.resolve({ data: [] });
-      return Promise.resolve({ data: {} });
-    });
-
-    const { container } = render(Page, { props: { data: { id: 'file-1' } } });
-
-    await waitFor(() => {
-      expect(document.title).toBe('meeting-notes.mp4');
-    });
+    const container = await renderLoadedFile(response);
 
     expect(container.querySelector('.reprocess-button-header')).not.toBeNull();
     expect(container.querySelector('.generate-summary-btn')).not.toBeNull();

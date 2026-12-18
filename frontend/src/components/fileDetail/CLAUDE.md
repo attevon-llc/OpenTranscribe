@@ -45,13 +45,13 @@ Presentational children extracted from the file-detail route `src/routes/files/[
   (`file.audio_streams`) with the transcribed one marked, and a calm, non-blocking notice when the
   server flags `audio_language_mismatch` (detected language vs the track's tag), with a **Choose
   another track or language** action (**Choose a language** with no other track) that opens the
-  reprocess wizard, where `$components/ForcedLanguageSelect.svelte` forces the transcription
+  reprocess wizard, where `$components/reprocess/ForcedLanguageSelect.svelte` forces the transcription
   language (#1263; `language` in the reprocess body, highlighted on a mismatch). Renders nothing for
-  a single-track file without a mismatch. The picker itself is `$components/AudioTrackSelect.svelte`, shown on the
+  a single-track file without a mismatch. The picker itself is `$components/reprocess/AudioTrackSelect.svelte`, shown on the
   wizard's settings step; labels come from `$lib/fileDetail/audioTracks`.
 - `ProcessingSection.svelte` — the collapsible "Processing" section rendered right after
   `MetadataDisplay` (#1229): how the file was processed, one row per step, via the shared
-  `$components/ProcessingProvenance.svelte`. Props: `steps` (the page's
+  `$components/fileDetail/ProcessingProvenance.svelte`. Props: `steps` (the page's
   `file.processing_steps`), `expanded`. Renders nothing when the payload has no rows. It
   replaced the models row that used to sit inside `MetadataDisplay` (hardcoded "Whisper:"
   label, and every non-`native` engine shown as PyAnnote); the backend's
@@ -64,7 +64,7 @@ Presentational children extracted from the file-detail route `src/routes/files/[
   Copy file ID, no Place legal hold (owner feedback 2026-11-08: they read as the title's state).
   Holds are placed from the gallery Organize menu or Settings; the file ID, for support and
   takedown disputes, is a row in `MetadataDisplay` (File details). See
-  `components/legal-hold/CLAUDE.md`.
+  `components/legalHold/CLAUDE.md`.
 
 ## Conventions / patterns
 

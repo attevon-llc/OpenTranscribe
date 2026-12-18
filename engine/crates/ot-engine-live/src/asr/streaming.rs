@@ -557,7 +557,7 @@ pub struct Lookaheads {
 impl Lookaheads {
     /// The word-time offset of a session at `lookahead` (the default for `None`), ms.
     #[must_use]
-    pub fn timing_offset_ms(&self, lookahead: Option<u32>) -> i32 {
+    pub(crate) fn timing_offset_ms(&self, lookahead: Option<u32>) -> i32 {
         let lookahead = lookahead.unwrap_or(self.default);
         self.timing_offsets_ms.get(&lookahead).copied().unwrap_or(0)
     }

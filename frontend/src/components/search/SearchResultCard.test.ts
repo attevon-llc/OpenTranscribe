@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 vi.mock('$stores/locale', async () => (await import('./searchTestFixtures')).enLocaleMock());
-vi.mock('$lib/prefetch', () => ({ prefetchFileDetails: vi.fn(), cancelPrefetch: vi.fn() }));
+vi.mock('$lib/gallery/prefetch', () => ({ prefetchFileDetails: vi.fn(), cancelPrefetch: vi.fn() }));
 
 import SearchResultCard from './SearchResultCard.svelte';
 import { searchHit } from './searchTestFixtures';

@@ -15,7 +15,9 @@ import pytest
 
 pytestmark = pytest.mark.unit
 
-_SOURCE = Path(__file__).resolve().parents[2] / "app" / "tasks" / "rediarize_task.py"
+_SOURCE = (
+    Path(__file__).resolve().parents[2] / "app" / "tasks" / "diarization" / "rediarize_task.py"
+)
 
 
 def _stage_name(item: ast.withitem) -> str | None:

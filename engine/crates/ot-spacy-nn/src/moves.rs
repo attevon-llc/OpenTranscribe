@@ -25,7 +25,10 @@ pub struct MoveClass {
 ///
 /// # Errors
 /// [`Error::Config`] when the file is not the layout above.
-pub fn read_moves(bytes: &[u8], accept: impl Fn(u8, &str) -> bool) -> Result<Vec<MoveClass>> {
+pub(crate) fn read_moves(
+    bytes: &[u8],
+    accept: impl Fn(u8, &str) -> bool,
+) -> Result<Vec<MoveClass>> {
     let mut reader = bytes;
     let root =
         rmpv::decode::read_value(&mut reader).map_err(|e| Error::Config(format!("moves: {e}")))?;

@@ -21,8 +21,8 @@ import pytest
 import redis
 
 from app import models
-from app.api.endpoints import redaction_settings
-from app.tasks import redaction_task
+from app.api.endpoints.redaction import redaction_settings
+from app.tasks.redaction import redaction_task
 
 
 class _Leases:

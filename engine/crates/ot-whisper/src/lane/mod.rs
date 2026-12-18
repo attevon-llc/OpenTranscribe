@@ -28,13 +28,13 @@ pub mod history;
 pub mod host;
 pub mod state;
 
-pub use admit::{AlignRequest, GroupCtl, LaneRules, LaneWindow};
+pub use admit::{AlignRequest, LaneRules, LaneWindow};
 pub use device::{
     AlignWindow, GroupReadback, GroupStart, GroupWrite, LaneDevice, LaneMirror, Launch,
 };
 pub use driver::{Advance, Done, LaneConfig, Rejected, WhisperLane};
 pub use gate::{Gate, OpenGate};
-pub use state::{LaneLayout, LaneShape};
+pub use state::LaneShape;
 
 use thiserror::Error;
 

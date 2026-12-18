@@ -34,14 +34,14 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.core.exceptions import StorageError
-from app.services import multipart_upload
+from app.services.files import multipart_upload
 from app.services.live.archive_keys import archive_key
 from app.services.live.archive_keys import parts_prefix
 from app.services.live.archive_keys import wav_archive_key
-from app.services.minio_service import STORAGE_UNAVAILABLE_ERRORS
-from app.services.minio_service import delete_file
-from app.services.minio_service import delete_prefix
-from app.services.minio_service import object_exists_and_size
+from app.services.storage.minio_service import STORAGE_UNAVAILABLE_ERRORS
+from app.services.storage.minio_service import delete_file
+from app.services.storage.minio_service import delete_prefix
+from app.services.storage.minio_service import object_exists_and_size
 
 logger = logging.getLogger(__name__)
 

@@ -16,9 +16,9 @@ import urllib3
 from minio import Minio
 from minio.error import S3Error
 
-from app.services import minio_service
-from app.services import multipart_upload
-from app.services.minio_bucket_admin import MinIOService
+from app.services.files import multipart_upload
+from app.services.storage import minio_service
+from app.services.storage.minio_bucket_admin import MinIOService
 
 
 def _s3_error(code: str) -> S3Error:
@@ -125,7 +125,7 @@ def test_notification_suppression_fails_closed_with_traceback_on_a_db_outage(mon
     from sqlalchemy.exc import OperationalError
 
     from app.db import session_utils
-    from app.services import file_availability
+    from app.services.files import file_availability
 
     def _down():
         raise OperationalError("SELECT", {}, Exception("db down"))
@@ -139,7 +139,7 @@ def test_notification_suppression_fails_closed_with_traceback_on_a_db_outage(mon
 def test_download_event_publish_redis_outage_is_logged_with_traceback(monkeypatch, caplog):
     from redis.exceptions import ConnectionError as RedisConnectionError
 
-    from app.services import download_events
+    from app.services.files import download_events
 
     redis_client = MagicMock()
     redis_client.publish.side_effect = RedisConnectionError("down")
@@ -150,7 +150,7 @@ def test_download_event_publish_redis_outage_is_logged_with_traceback(monkeypatc
 
 
 def test_download_event_publish_does_not_swallow_a_bug(monkeypatch):
-    from app.services import download_events
+    from app.services.files import download_events
 
     redis_client = MagicMock()
     redis_client.publish.side_effect = AttributeError("bug, not an outage")
@@ -162,7 +162,7 @@ def test_download_event_publish_does_not_swallow_a_bug(monkeypatch):
 def test_s3_backup_listing_outage_is_empty_with_traceback(monkeypatch, caplog):
     from botocore.exceptions import EndpointConnectionError
 
-    from app.services import backup_s3
+    from app.services.backup import backup_s3
 
     monkeypatch.setattr(backup_s3, "get_s3_secret_key", lambda db: "secret")
     monkeypatch.setattr(

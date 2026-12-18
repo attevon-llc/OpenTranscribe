@@ -4,8 +4,8 @@ import { render, waitFor } from '@testing-library/svelte';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-vi.mock('$lib/axios', async () => (await import('$testMocks/serviceMocks')).axiosInstanceMock());
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$lib/axios');
+vi.mock('$stores/toast');
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'de' })
 );
@@ -63,5 +63,18 @@ describe('QuarantinePanel cells', () => {
     expect(css).toMatch(/\.quarantine-table\s*\{[^}]*overflow-wrap:\s*normal/);
     expect(css).not.toMatch(/break-all|break-word|overflow-wrap:\s*(anywhere|break-word)/);
     expect(css).not.toMatch(/text-align:\s*left/);
+  });
+});
+
+describe('QuarantinePanel dates', () => {
+  it('formats the quarantine date in the interface language, not raw ISO', async () => {
+    vi.mocked(axiosInstance.get).mockResolvedValue({
+      data: { files: [row], limit: 50, next_cursor: null },
+    } as never);
+    const { container } = render(QuarantinePanel, { scope: 'organization' });
+    await waitFor(() => expect(container.querySelector('tbody tr')).not.toBeNull());
+    const text = container.querySelector('tbody')?.textContent ?? '';
+    expect(text).not.toContain('2026-11-03T10:00:00Z');
+    expect(text).toMatch(/3\.\s?11\.\s?2026/);
   });
 });

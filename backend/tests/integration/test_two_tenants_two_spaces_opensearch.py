@@ -54,7 +54,8 @@ def cluster(monkeypatch: pytest.MonkeyPatch):
     tenants = install_two_tenant_world(monkeypatch, real_dimensions=True)
     # Real result sets need real tenant gates: no organization collections in play.
     monkeypatch.setattr(
-        "app.services.collection_visibility.org_readable_collection_ids", lambda *a, **k: []
+        "app.services.media_collections.collection_visibility.org_readable_collection_ids",
+        lambda *a, **k: [],
     )
     families = {None: (topology.versioned_index_name(1), 384)}
     families[tenants.mpnet_key] = (

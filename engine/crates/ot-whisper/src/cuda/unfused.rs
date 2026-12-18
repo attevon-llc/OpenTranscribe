@@ -33,14 +33,14 @@ use crate::reference::attn::EncAttention;
 
 /// Where the products' plans come from: the model's plans at [`super::rows::Site::Attention`]
 /// (one algorithm per product key), or cuBLASLt's heuristic for a kernel leg.
-pub type Planner<'a> = &'a dyn Fn(Matmul) -> Result<Arc<MatmulPlan>, cudakit::Error>;
+pub(crate) type Planner<'a> = &'a dyn Fn(Matmul) -> Result<Arc<MatmulPlan>, cudakit::Error>;
 
 /// The softmax scale, `1 / sqrt(64)`.
 const SCALE: f32 = 0.125;
 
 /// One head's scores and probabilities.
 #[derive(Debug)]
-pub struct UnfusedAttention {
+pub(crate) struct UnfusedAttention {
     frames: usize,
     scores: CudaSlice<f32>,
     probs: CudaSlice<u16>,
@@ -49,7 +49,7 @@ pub struct UnfusedAttention {
 impl UnfusedAttention {
     /// Device bytes of the scratch for windows of `frames` encoder positions.
     #[must_use]
-    pub fn bytes(frames: usize) -> u64 {
+    pub(crate) fn bytes(frames: usize) -> u64 {
         (frames * frames * (4 + 2)) as u64
     }
 
@@ -58,7 +58,7 @@ impl UnfusedAttention {
     /// # Errors
     ///
     /// cudakit's `DimensionOverflow`; the driver's error when an allocation fails.
-    pub fn new(stream: &Arc<CudaStream>, frames: usize) -> Result<Self, DeviceError> {
+    pub(crate) fn new(stream: &Arc<CudaStream>, frames: usize) -> Result<Self, DeviceError> {
         let len = element_count("attention scores", &[frames, frames])?;
         Ok(Self {
             frames,
@@ -75,7 +75,7 @@ impl UnfusedAttention {
     /// [`DeviceError::Shape`] when `d` is not a multiple of 64, the frames are not the
     /// scratch's or a buffer does not match the shape; cudakit's error when a plan or a launch
     /// fails.
-    pub fn run(
+    pub(crate) fn run(
         &mut self,
         (gpu, glue, plan): (&Gpu, &EncoderGlue, Planner<'_>),
         qkv: &CudaView<'_, u16>,

@@ -21,7 +21,7 @@ from fixtures.media_rows import add_collection_share
 from app.models.media import MediaFile
 from app.models.prompt import UserSetting
 from app.services.redaction.config import resolve_effective_config
-from app.services.system_settings_service import set_setting
+from app.services.system.system_settings_service import set_setting
 
 # The admin floor lives in SystemSettings, whose key namespace is shared state.
 pytestmark = pytest.mark.xdist_group("redaction_system_settings")

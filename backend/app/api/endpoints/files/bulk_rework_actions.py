@@ -15,11 +15,11 @@ from app.core.env import env_bool
 from app.core.pipeline_stages import MEDIA_REQUIRING_STAGES
 from app.core.pipeline_stages import ReprocessStage
 from app.models.media import FileStatus
-from app.services import system_settings_service
-from app.services.file_route_queries import get_file_by_id
+from app.services.files.file_route_queries import get_file_by_id
+from app.services.jobs.file_retry import reset_file_for_retry
+from app.services.jobs.file_retry import transcript_is_regenerable
+from app.services.system import system_settings_service
 from app.tasks.transcription import dispatch_transcription_pipeline
-from app.utils.file_retry import reset_file_for_retry
-from app.utils.file_retry import transcript_is_regenerable
 
 
 def _handle_retry_action(
@@ -168,7 +168,7 @@ def _handle_reprocess_action(
     # The single-file endpoint's pipeline-plan refusal (#1228), before anything is cleared:
     # the same decision, reported per file with the plan's fixed sentence.
     from app.api.endpoints.files.reprocess import unrunnable_rerun_code
-    from app.services.pipeline_plan import ISSUE_MESSAGES
+    from app.core.pipeline_constants import ISSUE_MESSAGES
 
     refused_code = unrunnable_rerun_code(
         db,

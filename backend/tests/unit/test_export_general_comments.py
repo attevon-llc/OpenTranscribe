@@ -23,9 +23,9 @@ from app.services.transcript_document.model import CommentBlock
 from app.services.transcript_document.model import DocumentLabels
 from app.services.transcript_document.model import DocumentOptions
 from app.services.transcript_document.model import TurnBlock
-from app.services.transcript_export_service import build_export_content
-from app.services.transcript_export_turns import Turn
-from app.services.transcript_export_turns import comment_rows_from
+from app.services.transcripts.transcript_export_service import build_export_content
+from app.services.transcripts.transcript_export_turns import Turn
+from app.services.transcripts.transcript_export_turns import comment_rows_from
 
 pytestmark = pytest.mark.unit
 

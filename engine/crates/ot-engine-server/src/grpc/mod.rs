@@ -36,20 +36,20 @@ use crate::secret::Secret;
 use crate::state::Shared;
 
 /// Longest a handler may take to produce its response (a unary reply, or a stream's headers).
-pub const CALL_TIMEOUT: Duration = Duration::from_secs(30);
+pub(crate) const CALL_TIMEOUT: Duration = Duration::from_secs(30);
 /// Calls in flight per connection before load shedding answers `UNAVAILABLE`.
-pub const CONCURRENCY_PER_CONNECTION: usize = 256;
+pub(crate) const CONCURRENCY_PER_CONNECTION: usize = 256;
 /// HTTP/2 streams per connection.
-pub const MAX_CONCURRENT_STREAMS: u32 = 1024;
+pub(crate) const MAX_CONCURRENT_STREAMS: u32 = 1024;
 /// HTTP/2 PING interval and timeout: how fast a dead peer is noticed on a long stream.
-pub const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(30);
+pub(crate) const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(30);
 /// See [`KEEPALIVE_INTERVAL`].
-pub const KEEPALIVE_TIMEOUT: Duration = Duration::from_secs(10);
+pub(crate) const KEEPALIVE_TIMEOUT: Duration = Duration::from_secs(10);
 /// TCP keepalive of accepted sockets.
-pub const TCP_KEEPALIVE: Duration = Duration::from_secs(60);
+pub(crate) const TCP_KEEPALIVE: Duration = Duration::from_secs(60);
 
 /// What the gRPC server serves.
-pub struct GrpcParts {
+pub(crate) struct GrpcParts {
     /// Shared state of `Jobs` and `Admin`.
     pub shared: Arc<Shared>,
     /// The internal secret every call must carry.
@@ -72,7 +72,7 @@ impl std::fmt::Debug for GrpcParts {
 
 /// A health reporter and its service.
 #[must_use]
-pub fn health() -> (
+pub(crate) fn health() -> (
     HealthReporter,
     tonic_health::pb::health_server::HealthServer<tonic_health::server::HealthService>,
 ) {
@@ -88,7 +88,7 @@ pub fn health() -> (
 /// # Errors
 ///
 /// A transport error from tonic (the listener failed).
-pub async fn serve(
+pub(crate) async fn serve(
     listener: TcpListener,
     parts: GrpcParts,
     stop: impl Future<Output = ()> + Send,

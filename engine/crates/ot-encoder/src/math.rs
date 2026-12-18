@@ -1,11 +1,11 @@
 //! The arithmetic of a host forward pass: the exact oracle or the CPU backend's kernels.
 //!
 //! The host models ([`crate::reference`]) are one forward pass written once. Their heavy
-//! operations (linear layers, attention, layer norm, GELU) go through a [`Math`], which is either
+//! operations (linear layers, attention, layer norm, GELU) go through a `Math`, which is either
 //!
-//! - [`Math::Exact`]: `ot_whisper::reference::ops`, `f64` accumulation in clear loops, the
+//! - `Math::Exact`: `ot_whisper::reference::ops`, `f64` accumulation in clear loops, the
 //!   oracle the device path and the CPU backend are judged against; or
-//! - [`Math::Cpu`]: the CPU backend ([`crate::cpu`]), `f32` products on `ot-cpu`'s GEMM and its
+//! - `Math::Cpu`: the CPU backend ([`crate::cpu`]), `f32` products on `ot-cpu`'s GEMM and its
 //!   thread pool, everything else the same functions run across the pool's threads.
 //!
 //! Every operation takes whole batches (all rows of all sequences), which changes nothing for
@@ -22,7 +22,7 @@ use crate::reference::ops::{
 
 /// Which arithmetic a host model runs on.
 #[derive(Debug, Clone, Default)]
-pub enum Math {
+pub(crate) enum Math {
     /// The `f64`-accumulating reference (the oracle).
     #[default]
     Exact,

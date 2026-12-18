@@ -23,7 +23,7 @@
   import type { videoFeatures } from '@videojs/html/video';
   import type { audioFeatures } from '@videojs/html/audio';
   import '$components/player/miniPlayerElements';
-  import WaveformPlayer from '$components/WaveformPlayer.svelte';
+  import WaveformPlayer from '$components/player/WaveformPlayer.svelte';
   import { locale } from '$stores/locale';
   import { applyMediaSeek, waitForMediaMetadata, HAVE_METADATA } from '$lib/utils/mediaReady';
   import { createVideojsHandle } from '$lib/player/videojsHandle';
@@ -362,14 +362,14 @@
                   >
                     {#if fullWindow}
                       <media-icon name="fullscreen-exit" aria-hidden="true"></media-icon>
-                      <media-text class="visually-hidden" token="fullscreen.exit"
-                        >Exit fullscreen</media-text
-                      >
+                      <media-text class="visually-hidden" token="fullscreen.exit">
+                        Exit fullscreen
+                      </media-text>
                     {:else}
                       <media-icon name="fullscreen-enter" aria-hidden="true"></media-icon>
-                      <media-text class="visually-hidden" token="fullscreen.enter"
-                        >Enter fullscreen</media-text
-                      >
+                      <media-text class="visually-hidden" token="fullscreen.enter">
+                        Enter fullscreen
+                      </media-text>
                     {/if}
                   </button>
                 {/if}
@@ -410,7 +410,8 @@
     color: var(--text-color);
   }
 
-  .mini-player :global(:is(media-i18n, video-player, audio-player, media-controls, media-tooltip-group)) {
+  .mini-player
+    :global(:is(media-i18n, video-player, audio-player, media-controls, media-tooltip-group)) {
     display: contents;
   }
 

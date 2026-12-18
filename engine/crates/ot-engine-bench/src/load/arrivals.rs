@@ -17,14 +17,14 @@ use crate::schedule::draw;
 
 /// The recordings in the run's order.
 #[derive(Debug, Clone)]
-pub struct Order {
+pub(crate) struct Order {
     recordings: Vec<Recording>,
 }
 
 impl Order {
     /// `recordings` ordered by `seed`; `None` for an empty list.
     #[must_use]
-    pub fn new(seed: u64, recordings: &[Recording]) -> Option<Self> {
+    pub(crate) fn new(seed: u64, recordings: &[Recording]) -> Option<Self> {
         if recordings.is_empty() {
             return None;
         }
@@ -35,25 +35,19 @@ impl Order {
 
     /// Recording number `position` of the cycle.
     #[must_use]
-    pub fn at(&self, position: usize) -> &Recording {
+    pub(crate) fn at(&self, position: usize) -> &Recording {
         &self.recordings[position % self.recordings.len()]
     }
 
     /// Number of distinct recordings.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.recordings.len()
-    }
-
-    /// There is no recording (never true for an `Order` that [`Order::new`] returned).
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.recordings.is_empty()
     }
 
     /// The recording client `client` of `clients` submits as its `k`-th job.
     #[must_use]
-    pub fn closed_loop(&self, client: u32, clients: u32, k: u64) -> &Recording {
+    pub(crate) fn closed_loop(&self, client: u32, clients: u32, k: u64) -> &Recording {
         let position = u64::from(client) + k * u64::from(clients);
         self.at((position % self.recordings.len() as u64) as usize)
     }
@@ -61,7 +55,7 @@ impl Order {
 
 /// One planned job.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct PlannedJob {
+pub(crate) struct PlannedJob {
     /// Position in the plan.
     pub index: usize,
     /// Seconds after the run's start the job is submitted (0 for closed loop).
@@ -73,7 +67,7 @@ pub struct PlannedJob {
 /// The arrival times of a Poisson process of `rate_per_s` over `[0, seconds)`, and the recording
 /// of each.
 #[must_use]
-pub fn poisson(seed: u64, order: &Order, rate_per_s: f64, seconds: f64) -> Vec<PlannedJob> {
+pub(crate) fn poisson(seed: u64, order: &Order, rate_per_s: f64, seconds: f64) -> Vec<PlannedJob> {
     let mut jobs = Vec::new();
     let mut at = 0.0_f64;
     for index in 0_usize.. {
@@ -93,7 +87,11 @@ pub fn poisson(seed: u64, order: &Order, rate_per_s: f64, seconds: f64) -> Vec<P
 
 /// The first `per_client` jobs of every client of a closed loop, for printing the plan.
 #[must_use]
-pub fn closed_loop_preview(order: &Order, clients: u32, per_client: u64) -> Vec<Vec<PlannedJob>> {
+pub(crate) fn closed_loop_preview(
+    order: &Order,
+    clients: u32,
+    per_client: u64,
+) -> Vec<Vec<PlannedJob>> {
     (0..clients)
         .map(|c| {
             (0..per_client)

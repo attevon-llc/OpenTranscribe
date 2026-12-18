@@ -18,7 +18,7 @@ APP = Path(__file__).resolve().parents[2] / "app"
 
 # (name, scope relative to app/, expected defining file relative to app/ or None for "none")
 SINGLE_HOME: list[tuple[str, str, str | None]] = [
-    ("FUZZY_MATCH_THRESHOLD", ".", "core/constants.py"),
+    ("FUZZY_MATCH_THRESHOLD", ".", "core/constants/tags.py"),
     ("SAMPLE_RATE", ".", "core/pipeline_constants.py"),
     ("MAX_WORD_DURATION", ".", "core/pipeline_constants.py"),
     ("_MAX_WORD_DURATION", ".", None),
@@ -31,9 +31,9 @@ SINGLE_HOME: list[tuple[str, str, str | None]] = [
     ("MASKABLE_CATEGORIES", ".", "services/redaction/config.py"),
     ("TERMINAL_STATUSES", "services/watch_sources", "services/watch_sources/processing.py"),
     ("_TERMINAL_STATUSES", "services/watch_sources", None),
-    ("_TERMINAL", "tasks/watch_source_tasks.py", None),
-    ("GENERIC_URL_PATTERN", ".", "services/media_download_service.py"),
-    ("YOUTUBE_URL_PATTERN", ".", "services/media_download_service.py"),
+    ("_TERMINAL", "tasks/watch_sources/watch_source_tasks.py", None),
+    ("GENERIC_URL_PATTERN", ".", "services/media_sources/media_download_service.py"),
+    ("YOUTUBE_URL_PATTERN", ".", "services/media_sources/media_download_service.py"),
     ("SUPPORTED_DOMAINS", ".", "models/custom_vocabulary.py"),
 ]
 
@@ -65,14 +65,14 @@ def test_constant_has_exactly_one_definition(name: str, scope: str, home: str | 
 
 
 def test_pinned_values() -> None:
-    from app.core import constants
+    import app.core.constants.tags as tags_constants
     from app.core import pipeline_constants
     from app.models import custom_vocabulary
-    from app.services import media_download_service
+    from app.services.media_sources import media_download_service
     from app.services.redaction import config as redaction_config
     from app.services.watch_sources import processing
 
-    assert constants.FUZZY_MATCH_THRESHOLD == 0.85
+    assert tags_constants.FUZZY_MATCH_THRESHOLD == 0.85
     assert pipeline_constants.SAMPLE_RATE == 16000
     assert pipeline_constants.MAX_WORD_DURATION == 5.0
     assert pipeline_constants.ASR_SEGMENT_MIN_GAP_SECONDS == 0.5

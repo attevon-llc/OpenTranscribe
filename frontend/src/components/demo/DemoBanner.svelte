@@ -6,7 +6,7 @@
    */
   import { onDestroy, onMount } from 'svelte';
   import { locale, t } from '$stores/locale';
-  import { demoInfo, demoMode, loadDemoInfo } from '$stores/demo';
+  import { demoInfo, demoMode, loadDemoInfo } from '$stores/demo/demo';
 
   let height = 0;
 
@@ -26,7 +26,10 @@
     : '';
 
   $: if (typeof document !== 'undefined') {
-    document.documentElement.style.setProperty('--demo-banner-height', `${$demoMode ? height : 0}px`);
+    document.documentElement.style.setProperty(
+      '--demo-banner-height',
+      `${$demoMode ? height : 0}px`
+    );
   }
   onDestroy(() => {
     if (typeof document !== 'undefined') {

@@ -114,9 +114,13 @@ jobs:
       - name: shear
         run: scripts/engine/engine-cargo-hook.sh shear
 
-      # rustc lints with findings left (missing_debug_implementations) may not gain new ones.
-      - name: lint ratchet
-        run: scripts/engine/engine-cargo-hook.sh ratchet
+      # Shipped builds without test targets, -D warnings (dead code no longer hides behind tests).
+      - name: check (shipped builds)
+        run: scripts/engine/engine-cargo-hook.sh check
+
+      # Feature legs that need the patched crates (parakeet, int8-whisper, stream-priority).
+      - name: patched feature legs
+        run: scripts/engine/engine-cargo-hook.sh patched
 
       # Committed PTX and cubins match their manifests, sources and pins; the embed module is
       # current; kernel features stay off while an area is source-only. Reads files only.

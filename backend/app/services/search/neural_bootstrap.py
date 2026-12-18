@@ -15,7 +15,7 @@ with NO chunks, not files with text-only chunks.
 
 - ``app/startup/warmups.py``'s startup fast path calls :func:`ensure_neural_search_bootstrap` once, same
   as before, but is no longer the only attempt.
-- ``app/tasks/search_maintenance_task.neural_search_bootstrap_task`` calls the SAME function
+- ``app/tasks/search/search_maintenance_task.neural_search_bootstrap_task`` calls the SAME function
   every 10 minutes via Celery beat. A healthy deployment pays only the cheap probe
   (:func:`neural_search_ready`) on every tick, forever — see
   ``backend/app/services/search/CLAUDE.md``'s "The bootstrap self-heals" section for why this
@@ -39,9 +39,9 @@ from typing import Any
 from redis.exceptions import RedisError
 
 from app.core.config import settings
-from app.core.constants import NEURAL_BOOTSTRAP_ALERT_AFTER_ATTEMPTS
-from app.core.constants import NEURAL_BOOTSTRAP_BASE_BACKOFF_SECONDS
-from app.core.constants import NEURAL_BOOTSTRAP_MAX_BACKOFF_SECONDS
+from app.core.constants.search import NEURAL_BOOTSTRAP_ALERT_AFTER_ATTEMPTS
+from app.core.constants.search import NEURAL_BOOTSTRAP_BASE_BACKOFF_SECONDS
+from app.core.constants.search import NEURAL_BOOTSTRAP_MAX_BACKOFF_SECONDS
 from app.services.search.chunk_index_topology import read_alias
 
 logger = logging.getLogger(__name__)
@@ -285,6 +285,7 @@ def _text_only_chunk_files_count() -> int | None:
             },
         )
         return int(response.get("aggregations", {}).get("files", {}).get("value", 0))
+    # None means the count is unknown, never zero; the report tells an outage from an empty index.
     except Exception as e:
         logger.warning(f"Could not count text-only chunk files: {e}", exc_info=True)
         return None
@@ -341,7 +342,7 @@ def bootstrap_status() -> dict[str, Any]:
 def run_bootstrap_tick() -> dict[str, Any]:
     """One self-heal tick: probe, and only pay the expensive arm when unhealthy and due.
 
-    Called by ``app/tasks/search_maintenance_task.neural_search_bootstrap_task`` every 10
+    Called by ``app/tasks/search/search_maintenance_task.neural_search_bootstrap_task`` every 10
     minutes via beat. Backoff saturates at ``NEURAL_BOOTSTRAP_MAX_BACKOFF_SECONDS`` and never
     terminates — a deployment that cannot reach OpenSearch keeps retrying every 6h forever,
     which is the whole point of a self-heal: it never gives up the way the old one-shot did.

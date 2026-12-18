@@ -3,14 +3,11 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "OpenTranscribe — System Architecture",
+    "output": "system-overview.html",
     "quality_profile": "showcase",
-    "viewBox": [
-      1340,
-      650
-    ],
     "repository": {
       "url": "https://github.com/attevon-llc/OpenTranscribe",
-      "revision": "d2586b493458490684744045a24ebeed9277349d"
+      "revision": "d51af8e02cd4cbcf38a938fda884bc83f9e5c516"
     }
   },
   "components": [
@@ -147,14 +144,14 @@
       ],
       "sources": [
         {
-          "path": "backend/app/services/pipeline_plan.py",
-          "line": 352,
+          "path": "backend/app/services/transcription/pipeline_plan.py",
+          "line": 305,
           "label": "resolve_pipeline_plan"
         },
         {
-          "path": "backend/app/core/celery.py",
-          "line": 441,
-          "label": "task_routes"
+          "path": "backend/app/core/celery_routing.py",
+          "line": 42,
+          "label": "TASK_ROUTES"
         }
       ]
     },
@@ -187,13 +184,13 @@
       ],
       "sources": [
         {
-          "path": "backend/app/services/asr/factory.py",
-          "line": 94,
+          "path": "backend/app/services/asr/catalog.py",
+          "line": 21,
           "label": "ASR_PROVIDER_CATALOG"
         },
         {
           "path": "backend/app/services/diarization/asr_adapter.py",
-          "line": 88,
+          "line": 87,
           "label": "ASRDiarizationAdapter"
         }
       ]
@@ -370,7 +367,7 @@
       "title": "Backend + async pipeline",
       "items": [
         "FastAPI routers under backend/app/api",
-        "Celery queues gpu, cpu, cpu-transcribe, cloud-asr, nlp, embedding, redaction, utility, download; the pipeline plan picks the transcription and speaker queues per file",
+        "Celery queues gpu, cpu, engine, cloud-asr, nlp, embedding, redaction, utility, download; the pipeline plan picks the transcription and speaker queues per file",
         "Transcription: local faster-whisper or a cloud vendor; speakers: this server, pyannote.ai or a vendor; voiceprints always on this server"
       ]
     },

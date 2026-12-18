@@ -1,13 +1,15 @@
 /**
- * Module factories for the stores and libs `Navbar.svelte` pulls in. `vi.mock` is hoisted,
- * so each Navbar test file still declares its own `vi.mock(path, factory)`; the factory
- * bodies live here so the five Navbar suites do not each carry a copy.
+ * The module mocks `Navbar.svelte` needs, registered in one place. A Navbar suite starts with
+ * `const Navbar = await importNavbar({ ...its own modules });`: `importNavbar` registers every
+ * mock with `vi.doMock` (not hoisted; it applies to the next import,
+ * https://vitest.dev/api/vi#vi-domock) and then imports the component. A suite imports anything
+ * else that reaches a mocked module (the toast store, a sibling component) dynamically after it.
  */
 import { vi } from 'vitest';
 import { readable, writable } from 'svelte/store';
 import { capabilities } from '$stores/capabilities';
 
-/** The one gate instance behind the mocked `$stores/supportSession`; tests drive it directly. */
+/** The one gate instance behind the mocked `$stores/supportAccess/supportSession`; tests drive it directly. */
 export const supportGate = writable({ active: false, readOnly: false });
 
 export const supportSessionMock = () => ({ supportSessionGate: supportGate });
@@ -36,7 +38,7 @@ export const pageState = { url: new URL('http://localhost/') };
 
 export const appStateMock = () => ({ page: pageState });
 
-/** The one availability flag behind the mocked `$stores/liveAvailability`; tests drive it directly. */
+/** The one availability flag behind the mocked `$stores/live/liveAvailability`; tests drive it directly. */
 export const liveAvailableFlag = writable(false);
 
 export const liveAvailabilityMock = () => ({
@@ -67,3 +69,42 @@ export const resetNavbarState = (edition: 'cloud' | 'community') => {
   liveAvailableFlag.set(false);
   pageState.url = new URL('http://localhost/');
 };
+
+type ModuleFactory = () => Record<string, unknown> | Promise<Record<string, unknown>>;
+
+/** What every Navbar suite mocks: the community build, no support session, a signed-in admin. */
+const NAVBAR_MODULES: Record<string, ModuleFactory> = {
+  '$stores/supportAccess/supportSession': supportSessionMock,
+  '$app/state': () => ({ page: { url: new URL('http://localhost/') } }),
+  '$app/navigation': () => ({ goto: vi.fn() }),
+  '$stores/auth/auth': () => authMock(),
+  '$stores/locale': localeMock,
+  '$stores/websocket/websocket': () => websocketMock(),
+  '$stores/notifications/notificationsPanel': notificationsPanelMock,
+  '$stores/live/liveAvailability': liveAvailabilityMock,
+  '$stores/live/recording': recordingMock,
+  '$stores/upload/uploads': () => ({ uploadsStore: {} }),
+  '$stores/settingsModalStore': () => ({ settingsModalStore: { open: vi.fn() } }),
+  '$lib/gallery/prefetch': () => ({ prefetchSpeakersData: vi.fn() }),
+  '$lib/edition': () => ({ isCloudEdition: false }),
+  '$lib/cloud': cloudMock,
+};
+
+/** `$components/navbar/UserDropdown.svelte` as an empty component, for suites that do not open it. */
+export const emptyUserDropdown = async () => ({
+  default: (await import('$testMocks/EmptyComponent.svelte')).default,
+});
+
+/**
+ * Registers the Navbar's module mocks, then imports and returns `Navbar.svelte`. `modules` adds
+ * to the defaults or replaces one; `null` leaves that module real.
+ */
+export async function importNavbar(
+  modules: Record<string, ModuleFactory | null> = {}
+): Promise<typeof import('$components/navbar/Navbar.svelte').default> {
+  vi.doMock('$stores/toast');
+  for (const [path, factory] of Object.entries({ ...NAVBAR_MODULES, ...modules })) {
+    if (factory) vi.doMock(path, factory);
+  }
+  return (await import('$components/navbar/Navbar.svelte')).default;
+}

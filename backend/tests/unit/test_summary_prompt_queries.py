@@ -7,7 +7,7 @@ import uuid
 from sqlalchemy import true
 
 from app import models
-from app.services import summary_prompt_queries as q
+from app.services.summaries import summary_prompt_queries as q
 from tests.fixtures.cursor_pages import walk_pages
 
 
@@ -78,16 +78,6 @@ def test_active_prompt_matches_uuid_requires_active(db_session, normal_user):
 def test_users_by_id_empty_set_runs_no_lookup(db_session, normal_user):
     assert q.users_by_id(db_session, set()) == {}
     assert set(q.users_by_id(db_session, {normal_user.id})) == {normal_user.id}
-
-
-def test_content_type_listing_filters_and_orders(db_session, normal_user):
-    _prompt(db_session, normal_user.id, name="zz", content_type="podcast")
-    _prompt(db_session, normal_user.id, name="aa", content_type="podcast")
-    _prompt(db_session, normal_user.id, name="mid", content_type="meeting")
-    rows = q.prompts_for_content_type(
-        db_session, "podcast", models.SummaryPrompt.user_id == normal_user.id
-    )
-    assert [r.name for r in rows] == ["aa", "zz"]
 
 
 def test_shared_library_tags_and_search(db_session, normal_user):

@@ -14,8 +14,8 @@ from app.api.service_scopes import MediaReadContext
 from app.api.service_scopes import MediaReadUser
 from app.db.base import get_db
 from app.schemas.speaker_timeline import SpeakerTimeline
-from app.services.speaker_timeline import speaker_timeline
-from app.services.speaker_timeline import timeline_etag
+from app.services.speakers.speaker_timeline import speaker_timeline
+from app.services.speakers.speaker_timeline import timeline_etag
 
 from .crud import get_media_file_by_uuid
 

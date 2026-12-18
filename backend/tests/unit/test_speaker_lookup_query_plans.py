@@ -1,6 +1,6 @@
 """The speaker endpoints' row lookups are keyed reads on a library-sized world.
 
-``app/services/speaker_lookup_queries.py`` (it was ``speaker_lookups.py``, outside the
+``app/services/speakers/speaker_lookup_queries.py`` (it was ``speaker_lookups.py``, outside the
 repository layer) answers one speaker, profile, file or match at a time. On
 ``plan_worlds.LIBRARY_SEED`` (500,000 speakers, 50,000 files, 100,000 segments, statistics
 included) each lookup must read the row by its key: never a sequential scan of a big table,
@@ -31,8 +31,8 @@ from plan_worlds import indexes_led_by
 from sqlalchemy import text
 
 from app.models.speaker import SpeakerProfile
-from app.services import speaker_lookup_queries as look
-from app.services.permission_queries import org_scope_pred
+from app.services.access.permission_queries import org_scope_pred
+from app.services.speakers import speaker_lookup_queries as look
 
 pytestmark = pytest.mark.unit
 

@@ -23,7 +23,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.pool import QueuePool
 
 from app.core.config import settings
-from app.core.constants import DEPENDENCY_PROBE_TIMEOUT_SECONDS
+from app.core.constants.system import DEPENDENCY_PROBE_TIMEOUT_SECONDS
 from app.core.version import APP_VERSION
 
 logger = logging.getLogger(__name__)
@@ -93,7 +93,7 @@ def _probe_opensearch() -> str:
 
 
 def _probe_minio() -> str:
-    from app.services.minio_service import get_probe_client
+    from app.services.storage.minio_service import get_probe_client
 
     get_probe_client().bucket_exists(settings.MEDIA_BUCKET_NAME)
     return "ok"

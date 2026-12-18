@@ -7,8 +7,8 @@ from typing import cast
 
 from sqlalchemy.orm import Session
 
-from app.core.constants import LEGAL_PROCESSING_ACCEPTANCE_SCOPE_KEY
-from app.core.constants import LEGAL_PROCESSING_REQUIRED_KEYS_KEY
+from app.core.constants.accounts import LEGAL_PROCESSING_ACCEPTANCE_SCOPE_KEY
+from app.core.constants.accounts import LEGAL_PROCESSING_REQUIRED_KEYS_KEY
 from app.legal import processing_gate
 from app.legal import registry
 from app.schemas.legal_processing_gate import AcceptanceScope
@@ -63,7 +63,7 @@ def update_settings(
     Raises:
         UnknownDocumentError: A key the active provider does not serve. Nothing is written.
     """
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import set_setting
 
     before = read_settings(db)
     changes: list[dict[str, Any]] = []

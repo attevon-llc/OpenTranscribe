@@ -27,14 +27,14 @@ from app.models.media import MediaFile
 from app.models.takedown import TakedownNotice
 from app.models.takedown import TakedownNoticeFile
 from app.models.takedown import TakedownNotification
-from app.services import file_cleanup_service
-from app.services import takedown_notification_service as notify_mod
-from app.services.takedown_notice_queries import owner_takedowns
-from app.services.takedown_notice_service import TakedownNoticeError
-from app.services.takedown_notice_service import create_notice
-from app.services.takedown_notice_service import transition_link
-from app.services.takedown_service import TakedownActor
-from app.services.takedown_service import quarantine_file
+from app.services.files import file_cleanup_service
+from app.services.takedown import takedown_notification_service as notify_mod
+from app.services.takedown.takedown_notice_queries import owner_takedowns
+from app.services.takedown.takedown_notice_service import TakedownNoticeError
+from app.services.takedown.takedown_notice_service import create_notice
+from app.services.takedown.takedown_notice_service import transition_link
+from app.services.takedown.takedown_service import TakedownActor
+from app.services.takedown.takedown_service import quarantine_file
 from tests.fixtures.support_world import make_user
 
 
@@ -42,9 +42,9 @@ from tests.fixtures.support_world import make_user
 def _no_side_effects(monkeypatch):
     """Storage, cache, audit and the live owner notice are not what these tests are about."""
     monkeypatch.setattr("app.services.chat.retrieval_cache.bump_corpus_version", MagicMock())
-    monkeypatch.setattr("app.services.takedown_service.notify_owner_takedown", MagicMock())
-    monkeypatch.setattr("app.services.takedown_service.notify_owner_release", MagicMock())
-    monkeypatch.setattr("app.services.takedown_service.audit_takedown", MagicMock())
+    monkeypatch.setattr("app.services.takedown.takedown_service.notify_owner_takedown", MagicMock())
+    monkeypatch.setattr("app.services.takedown.takedown_service.notify_owner_release", MagicMock())
+    monkeypatch.setattr("app.services.takedown.takedown_service.audit_takedown", MagicMock())
 
 
 def _file(db, owner) -> MediaFile:

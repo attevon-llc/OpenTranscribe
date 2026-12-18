@@ -460,13 +460,39 @@ def test_validate_connection_503():
 
 def test_validate_connection_exception_is_sanitized():
     provider = _provider(api_key="sk-super-secret-999")
-    boom = Exception("connection reset while using key sk-super-secret-999")
+    boom = httpx.ConnectError("connection reset while using key sk-super-secret-999")
     with patch("httpx.get", side_effect=boom):
         ok, message, ms = provider.validate_connection()
     assert ok is False
     # A fixed sentence: the exception text (host names, the key) never reaches a client.
     assert message == "Could not reach pyannote.ai"
     assert ms > 0
+
+
+def test_validate_connection_does_not_report_a_bug_as_an_unreachable_vendor():
+    """Only a transport failure is "could not reach"; a programming error must surface."""
+    provider = _provider()
+    with (
+        patch("httpx.get", side_effect=RuntimeError("bug in the request builder")),
+        pytest.raises(RuntimeError, match="bug in the request builder"),
+    ):
+        provider.validate_connection()
+
+
+def test_a_response_body_that_was_never_read_is_a_placeholder_not_an_error():
+    request = httpx.Request("GET", "https://api.pyannote.ai/v1/jobs/1")
+    unread = httpx.Response(200, stream=httpx.ByteStream(b"x"), request=request)
+    assert _provider()._safe_response_text(unread, "k") == "<unreadable response body>"
+
+
+def test_an_unexpected_failure_reading_a_response_body_surfaces():
+    class _Broken:
+        @property
+        def text(self) -> str:
+            raise RuntimeError("bug while decoding")
+
+    with pytest.raises(RuntimeError, match="bug while decoding"):
+        _provider()._safe_response_text(_Broken(), "k")
 
 
 def test_validate_connection_response_time_positive():
@@ -493,7 +519,7 @@ def test_speaker_label_delegates_to_shared_normalizer(tmp_path):
 
 def test_validate_connection_delegates_sanitization_to_shared_helper():
     provider = _provider(api_key="sk-shared-helper-secret")
-    boom = Exception("failure using sk-shared-helper-secret in transit")
+    boom = httpx.ConnectError("failure using sk-shared-helper-secret in transit")
     with patch("httpx.get", side_effect=boom):
         _, message, _ = provider.validate_connection()
     assert "sk-shared-helper-secret" not in message
@@ -504,7 +530,7 @@ def test_validate_connection_delegates_sanitization_to_shared_helper():
 
 
 def test_default_model_is_precision_3():
-    from app.core.constants import PYANNOTE_DEFAULT_DIARIZATION_MODEL
+    from app.core.constants.diarization import PYANNOTE_DEFAULT_DIARIZATION_MODEL
 
     assert PYANNOTE_DEFAULT_DIARIZATION_MODEL == "precision-3"
     assert PyAnnoteCloudDiarizationProvider(api_key="k")._model_name == "precision-3"

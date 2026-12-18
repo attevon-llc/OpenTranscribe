@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use crate::Error;
 
 /// `Morphology.EMPTY_MORPH`.
-pub const EMPTY: &str = "_";
+pub(crate) const EMPTY: &str = "_";
 
 const FEATURE_SEP: char = '|';
 const FIELD_SEP: char = '=';
@@ -25,7 +25,7 @@ const VALUE_SEP: char = ',';
 ///
 /// [`Error::Morph`] for a feature that is not exactly `Field=Value` (Python raises a
 /// `ValueError` unpacking it).
-pub fn feats_to_dict(feats: &str) -> Result<BTreeMap<String, String>, Error> {
+pub(crate) fn feats_to_dict(feats: &str) -> Result<BTreeMap<String, String>, Error> {
     let mut out = BTreeMap::new();
     if feats.is_empty() || feats == EMPTY {
         return Ok(out);
@@ -56,7 +56,7 @@ fn sorted_values(values: &str) -> String {
 ///
 /// [`Error::Morph`] as [`feats_to_dict`], and for a `POS` field, which spaCy moves out of the
 /// features (`normalize_attrs`) and no `en_core_web_sm` analysis carries.
-pub fn normalize(feats: &str) -> Result<String, Error> {
+pub(crate) fn normalize(feats: &str) -> Result<String, Error> {
     let dict = feats_to_dict(feats)?;
     if dict.keys().any(|k| k.eq_ignore_ascii_case("POS")) {
         return Err(Error::Morph {
@@ -78,7 +78,7 @@ pub fn normalize(feats: &str) -> Result<String, Error> {
 }
 
 /// `str(token.morph)` of a stored key string (`None` when the token has no analysis).
-pub fn display(key: Option<&str>) -> &str {
+pub(crate) fn display(key: Option<&str>) -> &str {
     match key {
         None | Some(EMPTY) => "",
         Some(feats) => feats,

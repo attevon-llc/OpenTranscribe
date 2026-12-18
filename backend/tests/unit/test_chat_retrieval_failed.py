@@ -29,7 +29,7 @@ from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 
 from app.services.chat import service as chat_service
 from app.services.chat.settings import ChatSettings
-from app.services.llm_stream import LLMStreamEvent
+from app.services.llm.llm_stream import LLMStreamEvent
 from app.services.search.chunk_retrieval import retrieve_chunks
 
 # --------------------------------------------------------------------------- #

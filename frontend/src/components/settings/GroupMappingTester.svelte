@@ -8,7 +8,7 @@
   import {
     GroupMappingsApi,
     type GroupMappingSource,
-    type MappingTestResponse
+    type MappingTestResponse,
   } from '$lib/api/groupMappings';
 
   export let source: GroupMappingSource = 'ldap';
@@ -44,8 +44,7 @@
     .map((value) => value.trim())
     .filter((value) => value !== '');
 
-  $: canRun =
-    !running && (mode === 'username' ? username.trim() !== '' : parsedClaims.length > 0);
+  $: canRun = !running && (mode === 'username' ? username.trim() !== '' : parsedClaims.length > 0);
 
   async function runTest() {
     if (!canRun) return;
@@ -87,21 +86,35 @@
   {/if}
 
   {#if mode === 'claims'}
-    <FormField class="tester-field" id="mapping-test-claims" label={$t('settings.groupMappings.test.claimsLabel')} hint={$t('settings.groupMappings.test.claimsHelp')} let:describedby>
-      <textarea dir="ltr"
-        id="mapping-test-claims" aria-describedby={describedby}
+    <FormField
+      class="tester-field"
+      id="mapping-test-claims"
+      label={$t('settings.groupMappings.test.claimsLabel')}
+      hint={$t('settings.groupMappings.test.claimsHelp')}
+      let:describedby
+    >
+      <textarea
+        dir="ltr"
+        id="mapping-test-claims"
+        aria-describedby={describedby}
         class="form-control form-textarea"
         bind:value={claimsText}
         rows="3"
         placeholder={source === 'ldap'
           ? $t('settings.groupMappings.claimValuePlaceholderLdap')
-          : $t('settings.groupMappings.claimValuePlaceholderOidc')}
-      ></textarea>
+          : $t('settings.groupMappings.claimValuePlaceholderOidc')}></textarea>
     </FormField>
   {:else}
-    <FormField class="tester-field" id="mapping-test-username" label={$t('settings.groupMappings.test.usernameLabel')} hint={$t('settings.groupMappings.test.usernameHelp')} let:describedby>
+    <FormField
+      class="tester-field"
+      id="mapping-test-username"
+      label={$t('settings.groupMappings.test.usernameLabel')}
+      hint={$t('settings.groupMappings.test.usernameHelp')}
+      let:describedby
+    >
       <input
-        id="mapping-test-username" aria-describedby={describedby}
+        id="mapping-test-username"
+        aria-describedby={describedby}
         type="text"
         class="form-control"
         bind:value={username}
@@ -170,7 +183,7 @@
       {#if result.grants_role}
         <p class="result-note">
           {$t('settings.groupMappings.test.roleFromMapping', {
-            role: labelFor($t, GROUP_MAPPING_ROLE_KEYS, result.grants_role)
+            role: labelFor($t, GROUP_MAPPING_ROLE_KEYS, result.grants_role),
           })}
         </p>
       {/if}
@@ -236,8 +249,6 @@
     opacity: 0.5;
     cursor: not-allowed;
   }
-
-
 
   :global(.form-field.tester-field) {
     margin: var(--space-3) 0;

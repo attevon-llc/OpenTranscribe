@@ -7,7 +7,7 @@ import logging
 import pytest
 
 from app.core import metrics as metrics_module
-from app.services import redis_cache_service
+from app.services.system import redis_cache_service
 
 
 @pytest.mark.parametrize("error", [ValueError("bad label"), ImportError("no prometheus")])

@@ -1,6 +1,6 @@
 """The chat-plane quarantine gate.
 
-Quarantine is not an OpenSearch filter field — `api/endpoints/search.py`'s
+Quarantine is not an OpenSearch filter field — `api/endpoints/search/search.py`'s
 `_drop_quarantined_search_hits` post-filters the search UI's results in
 Postgres for exactly that reason. Chat had no equivalent: an explicitly-scoped
 turn is protected by `scope_queries._visible_files` (which excludes
@@ -383,8 +383,8 @@ def test_scope_resolution_has_no_admin_bypass_on_any_axis(db_session, admin_user
     from app.models.tag import FileTag
     from app.models.tag import Tag
     from app.schemas.chat import ChatScope
+    from app.services.access.request_context import RequestContext
     from app.services.chat.context_resolver import resolve_scope_file_uuids
-    from app.services.request_context import RequestContext
 
     ctx = RequestContext(user=admin_user, org_id=None)
     blocked = _make_file(db_session, admin_user, quarantined=True, title="Blocked")
@@ -422,8 +422,8 @@ def test_count_scope_files_matches_retrieval_for_an_admin_with_a_quarantined_fil
     while phase 3.5 dropped the same file unconditionally — the estimate said
     2 while the turn would search 1."""
     from app.schemas.chat import ChatScope
+    from app.services.access.request_context import RequestContext
     from app.services.chat.context_resolver import count_scope_files
-    from app.services.request_context import RequestContext
 
     ctx = RequestContext(user=admin_user, org_id=None)
     _make_file(db_session, admin_user, quarantined=False, title="Fine")
@@ -441,8 +441,8 @@ def test_scope_resolution_admin_bypass_removal_does_not_block_real_admin_access(
     quarantine must not also block an admin's ordinary, non-quarantined,
     genuinely-owned recording."""
     from app.schemas.chat import ChatScope
+    from app.services.access.request_context import RequestContext
     from app.services.chat.context_resolver import resolve_scope_file_uuids
-    from app.services.request_context import RequestContext
 
     ctx = RequestContext(user=admin_user, org_id=None)
     ok = _make_file(db_session, admin_user, quarantined=False, title="Fine")

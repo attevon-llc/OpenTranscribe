@@ -57,8 +57,8 @@ EXIT_USAGE = 2
 
 
 def _ensure_demo_user(db, email: str, password: str) -> int:
-    from app.auth.roles import ROLE_USER
     from app.auth.roles import role_implies_superuser
+    from app.core.role_names import ROLE_USER
     from app.core.security import get_password_hash
     from app.models.user import User
 
@@ -139,7 +139,7 @@ def _seed_item(item: SeedItem, bundle_version: str, user_id: int) -> str:
     from app.db.base import SessionLocal
     from app.models.media import MediaFile
     from app.scripts.corpus_injection import injector
-    from app.services import minio_service
+    from app.services.storage import minio_service
 
     with SessionLocal() as db:
         record, _ = injector.inject_meeting(

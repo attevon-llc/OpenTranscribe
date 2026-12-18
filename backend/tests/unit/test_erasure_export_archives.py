@@ -12,11 +12,11 @@ from typing import Any
 
 import pytest
 
-from app.services import storage_versions
 from app.services.erasure_receipt import destroy_extras
 from app.services.erasure_receipt import stores_external
 from app.services.erasure_receipt.types import Captured
 from app.services.erasure_receipt.types import ErasureScope
+from app.services.storage import storage_versions
 
 USER_UUID = "0192f3a0-0000-7000-8000-000000000001"
 PREFIX = f"exports/{USER_UUID}/"

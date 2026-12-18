@@ -39,7 +39,7 @@ pub fn source(name: &str) -> PathBuf {
 /// A WordLevel tokenizer over the tiny models' 64 ids: `[PAD]` 0, `[UNK]` 1, `[CLS]` 2,
 /// `[SEP]` 3, and the words `t4` .. `t63`; BERT's single and pair templates.
 #[must_use]
-pub fn tokenizer_json() -> String {
+pub(crate) fn tokenizer_json() -> String {
     let special = ["[PAD]", "[UNK]", "[CLS]", "[SEP]"];
     let mut vocab = serde_json::Map::new();
     for (i, s) in special.iter().enumerate() {
@@ -110,7 +110,7 @@ pub const GLINER: &str = "deberta-gliner";
 /// A WordLevel tokenizer for the tiny GLiNER: `[PAD]` 0, `[UNK]` 1, `[CLS]` 2, `[SEP]` 3,
 /// `<<SEP>>` 4, `<<ENT>>` 5 (its class token) and the words `t6` .. `t63`.
 #[must_use]
-pub fn gliner_tokenizer_json() -> String {
+pub(crate) fn gliner_tokenizer_json() -> String {
     let special = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "<<SEP>>", "<<ENT>>"];
     let mut vocab = serde_json::Map::new();
     for (i, s) in special.iter().enumerate() {

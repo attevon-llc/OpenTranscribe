@@ -98,7 +98,7 @@ Line numbers are against `46bce654c`.
 
 | Feature | Where | Portable? |
 |---|---|---|
-| Bucket create / exists (no object-lock, no versioning at creation) | `backend/app/services/minio_service.py:51-59`, `:717-728` | generic |
+| Bucket create / exists (no object-lock, no versioning at creation) | `backend/app/services/storage/minio_service.py:51-59`, `:717-728` | generic |
 | PutObject / GetObject / fget / stat / remove | `minio_service.py:78, 110, 140, 225, 353, 378, 388, 405, 546, 593, 628-713` | generic |
 | **Range GET** | `minio_service.py:555-577` (`range_read`) | generic |
 | Batch delete (`remove_objects`), recursive list | `minio_service.py:805-836` | generic |
@@ -106,14 +106,14 @@ Line numbers are against `46bce654c`.
 | **Presigned GET with `response-content-disposition`** (downloads) | `minio_service.py:411-452` | generic SigV4. Some stores ignore `response-*`, so test |
 | Internal presigned GET (worker side) | `minio_service.py:455-470` | generic |
 | **Presigned PUT (browser upload)** | `minio_service.py:489-530`, `multipart_upload.py:270-302` | generic SigV4 |
-| **Browser-side multipart**: `_create_multipart_upload`, presigned part URLs (`partNumber`/`uploadId` via `extra_query_params`), `_list_parts`, `_complete_multipart_upload`, `_abort_multipart_upload`, `_list_multipart_uploads` | `backend/app/services/multipart_upload.py:83, 106-111, 126, 158, 165, 185` | generic (Garage, SeaweedFS and RustFS all list these) |
+| **Browser-side multipart**: `_create_multipart_upload`, presigned part URLs (`partNumber`/`uploadId` via `extra_query_params`), `_list_parts`, `_complete_multipart_upload`, `_abort_multipart_upload`, `_list_multipart_uploads` | `backend/app/services/files/multipart_upload.py:83, 106-111, 126, 158, 165, 185` | generic (Garage, SeaweedFS and RustFS all list these) |
 | Lifecycle: prefix Expiration rules (bulk exports etc.) | `minio_service.py:731-803` | generic. Garage needs the prefix in `Filter` (it already is) |
 | Lifecycle: AbortIncompleteMultipartUpload, **native S3 only** (MinIO ILM rejects it) | `multipart_upload.py:205-249` | backend-specific branch already exists |
 | **Object tagging** (get + set, quarantine tag) | `minio_service.py:266-315`. Backfill at `backend/app/main.py:302-330, 407-414` | **Garage: missing** |
 | **Object legal hold** (best-effort, needs bucket object-lock, which the bundled bucket does NOT enable, so today it is a logged no-op) | `minio_service.py:230-263`. Callers: `takedown_service.py:344, 509`, `content_hold_service.py:225-227`, `media_collections.py:1185` | Garage: missing. Effectively inert today anyway |
-| **MinIO admin API**: `MinioAdmin.add_service_account` / `update_service_account` with an inline IAM policy (Allow GetBucketLocation + GetObject, **Deny GetObject on `s3:ExistingObjectTag/<key>="true"`**) | `backend/app/services/storage_presign_identity.py:120-175` (policy), `:246-288` (admin calls), `:291-333` (restricted client) | **MinIO lineage only.** Fails open to the root signer elsewhere (`:281-288`) |
+| **MinIO admin API**: `MinioAdmin.add_service_account` / `update_service_account` with an inline IAM policy (Allow GetBucketLocation + GetObject, **Deny GetObject on `s3:ExistingObjectTag/<key>="true"`**) | `backend/app/services/storage/storage_presign_identity.py:120-175` (policy), `:246-288` (admin calls), `:291-333` (restricted client) | **MinIO lineage only.** Fails open to the root signer elsewhere (`:281-288`) |
 | Bucket policy read (native S3 revocation posture) | `storage_presign_identity.py:400-449` | generic. Garage has no policy API |
-| Bucket CORS via boto3 (opt-in, native S3) | `backend/app/services/storage_backend.py:320-350` | generic |
+| Bucket CORS via boto3 (opt-in, native S3) | `backend/app/services/storage/storage_backend.py:320-350` | generic |
 | Path-style addressing, presigned host rewritten to `/s3` | `storage_backend.py:160-197`. Proxies at `frontend/nginx.conf:191-221`, `frontend/nginx-pki.conf:200-221, 454-475`, `frontend/vite.config.ts:105-141` (all `proxy_set_header Host minio:9000`) | generic, as long as the store accepts path-style requests signed for host `minio:9000`. **Keep the service name `minio`** in any swap, or every presigned URL breaks |
 | Server-side encryption at rest: `MINIO_KMS_SECRET_KEY` + `MINIO_KMS_AUTO_ENCRYPTION` (`on` in `.env.example:27, 96`) | `docker-compose.yml:76-81` | **MinIO lineage only.** Encrypted objects are unreadable by any other store's disk reader (RustFS says so explicitly) |
 | No-phone-home env (`MINIO_UPDATE`, `MINIO_CALLHOME_ENABLE`) | `docker-compose.yml:82-86` | Silo behaviour unverified |

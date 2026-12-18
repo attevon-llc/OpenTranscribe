@@ -17,6 +17,7 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute("""
         DO $$
         BEGIN
@@ -32,4 +33,5 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("ALTER TABLE summary_prompt DROP COLUMN IF EXISTS shared_by")

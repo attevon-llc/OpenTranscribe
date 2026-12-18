@@ -20,8 +20,8 @@ import pytest
 
 from app.models.auth_config import AuthConfig
 from app.models.auth_config import AuthConfigAudit
-from app.services import auth_config_keys
-from app.services.auth_config_service import AuthConfigService
+from app.services.auth import auth_config_keys
+from app.services.auth.auth_config_service import AuthConfigService
 
 # Run all tests in this module in the same xdist worker to avoid deadlocks
 # on the shared auth_config table during parallel test execution.
@@ -807,41 +807,3 @@ class TestOIDCConfigFromDb:
             # Same as above: a variable field name keeps the runtime refusal under test.
             field = "server_url"
             setattr(config, field, "https://mutated.example.com")
-
-
-# ===== Config Status Tests =====
-
-
-class TestConfigStatusIntegration:
-    """Test get_config_status with real database."""
-
-    def test_config_status_reflects_db_state(self, db_session, admin_user):
-        """get_config_status returns correct booleans from database state."""
-        # Enable LDAP, disable OIDC and PKI
-        for key, value in [
-            ("ldap_enabled", "true"),
-            ("oidc_enabled", "false"),
-            ("pki_enabled", "false"),
-            ("mfa_enabled", "true"),
-        ]:
-            existing = db_session.query(AuthConfig).filter(AuthConfig.config_key == key).first()
-            if existing:
-                existing.config_value = value
-            else:
-                db_session.add(
-                    AuthConfig(
-                        config_key=key,
-                        config_value=value,
-                        category=key.split("_")[0],
-                        data_type="bool",
-                        is_sensitive=False,
-                    )
-                )
-        db_session.commit()
-
-        status = AuthConfigService.get_config_status(db_session)
-
-        assert status["ldap_enabled"] is True
-        assert status["oidc_enabled"] is False
-        assert status["pki_enabled"] is False
-        assert status["mfa_enabled"] is True

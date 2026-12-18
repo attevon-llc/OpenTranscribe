@@ -44,7 +44,7 @@ def world(db_session, monkeypatch):
     ids = [int(r.id) for r in rows]
     recorder = CopyRecorder()
     monkeypatch.setattr("app.db.session_utils.session_scope", scope)
-    monkeypatch.setattr("app.services.minio_service.minio_client", recorder)
+    monkeypatch.setattr("app.services.storage.minio_service.minio_client", recorder)
     monkeypatch.setattr(
         "app.db.object_key_indexes.duplicate_groups", lambda conn, index: [(SHARED, ids)]
     )

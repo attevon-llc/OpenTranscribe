@@ -15,9 +15,9 @@ import pytest
 from app.models.speaker import SpeakerCannotLink
 from app.models.speaker import SpeakerClusterMember
 from app.models.speaker import SpeakerProfileBlacklist
-from app.services import speaker_identity_moves as moves
-from app.services import speaker_identity_rules as rules
-from app.services.speaker_rename_tracker import SpeakerRenameTracker
+from app.services.speakers import speaker_identity_moves as moves
+from app.services.speakers import speaker_identity_rules as rules
+from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 from tests.fixtures.speaker_cleanup_seams import make_cluster
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile

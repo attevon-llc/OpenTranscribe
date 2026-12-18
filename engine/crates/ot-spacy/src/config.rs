@@ -32,7 +32,7 @@ impl Config {
     ///
     /// [`Error::Config`] for a line that is neither a section header, a `key = value` pair, a
     /// comment nor blank, or a value before the first section.
-    pub fn parse(text: &str) -> Result<Self, Error> {
+    pub(crate) fn parse(text: &str) -> Result<Self, Error> {
         let mut sections: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
         let mut current: Option<String> = None;
         for (n, raw) in text.lines().enumerate() {
@@ -59,13 +59,8 @@ impl Config {
         Ok(Self { sections })
     }
 
-    /// The section names, sorted.
-    pub fn sections(&self) -> impl Iterator<Item = &str> {
-        self.sections.keys().map(String::as_str)
-    }
-
     /// The raw string of `section` / `key`.
-    pub fn raw(&self, section: &str, key: &str) -> Option<&str> {
+    pub(crate) fn raw(&self, section: &str, key: &str) -> Option<&str> {
         self.sections.get(section)?.get(key).map(String::as_str)
     }
 

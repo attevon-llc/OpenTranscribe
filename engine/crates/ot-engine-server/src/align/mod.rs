@@ -26,11 +26,11 @@ use crate::models::manifest::Manifest;
 use crate::models::provision::{self, State};
 use crate::role_health::RoleSet;
 
-pub use model::AlignModel;
-pub use pass::align_segments;
+pub(crate) use model::AlignModel;
+pub(crate) use pass::align_segments;
 
 /// The feature a served alignment model adds.
-pub const ALIGN_FEATURE: &str = "jobs.align";
+pub(crate) const ALIGN_FEATURE: &str = "jobs.align";
 
 /// Where a served language's aligner lives.
 #[derive(Clone)]
@@ -46,7 +46,7 @@ enum Source {
 
 /// One served language: where its aligner is and the provenance it stamps.
 #[derive(Clone)]
-pub struct ServedAligner {
+pub(crate) struct ServedAligner {
     source: Source,
     word_timing: String,
 }
@@ -62,7 +62,7 @@ impl std::fmt::Debug for ServedAligner {
 impl ServedAligner {
     /// `Provenance.word_timing` of what it re-times.
     #[must_use]
-    pub fn word_timing(&self) -> &str {
+    pub(crate) fn word_timing(&self) -> &str {
         &self.word_timing
     }
 
@@ -72,7 +72,7 @@ impl ServedAligner {
     ///
     /// `FAILED_PRECONDITION` (`exceeds_vram_budget`, not retryable) when the model can never be
     /// held under the VRAM budget, the answer every model of the card gives.
-    pub fn admit(&self) -> Result<(), EngineError> {
+    pub(crate) fn admit(&self) -> Result<(), EngineError> {
         match &self.source {
             Source::Fixed(_) => Ok(()),
             Source::Registry { registry, id } => model::admit(registry, id),
@@ -86,7 +86,7 @@ impl ServedAligner {
     ///
     /// `RESOURCE_EXHAUSTED` when room cannot be made within `admission.load_wait_s`,
     /// `UNAVAILABLE` when the load fails.
-    pub fn acquire(&self) -> Result<HeldAligner, EngineError> {
+    pub(crate) fn acquire(&self) -> Result<HeldAligner, EngineError> {
         Ok(HeldAligner(match &self.source {
             Source::Fixed(a) => Held::Fixed(Arc::clone(a)),
             Source::Registry { registry, id } => Held::Registry(model::acquire(registry, id)?),
@@ -100,7 +100,7 @@ enum Held {
 }
 
 /// An aligner in use: a model of the registry is not evicted while one is held.
-pub struct HeldAligner(Held);
+pub(crate) struct HeldAligner(Held);
 
 impl std::fmt::Debug for HeldAligner {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -118,7 +118,7 @@ impl HeldAligner {
     /// # Errors
     ///
     /// `INTERNAL` when the registry holds another model under its id.
-    pub fn aligner(&self) -> Result<&Aligner, EngineError> {
+    pub(crate) fn aligner(&self) -> Result<&Aligner, EngineError> {
         match &self.0 {
             Held::Fixed(a) => Ok(a),
             Held::Registry(handle) => model::aligner(handle),
@@ -140,13 +140,13 @@ fn languages(cfg: &EngineConfig) -> [(&'static str, &'static str, &str); 1] {
 impl Alignment {
     /// The served languages, sorted.
     #[must_use]
-    pub fn languages(&self) -> Vec<String> {
+    pub(crate) fn languages(&self) -> Vec<String> {
         self.by_language.keys().cloned().collect()
     }
 
     /// Whether nothing is served.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.by_language.is_empty()
     }
 
@@ -163,7 +163,7 @@ impl Alignment {
     /// # Errors
     ///
     /// The set's files do not describe a wav2vec2 model, or `id` is registered twice.
-    pub fn with_registry(
+    pub(crate) fn with_registry(
         self,
         language: &str,
         (registry, id): (&ModelRegistry, &str),
@@ -190,7 +190,7 @@ impl Alignment {
     }
 
     /// Adds the `jobs.align` role to `roles` when a language is served, by its registry models.
-    pub fn report_roles(&self, roles: &mut RoleSet) {
+    pub(crate) fn report_roles(&self, roles: &mut RoleSet) {
         for served in self.by_language.values() {
             match &served.source {
                 Source::Fixed(_) => roles.served(RoleLabel::JobsAlign),
@@ -201,14 +201,14 @@ impl Alignment {
 
     /// The aligner for `language`, when one is served.
     #[must_use]
-    pub fn get(&self, language: &str) -> Option<ServedAligner> {
+    pub(crate) fn get(&self, language: &str) -> Option<ServedAligner> {
         self.by_language.get(language).cloned()
     }
 
     /// The aligner a job gets: the transcript's `language` when the job listed it and it is
     /// served.
     #[must_use]
-    pub fn pick(&self, language: &str, asked: &[String]) -> Option<ServedAligner> {
+    pub(crate) fn pick(&self, language: &str, asked: &[String]) -> Option<ServedAligner> {
         if !asked.iter().any(|a| a.eq_ignore_ascii_case(language)) {
             return None;
         }
@@ -218,7 +218,7 @@ impl Alignment {
 
 /// Where the alignment models run: where the Whisper model runs.
 #[must_use]
-pub const fn device(native: NativeDevice) -> AlignDevice {
+pub(crate) const fn device(native: NativeDevice) -> AlignDevice {
     match native {
         NativeDevice::Cpu => AlignDevice::Host,
         NativeDevice::Cuda => AlignDevice::Cuda { ordinal: 0 },
@@ -232,7 +232,7 @@ pub const fn device(native: NativeDevice) -> AlignDevice {
 ///
 /// The reason a verified set cannot be registered or loaded, or a card-side model with no card
 /// registry.
-pub fn load_from_config(
+pub(crate) fn load_from_config(
     cfg: &EngineConfig,
     registry: Option<&ModelRegistry>,
 ) -> Result<Alignment, String> {

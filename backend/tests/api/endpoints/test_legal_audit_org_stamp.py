@@ -25,7 +25,9 @@ def _default_provider():
 @pytest.fixture
 def audit_calls(monkeypatch) -> list[dict[str, Any]]:
     calls: list[dict[str, Any]] = []
-    monkeypatch.setattr("app.api.endpoints.legal.audit_logger.log", lambda **kw: calls.append(kw))
+    monkeypatch.setattr(
+        "app.api.endpoints.accounts.legal.audit_logger.log", lambda **kw: calls.append(kw)
+    )
     return calls
 
 

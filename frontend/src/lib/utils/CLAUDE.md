@@ -10,11 +10,11 @@ and domain formatting belong in the backend (thin-frontend rule).
 
 - `formatting.ts` — **the single home for display formatting** (dates, sizes, durations, relative time, subtitle timestamps). See the rule below.
 - `apiError.ts` — standard error handling: `getErrorMessage`, `handleApiError`, `withAsync`.
-- `summarySections.ts` — `orderedSections(summary)`: how a summary reads top to bottom (six envelope keys first, then the rest in emitted order; empty values and `metadata`/`content_type_detected` skipped). The TypeScript twin of `backend/app/services/summary_envelope.ordered_sections`; both are held to `backend/tests/fixtures/summary_shapes/*.json`, so change the rule in both and the fixtures.
+- `summarySections.ts` — `orderedSections(summary)`: how a summary reads top to bottom (six envelope keys first, then the rest in emitted order; empty values and `metadata`/`content_type_detected` skipped). The TypeScript twin of `backend/app/services/summaries/summary_envelope.ordered_sections`; both are held to `backend/tests/fixtures/summary_shapes/*.json`, so change the rule in both and the fixtures.
 - `clipboard.ts` — `copyToClipboard(text, onSuccess?, onError?)` with non-secure-context fallback.
 - `debounce.ts` — `createDebouncedHandler` (used by search inputs).
 - `backoff.ts` — `reconnectDelayMs(attempt)`: exponential backoff **with equal jitter**, capped
-  at 30 s. The retry-delay source for WebSocket reconnects (`$stores/websocket`) AND upload
+  at 30 s. The retry-delay source for WebSocket reconnects (`$stores/websocket/websocket`) AND upload
   retries (`$lib/services/uploadService`, `$lib/services/multipartUploader`, H4a) — so a backend
   restart doesn't bring every client back in lockstep. Pass a deterministic `random` in tests.
 - `sanitizeHtml.ts` — DOMPurify allowlist wrappers (`sanitizeHighlightHtml`, `sanitizeToPlainText`); render it through `components/ui/SanitizedHtml.svelte` (it owns the only raw-HTML tag for this profile). `svelte/no-at-html-tags` is an error; the sinks allowed are pinned by `SanitizedHtml.test.ts`.
@@ -36,7 +36,7 @@ and domain formatting belong in the backend (thin-frontend rule).
 ## Conventions / patterns
 
 - **Display formatting lives ONLY in `formatting.ts`.** A convention test
-  (`components/formatters.convention.test.ts`) fails on a same-named copy, and on an inline
+  (`conventions/formatters.convention.test.ts`) fails on a same-named copy, and on an inline
   `new Date(x).toLocale*String()`, anywhere else. Use:
   - `formatDate(s, locale?)` / `formatDateTime(value, fallback, locale?)` → app-locale dates
     (never the browser's). Pass `$locale` from a component so a language switch re-renders.

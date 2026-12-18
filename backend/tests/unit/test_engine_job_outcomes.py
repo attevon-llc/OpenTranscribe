@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.constants import ENGINE_BUSY_JITTER_S
+from app.core.constants.engine_roles import ENGINE_BUSY_JITTER_S
 from app.engine_client import errors
 from app.tasks.transcription import engine_task
 from app.tasks.transcription.context import TranscriptionContext
@@ -50,7 +50,7 @@ def seams(monkeypatch):
     monkeypatch.setattr(engine_task, "_handle_transcription_failure", failure)
     monkeypatch.setattr(engine_task, "requeue_after_abort", requeue)
     monkeypatch.setattr(engine_task, "_first_deadline", lambda _t: seen.setdefault("first", True))
-    import app.services.transcription_retry as tr
+    import app.services.transcription.transcription_retry as tr
 
     monkeypatch.setattr(tr, "allow_infra_requeue", lambda _u: (seen.get("allowed", True), 1))
     monkeypatch.setattr(tr, "fail_interrupted_run", lambda _t: seen.update(interrupted=1))
@@ -136,7 +136,7 @@ def test_an_internal_error_spends_the_retry_budget(ctx, seams):
 
 def test_a_busy_answer_with_a_tiny_hint_backs_off_as_the_refusal_lasts(ctx, seams):
     """A 50 ms ``retry_after`` once made every queued file resubmit every few seconds."""
-    from app.core.constants import ENGINE_BUSY_RETRY_CAP_S
+    from app.core.constants.engine_roles import ENGINE_BUSY_RETRY_CAP_S
 
     hint = errors.engine_error_for("RESOURCE_EXHAUSTED", "NO_ROOM", "full", 50)
     waits = []

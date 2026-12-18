@@ -17,7 +17,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.endpoints.files.crud import delete_media_file
-from app.core.constants import HIDDEN_MEDIA_PER_USER_CAP
+from app.core.constants.files import HIDDEN_MEDIA_PER_USER_CAP
 from app.core.enums import LLMTask
 from app.core.env import env_bool
 from app.core.exceptions import DomainError
@@ -27,18 +27,18 @@ from app.core.tenancy import OrgScope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.delete_permissions import DELETE_FORBIDDEN_DETAIL
-from app.services.dispatch_priority import nlp_priority
-from app.services.file_route_queries import get_file_by_id
-from app.services.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
-from app.services.platform_bypass import PlatformBypass
-from app.services.summary_template_resolution import template_for_redispatch
-from app.services.tag_bulk import BulkTagOutcome
-from app.services.tag_bulk import BulkTagResult
-from app.tasks.summarization import summarize_transcript_task
-from app.utils.db_helpers import file_has_transcript
-from app.utils.stuck_file_recovery import recover_stuck_file
-from app.utils.task_cancel import cancel_active_task
+from app.services.access.delete_permissions import DELETE_FORBIDDEN_DETAIL
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.files.file_route_queries import get_file_by_id
+from app.services.jobs.dispatch_priority import nlp_priority
+from app.services.jobs.stuck_file_recovery import recover_stuck_file
+from app.services.jobs.task_cancel import cancel_active_task
+from app.services.llm.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
+from app.services.summaries.summary_template_resolution import template_for_redispatch
+from app.services.tags.tag_bulk import BulkTagOutcome
+from app.services.tags.tag_bulk import BulkTagResult
+from app.services.transcripts.transcript_segment_queries import file_has_transcript
+from app.tasks.summaries.summarization import summarize_transcript_task
 
 logger = logging.getLogger(__name__)
 
@@ -91,10 +91,10 @@ def bulk_hold_refusal(
     single-file refusal; the message is fixed text, never an exception's.
     """
     from app.api.hold_refusal import audit_hold_refusals
-    from app.services.hold_guard import FREEZE_REFUSAL
-    from app.services.hold_guard import LEGAL_HOLD_ERROR_CODE
-    from app.services.hold_guard import REPROCESS_REFUSAL
-    from app.services.hold_guard import hold_states
+    from app.services.holds.hold_guard import FREEZE_REFUSAL
+    from app.services.holds.hold_guard import LEGAL_HOLD_ERROR_CODE
+    from app.services.holds.hold_guard import REPROCESS_REFUSAL
+    from app.services.holds.hold_guard import hold_states
 
     action = BULK_FREEZE_ACTIONS.get(verb)
     if action is None:
@@ -140,8 +140,8 @@ def _handle_delete_action(
             request=request,
         )
     except (HTTPException, DomainError) as e:
-        from app.services.hold_guard import LEGAL_HOLD_ERROR_CODE
-        from app.services.hold_guard import LEGAL_HOLD_REFUSAL
+        from app.services.holds.hold_guard import LEGAL_HOLD_ERROR_CODE
+        from app.services.holds.hold_guard import LEGAL_HOLD_REFUSAL
 
         detail = e.detail
         if (
@@ -200,8 +200,8 @@ def _llm_unavailable(file_uuid: str, user_id: int | None, task: LLMTask) -> Bulk
     Bulk actions report per-file outcomes instead of aborting the batch. Each message is a
     fixed sentence, never the exception text.
     """
-    from app.services.llm_service import LLMConfigurationError
-    from app.services.llm_service import LLMService
+    from app.services.llm.llm_service import LLMConfigurationError
+    from app.services.llm.llm_service import LLMService
 
     def refused(message: str, error: str) -> BulkActionResult:
         return BulkActionResult(file_uuid=file_uuid, success=False, message=message, error=error)
@@ -443,8 +443,8 @@ def _handle_hide_action(
 
     A refusal at the per-user cap is this file's result (``HIDDEN_LIMIT``), not the batch's.
     """
-    from app.services import hidden_media_service
-    from app.services.uuid_helpers import get_file_by_uuid_with_permission
+    from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+    from app.services.files import hidden_media_service
 
     media_file = get_file_by_uuid_with_permission(
         db,

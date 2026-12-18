@@ -217,7 +217,7 @@ test_builder() {
     # Create a minimal test Dockerfile
     local test_dir
     test_dir=$(mktemp -d)
-    cat >"${test_dir}/Dockerfile" <<'EOF'
+    cat >"${test_dir}/Dockerfile" <<'EOF' # move-map: keep (a throwaway Dockerfile in a mktemp folder)
 FROM alpine:latest
 RUN echo "Platform: $(uname -m)" > /platform.txt
 CMD cat /platform.txt

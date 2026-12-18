@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { fade } from 'svelte/transition';
-  import FilterSidebar from '$components/FilterSidebar.svelte';
+  import FilterSidebar from '$components/gallery/FilterSidebar.svelte';
   import FilterPanelToggle from '$components/ui/FilterPanelToggle.svelte';
   import GalleryHiddenFilter from './GalleryHiddenFilter.svelte';
   import GalleryHeldFilter from './GalleryHeldFilter.svelte';
@@ -63,16 +63,16 @@
     <div class="filter-content">
       <FilterSidebar
         bind:this={filterSidebarRef}
-        searchQuery={searchQuery}
-        selectedTags={selectedTags}
-        selectedSpeakers={selectedSpeakers}
-        selectedCollectionId={selectedCollectionId}
-        dateRange={dateRange}
-        durationRange={durationRange}
-        selectedFileTypes={selectedFileTypes}
-        selectedStatuses={selectedStatuses}
-        ownershipFilter={ownershipFilter}
-        selectedOwners={selectedOwners}
+        {searchQuery}
+        {selectedTags}
+        {selectedSpeakers}
+        {selectedCollectionId}
+        {dateRange}
+        {durationRange}
+        {selectedFileTypes}
+        {selectedStatuses}
+        {ownershipFilter}
+        {selectedOwners}
         on:filter
         on:reset
       >

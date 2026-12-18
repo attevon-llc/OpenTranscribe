@@ -62,7 +62,7 @@ services:
     environment:
       # Allow-list the snapshot directory so `fs` snapshot repositories can be
       # registered under it. Must be the PARENT of REPO_LOCATION in
-      # app/services/opensearch_snapshot.py (/usr/share/opensearch/backups/...).
+      # app/services/backup/opensearch_snapshot.py (/usr/share/opensearch/backups/...).
       - path.repo=/usr/share/opensearch/backups
     volumes:
       # Snapshot files land here → under BACKUP_HOST_PATH/opensearch-snapshots on the host.

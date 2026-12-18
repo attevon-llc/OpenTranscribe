@@ -72,7 +72,7 @@ impl PlaybackPipeline {
 
     /// Whether NVDEC decodes.
     #[must_use]
-    pub fn decodes_on_gpu(self) -> bool {
+    pub(crate) fn decodes_on_gpu(self) -> bool {
         matches!(self, Self::NvdecX264 | Self::NvdecNvenc | Self::Gpu)
     }
 

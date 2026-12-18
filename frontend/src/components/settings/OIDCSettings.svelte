@@ -9,7 +9,7 @@
   import {
     OIDC_PROVIDER_PRESETS,
     findOIDCPreset,
-    oidcPresetFieldValues
+    oidcPresetFieldValues,
   } from '$lib/utils/oidcProviderPresets';
 
   export let config: Partial<OIDCConfig> = {};
@@ -131,13 +131,13 @@
   function handleSave() {
     saving = true;
     dispatch('save', buildPayload());
-    setTimeout(() => saving = false, 500);
+    setTimeout(() => (saving = false), 500);
   }
 
   function handleTest() {
     testing = true;
     dispatch('test', buildPayload());
-    setTimeout(() => testing = false, 2000);
+    setTimeout(() => (testing = false), 2000);
   }
 
   /**
@@ -192,11 +192,7 @@
 <div class="settings-panel auth-panel">
   <div class="enable-toggle">
     <label class="toggle-label">
-      <input
-        type="checkbox"
-        bind:checked={formData.oidc_enabled}
-        on:change={handleChange}
-      />
+      <input type="checkbox" bind:checked={formData.oidc_enabled} on:change={handleChange} />
       <span class="toggle-text">{$t('settings.oidc.enable')}</span>
     </label>
   </div>
@@ -208,8 +204,13 @@
 
   <div class="section" class:disabled={!formData.oidc_enabled}>
     <SettingsCard title={$t('settings.oidc.serverConfiguration')}>
-
-      <FormField size="lg" id="oidc_provider_preset" label={$t('settings.oidc.providerPreset')} hint={$t('settings.oidc.providerPresetHelp')} let:describedby>
+      <FormField
+        size="lg"
+        id="oidc_provider_preset"
+        label={$t('settings.oidc.providerPreset')}
+        hint={$t('settings.oidc.providerPresetHelp')}
+        let:describedby
+      >
         <select
           id="oidc_provider_preset"
           aria-describedby={describedby}
@@ -229,9 +230,17 @@
         </svelte:fragment>
       </FormField>
 
-      <FormField size="lg" id="oidc_server_url" label={$t('settings.oidc.serverUrlPublic')} hint={$t('settings.oidc.serverUrlPublicHelp')} let:describedby>
-        <input dir="ltr"
-          id="oidc_server_url" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="oidc_server_url"
+        label={$t('settings.oidc.serverUrlPublic')}
+        hint={$t('settings.oidc.serverUrlPublicHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="oidc_server_url"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.oidc_server_url}
           on:input={handleChange}
@@ -240,9 +249,17 @@
         />
       </FormField>
 
-      <FormField size="lg" id="oidc_internal_url" label={$t('settings.oidc.serverUrlInternal')} hint={$t('settings.oidc.serverUrlInternalHelp')} let:describedby>
-        <input dir="ltr"
-          id="oidc_internal_url" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="oidc_internal_url"
+        label={$t('settings.oidc.serverUrlInternal')}
+        hint={$t('settings.oidc.serverUrlInternalHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="oidc_internal_url"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.oidc_internal_url}
           on:input={handleChange}
@@ -251,9 +268,17 @@
         />
       </FormField>
 
-      <FormField size="lg" id="oidc_discovery_url" label={$t('settings.oidc.discoveryUrl')} hint={$t('settings.oidc.discoveryUrlHelp')} let:describedby>
-        <input dir="ltr"
-          id="oidc_discovery_url" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="oidc_discovery_url"
+        label={$t('settings.oidc.discoveryUrl')}
+        hint={$t('settings.oidc.discoveryUrlHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="oidc_discovery_url"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.oidc_discovery_url}
           on:input={handleChange}
@@ -262,8 +287,16 @@
         />
       </FormField>
 
-      <FormField size="lg" class={discoveryActive ? 'superseded' : ''} id="oidc_realm" label={$t('settings.oidc.realm')} hint={$t('settings.oidc.realmHelp')} let:describedby>
-        <input dir="ltr"
+      <FormField
+        size="lg"
+        class={discoveryActive ? 'superseded' : ''}
+        id="oidc_realm"
+        label={$t('settings.oidc.realm')}
+        hint={$t('settings.oidc.realmHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
           id="oidc_realm"
           aria-describedby={describedby}
           type="text"
@@ -295,10 +328,10 @@
 
   <div class="section" class:disabled={!formData.oidc_enabled}>
     <SettingsCard title={$t('settings.oidc.clientConfiguration')}>
-
       <div class="form-row">
         <FormField size="lg" id="oidc_client_id" label={$t('settings.oidc.clientId')}>
-          <input dir="ltr"
+          <input
+            dir="ltr"
             id="oidc_client_id"
             type="text"
             bind:value={formData.oidc_client_id}
@@ -308,9 +341,18 @@
           />
         </FormField>
 
-        <FormField size="lg" id="oidc_client_secret" label={$t('settings.oidc.clientSecret')} hint={clientSecretIsSet ? $t('settings.oidc.clientSecretSetHelp') : $t('settings.oidc.clientSecretHelp')} let:describedby>
+        <FormField
+          size="lg"
+          id="oidc_client_secret"
+          label={$t('settings.oidc.clientSecret')}
+          hint={clientSecretIsSet
+            ? $t('settings.oidc.clientSecretSetHelp')
+            : $t('settings.oidc.clientSecretHelp')}
+          let:describedby
+        >
           <div class="input-with-toggle">
-            <input dir="ltr"
+            <input
+              dir="ltr"
               id="oidc_client_secret"
               aria-describedby={describedby}
               type={showSecret ? 'text' : 'password'}
@@ -325,7 +367,7 @@
             <button
               type="button"
               class="toggle-visibility"
-              on:click={() => showSecret = !showSecret}
+              on:click={() => (showSecret = !showSecret)}
               disabled={!formData.oidc_enabled}
             >
               {showSecret ? $t('common.hide') : $t('common.show')}
@@ -334,11 +376,18 @@
         </FormField>
       </div>
 
-      <FormField size="lg" id="oidc_callback_url" label={$t('settings.oidc.callbackUrl')} hint={$t('settings.oidc.callbackUrlHelp')} let:describedby>
+      <FormField
+        size="lg"
+        id="oidc_callback_url"
+        label={$t('settings.oidc.callbackUrl')}
+        hint={$t('settings.oidc.callbackUrlHelp')}
+        let:describedby
+      >
         <div class="input-with-button">
-          <input dir="ltr"
+          <input
+            dir="ltr"
             id="oidc_callback_url"
-          aria-describedby={describedby}
+            aria-describedby={describedby}
             type="text"
             bind:value={formData.oidc_callback_url}
             on:input={handleChange}
@@ -356,9 +405,13 @@
         </div>
         <svelte:fragment slot="after-hint">
           {#if callbackUrlIsApiRoute}
-            <p class="warning-note admission-warning" role="status">{$t('settings.oidc.callbackUrlApiWarning')}</p>
+            <p class="warning-note admission-warning" role="status">
+              {$t('settings.oidc.callbackUrlApiWarning')}
+            </p>
           {:else if callbackUrlUnexpectedPath}
-            <p class="warning-note admission-warning" role="status">{$t('settings.oidc.callbackUrlPathWarning')}</p>
+            <p class="warning-note admission-warning" role="status">
+              {$t('settings.oidc.callbackUrlPathWarning')}
+            </p>
           {/if}
         </svelte:fragment>
       </FormField>
@@ -367,7 +420,6 @@
 
   <div class="section" class:disabled={!formData.oidc_enabled}>
     <SettingsCard title={$t('settings.oidc.securityOptions')}>
-
       <label class="checkbox-label">
         <input
           type="checkbox"
@@ -400,8 +452,15 @@
       </label>
 
       {#if formData.oidc_verify_audience}
-        <FormField size="lg" class="indented" id="oidc_audience" label={$t('settings.oidc.expectedAudience')} let:describedby>
-          <input dir="ltr"
+        <FormField
+          size="lg"
+          class="indented"
+          id="oidc_audience"
+          label={$t('settings.oidc.expectedAudience')}
+          let:describedby
+        >
+          <input
+            dir="ltr"
             id="oidc_audience"
             aria-describedby={describedby}
             type="text"
@@ -417,10 +476,17 @@
 
   <div class="section" class:disabled={!formData.oidc_enabled}>
     <SettingsCard title={$t('settings.oidc.roleMapping')}>
-
-      <FormField size="lg" id="oidc_admin_role" label={$t('settings.oidc.adminRoleName')} hint={$t('settings.oidc.adminRoleHelp')} let:describedby>
-        <input dir="ltr"
-          id="oidc_admin_role" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="oidc_admin_role"
+        label={$t('settings.oidc.adminRoleName')}
+        hint={$t('settings.oidc.adminRoleHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="oidc_admin_role"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.oidc_admin_role}
           on:input={handleChange}
@@ -429,8 +495,15 @@
         />
       </FormField>
 
-      <FormField size="lg" id="oidc_roles_claim" label={$t('settings.oidc.rolesClaim')} hint={$t('settings.oidc.rolesClaimHelp')} let:describedby>
-        <input dir="ltr"
+      <FormField
+        size="lg"
+        id="oidc_roles_claim"
+        label={$t('settings.oidc.rolesClaim')}
+        hint={$t('settings.oidc.rolesClaimHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
           id="oidc_roles_claim"
           aria-describedby={describedby}
           type="text"
@@ -450,8 +523,15 @@
     <SettingsCard title={$t('settings.oidc.admissionControl')}>
       <p class="section-intro">{$t('settings.oidc.admissionControlHelp')}</p>
 
-      <FormField size="lg" id="oidc_allowed_groups" label={$t('settings.oidc.allowedGroups')} hint={$t('settings.oidc.allowedGroupsHelp')} let:describedby>
-        <input dir="ltr"
+      <FormField
+        size="lg"
+        id="oidc_allowed_groups"
+        label={$t('settings.oidc.allowedGroups')}
+        hint={$t('settings.oidc.allowedGroupsHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
           id="oidc_allowed_groups"
           aria-describedby={describedby}
           type="text"
@@ -463,13 +543,22 @@
         <svelte:fragment slot="after-hint">
           <p class="form-field-hint">{$t('settings.oidc.groupsSemicolonHelp')}</p>
           {#if allowListOpen}
-            <p class="warning-note admission-warning" role="status">{$t('settings.oidc.allowedGroupsEmptyWarning')}</p>
+            <p class="warning-note admission-warning" role="status">
+              {$t('settings.oidc.allowedGroupsEmptyWarning')}
+            </p>
           {/if}
         </svelte:fragment>
       </FormField>
 
-      <FormField size="lg" id="oidc_blocked_groups" label={$t('settings.oidc.blockedGroups')} hint={$t('settings.oidc.blockedGroupsHelp')} let:describedby>
-        <input dir="ltr"
+      <FormField
+        size="lg"
+        id="oidc_blocked_groups"
+        label={$t('settings.oidc.blockedGroups')}
+        hint={$t('settings.oidc.blockedGroupsHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
           id="oidc_blocked_groups"
           aria-describedby={describedby}
           type="text"
@@ -487,10 +576,17 @@
 
   <div class="section" class:disabled={!formData.oidc_enabled}>
     <SettingsCard title={$t('settings.oidc.advancedOptions')}>
-
-      <FormField size="lg" id="oidc_scopes" label={$t('settings.oidc.scopes')} hint={$t('settings.oidc.scopesHelp')} let:describedby>
-        <input dir="ltr"
-          id="oidc_scopes" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="oidc_scopes"
+        label={$t('settings.oidc.scopes')}
+        hint={$t('settings.oidc.scopesHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="oidc_scopes"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.oidc_scopes}
           on:input={handleChange}
@@ -499,9 +595,17 @@
         />
       </FormField>
 
-      <FormField size="lg" id="oidc_issuer" label={$t('settings.oidc.issuer')} hint={$t('settings.oidc.issuerHelp')} let:describedby>
-        <input dir="ltr"
-          id="oidc_issuer" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="oidc_issuer"
+        label={$t('settings.oidc.issuer')}
+        hint={$t('settings.oidc.issuerHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="oidc_issuer"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.oidc_issuer}
           on:input={handleChange}
@@ -514,33 +618,34 @@
 
   {#if testResult?.success}
     <div class="section discovered-claims">
-    <SettingsCard
-      title={$t('settings.oidc.discoveredClaims')}
-      description={$t('settings.oidc.discoveredClaimsHelp')}
-    >
+      <SettingsCard
+        title={$t('settings.oidc.discoveredClaims')}
+        description={$t('settings.oidc.discoveredClaimsHelp')}
+      >
+        {#if discoveredClaims}
+          <div class="claim-tags">
+            {#each discoveredClaims as claim, i (i)}
+              <span class="claim-tag">{claim}</span>
+            {/each}
+          </div>
+        {:else}
+          <p class="help-text">{$t('settings.oidc.noClaimsSupported')}</p>
+        {/if}
 
-      {#if discoveredClaims}
-        <div class="claim-tags">
-          {#each discoveredClaims as claim, i (i)}
-            <span class="claim-tag">{claim}</span>
-          {/each}
-        </div>
-      {:else}
-        <p class="help-text">{$t('settings.oidc.noClaimsSupported')}</p>
-      {/if}
-
-      {#if formData.oidc_roles_claim}
-        <p class="roles-claim-status" class:status-no={rolesClaimAdvertised === 'no'}>
-          {#if rolesClaimAdvertised === 'yes'}
-            {$t('settings.oidc.rolesClaimAdvertisedYes', { claim: formData.oidc_roles_claim })}
-          {:else if rolesClaimAdvertised === 'no'}
-            {$t('settings.oidc.rolesClaimAdvertisedNo', { claim: formData.oidc_roles_claim })}
-          {:else}
-            {$t('settings.oidc.rolesClaimAdvertisedUnknown', { claim: formData.oidc_roles_claim })}
-          {/if}
-        </p>
-      {/if}
-    </SettingsCard>
+        {#if formData.oidc_roles_claim}
+          <p class="roles-claim-status" class:status-no={rolesClaimAdvertised === 'no'}>
+            {#if rolesClaimAdvertised === 'yes'}
+              {$t('settings.oidc.rolesClaimAdvertisedYes', { claim: formData.oidc_roles_claim })}
+            {:else if rolesClaimAdvertised === 'no'}
+              {$t('settings.oidc.rolesClaimAdvertisedNo', { claim: formData.oidc_roles_claim })}
+            {:else}
+              {$t('settings.oidc.rolesClaimAdvertisedUnknown', {
+                claim: formData.oidc_roles_claim,
+              })}
+            {/if}
+          </p>
+        {/if}
+      </SettingsCard>
     </div>
   {/if}
 
@@ -552,18 +657,13 @@
     >
       {testing ? $t('common.testing') : $t('settings.oidc.testConnection')}
     </button>
-    <button
-      class="btn btn-primary"
-      on:click={handleSave}
-      disabled={saving}
-    >
+    <button class="btn btn-primary" on:click={handleSave} disabled={saving}>
       {saving ? $t('common.saving') : $t('settings.oidc.saveConfiguration')}
     </button>
   </div>
 </div>
 
 <style>
-
   .section-intro {
     margin: calc(-1 * var(--space-2)) 0 var(--space-4) 0;
     font-size: var(--settings-help-size);
@@ -621,44 +721,15 @@
     opacity: 0.55;
   }
 
-  .section :global(.form-field) {
-    flex: 1;
-    margin-bottom: var(--space-4);
-  }
-
-  /*
-   * A discovery URL makes the realm irrelevant. Fade it rather than disable it —
-   * an admin may be mid-edit, and a disabled field also loses its value on save.
-   */
-
   .superseded-note {
     color: var(--color-warning-text);
   }
 
-  .section :global(.form-field input[type="text"]),
-  .section :global(.form-field input[type="password"]),
-  .section :global(.form-field input[type="number"]),
+  .section :global(.form-field input[type='text']),
+  .section :global(.form-field input[type='password']),
+  .section :global(.form-field input[type='number']),
   .section :global(.form-field select) {
     width: 100%;
-  }
-
-  .section :global(.form-field input:disabled),
-  .section :global(.form-field select:disabled) {
-    cursor: not-allowed;
-  }
-
-  .help-text.indented {
-    margin-inline-start: var(--space-6);
-    margin-bottom: var(--space-3);
-  }
-
-  .checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    cursor: pointer;
-    font-size: var(--settings-text-size);
-    margin-bottom: var(--space-2);
   }
 
   .actions .btn-secondary {
@@ -666,11 +737,6 @@
   }
 
   @media (max-width: 768px) {
-    .form-row {
-      flex-direction: column;
-      gap: 0;
-    }
-
     .actions {
       flex-wrap: wrap;
     }

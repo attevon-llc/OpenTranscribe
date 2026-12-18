@@ -21,7 +21,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from app.services.speaker_matching_service import SpeakerMatchingService
+from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 from tests.fixtures.privacy_switches import file_in
 from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.speaker_cleanup_seams import make_speaker
@@ -50,7 +50,7 @@ def knn(monkeypatch) -> dict[str, Any]:
             f"app.services.speaker_matching.{module}.find_matching_speaker", find_matching_speaker
         )
     monkeypatch.setattr(
-        "app.services.profile_embedding_service.ProfileEmbeddingService.calculate_profile_similarity",
+        "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.calculate_profile_similarity",
         staticmethod(calculate_profile_similarity),
     )
     return calls

@@ -31,7 +31,6 @@ from app.api.endpoints.auth import authenticators
 from app.api.endpoints.auth import login as login_module
 from app.api.endpoints.auth import saml as saml_module
 from app.auth import account_linking
-from app.auth import email_verification
 from app.auth import external_sync
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
@@ -55,6 +54,7 @@ from app.core.exceptions import AuthenticationError
 from app.core.exceptions import DomainError
 from app.core.exceptions import ExternalIdentityLinkRefusedError
 from app.models.user import User
+from app.services.auth import email_verification
 from tests.helpers import fake_websocket
 
 pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("l2_gb_auth_errors")]

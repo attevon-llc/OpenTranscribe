@@ -14,7 +14,7 @@
   import { translateSpeakerLabel } from '$lib/i18n';
   import Banner from '$components/ui/Banner.svelte';
   import Button from '$components/ui/Button.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import LiveEndCard from '$components/live/LiveEndCard.svelte';
   import LiveNotice from '$components/live/LiveNotice.svelte';
   import LiveRecoverDialog from '$components/live/LiveRecoverDialog.svelte';
@@ -34,16 +34,21 @@
     stopLive,
     type StartLiveRequest,
   } from '$lib/live/sessionController';
-  import { describeSpeaker, speakingNow, talkTimes, type SpeakerDisplay } from '$lib/live/speakerDisplay';
+  import {
+    describeSpeaker,
+    speakingNow,
+    talkTimes,
+    type SpeakerDisplay,
+  } from '$lib/live/speakerDisplay';
   import { failureCopy } from '$lib/live/failureCopy';
   import { applyPendingIdentities } from '$lib/live/applyIdentities';
   import { fileStatusSignal, isRefinementComplete } from '$lib/live/refinement';
   import { buildTurnBlocks, type TurnBlock } from '$lib/live/turnBlocks';
   import { createAnnouncer, type Announcer } from '$lib/transcriptCore/announcer';
   import type { FollowScroll } from '$lib/transcriptCore/followScroll';
-  import { dispatchLive, liveSession } from '$stores/liveSession';
+  import { dispatchLive, liveSession } from '$stores/live/liveSession';
   import { toastStore } from '$stores/toast';
-  import { websocketStore } from '$stores/websocket';
+  import { websocketStore } from '$stores/websocket/websocket';
 
   /** Tries to write the confirmed names while the draft is saved and the batch pass runs. */
   const MAX_IDENTITY_ATTEMPTS = 6;
@@ -87,7 +92,8 @@
   $: phase = state.phase;
   $: running = RUNNING.includes(phase);
   $: if (!running) captionsOpen = false;
-  $: afterSession = state.ready?.captions === 'after_session' || state.session?.captions === 'after_session';
+  $: afterSession =
+    state.ready?.captions === 'after_session' || state.session?.captions === 'after_session';
   $: joiner = NO_SPACE_LANGUAGES.has(lastRequest?.language ?? '') ? '' : ' ';
   $: chips = Object.values(state.transcript.speakers);
   $: displays = new Map<number, SpeakerDisplay>(
@@ -115,7 +121,10 @@
   function announceRelabels(relabels: readonly { from: number; to: number }[]) {
     if (!announcer) return;
     for (const { from, to } of relabels.slice(announcedRelabels)) {
-      announcer.announce('status', $t('live.speaker.relabeled', { from: generic(from), to: generic(to) }));
+      announcer.announce(
+        'status',
+        $t('live.speaker.relabeled', { from: generic(from), to: generic(to) })
+      );
     }
     announcedRelabels = relabels.length;
   }
@@ -140,7 +149,10 @@
       const profile = chip.suggestion?.profileUuid;
       if (!profile || !known.has(profile) || announcedSuggestions.has(chip.speaker)) continue;
       announcedSuggestions.add(chip.speaker);
-      announcer.announce('status', $t('live.identity.announceSuggestion', { speaker: generic(chip.speaker) }));
+      announcer.announce(
+        'status',
+        $t('live.identity.announceSuggestion', { speaker: generic(chip.speaker) })
+      );
     }
   }
 
@@ -365,7 +377,10 @@
         on:opencaptions={() => void openCaptions()}
         on:togglereadaloud={() => {
           readAloud = !readAloud;
-          spoken = { key: blocks.filter((b) => b.settled).at(-1)?.key ?? '', length: blocks.filter((b) => b.settled).at(-1)?.committed.length ?? 0 };
+          spoken = {
+            key: blocks.filter((b) => b.settled).at(-1)?.key ?? '',
+            length: blocks.filter((b) => b.settled).at(-1)?.committed.length ?? 0,
+          };
         }}
       />
     {/if}
@@ -376,9 +391,20 @@
 
     {#if state.archiveLost}
       <Banner tone="error" testid="live-archive-lost">
-        <p>{$t(phase === 'refining' || phase === 'ended' ? 'live.archive.lostEnded' : 'live.archive.lost')}</p>
+        <p>
+          {$t(
+            phase === 'refining' || phase === 'ended'
+              ? 'live.archive.lostEnded'
+              : 'live.archive.lost'
+          )}
+        </p>
         {#if state.backup}
-          <Button size="sm" variant="secondary" on:click={saveBackup} data-testid="live-archive-download">
+          <Button
+            size="sm"
+            variant="secondary"
+            on:click={saveBackup}
+            data-testid="live-archive-download"
+          >
             {$t('live.recover.download')}
           </Button>
         {/if}
@@ -393,7 +419,7 @@
 
     {#if phase === 'refining' || phase === 'ended'}
       <LiveEndCard
-        phase={phase}
+        {phase}
         durationS={state.ended?.durationS || latestT()}
         speakerCount={chips.length}
         firstLine={blocks[0]?.committed ?? ''}

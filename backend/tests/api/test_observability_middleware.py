@@ -221,7 +221,7 @@ def test_readiness_happy_path(client, monkeypatch):
     monkeypatch.setattr("app.db.base.SessionLocal", lambda: _FakeSession())
     monkeypatch.setattr("app.core.redis.get_probe_redis", lambda: _FakeRedis())
     monkeypatch.setattr("app.services.opensearch_service.get_opensearch_client", lambda: _FakeOS())
-    monkeypatch.setattr("app.services.minio_service.get_probe_client", lambda: _FakeMinio())
+    monkeypatch.setattr("app.services.storage.minio_service.get_probe_client", lambda: _FakeMinio())
 
     resp = client.get("/health/ready")
     assert resp.status_code == 200
@@ -281,7 +281,9 @@ def test_readiness_degraded_opensearch_still_ready(client, monkeypatch):
         def bucket_exists(self, name):
             raise RuntimeError("minio down")
 
-    monkeypatch.setattr("app.services.minio_service.get_probe_client", lambda: _BrokenMinio())
+    monkeypatch.setattr(
+        "app.services.storage.minio_service.get_probe_client", lambda: _BrokenMinio()
+    )
 
     resp = client.get("/health/ready")
     assert resp.status_code == 200

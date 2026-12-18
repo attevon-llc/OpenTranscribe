@@ -265,7 +265,7 @@ Every instrumented site calls one module, `backend/app/utils/benchmark_timing.py
 
 Values are UNIX epoch seconds as strings; a duration is a subtraction. The Redis hash lives for
 24 hours. When post-processing ends, `record_pipeline_timing` in
-`backend/app/services/pipeline_timing_service.py` writes one row to the `file_pipeline_timing`
+`backend/app/services/transcription/pipeline_timing_service.py` writes one row to the `file_pipeline_timing`
 table, which has one epoch-millisecond column per marker. The columns of `FilePipelineTiming` in
 `backend/app/models/pipeline_timing.py` are the marker reference: a marker with no column there
 is not kept.

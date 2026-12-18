@@ -17,7 +17,7 @@ import pytest
 import yaml
 
 from app.core.config import settings
-from app.core.settings_capacity import CapacitySettings
+from app.core.settings.settings_capacity import CapacitySettings
 from app.core.threadpool import api_threadpool_size
 
 REPO = Path(__file__).resolve().parents[3]

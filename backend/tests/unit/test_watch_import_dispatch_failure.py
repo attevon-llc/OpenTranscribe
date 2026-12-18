@@ -12,7 +12,7 @@ Follows the ``media_file_stubs`` pattern from
 ``upload_file_tuned`` are stubbed so this stays a unit test with no MinIO
 dependency (CI has none), and ``_notify_file_created`` is stubbed to avoid a
 Redis-based WS publish. ``_dispatch_pipeline``'s own target,
-``app.api.endpoints.files.upload_dispatch.dispatch_upload_pipeline``, is patched at its
+``app.services.files.upload_dispatch.dispatch_upload_pipeline``, is patched at its
 source so the local import inside ``_dispatch_pipeline`` picks up the patched
 version.
 
@@ -22,7 +22,7 @@ asserted the caught exception's own text reached ``error_message``, and
 exemplar leak in a second route: a dispatch failure here is almost always the Celery
 broker refusing a connection, and the redis-py/kombu message for that quotes the broker
 URL **with its embedded password**, straight onto a field the watch-source file listing
-renders (``api/endpoints/watch_sources_files.py``). ``_dispatch_pipeline`` now persists only
+renders (``api/endpoints/watch_sources/watch_sources_files.py``). ``_dispatch_pipeline`` now persists only
 the exception CLASS and logs the rest, so the three assertions below are:
 
 * the fixed literal IS present — the user still learns dispatch failed, and which class,
@@ -87,7 +87,7 @@ def media_file_stubs(monkeypatch, tmp_path):
     monkeypatch.setattr(
         processing, "validate_uploaded_file", lambda fp, mime, fn: (True, "video/mp4")
     )
-    import app.services.minio_service as minio_service
+    import app.services.storage.minio_service as minio_service
 
     monkeypatch.setattr(minio_service, "upload_file_tuned", lambda **kwargs: None)
     monkeypatch.setattr(processing, "_notify_file_created", lambda *a, **k: None)
@@ -101,7 +101,7 @@ class TestWatchImportDispatchFailureVisibility:
     def test_a_failed_dispatch_after_a_successful_import_is_recorded_on_the_row(
         self, db_session, normal_user, media_file_stubs, monkeypatch, caplog
     ):
-        import app.api.endpoints.files.upload_dispatch as upload_module
+        import app.services.files.upload_dispatch as upload_module
         from app.services.watch_sources.processing import ingest_prepared_file
 
         monkeypatch.setattr(
@@ -148,7 +148,7 @@ class TestWatchImportDispatchFailureVisibility:
         self, db_session, normal_user, media_file_stubs, monkeypatch
     ):
         """CONTROL: same fixture shape, dispatch succeeds."""
-        import app.api.endpoints.files.upload_dispatch as upload_module
+        import app.services.files.upload_dispatch as upload_module
         from app.services.watch_sources.processing import ingest_prepared_file
 
         monkeypatch.setattr(upload_module, "dispatch_upload_pipeline", lambda *a, **k: "task-id")

@@ -28,21 +28,22 @@ from app.core.queues import CPUPriority
 from app.core.scratch_paths import engine_shared_volume_enabled
 from app.core.scratch_paths import resolve_engine_shared_volume_path
 from app.core.task_liveness import run_heartbeat
+from app.core.task_policy import DurableTask
 from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
 from app.engine_client import media as engine_media
 from app.models.media import MediaFile
+from app.services.media.metadata_extractor import update_media_file_metadata
+from app.services.media.probe_metadata import container_duration
+from app.services.media.probe_metadata import metadata_from_probe
+from app.services.media.probe_metadata import probe_source
+from app.services.notifications.transcription_notifications import send_progress_notification
 from app.utils import benchmark_timing
 from app.utils import scratch_volume
 from app.utils.task_utils import update_task_status
 
 from .audio_processor import write_wav
 from .engine_routing import engine_decodes_media
-from .metadata_extractor import update_media_file_metadata
-from .notifications import send_progress_notification
-from .probe_metadata import container_duration
-from .probe_metadata import metadata_from_probe
-from .probe_metadata import probe_source
 from .run_ownership import superseded_result
 
 #: What object storage raises: the MinIO client's own errors and urllib3's transport errors.
@@ -131,14 +132,11 @@ def stage_engine_shared_volume_wav(file_uuid: str, task_id: str, temp_audio_path
 @celery_app.task(
     bind=True,
     name="transcription.preprocess",
+    base=DurableTask,
     priority=CPUPriority.PIPELINE_CRITICAL,
-    acks_late=True,
-    reject_on_worker_lost=True,
     max_retries=2,
-    autoretry_for=(ConnectionError, TimeoutError, IOError),
     retry_backoff=True,
     retry_backoff_max=60,
-    retry_jitter=True,
 )
 def preprocess_for_transcription(
     self: Any,
@@ -190,8 +188,8 @@ def _run_preprocess(
     engine_route: dict | None = None,
 ) -> dict:
     """The preprocess stage body (see ``preprocess_for_transcription``)."""
-    from app.services.minio_service import upload_temp_audio
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
+    from app.services.storage.minio_service import upload_temp_audio
 
     step_start = time.perf_counter()
 
@@ -348,7 +346,7 @@ def _preprocess_media(
     """
     from concurrent.futures import ThreadPoolExecutor
 
-    from app.services.minio_service import get_internal_presigned_url
+    from app.services.storage.minio_service import get_internal_presigned_url
 
     if is_video:
         send_progress_notification(
@@ -436,7 +434,7 @@ def _dispatch_waveform_if_missing(
             media_file = db.query(MediaFile).filter(MediaFile.id == file_id).first()
             if media_file is None or media_file.waveform_data:
                 return
-        from app.tasks.waveform import generate_waveform_task
+        from app.tasks.media.waveform import generate_waveform_task
 
         generate_waveform_task.delay(
             file_id=file_id,
@@ -491,9 +489,9 @@ def _mark_pipeline_error(file_uuid: str, task_id: str, raw_error: str) -> dict |
         The cancelled chain payload when the run was being cancelled (the policy recorded it
         as cancelled, issue #1163), else None.
     """
-    from app.services.error_categorization_service import ErrorCategorizationService
-    from app.services.transcription_retry import RunOutcome
-    from app.services.transcription_retry import finish_failed_run
+    from app.services.transcription.error_categorization_service import ErrorCategorizationService
+    from app.services.transcription.transcription_retry import RunOutcome
+    from app.services.transcription.transcription_retry import finish_failed_run
 
     from .context import cancelled_payload
 

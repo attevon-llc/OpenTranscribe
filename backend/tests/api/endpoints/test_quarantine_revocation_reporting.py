@@ -28,7 +28,7 @@ from app.core.config import settings
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services import storage_backend
+from app.services.storage import storage_backend
 
 PUT_TAGS = "s3:PutObjectTagging"
 QUARANTINE_BODY = {"reason": "DMCA-1", "operator_action_reason": "operator action (test)"}
@@ -69,7 +69,7 @@ def owned_file(db_session) -> MediaFile:
 @pytest.fixture
 def audit(monkeypatch):
     fake = MagicMock()
-    monkeypatch.setattr("app.services.takedown_notices.audit_logger", fake)
+    monkeypatch.setattr("app.services.takedown.takedown_notices.audit_logger", fake)
     return fake
 
 
@@ -192,7 +192,7 @@ def test_tags_with_no_bucket_policy_are_not_reported_as_revoked(
 def test_a_release_whose_untag_is_refused_reports_the_file_still_blocked(
     client, admin_token_headers, owned_file, monkeypatch, audit
 ):
-    monkeypatch.setattr("app.services.media_revocation.UNTAG_BACKOFF_SECONDS", 0)
+    monkeypatch.setattr("app.services.takedown.media_revocation.UNTAG_BACKOFF_SECONDS", 0)
     store = _s3(monkeypatch, owned_file)
     assert _quarantine(client, admin_token_headers, owned_file).status_code == 200
     store.deny.add(PUT_TAGS)
@@ -230,7 +230,7 @@ def test_no_storage_call_runs_inside_an_open_database_transaction(
     """The request's connection must not sit idle in a transaction across storage calls."""
     from sqlalchemy import event
 
-    monkeypatch.setattr("app.services.media_revocation.UNTAG_BACKOFF_SECONDS", 0)
+    monkeypatch.setattr("app.services.takedown.media_revocation.UNTAG_BACKOFF_SECONDS", 0)
     store = _s3(monkeypatch, owned_file)
     if action == "release":
         assert _quarantine(client, admin_token_headers, owned_file).status_code == 200

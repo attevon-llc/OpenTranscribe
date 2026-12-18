@@ -2,7 +2,7 @@
 
 INT8 Whisper is an opt-in per model; FP16 stays the default. The catalog lists every precision the
 engine says it can serve for a model, each with its disclosure: the measured accuracy, speed and
-memory trade against the default (``app.core.local_asr_precision``), or none when it was not
+memory trade against the default (``app.services.local_models.local_asr_precision``), or none when it was not
 measured. Choosing one asks the engine (``SetModelPrecision``); the engine's job is reported like an
 install, with the export's progress.
 """

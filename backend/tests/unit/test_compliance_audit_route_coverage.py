@@ -174,7 +174,7 @@ def test_every_compliance_event_is_written_somewhere_declared():
 
 def test_the_walk_sees_an_emitter_two_calls_deep_and_ignores_signatures():
     """Guard the guard: a walk that finds nothing would pass the reachability tests vacuously."""
-    from app.api.endpoints import admin_maintenance
+    from app.api.endpoints.system import admin_maintenance
 
     assert "ADMIN_USER_DELETE" in reachable_events(admin_maintenance.admin_erase_user)
     assert not reachable_events(lambda: None)
@@ -201,7 +201,7 @@ def test_the_walk_does_not_confuse_two_bound_methods_that_reuse_an_address():
     short-lived bound method, so one task's callees and events were handed to an unrelated
     task whenever the allocator recycled the address. Whether that happened depended on what
     the process had allocated before: the same tree passed alone and failed in CI with
-    ``POST /api/files/waveforms/generate`` "reaching" a compliance event it cannot reach.
+    a task "reaching" a compliance event it cannot reach.
     """
     tasks = _FakeTasks()
     for _ in range(300):

@@ -39,7 +39,7 @@ def published(monkeypatch) -> list[dict[str, Any]]:
     """Every dispatch of the voiceprint stage task."""
     sink: list[dict[str, Any]] = []
     monkeypatch.setattr(
-        "app.tasks.speaker_embedding_task.extract_speaker_embeddings_task.apply_async",
+        "app.tasks.speakers.speaker_embedding_task.extract_speaker_embeddings_task.apply_async",
         lambda *a, **kw: sink.append(kw),
     )
     return sink
@@ -57,12 +57,12 @@ def matching(monkeypatch) -> SimpleNamespace:
         return []
 
     monkeypatch.setattr(
-        "app.services.speaker_matching_service.SpeakerMatchingService"
+        "app.services.speaker_matching.speaker_matching_service.SpeakerMatchingService"
         ".process_speaker_embeddings_native",
         process,
     )
     monkeypatch.setattr(
-        "app.services.permission_service.PermissionService.get_accessible_profile_ids_for_file",
+        "app.services.access.permission_service.PermissionService.get_accessible_profile_ids_for_file",
         staticmethod(lambda db, user_id, file_id: set()),
     )
     return state
@@ -75,7 +75,7 @@ def matching(monkeypatch) -> SimpleNamespace:
 
 @pytest.fixture
 def voiceprint_task(monkeypatch) -> SimpleNamespace:
-    from app.tasks import speaker_embedding_task as mod
+    from app.tasks.speakers import speaker_embedding_task as mod
 
     record = SimpleNamespace(phase3=0, failed=[])
     monkeypatch.setattr(
@@ -92,7 +92,7 @@ def voiceprint_task(monkeypatch) -> SimpleNamespace:
     for quiet in ("_set_task_progress", "_close_pipeline_task"):
         monkeypatch.setattr(mod, quiet, lambda *a, **k: None)
     monkeypatch.setattr(mod, "session_scope", _no_db)
-    monkeypatch.setattr("app.services.minio_service.cleanup_temp_audio", lambda *a: None)
+    monkeypatch.setattr("app.services.storage.minio_service.cleanup_temp_audio", lambda *a: None)
     monkeypatch.setattr(
         "app.utils.task_utils.update_task_status",
         lambda db, task_id, status, **kw: record.failed.append(status),
@@ -111,7 +111,7 @@ def _phase3_that(outcome: Exception | None, record: SimpleNamespace):
 
 
 def test_the_voiceprint_stage_retries_an_index_outage(voiceprint_task, monkeypatch):
-    from app.tasks import speaker_embedding_task as mod
+    from app.tasks.speakers import speaker_embedding_task as mod
 
     outage = OpenSearchUnavailableError("speaker kNN failed")
     monkeypatch.setattr(
@@ -126,7 +126,7 @@ def test_the_voiceprint_stage_retries_an_index_outage(voiceprint_task, monkeypat
 
 
 def test_any_other_matching_error_still_fails_at_once(voiceprint_task, monkeypatch):
-    from app.tasks import speaker_embedding_task as mod
+    from app.tasks.speakers import speaker_embedding_task as mod
 
     monkeypatch.setattr(
         mod, "_match_and_finalize_embeddings", _phase3_that(ValueError("bad"), voiceprint_task)
@@ -213,7 +213,7 @@ def test_inline_matching_that_answers_completes_the_run_here(finalize, matching,
 
 
 def _post_stage_voiceprints(monkeypatch) -> bool:
-    from app.tasks import rediarize_task as mod
+    from app.tasks.diarization import rediarize_task as mod
 
     monkeypatch.setattr(mod, "voiceprints_allowed", lambda file_id: True)
     monkeypatch.setattr("app.tasks.transcription.embeddings.voiceprints_allowed", lambda f: True)

@@ -76,7 +76,7 @@ class V070PyannoteProducer:
 
     def _load(self) -> Any:
         if self._diarizer is None:
-            from app.transcription.config import TranscriptionConfig
+            from app.services.transcription.config import TranscriptionConfig
             from app.transcription.diarizer import SpeakerDiarizer
 
             # The dataclass defaults are the app's (speakers 1..20); from_environment() reads the DB.

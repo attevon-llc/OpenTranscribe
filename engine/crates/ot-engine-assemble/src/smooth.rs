@@ -60,7 +60,7 @@ type WordAt = (usize, usize);
 ///
 /// Islands are found on the labels as they were before any collapse, so one collapse never
 /// changes how the next island is judged. Running it again on its own output changes nothing.
-pub fn smooth_word_speakers(segments: &mut [Segment], cfg: &SmoothingConfig) {
+pub(crate) fn smooth_word_speakers(segments: &mut [Segment], cfg: &SmoothingConfig) {
     let at: Vec<WordAt> = segments
         .iter()
         .enumerate()

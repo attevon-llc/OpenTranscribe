@@ -20,9 +20,9 @@ from unittest.mock import patch
 
 import pytest
 
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
 
 BLOCKED_PRIVATE_MESSAGE = "publicly reachable"
 

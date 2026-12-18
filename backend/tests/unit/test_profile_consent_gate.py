@@ -28,8 +28,8 @@ from sqlalchemy import select
 
 from app.core import privacy_defaults as d
 from app.models.speaker import SpeakerProfile
+from app.services.access.permission_service import PermissionService
 from app.services.opensearch_service import profiles as os_profiles
-from app.services.permission_service import PermissionService
 from app.services.privacy import policy
 from app.services.privacy import profile_consent_gate as gate
 from app.services.privacy.settings_bounds import PrivacySettingsBounds

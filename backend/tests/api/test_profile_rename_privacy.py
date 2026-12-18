@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import pytest
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.models.prompt import UserSetting
-from app.services.speaker_profile_rename import apply_profile_name_to_speakers
+from app.services.speakers.speaker_profile_rename import apply_profile_name_to_speakers
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
 from tests.fixtures.speaker_cleanup_seams import make_speaker
@@ -33,7 +33,7 @@ def _rename(db, user, source, *, off):
         db.add(
             UserSetting(
                 user_id=user.id,
-                setting_key=constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+                setting_key=privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
                 setting_value="false",
             )
         )

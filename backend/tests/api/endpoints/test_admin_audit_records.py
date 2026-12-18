@@ -66,7 +66,7 @@ def test_gdpr_erasure_names_the_acting_super_admin(
     test that just looked for a non-webhook email while losing who was erased —
     and this record outlives the account, so it is the only place that survives.
     """
-    from app.services import gdpr_erasure_service
+    from app.services.privacy import gdpr_erasure_service
 
     events = _collect(monkeypatch, gdpr_erasure_service)
 
@@ -129,7 +129,7 @@ def test_gdpr_erasure_still_reports_the_webhook_when_there_is_no_actor(db_sessio
     """
     from unittest.mock import patch
 
-    from app.services import gdpr_erasure_service
+    from app.services.privacy import gdpr_erasure_service
 
     events: list[dict] = []
     with patch.object(gdpr_erasure_service.audit_logger, "log", lambda **kw: events.append(kw)):
@@ -158,7 +158,7 @@ def test_the_full_erasure_sequence_agrees_on_actor_and_subject_everywhere(
     top level at all. Query by actor and by subject must return the identical
     three-record set now.
     """
-    from app.services import gdpr_erasure_service
+    from app.services.privacy import gdpr_erasure_service
 
     events = _collect(monkeypatch, gdpr_erasure_service)
 
@@ -451,7 +451,7 @@ def test_admin_session_termination_audits_the_acting_admin(
     client, admin_token_headers, admin_user, normal_user, db_session, monkeypatch
 ):
     """The endpoint's own record names WHO forced the logout, and from where."""
-    from app.api.endpoints import admin_accounts
+    from app.api.endpoints.accounts import admin_accounts
 
     _issue_a_session(db_session, normal_user)
     events = _collect(monkeypatch, admin_accounts)
@@ -492,7 +492,7 @@ def test_mfa_reset_of_an_enrolled_account_is_recorded_as_a_disable(
     working case was the one recorded wrongly. Hence the state assertion below: a
     record without a real state change is what this endpoint has always produced.
     """
-    from app.api.endpoints import admin_identity
+    from app.api.endpoints.auth import admin_identity
     from app.models.user_mfa import UserMFA
 
     _enrol_mfa(db_session, normal_user)
@@ -531,7 +531,7 @@ def test_mfa_reset_of_an_unenrolled_account_is_not_recorded_as_a_disable(
     itself worth seeing); only the outcome changes. Dropping the record entirely
     would trade one wrong answer for a blind spot.
     """
-    from app.api.endpoints import admin_identity
+    from app.api.endpoints.auth import admin_identity
 
     events = _collect(monkeypatch, admin_identity)
 
@@ -587,7 +587,7 @@ def test_admin_account_routes_record_where_the_request_came_from(
     A test asserting only that the event fired passes with both fields ``null``,
     which is the state all four were in.
     """
-    from app.api.endpoints import admin_accounts
+    from app.api.endpoints.accounts import admin_accounts
 
     headers = admin_token_headers if tier == "admin" else super_admin_token_headers
     headers = {**headers, "User-Agent": "ot-audit-probe/1.0"}

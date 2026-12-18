@@ -670,10 +670,10 @@ phase_3_pki() {
     if ! docker run -d \
         --name "${PKI_CONTAINER_NAME}" \
         --network ${ST_PROJECT}_default \
-        -v "${PROJECT_ROOT}/frontend/nginx-pki.conf:/etc/nginx/conf.d/default.conf:ro" \
-        -v "${PROJECT_ROOT}/scripts/ops/pki/test-certs/nginx/server.crt:/etc/nginx/certs/server.crt:ro" \
-        -v "${PROJECT_ROOT}/scripts/ops/pki/test-certs/nginx/server.key:/etc/nginx/certs/server.key:ro" \
-        -v "${PROJECT_ROOT}/scripts/ops/pki/test-certs/ca/ca.crt:/etc/nginx/certs/ca.crt:ro" \
+        -v "${PROJECT_ROOT}/frontend/nginx-pki.conf:/etc/nginx/templates/default.conf.template:ro" \
+        -v "${PROJECT_ROOT}/scripts/pki/test-certs/nginx/server.crt:/etc/nginx/certs/server.crt:ro" \
+        -v "${PROJECT_ROOT}/scripts/pki/test-certs/nginx/server.key:/etc/nginx/certs/server.key:ro" \
+        -v "${PROJECT_ROOT}/scripts/pki/test-certs/ca/ca.crt:/etc/nginx/certs/ca.crt:ro" \
         -p "${PKI_HTTPS_PORT}:8443" \
         -p "${PKI_HTTP_PORT:-5187}:8080" \
         "${PKI_IMAGE_TAG}"; then

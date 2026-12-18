@@ -28,7 +28,7 @@ from app.models.sharing import CollectionShare
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
-from app.services.permission_service import PermissionService
+from app.services.access.permission_service import PermissionService
 
 SCOPES = ("org_a", "org_b", "personal")
 

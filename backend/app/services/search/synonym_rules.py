@@ -14,9 +14,9 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from app.core.constants import SEARCH_SYNONYMS_MAX_RULE_CHARS
-from app.core.constants import SEARCH_SYNONYMS_MAX_RULES
-from app.core.constants import SEARCH_SYNONYMS_MAX_TERMS_PER_RULE
+from app.core.constants.search import SEARCH_SYNONYMS_MAX_RULE_CHARS
+from app.core.constants.search import SEARCH_SYNONYMS_MAX_RULES
+from app.core.constants.search import SEARCH_SYNONYMS_MAX_TERMS_PER_RULE
 
 KEY_TOO_MANY_RULES = "search.synonyms.too_many_rules"
 KEY_EMPTY = "search.synonyms.rule_empty"

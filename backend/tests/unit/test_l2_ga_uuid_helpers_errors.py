@@ -28,21 +28,20 @@ from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
 from app.schemas.chat import ChatScope
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_by_uuid
+from app.services.access.uuid_helpers import get_collection_by_uuid_with_permission
+from app.services.access.uuid_helpers import get_collection_by_uuid_with_sharing
+from app.services.access.uuid_helpers import get_file_by_uuid
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.access.uuid_helpers import get_speaker_by_uuid
+from app.services.access.uuid_helpers import require_profile_in_scope
+from app.services.access.uuid_helpers import require_resource_owner
+from app.services.access.uuid_helpers import require_speaker_access
+from app.services.access.uuid_helpers import validate_uuids
 from app.services.chat.context_resolver import count_scope_files
 from app.services.chat.context_resolver import resolve_scope_file_uuids
-from app.services.platform_bypass import PlatformBypass
-from app.services.request_context import RequestContext
-from app.services.uuid_helpers import get_by_uuid
-from app.services.uuid_helpers import get_collection_by_uuid_with_permission
-from app.services.uuid_helpers import get_collection_by_uuid_with_sharing
-from app.services.uuid_helpers import get_file_by_uuid
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
-from app.services.uuid_helpers import get_speaker_by_uuid
-from app.services.uuid_helpers import require_profile_in_scope
-from app.services.uuid_helpers import require_resource_owner
-from app.services.uuid_helpers import require_speaker_access
-from app.services.uuid_helpers import uuid_to_id
-from app.services.uuid_helpers import validate_uuids
 
 NOT_FOUND = (HTTPException, ResourceNotFoundError)
 DENIED = (HTTPException, AccessDeniedError)
@@ -174,12 +173,6 @@ def test_get_file_by_uuid_missing_str_is_what_celery_stores(world):
     with pytest.raises(NOT_FOUND) as exc:
         get_file_by_uuid(world["db"], uuid_pkg.uuid4())
     _refusal(exc, 404, "File not found")
-
-
-def test_uuid_to_id_propagates_the_404(world):
-    with pytest.raises(NOT_FOUND) as exc:
-        uuid_to_id(world["db"], MediaFile, uuid_pkg.uuid4())
-    _refusal(exc, 404, "MediaFile not found")
 
 
 def test_get_speaker_by_uuid_missing(world):

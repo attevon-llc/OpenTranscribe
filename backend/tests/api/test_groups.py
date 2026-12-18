@@ -455,7 +455,7 @@ def test_remove_member_not_a_member_404(
 def test_add_member_emits_group_member_add_audit_event(
     client, user_token_headers, normal_user, other_user, db_session, monkeypatch
 ):
-    from app.api.endpoints import groups as groups_module
+    from app.api.endpoints.access import groups as groups_module
 
     events = []
     monkeypatch.setattr(groups_module.audit_logger, "log", lambda **kw: events.append(kw))
@@ -482,7 +482,7 @@ def test_add_member_400_does_not_emit_audit_event(
     """Control: a rejected add (already a member) must not fire the event --
     otherwise the assertion above would pass equally for a handler that audits
     every request regardless of outcome."""
-    from app.api.endpoints import groups as groups_module
+    from app.api.endpoints.access import groups as groups_module
 
     events = []
     monkeypatch.setattr(groups_module.audit_logger, "log", lambda **kw: events.append(kw))
@@ -501,7 +501,7 @@ def test_add_member_400_does_not_emit_audit_event(
 def test_update_member_role_emits_group_member_role_change_audit_event(
     client, user_token_headers, normal_user, other_user, db_session, monkeypatch
 ):
-    from app.api.endpoints import groups as groups_module
+    from app.api.endpoints.access import groups as groups_module
 
     events = []
     monkeypatch.setattr(groups_module.audit_logger, "log", lambda **kw: events.append(kw))
@@ -526,7 +526,7 @@ def test_update_member_role_emits_group_member_role_change_audit_event(
 def test_remove_member_emits_group_member_remove_audit_event(
     client, user_token_headers, normal_user, other_user, db_session, monkeypatch
 ):
-    from app.api.endpoints import groups as groups_module
+    from app.api.endpoints.access import groups as groups_module
 
     events = []
     monkeypatch.setattr(groups_module.audit_logger, "log", lambda **kw: events.append(kw))
@@ -549,7 +549,7 @@ def test_remove_member_emits_group_member_remove_audit_event(
 def test_remove_member_self_leave_marks_self_remove_true(
     client, other_user_auth_headers, normal_user, other_user, db_session, monkeypatch
 ):
-    from app.api.endpoints import groups as groups_module
+    from app.api.endpoints.access import groups as groups_module
 
     events = []
     monkeypatch.setattr(groups_module.audit_logger, "log", lambda **kw: events.append(kw))

@@ -57,9 +57,13 @@
               {formatEstimatedCost(row.estimated_cost_usd, $locale) ??
                 $t('settings.llmUsage.unpriced')}
               {#if row.cost_incomplete && row.estimated_cost_usd !== null}
-                <span class="partial" title={$t('settings.llmUsage.perUser.partial')} aria-hidden="true"
-                  >*</span
+                <span
+                  class="partial"
+                  title={$t('settings.llmUsage.perUser.partial')}
+                  aria-hidden="true"
                 >
+                  *
+                </span>
                 <span class="sr-only" data-testid="llm-user-spend-partial">
                   {$t('settings.llmUsage.perUser.partial')}
                 </span>

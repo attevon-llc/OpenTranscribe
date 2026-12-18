@@ -47,7 +47,7 @@ class _Recorder:
 
 @pytest.fixture
 def listed(monkeypatch) -> _Recorder:
-    from app.api.endpoints import search_occurrences
+    from app.api.endpoints.search import search_occurrences
 
     recorder = _Recorder()
     monkeypatch.setattr(search_occurrences, "list_file_occurrences", recorder)

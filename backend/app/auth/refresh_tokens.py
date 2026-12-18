@@ -40,7 +40,7 @@ from app.auth.session_ceiling import enforce_session_ceiling
 from app.auth.session_ceiling import lock_user_for_session_mint
 from app.core.auth_types import TOKEN_TYPE_REFRESH
 from app.core.config import settings
-from app.core.constants import SESSION_CAP_EVICTION_BATCH_LIMIT
+from app.core.constants.auth import SESSION_CAP_EVICTION_BATCH_LIMIT
 from app.core.db_overload import reraise_db_overload
 from app.core.exceptions import AuthenticationError
 from app.core.security import signing_algorithm

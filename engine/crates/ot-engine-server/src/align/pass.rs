@@ -10,7 +10,7 @@ use ot_engine_proto::v1 as pb;
 ///
 /// `UNAVAILABLE` when the device fails, `INTERNAL` when a re-timed word breaks the word
 /// contract; a chunk that cannot be aligned keeps its times.
-pub fn align_segments(
+pub(crate) fn align_segments(
     aligner: &Aligner,
     pcm: &[f32],
     segments: &mut [pb::Segment],

@@ -23,8 +23,8 @@ from app.core import redaction_defaults
 from app.core.redaction_config import EffectiveRedactionConfig
 from app.models.media import MediaFile
 from app.services.redaction.llm_guard import resolve_llm_masking
-from app.utils.transcript_builders import build_full_transcript
-from app.utils.transcript_builders import build_speaker_segments
+from app.services.transcripts.transcript_builders import build_full_transcript
+from app.services.transcripts.transcript_builders import build_speaker_segments
 
 SSN = "123-45-6789"
 TEXT = f"my ssn is {SSN} ok"

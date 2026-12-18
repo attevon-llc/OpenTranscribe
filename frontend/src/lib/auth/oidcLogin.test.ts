@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const start = vi.hoisted(() => vi.fn());
-vi.mock('$stores/auth', () => ({ loginWithOIDC: start }));
+vi.mock('$stores/auth/auth', () => ({ loginWithOIDC: start }));
 
 import { startOidcLogin, OIDC_START_TIMEOUT_MS } from './oidcLogin';
 

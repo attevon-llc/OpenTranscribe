@@ -34,7 +34,7 @@ pub struct ModelInfo {
 impl ModelInfo {
     /// The device the models run on: `cuda` or `cpu`.
     #[must_use]
-    pub fn device(&self) -> &'static str {
+    pub(crate) fn device(&self) -> &'static str {
         if self.caps.mode.starts_with("cuda") {
             "cuda"
         } else {
@@ -45,7 +45,7 @@ impl ModelInfo {
     /// The fields of `/healthz`: those of the v0.7.0 sidecar client (`devices`, `models_*`) and the
     /// engine's own. `gender` is whether a gender model is loaded.
     #[must_use]
-    pub fn health_fields(&self, cfg: &EngineConfig, gender: bool) -> Map<String, Value> {
+    pub(crate) fn health_fields(&self, cfg: &EngineConfig, gender: bool) -> Map<String, Value> {
         let device = self.device();
         let mut fields = common_fields(cfg);
         fields.extend([

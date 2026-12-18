@@ -116,7 +116,12 @@
         {/each}
       </select>
     </label>
-    <button type="button" class="btn btn-secondary btn-sm" on:click={loadEntries} disabled={loading}>
+    <button
+      type="button"
+      class="btn btn-secondary btn-sm"
+      on:click={loadEntries}
+      disabled={loading}
+    >
       {$t('settings.authAudit.refresh')}
     </button>
   </div>
@@ -148,7 +153,9 @@
         <tbody>
           {#each entries as entry (entry.uuid)}
             <tr>
-              <td class="mono" dir="ltr">{formatAuditTimestamp(entry.created_at, $locale, { withYear: true })}</td>
+              <td class="mono" dir="ltr">
+                {formatAuditTimestamp(entry.created_at, $locale, { withYear: true })}
+              </td>
               <td class="mono">{entry.config_key}</td>
               <td>
                 <span class="change-type {entry.change_type}">
@@ -169,14 +176,21 @@
 
     {#if nextCursor !== null}
       <div class="more-actions">
-        <button type="button" class="btn btn-secondary btn-sm" on:click={loadMore} disabled={loadingMore}>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          on:click={loadMore}
+          disabled={loadingMore}
+        >
           {loadingMore ? $t('settings.authAudit.loading') : $t('settings.authAudit.loadMore')}
         </button>
       </div>
     {/if}
   {/if}
 
-  <p class="settings-panel-text settings-panel-note panel-note">{$t('settings.authAudit.redactionNote')}</p>
+  <p class="settings-panel-text settings-panel-note panel-note">
+    {$t('settings.authAudit.redactionNote')}
+  </p>
 </div>
 
 <style>

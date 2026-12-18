@@ -55,10 +55,11 @@ def own_sessions(db_session):
 
     with (
         patch("app.tasks.transcription.cancellation.session_scope", scope),
+        patch("app.services.transcription.cancelled_run.session_scope", scope),
         patch("app.tasks.transcription.pipeline_error.session_scope", scope),
         patch("app.tasks.transcription.run_ownership.session_scope", scope),
-        patch("app.tasks.transcription.notifications.send_notification_via_redis"),
-        patch("app.tasks.transcription.notifications.send_error_notification"),
+        patch("app.services.notifications.transcription_notifications.send_notification_via_redis"),
+        patch("app.services.notifications.transcription_notifications.send_error_notification"),
     ):
         yield db_session
 
@@ -138,7 +139,7 @@ class TestCancelledFilesAreCleared:
     ):
         """``_finalize_unconfirmed_cancellation`` assigns ``status`` directly, bypassing every
         helper -- the reason the clear lives on the ORM write and not in a helper."""
-        from app.utils.task_cancel import cancel_active_task
+        from app.services.jobs.task_cancel import cancel_active_task
 
         media_file, _task_id = _requeued_run(db_session, normal_user)
 

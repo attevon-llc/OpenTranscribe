@@ -62,7 +62,7 @@ pub struct IndexShape {
     pub capacity: usize,
     /// Values per row.
     pub dim: usize,
-    /// Results per query (at most [`crate::topk::MAX_K`]).
+    /// Results per query (at most `crate::topk::MAX_K`).
     pub k: usize,
 }
 

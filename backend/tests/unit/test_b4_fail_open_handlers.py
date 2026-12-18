@@ -26,7 +26,7 @@ def test_collection_prompt_db_outage_is_not_no_prompt(monkeypatch, caplog):
 
 
 def test_embedding_compat_opensearch_outage_logged_with_traceback(monkeypatch, caplog):
-    from app.services.embedding_mode_service import EmbeddingModeService
+    from app.services.embeddings.embedding_mode_service import EmbeddingModeService
     from app.tasks.transcription import embeddings
 
     def down():
@@ -42,7 +42,7 @@ def test_embedding_compat_opensearch_outage_logged_with_traceback(monkeypatch, c
 
 
 def test_embedding_compat_programming_error_propagates(monkeypatch):
-    from app.services.embedding_mode_service import EmbeddingModeService
+    from app.services.embeddings.embedding_mode_service import EmbeddingModeService
     from app.tasks.transcription import embeddings
 
     def bug():

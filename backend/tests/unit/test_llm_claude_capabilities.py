@@ -8,8 +8,8 @@ threshold in ``claude_capabilities`` fails on the exact model it misclassifies.
 
 import pytest
 
-from app.services.llm_claude_capabilities import ClaudeCapabilities
-from app.services.llm_claude_capabilities import claude_capabilities
+from app.services.llm.llm_claude_capabilities import ClaudeCapabilities
+from app.services.llm.llm_claude_capabilities import claude_capabilities
 
 LEGACY = ClaudeCapabilities(
     accepts_prefill=True, accepts_sampling_params=True, supports_structured_outputs=True

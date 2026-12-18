@@ -10,7 +10,7 @@
  * here is a data-leak bug.
  *
  * Imports are lazy (dynamic import) to avoid circular dependencies with
- * `stores/auth.ts` which calls this module from `logout()`.
+ * `stores/auth/auth.ts` which calls this module from `logout()`.
  */
 
 /**
@@ -29,23 +29,25 @@ export async function purgeTenantDataCaches(): Promise<void> {
     // prefetch:file:<uuid>, ...). Until it was cleared here, User B logging in in the same
     // tab saw User A's file list, speakers, collections, tags and groups for up to the
     // 5 min TTL, because an SPA login does not reload the module holding the Map.
-    import('$lib/apiCache').then(({ apiCache }) => apiCache.clear()),
+    import('$lib/api/apiCache').then(({ apiCache }) => apiCache.clear()),
     // Stale-while-revalidate copies behind the settings sections (pipeline plan, auth config,
     // retention, file-status summary): per-tenant data, shown instantly on the next visit.
     import('$lib/settings/sectionData').then((m) => m.clearSectionData()),
-    import('$lib/thumbnailCache').then(({ clearThumbnailCache }) => clearThumbnailCache()),
+    import('$lib/gallery/thumbnailCache').then(({ clearThumbnailCache }) => clearThumbnailCache()),
     import('$lib/api/mediaUrl').then(({ clearMediaUrlCache }) => clearMediaUrlCache()),
-    import('$stores/gallery').then(({ galleryStore }) => galleryStore.resetFilters()),
-    import('$stores/search').then(({ searchStore }) => searchStore.reset()),
-    import('$stores/transcriptStore').then(({ transcriptStore }) => transcriptStore.clear()),
-    import('$stores/chat').then(({ chatStore }) => chatStore.reset()),
+    import('$stores/gallery/gallery').then(({ galleryStore }) => galleryStore.resetFilters()),
+    import('$stores/search/search').then(({ searchStore }) => searchStore.reset()),
+    import('$stores/transcript/transcriptStore').then(({ transcriptStore }) =>
+      transcriptStore.clear()
+    ),
+    import('$stores/chat/chat').then(({ chatStore }) => chatStore.reset()),
     // Browser-only recent searches name the previous tenant's content (#1076).
     import('$lib/search/recentSearches').then((m) => m.clearRecentSearches()),
     // The processing card's missed-frame throttle is keyed by the previous tenant's file ids.
     import('$lib/notifications/reconcile').then((m) => m.resetReconcileThrottle()),
     import('$lib/notifications/progressFloor').then((m) => m.resetProgressFloor()),
     // The policy of the previous tenant's files and organization (issue #1280).
-    import('$stores/privacyPolicy').then((m) => m.resetEffectivePrivacy()),
+    import('$stores/privacy/privacyPolicy').then((m) => m.resetEffectivePrivacy()),
     // How many held files the previous user could see, and the last legal-hold refusal they got.
     import('$lib/legalHold/heldCount').then((m) => m.resetHeldCount()),
     import('$lib/legalHold/refusal').then((m) => m.resetHoldRefusals()),
@@ -88,35 +90,37 @@ export async function clearUserState(): Promise<void> {
   await Promise.allSettled([
     // ── Svelte stores ──
     import('$stores/toast').then(({ toastStore }) => toastStore.clear()),
-    import('$stores/websocket').then(({ websocketStore }) => websocketStore.clearAll()),
-    import('$stores/uploads').then(({ uploadsStore }) => uploadsStore.reset()),
+    import('$stores/websocket/websocket').then(({ websocketStore }) => websocketStore.clearAll()),
+    import('$stores/upload/uploads').then(({ uploadsStore }) => uploadsStore.reset()),
     // Gallery, search, transcript, chat (also aborts an in-flight stream: logging out
     // mid-answer must not keep streaming one user's conversation into the next user's
     // session), apiCache, thumbnails and presigned media URLs: see the function above.
     purgeTenantDataCaches(),
-    import('$stores/sharing').then(({ sharingStore }) => sharingStore.reset()),
-    import('$stores/llmStatus').then(({ llmStatusStore }) => llmStatusStore.reset()),
-    import('$stores/speakerAttributePrefs').then(({ resetSpeakerAttributePrefs }) =>
+    import('$stores/sharing/sharing').then(({ sharingStore }) => sharingStore.reset()),
+    import('$stores/app/llmStatus').then(({ llmStatusStore }) => llmStatusStore.reset()),
+    import('$stores/speakers/speakerAttributePrefs').then(({ resetSpeakerAttributePrefs }) =>
       resetSpeakerAttributePrefs()
     ),
     import('$stores/settingsModalStore').then(({ settingsModalStore }) =>
       settingsModalStore.reset()
     ),
     // A support-access grant must not outlive the login that started it (issue #1122).
-    import('$stores/supportSession').then(({ supportSession }) => supportSession.end('logout')),
-    import('$stores/groups').then(({ groupsStore }) => groupsStore.reset()),
-    import('$stores/downloads').then(({ downloadStore }) => downloadStore.reset()),
+    import('$stores/supportAccess/supportSession').then(({ supportSession }) =>
+      supportSession.end('logout')
+    ),
+    import('$stores/groups/groups').then(({ groupsStore }) => groupsStore.reset()),
+    import('$stores/export/downloads').then(({ downloadStore }) => downloadStore.reset()),
     // A live session in progress belongs to the user who started it: close its socket and
     // microphone (resetLive) and empty the transcript, speaker suggestions and unsaved
     // identity choices (the store's own reset, so it also holds if the controller import fails).
     import('$lib/live/sessionController').then(({ resetLive }) => resetLive()),
-    import('$stores/liveSession').then(({ dispatchLive }) => dispatchLive({ type: 'reset' })),
-    import('$stores/notificationsPanel').then(({ clearAllNotifications }) =>
+    import('$stores/live/liveSession').then(({ dispatchLive }) => dispatchLive({ type: 'reset' })),
+    import('$stores/notifications/notificationsPanel').then(({ clearAllNotifications }) =>
       clearAllNotifications()
     ),
 
     // ── Recording (stops tracks, closes audio context, clears blob) ──
-    import('$stores/recording').then(({ recordingManager }) => {
+    import('$stores/live/recording').then(({ recordingManager }) => {
       try {
         recordingManager.stopRecording();
       } catch {

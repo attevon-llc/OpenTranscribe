@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-from app.api.endpoints.search_index_health import _scope_doc_counts_to_caller
+from app.api.endpoints.search.search_index_health import _scope_doc_counts_to_caller
 from app.models.user import User
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
 
 
 def _user() -> User:

@@ -3,7 +3,7 @@
 //!
 //! - Closed loop: `clients` tasks, each submitting its next job when the last one is done, until
 //!   the window ends.
-//! - Poisson: every job of [`arrivals::poisson`] is submitted at its time, whatever is in flight.
+//! - Poisson: every job of `arrivals::poisson` is submitted at its time, whatever is in flight.
 //!
 //! A job finished inside the window counts toward throughput. One finished after it (jobs are
 //! allowed `grace` to drain) is counted apart and not credited, so a long window and a short one
@@ -58,7 +58,7 @@ pub trait BatchTarget: Send + Sync {
 
 /// What a batch run counted.
 #[derive(Debug, Default)]
-pub struct BatchStats {
+pub(crate) struct BatchStats {
     /// Jobs submitted.
     pub submitted: u64,
     /// Jobs finished with a result inside the window.
@@ -99,7 +99,7 @@ impl BatchStats {
 
 /// What a run plays.
 #[derive(Debug, Clone)]
-pub struct Plan {
+pub(crate) struct Plan {
     /// Seed of the order and the arrivals.
     pub seed: u64,
     /// How jobs arrive.
@@ -139,7 +139,7 @@ fn new_job(recording: Recording, fairness_key: [u8; 16]) -> BatchJob {
 }
 
 /// Plays `plan` against `target`.
-pub async fn drive<T: BatchTarget>(target: &T, plan: &Plan, timing: Timing) -> BatchStats {
+pub(crate) async fn drive<T: BatchTarget>(target: &T, plan: &Plan, timing: Timing) -> BatchStats {
     let start = Instant::now();
     let ends = (start + timing.window, start + timing.window + timing.grace);
     let mut stats = BatchStats::default();

@@ -251,7 +251,7 @@ The tag grammar (capability in the repository, restated in the tag, issue #680),
   - **Media cannot be swept with SQL.** Child rows reference `media_file.id` with
     `ON DELETE NO ACTION`, and MinIO objects + OpenSearch documents are unreachable from
     Postgres at all — the only correct destroyer is `purge_media_file()`
-    (`backend/app/services/file_cleanup_service.py`), reached via `DELETE /api/files/{uuid}`
+    (`backend/app/services/files/file_cleanup_service.py`), reached via `DELETE /api/files/{uuid}`
     (falling back to `/force`). So every Tier A resource type here is deleted over the HTTP
     API, never direct SQL, even where a table has no external-store problem of its own —
     consistency, and so each resource's own cascade/embedding cleanup always runs.

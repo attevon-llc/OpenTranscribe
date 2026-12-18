@@ -18,13 +18,13 @@ from __future__ import annotations
 
 import logging
 
-from app.core.live_streaming_catalog import StreamingModel
 from app.core.local_asr_catalog import LocalAsrModel
 from app.engine_client import client as engine_client
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.errors import EngineError
 from app.schemas.local_models import InstallStatus
 from app.schemas.local_models import LocalModelInstallState
+from app.services.local_models.live_streaming_catalog import StreamingModel
 
 logger = logging.getLogger(__name__)
 

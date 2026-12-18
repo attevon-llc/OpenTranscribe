@@ -23,7 +23,7 @@ import pytest
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
-from app.services.task_recovery_service import TaskRecoveryService
+from app.services.jobs.task_recovery_service import TaskRecoveryService
 
 
 @pytest.fixture
@@ -42,9 +42,9 @@ def service(monkeypatch) -> tuple[TaskRecoveryService, list[int]]:
 @pytest.fixture(autouse=True)
 def _media_present_and_no_dispatch(monkeypatch):
     """Media resolves and the summary-plane prune is not published, unless a test says otherwise."""
-    monkeypatch.setattr("app.utils.file_retry.media_object_is_resolvable", lambda mf: True)
+    monkeypatch.setattr("app.services.jobs.file_retry.media_object_is_resolvable", lambda mf: True)
     monkeypatch.setattr(
-        "app.tasks.search_file_field_tasks.index_file_summary.delay", lambda *a: None
+        "app.tasks.search.search_file_field_tasks.index_file_summary.delay", lambda *a: None
     )
 
 
@@ -114,7 +114,7 @@ def test_an_unheld_abandoned_file_is_still_reset(service, db_session, normal_use
 def test_an_abandoned_file_whose_media_is_gone_keeps_its_segments(
     service, db_session, normal_user, monkeypatch
 ):
-    monkeypatch.setattr("app.utils.file_retry.media_object_is_resolvable", lambda mf: False)
+    monkeypatch.setattr("app.services.jobs.file_retry.media_object_is_resolvable", lambda mf: False)
     svc, _ = service
     media_file = _file_with_segments(db_session, normal_user, FileStatus.PROCESSING, held=False)
 

@@ -1,0 +1,14 @@
+# BE-7b: tests of code deleted as dead (no production caller), or renamed to say what they now prove
+backend/tests/unit/test_registry_discovery.py::test_two_urls_with_one_fingerprint_are_replicas_used_round_robin	backend/tests/unit/test_registry_discovery.py::test_two_urls_with_one_fingerprint_are_replicas_of_one_served_model (ServedRegistry.pick_url and urls_for had no caller and were deleted; the replica urls assertion stays)
+backend/tests/unit/test_ingest_artifacts_provenance.py::test_the_document_arm_has_no_timespan_so_stage_4_must_not_fake_one	backend/tests/unit/test_ingest_artifacts_provenance.py::test_the_document_arm_carries_no_timestamp_so_a_citation_must_not_fake_one (provenance_timespan had no caller and was deleted)
+backend/tests/unit/test_l2_ga_uuid_helpers_errors.py::test_uuid_to_id_propagates_the_404	deleted with uuid_to_id (no production caller); get_by_uuid's 404 is covered by the neighbouring tests
+backend/tests/unit/test_keyset.py::test_next_cursor_continues_after_the_last_row_of_a_full_page	deleted with keyset.next_cursor (no production caller; split_page is the one cursor reader, covered by test_split_page_hands_out_a_cursor_only_when_the_extra_row_exists)
+backend/tests/unit/test_keyset.py::test_next_cursor_is_none_on_a_short_or_empty_page	deleted with keyset.next_cursor (see above)
+backend/tests/unit/test_keyset.py::test_next_cursor_refuses_a_non_positive_limit	deleted with keyset.next_cursor (split_page refuses limit < 1 in the same way)
+backend/tests/unit/test_model_licence_acceptance_query_plans.py::test_the_admin_list_pages_on_the_recent_index_with_no_sort	deleted with licence_acceptance_queries.page (the listing route was never built)
+backend/tests/test_fips_140_3.py::TestFIPS140_3PasswordHashing.test_needs_rehash_for_fips_v3	deleted with needs_rehash_for_fips_v3 (no production caller; passlib verify_and_update rehashes a low-round pbkdf2 hash)
+backend/tests/unit/test_security_survivor_mutants.py::TestNeedsRehashForFipsV3OwnLogic.test_a_hash_matching_the_apps_own_policy_but_below_the_fips_threshold_needs_rehash	deleted with needs_rehash_for_fips_v3 (see above)
+backend/tests/unit/test_security_survivor_mutants.py::TestNeedsRehashForFipsV3OwnLogic.test_a_hash_at_exactly_the_fips_threshold_does_not_need_rehash	deleted with needs_rehash_for_fips_v3 (see above)
+backend/tests/unit/test_security_survivor_mutants.py::TestNeedsRehashForFipsV3OwnLogic.test_a_three_field_hash_is_still_parsed_not_silently_skipped	deleted with needs_rehash_for_fips_v3 (see above)
+backend/tests/unit/test_security_survivor_mutants.py::TestNeedsRehashForFipsV3OwnLogic.test_an_unparseable_rounds_field_fails_safe_to_needs_rehash	deleted with needs_rehash_for_fips_v3 (see above)
+backend/tests/unit/test_security_survivor_mutants.py::TestNeedsRehashForFipsV3OwnLogic.test_a_hash_the_app_does_not_flag_and_that_is_not_pbkdf2_reports_no_fips_gap	deleted with needs_rehash_for_fips_v3 (see above)

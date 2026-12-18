@@ -9,6 +9,7 @@
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
+  import { downloadBackup } from '$lib/live/backupDownload';
 
   const DOMAINS = ['all', 'medical', 'legal', 'corporate', 'government', 'technical', 'general'];
 
@@ -82,7 +83,7 @@
   async function toggleActive(term: CustomVocabularyItem) {
     try {
       const updated = await CustomVocabularyApi.updateTerm(term.id, { is_active: !term.is_active });
-      terms = terms.map(t => t.id === updated.id ? updated : t);
+      terms = terms.map((t) => (t.id === updated.id ? updated : t));
     } catch (err: unknown) {
       toastStore.error(getErrorMessage(err, $t('settings.vocabulary.updateFailed')), 4000);
     }
@@ -105,21 +106,46 @@
     showDeleteConfirm = false;
     try {
       await CustomVocabularyApi.deleteTerm(term.id);
-      terms = terms.filter(t => t.id !== term.id);
+      terms = terms.filter((t) => t.id !== term.id);
       toastStore.success($t('settings.vocabulary.termRemoved', { term: term.term }));
     } catch (err: unknown) {
       toastStore.error(getErrorMessage(err, $t('settings.vocabulary.deleteFailed')), 4000);
     }
   }
 
+  let exporting = false;
+
+  async function exportTerms() {
+    exporting = true;
+    try {
+      downloadBackup(await CustomVocabularyApi.exportVocabulary(), 'custom_vocabulary.json');
+      toastStore.success($t('settings.customVocabulary.exportSuccess'));
+    } catch (err: unknown) {
+      toastStore.error(getErrorMessage(err, $t('settings.customVocabulary.exportFailed')), 4000);
+    } finally {
+      exporting = false;
+    }
+  }
+
   async function bulkImport() {
-    const lines = bulkText.split('\n').map(l => l.trim()).filter(Boolean);
+    const lines = bulkText
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
     if (!lines.length) return;
     importing = true;
     try {
-      const termsToImport: CustomVocabularyCreate[] = lines.map(term => ({ term, domain: bulkDomain }));
+      const termsToImport: CustomVocabularyCreate[] = lines.map((term) => ({
+        term,
+        domain: bulkDomain,
+      }));
       const result = await CustomVocabularyApi.bulkImport(termsToImport);
-      toastStore.success($t('settings.vocabulary.importSuccess', { created: result.created, skipped: result.skipped }));
+      toastStore.success(
+        $t('settings.vocabulary.importSuccess', {
+          created: result.created,
+          skipped: result.skipped,
+        })
+      );
       bulkText = '';
       showBulkImport = false;
       await loadVocabulary();
@@ -130,9 +156,8 @@
     }
   }
 
-  $: filteredTerms = selectedDomain === 'all'
-    ? terms
-    : terms.filter(t => t.domain === selectedDomain);
+  $: filteredTerms =
+    selectedDomain === 'all' ? terms : terms.filter((t) => t.domain === selectedDomain);
 
   function getDomainLabel(domain: string): string {
     const labels: Record<string, string> = {
@@ -151,8 +176,22 @@
 <div class="vocab-settings">
   <!-- Info note -->
   <div class="info-note">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line
+        x1="12"
+        y1="16"
+        x2="12.01"
+        y2="16"
+      />
     </svg>
     {$t('settings.customVocabulary.description')} — {$t('settings.customVocabulary.localNote')}
   </div>
@@ -178,10 +217,10 @@
         bind:value={newTerm}
         placeholder={$t('settings.customVocabulary.addTerm') + '...'}
         class="term-input"
-        on:keydown={e => e.key === 'Enter' && addTerm()}
+        on:keydown={(e) => e.key === 'Enter' && addTerm()}
       />
       <select bind:value={newDomain} class="domain-select">
-        {#each DOMAINS.filter(d => d !== 'all') as d (d)}
+        {#each DOMAINS.filter((d) => d !== 'all') as d (d)}
           <option value={d}>{getDomainLabel(d)}</option>
         {/each}
       </select>
@@ -219,21 +258,36 @@
             {/if}
           </div>
           <div class="term-actions">
-            <span class="toggle-wrap" title={term.is_active ? $t('settings.customVocabulary.disable') : $t('settings.customVocabulary.enable')}>
-            <Toggle
-              checked={term.is_active}
-              onchange={() => toggleActive(term)}
-              disabled={term.is_system}
-              label={term.is_active ? $t('settings.customVocabulary.disable') : $t('settings.customVocabulary.enable')}
-            />
+            <span
+              class="toggle-wrap"
+              title={term.is_active
+                ? $t('settings.customVocabulary.disable')
+                : $t('settings.customVocabulary.enable')}
+            >
+              <Toggle
+                checked={term.is_active}
+                onchange={() => toggleActive(term)}
+                disabled={term.is_system}
+                label={term.is_active
+                  ? $t('settings.customVocabulary.disable')
+                  : $t('settings.customVocabulary.enable')}
+              />
             </span>
             {#if !term.is_system}
               {#if showDeleteConfirm && termToDelete?.id === term.id}
                 <span class="delete-confirm-inline">
-                  <button class="btn btn-danger btn-sm" on:click={confirmDeleteTerm} title={$t('common.confirm')}>
+                  <button
+                    class="btn btn-danger btn-sm"
+                    on:click={confirmDeleteTerm}
+                    title={$t('common.confirm')}
+                  >
                     {$t('common.confirm')}
                   </button>
-                  <button class="btn btn-secondary btn-sm" on:click={cancelDelete} title={$t('common.cancel')}>
+                  <button
+                    class="btn btn-secondary btn-sm"
+                    on:click={cancelDelete}
+                    title={$t('common.cancel')}
+                  >
                     {$t('common.cancel')}
                   </button>
                 </span>
@@ -244,11 +298,22 @@
                   title={$t('settings.customVocabulary.removeTerm')}
                   aria-label={$t('settings.customVocabulary.removeTerm') + ': ' + term.term}
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="3,6 5,6 21,6"/>
-                    <path d="m19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2"/>
-                    <line x1="10" y1="11" x2="10" y2="17"/>
-                    <line x1="14" y1="11" x2="14" y2="17"/>
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <polyline points="3,6 5,6 21,6" />
+                    <path
+                      d="m19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2"
+                    />
+                    <line x1="10" y1="11" x2="10" y2="17" />
+                    <line x1="14" y1="11" x2="14" y2="17" />
                   </svg>
                 </button>
               {/if}
@@ -261,8 +326,13 @@
 
   <!-- Bulk import toggle -->
   <div class="bulk-section">
-    <button class="btn btn-secondary" on:click={() => showBulkImport = !showBulkImport}>
-      {showBulkImport ? $t('settings.customVocabulary.hideBulkImport') : $t('settings.customVocabulary.bulkImport')}
+    <button class="btn btn-secondary" on:click={() => (showBulkImport = !showBulkImport)}>
+      {showBulkImport
+        ? $t('settings.customVocabulary.hideBulkImport')
+        : $t('settings.customVocabulary.bulkImport')}
+    </button>
+    <button class="btn btn-secondary" on:click={exportTerms} disabled={exporting}>
+      {$t('settings.customVocabulary.export')}
     </button>
 
     {#if showBulkImport}
@@ -271,15 +341,18 @@
           bind:value={bulkText}
           placeholder={$t('settings.customVocabulary.bulkImportPlaceholder')}
           class="bulk-textarea"
-          rows="6"
-        ></textarea>
+          rows="6"></textarea>
         <div class="bulk-row">
           <select bind:value={bulkDomain} class="domain-select">
-            {#each DOMAINS.filter(d => d !== 'all') as d (d)}
+            {#each DOMAINS.filter((d) => d !== 'all') as d (d)}
               <option value={d}>{getDomainLabel(d)}</option>
             {/each}
           </select>
-          <button class="btn btn-primary" on:click={bulkImport} disabled={importing || !bulkText.trim()}>
+          <button
+            class="btn btn-primary"
+            on:click={bulkImport}
+            disabled={importing || !bulkText.trim()}
+          >
             {importing ? $t('settings.vocabulary.importing') : $t('settings.vocabulary.import')}
           </button>
         </div>
@@ -326,7 +399,10 @@
     transition: all var(--duration-fast);
   }
 
-  .domain-tab:hover { color: var(--text-color); border-color: var(--border-hover); }
+  .domain-tab:hover {
+    color: var(--text-color);
+    border-color: var(--border-hover);
+  }
 
   .domain-tab.active {
     background: var(--primary-color);
@@ -352,12 +428,14 @@
     min-width: 140px;
   }
 
-  .domain-select, .category-input {
+  .domain-select,
+  .category-input {
     flex: 1;
     min-width: 110px;
   }
 
-  .list-loading, .empty-terms {
+  .list-loading,
+  .empty-terms {
     text-align: center;
     padding: var(--space-6);
     color: var(--text-secondary);
@@ -382,7 +460,9 @@
     gap: var(--space-3);
   }
 
-  .term-row.inactive { opacity: 0.5; }
+  .term-row.inactive {
+    opacity: 0.5;
+  }
 
   .term-row:hover {
     background: var(--hover-color);

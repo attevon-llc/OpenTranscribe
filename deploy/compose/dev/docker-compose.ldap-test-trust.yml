@@ -10,7 +10,7 @@
 #   - the CA that signed LLDAP's certificate (verification stays ON), mounted read-only into
 #     the services that open LDAP connections: backend (login and the admin "Test connection")
 #     and celery-cpu-worker (directory sync);
-#   - the LDAP_* seed values (config reference: backend/app/core/settings_identity.py, "seed
+#   - the LDAP_* seed values (config reference: backend/app/core/settings/settings_identity.py, "seed
 #     values; the admin UI's stored keys win"). With no stored LDAP settings they connect the
 #     backend to ldaps://lldap-test:6360 and enable LDAP; an admin who saves settings in the UI
 #     (test_ldap_oidc.py does) still overrides them.

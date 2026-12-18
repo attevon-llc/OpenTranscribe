@@ -273,7 +273,7 @@ RUN mkdir -p /scratch/opentranscribe/engine && \
 # Reserve the two durable-state mount points added for issues #870/#877. Neither is
 # backed by a compose volume in ANY overlay today, so `docker compose up -d
 # --force-recreate` on prod/lite/nginx/offline silently destroys both the GDPR erasure
-# journal (DATA_DIR/gdpr/erasure-journal.jsonl, backend/app/services/erasure_ledger_service.py)
+# journal (DATA_DIR/gdpr/erasure-journal.jsonl, backend/app/services/privacy/erasure_ledger_service.py)
 # and the audit-log fallback file (AUDIT_LOG_FALLBACK_PATH,
 # backend/app/auth/audit.py:_write_fallback_log) on every recreate. Same reservation
 # pattern as /scratch/opentranscribe above, and for the same reason: a named volume

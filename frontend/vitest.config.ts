@@ -80,7 +80,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text-summary', 'lcov'],
-      // `.js` is in the glob because `src/stores/theme.js` is the app's only
+      // `.js` is in the glob because `src/stores/app/theme.js` is the app's only
       // JavaScript source file and a `{ts,svelte}` glob made the dark-mode store
       // invisible to coverage — it read as fully-untested-but-absent rather than
       // as a gap. Keep `js` here even if theme.js is later converted.

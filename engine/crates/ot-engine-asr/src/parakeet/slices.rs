@@ -10,7 +10,7 @@
 //!   so no word is split and no merge across slices is needed. The ties go to the pause nearest
 //!   `slice_target_s`. With no such pause the slice is cut hard at `slice_max_s`, at the frame
 //!   of the last 5 s that the VAD rates least likely to be speech, and the cut is counted
-//!   ([`SlicePlanner::hard_seams`]).
+//!   (`SlicePlanner::hard_seams`).
 //! - **Silence is not submitted.** With the VAD on, a pause longer than `skip_silence_s` ends
 //!   its slice (half a second past the last speech) and the next slice starts half a second
 //!   before the next speech. The VAD never makes short windows: upstream measured that hurting
@@ -18,27 +18,37 @@
 //! - **Pure and incremental.** The planner reads only the VAD frames and never the audio, so a
 //!   slice leaves as soon as the scan has passed the end of its search range.
 
+#[cfg(any(test, feature = "parakeet-backend"))]
 use std::ops::Range;
+#[cfg(any(test, feature = "parakeet-backend"))]
 use std::sync::Arc;
+#[cfg(any(test, feature = "parakeet-backend"))]
 use std::sync::atomic::{AtomicU64, Ordering};
 
+#[cfg(any(test, feature = "parakeet-backend"))]
 use ot_engine_vad::{FRAME_SAMPLES, RegionParams, VadFrames, regions};
 
+#[cfg(any(test, feature = "parakeet-backend"))]
 use crate::backend::WindowPlanner;
 use crate::options::VadOptions;
+#[cfg(any(test, feature = "parakeet-backend"))]
 use crate::types::WindowSpec;
 
 /// Samples per second at 16 kHz.
+#[cfg(any(test, feature = "parakeet-backend"))]
 const RATE: u64 = 16_000;
 
 /// How far before a hard cut the quietest frame is looked for, seconds.
+#[cfg(any(test, feature = "parakeet-backend"))]
 const HARD_CUT_LOOKBACK_S: u64 = 5;
 
 /// Silence kept on each side of a skipped pause, ms: the model gets a little context.
+#[cfg(any(test, feature = "parakeet-backend"))]
 const SKIP_MARGIN_MS: u64 = 500;
 
-/// Bytes one sample takes as host `f32`.
-pub const F32_BYTES: u64 = 4;
+#[cfg(test)]
+#[cfg(any(test, feature = "parakeet-backend"))]
+pub(crate) const F32_BYTES: u64 = 4;
 
 /// The planner's rules.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -60,8 +70,9 @@ pub struct SliceRules {
 impl SliceRules {
     /// The rules for a request: `vad.enabled` keeps the profile's skipping (off otherwise) and
     /// `vad.threshold` rates the frames.
+    #[cfg(any(test, feature = "parakeet-backend"))]
     #[must_use]
-    pub fn for_request(self, vad: &VadOptions) -> Self {
+    pub(crate) fn for_request(self, vad: &VadOptions) -> Self {
         Self {
             skip_silence_s: self.skip_silence_s.filter(|_| vad.enabled),
             threshold: vad.threshold,
@@ -89,11 +100,13 @@ impl SliceRules {
     }
 
     /// The most host memory one slice may take as `f32`, bytes.
+    #[cfg(test)]
     #[must_use]
-    pub fn max_slice_bytes(&self) -> u64 {
+    pub(crate) fn max_slice_bytes(&self) -> u64 {
         u64::from(self.max_s) * RATE * F32_BYTES
     }
 
+    #[cfg(any(test, feature = "parakeet-backend"))]
     fn pause_params(&self) -> RegionParams {
         RegionParams {
             threshold: self.threshold,
@@ -106,6 +119,7 @@ impl SliceRules {
 }
 
 /// The frames the planner still needs: those from `first_frame` on.
+#[cfg(any(test, feature = "parakeet-backend"))]
 #[derive(Debug, Default)]
 struct Tail {
     first_frame: usize,
@@ -115,7 +129,9 @@ struct Tail {
     complete: bool,
 }
 
+#[cfg(any(test, feature = "parakeet-backend"))]
 impl Tail {
+    #[cfg(any(test, feature = "parakeet-backend"))]
     fn keep(&mut self, vad: &VadFrames, from_sample: u64) {
         self.first_frame = usize::try_from(from_sample / FRAME_SAMPLES).unwrap_or(usize::MAX);
         self.probs = vad
@@ -128,6 +144,7 @@ impl Tail {
     }
 
     /// Forgets the frames before `sample`.
+    #[cfg(any(test, feature = "parakeet-backend"))]
     fn keep_from(&mut self, sample: u64) {
         let first = usize::try_from(sample / FRAME_SAMPLES).unwrap_or(usize::MAX);
         if first > self.first_frame {
@@ -137,11 +154,13 @@ impl Tail {
         }
     }
 
+    #[cfg(any(test, feature = "parakeet-backend"))]
     fn base(&self) -> u64 {
         self.first_frame as u64 * FRAME_SAMPLES
     }
 
     /// Speech runs of the tail on the recording's timeline, split by pauses of the rules' length.
+    #[cfg(any(test, feature = "parakeet-backend"))]
     fn speech(&self, rules: &SliceRules) -> Vec<Range<u64>> {
         let frames = VadFrames::from_parts(
             self.probs.clone(),
@@ -156,6 +175,7 @@ impl Tail {
     }
 
     /// The frame start in `lo..hi` the VAD rates least likely speech (the latest on a tie).
+    #[cfg(any(test, feature = "parakeet-backend"))]
     fn quietest(&self, lo: u64, hi: u64) -> Option<u64> {
         let base = self.base();
         let first = usize::try_from(lo.saturating_sub(base).div_ceil(FRAME_SAMPLES)).ok()?;
@@ -173,8 +193,9 @@ impl Tail {
 }
 
 /// Plans the slices of one job (module docs).
+#[cfg(any(test, feature = "parakeet-backend"))]
 #[derive(Debug)]
-pub struct SlicePlanner {
+pub(crate) struct SlicePlanner {
     rules: SliceRules,
     cursor: u64,
     next_index: u32,
@@ -183,10 +204,12 @@ pub struct SlicePlanner {
     finished: bool,
 }
 
+#[cfg(any(test, feature = "parakeet-backend"))]
 impl SlicePlanner {
     /// A planner applying `rules`; hard cuts are counted in `seams`.
+    #[cfg(any(test, feature = "parakeet-backend"))]
     #[must_use]
-    pub fn new(rules: SliceRules, seams: Arc<AtomicU64>) -> Self {
+    pub(crate) fn new(rules: SliceRules, seams: Arc<AtomicU64>) -> Self {
         Self {
             rules,
             cursor: 0,
@@ -197,12 +220,7 @@ impl SlicePlanner {
         }
     }
 
-    /// Hard cuts made so far by every planner sharing this counter.
-    #[must_use]
-    pub fn hard_seams(&self) -> u64 {
-        self.seams.load(Ordering::Relaxed)
-    }
-
+    #[cfg(any(test, feature = "parakeet-backend"))]
     fn emit(&mut self, start: u64, end: u64, out: &mut Vec<WindowSpec>) {
         if end > start {
             out.push(WindowSpec {
@@ -214,6 +232,7 @@ impl SlicePlanner {
     }
 
     /// Cuts every slice that is final with the frames seen.
+    #[cfg(any(test, feature = "parakeet-backend"))]
     fn plan(&mut self, complete: bool) -> Vec<WindowSpec> {
         let mut out = Vec::new();
         let r = self.rules;
@@ -276,6 +295,7 @@ impl SlicePlanner {
 
     /// With skipping on, the first pause longer than the skip length inside the next slice's
     /// reach, as (end of this slice, start of the next).
+    #[cfg(any(test, feature = "parakeet-backend"))]
     fn skipped_pause(&self, speech: &[Range<u64>], margin: u64) -> Option<(u64, u64)> {
         let skip = u64::from(self.rules.skip_silence_s?) * RATE;
         let reach = self.cursor + u64::from(self.rules.max_s) * RATE;
@@ -288,6 +308,7 @@ impl SlicePlanner {
 
     /// Where the last slice ends: the recording's end, or half a second past the last speech
     /// when the silence after it is to be skipped.
+    #[cfg(any(test, feature = "parakeet-backend"))]
     fn trailing_end(&self, speech: &[Range<u64>], margin: u64, known: u64) -> u64 {
         match (self.rules.skip_silence_s, speech.last()) {
             (Some(skip), Some(last)) if known.saturating_sub(last.end) > u64::from(skip) * RATE => {
@@ -298,6 +319,7 @@ impl SlicePlanner {
     }
 
     /// The end of the slice that starts at the cursor and cannot reach the recording's end.
+    #[cfg(any(test, feature = "parakeet-backend"))]
     fn cut(&mut self, speech: &[Range<u64>], min: u64, max: u64) -> u64 {
         let (lo, hi) = (self.cursor + min, self.cursor + max);
         let target = self.cursor + u64::from(self.rules.target_s) * RATE;
@@ -326,6 +348,7 @@ impl SlicePlanner {
     }
 }
 
+#[cfg(any(test, feature = "parakeet-backend"))]
 impl WindowPlanner for SlicePlanner {
     fn push(&mut self, vad: &VadFrames, _pcm_len: u64) -> Vec<WindowSpec> {
         self.tail.keep(vad, self.cursor);

@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from app.services.summary_envelope import ENVELOPE_KEYS
-from app.services.summary_envelope import ensure_envelope
-from app.services.summary_envelope import ordered_sections
+from app.services.summaries.summary_envelope import ENVELOPE_KEYS
+from app.services.summaries.summary_envelope import ensure_envelope
+from app.services.summaries.summary_envelope import ordered_sections
 
 SHAPES = Path(__file__).resolve().parents[1] / "fixtures" / "summary_shapes"
 

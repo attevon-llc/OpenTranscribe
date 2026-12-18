@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy import text
 
 from app.models.media import MediaFile
-from app.services.hold_guard import held_file_ids
+from app.services.holds.hold_guard import held_file_ids
 from tests.api.test_gallery_held_filter import FACETS
 from tests.api.test_gallery_held_filter import _held_count
 from tests.api.test_gallery_held_filter import _hold

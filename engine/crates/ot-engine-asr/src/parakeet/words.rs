@@ -14,7 +14,9 @@
 //! must not pull in. The tests below are dialogrs' fixtures plus the cases scriptrs 0.5.1 adds.
 
 use crate::calibration::MIN_WORD_S;
-use crate::types::{Segment, Word};
+#[cfg(any(test, feature = "parakeet-backend"))]
+use crate::types::Segment;
+use crate::types::Word;
 
 /// One decoded token of a slice, as scriptrs' `TimedToken` reports it, in slice time.
 #[derive(Debug, Clone, PartialEq)]
@@ -30,14 +32,16 @@ pub struct Token {
 }
 
 /// How words are grouped into segments.
+#[cfg(any(test, feature = "parakeet-backend"))]
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SegmentRules {
+pub(crate) struct SegmentRules {
     /// A segment ends after a word that ends a sentence (`.`, `?`, `!`, `…` and their CJK forms).
     pub split_on_sentence_end: bool,
     /// The longest a segment may run, seconds; the word that would pass it opens the next one.
     pub max_segment_s: f64,
 }
 
+#[cfg(any(test, feature = "parakeet-backend"))]
 impl Default for SegmentRules {
     fn default() -> Self {
         Self {
@@ -136,6 +140,7 @@ impl Open {
 
 /// Whether `word` closes a sentence: its last character, past closing quotes and brackets, is
 /// a full stop, question or exclamation mark or an ellipsis.
+#[cfg(any(test, feature = "parakeet-backend"))]
 fn ends_sentence(word: &str) -> bool {
     let core = word.trim_end_matches(|c: char| {
         matches!(
@@ -150,8 +155,9 @@ fn ends_sentence(word: &str) -> bool {
 
 /// Groups `words` (any order of arrival is not accepted: they are in time order) into segments.
 /// The text of a segment is its words joined, without the leading space.
+#[cfg(any(test, feature = "parakeet-backend"))]
 #[must_use]
-pub fn segments_from_words(words: Vec<Word>, rules: &SegmentRules) -> Vec<Segment> {
+pub(crate) fn segments_from_words(words: Vec<Word>, rules: &SegmentRules) -> Vec<Segment> {
     let mut segments = Vec::new();
     let mut current: Vec<Word> = Vec::new();
     for word in words {
@@ -172,6 +178,7 @@ pub fn segments_from_words(words: Vec<Word>, rules: &SegmentRules) -> Vec<Segmen
     segments
 }
 
+#[cfg(any(test, feature = "parakeet-backend"))]
 fn close_segment(words: Vec<Word>) -> Segment {
     let text: String = words.iter().map(|w| w.text.as_str()).collect();
     Segment {
@@ -185,8 +192,9 @@ fn close_segment(words: Vec<Word>) -> Segment {
 }
 
 /// The mean confidence over `tokens`, 0 for none.
+#[cfg(any(test, feature = "parakeet-backend"))]
 #[must_use]
-pub fn mean_confidence(tokens: &[Token]) -> f32 {
+pub(crate) fn mean_confidence(tokens: &[Token]) -> f32 {
     if tokens.is_empty() {
         return 0.0;
     }

@@ -11,7 +11,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.tasks import cleanup
+from app.tasks.files import cleanup
 
 
 def _has_traceback(caplog, fragment: str) -> bool:
@@ -28,7 +28,7 @@ def fake_session(monkeypatch):
 def test_emergency_recovery_per_file_failure_is_counted_with_traceback(
     fake_session, monkeypatch, caplog
 ):
-    from app.services import uuid_helpers
+    from app.services.access import uuid_helpers
 
     def _boom(db, file_uuid):
         raise ValueError("bad uuid row")

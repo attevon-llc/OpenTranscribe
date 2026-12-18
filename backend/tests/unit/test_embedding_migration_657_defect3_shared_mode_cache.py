@@ -20,9 +20,9 @@ from unittest.mock import MagicMock
 import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-from app.services.embedding_mode_service import MODE_V3
-from app.services.embedding_mode_service import MODE_V4
-from app.services.embedding_mode_service import EmbeddingModeService
+from app.services.embeddings.embedding_mode_service import MODE_V3
+from app.services.embeddings.embedding_mode_service import MODE_V4
+from app.services.embeddings.embedding_mode_service import EmbeddingModeService
 
 
 class _FakeRedisNetwork:

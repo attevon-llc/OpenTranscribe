@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy import event
 
-from app.services import user_setting_queries as q
+from app.services.accounts import user_setting_queries as q
 
 
 def _commits(db_session, action):

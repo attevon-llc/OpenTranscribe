@@ -18,7 +18,7 @@ import pytest
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
 from app.models.speaker import SpeakerProfile
-from app.services import speaker_cleanup as sc
+from app.services.speakers import speaker_cleanup as sc
 from tests.fixtures.speaker_cleanup_seams import VOICE_A
 from tests.fixtures.speaker_cleanup_seams import VOICE_B
 from tests.fixtures.speaker_cleanup_seams import VOICE_C
@@ -220,7 +220,7 @@ def test_a_reindex_that_could_not_be_queued_is_a_residual(
     monkeypatch.setattr(
         "app.core.redis.get_request_redis", lambda: _ClaimStore(claimed=state == "already-pending")
     )
-    monkeypatch.setattr("app.tasks.search_indexing_task.index_transcript_search_task", task)
+    monkeypatch.setattr("app.tasks.search.search_indexing_task.index_transcript_search_task", task)
 
     residual = sc.reconcile_speaker_impact(
         db_session,

@@ -77,7 +77,11 @@
     <div class="settings-form">
       <p class="intro-desc">{$t('settings.redactionPolicy.description')}</p>
       <p class="intro-desc scope-note">
-        {$t(policy.force_mask_audio ? 'settings.contentRedaction.scopeNoteAudio' : 'settings.contentRedaction.scopeNote')}
+        {$t(
+          policy.force_mask_audio
+            ? 'settings.contentRedaction.scopeNoteAudio'
+            : 'settings.contentRedaction.scopeNote'
+        )}
       </p>
 
       <SettingsCard title={$t('settings.redactionPolicy.forceCategoriesTitle')}>
@@ -85,16 +89,32 @@
 
         <div class="setting-row">
           <div class="toggle-label">
-            <Toggle id="redactionpolicysettings-toggle-1" checked={policy.force_pii} onchange={(v) => { if (policy) policy.force_pii = v; }} />
-            <label class="toggle-text" for="redactionpolicysettings-toggle-1">{$t('settings.redactionPolicy.forcePii')}</label>
+            <Toggle
+              id="redactionpolicysettings-toggle-1"
+              checked={policy.force_pii}
+              onchange={(v) => {
+                if (policy) policy.force_pii = v;
+              }}
+            />
+            <label class="toggle-text" for="redactionpolicysettings-toggle-1">
+              {$t('settings.redactionPolicy.forcePii')}
+            </label>
           </div>
         </div>
         <p class="field-desc">{$t('settings.redactionPolicy.forcePiiHelp')}</p>
 
         <div class="setting-row" style="margin-top: var(--space-3);">
           <div class="toggle-label">
-            <Toggle id="redactionpolicysettings-toggle-2" checked={policy.force_toxicity} onchange={(v) => { if (policy) policy.force_toxicity = v; }} />
-            <label class="toggle-text" for="redactionpolicysettings-toggle-2">{$t('settings.redactionPolicy.forceToxicity')}</label>
+            <Toggle
+              id="redactionpolicysettings-toggle-2"
+              checked={policy.force_toxicity}
+              onchange={(v) => {
+                if (policy) policy.force_toxicity = v;
+              }}
+            />
+            <label class="toggle-text" for="redactionpolicysettings-toggle-2">
+              {$t('settings.redactionPolicy.forceToxicity')}
+            </label>
           </div>
         </div>
         {#if policy.force_toxicity}
@@ -112,42 +132,81 @@
 
         <div class="setting-row" style="margin-top: var(--space-3);">
           <div class="toggle-label">
-            <Toggle id="redactionpolicysettings-toggle-3" checked={policy.force_profanity} onchange={(v) => { if (policy) policy.force_profanity = v; }} />
-            <label class="toggle-text" for="redactionpolicysettings-toggle-3">{$t('settings.redactionPolicy.forceProfanity')}</label>
+            <Toggle
+              id="redactionpolicysettings-toggle-3"
+              checked={policy.force_profanity}
+              onchange={(v) => {
+                if (policy) policy.force_profanity = v;
+              }}
+            />
+            <label class="toggle-text" for="redactionpolicysettings-toggle-3">
+              {$t('settings.redactionPolicy.forceProfanity')}
+            </label>
           </div>
         </div>
       </SettingsCard>
 
       <SettingsCard title={$t('settings.redactionPolicy.mandatesTitle')}>
-
         <div class="setting-row">
           <div class="toggle-label">
-            <Toggle id="redactionpolicysettings-toggle-4" checked={policy.force_export_redacted} onchange={(v) => { if (policy) policy.force_export_redacted = v; }} />
-            <label class="toggle-text" for="redactionpolicysettings-toggle-4">{$t('settings.redactionPolicy.forceExportRedacted')}</label>
+            <Toggle
+              id="redactionpolicysettings-toggle-4"
+              checked={policy.force_export_redacted}
+              onchange={(v) => {
+                if (policy) policy.force_export_redacted = v;
+              }}
+            />
+            <label class="toggle-text" for="redactionpolicysettings-toggle-4">
+              {$t('settings.redactionPolicy.forceExportRedacted')}
+            </label>
           </div>
         </div>
         <p class="field-desc">{$t('settings.redactionPolicy.forceExportRedactedHelp')}</p>
 
         <div class="setting-row" style="margin-top: var(--space-3);">
           <div class="toggle-label">
-            <Toggle id="redactionpolicysettings-toggle-5" checked={policy.force_redact_before_llm} onchange={(v) => { if (policy) policy.force_redact_before_llm = v; }} />
-            <label class="toggle-text" for="redactionpolicysettings-toggle-5">{$t('settings.redactionPolicy.forceRedactBeforeLlm')}</label>
+            <Toggle
+              id="redactionpolicysettings-toggle-5"
+              checked={policy.force_redact_before_llm}
+              onchange={(v) => {
+                if (policy) policy.force_redact_before_llm = v;
+              }}
+            />
+            <label class="toggle-text" for="redactionpolicysettings-toggle-5">
+              {$t('settings.redactionPolicy.forceRedactBeforeLlm')}
+            </label>
           </div>
         </div>
         <p class="field-desc">{$t('settings.redactionPolicy.forceRedactBeforeLlmHelp')}</p>
 
         <div class="setting-row" style="margin-top: var(--space-3);">
           <div class="toggle-label">
-            <Toggle id="redactionpolicysettings-toggle-8" checked={policy.mask_pii_for_remote_llm} onchange={(v) => { if (policy) policy.mask_pii_for_remote_llm = v; }} />
-            <label class="toggle-text" for="redactionpolicysettings-toggle-8">{$t('settings.redactionPolicy.maskPiiForRemoteLlm')}</label>
+            <Toggle
+              id="redactionpolicysettings-toggle-8"
+              checked={policy.mask_pii_for_remote_llm}
+              onchange={(v) => {
+                if (policy) policy.mask_pii_for_remote_llm = v;
+              }}
+            />
+            <label class="toggle-text" for="redactionpolicysettings-toggle-8">
+              {$t('settings.redactionPolicy.maskPiiForRemoteLlm')}
+            </label>
           </div>
         </div>
         <p class="field-desc">{$t('settings.redactionPolicy.maskPiiForRemoteLlmHelp')}</p>
 
         <div class="setting-row" style="margin-top: var(--space-3);">
           <div class="toggle-label">
-            <Toggle id="redactionpolicysettings-toggle-7" checked={policy.force_mask_audio} onchange={(v) => { if (policy) policy.force_mask_audio = v; }} />
-            <label class="toggle-text" for="redactionpolicysettings-toggle-7">{$t('settings.redactionPolicy.forceMaskAudio')}</label>
+            <Toggle
+              id="redactionpolicysettings-toggle-7"
+              checked={policy.force_mask_audio}
+              onchange={(v) => {
+                if (policy) policy.force_mask_audio = v;
+              }}
+            />
+            <label class="toggle-text" for="redactionpolicysettings-toggle-7">
+              {$t('settings.redactionPolicy.forceMaskAudio')}
+            </label>
           </div>
         </div>
         <p class="field-desc">{$t('settings.redactionPolicy.forceMaskAudioHelp')}</p>
@@ -156,8 +215,16 @@
       <SettingsCard title={$t('settings.redactionPolicy.enhancedTitle')}>
         <div class="setting-row">
           <div class="toggle-label">
-            <Toggle id="redactionpolicysettings-toggle-6" checked={policy.pii_use_gliner} onchange={(v) => { if (policy) policy.pii_use_gliner = v; }} />
-            <label class="toggle-text" for="redactionpolicysettings-toggle-6">{$t('settings.redactionPolicy.piiUseGliner')}</label>
+            <Toggle
+              id="redactionpolicysettings-toggle-6"
+              checked={policy.pii_use_gliner}
+              onchange={(v) => {
+                if (policy) policy.pii_use_gliner = v;
+              }}
+            />
+            <label class="toggle-text" for="redactionpolicysettings-toggle-6">
+              {$t('settings.redactionPolicy.piiUseGliner')}
+            </label>
           </div>
         </div>
         <p class="field-desc">{$t('settings.redactionPolicy.piiUseGlinerHelp')}</p>
@@ -183,21 +250,7 @@
   .redaction-policy-settings {
     padding: var(--space-2) 0;
   }
-  .scope-note {
-    font-weight: var(--font-weight-medium);
-  }
 
-  .intro-desc {
-    font-size: var(--settings-text-size);
-    color: var(--text-secondary);
-    margin: 0;
-    line-height: 1.5;
-  }
-  .section-desc {
-    font-size: var(--settings-help-size);
-    color: var(--text-secondary);
-    margin: 0 0 var(--space-4) 0;
-  }
   .setting-row {
     display: flex;
     align-items: center;

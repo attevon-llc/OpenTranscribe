@@ -28,13 +28,14 @@ from datetime import UTC
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from app.core import constants
+import app.core.constants.live as live_constants
 from app.engine_client.http_auth import EngineSecretError
 from app.engine_client.http_auth import engine_secret
 from app.engine_client.request_builder import fairness_key
 from app.schemas.live import LiveSessionCreate
 from app.schemas.live import LiveSessionCreated
 from app.schemas.live import LiveTokenResponse
+from app.services.files.upload_prepare_queries import add_file_to_collections
 from app.services.live import claims_policy
 from app.services.live import engine_pick
 from app.services.live import session_queries as q
@@ -49,10 +50,9 @@ from app.services.live.tokens import LiveTokenClaims
 from app.services.live.tokens import LiveTokenError
 from app.services.live.tokens import mint_live_token
 from app.services.privacy.file_consent import stamp_new_file
-from app.services.system_settings_service import get_setting
-from app.services.system_settings_service import get_setting_bool
-from app.services.system_settings_service import get_setting_int
-from app.services.upload_prepare_queries import add_file_to_collections
+from app.services.system.system_settings_service import get_setting
+from app.services.system.system_settings_service import get_setting_bool
+from app.services.system.system_settings_service import get_setting_int
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -70,7 +70,9 @@ def require_enabled(db: Session) -> None:
     Raises:
         LiveDisabledError: Live transcription is turned off.
     """
-    if not get_setting_bool(db, constants.LIVE_ENABLED_KEY, constants.DEFAULT_LIVE_ENABLED):
+    if not get_setting_bool(
+        db, live_constants.LIVE_ENABLED_KEY, live_constants.DEFAULT_LIVE_ENABLED
+    ):
         raise LiveDisabledError("Live transcription is turned off on this server.")
 
 
@@ -133,13 +135,15 @@ def create_session(
     """
     q.lock_user_for_session_creation(db, int(user.id))
     cap = get_setting_int(
-        db, constants.LIVE_MAX_SESSIONS_PER_USER_KEY, constants.DEFAULT_LIVE_MAX_SESSIONS_PER_USER
+        db,
+        live_constants.LIVE_MAX_SESSIONS_PER_USER_KEY,
+        live_constants.DEFAULT_LIVE_MAX_SESSIONS_PER_USER,
     )
     if q.count_unfinished_sessions(db, int(user.id)) >= cap:
         raise SessionCapError("You already have a live session open.")
 
     default = get_setting(
-        db, constants.LIVE_DEFAULT_ENGINE_KEY, constants.DEFAULT_LIVE_DEFAULT_ENGINE
+        db, live_constants.LIVE_DEFAULT_ENGINE_KEY, live_constants.DEFAULT_LIVE_DEFAULT_ENGINE
     )
     capacity, resolved = engine_pick.place(request.engine, default or "auto", request.language)
 

@@ -5,9 +5,9 @@ import { openOrganizeMenu } from '$testMocks/organizeMenu';
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/galleryToolbarMocks')).englishLocale()
 );
-// The toolbar reads the selection from `$stores/gallery`; the double replaces a
+// The toolbar reads the selection from `$stores/gallery/gallery`; the double replaces a
 // store vitest cannot load and lets each test set the selection itself.
-vi.mock('$stores/gallery', async () =>
+vi.mock('$stores/gallery/gallery', async () =>
   (await import('$testMocks/galleryToolbarMocks')).galleryStoreMock()
 );
 

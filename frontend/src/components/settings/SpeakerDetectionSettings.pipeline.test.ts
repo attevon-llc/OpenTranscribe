@@ -1,50 +1,22 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
+const mocks = await vi.hoisted(() => import('$testMocks/transcriptionSettingsFixtures'));
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
-const toast = vi.hoisted(() => ({
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
-}));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/toast');
 
-const api = vi.hoisted(() => ({
-  getTranscriptionSettings: vi.fn(),
-  getTranscriptionSystemDefaults: vi.fn(),
-  updateTranscriptionSettings: vi.fn(),
-  resetTranscriptionSettings: vi.fn(),
-}));
-vi.mock('$lib/api/transcriptionSettings', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('$lib/api/transcriptionSettings')>();
-  return { ...actual, ...api };
-});
-const pipelineApi = vi.hoisted(() => ({ getPipelineView: vi.fn() }));
-vi.mock('$lib/api/pipeline', () => pipelineApi);
-const asrApi = vi.hoisted(() => ({
-  getSettings: vi.fn(),
-  getProviders: vi.fn(),
-  getProviderDisplayName: (p: string) => p,
-}));
-vi.mock('$lib/api/asrSettings', () => ({ ASRSettingsApi: asrApi }));
-vi.mock('$lib/api/pyannoteCredential', () => ({
-  getPyannoteCredential: vi.fn().mockResolvedValue({
-    configured: true,
-    locked: false,
-    test_status: null,
-    test_message: null,
-    last_tested: null,
-    updated_at: null,
-  }),
-  savePyannoteCredential: vi.fn(),
-  deletePyannoteCredential: vi.fn(),
-  testPyannoteCredential: vi.fn(),
-}));
+vi.mock('$lib/api/transcriptionSettings', () => mocks.transcriptionSettingsModule());
+vi.mock('$lib/api/pipeline', () => mocks.pipelineApi);
+vi.mock('$lib/api/asrSettings', () => mocks.asrSettingsModule());
+vi.mock('$lib/api/pyannoteCredential', () => mocks.pyannoteCredentialModule(true));
 
 import SpeakerDetectionSettings from './SpeakerDetectionSettings.svelte';
+import { api, asrApi, pipelineApi } from '$testMocks/transcriptionSettingsFixtures';
+import { toastStore } from '$stores/toast';
 import { capabilities, resetCapabilities } from '$stores/capabilities';
 import { fullLocalView, liteCloudView } from '$lib/settings/pipelineViewFixtures';
+
+const toast = vi.mocked(toastStore);
 
 const SETTINGS = {
   diarization_source: 'provider',

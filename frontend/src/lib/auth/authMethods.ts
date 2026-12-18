@@ -1,7 +1,7 @@
 /**
  * `/auth/methods`: the public auth configuration, the fail-closed answer used when the
  * probe fails, and the short-lived shared request every caller on a page load joins.
- * Pure (no HTTP client): `$stores/auth` supplies the request.
+ * Pure (no HTTP client): `$stores/auth/auth` supplies the request.
  */
 
 // Available authentication methods

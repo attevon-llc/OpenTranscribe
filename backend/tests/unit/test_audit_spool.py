@@ -15,9 +15,9 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.exc import TimeoutError as SATimeoutError
 from sqlalchemy.pool import QueuePool
 
-from app.core import constants
-from app.services import audit_spool
-from app.services.audit_outbox import RelayResult
+import app.core.constants.audit as audit_constants
+from app.services.audit import audit_spool
+from app.services.audit.audit_outbox import RelayResult
 
 
 @pytest.fixture(autouse=True)
@@ -58,14 +58,14 @@ def test_the_row_is_json_safe_for_a_non_json_detail_value():
 def test_the_spool_has_its_own_small_bounded_pool():
     kwargs = audit_spool.spool_engine_kwargs()
 
-    assert kwargs["pool_size"] == constants.AUDIT_SPOOL_POOL_SIZE
-    assert kwargs["max_overflow"] == constants.AUDIT_SPOOL_MAX_OVERFLOW
-    assert kwargs["pool_timeout"] == constants.AUDIT_SPOOL_TIMEOUT_SECONDS
+    assert kwargs["pool_size"] == audit_constants.AUDIT_SPOOL_POOL_SIZE
+    assert kwargs["max_overflow"] == audit_constants.AUDIT_SPOOL_MAX_OVERFLOW
+    assert kwargs["pool_timeout"] == audit_constants.AUDIT_SPOOL_TIMEOUT_SECONDS
     from app.db.base import engine as request_engine
 
     spool = audit_spool.spool_engine()
     assert isinstance(spool.pool, QueuePool)
-    assert spool.pool.size() == constants.AUDIT_SPOOL_POOL_SIZE
+    assert spool.pool.size() == audit_constants.AUDIT_SPOOL_POOL_SIZE
     assert spool is not request_engine and spool.pool is not request_engine.pool
 
 
@@ -127,10 +127,10 @@ def test_wakes_that_arrive_during_a_pass_coalesce_into_one_more_pass(relay):
 
 
 def test_a_full_batch_continues_but_one_wake_is_bounded(relay):
-    from app.services.audit_outbox import MAX_PASSES_PER_RUN
+    from app.services.audit.audit_outbox import MAX_PASSES_PER_RUN
 
     relay.release.set()
-    relay.claimed = constants.AUDIT_OUTBOX_BATCH_SIZE
+    relay.claimed = audit_constants.AUDIT_OUTBOX_BATCH_SIZE
     relay.drainer.wake()
 
     assert _until(lambda: relay.passes == MAX_PASSES_PER_RUN)
@@ -235,9 +235,10 @@ def test_the_spool_engine_bounds_the_connect_and_the_pool_wait():
     kwargs = audit_spool.spool_engine_kwargs()
 
     assert (
-        kwargs["connect_args"]["connect_timeout"] == constants.AUDIT_SPOOL_CONNECT_TIMEOUT_SECONDS
+        kwargs["connect_args"]["connect_timeout"]
+        == audit_constants.AUDIT_SPOOL_CONNECT_TIMEOUT_SECONDS
     )
-    assert kwargs["pool_timeout"] == constants.AUDIT_SPOOL_TIMEOUT_SECONDS <= 1
+    assert kwargs["pool_timeout"] == audit_constants.AUDIT_SPOOL_TIMEOUT_SECONDS <= 1
     from app.db.base import connect_args as request_connect_args
 
     assert "connect_timeout" not in request_connect_args, "the request pool's args are not shared"
@@ -269,7 +270,7 @@ def test_after_a_failure_the_spool_is_skipped_for_a_while_not_retried_per_event(
         assert audit_spool.spool_event(_event()) is False
     assert len(opened) == 1, "a down database costs one connect attempt per backoff window"
 
-    clock.now += constants.AUDIT_SPOOL_BACKOFF_SECONDS + 0.1
+    clock.now += audit_constants.AUDIT_SPOOL_BACKOFF_SECONDS + 0.1
     audit_spool.spool_event(_event())
     assert len(opened) == 2, "and is tried again once the window has passed"
 
@@ -299,7 +300,7 @@ def test_a_forked_child_disposes_the_inherited_engine_without_closing_its_socket
 
 
 def test_a_closed_drainer_finishes_its_pass_and_does_not_run_the_backlog(relay):
-    relay.claimed = constants.AUDIT_OUTBOX_BATCH_SIZE
+    relay.claimed = audit_constants.AUDIT_OUTBOX_BATCH_SIZE
     relay.drainer.wake()
     assert relay.entered.wait(5)
 

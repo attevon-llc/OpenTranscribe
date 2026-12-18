@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from app.tasks import analytics_dispatch
-from app.tasks.analytics import analyze_transcript_task
+from app.tasks.files import analytics_dispatch
+from app.tasks.files.analytics import analyze_transcript_task
 
 
 class _FakeRedis:

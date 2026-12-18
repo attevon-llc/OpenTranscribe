@@ -47,7 +47,7 @@ from app.core.security import accepted_algorithms
 from app.db.base import get_db
 from app.models.user import User
 from app.models.user_mfa import UserMFA
-from app.services.user_queries import get_user_by_uuid
+from app.services.accounts.user_queries import get_user_by_uuid
 
 logger = logging.getLogger(__name__)
 

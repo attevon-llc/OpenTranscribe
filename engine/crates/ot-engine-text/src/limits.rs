@@ -1,13 +1,13 @@
 //! The bounds of every `Text` request (coverage plan 3.3, kept by the full-pipeline plan 3.4).
 //!
-//! At most [`MAX_TEXTS`] texts per call, each at most [`MAX_CODE_POINTS`] Unicode code points.
+//! At most [`MAX_TEXTS`] texts per call, each at most `MAX_CODE_POINTS` Unicode code points.
 //! Presidio's `_MAX_CHARS` chunking stays in Python, so the engine never has to chunk a text
 //! differently from today; a call outside the bounds is refused with `INVALID_ARGUMENT`, never
 //! cut. Code points, not bytes: the limit is Python's `len(str)`.
 //!
 //! One role has a wider bound: a sentence splitter's input is a whole speaker turn, which the
 //! chunker cannot cut before it knows where the sentences end, so `Sentences` takes texts of up
-//! to [`MAX_DOCUMENT_CODE_POINTS`].
+//! to `MAX_DOCUMENT_CODE_POINTS`.
 
 use ot_engine_core::{EngineError, UserMessage};
 
@@ -15,14 +15,14 @@ use ot_engine_core::{EngineError, UserMessage};
 pub const MAX_TEXTS: usize = 64;
 
 /// Unicode code points in one text.
-pub const MAX_CODE_POINTS: usize = 2_000;
+pub(crate) const MAX_CODE_POINTS: usize = 2_000;
 
 /// Unicode code points in one text of `Text.Sentences`: a speaker turn, not a model input. Four
 /// bytes each, a text is at most 4 MB on the wire, well inside `server.max_message_bytes`.
-pub const MAX_DOCUMENT_CODE_POINTS: usize = 1_000_000;
+pub(crate) const MAX_DOCUMENT_CODE_POINTS: usize = 1_000_000;
 
 /// Words in one `Text.Stem` call.
-pub const MAX_WORDS: usize = 10_000;
+pub(crate) const MAX_WORDS: usize = 10_000;
 
 fn invalid(message: String) -> EngineError {
     EngineError::InvalidArgument(UserMessage(message))
@@ -44,7 +44,7 @@ fn check_within(what: &str, text: &str, max: usize) -> Result<usize, EngineError
 /// # Errors
 ///
 /// `INVALID_ARGUMENT` naming `what` when the text is longer than the bound.
-pub fn check_text(what: &str, text: &str) -> Result<usize, EngineError> {
+pub(crate) fn check_text(what: &str, text: &str) -> Result<usize, EngineError> {
     check_within(what, text, MAX_CODE_POINTS)
 }
 
@@ -54,7 +54,7 @@ pub fn check_text(what: &str, text: &str) -> Result<usize, EngineError> {
 /// # Errors
 ///
 /// `INVALID_ARGUMENT` naming `what` and, for a long item, its index.
-pub fn check_texts(what: &str, texts: &[String]) -> Result<usize, EngineError> {
+pub(crate) fn check_texts(what: &str, texts: &[String]) -> Result<usize, EngineError> {
     check_list(what, texts, MAX_CODE_POINTS)
 }
 
@@ -63,7 +63,7 @@ pub fn check_texts(what: &str, texts: &[String]) -> Result<usize, EngineError> {
 /// # Errors
 ///
 /// `INVALID_ARGUMENT` naming `what` and, for a long item, its index.
-pub fn check_documents(what: &str, texts: &[String]) -> Result<usize, EngineError> {
+pub(crate) fn check_documents(what: &str, texts: &[String]) -> Result<usize, EngineError> {
     check_list(what, texts, MAX_DOCUMENT_CODE_POINTS)
 }
 
@@ -73,7 +73,7 @@ pub fn check_documents(what: &str, texts: &[String]) -> Result<usize, EngineErro
 /// # Errors
 ///
 /// `INVALID_ARGUMENT` naming `what` and, for a long word, its index.
-pub fn check_words(what: &str, words: &[String]) -> Result<usize, EngineError> {
+pub(crate) fn check_words(what: &str, words: &[String]) -> Result<usize, EngineError> {
     if words.len() > MAX_WORDS {
         return Err(invalid(format!(
             "the request has {} {what}; the limit is {MAX_WORDS}",

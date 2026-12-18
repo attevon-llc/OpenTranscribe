@@ -21,7 +21,7 @@ from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
 from app.models.speaker import SpeakerProfile
 from app.models.voiceprint_upgrade import VoiceprintUpgradeItem
-from app.services.hold_guard import held_file_ids
+from app.services.holds.hold_guard import held_file_ids
 from app.services.voiceprint_upgrade.repository._common import page as _page
 
 

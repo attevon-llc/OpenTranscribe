@@ -26,7 +26,7 @@ from fastapi import status
 
 import app.api.endpoints.files.url_processing as url_processing
 import app.api.endpoints.files.url_video_import as url_video_import
-import app.api.endpoints.system as system_endpoints
+import app.api.endpoints.system.system as system_endpoints
 import app.utils.task_secret_handoff as handoff
 from app.core.exceptions import InvalidInputError
 from app.models.media import MediaFile
@@ -36,11 +36,11 @@ from app.models.user import User
 from app.models.user_media_source import UserMediaSource
 from app.schemas.protected_media import AuthField
 from app.schemas.protected_media import ProtectedMediaAuthConfig
-from app.services import media_download_service as mds
-from app.services.media_download_service import MediaDownloadService
-from app.services.protected_media_plugins.mediacms import MediacmsProvider
-from app.services.protected_media_types import MediaCredentials
-from app.services.protected_media_types import MediaRequest
+from app.services.media_sources import media_download_service as mds
+from app.services.media_sources.media_download_service import MediaDownloadService
+from app.services.media_sources.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.media_sources.protected_media_types import MediaCredentials
+from app.services.media_sources.protected_media_types import MediaRequest
 from app.utils.encryption import encrypt_api_key
 from tests.helpers import media_file_count
 from tests.helpers import set_youtube_policy

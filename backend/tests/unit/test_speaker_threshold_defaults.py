@@ -15,7 +15,7 @@ import textwrap
 
 import pytest
 
-from app.core import constants
+import app.core.constants.speaker_matching as speaker_matching_constants
 
 # (module, qualified function name, parameter, pinned value, constant it must be spelled as)
 _SITES = [
@@ -48,21 +48,21 @@ _SITES = [
         "SPEAKER_CONFIDENCE_HIGH",
     ),
     (
-        "app.services.profile_embedding_service",
+        "app.services.speakers.profile_embedding_service",
         "ProfileEmbeddingService.calculate_profile_similarity",
         "threshold",
         0.7,
         "SPEAKER_PROFILE_MATCH_THRESHOLD",
     ),
     (
-        "app.services.speaker_matching_service",
+        "app.services.speaker_matching.speaker_matching_service",
         "SpeakerMatchingService.find_and_store_speaker_matches",
         "threshold",
         0.5,
         "SPEAKER_CONFIDENCE_MEDIUM",
     ),
     (
-        "app.services.smart_speaker_suggestion_service",
+        "app.services.speakers.smart_speaker_suggestion_service",
         "SmartSpeakerSuggestionService.consolidate_suggestions_batch",
         "confidence_threshold",
         0.5,
@@ -73,10 +73,12 @@ _IDS = [f"{s[0].rsplit('.', 1)[-1]}.{s[1]}" for s in _SITES]
 
 
 def _constant(name: str) -> float:
-    # The profile threshold lives beside the profile kNN code, the rest in core.constants.
+    # The profile threshold lives beside the profile kNN code, the rest in core.constants.speaker_matching.
     from app.services.opensearch_service import profiles
 
-    value: float = getattr(constants if hasattr(constants, name) else profiles, name)
+    value: float = getattr(
+        speaker_matching_constants if hasattr(speaker_matching_constants, name) else profiles, name
+    )
     return value
 
 

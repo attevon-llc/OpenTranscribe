@@ -4,7 +4,7 @@
 //! One block for all of them (`BertLayer`, `XLMRobertaLayer`, DistilBERT's `TransformerBlock`,
 //! `MPNetLayer` and `DebertaV2Layer` compute the same thing around their attention): fused QKV,
 //! masked self-attention, output projection, `LN(x + ·)`, GELU MLP, `LN(x + ·)`. The families
-//! differ in the embedding layer ([`crate::config::position_ids`], token types or none, a
+//! differ in the embedding layer (`crate::config::position_ids`, token types or none, a
 //! position table or none, DeBERTa's zeroed padding), in the attention (plain, MPNet's bucketed
 //! bias or DeBERTa's disentangled terms, [`super::relative`]) and in the head, which
 //! [`crate::heads`] computes. It reads the exported layout through [`TensorSource`], so it checks
@@ -106,7 +106,7 @@ fn post_ln_block_with(
     Ok(())
 }
 
-/// The whole model in `f32` host memory, run on [`Math::Exact`] (the oracle) or the CPU backend's
+/// The whole model in `f32` host memory, run on `Math::Exact` (the oracle) or the CPU backend's
 /// ([`crate::cpu::Cpu::encoder`]).
 #[derive(Debug, Clone)]
 pub struct HostEncoder {
@@ -136,7 +136,7 @@ impl HostEncoder {
     /// # Errors
     ///
     /// [`WeightsError`] for a tensor that cannot be read.
-    pub fn with_math(src: &dyn TensorSource, math: Math) -> Result<Self, WeightsError> {
+    pub(crate) fn with_math(src: &dyn TensorSource, math: Math) -> Result<Self, WeightsError> {
         let get = |name: &str| src.tensor_f32(name);
         let pair = |w: &str, b: &str| -> Result<Linear, WeightsError> { Ok((get(w)?, get(b)?)) };
         let manifest = src.manifest().clone();

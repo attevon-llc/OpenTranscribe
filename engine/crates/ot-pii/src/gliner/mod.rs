@@ -143,7 +143,7 @@ impl GlinerConfig {
     }
 
     /// `supported_entities`: the mapping's values.
-    pub fn entities(&self) -> BTreeSet<String> {
+    pub(crate) fn entities(&self) -> BTreeSet<String> {
         self.entity_mapping.iter().map(|(_, v)| v.clone()).collect()
     }
 }
@@ -180,7 +180,7 @@ impl GlinerRecognizer {
     }
 
     /// The settings.
-    pub fn config(&self) -> &GlinerConfig {
+    pub(crate) fn config(&self) -> &GlinerConfig {
         &self.config
     }
 
@@ -190,7 +190,7 @@ impl GlinerRecognizer {
     /// Presidio appends those in `AnalyzerEngine.get_supported_entities` order, which is
     /// `list(set(...))`: string-hash order, different in every Python process. They are sorted
     /// here, so the model sees one fixed prompt.
-    pub fn labels(&self, requested: &BTreeSet<String>) -> Vec<String> {
+    pub(crate) fn labels(&self, requested: &BTreeSet<String>) -> Vec<String> {
         let mut labels: Vec<String> = Vec::new();
         for (label, _) in &self.config.entity_mapping {
             if !labels.contains(label) {

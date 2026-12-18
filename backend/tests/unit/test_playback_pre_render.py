@@ -16,22 +16,22 @@ import uuid
 import pytest
 from celery.exceptions import Retry
 
-from app.core import constants
+import app.core.constants.playback as playback_constants
 from app.engine_client import playback as engine_playback
 from app.models.media import MediaFile
-from app.services import minio_service
-from app.services import system_settings_service
 from app.services.playback import pre_render_service as service
 from app.services.playback import pre_render_storage as storage
 from app.services.playback import settings as playback_settings
 from app.services.playback.decision import PlaybackRoute
-from app.tasks import playback_pre_render as tasks
+from app.services.storage import minio_service
+from app.services.system import system_settings_service
+from app.tasks.playback import playback_pre_render as tasks
 
 pytestmark = pytest.mark.unit
 
 _HLS_PROFILE = {"v": 1, "route": "hls_video", "route_no_video": "hls_audio"}
 _DIRECT_PROFILE = {"v": 1, "route": "direct"}
-_HEIGHT = constants.DEFAULT_PLAYBACK_MAX_HEIGHT
+_HEIGHT = playback_constants.DEFAULT_PLAYBACK_MAX_HEIGHT
 
 
 def _rendered(route="hls_video", max_height=_HEIGHT, track=1, segments=3) -> dict:
@@ -199,7 +199,7 @@ def test_a_step_registers_the_render_a_viewer_would_get_and_reports_it_pending(
     assert sid == str(row.uuid)
     assert (spec.route, spec.max_height, spec.audio_stream_index, spec.video_encoder) == (
         "hls_video",
-        constants.DEFAULT_PLAYBACK_MAX_HEIGHT,
+        playback_constants.DEFAULT_PLAYBACK_MAX_HEIGHT,
         1,
         "auto",
     )
@@ -356,7 +356,7 @@ class _Retrying:
 def _run_task(file_uuid: str) -> _Retrying:
     bound = _Retrying()
     with pytest.raises(Retry):
-        tasks.pre_render_playback.run.__func__(bound, file_uuid)
+        tasks.pre_render_playback._orig_run.__func__(bound, file_uuid)
     return bound
 
 
@@ -365,8 +365,10 @@ def test_the_task_retries_instead_of_waiting_while_the_engine_renders(
 ):
     bound = _run_task(str(row.uuid))
 
-    assert [r["countdown"] for r in bound.retries] == [constants.PLAYBACK_PRE_RENDER_POLL_SECONDS]
-    assert tasks.pre_render_playback.max_retries == constants.PLAYBACK_PRE_RENDER_MAX_POLLS
+    assert [r["countdown"] for r in bound.retries] == [
+        playback_constants.PLAYBACK_PRE_RENDER_POLL_SECONDS
+    ]
+    assert tasks.pre_render_playback.max_retries == playback_constants.PLAYBACK_PRE_RENDER_MAX_POLLS
 
 
 def test_the_task_retries_when_the_engine_is_unreachable(
@@ -385,7 +387,7 @@ def test_the_task_retries_when_the_engine_is_unreachable(
 def test_the_task_reports_a_stored_render(row, engine, bucket, own_session):
     engine.progress = engine_playback.RenderProgress("done", 3, 3)
 
-    assert tasks.pre_render_playback.run.__func__(_Retrying(), str(row.uuid)) == {
+    assert tasks.pre_render_playback._orig_run.__func__(_Retrying(), str(row.uuid)) == {
         "status": "stored",
         "segments": 3,
     }

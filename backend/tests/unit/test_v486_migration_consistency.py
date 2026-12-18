@@ -44,7 +44,7 @@ def test_revision_chain_has_one_head():
 
 def test_the_model_and_the_timing_writer_no_longer_know_the_column():
     from app.db.base import Base
-    from app.services import pipeline_timing_service
+    from app.services.transcription import pipeline_timing_service
 
     assert _COLUMN not in Base.metadata.tables["file_pipeline_timing"].columns
     assert _COLUMN not in pipeline_timing_service._CONTEXT_STRING_KEYS

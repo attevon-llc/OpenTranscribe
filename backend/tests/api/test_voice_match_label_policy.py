@@ -196,7 +196,7 @@ def test_document_export_prints_the_matched_name_only_while_voiceprints_are_on(
 def test_the_search_index_labels_a_chunk_with_the_matched_name_only_while_voiceprints_are_on(
     db_session, world
 ):
-    from app.tasks.reindex_task import _extract_file_metadata
+    from app.tasks.search.reindex_task import _extract_file_metadata
 
     def indexed_speakers() -> set[str]:
         meta = _extract_file_metadata(db_session, world["file"])
@@ -211,7 +211,7 @@ def test_the_search_index_labels_a_chunk_with_the_matched_name_only_while_voicep
 
 
 def test_the_live_indexer_labels_a_chunk_like_the_reindex(db_session, world):
-    from app.tasks.search_indexing_task import resolve_chunk_speaker_name
+    from app.tasks.search.search_indexing_task import resolve_chunk_speaker_name
 
     assert resolve_chunk_speaker_name(world["matched"], voiceprint_names=True) == MATCHED
 
@@ -246,7 +246,7 @@ def test_the_rename_propagation_plane_expects_the_label_the_index_holds(
     withheld that is the placeholder, or the rewrite would match nothing and drift."""
     from contextlib import contextmanager
 
-    from app.tasks import rename_propagation_task as rpt
+    from app.tasks.search import rename_propagation_task as rpt
 
     @contextmanager
     def same_session():
@@ -264,7 +264,7 @@ def test_a_name_a_person_gave_is_never_withheld_but_a_verified_voice_match_is(
     db_session, normal_user, world
 ):
     """The suggestion is the voice comparison, whoever verified the speaker; a typed name stays."""
-    from app.utils.speaker_labels import canonical_speaker_label_for_row
+    from app.services.privacy.redact_view import canonical_speaker_label_for_row
 
     world["matched"].verified = True
     db_session.commit()

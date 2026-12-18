@@ -25,9 +25,9 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.password_history import add_password_to_history
-from app.auth.roles import ROLE_USER
 from app.core.auth_settings import get_auth_settings
 from app.core.auth_types import AUTH_TYPE_LOCAL
+from app.core.role_names import ROLE_USER
 from app.core.security import get_password_hash
 from app.db.base import get_db
 from app.models.user import User
@@ -221,7 +221,7 @@ def request_password_reset_endpoint(
     audit write (issue #997) — see ``local_auth_gate`` for why this route is not
     simply 404 like the other local-account routes.
     """
-    from app.auth.password_reset import request_password_reset
+    from app.services.auth.password_reset import request_password_reset
 
     if not local_auth_enabled(db):
         account = find_user_by_identity_email(db, body.email)
@@ -255,8 +255,8 @@ def confirm_password_reset_endpoint(
     redeemable; any other token gets the invalid-token answer without an audit
     write (issue #997).
     """
-    from app.auth.password_reset import confirm_password_reset
-    from app.auth.password_reset import reset_token_owner
+    from app.services.auth.password_reset import confirm_password_reset
+    from app.services.auth.password_reset import reset_token_owner
 
     if not local_auth_enabled(db) and not is_break_glass_account(reset_token_owner(db, body.token)):
         raise HTTPException(status_code=400, detail=_RESET_REJECTED_DETAIL)

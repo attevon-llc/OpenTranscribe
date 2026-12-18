@@ -1,6 +1,6 @@
 """``group_file_index_service`` — the shared file-set derivation + dispatch helper.
 
-Extracted from ``api/endpoints/groups.py``'s ``_reindex_group_shared_files`` so a
+Extracted from ``api/endpoints/access/groups.py``'s ``_reindex_group_shared_files`` so a
 SCIM- or directory-driven membership change can dispatch the same
 ``update_file_access_index`` reindex the admin-UI membership endpoints already
 trigger, instead of a stale ``accessible_user_ids`` surviving indefinitely on every
@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from app.models.collection import CollectionMember
 from app.models.sharing import CollectionShare
-from app.services import group_file_index_service as svc
+from app.services.access import group_file_index_service as svc
 
 
 class _Result:
@@ -125,7 +125,11 @@ class TestReindexGroupSharedFiles:
     def test_dispatches_the_reindex_task_with_the_derived_file_ids(self, monkeypatch):
         dispatched: list[list[int]] = []
         monkeypatch.setattr(
-            svc.update_file_access_index, "delay", lambda file_ids: dispatched.append(file_ids)
+            svc.celery_app,
+            "send_task",
+            lambda name, args, **_kw: (
+                dispatched.append(args[0]) if name == svc.UPDATE_FILE_ACCESS_INDEX_TASK else None
+            ),
         )
         db = FakeSession(
             shares=[FakeShare(collection_id=1, target_group_id=7)],
@@ -141,7 +145,11 @@ class TestReindexGroupSharedFiles:
         case, so this test cannot pass by dispatching unconditionally."""
         dispatched: list[list[int]] = []
         monkeypatch.setattr(
-            svc.update_file_access_index, "delay", lambda file_ids: dispatched.append(file_ids)
+            svc.celery_app,
+            "send_task",
+            lambda name, args, **_kw: (
+                dispatched.append(args[0]) if name == svc.UPDATE_FILE_ACCESS_INDEX_TASK else None
+            ),
         )
 
         svc.reindex_group_shared_files(FakeSession(), group_id=7)

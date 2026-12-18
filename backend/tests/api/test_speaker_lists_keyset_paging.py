@@ -25,8 +25,8 @@ from app.db.list_indexes import SPEAKER_USER_NUMBER
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.services.clustering.queries import unverified_speakers_page
-from app.services.speaker_list_queries import list_speakers_page
-from app.services.speaker_list_queries import speaker_number
+from app.services.speakers.speaker_list_queries import list_speakers_page
+from app.services.speakers.speaker_list_queries import speaker_number
 
 
 def _speaker(db, owner, media_file, name: str, **columns: Any) -> Speaker:

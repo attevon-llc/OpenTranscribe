@@ -56,7 +56,7 @@ business logic belongs in `app/services`, pipeline work in `app/tasks`.
 ## Conventions / patterns
 
 - **Path params are UUIDs, never DB integers** (`/{file_uuid}`, `/{speaker_uuid}`). Resolve via
-  `app/services/uuid_helpers.py` — `get_file_by_uuid_with_permission` also applies the takedown
+  `app/services/access/uuid_helpers.py` — `get_file_by_uuid_with_permission` also applies the takedown
   and tenant gates and **conceals by default** (`conceal_inaccessible=True`: a file the caller cannot
   open is a 404 "File not found", never a 403, issue #1213; `tests/unit/test_file_route_conceal_guard.py`
   fails on an unlisted opt-out or a bare `get_file_by_uuid` in a route), `require_resource_owner` replaces copy-pasted 403 checks. The platform-admin
@@ -197,7 +197,7 @@ See `backend/CLAUDE.md`, `backend/app/auth/CLAUDE.md`, `backend/app/services/CLA
   delete it — persist `status=ERROR` + `last_error_message`, invalidate the file-list cache, and
   re-raise unchanged (so `ASRConfigurationError` still reaches `main.py`'s `OpenTranscribeError`
   handler as 503 with the real message). Both routes funnel their post-commit dispatch through
-  `files/upload_dispatch.py::dispatch_upload_pipeline_or_mark_error` so this can't drift between them
+  `services/files/upload_dispatch.py::dispatch_upload_pipeline_or_mark_error` so this can't drift between them
   again. Before this fix, the legacy route's single broad `except Exception` around the whole
   request body caught a post-storage dispatch failure the same as a pre-storage one and deleted
   the row + leaked the MinIO object; the presigned route had no handling around dispatch at all,
@@ -303,8 +303,7 @@ See `backend/CLAUDE.md`, `backend/app/auth/CLAUDE.md`, `backend/app/services/CLA
   Note `files/management.py` also enforces admin via an **inline** `is_admin` check on two
   handlers, so a dependency-based authz audit still will not see those.
 - **`POST /files/management/cleanup-orphaned` does not clean up orphaned anything.** It runs
-  `check_for_stuck_files` + `recover_stuck_file` — it is the bulk sibling of
-  `POST /tasks/system/fix-file/{uuid}`. Real orphan cleanup is `POST /admin/data-integrity`.
+  `check_for_stuck_files` + `recover_stuck_file` — the bulk recovery of stuck files. Real orphan cleanup is `POST /admin/data-integrity`.
   The **path stays** (runbooks and cron jobs call it); the docstring, the OpenAPI summary and the
   403 detail now say "recover stuck files", and the dead `"marked_orphaned"` counter — initialized,
   never incremented, so it reported `0` in every deployment ever — is **gone** from the response,

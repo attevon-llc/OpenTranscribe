@@ -115,7 +115,7 @@ frontend/
 Routes under `src/routes`: `/` (library gallery), `files/[id]` (file detail), `search`,
 `speakers`, `chat/[[conversationId]]`, `file-status`, and the auth pages `login`, `register`,
 `forgot-password`, `reset-password`, `accept-invite`, `verify-email`. Settings and admin screens
-are not routes; they are sections of `components/SettingsModal.svelte`, loaded lazily through
+are not routes; they are sections of `components/settings/SettingsModal.svelte`, loaded lazily through
 `lib/settings`. `routes/a11y-fixtures` is test-only.
 
 ### Path aliases
@@ -152,7 +152,7 @@ To add a language, add the JSON file, add an entry (with `direction`) to `SUPPOR
 ## Theming
 
 Design tokens are in `src/styles/theme.css`: light values on `:root`, dark values on
-`[data-theme='dark']`. `stores/theme.js` (and `static/theme.js`, before first paint) set
+`[data-theme='dark']`. `stores/app/theme.js` (and `static/theme.js`, before first paint) set
 `data-theme` on `<html>`. Every UI change needs light and dark parity.
 
 - In a component, write dark overrides as `:global([data-theme='dark'])`, never `.dark`.
@@ -166,7 +166,7 @@ Details and the reasons behind each rule: "Theming" and "Type and weight rules" 
   Authentication is by httpOnly cookie (`withCredentials`) plus a `csrf_token` cookie header; there
   is no JavaScript-readable bearer token in the community edition.
 - Real-time updates (task progress, notifications) come over the WebSocket opened by
-  `stores/websocket.ts` at `/api/ws`.
+  `stores/websocket/websocket.ts` at `/api/ws`.
 - The frontend renders what the backend sends (pre-formatted durations, display status, resolved
   speaker names). Business logic belongs in the API.
 

@@ -1,7 +1,7 @@
 """Rebuild the planes that carry a voice-made speaker NAME when a voiceprint switch changes.
 
 A speaker label printed into a search chunk, a digest or a facts roster comes from
-``utils.speaker_labels.canonical_speaker_label_for_row``, which leaves a name a voiceprint made
+``services.privacy.redact_view.canonical_speaker_label_for_row``, which leaves a name a voiceprint made
 out while the file's voiceprints are off (plan D5) and puts it back when they are on again. The
 documents already in the index were written under the old answer, so a switch change has to
 re-index the files whose label a voiceprint decides, or the stale name stays searchable (and
@@ -57,11 +57,11 @@ from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.system_settings import SystemSettings
 from app.services.live import voiceprint_events
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.search.chunk_index_topology import all_alias
 from app.utils.speaker_identity_source import MACHINE_IDENTITY_SOURCES
 from app.utils.speaker_labels import DEFAULT_SUGGESTION_CONFIDENCE_THRESHOLD
 from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABELS
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 from app.utils.speaker_name_rules import EMBEDDING_SUGGESTION_SOURCES
 
 if TYPE_CHECKING:
@@ -323,10 +323,11 @@ def request_label_resync(
 def _dispatch_task() -> bool:
     """Hand the pending record to the ``privacy.label_resync`` task. False when it could not."""
     try:
-        from app.tasks.privacy_label_resync_task import privacy_label_resync_task
+        from app.tasks.privacy.privacy_label_resync_task import privacy_label_resync_task
 
         privacy_label_resync_task.delay()
         return True
+    # Fails soft: the pending record is already committed and search maintenance queues the resync later.
     except Exception:
         logger.exception("privacy: could not queue the label resync; maintenance will finish it")
         return False
@@ -355,7 +356,7 @@ def _resolve_dispatchers(
 
         reindex = queue_transcript_reindex
     if facts is None:
-        from app.tasks.ingest_artifacts_task import dispatch_file_facts
+        from app.tasks.ingest_artifacts.ingest_artifacts_task import dispatch_file_facts
 
         facts = dispatch_file_facts
     return reindex, facts
@@ -576,8 +577,8 @@ def detect_label_drift(
         facts: The facts regeneration dispatch.
         limit: Files compared in this call.
     """
-    from app.services.system_settings_service import get_setting_int
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import get_setting_int
+    from app.services.system.system_settings_service import set_setting
 
     reindex, facts = _resolve_dispatchers(reindex, facts)
     read_index = indexed_labels or indexed_speaker_labels

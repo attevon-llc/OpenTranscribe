@@ -17,10 +17,10 @@ import pytest
 from app.models.system_settings import SystemSettings
 from app.services.chat.hooks import ChatCompletionContext
 from app.services.chat.usage import record_chat_usage
-from app.services.llm_service import LLMConfig
-from app.services.llm_service import LLMProvider
-from app.services.llm_service import LLMService
-from app.services.llm_stream import LLMStreamEvent
+from app.services.llm.llm_service import LLMConfig
+from app.services.llm.llm_service import LLMProvider
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_stream import LLMStreamEvent
 from tests.llm_stream_helpers import drain
 
 

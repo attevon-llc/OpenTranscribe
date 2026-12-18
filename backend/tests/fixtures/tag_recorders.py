@@ -14,11 +14,11 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
-from app.services.tag_catalog import TagCatalog
-from app.services.tag_operations import TagMutations
-from app.services.tag_scope import TagScope
-from app.services.tag_scope import TagWriteRights
-from app.services.tag_service import TagChange
+from app.services.tags.tag_catalog import TagCatalog
+from app.services.tags.tag_operations import TagMutations
+from app.services.tags.tag_scope import TagScope
+from app.services.tags.tag_scope import TagWriteRights
+from app.services.tags.tag_service import TagChange
 from fixtures.auth_read_commit import is_auth_read_commit
 from fixtures.media_rows import add_collection_share
 
@@ -35,7 +35,7 @@ class ReindexRecorder:
 
 def record_reindex(monkeypatch) -> ReindexRecorder:
     """Swap ``update_file_tags_index`` for a recorder where the announcement looks it up."""
-    from app.tasks import search_file_field_tasks
+    from app.tasks.search import search_file_field_tasks
 
     stand_in = ReindexRecorder()
     monkeypatch.setattr(search_file_field_tasks, "update_file_tags_index", stand_in)

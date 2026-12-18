@@ -242,8 +242,8 @@ def reconcile(file_ids: Iterable[int] | None = None, *, client: Any = None) -> R
         Any database or OpenSearch error, so the task run is recorded as failed.
     """
     from app.db.session_utils import session_scope
-    from app.services.file_availability import index_availability_by_id
-    from app.services.file_availability import unavailable_file_states
+    from app.services.files.file_availability import index_availability_by_id
+    from app.services.files.file_availability import unavailable_file_states
 
     if client is None:
         from app.services.opensearch_service import get_opensearch_client
@@ -277,7 +277,7 @@ def reconcile(file_ids: Iterable[int] | None = None, *, client: Any = None) -> R
 
 def restamp_rows(files: Iterable[MediaFile]) -> None:
     """:func:`restamp` with each value read from its loaded row, after the commit."""
-    from app.services.file_availability import index_availability
+    from app.services.files.file_availability import index_availability
 
     restamp({int(f.id): index_availability(f) for f in files})
 

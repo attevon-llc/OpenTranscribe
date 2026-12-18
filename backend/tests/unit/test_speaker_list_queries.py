@@ -9,7 +9,7 @@ from sqlalchemy import true
 
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
-from app.services import speaker_list_queries as lists
+from app.services.speakers import speaker_list_queries as lists
 from tests.fixtures.cursor_pages import walk_pages
 from tests.fixtures.speaker_query_rows import file_row
 from tests.fixtures.speaker_query_rows import segment_rows

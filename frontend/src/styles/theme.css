@@ -2,6 +2,9 @@
 
 :root {
   /* Layout metrics */
+  /* The scroll padding above a sticky `<Tabs>` strip (ui/Tabs.svelte). No inset by default; a
+     scrolling host that has padding publishes it. A length, because it is used in calc(). */
+  --tabs-sticky-inset: 0px;
   --navbar-height: 60px;
   --content-top: calc(var(--navbar-height) + env(safe-area-inset-top, 0px));
 
@@ -318,7 +321,7 @@
      pinned to that one literal in BOTH themes.
 
      Declared once here rather than in both blocks: `data-theme` is set on
-     <html> (stores/theme.js), the same element :root matches, so an alias
+     <html> (stores/app/theme.js), the same element :root matches, so an alias
      pointing at a canonical variable already resolves to the active theme's
      value. Only names whose light/dark values are not derivable from a
      canonical variable are repeated in the dark block.
@@ -445,7 +448,7 @@
   --measure-prose: 72ch; /* readable line length for answers and long-form text */
 
   /* Inline SVG icon sizes, ui/MenuIcon `size="xs|sm|md|lg|xl"`. The app draws no emoji or
-     text glyphs as icons (components/noEmoji.convention.test.ts). */
+     text glyphs as icons (conventions/noEmoji.convention.test.ts). */
   --icon-size-xs: 12px;
   --icon-size-sm: 14px;
   --icon-size-md: 16px;

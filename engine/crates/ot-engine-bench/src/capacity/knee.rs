@@ -10,7 +10,7 @@ use serde::Serialize;
 /// What one session count did.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "result", rename_all = "snake_case")]
-pub enum Verdict {
+pub(crate) enum Verdict {
     /// Every bound held.
     Kept,
     /// At least one bound broke; each reason is one line.
@@ -22,7 +22,7 @@ pub enum Verdict {
 
 /// One session count and its verdict.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Trial {
+pub(crate) struct Trial {
     /// Concurrent sessions of the engine.
     pub sessions: u32,
     /// What happened.
@@ -32,7 +32,7 @@ pub struct Trial {
 
 /// Where the search ended.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Knee {
+pub(crate) struct Knee {
     /// The highest count that kept every bound; 0 when even one session broke one.
     pub kept: u32,
     /// The lowest count that broke a bound; `None` when the ceiling itself held (the card may keep
@@ -47,7 +47,10 @@ pub struct Knee {
 /// # Errors
 ///
 /// The first error `probe` returns: a count that could not be measured stops the search.
-pub fn find<E>(ceiling: u32, mut probe: impl FnMut(u32) -> Result<Verdict, E>) -> Result<Knee, E> {
+pub(crate) fn find<E>(
+    ceiling: u32,
+    mut probe: impl FnMut(u32) -> Result<Verdict, E>,
+) -> Result<Knee, E> {
     let mut trials = Vec::new();
     let mut play = |sessions: u32| -> Result<bool, E> {
         let verdict = probe(sessions)?;

@@ -15,19 +15,20 @@ from typing import get_args
 
 import pytest
 
-from app.core import constants as c
+import app.core.constants.audit as audit_constants
+import app.core.constants.privacy as privacy_constants
 from app.core import privacy_defaults as d
 from app.core.capabilities import COMMUNITY_CAPABILITIES
 from app.core.capabilities import reset_capability_resolver
 from app.core.capabilities import set_capability_resolver
 from app.schemas import privacy_settings as wire
-from app.services import system_settings_service
 from app.services.privacy import presets
 from app.services.privacy import settings_linked as linked
 from app.services.privacy import settings_registry as registry
 from app.services.privacy.settings_bounds import PrivacySettingsBounds
 from app.services.privacy.settings_bounds import SettingBound
 from app.services.privacy.settings_bounds import reset_privacy_settings_bounds_resolver
+from app.services.system import system_settings_service
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -87,7 +88,10 @@ def test_the_preset_names_equal_the_wire_vocabulary():
 def test_every_preset_value_is_valid_for_its_setting_and_names_a_known_key():
     writable_linked = {s.key for s in linked.LINKED_SETTINGS if s.preset_writable}
     assert len(presets.PRESETS) == 3
-    assert writable_linked == {c.AUDIT_CONTENT_ACCESS_SETTING_KEY, c.GDPR_SELF_ERASURE_ENABLED_KEY}
+    assert writable_linked == {
+        audit_constants.AUDIT_CONTENT_ACCESS_SETTING_KEY,
+        privacy_constants.GDPR_SELF_ERASURE_ENABLED_KEY,
+    }
     for name, values in presets.PRESETS.items():
         assert set(values) == set(registry.BY_KEY) | writable_linked, name
         for key, value in values.items():
@@ -110,23 +114,23 @@ def test_the_self_hosted_default_is_every_feature_on_every_control_off():
     values = presets.PRESETS[presets.SELF_HOSTED_DEFAULT]
     assert values == {
         **{s.key: s.default for s in registry.PRIVACY_SETTINGS},
-        c.AUDIT_CONTENT_ACCESS_SETTING_KEY: False,
-        c.GDPR_SELF_ERASURE_ENABLED_KEY: False,
+        audit_constants.AUDIT_CONTENT_ACCESS_SETTING_KEY: False,
+        privacy_constants.GDPR_SELF_ERASURE_ENABLED_KEY: False,
     }
 
 
 @pytest.mark.parametrize(
     ("key", "us", "eu"),
     [
-        (c.PRIVACY_VOICEPRINT_MATCHING_KEY, True, True),
-        (c.PRIVACY_GENDER_INFERENCE_KEY, True, False),
-        (c.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY, True, True),
+        (privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY, True, True),
+        (privacy_constants.PRIVACY_GENDER_INFERENCE_KEY, True, False),
+        (privacy_constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY, True, True),
         (d.PRIVACY_PROFILE_CONSENT_REQUIRED_KEY, True, True),
         (d.PRIVACY_PROFILE_SHARING_CONSENT_REQUIRED_KEY, True, True),
         (d.PRIVACY_VOICEPRINT_LAWFUL_BASIS_KEY, "consent", "explicit_consent"),
         (d.PRIVACY_UPLOAD_NOTICE_KEY_KEY, "us-biometric-release", "eu-art9-explicit-consent"),
         (d.PRIVACY_PROFILE_NOTICE_KEY_KEY, "us-biometric-release", "eu-art9-explicit-consent"),
-        (c.PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY, 12, 12),
+        (privacy_constants.PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY, 12, 12),
         (d.PRIVACY_PROFILE_INACTIVITY_EXPIRY_DAYS_KEY, 365, 365),
         (d.PRIVACY_PROFILE_EXPIRY_ACTION_KEY, "erase_voiceprints", "delete_profile"),
         (d.PRIVACY_CONSENT_RECORD_RETENTION_DAYS_KEY, 1095, 1095),
@@ -134,8 +138,8 @@ def test_the_self_hosted_default_is_every_feature_on_every_control_off():
         (d.PRIVACY_DSR_LOG_RETENTION_DAYS_KEY, 1095, 1095),
         (d.PRIVACY_EXPORT_SELF_SERVICE_ENABLED_KEY, True, True),
         (d.PRIVACY_EXPORT_RETENTION_HOURS_KEY, 168, 72),
-        (c.AUDIT_CONTENT_ACCESS_SETTING_KEY, True, True),
-        (c.GDPR_SELF_ERASURE_ENABLED_KEY, True, True),
+        (audit_constants.AUDIT_CONTENT_ACCESS_SETTING_KEY, True, True),
+        (privacy_constants.GDPR_SELF_ERASURE_ENABLED_KEY, True, True),
     ],
 )
 def test_the_us_and_eu_presets_carry_the_planned_values(key, us, eu):
@@ -164,11 +168,11 @@ def test_applying_eu_strict_writes_exactly_the_previewed_diff_and_records_it(wor
         _DB, presets.EU_STRICT, expected_diff_sha256=plan.diff_sha256, actor_user_id=1
     )
     written = dict(world["writes"])
-    assert written[c.PRIVACY_GENDER_INFERENCE_KEY] is False
+    assert written[privacy_constants.PRIVACY_GENDER_INFERENCE_KEY] is False
     assert written[d.PRIVACY_PROFILE_EXPIRY_ACTION_KEY] == "delete_profile"
     assert set(world["linked_writes"]) == {
-        (c.AUDIT_CONTENT_ACCESS_SETTING_KEY, True),
-        (c.GDPR_SELF_ERASURE_ENABLED_KEY, True),
+        (audit_constants.AUDIT_CONTENT_ACCESS_SETTING_KEY, True),
+        (privacy_constants.GDPR_SELF_ERASURE_ENABLED_KEY, True),
     }
     assert {ch.key for ch in result.changes} == {r["key"] for r in plan.diff}
     assert d.PRIVACY_PRESET_APPLIED_KEY in written
@@ -188,12 +192,13 @@ def test_a_diff_that_moved_since_the_preview_is_refused_and_nothing_is_written(w
 def test_a_linked_key_whose_capability_is_off_is_skipped_with_the_reason_never_dropped(world):
     set_capability_resolver(lambda _r: {**COMMUNITY_CAPABILITIES, "audit.content_access": False})
     plan = presets.preview(_DB, presets.US_BIOMETRIC)
-    assert {"key": c.AUDIT_CONTENT_ACCESS_SETTING_KEY, "reason": "capability_unavailable"} in (
-        plan.skipped
-    )
-    assert c.AUDIT_CONTENT_ACCESS_SETTING_KEY not in {r["key"] for r in plan.diff}
+    assert {
+        "key": audit_constants.AUDIT_CONTENT_ACCESS_SETTING_KEY,
+        "reason": "capability_unavailable",
+    } in (plan.skipped)
+    assert audit_constants.AUDIT_CONTENT_ACCESS_SETTING_KEY not in {r["key"] for r in plan.diff}
     presets.apply(_DB, presets.US_BIOMETRIC, expected_diff_sha256=plan.diff_sha256, actor_user_id=1)
-    assert (c.AUDIT_CONTENT_ACCESS_SETTING_KEY, True) not in world["linked_writes"]
+    assert (audit_constants.AUDIT_CONTENT_ACCESS_SETTING_KEY, True) not in world["linked_writes"]
 
 
 def test_a_value_outside_the_platform_bounds_is_skipped_as_bound_by_platform(world):

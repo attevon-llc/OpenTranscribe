@@ -40,7 +40,7 @@ def test_list_omits_the_avatar_url_when_presigning_fails(
     def _unsignable(*args, **kwargs):
         raise failure("Storage unavailable while presigning a URL: ConnectionError")
 
-    monkeypatch.setattr("app.services.minio_service.get_file_url", _unsignable)
+    monkeypatch.setattr("app.services.storage.minio_service.get_file_url", _unsignable)
 
     resp = client.get(PREFIX, headers=user_token_headers)
 

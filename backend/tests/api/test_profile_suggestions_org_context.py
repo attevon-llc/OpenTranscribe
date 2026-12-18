@@ -139,7 +139,7 @@ def test_the_voiceprint_knn_runs_in_the_request_tenant(
     """The embedding leg gets the same scope: the org id for its OpenSearch gate, and a
     candidate set that already holds only that org's profiles."""
     from app.services import opensearch_service
-    from app.services.profile_embedding_service import ProfileEmbeddingService
+    from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
 
     org_a, org_b = two_orgs
     profile_a = _profile(db_session, normal_user, org_a.id, "A")

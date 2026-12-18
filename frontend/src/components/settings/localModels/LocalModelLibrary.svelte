@@ -10,11 +10,12 @@
 -->
 <script lang="ts">
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import LocalModelRow from './LocalModelRow.svelte';
   import StreamingModelList from './StreamingModelList.svelte';
+  import { createPoller } from '$lib/utils/poller';
   import {
     cancelLocalModelInstall,
     getLocalModelCatalog,
@@ -45,16 +46,12 @@
   /** The model whose removal waits for the administrator's confirmation, or null. */
   let removing: string | null = null;
 
-  let pollTimer: ReturnType<typeof setInterval> | undefined;
+  // While a model installs: start() and stop() are idempotent, so the statement can re-run freely.
+  const installPoller = createPoller(() => load(true), { intervalMs: POLL_MS });
 
   $: installing = catalog?.installing ?? null;
-  $: if (installing && !pollTimer) pollTimer = setInterval(() => void load(true), POLL_MS);
-  $: if (!installing && pollTimer) stopPolling();
-
-  function stopPolling() {
-    clearInterval(pollTimer);
-    pollTimer = undefined;
-  }
+  $: if (installing) installPoller.start();
+  $: if (!installing) installPoller.stop();
 
   function sentenceFor(err: unknown): string {
     return $t(errorKeyFor(apiErrorCode(err)));
@@ -77,9 +74,12 @@
     if (!was || next.installing === was) return;
     const model = nameOf(was);
     const ended = installOf(next, was)?.status;
-    if (ended === 'installed') toastStore.success($t('settings.localModels.toast.installed', { model }));
-    else if (ended === 'failed') toastStore.error($t('settings.localModels.toast.failed', { model }));
-    else if (ended === 'cancelled') toastStore.info($t('settings.localModels.toast.cancelled', { model }));
+    if (ended === 'installed')
+      toastStore.success($t('settings.localModels.toast.installed', { model }));
+    else if (ended === 'failed')
+      toastStore.error($t('settings.localModels.toast.failed', { model }));
+    else if (ended === 'cancelled')
+      toastStore.info($t('settings.localModels.toast.cancelled', { model }));
   }
 
   async function load(silent = false) {
@@ -164,7 +164,7 @@
     void load();
   });
 
-  onDestroy(stopPolling);
+  onDestroy(() => installPoller.stop());
 </script>
 
 <div class="library tx-form" data-testid="local-model-library">
@@ -229,7 +229,12 @@
         />
       {/if}
 
-      <div class="switch-status" role="status" aria-live="polite" data-testid="local-model-switch-status">
+      <div
+        class="switch-status"
+        role="status"
+        aria-live="polite"
+        data-testid="local-model-switch-status"
+      >
         {#if activatedModel}
           <span>{$t('settings.localModels.activated', { model: nameOf(activatedModel) })}</span>
         {/if}

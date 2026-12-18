@@ -19,8 +19,8 @@ from fixtures.tag_world import word
 
 from app.models.tag import FileTag
 from app.models.tag import Tag
-from app.services.tag_operations import TAG_NOT_FOUND
-from app.services.tag_operations import TagNotFoundError
+from app.services.tags.tag_operations import TAG_NOT_FOUND
+from app.services.tags.tag_operations import TagNotFoundError
 
 
 @pytest.fixture

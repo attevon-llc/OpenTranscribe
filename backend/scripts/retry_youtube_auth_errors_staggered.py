@@ -24,7 +24,7 @@ from sqlalchemy.orm import sessionmaker
 from app.core.config import settings
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.utils.file_retry import reset_file_for_retry
+from app.services.jobs.file_retry import reset_file_for_retry
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +99,9 @@ def main() -> int:
                     # Reset file for retry (clears error state, sets PENDING)
                     if reset_file_for_retry(db, int(file.id), reset_retry_count=True):
                         # Dispatch YouTube download task
-                        from app.tasks.youtube_processing import process_youtube_url_task
+                        from app.tasks.media_sources.youtube_processing import (
+                            process_youtube_url_task,
+                        )
 
                         process_youtube_url_task.delay(
                             url=str(file.source_url),

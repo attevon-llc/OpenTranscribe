@@ -9,8 +9,8 @@ import types
 
 import pytest
 
-from app.services.protected_media_plugins import mediacms
-from app.services.protected_media_types import MediaRequest
+from app.services.media_sources.protected_media_plugins import mediacms
+from app.services.media_sources.protected_media_types import MediaRequest
 
 
 class _StreamedResponse:

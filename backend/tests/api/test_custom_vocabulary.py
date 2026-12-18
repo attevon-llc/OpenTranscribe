@@ -1,6 +1,6 @@
 """Characterization tests for the custom-vocabulary endpoints.
 
-Covers ``app/api/endpoints/custom_vocabulary.py``: domain listing, list/filter,
+Covers ``app/api/endpoints/asr/custom_vocabulary.py``: domain listing, list/filter,
 create (validation + duplicate 409), update (validation + system-term read-only
 gate), delete (single + all + system-term gate), bulk import (validation,
 dedup, limits) and export. The owner-vs-other 403 authorization details are

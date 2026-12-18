@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ fetchSummaryData: vi.fn(), startSummary: vi.fn
 vi.mock('$lib/fileDetail/summaryActions', () => mocks);
 
 const llm = vi.hoisted(() => ({ available: null as null | { set: (v: boolean) => void } }));
-vi.mock('$stores/llmStatus', async () => {
+vi.mock('$stores/app/llmStatus', async () => {
   const { writable: w } = await import('svelte/store');
   const store = w(true);
   llm.available = store;
@@ -15,7 +15,7 @@ vi.mock('$stores/llmStatus', async () => {
 const mockToast = vi.hoisted(() => ({ error: vi.fn() }));
 vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
 
-vi.mock('$components/SummaryModal.svelte', async () => ({
+vi.mock('$components/summary/SummaryModal.svelte', async () => ({
   default: (await import('./SummaryModalTestStub.svelte')).default,
 }));
 

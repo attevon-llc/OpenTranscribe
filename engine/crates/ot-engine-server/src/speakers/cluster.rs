@@ -5,8 +5,8 @@
 //! [`ot_cluster`] on the blocking pool. The call stores nothing and never logs a vector: its
 //! only trace is a line of counters.
 //!
-//! Bounds: at most [`MAX_VECTORS`] rows per call, at most [`MAX_COMPONENT`] rows in one
-//! connected component (the condensed f32 matrix of one is 2.1 GB), and [`MAX_CONCURRENT`] calls
+//! Bounds: at most `MAX_VECTORS` rows per call, at most `MAX_COMPONENT` rows in one
+//! connected component (the condensed f32 matrix of one is 2.1 GB), and `MAX_CONCURRENT` calls
 //! at a time; a call over the last bound gets `RESOURCE_EXHAUSTED` with a retry delay. The
 //! server-wide call timeout (`grpc::CALL_TIMEOUT`) bounds the whole call, and a client's
 //! `grpc-timeout` may shorten it.
@@ -27,15 +27,15 @@ use crate::grpc::status::status_with_reason;
 use crate::state::Features;
 
 /// The feature this call needs.
-pub const FEATURES: [&str; 1] = ["speakers.cluster"];
+pub(crate) const FEATURES: [&str; 1] = ["speakers.cluster"];
 /// Most rows one call may hold.
-pub const MAX_VECTORS: usize = 1_000_000;
+pub(crate) const MAX_VECTORS: usize = 1_000_000;
 /// Largest connected component, in rows.
-pub const MAX_COMPONENT: usize = 32_768;
+pub(crate) const MAX_COMPONENT: usize = 32_768;
 /// Calls computing at once.
-pub const MAX_CONCURRENT: usize = 2;
+pub(crate) const MAX_CONCURRENT: usize = 2;
 /// Longest an id may be, in bytes.
-pub const MAX_ID_BYTES: usize = 16;
+pub(crate) const MAX_ID_BYTES: usize = 16;
 /// Retry delay of a call refused because every slot is busy.
 const RETRY_AFTER: Duration = Duration::from_secs(1);
 /// `pb::ClusterDiagnostics::backend` of the CPU pass.
@@ -43,7 +43,7 @@ const BACKEND: &str = "cpu";
 
 /// Serves `Cluster`.
 #[derive(Debug)]
-pub struct ClusterService {
+pub(crate) struct ClusterService {
     slots: Arc<Semaphore>,
     features: Features,
     options: Options,
@@ -119,7 +119,7 @@ fn reply(r: Reply, seconds: f64) -> pb::ClusterResponse {
 impl ClusterService {
     /// A service with `options` as its bounds.
     #[must_use]
-    pub fn new(options: Options) -> Self {
+    pub(crate) fn new(options: Options) -> Self {
         // `FEATURES` names are in the contract, so this cannot fail; an empty set would refuse
         // every request that lists a feature, which is the safe direction.
         let features = Features::new(FEATURES).unwrap_or_default();
@@ -136,7 +136,7 @@ impl ClusterService {
     ///
     /// `INVALID_ARGUMENT` for a malformed stream or options, `FAILED_PRECONDITION` for a feature
     /// this engine does not serve, `RESOURCE_EXHAUSTED` over a bound or when every slot is busy.
-    pub async fn run(
+    pub(crate) async fn run(
         &self,
         stream: &mut Streaming<pb::ClusterRequest>,
     ) -> Result<pb::ClusterResponse, Status> {

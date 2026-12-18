@@ -1,19 +1,24 @@
-//! Mapping a speakrs result onto the engine's [`Diarization`], and the overlap regions.
+//! Mapping a speakrs result onto the engine's `Diarization`, and the overlap regions.
 //!
 //! Two facts from the speakrs 0.8.1 source shape this file:
 //! F11, `speaker_centroids()` returns L2-normalised vectors and **may omit a label**, so
 //! centroids are keyed by label and never by position; and the old client's dense "row `i` is
-//! `SPEAKER_{i:02d}`" form is built only at the compat edge ([`dense_centroid_rows`]).
+//! `SPEAKER_{i:02d}`" form is built only at the compat edge (`dense_centroid_rows`).
 
+#[cfg(any(test, feature = "test-support", feature = "backend"))]
 use crate::error::DiarError;
-use crate::types::{
-    Centroid, DiarOptions, DiarTimings, Diarization, EMBEDDING_DIM, OverlapInfo, Region,
-    SpeakerLabel, Turn, Vector,
-};
+#[cfg(any(test, feature = "test-support", feature = "backend"))]
+use crate::types::SpeakerLabel;
+#[cfg(any(test, feature = "test-support", feature = "backend"))]
+use crate::types::Vector;
+#[cfg(any(test, feature = "test-support", feature = "backend"))]
+use crate::types::{Centroid, DiarOptions, DiarTimings, Diarization, EMBEDDING_DIM};
+use crate::types::{OverlapInfo, Region, Turn};
 
 /// A turn as the backend reports it.
+#[cfg(any(test, feature = "test-support", feature = "backend"))]
 #[derive(Debug, Clone, PartialEq)]
-pub struct RawTurn {
+pub(crate) struct RawTurn {
     /// Start, seconds.
     pub start: f64,
     /// End, seconds.
@@ -23,8 +28,9 @@ pub struct RawTurn {
 }
 
 /// A centroid as the backend reports it.
+#[cfg(any(test, feature = "test-support", feature = "backend"))]
 #[derive(Debug, Clone, PartialEq)]
-pub struct RawCentroid {
+pub(crate) struct RawCentroid {
     /// The label, `SPEAKER_NN`.
     pub label: String,
     /// The embedding, L2-normalised.
@@ -36,8 +42,9 @@ pub struct RawCentroid {
 }
 
 /// What a backend returns for one recording, before the engine's mapping.
+#[cfg(any(test, feature = "test-support", feature = "backend"))]
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct RawDiarization {
+pub(crate) struct RawDiarization {
     /// Turns where speakers may overlap.
     pub segments: Vec<RawTurn>,
     /// Turns with no overlap.
@@ -48,6 +55,7 @@ pub struct RawDiarization {
     pub rttm: String,
 }
 
+#[cfg(any(test, feature = "test-support", feature = "backend"))]
 fn turns(raw: Vec<RawTurn>) -> Vec<Turn> {
     raw.into_iter()
         .map(|t| Turn {
@@ -58,6 +66,7 @@ fn turns(raw: Vec<RawTurn>) -> Vec<Turn> {
         .collect()
 }
 
+#[cfg(any(test, feature = "test-support", feature = "backend"))]
 fn centroid(raw: RawCentroid) -> Result<Centroid, DiarError> {
     let vector: Vector = raw.embedding.as_slice().try_into().map_err(|_| {
         DiarError::Post(format!(
@@ -80,7 +89,8 @@ fn centroid(raw: RawCentroid) -> Result<Centroid, DiarError> {
 /// # Errors
 ///
 /// [`DiarError::Post`] when a centroid is not 256-dimensional.
-pub fn map_result(
+#[cfg(any(test, feature = "test-support", feature = "backend"))]
+pub(crate) fn map_result(
     raw: RawDiarization,
     opts: DiarOptions,
     timings: DiarTimings,
@@ -115,7 +125,7 @@ pub fn map_result(
 /// over turn starts and ends, where at equal times an end sorts before a start, so turns that
 /// touch end to end are not an overlap.
 #[must_use]
-pub fn overlap_regions(overlapping: &[Turn], min_duration: f64) -> OverlapInfo {
+pub(crate) fn overlap_regions(overlapping: &[Turn], min_duration: f64) -> OverlapInfo {
     let mut events: Vec<(f64, i32)> = overlapping
         .iter()
         .flat_map(|t| [(t.start, 1), (t.end, -1)])
@@ -145,8 +155,9 @@ pub fn overlap_regions(overlapping: &[Turn], min_duration: f64) -> OverlapInfo {
 /// zero-norm row, so no row is ever mislabelled.
 ///
 /// The row count is one past the highest speaker index seen in the turns or the centroids.
+#[cfg(test)]
 #[must_use]
-pub fn dense_centroid_rows(d: &Diarization) -> Vec<Vec<f32>> {
+pub(crate) fn dense_centroid_rows(d: &Diarization) -> Vec<Vec<f32>> {
     let from_turns = d
         .exclusive
         .iter()

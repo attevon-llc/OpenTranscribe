@@ -20,8 +20,8 @@ from __future__ import annotations
 
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-import app.services.redis_cache_service as cache_module
-from app.services.redis_cache_service import RedisCacheService
+import app.services.system.redis_cache_service as cache_module
+from app.services.system.redis_cache_service import RedisCacheService
 
 
 class _ConnectionRefusedError(RedisConnectionError):

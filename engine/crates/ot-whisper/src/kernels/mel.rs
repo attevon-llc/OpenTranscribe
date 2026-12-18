@@ -15,7 +15,7 @@ use crate::mel::bank::{BASIS_ROWS, SparseMel};
 use crate::mel::{BINS, FRAMES, MelError, N_FFT, ROWS_PER_WINDOW, WindowFrames};
 
 /// The `wmel` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[FRAMES_ENTRY, POWER_MEL_LOG, RANGE];
+pub(crate) const ENTRIES: &[&str] = &[FRAMES_ENTRY, POWER_MEL_LOG, RANGE];
 
 const FRAMES_ENTRY: &str = "wmel_frames";
 const POWER_MEL_LOG: &str = "wmel_power_mel_log";
@@ -23,9 +23,9 @@ const RANGE: &str = "wmel_range";
 
 /// Threads per block of `wmel_power_mel_log`: one block per frame, a thread per mel bin up to
 /// 128 (large-v3's count).
-pub const MEL_THREADS: u32 = 128;
+pub(crate) const MEL_THREADS: u32 = 128;
 /// Threads per block of `wmel_range`: one block per mel row of a window.
-pub const RANGE_THREADS: u32 = 256;
+pub(crate) const RANGE_THREADS: u32 = 256;
 /// `u32` words of a window's geometry row: samples, padded length, max frames, kept frames.
 const TABLE_WORDS: usize = 4;
 
@@ -47,7 +47,7 @@ impl PcmPages<'_> {
     ///
     /// [`Error::BufferLength`] when a page other than the last is not full, or the last is
     /// longer than a page.
-    pub fn samples(&self) -> Result<u64, Error> {
+    pub(crate) fn samples(&self) -> Result<u64, Error> {
         let mut total = 0u64;
         for (i, page) in self.pages.iter().enumerate() {
             let last = i + 1 == self.pages.len();
@@ -66,7 +66,7 @@ impl PcmPages<'_> {
 
 /// One window placed in the PCM, with its frames in the batch's padding mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PlacedWindow {
+pub(crate) struct PlacedWindow {
     /// First sample, counted from page 0.
     pub start: u64,
     /// Samples of the window.
@@ -79,7 +79,7 @@ pub struct PlacedWindow {
 /// geometry row. Written by [`MelKernels::frames`] from validated host values, read by every
 /// `wmel` kernel (nothing that changes per batch is a launch argument).
 #[derive(Debug)]
-pub struct MelTables {
+pub(crate) struct MelTables {
     pages: CudaSlice<u64>,
     starts: CudaSlice<u64>,
     table: CudaSlice<u32>,
@@ -91,7 +91,11 @@ impl MelTables {
     /// # Errors
     ///
     /// A device allocation error.
-    pub fn new(stream: &Arc<CudaStream>, windows: usize, pages: usize) -> Result<Self, Error> {
+    pub(crate) fn new(
+        stream: &Arc<CudaStream>,
+        windows: usize,
+        pages: usize,
+    ) -> Result<Self, Error> {
         Ok(Self {
             pages: stream.alloc_zeros(pages)?,
             starts: stream.alloc_zeros(windows)?,
@@ -102,13 +106,13 @@ impl MelTables {
 
 /// The geometry rows of a batch, as the kernels read them.
 #[derive(Debug)]
-pub struct Tables<'a> {
+pub(crate) struct Tables<'a> {
     table: CudaView<'a, u32>,
 }
 
 /// What `wmel_frames` cuts: windows placed in PCM pages.
 #[derive(Debug, Clone, Copy)]
-pub struct FrameBatch<'a> {
+pub(crate) struct FrameBatch<'a> {
     /// The pages.
     pub pcm: &'a PcmPages<'a>,
     /// The windows, in batch order.
@@ -117,7 +121,7 @@ pub struct FrameBatch<'a> {
 
 /// The inputs of `wmel_power_mel_log`.
 #[derive(Debug, Clone, Copy)]
-pub struct PowerInput<'a> {
+pub(crate) struct PowerInput<'a> {
     /// The product `[windows · 3001][400]`.
     pub spec: &'a CudaView<'a, f32>,
     /// The filterbank.
@@ -128,7 +132,7 @@ pub struct PowerInput<'a> {
 
 /// The inputs of `wmel_range`.
 #[derive(Debug, Clone, Copy)]
-pub struct RangeInput<'a> {
+pub(crate) struct RangeInput<'a> {
     /// The `log10` energies `[windows][n_mels][3001]`.
     pub logmel: &'a CudaView<'a, f32>,
     /// Each frame's maximum `[windows · 3001]`.
@@ -139,7 +143,7 @@ pub struct RangeInput<'a> {
 
 /// A batch's size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct MelShape {
+pub(crate) struct MelShape {
     /// Windows in the batch.
     pub windows: usize,
     /// Mel bins.
@@ -149,7 +153,7 @@ pub struct MelShape {
 /// The sparse filterbank on the device, uploaded from [`SparseMel`] after checking that every
 /// filter's run of bins and weights is inside the tables, which the kernel indexes unchecked.
 #[derive(Debug)]
-pub struct MelFilters {
+pub(crate) struct MelFilters {
     n_mels: usize,
     first: CudaSlice<u32>,
     count: CudaSlice<u32>,
@@ -163,7 +167,7 @@ impl MelFilters {
     /// # Errors
     ///
     /// [`Error::BufferLength`] for a run outside the 201 bins or the weights; a device error.
-    pub fn upload(stream: &Arc<CudaStream>, sparse: &SparseMel) -> Result<Self, Error> {
+    pub(crate) fn upload(stream: &Arc<CudaStream>, sparse: &SparseMel) -> Result<Self, Error> {
         let n_mels = sparse.n_mels;
         check_len("mel filter first", n_mels, sparse.first.len())?;
         check_len("mel filter count", n_mels, sparse.count.len())?;
@@ -186,18 +190,12 @@ impl MelFilters {
             weights: stream.clone_htod(&sparse.weights)?,
         })
     }
-
-    /// Mel bins.
-    #[must_use]
-    pub fn n_mels(&self) -> usize {
-        self.n_mels
-    }
 }
 
 /// The `wmel` kernels. Every method checks each buffer against the shape before it queues one
 /// launch, because the kernels index unchecked.
 #[derive(Debug)]
-pub struct MelKernels {
+pub(crate) struct MelKernels {
     frames: CudaFunction,
     power_mel_log: CudaFunction,
     range: CudaFunction,
@@ -209,7 +207,7 @@ impl MelKernels {
     /// # Errors
     ///
     /// cudakit's error when the area is not compiled in or not built for this device.
-    pub fn load(runtime: &WhisperRuntime) -> Result<Self, Error> {
+    pub(crate) fn load(runtime: &WhisperRuntime) -> Result<Self, Error> {
         let kernels = runtime.load_embedded(WhisperKernels::Mel)?;
         Ok(Self {
             frames: kernels.function(FRAMES_ENTRY)?,
@@ -225,7 +223,7 @@ impl MelKernels {
     ///
     /// [`MelError::OutOfRange`] for a window past the PCM; a buffer that does not match; a
     /// device error.
-    pub fn frames<'t>(
+    pub(crate) fn frames<'t>(
         &self,
         stream: &Arc<CudaStream>,
         batch: FrameBatch<'_>,
@@ -313,7 +311,7 @@ impl MelKernels {
     /// # Errors
     ///
     /// A buffer or filterbank that does not match the shape; a launch error.
-    pub fn power_mel_log(
+    pub(crate) fn power_mel_log(
         &self,
         stream: &CudaStream,
         input: PowerInput<'_>,
@@ -383,7 +381,7 @@ impl MelKernels {
     /// # Errors
     ///
     /// A buffer that does not match the shape; a launch error.
-    pub fn range(
+    pub(crate) fn range(
         &self,
         stream: &CudaStream,
         input: RangeInput<'_>,

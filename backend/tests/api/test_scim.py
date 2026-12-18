@@ -29,7 +29,7 @@ from app.models.group import MEMBERSHIP_SOURCE_SCIM
 from app.models.group import UserGroup
 from app.models.group import UserGroupMember
 from app.models.user import User
-from app.services import scim_token_service
+from app.services.scim import scim_token_service
 
 #: Deliberately NOT pinned to the migration DDL worker. The hazard is real — v382's tests
 #: drop and recreate `scim_token`, taking an ACCESS EXCLUSIVE lock that cascades to `user`
@@ -376,7 +376,7 @@ class TestEmailChangeSecurity:
     def test_an_email_change_notifies_the_previous_address(
         self, client, scim_headers, db_session, existing_user, monkeypatch
     ):
-        from app.services import scim_service
+        from app.services.scim import scim_service
 
         notified: list[tuple[str, str]] = []
         monkeypatch.setattr(

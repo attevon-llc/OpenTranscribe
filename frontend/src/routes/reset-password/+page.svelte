@@ -2,7 +2,7 @@
   import '$styles/auth.css';
   import EyeIcon from '$components/ui/EyeIcon.svelte';
   import { resolve } from '$app/paths';
-  import { pageStore } from '$stores/pageStore';
+  import { pageStore } from '$stores/app/pageStore';
   import axiosInstance from '$lib/axios';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { t } from '$stores/locale';
@@ -74,8 +74,18 @@
 
     {#if success}
       <div class="success-message" role="alert">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="20,6 9,17 4,12"/>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <polyline points="20,6 9,17 4,12" />
         </svg>
         <span>{$t('auth.passwordResetSuccess')}</span>
       </div>
@@ -147,21 +157,4 @@
   .auth-container {
     min-height: 100vh;
   }
-
-  .toggle-password {
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: var(--space-1);
-    color: var(--text-secondary);
-    display: flex;
-    align-items: center;
-    border-radius: var(--radius-sm);
-    transition: background-color var(--duration-base);
-  }
-
-  .toggle-password:hover {
-    background-color: var(--surface-hover);
-  }
-
 </style>

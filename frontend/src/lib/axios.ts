@@ -167,7 +167,7 @@ async function handleSupportGrantError(error: {
   if (!carried) return;
   try {
     if (isSessionEndingCode(code)) {
-      const { supportSession } = await import('../stores/supportSession');
+      const { supportSession } = await import('$stores/supportAccess/supportSession');
       const reason =
         code === 'support_grant_revoked'
           ? 'revoked'
@@ -180,8 +180,8 @@ async function handleSupportGrantError(error: {
     const key = SUPPORT_ERROR_TOAST[code];
     if (key) {
       const [{ toastStore }, { t }, { get }] = await Promise.all([
-        import('../stores/toast'),
-        import('../stores/locale'),
+        import('$stores/toast'),
+        import('$stores/locale'),
         import('svelte/store'),
       ]);
       toastStore.error(get(t)(key));
@@ -202,8 +202,8 @@ async function reportDemoReadOnlyRefusal(error: Parameters<typeof isDemoReadOnly
   if (!isDemoReadOnlyRefusal(error)) return;
   try {
     const [{ toastStore }, { t }, { get }] = await Promise.all([
-      import('../stores/toast'),
-      import('../stores/locale'),
+      import('$stores/toast'),
+      import('$stores/locale'),
       import('svelte/store'),
     ]);
     toastStore.readOnlyRefusal(get(t)('demo.readOnlyToast'));
@@ -236,7 +236,7 @@ type RetriableRequest = InternalAxiosRequestConfig & { _retry?: boolean };
 // literal 'retry-after'. Attaching rather than toasting avoids a double
 // toast when a caller ALSO calls `handleApiError` (`$lib/utils/apiError`,
 // which reads `retryAfterSeconds` off the error to render the wait hint)
-// or renders its own inline message (e.g. `stores/auth.ts`'s login/MFA
+// or renders its own inline message (e.g. `stores/auth/auth.ts`'s login/MFA
 // 429 arms) — this module has no way to know which a given call site does,
 // so it must not assume neither.
 function attachRetryAfter(error: ApiError): void {
@@ -296,7 +296,7 @@ async function handleCloudError(error: ApiError): Promise<never> {
     typeof window !== 'undefined' &&
     !window.location.pathname.startsWith('/login')
   ) {
-    const { authStore } = await import('../stores/auth');
+    const { authStore } = await import('$stores/auth/auth');
     authStore.reset();
     window.location.href = '/login';
   }
@@ -353,7 +353,7 @@ async function refreshAndRetry(originalRequest: RetriableRequest): Promise<unkno
     processQueue(refreshError);
 
     // Lazy import to avoid circular dependency
-    const { authStore } = await import('../stores/auth');
+    const { authStore } = await import('$stores/auth/auth');
     authStore.reset();
 
     // Only redirect if we're not already on the login page

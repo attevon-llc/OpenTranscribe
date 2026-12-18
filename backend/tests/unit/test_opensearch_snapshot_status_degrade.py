@@ -12,7 +12,7 @@ import pytest
 from opensearchpy.exceptions import AuthorizationException
 from opensearchpy.exceptions import ConnectionTimeout
 
-from app.services import opensearch_snapshot
+from app.services.backup import opensearch_snapshot
 
 
 @pytest.mark.parametrize(

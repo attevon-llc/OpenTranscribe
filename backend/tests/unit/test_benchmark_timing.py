@@ -21,6 +21,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
+from app.services.jobs.task_endpoint_queries import file_status_counts
 from app.utils import benchmark_timing
 
 
@@ -487,7 +488,9 @@ def test_capture_queue_depth_writes_json_depths_and_in_flight_count(
         patch("app.core.redis.get_redis", return_value=client),
         patch("app.core.redis.get_request_redis", return_value=client),
     ):
-        benchmark_timing.capture_queue_depth("task-1")
+        benchmark_timing.capture_queue_depth(
+            "task-1", in_flight_count=lambda: file_status_counts(db_session).processing
+        )
 
     calls = pipe.hset.call_args_list
     depth_call = next(

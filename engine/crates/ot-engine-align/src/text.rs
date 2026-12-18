@@ -18,7 +18,7 @@ use std::collections::HashMap;
 
 /// A CTC model's dictionary as the aligner reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Vocabulary {
+pub(crate) struct Vocabulary {
     /// Lowercased token text → id; only single-character tokens (the characters the model spells
     /// words with) and the delimiter take part.
     ids: HashMap<char, u32>,
@@ -31,7 +31,7 @@ pub struct Vocabulary {
 }
 
 /// The word delimiter of wav2vec2 CTC vocabularies (`Wav2Vec2CTCTokenizer.word_delimiter_token`).
-pub const DELIMITER: char = '|';
+pub(crate) const DELIMITER: char = '|';
 
 impl Vocabulary {
     /// The vocabulary of a CTC head: `tokens` in id order and the blank's id.
@@ -40,7 +40,7 @@ impl Vocabulary {
     /// are left out; a token whose lowercase is already taken keeps the first id (WhisperX builds
     /// `{c.lower(): i}` the same way, last one winning, but no shipped vocabulary has both cases).
     #[must_use]
-    pub fn new(tokens: &[String], blank: u32) -> Self {
+    pub(crate) fn new(tokens: &[String], blank: u32) -> Self {
         let mut ids = HashMap::new();
         for (id, token) in tokens.iter().enumerate() {
             let mut chars = token.chars().flat_map(char::to_lowercase);
@@ -61,13 +61,13 @@ impl Vocabulary {
 
     /// The CTC blank.
     #[must_use]
-    pub const fn blank(&self) -> u32 {
+    pub(crate) const fn blank(&self) -> u32 {
         self.blank
     }
 
     /// The wildcard's column: one past the model's.
     #[must_use]
-    pub const fn wildcard(&self) -> u32 {
+    pub(crate) const fn wildcard(&self) -> u32 {
         self.width
     }
 
@@ -79,7 +79,7 @@ impl Vocabulary {
 
 /// A chunk's CTC targets and which word each one spells.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Targets {
+pub(crate) struct Targets {
     /// Token ids, the wildcard being [`Vocabulary::wildcard`].
     pub ids: Vec<u32>,
     /// For each target, the word it belongs to; `None` for a delimiter.
@@ -89,14 +89,14 @@ pub struct Targets {
 impl Targets {
     /// Whether any target is the wildcard (the emissions then need its column).
     #[must_use]
-    pub fn has_wildcard(&self, vocab: &Vocabulary) -> bool {
+    pub(crate) fn has_wildcard(&self, vocab: &Vocabulary) -> bool {
         self.ids.contains(&vocab.wildcard())
     }
 }
 
 /// The targets of `words`, in order, delimited by `|` when the model has it.
 #[must_use]
-pub fn targets(words: &[&str], vocab: &Vocabulary) -> Targets {
+pub(crate) fn targets(words: &[&str], vocab: &Vocabulary) -> Targets {
     let mut out = Targets::default();
     for (w, word) in words.iter().enumerate() {
         if w > 0

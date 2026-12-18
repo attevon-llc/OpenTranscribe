@@ -5,8 +5,8 @@ Eight repair/propagation call sites (``rename_propagation_task.py``, ``speakers.
 ``speaker_update.py``, ``speaker_matching_service.py``, ``speaker_clustering_service.py``)
 computed the chunk plane's "current"/"old" name with an ad hoc ``display_name or
 name`` chain that stopped agreeing with the write plane
-(``app/tasks/search_indexing_task.py::resolve_chunk_speaker_name``,
-``app/tasks/reindex_task.py::_resolve_reindex_speaker_name``) the day the writers
+(``app/tasks/search/search_indexing_task.py::resolve_chunk_speaker_name``,
+``app/tasks/search/reindex_task.py::_resolve_reindex_speaker_name``) the day the writers
 started trusting a confident LLM/embedding suggestion. A propagation task computing
 the wrong "old name" narrows an ``update_by_query`` to a filter that matches
 nothing — it logs ``status: success`` and the drift survives silently. This is the
@@ -15,7 +15,7 @@ exact shape observed on speaker 74070: ``name='SPEAKER_01'``, ``display_name=Non
 ``'Joe Rogan (Host)'`` by the write plane, but every repair site still computed
 ``'SPEAKER_01'``.
 
-``app/utils/speaker_labels.py::canonical_speaker_label_for_row`` is now the ONE
+``app/services/privacy/redact_view.py::canonical_speaker_label_for_row`` is now the ONE
 resolver every repair/propagation call site imports, so this suite pins it against
 the write plane directly rather than re-deriving the comparison per call site. The
 dispatch-level (API/db-backed) consequences of the fix are covered in
@@ -26,10 +26,10 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from app.tasks.reindex_task import _resolve_reindex_speaker_name
-from app.tasks.search_indexing_task import resolve_chunk_speaker_name
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
+from app.tasks.search.reindex_task import _resolve_reindex_speaker_name
+from app.tasks.search.search_indexing_task import resolve_chunk_speaker_name
 from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABEL
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 
 
 def _speaker(**kwargs):
@@ -101,7 +101,7 @@ def test_a_drifted_write_plane_would_be_caught_by_the_agreement_test_above(monke
     control: revert the WRITE plane's resolver in-process (restored by
     monkeypatch's own teardown — no source file is edited) and prove the
     agreement assertion above would have failed had the drift been real."""
-    import app.tasks.search_indexing_task as sit
+    import app.tasks.search.search_indexing_task as sit
 
     def _old_ad_hoc_resolution(speaker, *, voiceprint_names=True):
         if speaker is None:

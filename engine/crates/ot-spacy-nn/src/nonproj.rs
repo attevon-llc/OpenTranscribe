@@ -43,7 +43,7 @@ impl Tree {
     }
 
     /// `set_children_from_heads(tokens, 0, length)`.
-    pub fn set_children_from_heads(&mut self) {
+    pub(crate) fn set_children_from_heads(&mut self) {
         let n = self.heads.len();
         for i in 0..n {
             self.l_edge[i] = i;

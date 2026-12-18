@@ -20,7 +20,7 @@ from app.core import auth_settings as auth_settings_module
 from app.core import metrics as metrics_module
 from app.core import process_auth_settings
 from app.core.config import settings
-from app.services.auth_config_service import AuthConfigService
+from app.services.auth.auth_config_service import AuthConfigService
 
 pytestmark = pytest.mark.unit
 

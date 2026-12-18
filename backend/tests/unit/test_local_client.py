@@ -31,7 +31,7 @@ from app.core.config import settings
 from app.models.watch_source import WatchSource
 from app.services.watch_sources.local_client import LocalWatchClient
 
-_STABILITY_SECONDS = "app.services.watch_settings_service.file_stability_seconds"
+_STABILITY_SECONDS = "app.services.watch_sources.watch_settings_service.file_stability_seconds"
 
 
 @pytest.fixture

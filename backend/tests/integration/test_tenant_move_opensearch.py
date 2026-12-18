@@ -69,7 +69,8 @@ def move(monkeypatch: pytest.MonkeyPatch):
         lambda spec: tenants.providers[spec.model],
     )
     monkeypatch.setattr(
-        "app.services.collection_visibility.org_readable_collection_ids", lambda *a, **k: []
+        "app.services.media_collections.collection_visibility.org_readable_collection_ids",
+        lambda *a, **k: [],
     )
     db: FakeMoveDb = world.db
     minilm, mpnet = tenants.providers.values()

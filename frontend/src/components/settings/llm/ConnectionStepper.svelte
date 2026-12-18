@@ -17,11 +17,11 @@
   import Stepper from '$components/ui/Stepper.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
-  import { user } from '$stores/auth';
+  import { user } from '$stores/auth/auth';
   import { getErrorMessage } from '$lib/utils/apiError';
   import {
     LLMSettingsApi,
@@ -138,7 +138,9 @@
   $: testPassed = Boolean(testResult?.success) && !stale;
   // An edit that touches nothing a test depends on keeps the verdict it already had.
   $: unchangedEdit =
-    editing && editingConfig?.test_status === 'success' && currentFingerprint === originalFingerprint;
+    editing &&
+    editingConfig?.test_status === 'success' &&
+    currentFingerprint === originalFingerprint;
   $: verified = testPassed || unchangedEdit;
   $: canTest = isConnectionTestValid(form, providerCfg, Boolean(editingConfig?.has_api_key));
   $: canNext =
@@ -323,11 +325,16 @@
 
   function requestClose() {
     if (phase === 'editing' && isDirty && !saving) {
-      confirmDialog.request($t('llm.unsavedChanges'), $t('llm.unsavedChangesMessage'), finishClose, {
-        confirmText: $t('llm.discardChanges'),
-        cancelText: $t('llm.keepEditing'),
-        variant: 'warning',
-      });
+      confirmDialog.request(
+        $t('llm.unsavedChanges'),
+        $t('llm.unsavedChangesMessage'),
+        finishClose,
+        {
+          confirmText: $t('llm.discardChanges'),
+          cancelText: $t('llm.keepEditing'),
+          variant: 'warning',
+        }
+      );
       return;
     }
     finishClose();
@@ -351,7 +358,13 @@
       />
     {/if}
 
-    <h3 class="step-heading" tabindex="-1" data-autofocus bind:this={headingEl} data-testid="llm-step-heading">
+    <h3
+      class="step-heading"
+      tabindex="-1"
+      data-autofocus
+      bind:this={headingEl}
+      data-testid="llm-step-heading"
+    >
       {heading}
     </h3>
 
@@ -381,7 +394,13 @@
       {:else if !providerCfg}
         <Banner tone="warning" spaced={false}>{$t('llm.connections.provider.unavailable')}</Banner>
       {:else if stepId === 'connect'}
-        <ConnectStep provider={providerCfg} bind:form editing={editingConfig} {isAdmin} disabled={saving} />
+        <ConnectStep
+          provider={providerCfg}
+          bind:form
+          editing={editingConfig}
+          {isAdmin}
+          disabled={saving}
+        />
       {:else if stepId === 'model'}
         <ModelStep provider={providerCfg} bind:form editing={editingConfig} disabled={saving} />
       {:else if stepId === 'test'}
@@ -413,7 +432,12 @@
       </button>
       <span class="spacer"></span>
       {#if stepIndex > firstStep}
-        <button type="button" class="btn btn-secondary" on:click={() => goTo(stepIndex - 1)} disabled={saving}>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          on:click={() => goTo(stepIndex - 1)}
+          disabled={saving}
+        >
           <MenuIcon name="chevron-left" size={16} />
           {$t('llm.connections.back')}
         </button>

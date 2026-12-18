@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '$stores/locale';
   import { NOTIFICATION_RETENTION_KEYS, labelFor } from '$lib/i18n/keyMaps';
-  import { notificationRetention } from '$stores/notificationRetention';
+  import { notificationRetention } from '$stores/notifications/notificationRetention';
   import { RETENTION_SETTINGS, type RetentionSetting } from '$lib/notifications/retention';
 
   function onChange(event: Event) {

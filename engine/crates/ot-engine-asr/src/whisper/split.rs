@@ -26,7 +26,7 @@ const PUNCTUATION: &str = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
 const SPACE_TOKEN: &str = "\u{120}";
 
 /// Words and their tokens.
-pub type WordSplit = (Vec<String>, Vec<Vec<u32>>);
+pub(crate) type WordSplit = (Vec<String>, Vec<Vec<u32>>);
 
 /// How a model's tokenizer writes the space before a word.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

@@ -27,10 +27,6 @@ class LocalASRProvider(ASRProvider):
     def supports_diarization(self) -> bool:
         return True
 
-    def supports_vocabulary(self) -> bool:
-        # Local Whisper decodes take hotwords.
-        return True
-
     def supports_translation(self) -> bool:
         return True
 

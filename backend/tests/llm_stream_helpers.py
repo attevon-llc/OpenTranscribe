@@ -12,12 +12,12 @@ from collections.abc import AsyncIterator
 from collections.abc import Iterable
 from collections.abc import Iterator
 
-from app.services.llm_stream import AnthropicSSEParser
-from app.services.llm_stream import LLMStreamEvent
-from app.services.llm_stream import OllamaNDJSONParser
-from app.services.llm_stream import OpenAISSEParser
-from app.services.llm_stream import StreamParser
-from app.services.llm_stream import parse_stream
+from app.services.llm.llm_stream import AnthropicSSEParser
+from app.services.llm.llm_stream import LLMStreamEvent
+from app.services.llm.llm_stream import OllamaNDJSONParser
+from app.services.llm.llm_stream import OpenAISSEParser
+from app.services.llm.llm_stream import StreamParser
+from app.services.llm.llm_stream import parse_stream
 
 
 async def collect[T](stream: AsyncIterator[T]) -> list[T]:

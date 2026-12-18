@@ -26,7 +26,7 @@ from prometheus_client import REGISTRY
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-from app.core import settings_cache
+from app.core.settings import settings_cache
 
 
 class _SessionSpy:
@@ -68,7 +68,9 @@ def test_testing_bypass_is_airtight(monkeypatch):
     assert settings_cache._bypass() is True
 
     spy = _SessionSpy("hello")
-    monkeypatch.setattr("app.services.system_settings_service._db_get_setting", _fake_db_get(spy))
+    monkeypatch.setattr(
+        "app.services.system.system_settings_service._db_get_setting", _fake_db_get(spy)
+    )
     # Two reads both hit the DB — nothing is cached.
     assert settings_cache.cached_get(None, "k", "d") == "hello"
     assert settings_cache.cached_get(None, "k", "d") == "hello"
@@ -87,7 +89,9 @@ def test_ttl_zero_bypasses(monkeypatch):
 def test_miss_then_hit_no_second_db_call(active_cache, monkeypatch):
     """First read hits the DB (miss); second is served from cache (hit)."""
     spy = _SessionSpy("v1")
-    monkeypatch.setattr("app.services.system_settings_service._db_get_setting", _fake_db_get(spy))
+    monkeypatch.setattr(
+        "app.services.system.system_settings_service._db_get_setting", _fake_db_get(spy)
+    )
 
     miss_before = _metric("settings", "miss")
     hit_before = _metric("settings", "hit")
@@ -105,7 +109,9 @@ def test_miss_then_hit_no_second_db_call(active_cache, monkeypatch):
 def test_default_applied_for_missing_key(active_cache, monkeypatch):
     """A None DB value is cached but the caller still gets their default."""
     spy = _SessionSpy(None)
-    monkeypatch.setattr("app.services.system_settings_service._db_get_setting", _fake_db_get(spy))
+    monkeypatch.setattr(
+        "app.services.system.system_settings_service._db_get_setting", _fake_db_get(spy)
+    )
     assert settings_cache.cached_get(None, "absent", "fallback") == "fallback"
     # Second call still returns default, without re-hitting the DB.
     assert settings_cache.cached_get(None, "absent", "fallback") == "fallback"
@@ -115,7 +121,9 @@ def test_default_applied_for_missing_key(active_cache, monkeypatch):
 def test_invalidate_busts_key(active_cache, monkeypatch):
     """invalidate(key) forces the next read back to the DB."""
     spy = _SessionSpy("first")
-    monkeypatch.setattr("app.services.system_settings_service._db_get_setting", _fake_db_get(spy))
+    monkeypatch.setattr(
+        "app.services.system.system_settings_service._db_get_setting", _fake_db_get(spy)
+    )
     assert settings_cache.cached_get(None, "k", None) == "first"
     assert spy.calls == 1
 
@@ -133,7 +141,9 @@ def test_ttl_expiry(monkeypatch):
     monkeypatch.setattr(settings_cache, "_bypass", lambda: False)
 
     spy = _SessionSpy("a")
-    monkeypatch.setattr("app.services.system_settings_service._db_get_setting", _fake_db_get(spy))
+    monkeypatch.setattr(
+        "app.services.system.system_settings_service._db_get_setting", _fake_db_get(spy)
+    )
     assert settings_cache.cached_get(None, "k", None) == "a"
     assert spy.calls == 1
 
@@ -151,7 +161,7 @@ def test_ttl_expiry(monkeypatch):
 
 def test_set_setting_busts_cache(active_cache, monkeypatch):
     """system_settings_service.set_setting invalidates the cached key."""
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     spy = _SessionSpy("old")
     monkeypatch.setattr(system_settings_service, "_db_get_setting", _fake_db_get(spy))
@@ -202,7 +212,7 @@ def test_search_settings_path_busts_cache(active_cache):
 
 def _redis_reachable() -> bool:
     try:
-        from app.services.redis_cache_service import redis_cache
+        from app.services.system.redis_cache_service import redis_cache
 
         client = redis_cache.redis
         return client is not None
@@ -213,7 +223,7 @@ def _redis_reachable() -> bool:
 @pytest.mark.skipif(not _redis_reachable(), reason="Redis cache (db=1) not reachable")
 def test_redis_get_set_records_metrics():
     """redis_cache.get/set record cache_operations_total{cache=redis}."""
-    from app.services.redis_cache_service import redis_cache
+    from app.services.system.redis_cache_service import redis_cache
 
     key = "cache:test:phase8"
     redis_cache.redis.delete(key)
@@ -234,7 +244,7 @@ def test_redis_get_set_records_metrics():
 @pytest.mark.skipif(not _redis_reachable(), reason="Redis cache (db=1) not reachable")
 def test_invalidate_tags_busts_key():
     """invalidate_tags drops the per-user tag cache key (write->fresh read)."""
-    from app.services.redis_cache_service import redis_cache
+    from app.services.system.redis_cache_service import redis_cache
 
     user_id = 999_001
     key = f"cache:tags:{user_id}"

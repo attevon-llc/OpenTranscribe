@@ -20,7 +20,7 @@ that introduced them, and both are invisible at the point of failure:
    what these tests exist to stop: a mismatched double now fails HERE, by name.
 
 Metering deliberately does **not** appear in (1). The planner/enrichment/rewrite calls are
-recorded by the LLM seam (``services/llm_call_events.py``) under ``chat_call_scope``, which
+recorded by the LLM seam (``services/llm/llm_call_events.py``) under ``chat_call_scope``, which
 ``stream_reply`` opens — the uuid is not the carrier, so an omitted uuid cannot lose usage
 recording. That is asserted below rather than asserted *about*, because it is the half of
 the "is a default safe?" question that is easy to get wrong from the parameter name alone.
@@ -35,12 +35,12 @@ from pathlib import Path
 
 import pytest
 
-from app.services import llm_call_events
 from app.services.chat import service as chat_service
 from app.services.chat import turn as chat_turn
 from app.services.chat.redactor import MaskedChunk
 from app.services.chat.settings import ChatSettings
-from app.services.llm_stream import LLMStreamEvent
+from app.services.llm import llm_call_events
+from app.services.llm.llm_stream import LLMStreamEvent
 from app.services.search.chunk_retrieval import ChunkHit
 
 _BACKEND = Path(__file__).resolve().parents[2]

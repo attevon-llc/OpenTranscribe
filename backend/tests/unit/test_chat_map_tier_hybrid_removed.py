@@ -15,10 +15,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.core.chat_flag_registry import CHAT_FLAG_REGISTRY
 from app.schemas.chat import ChatAdminSettings
 from app.schemas.chat import ChatAdminSettingsUpdate
 from app.services.chat import settings as chat_settings
+from app.services.chat.chat_flag_registry import CHAT_FLAG_REGISTRY
 from app.services.chat.mapreduce import FileSummary
 from app.services.chat.mapreduce import build_file_summaries
 from app.services.chat.mapreduce import scope_digest_hits
@@ -58,7 +58,7 @@ def test_a_stale_persisted_hybrid_row_is_never_read(monkeypatch):
         return {STALE_KEY: "true", "chat.rag.map_tier_summaries": "true"}
 
     monkeypatch.setattr(
-        "app.services.system_settings_service.get_settings_map", fake_get_settings_map
+        "app.services.system.system_settings_service.get_settings_map", fake_get_settings_map
     )
     resolved = chat_settings.get_chat_settings(MagicMock())
 

@@ -39,7 +39,7 @@ from typing import Any
 
 import pytest
 
-from app.services.llm_service import LLMService
+from app.services.llm.llm_service import LLMService
 from app.services.redaction.detectors.llm import _parse_json_array
 from app.services.redaction.detectors.llm import detect_with_llm
 
@@ -75,7 +75,7 @@ class _FakeLLMService:
 def _install_fake_service(monkeypatch: pytest.MonkeyPatch, service: _FakeLLMService | None) -> None:
     """Patch the seam ``detect_with_llm`` reaches through its inline import.
 
-    ``llm.py`` does ``from app.services.llm_service import LLMService`` *inside*
+    ``llm.py`` does ``from app.services.llm.llm_service import LLMService`` *inside*
     ``detect_with_llm`` rather than at module scope, so the seam to patch is the staticmethod
     on the real class, not a name inside the detector module.
     """

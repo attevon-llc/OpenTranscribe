@@ -380,7 +380,7 @@ def _banner_requirement(db: Session | None) -> tuple[bool, datetime | None]:
         return cast(tuple[bool, datetime | None], cached)
 
     try:
-        from app.services.auth_config_queries import get_configs_by_keys
+        from app.services.auth.auth_config_queries import get_configs_by_keys
 
         rows = get_configs_by_keys(db, ("login_banner_enabled", "login_banner_text"))
     except Exception as exc:
@@ -405,7 +405,7 @@ def _banner_requirement(db: Session | None) -> tuple[bool, datetime | None]:
     if enabled_row is None or enabled_row.config_value is None:
         enabled = settings.LOGIN_BANNER_ENABLED
     else:
-        from app.services.auth_config_service import BOOL_TRUE_VALUES
+        from app.services.auth.auth_config_service import BOOL_TRUE_VALUES
 
         enabled = str(enabled_row.config_value).strip().lower() in BOOL_TRUE_VALUES
 

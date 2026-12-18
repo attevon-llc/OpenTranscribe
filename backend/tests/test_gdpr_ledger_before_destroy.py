@@ -59,7 +59,7 @@ def _entries(db, scope: str, user: User, org: Organization) -> list[tuple[str, s
 
 
 def _erase(db, scope: str, user: User, org: Organization) -> dict[str, Any]:
-    from app.services import gdpr_erasure_service as gdpr
+    from app.services.privacy import gdpr_erasure_service as gdpr
 
     if scope == "user":
         return gdpr.erase_user(db, int(user.id))
@@ -78,10 +78,12 @@ def test_the_ledger_entry_is_pending_when_destruction_begins(db_session, subject
         seen_at_first_destroy.append(_entries(db, scope, user, org))
 
     with (
-        patch("app.services.gdpr_erasure_service._purge_files", _probe),
-        patch("app.services.gdpr_erasure_service._erase_speaker_voiceprints", return_value=0),
+        patch("app.services.privacy.gdpr_erasure_service._purge_files", _probe),
+        patch(
+            "app.services.privacy.gdpr_erasure_service._erase_speaker_voiceprints", return_value=0
+        ),
         patch("app.services.opensearch_service.remove_profile_embedding", return_value=None),
-        patch("app.services.gdpr_erasure_service.audit_logger", MagicMock()),
+        patch("app.services.privacy.gdpr_erasure_service.audit_logger", MagicMock()),
     ):
         summary = _erase(db_session, scope, user, org)
 

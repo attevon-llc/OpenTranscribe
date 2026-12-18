@@ -38,7 +38,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 from ldap3.core.exceptions import LDAPException
 
-from app.api.endpoints.auth_config_connection_tests import _test_ldap_connection
+from app.api.endpoints.auth.auth_config_connection_tests import _test_ldap_connection
 from app.auth import ldap_directory
 from app.auth.ldap_auth import LdapConfig
 from app.auth.ldap_auth import ldap_authenticate

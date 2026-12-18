@@ -56,7 +56,7 @@ _HTTP_TIMEOUT_S = 10
 
 
 def _upload_test_object(key: str, body: bytes = b"issue-907-presign-revocation") -> None:
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     minio_client.put_object(
         settings.MEDIA_BUCKET_NAME,
@@ -68,7 +68,7 @@ def _upload_test_object(key: str, body: bytes = b"issue-907-presign-revocation")
 
 
 def _delete_test_object(key: str) -> None:
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     try:
         minio_client.remove_object(settings.MEDIA_BUCKET_NAME, key)
@@ -84,7 +84,7 @@ def _presign_identity_reset(monkeypatch):
     test run in the same interpreter could short-circuit this test before it ever
     talks to the real admin API.
     """
-    from app.services import storage_presign_identity as pid
+    from app.services.storage import storage_presign_identity as pid
 
     monkeypatch.setattr(pid, "_ensure_attempted", False)
     monkeypatch.setattr(pid, "_ensure_result", False)
@@ -123,8 +123,8 @@ def bystander_key():
 @pytest.mark.usefixtures("_presign_identity_reset", "_public_url_matches_internal")
 class TestPresignRevocation:
     def test_a_presigned_url_minted_before_takedown_stops_working(self, object_key):
-        from app.services.minio_service import get_file_url
-        from app.services.minio_service import write_object_quarantine_tag
+        from app.services.storage.minio_service import get_file_url
+        from app.services.storage.minio_service import write_object_quarantine_tag
 
         _upload_test_object(object_key)
 
@@ -153,8 +153,8 @@ class TestPresignRevocation:
         )
 
     def test_quarantining_one_object_does_not_revoke_another(self, object_key, bystander_key):
-        from app.services.minio_service import get_file_url
-        from app.services.minio_service import write_object_quarantine_tag
+        from app.services.storage.minio_service import get_file_url
+        from app.services.storage.minio_service import write_object_quarantine_tag
 
         _upload_test_object(object_key)
         _upload_test_object(bystander_key)
@@ -173,8 +173,8 @@ class TestPresignRevocation:
         from minio.commonconfig import Tags
         from minio.error import S3Error
 
-        from app.services import storage_presign_identity as pid
-        from app.services.minio_service import write_object_quarantine_tag
+        from app.services.storage import storage_presign_identity as pid
+        from app.services.storage.minio_service import write_object_quarantine_tag
 
         _upload_test_object(object_key)
         assert write_object_quarantine_tag(object_key, True).outcome == "applied"
@@ -190,8 +190,8 @@ class TestPresignRevocation:
 
     def test_a_ranged_get_is_revoked_too(self, object_key):
         """The real <video> player request shape: a 206 Partial Content, not a bare 200."""
-        from app.services.minio_service import get_file_url
-        from app.services.minio_service import write_object_quarantine_tag
+        from app.services.storage.minio_service import get_file_url
+        from app.services.storage.minio_service import write_object_quarantine_tag
 
         _upload_test_object(object_key, body=b"0123456789" * 10)
         url = get_file_url(object_key, expires=300)

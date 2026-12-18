@@ -13,7 +13,7 @@
 //!    of `out_project`'s first layer as FP16 products with FP32 output, once per word;
 //! 4. `nspan_markerv0` adds them per span with the FP32 bias and the ReLU (FP16), and
 //!    `out_project`'s second layer runs over the spans with FP32 output and bias, in chunks
-//!    of texts of at most [`SPAN_CHUNK`] spans so the widest buffer stays bounded;
+//!    of texts of at most `SPAN_CHUNK` spans so the widest buffer stays bounded;
 //! 5. `prompt_rep_layer` over the labels the same way (FP32 out), the scores as one FP32
 //!    product per text, `nhead_sigmoid` over them, and one read back.
 //!
@@ -51,7 +51,7 @@ use crate::weights::TensorSource;
 
 /// Most spans one chunk of the span projections holds: 8,192 spans of `4d` FP16 values
 /// (48 MiB at d = 768).
-pub const SPAN_CHUNK: usize = 8192;
+pub(crate) const SPAN_CHUNK: usize = 8192;
 
 /// BiLSTM call shapes kept with their scratch (each holds its `[batch · steps, 8H]` gates), as
 /// long as their gates together fit one call at the largest pass ([`CudaSpan::scratch_bound`]).
@@ -59,7 +59,7 @@ const LSTM_SHAPES: usize = 4;
 
 /// Label slots per text the head's lease is sized for ([`CudaSpan::scratch_bound`]): the app
 /// prompts 26 labels; a pass with more grows the scratch past the lease.
-pub const LEASED_LABELS: usize = 32;
+pub(crate) const LEASED_LABELS: usize = 32;
 
 /// GLiNER's span model on one GPU.
 #[derive(Debug)]
@@ -137,7 +137,7 @@ impl CudaSpan {
     }
 
     /// Device bytes of the head's buffers so far (the backbone's weights are
-    /// [`CudaEncoder::weight_bytes`], its activations the shared arena's).
+    /// `CudaEncoder::weight_bytes`, its activations the shared arena's).
     ///
     /// # Errors
     ///
@@ -146,14 +146,8 @@ impl CudaSpan {
         Ok(lock(&self.scratch)?.bytes())
     }
 
-    /// The backbone.
-    #[must_use]
-    pub fn encoder(&self) -> &CudaEncoder {
-        &self.encoder
-    }
-
     /// Device bytes the head's buffers reach at the model's largest pass with up to
-    /// [`LEASED_LABELS`] labels a text: what a registry leases for them beside the weights and
+    /// `LEASED_LABELS` labels a text: what a registry leases for them beside the weights and
     /// the shared arena. Every pass key of the model counts, each text's word slots at most its
     /// tokens (a word has at least one, but for the rare word the tokenizer drops).
     #[must_use]

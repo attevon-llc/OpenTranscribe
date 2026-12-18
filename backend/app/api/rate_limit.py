@@ -331,7 +331,7 @@ def get_login_ip_rate_limit() -> str:
     Returns:
         Rate limit string in slowapi format (e.g., "100/minute").
     """
-    from app.core.constants import LOGIN_IP_BACKSTOP_MULTIPLIER
+    from app.core.constants.auth import LOGIN_IP_BACKSTOP_MULTIPLIER
 
     return f"{settings.RATE_LIMIT_AUTH_PER_MINUTE * LOGIN_IP_BACKSTOP_MULTIPLIER}/minute"
 
@@ -493,7 +493,10 @@ def _retry_after_from_window_stats(request: Request, exc: RateLimitExceeded) -> 
         reset_at, _remaining = limiter.limiter.get_window_stats(limit_item, *identifiers)
         return max(1, int(reset_at - time.time()))
     except Exception:
-        logger.debug("Could not query rate limit window stats", exc_info=True)
+        # The 429 is still answered (from the configured window), but a dead limiter store is
+        # an outage: count it where the other degraded-store paths are counted.
+        logger.warning("Could not query rate limit window stats", exc_info=True)
+        record_degradation("rate_limit", "local")
         return None
 
 

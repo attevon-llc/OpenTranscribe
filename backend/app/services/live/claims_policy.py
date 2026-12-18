@@ -18,12 +18,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from app.core import constants
-from app.core.constants import DEFAULT_RECORDING_MAX_DURATION
+import app.core.constants.live as live_constants
+from app.core.constants.accounts import DEFAULT_RECORDING_MAX_DURATION
+from app.services.accounts.user_setting_queries import user_setting_values
 from app.services.privacy.policy import voiceprint_decision_for_file
 from app.services.redaction.config import resolve_effective_config
-from app.services.system_settings_service import get_setting
-from app.services.user_setting_queries import user_setting_values
+from app.services.system.system_settings_service import get_setting
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -43,7 +43,7 @@ def voiceprints_claim(db: Session, file_id: int) -> bool:
 def identity_display_claim(db: Session, *, voiceprints: bool) -> str:
     """``name_unconfirmed`` or ``suggestion_only``."""
     setting = get_setting(
-        db, constants.LIVE_IDENTITY_DISPLAY_KEY, constants.DEFAULT_LIVE_IDENTITY_DISPLAY
+        db, live_constants.LIVE_IDENTITY_DISPLAY_KEY, live_constants.DEFAULT_LIVE_IDENTITY_DISPLAY
     )
     if voiceprints and setting == "follow_batch":
         return IDENTITY_NAME_UNCONFIRMED

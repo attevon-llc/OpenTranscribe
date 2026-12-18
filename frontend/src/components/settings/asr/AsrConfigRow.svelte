@@ -39,14 +39,28 @@
 
   $: tested = config.test_status === 'success' || config.test_status === 'failed';
   $: items = [
-    { id: 'test', label: $t('settings.asrProvider.testConnection'), disabled: testing, testId: 'asr-row-test' },
+    {
+      id: 'test',
+      label: $t('settings.asrProvider.testConnection'),
+      disabled: testing,
+      testId: 'asr-row-test',
+    },
     ...(shared
       ? []
       : [
-          { id: 'edit', label: $t('settings.asrProvider.editConfig'), disabled: saving, testId: 'asr-row-edit' },
+          {
+            id: 'edit',
+            label: $t('settings.asrProvider.editConfig'),
+            disabled: saving,
+            testId: 'asr-row-edit',
+          },
           {
             id: 'share',
-            label: $t(config.is_shared ? 'settings.asrProvider.stopSharing' : 'settings.asrProvider.shareGlobally'),
+            label: $t(
+              config.is_shared
+                ? 'settings.asrProvider.stopSharing'
+                : 'settings.asrProvider.shareGlobally'
+            ),
             disabled: saving,
             testId: 'asr-row-share',
           },
@@ -65,7 +79,9 @@
   <div class="config-info">
     <div class="config-head">
       <span class="config-name">{config.name}</span>
-      <span class="badge provider-badge">{ASRSettingsApi.getProviderDisplayName(config.provider)}</span>
+      <span class="badge provider-badge">
+        {ASRSettingsApi.getProviderDisplayName(config.provider)}
+      </span>
       {#if active}
         <span class="badge active-badge">{$t('settings.asrProvider.currentlyActive')}</span>
       {/if}
@@ -76,15 +92,25 @@
         <span class="badge warn-badge">{$t('settings.asrProvider.statusExperimental')}</span>
       {/if}
       {#if notEnabled}
-        <span class="badge warn-badge" data-testid="asr-not-enabled-badge">{$t('settings.asrPolicy.notEnabled')}</span>
+        <span class="badge warn-badge" data-testid="asr-not-enabled-badge">
+          {$t('settings.asrPolicy.notEnabled')}
+        </span>
       {/if}
       {#if shared && (config.owner_role === 'admin' || config.owner_role === 'super_admin')}
         <span class="badge warn-badge">{$t('settings.sharing.adminBadge')}</span>
       {/if}
       {#if tested}
-        <span class="badge test-badge" class:test-success={config.test_status === 'success'} class:test-failed={config.test_status === 'failed'}>
+        <span
+          class="badge test-badge"
+          class:test-success={config.test_status === 'success'}
+          class:test-failed={config.test_status === 'failed'}
+        >
           <MenuIcon name={config.test_status === 'success' ? 'check' : 'x'} size={10} />
-          {$t(config.test_status === 'success' ? ASR_TEST_STATUS_KEYS.connected : ASR_TEST_STATUS_KEYS.failed)}
+          {$t(
+            config.test_status === 'success'
+              ? ASR_TEST_STATUS_KEYS.connected
+              : ASR_TEST_STATUS_KEYS.failed
+          )}
         </span>
       {/if}
     </div>
@@ -92,7 +118,9 @@
       <span class="config-model">{config.model_name}</span>
       <CapabilityBadges {...capabilities} />
       {#if shared && config.owner_name}
-        <span class="shared-by">{$t('settings.asrProvider.sharedBy', { name: config.owner_name })}</span>
+        <span class="shared-by">
+          {$t('settings.asrProvider.sharedBy', { name: config.owner_name })}
+        </span>
       {/if}
     </div>
   </div>
@@ -107,7 +135,9 @@
           id="asr-enabled-label-{config.uuid}"
           testid="asr-enabled-toggle"
         />
-        <label class="toggle-text" for="asr-enabled-label-{config.uuid}">{$t('settings.asrProvider.enabledToggle')}</label>
+        <label class="toggle-text" for="asr-enabled-label-{config.uuid}">
+          {$t('settings.asrProvider.enabledToggle')}
+        </label>
       </span>
     {/if}
     {#if !active}

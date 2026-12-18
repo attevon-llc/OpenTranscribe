@@ -20,10 +20,10 @@ from app.api.service_scopes import MediaReadContext
 from app.api.service_scopes import MediaReadUser
 from app.db.base import get_db
 from app.schemas.transcript import TranscriptSegmentsPage
-from app.services.file_route_queries import page_transcript_segments
-from app.services.segment_words import with_words
-from app.services.speaker_provenance_view import ProvenanceViewer
-from app.services.speaker_status_service import SpeakerStatusService
+from app.services.files.file_route_queries import page_transcript_segments
+from app.services.speakers.speaker_provenance_view import ProvenanceViewer
+from app.services.speakers.speaker_status_service import SpeakerStatusService
+from app.services.transcripts.segment_words import with_words
 
 from .crud import get_media_file_by_uuid
 from .redaction_gate import _redaction_pending

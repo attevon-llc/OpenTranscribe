@@ -131,6 +131,12 @@ BACKEND_TOP_PATTERNS = (
 #: L2 rule 1: layer folders under ``frontend/src`` that hold domain folders only.
 FRONTEND_DOMAIN_LAYERS = ('frontend/src/components', 'frontend/src/stores', 'frontend/src/lib')
 FRONTEND_LAYER_FILES = frozenset({'index.ts', *GUIDES})
+#: Contract C20 (README.md of the hardening plan): core modules the managed-edition overlay imports
+#: by alias keep their flat path, and a module's tests sit beside it.
+FRONTEND_SEAM_MODULES = {
+    'frontend/src/lib': ('axios', 'edition'),
+    'frontend/src/stores': ('capabilities', 'locale', 'settingsModalStore', 'toast'),
+}
 #: L2 rule 2: files SvelteKit and the test set-up read from the top of ``src/``.
 FRONTEND_SRC_FILES = frozenset({'app.html', 'test-setup.ts', 'test-network-guard.ts', *GUIDES})
 FRONTEND_SRC_DIRS = frozenset(
@@ -198,6 +204,9 @@ _KEBAB = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*')
 _SNAKE = re.compile(r'[a-z0-9]+(_[a-z0-9]+)*')
 _PY_NAME = re.compile(r'_{0,2}[a-z0-9]+(_[a-z0-9]+)*_{0,2}')
 _CAMEL_DIR = re.compile(r'[a-z][a-zA-Z0-9]*')
+#: Vitest loads a default mock only from this folder beside the mocked module
+#: (https://vitest.dev/guide/mocking/modules), so it sits beside the domain folders.
+FRONTEND_MOCK_DIR = '__mocks__'
 _SCRIPT_SUFFIXES = ('.sh', '.py')
 
 
@@ -316,12 +325,25 @@ def rule_backend(paths: list[str]) -> dict[str, int]:
     return found
 
 
+def _is_seam_file(path: str) -> bool:
+    """A contract C20 module (``axios.ts``) or one of its tests (``axios.retry.test.ts``)."""
+    layer, _, name = path.rpartition('/')
+    return any(
+        name == f'{stem}.ts' or (name.startswith(f'{stem}.') and name.endswith('.test.ts'))
+        for stem in FRONTEND_SEAM_MODULES.get(layer, ())
+    )
+
+
 def rule_frontend(paths: list[str]) -> dict[str, int]:
     """Flat files, non-camelCase domain folders and stray entries (L2 rules 1, 2, 6)."""
-    found = _flat_files(paths, FRONTEND_DOMAIN_LAYERS, FRONTEND_LAYER_FILES)
+    found = {
+        path: count
+        for path, count in _flat_files(paths, FRONTEND_DOMAIN_LAYERS, FRONTEND_LAYER_FILES).items()
+        if not _is_seam_file(path)
+    }
     for layer in FRONTEND_DOMAIN_LAYERS:
         for name, is_dir in _top_entries(paths, layer).items():
-            if is_dir and not _CAMEL_DIR.fullmatch(name):
+            if is_dir and name != FRONTEND_MOCK_DIR and not _CAMEL_DIR.fullmatch(name):
                 found[f'{layer}/{name}'] = 1
     for name, is_dir in _top_entries(paths, 'frontend/src').items():
         allowed = (

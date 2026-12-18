@@ -6,7 +6,7 @@
 //! `tokenizer.json`: [`tokenizer`]) and the safetensors weights (one file or an index of
 //! shards), applies the layout of [`crate::layout`], rounds to the requested type
 //! (`half::f16::from_f32`, round to nearest even; an INT8 export quantizes
-//! [`crate::layout::int8_products`] per row by [`crate::quant`] and stores each scale beside its
+//! `crate::layout::int8_products` per row by [`crate::quant`] and stores each scale beside its
 //! weight), and writes `weights.safetensors`, `manifest.json` with a sha256 per tensor, and
 //! [`TOKENIZER_FILE`]. The same snapshot gives the same bytes.
 //!

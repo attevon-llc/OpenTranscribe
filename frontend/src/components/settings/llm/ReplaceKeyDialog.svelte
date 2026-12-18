@@ -10,7 +10,11 @@
   import Spinner from '$components/ui/Spinner.svelte';
   import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { LLMSettingsApi, type ConnectionTestResponse, type UserLLMSettings } from '$lib/api/llmSettings';
+  import {
+    LLMSettingsApi,
+    type ConnectionTestResponse,
+    type UserLLMSettings,
+  } from '$lib/api/llmSettings';
   import { testFailureFromError } from '$lib/settings/llmTestOutcome';
   import LLMApiKeyField from '$components/settings/LLMApiKeyField.svelte';
   import LLMTestResult from './LLMTestResult.svelte';
@@ -90,7 +94,12 @@
       {saved ? $t('llm.connections.saved.done') : $t('common.cancel')}
     </button>
     {#if !saved}
-      <button type="button" class="btn btn-primary" on:click={replace} disabled={working || !key.trim()}>
+      <button
+        type="button"
+        class="btn btn-primary"
+        on:click={replace}
+        disabled={working || !key.trim()}
+      >
         {#if working}<Spinner size="small" />{/if}
         {$t('llm.connections.replaceKey.submit')}
       </button>

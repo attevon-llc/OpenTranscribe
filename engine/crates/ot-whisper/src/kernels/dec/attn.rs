@@ -20,7 +20,7 @@ impl DecoderStep {
     ///
     /// [`Error::BufferLength`] for a buffer that does not match `shape`,
     /// [`Error::DimensionOverflow`] for more than [`MAX_POSITIONS`] positions; a launch error.
-    pub fn self_attn(
+    pub(crate) fn self_attn(
         &self,
         stream: &CudaStream,
         call: &StepCall<'_>,

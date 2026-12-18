@@ -111,7 +111,7 @@ def reindex_task(standin_redis):
     """
     del standin_redis  # requested for its patching, read through the endpoint
     recorder = _RecordingTask()
-    with patch("app.tasks.reindex_task.reindex_transcripts_task", recorder):
+    with patch("app.tasks.search.reindex_task.reindex_transcripts_task", recorder):
         yield recorder
 
 
@@ -142,7 +142,7 @@ def fanout_reindex_task(standin_redis):
     """``reindex_task``, but with per-owner task ids. See ``_PerOwnerRecordingTask``."""
     del standin_redis  # requested for its patching, read through the endpoint
     recorder = _PerOwnerRecordingTask()
-    with patch("app.tasks.reindex_task.reindex_transcripts_task", recorder):
+    with patch("app.tasks.search.reindex_task.reindex_transcripts_task", recorder):
         yield recorder
 
 

@@ -8,10 +8,10 @@ import numpy as np
 
 from app.models.speaker import Speaker
 from app.services.opensearch_service.client import OpenSearchUnavailableError
-from app.services.smart_speaker_suggestion_service import media_file_org_id
+from app.services.speakers.smart_speaker_suggestion_service import media_file_org_id
 
 if TYPE_CHECKING:
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
 logger = logging.getLogger(__name__)
 

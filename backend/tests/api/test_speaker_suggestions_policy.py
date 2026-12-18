@@ -24,7 +24,7 @@ from typing import Any
 import pytest
 from fastapi import status
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.models.speaker import Speaker
 from app.models.system_settings import SystemSettings
 from tests.fixtures.speaker_cleanup_seams import make_cluster
@@ -47,11 +47,11 @@ def _switch_voiceprints(db, value: str) -> None:
     """Set the instance-layer voiceprint switch ('true' / 'false')."""
     row = (
         db.query(SystemSettings)
-        .filter(SystemSettings.key == constants.PRIVACY_VOICEPRINT_MATCHING_KEY)
+        .filter(SystemSettings.key == privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY)
         .first()
     )
     if row is None:
-        db.add(SystemSettings(key=constants.PRIVACY_VOICEPRINT_MATCHING_KEY, value=value))
+        db.add(SystemSettings(key=privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY, value=value))
     else:
         row.value = value
     db.commit()
@@ -85,7 +85,7 @@ def knn(monkeypatch) -> dict[str, int]:
     monkeypatch.setattr("app.services.opensearch_service.msearch_profile_knn_batch", msearch)
     monkeypatch.setattr("app.services.opensearch_service.opensearch_client", object())
     monkeypatch.setattr(
-        "app.services.smart_speaker_suggestion_service._check_opensearch_profiles_exist",
+        "app.services.speakers.smart_speaker_suggestion_service._check_opensearch_profiles_exist",
         lambda *a, **k: True,
     )
     return calls
@@ -240,7 +240,7 @@ def test_a_users_own_switch_hides_their_suggestions_without_touching_the_instanc
     db_session.add(
         UserSetting(
             user_id=normal_user.id,
-            setting_key=constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+            setting_key=privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
             setting_value="false",
         )
     )
@@ -278,7 +278,7 @@ def profile_knn(monkeypatch) -> dict[str, int]:
         ]
 
     monkeypatch.setattr(
-        "app.services.profile_embedding_service.ProfileEmbeddingService.calculate_profile_similarity",
+        "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.calculate_profile_similarity",
         staticmethod(similarity),
     )
     return calls

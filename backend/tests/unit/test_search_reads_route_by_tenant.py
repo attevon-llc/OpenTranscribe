@@ -51,7 +51,8 @@ def world(monkeypatch):
     # An organization's ACL asks Postgres which collections the caller may read; none here.
     monkeypatch.setattr("app.db.session_utils.session_scope", _no_database)
     monkeypatch.setattr(
-        "app.services.collection_visibility.org_readable_collection_ids", lambda *a, **k: []
+        "app.services.media_collections.collection_visibility.org_readable_collection_ids",
+        lambda *a, **k: [],
     )
     tenants = install_two_tenant_world(monkeypatch)
     tenants.recorder = recorder

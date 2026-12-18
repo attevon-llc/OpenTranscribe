@@ -2,7 +2,7 @@
  * Presentational helpers shared by the notification panel's rows and processing cards.
  * Pure: the translator and the clock are passed in.
  */
-import type { Notification, NotificationType } from '$stores/websocket';
+import type { Notification, NotificationType } from '$stores/websocket/websocket';
 
 /**
  * One icon registry (issue #753): every glyph has exactly one name here, and

@@ -121,7 +121,7 @@ def serialize_auth_config_writes(connection: Connection) -> None:
 # --- every other connection the test process opens --------------------------------------------
 #
 # ``db_session`` and the helpers above lock only the connection they are handed. App code opens
-# its own: ``SessionLocal()`` (``app/db/session_utils.py``, ``app/utils/prompt_manager.py``, ...),
+# its own: ``SessionLocal()`` (``app/db/session_utils.py``, ``app/services/summaries/prompt_manager.py``, ...),
 # Core connections (``app/auth/direct_auth.py``), the audit spool's and the readiness probe's
 # engines, Celery tasks run eagerly. Before this hook those held no lock, so an EXCLUSIVE drain did
 # not wait for them and ``DROP TABLE tag_share`` deadlocked against another worker's app session

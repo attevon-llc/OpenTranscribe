@@ -2,22 +2,29 @@
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import SanitizedHtml from '$components/ui/SanitizedHtml.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
-  import type { GroupedSegmentView, TranscriptSegment, TranscriptSourceFile } from '$lib/types/media';
+  import type {
+    GroupedSegmentView,
+    TranscriptSegment,
+    TranscriptSourceFile,
+  } from '$lib/types/media';
   import type { Speaker } from '$lib/types/speaker';
   import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
-  import SegmentSpeakerDropdown from '$components/SegmentSpeakerDropdown.svelte';
+  import SegmentSpeakerDropdown from '$components/transcript/SegmentSpeakerDropdown.svelte';
   import SpeakerBadge from '$components/transcriptCore/SpeakerBadge.svelte';
   import SegmentWordTimingNote from './SegmentWordTimingNote.svelte';
   import { ordinalsForSpeakers, segmentSpeakerKey } from '$lib/transcriptCore/speakerPalette';
   import Spinner from '$components/ui/Spinner.svelte';
   import { highlightTextWithMatches, type SearchMatch } from '$lib/utils/searchHighlight';
-  import { highlightClassifiedText, type MatchClassificationType } from '$lib/transcript/matchClassification';
+  import {
+    highlightClassifiedText,
+    type MatchClassificationType,
+  } from '$lib/transcript/matchClassification';
   import type { QueryMatchView } from '$lib/transcript/queryMatcher';
   import { formatClock } from '$lib/utils/formatting';
   import { t } from '$stores/locale';
   import { translateSpeakerLabel } from '$lib/i18n';
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';
-  import { demoMode } from '$stores/demo';
+  import { demoMode } from '$stores/demo/demo';
   import { createFollowScroll, type FollowScroll } from '$lib/transcriptCore/followScroll';
   import {
     createRangesHighlighter,
@@ -187,7 +194,9 @@
   async function refreshProgressObserver() {
     if (typeof IntersectionObserver === 'undefined') return;
 
-    const signature = `${groupedTranscriptSegments.length}:${groupKey(groupedTranscriptSegments[0] ?? {})}:${groupKey(groupedTranscriptSegments[groupedTranscriptSegments.length - 1] ?? {})}`;
+    const signature = `${groupedTranscriptSegments.length}:${groupKey(
+      groupedTranscriptSegments[0] ?? {}
+    )}:${groupKey(groupedTranscriptSegments[groupedTranscriptSegments.length - 1] ?? {})}`;
     if (signature === observedRowSignature && progressObserver) return;
     observedRowSignature = signature;
 
@@ -244,7 +253,8 @@
   let highlighter: WordHighlighter | null = null;
   let wordSync: WordSync | null = null;
 
-  $: if (media && transcriptDisplayElement && !wordSync) startWordSync(media, transcriptDisplayElement);
+  $: if (media && transcriptDisplayElement && !wordSync)
+    startWordSync(media, transcriptDisplayElement);
   $: wordSync?.refresh(highlightWords, searchQuery, editingSegmentId, wordTimings);
 
   function startWordSync(mediaElement: HTMLMediaElement, container: HTMLElement) {
@@ -413,16 +423,14 @@
     const index = root && wordTimings?.indexFor(String(segment.uuid), segment.text);
     if (!root || !index || !event) return null;
     const word = wordIndexAtPoint(root, index, event.clientX, event.clientY);
-    return word < 0 ? null : (index.starts[word] ?? null);
+    return word < 0 ? null : index.starts[word] ?? null;
   }
 
   function handleSegmentClick(segment: TranscriptSegment, event?: MouseEvent) {
     const wordStart = clickedWordStart(segment, event);
     dispatch(
       'segmentClick',
-      wordStart === null
-        ? { startTime: segment.start_time }
-        : { startTime: wordStart, exact: true }
+      wordStart === null ? { startTime: segment.start_time } : { startTime: wordStart, exact: true }
     );
     // The seek has already moved the active row (synchronously); go there and keep following.
     follow?.resume();
@@ -461,187 +469,236 @@
   <!-- Reading progress bar at top -->
   {#if totalSegments > 0}
     <div class="reading-progress-bar">
-      <div
-        class="reading-progress-fill"
-        style="width: {scrollProgress}%"
-      ></div>
+      <div class="reading-progress-fill" style="width: {scrollProgress}%"></div>
     </div>
   {/if}
-  <div
-    class="transcript-display"
-    bind:this={transcriptDisplayElement}
-  >
-  {#snippet segmentBody(segment: TranscriptSegment)}
-    {#if editable && editingSegmentId === segment.uuid}
-      <div class="segment-edit-container">
-        <div class="segment-time">{segment.display_timestamp || segment.formatted_timestamp || formatClock(segment.start_time)}</div>
-        {#if !diarizationDisabled}
-        {@const speakerMatch = speakerMatchState(segment, searchMatches, currentMatchIndex)}
-        <div
-          class="segment-speaker"
-          class:search-match={speakerMatch.highlighted && !speakerMatch.isCurrent}
-          class:current-match={speakerMatch.isCurrent}
-        >
-          <SpeakerBadge
-            ordinal={ordinalOf(segment, speakerOrdinals)}
-            label={translateSpeakerLabel(segment.speaker?.display_name || segment.speaker?.name || segment.speaker_label || $t('fileDetail.unknownSpeaker'))}
-            size="sm"
-          />
-        </div>
-        {/if}
-        <div class="segment-edit-input">
-          <textarea bind:value={editingSegmentText} rows="3" class="segment-textarea"></textarea>
-          <div class="segment-edit-actions">
-            <button
-              class="btn btn-secondary cancel-button"
-              on:click={cancelEditSegment}
-              title={$t('transcript.cancelSegmentTitle')}
-            >{$t('common.cancel')}</button>
-            <button
-              class="btn btn-primary save-button"
-              on:click={() => saveSegment(segment)}
-              disabled={savingTranscript}
-              title={$t('transcript.saveSegmentTitle')}
-            >
-              {savingTranscript ? $t('common.saving') : $t('common.save')}
-            </button>
+  <div class="transcript-display" bind:this={transcriptDisplayElement}>
+    {#snippet segmentBody(segment: TranscriptSegment)}
+      {#if editable && editingSegmentId === segment.uuid}
+        <div class="segment-edit-container">
+          <div class="segment-time">
+            {segment.display_timestamp ||
+              segment.formatted_timestamp ||
+              formatClock(segment.start_time)}
           </div>
-        </div>
-      </div>
-    {:else}
-      <div class="segment-row">
-        <button
-          class="segment-content{diarizationDisabled ? ' monologue' : ''}"
-          on:click={(e) => handleSegmentClick(segment, e)}
-          on:keydown={(e) => e.key === 'Enter' && handleSegmentClick(segment)}
-          title={$t('transcript.jumpToSegment')}
-        >
-          <div class="segment-time">{segment.display_timestamp || segment.formatted_timestamp || formatClock(segment.start_time)}</div>
           {#if !diarizationDisabled}
-          {@const speakerMatch = speakerMatchState(segment, searchMatches, currentMatchIndex)}
-          <div
-            class="segment-speaker-wrapper"
-            role="presentation"
-            on:click|stopPropagation
-            on:keydown={(e) => e.key === 'Enter' && e.stopPropagation()}
-          >
-            <SegmentSpeakerDropdown
-              {segment}
-              speakers={speakerList}
-              ordinals={speakerOrdinals}
-              mediaFileUuid={file?.uuid?.toString() || ''}
-              highlighted={speakerMatch.highlighted}
-              isCurrentMatch={speakerMatch.isCurrent}
-              readOnly={!editable}
-              ordinal={ordinalOf(segment, speakerOrdinals)}
-              on:change={handleSegmentSpeakerChange}
-              on:speakerCreated={handleSpeakerCreated}
-              on:speakerUpdate={handleSpeakerUpdate}
-            />
-          </div>
+            {@const speakerMatch = speakerMatchState(segment, searchMatches, currentMatchIndex)}
+            <div
+              class="segment-speaker"
+              class:search-match={speakerMatch.highlighted && !speakerMatch.isCurrent}
+              class:current-match={speakerMatch.isCurrent}
+            >
+              <SpeakerBadge
+                ordinal={ordinalOf(segment, speakerOrdinals)}
+                label={translateSpeakerLabel(
+                  segment.speaker?.display_name ||
+                    segment.speaker?.name ||
+                    segment.speaker_label ||
+                    $t('fileDetail.unknownSpeaker')
+                )}
+                size="sm"
+              />
+            </div>
           {/if}
+          <div class="segment-edit-input">
+            <textarea bind:value={editingSegmentText} rows="3" class="segment-textarea"></textarea>
+            <div class="segment-edit-actions">
+              <button
+                class="btn btn-secondary cancel-button"
+                on:click={cancelEditSegment}
+                title={$t('transcript.cancelSegmentTitle')}
+              >
+                {$t('common.cancel')}
+              </button>
+              <button
+                class="btn btn-primary save-button"
+                on:click={() => saveSegment(segment)}
+                disabled={savingTranscript}
+                title={$t('transcript.saveSegmentTitle')}
+              >
+                {savingTranscript ? $t('common.saving') : $t('common.save')}
+              </button>
+            </div>
+          </div>
+        </div>
+      {:else}
+        <div class="segment-row">
+          <!-- Not a <button>: it holds the speaker control, and a button may not contain one
+               (axe nested-interactive). The timestamp is the row's seek button; the click here
+               is the same seek for a pointer anywhere in the row, word-level seek included. -->
           <div
-            class="segment-text"
-            dir="auto"
-            class:keyword-segment={segmentClassification[String(segment.uuid)] === 'keyword'}
-            class:semantic-segment={segmentClassification[String(segment.uuid)] === 'semantic'}
+            class="segment-content{diarizationDisabled ? ' monologue' : ''}"
+            role="presentation"
+            on:click={(e) => handleSegmentClick(segment, e)}
+            title={$t('transcript.jumpToSegment')}
           >
-            <SanitizedHtml html={segmentHighlight(segment, searchQuery, searchMatches, currentMatchIndex, segmentClassification, searchQueryMatch)} />
-            {#if segment.confidence !== undefined && segment.confidence !== null && segment.confidence < 0.7}
-              <span class="low-confidence-dot" role="img" aria-label={$t('transcript.segmentLowConfidence') + ': ' + Math.round(segment.confidence * 100) + '%'} title={$t('transcript.segmentLowConfidence') + ': ' + Math.round(segment.confidence * 100) + '%'}><MenuIcon name="dot" size={8} /></span>
+            <button
+              type="button"
+              class="segment-time"
+              on:click|stopPropagation={() => handleSegmentClick(segment)}
+              title={$t('transcript.jumpToSegment')}
+            >
+              {segment.display_timestamp ||
+                segment.formatted_timestamp ||
+                formatClock(segment.start_time)}
+            </button>
+            {#if !diarizationDisabled}
+              {@const speakerMatch = speakerMatchState(segment, searchMatches, currentMatchIndex)}
+              <div class="segment-speaker-wrapper" role="presentation" on:click|stopPropagation>
+                <SegmentSpeakerDropdown
+                  {segment}
+                  speakers={speakerList}
+                  ordinals={speakerOrdinals}
+                  mediaFileUuid={file?.uuid?.toString() || ''}
+                  highlighted={speakerMatch.highlighted}
+                  isCurrentMatch={speakerMatch.isCurrent}
+                  readOnly={!editable}
+                  ordinal={ordinalOf(segment, speakerOrdinals)}
+                  on:change={handleSegmentSpeakerChange}
+                  on:speakerCreated={handleSpeakerCreated}
+                  on:speakerUpdate={handleSpeakerUpdate}
+                />
+              </div>
+            {/if}
+            <div
+              class="segment-text"
+              dir="auto"
+              class:keyword-segment={segmentClassification[String(segment.uuid)] === 'keyword'}
+              class:semantic-segment={segmentClassification[String(segment.uuid)] === 'semantic'}
+            >
+              <SanitizedHtml
+                html={segmentHighlight(
+                  segment,
+                  searchQuery,
+                  searchMatches,
+                  currentMatchIndex,
+                  segmentClassification,
+                  searchQueryMatch
+                )}
+              />
+              {#if segment.confidence !== undefined && segment.confidence !== null && segment.confidence < 0.7}
+                <span
+                  class="low-confidence-dot"
+                  role="img"
+                  aria-label={$t('transcript.segmentLowConfidence') +
+                    ': ' +
+                    Math.round(segment.confidence * 100) +
+                    '%'}
+                  title={$t('transcript.segmentLowConfidence') +
+                    ': ' +
+                    Math.round(segment.confidence * 100) +
+                    '%'}
+                >
+                  <MenuIcon name="dot" size={8} />
+                </span>
+              {/if}
+            </div>
+            {#if wordTimings?.notRealigned(String(segment.uuid), segment.text)}
+              <SegmentWordTimingNote />
             {/if}
           </div>
-          {#if wordTimings?.notRealigned(String(segment.uuid), segment.text)}
-            <SegmentWordTimingNote />
+          {#if editable && !$demoMode && segment.redactions?.length}
+            <!-- The editor would open on the mask, and saving it overwrites the original. -->
+            <button class="edit-button" disabled title={$t('transcript.editMaskedDisabled')}>
+              {$t('common.edit')}
+            </button>
+          {:else if editable && !$demoMode}
+            <button
+              class="edit-button"
+              on:click|stopPropagation={() => editSegment(segment)}
+              title={$t('transcript.editSegment')}
+            >
+              {$t('common.edit')}
+            </button>
+          {:else if $demoMode}
+            <button class="edit-button" disabled title={$t('demo.readOnlyTooltip')}>
+              {$t('common.edit')}
+            </button>
+          {:else if $frozen}
+            <button
+              class="edit-button"
+              disabled
+              title={$t('holds.frozenControl')}
+              aria-describedby="transcript-frozen-note"
+            >
+              {$t('common.edit')}
+            </button>
           {/if}
-        </button>
-        {#if editable && !$demoMode && segment.redactions?.length}
-        <!-- The editor would open on the mask, and saving it overwrites the original. -->
-        <button class="edit-button" disabled title={$t('transcript.editMaskedDisabled')}>
-          {$t('common.edit')}
-        </button>
-        {:else if editable && !$demoMode}
-        <button
-          class="edit-button"
-          on:click|stopPropagation={() => editSegment(segment)}
-          title={$t('transcript.editSegment')}
-        >
-          {$t('common.edit')}
-        </button>
-        {:else if $demoMode}
-        <button class="edit-button" disabled title={$t('demo.readOnlyTooltip')}>
-          {$t('common.edit')}
-        </button>
-        {:else if $frozen}
-        <button
-          class="edit-button"
-          disabled
-          title={$t('holds.frozenControl')}
-          aria-describedby="transcript-frozen-note"
-        >
-          {$t('common.edit')}
-        </button>
-        {/if}
-      </div>
-    {/if}
-  {/snippet}
-  {#each groupedTranscriptSegments as group (groupKey(group))}
-    {#if group.isOverlapGroup}
-      <!-- Overlap Group Container -->
-      <div class="{diarizationDisabled ? '' : 'overlap-group'}" data-overlap-group-id="{group.overlapGroupId}" data-seg-index={group.startSegmentIndex}>
-        {#if !diarizationDisabled}
-        <div class="overlap-indicator">
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-            <circle cx="9" cy="7" r="4"></circle>
-            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-          </svg>
-          <span class="overlap-label">{$t('transcript.overlapIndicator', { count: group.segments.length })}</span>
-          <span class="overlap-time">{formatClock(group.startTime)} - {formatClock(group.endTime)}</span>
         </div>
-        <div class="overlap-connector"></div>
-        {/if}
-        {#each group.segments as segment, segIdx (segment.uuid)}
+      {/if}
+    {/snippet}
+    {#each groupedTranscriptSegments as group (groupKey(group))}
+      {#if group.isOverlapGroup}
+        <!-- Overlap Group Container -->
+        <div
+          class={diarizationDisabled ? '' : 'overlap-group'}
+          data-overlap-group-id={group.overlapGroupId}
+          data-seg-index={group.startSegmentIndex}
+        >
+          {#if !diarizationDisabled}
+            <div class="overlap-indicator">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+              </svg>
+              <span class="overlap-label">
+                {$t('transcript.overlapIndicator', { count: group.segments.length })}
+              </span>
+              <span class="overlap-time">
+                {formatClock(group.startTime)} - {formatClock(group.endTime)}
+              </span>
+            </div>
+            <div class="overlap-connector"></div>
+          {/if}
+          {#each group.segments as segment, segIdx (segment.uuid)}
+            <div
+              class="transcript-segment{diarizationDisabled ? '' : ' in-overlap'}"
+              class:first-in-overlap={!diarizationDisabled && segIdx === 0}
+              class:last-in-overlap={!diarizationDisabled && segIdx === group.segments.length - 1}
+              data-segment-id={segment.uuid}
+            >
+              {@render segmentBody(segment)}
+            </div>
+          {/each}
+        </div>
+      {:else}
+        <!-- Regular Segment -->
+        {@const segment = group.segments[0]}
+        {#if segment}
           <div
-            class="transcript-segment{diarizationDisabled ? '' : ' in-overlap'}"
-            class:first-in-overlap={!diarizationDisabled && segIdx === 0}
-            class:last-in-overlap={!diarizationDisabled && segIdx === group.segments.length - 1}
-            data-segment-id="{segment.uuid}"
+            class="transcript-segment"
+            data-segment-id={segment.uuid}
+            data-seg-index={group.startSegmentIndex}
           >
             {@render segmentBody(segment)}
           </div>
-        {/each}
-      </div>
-    {:else}
-      <!-- Regular Segment -->
-      {@const segment = group.segments[0]}
-      {#if segment}
-        <div
-          class="transcript-segment"
-          data-segment-id="{segment.uuid}"
-          data-seg-index={group.startSegmentIndex}
-        >
-          {@render segmentBody(segment)}
-        </div>
+        {/if}
       {/if}
-    {/if}
-  {/each}
+    {/each}
 
-  <!-- Infinite scroll sentinel and loading indicator -->
-  {#if hasMoreSegments}
-    <div
-      class="infinite-scroll-sentinel"
-      bind:this={infiniteScrollSentinel}
-    >
-      {#if loadingMoreSegments}
-        <div class="loading-more-indicator">
-          <Spinner size="small" />
-          <span>{$t('transcript.loadingMoreSegments')}</span>
-        </div>
-      {/if}
-    </div>
-  {/if}
+    <!-- Infinite scroll sentinel and loading indicator -->
+    {#if hasMoreSegments}
+      <div class="infinite-scroll-sentinel" bind:this={infiniteScrollSentinel}>
+        {#if loadingMoreSegments}
+          <div class="loading-more-indicator">
+            <Spinner size="small" />
+            <span>{$t('transcript.loadingMoreSegments')}</span>
+          </div>
+        {/if}
+      </div>
+    {/if}
   </div>
 
   {#if !following}
@@ -653,7 +710,9 @@
   <!-- Segments loaded info -->
   {#if totalSegments > 0 && loadedSegments < totalSegments}
     <div class="segments-loaded-info">
-      <span class="segments-count">{$t('transcript.segmentsLoaded', { loaded: loadedSegments, total: totalSegments })}</span>
+      <span class="segments-count">
+        {$t('transcript.segmentsLoaded', { loaded: loadedSegments, total: totalSegments })}
+      </span>
       {#if loadingMoreSegments}
         <span class="loading-indicator">
           <Spinner size="small" />
@@ -818,6 +877,24 @@
     min-width: 0; /* Allow grid to shrink */
     max-width: 100%;
     overflow: hidden;
+    /* The row was a <button> until the nested-interactive fix. These keep what the element
+       and the global `button` rule gave it, so the row looks and behaves as it did. */
+    box-sizing: border-box;
+    color: var(--text-color);
+    font-weight: var(--font-weight-medium);
+    line-height: normal;
+    user-select: none;
+  }
+
+  /* The shadows the global `button` rules drew, at those rules' specificity ((0,1,1) at rest,
+     (0,2,1) on hover): the file page's own row rules sit between the two and must keep
+     winning and losing exactly as before. */
+  div:where(.segment-content) {
+    box-shadow: var(--shadow-md);
+  }
+
+  div:where(.segment-content):hover {
+    box-shadow: var(--shadow-hover);
   }
 
   .segment-content.monologue {
@@ -841,6 +918,18 @@
     font-family: monospace;
     white-space: nowrap;
     min-width: fit-content;
+    /* The seek button of the row, drawn as the plain timestamp it replaces. */
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: none;
+    box-shadow: none;
+    text-align: start;
+  }
+
+  .segment-time:hover:not(:disabled) {
+    background: none;
+    box-shadow: none;
   }
 
   .segment-speaker {
@@ -964,8 +1053,12 @@
   }
 
   @keyframes highlight-flash {
-    0% { background-color: rgba(var(--accent-rgb), 0.3); }
-    100% { background-color: transparent; }
+    0% {
+      background-color: rgba(var(--accent-rgb), 0.3);
+    }
+    100% {
+      background-color: transparent;
+    }
   }
 
   /* Overlap Group Styles */

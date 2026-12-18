@@ -6,8 +6,8 @@
 //!
 //! * `map_del_arc` (`_state.pxd:338-355`) pops an arc only when it is the last of its head's
 //!   list; for any other position it modifies a *copy* of the arc (`arc = arcs.at(i)` copies the
-//!   struct in Cython), so the stale arc stays and still counts in [`State::left_child`] and
-//!   [`State::right_child`].
+//!   struct in Cython), so the stale arc stays and still counts in `State::left_child` and
+//!   `State::right_child`.
 //! * `nth_child` walks the head's arcs from the most recent backwards, skipping only arcs whose
 //!   child is `-1`.
 
@@ -29,7 +29,7 @@ pub struct StateToken {
 
 /// An arc: head, child and label (an index into the system's label table).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Arc {
+pub(crate) struct Arc {
     /// Head token, or -1 once deleted.
     pub head: i32,
     /// Child token, or -1 once deleted.
@@ -40,7 +40,7 @@ pub struct Arc {
 
 /// An entity span; `end == -1` while open.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct EntSpan {
+pub(crate) struct EntSpan {
     /// First token.
     pub start: i32,
     /// One past the last token, or -1 while open.
@@ -91,13 +91,13 @@ impl<'a> State<'a> {
 
     /// Number of tokens.
     #[must_use]
-    pub fn length(&self) -> i32 {
+    pub(crate) fn length(&self) -> i32 {
         len_i32(self.tokens.len())
     }
 
     /// The token at `i`, or the empty token outside the document (`safe_get`).
     #[must_use]
-    pub fn token(&self, i: i32) -> &StateToken {
+    pub(crate) fn token(&self, i: i32) -> &StateToken {
         usize::try_from(i)
             .ok()
             .and_then(|i| self.tokens.get(i))
@@ -106,7 +106,7 @@ impl<'a> State<'a> {
 
     /// The `i`-th item from the top of the stack, or -1.
     #[must_use]
-    pub fn s(&self, i: i32) -> i32 {
+    pub(crate) fn s(&self, i: i32) -> i32 {
         let Ok(i) = usize::try_from(i) else {
             return -1;
         };
@@ -118,7 +118,7 @@ impl<'a> State<'a> {
 
     /// The `i`-th item of the buffer, or -1.
     #[must_use]
-    pub fn b(&self, i: i32) -> i32 {
+    pub(crate) fn b(&self, i: i32) -> i32 {
         let Ok(iu) = usize::try_from(i) else {
             return -1;
         };
@@ -131,7 +131,7 @@ impl<'a> State<'a> {
 
     /// The head of `child`, or -1.
     #[must_use]
-    pub fn h(&self, child: i32) -> i32 {
+    pub(crate) fn h(&self, child: i32) -> i32 {
         if child < 0 || child >= self.length() {
             return -1;
         }
@@ -140,7 +140,7 @@ impl<'a> State<'a> {
 
     /// The first token of the most recent entity, or -1 (`E`).
     #[must_use]
-    pub fn e(&self) -> i32 {
+    pub(crate) fn e(&self) -> i32 {
         self.ents.last().map_or(-1, |e| e.start)
     }
 
@@ -165,31 +165,25 @@ impl<'a> State<'a> {
 
     /// The `idx`-th most recent left child of `head` (`L`).
     #[must_use]
-    pub fn left_child(&self, head: i32, idx: i32) -> i32 {
+    pub(crate) fn left_child(&self, head: i32, idx: i32) -> i32 {
         Self::nth_child(&self.left_arcs, head, idx)
     }
 
     /// The `idx`-th most recent right child of `head` (`R`).
     #[must_use]
-    pub fn right_child(&self, head: i32, idx: i32) -> i32 {
+    pub(crate) fn right_child(&self, head: i32, idx: i32) -> i32 {
         Self::nth_child(&self.right_arcs, head, idx)
-    }
-
-    /// The stack is empty.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.stack.is_empty()
     }
 
     /// Tokens left in the buffer.
     #[must_use]
-    pub fn buffer_length(&self) -> i32 {
+    pub(crate) fn buffer_length(&self) -> i32 {
         (self.length() - self.b_i) + len_i32(self.rebuffer.len())
     }
 
     /// Stack depth.
     #[must_use]
-    pub fn stack_depth(&self) -> i32 {
+    pub(crate) fn stack_depth(&self) -> i32 {
         len_i32(self.stack.len())
     }
 
@@ -201,13 +195,13 @@ impl<'a> State<'a> {
 
     /// The token is marked as unable to start a sentence.
     #[must_use]
-    pub fn cannot_sent_start(&self, word: i32) -> bool {
+    pub(crate) fn cannot_sent_start(&self, word: i32) -> bool {
         word >= 0 && word < self.length() && self.tokens[word as usize].sent_start == -1
     }
 
     /// The token starts a sentence, preset or by a `BREAK`.
     #[must_use]
-    pub fn is_sent_start(&self, word: i32) -> bool {
+    pub(crate) fn is_sent_start(&self, word: i32) -> bool {
         if word < 0 || word >= self.length() {
             return false;
         }
@@ -215,25 +209,25 @@ impl<'a> State<'a> {
     }
 
     /// Marks a sentence start.
-    pub fn set_sent_start(&mut self, word: i32) {
+    pub(crate) fn set_sent_start(&mut self, word: i32) {
         self.sent_starts.insert(word);
     }
 
     /// The token has a head.
     #[must_use]
-    pub fn has_head(&self, child: i32) -> bool {
+    pub(crate) fn has_head(&self, child: i32) -> bool {
         self.h(child) >= 0
     }
 
     /// The most recent entity is open.
     #[must_use]
-    pub fn entity_is_open(&self) -> bool {
+    pub(crate) fn entity_is_open(&self) -> bool {
         self.ents.last().is_some_and(|e| e.end == -1)
     }
 
     /// The most recent entity, or an empty span.
     #[must_use]
-    pub fn last_ent(&self) -> EntSpan {
+    pub(crate) fn last_ent(&self) -> EntSpan {
         self.ents.last().copied().unwrap_or(EntSpan {
             start: 0,
             end: 0,
@@ -243,13 +237,13 @@ impl<'a> State<'a> {
 
     /// Every entity opened so far.
     #[must_use]
-    pub fn ents(&self) -> &[EntSpan] {
+    pub(crate) fn ents(&self) -> &[EntSpan] {
         &self.ents
     }
 
     /// The token was put back on the buffer by an unshift.
     #[must_use]
-    pub fn is_unshiftable(&self, item: i32) -> bool {
+    pub(crate) fn is_unshiftable(&self, item: i32) -> bool {
         usize::try_from(item)
             .ok()
             .and_then(|i| self.unshiftable.get(i))
@@ -258,7 +252,7 @@ impl<'a> State<'a> {
     }
 
     /// Clears the unshift mark.
-    pub fn set_reshiftable(&mut self, item: i32) {
+    pub(crate) fn set_reshiftable(&mut self, item: i32) {
         if let Some(mark) = usize::try_from(item)
             .ok()
             .and_then(|i| self.unshiftable.get_mut(i))
@@ -268,7 +262,7 @@ impl<'a> State<'a> {
     }
 
     /// Moves the front of the buffer onto the stack.
-    pub fn push(&mut self) {
+    pub(crate) fn push(&mut self) {
         let b0 = if let Some(b0) = self.rebuffer.pop() {
             b0
         } else {
@@ -279,18 +273,18 @@ impl<'a> State<'a> {
     }
 
     /// Pops the stack.
-    pub fn pop(&mut self) {
+    pub(crate) fn pop(&mut self) {
         self.stack.pop();
     }
 
     /// Ends the parse (`force_final`).
-    pub fn force_final(&mut self) {
+    pub(crate) fn force_final(&mut self) {
         self.stack.clear();
         self.b_i = self.length();
     }
 
     /// Moves the stack top back to the buffer and marks it.
-    pub fn unshift(&mut self) {
+    pub(crate) fn unshift(&mut self) {
         if let Some(s0) = self.stack.pop() {
             if let Some(mark) = usize::try_from(s0)
                 .ok()
@@ -303,7 +297,7 @@ impl<'a> State<'a> {
     }
 
     /// Adds an arc, deleting the child's previous one first.
-    pub fn add_arc(&mut self, head: i32, child: i32, label: usize) {
+    pub(crate) fn add_arc(&mut self, head: i32, child: i32, label: usize) {
         if self.has_head(child) {
             self.del_arc(self.h(child), child);
         }
@@ -339,7 +333,7 @@ impl<'a> State<'a> {
 
     /// The live arcs, left lists then right lists, each by head in token order.
     #[must_use]
-    pub fn arcs(&self) -> Vec<Arc> {
+    pub(crate) fn arcs(&self) -> Vec<Arc> {
         self.left_arcs
             .iter()
             .chain(&self.right_arcs)
@@ -350,7 +344,7 @@ impl<'a> State<'a> {
     }
 
     /// Opens an entity at the front of the buffer.
-    pub fn open_ent(&mut self, label: usize) {
+    pub(crate) fn open_ent(&mut self, label: usize) {
         self.ents.push(EntSpan {
             start: self.b(0),
             end: -1,
@@ -359,7 +353,7 @@ impl<'a> State<'a> {
     }
 
     /// Closes the most recent entity after the front of the buffer.
-    pub fn close_ent(&mut self) {
+    pub(crate) fn close_ent(&mut self) {
         let end = self.b(0) + 1;
         if let Some(ent) = self.ents.last_mut() {
             ent.end = end;

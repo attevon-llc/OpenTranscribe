@@ -14,10 +14,10 @@ from unittest.mock import patch
 import pytest
 
 from app.api.endpoints.chat.messages import _ESTIMATED_TOKENS_PER_FILE
-from app.core.constants import LLM_CONTEXT_WINDOW_MAX
-from app.core.constants import LLM_CONTEXT_WINDOW_MIN
-from app.services.llm_service import LLMConfigFailure
-from app.services.llm_service import LLMConfigurationError
+from app.core.constants.llm import LLM_CONTEXT_WINDOW_MAX
+from app.core.constants.llm import LLM_CONTEXT_WINDOW_MIN
+from app.services.llm.llm_service import LLMConfigFailure
+from app.services.llm.llm_service import LLMConfigurationError
 
 URL = "/api/chat/context/estimate"
 SCOPE: dict[str, list[str]] = {
@@ -26,7 +26,7 @@ SCOPE: dict[str, list[str]] = {
     "tag_names": [],
     "speakers": [],
 }
-FROM_USER = "app.services.llm_service.LLMService.create_from_user_settings"
+FROM_USER = "app.services.llm.llm_service.LLMService.create_from_user_settings"
 COUNT = "app.api.endpoints.chat.messages.count_scope_files"
 FILES = 10
 ESTIMATED = FILES * _ESTIMATED_TOKENS_PER_FILE
@@ -165,7 +165,9 @@ def test_the_estimate_measures_against_the_conversations_pinned_model(
 
     with (
         _llm_with_window(8_000),
-        patch("app.services.llm_service.LLMService.create_from_config_id", side_effect=from_config),
+        patch(
+            "app.services.llm.llm_service.LLMService.create_from_config_id", side_effect=from_config
+        ),
     ):
         response = client.post(
             URL, params={"llm_config_uuid": str(pinned.uuid)}, json=SCOPE, headers=auth_headers

@@ -44,7 +44,7 @@ from app.auth.audit_events import AuditEventType
 from app.core.config import settings
 from app.core.process_auth_settings import get_process_auth_settings
 from app.models.user import User
-from app.services import audit_outbox
+from app.services.audit import audit_outbox
 from tests.helpers import fake_request
 
 USER_UUID = "019ec90a-1b2c-7def-8000-0000000000bb"
@@ -586,7 +586,7 @@ class TestSelfServiceChangeClearsTheHold:
     @pytest.fixture
     def endpoint(self, monkeypatch):
         """``PUT /users/me`` with its collaborators stubbed, but its logic intact."""
-        from app.api.endpoints import users_self_service as users_module
+        from app.api.endpoints.accounts import users_self_service as users_module
 
         monkeypatch.setattr(users_module, "verify_password", lambda *a, **k: True)
         monkeypatch.setattr(users_module, "get_password_hash", lambda pw: f"hash::{pw}")
@@ -668,7 +668,7 @@ class TestSelfServiceChangeClearsTheHold:
         """The admin now knows a working credential for another account."""
         import inspect
 
-        from app.api.endpoints import users_admin_edit as users_module
+        from app.api.endpoints.accounts import users_admin_edit as users_module
 
         source = inspect.getsource(users_module.update_user)
         assert '"must_change_password"' in source

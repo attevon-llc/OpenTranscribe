@@ -78,11 +78,6 @@ impl ExternalLease {
         }
     }
 
-    /// Bytes declared and leased.
-    pub fn declared_bytes(&self) -> u64 {
-        self.lease.bytes()
-    }
-
     /// Compare what the allocator holds with its declaration, after a batch of `batch_size`
     /// items ran at a new class. An overrun shrinks the cap below `batch_size` and is counted.
     ///

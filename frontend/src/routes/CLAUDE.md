@@ -14,7 +14,7 @@ there is no server-side rendering of app data.
   player, transcript, comments, export.
 - `speakers/+page.svelte` — speaker clusters/profiles/inbox (coordinator for `$components/speakers/*`).
 - `search/+page.svelte` (+ `+page.ts`, `ssr = false`) — hybrid search.
-- `file-status/+page.svelte` — processing/task dashboard (`$components/UserFileStatus.svelte`). Reached from
+- `file-status/+page.svelte` — processing/task dashboard (`$components/fileStatus/UserFileStatus.svelte`). Reached from
   Settings → System → File status → Open full screen, not from the navbar. When opened that way
   (`?from=settings&section=...`) it shows a "Back to Settings" control that reopens the modal on the same
   section; browser Back does the same via `SettingsModal`'s `afterNavigate` (`$lib/settings/returnToSettings`).

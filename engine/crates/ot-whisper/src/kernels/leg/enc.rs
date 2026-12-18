@@ -22,7 +22,7 @@ pub const D: usize = 1280;
 /// Mel frames of a window.
 const FRAMES: usize = 3000;
 /// Encoder positions of a window.
-pub const POSITIONS: usize = 1500;
+pub(crate) const POSITIONS: usize = 1500;
 
 /// `wgelu_erf` over all 65,536 FP16 inputs against PyTorch's table (step 2).
 ///
@@ -32,7 +32,7 @@ pub const POSITIONS: usize = 1500;
 /// # Errors
 ///
 /// [`LegError::Oracle`] when the table is missing or not 128 KiB; a device error.
-pub fn gelu_rows(
+pub(crate) fn gelu_rows(
     runtime: &WhisperRuntime,
     tolerances: &ToleranceFile,
     table: &Path,
@@ -95,7 +95,10 @@ fn read_table(path: &Path) -> Result<Vec<u16>, LegError> {
 /// # Errors
 ///
 /// A device error.
-pub fn rows(runtime: &WhisperRuntime, tolerances: &ToleranceFile) -> Result<Vec<LegRow>, LegError> {
+pub(crate) fn rows(
+    runtime: &WhisperRuntime,
+    tolerances: &ToleranceFile,
+) -> Result<Vec<LegRow>, LegError> {
     let glue = EncoderGlue::load(runtime)?;
     let stream = runtime.stream();
     let mut rows = Vec::new();

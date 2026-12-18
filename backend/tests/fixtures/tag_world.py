@@ -8,6 +8,7 @@ context is exactly the one a test names.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
 from types import SimpleNamespace
 
@@ -17,7 +18,7 @@ from app.models.organization import OrganizationMembership
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.models.user import User
-from app.services import tag_service
+from app.services.tags import tag_service
 
 
 def word(prefix: str = "tw") -> str:
@@ -103,12 +104,12 @@ def attach(db, media_file: MediaFile, tag: Tag, *, source: str | None = "manual"
 
 
 @contextmanager
-def acting_as(user: User, org_id: int | None, org_role: str | None = None):
+def acting_as(user: User, org_id: int | None, org_role: str | None = None) -> Iterator[None]:
     """Run requests as ``user`` in tenant ``org_id`` (None = personal workspace)."""
     from app.api.deps_context import get_current_context
     from app.api.endpoints.auth import get_current_active_user
     from app.main import app
-    from app.services.request_context import RequestContext
+    from app.services.access.request_context import RequestContext
 
     app.dependency_overrides[get_current_active_user] = lambda: user
     app.dependency_overrides[get_current_context] = lambda: RequestContext(

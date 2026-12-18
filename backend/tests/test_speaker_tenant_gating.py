@@ -197,7 +197,7 @@ class TestSpeakerMatchingOrgGate:
         }
         for target, fake in fakes.items():
             monkeypatch.setattr(f"app.services.speaker_matching.{target}", fake)
-        from app.services.profile_embedding_service import ProfileEmbeddingService
+        from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
 
         monkeypatch.setattr(
             ProfileEmbeddingService,
@@ -209,7 +209,7 @@ class TestSpeakerMatchingOrgGate:
     def test_org_file_matching_is_org_scoped_and_org_stamped(self, world, monkeypatch):
         """Processing an org file passes the FILE's org to every kNN query and
         stamps it on the stored voiceprint — org-A matching only sees org-A."""
-        from app.services.speaker_matching_service import SpeakerMatchingService
+        from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
         calls = self._patch_matching(monkeypatch)
         svc = SpeakerMatchingService(world.db)
@@ -228,7 +228,7 @@ class TestSpeakerMatchingOrgGate:
     def test_personal_file_matching_stays_personal(self, world, monkeypatch):
         """Personal (org NULL) files behave exactly as before: every call runs
         with organization_id=None (community invariance)."""
-        from app.services.speaker_matching_service import SpeakerMatchingService
+        from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
         calls = self._patch_matching(monkeypatch)
         svc = SpeakerMatchingService(world.db)
@@ -245,8 +245,8 @@ class TestSpeakerMatchingOrgGate:
     def test_profile_propagation_scoped_to_profile_org(self, world, monkeypatch):
         """Propagating an org profile only searches that org's speaker docs;
         a personal profile only searches personal docs."""
-        from app.services.similarity_service import SimilarityService
-        from app.services.speaker_matching_service import SpeakerMatchingService
+        from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
+        from app.services.speakers.similarity_service import SimilarityService
 
         seen_orgs: list[Any] = []
 
@@ -280,7 +280,9 @@ class TestSuggestionOrgGate:
     def test_batch_suggestions_scope_each_speaker_by_its_file_org(self, world, monkeypatch):
         from unittest.mock import MagicMock
 
-        from app.services.smart_speaker_suggestion_service import SmartSpeakerSuggestionService
+        from app.services.speakers.smart_speaker_suggestion_service import (
+            SmartSpeakerSuggestionService,
+        )
 
         seen_orgs: list[Any] = []
 
@@ -295,7 +297,7 @@ class TestSuggestionOrgGate:
             "app.services.opensearch_service.get_speaker_embeddings_batch", fake_embeddings
         )
         monkeypatch.setattr(
-            "app.services.smart_speaker_suggestion_service._check_opensearch_profiles_exist",
+            "app.services.speakers.smart_speaker_suggestion_service._check_opensearch_profiles_exist",
             lambda *a, **kw: True,
         )
         monkeypatch.setattr(
@@ -343,7 +345,7 @@ class TestSuggestionOrgGate:
 # --------------------------------------------------------------------------- #
 class TestClusteringOrgGate:
     def test_find_or_create_cluster_passes_file_org(self, world, monkeypatch):
-        from app.services.speaker_clustering_service import SpeakerClusteringService
+        from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
         seen_orgs: list[Any] = []
         stored_orgs: list[Any] = []
@@ -509,7 +511,7 @@ class TestClusteringOrgGate:
         the Phase-2 AHC graph is partitioned per tenant scope, and each
         resulting cluster is stamped with its partition's org."""
         from app.models.speaker import SpeakerCluster
-        from app.services.speaker_clustering_service import SpeakerClusteringService
+        from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
         db = world.db
         org_speaker2 = _mk_speaker(db, user=world.user, media_file=world.org_file)
@@ -544,7 +546,7 @@ class TestClusteringOrgGate:
         partition and the grouping matches the pre-tenant behavior (one
         cluster, no org stamp anywhere)."""
         from app.models.speaker import SpeakerCluster
-        from app.services.speaker_clustering_service import SpeakerClusteringService
+        from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
         db = world.db
         user = _mk_user(db, "community")

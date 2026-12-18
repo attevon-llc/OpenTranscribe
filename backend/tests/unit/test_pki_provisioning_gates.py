@@ -20,10 +20,10 @@ from sqlalchemy.orm import Session
 from app.auth import pki_provisioning
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
 from app.auth.pki_certificate import PKIUserData
-from app.auth.roles import ROLE_ADMIN
-from app.auth.roles import ROLE_SUPER_ADMIN
-from app.auth.roles import ROLE_USER
 from app.auth.roles import role_implies_superuser
+from app.core.role_names import ROLE_ADMIN
+from app.core.role_names import ROLE_SUPER_ADMIN
+from app.core.role_names import ROLE_USER
 from app.models.user import User
 
 pytestmark = pytest.mark.unit

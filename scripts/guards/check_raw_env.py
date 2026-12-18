@@ -41,11 +41,11 @@ EXEMPT: dict[str, str] = {
     'backend/app/core/config.py': 'the sanctioned settings module; the one place env is read',
     # Settings fields moved verbatim out of config.py (v0.7.0 L07); `Settings` inherits them, so
     # these classes are the declaration half of the same sanctioned settings module.
-    'backend/app/core/settings_identity.py': 'Settings mixin split from config.py: field declarations',
-    'backend/app/core/settings_providers.py': 'Settings mixin split from config.py: field declarations',
-    'backend/app/core/settings_search.py': 'Settings mixin split from config.py: field declarations',
-    'backend/app/core/settings_security.py': 'Settings mixin split from config.py: field declarations',
-    'backend/app/core/settings_storage.py': 'Settings mixin split from config.py: field declarations',
+    'backend/app/core/settings/settings_identity.py': 'Settings mixin split from config.py: field declarations',
+    'backend/app/core/settings/settings_providers.py': 'Settings mixin split from config.py: field declarations',
+    'backend/app/core/settings/settings_search.py': 'Settings mixin split from config.py: field declarations',
+    'backend/app/core/settings/settings_security.py': 'Settings mixin split from config.py: field declarations',
+    'backend/app/core/settings/settings_storage.py': 'Settings mixin split from config.py: field declarations',
     'backend/app/core/env.py': 'the sanctioned reader for tuning knobs (D4 policy); every other module calls it',
 }
 
@@ -70,7 +70,7 @@ EXEMPT.update(
         'backend/app/core/worker_metrics.py': f'{_BOOTSTRAP}: prometheus multiprocess dir must exist before prometheus_client imports',
         'backend/app/core/worker_shutdown.py': f'{_BOOTSTRAP}: module-level budget read at import by the worker signal handler',
         'backend/app/db/migrations.py': f'{_BOOTSTRAP}: the startup DB wait runs before the app config is usable',
-        'backend/app/services/backup_service.py': f'{_HANDOFF}: copies the environment into the pg_dump/gpg subprocess',
+        'backend/app/services/backup/backup_service.py': f'{_HANDOFF}: copies the environment into the pg_dump/gpg subprocess',
         'backend/app/services/local_models/supervisor.py': f'{_HANDOFF}: copies the environment into the model-server subprocess',
         'backend/app/services/local_models/runner.py': f'{_HANDOFF}: HF_TOKEN read in the child process that downloads models',
         'backend/app/services/asr/google_provider.py': f'{_HANDOFF}: GOOGLE_APPLICATION_CREDENTIALS is the google-cloud client interface',

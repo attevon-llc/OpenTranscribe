@@ -15,7 +15,7 @@ import pytest
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
-from app.tasks import reindex_task as rix
+from app.tasks.search import reindex_task as rix
 from tests.unit._session_lifetime_trackers import ScopeTracker
 from tests.unit._session_lifetime_trackers import leak
 from tests.unit._session_lifetime_trackers import make_transcribed_file
@@ -75,7 +75,7 @@ def reindex_env(db_session, monkeypatch):
         def resume_from_state(self, state):
             pass
 
-    monkeypatch.setattr("app.services.progress_tracker.ProgressTracker", _FakeTracker)
+    monkeypatch.setattr("app.services.jobs.progress_tracker.ProgressTracker", _FakeTracker)
 
     class _FakeIndexing:
         def reindex_transcript(self, **kwargs):

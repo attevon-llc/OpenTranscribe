@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const loginExt = vi.hoisted(() => vi.fn());
-vi.mock('$stores/auth', () => ({ loginWithExternalAuth: loginExt }));
+vi.mock('$stores/auth/auth', () => ({ loginWithExternalAuth: loginExt }));
 const cloud = vi.hoisted(() => ({
   loadExternalAuth: vi.fn(),
   hasExternalSession: vi.fn(),

@@ -8,7 +8,7 @@
 //! clip's output does not depend on its bucket, its batch or its neighbours.
 //!
 //! The pass shapes are few on purpose: each one is a captured CUDA graph, planned once, and
-//! [`PASS_SAMPLES`] bounds `class · bucket` so one scratch serves every shape.
+//! `PASS_SAMPLES` bounds `class · bucket` so one scratch serves every shape.
 
 use std::collections::BTreeMap;
 
@@ -19,21 +19,21 @@ use crate::audio::{AudioDims, normalize};
 /// Bucket lengths in seconds, as many as the model's clip limit allows. Short buckets keep the
 /// padding of a 3 s alignment chunk small; the 20 s one is the Python service's centre crop
 /// (`crate::audio::MAX_CLIP_SECONDS`).
-pub const BUCKET_SECONDS: [usize; 9] = [1, 2, 3, 4, 6, 8, 12, 16, 20];
+pub(crate) const BUCKET_SECONDS: [usize; 9] = [1, 2, 3, 4, 6, 8, 12, 16, 20];
 
 /// Clips per pass.
 pub const CLASSES: [usize; 5] = [1, 2, 4, 8, 16];
 
 /// Most samples (`class · bucket`) one pass holds: two clips of the longest bucket, so the
 /// scratch is twice the one of a lone 20 s clip.
-pub const PASS_SAMPLES: usize = 640_000;
+pub(crate) const PASS_SAMPLES: usize = 640_000;
 
 /// The shape of one device pass.
-pub type PassKey = crate::graph::PassKey;
+pub(crate) type PassKey = crate::graph::PassKey;
 
 /// One pass of a batch: its shape and the batch rows it carries, in batch order.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Pass {
+pub(crate) struct Pass {
     /// The pass shape: `class` clips of `bucket` samples.
     pub key: PassKey,
     /// The batch rows, `key.class` of them.
@@ -41,7 +41,7 @@ pub struct Pass {
 }
 
 /// The bucket lengths, in samples, of a model at `rate` Hz whose clips are at most
-/// `max_samples` long: [`BUCKET_SECONDS`] below the limit, then the limit itself.
+/// `max_samples` long: `BUCKET_SECONDS` below the limit, then the limit itself.
 #[must_use]
 pub fn buckets(rate: usize, max_samples: usize) -> Vec<usize> {
     let mut out: Vec<usize> = BUCKET_SECONDS
@@ -55,7 +55,7 @@ pub fn buckets(rate: usize, max_samples: usize) -> Vec<usize> {
 
 /// The largest class a pass of `bucket` samples may have.
 #[must_use]
-pub fn max_class(bucket: usize) -> usize {
+pub(crate) fn max_class(bucket: usize) -> usize {
     CLASSES
         .iter()
         .copied()
@@ -83,7 +83,7 @@ pub fn keys(buckets: &[usize]) -> Vec<PassKey> {
 /// clips are passes of 4, 2 and 1: no pass carries a dummy clip), buckets run shortest first and
 /// a bucket's clips in batch order. `None` when a clip is longer than the largest bucket.
 #[must_use]
-pub fn passes(lengths: &[usize], buckets: &[usize]) -> Option<Vec<Pass>> {
+pub(crate) fn passes(lengths: &[usize], buckets: &[usize]) -> Option<Vec<Pass>> {
     let mut by_bucket: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
     for (row, &len) in lengths.iter().enumerate() {
         let bucket = buckets.iter().copied().find(|&b| b >= len)?;
@@ -114,7 +114,7 @@ pub fn passes(lengths: &[usize], buckets: &[usize]) -> Option<Vec<Pass>> {
 /// frames after each feature convolution and after the last (the encoder's rows). The set the
 /// one algorithm of a product must be accepted at.
 #[must_use]
-pub fn product_rows(audio: &AudioDims, buckets: &[usize]) -> Vec<usize> {
+pub(crate) fn product_rows(audio: &AudioDims, buckets: &[usize]) -> Vec<usize> {
     let mut rows = Vec::new();
     for key in keys(buckets) {
         let mut frames = wave_len(audio, key.bucket);
@@ -139,7 +139,7 @@ pub fn product_rows(audio: &AudioDims, buckets: &[usize]) -> Vec<usize> {
 
 /// A pass's inputs on the host: the padded FP16 waves and the valid frame counts.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Packed {
+pub(crate) struct Packed {
     /// `[class][bucket + tap padding]` FP16 bits, each clip normalised (when the model asks)
     /// and followed by zeros.
     pub wave: Vec<u16>,
@@ -153,7 +153,7 @@ pub struct Packed {
 /// Samples of one padded wave: the bucket and the zero samples the first convolution's padded
 /// taps reach (`super::padded_kernel`).
 #[must_use]
-pub fn wave_len(audio: &AudioDims, bucket: usize) -> usize {
+pub(crate) fn wave_len(audio: &AudioDims, bucket: usize) -> usize {
     let first = audio.conv.first().map_or(0, |c| c.kernel);
     bucket + super::padded_kernel(first) - first
 }
@@ -165,7 +165,7 @@ pub fn wave_len(audio: &AudioDims, bucket: usize) -> usize {
 /// Never for clips the pass shape was planned for; a clip longer than the bucket is a planning
 /// bug and is truncated by the slice bound.
 #[must_use]
-pub fn pack(audio: &AudioDims, key: PassKey, clips: &[&[f32]]) -> Packed {
+pub(crate) fn pack(audio: &AudioDims, key: PassKey, clips: &[&[f32]]) -> Packed {
     let stride = wave_len(audio, key.bucket);
     let first = audio
         .conv

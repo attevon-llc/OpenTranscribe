@@ -17,7 +17,7 @@ from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.speaker_matching.thresholds import ConfidenceLevel
 
 if TYPE_CHECKING:
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
 logger = logging.getLogger(__name__)
 
@@ -137,7 +137,7 @@ def match_speaker_to_profiles(
         return None
 
     try:
-        from app.services.profile_embedding_service import ProfileEmbeddingService
+        from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
 
         # Get profile matches using the ProfileEmbeddingService
         profile_matches = ProfileEmbeddingService.calculate_profile_similarity(

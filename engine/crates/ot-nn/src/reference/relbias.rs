@@ -13,7 +13,7 @@ use super::attn::{LenAttention, masked_with_bias};
 pub const BUCKETS: usize = 32;
 
 /// Distance from which every pair shares the last bucket of its direction (`max_distance`).
-pub const MAX_DISTANCE: usize = 128;
+pub(crate) const MAX_DISTANCE: usize = 128;
 
 /// MPNet's bucket of `key` seen from `query`: `relative_position_bucket(key - query)` with 32
 /// buckets and maximum distance 128.
@@ -43,7 +43,7 @@ pub fn bucket(query: usize, key: usize) -> usize {
 }
 
 /// MPNet's attention over `qkv` (`[batch · seq, 3d]`) with the bias `table` (`[heads][32]`,
-/// the transposed `relative_attention_bias.weight`): [`masked_with_bias`] with
+/// the transposed `relative_attention_bias.weight`): `masked_with_bias` with
 /// `table[head][bucket(query, key)]`.
 ///
 /// # Panics

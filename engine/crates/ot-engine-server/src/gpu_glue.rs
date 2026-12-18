@@ -6,19 +6,25 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ot_engine_config::EngineConfig;
+#[cfg(any(test, feature = "voiceprint-device"))]
 use ot_engine_core::StageName;
+#[cfg(test)]
 use ot_engine_core::admission::DeviceCapacity;
+#[cfg(any(test, feature = "voiceprint-device"))]
 use ot_engine_core::job::JobMeter;
 use ot_engine_core::metrics::{EngineMetrics, ModelLabel, ModelLabels, VramKind, VramLabels};
 use ot_engine_core::metrics::{
     EvictionReasonLabel, LoadFailureLabel, ModelEvictionLabels, ModelFailureLabels,
 };
+#[cfg(any(test, feature = "voiceprint-device"))]
 use ot_engine_core::transfer::{HostMemory, Transfer, TransferKind, TransferMeter};
 use ot_engine_gpu::{
-    CudaDevice, Direction, EvictReason, EvictingGovernor, FailureReason, Governor, GpuError,
-    GpuIdentity, GpuMetricsSink, GpuSample, ModelEvents, ModelId, ModelRegistry, NvmlLib,
-    NvmlSampler, NvmlSource, RegistrySettings, SystemClock, TransferSink, VramBudget, VramProbe,
+    CudaDevice, EvictReason, EvictingGovernor, FailureReason, Governor, GpuError, GpuIdentity,
+    GpuMetricsSink, GpuSample, ModelEvents, ModelId, ModelRegistry, NvmlLib, NvmlSampler,
+    NvmlSource, RegistrySettings, SystemClock, VramBudget, VramProbe,
 };
+#[cfg(any(test, feature = "voiceprint-device"))]
+use ot_engine_gpu::{Direction, TransferSink};
 
 use crate::card_rules::CardRules;
 use crate::settings::need;
@@ -54,7 +60,7 @@ impl CardLedger {
     ///
     /// The card rules refuse the card, it cannot be opened, or a budget value is pending or
     /// unusable.
-    pub fn open(cfg: &EngineConfig, metrics: &Arc<EngineMetrics>) -> Result<Self, String> {
+    pub(crate) fn open(cfg: &EngineConfig, metrics: &Arc<EngineMetrics>) -> Result<Self, String> {
         let selected = CardRules::from_config(&cfg.gpu)
             .map_err(|e| e.to_string())?
             .resolve_system(0)
@@ -116,7 +122,7 @@ impl CardLedger {
     /// # Errors
     ///
     /// NVML is present but fails, or does not know the card.
-    pub fn sampler(
+    pub(crate) fn sampler(
         &self,
         cfg: &EngineConfig,
         metrics: &Arc<EngineMetrics>,
@@ -159,7 +165,7 @@ fn register_lease_table(
 
 /// The card a sampler reads: its NVML UUID and what its CUDA context took when it was opened.
 #[derive(Debug, Clone, Copy)]
-pub struct SampledCard<'a> {
+pub(crate) struct SampledCard<'a> {
     /// The card's `GPU-...` UUID.
     pub uuid: &'a str,
     /// [`CardLedger::context_bytes`].
@@ -172,7 +178,7 @@ pub struct SampledCard<'a> {
 /// # Errors
 ///
 /// NVML fails, or does not know the card.
-pub fn sampler_over(
+pub(crate) fn sampler_over(
     nvml: Arc<dyn NvmlSource>,
     card: SampledCard<'_>,
     governor: Arc<dyn Governor>,
@@ -201,7 +207,7 @@ fn gauge_value(bytes: u64) -> i64 {
 /// NVML samples into `ot_engine_vram_bytes{kind}`, `ot_engine_gpu_utilization_ratio` and
 /// `ot_engine_gpu_memory_used_bytes`.
 #[derive(Debug, Clone)]
-pub struct MetricsSink(pub Arc<EngineMetrics>);
+pub(crate) struct MetricsSink(pub Arc<EngineMetrics>);
 
 impl GpuMetricsSink for MetricsSink {
     fn record(&self, s: &GpuSample) {
@@ -293,8 +299,9 @@ impl ModelEvents for MetricsSink {
 }
 
 /// Pinned copies of one call site (a job, a kind, a stage) into the transfer meter.
+#[cfg(any(test, feature = "voiceprint-device"))]
 #[derive(Debug, Clone)]
-pub struct PinnedTransfers {
+pub(crate) struct PinnedTransfers {
     /// The engine's meter.
     pub meter: TransferMeter,
     /// The job the copies belong to, if any.
@@ -305,6 +312,7 @@ pub struct PinnedTransfers {
     pub stage: StageName,
 }
 
+#[cfg(any(test, feature = "voiceprint-device"))]
 impl TransferSink for PinnedTransfers {
     fn pinned_copy(&self, direction: Direction, bytes: u64) {
         let job = self.job.as_deref();
@@ -336,15 +344,18 @@ impl TransferSink for PinnedTransfers {
 }
 
 /// Admission's device-bytes check over the VRAM governor: what leases may still take.
+#[cfg(test)]
 #[derive(Clone)]
-pub struct GovernorCapacity(pub Arc<dyn Governor>);
+pub(crate) struct GovernorCapacity(pub Arc<dyn Governor>);
 
+#[cfg(test)]
 impl std::fmt::Debug for GovernorCapacity {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("GovernorCapacity").finish_non_exhaustive()
     }
 }
 
+#[cfg(test)]
 impl DeviceCapacity for GovernorCapacity {
     fn available_bytes(&self) -> Option<u64> {
         let s = self.0.snapshot();

@@ -4,7 +4,13 @@
   export let status: 'green' | 'yellow' | 'red' | 'blue' | 'neutral' = 'neutral';
 </script>
 
-<div class="status-chip" class:green={status === 'green'} class:yellow={status === 'yellow'} class:red={status === 'red'} class:blue={status === 'blue'}>
+<div
+  class="status-chip"
+  class:green={status === 'green'}
+  class:yellow={status === 'yellow'}
+  class:red={status === 'red'}
+  class:blue={status === 'blue'}
+>
   <span class="chip-dot"></span>
   <span class="chip-label">{label}</span>
   <span class="chip-value">{value}</span>

@@ -112,7 +112,7 @@ class TestComposeWiring:
     def test_the_trust_overlay_gives_the_backend_its_ldap_settings(self):
         """A --fresh stack has no owner `.env`: the overlay supplies every LDAP_* the login needs
         (RR13: the backend logged `LDAPSocketOpenError: invalid server address` without them)."""
-        from app.core.settings_identity import IdentitySettings
+        from app.core.settings.settings_identity import IdentitySettings
 
         services = _load(TRUST_COMPOSE)["services"]
         for name in ("backend", "celery-cpu-worker"):

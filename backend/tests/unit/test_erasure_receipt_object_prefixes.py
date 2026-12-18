@@ -97,8 +97,8 @@ def recorded(monkeypatch):
         calls["counted"].append(prefix)
         return bucket.under(prefix, exact=exact)
 
-    monkeypatch.setattr("app.services.storage_versions.remove_completely", remove)
-    monkeypatch.setattr("app.services.minio_service.minio_client", bucket)
+    monkeypatch.setattr("app.services.storage.storage_versions.remove_completely", remove)
+    monkeypatch.setattr("app.services.storage.minio_service.minio_client", bucket)
     monkeypatch.setattr(stores_external, "_count_versions", count)
     return calls
 
@@ -239,7 +239,7 @@ def test_unfinished_uploads_no_surviving_row_names_are_aborted_and_counted(
         bucket.uploads.remove(name)
         return True
 
-    monkeypatch.setattr("app.services.multipart_upload.abort_upload", abort)
+    monkeypatch.setattr("app.services.files.multipart_upload.abort_upload", abort)
     scope = ErasureScope("user", user_id=b.id)
     captured = capture(db, scope)
 
@@ -279,7 +279,7 @@ def test_the_live_engines_archive_of_an_erased_file_is_destroyed_aborted_and_cou
         bucket.uploads.remove(name)
         return True
 
-    monkeypatch.setattr("app.services.multipart_upload.abort_upload", abort)
+    monkeypatch.setattr("app.services.files.multipart_upload.abort_upload", abort)
     scope = ErasureScope("user", user_id=b.id)
     captured = capture(db, scope)
 
@@ -317,7 +317,7 @@ def test_a_live_archive_that_cannot_be_removed_is_reported_so_the_receipt_is_not
         attempted.append(prefix)
         raise OSError("bucket unreachable")
 
-    monkeypatch.setattr("app.services.storage_versions.remove_completely", refuse)
+    monkeypatch.setattr("app.services.storage.storage_versions.remove_completely", refuse)
     errors: list = []
     destroy_extras.erase_live_archives(captured, errors)
 

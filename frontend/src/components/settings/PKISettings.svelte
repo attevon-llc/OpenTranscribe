@@ -9,47 +9,35 @@
 
   const dispatch = createEventDispatcher();
 
-  let formData: PKIConfig = {
-    pki_enabled: config.pki_enabled ?? false,
-    pki_ca_cert_path: config.pki_ca_cert_path ?? '',
-    pki_verify_revocation: config.pki_verify_revocation ?? false,
-    pki_cert_header: config.pki_cert_header ?? 'X-SSL-Client-Cert',
-    pki_cert_dn_header: config.pki_cert_dn_header ?? 'X-SSL-Client-DN',
-    pki_admin_dns: config.pki_admin_dns ?? '',
-    pki_ocsp_timeout_seconds: config.pki_ocsp_timeout_seconds ?? 10,
-    pki_crl_cache_seconds: config.pki_crl_cache_seconds ?? 3600,
-    pki_revocation_soft_fail: config.pki_revocation_soft_fail ?? true,
-    pki_trusted_proxies: config.pki_trusted_proxies ?? '',
-    pki_mode: config.pki_mode ?? 'header',
-    // MUST default true, matching `PKIConfig` in backend/app/schemas/auth_config.py.
-    // This flag is a deployment-level CEILING: effective fallback is
-    // `user.allow_local_fallback AND pki_allow_password_fallback`. A `true`
-    // ceiling restricts nothing (the per-user flag already defaults to false),
-    // while a `false` one revokes fallback from every account a super_admin
-    // deliberately granted it to — which is what saving this panel on an
-    // unconfigured deployment used to do.
-    pki_allow_password_fallback: config.pki_allow_password_fallback ?? true
-  };
+  function formFrom(source: Partial<PKIConfig>): PKIConfig {
+    return {
+      pki_enabled: source.pki_enabled ?? false,
+      pki_ca_cert_path: source.pki_ca_cert_path ?? '',
+      pki_verify_revocation: source.pki_verify_revocation ?? false,
+      pki_cert_header: source.pki_cert_header ?? 'X-SSL-Client-Cert',
+      pki_cert_dn_header: source.pki_cert_dn_header ?? 'X-SSL-Client-DN',
+      pki_admin_dns: source.pki_admin_dns ?? '',
+      pki_ocsp_timeout_seconds: source.pki_ocsp_timeout_seconds ?? 10,
+      pki_crl_cache_seconds: source.pki_crl_cache_seconds ?? 3600,
+      pki_revocation_soft_fail: source.pki_revocation_soft_fail ?? true,
+      pki_trusted_proxies: source.pki_trusted_proxies ?? '',
+      pki_mode: source.pki_mode ?? 'header',
+      // MUST default true, matching `PKIConfig` in backend/app/schemas/auth_config.py.
+      // This flag is a deployment-level CEILING: effective fallback is
+      // `user.allow_local_fallback AND pki_allow_password_fallback`. A `true`
+      // ceiling restricts nothing (the per-user flag already defaults to false),
+      // while a `false` one revokes fallback from every account a super_admin
+      // deliberately granted it to — which is what saving this panel on an
+      // unconfigured deployment used to do.
+      pki_allow_password_fallback: source.pki_allow_password_fallback ?? true,
+    };
+  }
+
+  let formData: PKIConfig = formFrom(config);
 
   let saving = false;
 
-  $: if (config) {
-    formData = {
-      pki_enabled: config.pki_enabled ?? false,
-      pki_ca_cert_path: config.pki_ca_cert_path ?? '',
-      pki_verify_revocation: config.pki_verify_revocation ?? false,
-      pki_cert_header: config.pki_cert_header ?? 'X-SSL-Client-Cert',
-      pki_cert_dn_header: config.pki_cert_dn_header ?? 'X-SSL-Client-DN',
-      pki_admin_dns: config.pki_admin_dns ?? '',
-      pki_ocsp_timeout_seconds: config.pki_ocsp_timeout_seconds ?? 10,
-      pki_crl_cache_seconds: config.pki_crl_cache_seconds ?? 3600,
-      pki_revocation_soft_fail: config.pki_revocation_soft_fail ?? true,
-      pki_trusted_proxies: config.pki_trusted_proxies ?? '',
-      pki_mode: config.pki_mode ?? 'header',
-      // Ceiling, not a grant — see the comment on the initial value above.
-      pki_allow_password_fallback: config.pki_allow_password_fallback ?? true
-    };
-  }
+  $: if (config) formData = formFrom(config);
 
   function handleChange() {
     dispatch('change');
@@ -58,23 +46,27 @@
   function handleSave() {
     saving = true;
     dispatch('save', formData);
-    setTimeout(() => saving = false, 500);
+    setTimeout(() => (saving = false), 500);
   }
 
   const pkiModes = [
-    { value: 'header', labelKey: 'settings.pki.modeHeader', descKey: 'settings.pki.modeHeaderDesc' },
-    { value: 'mutual_tls', labelKey: 'settings.pki.modeMutualTls', descKey: 'settings.pki.modeMutualTlsDesc' }
+    {
+      value: 'header',
+      labelKey: 'settings.pki.modeHeader',
+      descKey: 'settings.pki.modeHeaderDesc',
+    },
+    {
+      value: 'mutual_tls',
+      labelKey: 'settings.pki.modeMutualTls',
+      descKey: 'settings.pki.modeMutualTlsDesc',
+    },
   ];
 </script>
 
 <div class="settings-panel auth-panel">
   <div class="enable-toggle">
     <label class="toggle-label">
-      <input
-        type="checkbox"
-        bind:checked={formData.pki_enabled}
-        on:change={handleChange}
-      />
+      <input type="checkbox" bind:checked={formData.pki_enabled} on:change={handleChange} />
       <span class="toggle-text">{$t('settings.pki.enable')}</span>
     </label>
   </div>
@@ -86,10 +78,9 @@
 
   <div class="section" class:disabled={!formData.pki_enabled}>
     <SettingsCard title={$t('settings.pki.authenticationMode')}>
-
-      <div class="radio-group">
+      <div class="settings-radio-group">
         {#each pkiModes as mode (mode.value)}
-          <label class="radio-label">
+          <label class="settings-radio-card">
             <input
               type="radio"
               name="pki_mode"
@@ -98,9 +89,9 @@
               on:change={handleChange}
               disabled={!formData.pki_enabled}
             />
-            <div class="radio-content">
-              <span class="radio-title">{$t(mode.labelKey)}</span>
-              <span class="radio-description">{$t(mode.descKey)}</span>
+            <div class="settings-radio-content">
+              <span class="settings-radio-title">{$t(mode.labelKey)}</span>
+              <span class="settings-radio-description">{$t(mode.descKey)}</span>
             </div>
           </label>
         {/each}
@@ -110,10 +101,17 @@
 
   <div class="section" class:disabled={!formData.pki_enabled}>
     <SettingsCard title={$t('settings.pki.certificateAuthority')}>
-
-      <FormField size="lg" id="pki_ca_cert_path" label={$t('settings.pki.caCertPath')} hint={$t('settings.pki.caCertPathHelp')} let:describedby>
-        <input dir="ltr"
-          id="pki_ca_cert_path" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="pki_ca_cert_path"
+        label={$t('settings.pki.caCertPath')}
+        hint={$t('settings.pki.caCertPathHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="pki_ca_cert_path"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.pki_ca_cert_path}
           on:input={handleChange}
@@ -127,11 +125,18 @@
   {#if formData.pki_mode === 'header'}
     <div class="section" class:disabled={!formData.pki_enabled}>
       <SettingsCard title={$t('settings.pki.headerConfiguration')}>
-
         <div class="form-row">
-          <FormField size="lg" id="pki_cert_header" label={$t('settings.pki.certHeader')} hint={$t('settings.pki.certHeaderHelp')} let:describedby>
-            <input dir="ltr"
-              id="pki_cert_header" aria-describedby={describedby}
+          <FormField
+            size="lg"
+            id="pki_cert_header"
+            label={$t('settings.pki.certHeader')}
+            hint={$t('settings.pki.certHeaderHelp')}
+            let:describedby
+          >
+            <input
+              dir="ltr"
+              id="pki_cert_header"
+              aria-describedby={describedby}
               type="text"
               bind:value={formData.pki_cert_header}
               on:input={handleChange}
@@ -140,9 +145,17 @@
             />
           </FormField>
 
-          <FormField size="lg" id="pki_cert_dn_header" label={$t('settings.pki.dnHeader')} hint={$t('settings.pki.dnHeaderHelp')} let:describedby>
-            <input dir="ltr"
-              id="pki_cert_dn_header" aria-describedby={describedby}
+          <FormField
+            size="lg"
+            id="pki_cert_dn_header"
+            label={$t('settings.pki.dnHeader')}
+            hint={$t('settings.pki.dnHeaderHelp')}
+            let:describedby
+          >
+            <input
+              dir="ltr"
+              id="pki_cert_dn_header"
+              aria-describedby={describedby}
               type="text"
               bind:value={formData.pki_cert_dn_header}
               on:input={handleChange}
@@ -152,9 +165,17 @@
           </FormField>
         </div>
 
-        <FormField size="lg" id="pki_trusted_proxies" label={$t('settings.pki.trustedProxies')} hint={$t('settings.pki.trustedProxiesHelp')} let:describedby>
-          <input dir="ltr"
-            id="pki_trusted_proxies" aria-describedby={describedby}
+        <FormField
+          size="lg"
+          id="pki_trusted_proxies"
+          label={$t('settings.pki.trustedProxies')}
+          hint={$t('settings.pki.trustedProxiesHelp')}
+          let:describedby
+        >
+          <input
+            dir="ltr"
+            id="pki_trusted_proxies"
+            aria-describedby={describedby}
             type="text"
             bind:value={formData.pki_trusted_proxies}
             on:input={handleChange}
@@ -168,7 +189,6 @@
 
   <div class="section" class:disabled={!formData.pki_enabled}>
     <SettingsCard title={$t('settings.pki.revocationChecking')}>
-
       <label class="checkbox-label">
         <input
           type="checkbox"
@@ -182,7 +202,11 @@
       {#if formData.pki_verify_revocation}
         <div class="revocation-options">
           <div class="form-row">
-            <FormField size="lg" id="pki_ocsp_timeout_seconds" label={$t('settings.pki.ocspTimeout')}>
+            <FormField
+              size="lg"
+              id="pki_ocsp_timeout_seconds"
+              label={$t('settings.pki.ocspTimeout')}
+            >
               <input
                 id="pki_ocsp_timeout_seconds"
                 type="number"
@@ -194,7 +218,11 @@
               />
             </FormField>
 
-            <FormField size="lg" id="pki_crl_cache_seconds" label={$t('settings.pki.crlCacheDuration')}>
+            <FormField
+              size="lg"
+              id="pki_crl_cache_seconds"
+              label={$t('settings.pki.crlCacheDuration')}
+            >
               <input
                 id="pki_crl_cache_seconds"
                 type="number"
@@ -224,23 +252,28 @@
 
   <div class="section" class:disabled={!formData.pki_enabled}>
     <SettingsCard title={$t('settings.pki.authorization')}>
-
-      <FormField size="lg" id="pki_admin_dns" label={$t('settings.pki.adminDns')} hint={$t('settings.pki.adminDnsHelp')} let:describedby>
-        <textarea dir="ltr"
-          id="pki_admin_dns" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="pki_admin_dns"
+        label={$t('settings.pki.adminDns')}
+        hint={$t('settings.pki.adminDnsHelp')}
+        let:describedby
+      >
+        <textarea
+          dir="ltr"
+          id="pki_admin_dns"
+          aria-describedby={describedby}
           bind:value={formData.pki_admin_dns}
           on:input={handleChange}
           placeholder="CN=Admin User,OU=Admins,O=Example Corp,C=US"
           rows="3"
-          disabled={!formData.pki_enabled}
-        ></textarea>
+          disabled={!formData.pki_enabled}></textarea>
       </FormField>
     </SettingsCard>
   </div>
 
   <div class="section" class:disabled={!formData.pki_enabled}>
     <SettingsCard title={$t('settings.pki.fallbackOptions')}>
-
       <label class="checkbox-label">
         <input
           type="checkbox"
@@ -263,68 +296,15 @@
   </div>
 
   <div class="actions">
-    <button
-      class="btn btn-primary"
-      on:click={handleSave}
-      disabled={saving}
-    >
+    <button class="btn btn-primary" on:click={handleSave} disabled={saving}>
       {saving ? $t('common.saving') : $t('settings.pki.saveConfiguration')}
     </button>
   </div>
 </div>
 
 <style>
-
-  .radio-group {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  .radio-label {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
-    padding: var(--space-3);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-lg);
-    cursor: pointer;
-    transition: border-color var(--duration-base), background-color var(--duration-base);
-  }
-
-  .radio-label:hover {
-    border-color: var(--primary-color);
-  }
-
-  .radio-label input[type="radio"] {
-    margin-top: var(--space-1);
-    width: 1rem;
-    height: 1rem;
-  }
-
-  .radio-content {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-  }
-
-  .radio-title {
-    font-weight: var(--font-weight-medium);
-    color: var(--text-color);
-  }
-
-  .radio-description {
-    font-size: var(--settings-badge-size);
-    color: var(--color-text-tertiary);
-  }
-
-  .section :global(.form-field) {
-    flex: 1;
-    margin-bottom: var(--space-4);
-  }
-
-  .section :global(.form-field input[type="text"]),
-  .section :global(.form-field input[type="number"]),
+  .section :global(.form-field input[type='text']),
+  .section :global(.form-field input[type='number']),
   .section :global(.form-field textarea) {
     width: 100%;
   }
@@ -334,44 +314,16 @@
     min-height: 80px;
   }
 
-  .section :global(.form-field input:disabled),
-  .section :global(.form-field textarea:disabled) {
-    cursor: not-allowed;
-  }
-
-  .help-text.indented {
-    margin-inline-start: var(--space-6);
-    margin-bottom: var(--space-3);
-  }
-
-  .ceiling-warning {
-    margin: var(--space-2) 0 0 var(--space-6);
-    padding: var(--space-2-5) var(--space-3);
-    border: 1px solid var(--color-warning-border);
-    border-radius: var(--radius-md);
-    background: var(--color-warning-bg);
-    color: var(--color-warning-text);
-    font-size: var(--settings-badge-size);
-  }
-
-  .checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    cursor: pointer;
-    font-size: var(--settings-text-size);
-    margin-bottom: var(--space-2);
-  }
-
   .revocation-options {
     margin-top: var(--space-4);
     padding-inline-start: var(--space-6);
   }
 
-  @media (max-width: 768px) {
-    .form-row {
-      flex-direction: column;
-      gap: 0;
-    }
+  .ceiling-warning {
+    margin: var(--space-2) 0 0 var(--space-6);
+  }
+
+  .settings-radio-group {
+    gap: var(--space-3);
   }
 </style>

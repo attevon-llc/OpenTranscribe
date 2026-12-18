@@ -20,8 +20,8 @@ from types import SimpleNamespace
 import pytest
 
 import app.tasks.transcription.dispatch as dispatch_module
-from app.core.constants import DEFAULT_TRANSCRIPTION_FAIR_SHARE_THRESHOLD
-from app.core.constants import TRANSCRIPTION_FAIR_SHARE_THRESHOLD_KEY
+from app.core.constants.transcription import DEFAULT_TRANSCRIPTION_FAIR_SHARE_THRESHOLD
+from app.core.constants.transcription import TRANSCRIPTION_FAIR_SHARE_THRESHOLD_KEY
 from app.core.queues import CPUPriority
 from app.models.media import MediaFile
 from app.models.system_settings import SystemSettings

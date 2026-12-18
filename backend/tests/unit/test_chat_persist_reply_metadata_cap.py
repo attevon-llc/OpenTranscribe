@@ -16,10 +16,10 @@ from unittest.mock import patch
 
 import pytest
 
-from app.core.chat_metadata_budget import CAPPED_MARKER_KEY
-from app.core.chat_metadata_budget import DEFAULT_MAX_METADATA_BYTES
-from app.core.chat_metadata_budget import DROPPED_KEYS_KEY
 from app.core.enums import LLMProvider
+from app.services.chat.chat_metadata_budget import CAPPED_MARKER_KEY
+from app.services.chat.chat_metadata_budget import DEFAULT_MAX_METADATA_BYTES
+from app.services.chat.chat_metadata_budget import DROPPED_KEYS_KEY
 from app.services.chat.persistence import _persist_reply
 from app.services.chat.turn import ChatTurn
 

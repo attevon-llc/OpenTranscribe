@@ -73,10 +73,12 @@ REFUSAL_QUERY = "SELECT count(*) FROM media_file WHERE voiceprint_consent = 'dec
 
 
 def upgrade() -> None:
+    """Apply this revision."""
     op.execute(UPGRADE_SQL)
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     bind = op.get_bind()
     has_column = bind.exec_driver_sql(
         "SELECT 1 FROM information_schema.columns "

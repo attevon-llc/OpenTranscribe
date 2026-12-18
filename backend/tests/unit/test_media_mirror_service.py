@@ -15,10 +15,10 @@ from datetime import datetime
 import pytest
 from prometheus_client import REGISTRY
 
-from app.core import constants
-from app.core.backup_metrics import update_media_mirror_metrics
-from app.services import media_mirror_service as mm
-from app.services import system_settings_service as sss
+import app.core.constants.backup as backup_constants
+from app.services.backup import media_mirror_service as mm
+from app.services.system import system_settings_service as sss
+from app.services.system.backup_metrics import update_media_mirror_metrics
 
 # All tests here upsert the same backup.mirror_* SystemSettings keys — run them on
 # one xdist worker to avoid unique-index deadlocks during parallel execution (the
@@ -44,11 +44,19 @@ def _sample(name: str, labels: dict | None = None) -> float:
 def test_get_settings_returns_coded_defaults(db_session):
     _clear_mirror_keys(db_session)
     cfg = mm.get_settings(db_session)
-    assert cfg["enabled"] is constants.DEFAULT_BACKUP_MIRROR_ENABLED is False  # default-OFF feature
-    assert cfg["schedule"] == constants.DEFAULT_BACKUP_MIRROR_SCHEDULE
-    assert cfg["destination_type"] == constants.DEFAULT_BACKUP_MIRROR_DESTINATION_TYPE == "local"
-    assert cfg["destination"] == constants.DEFAULT_BACKUP_MIRROR_DESTINATION == "/media-mirror"
-    assert cfg["throttle_ms"] == constants.DEFAULT_BACKUP_MIRROR_THROTTLE_MS
+    assert (
+        cfg["enabled"] is backup_constants.DEFAULT_BACKUP_MIRROR_ENABLED is False
+    )  # default-OFF feature
+    assert cfg["schedule"] == backup_constants.DEFAULT_BACKUP_MIRROR_SCHEDULE
+    assert (
+        cfg["destination_type"]
+        == backup_constants.DEFAULT_BACKUP_MIRROR_DESTINATION_TYPE
+        == "local"
+    )
+    assert (
+        cfg["destination"] == backup_constants.DEFAULT_BACKUP_MIRROR_DESTINATION == "/media-mirror"
+    )
+    assert cfg["throttle_ms"] == backup_constants.DEFAULT_BACKUP_MIRROR_THROTTLE_MS
     assert cfg["s3_bucket"] == ""
     assert cfg["s3_secret_key_set"] is False
     assert cfg["last_run_at"] is None
@@ -97,7 +105,7 @@ def test_partial_update_leaves_other_fields(db_session):
 
 def test_mirror_settings_are_separate_from_backup_settings(db_session):
     # The mirror destination is deliberately independent of the DB-dump destination.
-    from app.services import backup_config
+    from app.services.backup import backup_config
 
     mm.update_settings(db_session, destination="/mnt/mirror-only", destination_type="local")
     assert backup_config.get_settings(db_session)["destination"] != "/mnt/mirror-only"
@@ -174,7 +182,7 @@ def test_record_result_failure_bookkeeping(db_session):
 
 def test_perform_mirror_noop_when_destination_missing(db_session):
     # No writable /media-mirror mount in the test env → graceful no_destination result.
-    from app.services import media_mirror_engine as eng
+    from app.services.backup import media_mirror_engine as eng
 
     _clear_mirror_keys(db_session)
     mm.update_settings(db_session, destination="/nonexistent/media-mirror/zzz")
@@ -244,7 +252,7 @@ def test_mirror_metrics_survive_bad_persisted_values(db_session):
 
 def test_failed_run_lands_in_metrics_end_to_end(db_session):
     """no_destination run → failure counter + last_status 0 at scrape time."""
-    from app.services import media_mirror_engine as eng
+    from app.services.backup import media_mirror_engine as eng
 
     _clear_mirror_keys(db_session)
     # Earlier tests in this worker may have advanced the process-global registry

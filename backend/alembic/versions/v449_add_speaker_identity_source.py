@@ -310,6 +310,7 @@ def backfill_and_record(conn) -> int:
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute(LOCK_TIMEOUT_SQL)
     op.execute(ADD_COLUMN_SQL)
     op.execute(ADD_CHECK_SQL)
@@ -319,5 +320,6 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)
     op.get_bind().execute(sa.text(DELETE_RECORD_SQL), {"key": BACKFILL_RECORD_KEY})

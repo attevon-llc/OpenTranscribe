@@ -41,7 +41,7 @@ import redis
 import redis.asyncio as aioredis
 
 from app.core.config import settings
-from app.core.constants import DEPENDENCY_PROBE_TIMEOUT_SECONDS
+from app.core.constants.system import DEPENDENCY_PROBE_TIMEOUT_SECONDS
 
 
 def redis_tls_kwargs() -> dict[str, Any]:

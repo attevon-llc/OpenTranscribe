@@ -15,11 +15,11 @@ use tonic::{Code, Status};
 use tonic_types::{ErrorDetails, StatusExt};
 
 /// `ErrorInfo.domain` of every engine error.
-pub const DOMAIN: &str = "ot-engine.v1";
+pub(crate) const DOMAIN: &str = "ot-engine.v1";
 
 /// The gRPC code of an engine error (one to one).
 #[must_use]
-pub const fn code(e: &EngineError) -> Code {
+pub(crate) const fn code(e: &EngineError) -> Code {
     match e {
         EngineError::ResourceExhausted { .. } => Code::ResourceExhausted,
         EngineError::Unavailable(_) => Code::Unavailable,
@@ -36,7 +36,7 @@ pub const fn code(e: &EngineError) -> Code {
 /// The machine-readable reason. `Unavailable` carries no reason of its own, so it is read from
 /// the engine's state when the error is reported: draining, faulted or still starting.
 #[must_use]
-pub const fn reason(e: &EngineError, state: &ReadyState) -> pb::ErrorReason {
+pub(crate) const fn reason(e: &EngineError, state: &ReadyState) -> pb::ErrorReason {
     match e {
         EngineError::ResourceExhausted { reason, .. } => match reason {
             RejectReason::QueueFull => pb::ErrorReason::QueueFull,
@@ -70,7 +70,7 @@ const fn retry_after(e: &EngineError) -> Option<Duration> {
 /// A status with explicit reason (for refusals the server decides itself, e.g. an unknown
 /// required feature).
 #[must_use]
-pub fn status_with_reason(
+pub(crate) fn status_with_reason(
     code: Code,
     message: &str,
     reason: pb::ErrorReason,
@@ -90,13 +90,13 @@ pub fn status_with_reason(
 
 /// The status of a call that failed before it produced an event.
 #[must_use]
-pub fn to_status(e: &EngineError, state: &ReadyState) -> Status {
+pub(crate) fn to_status(e: &EngineError, state: &ReadyState) -> Status {
     status_with_reason(code(e), &e.to_string(), reason(e, state), retry_after(e))
 }
 
 /// The `JobError` event of a job that failed after `Accepted`.
 #[must_use]
-pub fn to_job_error(e: &EngineError, state: &ReadyState) -> pb::JobError {
+pub(crate) fn to_job_error(e: &EngineError, state: &ReadyState) -> pb::JobError {
     let code = match code(e) {
         Code::InvalidArgument => pb::ErrorCode::InvalidArgument,
         Code::DeadlineExceeded => pb::ErrorCode::DeadlineExceeded,

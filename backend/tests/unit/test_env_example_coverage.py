@@ -67,7 +67,7 @@ EXTERNALLY_CONSUMED: set[str] = {
     "VERTEX_PROJECT_ID",
     # ---------------------------------------------------------------------------
     # The next 14 ARE genuinely read in production, but only via
-    # auth_config_keys.ENV_TO_CONFIG_MAPPING (app/services/auth_config_keys.py):
+    # auth_config_keys.ENV_TO_CONFIG_MAPPING (app/services/auth/auth_config_keys.py):
     # `getattr(settings, AuthConfigService.env_var_for(key), None)` resolves the attribute
     # name from a MAPPING VALUE at runtime, not a literal string constant, so this
     # scanner's AST walk (which requires a literal string argument) cannot see the read.
@@ -94,7 +94,7 @@ EXTERNALLY_CONSUMED: set[str] = {
     "PASSWORD_MAX_LENGTH",
     "PASSWORD_POLICY_PROFILE",
     # Read via `settings.watch_temp_dir` (services/watch_sources/processing.py,
-    # tasks/watch_source_tasks.py) — a lowercase config.py PROPERTY that internally reads
+    # tasks/watch_sources/watch_source_tasks.py) — a lowercase config.py PROPERTY that internally reads
     # `self.WATCH_TEMP_DIR`. The scanner records the attribute name it sees on the call
     # site ("watch_temp_dir"), which never matches the uppercase field name documented
     # in .env.example, so a real read is invisible to it.
@@ -247,7 +247,7 @@ def _settings_aliases(tree: ast.AST) -> set[str]:
     """Local names bound to the ``app.core.config`` settings singleton in one module.
 
     ``from app.core.config import settings as app_settings`` is a real, common pattern
-    (``tags/crud.py``, ``tasks/recovery.py``) — a scan that only recognises the literal
+    (``tags/crud.py``, ``tasks/jobs/recovery.py``) — a scan that only recognises the literal
     name ``settings`` produced false "nothing consumes this" findings for
     ``READ_CACHE_ENABLED`` and ``YOUTUBE_RECOVERY_BATCH_SIZE``, both read via an alias.
     """
@@ -687,7 +687,7 @@ SANCTIONED_SETTINGS_MODULES = {
     "app/core/config.py": "the Settings class",
     "app/core/startup_validation.py": "ServiceCredentialSettings, which shares Settings.model_config",
 }
-SANCTIONED_SETTINGS_PREFIX = "app/core/settings_"  # cohesive mixins Settings inherits from
+SANCTIONED_SETTINGS_PREFIX = "app/core/settings/settings_"  # cohesive mixins Settings inherits from
 
 
 def _settings_classes_in(

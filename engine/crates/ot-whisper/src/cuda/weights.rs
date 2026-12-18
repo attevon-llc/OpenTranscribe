@@ -60,7 +60,7 @@ pub struct Int8Weight {
 }
 
 /// Every tensor of a model on the device by its [`layout`] name: FP16, except the INT8
-/// products of an INT8 export ([`layout::int8_products`]), which have no FP16 copy.
+/// products of an INT8 export (`layout::int8_products`), which have no FP16 copy.
 #[derive(Debug)]
 pub struct DeviceWeights {
     dims: Dims,
@@ -75,7 +75,10 @@ impl DeviceWeights {
     ///
     /// [`DeviceError::Weights`] for a tensor that cannot be read; the driver's error when an
     /// allocation or copy fails.
-    pub fn upload(stream: &Arc<CudaStream>, weights: &ModelWeights) -> Result<Self, DeviceError> {
+    pub(crate) fn upload(
+        stream: &Arc<CudaStream>,
+        weights: &ModelWeights,
+    ) -> Result<Self, DeviceError> {
         let dims = weights.manifest().dims;
         let mut tensors = HashMap::new();
         let mut int8 = HashMap::new();
@@ -111,14 +114,15 @@ impl DeviceWeights {
     }
 
     /// Whether any weight is INT8 (an INT8 export).
+    #[cfg(feature = "int8")]
     #[must_use]
-    pub fn has_int8(&self) -> bool {
+    pub(crate) fn has_int8(&self) -> bool {
         !self.int8.is_empty()
     }
 
     /// The model's dimensions.
     #[must_use]
-    pub fn dims(&self) -> &Dims {
+    pub(crate) fn dims(&self) -> &Dims {
         &self.dims
     }
 
@@ -154,7 +158,7 @@ impl DeviceWeights {
 
     /// Device bytes the weights take.
     #[must_use]
-    pub fn bytes(&self) -> usize {
+    pub(crate) fn bytes(&self) -> usize {
         let int8: usize = self
             .int8
             .values()

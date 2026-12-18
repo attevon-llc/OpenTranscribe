@@ -182,7 +182,7 @@ class TestIsBlockedFromCluster:
 
     def test_not_blocked_by_default(self, db_session, cluster_with_members):
         """Speaker is not blocked when no constraints exist."""
-        from app.services.speaker_identity_rules import speaker_blocked_from_cluster
+        from app.services.speakers.speaker_identity_rules import speaker_blocked_from_cluster
 
         data = cluster_with_members
 
@@ -200,7 +200,7 @@ class TestIsBlockedFromCluster:
 
     def test_blocked_by_cannot_link(self, db_session, cluster_with_members):
         """Speaker is blocked when cannot-link exists with a cluster member."""
-        from app.services.speaker_identity_rules import speaker_blocked_from_cluster
+        from app.services.speakers.speaker_identity_rules import speaker_blocked_from_cluster
 
         data = cluster_with_members
 
@@ -225,7 +225,7 @@ class TestIsBlockedFromCluster:
 
     def test_blocked_by_profile_blacklist(self, db_session, promoted_cluster):
         """Speaker is blocked when profile-blacklisted."""
-        from app.services.speaker_identity_rules import speaker_blocked_from_cluster
+        from app.services.speakers.speaker_identity_rules import speaker_blocked_from_cluster
 
         data = promoted_cluster
 
@@ -253,7 +253,7 @@ class TestUnassignSpeakers:
 
     def test_unassign_basic(self, db_session, cluster_with_members):
         """Unassigning removes member from cluster."""
-        from app.services.speaker_clustering_service import SpeakerClusteringService
+        from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
         data = cluster_with_members
         service = SpeakerClusteringService(db_session)
@@ -278,7 +278,7 @@ class TestUnassignSpeakers:
 
     def test_unassign_with_cannot_link(self, db_session, cluster_with_members):
         """Unassigning with blacklist creates cannot-link constraints."""
-        from app.services.speaker_clustering_service import SpeakerClusteringService
+        from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
         data = cluster_with_members
         service = SpeakerClusteringService(db_session)
@@ -301,7 +301,7 @@ class TestUnassignSpeakers:
 
     def test_unassign_with_profile_blacklist(self, db_session, promoted_cluster):
         """Unassigning from promoted cluster creates profile blacklist."""
-        from app.services.speaker_clustering_service import SpeakerClusteringService
+        from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
         data = promoted_cluster
         service = SpeakerClusteringService(db_session)
@@ -336,7 +336,7 @@ class TestUnassignSpeakers:
 
     def test_unassign_all_deletes_cluster(self, db_session, cluster_with_members):
         """Unassigning all members deletes the cluster."""
-        from app.services.speaker_clustering_service import SpeakerClusteringService
+        from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
         data = cluster_with_members
         service = SpeakerClusteringService(db_session)
@@ -357,7 +357,7 @@ class TestUnassignSpeakers:
 
     def test_unassign_wrong_user(self, db_session, cluster_with_members):
         """Unassigning from another user's cluster raises error."""
-        from app.services.speaker_clustering_service import SpeakerClusteringService
+        from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
         data = cluster_with_members
         service = SpeakerClusteringService(db_session)

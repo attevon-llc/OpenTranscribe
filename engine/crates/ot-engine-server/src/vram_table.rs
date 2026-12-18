@@ -16,7 +16,7 @@ use ot_engine_gpu::VramSnapshot;
 const MIB: u64 = 1 << 20;
 
 /// The `model` of the CUDA context's row.
-pub const CONTEXT_ROW: &str = "cuda-context";
+pub(crate) const CONTEXT_ROW: &str = "cuda-context";
 
 /// The model id of the diarization models' row, whose measurement the lease watch reports.
 const SPEAKRS: &str = "speakrs-community1";
@@ -34,7 +34,7 @@ fn math(m: MathMode) -> &'static str {
 
 /// The precision `model` runs in, from the configuration; `None` for a model it does not say.
 #[must_use]
-pub fn precision_of(cfg: &EngineConfig, model: &str) -> Option<String> {
+pub(crate) fn precision_of(cfg: &EngineConfig, model: &str) -> Option<String> {
     let m = &cfg.models;
     match model {
         SPEAKRS => Some(format!(
@@ -65,7 +65,7 @@ pub fn precision_of(cfg: &EngineConfig, model: &str) -> Option<String> {
 /// `speakrs_error_bytes` is the lease watch's measured-minus-leased gauge (0 until it has
 /// measured), `context_bytes` what opening the context took (0 when NVML could not say).
 #[must_use]
-pub fn rows(
+pub(crate) fn rows(
     snapshot: &VramSnapshot,
     cfg: &EngineConfig,
     speakrs_error_bytes: i64,
@@ -102,7 +102,7 @@ pub fn rows(
 
 /// `rows` as the JSON array `/healthz` carries.
 #[must_use]
-pub fn json(rows: &[LeaseRow]) -> serde_json::Value {
+pub(crate) fn json(rows: &[LeaseRow]) -> serde_json::Value {
     rows.iter()
         .map(|r| {
             serde_json::json!({

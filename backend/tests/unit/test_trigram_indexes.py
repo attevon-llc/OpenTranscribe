@@ -21,8 +21,8 @@ from app.db import migrations
 from app.db import trigram_indexes as ti
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.admin_file_search import title_or_filename_matches
-from app.services.user_queries import user_text_matches
+from app.services.accounts.user_queries import user_text_matches
+from app.services.files.admin_file_search import title_or_filename_matches
 from tests.unit._migration_detection import load_revision_module
 
 pytestmark = pytest.mark.unit

@@ -15,7 +15,7 @@ import {
 } from '$lib/api/live';
 import { LiveCapture, type CaptureFrame } from '$lib/live/capture';
 import { LiveWsClient } from '$lib/live/wsClient';
-import { currentLiveSession, dispatchLive, type LiveFailure } from '$stores/liveSession';
+import { currentLiveSession, dispatchLive, type LiveFailure } from '$stores/live/liveSession';
 
 export interface StartLiveRequest {
   language: string;

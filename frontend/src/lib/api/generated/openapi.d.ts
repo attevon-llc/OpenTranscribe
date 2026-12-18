@@ -240,31 +240,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/auth-config/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Auth Status
-         * @description Get the enabled/disabled status of each authentication method.
-         *
-         *     Returns a summary of which authentication methods are currently enabled.
-         *
-         *     Returns:
-         *         Status object with boolean flags for each auth method
-         */
-        get: operations["get_auth_status_api_admin_auth_config_status_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/auth-config/{category}": {
         parameters: {
             query?: never;
@@ -1339,53 +1314,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/imohash-recompute/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start Imohash Recompute
-         * @description Manually (re)trigger the imohash fingerprint recompute (admin only).
-         *
-         *     Clears the completion flag and dispatches the batched recompute task. Safe
-         *     to run any time; it overwrites every ``media_file.imohash`` via fast ranged
-         *     reads. No-op guard if a recompute is already running.
-         */
-        post: operations["start_imohash_recompute_api_admin_imohash_recompute_start_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/imohash-recompute/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Imohash Recompute Status
-         * @description Status of the one-time imohash fingerprint recompute (admin only).
-         *
-         *     Cross-pipeline dedup (watch sources, re-upload detection) is unreliable
-         *     until this completes, so surface it in the admin Data Integrity panel.
-         */
-        get: operations["get_imohash_recompute_status_api_admin_imohash_recompute_status_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/legal-processing-gate": {
         parameters: {
             query?: never;
@@ -1651,7 +1579,7 @@ export interface paths {
          *     Restores the container duration on rows the pre-#969 pipeline overwrote with
          *     the transcript's speech extent. ``dry_run=true`` (the default) reports what
          *     would change without writing anything or dispatching a reindex — see
-         *     ``app.tasks.recovery_tasks.media_duration_backfill`` for the full tiering,
+         *     ``app.tasks.storage.recovery_tasks.media_duration_backfill`` for the full tiering,
          *     safety guarantees, and why quarantined/legal-hold rows are never touched.
          */
         post: operations["start_media_duration_backfill_api_admin_media_duration_backfill_post"];
@@ -2348,54 +2276,6 @@ export interface paths {
         put: operations["update_garbage_cleanup_configuration_api_admin_settings_garbage_cleanup_put"];
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/settings/media-sources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Media Sources
-         * @description Get all configured protected media sources (admin only).
-         */
-        get: operations["get_media_sources_api_admin_settings_media_sources_get"];
-        put?: never;
-        /**
-         * Add Media Source
-         * @description Add a new protected media source (admin only).
-         */
-        post: operations["add_media_source_api_admin_settings_media_sources_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/settings/media-sources/{source_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Update Media Source
-         * @description Update an existing protected media source (admin only).
-         */
-        put: operations["update_media_source_api_admin_settings_media_sources__source_id__put"];
-        post?: never;
-        /**
-         * Delete Media Source
-         * @description Delete a protected media source (admin only).
-         */
-        delete: operations["delete_media_source_api_admin_settings_media_sources__source_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3636,26 +3516,6 @@ export interface paths {
          *     Whisper: 409 ``local_asr_unavailable`` (#1228).
          */
         post: operations["set_active_local_model_api_asr_settings_local_model_set_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/asr-settings/local-models": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Local Models
-         * @description Return the local models the engine serves now that this deployment offers.
-         */
-        get: operations["get_local_models_api_asr_settings_local_models_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6346,31 +6206,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/files/supported-formats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Supported Formats
-         * @description Get list of supported subtitle formats.
-         *
-         *     Formats:
-         *     - srt: SubRip Text (most compatible)
-         *     - webvtt: Web Video Text Tracks (web-friendly)
-         *     - txt: Plain text with timestamps (human-readable)
-         */
-        get: operations["get_supported_formats_api_files_supported_formats_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/files/trash": {
         parameters: {
             query?: never;
@@ -6407,48 +6242,6 @@ export interface paths {
          *     403 for an organization member: in an organization only an admin deletes forever.
          */
         post: operations["empty_trash_api_files_trash_empty_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/files/waveforms/generate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Generate Waveforms For Files
-         * @description Generate waveform data for all eligible files that don't have it.
-         *     Only admin users can trigger this operation.
-         */
-        post: operations["generate_waveforms_for_files_api_files_waveforms_generate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/files/waveforms/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Waveform Status
-         * @description Get status of waveform data across all files.
-         *     Shows how many files have/don't have waveform data.
-         */
-        get: operations["get_waveform_status_api_files_waveforms_status_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7143,26 +6936,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/files/{file_uuid}/retry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Retry File Processing
-         * @description Retry processing for a failed file.
-         */
-        post: operations["retry_file_processing_api_files__file_uuid__retry_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/files/{file_uuid}/retry-summary": {
         parameters: {
             query?: never;
@@ -7343,28 +7116,6 @@ export interface paths {
          *     Supports: srt, webvtt, txt (plain text with timestamps).
          */
         get: operations["get_subtitles_api_files__file_uuid__subtitles_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/files/{file_uuid}/subtitles/validate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Validate Subtitles
-         * @description Validate subtitle timing and content for a media file.
-         *
-         *     Returns validation results including any timing issues or problems found.
-         */
-        get: operations["validate_subtitles_api_files__file_uuid__subtitles_validate_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7653,49 +7404,6 @@ export interface paths {
          *     answers 202 and has its waveform generated by a worker; ask again shortly.
          */
         get: operations["get_audio_waveform_api_files__file_uuid__waveform_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/files/{file_uuid}/waveform/generate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Generate Waveform For File
-         * @description Generate waveform data for a specific file.
-         *     Can be used to create missing waveform data or force regeneration.
-         */
-        post: operations["generate_waveform_for_file_api_files__file_uuid__waveform_generate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/files/{file_uuid}/waveform/peaks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Audio Waveform Peaks
-         * @description Peaks for a display size, derived from the stored waveform.
-         *
-         *     Answers 202 and queues generation when the file has no stored waveform.
-         */
-        get: operations["get_audio_waveform_peaks_api_files__file_uuid__waveform_peaks_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9739,41 +9447,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/prompts/by-content-type/{content_type}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Prompts By Content Type
-         * @description Get prompts organized by content type with active prompt indication.
-         *
-         *     This endpoint provides a structured view of prompts for a specific content type,
-         *     separating system prompts from user-created prompts, and indicating which
-         *     prompt is currently active for the user.
-         *
-         *     Args:
-         *         content_type: The content type to filter by ('meeting', 'interview', etc.)
-         *         db: Database session dependency
-         *         current_user: Current authenticated user
-         *
-         *     Returns:
-         *         ContentTypePromptsResponse: Organized prompts with active prompt ID
-         *
-         *     Raises:
-         *         HTTPException: If content_type is invalid or database query fails
-         */
-        get: operations["get_prompts_by_content_type_api_prompts_by_content_type__content_type__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/prompts/shared/library": {
         parameters: {
             query?: never;
@@ -11406,71 +11079,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/speakers/cleanup-orphaned-embeddings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Cleanup Orphaned Embeddings
-         * @description Clean up orphaned speaker embeddings in OpenSearch for non-existent MediaFiles.
-         */
-        post: operations["cleanup_orphaned_embeddings_api_speakers_cleanup_orphaned_embeddings_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/speakers/debug/cross-media-by-name": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Debug Cross Media By Name
-         * @description Debug endpoint to test cross-media logic for a specific speaker name.
-         *
-         *     The route is admin-gated, but it returns speaker names and file titles, so it stays
-         *     inside the request's active tenant, and reads other users' rows there only where the
-         *     request's bypass sees all of the scope (single-tenant mode, or an organization
-         *     support-access grant). Otherwise it is the caller's own.
-         */
-        get: operations["debug_cross_media_by_name_api_speakers_debug_cross_media_by_name_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/speakers/debug/cross-media-data": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Debug Cross Media Data
-         * @description Debug endpoint to examine cross-media matching data in PostgreSQL and OpenSearch.
-         */
-        get: operations["debug_cross_media_data_api_speakers_debug_cross_media_data_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/speakers/{speaker_uuid}": {
         parameters: {
             query?: never;
@@ -12345,26 +11953,6 @@ export interface paths {
          *     test-mode branch.
          */
         post: operations["retry_file_processing_api_tasks_retry__file_uuid__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tasks/system/fix-file/{file_uuid}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Fix Inconsistent File
-         * @description Attempt to fix a media file with inconsistent state
-         */
-        post: operations["fix_inconsistent_file_api_tasks_system_fix_file__file_uuid__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14537,10 +14125,215 @@ export interface components {
             region?: string | null;
         };
         /**
+         * ASRModelCapabilities
+         * @description What the active transcription model can do (``/asr-settings/status``).
+         *
+         *     Model-level values win over provider-level ones (``ASRProviderFactory.get_model_
+         *     capabilities``): OpenAI as a provider returns no speakers, its ``-diarize`` model does.
+         */
+        ASRModelCapabilities: {
+            /** Language Support */
+            language_support: string;
+            /** Languages */
+            languages?: number | null;
+            /** Model Id */
+            model_id: string;
+            /** Provider */
+            provider: string;
+            /** Supports Diarization */
+            supports_diarization: boolean;
+            /** Supports Translation */
+            supports_translation: boolean;
+            /**
+             * Timestamp Granularity
+             * @enum {string}
+             */
+            timestamp_granularity: "word" | "segment" | "none";
+        };
+        /** ASRModelInfo */
+        ASRModelInfo: {
+            /** Approx Bytes */
+            approx_bytes?: number | null;
+            /** Commercial Use */
+            commercial_use?: boolean | null;
+            /** Description */
+            description: string;
+            /** Display Name */
+            display_name: string;
+            /** Downloaded */
+            downloaded?: boolean | null;
+            /** Family */
+            family?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Is Default
+             * @default false
+             */
+            is_default: boolean;
+            /**
+             * Is Medical
+             * @default false
+             */
+            is_medical: boolean;
+            /** Language Count */
+            language_count?: number | null;
+            /** Language Support */
+            language_support?: string | null;
+            /** Languages */
+            languages?: number | null;
+            /** Licence Id */
+            licence_id?: string | null;
+            /** Licence Url */
+            licence_url?: string | null;
+            /** Max File Size Mb */
+            max_file_size_mb?: number | null;
+            /** Price Per Min Batch */
+            price_per_min_batch?: number | null;
+            /** Price Per Min Stream */
+            price_per_min_stream?: number | null;
+            /** Recommended For */
+            recommended_for?: string[] | null;
+            /**
+             * Supports Confidence
+             * @default false
+             */
+            supports_confidence: boolean;
+            /**
+             * Supports Diarization
+             * @default false
+             */
+            supports_diarization: boolean;
+            /**
+             * Supports Translation
+             * @default false
+             */
+            supports_translation: boolean;
+            /**
+             * Supports Vocabulary
+             * @default false
+             */
+            supports_vocabulary: boolean;
+            /** Timestamp Granularity */
+            timestamp_granularity?: ("word" | "segment" | "none") | null;
+            /** Timestamp Grid Ms */
+            timestamp_grid_ms?: number | null;
+            /** Vram Hint Gb */
+            vram_hint_gb?: number | null;
+        };
+        /**
          * ASRProvider
          * @enum {string}
          */
         ASRProvider: "local" | "deepgram" | "assemblyai" | "openai" | "google" | "azure" | "aws" | "speechmatics" | "gladia" | "openai_compatible" | "pyannote";
+        /** ASRProviderCatalog */
+        ASRProviderCatalog: {
+            /** Providers */
+            providers: components["schemas"]["ASRProviderInfo"][];
+        };
+        /** ASRProviderInfo */
+        ASRProviderInfo: {
+            /** Allowed For Users */
+            allowed_for_users?: boolean | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Diarization Quality
+             * @default
+             */
+            diarization_quality: string;
+            /** Display Name */
+            display_name: string;
+            /** Id */
+            id: string;
+            /** Models */
+            models: components["schemas"]["ASRModelInfo"][];
+            /**
+             * Requires Access Key Id
+             * @default false
+             */
+            requires_access_key_id: boolean;
+            /** Requires Api Key */
+            requires_api_key: boolean;
+            /**
+             * Requires Region
+             * @default false
+             */
+            requires_region: boolean;
+            /**
+             * Status
+             * @default experimental
+             */
+            status: string;
+            /**
+             * Status Note
+             * @default
+             */
+            status_note: string;
+            /**
+             * Supports Custom Url
+             * @default false
+             */
+            supports_custom_url: boolean;
+            /** Supports Diarization */
+            supports_diarization: boolean;
+            /** Supports Translation */
+            supports_translation: boolean;
+            /** Supports Vocabulary */
+            supports_vocabulary: boolean;
+            /**
+             * Timestamp Granularity
+             * @enum {string}
+             */
+            timestamp_granularity: "word" | "segment" | "none";
+        };
+        /** ASRSettingsList */
+        ASRSettingsList: {
+            /** Active Config Id */
+            active_config_id?: number | null;
+            /** Active Config Uuid */
+            active_config_uuid?: string | null;
+            /** Configs */
+            configs: components["schemas"]["UserASRSettingsResponse"][];
+            /**
+             * Shared Configs
+             * @default []
+             */
+            shared_configs: components["schemas"]["UserASRSettingsResponse"][];
+        };
+        /** ASRStatusResponse */
+        ASRStatusResponse: {
+            active_config?: components["schemas"]["UserASRSettingsResponse"] | null;
+            /** Active Config Uuid */
+            active_config_uuid?: string | null;
+            /** Active Model */
+            active_model?: string | null;
+            active_model_capabilities?: components["schemas"]["ASRModelCapabilities"] | null;
+            /** Active Provider */
+            active_provider?: string | null;
+            /** Asr Configured */
+            asr_configured: boolean;
+            /** Deployment Mode */
+            deployment_mode: string;
+            /**
+             * Engine Backend Active
+             * @description Whether the engine backend serves local transcription, so any downloaded catalog model can be chosen per file.
+             * @default false
+             */
+            engine_backend_active: boolean;
+            /** Has Settings */
+            has_settings: boolean;
+            /**
+             * Is Cloud Provider
+             * @default false
+             */
+            is_cloud_provider: boolean;
+            /** Using Local Default */
+            using_local_default: boolean;
+        };
         /**
          * ASRSwitchResult
          * @description Response of the ASR-side switches (``set-active``, ``clear-active``, issue #1225) and of
@@ -14964,47 +14757,6 @@ export interface components {
             updated_at: string;
             /** Uuid */
             uuid: string;
-        };
-        /**
-         * AuthConfigStatusResponse
-         * @description Response schema for overall auth configuration status.
-         */
-        AuthConfigStatusResponse: {
-            /**
-             * Ldap Enabled
-             * @default false
-             */
-            ldap_enabled: boolean;
-            /**
-             * Login Banner Enabled
-             * @default false
-             */
-            login_banner_enabled: boolean;
-            /**
-             * Mfa Enabled
-             * @default false
-             */
-            mfa_enabled: boolean;
-            /**
-             * Oidc Enabled
-             * @default false
-             */
-            oidc_enabled: boolean;
-            /**
-             * Password Policy Enabled
-             * @default true
-             */
-            password_policy_enabled: boolean;
-            /**
-             * Pki Enabled
-             * @default false
-             */
-            pki_enabled: boolean;
-            /**
-             * Proxy Enabled
-             * @default false
-             */
-            proxy_enabled: boolean;
         };
         /**
          * AuthField
@@ -16675,25 +16427,6 @@ export interface components {
             enabled: boolean;
         };
         /**
-         * ContentTypePromptsResponse
-         * @description Schema for getting prompts by content type
-         */
-        ContentTypePromptsResponse: {
-            /** Active Prompt Id */
-            active_prompt_id?: string | null;
-            /** Content Type */
-            content_type: string;
-            /**
-             * Shared Prompts
-             * @default []
-             */
-            shared_prompts: components["schemas"]["SummaryPrompt"][];
-            /** System Prompts */
-            system_prompts: components["schemas"]["SummaryPrompt"][];
-            /** User Prompts */
-            user_prompts: components["schemas"]["SummaryPrompt"][];
-        };
-        /**
          * ContextEstimate
          * @description How much of the model's context window a scope would occupy.
          *
@@ -16949,6 +16682,34 @@ export interface components {
          */
         CsvKind: "skipped" | "review";
         /**
+         * CustomVocabularyBulkImport
+         * @description A bulk-import request.
+         *
+         *     ``terms`` stays untyped on purpose: the route validates each item on its own and reports the
+         *     bad ones in ``errors``, so one bad item must not refuse the whole request with a 422.
+         */
+        CustomVocabularyBulkImport: {
+            /**
+             * Terms
+             * @default []
+             */
+            terms: unknown;
+        };
+        /**
+         * CustomVocabularyBulkResult
+         * @description What a bulk import did.
+         */
+        CustomVocabularyBulkResult: {
+            /** Created */
+            created: number;
+            /** Errors */
+            errors: string[];
+            /** Message */
+            message: string;
+            /** Skipped */
+            skipped: number;
+        };
+        /**
          * CustomVocabularyCreate
          * @description Body of the create route and of each bulk-import item.
          */
@@ -16967,6 +16728,47 @@ export interface components {
             is_active: boolean;
             /** Term */
             term: string;
+        };
+        /**
+         * CustomVocabularyList
+         * @description The caller's own terms and the shared ones visible in the active tenant.
+         */
+        CustomVocabularyList: {
+            /** System Terms */
+            system_terms: components["schemas"]["CustomVocabularyResponse"][];
+            /** Terms */
+            terms: components["schemas"]["CustomVocabularyResponse"][];
+            /** Total */
+            total: number;
+            /** Total System */
+            total_system: number;
+        };
+        /**
+         * CustomVocabularyResponse
+         * @description A term as the API returns it (no input validators: stored rows are not re-judged).
+         */
+        CustomVocabularyResponse: {
+            /** Category */
+            category?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Domain */
+            domain: string;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Is System
+             * @default false
+             */
+            is_system: boolean;
+            /** Term */
+            term: string;
+            /** Updated At */
+            updated_at?: string | null;
+            /** User Id */
+            user_id?: number | null;
         };
         /**
          * CustomVocabularyUpdate
@@ -20046,8 +19848,7 @@ export interface components {
             duration?: number | null;
             /** Embedding Mode */
             embedding_mode?: string | null;
-            /** Error Reason */
-            error_reason?: string | null;
+            error_reason?: components["schemas"]["UserErrorReason"] | null;
             /** Error Suggestions */
             error_suggestions?: string[] | null;
             /** File Hash */
@@ -20208,8 +20009,7 @@ export interface components {
             duration?: number | null;
             /** Embedding Mode */
             embedding_mode?: string | null;
-            /** Error Reason */
-            error_reason?: string | null;
+            error_reason?: components["schemas"]["UserErrorReason"] | null;
             /** Error Suggestions */
             error_suggestions?: string[] | null;
             /** File Hash */
@@ -20576,111 +20376,6 @@ export interface components {
              * @enum {string}
              */
             role: "original" | "thumbnail" | "playback" | "derived" | "bulk_export";
-        };
-        /**
-         * MediaSource
-         * @description A protected media source as the API returns it: the password is write-only.
-         */
-        MediaSource: {
-            /**
-             * Has Password
-             * @description Whether a password is stored (it is never returned)
-             * @default false
-             */
-            has_password: boolean;
-            /**
-             * Hostname
-             * @description Address: host[:port], or http(s)://host[:port] (default https)
-             */
-            hostname: string;
-            /**
-             * Id
-             * @description Unique identifier for this source
-             */
-            id: string;
-            /**
-             * Label
-             * @description Optional display label
-             * @default
-             */
-            label: string;
-            /**
-             * Provider Type
-             * @description Provider plugin type (mediacms, etc.)
-             * @default mediacms
-             */
-            provider_type: string;
-            /**
-             * Username
-             * @description Default username for this source
-             * @default
-             */
-            username: string;
-            /**
-             * Verify Ssl
-             * @description Verify SSL certificates
-             * @default true
-             */
-            verify_ssl: boolean;
-        };
-        /**
-         * MediaSourceCreate
-         * @description Schema for creating a new media source.
-         */
-        MediaSourceCreate: {
-            /** Hostname */
-            hostname: string;
-            /**
-             * Label
-             * @default
-             */
-            label: string;
-            /**
-             * Password
-             * @default
-             */
-            password: string;
-            /**
-             * Provider Type
-             * @default mediacms
-             */
-            provider_type: string;
-            /**
-             * Username
-             * @default
-             */
-            username: string;
-            /**
-             * Verify Ssl
-             * @default true
-             */
-            verify_ssl: boolean;
-        };
-        /**
-         * MediaSourceUpdate
-         * @description Schema for updating a media source.
-         */
-        MediaSourceUpdate: {
-            /** Hostname */
-            hostname?: string | null;
-            /** Label */
-            label?: string | null;
-            /** Password */
-            password?: string | null;
-            /** Provider Type */
-            provider_type?: string | null;
-            /** Username */
-            username?: string | null;
-            /** Verify Ssl */
-            verify_ssl?: boolean | null;
-        };
-        /**
-         * MediaSourcesList
-         * @description Response schema for the list of media sources.
-         */
-        MediaSourcesList: {
-            /** Sources */
-            sources: components["schemas"]["MediaSource"][];
         };
         /** MessageCreate */
         MessageCreate: {
@@ -21810,7 +21505,7 @@ export interface components {
          *
          *     The single source of truth for the ``tasks`` keys of the ``post_processing_status``
          *     WebSocket event and of ``GET /api/files/{uuid}/post-processing``
-         *     (``app/services/post_processing_status.py``). The notification card files each key under
+         *     (``app/services/files/post_processing_status.py``). The notification card files each key under
          *     a tier (``frontend/src/lib/notifications/processingJob.ts`` ``POST_PROCESSING_TIERS``,
          *     pinned to this enum by ``tests/unit/test_post_processing_status.py``), so a new member
          *     without a tier fails there rather than rendering nowhere.
@@ -25359,32 +25054,6 @@ export interface components {
             serving: boolean | null;
         };
         /**
-         * SubtitleValidationResult
-         * @description Result of subtitle validation.
-         */
-        SubtitleValidationResult: {
-            /**
-             * Is Valid
-             * @description Whether subtitles are valid
-             */
-            is_valid: boolean;
-            /**
-             * Issues
-             * @description List of validation issues found
-             */
-            issues?: string[];
-            /**
-             * Total Duration
-             * @description Total duration of subtitles in seconds
-             */
-            total_duration: number;
-            /**
-             * Total Segments
-             * @description Total number of subtitle segments
-             */
-            total_segments: number;
-        };
-        /**
          * SuggestedCollection
          * @description AI-suggested collection for organizing media
          *
@@ -26357,8 +26026,7 @@ export interface components {
             media_file_id?: string | null;
             /** Progress */
             progress: number;
-            /** Status */
-            status: string;
+            status: components["schemas"]["TaskStatus"];
             /** Status Display */
             status_display?: string | null;
             /** Task Type */
@@ -26371,6 +26039,12 @@ export interface components {
              */
             user_id: string;
         };
+        /**
+         * TaskStatus
+         * @description The lifecycle word of a ``Task`` row, on the wire as ``Task.status``.
+         * @enum {string}
+         */
+        TaskStatus: "pending" | "in_progress" | "completed" | "failed" | "skipped" | "waiting";
         /**
          * TelemetryStatus
          * @description What the admin card shows. ``preview`` is the exact request body that would be sent.
@@ -27467,6 +27141,65 @@ export interface components {
             /** Region */
             region?: string | null;
         };
+        /** UserASRSettingsResponse */
+        UserASRSettingsResponse: {
+            /** Access Key Id */
+            access_key_id?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /**
+             * Has Access Key Id
+             * @default false
+             */
+            has_access_key_id: boolean;
+            /** Has Api Key */
+            has_api_key: boolean;
+            /** Id */
+            id: number;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /**
+             * Is Own
+             * @default true
+             */
+            is_own: boolean;
+            /**
+             * Is Shared
+             * @default false
+             */
+            is_shared: boolean;
+            /** Last Tested */
+            last_tested?: string | null;
+            /** Model Name */
+            model_name: string;
+            /** Name */
+            name: string;
+            /** Owner Name */
+            owner_name?: string | null;
+            /** Owner Role */
+            owner_role?: string | null;
+            provider: components["schemas"]["ASRProvider"];
+            /** Region */
+            region?: string | null;
+            /** Shared At */
+            shared_at?: string | null;
+            /** Test Message */
+            test_message?: string | null;
+            /** Test Status */
+            test_status?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+        };
         /** UserASRSettingsUpdate */
         UserASRSettingsUpdate: {
             /** Access Key Id */
@@ -27553,6 +27286,12 @@ export interface components {
              */
             role: string | null;
         };
+        /**
+         * UserErrorReason
+         * @description User-facing error reasons for classification (the wire ``error_reason``).
+         * @enum {string}
+         */
+        UserErrorReason: "file_quality" | "no_audio_track" | "empty_file" | "no_speech" | "format_issue" | "processing_error" | "interrupted" | "network_error" | "permission_error" | "diarization_not_configured" | "pipeline_not_runnable" | "live_recording_failed" | "unclassified";
         /**
          * UserLLMConfigurationsList
          * @description Response containing all user's LLM configurations
@@ -29076,26 +28815,6 @@ export interface operations {
             };
         };
     };
-    get_auth_status_api_admin_auth_config_status_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthConfigStatusResponse"];
-                };
-            };
-        };
-    };
     get_config_by_category_api_admin_auth_config__category__get: {
         parameters: {
             query?: never;
@@ -30580,50 +30299,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    start_imohash_recompute_api_admin_imohash_recompute_start_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    get_imohash_recompute_status_api_admin_imohash_recompute_status_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
         };
@@ -32285,127 +31960,6 @@ export interface operations {
             };
         };
     };
-    get_media_sources_api_admin_settings_media_sources_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MediaSourcesList"];
-                };
-            };
-        };
-    };
-    add_media_source_api_admin_settings_media_sources_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MediaSourceCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MediaSource"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_media_source_api_admin_settings_media_sources__source_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MediaSourceUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MediaSource"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_media_source_api_admin_settings_media_sources__source_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_playback_settings_api_admin_settings_playback_get: {
         parameters: {
             query?: never;
@@ -33904,7 +33458,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ASRSettingsList"];
                 };
             };
         };
@@ -33999,7 +33553,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UserASRSettingsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -34034,7 +33588,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UserASRSettingsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -34150,26 +33704,6 @@ export interface operations {
             };
         };
     };
-    get_local_models_api_asr_settings_local_models_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
     get_providers_api_asr_settings_providers_get: {
         parameters: {
             query?: never;
@@ -34185,7 +33719,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ASRProviderCatalog"];
                 };
             };
         };
@@ -34238,7 +33772,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ASRStatusResponse"];
                 };
             };
         };
@@ -36755,7 +36289,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CustomVocabularyList"];
                 };
             };
             /** @description Validation Error */
@@ -36788,7 +36322,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CustomVocabularyResponse"];
                 };
             };
             /** @description Validation Error */
@@ -36840,9 +36374,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["CustomVocabularyBulkImport"];
             };
         };
         responses: {
@@ -36852,7 +36384,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CustomVocabularyBulkResult"];
                 };
             };
             /** @description Validation Error */
@@ -36939,7 +36471,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CustomVocabularyResponse"];
                 };
             };
             /** @description Validation Error */
@@ -37678,28 +37210,6 @@ export interface operations {
             };
         };
     };
-    get_supported_formats_api_files_supported_formats_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: string[];
-                    };
-                };
-            };
-        };
-    };
     list_trash_api_files_trash_get: {
         parameters: {
             query?: {
@@ -37749,61 +37259,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrashPurgeQueued"];
-                };
-            };
-        };
-    };
-    generate_waveforms_for_files_api_files_waveforms_generate_post: {
-        parameters: {
-            query?: {
-                force_regenerate?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_waveform_status_api_files_waveforms_status_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
         };
@@ -38860,40 +38315,6 @@ export interface operations {
             };
         };
     };
-    retry_file_processing_api_files__file_uuid__retry_post: {
-        parameters: {
-            query?: {
-                /** @description Reset retry count to 0 */
-                reset_retry_count?: boolean;
-            };
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     retry_summary_api_files__file_uuid__retry_summary_post: {
         parameters: {
             query?: never;
@@ -39133,37 +38554,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    validate_subtitles_api_files__file_uuid__subtitles_validate_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SubtitleValidationResult"];
-                };
             };
             /** @description Validation Error */
             422: {
@@ -39555,79 +38945,6 @@ export interface operations {
             query?: {
                 /** @description Number of samples to return */
                 samples?: number;
-            };
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    generate_waveform_for_file_api_files__file_uuid__waveform_generate_post: {
-        parameters: {
-            query?: {
-                force_regenerate?: boolean;
-            };
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_audio_waveform_peaks_api_files__file_uuid__waveform_peaks_get: {
-        parameters: {
-            query?: {
-                /** @description Target width in pixels */
-                width?: number;
-                /** @description Target height in pixels */
-                height?: number;
             };
             header?: never;
             path: {
@@ -42970,37 +42287,6 @@ export interface operations {
             };
         };
     };
-    get_prompts_by_content_type_api_prompts_by_content_type__content_type__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                content_type: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContentTypePromptsResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_shared_prompt_library_api_prompts_shared_library_get: {
         parameters: {
             query?: {
@@ -45397,84 +44683,6 @@ export interface operations {
             };
         };
     };
-    cleanup_orphaned_embeddings_api_speakers_cleanup_orphaned_embeddings_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    debug_cross_media_by_name_api_speakers_debug_cross_media_by_name_get: {
-        parameters: {
-            query: {
-                /** @description Speaker display name to search for */
-                speaker_name: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    debug_cross_media_data_api_speakers_debug_cross_media_data_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
     get_speaker_api_speakers__speaker_uuid__get: {
         parameters: {
             query?: never;
@@ -46752,39 +45960,6 @@ export interface operations {
         };
     };
     retry_file_processing_api_tasks_retry__file_uuid__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    fix_inconsistent_file_api_tasks_system_fix_file__file_uuid__post: {
         parameters: {
             query?: never;
             header?: never;

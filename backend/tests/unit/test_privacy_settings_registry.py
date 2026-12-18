@@ -14,7 +14,7 @@ from typing import cast
 
 import pytest
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.core import privacy_defaults as d
 from app.models.voiceprint_consent_record import LAWFUL_BASES
 from app.schemas import privacy_settings as wire
@@ -74,17 +74,17 @@ def test_every_key_is_privacy_scoped_unique_and_its_field_is_the_key_without_the
 
 def test_self_hosted_defaults_are_todays_behaviour_every_feature_on_every_control_off():
     values = registry.read_privacy_settings(FakeSession().as_session()).values
-    assert values[constants.PRIVACY_VOICEPRINT_MATCHING_KEY] is True
-    assert values[constants.PRIVACY_GENDER_INFERENCE_KEY] is True
+    assert values[privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY] is True
+    assert values[privacy_constants.PRIVACY_GENDER_INFERENCE_KEY] is True
     assert values[d.PRIVACY_EXPORT_SELF_SERVICE_ENABLED_KEY] is True
     for key in (
-        constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY,
+        privacy_constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY,
         d.PRIVACY_PROFILE_CONSENT_REQUIRED_KEY,
         d.PRIVACY_PROFILE_SHARING_CONSENT_REQUIRED_KEY,
     ):
         assert values[key] is False, key
     for key in (
-        constants.PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY,
+        privacy_constants.PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY,
         d.PRIVACY_PROFILE_INACTIVITY_EXPIRY_DAYS_KEY,
         d.PRIVACY_CONSENT_RECORD_RETENTION_DAYS_KEY,
         d.PRIVACY_DSR_LOG_RETENTION_DAYS_KEY,
@@ -98,7 +98,7 @@ def test_self_hosted_defaults_are_todays_behaviour_every_feature_on_every_contro
 
 def test_the_restricting_switches_are_exactly_the_consent_requirements():
     assert set(registry.RESTRICTING_KEYS) == {
-        constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY,
+        privacy_constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY,
         d.PRIVACY_PROFILE_CONSENT_REQUIRED_KEY,
         d.PRIVACY_PROFILE_SHARING_CONSENT_REQUIRED_KEY,
     }
@@ -133,10 +133,10 @@ def test_the_wire_vocabularies_equal_their_sources():
 
 
 def test_reading_every_setting_is_one_query():
-    db = FakeSession({constants.PRIVACY_GENDER_INFERENCE_KEY: "false"})
+    db = FakeSession({privacy_constants.PRIVACY_GENDER_INFERENCE_KEY: "false"})
     values = registry.read_privacy_settings(db.as_session()).values
     assert len(db.statements) == 1
-    assert values[constants.PRIVACY_GENDER_INFERENCE_KEY] is False
+    assert values[privacy_constants.PRIVACY_GENDER_INFERENCE_KEY] is False
 
 
 @pytest.mark.parametrize(
@@ -194,7 +194,7 @@ def test_valid_values_map_to_their_keys_and_zero_is_off_where_allowed():
         d.PRIVACY_CONSENT_RECORD_RETENTION_DAYS_KEY: 0,
         d.PRIVACY_PROFILE_INACTIVITY_EXPIRY_DAYS_KEY: 365,
         d.PRIVACY_UPLOAD_NOTICE_KEY_KEY: d.NOTICE_EU_ART9_EXPLICIT_CONSENT,
-        constants.PRIVACY_GENDER_INFERENCE_KEY: False,
+        privacy_constants.PRIVACY_GENDER_INFERENCE_KEY: False,
     }
 
 
@@ -203,9 +203,9 @@ def test_valid_values_map_to_their_keys_and_zero_is_off_where_allowed():
 
 @pytest.fixture
 def writes(monkeypatch) -> dict[str, list[Any]]:
-    from app.services import system_settings_service
     from app.services.privacy import label_reindex
     from app.services.privacy import policy
+    from app.services.system import system_settings_service
 
     seen: dict[str, list[Any]] = {"set": [], "cleared": [], "resync": []}
     monkeypatch.setattr(
@@ -221,10 +221,10 @@ def writes(monkeypatch) -> dict[str, list[Any]]:
 
 
 def test_only_changed_keys_are_written_and_the_backstop_is_cleared(writes):
-    db = FakeSession({constants.PRIVACY_GENDER_INFERENCE_KEY: "true"})
+    db = FakeSession({privacy_constants.PRIVACY_GENDER_INFERENCE_KEY: "true"})
     records = registry.write_privacy_settings(
         db.as_session(),
-        {constants.PRIVACY_GENDER_INFERENCE_KEY: True, d.PRIVACY_DSR_RESPONSE_DAYS_KEY: 45},
+        {privacy_constants.PRIVACY_GENDER_INFERENCE_KEY: True, d.PRIVACY_DSR_RESPONSE_DAYS_KEY: 45},
         actor_user_id=7,
     )
     assert writes["set"] == [(d.PRIVACY_DSR_RESPONSE_DAYS_KEY, 45)]
@@ -238,7 +238,7 @@ def test_only_changed_keys_are_written_and_the_backstop_is_cleared(writes):
 def test_a_changed_voiceprint_switch_records_a_label_resync_by_the_actor(writes):
     registry.write_privacy_settings(
         FakeSession().as_session(),
-        {constants.PRIVACY_VOICEPRINT_MATCHING_KEY: False},
+        {privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY: False},
         actor_user_id=7,
     )
     assert len(writes["resync"]) == 1

@@ -11,13 +11,13 @@ import uuid as uuid_pkg
 
 import pytest
 
-from app.core.constants import LEGAL_PROCESSING_REQUIRED_KEYS_KEY
+from app.core.constants.accounts import LEGAL_PROCESSING_REQUIRED_KEYS_KEY
 from app.legal import registry
 from app.legal.acceptance import record_acceptance
 from app.models.media import MediaFile
 from app.models.system_settings import SystemSettings
 from app.models.watch_source import WatchSource
-from app.tasks import watch_source_tasks
+from app.tasks.watch_sources import watch_source_tasks
 
 pytestmark = pytest.mark.xdist_group("legal_processing_gate_settings")
 

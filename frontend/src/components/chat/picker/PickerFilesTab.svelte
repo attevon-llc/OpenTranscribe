@@ -6,10 +6,11 @@
   library can hold far more files than we want to ship to the browser to filter.
 -->
 <script lang="ts">
+  import './picker-list.css';
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
   import axiosInstance from '$lib/axios';
   import { t } from '$stores/locale';
-  import { user } from '$stores/auth';
+  import { user } from '$stores/auth/auth';
   import SearchBar from '$components/ui/SearchBar.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
 
@@ -70,9 +71,7 @@
   }
 
   function toggle(uuid: string): void {
-    const next = selectedSet.has(uuid)
-      ? selected.filter((id) => id !== uuid)
-      : [...selected, uuid];
+    const next = selectedSet.has(uuid) ? selected.filter((id) => id !== uuid) : [...selected, uuid];
     dispatch('change', next);
   }
 
@@ -129,8 +128,9 @@
               class="ownership-badge"
               data-testid="picker-file-shared-badge"
               aria-label={$t('chat.picker.sharedBadgeLabel')}
-              >{$t('chat.picker.sharedBadge')}</span
             >
+              {$t('chat.picker.sharedBadge')}
+            </span>
           {/if}
         </label>
       </li>
@@ -156,60 +156,6 @@
     min-height: 0;
   }
 
-  .picker-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    overflow-y: auto;
-    max-height: 42vh;
-  }
-
-  .picker-row {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2-5);
-    padding: var(--space-2) var(--space-1-5);
-    border-radius: var(--radius-md);
-    cursor: pointer;
-    font-size: var(--font-size-md);
-    color: var(--text-color);
-  }
-
-  .picker-row:hover {
-    background-color: var(--button-hover);
-  }
-
-  /* --- selection affordance ---
-     A bare native checkbox against a list of similar-looking rows makes the
-     selected set genuinely hard to read at a glance. accent-color paints the
-     control itself, and the row tint + weight make the selection legible
-     without scanning the checkbox column. */
-  .picker-row input[type='checkbox'] {
-    flex: none;
-    width: 1rem;
-    height: 1rem;
-    accent-color: var(--primary-color);
-    cursor: pointer;
-  }
-
-  .picker-row:focus-within {
-    outline: 2px solid var(--focus-ring-color);
-    outline-offset: -2px;
-  }
-
-  .picker-row:has(input:checked) {
-    background-color: rgba(var(--primary-color-rgb), 0.12);
-    font-weight: var(--font-weight-semibold);
-  }
-
-  .row-label {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   /* Badges a recording that is shared-with-me rather than owned (#385 shape) —
      without `ownership: all` on the list request these never appeared here at
      all, so their presence needs a visible cue distinguishing them from the
@@ -225,16 +171,17 @@
     white-space: nowrap;
   }
 
-  .empty {
-    padding: var(--space-6) var(--space-2);
-    text-align: center;
-    color: var(--text-secondary);
-    font-size: var(--font-size-md);
-  }
-
   .sentinel {
     display: flex;
     justify-content: center;
     min-height: 1.5rem;
+  }
+
+  .picker-list {
+    max-height: 42vh;
+  }
+
+  .row-label {
+    min-width: 0;
   }
 </style>

@@ -164,8 +164,8 @@ def mailer(monkeypatch, db):
     Both flows hand their mail to a Celery task; running the task body here, against the
     same fake database, keeps these tests exercising the real issue-then-redeem round trip.
     """
-    from app.auth import email_verification as ev_module
-    from app.auth import invitations as inv_module
+    from app.services.auth import email_verification as ev_module
+    from app.services.auth import invitations as inv_module
 
     def run_inline(name, args=None, kwargs=None, **_options):
         if name == "auth_mail.invitation":
@@ -191,7 +191,7 @@ def admin():
 
 def _invite(db, mailer, admin, **overrides):
     """Create an invitation and return (invitation, raw_token)."""
-    from app.auth.invitations import create_invitation
+    from app.services.auth.invitations import create_invitation
 
     params = {
         "email": f"invitee_{uuid_pkg.uuid4().hex[:8]}@example.com",
@@ -218,7 +218,7 @@ class TestInvitationIssuance:
         assert token not in str(invitation.__dict__)
 
     def test_reinviting_revokes_the_previous_link(self, db, mailer, admin):
-        from app.auth.invitations import accept_invitation
+        from app.services.auth.invitations import accept_invitation
 
         first, first_token = _invite(db, mailer, admin, email="dup@example.com")
         _invite(db, mailer, admin, email="dup@example.com")
@@ -228,7 +228,7 @@ class TestInvitationIssuance:
         assert user is None and error is not None
 
     def test_existing_account_is_refused(self, db, mailer, admin):
-        from app.auth.invitations import create_invitation
+        from app.services.auth.invitations import create_invitation
 
         db.add(User(email="taken@example.com", hashed_password="x", role="user"))
         invitation, error = create_invitation(
@@ -247,7 +247,7 @@ class TestInvitationIssuance:
 
 class TestInvitationAcceptance:
     def test_creates_an_active_account_with_the_invited_role_and_auth_type(self, db, mailer, admin):
-        from app.auth.invitations import accept_invitation
+        from app.services.auth.invitations import accept_invitation
 
         _, token = _invite(db, mailer, admin, role="admin", auth_type="local")
         user, error = accept_invitation(db, token, STRONG_PASSWORD, None)
@@ -262,8 +262,8 @@ class TestInvitationAcceptance:
         assert user.email_verified is True
 
     def test_token_is_single_use(self, db, mailer, admin):
-        from app.auth.invitations import GENERIC_INVALID
-        from app.auth.invitations import accept_invitation
+        from app.services.auth.invitations import GENERIC_INVALID
+        from app.services.auth.invitations import accept_invitation
 
         invitation, token = _invite(db, mailer, admin)
         user, _ = accept_invitation(db, token, STRONG_PASSWORD, None)
@@ -276,7 +276,7 @@ class TestInvitationAcceptance:
         assert error == GENERIC_INVALID
 
     def test_expired_invitation_is_refused(self, db, mailer, admin):
-        from app.auth.invitations import accept_invitation
+        from app.services.auth.invitations import accept_invitation
 
         invitation, token = _invite(db, mailer, admin)
         invitation.expires_at = datetime.now(UTC) - timedelta(minutes=1)
@@ -285,8 +285,8 @@ class TestInvitationAcceptance:
         assert user is None and error is not None
 
     def test_revoked_invitation_is_refused(self, db, mailer, admin):
-        from app.auth.invitations import accept_invitation
-        from app.auth.invitations import revoke_invitation
+        from app.services.auth.invitations import accept_invitation
+        from app.services.auth.invitations import revoke_invitation
 
         invitation, token = _invite(db, mailer, admin)
         revoke_invitation(db, invitation)
@@ -300,8 +300,8 @@ class TestInvitationAcceptance:
         Any variation tells the holder of a guessed token which guesses were
         closer — and tells an attacker that a token exists at all.
         """
-        from app.auth.invitations import accept_invitation
-        from app.auth.invitations import revoke_invitation
+        from app.services.auth.invitations import accept_invitation
+        from app.services.auth.invitations import revoke_invitation
 
         expired, expired_token = _invite(db, mailer, admin)
         expired.expires_at = datetime.now(UTC) - timedelta(minutes=1)
@@ -317,7 +317,7 @@ class TestInvitationAcceptance:
         assert len(errors) == 1
 
     def test_a_weak_password_does_not_burn_the_invitation(self, db, mailer, admin):
-        from app.auth.invitations import accept_invitation
+        from app.services.auth.invitations import accept_invitation
 
         invitation, token = _invite(db, mailer, admin)
         user, error = accept_invitation(db, token, "short", None)
@@ -332,7 +332,7 @@ class TestInvitationAcceptance:
 class TestExternalAuthTypeInvitations:
     @pytest.mark.parametrize("auth_type", ["ldap", "oidc", "pki"])
     def test_no_local_password_is_stored(self, db, mailer, admin, auth_type):
-        from app.auth.invitations import accept_invitation
+        from app.services.auth.invitations import accept_invitation
 
         _, token = _invite(db, mailer, admin, auth_type=auth_type)
         user, error = accept_invitation(db, token, None, None)
@@ -347,7 +347,7 @@ class TestExternalAuthTypeInvitations:
 
     def test_a_supplied_password_is_refused_rather_than_ignored(self, db, mailer, admin):
         """Silently dropping it would leave the invitee believing it was set."""
-        from app.auth.invitations import accept_invitation
+        from app.services.auth.invitations import accept_invitation
 
         _, token = _invite(db, mailer, admin, auth_type="ldap")
         user, error = accept_invitation(db, token, STRONG_PASSWORD, None)
@@ -375,13 +375,13 @@ class TestEmailVerification:
         return user
 
     def _require(self, monkeypatch, required: bool):
-        from app.auth import email_verification as ev
+        from app.services.auth import email_verification as ev
 
         monkeypatch.setattr(ev, "email_verification_required", lambda _db: required)
 
     def test_verification_token_marks_the_user_and_is_single_use(self, db, mailer):
-        from app.auth.email_verification import issue_verification_token
-        from app.auth.email_verification import verify_email
+        from app.services.auth.email_verification import issue_verification_token
+        from app.services.auth.email_verification import verify_email
 
         user = self._user(db)
         issue_verification_token(db, user, "10.0.0.1")
@@ -396,9 +396,9 @@ class TestEmailVerification:
         assert ok is False and error is not None
 
     def test_unknown_and_used_tokens_share_one_message(self, db, mailer):
-        from app.auth.email_verification import GENERIC_INVALID
-        from app.auth.email_verification import issue_verification_token
-        from app.auth.email_verification import verify_email
+        from app.services.auth.email_verification import GENERIC_INVALID
+        from app.services.auth.email_verification import issue_verification_token
+        from app.services.auth.email_verification import verify_email
 
         user = self._user(db)
         issue_verification_token(db, user)
@@ -410,8 +410,8 @@ class TestEmailVerification:
         assert verify_email(db, "")[1] == GENERIC_INVALID
 
     def test_expired_token_is_refused(self, db, mailer):
-        from app.auth.email_verification import issue_verification_token
-        from app.auth.email_verification import verify_email
+        from app.services.auth.email_verification import issue_verification_token
+        from app.services.auth.email_verification import verify_email
 
         user = self._user(db)
         issue_verification_token(db, user)
@@ -424,7 +424,7 @@ class TestEmailVerification:
 
     def test_local_login_is_blocked_when_verification_is_required(self, db, mailer, monkeypatch):
 
-        from app.auth.email_verification import assert_email_verified_for_local_login
+        from app.services.auth.email_verification import assert_email_verified_for_local_login
 
         user = self._user(db)
         self._require(monkeypatch, True)
@@ -436,14 +436,14 @@ class TestEmailVerification:
         assert mailer.verifications, "a fresh verification link must be sent"
 
     def test_verified_account_logs_in(self, db, mailer, monkeypatch):
-        from app.auth.email_verification import assert_email_verified_for_local_login
+        from app.services.auth.email_verification import assert_email_verified_for_local_login
 
         user = self._user(db, email_verified=True)
         self._require(monkeypatch, True)
         assert_email_verified_for_local_login(db, str(user.uuid))
 
     def test_setting_off_means_no_gate(self, db, mailer, monkeypatch):
-        from app.auth.email_verification import assert_email_verified_for_local_login
+        from app.services.auth.email_verification import assert_email_verified_for_local_login
 
         user = self._user(db)
         self._require(monkeypatch, False)
@@ -452,7 +452,7 @@ class TestEmailVerification:
     @pytest.mark.parametrize("auth_type", ["ldap", "oidc", "pki"])
     def test_external_accounts_are_unaffected(self, db, mailer, monkeypatch, auth_type):
         """Their address is the IdP's assertion, not ours to re-verify."""
-        from app.auth.email_verification import assert_email_verified_for_local_login
+        from app.services.auth.email_verification import assert_email_verified_for_local_login
 
         user = self._user(db, auth_type=auth_type)
         self._require(monkeypatch, True)
@@ -460,14 +460,14 @@ class TestEmailVerification:
 
     def test_super_admin_is_exempt(self, db, mailer, monkeypatch):
         """Same break-glass rule as ``local_enabled``: auth config is theirs."""
-        from app.auth.email_verification import assert_email_verified_for_local_login
+        from app.services.auth.email_verification import assert_email_verified_for_local_login
 
         user = self._user(db, role="super_admin", is_superuser=True)
         self._require(monkeypatch, True)
         assert_email_verified_for_local_login(db, str(user.uuid))
 
     def test_resend_never_reveals_whether_the_address_exists(self, db, mailer):
-        from app.auth.email_verification import resend_verification
+        from app.services.auth.email_verification import resend_verification
 
         resend_verification(db, "stranger@example.com", "10.0.0.1")
         assert mailer.verifications == []
@@ -484,7 +484,7 @@ class TestAdminDirectCreation:
         return UserCreate(**params)
 
     def test_auth_type_is_settable_and_stores_no_local_password(self, db, monkeypatch):
-        from app.api.endpoints import users as users_module
+        from app.api.endpoints.accounts import users as users_module
 
         monkeypatch.setattr(users_module, "add_password_to_history", lambda *a, **k: None)
         payload = self._payload(monkeypatch, auth_type="ldap", password=None)
@@ -495,7 +495,7 @@ class TestAdminDirectCreation:
         assert user.must_change_password is False
 
     def test_local_account_is_forced_to_change_the_admin_chosen_password(self, db, monkeypatch):
-        from app.api.endpoints import users as users_module
+        from app.api.endpoints.accounts import users as users_module
 
         recorded = []
         monkeypatch.setattr(
@@ -558,9 +558,9 @@ def test_accept_endpoint_answers_every_bad_token_identically(db, mailer, admin):
     from fastapi import HTTPException
 
     from app.api.endpoints.auth.invitations import accept_invitation_endpoint
-    from app.auth.invitations import accept_invitation
-    from app.auth.invitations import revoke_invitation
     from app.schemas.invitation import InvitationAcceptRequest
+    from app.services.auth.invitations import accept_invitation
+    from app.services.auth.invitations import revoke_invitation
 
     handler = getattr(accept_invitation_endpoint, "__wrapped__", accept_invitation_endpoint)
     request = SimpleNamespace(
@@ -649,8 +649,8 @@ def test_verify_email_refusal_carries_a_stable_code(db):
     from fastapi import HTTPException
 
     from app.api.endpoints.auth.email_verification import verify_email_endpoint
-    from app.auth.email_verification import GENERIC_INVALID
     from app.schemas.invitation import EmailVerificationRequest
+    from app.services.auth.email_verification import GENERIC_INVALID
 
     with pytest.raises(HTTPException) as exc:
         _peeled(verify_email_endpoint)(

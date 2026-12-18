@@ -6,7 +6,7 @@ into something else first: before lane A, a pool timeout during the revocation l
 answered **401** (the caller signed out for a busy database), and the optional-auth path
 answered the caller as **anonymous**.
 
-This scans ``backend/app/api`` and ``backend/app/auth`` for ``except`` clauses broad enough
+This scans ``backend/app/api``, ``backend/app/auth`` and ``backend/app/services/auth`` for ``except`` clauses broad enough
 to catch an overload (bare, ``Exception``, ``BaseException``, ``SQLAlchemyError``,
 ``OperationalError``, ``DBAPIError``) around code that uses a session, and requires each
 to do one of:
@@ -32,7 +32,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 BACKEND = Path(__file__).resolve().parents[2]
-SCANNED = ("app/api", "app/auth")
+SCANNED = ("app/api", "app/auth", "app/services/auth")
 ALLOWLIST = Path(__file__).with_name("overload_swallow_allowlist.txt")
 
 _BROAD = {"Exception", "BaseException", "SQLAlchemyError", "OperationalError", "DBAPIError"}
@@ -147,11 +147,19 @@ def scan_source(source: str, path: str) -> list[Finding]:
 
 def scan_tree() -> list[Finding]:
     findings = []
-    for directory in SCANNED:
-        for file in sorted((BACKEND / directory).rglob("*.py")):
-            rel = file.relative_to(BACKEND).as_posix()
-            findings.extend(scan_source(file.read_text(), rel))
+    for file in scanned_files():
+        rel = file.relative_to(BACKEND).as_posix()
+        findings.extend(scan_source(file.read_text(), rel))
     return findings
+
+
+def scanned_files() -> list[Path]:
+    """Every module the scan reads; a named module that is gone fails here, not silently."""
+    files = [f for directory in SCANNED for f in sorted((BACKEND / directory).rglob("*.py"))]
+    assert files, "the scan found no modules: a moved package emptied it"
+    missing = [f.as_posix() for f in files if not f.is_file()]
+    assert missing == [], f"scanned modules that no longer exist: {missing}"
+    return files
 
 
 def _allowlist() -> dict[str, str]:
@@ -236,6 +244,14 @@ def test_the_scanner_stays_quiet_on_compliant_handlers():
 
 
 # ── the tree ────────────────────────────────────────────────────────────────────────────
+
+
+def test_the_scan_reads_every_scanned_folder():
+    """A moved folder must not leave the scan reading nothing (the BE-6 re-layout did)."""
+    files = scanned_files()
+    for directory in SCANNED:
+        assert any(f.is_relative_to(BACKEND / directory) for f in files), directory
+    assert len(files) >= 300
 
 
 def test_no_request_path_handler_swallows_an_overload():

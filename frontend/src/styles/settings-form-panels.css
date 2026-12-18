@@ -1,4 +1,4 @@
-/* Shared by the audio, organisation-context and redaction form panels, rooted at .form-panel. */
+/* Shared by the audio, organisation-context and redaction form panels, rooted at .form-panel. The intro, scope note and section description are the two redaction panels'. */
 
 .form-panel .loading-state {
   display: flex;
@@ -70,4 +70,21 @@
   display: flex;
   justify-content: flex-end;
   gap: var(--space-3);
+}
+
+.form-panel .scope-note {
+  font-weight: var(--font-weight-medium);
+}
+
+.form-panel .intro-desc {
+  font-size: var(--settings-text-size);
+  color: var(--text-secondary);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.form-panel .section-desc {
+  font-size: var(--settings-help-size);
+  color: var(--text-secondary);
+  margin: 0 0 var(--space-4) 0;
 }

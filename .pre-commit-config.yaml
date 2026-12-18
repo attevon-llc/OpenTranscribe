@@ -161,13 +161,19 @@ repos:
   # a local node hook (https://pre-commit.com/#node): pre-commit installs exactly the pinned
   # `prettier@` below, which must equal frontend/package.json's prettier
   # (backend/tests/unit/test_prettier_hook_version_parity.py).
+  # Svelte files are formatted by prettier-plugin-svelte (README:
+  # https://github.com/sveltejs/prettier-plugin-svelte; 4.x is the line for prettier 3 with
+  # Svelte 5), pinned here and in frontend/package.json to the same version, with `svelte` as its
+  # peer. The plugin is passed with --plugin as a file of THIS hook's environment, not named in
+  # frontend/.prettierrc: prettier resolves a plugin named there from frontend/node_modules, which
+  # CI's hook job does not have, and then fails on every frontend file, .ts included (measured).
   - repo: local
     hooks:
       - id: prettier
         name: prettier
         language: node
-        entry: prettier --write --ignore-unknown
-        additional_dependencies: ['prettier@3.1.0']
+        entry: bash -c 'exec prettier --write --ignore-unknown --plugin "$(dirname "$(command -v prettier)")/../lib/node_modules/prettier-plugin-svelte/plugin.js" "$@"' --
+        additional_dependencies: ['prettier@3.1.0', 'prettier-plugin-svelte@4.2.0', 'svelte@5.58.1']
         # docs-site/ TypeScript too (its own docs-site/.prettierrc, equal to frontend's). Not YAML yet:
         # formatting the tracked YAML is its own format-only change.
         files: ^(frontend/|docs-site/(src/|docusaurus\.config\.ts$|sidebars\.ts$))
@@ -177,7 +183,7 @@ repos:
         # prettier `ts` file regardless of .prettierignore, which only applies when prettier
         # resolves ignores itself, not to files pre-commit passes explicitly).
         exclude: ^frontend/(ffmpeg-wasm-build/(src|test/fixtures)/|src/lib/(api|live)/generated/)
-        types_or: [javascript, jsx, ts, tsx, json, yaml, html, css, scss, markdown]
+        types_or: [javascript, jsx, ts, tsx, json, yaml, html, css, scss, markdown, svelte]
 
   # Frontend type checking and build verification — TWO TIERS (issue #688).
   #
@@ -525,6 +531,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^(frontend/package(-lock)?\.json|docs-site/docs/legal/third-party-licenses\.md|scripts/(security/check-licenses\.py|security/licenses-allowlist\.txt|lib/license_.*\.py))$
+      - id: acknowledgements-current
+        name: acknowledgements page and NOTICE match credits.json and its licence proofs
+        entry: python3 scripts/build/generate-acknowledgements.py --check
+        language: system
+        pass_filenames: false
+        files: ^(frontend/src/lib/data/credits\.json|scripts/build/generate-acknowledgements\.py|NOTICE|docs-site/docs/legal/acknowledgements\.md|engine/(THIRD_PARTY_LICENSES\.md|models/manifest\.toml)|security/reports/license-compliance/pinned-requirements-licenses\.csv|docker-compose\.yml)$
       - id: license-gate-pip
         name: Python dependency licences stay within the permissive-only policy
         entry: python3 scripts/security/check-licenses.py --pins-only
@@ -1269,15 +1281,32 @@ repos:
         language: system
         files: ^engine/
         pass_filenames: false
-      # Counts of the rustc lints that still have findings (scripts/guards/check_rust_lint_ratchet.py,
-      # baseline scripts/guards/baselines/rust_lints.txt): they may only shrink. One more
-      # clippy build with the lints on, so push stage.
-      - id: engine-lint-ratchet
-        name: engine rustc lint ratchet (baselined)
-        entry: scripts/engine/engine-cargo-hook.sh ratchet
+      # Shipped builds (no test targets) are clippy-clean: test-only code can no longer hide dead
+      # code behind `pub` (RS-5). Different cfg than engine-clippy, so not a duplicate build.
+      - id: engine-check
+        name: engine cargo clippy shipped builds -D warnings
+        entry: scripts/engine/engine-cargo-hook.sh check
         language: system
         files: ^engine/
         pass_filenames: false
+        stages: [pre-push]
+      # Feature legs that need the patched crates (parakeet, int8-whisper, stream-priority); no other
+      # leg builds them.
+      - id: engine-patched
+        name: engine cargo clippy patched feature legs
+        entry: scripts/engine/engine-cargo-hook.sh patched
+        language: system
+        files: ^engine/
+        pass_filenames: false
+        stages: [pre-push]
+      # Every `pub` engine item is used outside its crate or recorded with a reason (baseline empty).
+      - id: guard-rust-unused-pub
+        name: engine pub items nothing outside the crate uses
+        entry: python scripts/guards/check_unused_pub.py --empty
+        language: python
+        additional_dependencies: ['grpcio-tools==1.85.3', 'protobuf==7.36.2']
+        pass_filenames: false
+        files: ^engine/.*\.rs$
         stages: [pre-push]
       - id: engine-test
         name: engine cargo test --locked

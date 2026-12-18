@@ -21,8 +21,8 @@ from sqlalchemy import text
 
 from app.db.list_indexes import COLLECTION_SHARE_RECENT
 from app.models.collection import Collection
-from app.services.collection_queries import list_shares
-from app.services.collection_queries import page_own_collection_ids
+from app.services.media_collections.collection_queries import list_shares
+from app.services.media_collections.collection_queries import page_own_collection_ids
 
 
 def test_a_collection_created_between_two_pages_is_neither_repeated_nor_skipped(

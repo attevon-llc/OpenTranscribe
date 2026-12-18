@@ -11,7 +11,7 @@ from typing import cast
 
 import pytest
 
-from app.core import constants
+import app.core.constants.live as live_constants
 from app.services.live import claims_policy
 
 if TYPE_CHECKING:
@@ -39,7 +39,7 @@ def test_a_fresh_install_shows_a_live_match_as_a_suggestion(monkeypatch):
 
 
 def test_the_default_setting_value_is_suggestion_only():
-    assert constants.DEFAULT_LIVE_IDENTITY_DISPLAY == "suggestion_only"
+    assert live_constants.DEFAULT_LIVE_IDENTITY_DISPLAY == "suggestion_only"
 
 
 def test_raising_the_setting_shows_the_name_unconfirmed(monkeypatch):

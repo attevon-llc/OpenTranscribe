@@ -62,7 +62,7 @@ def test_the_org_acl_clause_excludes_the_trash_on_both_arms(monkeypatch):
     """The organization-collection arm must not reopen a trashed file a member could read."""
     import contextlib
 
-    from app.services import collection_visibility
+    from app.services.media_collections import collection_visibility
     from app.services.search.access_filter import access_filter_clause
 
     @contextlib.contextmanager
@@ -116,7 +116,7 @@ class _RecordingClient:
 
 def test_the_gallery_transcript_filter_excludes_the_trash(monkeypatch):
     """The legacy whole-transcript index (gallery "search in transcripts")."""
-    from app.services import file_list_filters as filtering
+    from app.services.files import file_list_filters as filtering
 
     client = _RecordingClient()
     monkeypatch.setattr("app.services.opensearch_service.get_opensearch_client", lambda: client)
@@ -132,7 +132,7 @@ def test_the_gallery_transcript_filter_excludes_the_trash(monkeypatch):
 def _filters_with_a_trash_of(monkeypatch, size: int) -> tuple[list[dict[str, Any]], list[str]]:
     """``_build_filters`` with Postgres reporting ``size`` trashed files; returns the filters and
     the trash reads the build made."""
-    from app.services import file_availability
+    from app.services.files import file_availability
     from app.services.search.filters import _build_filters
 
     reads: list[str] = []

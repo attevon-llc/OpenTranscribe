@@ -34,38 +34,52 @@ from pathlib import Path
 
 import pytest
 
-import app.api.endpoints.admin as admin
-import app.api.endpoints.admin_accounts as admin_accounts
-import app.api.endpoints.admin_audit_logs as admin_audit_logs
-import app.api.endpoints.admin_identity as admin_identity
-import app.api.endpoints.admin_maintenance as admin_maintenance
-import app.api.endpoints.admin_quarantine as admin_quarantine
-import app.api.endpoints.admin_settings as admin_settings
+import app.api.endpoints.accounts.admin_accounts as admin_accounts
+import app.api.endpoints.accounts.user_settings as user_settings
+import app.api.endpoints.accounts.user_settings_ai_features as user_settings_ai_features
+import app.api.endpoints.accounts.user_settings_audio_extraction as user_settings_audio_extraction
+import app.api.endpoints.accounts.user_settings_download as user_settings_download
+import app.api.endpoints.accounts.user_settings_media_sources as user_settings_media_sources
+import app.api.endpoints.accounts.user_settings_organization_context as user_settings_organization_context
+import app.api.endpoints.accounts.user_settings_recording as user_settings_recording
+import app.api.endpoints.accounts.user_settings_speaker_attributes as user_settings_speaker_attributes
+import app.api.endpoints.accounts.user_settings_transcription as user_settings_transcription
+import app.api.endpoints.audit.admin_audit_logs as admin_audit_logs
+import app.api.endpoints.auth.admin_identity as admin_identity
+import app.api.endpoints.auth.auth_config as auth_config
+import app.api.endpoints.auth.auth_config_connection_tests as auth_config_connection_tests
 import app.api.endpoints.auth.methods as auth_methods
 import app.api.endpoints.auth.oidc as auth_oidc
 import app.api.endpoints.auth.pki as auth_pki
-import app.api.endpoints.auth_config as auth_config
-import app.api.endpoints.auth_config_connection_tests as auth_config_connection_tests
-import app.api.endpoints.embedding_migration as embedding_migration
+import app.api.endpoints.embeddings.embedding_migration as embedding_migration
+import app.api.endpoints.embeddings.speaker_attribute_migration as speaker_attribute_migration
 import app.api.endpoints.files as files_endpoints
 import app.api.endpoints.files.listing as files_listing
 import app.api.endpoints.files.media_delivery as files_media_delivery
 import app.api.endpoints.files.single_file as files_single_file
 import app.api.endpoints.files.subtitles as subtitles
 import app.api.endpoints.files.url_processing as url_processing
-import app.api.endpoints.llm_connection_tests as llm_connection_tests
-import app.api.endpoints.llm_local_endpoints as llm_local_endpoints
-import app.api.endpoints.llm_model_discovery as llm_model_discovery
-import app.api.endpoints.llm_provider_catalog as llm_provider_catalog
-import app.api.endpoints.llm_settings as llm_settings
-import app.api.endpoints.llm_status as llm_status
-import app.api.endpoints.media_collections as media_collections
-import app.api.endpoints.media_collections_listing as media_collections_listing
-import app.api.endpoints.media_collections_membership as media_collections_membership
-import app.api.endpoints.media_collections_shares as media_collections_shares
-import app.api.endpoints.speaker_attribute_migration as speaker_attribute_migration
-import app.api.endpoints.summarization as summarization
-import app.api.endpoints.system as system_endpoints
+import app.api.endpoints.files.user_files as user_files
+import app.api.endpoints.jobs.tasks as tasks_endpoints
+import app.api.endpoints.jobs.tasks_file_repair as tasks_file_repair
+import app.api.endpoints.jobs.tasks_recovery as tasks_recovery
+import app.api.endpoints.jobs.tasks_system_health as tasks_system_health
+import app.api.endpoints.llm.llm_connection_tests as llm_connection_tests
+import app.api.endpoints.llm.llm_local_endpoints as llm_local_endpoints
+import app.api.endpoints.llm.llm_model_discovery as llm_model_discovery
+import app.api.endpoints.llm.llm_provider_catalog as llm_provider_catalog
+import app.api.endpoints.llm.llm_settings as llm_settings
+import app.api.endpoints.llm.llm_status as llm_status
+import app.api.endpoints.media_collections.media_collections as media_collections
+import app.api.endpoints.media_collections.media_collections_listing as media_collections_listing
+import app.api.endpoints.media_collections.media_collections_membership as media_collections_membership
+import app.api.endpoints.media_collections.media_collections_shares as media_collections_shares
+import app.api.endpoints.summaries.summarization as summarization
+import app.api.endpoints.summaries.topics as topics
+import app.api.endpoints.system.admin as admin
+import app.api.endpoints.system.admin_maintenance as admin_maintenance
+import app.api.endpoints.system.admin_settings as admin_settings
+import app.api.endpoints.system.system as system_endpoints
 
 # `tags` is a package now — the endpoint file was split by concern, mirroring
 # endpoints/files/. All four modules are scanned so the split does not quietly
@@ -74,26 +88,12 @@ import app.api.endpoints.tags.crud as tags_crud
 import app.api.endpoints.tags.discovery as tags_discovery
 import app.api.endpoints.tags.operations as tags_operations
 import app.api.endpoints.tags.sharing as tags_sharing
-import app.api.endpoints.tasks as tasks_endpoints
-import app.api.endpoints.tasks_file_repair as tasks_file_repair
-import app.api.endpoints.tasks_recovery as tasks_recovery
-import app.api.endpoints.tasks_system_health as tasks_system_health
-import app.api.endpoints.topics as topics
-import app.api.endpoints.user_files as user_files
-import app.api.endpoints.user_settings as user_settings
-import app.api.endpoints.user_settings_ai_features as user_settings_ai_features
-import app.api.endpoints.user_settings_audio_extraction as user_settings_audio_extraction
-import app.api.endpoints.user_settings_download as user_settings_download
-import app.api.endpoints.user_settings_media_sources as user_settings_media_sources
-import app.api.endpoints.user_settings_organization_context as user_settings_organization_context
-import app.api.endpoints.user_settings_recording as user_settings_recording
-import app.api.endpoints.user_settings_speaker_attributes as user_settings_speaker_attributes
-import app.api.endpoints.user_settings_transcription as user_settings_transcription
+import app.api.endpoints.takedown.admin_quarantine as admin_quarantine
 import app.api.websockets as websockets
+import app.services.files.file_hash as file_hash
 import app.services.search.neural_bootstrap as neural_bootstrap
 import app.startup.maintenance as startup_maintenance
-import app.utils.file_hash as file_hash
-from app.services import thumbnail
+from app.services.media import thumbnail
 
 # Modules whose route handlers must never be awaitless coroutines.
 HARDENED_MODULES = [

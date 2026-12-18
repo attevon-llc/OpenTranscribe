@@ -7,7 +7,7 @@ Both are driven via ``.run(...)`` (bypassing the broker, same convention as
 ``test_retention_cleanup_task.py``) against a real Postgres transaction and real
 JSON files on disk (redirected into ``tmp_path`` by monkeypatching the module's
 ``BENCHMARKS_DIR`` constant), and against the REAL ``export_baseline`` /
-``compare_transcripts`` implementations in ``app/utils/transcript_comparison.py``
+``compare_transcripts`` implementations in ``app/services/transcription/transcript_comparison.py``
 -- not mocks, per this repo's "no mocking in production code paths" convention.
 """
 

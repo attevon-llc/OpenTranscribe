@@ -21,8 +21,8 @@ from app.core import stage_records
 from app.core import stage_timing
 from app.models.media import MediaFile
 from app.models.pipeline_stage_record import PipelineStageRecord
-from app.services import pipeline_stage_record_service as svc
-from app.services import pipeline_timing_queries as queries
+from app.services.transcription import pipeline_stage_record_service as svc
+from app.services.transcription import pipeline_timing_queries as queries
 
 pytestmark = pytest.mark.unit
 

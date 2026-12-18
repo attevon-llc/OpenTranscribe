@@ -22,7 +22,7 @@ from sqlalchemy import text
 from app.db.base import SessionLocal
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.file_provenance import record_stage
+from app.services.files.file_provenance import record_stage
 
 
 def _document(db, file_id: int):
@@ -203,7 +203,7 @@ def test_a_failed_write_does_not_poison_the_stage_transaction(db_session, monkey
     """Provenance is best-effort: the stage's own write must still commit."""
     from sqlalchemy.exc import ProgrammingError
 
-    from app.services import file_provenance
+    from app.services.files import file_provenance
 
     file_id = _make_file(db_session)
     monkeypatch.setattr(file_provenance, "_MERGE_SQL", text("UPDATE no_such_table SET x = 1"))

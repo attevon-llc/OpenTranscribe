@@ -17,8 +17,10 @@
   export let density: 'comfortable' | 'compact' = 'comfortable';
 </script>
 
-<!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by renderLegalMarkdown -->
-<div class="legal-prose" class:compact={density === 'compact'} dir="ltr" data-testid="legal-prose">{@html html}</div>
+<div class="legal-prose" class:compact={density === 'compact'} dir="ltr" data-testid="legal-prose">
+  <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by renderLegalMarkdown -->
+  {@html html}
+</div>
 
 <style>
   @counter-style legal-alpha {

@@ -28,7 +28,7 @@ from app.core.capabilities import COMMUNITY_CAPABILITIES
 REPO_ROOT = Path(__file__).resolve().parents[3]
 #: The modal's sidebar table and per-section capability inputs live beside it under ``$lib/settings``.
 SETTINGS_MODAL_SOURCES = (
-    REPO_ROOT / "frontend" / "src" / "components" / "SettingsModal.svelte",
+    REPO_ROOT / "frontend" / "src" / "components" / "settings" / "SettingsModal.svelte",
     REPO_ROOT / "frontend" / "src" / "lib" / "settings" / "sidebarSections.ts",
     REPO_ROOT / "frontend" / "src" / "lib" / "settings" / "sectionCapabilities.ts",
 )

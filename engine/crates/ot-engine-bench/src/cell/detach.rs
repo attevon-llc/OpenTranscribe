@@ -10,11 +10,11 @@ use std::path::Path;
 use ot_engine_config::{EngineConfig, canonical};
 
 /// A loopback address with no listener (the TCP discard port, which a host does not serve).
-pub const UNREACHABLE_CONTROL_URL: &str = "http://127.0.0.1:9";
+pub(crate) const UNREACHABLE_CONTROL_URL: &str = "http://127.0.0.1:9";
 
 /// `config` with its control endpoint made unreachable and nothing else changed.
 #[must_use]
-pub fn detach_control(config: &EngineConfig) -> EngineConfig {
+pub(crate) fn detach_control(config: &EngineConfig) -> EngineConfig {
     let mut detached = config.clone();
     detached.live.control_url = UNREACHABLE_CONTROL_URL.to_owned();
     detached
@@ -25,7 +25,7 @@ pub fn detach_control(config: &EngineConfig) -> EngineConfig {
 /// # Errors
 ///
 /// The I/O error of writing `path`.
-pub fn write_detached(config: &EngineConfig, path: &Path) -> std::io::Result<()> {
+pub(crate) fn write_detached(config: &EngineConfig, path: &Path) -> std::io::Result<()> {
     std::fs::write(path, canonical(&detach_control(config)))
 }
 

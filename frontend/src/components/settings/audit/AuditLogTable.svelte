@@ -112,7 +112,9 @@
             </td>
             <td class="ip" dir="ltr">{event.source_ip}</td>
             <td>
-              <button class="btn btn-secondary btn-sm" on:click={() => showDetails(event.details)}>...</button>
+              <button class="btn btn-secondary btn-sm" on:click={() => showDetails(event.details)}>
+                ...
+              </button>
             </td>
           </tr>
         {/each}

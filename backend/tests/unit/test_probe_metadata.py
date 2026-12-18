@@ -3,7 +3,7 @@
 Pure mapping over ``engine_media.ProbedMedia`` (what ``Media.Probe`` answers, built here from the
 reply message so the real ``probed_media`` mapping is in the path), plus ``probe_source``'s rule
 that a failing engine never fails the pipeline. The engine's own tests prove the probe reads real
-containers (``ot-engine-audio/tests/ffmpeg_media.rs``).
+containers (``ot-engine-audio/tests/ffmpeg_probe.rs``).
 """
 
 from __future__ import annotations
@@ -13,8 +13,8 @@ import pytest
 from app.engine_client import errors
 from app.engine_client import media as engine_media
 from app.engine_client._gen import engine_pb2 as pb
-from app.tasks.transcription import probe_metadata
-from app.tasks.transcription.metadata_extractor import get_important_metadata
+from app.services.media import probe_metadata
+from app.services.media.metadata_extractor import get_important_metadata
 from app.utils.audio_stream import audio_streams_from_probe
 
 
@@ -196,7 +196,7 @@ def test_a_failing_engine_is_no_probe_and_never_an_exception(monkeypatch) -> Non
 
 def test_a_video_streams_display_aspect_ratio_reaches_the_media_file_column() -> None:
     from app.models.media import MediaFile
-    from app.tasks.transcription.metadata_extractor import update_media_file_metadata
+    from app.services.media.metadata_extractor import update_media_file_metadata
 
     wide = pb.MediaStream()
     wide.CopyFrom(VIDEO)

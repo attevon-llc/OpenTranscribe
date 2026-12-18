@@ -106,6 +106,17 @@ def test_frontend_and_tests_rules() -> None:
                 "frontend/src/app.html",
                 "frontend/src/stray.test.ts",
                 "frontend/stray.json",
+                # Contract C20: the overlay imports these by alias, so they stay flat.
+                "frontend/src/lib/axios.ts",
+                "frontend/src/lib/axios.serverBusy.test.ts",
+                "frontend/src/lib/edition.ts",
+                "frontend/src/stores/toast.ts",
+                "frontend/src/stores/toast.test.ts",
+                "frontend/src/stores/settingsModalStore.ts",
+                # Not the contract: another name, or the right name in the wrong layer.
+                "frontend/src/lib/axiosHelpers.ts",
+                "frontend/src/stores/axios.ts",
+                "frontend/src/components/toast.ts",
             ]
         )
     ) == {
@@ -113,6 +124,9 @@ def test_frontend_and_tests_rules() -> None:
         "frontend/src/components/legal-hold",
         "frontend/src/stray.test.ts",
         "frontend/stray.json",
+        "frontend/src/lib/axiosHelpers.ts",
+        "frontend/src/stores/axios.ts",
+        "frontend/src/components/toast.ts",
     }
     assert set(
         guard.rule_tests(
@@ -139,6 +153,18 @@ def test_frontend_convention_and_build_check_dirs_are_allowed() -> None:
         )
         == {}
     )
+
+
+def test_vitest_default_mock_folder_is_allowed_beside_a_frontend_module() -> None:
+    # Vitest loads a default mock only from ``__mocks__`` beside the mocked file; a folder with
+    # any other non-camelCase name is still a violation (the control).
+    assert guard.rule_frontend(
+        [
+            "frontend/src/lib/__mocks__/axios.ts",
+            "frontend/src/stores/__mocks__/toast.ts",
+            "frontend/src/stores/__fixtures__/toast.ts",
+        ]
+    ) == {"frontend/src/stores/__fixtures__": 1}
 
 
 def test_baselined_violation_passes_and_stale_entry_fails_and_tighten_repairs(

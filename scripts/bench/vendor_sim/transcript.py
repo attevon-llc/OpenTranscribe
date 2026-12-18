@@ -36,7 +36,7 @@ def assign_words(words: Sequence[Mapping[str, Any]], turns: Sequence[OurTurn]) -
     if not turns or not words:
         return []
     appenv.prepare()
-    from app.transcription.speaker_assigner import assign_speakers, diarize_segments_to_frame
+    from app.services.diarization.speaker_assigner import assign_speakers, diarize_segments_to_frame
 
     body = [{'word': w['word'], 'start': w['start'], 'end': w['end']} for w in words]
     segment = {'start': body[0]['start'], 'end': body[-1]['end'], 'words': body}

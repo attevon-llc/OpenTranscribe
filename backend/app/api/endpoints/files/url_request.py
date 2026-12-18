@@ -12,11 +12,11 @@ from pydantic import BaseModel
 from pydantic import Field
 from pydantic import field_validator
 
-from app.core.constants import VALID_AUDIO_QUALITIES
-from app.core.constants import VALID_VIDEO_QUALITIES
+from app.core.constants.media_sources import VALID_AUDIO_QUALITIES
+from app.core.constants.media_sources import VALID_VIDEO_QUALITIES
 from app.schemas.media import MediaFile as MediaFileSchema
-from app.services.media_download_service import MediaDownloadService
-from app.services.protected_media_types import MediaCredentials
+from app.services.media_sources.media_download_service import MediaDownloadService
+from app.services.media_sources.protected_media_types import MediaCredentials
 
 
 # Request model for URL processing

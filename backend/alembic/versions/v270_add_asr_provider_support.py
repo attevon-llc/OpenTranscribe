@@ -21,6 +21,7 @@ _MEDIA_FILE_COLS = [
 
 
 def upgrade():
+    """Apply this revision."""
     # Add ASR-tracking columns to existing tables
     for table, column, col_type in _MEDIA_FILE_COLS:
         op.execute(
@@ -90,6 +91,7 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("DROP TABLE IF EXISTS custom_vocabulary")
     op.execute("DROP TABLE IF EXISTS user_asr_settings")
     for table, column, _ in reversed(_MEDIA_FILE_COLS):

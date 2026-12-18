@@ -17,8 +17,8 @@
   import { goto } from '$app/navigation';
   import { t } from '$stores/locale';
   import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
-  import { llmStatusStore, isLLMSettingsUnavailable } from '$stores/llmStatus';
-  import { chatStore, pinnedModel } from '$stores/chat';
+  import { llmStatusStore, isLLMSettingsUnavailable } from '$stores/app/llmStatus';
+  import { chatStore, pinnedModel } from '$stores/chat/chat';
   import { estimateContext, getProject, listProjects } from '$lib/api/chatApi';
   import { availableScopeFileCount } from '$lib/chat/scopeAvailability';
   import {
@@ -585,7 +585,11 @@
             on:disambiguate={handleDisambiguateSpeaker}
           />
         {:else}
-          <ChatEmptyState {llmAvailable} llmSettingsUnavailable={$isLLMSettingsUnavailable} on:suggestion={handleSuggestion} />
+          <ChatEmptyState
+            {llmAvailable}
+            llmSettingsUnavailable={$isLLMSettingsUnavailable}
+            on:suggestion={handleSuggestion}
+          />
         {/if}
       </div>
 

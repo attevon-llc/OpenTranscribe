@@ -1,7 +1,9 @@
 //! What the native Whisper backend reports while it serves a job, on the synthetic Whisper on
 //! the FP32 host reference lane: the decode lane's group-steps by kind and the device thread's
 //! time around its checks by phase (`ot_whisper::observe`), through the [`Budget`]'s observer the
-//! engine binds to its metrics.
+//! engine binds to its metrics; and those reports in the engine's per-model metrics
+//! (`ot_engine_model_*{model,op}`, `ot_engine_{h2d,d2h}_bytes_total{kind}`) through
+//! [`EngineObserver`], the adapter the server installs there.
 
 #![cfg(feature = "native")]
 
@@ -12,9 +14,10 @@ use std::time::{Duration, Instant};
 
 use ot_engine_asr::testing::job_ctx_for;
 use ot_engine_asr::whisper::native::{
-    Budget, LaneSizes, NativeConfig, NativeDevice, NativeResidence, NativeWhisper,
+    Budget, EngineObserver, LaneSizes, NativeConfig, NativeDevice, NativeResidence, NativeWhisper,
 };
 use ot_engine_asr::{AsrBackend, PcmSource, Submission, window_channel};
+use ot_engine_core::metrics::{EngineMetrics, ModelLabel};
 use ot_engine_core::{Class, FairnessKey};
 use ot_whisper::observe::{
     CheckPhase, Direction, Memory, ModelObserver, ModelOp, StepKind, TransferKind,
@@ -191,5 +194,77 @@ fn a_job_that_reads_its_results_slowly_does_not_stop_the_lane() -> Res {
     assert_eq!(indices, (0..first as u32).collect::<Vec<_>>());
     assert_eq!(collect(stream2).len(), second);
     whisper.shutdown(Duration::from_secs(30))?;
+    Ok(())
+}
+
+/// The value of the series `name{labels}` in `text`.
+fn value(text: &str, series: &str) -> Option<f64> {
+    text.lines()
+        .find_map(|l| l.strip_prefix(series)?.trim().parse().ok())
+}
+
+fn series(name: &str, op: &str) -> String {
+    format!("{name}{{model=\"whisper-large-v3-turbo\",op=\"{op}\"}}")
+}
+
+#[test]
+fn a_job_reports_its_encodes_decode_rounds_and_alignments_as_engine_model_metrics() -> Res {
+    let dir = model()?;
+    let metrics = Arc::new(EngineMetrics::default());
+    let observer = Arc::new(EngineObserver::new(
+        ModelLabel::WhisperLargeV3Turbo,
+        Arc::clone(&metrics),
+    ));
+    let whisper = backend(dir.path(), Arc::clone(&observer) as Arc<dyn ModelObserver>)?;
+    let (pcm, chunks) = audio()?;
+    let results = run(&whisper, &pcm, windows(&chunks, 1))?;
+    whisper.shutdown(Duration::from_secs(30))?;
+    let answered = f64::from(u32::try_from(results.len())?);
+    assert!(answered > 0.0);
+
+    let text = metrics.render()?;
+    for op in ["encode", "decode", "align"] {
+        let execs = value(&text, &series("ot_engine_model_exec_count_total", op));
+        assert!(execs.is_some_and(|n| n >= 1.0), "no {op} exec: {text}");
+        let items = value(&text, &series("ot_engine_model_inference_count_total", op));
+        assert!(
+            items.is_some_and(|n| n >= answered),
+            "{op} items below the {answered} windows answered: {text}"
+        );
+    }
+    // Every window is encoded exactly once.
+    assert_eq!(
+        value(
+            &text,
+            &series("ot_engine_model_inference_count_total", "encode")
+        ),
+        Some(answered),
+        "{text}"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_copy_is_counted_under_its_direction_and_the_engines_kind() -> Res {
+    let metrics = Arc::new(EngineMetrics::default());
+    let observer = EngineObserver::new(ModelLabel::WhisperLargeV3Turbo, Arc::clone(&metrics));
+    observer.transfer(Direction::H2d, TransferKind::Pcm, 1_920_000, Memory::Pinned);
+    observer.transfer(
+        Direction::D2h,
+        TransferKind::Alignment,
+        4_096,
+        Memory::Pinned,
+    );
+    // The engine has no kind of its own for weights and control words.
+    observer.transfer(Direction::H2d, TransferKind::Weights, 7, Memory::Pageable);
+    observer.transfer(Direction::H2d, TransferKind::Control, 5, Memory::Pageable);
+    let text = metrics.render()?;
+    for (line, bytes) in [
+        ("ot_engine_h2d_bytes_total{kind=\"pcm\"}", 1_920_000.0),
+        ("ot_engine_d2h_bytes_total{kind=\"alignment\"}", 4_096.0),
+        ("ot_engine_h2d_bytes_total{kind=\"other\"}", 12.0),
+    ] {
+        assert_eq!(value(&text, line), Some(bytes), "{line}: {text}");
+    }
     Ok(())
 }

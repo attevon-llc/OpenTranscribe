@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services import telemetry
+from app.services.system import telemetry
 
 # Every test writes the same unique `system_settings` rows.
 pytestmark = pytest.mark.xdist_group("telemetry_setting")
@@ -22,7 +22,7 @@ def allowed(monkeypatch):
 
 @pytest.fixture
 def audit_events(monkeypatch):
-    from app.api.endpoints import admin_telemetry
+    from app.api.endpoints.system import admin_telemetry
 
     captured: list[dict] = []
     monkeypatch.setattr(admin_telemetry.audit_logger, "log", lambda **kw: captured.append(kw))

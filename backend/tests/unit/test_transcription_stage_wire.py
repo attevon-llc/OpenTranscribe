@@ -21,7 +21,7 @@ import pytest
 
 from app.core.enums import FileStatus
 from app.core.enums import TranscriptionStage
-from app.tasks.transcription import notifications as notif
+from app.services.notifications import transcription_notifications as notif
 
 _BACKEND = Path(__file__).resolve().parents[2]
 _APP = _BACKEND / "app"
@@ -101,15 +101,31 @@ _EXPECTED_CALL_SITES: dict[tuple[str, str, str], str] = {
         "Dispatching speaker embedding extraction",
     ): "SPEAKERS",
     # post stage / manual re-detect: diarize -> finalize -> speakers
-    ("tasks/rediarize_task.py", "rediarize_task", "Starting speaker detection"): "DIARIZE",
-    ("tasks/rediarize_task.py", "rediarize_task", "Preparing audio"): "DIARIZE",
-    ("tasks/rediarize_task.py", "rediarize_task", "Running speaker detection"): "DIARIZE",
-    ("tasks/rediarize_task.py", "rediarize_task", "Assigning speakers"): "FINALIZE",
-    ("tasks/rediarize_task.py", "rediarize_task", "Saving updated transcript"): "FINALIZE",
-    ("tasks/rediarize_task.py", "rediarize_task", "Processing speaker voiceprints"): "SPEAKERS",
+    (
+        "tasks/diarization/rediarize_task.py",
+        "rediarize_task",
+        "Starting speaker detection",
+    ): "DIARIZE",
+    ("tasks/diarization/rediarize_task.py", "rediarize_task", "Preparing audio"): "DIARIZE",
+    (
+        "tasks/diarization/rediarize_task.py",
+        "rediarize_task",
+        "Running speaker detection",
+    ): "DIARIZE",
+    ("tasks/diarization/rediarize_task.py", "rediarize_task", "Assigning speakers"): "FINALIZE",
+    (
+        "tasks/diarization/rediarize_task.py",
+        "rediarize_task",
+        "Saving updated transcript",
+    ): "FINALIZE",
+    (
+        "tasks/diarization/rediarize_task.py",
+        "rediarize_task",
+        "Processing speaker voiceprints",
+    ): "SPEAKERS",
     # a requeued run starts over from preprocess
     (
-        "services/transcription_retry.py",
+        "services/transcription/transcription_retry.py",
         "_retry_file",
         "Retrying after a temporary problem",
     ): "PREPARE",
@@ -208,7 +224,7 @@ def test_oom_retry_frame_carries_prepare():
 def captured(monkeypatch):
     sent: list[dict] = []
     monkeypatch.setattr(
-        "app.services.file_availability.is_notification_suppressed", lambda *a, **k: False
+        "app.services.files.file_availability.is_notification_suppressed", lambda *a, **k: False
     )
     monkeypatch.setattr(
         notif,

@@ -27,8 +27,8 @@ from app.core.embedding_models import get_speaker_index_v3_backup
 from app.core.embedding_models import get_speaker_index_v4
 from app.core.embedding_models import get_speaker_index_v5
 from app.core.embedding_models import get_speaker_index_v5_retired
-from app.services import gdpr_voiceprint_erasure
 from app.services.opensearch_service.speaker_maintenance import speaker_embedding_indices
+from app.services.privacy import gdpr_voiceprint_erasure
 
 FOUR_INDICES = {
     get_speaker_index(),

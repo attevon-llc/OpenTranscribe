@@ -13,7 +13,7 @@ from contextlib import contextmanager
 import pytest
 
 from app.models.prompt import UserSetting
-from app.tasks import speaker_attribute_task as sat
+from app.tasks.speakers import speaker_attribute_task as sat
 
 
 @contextmanager

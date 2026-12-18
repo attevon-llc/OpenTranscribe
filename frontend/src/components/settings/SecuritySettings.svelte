@@ -7,7 +7,7 @@
   import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { copyToClipboard } from '$lib/utils/clipboard';
-  import { getAuthMethods, user as userStore } from '$stores/auth';
+  import { getAuthMethods, user as userStore } from '$stores/auth/auth';
   import CertificateInfo from './CertificateInfo.svelte';
 
   // MFA Status
@@ -94,7 +94,7 @@
     verifyLoading = true;
     try {
       const response = await axiosInstance.post('/auth/mfa/verify-setup', {
-        code: verifyCode
+        code: verifyCode,
       });
 
       backupCodes = response.data.backup_codes;
@@ -126,7 +126,7 @@
     disableLoading = true;
     try {
       await axiosInstance.post('/auth/mfa/disable', {
-        code: disableCode
+        code: disableCode,
       });
 
       toastStore.success($t('settings.security.disableSuccess'));
@@ -159,7 +159,9 @@
   }
 
   function downloadBackupCodes() {
-    const codesText = `OpenTranscribe MFA Backup Codes\n${'='.repeat(35)}\n\n${backupCodes.map((code, i) => `${i + 1}. ${code}`).join('\n')}\n\nKeep these codes secure. Each code can only be used once.`;
+    const codesText = `OpenTranscribe MFA Backup Codes\n${'='.repeat(35)}\n\n${backupCodes
+      .map((code, i) => `${i + 1}. ${code}`)
+      .join('\n')}\n\nKeep these codes secure. Each code can only be used once.`;
     const blob = new Blob([codesText], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -184,7 +186,17 @@
   {:else if !mfaGloballyEnabled}
     <div class="mfa-disabled-notice">
       <div class="notice-icon">
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
           <circle cx="12" cy="12" r="10"></circle>
           <line x1="12" y1="8" x2="12" y2="12"></line>
           <line x1="12" y1="16" x2="12.01" y2="16"></line>
@@ -201,19 +213,47 @@
       <div class="mfa-status-card" class:enabled={mfaStatus.mfa_configured}>
         <div class="status-icon" class:enabled={mfaStatus.mfa_configured}>
           {#if mfaStatus.mfa_configured}
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
               <polyline points="9 12 12 15 16 10"></polyline>
             </svg>
           {:else}
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
             </svg>
           {/if}
         </div>
         <div class="status-content">
-          <h4>{mfaStatus.mfa_configured ? $t('settings.security.mfaEnabled') : $t('settings.security.mfaDisabled')}</h4>
-          <p>{mfaStatus.mfa_configured ? $t('settings.security.mfaEnabledDesc') : $t('settings.security.mfaDisabledDesc')}</p>
+          <h4>
+            {mfaStatus.mfa_configured
+              ? $t('settings.security.mfaEnabled')
+              : $t('settings.security.mfaDisabled')}
+          </h4>
+          <p>
+            {mfaStatus.mfa_configured
+              ? $t('settings.security.mfaEnabledDesc')
+              : $t('settings.security.mfaDisabledDesc')}
+          </p>
         </div>
       </div>
 
@@ -229,7 +269,7 @@
         </button>
       {:else if mfaStatus.mfa_configured && !showDisableConfirm}
         <!-- Disable MFA Button -->
-        <button class="btn btn-danger" on:click={() => showDisableConfirm = true}>
+        <button class="btn btn-danger" on:click={() => (showDisableConfirm = true)}>
           {$t('settings.security.disableMFA')}
         </button>
       {/if}
@@ -243,11 +283,16 @@
 
         <div class="qr-section">
           <div class="qr-code">
-            <img src="data:image/png;base64,{setupData.qr_code_base64}" alt={$t('settings.security.qrCodeAlt')} />
+            <img
+              src="data:image/png;base64,{setupData.qr_code_base64}"
+              alt={$t('settings.security.qrCodeAlt')}
+            />
           </div>
 
-          <button class="btn btn-link" on:click={() => showManualEntry = !showManualEntry}>
-            {showManualEntry ? $t('settings.security.hideManualEntry') : $t('settings.security.showManualEntry')}
+          <button class="btn btn-link" on:click={() => (showManualEntry = !showManualEntry)}>
+            {showManualEntry
+              ? $t('settings.security.hideManualEntry')
+              : $t('settings.security.showManualEntry')}
           </button>
 
           {#if showManualEntry}
@@ -305,14 +350,34 @@
 
         <div class="backup-actions">
           <button class="btn btn-primary" on:click={copyBackupCodes}>
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
               <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
             </svg>
             {$t('settings.security.copyCodes')}
           </button>
           <button class="btn btn-primary" on:click={downloadBackupCodes}>
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="7 10 12 15 17 10"></polyline>
               <line x1="12" y1="15" x2="12" y2="3"></line>
@@ -349,7 +414,9 @@
             on:click={disableMFA}
             disabled={disableCode.length < 6 || disableLoading}
           >
-            {disableLoading ? $t('settings.security.disabling') : $t('settings.security.confirmDisable')}
+            {disableLoading
+              ? $t('settings.security.disabling')
+              : $t('settings.security.confirmDisable')}
           </button>
         </div>
 
@@ -465,7 +532,9 @@
     font-size: var(--font-size-sm);
   }
 
-  .setup-section, .disable-section, .backup-codes-section {
+  .setup-section,
+  .disable-section,
+  .backup-codes-section {
     margin-top: var(--space-6);
     padding: var(--space-6);
     background-color: var(--background-color);
@@ -473,7 +542,8 @@
     border-radius: var(--radius-lg);
   }
 
-  .setup-section h4, .disable-section h4 {
+  .setup-section h4,
+  .disable-section h4 {
     margin: 0 0 var(--space-2) 0;
     font-size: var(--font-size-base);
     color: var(--text-color);

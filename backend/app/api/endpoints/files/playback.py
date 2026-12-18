@@ -44,14 +44,14 @@ from app.engine_client import playback as engine_playback
 from app.models.user import User
 from app.schemas.playback import PlaybackSessionRequest
 from app.schemas.playback import PlaybackSessionResponse
-from app.services.content_audit import KIND_PLAYBACK_SESSION
-from app.services.content_audit import record_file_event
+from app.services.access.request_context import RequestContext
+from app.services.audit.content_audit import KIND_PLAYBACK_SESSION
+from app.services.audit.content_audit import record_file_event
 from app.services.playback import pre_render_storage
 from app.services.playback import session_service
 from app.services.playback import tokens
 from app.services.playback.delivery import PlaybackReason
 from app.services.playback.delivery import resolve_delivery
-from app.services.request_context import RequestContext
 from app.utils.uuid_parse import parse_uuid_or_none
 
 from .crud import get_media_file_by_uuid

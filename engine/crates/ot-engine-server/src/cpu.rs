@@ -5,7 +5,7 @@
 //!   (`std::thread::available_parallelism`, which honours the cgroup CPU quota and the affinity
 //!   mask), at least one. It sizes the async runtime's workers
 //!   (`tokio::runtime::Builder::worker_threads`), sizes the one compute pool every CPU model runs
-//!   on ([`CpuBudget::pool`]: Whisper, the text encoders, the gender classifier) and caps the
+//!   on (`CpuBudget::pool`: Whisper, the text encoders, the gender classifier) and caps the
 //!   `Text` CPU pool of spaCy and the PII analyzer (`text.cpu_threads`).
 //! - **One compute pool.** A model given a pool of its own would take the whole budget again
 //!   beside every other model's; with one rayon pool the models' work queues on the same
@@ -61,7 +61,7 @@ pub struct CpuBudget {
 impl CpuBudget {
     /// The budget `cpu.profile` picks, over `available` cores.
     #[must_use]
-    pub fn from_config(c: &CpuConfig, available: NonZeroUsize) -> Self {
+    pub(crate) fn from_config(c: &CpuConfig, available: NonZeroUsize) -> Self {
         let b: &CpuBudgetConfig = match c.profile {
             CpuProfile::Server => &c.server,
             CpuProfile::Desktop => &c.desktop,
@@ -86,14 +86,14 @@ impl CpuBudget {
 
     /// The budget over the cores this process may run on.
     #[must_use]
-    pub fn for_this_host(c: &CpuConfig) -> Self {
+    pub(crate) fn for_this_host(c: &CpuConfig) -> Self {
         let available = std::thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
         Self::from_config(c, available)
     }
 
     /// `want` threads, capped at the budget.
     #[must_use]
-    pub fn cap(&self, want: usize) -> usize {
+    pub(crate) fn cap(&self, want: usize) -> usize {
         want.clamp(1, self.cores.get())
     }
 
@@ -119,7 +119,7 @@ impl CpuBudget {
     /// # Errors
     ///
     /// [`CpuError::Pool`] when the operating system refuses a thread.
-    pub fn pool(&self) -> Result<Arc<Compute>, CpuError> {
+    pub(crate) fn pool(&self) -> Result<Arc<Compute>, CpuError> {
         Compute::new(self.cores.get()).map(Arc::new)
     }
 
@@ -129,7 +129,7 @@ impl CpuBudget {
     /// # Errors
     ///
     /// [`CpuError::Pool`] when the operating system refuses a thread.
-    pub fn vad_threads(&self) -> Result<VadThreads, CpuError> {
+    pub(crate) fn vad_threads(&self) -> Result<VadThreads, CpuError> {
         let driver = Compute::new(VAD_DRIVER_THREADS)?;
         let encode = Compute::new(self.cap(VAD_ENCODE_THREADS))?;
         // The pools' threads inherit this thread's niceness and affinity.
@@ -158,10 +158,10 @@ impl CpuBudget {
 
 /// Scans the VAD runs at once on its driver: a third waits for a free driver thread, for one
 /// push (a block of at most 65 s of audio), never for a whole scan.
-pub const VAD_DRIVER_THREADS: usize = 2;
+pub(crate) const VAD_DRIVER_THREADS: usize = 2;
 
 /// Threads that encode the VAD's passes, capped at the budget; two keep up with one driver.
-pub const VAD_ENCODE_THREADS: usize = 2;
+pub(crate) const VAD_ENCODE_THREADS: usize = 2;
 
 /// The VAD's own pools and the niceness and affinity their threads were created with.
 #[derive(Debug, Clone)]
@@ -193,7 +193,7 @@ pub fn reserve_vad_threads(budget: &CpuBudget) -> Result<(), CpuError> {
 
 /// The reserved pools, once; `None` when nothing reserved them (a test binding a server without
 /// the CLI's runtime), and the caller builds them at its own niceness.
-pub fn take_vad_threads() -> Option<VadThreads> {
+pub(crate) fn take_vad_threads() -> Option<VadThreads> {
     RESERVED
         .lock()
         .unwrap_or_else(PoisonError::into_inner)

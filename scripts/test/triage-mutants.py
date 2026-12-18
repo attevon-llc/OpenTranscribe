@@ -94,9 +94,8 @@ def classify(minus: list[str], plus: list[str], body_after: list[str]) -> str:
     strings_only = [_strip_strings(x) for x in minus] == [_strip_strings(x) for x in plus]
 
     # A string inside a PREDICATE is not noise — it IS the logic. `_get_pbkdf2_iterations`
-    # and `needs_rehash_for_fips_v3` turn on
-    # `hashed_password.startswith('$pbkdf2-sha256$')`; mutate that literal and the branch is
-    # never taken, so a hash that must be upgraded for FIPS 140-3 silently is not. The
+    # turns on `hashed_password.startswith('$pbkdf2-sha256$')`; mutate that literal and the
+    # branch is never taken, so a hash that must be upgraded for FIPS 140-3 silently is not. The
     # strings-equal rule would have filed that as a log-message edit, which is the dangerous
     # direction for a classifier to be wrong in: it hides findings instead of adding work.
     predicate_string = strings_only and (

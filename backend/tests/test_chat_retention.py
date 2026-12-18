@@ -23,7 +23,7 @@ from app.core.security import get_password_hash
 from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
 from app.models.user import User
-from app.tasks import chat_retention
+from app.tasks.chat import chat_retention
 
 
 def _user(db) -> User:

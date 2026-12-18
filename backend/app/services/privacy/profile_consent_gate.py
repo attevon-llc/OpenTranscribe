@@ -126,6 +126,7 @@ def consented_ids(
                 ),
             )
         )
+    # Fails closed: an unreadable consent matches none of the profiles.
     except Exception:
         logger.exception("privacy: could not read profile consent; matching none of them")
         return []
@@ -146,6 +147,7 @@ def profile_allowed(db: Session, profile_id: int) -> bool:
     """
     try:
         row = isolated(db, lambda: profile_state(db, profile_id))
+    # Fails closed: an unreadable consent denies the profile.
     except Exception:
         logger.exception("privacy: could not read the consent of profile %s; denying", profile_id)
         return False
@@ -186,6 +188,7 @@ def sharing_granted_ids(db: Session, profile_ids: Collection[int]) -> set[int]:
     try:
         found = isolated(db, lambda: db.execute(stmt).scalars().all())
         return {int(i) for i in found if i is not None}
+    # Fails closed: an unreadable sharing consent shares none of the profiles.
     except Exception:
         logger.exception("privacy: could not read sharing consent; sharing none")
         return set()

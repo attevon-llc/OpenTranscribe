@@ -30,7 +30,7 @@
   import { quarantineFiles } from '$lib/gallery/quarantineBatch';
   import { TakedownNoticesApi } from '$lib/api/takedownNotices';
   import TakedownBasisPicker from '$components/takedown/TakedownBasisPicker.svelte';
-  import { emptyBasis, isBasisValid, toNewNotice } from '$lib/takedownBasis';
+  import { emptyBasis, isBasisValid, toNewNotice } from '$lib/takedown/takedownBasis';
   import { toastStore } from '$stores/toast';
   import { getErrorMessage } from '$lib/utils/apiError';
   import type { MediaFile } from '$lib/types/media';
@@ -63,8 +63,7 @@
   $: previewNames = displayNames.slice(0, NAMES_PREVIEW_COUNT);
   $: extraCount = Math.max(0, displayNames.length - NAMES_PREVIEW_COUNT);
   $: reasonTrimmed = reason.trim();
-  $: canSubmit =
-    reasonTrimmed.length > 0 && files.length > 0 && !submitting && isBasisValid(basis);
+  $: canSubmit = reasonTrimmed.length > 0 && files.length > 0 && !submitting && isBasisValid(basis);
 
   // The picker's own selection; mirrored into `files`, which the submit loop reads.
   let pickedFiles: AdminFileHit[] = [];
@@ -186,8 +185,7 @@
         maxlength={REASON_MAX_LENGTH}
         rows="4"
         placeholder={$t('gallery.quarantine.reasonPlaceholder')}
-        disabled={submitting}
-      ></textarea>
+        disabled={submitting}></textarea>
       <span class="char-count">{reason.length} / {REASON_MAX_LENGTH}</span>
     </label>
 

@@ -15,7 +15,7 @@ use std::sync::Arc;
 use m3u8_rs::{Map, MediaPlaylist, MediaPlaylistType, MediaSegment};
 
 /// The init segment's URI, relative to the playlist.
-pub const INIT_URI: &str = "init.mp4";
+pub(crate) const INIT_URI: &str = "init.mp4";
 
 /// A media duration that cannot be segmented.
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
@@ -132,12 +132,6 @@ impl SegmentPlan {
         })
     }
 
-    /// Whether this is a copy plan.
-    #[must_use]
-    pub fn is_copy(&self) -> bool {
-        self.copy.is_some()
-    }
-
     /// For a copy plan: where a job that starts at segment `n` seeks to, on the source's timeline
     /// (the keyframe's time; `None` for segment 0, which a job reaches by reading from the
     /// start).
@@ -149,7 +143,7 @@ impl SegmentPlan {
 
     /// [`Self::copy_seek_s`] in whole milliseconds, as a job spec carries it.
     #[must_use]
-    pub fn copy_seek_ms(&self, n: u32) -> Option<u64> {
+    pub(crate) fn copy_seek_ms(&self, n: u32) -> Option<u64> {
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
@@ -167,7 +161,7 @@ impl SegmentPlan {
 
     /// For a copy plan: the sample-entry tag the video needs, if any.
     #[must_use]
-    pub fn copy_video_tag(&self) -> Option<&'static str> {
+    pub(crate) fn copy_video_tag(&self) -> Option<&'static str> {
         self.copy.as_ref().and_then(|c| c.video_tag)
     }
 
@@ -187,13 +181,13 @@ impl SegmentPlan {
 
     /// Length of one segment, seconds (of a copy plan: the longest, rounded up).
     #[must_use]
-    pub fn segment_seconds(&self) -> u32 {
+    pub(crate) fn segment_seconds(&self) -> u32 {
         self.segment_seconds
     }
 
     /// The media duration, seconds.
     #[must_use]
-    pub fn duration_s(&self) -> f64 {
+    pub(crate) fn duration_s(&self) -> f64 {
         self.duration_s
     }
 

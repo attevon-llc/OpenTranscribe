@@ -40,7 +40,7 @@
    * A dangling designation names a row that is not in `selectable`, so without
    * this the select would render blank and look like "nothing designated".
    */
-  $: strandedUuid = dangling ? (designation?.config_uuid ?? '') : '';
+  $: strandedUuid = dangling ? designation?.config_uuid ?? '' : '';
   $: dirty = designation !== null && selected !== (designation.config_uuid ?? '');
   /**
    * A dangling designation that env SMTP is quietly covering: mail still goes out,
@@ -109,7 +109,11 @@
 
   {#if !loading}
     <div class="auth-mail-row">
-      <FormField id="auth-mail-config" label={$t('settings.authentication.authMail.label')} labelSize="md">
+      <FormField
+        id="auth-mail-config"
+        label={$t('settings.authentication.authMail.label')}
+        labelSize="md"
+      >
         <select id="auth-mail-config" class="form-select" bind:value={selected} disabled={saving}>
           <option value="">{$t('settings.authentication.authMail.none')}</option>
           {#each selectable as c (c.uuid)}

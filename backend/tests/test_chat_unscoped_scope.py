@@ -30,7 +30,7 @@ from unittest.mock import patch
 import pytest
 
 from app.models.media import MediaFile
-from app.services.llm_stream import LLMStreamEvent
+from app.services.llm.llm_stream import LLMStreamEvent
 from app.services.search.chunk_retrieval import retrieve_chunks
 from tests.helpers import caller_access_gate
 
@@ -68,8 +68,12 @@ def captured_retrieval(db_session):
 
     spy = MagicMock(return_value=[])
     with (
-        patch("app.services.llm_service.LLMService.create_from_settings", return_value=_FakeLLM()),
-        patch("app.services.llm_service.LLMService.create_from_config_id", return_value=_FakeLLM()),
+        patch(
+            "app.services.llm.llm_service.LLMService.create_from_settings", return_value=_FakeLLM()
+        ),
+        patch(
+            "app.services.llm.llm_service.LLMService.create_from_config_id", return_value=_FakeLLM()
+        ),
         patch("app.services.chat.retrieval.retrieve_chunks", spy),
         patch("app.db.session_utils.session_scope", _test_session_scope),
     ):

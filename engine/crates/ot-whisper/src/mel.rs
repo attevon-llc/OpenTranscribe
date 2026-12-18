@@ -29,7 +29,7 @@ pub const N_FFT: usize = 400;
 /// STFT hop (10 ms).
 pub const HOP: usize = 160;
 /// One-sided frequency bins of the STFT.
-pub const BINS: usize = N_FFT / 2 + 1;
+pub(crate) const BINS: usize = N_FFT / 2 + 1;
 /// Feature frames per window (30 s).
 pub const FRAMES: usize = 3000;
 /// Samples per window (30 s).
@@ -128,7 +128,7 @@ impl PadMode {
 /// The waveform index frame `frame` reads at tap `tap`, before reflection: the STFT is centred,
 /// so tap 0 of frame 0 is 200 samples before the first.
 #[must_use]
-pub fn tap_index(frame: usize, tap: usize) -> i64 {
+pub(crate) fn tap_index(frame: usize, tap: usize) -> i64 {
     (frame * HOP + tap) as i64 - CENTER_PAD as i64
 }
 
@@ -136,7 +136,7 @@ pub fn tap_index(frame: usize, tap: usize) -> i64 {
 /// numpy reflects again where one reflection is not enough, which is periodic reflection with
 /// period `2 (len - 1)`. A one-sample waveform repeats its sample.
 #[must_use]
-pub fn reflect(index: i64, len: usize) -> usize {
+pub(crate) fn reflect(index: i64, len: usize) -> usize {
     if len < 2 {
         return 0;
     }
@@ -154,7 +154,7 @@ pub fn reflect(index: i64, len: usize) -> usize {
 /// # Errors
 ///
 /// [`MelError::MelBins`] otherwise.
-pub fn check_mel_bins(n_mels: usize) -> Result<(), MelError> {
+pub(crate) fn check_mel_bins(n_mels: usize) -> Result<(), MelError> {
     if n_mels == 0 || n_mels >= BINS {
         return Err(MelError::MelBins { n_mels });
     }

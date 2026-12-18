@@ -3,7 +3,7 @@
 //! `backend/tests/fixtures/speaker_bank/py_written.*` is written by `scripts/bench/speaker_bank/store.py`
 //! (six real ES2004a reference turns as rows; integer-valued placeholder vectors, because the
 //! round trip tests the container and not a model). `rust_written.safetensors` is written by
-//! `regenerate_rust_fixture` below and read back by `backend/tests/unit/test_speaker_bank_rust_format.py`.
+//! `scripts/engine_fixtures/write_bank_rust_fixture.sh` and read back by `backend/tests/unit/test_speaker_bank_rust_format.py`.
 //! Logical content: `vectors[i][j] = i * 256 + j` (f32, 6x256), `window_count = 1..=6` (u16),
 //! `quality = i / 4` (f32).
 
@@ -110,22 +110,20 @@ fn what_rust_writes_rust_reads_back_equal() {
     assert_eq!(again, file);
 }
 
+/// With `OT_BANK_FIXTURE_WRITE=1` the fixture is written first
+/// (`scripts/engine_fixtures/write_bank_rust_fixture.sh`, when the container format changes).
 #[test]
 fn the_rust_written_fixture_holds_the_logical_content() {
-    let bytes = std::fs::read(fixtures().join("rust_written.safetensors")).unwrap();
+    let path = fixtures().join("rust_written.safetensors");
+    if std::env::var_os("OT_BANK_FIXTURE_WRITE").is_some_and(|v| v == "1") {
+        let bytes = logical_file(py_metadata()).to_bytes().unwrap();
+        std::fs::write(&path, bytes).unwrap();
+    }
+    let bytes = std::fs::read(path).unwrap();
     assert_eq!(
         BankFile::from_bytes(&bytes).unwrap(),
         logical_file(py_metadata())
     );
-}
-
-/// Writes `rust_written.safetensors`; run by hand when the container format changes:
-/// `cargo test -p ot-engine-diar --test bank_format -- --ignored regenerate_rust_fixture`.
-#[test]
-#[ignore = "rewrites a committed fixture"]
-fn regenerate_rust_fixture() {
-    let bytes = logical_file(py_metadata()).to_bytes().unwrap();
-    std::fs::write(fixtures().join("rust_written.safetensors"), bytes).unwrap();
 }
 
 #[test]

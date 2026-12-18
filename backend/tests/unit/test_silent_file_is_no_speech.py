@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.error_categorization_service import NO_SPEECH_DETECTED_MESSAGE
-from app.services.error_categorization_service import ErrorCategorizationService
-from app.services.error_categorization_service import UserErrorReason
+from app.services.transcription.error_categorization_service import NO_SPEECH_DETECTED_MESSAGE
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
+from app.services.transcription.error_categorization_service import UserErrorReason
 from app.utils.error_classification import ErrorCategory
 
 pytestmark = pytest.mark.unit

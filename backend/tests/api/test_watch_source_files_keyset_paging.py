@@ -24,7 +24,7 @@ from sqlalchemy import text
 from app.db.list_indexes import WATCH_SOURCE_FILE_RECENT
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
-from app.services.watch_source_queries import list_file_history
+from app.services.watch_sources.watch_source_queries import list_file_history
 
 BASE = "/api/watch-sources"
 

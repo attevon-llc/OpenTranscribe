@@ -8,19 +8,19 @@
 //! mapped back from the 22 050 Hz index with the exact ratio 320/441.
 //!
 //! [`EnergyEnvelope`] keeps the sum of squares per bucket of samples, with at most
-//! [`MAX_BUCKETS`] buckets: when the table is full, neighbouring buckets are merged and the bucket
+//! `MAX_BUCKETS` buckets: when the table is full, neighbouring buckets are merged and the bucket
 //! doubles. Memory is bounded (256 KiB) for any duration, a recording shorter than the table
 //! allows keeps one bucket per sample and is exact, and a long one has chunks far wider than a
 //! bucket.
 
 /// The three stored resolutions.
-pub const RESOLUTIONS: [usize; 3] = [500, 1000, 2000];
+pub(crate) const RESOLUTIONS: [usize; 3] = [500, 1000, 2000];
 
 /// The rate the stored waveforms are expressed in (`WAVEFORM_SAMPLE_RATE` in the generator).
 pub const WAVEFORM_SAMPLE_RATE: u32 = 22_050;
 
 /// Largest number of buckets the envelope keeps; even, so merging pairs is exact.
-pub const MAX_BUCKETS: usize = 32_768;
+pub(crate) const MAX_BUCKETS: usize = 32_768;
 
 const SOURCE_RATE_NUM: u64 = 320; // 16 000 / 50
 const TARGET_RATE_NUM: u64 = 441; // 22 050 / 50
@@ -89,11 +89,6 @@ impl EnergyEnvelope {
                 .collect();
             self.bucket *= 2;
         }
-    }
-
-    /// Samples seen so far.
-    pub fn len_samples(&self) -> u64 {
-        self.total
     }
 
     /// The three stored resolutions; `None` for an empty recording.

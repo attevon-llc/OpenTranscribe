@@ -29,7 +29,7 @@ const EMBED_WINDOWS: [u32; 6] = [1, 2, 4, 8, 16, 32];
 /// An ASR model with a dynamic batcher in the config.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
-pub enum AsrModel {
+pub(crate) enum AsrModel {
     /// `models.whisper-large-v3-turbo`.
     Whisper,
     /// `models.parakeet-tdt-0_6b-v3`.
@@ -62,7 +62,7 @@ impl AsrModel {
 /// One thing the tuner can change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Knob {
+pub(crate) enum Knob {
     /// `preferred_batch_sizes` and `max_batch` of an ASR model.
     Shape(AsrModel),
     /// `max_queue_delay_us` of an ASR model.
@@ -82,7 +82,7 @@ pub enum Knob {
 /// A value of a knob.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
-pub enum Setting {
+pub(crate) enum Setting {
     /// A batch shape.
     Shape {
         /// `preferred_batch_sizes`, ascending.
@@ -107,7 +107,7 @@ impl Knob {
     /// Every knob, in the order the search visits them: the shape first (it moves throughput the
     /// most and bounds the others), then delays, then the caps that protect the live rows.
     #[must_use]
-    pub fn all() -> Vec<Self> {
+    pub(crate) fn all() -> Vec<Self> {
         let asr = [AsrModel::Whisper, AsrModel::Parakeet];
         let mut knobs: Vec<Self> = asr.into_iter().map(Self::Shape).collect();
         knobs.extend([Self::DiarUnit, Self::EmbedUnit]);
@@ -119,7 +119,7 @@ impl Knob {
 
     /// A stable name for reports and the cache.
     #[must_use]
-    pub fn label(self) -> String {
+    pub(crate) fn label(self) -> String {
         match self {
             Self::Shape(m) => format!("{}.batch_shape", m.id()),
             Self::Delay(m) => format!("{}.max_queue_delay_us", m.id()),
@@ -133,7 +133,7 @@ impl Knob {
 
     /// The value now, or `None` while it is still `{ pending = ".." }`.
     #[must_use]
-    pub fn get(self, c: &EngineConfig) -> Option<Setting> {
+    pub(crate) fn get(self, c: &EngineConfig) -> Option<Setting> {
         let speakrs = &c.models.speakrs_community1;
         match self {
             Self::Shape(m) => {
@@ -175,7 +175,7 @@ impl Knob {
     /// `c` with this knob set. A shape also lowers `live_open_max_batch` to the new `max_batch`
     /// when it would exceed it, because the loader refuses a cap above the batch.
     #[must_use]
-    pub fn with(self, c: &EngineConfig, setting: &Setting) -> EngineConfig {
+    pub(crate) fn with(self, c: &EngineConfig, setting: &Setting) -> EngineConfig {
         let mut out = c.clone();
         match (self, setting) {
             (Self::Shape(m), Setting::Shape { preferred, max }) => {
@@ -211,7 +211,7 @@ impl Knob {
     /// (a batch above scriptrs' decoder rows, say) is still listed: the search skips it and the
     /// report says why.
     #[must_use]
-    pub fn candidates(self, c: &EngineConfig) -> Vec<Setting> {
+    pub(crate) fn candidates(self, c: &EngineConfig) -> Vec<Setting> {
         let current = self.get(c);
         let all: Vec<Setting> = match self {
             Self::Shape(_) => shapes(),

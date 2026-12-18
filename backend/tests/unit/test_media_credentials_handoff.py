@@ -21,13 +21,13 @@ from celery.app.task import Task
 
 import app.utils.task_secret_handoff as handoff
 from app.api.endpoints.files.url_video_import import _dispatch_url_video_task
-from app.core.constants import TASK_SECRET_HANDOFF_TTL_SECONDS
+from app.core.constants.jobs import TASK_SECRET_HANDOFF_TTL_SECONDS
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.services.protected_media_types import MediaCredentials
-from app.services.protected_media_types import MediaRequest
-from app.tasks import youtube_processing
-from app.tasks.youtube_processing import process_youtube_url_task
+from app.services.media_sources.protected_media_types import MediaCredentials
+from app.services.media_sources.protected_media_types import MediaRequest
+from app.tasks.media_sources import youtube_processing
+from app.tasks.media_sources.youtube_processing import process_youtube_url_task
 from tests.helpers import set_youtube_policy
 
 CTX = "media-cred:1:file-a"

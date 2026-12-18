@@ -1,6 +1,6 @@
 """The per-request permission reads plan the way a request needs them, on a library-sized world.
 
-Every statement of ``app/services/permission_queries.py`` (the SQL of ``permission_service`` and
+Every statement of ``app/services/access/permission_queries.py`` (the SQL of ``permission_service`` and
 ``collection_visibility``, which run on most requests) is captured and explained in natural
 mode as the request role (``app_plan``) over ``plan_worlds.LIBRARY_SEED``: 52 owners, 50,000
 files, 500,000 speakers, two organizations and a provisioned directory, statistics included.
@@ -40,7 +40,7 @@ from sqlalchemy import text
 
 from app.core.tenancy import UNSCOPED
 from app.models.speaker import Speaker
-from app.services import permission_queries as pq
+from app.services.access import permission_queries as pq
 from tests.query_budget import count_at_two_sizes
 
 pytestmark = pytest.mark.unit
@@ -118,7 +118,7 @@ def test_who_can_reach_a_file_is_one_statement_however_many_groups_share_it(
 ):
     """``get_users_with_file_access`` (chat cache revocation, notifications): it used to read
     each group share's members with a query of its own."""
-    from app.services.permission_service import PermissionService
+    from app.services.access.permission_service import PermissionService
 
     db, h = seed_session, seed_handle
     file_id, owner, org = h["shared_file_a"], h["big_a"], h["org_a"]
@@ -311,7 +311,7 @@ def test_a_files_tenants_and_the_viewers_collections_on_a_page(seed_session, see
 def test_collections_on_a_page_cost_the_same_statements_for_any_page_size(
     seed_session, seed_handle
 ):
-    from app.services.collection_visibility import collections_on_files
+    from app.services.media_collections.collection_visibility import collections_on_files
 
     db, h = seed_session, seed_handle
     members = sql_ids(
@@ -513,7 +513,7 @@ def test_the_collections_a_member_may_file_into(seed_session, seed_handle):
 
 def test_every_statement_of_a_file_permission_check_stays_off_big_tables(seed_session, seed_handle):
     """``PermissionService.get_file_permission`` end to end for a colleague's file."""
-    from app.services.permission_service import PermissionService
+    from app.services.access.permission_service import PermissionService
 
     db, h = seed_session, seed_handle
     member, file_id = h["small_member_a"], h["org_file_a"]

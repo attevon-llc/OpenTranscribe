@@ -63,7 +63,7 @@ def _acting_as(user: User, org_id: int | None):
     from app.api.deps_context import get_current_context
     from app.api.endpoints.auth import get_current_active_user
     from app.main import app
-    from app.services.request_context import RequestContext
+    from app.services.access.request_context import RequestContext
 
     app.dependency_overrides[get_current_active_user] = lambda: user
     app.dependency_overrides[get_current_context] = lambda: RequestContext(
@@ -217,25 +217,29 @@ def _point_at(db, user: User, owner: User) -> None:
     db.commit()
 
 
-@patch("app.utils.prompt_manager.get_user_active_prompt_info", return_value=("p", True))
+@patch(
+    "app.services.summaries.prompt_manager.get_user_active_prompt_info", return_value=("p", True)
+)
 def test_summarization_ignores_cross_org_shared_context(_prompt, world):
     """A pre-existing pointer to another org's context must not be honoured."""
-    from app.tasks.summarization_inputs import _get_organization_context
+    from app.tasks.summaries.summarization_inputs import _get_organization_context
 
     _point_at(world.db, world.b1, world.a1)
     assert _get_organization_context(world.db, world.b1.id) != world.a1_ctx
 
 
-@patch("app.utils.prompt_manager.get_user_active_prompt_info", return_value=("p", True))
+@patch(
+    "app.services.summaries.prompt_manager.get_user_active_prompt_info", return_value=("p", True)
+)
 def test_summarization_uses_same_org_shared_context(_prompt, world):
-    from app.tasks.summarization_inputs import _get_organization_context
+    from app.tasks.summaries.summarization_inputs import _get_organization_context
 
     _point_at(world.db, world.a2, world.a1)
     assert _get_organization_context(world.db, world.a2.id) == world.a1_ctx
 
 
 def _visible_hosts(db, user_id: int | None) -> set[str]:
-    from app.services.media_source_access import query_user_media_sources
+    from app.services.media_sources.media_source_access import query_user_media_sources
 
     return {s.hostname for s in query_user_media_sources(db, user_id)}
 
@@ -264,7 +268,7 @@ def test_mediacms_without_user_exposes_no_per_user_sources(world):
 def test_protected_media_auth_config_is_resolved_for_the_caller(monkeypatch):
     """The config endpoint's aggregator hands the caller to providers that accept one."""
     from app.schemas.protected_media import ProtectedMediaAuthConfig
-    from app.services import protected_media_providers as pmp
+    from app.services.media_sources import protected_media_providers as pmp
 
     seen: list[int | None] = []
     form = ProtectedMediaAuthConfig(

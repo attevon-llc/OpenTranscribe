@@ -22,7 +22,7 @@ from app.core.config import settings
 from app.core.enums import ReasoningOffSwitch
 from app.db import request_deadline
 from app.db.request_deadline import _deadline
-from app.services import llm_reasoning
+from app.services.llm import llm_reasoning
 
 _BASE = "/api/llm-settings"
 

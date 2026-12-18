@@ -19,7 +19,7 @@ pub struct Segment {
 impl Segment {
     /// `end - start`, as pyannote computes it.
     #[must_use]
-    pub fn duration(&self) -> f64 {
+    pub(crate) fn duration(&self) -> f64 {
         self.end - self.start
     }
 }
@@ -48,14 +48,14 @@ impl SlidingWindow {
 
     /// `window[i].middle`.
     #[must_use]
-    pub fn middle(&self, i: usize) -> f64 {
+    pub(crate) fn middle(&self, i: usize) -> f64 {
         let start = self.start + i as f64 * self.step;
         0.5 * (start + (start + self.duration))
     }
 
     /// `range_to_segment(0, n)`: the first frame is stretched back to the window start.
     #[must_use]
-    pub fn extent(&self, n: usize) -> Segment {
+    pub(crate) fn extent(&self, n: usize) -> Segment {
         let start = self.start + -0.5 * self.step + 0.5 * self.duration;
         let end = start + n as f64 * self.step;
         Segment {
@@ -95,19 +95,13 @@ impl Buffer {
 
     /// The scores.
     #[must_use]
-    pub fn scores(&self) -> &Scores {
+    pub(crate) fn scores(&self) -> &Scores {
         &self.scores
-    }
-
-    /// The frame grid.
-    #[must_use]
-    pub fn window(&self) -> SlidingWindow {
-        self.window
     }
 
     /// `buffer.extent`.
     #[must_use]
-    pub fn extent(&self) -> Segment {
+    pub(crate) fn extent(&self) -> Segment {
         self.window.extent(self.scores.frames())
     }
 

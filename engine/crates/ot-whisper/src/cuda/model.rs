@@ -154,7 +154,7 @@ impl<'r> DeviceModel<'r> {
         )
     }
 
-    /// The plan of a product at `site`, with the one algorithm its [`super::invariant::ProductKey`] runs everywhere.
+    /// The plan of a product at `site`, with the one algorithm its `super::invariant::ProductKey` runs everywhere.
     ///
     /// # Errors
     ///
@@ -228,7 +228,7 @@ impl<'r> DeviceModel<'r> {
 
     /// The GELU kernel.
     #[must_use]
-    pub fn gelu(&self) -> &Gelu {
+    pub(crate) fn gelu(&self) -> &Gelu {
         &self.gelu
     }
 }

@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 from app.core.media_origin import SOURCE_KIND_IMPORT
 from app.db.source_kind_indexes import USER_SOURCE_KIND
 from app.models.media import MediaFile
-from app.services.file_list_filters import apply_imported_filter
+from app.services.files.file_list_filters import apply_imported_filter
 from tests.fixtures.seed_cache import Seed
 from tests.fixtures.tag_world import make_user
 

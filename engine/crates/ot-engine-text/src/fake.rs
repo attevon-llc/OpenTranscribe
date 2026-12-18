@@ -103,12 +103,12 @@ impl Classifier for FakeClassifier {
 
 /// Reranker: logit = how many whitespace words of the query the passage contains.
 #[derive(Debug)]
-pub struct FakeReranker(ModelInfo);
+pub(crate) struct FakeReranker(ModelInfo);
 
 impl FakeReranker {
     /// The fake under model id `id`.
     #[must_use]
-    pub fn new(id: &str) -> Self {
+    pub(crate) fn new(id: &str) -> Self {
         Self(info(id))
     }
 }
@@ -212,12 +212,12 @@ fn occurrences(text: &str, needle: &str) -> Vec<(u32, u32)> {
 
 /// Span NER: every occurrence of a label's text is a span of that label, score 0.9.
 #[derive(Debug)]
-pub struct FakeNer(ModelInfo);
+pub(crate) struct FakeNer(ModelInfo);
 
 impl FakeNer {
     /// The fake under model id `id`.
     #[must_use]
-    pub fn new(id: &str) -> Self {
+    pub(crate) fn new(id: &str) -> Self {
         Self(info(id))
     }
 }
@@ -260,7 +260,7 @@ impl SpanNer for FakeNer {
 /// PII: each whitespace word containing `@` is an `EMAIL_ADDRESS` (score 1.0); with a span
 /// model, its spans for the label `person` are added as `PERSON`.
 #[derive(Debug)]
-pub struct FakePii;
+pub(crate) struct FakePii;
 
 impl PiiDetector for FakePii {
     fn revision(&self) -> &str {
@@ -310,7 +310,7 @@ impl PiiDetector for FakePii {
 
 /// Sentences: split after each `. `; the last sentence runs to the end.
 #[derive(Debug)]
-pub struct FakeSentences;
+pub(crate) struct FakeSentences;
 
 impl SentenceSplitter for FakeSentences {
     fn revision(&self) -> &str {
@@ -347,7 +347,7 @@ impl SentenceSplitter for FakeSentences {
 /// Lexical tools: a stem drops one trailing `s`, the only stopwords are `a` and `the`, a word
 /// token is a whitespace-separated piece.
 #[derive(Debug)]
-pub struct FakeLexical;
+pub(crate) struct FakeLexical;
 
 impl Lexical for FakeLexical {
     fn revision(&self) -> &str {

@@ -1,7 +1,7 @@
 /**
  * The admin chat-settings panel's "Experimental (measurement-gated)"
  * subsection (issue #52+). No experimental `chat.*` flag exists yet (see
- * `backend/app/core/chat_flag_registry.py`), so today this renders
+ * `backend/app/services/chat/chat_flag_registry.py`), so today this renders
  * explanatory copy rather than controls — but the disabled/no-provider hint
  * it will gate a real control with must already work, or the first flag
  * added there has to build the gating mechanism from scratch instead of
@@ -10,7 +10,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
-import type { LLMStatusState } from '$stores/llmStatus';
+import type { LLMStatusState } from '$stores/app/llmStatus';
 import type { ChatAdminSettings as ChatAdminSettingsType } from '$lib/types/chat';
 
 vi.mock('$lib/api/chatApi', () => ({
@@ -25,7 +25,7 @@ const llmState = writable<LLMStatusState>({
   lastChecked: null,
 });
 
-vi.mock('$stores/llmStatus', () => ({
+vi.mock('$stores/app/llmStatus', () => ({
   llmStatusStore: {
     subscribe: (run: (value: LLMStatusState) => void) => llmState.subscribe(run),
     initialize: vi.fn().mockResolvedValue(undefined),

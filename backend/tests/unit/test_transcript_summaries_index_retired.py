@@ -43,9 +43,9 @@ _BACKEND_APP = Path(__file__).resolve().parents[2] / "app"
 #: that already exists in deployed clusters; none creates, writes or reads it
 #: for display.
 _LEGACY_PURGE_ALLOWLIST = {
-    "core/settings_search.py",  # the setting the purge paths resolve the name through
-    "services/opensearch_erasure.py",  # per-file delete + GDPR erasure sweep
-    "tasks/opensearch_integrity_task.py",  # orphan sweep + operator index census
+    "core/settings/settings_search.py",  # the setting the purge paths resolve the name through
+    "services/privacy/opensearch_erasure.py",  # per-file delete + GDPR erasure sweep
+    "tasks/search/opensearch_integrity_task.py",  # orphan sweep + operator index census
 }
 
 
@@ -103,7 +103,7 @@ def test_only_the_legacy_purge_paths_name_the_retired_index() -> None:
 
 def test_the_summarization_task_does_not_index_to_opensearch() -> None:
     """The task writes ``media_file.summary_data`` and nothing else."""
-    source = (_BACKEND_APP / "tasks" / "summarization.py").read_text(encoding="utf-8")
+    source = (_BACKEND_APP / "tasks" / "summaries" / "summarization.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
     names = {
         node.name

@@ -24,8 +24,8 @@ from app.models.topic import TopicSuggestion
 from app.schemas.topic import LLMSuggestionResponse
 from app.schemas.topic import SuggestedCollection
 from app.schemas.topic import SuggestedTag
-from app.services.llm_types import LLMProvider
-from app.services.topic_extraction_service import TopicExtractionService
+from app.services.llm.llm_types import LLMProvider
+from app.services.summaries.topic_extraction_service import TopicExtractionService
 
 pytestmark = pytest.mark.unit
 
@@ -136,7 +136,7 @@ def _response(*tags: tuple[str, float], collection: str = "Team Standups") -> LL
 def _no_auto_apply(monkeypatch):
     """Auto-applying tags is a separate feature with its own suites; keep it out of these."""
     monkeypatch.setattr(
-        "app.services.auto_label_settings.get_user_auto_label_settings",
+        "app.services.tags.auto_label_settings.get_user_auto_label_settings",
         lambda session, user_id: {"enabled": False},
     )
 
@@ -203,13 +203,13 @@ def test_a_failing_auto_apply_never_loses_the_stored_suggestion(
     db_session, media_file, monkeypatch
 ):
     monkeypatch.setattr(
-        "app.services.auto_label_settings.get_user_auto_label_settings",
+        "app.services.tags.auto_label_settings.get_user_auto_label_settings",
         lambda session, user_id: {"enabled": True, "confidence_threshold": 0.75},
     )
     service = TopicExtractionService(db_session)
 
     with mock.patch(
-        "app.services.auto_label_service.AutoLabelService.auto_apply_suggestions",
+        "app.services.tags.auto_label_service.AutoLabelService.auto_apply_suggestions",
         side_effect=RuntimeError("tag service down"),
     ):
         stored = service._store_suggestion(media_file, _response(("budget", 0.9)))

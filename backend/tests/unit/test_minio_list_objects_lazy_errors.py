@@ -15,9 +15,9 @@ from minio.error import S3Error
 from urllib3.response import BaseHTTPResponse
 
 from app.core.exceptions import StorageError
-from app.services.minio_bucket_admin import MinIOService
-from app.services.storage_versions import StorageDeleteIncompleteError
-from app.services.video_processing_service import VideoProcessingService
+from app.services.media.video_processing_service import VideoProcessingService
+from app.services.storage.minio_bucket_admin import MinIOService
+from app.services.storage.storage_versions import StorageDeleteIncompleteError
 
 
 def _access_denied() -> S3Error:

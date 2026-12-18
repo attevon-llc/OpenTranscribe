@@ -16,10 +16,6 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.embedding_models import OPENSEARCH_EMBEDDING_MODELS
-from app.core.search_model_baselines import ENGLISH_BASELINE
-from app.core.search_model_baselines import MULTILINGUAL_BASELINE
-from app.core.search_model_baselines import SUGGEST_NON_ENGLISH_PERCENT
-from app.core.search_model_baselines import Baseline
 from app.schemas.search_spaces import LanguageCount
 from app.schemas.search_spaces import LanguageMix
 from app.schemas.search_spaces import ModelBaseline
@@ -31,6 +27,10 @@ from app.services.embeddings.space import identity_from_meta
 from app.services.search import chunk_index_topology as topology
 from app.services.search import space_overview_queries
 from app.services.search import space_queries
+from app.services.search.search_model_baselines import ENGLISH_BASELINE
+from app.services.search.search_model_baselines import MULTILINGUAL_BASELINE
+from app.services.search.search_model_baselines import SUGGEST_NON_ENGLISH_PERCENT
+from app.services.search.search_model_baselines import Baseline
 from app.services.search.space_admin import MoveRefusedError
 from app.services.search.space_admin import space_ref
 from app.services.search.space_routing import target_family

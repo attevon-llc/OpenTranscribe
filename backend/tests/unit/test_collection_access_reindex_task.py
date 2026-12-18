@@ -19,11 +19,11 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session
 
 from app.core import task_replay as tr
-from app.services import collection_queries as cq
-from app.services import content_hold_queries as chq
-from app.services.hold_guard import held_file_ids
+from app.services.holds import content_hold_queries as chq
+from app.services.holds.hold_guard import held_file_ids
+from app.services.media_collections import collection_queries as cq
 from app.services.search import collection_file_index
-from app.tasks import search_file_field_tasks as tasks
+from app.tasks.search import search_file_field_tasks as tasks
 
 pytestmark = pytest.mark.unit
 
@@ -68,7 +68,7 @@ def world(monkeypatch):
     monkeypatch.setattr("app.db.session_utils.session_scope", session_scope)
     monkeypatch.setattr("app.services.opensearch_service.get_opensearch_client", lambda: client)
     monkeypatch.setattr(
-        "app.services.permission_service.PermissionService.get_users_with_file_access",
+        "app.services.access.permission_service.PermissionService.get_users_with_file_access",
         staticmethod(lambda _db, _fid: [1]),
     )
     monkeypatch.setattr(cq, "collection_member_file_id_page", member_page)

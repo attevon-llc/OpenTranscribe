@@ -25,7 +25,8 @@ mod words;
 
 use std::path::Path;
 
-pub use params::{PunktError, PunktParams};
+pub use params::PunktError;
+pub(crate) use params::PunktParams;
 
 /// A Punkt sentence tokenizer with its parameters.
 #[derive(Debug, Clone)]
@@ -36,7 +37,7 @@ pub struct PunktTokenizer {
 impl PunktTokenizer {
     /// A tokenizer over `params`.
     #[must_use]
-    pub fn new(params: PunktParams) -> Self {
+    pub(crate) fn new(params: PunktParams) -> Self {
         Self { params }
     }
 

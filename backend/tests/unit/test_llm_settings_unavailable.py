@@ -14,9 +14,9 @@ import pytest
 from sqlalchemy.exc import OperationalError
 
 from app.core.exceptions import ServiceUnavailableError
-from app.services.llm_service import LLMService
-from app.services.llm_service import is_llm_available
-from app.services.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_service import is_llm_available
+from app.services.llm.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
 
 pytestmark = pytest.mark.unit
 
@@ -57,7 +57,7 @@ def test_is_llm_available_is_false_when_nothing_is_configured(not_configured):
 
 
 def test_llm_status_reports_settings_unavailable(unreadable_settings):
-    from app.api.endpoints.llm_status import get_llm_status
+    from app.api.endpoints.llm.llm_status import get_llm_status
 
     result = asyncio.run(get_llm_status(current_user=_ns(id=1), db=_db()))
 
@@ -69,7 +69,7 @@ def test_llm_status_reports_settings_unavailable(unreadable_settings):
 
 
 def test_llm_status_not_configured_keeps_the_configure_message(not_configured):
-    from app.api.endpoints.llm_status import get_llm_status
+    from app.api.endpoints.llm.llm_status import get_llm_status
 
     result = asyncio.run(get_llm_status(current_user=_ns(id=1), db=_db()))
 
@@ -90,11 +90,14 @@ def test_summary_status_flags_the_outage_instead_of_no_provider(unreadable_setti
         filename="f.wav",
     )
     monkeypatch.setattr(
-        "app.services.uuid_helpers.get_file_by_uuid_with_permission", lambda *a, **k: media_file
+        "app.services.access.uuid_helpers.get_file_by_uuid_with_permission",
+        lambda *a, **k: media_file,
     )
-    monkeypatch.setattr("app.utils.summary_settings.is_summary_enabled_system", lambda db: True)
     monkeypatch.setattr(
-        "app.utils.summary_settings.is_summary_enabled_for_user", lambda db, uid: True
+        "app.services.summaries.summary_settings.is_summary_enabled_system", lambda db: True
+    )
+    monkeypatch.setattr(
+        "app.services.summaries.summary_settings.is_summary_enabled_for_user", lambda db, uid: True
     )
     ctx = _ns(bypass=_ns(user_is_admin=False), org_id=None)
 
@@ -109,7 +112,8 @@ def test_retry_summary_returns_503_with_the_settings_sentence(unreadable_setting
 
     media_file = _ns(id=1, uuid="u", summary_status="failed", status="completed")
     monkeypatch.setattr(
-        "app.services.uuid_helpers.get_file_by_uuid_with_permission", lambda *a, **k: media_file
+        "app.services.access.uuid_helpers.get_file_by_uuid_with_permission",
+        lambda *a, **k: media_file,
     )
     monkeypatch.setattr(mod, "require_processing_allowed_for_file", lambda db, f: None)
     # The legal-hold check needs a real database; this file is not held.
@@ -129,7 +133,7 @@ def test_retry_summary_returns_503_with_the_settings_sentence(unreadable_setting
 
 
 def test_speaker_id_trigger_returns_503_on_an_outage(unreadable_settings, monkeypatch):
-    from app.api.endpoints import summarization as mod
+    from app.api.endpoints.summaries import summarization as mod
 
     media_file = _ns(id=1, uuid="u", speakers=[_ns()])
     monkeypatch.setattr(mod, "get_file_by_uuid_with_permission", lambda *a, **k: media_file)

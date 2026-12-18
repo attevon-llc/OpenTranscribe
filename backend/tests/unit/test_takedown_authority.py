@@ -13,14 +13,14 @@ import pytest
 from app.core.enums import TakedownOrigin
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.takedown_authority import CODE_NOT_FOUND
-from app.services.takedown_authority import CODE_PLATFORM_ORIGIN
-from app.services.takedown_authority import TakedownActor
-from app.services.takedown_authority import TakedownRefusedError
-from app.services.takedown_authority import assert_may_quarantine
-from app.services.takedown_authority import assert_may_release
-from app.services.takedown_authority import current_origin
-from app.services.takedown_authority import origin_after_release
+from app.services.takedown.takedown_authority import CODE_NOT_FOUND
+from app.services.takedown.takedown_authority import CODE_PLATFORM_ORIGIN
+from app.services.takedown.takedown_authority import TakedownActor
+from app.services.takedown.takedown_authority import TakedownRefusedError
+from app.services.takedown.takedown_authority import assert_may_quarantine
+from app.services.takedown.takedown_authority import assert_may_release
+from app.services.takedown.takedown_authority import current_origin
+from app.services.takedown.takedown_authority import origin_after_release
 
 ORG = 7
 OTHER_ORG = 8

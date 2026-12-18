@@ -68,7 +68,7 @@ def test_delete_speaker_reports_a_surviving_copy_as_503_without_driver_text(
     resp = client.delete(f"/api/speakers/{victim}", headers=_headers(user_token_headers))
 
     assert resp.status_code == 503, resp.text
-    from app.services.speaker_cleanup import CLEANUP_INCOMPLETE_MESSAGE
+    from app.services.speakers.speaker_cleanup import CLEANUP_INCOMPLETE_MESSAGE
 
     assert resp.json() == {"detail": CLEANUP_INCOMPLETE_MESSAGE}
     db_session.expire_all()
@@ -127,7 +127,7 @@ def test_merging_speakers_drops_the_source_from_its_cluster_before_answering(
 def test_the_merge_background_half_rebuilds_the_target_and_proves_the_source_gone(
     db_session, normal_user, speaker_os_seams
 ):
-    from app.api.endpoints.speakers_merge import _reconcile_speakers_after_merge
+    from app.services.speakers.speaker_merge_steps import _reconcile_speakers_after_merge
 
     fa = make_file(db_session, normal_user)
     target = make_speaker(db_session, normal_user, fa)
@@ -172,7 +172,7 @@ def test_deleting_a_cluster_reports_a_centroid_it_could_not_erase(
     )
 
     assert resp.status_code == 503, resp.text
-    from app.services.speaker_cleanup import CLEANUP_INCOMPLETE_MESSAGE
+    from app.services.speakers.speaker_cleanup import CLEANUP_INCOMPLETE_MESSAGE
 
     assert resp.json() == {"detail": CLEANUP_INCOMPLETE_MESSAGE}
 
@@ -215,7 +215,7 @@ def test_a_manual_profile_move_rebuilds_the_profile_the_speaker_left(
     db_session, normal_user, speaker_os_seams
 ):
     """It used to be rebuilt only for an auto-labeled speaker; a manual move kept the voice."""
-    from app.api.endpoints.speakers_profile_workflow import _handle_profile_embedding_updates
+    from app.services.speakers.speakers_profile_workflow import _handle_profile_embedding_updates
 
     old = make_profile(db_session, normal_user, "Old")
     new = make_profile(db_session, normal_user, "New")

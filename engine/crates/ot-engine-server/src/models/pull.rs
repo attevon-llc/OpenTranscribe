@@ -29,7 +29,7 @@ use super::provision::file_matches;
 use super::{ModelsError, hex};
 
 /// The Hub, unless `HF_ENDPOINT` says otherwise.
-pub const DEFAULT_ENDPOINT: &str = "https://huggingface.co";
+pub(crate) const DEFAULT_ENDPOINT: &str = "https://huggingface.co";
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const READ_TIMEOUT: Duration = Duration::from_secs(60);
@@ -117,7 +117,8 @@ fn url(endpoint: &str, set: &ModelSet, file: &ModelFile) -> String {
 ///
 /// [`ModelsError::Download`] for a failed request, [`ModelsError::Mismatch`] for a file that is not
 /// what the manifest pins (it is not moved into place), or an I/O error.
-pub async fn pull(
+#[cfg(test)]
+pub(crate) async fn pull(
     root: &Path,
     manifest: &Manifest,
     set_name: &str,
@@ -126,11 +127,11 @@ pub async fn pull(
     pull_files(root, manifest, set_name, options, Pick::default()).await
 }
 
-/// [`pull`], reporting each byte to `watch` and stopping when it asks.
+/// `pull`, reporting each byte to `watch` and stopping when it asks.
 ///
 /// # Errors
 ///
-/// As [`pull`]; [`ModelsError::Cancelled`] when `watch.cancel` was set.
+/// As `pull`; [`ModelsError::Cancelled`] when `watch.cancel` was set.
 pub async fn pull_watched(
     root: &Path,
     manifest: &Manifest,
@@ -156,7 +157,7 @@ pub async fn pull_watched(
 ///
 /// # Errors
 ///
-/// As [`pull`]; also [`ModelsError::Manifest`] for a set without an `acceptance` table.
+/// As `pull`; also [`ModelsError::Manifest`] for a set without an `acceptance` table.
 pub async fn pull_licence(
     root: &Path,
     manifest: &Manifest,

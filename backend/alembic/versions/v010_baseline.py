@@ -1,4 +1,4 @@
-"""v0.1.0 baseline - Full schema at release
+"""v0.1.0 baseline - Full schema at release.
 
 Revision ID: v010_baseline
 Revises:

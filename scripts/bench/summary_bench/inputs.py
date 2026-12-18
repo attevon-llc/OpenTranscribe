@@ -184,7 +184,7 @@ def load_timed_turns(paths: CorpusPaths, meeting_id: str) -> tuple[list[Any], st
 def render_input(spec: InputSpec, paths: CorpusPaths) -> RenderedInput:
     """Render ``spec`` exactly as the app summarizes a transcript (plan section 3.3)."""
     from app.scripts.corpus_injection.nxt import strip_markers
-    from app.utils.transcript_builders import build_transcript_and_stats
+    from app.services.transcripts.transcript_builders import build_transcript_and_stats
 
     segments: list[_Segment] = []
     labels: dict[str, str] = {}
@@ -217,8 +217,8 @@ def make_chunker(max_tokens: int) -> Any:
     """A real `LLMService` (never contacted) whose `max_tokens` fixes the slice layout."""
     ensure_app_environment()
     from app.core.enums import LLMProvider
-    from app.services.llm_service import LLMService
-    from app.services.llm_types import LLMConfig
+    from app.services.llm.llm_service import LLMService
+    from app.services.llm.llm_types import LLMConfig
 
     config = LLMConfig(
         provider=LLMProvider.VLLM,

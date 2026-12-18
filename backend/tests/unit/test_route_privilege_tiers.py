@@ -136,7 +136,6 @@ KNOWN_PUBLIC = {
     # one only ends that one session (tests/unit/test_playback_release.py).
     "/api/files/{file_uuid}/hls/{token}/release",
     # Static catalogues with no deployment or user data in them.
-    "/api/files/supported-formats",
     "/api/llm-settings/providers",
     # Infrastructure probes, network-gated rather than dependency-gated.
     "/health",
@@ -208,12 +207,12 @@ def routes():
 
 class TestSingleDefinitionOfTheSuperAdminGate:
     def test_admin_modules_use_the_canonical_dependency_without_an_alias(self):
-        from app.api.endpoints import admin_accounts
-        from app.api.endpoints import admin_audit_logs
-        from app.api.endpoints import admin_identity
-        from app.api.endpoints import admin_maintenance
-        from app.api.endpoints import auth_config
+        from app.api.endpoints.accounts import admin_accounts
+        from app.api.endpoints.audit import admin_audit_logs
+        from app.api.endpoints.auth import admin_identity
+        from app.api.endpoints.auth import auth_config
         from app.api.endpoints.auth.dependencies import get_current_active_superuser
+        from app.api.endpoints.system import admin_maintenance
 
         for module in (
             admin_accounts,

@@ -33,9 +33,9 @@ from app.core.config import settings
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.takedown_service import TakedownActor
-from app.services.takedown_service import quarantine_file
-from app.services.takedown_service import release_file
+from app.services.takedown.takedown_service import TakedownActor
+from app.services.takedown.takedown_service import quarantine_file
+from app.services.takedown.takedown_service import release_file
 from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_filter_eval import matches
 
@@ -227,7 +227,7 @@ def test_a_quarantined_files_voice_is_not_matched_and_release_brings_it_back(bri
 
 def test_the_speaker_to_speaker_match_body_drops_a_quarantined_voice(db_session):
     """``build_speaker_match_query`` feeds the msearch matcher and the cluster suggestions."""
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
     body = SpeakerMatchingService(db_session)._build_speaker_match_query(np.zeros(4), 7, 1, None)
     knn_filter = body["query"]["knn"]["embedding"]["filter"]
@@ -246,8 +246,8 @@ def test_a_trashed_and_quarantined_file_reads_trashed(bridged):
     """The trash hides from everyone, the quarantine only from those the review exemption does
     not reach, so a file in both states is stamped with the stronger one; restoring it from
     the trash leaves it quarantined, and releasing it while trashed leaves it trashed."""
-    from app.services.file_availability import index_availability
-    from app.services.file_availability import index_availability_by_id
+    from app.services.files.file_availability import index_availability
+    from app.services.files.file_availability import index_availability_by_id
 
     owner = _user(bridged)
     media_file = _file(bridged, owner)

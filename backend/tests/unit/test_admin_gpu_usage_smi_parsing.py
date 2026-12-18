@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.api.endpoints import admin_system_metrics
+from app.api.endpoints.system import admin_system_metrics
 
 
 class _FakeRedis:

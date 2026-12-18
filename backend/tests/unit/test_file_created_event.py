@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.services import file_created_event
+from app.services.notifications import file_created_event
 
 
 def _file() -> MediaFile:
@@ -91,7 +91,7 @@ def test_the_row_carries_what_the_gallery_card_shows(sent):
 def test_every_emitter_uses_the_one_payload_builder():
     """The playlist and URL-import emitters once carried their own copies (one with ``id``)."""
     from app.api.endpoints.files import url_video_import
-    from app.tasks import media_playlist_processing
+    from app.tasks.media_sources import media_playlist_processing
 
     assert not hasattr(url_video_import, "_notify_url_file_created")
     assert not hasattr(media_playlist_processing, "_notify_playlist_file_created")

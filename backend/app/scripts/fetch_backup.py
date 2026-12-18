@@ -45,9 +45,9 @@ from pathlib import Path
 from typing import Any
 
 from app.db.session_utils import session_scope
-from app.services import backup_config
-from app.services import backup_retention
-from app.services import backup_s3
+from app.services.backup import backup_config
+from app.services.backup import backup_retention
+from app.services.backup import backup_s3
 
 logger = logging.getLogger("fetch_backup")
 

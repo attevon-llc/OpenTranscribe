@@ -1,7 +1,7 @@
 """A multi-slice summary records the tokens of EVERY call, not just the caller thread's.
 
 ``_process_multiple_chunks`` summarizes slices on ``ThreadPoolExecutor`` workers. The open
-usage run is found through a ``ContextVar`` (``services/llm_usage.py``); an executor thread
+usage run is found through a ``ContextVar`` (``services/llm/llm_usage.py``); an executor thread
 starts with an EMPTY context (Python docs, ``contextvars``), so without
 ``contextvars.copy_context().run`` every slice call saw no run and was silently dropped,
 leaving only the merge call in the metered total.
@@ -17,10 +17,10 @@ import re
 from typing import Any
 from unittest.mock import patch
 
-from app.services import llm_usage
-from app.services.llm_service import LLMConfig
-from app.services.llm_service import LLMProvider
-from app.services.llm_service import LLMService
+from app.services.llm import llm_usage
+from app.services.llm.llm_service import LLMConfig
+from app.services.llm.llm_service import LLMProvider
+from app.services.llm.llm_service import LLMService
 
 SECTIONS = 4
 SECTION_RE = re.compile(r"section (\d+) of")

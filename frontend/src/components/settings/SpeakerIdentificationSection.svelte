@@ -39,7 +39,13 @@
 
   const dispatch = createEventDispatcher<{ navigate: SettingsSection }>();
 
-  $: specs = speakerIdentificationTabs({ isAdmin, isSuperAdmin, prefsCap, engineCap, migrationCap });
+  $: specs = speakerIdentificationTabs({
+    isAdmin,
+    isSuperAdmin,
+    prefsCap,
+    engineCap,
+    migrationCap,
+  });
 
   // string, not the id union: <Tabs bind:activeId> is string-typed.
   let activeId: string = initialTab;
@@ -86,7 +92,11 @@
       (spec.id === 'spk-detection' && dirty.detection) ||
       (spec.id === 'spk-attributes' && dirty.attributes) ||
       (spec.id === 'spk-engine' && dirty.engine);
-    return { id: spec.id, label, ...(hasEdits ? { marker: { icon: 'dot', label: $t('common.unsavedChanges') } } : {}) };
+    return {
+      id: spec.id,
+      label,
+      ...(hasEdits ? { marker: { icon: 'dot', label: $t('common.unsavedChanges') } } : {}),
+    };
   });
 
   $: activeSpec = specs.find((s) => s.id === activeId);
@@ -166,7 +176,9 @@
       hidden={activeId !== 'spk-maintenance'}
     >
       {#if visited['spk-maintenance']}
-        <h4 class="maintenance-heading">{$t('settings.speakerIdentification.maintenance.heading')}</h4>
+        <h4 class="maintenance-heading">
+          {$t('settings.speakerIdentification.maintenance.heading')}
+        </h4>
         <p class="tab-description">{$t('settings.speakerIdentification.maintenance.desc')}</p>
         <SpeakerAttributeBulkPanel />
         {#if embeddingCap}
@@ -178,7 +190,7 @@
                 {$t('settings.speakerIdentification.maintenance.embeddingLinkPath', {
                   settings: $t('common.settings'),
                   group: $t('settings.sections.system'),
-                  section: $t('voiceprintUpgrade.title')
+                  section: $t('voiceprintUpgrade.title'),
                 })}
               </p>
             </div>
@@ -197,7 +209,6 @@
 </div>
 
 <style>
-
   .tab-description {
     max-width: 800px;
     margin: 0 0 var(--space-4);

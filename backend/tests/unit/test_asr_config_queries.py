@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 
 from app.models.user_asr_settings import UserASRSettings
-from app.services import asr_config_queries as q
+from app.services.asr import asr_config_queries as q
 
 
 def _config(db_session, user, name, **fields):

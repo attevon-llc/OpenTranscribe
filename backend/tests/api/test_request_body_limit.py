@@ -116,7 +116,7 @@ class TestFileRoutesAreRaised:
     def test_an_avatar_larger_than_the_global_ceiling_is_not_refused_for_size(
         self, client, user_token_headers
     ):
-        from app.core.constants import MAX_AVATAR_SIZE
+        from app.core.constants.speakers import MAX_AVATAR_SIZE
 
         size = settings.MAX_REQUEST_BODY_BYTES + 1024
         assert size < MAX_AVATAR_SIZE

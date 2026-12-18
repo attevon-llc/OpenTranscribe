@@ -16,10 +16,10 @@ from __future__ import annotations
 import pytest
 
 from app.auth.direct_auth import create_access_token
-from app.auth.roles import ROLE_ADMIN
-from app.auth.roles import ROLE_SUPER_ADMIN
-from app.auth.roles import ROLE_USER
 from app.auth.roles import role_implies_superuser
+from app.core.role_names import ROLE_ADMIN
+from app.core.role_names import ROLE_SUPER_ADMIN
+from app.core.role_names import ROLE_USER
 from app.models.user import User
 
 
@@ -64,7 +64,7 @@ def test_db_check_constraint_blocks_divergent_rows(db_session):
 def test_create_user_derives_is_superuser(db_session, role, expected_superuser):
     import uuid
 
-    from app.api.endpoints.users import create_user
+    from app.api.endpoints.accounts.users import create_user
     from app.schemas.user import UserCreate
 
     uid = str(uuid.uuid4())[:8]
@@ -86,7 +86,7 @@ def test_create_user_rejects_invalid_role(db_session):
 
     from fastapi import HTTPException
 
-    from app.api.endpoints.users import create_user
+    from app.api.endpoints.accounts.users import create_user
     from app.schemas.user import UserCreate
 
     uid = str(uuid.uuid4())[:8]
@@ -210,15 +210,15 @@ def test_role_change_syncs_is_superuser(client, super_admin_token_headers, norma
 # --------------------------------------------------------------------------- #
 def test_super_admin_gate_denies_regular_admin(client, admin_token_headers):
     # auth-config is super_admin-gated.
-    resp = client.get("/api/admin/auth-config/status", headers=admin_token_headers)
+    resp = client.get("/api/admin/auth-config", headers=admin_token_headers)
     assert resp.status_code == 403
 
 
 def test_super_admin_gate_allows_super_admin(client, super_admin_token_headers):
     """A super admin is admitted to a super-admin-only route.
 
-    Was ``!= 403``, which also passes on a 500. ``/admin/auth-config/status`` is
+    Was ``!= 403``, which also passes on a 500. ``/admin/auth-config`` is
     super_admin-gated (backend/app/api/CLAUDE.md) and returns 200 for a super admin.
     """
-    resp = client.get("/api/admin/auth-config/status", headers=super_admin_token_headers)
+    resp = client.get("/api/admin/auth-config", headers=super_admin_token_headers)
     assert resp.status_code == 200, resp.text

@@ -37,6 +37,7 @@ def voiceprints_allowed(file_id: int, db: Session | None = None) -> bool:
             return voiceprints_allowed_for_file(db, file_id)
         with session_scope() as short:
             return voiceprints_allowed_for_file(short, file_id)
+    # Fails closed: an error denies voiceprints for the file.
     except Exception:
         logger.exception("privacy: voiceprint gate failed for file %s; denying", file_id)
         return False
@@ -51,6 +52,7 @@ def gender_allowed(file_id: int, db: Session | None = None) -> bool:
             return gender_allowed_for_file(db, file_id)
         with session_scope() as short:
             return gender_allowed_for_file(short, file_id)
+    # Fails closed: an error denies the gender stage for the file.
     except Exception:
         logger.exception("privacy: gender gate failed for file %s; denying", file_id)
         return False

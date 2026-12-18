@@ -13,7 +13,7 @@ import os
 import time
 from collections.abc import Callable
 
-from app.core.constants import PYANNOTE_DEFAULT_DIARIZATION_MODEL
+from app.core.constants.diarization import PYANNOTE_DEFAULT_DIARIZATION_MODEL
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
 
 from .base import ASRProvider
@@ -65,9 +65,6 @@ class PyAnnoteProvider(ASRProvider):
 
     def supports_diarization(self) -> bool:
         return True
-
-    def supports_vocabulary(self) -> bool:
-        return False
 
     def supports_translation(self) -> bool:
         return False

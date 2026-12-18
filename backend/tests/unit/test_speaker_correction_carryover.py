@@ -67,7 +67,7 @@ def _segments(db, file_id: int, speaker_id: int, spans) -> None:
 
 def _corrected_file(db, user, seams) -> dict[str, Any]:
     """Bob's cluster over A, B, C; C (in its own file, with a second speaker) unassigned."""
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
     bob = make_profile(db, user, BOB)
     speakers = []
@@ -94,18 +94,19 @@ def _corrected_file(db, user, seams) -> dict[str, Any]:
 
 def _clear(db, media, how: str, monkeypatch) -> None:
     if how == "retry":
-        from app.utils import file_retry
+        from app.services.jobs import file_retry
 
         monkeypatch.setattr(file_retry, "transcript_is_regenerable", lambda *a, **k: True)
         monkeypatch.setattr(
-            "app.tasks.search_file_field_tasks.index_file_summary.delay", lambda *a, **k: None
+            "app.tasks.search.search_file_field_tasks.index_file_summary.delay",
+            lambda *a, **k: None,
         )
         assert file_retry.reset_file_for_retry(db, int(media.id)) is True
         return
     from app.api.endpoints.files.reprocess_clear import clear_selective_data
 
     monkeypatch.setattr(
-        "app.tasks.search_file_field_tasks.index_file_summary.delay", lambda *a, **k: None
+        "app.tasks.search.search_file_field_tasks.index_file_summary.delay", lambda *a, **k: None
     )
     clear_selective_data(db, db.get(type(media), media.id), [how], user_id=None)
 
@@ -127,7 +128,7 @@ def _rerun(db, user, media) -> dict[str, Speaker]:
 
 def _match_against_bob(db, user, speaker, bob, seams, monkeypatch) -> None:
     """The voiceprint stage: Bob's profile embedding matches the new speaker at 0.9."""
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
     svc = SpeakerMatchingService(db)
     monkeypatch.setattr(svc, "find_and_store_speaker_matches", lambda *a, **k: [])
@@ -191,7 +192,7 @@ def test_a_rerun_voice_match_does_not_suggest_the_name_the_user_ruled_out(
     db_session, normal_user, speaker_os_seams, monkeypatch
 ):
     """No profile matched, but Bob's labelled speaker did: a >=0.75 suggestion IS a label."""
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
     seeded = _corrected_file(db_session, normal_user, speaker_os_seams)
     media = seeded["media"]

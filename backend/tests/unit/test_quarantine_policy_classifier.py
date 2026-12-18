@@ -13,8 +13,8 @@ import json
 
 import pytest
 
-from app.core.constants import STORAGE_QUARANTINE_TAG_KEY
-from app.services.storage_presign_identity import classify_quarantine_policy
+from app.core.constants.storage import STORAGE_QUARANTINE_TAG_KEY
+from app.services.storage.storage_presign_identity import classify_quarantine_policy
 
 BUCKET = "media"
 TAG = f"s3:ExistingObjectTag/{STORAGE_QUARANTINE_TAG_KEY}"

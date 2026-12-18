@@ -41,8 +41,6 @@ from app.auth.ldap_directory import _is_member_of_groups
 from app.auth.ldap_directory import _parse_group_list
 from app.auth.ldap_directory import _search_ldap_user
 from app.auth.ldap_directory import _search_recursive_group_membership
-from app.auth.roles import ROLE_ADMIN
-from app.auth.roles import ROLE_USER
 from app.auth.roles import role_implies_superuser
 from app.core import auth_settings as auth_settings_module
 from app.core.auth_types import AUTH_TYPE_LDAP
@@ -51,9 +49,11 @@ from app.core.config import resolve_ldap_search_filter
 from app.core.config import settings
 from app.core.db_overload import reraise_db_overload
 from app.core.env import is_truthy
+from app.core.role_names import ROLE_ADMIN
+from app.core.role_names import ROLE_USER
 from app.models.group import MAPPING_SOURCE_LDAP
 from app.models.user import User
-from app.services import idp_group_mapping_service
+from app.services.auth import idp_group_mapping_service
 from app.utils.identity_email import normalize_identity_email
 
 logger = logging.getLogger(__name__)

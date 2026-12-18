@@ -26,16 +26,16 @@ from typing import Any
 from opensearchpy.exceptions import OpenSearchException
 from sqlalchemy.orm import Session
 
-from app.core.constants import SEARCH_SYNONYMS_DIR
-from app.core.constants import SEARCH_SYNONYMS_FILE_NAME
-from app.core.constants import SEARCH_SYNONYMS_SETTING_KEY
+from app.core.constants.search import SEARCH_SYNONYMS_DIR
+from app.core.constants.search import SEARCH_SYNONYMS_FILE_NAME
+from app.core.constants.search import SEARCH_SYNONYMS_SETTING_KEY
 from app.services.search import chunk_index_topology as topology
 from app.services.search.synonym_analysis import SYNONYM_SEARCH_ANALYZER
 from app.services.search.synonym_analysis import synonyms_supported
 from app.services.search.synonym_rules import render_rule_file
 from app.services.search.synonym_rules import validate_rules
-from app.services.system_settings_service import get_setting
-from app.services.system_settings_service import set_setting
+from app.services.system.system_settings_service import get_setting
+from app.services.system.system_settings_service import set_setting
 
 logger = logging.getLogger(__name__)
 

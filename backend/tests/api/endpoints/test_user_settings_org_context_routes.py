@@ -24,7 +24,7 @@ from __future__ import annotations
 import pytest
 from fastapi import status
 
-from app.core.constants import ORG_CONTEXT_MAX_LENGTH
+from app.core.constants.summaries import ORG_CONTEXT_MAX_LENGTH
 
 _BASE = "/api/user-settings/organization-context"
 

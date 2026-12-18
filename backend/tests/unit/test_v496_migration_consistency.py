@@ -31,7 +31,7 @@ def test_revision_chain_has_one_head():
 
 
 def test_the_record_key_is_the_one_the_application_reads():
-    from app.core.constants import ASR_MODEL_REPLACEMENT_RECORD_KEY
+    from app.core.constants.asr import ASR_MODEL_REPLACEMENT_RECORD_KEY
 
     assert load_revision_module(REVISION).RECORD_KEY == ASR_MODEL_REPLACEMENT_RECORD_KEY
 

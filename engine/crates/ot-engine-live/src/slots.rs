@@ -70,12 +70,6 @@ pub struct SlotLease<K: Ord + Copy> {
 }
 
 impl<K: Ord + Copy> SlotLease<K> {
-    /// The engine kind the slot belongs to.
-    #[must_use]
-    pub const fn kind(&self) -> K {
-        self.kind
-    }
-
     /// Whether the slot is still held (`false` after [`SlotTable::sweep_idle`] took it).
     #[must_use]
     pub fn is_held(&self) -> bool {
@@ -196,7 +190,7 @@ impl<K: Ord + Copy> SlotTable<K> {
 
     /// `(kind, held, capacity)` for every kind with capacity.
     #[must_use]
-    pub fn snapshot(&self) -> Vec<(K, u32, u32)> {
+    pub(crate) fn snapshot(&self) -> Vec<(K, u32, u32)> {
         let inner = self.lock();
         inner
             .capacity

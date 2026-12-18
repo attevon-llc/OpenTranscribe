@@ -8,10 +8,14 @@
 -->
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { PrivacyApi, type PrivacyPolicyAdmin, type PrivacySettingsUpdate } from '$lib/api/privacy';
+  import {
+    PrivacyApi,
+    type PrivacyPolicyAdmin,
+    type PrivacySettingsUpdate,
+  } from '$lib/api/privacy';
   import type { PrivacyField } from '$lib/settings/privacyPolicyFields';
   import { privacyDataErrorKey } from '$lib/settings/privacyDataErrors';
-  import { resetEffectivePrivacy } from '$stores/privacyPolicy';
+  import { resetEffectivePrivacy } from '$stores/privacy/privacyPolicy';
   import { t } from '$stores/locale';
   import { toastStore } from '$stores/toast';
 
@@ -30,7 +34,9 @@
 
   function fromPolicy(source: PrivacyPolicyAdmin): Draft {
     const values = source.settings as unknown as Draft;
-    return Object.fromEntries(fields.map((f) => [f.key, values[f.key] as boolean | number | string]));
+    return Object.fromEntries(
+      fields.map((f) => [f.key, values[f.key] as boolean | number | string])
+    );
   }
 
   // A new policy object from the parent (another tab saved) replaces the draft.
@@ -125,7 +131,12 @@
     <button class="btn btn-primary" type="submit" disabled={saving || changed.length === 0}>
       {saving ? $t('common.saving') : $t('common.save')}
     </button>
-    <button class="btn btn-secondary" type="button" disabled={saving || changed.length === 0} on:click={discard}>
+    <button
+      class="btn btn-secondary"
+      type="button"
+      disabled={saving || changed.length === 0}
+      on:click={discard}
+    >
       {$t('privacyData.discard')}
     </button>
   </div>

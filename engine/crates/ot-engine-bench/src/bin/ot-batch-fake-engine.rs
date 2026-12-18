@@ -13,6 +13,7 @@ use clap::{Parser, Subcommand};
 use ot_engine_bench::fake_batch::Fake;
 use ot_engine_config::{LoadInputs, MapEnv, load};
 use tokio::signal::unix::{SignalKind, signal};
+use tonic::transport::server::TcpIncoming;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -90,9 +91,14 @@ async fn serve(args: &ServeArgs) -> Result<(), String> {
         let _ = rx.wait_for(|stop| *stop).await;
     };
 
+    // Both ports are bound before either answers: a gRPC port somebody else holds must stop
+    // the engine here, not leave it "ready" over HTTP while its gRPC calls reach a stranger.
+    let grpc_listener = tokio::net::TcpListener::bind(grpc)
+        .await
+        .map_err(|e| format!("server.grpc_bind {grpc}: {e}"))?;
     let listener = tokio::net::TcpListener::bind(http)
         .await
-        .map_err(|e| format!("{http}: {e}"))?;
+        .map_err(|e| format!("server.http_bind {http}: {e}"))?;
     let router = fake.http();
     let http_stop = stopped(stop_rx.clone());
     let http_task = tokio::spawn(async move {
@@ -104,7 +110,7 @@ async fn serve(args: &ServeArgs) -> Result<(), String> {
         tonic::transport::Server::builder()
             .add_service(fake.admin())
             .add_service(fake.jobs())
-            .serve_with_shutdown(grpc, stopped(stop_rx)),
+            .serve_with_incoming_shutdown(TcpIncoming::from(grpc_listener), stopped(stop_rx)),
     );
     term.recv().await;
     let _ = stop_tx.send(true);

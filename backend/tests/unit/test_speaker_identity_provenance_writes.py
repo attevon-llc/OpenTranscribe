@@ -19,15 +19,15 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.models.organization import Organization
 from app.models.organization_policy import OrganizationPolicy
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
+from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.privacy.redact_view import redact_speaker_rows
-from app.services.speaker_clustering_service import SpeakerClusteringService
-from app.services.speaker_matching_service import SpeakerMatchingService
-from app.utils.speaker_labels import canonical_speaker_label_for_row
+from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 from tests.fixtures.speaker_cleanup_seams import VOICE_A
 from tests.fixtures.speaker_cleanup_seams import make_cluster
 from tests.fixtures.speaker_cleanup_seams import make_file
@@ -36,8 +36,8 @@ from tests.fixtures.speaker_cleanup_seams import make_speaker
 
 pytestmark = pytest.mark.usefixtures("speaker_os_seams", "speaker_assignment_seams")
 
-_RENAME_DELAY = "app.tasks.rename_propagation_task.propagate_speaker_rename.delay"
-_UPDATE_TASK = "app.tasks.speaker_update_task.process_speaker_update_background.delay"
+_RENAME_DELAY = "app.tasks.search.rename_propagation_task.propagate_speaker_rename.delay"
+_UPDATE_TASK = "app.tasks.speakers.speaker_update_task.process_speaker_update_background.delay"
 
 
 def _fresh(db, speaker_id: int) -> Speaker:
@@ -52,7 +52,7 @@ def _switch_off_for_user(db, user) -> None:
     db.add(
         UserSetting(
             user_id=user.id,
-            setting_key=constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+            setting_key=privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
             setting_value="false",
         )
     )
@@ -183,7 +183,7 @@ def test_propagation_records_a_link_and_never_downgrades_a_voiceprint(
 
 
 def test_retroactive_auto_apply_is_a_voiceprint(db_session, normal_user, speaker_assignment_seams):
-    from app.api.endpoints.speaker_update import trigger_retroactive_matching
+    from app.services.speakers.speaker_update import trigger_retroactive_matching
 
     profile = make_profile(db_session, normal_user, "Alice")
     labelled = make_speaker(
@@ -202,7 +202,7 @@ def test_retroactive_auto_apply_is_a_voiceprint(db_session, normal_user, speaker
     db_session.commit()
 
     with (
-        patch("app.api.endpoints.speaker_update._send_bulk_update_notification"),
+        patch("app.services.speakers.speaker_update._send_bulk_update_notification"),
         patch(_RENAME_DELAY),
     ):
         result = trigger_retroactive_matching(labelled, db_session)
@@ -303,7 +303,7 @@ def _assign_profile(actor, speaker, profile):
     actor.db.commit()
     with (
         patch(_RENAME_DELAY),
-        patch("app.tasks.speaker_update_task.process_speaker_update_background.delay"),
+        patch("app.tasks.speakers.speaker_update_task.process_speaker_update_background.delay"),
     ):
         return actor.post(
             f"/api/speaker-profiles/speakers/{speaker.uuid}/assign-profile",
@@ -357,7 +357,7 @@ def test_promoting_a_cluster_makes_its_members_human(db_session, normal_user):
     with (
         patch(_RENAME_DELAY),
         patch(
-            "app.services.profile_embedding_service.ProfileEmbeddingService.update_profile_embedding"
+            "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.update_profile_embedding"
         ),
     ):
         profile = SpeakerClusteringService(db_session).promote_cluster_to_profile(
@@ -371,7 +371,7 @@ def test_promoting_a_cluster_makes_its_members_human(db_session, normal_user):
 
 
 def test_creating_a_new_profile_from_a_typed_name_is_a_human_identity(db_session, normal_user):
-    from app.api.endpoints.speakers_profile_workflow import _handle_create_new_profile_action
+    from app.services.speakers.speakers_profile_workflow import _handle_create_new_profile_action
 
     speaker, _ = _machine_named(db_session, normal_user, linked=False)
 
@@ -412,13 +412,13 @@ def test_a_name_typed_for_a_speaker_with_no_profile_yet_is_human(
 ):
     """``auto_create_or_assign_profile`` links the typed name to a profile (an existing
     same-named one, or a new one); either way the link is the person's."""
-    from app.api.endpoints.speakers_profile_workflow import auto_create_or_assign_profile
+    from app.services.speakers.speakers_profile_workflow import auto_create_or_assign_profile
 
     speaker, _ = _machine_named(db_session, normal_user, linked=False)
     if profile_exists:
         make_profile(db_session, normal_user, "Zed")
     speaker.display_name = "Zed"
-    with patch("app.api.endpoints.speakers_profile_workflow._update_profile_embedding"):
+    with patch("app.services.speakers.speakers_profile_workflow._update_profile_embedding"):
         assert auto_create_or_assign_profile(speaker, "Zed", db_session)
     db_session.commit()
 
@@ -473,8 +473,8 @@ def test_clearing_a_name_settles_what_is_left(as_owner, before, linked, expected
 
 def test_unlinking_a_machine_link_restores_what_the_name_was(db_session, normal_user):
     """``unlink_from_profile`` (profile delete, reject, unassign) applies ``after_unlink``."""
-    from app.services.speaker_identity_moves import unlink_from_profile
-    from app.services.speaker_rename_tracker import SpeakerRenameTracker
+    from app.services.speakers.speaker_identity_moves import unlink_from_profile
+    from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 
     profile = make_profile(db_session, normal_user, "Alice")
 
@@ -574,7 +574,7 @@ def test_merging_two_speakers_leaves_the_survivors_identity_as_it_was(
     as_owner.db.commit()
 
     with (
-        patch("app.tasks.speaker_merge_task.process_speaker_merge_background.delay"),
+        patch("app.tasks.speakers.speaker_merge_task.process_speaker_merge_background.delay"),
         patch("app.services.search.reindex_dispatch.dispatch_transcript_reindex"),
     ):
         response = as_owner.post(f"/api/speakers/{source.uuid}/merge/{target.uuid}")

@@ -48,7 +48,7 @@ from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import Token
 from app.schemas.user import TokenRefreshRequest
-from app.services.user_queries import get_user_by_uuid
+from app.services.accounts.user_queries import get_user_by_uuid
 from app.utils.websocket_notify import publish_token_revocation
 
 router = APIRouter()

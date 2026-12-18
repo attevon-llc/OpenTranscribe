@@ -67,7 +67,7 @@ impl SsrfPolicy {
     ///
     /// # Errors
     /// [`SsrfError`] naming the first rule the URL breaks.
-    pub fn check_url(&self, url: &Url) -> Result<(), SsrfError> {
+    pub(crate) fn check_url(&self, url: &Url) -> Result<(), SsrfError> {
         if !matches!(url.scheme(), "http" | "https") {
             return Err(SsrfError::Scheme(url.scheme().to_owned()));
         }
@@ -140,13 +140,13 @@ fn is_shared(ip: Ipv4Addr) -> bool {
 /// The DNS resolver the HTTP client connects with: it resolves, then applies the policy to every
 /// address, so a name that resolves to one forbidden address is refused as a whole.
 #[derive(Debug, Clone)]
-pub struct PolicyResolver {
+pub(crate) struct PolicyResolver {
     policy: Arc<SsrfPolicy>,
 }
 
 impl PolicyResolver {
     /// A resolver enforcing `policy`.
-    pub fn new(policy: Arc<SsrfPolicy>) -> Self {
+    pub(crate) fn new(policy: Arc<SsrfPolicy>) -> Self {
         Self { policy }
     }
 }

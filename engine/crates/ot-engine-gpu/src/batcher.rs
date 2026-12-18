@@ -161,7 +161,7 @@ impl LiveShare {
     }
 
     /// Thousandths of `live_open_max_batch`, 1 to 1000.
-    pub const fn permille(self) -> u32 {
+    pub(crate) const fn permille(self) -> u32 {
         self.0
     }
 
@@ -298,7 +298,7 @@ impl<T, K: Clone + Eq + Hash> BatcherCore<T, K> {
     }
 
     /// Items waiting.
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.queue.len()
     }
 
@@ -365,7 +365,7 @@ impl<T, K: Clone + Eq + Hash> BatcherCore<T, K> {
 
     /// [`Self::poll`] with the batch also capped at `room`, the items a continuous executor
     /// can take now (`crate::runner::Continuous::room`).
-    pub fn poll_within(&mut self, now: Instant, live_open: bool, room: u32) -> Poll<T, K> {
+    pub(crate) fn poll_within(&mut self, now: Instant, live_open: bool, room: u32) -> Poll<T, K> {
         match self.admits.clone() {
             Some(admits) => self.poll_with(now, live_open, room, &*admits),
             None => self.poll_with(now, live_open, room, &|_| true),
@@ -435,7 +435,7 @@ impl<T, K: Clone + Eq + Hash> BatcherCore<T, K> {
     }
 
     /// [`Self::flush`] capped at `room` items.
-    pub fn flush_within(
+    pub(crate) fn flush_within(
         &mut self,
         now: Instant,
         live_open: bool,

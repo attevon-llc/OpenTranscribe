@@ -14,7 +14,7 @@ use ot_engine_playback::service::BusyReason;
 
 /// Playback's counters in the engine's registry.
 #[derive(Debug, Clone)]
-pub struct PlaybackSink(pub Arc<EngineMetrics>);
+pub(crate) struct PlaybackSink(pub Arc<EngineMetrics>);
 
 impl PlaybackMetrics for PlaybackSink {
     fn session(&self, path: SessionPath) {

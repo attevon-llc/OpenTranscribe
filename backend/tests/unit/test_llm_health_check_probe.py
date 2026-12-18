@@ -25,7 +25,7 @@ from typing import Any
 
 import pytest
 
-from app.services import llm_service as llm_module
+from app.services.llm import llm_service as llm_module
 from app.utils import url_validation
 
 

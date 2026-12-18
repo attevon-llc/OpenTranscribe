@@ -18,7 +18,7 @@ use tokio::time::Instant;
 
 /// Hands out frame slots at their deadlines.
 #[derive(Debug)]
-pub struct Pacer {
+pub(crate) struct Pacer {
     start: Instant,
     frame: Duration,
     next: u64,
@@ -26,7 +26,7 @@ pub struct Pacer {
 
 /// One frame's slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Slot {
+pub(crate) struct Slot {
     /// Frame number from 0.
     pub index: u64,
     /// When it was due.
@@ -36,7 +36,7 @@ pub struct Slot {
 impl Pacer {
     /// A pacer whose audio starts at `start`: frame 0 is due one frame later.
     #[must_use]
-    pub const fn new(start: Instant, frame: Duration) -> Self {
+    pub(crate) const fn new(start: Instant, frame: Duration) -> Self {
         Self {
             start,
             frame,
@@ -46,7 +46,7 @@ impl Pacer {
 
     /// The deadline of frame `index`.
     #[must_use]
-    pub fn deadline(&self, index: u64) -> Instant {
+    pub(crate) fn deadline(&self, index: u64) -> Instant {
         // `Duration * u32` overflows at 49 days of frames; a session is at most two hours.
         self.start
             + self
@@ -56,7 +56,7 @@ impl Pacer {
 
     /// Waits for the next frame's deadline and returns its slot; returns at once when it is
     /// already late.
-    pub async fn tick(&mut self) -> Slot {
+    pub(crate) async fn tick(&mut self) -> Slot {
         let index = self.next;
         let due = self.deadline(index);
         tokio::time::sleep_until(due).await;

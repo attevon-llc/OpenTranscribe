@@ -122,7 +122,7 @@ def test_directory_search_never_offers_a_service_account(
 
 
 def test_scim_cannot_see_a_service_account(client, db_session, service_account):
-    from app.services import scim_token_service
+    from app.services.scim import scim_token_service
 
     _row, plaintext = scim_token_service.issue_token(db_session, name="guard", created_by=None)
     headers = {"Authorization": f"Bearer {plaintext}"}
@@ -142,7 +142,7 @@ def test_a_share_row_inserted_directly_still_grants_nothing(
 ):
     """Defense in depth: the owner-only rule in get_file_by_uuid_with_permission (mutation 6)."""
     from app.models.media import MediaFile
-    from app.services.uuid_helpers import get_file_by_uuid_with_permission
+    from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 
     media = MediaFile(
         filename="e2e-svc-guard.wav",

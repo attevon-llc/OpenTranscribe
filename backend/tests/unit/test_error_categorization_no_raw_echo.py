@@ -14,8 +14,8 @@ import json
 
 import pytest
 
-from app.services.error_categorization_service import ErrorCategorizationService
-from app.services.error_categorization_service import UserErrorReason
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
+from app.services.transcription.error_categorization_service import UserErrorReason
 
 SENTINEL = "SENTINEL-/srv/internal/secret-path"
 

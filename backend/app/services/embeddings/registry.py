@@ -17,7 +17,6 @@ with what is served. A mismatch disables that space's semantic leg and sets
 
 from __future__ import annotations
 
-import itertools
 import logging
 import threading
 from collections.abc import Callable
@@ -104,31 +103,15 @@ class ServedSpace:
 
 
 class ServedRegistry:
-    """The result of one discovery pass. Immutable view plus a round-robin cursor."""
+    """The result of one discovery pass. Immutable view."""
 
     def __init__(self, served: Sequence[ServedSpace]) -> None:
         self._by_fingerprint = {s.space_identity.fingerprint(): s for s in served}
-        self._cursor = itertools.count()
-        self._lock = threading.Lock()
 
     @property
     def spaces(self) -> list[ServedSpace]:
         """Every served model, in discovery order."""
         return list(self._by_fingerprint.values())
-
-    def urls_for(self, fingerprint: str) -> tuple[str, ...]:
-        """The replicas serving ``fingerprint`` (empty when none)."""
-        served = self._by_fingerprint.get(fingerprint)
-        return served.urls if served else ()
-
-    def pick_url(self, fingerprint: str) -> str | None:
-        """The next replica for ``fingerprint``, round-robin; ``None`` when none serves it."""
-        urls = self.urls_for(fingerprint)
-        if not urls:
-            return None
-        with self._lock:
-            turn = next(self._cursor)
-        return urls[turn % len(urls)]
 
     def serving(self, identity: SpaceIdentity) -> list[ServedSpace]:
         """Served models that produce ``identity``'s vectors (``identity.matches``)."""

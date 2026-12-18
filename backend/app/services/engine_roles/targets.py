@@ -1,7 +1,7 @@
 """What a re-drive target is, and the readiness checks targets use.
 
 The table of targets (task type -> how to re-send it) lives in the task layer,
-``app/tasks/engine_role_targets.py``, because re-sending a task imports it and ``app.services``
+``app/tasks/engine_roles/engine_role_targets.py``, because re-sending a task imports it and ``app.services``
 never imports ``app.tasks`` (import-linter's layer contract). A target re-sends its task under
 the waiting row's own id, so the task's ``create_task_record`` reuses the row the re-drive
 reopened instead of opening a second one.

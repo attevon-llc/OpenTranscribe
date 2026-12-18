@@ -26,17 +26,17 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import TENANT_SCOPE_ORG
 from app.auth.audit_events import TENANT_SCOPE_PERSONAL
 from app.auth.audit_events import AuditEventType
-from app.core.constants import AUDIT_CONTENT_ACCESS_SETTING_KEY
+from app.core.constants.audit import AUDIT_CONTENT_ACCESS_SETTING_KEY
 from app.models.chat import ROLE_ASSISTANT
 from app.models.chat import ROLE_USER
 from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
 from app.models.media import TranscriptSegment
 from app.models.topic import TopicSuggestion
-from app.services import audit_outbox
-from app.services import content_audit
-from app.services.auto_label_service import AutoLabelService
-from app.services.system_settings_service import set_setting
+from app.services.audit import audit_outbox
+from app.services.audit import content_audit
+from app.services.system.system_settings_service import set_setting
+from app.services.tags.auto_label_service import AutoLabelService
 
 # The audit switch is a SystemSettings key shared by every test that flips it.
 pytestmark = pytest.mark.xdist_group("content_audit_settings")
@@ -105,7 +105,7 @@ def redis(monkeypatch) -> _Redis:
 def presign(monkeypatch):
     # Presigning issues a bucket-region lookup over the network; the URL is never asserted.
     monkeypatch.setattr(
-        "app.services.minio_service.get_presigned_download_url",
+        "app.services.storage.minio_service.get_presigned_download_url",
         lambda *args, **kwargs: "https://storage.test/presigned/clip.mp3",
     )
 

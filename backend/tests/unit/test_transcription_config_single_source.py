@@ -5,9 +5,9 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from app.api.endpoints import engine_settings
-from app.transcription import boundary_resolver
-from app.transcription.engine.config import EngineConfig
+from app.api.endpoints.engine_roles import engine_settings
+from app.engine_client.config import EngineConfig
+from app.services.diarization import boundary_resolver
 
 TASKS_DIR = Path(__file__).resolve().parents[2] / "app" / "tasks"
 

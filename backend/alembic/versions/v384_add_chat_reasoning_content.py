@@ -3,7 +3,7 @@
 A growing set of LLM providers stream their intermediate reasoning/"thinking"
 separately from the final answer (vLLM's ``reasoning_content``, Anthropic's
 extended thinking, Ollama's ``message.thinking``, or an inline ``<think>`` tag
-fallback — see ``app/services/llm_stream.py``). The chat UI shows that text in a
+fallback — see ``app/services/llm/llm_stream.py``). The chat UI shows that text in a
 collapsed-by-default block above the final answer, matching the Open WebUI
 pattern.
 
@@ -36,8 +36,10 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute("ALTER TABLE chat_message ADD COLUMN IF NOT EXISTS reasoning_content TEXT")
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("ALTER TABLE chat_message DROP COLUMN IF EXISTS reasoning_content")

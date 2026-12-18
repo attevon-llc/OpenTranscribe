@@ -5,10 +5,10 @@
 //! The kernels work on the lane device state ([`crate::lane::state`]): the
 //! caller passes views of the lane's buffers, and every value that changes between steps is read
 //! from them, so a captured step graph replays unchanged. The step order is in the kernel
-//! source's docs (`engine/kernels/ot-whisper-kernels/src/wdec.rs`): [`DecoderStep::embed`], then
-//! per layer [`DecoderStep::kv_write`], [`DecoderStep::self_attn`], [`DecoderStep::cross_attn`]
-//! around the GEMMs and layer norms, and after the search kernels [`DecoderStep::advance`]. The
-//! GEMMs of up to [`MAX_ROWS`] rows can be [`DecoderStep::gemv`].
+//! source's docs (`engine/kernels/ot-whisper-kernels/src/wdec.rs`): `DecoderStep::embed`, then
+//! per layer `DecoderStep::kv_write`, `DecoderStep::self_attn`, `DecoderStep::cross_attn`
+//! around the GEMMs and layer norms, and after the search kernels `DecoderStep::advance`. The
+//! GEMMs of up to 8 rows can be `DecoderStep::gemv`.
 
 mod attn;
 mod cross;
@@ -21,14 +21,15 @@ use cudakit::cudarc::driver::{
 };
 use cudakit::{Error, check_len, element_count};
 
-pub use self::cross::{Capture, Cross, CrossScratch, MAX_WIDTH, capture_len};
-pub use self::gemv::{Linear, MAX_ROWS};
+pub use self::cross::{Capture, Cross, CrossScratch};
+pub(crate) use self::cross::{MAX_WIDTH, capture_len};
+pub(crate) use self::gemv::Linear;
 use super::launch::{elements, u32_of, words};
 use super::{WhisperKernels, WhisperRuntime};
 pub use crate::reference::dec::StepShape;
 
 /// The `wdec` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[
+pub(crate) const ENTRIES: &[&str] = &[
     EMBED,
     KV_WRITE,
     SELF_ATTN,
@@ -48,10 +49,10 @@ const SELF_ATTN: &str = "wdec_self_attn";
 const ADVANCE: &str = "wdec_advance";
 
 /// Head width of every Whisper model, the kernels' `HEAD_DIM`.
-pub const HEAD_DIM: usize = 64;
+pub(crate) const HEAD_DIM: usize = 64;
 
 /// Most positions `wdec_self_attn` holds scores for (`MAX_POSITIONS` in the kernel source).
-pub const MAX_POSITIONS: usize = 448;
+pub(crate) const MAX_POSITIONS: usize = 448;
 
 /// Threads per block of the attention kernels (`ATTN_THREADS` in the kernel source).
 const ATTN_THREADS: u32 = 128;
@@ -72,7 +73,7 @@ pub struct Rows<'a> {
 }
 
 /// One kernel call's context: the row state, the shape and the decoder layer (ignored by
-/// [`DecoderStep::embed`]).
+/// `DecoderStep::embed`).
 #[derive(Debug, Clone, Copy)]
 pub struct StepCall<'a> {
     /// The row state.
@@ -91,7 +92,7 @@ pub struct StepCall<'a> {
 /// (`positions = 1` in its kv-write call), and its views may start at the pass chunk's first
 /// row, so `kv_write` asks only that every slot it writes lies inside the views.
 #[derive(Debug)]
-pub struct CacheMut<'a, 'b> {
+pub(crate) struct CacheMut<'a, 'b> {
     /// Keys.
     pub kc: &'b mut CudaViewMut<'a, u16>,
     /// Values.
@@ -105,7 +106,7 @@ pub struct CacheMut<'a, 'b> {
 /// The self-attention caches `[layers][rows][positions][d]` and the stepped rows' history table
 /// `[lane_rows][positions]`, for reading: a history entry names a cache row, below `rows`.
 #[derive(Debug, Clone, Copy)]
-pub struct Cache<'a> {
+pub(crate) struct Cache<'a> {
     /// Keys.
     pub kc: &'a CudaView<'a, u16>,
     /// Values.
@@ -119,7 +120,7 @@ pub struct Cache<'a> {
 /// What [`DecoderStep::advance`] moves: the lane's `pos` `[lane_rows]` and its step counter
 /// `step` `[1]`.
 #[derive(Debug)]
-pub struct Counters<'a, 'b> {
+pub(crate) struct Counters<'a, 'b> {
     /// Positions.
     pub pos: &'b mut CudaViewMut<'a, i32>,
     /// The step counter.
@@ -128,7 +129,7 @@ pub struct Counters<'a, 'b> {
 
 /// The decoder's learned embeddings, FP16.
 #[derive(Debug, Clone, Copy)]
-pub struct Embedding<'a> {
+pub(crate) struct Embedding<'a> {
     /// Token embedding `[vocab][d]` (tied with the output projection).
     pub tokens: &'a CudaView<'a, u16>,
     /// Positions `[positions][d]`.
@@ -253,7 +254,7 @@ impl DecoderStep {
     /// # Errors
     ///
     /// [`Error::BufferLength`] for a buffer that does not match `shape`; a launch error.
-    pub fn embed(
+    pub(crate) fn embed(
         &self,
         stream: &CudaStream,
         call: &StepCall<'_>,
@@ -324,7 +325,7 @@ impl DecoderStep {
     /// # Errors
     ///
     /// [`Error::BufferLength`] for a buffer that does not match `shape`; a launch error.
-    pub fn kv_write(
+    pub(crate) fn kv_write(
         &self,
         stream: &CudaStream,
         call: &StepCall<'_>,
@@ -404,7 +405,7 @@ impl DecoderStep {
     /// # Errors
     ///
     /// [`Error::BufferLength`] for a buffer that does not match `shape`; a launch error.
-    pub fn advance(
+    pub(crate) fn advance(
         &self,
         stream: &CudaStream,
         counters: &mut Counters<'_, '_>,

@@ -16,7 +16,7 @@
    *    UI must never imply which — that would be an account-existence oracle
    *    reachable with no session.
    */
-  import { pageStore } from '$stores/pageStore';
+  import { pageStore } from '$stores/app/pageStore';
   import { t } from '$stores/locale';
   import Spinner from '$components/ui/Spinner.svelte';
   import { verifyEmail, resendEmailVerification } from '$lib/api/invitations';
@@ -90,7 +90,17 @@
       </div>
     {:else if phase === 'verified'}
       <div class="success-message" role="alert">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
           <polyline points="20,6 9,17 4,12" />
         </svg>
         <span>{outcomeMessage}</span>

@@ -10,7 +10,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.core import constants
+import app.core.constants.live as live_constants
 from app.models.system_settings import SystemSettings
 from app.services.live import heartbeat
 from app.services.live import session_queries as q
@@ -94,7 +94,7 @@ def test_a_heartbeat_inside_the_grace_goes_on(db_session, normal_user):
 
 def test_turning_live_off_ends_the_open_session_at_its_next_heartbeat(db_session, normal_user):
     row = _row(db_session, normal_user, "open")
-    db_session.add(SystemSettings(key=constants.LIVE_ENABLED_KEY, value="false"))
+    db_session.add(SystemSettings(key=live_constants.LIVE_ENABLED_KEY, value="false"))
     db_session.flush()
 
     refusal = heartbeat.record_heartbeat(db_session, _claims_for(row), 5.0)

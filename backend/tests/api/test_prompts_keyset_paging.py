@@ -20,8 +20,8 @@ from sqlalchemy import text
 
 from app.models.prompt import SummaryPrompt
 from app.models.user import User
-from app.services.summary_prompt_queries import list_prompts_page
-from app.services.summary_prompt_queries import shared_library_page
+from app.services.summaries.summary_prompt_queries import list_prompts_page
+from app.services.summaries.summary_prompt_queries import shared_library_page
 
 
 def _prompt(db, owner, name: str, **columns) -> SummaryPrompt:

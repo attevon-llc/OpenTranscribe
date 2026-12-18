@@ -142,7 +142,7 @@ def capture(args: argparse.Namespace, steps: list[tuple[str, list[str]]], target
                 device_scale_factor=1,
                 color_scheme=args.theme,
             )
-            # The app reads localStorage "theme" before first paint (frontend/src/stores/theme.js).
+            # The app reads localStorage "theme" before first paint (frontend/src/stores/app/theme.js).
             context.add_init_script(f"localStorage.setItem('theme', '{args.theme}')")
             page = context.new_page()
             page.set_default_timeout(30_000)

@@ -1,7 +1,7 @@
 /**
  * API client for SCIM 2.0 provisioning tokens (`/api/admin/scim-tokens`, super_admin).
  *
- * Mirrors `backend/app/api/endpoints/admin_scim_tokens.py` field-for-field. The
+ * Mirrors `backend/app/api/endpoints/scim/admin_scim_tokens.py` field-for-field. The
  * plaintext token is returned once, by `create`, and never again -- the row stores
  * only a SHA-256 digest.
  */

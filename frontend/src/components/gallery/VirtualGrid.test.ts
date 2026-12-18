@@ -12,25 +12,19 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { MediaFile } from '$lib/types/media';
 
-const mockGalleryStore = vi.hoisted(() => ({
-  handleMultiSelect: vi.fn(),
-  toggleFileSelection: vi.fn(),
-}));
-vi.mock('$stores/gallery', () => ({ galleryStore: mockGalleryStore }));
+const mocks = await vi.hoisted(() => import('$testMocks/galleryRowMocks'));
+vi.mock('$stores/gallery/gallery', () => mocks.galleryStoreModule());
 
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'de' })
 );
 
-const mockPrefetch = vi.hoisted(() => ({
-  prefetchFileDetails: vi.fn(),
-  cancelPrefetch: vi.fn(),
-}));
-vi.mock('$lib/prefetch', () => mockPrefetch);
+vi.mock('$lib/gallery/prefetch', () => mocks.mockPrefetch);
 
-vi.mock('$lib/thumbnailCache', () => ({ cachedThumbnail: () => ({ destroy() {} }) }));
+vi.mock('$lib/gallery/thumbnailCache', () => ({ cachedThumbnail: () => ({ destroy() {} }) }));
 
 import VirtualGrid from './VirtualGrid.svelte';
+import { mockGalleryStore } from '$testMocks/galleryRowMocks';
 import { gotoCalls } from '$testMocks/app-navigation';
 
 const ROW_HEIGHT = 195; // desktop (jsdom's window.innerWidth is not < 768)

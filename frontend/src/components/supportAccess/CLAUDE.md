@@ -14,7 +14,7 @@ reports `tenancy_mode === 'multi'`.
   (explicit equality). The capabilities store itself is fail-open (an unknown key reads as
   enabled), so `isCapabilityEnabled('...')` here would show support access on every single-tenant
   install. Tests pin this in `SettingsModal.supportAccess.test.ts`.
-- **The session is tab-scoped.** `stores/supportSession.ts` keeps only `{grantUuid}` in
+- **The session is tab-scoped.** `stores/supportAccess/supportSession.ts` keeps only `{grantUuid}` in
   `sessionStorage` (`opentr:supportSession`), never `localStorage`: a second tab must not inherit
   a session the user did not start there. It is restored on boot from `GET /support-access/grants/{uuid}`.
 - **Header rule** (`$lib/supportAccess/headers.ts`, used by `$lib/axios.ts` and `thumbnailCache`):
@@ -34,7 +34,7 @@ reports `tenancy_mode === 'multi'`.
   upload/search/chat/export/download/copy; `readOnly` also hides every edit control. Hiding is UX
   only; the backend refuses with `support_grant_write_required` / `_action_not_permitted`, which
   `axios.ts` turns into toasts.
-- **WebSocket gap.** `support_access_*` events are routed by `$lib/websocket/frameRouting.ts` (called from `stores/websocket.ts`) to
+- **WebSocket gap.** `support_access_*` events are routed by `$lib/websocket/frameRouting.ts` (called from `stores/websocket/websocket.ts`) to
   `$lib/supportAccess/wsHandlers.ts` and re-emitted as the window event `support-access-event`.
   They are unit-tested only; the dev proxy in the browser harness could not carry the socket.
 

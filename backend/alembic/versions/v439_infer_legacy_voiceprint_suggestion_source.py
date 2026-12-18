@@ -98,6 +98,7 @@ DETECT_SQL = (
 
 
 def upgrade():
+    """Apply this revision."""
     for statement in STAMP_STATEMENTS:
         op.execute(statement)
 

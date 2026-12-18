@@ -9,8 +9,8 @@
   import GroupRoleBadge from './GroupRoleBadge.svelte';
   import GroupMemberList from './GroupMemberList.svelte';
   import GroupMemberSearch from './GroupMemberSearch.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
 
   export let group: GroupDetail;
 
@@ -97,7 +97,9 @@
 
     isSaving = true;
     try {
-      const updated = await GroupsApi.updateGroup(group.uuid, { description: newDesc || undefined });
+      const updated = await GroupsApi.updateGroup(group.uuid, {
+        description: newDesc || undefined,
+      });
       group = { ...group, description: updated.description ?? null };
       editingDescription = false;
       toastStore.success($t('groups.toast.groupUpdated'));
@@ -111,12 +113,10 @@
   }
 
   function requestDelete() {
-    confirmDialog.request(
-      $t('groups.deleteGroup'),
-      $t('groups.confirmDelete'),
-      executeDelete,
-      { confirmText: $t('groups.deleteGroup'), variant: 'danger' }
-    );
+    confirmDialog.request($t('groups.deleteGroup'), $t('groups.confirmDelete'), executeDelete, {
+      confirmText: $t('groups.deleteGroup'),
+      variant: 'danger',
+    });
   }
 
   async function executeDelete() {
@@ -171,14 +171,23 @@
       cancelEditDescription();
     }
   }
-
 </script>
 
 <div class="group-detail">
   <!-- Header with back button -->
   <div class="detail-header">
     <button class="btn btn-ghost btn-back" on:click={() => dispatch('back')}>
-      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
         <line x1="19" y1="12" x2="5" y2="12"></line>
         <polyline points="12 19 5 12 12 5"></polyline>
       </svg>
@@ -192,9 +201,20 @@
         disabled={isDeleting}
         title={$t('groups.deleteGroup')}
       >
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
           <polyline points="3 6 5 6 21 6"></polyline>
-          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
+          ></path>
         </svg>
         {isDeleting ? $t('groups.deleting') : $t('groups.deleteGroup')}
       </button>
@@ -213,7 +233,11 @@
           on:keydown={handleNameKeydown}
         />
         <div class="edit-actions">
-          <button class="btn btn-primary btn-sm btn-inline-save" on:click={saveName} disabled={isSaving}>
+          <button
+            class="btn btn-primary btn-sm btn-inline-save"
+            on:click={saveName}
+            disabled={isSaving}
+          >
             {$t('common.save')}
           </button>
           <button class="btn btn-secondary btn-sm btn-inline-cancel" on:click={cancelEditName}>
@@ -222,11 +246,30 @@
         </div>
       </div>
     {:else}
-      <div class="display-name" class:editable={canEdit} role="button" tabindex="0" title={canEdit ? $t('groups.clickToEdit') : undefined} on:click={startEditName} on:keydown={(e) => (e.key === 'Enter' || e.key === ' ') && startEditName()}>
+      <div
+        class="display-name"
+        class:editable={canEdit}
+        role="button"
+        tabindex="0"
+        title={canEdit ? $t('groups.clickToEdit') : undefined}
+        on:click={startEditName}
+        on:keydown={(e) => (e.key === 'Enter' || e.key === ' ') && startEditName()}
+      >
         <h3 class="group-name">{group.name}</h3>
         <GroupRoleBadge role={group.my_role} />
         {#if canEdit}
-          <svg class="edit-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            class="edit-icon"
+            xmlns="http://www.w3.org/2000/svg"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
           </svg>
@@ -243,19 +286,33 @@
           class="form-control edit-desc-textarea"
           bind:value={editDescription}
           rows="3"
-          on:keydown={handleDescKeydown}
-        ></textarea>
+          on:keydown={handleDescKeydown}></textarea>
         <div class="edit-actions">
-          <button class="btn btn-primary btn-sm btn-inline-save" on:click={saveDescription} disabled={isSaving}>
+          <button
+            class="btn btn-primary btn-sm btn-inline-save"
+            on:click={saveDescription}
+            disabled={isSaving}
+          >
             {$t('common.save')}
           </button>
-          <button class="btn btn-secondary btn-sm btn-inline-cancel" on:click={cancelEditDescription}>
+          <button
+            class="btn btn-secondary btn-sm btn-inline-cancel"
+            on:click={cancelEditDescription}
+          >
             {$t('modal.cancel')}
           </button>
         </div>
       </div>
     {:else}
-      <div class="display-description" class:editable={canEdit} role="button" tabindex="0" title={canEdit ? $t('groups.clickToEdit') : undefined} on:click={startEditDescription} on:keydown={(e) => (e.key === 'Enter' || e.key === ' ') && startEditDescription()}>
+      <div
+        class="display-description"
+        class:editable={canEdit}
+        role="button"
+        tabindex="0"
+        title={canEdit ? $t('groups.clickToEdit') : undefined}
+        on:click={startEditDescription}
+        on:keydown={(e) => (e.key === 'Enter' || e.key === ' ') && startEditDescription()}
+      >
         {#if group.description}
           <p class="group-description">{group.description}</p>
         {:else if canEdit}
@@ -272,7 +329,8 @@
     </span>
     <span class="meta-separator">-</span>
     <span class="meta-item">
-      {$t('groups.createdOn')} {formatDate(group.created_at, $locale)}
+      {$t('groups.createdOn')}
+      {formatDate(group.created_at, $locale)}
     </span>
     <span class="meta-separator">-</span>
     <span class="meta-item">

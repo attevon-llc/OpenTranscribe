@@ -257,7 +257,7 @@ def _suggest(db, media_file: MediaFile, name: str) -> TopicSuggestion:
 
 
 def test_auto_label_tags_land_in_the_files_tenant(org_world):
-    from app.services.auto_label_service import AutoLabelService
+    from app.services.tags.auto_label_service import AutoLabelService
 
     w = org_world
     name = _unique("Acquisition Talks")
@@ -294,7 +294,7 @@ def test_auto_label_tags_land_in_the_files_tenant(org_world):
 
 
 def test_auto_label_on_a_personal_file_stays_personal(org_world):
-    from app.services.auto_label_service import AutoLabelService
+    from app.services.tags.auto_label_service import AutoLabelService
 
     w = org_world
     name = _unique("Gardening")
@@ -314,7 +314,7 @@ def test_auto_label_on_a_personal_file_stays_personal(org_world):
 
 def test_upload_import_tags_land_in_the_files_tenant(org_world):
     """The batched importer (upload / URL / watch sources) resolves in the file's tenant."""
-    from app.services.upload_prepare_queries import add_tags_to_file
+    from app.services.files.upload_prepare_queries import add_tags_to_file
 
     w = org_world
     name = _unique("Imported")
@@ -333,7 +333,7 @@ def test_upload_import_tags_land_in_the_files_tenant(org_world):
 
 def test_merge_refuses_to_fold_a_tag_across_tenants(org_world):
     """A system tag folded into an org tag would attach that org's row to every tenant's files."""
-    from app.services.tag_operations import TagTenantMismatchError
+    from app.services.tags.tag_operations import TagTenantMismatchError
 
     w = org_world
     org_tag = Tag(name=_unique("Org Word"), user_id=w.alice.id, organization_id=w.org_a.id)
@@ -354,8 +354,8 @@ def test_merge_refuses_to_fold_a_tag_across_tenants(org_world):
 
 def test_erasing_an_organization_removes_its_tags(org_world, monkeypatch, no_receipt_measurement):
     """tag.organization_id is a plain FK: the org row cannot go while its tags remain."""
-    from app.services import gdpr_erasure_service
-    from app.services.gdpr_erasure_service import erase_organization
+    from app.services.privacy import gdpr_erasure_service
+    from app.services.privacy.gdpr_erasure_service import erase_organization
 
     # The voiceprint index is OpenSearch; this test is about the SQL plane only.
     monkeypatch.setattr(gdpr_erasure_service, "_erase_speaker_voiceprints", lambda **_kw: 0)
@@ -374,7 +374,7 @@ def test_erasing_an_organization_removes_its_tags(org_world, monkeypatch, no_rec
 
 
 def test_deleting_a_member_keeps_the_orgs_tags_and_drops_their_personal_ones(org_world):
-    from app.services.user_deletion_service import _delete_user_owned_records
+    from app.services.accounts.user_deletion_service import _delete_user_owned_records
 
     w = org_world
     org_tag = Tag(name=_unique("Shared Word"), user_id=w.bob.id, organization_id=w.org_a.id)

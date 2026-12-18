@@ -7,7 +7,7 @@
  * through the normal `PUT /api/speakers/{uuid}`. Nothing here decides who a speaker is: every
  * pair came from a click (`liveSession.pendingIdentities`).
  */
-import type { PendingIdentity } from '$stores/liveSession';
+import type { PendingIdentity } from '$stores/live/liveSession';
 
 interface FileSpeaker {
   uuid: string;

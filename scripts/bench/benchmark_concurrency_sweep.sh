@@ -255,5 +255,5 @@ done
 echo "" | tee -a "$LOG"
 echo "Next steps:" | tee -a "$LOG"
 echo "  1. Fill in result tables in docs/gpu-concurrency-soak-test-plan.md" | tee -a "$LOG"
-echo "  2. Update _auto_concurrent() formula+cap in backend/app/transcription/config.py" | tee -a "$LOG"
+echo "  2. Update _auto_concurrent() formula+cap in backend/app/services/transcription/config.py" | tee -a "$LOG"
 echo "  3. Append new rows to docs/results/BENCHMARK_RESULTS.md concurrency table" | tee -a "$LOG"

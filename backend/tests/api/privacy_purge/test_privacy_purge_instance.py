@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 from fastapi import status
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerMatch
@@ -40,14 +40,14 @@ def test_a_person_purges_only_their_own_data_in_the_active_scope(
     gov.db.add(
         UserSetting(
             user_id=gov.alice.id,
-            setting_key=constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+            setting_key=privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
             setting_value="false",
         )
     )
     gov.db.add(
         UserSetting(
             user_id=gov.alice.id,
-            setting_key=constants.PRIVACY_USER_GENDER_DETECTION_KEY,
+            setting_key=privacy_constants.PRIVACY_USER_GENDER_DETECTION_KEY,
             setting_value="false",
         )
     )
@@ -64,8 +64,8 @@ def test_a_person_purges_only_their_own_data_in_the_active_scope(
 
 def _switch_off_for(db, user) -> None:
     for key in (
-        constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
-        constants.PRIVACY_USER_GENDER_DETECTION_KEY,
+        privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+        privacy_constants.PRIVACY_USER_GENDER_DETECTION_KEY,
     ):
         db.add(UserSetting(user_id=user.id, setting_key=key, setting_value="false"))
     db.commit()
@@ -204,7 +204,7 @@ def test_an_instance_purge_of_the_personal_scope_leaves_every_tenant(
 def test_scope_all_is_refused_in_a_multi_tenant_deployment(
     client, gov, super_admin_token_headers, opensearch, broker, monkeypatch
 ):
-    from app.services import platform_access
+    from app.services.access import platform_access
 
     tenant = seed(gov, opensearch, gov.alice, gov.org, "orgA")
     _instance_off(client, super_admin_token_headers)
@@ -232,7 +232,7 @@ def test_scope_all_deletes_everything_when_allowed(
     reindexed,
     monkeypatch,
 ):
-    from app.services import platform_access
+    from app.services.access import platform_access
 
     monkeypatch.setattr(platform_access.settings, "TENANCY_MODE", "single")
     everything = [

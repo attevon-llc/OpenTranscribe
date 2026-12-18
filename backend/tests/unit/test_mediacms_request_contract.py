@@ -24,11 +24,11 @@ import requests
 
 from app.core.exceptions import InvalidInputError
 from app.core.exceptions import UpstreamServiceError
-from app.services.protected_media_plugins import mediacms
-from app.services.protected_media_plugins.mediacms import MediacmsProvider
-from app.services.protected_media_types import DownloadedMedia
-from app.services.protected_media_types import MediaCredentials
-from app.services.protected_media_types import MediaRequest
+from app.services.media_sources.protected_media_plugins import mediacms
+from app.services.media_sources.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.media_sources.protected_media_types import DownloadedMedia
+from app.services.media_sources.protected_media_types import MediaCredentials
+from app.services.media_sources.protected_media_types import MediaRequest
 from app.utils import media_origin
 from tests.helpers import stub_pinned_session
 from tests.helpers import stub_public_dns
@@ -500,7 +500,9 @@ def test_download_leg_is_pinned_again_and_refused_on_its_own(monkeypatch, tmp_pa
     session = MagicMock()
     session.post.return_value = _json({"token": "auth-tok"})
     session.get.return_value = _json(_INFO)
-    stub_pinned_session(monkeypatch, "app.services.protected_media_plugins.mediacms", session)
+    stub_pinned_session(
+        monkeypatch, "app.services.media_sources.protected_media_plugins.mediacms", session
+    )
     real_resolve = media_origin.resolve_pinned_target
     checked: list[str] = []
 

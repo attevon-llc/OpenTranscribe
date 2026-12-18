@@ -17,7 +17,7 @@ from app.services.live import finalise
 from app.services.live import session_queries as q
 from app.services.live.draft import DraftSegment
 from app.services.live.draft import build_draft
-from app.tasks.live_handoff import PORTS
+from app.tasks.live.live_handoff import PORTS
 
 pytestmark = pytest.mark.unit
 

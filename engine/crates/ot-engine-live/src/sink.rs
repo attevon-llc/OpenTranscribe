@@ -111,7 +111,7 @@ impl EventSink {
 
     /// Measures every event queued from now on against the arrival of its audio
     /// ([`LatencyProbe`]); a partial dropped for lack of room is not measured.
-    pub fn measure(&self, probe: LatencyProbe) {
+    pub(crate) fn measure(&self, probe: LatencyProbe) {
         self.lock().probe = Some(probe);
     }
 
@@ -124,7 +124,7 @@ impl EventSink {
     }
 
     /// Waits until something is queued.
-    pub async fn ready(&self) {
+    pub(crate) async fn ready(&self) {
         self.wake.notified().await;
     }
 
@@ -139,26 +139,26 @@ impl EventSink {
     /// The finished segments no checkpoint carried yet, at session time `now`; they are in
     /// flight until [`Self::ack_checkpoint`] (`segments::SegmentLog::take_checkpoint`).
     #[must_use]
-    pub fn take_checkpoint(&self, now: SessionTime) -> Vec<FinalSegment> {
+    pub(crate) fn take_checkpoint(&self, now: SessionTime) -> Vec<FinalSegment> {
         self.lock().log.take_checkpoint(now.seconds())
     }
 
     /// The session's diarizer has settled its turns up to session second `t`
     /// (`f64::INFINITY` once it has finished): words that end by then get their speakers. A
     /// diarizer reports `0.0` when it opens, so words wait for it from the start.
-    pub fn diarized_to(&self, t: f64) {
+    pub(crate) fn diarized_to(&self, t: f64) {
         self.lock().log.diarized_to(t);
     }
 
     /// The API stored the checkpoint in flight.
-    pub fn ack_checkpoint(&self) {
+    pub(crate) fn ack_checkpoint(&self) {
         self.lock().log.ack_checkpoint();
     }
 
     /// The segments `SessionEnded` carries, speaker relabels applied (the relabel rule in
     /// `segments`).
     #[must_use]
-    pub fn tail_segments(&self) -> Vec<FinalSegment> {
+    pub(crate) fn tail_segments(&self) -> Vec<FinalSegment> {
         self.lock().log.tail()
     }
 
@@ -170,7 +170,7 @@ impl EventSink {
 
     /// Words sent in `final` events so far.
     #[must_use]
-    pub fn final_words(&self) -> u64 {
+    pub(crate) fn final_words(&self) -> u64 {
         self.lock().final_words
     }
 

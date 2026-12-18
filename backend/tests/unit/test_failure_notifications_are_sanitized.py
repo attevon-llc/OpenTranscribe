@@ -1,10 +1,10 @@
 """Issue #786 (lane A) — the three places a failure notice reaches a client must never
 carry the raw exception text.
 
-1. `send_error_notification` (`tasks/transcription/notifications.py`) is the chokepoint the
+1. `send_error_notification` (`services/notifications/transcription_notifications.py`) is the chokepoint the
    plan asks for: every caller (preprocess, and both context.py failure handlers) routes
    through it, so fixing it here fixes the notifications-panel leak in one place.
-2. `_send_dispatch_failed_ws_event` (`api/endpoints/files/upload_dispatch.py`) is the one path by
+2. `_send_dispatch_failed_ws_event` (`services/files/upload_dispatch.py`) is the one path by
    which raw text has ever reached the gallery — its `file` payload is spread wholesale into
    the client's file object.
 3. `_handle_outer_exception` (`tasks/transcription/context.py`) persists the FIXED sentence,
@@ -23,9 +23,9 @@ import pytest
 
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.services.error_categorization_service import ErrorCategorizationService
+from app.services.notifications import transcription_notifications as transcription_notifications
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.tasks.transcription import context as transcription_context
-from app.tasks.transcription import notifications as transcription_notifications
 
 SENTINEL = "SENTINEL-/srv/internal/secret-path"
 
@@ -59,7 +59,7 @@ def test_the_error_notification_is_not_the_raw_exception(monkeypatch, caplog):
 
 @pytest.mark.unit
 def test_the_dispatch_failed_ws_payload_carries_no_raw_message(monkeypatch):
-    from app.api.endpoints.files import upload_dispatch as upload_module
+    from app.services.files import upload_dispatch as upload_module
 
     captured: dict = {}
 
@@ -126,7 +126,8 @@ def test_the_outer_exception_handler_stores_no_raw_message(
     # out-of-memory failure, stored with the interrupted-and-retried sentence instead.
     raw_error = RuntimeError(f"kaput: {SENTINEL}")
     monkeypatch.setattr(
-        "app.tasks.transcription.notifications.send_error_notification", lambda *a, **kw: None
+        "app.services.notifications.transcription_notifications.send_error_notification",
+        lambda *a, **kw: None,
     )
 
     # `context.py` imports `session_scope` by name (`from ... import session_scope`), so it
@@ -141,7 +142,9 @@ def test_the_outer_exception_handler_stores_no_raw_message(
 
     monkeypatch.setattr(transcription_context, "session_scope", _test_session_scope)
     # The failure itself is handled by the one retry policy, which opens its own sessions.
-    monkeypatch.setattr("app.services.transcription_retry.session_scope", _test_session_scope)
+    monkeypatch.setattr(
+        "app.services.transcription.transcription_retry.session_scope", _test_session_scope
+    )
 
     with caplog.at_level(logging.ERROR):
         transcription_context._handle_outer_exception(ctx, "nonexistent-task-id", raw_error)

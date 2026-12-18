@@ -28,11 +28,13 @@ from app.core.task_cancellation import TranscriptionCancelledError
 from app.core.task_cancellation import cancellation_scope
 from app.core.task_cancellation import stand_down_if_requested
 from app.core.task_liveness import run_heartbeat
+from app.core.task_policy import DurableTask
 from app.core.worker_shutdown import TranscriptionAbortedError
 from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.services.asr.errors import ASRRateLimitedError
+from app.services.notifications.transcription_notifications import send_progress_notification
 from app.utils import benchmark_timing
 from app.utils.task_utils import update_task_status
 
@@ -50,13 +52,12 @@ from .embeddings import _process_speaker_embeddings_native
 from .embeddings import _should_use_native_embeddings
 from .embeddings import _store_native_centroids_in_v4_staging
 from .finalize import _process_and_save_critical
-from .notifications import send_progress_notification
 from .run_ownership import superseded_or_none as _superseded_or_none
 from .user_settings import _get_user_transcription_settings
 
 if TYPE_CHECKING:
     from app.services.asr.base import ASRProvider
-    from app.services.pipeline_plan import PipelinePlan
+    from app.services.transcription.pipeline_plan import PipelinePlan
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +84,9 @@ class CloudASRUnusableError(RuntimeError):
     """
 
     def __init__(self) -> None:
-        from app.services.error_categorization_service import CLOUD_ASR_UNUSABLE_MESSAGE
+        from app.services.transcription.error_categorization_service import (
+            CLOUD_ASR_UNUSABLE_MESSAGE,
+        )
 
         super().__init__(CLOUD_ASR_UNUSABLE_MESSAGE)
 
@@ -207,7 +210,7 @@ def _transcribe_with_cloud_provider(
     ctx: TranscriptionContext, preprocess_context: dict, plan: PipelinePlan
 ) -> dict:
     """Download the preprocessed audio, run the plan's cloud provider, save the result."""
-    from app.services.minio_service import download_temp_audio
+    from app.services.storage.minio_service import download_temp_audio
 
     diarization_off = plan.diarization.engine == "off"
     provider = _cloud_asr_provider(ctx.user_id, plan)
@@ -254,11 +257,9 @@ def _transcribe_with_cloud_provider(
 @celery_app.task(
     bind=True,
     name="transcription.gpu_transcribe",
+    base=DurableTask,
     priority=GPUPriority.USER_IMPORT,
-    acks_late=True,
-    reject_on_worker_lost=True,
     max_retries=1,
-    autoretry_for=(ConnectionError, TimeoutError),
     retry_backoff=True,
     retry_backoff_max=30,
 )

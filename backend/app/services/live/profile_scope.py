@@ -34,6 +34,7 @@ import numpy as np
 from app.core.embedding_models import SPEAKER_EMBEDDING_DIMENSION
 from app.core.embedding_models import SPEAKER_EMBEDDING_MODEL
 from app.models.live_session import CONTROL_STATES
+from app.services.access.permission_service import PermissionService
 from app.services.live import claims_policy
 from app.services.live import profile_scope_queries as queries
 from app.services.live import session_queries as q
@@ -42,7 +43,6 @@ from app.services.live.voiceprint_events import hmac_of
 from app.services.opensearch_service import speaker_space
 from app.services.opensearch_service.profile_reads import MGET_BATCH
 from app.services.opensearch_service.profile_reads import get_profile_embeddings_batch
-from app.services.permission_service import PermissionService
 from app.services.privacy.profile_consent_gate import profile_consent_required
 
 if TYPE_CHECKING:

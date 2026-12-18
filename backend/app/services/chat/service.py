@@ -99,11 +99,11 @@ from app.services.chat.trace_stream import drain_available
 from app.services.chat.trace_stream import trace_payload
 from app.services.chat.turn import ChatTurn
 from app.services.chat.turn import _TurnCancelled
-from app.services.llm_call_events import chat_call_scope
+from app.services.llm.llm_call_events import chat_call_scope
 
 if TYPE_CHECKING:
-    from app.services.llm_stream import LLMStreamEvent
-    from app.services.llm_types import ChatLLM
+    from app.services.llm.llm_stream import LLMStreamEvent
+    from app.services.llm.llm_types import ChatLLM
 
 # Tests patch `_finalize_turn`, `_resolve_output_policy`, `_prepare_context`,
 # `StreamingTraceRecorder` and `_KEEPALIVE_INTERVAL_S` on THIS module, so each one's

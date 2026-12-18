@@ -53,7 +53,7 @@ def _pin(exc: BaseException, status: int, detail: Any) -> None:
 
 def test_enforce_password_policy_refusal_is_400_with_joined_errors():
     from app.auth.password_policy import validate_password
-    from app.services.account_security_service import enforce_password_policy
+    from app.services.accounts.account_security_service import enforce_password_policy
 
     user = User(email="alice@example.com", full_name="Alice Smith")
     expected = "; ".join(
@@ -66,7 +66,7 @@ def test_enforce_password_policy_refusal_is_400_with_joined_errors():
 
 
 def test_password_endpoint_body_is_400_detail():
-    from app.services.account_security_service import enforce_password_policy
+    from app.services.accounts.account_security_service import enforce_password_policy
 
     def route() -> dict:
         enforce_password_policy("a", User(email="a@example.com", full_name="A"))
@@ -80,7 +80,7 @@ def test_password_endpoint_body_is_400_detail():
 
 def test_assert_password_auth_possible_refuses_ldap_with_reason():
     from app.auth.utils import local_password_allowed
-    from app.services.account_security_service import assert_password_auth_possible
+    from app.services.accounts.account_security_service import assert_password_auth_possible
 
     user = User(auth_type="ldap", allow_local_fallback=False)
     _, reason = local_password_allowed("ldap", False)
@@ -90,7 +90,7 @@ def test_assert_password_auth_possible_refuses_ldap_with_reason():
 
 
 def test_assert_local_fallback_settable_refuses_local():
-    from app.services.account_security_service import assert_local_fallback_settable
+    from app.services.accounts.account_security_service import assert_local_fallback_settable
 
     detail = (
         "allow_local_fallback only applies to accounts whose identity is owned "
@@ -112,8 +112,8 @@ def test_assert_local_fallback_settable_refuses_local():
 
 
 def test_refuse_config_change_409_dict_details_and_endpoint_body(db_session):
-    from app.services import asr_provider_policy as policy
-    from app.services.pipeline_plan import ISSUE_MESSAGES
+    from app.core.pipeline_constants import ISSUE_MESSAGES
+    from app.services.asr import asr_provider_policy as policy
 
     policy.save_policy(db_session, ["gladia"], own_keys=False)
     user = SimpleNamespace(role="user")
@@ -146,7 +146,7 @@ def test_refuse_config_change_409_dict_details_and_endpoint_body(db_session):
 
 
 def test_plan_refusal_value_is_a_409_refusal_with_dict_detail():
-    from app.services.pipeline_plan import ISSUE_MESSAGES
+    from app.core.pipeline_constants import ISSUE_MESSAGES
     from app.utils.lite_mode import plan_refusal
 
     err = plan_refusal("local_asr_unavailable")
@@ -160,7 +160,7 @@ def test_plan_refusal_value_is_a_409_refusal_with_dict_detail():
 
 def test_refuse_on_lite_raises_only_on_lite_and_endpoint_body(monkeypatch):
     from app.core.config import settings
-    from app.services.pipeline_plan import ISSUE_MESSAGES
+    from app.core.pipeline_constants import ISSUE_MESSAGES
     from app.utils.lite_mode import refuse_on_lite
 
     expected = {

@@ -51,8 +51,7 @@
     confirmingDelete = false;
   }
 
-  $: scopeCount =
-    scope.file_uuids.length + scope.collection_uuids.length + scope.tag_names.length;
+  $: scopeCount = scope.file_uuids.length + scope.collection_uuids.length + scope.tag_names.length;
 
   async function save(): Promise<void> {
     if (!name.trim()) {
@@ -149,8 +148,7 @@
         rows="4"
         maxlength={MAX_PROMPT}
         placeholder={$t('chat.projects.instructionsPlaceholder')}
-        data-testid="chat-project-prompt"
-      ></textarea>
+        data-testid="chat-project-prompt"></textarea>
       <div class="field-footer">
         <span class="hint">{$t('chat.projects.instructionsHint')}</span>
         <span class="char-count">{systemPrompt.length} / {MAX_PROMPT}</span>
@@ -178,15 +176,15 @@
       <button type="button" class="btn btn-lg btn-danger" on:click={remove} disabled={saving}>
         {$t('common.delete')}
       </button>
-      <button type="button" class="btn btn-lg btn-secondary" on:click={() => (confirmingDelete = false)}>
-        {$t('common.cancel')}
-      </button>
-    {:else}
       <button
         type="button"
         class="btn btn-lg btn-secondary"
-        on:click={() => dispatch('close')}
+        on:click={() => (confirmingDelete = false)}
       >
+        {$t('common.cancel')}
+      </button>
+    {:else}
+      <button type="button" class="btn btn-lg btn-secondary" on:click={() => dispatch('close')}>
         {$t('common.cancel')}
       </button>
       <button

@@ -134,5 +134,5 @@ Each row compares the same model at FP16 and at INT8 on the same engine build, c
 AMI dev (CC BY 4.0, Mix-Headset), the v0.7.0 decoding defaults (beam 5, Silero VAD), diarization
 off, language English, scored with the repo's word-error-rate normaliser. The INT8 run is repeated
 to confirm it is deterministic. The numbers live in one table,
-`backend/app/core/local_asr_precision.py`; a new row replaces an old one and names its dataset,
+`backend/app/services/local_models/local_asr_precision.py`; a new row replaces an old one and names its dataset,
 date and card.

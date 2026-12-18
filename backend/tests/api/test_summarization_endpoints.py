@@ -63,7 +63,7 @@ def _make_file(db_session, owner, *, with_transcript: bool = False) -> MediaFile
 def _llm(available: bool):
     """Patch ``is_llm_available`` at the summarization module import site."""
     return patch(
-        "app.api.endpoints.summarization.is_llm_available",
+        "app.api.endpoints.summaries.summarization.is_llm_available",
         new=AsyncMock(return_value=available),
     )
 
@@ -132,9 +132,9 @@ def test_summarize_refused_409_before_dispatch_when_one_is_in_flight(
     mf.summary_status = "disabled"
     db_session.commit()
     with (
-        patch("app.api.endpoints.summarization.summary_in_flight", return_value=True),
-        patch("app.api.endpoints.summarization.summarize_transcript_task") as task,
-        patch("app.api.endpoints.summarization.mark_summary_queued") as queued,
+        patch("app.api.endpoints.summaries.summarization.summary_in_flight", return_value=True),
+        patch("app.api.endpoints.summaries.summarization.summarize_transcript_task") as task,
+        patch("app.api.endpoints.summaries.summarization.mark_summary_queued") as queued,
         _llm(True),
     ):
         response = client.post(f"/api/files/{mf.uuid}/summarize", headers=user_token_headers)
@@ -161,9 +161,9 @@ def test_summarize_declares_the_summary_queued_before_it_dispatches(
         return MagicMock(id="t")
 
     with (
-        patch("app.api.endpoints.summarization.summary_in_flight", return_value=False),
-        patch("app.api.endpoints.summarization.mark_summary_queued", side_effect=queued),
-        patch("app.api.endpoints.summarization.summarize_transcript_task") as task,
+        patch("app.api.endpoints.summaries.summarization.summary_in_flight", return_value=False),
+        patch("app.api.endpoints.summaries.summarization.mark_summary_queued", side_effect=queued),
+        patch("app.api.endpoints.summaries.summarization.summarize_transcript_task") as task,
         _llm(True),
     ):
         task.delay.side_effect = dispatch
@@ -178,10 +178,10 @@ def test_a_failed_dispatch_clears_the_queued_mark(
     """Otherwise the file would read as queued and refuse every retry."""
     mf = _make_file(db_session, normal_user, with_transcript=True)
     with (
-        patch("app.api.endpoints.summarization.summary_in_flight", return_value=False),
-        patch("app.api.endpoints.summarization.mark_summary_queued"),
-        patch("app.api.endpoints.summarization.mark_summary_dispatch_failed") as failed,
-        patch("app.api.endpoints.summarization.summarize_transcript_task") as task,
+        patch("app.api.endpoints.summaries.summarization.summary_in_flight", return_value=False),
+        patch("app.api.endpoints.summaries.summarization.mark_summary_queued"),
+        patch("app.api.endpoints.summaries.summarization.mark_summary_dispatch_failed") as failed,
+        patch("app.api.endpoints.summaries.summarization.summarize_transcript_task") as task,
         _llm(True),
     ):
         task.delay.side_effect = RuntimeError("broker down")

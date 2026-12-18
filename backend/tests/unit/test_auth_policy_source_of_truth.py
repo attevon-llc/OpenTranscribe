@@ -33,9 +33,9 @@ from sqlalchemy.orm import Session
 
 from app.api.endpoints.auth import login as login_module
 from app.api.endpoints.auth import login_completion as completion
-from app.auth import password_reset as pr_module
 from app.core.auth_settings import DynamicAuthSettings
 from app.models.user import User
+from app.services.auth import password_reset as pr_module
 
 
 @pytest.mark.unit

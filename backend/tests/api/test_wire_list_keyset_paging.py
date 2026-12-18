@@ -154,3 +154,20 @@ def test_speaker_profile_page_reads_the_tenant_index(db_session):
         db_session, lambda: spq.list_profiles(db_session, scope, limit=LIMIT), forced=True
     )
     assert_no_seq_scan(plan, ("speaker_profile",))
+
+
+@pytest.mark.parametrize("which", ["find_email_config", "links_of_source", "find_link"])
+def test_the_other_email_reads_use_an_index(db_session, which):
+    owner = make_user(db_session, "email-reads")
+    source = make_watch_source(db_session, user_id=owner.id, org_id=None)
+    (config,) = _seed_configs(db_session, f"one-{uuid_pkg.uuid4().hex[:6]}")[:1]
+    db_session.add(WatchSourceEmail(watch_source_id=source.id, email_config_id=config.id))
+    db_session.commit()
+    call = {
+        "find_email_config": lambda: weq.find_email_config(db_session, str(config.uuid)),
+        "links_of_source": lambda: weq.links_of_source(db_session, source.id),
+        "find_link": lambda: weq.find_link(db_session, source.id, config.id),
+    }[which]
+    assert call() is not None
+    plan = explain_last(db_session, call, forced=True)
+    assert_no_seq_scan(plan, ("email_notification_config", "watch_source_email"))

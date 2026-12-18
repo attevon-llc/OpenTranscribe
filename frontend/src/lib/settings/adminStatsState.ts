@@ -18,7 +18,7 @@ import {
   type SystemStats,
 } from '$lib/settings/adminLoaders';
 
-export interface AdminStatsState {
+interface AdminStatsState {
   stats: SystemStats;
   loading: boolean;
   /** A reload while stats are already shown (no skeleton). */

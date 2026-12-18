@@ -72,6 +72,10 @@ nginx/site.conf.template
 
 # --- Scripts the management script and installer call --------------------------
 scripts/lib/common.sh	exec
+# Logging helpers (print_*, die) shared by the shipped scripts; errors go to stderr.
+scripts/lib/log.sh	exec
+# command_exists and get_dir_size, shared by the shipped scripts.
+scripts/lib/host.sh	exec
 # Sourced by opentranscribe.sh: refuses an upgrade whose .env lacks required service credentials.
 scripts/lib/service-credentials.sh	exec
 # Sourced by opentranscribe.sh: warns about stale .env values before an upgrade (#709).

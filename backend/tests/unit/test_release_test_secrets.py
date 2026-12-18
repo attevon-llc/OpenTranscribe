@@ -108,7 +108,9 @@ def test_only_a_non_empty_token_counts(tmp_path: Path) -> None:
 
 
 def _scenario_fn(name: str) -> str:
-    return extract_function(TESTS_DIR / name, "ensure_secrets_file")
+    # fresh-install and lite-mode share lib/scenario.sh; test-upgrade.sh still carries its own.
+    source = TESTS_DIR / name if name == "test-upgrade.sh" else TESTS_DIR / "lib" / "scenario.sh"
+    return extract_function(source, "ensure_secrets_file")
 
 
 def test_fresh_install_and_lite_need_no_secrets_file_and_create_none(tmp_path: Path) -> None:

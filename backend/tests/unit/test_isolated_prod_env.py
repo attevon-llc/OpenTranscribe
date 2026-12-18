@@ -32,6 +32,7 @@ def fake_repo(tmp_path: Path) -> Path:
         "scripts/release-tests/isolated-prod-env.sh",
         "scripts/release-tests/lib/env-template.sh",
         "scripts/lib/model-cache-dir.sh",
+        "scripts/lib/log.sh",
         "scripts/release/fresh-stack-lib.sh",
         "scripts/lib/fresh-prod.sh",
     ):

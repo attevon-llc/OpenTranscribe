@@ -577,7 +577,10 @@ def test_scenario_guards_use_the_derived_names_not_a_prefix_filter(script):
     ``gr_colliding_container_names``. (The version-mismatch scan of a running stack in
     ``test-upgrade.sh`` filters by image and is exempt.)
     """
-    guard = (REPO_ROOT / "scripts" / "release-tests" / script).read_text()
+    tests_dir = REPO_ROOT / "scripts" / "release-tests"
+    # fresh-install and lite-mode share the guard in lib/scenario.sh.
+    shared = script != "test-upgrade.sh"
+    guard = (tests_dir / ("lib/scenario.sh" if shared else script)).read_text()
     offenders = [
         line.strip()
         for line in guard.splitlines()

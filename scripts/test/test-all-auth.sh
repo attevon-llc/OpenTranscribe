@@ -28,24 +28,24 @@ TESTS_FAILED=0
 TESTS_SKIPPED=0
 
 # Helper functions
-print_header() {
+auth_header() {
     echo ""
     echo -e "${BOLD}${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
     echo -e "${BOLD}${BLUE}  $1${NC}"
     echo -e "${BOLD}${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 }
 
-print_subheader() {
+auth_subheader() {
     echo ""
     echo -e "${YELLOW}▶ $1${NC}"
 }
 
-pass() {
+auth_pass() {
     echo -e "${GREEN}✓ PASS:${NC} $1"
     ((TESTS_PASSED++))
 }
 
-fail() {
+auth_fail() {
     echo -e "${RED}✗ FAIL:${NC} $1"
     ((TESTS_FAILED++))
 }
@@ -55,7 +55,7 @@ skip() {
     ((TESTS_SKIPPED++))
 }
 
-info() {
+auth_note() {
     echo -e "${BLUE}ℹ INFO:${NC} $1"
 }
 
@@ -75,13 +75,13 @@ check_service() {
 # Test: Auth Methods Discovery
 # ============================================================================
 test_auth_methods() {
-    print_header "Authentication Methods Discovery"
+    auth_header "Authentication Methods Discovery"
 
     local response
     response=$(curl -s "$API_BASE/auth/methods")
 
     if echo "$response" | jq -e '.methods' >/dev/null 2>&1; then
-        pass "Auth methods endpoint accessible"
+        auth_pass "Auth methods endpoint accessible"
         echo "$response" | jq '.'
 
         # Extract enabled methods
@@ -93,7 +93,7 @@ test_auth_methods() {
         banner_enabled=$(echo "$response" | jq -r '.login_banner_enabled')
 
         echo ""
-        info "Enabled Features:"
+        auth_note "Enabled Features:"
         echo "  - LDAP: $ldap_enabled"
         echo "  - Keycloak/OIDC: $keycloak_enabled"
         echo "  - PKI/X.509: $pki_enabled"
@@ -103,7 +103,7 @@ test_auth_methods() {
         # Return values for other tests
         echo "$response"
     else
-        fail "Could not retrieve auth methods"
+        auth_fail "Could not retrieve auth methods"
         echo "$response"
     fi
 }
@@ -112,7 +112,7 @@ test_auth_methods() {
 # Test: LDAP Authentication
 # ============================================================================
 test_ldap() {
-    print_header "LDAP/Active Directory Authentication"
+    auth_header "LDAP/Active Directory Authentication"
 
     local auth_methods
     auth_methods=$(curl -s "$API_BASE/auth/methods")
@@ -136,7 +136,7 @@ test_ldap() {
         return
     fi
 
-    print_subheader "Test LDAP login"
+    auth_subheader "Test LDAP login"
 
     # Test with LDAP user (if test LDAP is running)
     local ldap_user="${LDAP_TEST_USER:-testuser}"
@@ -147,18 +147,18 @@ test_ldap() {
         -d "username=$ldap_user&password=$ldap_pass")
 
     if echo "$response" | jq -e '.access_token' >/dev/null 2>&1; then
-        pass "LDAP authentication successful"
-        info "Access token received"
+        auth_pass "LDAP authentication successful"
+        auth_note "Access token received"
     else
         local detail
         detail=$(echo "$response" | jq -r '.detail // "Unknown error"')
-        fail "LDAP authentication failed: $detail"
+        auth_fail "LDAP authentication failed: $detail"
         echo ""
-        info "Run LDAP-specific tests with: ./scripts/test/test-ldap-auth.sh"
+        auth_note "Run LDAP-specific tests with: ./scripts/test/test-ldap-auth.sh"
     fi
 
-    print_subheader "Test LDAP group-based RBAC"
-    info "To test group-based RBAC:"
+    auth_subheader "Test LDAP group-based RBAC"
+    auth_note "To test group-based RBAC:"
     echo "  1. Configure LDAP_ADMIN_GROUPS in .env"
     echo "  2. Add user to admin group in LDAP"
     echo "  3. Login and verify user has admin role"
@@ -168,7 +168,7 @@ test_ldap() {
 # Test: Keycloak/OIDC Authentication
 # ============================================================================
 test_keycloak() {
-    print_header "Keycloak/OIDC Authentication"
+    auth_header "Keycloak/OIDC Authentication"
 
     local auth_methods
     auth_methods=$(curl -s "$API_BASE/auth/methods")
@@ -194,29 +194,29 @@ test_keycloak() {
         return
     fi
 
-    print_subheader "Test Keycloak login initiation"
+    auth_subheader "Test Keycloak login initiation"
 
     local response
     response=$(curl -s "$API_BASE/auth/keycloak/login")
 
     if echo "$response" | jq -e '.authorization_url' >/dev/null 2>&1; then
-        pass "Keycloak login endpoint returns authorization URL"
+        auth_pass "Keycloak login endpoint returns authorization URL"
         local auth_url
         auth_url=$(echo "$response" | jq -r '.authorization_url')
-        info "Authorization URL: ${auth_url:0:80}..."
+        auth_note "Authorization URL: ${auth_url:0:80}..."
 
         # Check for PKCE parameters
         if echo "$auth_url" | grep -q "code_challenge"; then
-            pass "PKCE is enabled (code_challenge in URL)"
+            auth_pass "PKCE is enabled (code_challenge in URL)"
         else
-            info "PKCE is not enabled"
+            auth_note "PKCE is not enabled"
         fi
     else
-        fail "Keycloak login initiation failed"
+        auth_fail "Keycloak login initiation failed"
         echo "$response"
     fi
 
-    print_subheader "Manual testing required"
+    auth_subheader "Manual testing required"
     echo "  1. Open browser to: http://localhost:5173"
     echo "  2. Click 'Sign in with Keycloak'"
     echo "  3. Login with Keycloak user credentials"
@@ -233,7 +233,7 @@ test_keycloak() {
 # Test: PKI/X.509 Certificate Authentication
 # ============================================================================
 test_pki() {
-    print_header "PKI/X.509 Certificate Authentication"
+    auth_header "PKI/X.509 Certificate Authentication"
 
     local auth_methods
     auth_methods=$(curl -s "$API_BASE/auth/methods")
@@ -255,7 +255,7 @@ test_pki() {
         return
     fi
 
-    print_subheader "Test PKI endpoint availability"
+    auth_subheader "Test PKI endpoint availability"
 
     # Test without certificate (should fail)
     local response
@@ -265,18 +265,18 @@ test_pki() {
         local detail
         detail=$(echo "$response" | jq -r '.detail')
         if [[ "$detail" == *"missing client certificate"* ]] || [[ "$detail" == *"Invalid"* ]]; then
-            pass "PKI endpoint rejects requests without certificate"
+            auth_pass "PKI endpoint rejects requests without certificate"
         else
-            info "PKI endpoint response: $detail"
+            auth_note "PKI endpoint response: $detail"
         fi
     fi
 
-    print_subheader "Test PKI with simulated certificate"
+    auth_subheader "Test PKI with simulated certificate"
 
     # Check if test certificates exist
     local test_cert_dir="./scripts/ops/pki/test-certs"
     if [ -d "$test_cert_dir" ]; then
-        info "Test certificates found in $test_cert_dir"
+        auth_note "Test certificates found in $test_cert_dir"
 
         # Test with header-based cert (simulating Nginx passthrough)
         if [ -f "$test_cert_dir/users/admin/admin.crt" ]; then
@@ -289,17 +289,17 @@ test_pki() {
                     -H "X-Client-Cert-DN: $admin_dn")
 
                 if echo "$response" | jq -e '.access_token' >/dev/null 2>&1; then
-                    pass "PKI authentication successful with admin cert"
+                    auth_pass "PKI authentication successful with admin cert"
                 else
-                    info "PKI auth failed (expected if PKI_TRUSTED_PROXIES is set)"
+                    auth_note "PKI auth failed (expected if PKI_TRUSTED_PROXIES is set)"
                 fi
             fi
         fi
     else
-        info "No test certificates found. Generate with: ./scripts/ops/pki/setup-test-pki.sh"
+        auth_note "No test certificates found. Generate with: ./scripts/ops/pki/setup-test-pki.sh"
     fi
 
-    print_subheader "Full PKI testing"
+    auth_subheader "Full PKI testing"
     echo "  Run: ./scripts/ops/pki/test-pki-auth.sh"
     echo ""
     echo "  Test cases to verify:"
@@ -314,12 +314,12 @@ test_pki() {
 # Test: Rate Limiting
 # ============================================================================
 test_rate_limiting() {
-    print_header "Rate Limiting (OWASP)"
+    auth_header "Rate Limiting (OWASP)"
 
-    print_subheader "Test rate limit on login endpoint"
+    auth_subheader "Test rate limit on login endpoint"
 
     local rate_limit="${RATE_LIMIT_AUTH_PER_MINUTE:-10}"
-    info "Configured rate limit: $rate_limit requests/minute"
+    auth_note "Configured rate limit: $rate_limit requests/minute"
 
     # Make requests until rate limited
     local limited=false
@@ -341,9 +341,9 @@ test_rate_limiting() {
     done
 
     if [ "$limited" = true ]; then
-        pass "Rate limiting triggered after $count requests"
+        auth_pass "Rate limiting triggered after $count requests"
     else
-        info "Rate limiting not triggered (may be disabled or using Redis backend)"
+        auth_note "Rate limiting not triggered (may be disabled or using Redis backend)"
     fi
 }
 
@@ -351,15 +351,15 @@ test_rate_limiting() {
 # Test: Account Lockout
 # ============================================================================
 test_account_lockout() {
-    print_header "Account Lockout (NIST AC-7)"
+    auth_header "Account Lockout (NIST AC-7)"
 
     local lockout_threshold="${ACCOUNT_LOCKOUT_THRESHOLD:-5}"
-    info "Configured lockout threshold: $lockout_threshold failed attempts"
+    auth_note "Configured lockout threshold: $lockout_threshold failed attempts"
 
     local test_user
     test_user="lockout_test_$(date +%s)@test.com"
 
-    print_subheader "Test lockout after failed attempts"
+    auth_subheader "Test lockout after failed attempts"
 
     local locked=false
     for i in $(seq 1 $((lockout_threshold + 2))); do
@@ -374,8 +374,8 @@ test_account_lockout() {
     done
 
     if [ "$locked" = true ]; then
-        pass "Account lockout tracking after $lockout_threshold failed attempts"
-        info "Note: Lockout is transparent to prevent username enumeration"
+        auth_pass "Account lockout tracking after $lockout_threshold failed attempts"
+        auth_note "Note: Lockout is transparent to prevent username enumeration"
     else
         skip "Could not verify lockout (may be disabled)"
     fi
@@ -385,7 +385,7 @@ test_account_lockout() {
 # Test: MFA/TOTP
 # ============================================================================
 test_mfa() {
-    print_header "MFA/TOTP (FedRAMP IA-2)"
+    auth_header "MFA/TOTP (FedRAMP IA-2)"
 
     local auth_methods
     auth_methods=$(curl -s "$API_BASE/auth/methods")
@@ -404,10 +404,10 @@ test_mfa() {
         return
     fi
 
-    pass "MFA is enabled"
-    info "MFA required for all users: $mfa_required"
+    auth_pass "MFA is enabled"
+    auth_note "MFA required for all users: $mfa_required"
 
-    print_subheader "Test MFA status endpoint"
+    auth_subheader "Test MFA status endpoint"
 
     # Need a valid token first
     local login_response
@@ -423,25 +423,25 @@ test_mfa() {
             -H "Authorization: Bearer $access_token")
 
         if echo "$mfa_status" | jq -e '.can_setup_mfa' >/dev/null 2>&1; then
-            pass "MFA status endpoint accessible"
+            auth_pass "MFA status endpoint accessible"
             echo "$mfa_status" | jq '.'
         else
-            fail "MFA status endpoint failed"
+            auth_fail "MFA status endpoint failed"
         fi
     else
-        info "Could not get token (may have MFA required)"
+        auth_note "Could not get token (may have MFA required)"
 
         # Check if MFA token was returned
         if echo "$login_response" | jq -e '.mfa_required' >/dev/null 2>&1; then
-            pass "Login returns MFA challenge when MFA enabled for user"
+            auth_pass "Login returns MFA challenge when MFA enabled for user"
             # shellcheck disable=SC2034  # mfa_token kept for potential future use in automated MFA testing
             local mfa_token
             mfa_token=$(echo "$login_response" | jq -r '.mfa_token')
-            info "MFA token received for verification step (token: ${mfa_token:0:20}...)"
+            auth_note "MFA token received for verification step (token: ${mfa_token:0:20}...)"
         fi
     fi
 
-    print_subheader "Manual MFA testing"
+    auth_subheader "Manual MFA testing"
     echo "  1. Login to web interface"
     echo "  2. Go to Settings > Security > Enable MFA"
     echo "  3. Scan QR code with authenticator app (Google Auth, Authy)"
@@ -456,7 +456,7 @@ test_mfa() {
 # Test: Login Banner
 # ============================================================================
 test_login_banner() {
-    print_header "Login Banner (FedRAMP AC-8)"
+    auth_header "Login Banner (FedRAMP AC-8)"
 
     local auth_methods
     auth_methods=$(curl -s "$API_BASE/auth/methods")
@@ -474,17 +474,17 @@ test_login_banner() {
         return
     fi
 
-    pass "Login banner is enabled"
+    auth_pass "Login banner is enabled"
 
     local banner_text
     banner_text=$(echo "$auth_methods" | jq -r '.login_banner_text')
     local classification
     classification=$(echo "$auth_methods" | jq -r '.login_banner_classification')
 
-    info "Classification: $classification"
-    info "Banner text: ${banner_text:0:100}..."
+    auth_note "Classification: $classification"
+    auth_note "Banner text: ${banner_text:0:100}..."
 
-    print_subheader "Manual verification"
+    auth_subheader "Manual verification"
     echo "  1. Open browser to: http://localhost:5173/login"
     echo "  2. Verify classification banner appears at top"
     echo "  3. Verify warning text is displayed"
@@ -495,9 +495,9 @@ test_login_banner() {
 # Test: Refresh Tokens
 # ============================================================================
 test_refresh_tokens() {
-    print_header "Refresh Tokens (FedRAMP AC-12)"
+    auth_header "Refresh Tokens (FedRAMP AC-12)"
 
-    print_subheader "Test token refresh flow"
+    auth_subheader "Test token refresh flow"
 
     # Login to get tokens
     local login_response
@@ -514,10 +514,10 @@ test_refresh_tokens() {
         return
     fi
 
-    pass "Login returned access token"
+    auth_pass "Login returned access token"
 
     if [ -n "$refresh_token" ]; then
-        pass "Login returned refresh token"
+        auth_pass "Login returned refresh token"
 
         # Test token refresh
         local refresh_response
@@ -526,16 +526,16 @@ test_refresh_tokens() {
             -d "{\"refresh_token\": \"$refresh_token\"}")
 
         if echo "$refresh_response" | jq -e '.access_token' >/dev/null 2>&1; then
-            pass "Token refresh successful"
+            auth_pass "Token refresh successful"
         else
-            fail "Token refresh failed"
+            auth_fail "Token refresh failed"
             echo "$refresh_response" | jq '.'
         fi
     else
-        info "No refresh token returned (may be disabled)"
+        auth_note "No refresh token returned (may be disabled)"
     fi
 
-    print_subheader "Test token revocation"
+    auth_subheader "Test token revocation"
 
     # Get fresh tokens
     login_response=$(curl -s -X POST "$API_BASE/auth/login" \
@@ -557,9 +557,9 @@ test_refresh_tokens() {
         http_code=$(echo "$me_response" | tail -1)
 
         if [ "$http_code" = "401" ]; then
-            pass "Token revocation working (401 after logout)"
+            auth_pass "Token revocation working (401 after logout)"
         else
-            info "Token revocation may not be enabled or using short expiry"
+            auth_note "Token revocation may not be enabled or using short expiry"
         fi
     fi
 }
@@ -568,7 +568,7 @@ test_refresh_tokens() {
 # Test: Session Management
 # ============================================================================
 test_sessions() {
-    print_header "Session Management"
+    auth_header "Session Management"
 
     # Login
     local login_response
@@ -583,35 +583,35 @@ test_sessions() {
         return
     fi
 
-    print_subheader "Test active sessions endpoint"
+    auth_subheader "Test active sessions endpoint"
 
     local sessions
     sessions=$(curl -s "$API_BASE/auth/sessions" \
         -H "Authorization: Bearer $access_token")
 
     if echo "$sessions" | jq -e '.sessions' >/dev/null 2>&1; then
-        pass "Sessions endpoint accessible"
+        auth_pass "Sessions endpoint accessible"
         local count
         count=$(echo "$sessions" | jq '.total')
-        info "Active sessions: $count"
+        auth_note "Active sessions: $count"
         echo "$sessions" | jq '.'
     else
-        fail "Sessions endpoint failed"
+        auth_fail "Sessions endpoint failed"
     fi
 
-    print_subheader "Test logout all sessions"
+    auth_subheader "Test logout all sessions"
 
     local logout_all
     logout_all=$(curl -s -X POST "$API_BASE/auth/logout/all" \
         -H "Authorization: Bearer $access_token")
 
     if echo "$logout_all" | jq -e '.sessions_revoked' >/dev/null 2>&1; then
-        pass "Logout all sessions successful"
+        auth_pass "Logout all sessions successful"
         local revoked
         revoked=$(echo "$logout_all" | jq '.sessions_revoked')
-        info "Sessions revoked: $revoked"
+        auth_note "Sessions revoked: $revoked"
     else
-        info "Logout all may have failed: $logout_all"
+        auth_note "Logout all may have failed: $logout_all"
     fi
 }
 
@@ -619,15 +619,15 @@ test_sessions() {
 # Test: Password Policy
 # ============================================================================
 test_password_policy() {
-    print_header "Password Policy (FedRAMP IA-5)"
+    auth_header "Password Policy (FedRAMP IA-5)"
 
-    print_subheader "Get password policy requirements"
+    auth_subheader "Get password policy requirements"
 
     local policy
     policy=$(curl -s "$API_BASE/auth/password-policy")
 
     if echo "$policy" | jq -e '.min_length' >/dev/null 2>&1; then
-        pass "Password policy endpoint accessible"
+        auth_pass "Password policy endpoint accessible"
         echo "$policy" | jq '.'
 
         local min_length
@@ -642,17 +642,17 @@ test_password_policy() {
         require_special=$(echo "$policy" | jq -r '.require_special')
 
         echo ""
-        info "Policy enforcement:"
+        auth_note "Policy enforcement:"
         echo "  - Min length: $min_length"
         echo "  - Uppercase: $require_upper"
         echo "  - Lowercase: $require_lower"
         echo "  - Digit: $require_digit"
         echo "  - Special: $require_special"
     else
-        fail "Could not get password policy"
+        auth_fail "Could not get password policy"
     fi
 
-    print_subheader "Test weak password rejection"
+    auth_subheader "Test weak password rejection"
 
     local test_email
     test_email="policy_test_$(date +%s)@test.com"
@@ -664,9 +664,9 @@ test_password_policy() {
         -d "{\"email\": \"$test_email\", \"password\": \"weak\", \"full_name\": \"Test User\"}")
 
     if echo "$response" | jq -e '.detail' >/dev/null 2>&1; then
-        pass "Weak password rejected"
+        auth_pass "Weak password rejected"
     else
-        fail "Weak password was accepted"
+        auth_fail "Weak password was accepted"
     fi
 }
 
@@ -674,28 +674,28 @@ test_password_policy() {
 # Test: Audit Logging
 # ============================================================================
 test_audit_logging() {
-    print_header "Audit Logging (FedRAMP AU-2/AU-3)"
+    auth_header "Audit Logging (FedRAMP AU-2/AU-3)"
 
-    info "Audit logging is configured via:"
+    auth_note "Audit logging is configured via:"
     echo "  AUDIT_LOG_ENABLED=true"
     echo "  AUDIT_LOG_FORMAT=json"
     echo "  AUDIT_LOG_TO_OPENSEARCH=true"
 
-    print_subheader "Generate audit events"
+    auth_subheader "Generate audit events"
 
     # Failed login attempt
     curl -s -X POST "$API_BASE/auth/login" \
         -d "username=audit_test@test.com&password=wrongpassword" >/dev/null
 
-    info "Generated failed login event"
+    auth_note "Generated failed login event"
 
     # Successful login
     curl -s -X POST "$API_BASE/auth/login" \
         -d "username=admin@example.com&password=password" >/dev/null
 
-    info "Generated successful login event"
+    auth_note "Generated successful login event"
 
-    print_subheader "Manual verification"
+    auth_subheader "Manual verification"
     echo "  1. Check backend logs: ./opentr.sh logs backend | grep audit"
     echo "  2. Check OpenSearch: curl http://localhost:5180/audit-*/_search"
     echo ""
@@ -743,7 +743,7 @@ main() {
 
     # Summary
     echo ""
-    print_header "Test Summary"
+    auth_header "Test Summary"
     echo ""
     echo -e "  ${GREEN}Passed:${NC}  $TESTS_PASSED"
     echo -e "  ${RED}Failed:${NC}  $TESTS_FAILED"
@@ -751,7 +751,7 @@ main() {
     echo ""
 
     # Quick reference for enabling features
-    print_header "Quick Reference: Enable Features"
+    auth_header "Quick Reference: Enable Features"
     echo ""
     echo "  LDAP Authentication:"
     echo "    LDAP_ENABLED=true"

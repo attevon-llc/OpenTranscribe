@@ -25,9 +25,9 @@ on:
     # release/** added for #784: a hotfix PR merges onto release/<major>.<minor>,
     # which produces the next tag, so it must never take machine-unreviewed code
     # (issue #784).
-    branches: [master, main, develop, 'release/**']
+    branches: [master, main, develop, "release/**"]
   push:
-    branches: [master, main, develop, 'release/**']
+    branches: [master, main, develop, "release/**"]
   # Required for a merge queue. A queued entry runs its checks against
   # master-plus-the-preceding-queue, NOT against the PR branch — so a required
   # check whose workflow lacks this trigger simply never reports, and the merge
@@ -45,7 +45,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 

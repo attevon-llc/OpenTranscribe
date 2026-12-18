@@ -55,7 +55,7 @@ on:
           This workflow is retired (issue #680) and will fail on purpose.
           Use ./scripts/release/release.sh instead. Type RETIRED to acknowledge.
         required: true
-        default: ''
+        default: ""
 
 jobs:
   refuse:

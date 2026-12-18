@@ -374,7 +374,12 @@ services:
       - no-new-privileges:true
     # The else-branch is for an images-only rollback (`update --rollback`) to an image that predates
     # app/startup/migrate.py (0.6.x and older migrated inside the API's startup); exec on both.
-    command: ["sh", "-c", "if [ -f /app/app/startup/migrate.py ]; then exec python -m app.startup.migrate; else exec alembic upgrade head; fi"]
+    command:
+      [
+        "sh",
+        "-c",
+        "if [ -f /app/app/startup/migrate.py ]; then exec python -m app.startup.migrate; else exec alembic upgrade head; fi",
+      ]
     environment:
       - HF_HUB_DISABLE_TELEMETRY=${HF_HUB_DISABLE_TELEMETRY:-1}
       - DO_NOT_TRACK=${DO_NOT_TRACK:-1}
@@ -523,7 +528,11 @@ services:
       # start_period=600s. Clean exit 7 is treated correctly as a "not ready yet" signal
       # while the container is still in start_period. Any non-2xx (the 503 readiness
       # returns) fails the probe.
-      test: ["CMD-SHELL", "if [ -f /app/scripts/http_probe.py ]; then exec python3 -I /app/scripts/http_probe.py --connect-timeout 2 --max-time 4 http://localhost:8080/health/ready; else exec curl -sf --connect-timeout 2 --max-time 4 http://localhost:8080/health/ready; fi"]
+      test:
+        [
+          "CMD-SHELL",
+          "if [ -f /app/scripts/http_probe.py ]; then exec python3 -I /app/scripts/http_probe.py --connect-timeout 2 --max-time 4 http://localhost:8080/health/ready; else exec curl -sf --connect-timeout 2 --max-time 4 http://localhost:8080/health/ready; fi",
+        ]
       interval: 10s
       timeout: 10s
       retries: 5
@@ -539,7 +548,7 @@ services:
       # users doing their first in-place upgrade enough headroom while still
       # failing fast on a genuinely broken backend.
       start_period: 600s
-      start_interval: 5s  # fast probes during start_period only (W8)
+      start_interval: 5s # fast probes during start_period only (W8)
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -636,13 +645,17 @@ services:
       # `inspect ping` that flip silently bought the issue #631 blind spot: a wedged
       # forked pool that keeps answering healthy. The script reads pool.implementation
       # and applies the child-process checks only when they mean something.
-      test: ["CMD-SHELL", "python3 scripts/celery_pool_healthcheck.py gpu-transcription@$$HOSTNAME"]
+      test:
+        [
+          "CMD-SHELL",
+          "python3 scripts/celery_pool_healthcheck.py gpu-transcription@$$HOSTNAME",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
       # Cold first-run WhisperX + PyAnnote preload (and HF download) can exceed 40s.
       start_period: 120s
-      start_interval: 5s  # fast probes during start_period only (W8)
+      start_interval: 5s # fast probes during start_period only (W8)
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -698,12 +711,16 @@ services:
       # dead pool (no children) and a RESPAWN STORM (children replaced every probe
       # while the accepted-task counter stays frozen), which a non-empty child list
       # reports as healthy. See backend/scripts/celery_pool_healthcheck.py (#631).
-      test: ["CMD-SHELL", "python3 scripts/celery_pool_healthcheck.py media-downloader@$$HOSTNAME"]
+      test:
+        [
+          "CMD-SHELL",
+          "python3 scripts/celery_pool_healthcheck.py media-downloader@$$HOSTNAME",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
-      start_interval: 5s  # fast probes during start_period only (W8)
+      start_interval: 5s # fast probes during start_period only (W8)
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -780,13 +797,17 @@ services:
       # that wedge was a respawn STORM, so `pool.processes` was never empty: billiard
       # appends a child before start(). The script also compares the pid set and the
       # accepted-task counter across probes (backend/scripts/celery_pool_healthcheck.py).
-      test: ["CMD-SHELL", "python3 scripts/celery_pool_healthcheck.py cpu-processor@$$HOSTNAME"]
+      test:
+        [
+          "CMD-SHELL",
+          "python3 scripts/celery_pool_healthcheck.py cpu-processor@$$HOSTNAME",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
       # Sized for the model preload this worker used to run; re-measure before lowering it.
       start_period: 120s
-      start_interval: 5s  # fast probes during start_period only (W8)
+      start_interval: 5s # fast probes during start_period only (W8)
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -852,12 +873,16 @@ services:
       # `inspect ping` that flip silently bought the issue #631 blind spot: a wedged
       # forked pool that keeps answering healthy. The script reads pool.implementation
       # and applies the child-process checks only when they mean something.
-      test: ["CMD-SHELL", "python3 scripts/celery_pool_healthcheck.py redaction@$$HOSTNAME"]
+      test:
+        [
+          "CMD-SHELL",
+          "python3 scripts/celery_pool_healthcheck.py redaction@$$HOSTNAME",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 60s
-      start_interval: 5s  # fast probes during start_period only (W8)
+      start_interval: 5s # fast probes during start_period only (W8)
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -914,12 +939,16 @@ services:
       - DB_MAX_OVERFLOW=${WORKER_DB_MAX_OVERFLOW:-0}
     healthcheck:
       # prefork pool: see the cpu-processor healthcheck comment above.
-      test: ["CMD-SHELL", "python3 scripts/celery_pool_healthcheck.py cloud-asr@$$HOSTNAME"]
+      test:
+        [
+          "CMD-SHELL",
+          "python3 scripts/celery_pool_healthcheck.py cloud-asr@$$HOSTNAME",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
-      start_interval: 5s  # fast probes during start_period only (W8)
+      start_interval: 5s # fast probes during start_period only (W8)
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -966,12 +995,16 @@ services:
       - DB_MAX_OVERFLOW=${WORKER_DB_MAX_OVERFLOW:-0}
     healthcheck:
       # prefork pool: see the cpu-processor healthcheck comment above.
-      test: ["CMD-SHELL", "python3 scripts/celery_pool_healthcheck.py ai-nlp@$$HOSTNAME"]
+      test:
+        [
+          "CMD-SHELL",
+          "python3 scripts/celery_pool_healthcheck.py ai-nlp@$$HOSTNAME",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
-      start_interval: 5s  # fast probes during start_period only (W8)
+      start_interval: 5s # fast probes during start_period only (W8)
     # No backend dependency (EFFC B1): migrate completing guarantees the schema, and this
     # worker carries no diarization or voiceprint task, so it need not wait for the backend lifespan.
     depends_on:
@@ -1026,13 +1059,17 @@ services:
       - DB_MAX_OVERFLOW=${WORKER_DB_MAX_OVERFLOW:-0}
     healthcheck:
       # prefork pool: see the cpu-processor healthcheck comment above.
-      test: ["CMD-SHELL", "python3 scripts/celery_pool_healthcheck.py search-indexer@$$HOSTNAME"]
+      test:
+        [
+          "CMD-SHELL",
+          "python3 scripts/celery_pool_healthcheck.py search-indexer@$$HOSTNAME",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
       # Embedding model load can exceed 40s on first run.
       start_period: 120s
-      start_interval: 5s  # fast probes during start_period only (W8)
+      start_interval: 5s # fast probes during start_period only (W8)
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -1084,12 +1121,16 @@ services:
       # raise, and an earlier draft that defaulted it would have made the probe
       # pass when the schedule store did not exist at all — the opposite defect,
       # and the harder one to notice.
-      test: ["CMD-SHELL", "python3 -c 'import glob,os,time,sys; files=glob.glob(\"/app/celerybeat-schedule*\"); sys.exit(1 if not files else (0 if time.time()-max(os.path.getmtime(f) for f in files)<300 else 1))'"]
+      test:
+        [
+          "CMD-SHELL",
+          'python3 -c ''import glob,os,time,sys; files=glob.glob("/app/celerybeat-schedule*"); sys.exit(1 if not files else (0 if time.time()-max(os.path.getmtime(f) for f in files)<300 else 1))''',
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
-      start_interval: 5s  # fast probes during start_period only (W8)
+      start_interval: 5s # fast probes during start_period only (W8)
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -1105,8 +1146,8 @@ services:
   celery-worker-gpu-scaled:
     container_name: ${COMPOSE_PROJECT_NAME:-opentranscribe}-celery-worker-gpu-scaled
     profiles:
-      - gpu-scale  # Only activated with --gpu-scale flag
-    scale: 0  # Disabled by default, gpu-scale.yml sets scale: 1
+      - gpu-scale # Only activated with --gpu-scale flag
+    scale: 0 # Disabled by default, gpu-scale.yml sets scale: 1
     restart: always
     # CUDA-holding gpu-scale worker. Same grace period as celery-worker (issue #782).
     # Inert while scale: 0 (deploy/compose/docker-compose.lite.yml) -- the key applies at container
@@ -1200,7 +1241,13 @@ services:
     healthcheck:
       # The gRPC port accepts a connection. (A gRPC health service needs grpcio-health-checking,
       # which is not a pinned dependency; a TCP connect is what the engine's own client needs.)
-      test: ["CMD", "python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 8720), 3).close()"]
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import socket; socket.create_connection(('127.0.0.1', 8720), 3).close()",
+        ]
       interval: 15s
       timeout: 5s
       retries: 3

@@ -1,12 +1,12 @@
 name: Pre-commit Checks
 
 on:
-  workflow_dispatch:  # Manual triggering always available
+  workflow_dispatch: # Manual triggering always available
   pull_request:
     # release/** added for #784: a hotfix PR merges onto release/<major>.<minor>,
     # not master, and that branch produces the next tag -- it must never take
     # machine-unreviewed code (issue #784).
-    branches: [master, main, develop, 'release/**']
+    branches: [master, main, develop, "release/**"]
   # push intentionally left off to respect runner-resource limits — PRs are the gate.
   # push:
   #   branches: [master, main, develop]
@@ -85,7 +85,7 @@ jobs:
         stage: [pre-commit, pre-push]
     steps:
       - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -93,7 +93,7 @@ jobs:
       - name: Set up Python
         uses: ./.github/actions/setup-backend-python
         with:
-          cache: 'pip'
+          cache: "pip"
 
       - name: Set up Node.js
         uses: ./.github/actions/setup-frontend-node
@@ -121,13 +121,13 @@ jobs:
       - name: Install cargo-deny and cargo-shear
         uses: ./.github/actions/setup-cargo-tools
         with:
-          shear: 'true'
+          shear: "true"
 
       # Hook environments (ruff, mypy, node, ...) are rebuilt from scratch on a miss; keyed on
       # the config hash, per the actions/cache docs. The key carries the stage so the two
       # legs, which build different environments, never race to save one entry.
       - name: Cache pre-commit environments
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ matrix.stage }}-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
@@ -138,7 +138,7 @@ jobs:
       # repo root, so the cache lands in `.mypy_cache` there. mypy keys entries by its own
       # version and file hashes, so a stale restore is correct, merely slower.
       - name: Cache mypy
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .mypy_cache
@@ -154,7 +154,7 @@ jobs:
       # files that determine the content), so any source/toolchain change rebuilds.
       - name: Cache FFmpeg.wasm core
         if: matrix.stage == 'pre-push'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: frontend/static/ffmpeg
           key: ffmpeg-wasm-${{ runner.os }}-${{ hashFiles('frontend/ffmpeg-wasm-build/**', 'frontend/scripts/build-ffmpeg.js') }}
@@ -279,10 +279,10 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d  # v4.0.3
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
           filters: |
@@ -344,7 +344,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -404,13 +404,13 @@ jobs:
           --health-retries 10
     env:
       POSTGRES_HOST: localhost
-      POSTGRES_PORT: '5176'
+      POSTGRES_PORT: "5176"
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: transcribe_app
       # No MinIO/OpenSearch services here — keep those suites skipped
-      SKIP_S3: 'True'
-      SKIP_OPENSEARCH: 'True'
+      SKIP_S3: "True"
+      SKIP_OPENSEARCH: "True"
       DATA_DIR: /tmp/ci-data
       MODELS_DIR: /tmp/ci-models
       TEMP_DIR: /tmp/ci-temp
@@ -420,14 +420,14 @@ jobs:
       OT_SHARD_MANIFEST: ${{ github.workspace }}/backend/shard-${{ matrix.group }}.manifest
     steps:
       - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Python
         uses: ./.github/actions/setup-backend-python
         with:
-          cache: 'pip'
+          cache: "pip"
           cache-dependency-path: |
             backend/requirements.txt
             backend/requirements-test.txt
@@ -436,7 +436,7 @@ jobs:
       # (actions/cache docs: caching dependencies). `apt-get update` still runs, so the index is
       # current; the key changes whenever the package list in this workflow does.
       - name: Cache apt archives
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/apt-archives
           key: apt-ffmpeg-${{ runner.os }}-${{ hashFiles('.github/workflows/pre-commit.yml') }}
@@ -475,7 +475,7 @@ jobs:
         working-directory: backend
         run: python -c "import app.main"
         env:
-          TESTING: 'True'
+          TESTING: "True"
 
       # Generation needs torch/transformers, which backend-tests has already installed above
       # (~13 s marginal here vs ~17 min for a standalone workflow to install CPU wheels from
@@ -491,7 +491,7 @@ jobs:
         if: matrix.group == 1
         run: python3 scripts/build/generate-openapi.py --check
         env:
-          TESTING: 'True'
+          TESTING: "True"
 
       # The Deployment variants page's tables (published images, provider speakers/timing,
       # the transcription x speaker-detection validity matrix) are generated from
@@ -502,7 +502,7 @@ jobs:
         if: matrix.group == 1
         run: python3 scripts/build/generate-pipeline-docs.py --check
         env:
-          TESTING: 'True'
+          TESTING: "True"
 
       - name: Run database migrations
         working-directory: backend
@@ -534,7 +534,7 @@ jobs:
 
       - name: Upload coverage data and shard manifest
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-shard-${{ matrix.group }}
           path: |
@@ -592,13 +592,13 @@ jobs:
           --health-retries 10
     env:
       POSTGRES_HOST: localhost
-      POSTGRES_PORT: '5176'
+      POSTGRES_PORT: "5176"
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: transcribe_app
       # No MinIO/OpenSearch services here — keep those suites skipped
-      SKIP_S3: 'True'
-      SKIP_OPENSEARCH: 'True'
+      SKIP_S3: "True"
+      SKIP_OPENSEARCH: "True"
       DATA_DIR: /tmp/ci-data
       MODELS_DIR: /tmp/ci-models
       TEMP_DIR: /tmp/ci-temp
@@ -606,14 +606,14 @@ jobs:
       OT_SHARD_MANIFEST: ${{ github.workspace }}/backend/full.manifest
     steps:
       - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Python
         uses: ./.github/actions/setup-backend-python
         with:
-          cache: 'pip'
+          cache: "pip"
           cache-dependency-path: |
             backend/requirements.txt
             backend/requirements-test.txt
@@ -630,7 +630,7 @@ jobs:
         run: python -m pytest tests/ -p tests.shard_manifest --collect-only -q -n0
 
       - name: Upload the full manifest
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-shard-full
           path: backend/full.manifest
@@ -660,7 +660,7 @@ jobs:
           test "$SHARDS" = "success" && test "$PROOF" = "success"
 
       - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -668,7 +668,7 @@ jobs:
         uses: ./.github/actions/setup-backend-python
 
       - name: Download shard coverage and manifests
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: backend-shard-*
           path: shard-artifacts
@@ -723,27 +723,27 @@ jobs:
           --health-retries 10
     env:
       POSTGRES_HOST: localhost
-      POSTGRES_PORT: '5176'
+      POSTGRES_PORT: "5176"
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: transcribe_app
       # No MinIO/OpenSearch services here — keep those suites skipped
-      SKIP_S3: 'True'
-      SKIP_OPENSEARCH: 'True'
+      SKIP_S3: "True"
+      SKIP_OPENSEARCH: "True"
       DATA_DIR: /tmp/ci-data
       MODELS_DIR: /tmp/ci-models
       TEMP_DIR: /tmp/ci-temp
     steps:
       - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.13'
-          cache: 'pip'
+          python-version: "3.13"
+          cache: "pip"
           cache-dependency-path: |
             backend/requirements.txt
             backend/requirements-test.txt
@@ -752,7 +752,7 @@ jobs:
       # (actions/cache docs: caching dependencies). `apt-get update` still runs, so the index is
       # current; the key changes whenever the package list in this workflow does.
       - name: Cache apt archives
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/apt-archives
           key: apt-ffmpeg-${{ runner.os }}-${{ hashFiles('.github/workflows/pre-commit.yml') }}
@@ -789,7 +789,7 @@ jobs:
         working-directory: backend
         run: python -c "import app.main"
         env:
-          TESTING: 'True'
+          TESTING: "True"
 
       - name: Run database migrations
         working-directory: backend
@@ -822,7 +822,7 @@ jobs:
       - name: Re-run the security suites under FIPS_MODE=true
         working-directory: backend
         env:
-          FIPS_MODE: 'true'
+          FIPS_MODE: "true"
         run: >-
           pytest tests/pki_auth tests/test_mfa_security.py
           tests/test_llm_settings.py tests/test_fedramp_compliance.py

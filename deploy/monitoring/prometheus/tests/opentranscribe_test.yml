@@ -10,12 +10,17 @@ tests:
     name: backend-down fires
     input_series:
       - series: 'up{job="opentranscribe-backend", instance="backend:8080"}'
-        values: '0x10'
+        values: "0x10"
     alert_rule_test:
       - eval_time: 5m
         alertname: BackendDown
         exp_alerts:
-          - exp_labels: {severity: critical, job: opentranscribe-backend, instance: "backend:8080"}
+          - exp_labels:
+              {
+                severity: critical,
+                job: opentranscribe-backend,
+                instance: "backend:8080",
+              }
             exp_annotations:
               summary: "Backend /metrics is not scrapeable"
               description: "Prometheus cannot scrape backend:8080 (job opentranscribe-backend) for 2 minutes."
@@ -24,7 +29,7 @@ tests:
     name: backend-down quiet when up
     input_series:
       - series: 'up{job="opentranscribe-backend", instance="backend:8080"}'
-        values: '1x10'
+        values: "1x10"
     alert_rule_test:
       - eval_time: 5m
         alertname: BackendDown
@@ -34,14 +39,19 @@ tests:
     name: worker target down fires while a sibling is up
     input_series:
       - series: 'up{job="opentranscribe-workers", instance="celery-worker:9808"}'
-        values: '0x10'
+        values: "0x10"
       - series: 'up{job="opentranscribe-workers", instance="celery-cpu-worker:9808"}'
-        values: '1x10'
+        values: "1x10"
     alert_rule_test:
       - eval_time: 8m
         alertname: WorkerMetricsTargetDown
         exp_alerts:
-          - exp_labels: {severity: warning, job: opentranscribe-workers, instance: "celery-worker:9808"}
+          - exp_labels:
+              {
+                severity: warning,
+                job: opentranscribe-workers,
+                instance: "celery-worker:9808",
+              }
             exp_annotations:
               summary: "A Celery worker stopped serving metrics"
               description: "celery-worker:9808 is down while other workers are still scraped."
@@ -50,9 +60,9 @@ tests:
     name: worker targets all down (port never enabled) stays quiet
     input_series:
       - series: 'up{job="opentranscribe-workers", instance="celery-worker:9808"}'
-        values: '0x10'
+        values: "0x10"
       - series: 'up{job="opentranscribe-workers", instance="celery-cpu-worker:9808"}'
-        values: '0x10'
+        values: "0x10"
     alert_rule_test:
       - eval_time: 8m
         alertname: WorkerMetricsTargetDown
@@ -62,12 +72,17 @@ tests:
     name: node-exporter down fires
     input_series:
       - series: 'up{job="node-exporter", instance="node-exporter:9100"}'
-        values: '0x10'
+        values: "0x10"
     alert_rule_test:
       - eval_time: 8m
         alertname: HostMetricsDown
         exp_alerts:
-          - exp_labels: {severity: warning, job: node-exporter, instance: "node-exporter:9100"}
+          - exp_labels:
+              {
+                severity: warning,
+                job: node-exporter,
+                instance: "node-exporter:9100",
+              }
             exp_annotations:
               summary: "node-exporter is not scrapeable, so disk alerts are blind"
               description: "Prometheus cannot scrape node-exporter:9100."
@@ -76,7 +91,7 @@ tests:
     name: node-exporter up stays quiet
     input_series:
       - series: 'up{job="node-exporter", instance="node-exporter:9100"}'
-        values: '1x10'
+        values: "1x10"
     alert_rule_test:
       - eval_time: 8m
         alertname: HostMetricsDown
@@ -86,12 +101,17 @@ tests:
     name: alertmanager down fires
     input_series:
       - series: 'up{job="alertmanager", instance="alertmanager:9093"}'
-        values: '0x10'
+        values: "0x10"
     alert_rule_test:
       - eval_time: 8m
         alertname: AlertmanagerDown
         exp_alerts:
-          - exp_labels: {severity: warning, job: alertmanager, instance: "alertmanager:9093"}
+          - exp_labels:
+              {
+                severity: warning,
+                job: alertmanager,
+                instance: "alertmanager:9093",
+              }
             exp_annotations:
               summary: "Alertmanager is not scrapeable, so alerts may not be delivered"
               description: "Prometheus cannot scrape alertmanager:9093."
@@ -100,7 +120,7 @@ tests:
     name: alertmanager up stays quiet
     input_series:
       - series: 'up{job="alertmanager", instance="alertmanager:9093"}'
-        values: '1x10'
+        values: "1x10"
     alert_rule_test:
       - eval_time: 8m
         alertname: AlertmanagerDown
@@ -110,14 +130,20 @@ tests:
     name: disk low fires
     input_series:
       - series: 'node_filesystem_avail_bytes{instance="n:9100", mountpoint="/", fstype="ext4"}'
-        values: '5x20'
+        values: "5x20"
       - series: 'node_filesystem_size_bytes{instance="n:9100", mountpoint="/", fstype="ext4"}'
-        values: '100x20'
+        values: "100x20"
     alert_rule_test:
       - eval_time: 15m
         alertname: DiskSpaceLow
         exp_alerts:
-          - exp_labels: {severity: high, instance: "n:9100", mountpoint: "/", fstype: ext4}
+          - exp_labels:
+              {
+                severity: high,
+                instance: "n:9100",
+                mountpoint: "/",
+                fstype: ext4,
+              }
             exp_annotations:
               summary: "Less than 10% free on /"
               description: "n:9100 / has 5% free."
@@ -126,13 +152,13 @@ tests:
     name: disk with space and a full tmpfs stay quiet
     input_series:
       - series: 'node_filesystem_avail_bytes{instance="n:9100", mountpoint="/", fstype="ext4"}'
-        values: '50x20'
+        values: "50x20"
       - series: 'node_filesystem_size_bytes{instance="n:9100", mountpoint="/", fstype="ext4"}'
-        values: '100x20'
+        values: "100x20"
       - series: 'node_filesystem_avail_bytes{instance="n:9100", mountpoint="/run", fstype="tmpfs"}'
-        values: '0x20'
+        values: "0x20"
       - series: 'node_filesystem_size_bytes{instance="n:9100", mountpoint="/run", fstype="tmpfs"}'
-        values: '100x20'
+        values: "100x20"
     alert_rule_test:
       - eval_time: 15m
         alertname: DiskSpaceLow
@@ -142,21 +168,21 @@ tests:
     name: queue backlog fires
     input_series:
       - series: 'celery_queue_depth{queue="gpu"}'
-        values: '80x30'
+        values: "80x30"
     alert_rule_test:
       - eval_time: 20m
         alertname: CeleryQueueBacklog
         exp_alerts:
-          - exp_labels: {severity: warning, queue: gpu}
+          - exp_labels: { severity: warning, queue: gpu }
             exp_annotations:
               summary: "Queue gpu has more than 50 pending tasks for 15 minutes"
-              description: "celery_queue_depth{queue=\"gpu\"} is 80. Scale workers or check for a stuck consumer."
+              description: 'celery_queue_depth{queue="gpu"} is 80. Scale workers or check for a stuck consumer.'
 
   - interval: 1m
     name: short queue spike stays quiet
     input_series:
       - series: 'celery_queue_depth{queue="gpu"}'
-        values: '80x5 0x25'
+        values: "80x5 0x25"
     alert_rule_test:
       - eval_time: 25m
         alertname: CeleryQueueBacklog
@@ -166,12 +192,12 @@ tests:
     name: starved queue fires
     input_series:
       - series: 'celery_queue_oldest_message_age_seconds{queue="cpu"}'
-        values: '2400x20'
+        values: "2400x20"
     alert_rule_test:
       - eval_time: 10m
         alertname: CeleryQueueStarved
         exp_alerts:
-          - exp_labels: {severity: warning, queue: cpu}
+          - exp_labels: { severity: warning, queue: cpu }
             exp_annotations:
               summary: "Oldest message in cpu has waited over 30 minutes"
               description: "celery_queue_oldest_message_age_seconds is 2400."
@@ -180,7 +206,7 @@ tests:
     name: fresh queue stays quiet
     input_series:
       - series: 'celery_queue_oldest_message_age_seconds{queue="cpu"}'
-        values: '30x20'
+        values: "30x20"
     alert_rule_test:
       - eval_time: 10m
         alertname: CeleryQueueStarved
@@ -190,12 +216,12 @@ tests:
     name: security state degraded fires on an increase
     input_series:
       - series: 'security_state_degraded_total{control="auth_config", fallback="env"}'
-        values: '0 0 0 1 1 1 1 1 1 1 1'
+        values: "0 0 0 1 1 1 1 1 1 1 1"
     alert_rule_test:
       - eval_time: 5m
         alertname: SecurityStateDegraded
         exp_alerts:
-          - exp_labels: {severity: high, control: auth_config, fallback: env}
+          - exp_labels: { severity: high, control: auth_config, fallback: env }
             exp_annotations:
               summary: "A security control fell back to a degraded state"
               description: "control=auth_config fallback=env"
@@ -204,7 +230,7 @@ tests:
     name: security state flat counter stays quiet
     input_series:
       - series: 'security_state_degraded_total{control="auth_config", fallback="env"}'
-        values: '3x20'
+        values: "3x20"
     alert_rule_test:
       - eval_time: 15m
         alertname: SecurityStateDegraded
@@ -213,13 +239,13 @@ tests:
   - interval: 1m
     name: audit outbox stuck fires
     input_series:
-      - series: 'audit_outbox_stuck_events{}'
-        values: '2x15'
+      - series: "audit_outbox_stuck_events{}"
+        values: "2x15"
     alert_rule_test:
       - eval_time: 10m
         alertname: AuditOutboxStuck
         exp_alerts:
-          - exp_labels: {severity: high}
+          - exp_labels: { severity: high }
             exp_annotations:
               summary: "Audit events are not reaching the audit log"
               description: "2 stuck. The cause is in audit_outbox.last_error."
@@ -228,12 +254,12 @@ tests:
     name: audit spool degraded fires on an increase
     input_series:
       - series: 'audit_spool_total{result="degraded"}'
-        values: '0 0 0 3 3 3 3 3 3 3 3'
+        values: "0 0 0 3 3 3 3 3 3 3 3"
     alert_rule_test:
       - eval_time: 5m
         alertname: AuditSpoolDegraded
         exp_alerts:
-          - exp_labels: {severity: warning, result: degraded}
+          - exp_labels: { severity: warning, result: degraded }
             exp_annotations:
               summary: "Audit events are being indexed on the request instead of the outbox"
               description: "Events in the last 10 minutes. Check PostgreSQL and the API logs for audit spool warnings."
@@ -242,9 +268,9 @@ tests:
     name: audit spool spooled events and a flat degraded counter stay quiet
     input_series:
       - series: 'audit_spool_total{result="spooled"}'
-        values: '0+50x20'
+        values: "0+50x20"
       - series: 'audit_spool_total{result="degraded"}'
-        values: '2x20'
+        values: "2x20"
     alert_rule_test:
       - eval_time: 15m
         alertname: AuditSpoolDegraded
@@ -253,8 +279,8 @@ tests:
   - interval: 1m
     name: audit outbox at zero stays quiet
     input_series:
-      - series: 'audit_outbox_stuck_events{}'
-        values: '0x15'
+      - series: "audit_outbox_stuck_events{}"
+        values: "0x15"
     alert_rule_test:
       - eval_time: 10m
         alertname: AuditOutboxStuck
@@ -264,14 +290,14 @@ tests:
     name: 5xx share above five percent fires
     input_series:
       - series: 'http_requests_total{method="GET", route="/x", status="500"}'
-        values: '0+10x30'
+        values: "0+10x30"
       - series: 'http_requests_total{method="GET", route="/x", status="200"}'
-        values: '0+90x30'
+        values: "0+90x30"
     alert_rule_test:
       - eval_time: 20m
         alertname: HttpServerErrorRate
         exp_alerts:
-          - exp_labels: {severity: high}
+          - exp_labels: { severity: high }
             exp_annotations:
               summary: "More than 5% of API requests are failing with 5xx"
               description: "5xx share of requests over 5m is 10%."
@@ -280,9 +306,9 @@ tests:
     name: 5xx share below five percent stays quiet
     input_series:
       - series: 'http_requests_total{method="GET", route="/x", status="500"}'
-        values: '0+1x30'
+        values: "0+1x30"
       - series: 'http_requests_total{method="GET", route="/x", status="200"}'
-        values: '0+99x30'
+        values: "0+99x30"
     alert_rule_test:
       - eval_time: 20m
         alertname: HttpServerErrorRate
@@ -292,9 +318,9 @@ tests:
     name: 5xx share above five percent is still pending before for 10m has elapsed
     input_series:
       - series: 'http_requests_total{method="GET", route="/x", status="500"}'
-        values: '0+10x30'
+        values: "0+10x30"
       - series: 'http_requests_total{method="GET", route="/x", status="200"}'
-        values: '0+90x30'
+        values: "0+90x30"
     alert_rule_test:
       - eval_time: 9m
         alertname: HttpServerErrorRate
@@ -304,9 +330,9 @@ tests:
     name: 5xx share of exactly five percent stays quiet
     input_series:
       - series: 'http_requests_total{method="GET", route="/x", status="500"}'
-        values: '0+5x30'
+        values: "0+5x30"
       - series: 'http_requests_total{method="GET", route="/x", status="200"}'
-        values: '0+95x30'
+        values: "0+95x30"
     alert_rule_test:
       - eval_time: 20m
         alertname: HttpServerErrorRate
@@ -316,9 +342,9 @@ tests:
     name: a high 5xx share on near-idle traffic stays quiet
     input_series:
       - series: 'http_requests_total{method="GET", route="/x", status="500"}'
-        values: '0+1x30'
+        values: "0+1x30"
       - series: 'http_requests_total{method="GET", route="/x", status="200"}'
-        values: '0+1x30'
+        values: "0+1x30"
     alert_rule_test:
       - eval_time: 20m
         alertname: HttpServerErrorRate
@@ -327,15 +353,15 @@ tests:
   - interval: 1m
     name: backup older than the daily stale threshold fires
     input_series:
-      - series: 'backup_last_success_timestamp_seconds{}'
-        values: '3600x3100'
-      - series: 'backup_stale_after_seconds{}'
-        values: '129600x3100'
+      - series: "backup_last_success_timestamp_seconds{}"
+        values: "3600x3100"
+      - series: "backup_stale_after_seconds{}"
+        values: "129600x3100"
     alert_rule_test:
       - eval_time: 50h
         alertname: BackupStale
         exp_alerts:
-          - exp_labels: {severity: high}
+          - exp_labels: { severity: high }
             exp_annotations:
               summary: "No successful database backup within 1.5x the backup schedule interval"
               description: "The last successful backup was 2d 1h 0m 0s ago."
@@ -343,10 +369,10 @@ tests:
   - interval: 1m
     name: backup 35 hours old stays quiet
     input_series:
-      - series: 'backup_last_success_timestamp_seconds{}'
-        values: '3600x3100'
-      - series: 'backup_stale_after_seconds{}'
-        values: '129600x3100'
+      - series: "backup_last_success_timestamp_seconds{}"
+        values: "3600x3100"
+      - series: "backup_stale_after_seconds{}"
+        values: "129600x3100"
     alert_rule_test:
       - eval_time: 36h
         alertname: BackupStale
@@ -355,10 +381,10 @@ tests:
   - interval: 1m
     name: backup past the threshold is pending until for 15m has elapsed
     input_series:
-      - series: 'backup_last_success_timestamp_seconds{}'
-        values: '3600x3100'
-      - series: 'backup_stale_after_seconds{}'
-        values: '129600x3100'
+      - series: "backup_last_success_timestamp_seconds{}"
+        values: "3600x3100"
+      - series: "backup_stale_after_seconds{}"
+        values: "129600x3100"
     alert_rule_test:
       # age crosses 36h at 37h; 5 minutes later it is pending, not firing
       - eval_time: 37h5m
@@ -367,7 +393,7 @@ tests:
       - eval_time: 37h20m
         alertname: BackupStale
         exp_alerts:
-          - exp_labels: {severity: high}
+          - exp_labels: { severity: high }
             exp_annotations:
               summary: "No successful database backup within 1.5x the backup schedule interval"
               description: "The last successful backup was 1d 12h 20m 0s ago."
@@ -375,10 +401,10 @@ tests:
   - interval: 1m
     name: weekly schedule is judged against its own interval
     input_series:
-      - series: 'backup_last_success_timestamp_seconds{}'
-        values: '3600x3100'
-      - series: 'backup_stale_after_seconds{}'
-        values: '907200x3100'
+      - series: "backup_last_success_timestamp_seconds{}"
+        values: "3600x3100"
+      - series: "backup_stale_after_seconds{}"
+        values: "907200x3100"
     alert_rule_test:
       - eval_time: 50h
         alertname: BackupStale
@@ -387,10 +413,10 @@ tests:
   - interval: 1m
     name: disabled backups stay quiet after an earlier success
     input_series:
-      - series: 'backup_last_success_timestamp_seconds{}'
-        values: '3600x3100'
-      - series: 'backup_stale_after_seconds{}'
-        values: '0x3100'
+      - series: "backup_last_success_timestamp_seconds{}"
+        values: "3600x3100"
+      - series: "backup_stale_after_seconds{}"
+        values: "0x3100"
     alert_rule_test:
       - eval_time: 50h
         alertname: BackupStale
@@ -399,10 +425,10 @@ tests:
   - interval: 1m
     name: never-succeeded backup stays quiet
     input_series:
-      - series: 'backup_last_success_timestamp_seconds{}'
-        values: '0x3100'
-      - series: 'backup_stale_after_seconds{}'
-        values: '129600x3100'
+      - series: "backup_last_success_timestamp_seconds{}"
+        values: "0x3100"
+      - series: "backup_stale_after_seconds{}"
+        values: "129600x3100"
     alert_rule_test:
       - eval_time: 50h
         alertname: BackupStale

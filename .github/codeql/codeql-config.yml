@@ -8,8 +8,8 @@ paths-ignore:
   # Generated architecture diagram assets, not application code.
   - docs-site/static/architecture
   # Third-party packages; their alerts are dependency-scanning's job, not SAST.
-  - '**/node_modules'
+  - "**/node_modules"
   # Test code: deliberately contains insecure fixtures (hardcoded credentials, shell calls) that would drown real alerts.
   - backend/tests
   # Frontend unit tests: same reason as backend/tests.
-  - 'frontend/src/**/*.test.ts'
+  - "frontend/src/**/*.test.ts"

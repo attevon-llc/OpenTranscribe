@@ -48,4 +48,4 @@ services:
           devices:
             - driver: nvidia
               capabilities: [gpu]
-              device_ids: ['${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-1}}']
+              device_ids: ["${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-1}}"]

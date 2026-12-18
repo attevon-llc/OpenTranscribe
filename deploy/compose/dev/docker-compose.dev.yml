@@ -69,7 +69,7 @@ services:
       <<: *backend-build
     volumes:
       - ./backend:/app
-      - /app/venv  # Exclude host backend/venv/ — see the `backend` service below for why
+      - /app/venv # Exclude host backend/venv/ — see the `backend` service below for why
     environment:
       <<: *dev-environment
 
@@ -80,7 +80,7 @@ services:
     build:
       <<: *backend-build
     volumes:
-      - ./backend:/app  # Mount source code for development
+      - ./backend:/app # Mount source code for development
       # Exclude the host's backend/venv/ (docs: `backend/CLAUDE.md`) from the container's
       # view: every backend-image service already has its own venv baked in at
       # /home/appuser/.local (Dockerfile.prod), so the host one is never used here. Without
@@ -168,105 +168,105 @@ services:
 
   celery-worker:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
-    pull_policy: never  # built once by the `backend` service (W5)
+    pull_policy: never # built once by the `backend` service (W5)
     environment:
       <<: *dev-environment
     volumes:
-      - ./backend:/app  # Mount source code for development
-      - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
+      - ./backend:/app # Mount source code for development
+      - /app/venv # Exclude host backend/venv/ — see the `backend` service above for why
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
 
   celery-download-worker:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
-    pull_policy: never  # built once by the `backend` service (W5)
+    pull_policy: never # built once by the `backend` service (W5)
     environment:
       <<: *dev-environment
     volumes:
-      - ./backend:/app  # Mount source code for development
-      - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
+      - ./backend:/app # Mount source code for development
+      - /app/venv # Exclude host backend/venv/ — see the `backend` service above for why
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
 
   celery-cpu-worker:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
-    pull_policy: never  # built once by the `backend` service (W5)
+    pull_policy: never # built once by the `backend` service (W5)
     environment:
       <<: *dev-environment
     volumes:
-      - ./backend:/app  # Mount source code for development
-      - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
+      - ./backend:/app # Mount source code for development
+      - /app/venv # Exclude host backend/venv/ — see the `backend` service above for why
       # Issue #870: same override as `backend` above — pins /app/data back to the
       # existing bind-mounted host path instead of the base file's named volume.
       - ./backend/data:/app/data
 
   celery-redaction:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
-    pull_policy: never  # built once by the `backend` service (W5)
+    pull_policy: never # built once by the `backend` service (W5)
     environment:
       <<: *dev-environment
     volumes:
-      - ./backend:/app  # Mount source code for development
-      - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
+      - ./backend:/app # Mount source code for development
+      - /app/venv # Exclude host backend/venv/ — see the `backend` service above for why
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
 
   celery-cloud-asr-worker:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
-    pull_policy: never  # built once by the `backend` service (W5)
+    pull_policy: never # built once by the `backend` service (W5)
     environment:
       <<: *dev-environment
     volumes:
-      - ./backend:/app  # Mount source code for development
-      - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
+      - ./backend:/app # Mount source code for development
+      - /app/venv # Exclude host backend/venv/ — see the `backend` service above for why
 
   celery-nlp-worker:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
-    pull_policy: never  # built once by the `backend` service (W5)
+    pull_policy: never # built once by the `backend` service (W5)
     environment:
       <<: *dev-environment
     volumes:
-      - ./backend:/app  # Mount source code for development
-      - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
+      - ./backend:/app # Mount source code for development
+      - /app/venv # Exclude host backend/venv/ — see the `backend` service above for why
 
   internal-rpc:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
-    pull_policy: never  # built once by the `backend` service (W5)
+    pull_policy: never # built once by the `backend` service (W5)
     volumes:
-      - ./backend:/app  # Mount source code for development
-      - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
+      - ./backend:/app # Mount source code for development
+      - /app/venv # Exclude host backend/venv/ — see the `backend` service above for why
 
   celery-embedding-worker:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
-    pull_policy: never  # built once by the `backend` service (W5)
+    pull_policy: never # built once by the `backend` service (W5)
     environment:
       <<: *dev-environment
     volumes:
-      - ./backend:/app  # Mount source code for development
-      - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
+      - ./backend:/app # Mount source code for development
+      - /app/venv # Exclude host backend/venv/ — see the `backend` service above for why
 
   celery-beat:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
-    pull_policy: never  # built once by the `backend` service (W5)
+    pull_policy: never # built once by the `backend` service (W5)
     environment:
       <<: *dev-environment
     volumes:
-      - ./backend:/app  # Mount source code for development
-      - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
+      - ./backend:/app # Mount source code for development
+      - /app/venv # Exclude host backend/venv/ — see the `backend` service above for why
 
   frontend:
     image: opentranscribe-frontend:${OT_DEV_IMAGE_TAG:-latest}
     build:
       context: ./frontend
-      dockerfile: Dockerfile.dev  # Use development Dockerfile
+      dockerfile: Dockerfile.dev # Use development Dockerfile
     volumes:
-      - ./frontend:/app  # Mount source code for development
-      - /app/node_modules  # Exclude node_modules from host mount
+      - ./frontend:/app # Mount source code for development
+      - /app/node_modules # Exclude node_modules from host mount
       # Exclude SvelteKit's generated dir: host-side `npm run build/check`
       # writes .svelte-kit files from the HOST toolchain into the bind mount,
       # which breaks the container's vite SSR ("Cannot find module '$app/env'").
       - /app/.svelte-kit
     ports:
-      - "${FRONTEND_PORT:-5173}:5173"  # Dev Vite server port
+      - "${FRONTEND_PORT:-5173}:5173" # Dev Vite server port
     environment:
-      - NODE_ENV=development  # Development mode
+      - NODE_ENV=development # Development mode
       # Vite's documented debug switch (vite.dev/guide/troubleshooting): OT_VITE_DEBUG='vite:*'
       # logs module transforms and dependency re-optimisation. Empty (the default) logs nothing extra.
       - DEBUG=${OT_VITE_DEBUG:-}
@@ -276,11 +276,11 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
-      start_interval: 5s  # fast probes during start_period only (W8)
+      start_interval: 5s # fast probes during start_period only (W8)
 
   flower:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
-    pull_policy: never  # built once by the `backend` service (W5)
+    pull_policy: never # built once by the `backend` service (W5)
     environment:
       <<: *dev-environment
     volumes:
@@ -314,11 +314,11 @@ services:
   # GPU Scaled Worker - Development build (only active with --gpu-scale flag)
   celery-worker-gpu-scaled:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
-    pull_policy: never  # built once by the `backend` service (W5)
+    pull_policy: never # built once by the `backend` service (W5)
     environment:
       <<: *dev-environment
     volumes:
-      - ./backend:/app  # Mount source code for development
-      - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
+      - ./backend:/app # Mount source code for development
+      - /app/venv # Exclude host backend/venv/ — see the `backend` service above for why
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
       - pipeline_scratch:/scratch/opentranscribe

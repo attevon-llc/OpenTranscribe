@@ -79,7 +79,7 @@ services:
             - driver: nvidia
               capabilities: [gpu]
               # Empty unless engine-scale.sh set it: Docker then refuses the slot loudly.
-              device_ids: ['${ENGINE_GPU_B_DEVICE_ID:-}']
+              device_ids: ["${ENGINE_GPU_B_DEVICE_ID:-}"]
 
   ot-engine-c:
     <<: *engine-slot
@@ -102,7 +102,7 @@ services:
             - driver: nvidia
               capabilities: [gpu]
               # Empty unless engine-scale.sh set it: Docker then refuses the slot loudly.
-              device_ids: ['${ENGINE_GPU_C_DEVICE_ID:-}']
+              device_ids: ["${ENGINE_GPU_C_DEVICE_ID:-}"]
 
   ot-engine-d:
     <<: *engine-slot
@@ -125,7 +125,7 @@ services:
             - driver: nvidia
               capabilities: [gpu]
               # Empty unless engine-scale.sh set it: Docker then refuses the slot loudly.
-              device_ids: ['${ENGINE_GPU_D_DEVICE_ID:-}']
+              device_ids: ["${ENGINE_GPU_D_DEVICE_ID:-}"]
 
   # Every engine client routes by the registry.
   backend:

@@ -72,7 +72,7 @@ groups:
           severity: warning
         annotations:
           summary: "Queue {{ $labels.queue }} has more than 50 pending tasks for 15 minutes"
-          description: "celery_queue_depth{queue=\"{{ $labels.queue }}\"} is {{ $value }}. Scale workers or check for a stuck consumer."
+          description: 'celery_queue_depth{queue="{{ $labels.queue }}"} is {{ $value }}. Scale workers or check for a stuck consumer.'
 
       - alert: CeleryQueueStarved
         expr: celery_queue_oldest_message_age_seconds > 1800

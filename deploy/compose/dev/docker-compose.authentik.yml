@@ -97,7 +97,13 @@ services:
     healthcheck:
       # The image ships neither wget nor curl — python3 (its own runtime) is
       # what's actually on PATH, confirmed against a running container.
-      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://localhost:9000/-/health/live/', timeout=5)"]
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import urllib.request as u; u.urlopen('http://localhost:9000/-/health/live/', timeout=5)",
+        ]
       interval: 15s
       timeout: 10s
       retries: 8

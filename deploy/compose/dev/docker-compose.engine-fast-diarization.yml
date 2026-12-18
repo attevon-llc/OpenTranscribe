@@ -10,6 +10,11 @@
 
 services:
   ot-engine:
-    command: ["serve", "--operator-file", "/etc/ot-engine/operator.fast-diarization.toml"]
+    command:
+      [
+        "serve",
+        "--operator-file",
+        "/etc/ot-engine/operator.fast-diarization.toml",
+      ]
     volumes:
       - ./engine/config/operator.fast-diarization.toml:/etc/ot-engine/operator.fast-diarization.toml:ro

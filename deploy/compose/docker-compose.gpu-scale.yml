@@ -31,7 +31,7 @@ services:
   # Base definition (env, tmpfs, depends_on) in docker-compose.yml
   # Image/build/volumes from override.yml (dev) or prod.yml/offline.yml
   celery-worker-gpu-scaled:
-    scale: 1  # Enable this service (base has scale: 0)
+    scale: 1 # Enable this service (base has scale: 0)
     command: >
       celery -A app.core.celery worker
       -Q gpu
@@ -49,9 +49,13 @@ services:
       # `inspect ping` that flip silently bought the issue #631 blind spot: a wedged
       # forked pool that keeps answering healthy. The script reads pool.implementation
       # and applies the child-process checks only when they mean something.
-      test: ["CMD-SHELL", "python3 scripts/celery_pool_healthcheck.py gpu-scaled@$$HOSTNAME"]
+      test:
+        [
+          "CMD-SHELL",
+          "python3 scripts/celery_pool_healthcheck.py gpu-scaled@$$HOSTNAME",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
-      start_interval: 5s  # fast probes during start_period only (W8)
+      start_interval: 5s # fast probes during start_period only (W8)

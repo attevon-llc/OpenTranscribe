@@ -29,7 +29,7 @@ x-tei-gpu: &tei-gpu
         devices:
           - driver: nvidia
             capabilities: [gpu]
-            device_ids: ['${EMBEDDINGS_GPU_DEVICE_ID:-1}']
+            device_ids: ["${EMBEDDINGS_GPU_DEVICE_ID:-1}"]
 
 services:
   text-embeddings-b: *tei-gpu

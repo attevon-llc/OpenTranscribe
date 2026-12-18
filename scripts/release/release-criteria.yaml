@@ -93,9 +93,28 @@ version: 2
 # neutral for test/rehearse but NOT build/scan: the docs image bakes docs-site/ in.
 # Globs: `dir/**` = anything under dir; otherwise fnmatch on the whole path, never crossing `/`.
 evidence_neutral_paths:
-  test: ["CHANGELOG.md", "docs/**", "docs-site/**", "*.md", ".release/**", "**/CLAUDE.md", ".claude/skills/**"]
-  rehearse: ["CHANGELOG.md", "docs/**", "docs-site/**", "*.md", ".release/**", "**/CLAUDE.md", ".claude/skills/**"]
-  build: ["CHANGELOG.md", "docs/**", "*.md", "**/CLAUDE.md", ".claude/skills/**"]
+  test:
+    [
+      "CHANGELOG.md",
+      "docs/**",
+      "docs-site/**",
+      "*.md",
+      ".release/**",
+      "**/CLAUDE.md",
+      ".claude/skills/**",
+    ]
+  rehearse:
+    [
+      "CHANGELOG.md",
+      "docs/**",
+      "docs-site/**",
+      "*.md",
+      ".release/**",
+      "**/CLAUDE.md",
+      ".claude/skills/**",
+    ]
+  build:
+    ["CHANGELOG.md", "docs/**", "*.md", "**/CLAUDE.md", ".claude/skills/**"]
   scan: ["CHANGELOG.md", "docs/**", "*.md", "**/CLAUDE.md", ".claude/skills/**"]
 
 # L1 (owner default 2026-11-13): paths that never reach an image, so a commit touching ONLY these

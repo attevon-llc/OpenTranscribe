@@ -112,7 +112,10 @@ def test_every_mapped_predicate_exists_in_the_python_checker() -> None:
     sh = (LIB / "feature-checks.sh").read_text(encoding="utf-8")
     py = (LIB / "feature-checks.py").read_text(encoding="utf-8")
     block = sh[sh.index("declare -A FC_MIGRATION_OF=(") :].split(")", 1)[0]
-    names = [line.split("]")[0].split("[")[1] for line in block.splitlines() if "[" in line]
+    # shfmt keeps the keys quoted (an unquoted key with a dash is arithmetic in bash).
+    names = [
+        line.split("]")[0].split("[")[1].strip('"') for line in block.splitlines() if "[" in line
+    ]
     assert names, "FC_MIGRATION_OF is empty"
     for name in names:
         assert f"'{name}'" in py, (

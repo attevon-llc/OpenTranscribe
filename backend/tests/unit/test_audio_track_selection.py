@@ -2,7 +2,7 @@
 
 The track list comes from the engine's probe (``test_probe_metadata.py`` covers its mapping) and
 the engine decodes, renders and draws the track it is asked for (``ot-engine-audio/tests``
-``ffmpeg_decode.rs`` and ``ffmpeg_media.rs``, against the pinned ffmpeg). What is checked here is
+``ffmpeg_decode.rs`` and ``ffmpeg_rendition.rs``, against the pinned ffmpeg). What is checked here is
 the rule over the stored track list and the playback route a chosen track needs.
 """
 

@@ -6,7 +6,7 @@ a ``ProbeResponse`` (``engine_client.media``). :func:`media_probe` maps that ans
 :class:`~app.services.playback.decision.MediaProbe`; :func:`probe_original` asks the engine for a
 URL it may read. The tables in ``decision`` are unchanged: they were keyed on ffprobe's own names
 (``format_name``, ``codec_name``, ``profile``, ``level``, ``pix_fmt``), which the engine passes on
-as ffprobe printed them (``ot-engine-audio/tests/ffmpeg_media.rs`` compares the two).
+as ffprobe printed them (``ot-engine-audio/tests/ffmpeg_probe.rs`` compares the two).
 """
 
 from __future__ import annotations

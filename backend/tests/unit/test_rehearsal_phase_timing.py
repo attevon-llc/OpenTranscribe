@@ -21,7 +21,9 @@ SCENARIOS = ("test-fresh-install.sh", "test-lite-mode.sh", "test-upgrade.sh")
 
 
 def _definitions(script: str) -> str:
-    text = (TESTS / script).read_text(encoding="utf-8")
+    # fresh-install and lite-mode share lib/scenario.sh; test-upgrade.sh still carries its own.
+    source = TESTS / script if script == "test-upgrade.sh" else TESTS / "lib" / "scenario.sh"
+    text = source.read_text(encoding="utf-8")
     start = text.index("phase_done()")
     end = text.index("\n              }\n", start) + len("\n              }\n")
     return text[start:end]

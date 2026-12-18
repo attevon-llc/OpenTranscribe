@@ -14,27 +14,13 @@ use std::path::Path;
 
 use ot_whisper::export::hex;
 use ot_whisper::manifest::WeightDtype;
-use ot_whisper::st::{MappedSafetensors, StError, view_to_f32};
+use ot_whisper::st::{MappedSafetensors, view_to_f32};
+pub use ot_whisper::weights::WeightsError;
 use safetensors::Dtype;
 use sha2::{Digest, Sha256};
-use thiserror::Error;
 
 use crate::layout;
-use crate::manifest::{MANIFEST_FORMAT, Manifest, ManifestError, WEIGHTS_FILE};
-
-/// Weights that cannot be used, with the tensor that failed.
-#[derive(Debug, Error)]
-pub enum WeightsError {
-    /// The manifest is unreadable or inconsistent.
-    #[error(transparent)]
-    Manifest(#[from] ManifestError),
-    /// The weights file is unreadable.
-    #[error(transparent)]
-    File(#[from] StError),
-    /// The file does not match the manifest, or a tensor is absent.
-    #[error("{WEIGHTS_FILE}: {0}")]
-    Mismatch(String),
-}
+use crate::manifest::{MANIFEST_FORMAT, Manifest, WEIGHTS_FILE};
 
 /// Where the reference and the backends read weights from.
 pub trait TensorSource {

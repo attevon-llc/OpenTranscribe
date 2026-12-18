@@ -25,69 +25,18 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-pub use ot_whisper::export::ExportOptions;
 use ot_whisper::export::snapshot::read_json;
-use ot_whisper::export::{SnapshotError, hex, provenance};
+pub use ot_whisper::export::{ExportError, ExportOptions};
+use ot_whisper::export::{hex, provenance};
 use ot_whisper::manifest::{TensorEntry, WeightDtype};
-use ot_whisper::st::StError;
 use safetensors::{Dtype, View};
 use sha2::{Digest, Sha256};
-use thiserror::Error;
 
 use crate::audio::AudioDims;
 use crate::config::{Dims, Family, Relative};
 use crate::head::Head;
-use crate::manifest::{MANIFEST_FILE, MANIFEST_FORMAT, Manifest, ManifestError, WEIGHTS_FILE};
+use crate::manifest::{MANIFEST_FILE, MANIFEST_FORMAT, Manifest, WEIGHTS_FILE};
 use crate::weights::{TensorSource, WeightsError};
-
-/// An export that failed, with what failed.
-#[derive(Debug, Error)]
-pub enum ExportError {
-    /// A file could not be read or written.
-    #[error("{path}: {source}")]
-    Io {
-        /// The file.
-        path: PathBuf,
-        /// The cause.
-        source: std::io::Error,
-    },
-    /// A JSON file could not be parsed.
-    #[error("{path}: {source}")]
-    Json {
-        /// The file.
-        path: PathBuf,
-        /// The cause.
-        source: serde_json::Error,
-    },
-    /// A weights file could not be read.
-    #[error(transparent)]
-    Weights(#[from] StError),
-    /// The weights could not be written.
-    #[error("writing weights: {0}")]
-    Write(#[from] safetensors::SafeTensorError),
-    /// The snapshot is not a model this runtime runs.
-    #[error("unsupported checkpoint: {0}")]
-    Unsupported(String),
-    /// The snapshot is inconsistent.
-    #[error("invalid checkpoint: {0}")]
-    Invalid(String),
-    /// The manifest the export would write is invalid.
-    #[error(transparent)]
-    Manifest(#[from] ManifestError),
-}
-
-impl From<SnapshotError> for ExportError {
-    fn from(e: SnapshotError) -> Self {
-        match e {
-            SnapshotError::Io { path, source } => Self::Io { path, source },
-            SnapshotError::Json { path, source } => Self::Json { path, source },
-            SnapshotError::File(source) => Self::Weights(source),
-            SnapshotError::MissingTensor(_) | SnapshotError::Provenance(_) => {
-                Self::Invalid(e.to_string())
-            }
-        }
-    }
-}
 
 /// One stored tensor: its little-endian bytes and the `f32` values they hold.
 #[derive(Debug, Clone)]

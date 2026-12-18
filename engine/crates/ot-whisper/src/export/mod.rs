@@ -63,7 +63,7 @@ pub enum ExportError {
     /// The weights could not be written.
     #[error("writing weights: {0}")]
     Write(#[from] safetensors::SafeTensorError),
-    /// The snapshot is not a Whisper this runtime can run.
+    /// The snapshot is not a model the exporting runtime runs.
     #[error("unsupported checkpoint: {0}")]
     Unsupported(String),
     /// The snapshot is inconsistent.

@@ -4,14 +4,16 @@
 //! [`crate::export`] beside the weights: the family, the dimensions, the head, the longest row,
 //! where the weights came from, and a sha256 per tensor. Nothing is keyed on a model name, so a
 //! new BERT-family checkpoint is one more manifest, not one more code path. The provenance and
-//! tensor entry types are `ot-whisper`'s (one definition for both runtimes).
+//! tensor entry types, the file names, the reader and the error are `ot-whisper`'s (one definition
+//! for both runtimes).
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub use ot_whisper::manifest::{Source, TensorEntry, WeightDtype};
+pub use ot_whisper::manifest::{
+    MANIFEST_FILE, ManifestError, Source, TensorEntry, WEIGHTS_FILE, WeightDtype, read_manifest,
+};
 use serde::{Deserialize, Serialize};
-use thiserror::Error;
 
 use crate::audio::AudioDims;
 use crate::config::{Dims, Family, Relative};
@@ -19,35 +21,6 @@ use crate::head::Head;
 
 /// The format string every manifest carries.
 pub const MANIFEST_FORMAT: &str = "ot-encoder-manifest/v1";
-/// File name of the manifest in an exported model directory.
-pub const MANIFEST_FILE: &str = "manifest.json";
-/// File name of the weights in an exported model directory.
-pub const WEIGHTS_FILE: &str = "weights.safetensors";
-
-/// A manifest that cannot be read or does not describe a model this runtime runs.
-#[derive(Debug, Error)]
-pub enum ManifestError {
-    /// The file could not be read.
-    #[error("{path}: {source}")]
-    Io {
-        /// The file.
-        path: String,
-        /// The cause.
-        source: std::io::Error,
-    },
-    /// The file is not a manifest.
-    #[error("{path}: {source}")]
-    Json {
-        /// The file.
-        path: String,
-        /// The cause.
-        source: serde_json::Error,
-    },
-    /// The manifest is readable but inconsistent.
-    #[error("invalid manifest: {0}")]
-    Invalid(String),
-}
-
 /// An exported model's manifest.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Manifest {
@@ -85,15 +58,7 @@ impl Manifest {
     ///
     /// [`ManifestError`] when the file is unreadable, not a manifest, or inconsistent.
     pub fn load(dir: &Path) -> Result<Self, ManifestError> {
-        let path = dir.join(MANIFEST_FILE);
-        let text = std::fs::read_to_string(&path).map_err(|source| ManifestError::Io {
-            path: path.display().to_string(),
-            source,
-        })?;
-        let manifest: Self = serde_json::from_str(&text).map_err(|source| ManifestError::Json {
-            path: path.display().to_string(),
-            source,
-        })?;
+        let manifest: Self = read_manifest(dir)?;
         manifest.validate()?;
         Ok(manifest)
     }

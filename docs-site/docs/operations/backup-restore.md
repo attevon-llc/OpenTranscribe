@@ -3,9 +3,10 @@ title: Backup & Restore
 description: Backup strategies, restore procedures, and disaster recovery
 ---
 
-This guide covers backup strategies, restore procedures, and disaster recovery for OpenTranscribe deployments.
-
-What to Back Up: see [Data stores and volumes](../configuration/data-stores.md).
+Backups, restores and the first steps of disaster recovery for OpenTranscribe. What to back up:
+[Data stores and volumes](../configuration/data-stores.md). Restoring: [Restore from a backup](./restore.md).
+Scheduled backups, the Media Mirror and alerts: [Scheduled backups](./scheduled-backups.md).
+Whether your backups are sound: [Backup audit](./backup-audit.md).
 
 ## Database Backup
 
@@ -24,48 +25,24 @@ This creates **two** files:
 | `./backups/opentranscribe_backup_YYYYMMDD_HHMMSS.sql` | the PostgreSQL dump |
 | `./backups/opentranscribe_backup_YYYYMMDD_HHMMSS.sql.voiceprints.ndjson` | every speaker/voiceprint document from OpenSearch, its index mapping, and a content digest |
 
-Both files are created readable by their owner only (mode `600`), because a dump holds user
-data and encrypted credentials.
-
-The second file is not optional and not a convenience: PostgreSQL holds no embedding
-vectors, so the dump on its own contains none of the deployment's biometric data. If the
-export fails (OpenSearch down, for example) the whole `backup` command fails rather than
-reporting success on a half-backup. `restore` locates the artifact from the dump's name, so
-**move and store the pair together**.
+Both are created readable by their owner only (mode `600`). The second file is not optional:
+PostgreSQL holds no embedding vectors, so the dump alone has none of the deployment's biometric data.
+If the export fails (OpenSearch down), the whole `backup` command fails rather than reporting a
+half-backup. `restore` locates the artifact from the dump's name, so **store the pair together**.
 
 With `--encrypt`, the artifact is encrypted too (`…​.voiceprints.ndjson.gpg`) and gpg
 prompts twice — once per file. Use the same passphrase for both.
 
-:::note[`opentranscribe.sh`, not `opentr.sh`]
-`opentranscribe.sh` is the management script the installer places next to your
-compose files — it is what you have. `opentr.sh` is the *development* script and
-only exists in a git clone of the repository; it shares the exact same `backup`/
-`restore` flags and behavior (`./opentranscribe.sh backup [--encrypt]`,
-`./opentranscribe.sh restore [--yes] [--no-safety-dump] [--from-s3]
-[--migrate-forward|--no-restart] <file>`), so every recipe on this page reads
-identically for either script — only the leading command name differs.
-:::
-
-Docker Compose commands on this page are written with `$DC`, short for
-`docker compose $(./opentranscribe.sh compose-files 2>/dev/null)`: Docker Compose run against the
-exact files your stack was started with (a bare `docker compose` can miss overlays). Define it once
-per shell:
-
-```bash
-DC="docker compose $(./opentranscribe.sh compose-files 2>/dev/null)"
-```
+`opentr.sh` (git clone only) has the same `backup` and `restore` flags (`restore [--yes]
+[--no-safety-dump] [--from-s3] [--migrate-forward|--no-restart] <file>`); only the command name
+differs. Compose commands here use `$DC`, short for
+`DC="docker compose $(./opentranscribe.sh compose-files 2>/dev/null)"`, so they run against the exact
+files your stack was started with.
 
 ### Backing up or restoring a `--fresh` stack (developers)
 
-In a git clone, `./opentr.sh backup` and `./opentr.sh restore` accept `--fresh <name>` and then address only that
-isolated `otfresh-<name>` project, never the default one:
-
-```bash
-./opentr.sh backup --fresh test1
-./opentr.sh restore --fresh test1 backups/<file>.sql
-```
-
-An unknown deployment name or an unknown flag is refused. To delete a fresh deployment use `./opentr.sh fresh-destroy <name>`; `remove` and `purge` act on the default stack only and refuse `--fresh`. Without `--fresh` they act on the default stack.
+In a git clone, `./opentr.sh backup --fresh <name>` and `./opentr.sh restore --fresh <name> <file>`
+address only that isolated `otfresh-<name>` project. See [Fresh deployments](./fresh-deployments.md).
 
 ### Encrypted Backup
 
@@ -109,115 +86,38 @@ $DC exec -T postgres pg_dump -U postgres opentranscribe | gzip > backup.sql.gz
 $DC exec -T postgres pg_dump -U postgres -Fc opentranscribe > backup.dump
 ```
 
-Automated Backups (in-app, recommended), Scheduling outside the app: see [Scheduled backups, media mirror and alerts](./scheduled-backups.md).
-
 ## MinIO / Storage Backup
 
-:::tip[Prefer the in-app Media Mirror]
-The scheduled, incremental, never-deleting
-[Media Mirror](./scheduled-backups.md#media-mirror-in-app-incremental) covers this automatically —
-the manual `mc` approaches below remain useful for one-off copies and
-non-standard destinations.
-:::
-
-The bundled object store (the `minio` service, which runs Silo from 0.6.0) holds all uploaded
-media files. Back up using its bundled client (`mc`, an alias for `mcli`):
+The scheduled, incremental [Media Mirror](./scheduled-backups.md#media-mirror-in-app-incremental)
+covers the object store; the manual copies below suit one-off or non-standard destinations. The
+bundled object store (the `minio` service, which runs Silo) holds all uploaded media. Mirror it
+online with its bundled client (`mc`, an alias for `mcli`):
 
 ```bash
-# Use mc from within the object store container (no install needed)
 $DC exec minio mc alias set local http://localhost:9000 $MINIO_ROOT_USER $MINIO_ROOT_PASSWORD
-
-# Mirror all buckets to a local directory
 $DC exec minio mc mirror local/ /backup-destination/
-
-# Or run the client from the same image, on the compose network
-#   docker run --rm -it --network <project>_default --entrypoint /bin/sh <image ref from the minio service>
-# Or from the host with a separately installed mc
-mc alias set opentranscribe http://localhost:5178 $MINIO_ROOT_USER $MINIO_ROOT_PASSWORD
-mc mirror opentranscribe/ ./backups/minio/
 ```
 
-### Volume-Level Backup
-
-Alternatively, back up the Docker volume directly:
+Or back up the volume, which needs the container stopped for consistency:
 
 ```bash
-# Stop MinIO to ensure consistency
 $DC stop minio
-
-# Copy volume data
 docker run --rm -v opentranscribe_minio_data:/data -v $(pwd)/backups:/backup \
   alpine tar czf /backup/minio_data_$(date +%Y%m%d).tar.gz -C /data .
-
-# Restart MinIO
 $DC start minio
 ```
 
-:::warning
-Volume-level backups require stopping the MinIO container to ensure data consistency. Use `mc mirror` for online backups.
-:::
+## OpenSearch, configuration and models
 
-## OpenSearch Backup
-
-OpenSearch indices can be rebuilt by reindexing from PostgreSQL, but backing them up avoids reindex time.
-
-### Snapshot Repository
-
-```bash
-# Register a snapshot repository (filesystem-based)
-curl -X PUT "http://localhost:5180/_snapshot/backup_repo" -H 'Content-Type: application/json' -d '{
-  "type": "fs",
-  "settings": {
-    "location": "/usr/share/opensearch/backup"
-  }
-}'
-
-# Create a snapshot
-curl -X PUT "http://localhost:5180/_snapshot/backup_repo/snapshot_$(date +%Y%m%d)?wait_for_completion=true"
-
-# List snapshots
-curl -s "http://localhost:5180/_snapshot/backup_repo/_all" | python3 -m json.tool
-```
-
-:::note
-For filesystem snapshots, you need to mount a backup directory into the OpenSearch container and add `path.repo` to the OpenSearch configuration. For most deployments, simply reindexing after a restore is simpler.
-:::
-
-### Rebuilding Instead of Restoring
-
-If you skip OpenSearch backups, you can rebuild indices after restoring PostgreSQL:
-
-1. Start all services
-2. Open **Settings → Data & Storage → Search & Indexing** in the UI
-3. Click **Re-index All Transcripts** to rebuild search indices from the database
-
-## Configuration Backup
-
-Always back up your environment configuration:
-
-```bash
-# Back up .env (contains secrets - store securely)
-cp .env ./backups/.env.$(date +%Y%m%d)
-
-# Back up any custom compose overrides
-cp deploy/compose/docker-compose.local.yml ./backups/ 2>/dev/null
-cp deploy/compose/docker-compose.gpu-scale.yml ./backups/ 2>/dev/null
-```
-
-:::danger
-The `.env` file contains database passwords, API keys, and encryption keys. Store configuration backups securely and never commit them to version control.
-:::
-
-## Model Cache
-
-The model cache (`${MODEL_CACHE_DIR:-./models}/`) contains downloaded AI model weights (several GB). The engine does not download them on first use: after a restore without them, run `./opentranscribe.sh download-models` (or `scripts/ops/download-models.sh`) before the engine is ready. Backing them up is only necessary for **offline/air-gapped deployments**.
-
-```bash
-# Only needed for offline deployments
-tar czf backups/models_$(date +%Y%m%d).tar.gz -C ${MODEL_CACHE_DIR:-./models} .
-```
-
-Restore Procedures, Erased data after a restore: see [Restore from a backup](./restore.md).
+- **OpenSearch** can be rebuilt from PostgreSQL (**Settings > Data & Storage > Search & Indexing >
+  Re-index All Transcripts**), but the speaker and voiceprint indexes are not: the `backup` artifact
+  carries them. Snapshots to avoid a reindex are in
+  [Scheduled backups](./scheduled-backups.md#opensearch-snapshots-optional).
+- **Configuration:** `cp .env ./backups/.env.$(date +%Y%m%d)`, plus any custom overlays. It holds
+  database passwords, API keys and encryption keys: store it securely, never in version control.
+- **Model cache** (`${MODEL_CACHE_DIR:-./models}/`): only worth backing up for offline deployments.
+  After a restore without it, run `./opentranscribe.sh download-models` (`scripts/ops/download-models.sh`
+  in a clone) before the engine is ready.
 
 ## Disaster Recovery
 
@@ -241,17 +141,6 @@ Rebuilding from nothing on a new server uses the same restore procedures as abov
 7. Rebuild the search index from the database (**Settings > Data & Storage > Search & Indexing**, or
    `POST /api/search/reindex`) unless you restored an OpenSearch snapshot, then check
    `curl -f http://localhost:5174/health/ready`.
-
-### RTO/RPO Considerations
-
-| Metric | Target | How to Achieve |
-|--------|--------|----------------|
-| **RPO** (max data loss) | 24 hours | Daily database backups |
-| **RPO** (aggressive) | 1 hour | Hourly database backups + WAL archiving |
-| **RTO** (time to recover) | 1-2 hours | Documented recovery runbook + tested backups |
-| **RTO** (aggressive) | 15-30 minutes | Pre-staged infrastructure + automated restore scripts |
-
-For lower RPO, consider PostgreSQL WAL (Write-Ahead Log) archiving for point-in-time recovery.
 
 ## Testing Backups
 
@@ -280,7 +169,3 @@ $DC exec postgres dropdb -U postgres opentranscribe_test
 For a custom-format (`-Fc`) or scheduled-backup dump use `pg_restore` in place of the replay, with
 `--exit-on-error --single-transaction --no-owner --no-privileges`, so a failure rolls back to
 nothing instead of leaving a hybrid schema.
-
-:::tip
-Schedule a quarterly disaster recovery drill where you restore from backup onto a separate machine to validate the entire recovery process end-to-end.
-:::

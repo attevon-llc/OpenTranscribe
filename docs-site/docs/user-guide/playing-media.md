@@ -23,6 +23,8 @@ purged when the file's media is deleted.
 Which upload formats are accepted, and which play directly, is listed in
 [Uploading files](./uploading-files.md#supported-formats).
 
+{/*shot: transcript-file-page*/}
+
 ## In the player and transcript
 
 - **Follow playback** keeps the transcript scrolled to the spoken word; scrolling away pauses it
@@ -45,6 +47,8 @@ audio you play and download. A redacted copy is prepared the first time you open
 playback waits until it is ready, and the original is never served to a person whose audio is
 masked.
 
+{/*shot: settings-media-playback*/}
+
 ## For administrators
 
 **Settings, Data & Storage, Media Cache**, in the **Media playback** card (a super admin), controls conversion for everyone:
@@ -60,5 +64,4 @@ masked.
 Changing the maximum height makes copies kept earlier stale and they are made again. The engine
 refuses new playback work when the cache disk is below its free-space floor. GPU use is leased from
 the same VRAM governor as transcription (see [Engine](../operations/engine-preview.md)); live
-sessions have priority. The pinned FFmpeg build and its NVENC support are described in the
-[changelog](https://github.com/davidamacey/OpenTranscribe/blob/master/CHANGELOG.md).
+sessions have priority.

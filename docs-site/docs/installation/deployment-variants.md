@@ -35,8 +35,6 @@ available depends on the variant you install.
 
 The default install. The Rust engine (`ot-engine`, [Engine](../operations/engine-preview.md)) transcribes with Whisper or Parakeet on the GPU and detects speakers on this server. Users can still pick a cloud provider for either step in Settings.
 
-There is no fallback: if the engine cannot serve a file, the task fails with a clear error and is retried.
-
 ```bash
 curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | bash
 ```
@@ -96,11 +94,7 @@ clear message:
 | `local_diarization_unavailable` | This deployment has no local speaker detection. Choose pyannote.ai or a provider that returns speakers. |
 | `automatic_needs_speaker_provider` | Your transcription model returns text only and this deployment cannot detect speakers itself. Choose pyannote.ai or another provider for speaker detection. |
 
-When an existing install switches to lite, a one-time database migration moves users whose
-speaker detection was set to "This server" to **Automatic**, but only when their active cloud
-model returns speakers itself. Everyone else keeps their setting and sees the message above in
-Settings until they pick a speaker-detection provider. No transcript, speaker or voiceprint is
-changed by it.
+When an existing install switches to lite, a one-time migration moves users on "This server" to **Automatic** only if their cloud model returns speakers itself; everyone else keeps their setting and picks a speaker-detection provider in Settings. No transcript, speaker or voiceprint changes.
 
 ## Published images
 
@@ -116,47 +110,13 @@ by every variant.
 
 ## Image sizes and why the stack got smaller
 
-Version 0.7.0 moved speech and media work out of the Python backend and into the Rust engine. The backend no longer carries PyTorch or CUDA wheels, so the images are much smaller.
-
-These are local uncompressed sizes from `docker image ls` on one build host (amd64). The 0.6.1 column is the published release; the 0.7.0 column is the release build. The arm64 images of 0.7.0 were not rebuilt for this comparison, so no arm64 size is given.
-
-| Image | 0.6.1 | 0.7.0 |
-|---|---|---|
-| `opentranscribe-backend` (CUDA) | 9.55 GB | 1.05 GB |
-| `opentranscribe-engine` (CUDA) | none | 1.09 GB |
-| `opentranscribe-backend-lite` (CPU) | 2.78 GB | 754 MB |
-| `opentranscribe-engine-lite` (CPU) | none | 419 MB |
-| `opentranscribe-docs` | 201 MB | 115 MB |
-| `opentranscribe-frontend` | not measured | 101 MB |
-
-- A GPU install (backend plus engine) goes from 9.55 GB to 2.14 GB, about 4.5 times smaller.
-- A lite install (backend-lite plus engine-lite) goes from 2.78 GB to 1.17 GB, about 2.4 times smaller.
-- Model weights are downloaded separately in both versions, so they are not in these sizes. In 0.7.0 `download-models` fetches them and needs no Hugging Face token.
-
-What the smaller stack gives you:
-
-- **Faster pull, update and cold start**, because there is less to download and unpack.
-- **Far fewer packages to scan.** The backend has no PyTorch or CUDA wheels. Every amd64 image of the 0.7.0 release build passed the Trivy and Grype scans on 2026-12-10, and the developer-artifact check was clean on all of them.
-- **One copy of each model.** One engine process holds each model once, instead of one copy per Python worker.
-- **Faster builds and scans in CI.**
-
-### Speed and accuracy
-
-Speed numbers are preliminary. On an RTX 3080 Ti, four files, the engine processed 105 hours of audio per hour sequentially and 140 with four files at once. The 0.6.1 pipeline measured 39 and 46 on an RTX A6000 over a different 40-file set. The cards and file sets differ, so this shows the direction, not a ratio. The full figures and conditions are in the [0.7.0 release notes](https://github.com/attevon-llc/OpenTranscribe/blob/master/CHANGELOG.md).
-
-The engine matches the Python pipeline within the parity thresholds we gate on. For example, voiceprints from the Rust path and from PyAnnote agree at a mapped-speaker cosine of 0.9945, against a bar of 0.95. We do not claim better accuracy. A head-to-head on the licensed AMI and ICSI meetings, on the same card, is scheduled.
+Since 0.7.0 speech and media work runs in the Rust engine, so the backend carries no PyTorch or CUDA wheels. A GPU install (backend plus engine) is about 2.1 GB, a lite install about 1.2 GB (local uncompressed amd64 sizes), against 9.55 GB and 2.78 GB for 0.6.1. Model weights are downloaded separately. Current sizes and footprints: [Footprints](../operations/footprints.md).
 
 ### When to choose lite
 
-Choose [lite](#lite-cloud-only) when:
+Choose [lite](#lite-cloud-only) when the machine has no NVIDIA GPU (a small VM, a NAS box, an arm64 board; arm64 hosts default to lite), you want the smallest install, and you are willing to send audio to a cloud transcription provider and to pyannote.ai or another provider for speaker detection. If audio must stay on your server, use the CPU-only variant and accept slow processing.
 
-- the machine has no NVIDIA GPU, such as a small VM, a NAS box or an arm64 board (arm64 hosts default to lite);
-- you want the smallest install: 1.17 GB for the backend and engine images, with no CUDA libraries;
-- you are willing to send audio to a cloud transcription provider, and to pyannote.ai or another provider for speaker detection.
-
-Do not choose lite if audio must stay on your server. Use the CPU-only variant for that, and accept slow processing.
-
-Engine images per GPU family: see [Engine images per GPU family](../configuration/engine-images.md).
+Engine images per GPU family: [Engine images per GPU family](../configuration/engine-images.md).
 
 ## Which cloud providers return speakers
 
@@ -195,7 +155,6 @@ starts: the file is marked as failed with that message and nothing is sent to a 
   second step and the transcript is re-split at speaker changes.
 - If a cloud speaker detector fails, the transcript is kept, without speakers; the file can be
   re-diarized later.
-- **Extra billing** and **segment merge** are explained on this page.
 - The columns are the choices under **Settings → Speaker Identification → Speaker Detection**:
   "Automatic (recommended)", "Always on this server's GPU" (on a CPU-only host it runs on the
   CPU), "pyannote.ai cloud service" and "Off (one speaker for the whole recording)". "Another provider's speaker detection" (`asr_config`) is offered to users allowed to save their
@@ -228,12 +187,7 @@ What never leaves your server: voiceprints (they are always computed here, which
 detected the speakers) and the stored transcript, which is kept in your own database and
 storage. AI features are configured separately; see [LLM integration](../features/llm-integration.md).
 
-## Where each file's processing is recorded
-
-Every file records which provider and model completed each step and where it ran (this server
-or a named cloud provider). Open a file's details or its status to see it. Files processed
-before this was recorded show "Not recorded" for those steps rather than a guess. See
-[uploading files](../user-guide/uploading-files.md).
+Each file records which provider and model completed each step and where it ran; see [uploading files](../user-guide/uploading-files.md).
 
 ## See also
 

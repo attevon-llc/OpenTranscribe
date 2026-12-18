@@ -33,6 +33,8 @@ several, the chips are read-only and show their coverage instead — `on 3 of 5`
 Removing a tag that sits on three of five files has no single obvious meaning, while
 adding one does. Long lists are capped, with `and N more tags` carrying the rest.
 
+{/*shot: transcript-tag-editor*/}
+
 ## Creating and applying tags
 
 Type a name in the manager's **New tag** field, or in the editor when files are

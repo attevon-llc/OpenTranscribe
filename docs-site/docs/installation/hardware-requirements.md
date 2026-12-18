@@ -38,11 +38,7 @@ For regular use and production deployments:
 - **CPU**: Modern multi-core processor (8+ cores recommended)
 - **RAM**: 16GB minimum, 32GB recommended
 - **GPU**: NVIDIA GPU with 8GB+ VRAM
-  - RTX 3060 (12GB) - Good entry-level option
-  - RTX 3080/3090 (10-24GB) - Excellent performance
-  - RTX 4070/4080/4090 (12-24GB) - Best consumer GPUs
-  - Tesla T4 (16GB) - Good for servers/cloud
-  - A4000/A5000/A6000 (16-48GB) - Professional workstations
+  - RTX 30/40 series (12-24GB), Tesla T4 (16GB), RTX A4000/A5000/A6000 (16-48GB)
 - **NVIDIA driver**: 570 or newer (the engine image bundles its CUDA runtime libraries; no host CUDA toolkit is needed). See [GPU Setup](./gpu-setup.md)
 - **Storage**: 50GB+ free space
   - 15GB for Docker images
@@ -86,41 +82,9 @@ For maximum throughput and parallel processing:
 - **Storage**: NVMe SSD with 200GB+ free space
 - **Network**: 1Gbps+ for bulk operations
 
-**Multi-GPU Configuration Example**:
-```bash
-# Example: 3 GPU setup
-GPU 0: RTX A6000 (49GB) - Local LLM inference
-GPU 1: RTX 3080 Ti (12GB) - An engine
-GPU 2: RTX A6000 (49GB) - A second engine (ENGINE_GPU_DEVICE_IDS=1,2 with --gpu-scale)
-```
-
-See [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md) for configuration details.
-
 **Performance**:
 - Without `--gpu-scale`: one engine on one card; extra GPUs serve other work (a local LLM, for example)
 - With `--gpu-scale`: one engine per listed card, each with its own jobs and live slots; see [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md#throughput)
-
-## Cloud & Server Deployments
-
-### Cloud Instances
-
-A single-GPU instance with a 16GB card (for example AWS `g4dn`, NVIDIA T4) is the usual starting point. Spot instances and stopping idle instances cut cost.
-
-### Self-Hosted Server
-
-For on-premise deployments:
-
-- **Form Factor**: Rackmount server or workstation
-- **CPU**: Xeon or EPYC processor (12-32 cores)
-- **RAM**: 64-128GB ECC memory
-- **GPU**: Professional GPUs (A4000, A5000, A6000 series)
-- **Storage**:
-  - 500GB-2TB NVMe SSD for OS and Docker
-  - 4-16TB HDD/SSD for media storage
-  - RAID configuration for redundancy
-- **Network**: 10GbE for NAS integration
-- **Power**: Redundant PSU recommended
-- **Cooling**: Adequate cooling for GPU workloads
 
 ## Storage Considerations
 
@@ -164,84 +128,9 @@ Add 10-20% overhead for:
 
 The Ports reference is on [Ports, services and proxy routes](../configuration/ports-and-services.md#ports).
 
-## Operating System Support
+## Operating system support
 
-### Officially Supported
-
-- **Linux**: Ubuntu 20.04+, Debian 11+, RHEL 8+, CentOS Stream 9+
-- **macOS**: macOS 12+ (CPU-only, no NVIDIA GPU support)
-- **Windows**: Windows 10/11 with WSL2 (GPU support via WSL2 CUDA)
-
-### GPU Support by Platform
-
-| Platform | NVIDIA GPU | Notes |
-|----------|------------|-------|
-| Linux | ✅ Full support | Best performance |
-| macOS | N/A — no Docker Metal passthrough | The `--lite` image: cloud transcription and speaker detection, no local Whisper, no MPS acceleration in a container |
-| Windows | ✅ via WSL2 | CUDA in WSL2 required |
-
-## Verification Commands
-
-Check your system meets requirements:
-
-```bash
-# Check Docker version
-docker --version
-docker compose version
-
-# Check NVIDIA GPU
-nvidia-smi
-
-# Check available memory
-free -h
-
-# Check disk space
-df -h
-
-# Check CPU cores
-nproc
-```
-
-## Performance Benchmarks
-
-Real-world performance examples:
-
-Speed is measured per release and card; the preliminary figures for the current engine are under [GPU Setup](./gpu-setup.md#performance). Concurrent-job counts depend on VRAM: a 12 GB card runs several jobs at once, and a 48 GB card leaves room for a local LLM beside the engine.
-
-## Upgrade Paths
-
-### CPU → GPU
-
-Simplest upgrade for dramatic performance improvement:
-
-1. Add NVIDIA GPU (8GB+ VRAM)
-2. Install the NVIDIA driver and the NVIDIA Container Toolkit (see [GPU Setup](./gpu-setup.md))
-3. Update `.env` with `GPU_DEVICE_ID`
-4. Restart OpenTranscribe
-
-**Performance gain**: transcription tens of times faster than on the CPU
-
-### Single GPU → Multi-GPU
-
-For scaling throughput:
-
-1. Put the engine on the largest card (`ENGINE_GPU_DEVICE_ID`)
-2. Give a second card to a local LLM, if you run one
-3. Or run one engine per card with [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md) (`--gpu-scale`, `ENGINE_GPU_DEVICE_IDS`)
-
-**Performance gain**: each added engine adds its card's worth of jobs and live sessions; one file still runs on one engine.
-
-### Local Storage → NAS
-
-For enterprise deployments:
-
-1. Set up NAS with 10GbE connection
-2. Mount NAS storage on Docker host
-3. Configure the NAS overlay (`deploy/compose/docker-compose.nas.yml`, auto-loaded from `.env` —
-   see [Fresh Deployments](../operations/fresh-deployments.md)) and set `MODEL_CACHE_DIR`
-4. Migrate existing data
-
-**Benefits**: Centralized storage, easier backups, unlimited expansion
+Linux (Ubuntu 20.04+, Debian 11+, RHEL 8+) with an NVIDIA GPU is the best-supported platform; Windows 10/11 works through WSL2 CUDA. macOS has no GPU passthrough in Docker, so use the `--lite` image there (see [Deployment Variants](./deployment-variants.md)). To scale up, see [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md); for a NAS, the overlay is `deploy/compose/docker-compose.nas.yml` ([Fresh Deployments](../operations/fresh-deployments.md)).
 
 ## Next Steps
 

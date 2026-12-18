@@ -11,14 +11,11 @@ Part of [Upgrading to 0.7.0](./upgrading-to-0-7-0.md).
 
 **Check this if...** you run OpenTranscribe from your own compose files, or on Kubernetes or ECS.
 
-The compose files now contain a one-shot `migrate` service. It applies the migrations and
-exits, and only then do `backend` and the Celery workers start. The backend no longer migrates
-itself in the shipped production, lite and offline files (`RUN_MIGRATIONS_ON_STARTUP=false`
-there). Nothing changes for you if you upgrade with `./opentranscribe.sh update-full`, as this
-page asks: it installs the new compose files, so the migration runs first, in its own step.
-(`update` alone keeps your current compose files; the 0.6.x files have no `migrate` service, so
-the backend migrates itself when it starts.) A failed migration is now visible in
-`./opentranscribe.sh logs migrate`, and the backend is not started.
+The compose files now contain a one-shot `migrate` service that applies the migrations and exits
+before `backend` and the Celery workers start; the shipped production, lite and offline backends no
+longer migrate themselves (`RUN_MIGRATIONS_ON_STARTUP=false`). `./opentranscribe.sh update-full`
+installs the new files; `update` alone keeps your current files, whose backend migrates itself. A failed
+migration shows in `./opentranscribe.sh logs migrate`, and the backend is not started.
 
 - **Own compose files without a `migrate` service:** they keep working. The backend defaults to
   `RUN_MIGRATIONS_ON_STARTUP=true` and migrates when it starts.
@@ -116,28 +113,19 @@ These were read, then replaced by the per-user or per-deployment value on every 
 so setting them did nothing. They are gone from `.env.example` and the compose files; delete
 them from your `.env`.
 
-- `VAD_THRESHOLD`, `VAD_MIN_SILENCE_MS`, `VAD_MIN_SPEECH_MS`, `VAD_SPEECH_PAD_MS`: speech
-  detection is set per user under Settings > Transcription, and the deployment-wide defaults
-  an administrator can change in the same panel (new in 0.7.0).
-- `WHISPER_HALLUCINATION_THRESHOLD`, `WHISPER_REPETITION_PENALTY`: same panel.
-- `SOURCE_LANGUAGE`: the language is chosen per user and per file.
-- `MODELS_DIRECTORY`: no code read it (the model cache is `MODEL_CACHE_DIR`).
-- The `FLOWER_USER` and `REDACTION_CONCURRENCY` lines inside the compose `environment:` blocks.
-  Both variables still work: they are read by the compose file itself (Flower's login and the
-  redaction worker's concurrency).
-- The `engine.gpu_split`, `engine.precompute_vad` and `engine.shared_volume_path` database keys
-  were never writable from the UI and are no longer read. The split-GPU layout itself is gone:
-  one engine on one card does both stages (see [Removed settings](./upgrading-to-0-7-0.md#removed-settings-and-flags)).
+- `VAD_*` and `WHISPER_HALLUCINATION_THRESHOLD`, `WHISPER_REPETITION_PENALTY`: set per user under
+  Settings > Transcription, with deployment defaults in the same panel.
+- `SOURCE_LANGUAGE` (chosen per user and per file) and `MODELS_DIRECTORY` (the cache is `MODEL_CACHE_DIR`).
+- The `engine.gpu_split`, `engine.precompute_vad` and `engine.shared_volume_path` database keys are no
+  longer read (see [Removed settings](./upgrading-to-0-7-0.md#removed-settings-and-flags)).
+  `FLOWER_USER` and `REDACTION_CONCURRENCY` still work: the compose file reads them.
 
 #### Boolean variables now accept one set of spellings
 
-Every on/off environment variable accepts `true`, `1`, `yes`, `on` and `false`, `0`, `no`,
-`off` (any case). Before, about twenty-five of them (for example `ENABLE_OVERLAP_DETECTION`,
-`USE_NATIVE_SPEAKER_EMBEDDINGS`, `PIPELINE_SCRATCH_SHARED`, `PRELOAD_GPU_MODELS`,
-`ENABLE_API_DOCS`) accepted only the exact word `true` or `false`, so `1` or `no` silently did
-the opposite of what was meant. An unrecognised value now logs a warning that names the variable
-and uses the documented default. One keeps a deliberately strict reading:
-`MEDIACMS_VERIFY_SSL` turns certificate verification off only for `false`, `0` or `no`.
+Every on/off variable accepts `true`, `1`, `yes`, `on` and `false`, `0`, `no`, `off` (any case); about
+twenty-five used to accept only `true` or `false`, so `1` or `no` silently did the opposite. An
+unrecognised value logs a warning and uses the default. `MEDIACMS_VERIFY_SSL` stays strict: only `false`,
+`0` or `no` turns verification off.
 
 #### Offline installs: documentation port
 
@@ -146,13 +134,10 @@ and uses the documented default. One keeps a deliberately strict reading:
 
 #### Media sources on a private network
 
-A MediaCMS server on a private address (for example `http://10.0.0.5:8080`) is refused by
-default, so a user cannot use the server to probe your network. A **super administrator** can
-list the exact origins to allow under Settings > Media Sources > Private media hosts. The list
-is empty after upgrade, and the cloud-metadata addresses stay blocked whatever it contains. The
-old `MEDIACMS_ALLOWED_HOSTS` environment variable only chose which hosts count as MediaCMS
-sources (a value without a scheme means `https`); it never permitted a private address and still
-does not.
+A MediaCMS server on a private address is refused by default, so a user cannot probe your network. A
+**super administrator** can allow exact origins under Settings > Media Sources > Private media hosts
+(empty after upgrade; cloud-metadata addresses stay blocked). `MEDIACMS_ALLOWED_HOSTS` only chooses
+which hosts count as MediaCMS sources and never permitted a private address.
 
 ### Scripts you run by path have new paths
 
@@ -190,18 +175,11 @@ root. The installed helper is now `scripts/ops/fix-model-permissions.sh`, with
 
 ### Updates are signed and verified
 
-**Check this if...** you update with `./opentranscribe.sh update-full`, install with
-`setup-opentranscribe.sh`, or script either one.
-
-Each release carries a signed list of every file the installer and `update-full` download, and
-both scripts refuse any file that is missing from the list or differs from it. Releases before
-0.7.0 and branch installs have no signed list: add `--allow-unsigned` for that single run. To go
-back to an older signed release on purpose, add `--allow-downgrade`. Neither flag overrides an
-invalid signature or a changed file. The full rules are in
-[Upgrading](./upgrading.md#signed-downloads-from-v070). Restoring an older release also means
-restoring a backup taken before the upgrade: the search engine and the database do not downgrade.
-
-Published images are signed with cosign too; see [Verify our container images](./verify-images.md).
+`update-full` and `setup-opentranscribe.sh` refuse any file missing from, or differing from, the
+release's signed list. Releases before 0.7.0 and branch installs need `--allow-unsigned` for that run,
+and going to an older signed release needs `--allow-downgrade`; neither overrides an invalid
+signature. Rules: [Upgrading](./upgrading.md#signed-downloads-from-v070); images:
+[Verify our container images](./verify-images.md).
 
 ### Optional: anonymous usage report, demo mode
 

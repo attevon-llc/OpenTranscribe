@@ -11,39 +11,20 @@ and gives the model only those, along with instructions to cite them. For how to
 see [Chatting with transcripts](../user-guide/chatting-with-transcripts.md). For the retrieval
 pipeline and the query trace, see the [developer guide](../developer-guide/rag-chat.md).
 
+{/*shot: chat-empty-state*/}
 ![Chat empty state with suggested questions and conversation history](/img/screenshots/chat/01-chat-empty-state-suggestions.png)
-
-## What it is good for
-
-Chat earns its keep on questions that would otherwise mean re-listening:
-
-- *"What action items came out of these three calls?"*
-- *"What did the customer say about pricing, and how did we respond?"*
-- *"Did anyone raise concerns about the timeline?"*
-
-Because retrieval spans multiple recordings, it suits questions **across** a set of meetings: trends,
-recurring objections, follow-ups that were promised and never closed.
 
 ## What you can scope a conversation to
 
-By default a chat is grounded in **All transcripts**, everything you can access. **Add context**
-narrows it:
+By default a chat searches everything you can access; the **Add context** tabs (**Recordings**,
+**Collections**, **Tags**, **Speakers**) narrow it, as described in
+[Chatting with transcripts](../user-guide/chatting-with-transcripts.md#choosing-what-to-chat-about).
+The **Speakers** filter is exact: transcripts are indexed as speaker turns, so it retrieves only that
+person's own words, and the assistant is told about an active speaker filter so it says a person is
+out of scope rather than claiming they were never discussed.
 
-| Tab | Scopes the chat to |
-|---|---|
-| **Recordings** | Specific files |
-| **Collections** | A whole project or client; membership is resolved at query time |
-| **Tags** | Recordings by topic or status |
-| **Speakers** | What specific people said |
-
+{/*shot: chat-scope-picker*/}
 ![Chat scope picker with recordings, collections, tags, and speakers tabs](/img/screenshots/chat/03-chat-scope-picker.png)
-
-The **Speakers** filter is exact, not approximate. Transcripts are indexed as speaker turns, so
-selecting a speaker retrieves only that person's own words. "What did Dana commit to?" is then never
-answered from a sentence in which someone else mentions Dana. Speakers are a separate axis from the
-other three: they choose who to listen to within the recordings chosen by the others. The assistant
-is told about an active speaker filter, so it says a person is out of scope rather than claiming they
-were never discussed. Narrower scopes give more specific answers.
 
 ## What the assistant actually sees
 
@@ -62,22 +43,33 @@ the built-in summary feature for whole-recording questions.
 ## Citations
 
 Every answer that uses your transcripts cites it with numbered markers like `[1]` and lists the
-sources underneath. Each source card shows the recording, speaker and timestamp, and clicking it opens
-the recording at that moment. Citations are built from the retrieval results, never parsed from the
-model's prose, so a citation always points where it claims to. If the excerpts do not contain the
-answer, the assistant is instructed to say so rather than guess.
+sources underneath (see [Chatting with transcripts](../user-guide/chatting-with-transcripts.md#reading-the-sources-panel)).
+Citations are built from the retrieval results, never parsed from the model's prose, so a citation
+always points where it claims to. If the excerpts do not contain the answer, the assistant says so.
 
+{/*shot: chat-conversation-citations*/}
 ![Chat conversation with numbered citations, source list, and expandable Details](/img/screenshots/chat/02-chat-conversation-with-citations.png)
 
-Models that stream their reasoning separately show it above the answer in a collapsed panel. A
-per-conversation **query trace** (branch icon in the chat header) shows what retrieval did for one
-question; it is diagnostic only and never changes the answer.
+Models that stream their reasoning show it in a collapsed panel above the answer. A per-conversation
+**query trace** (branch icon in the chat header) shows what retrieval did for one question; it is
+diagnostic only.
 
-## Requirements
+## How instructions stack
 
-Chat needs a language model: configure a provider in **Settings, AI & Chat, LLM Provider
-Configuration** ([LLM integration](./llm-integration.md)). Until one is configured the chat page shows
-a setup prompt. Recordings must have finished transcribing to be searchable.
+Instructions add up, broadest first: built-in rules, your default, the project, this chat. The
+built-in rules always win, so a recording cannot talk the assistant into ignoring them.
+
+## When a recording is deleted
+
+| What happened | What you see in chat |
+|---|---|
+| You deleted the recording (or trash or retention removed it) | The answer stays with the note *This answer was based on a recording that has since been deleted.* Links to it are gone. |
+| The recording was erased under GDPR | The answer text is replaced with *This answer was removed because a recording it used was erased or is under review.* Your question stays. |
+| The recording is under a takedown review | The answer is hidden behind the same placeholder; it comes back if the review clears. |
+
+If every recording a conversation was limited to is gone, chat never quietly searches everything
+instead: a banner blocks sending until you choose **Choose recordings** or **Search all my
+recordings**.
 
 ## Privacy and safety
 

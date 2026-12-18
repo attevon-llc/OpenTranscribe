@@ -24,6 +24,8 @@ from sqlalchemy.orm import Session
 from app.db.session_utils import end_read_transaction
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
 from app.services.search.chunk_index_topology import all_alias
+from app.services.search.reindex_queries import completed_owner_and_uuid
+from app.services.search.reindex_queries import indexable_owner_and_uuid
 
 logger = logging.getLogger(__name__)
 
@@ -58,20 +60,10 @@ def owners_of_files(db: Session, file_uuids: list[str]) -> dict[int, list[str]]:
         Owner id → the subset of ``file_uuids`` that owner owns. Empty when none
         of them resolve.
     """
-    from app.models.media import FileStatus
-    from app.models.media import MediaFile
-
     if not file_uuids:
         return {}
 
-    rows = (
-        db.query(MediaFile.user_id, MediaFile.uuid)
-        .filter(
-            MediaFile.uuid.in_(file_uuids),
-            MediaFile.status == FileStatus.COMPLETED,
-        )
-        .all()
-    )
+    rows = completed_owner_and_uuid(db, file_uuids)
     end_read_transaction(db)
 
     grouped: dict[int, list[str]] = {}
@@ -94,21 +86,7 @@ def pending_files_by_owner(db: Session) -> tuple[dict[int, list[str]], int]:
         nothing to index at all. The two are different answers and the endpoint
         reports them differently.
     """
-    from sqlalchemy import exists
-    from sqlalchemy import select
-
-    from app.models.media import FileStatus
-    from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
-
-    has_segments = exists(
-        select(TranscriptSegment.id).where(TranscriptSegment.media_file_id == MediaFile.id)
-    )
-    rows = (
-        db.query(MediaFile.user_id, MediaFile.uuid)
-        .filter(MediaFile.status == FileStatus.COMPLETED, has_segments)
-        .all()
-    )
+    rows = indexable_owner_and_uuid(db)
     end_read_transaction(db)
 
     owner_by_uuid = {str(file_uuid): int(user_id) for user_id, file_uuid in rows}

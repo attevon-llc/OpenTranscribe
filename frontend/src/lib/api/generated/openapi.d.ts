@@ -35075,6 +35075,8 @@ export interface operations {
             query?: {
                 /** @description Filter: 'mine' (owned), 'shared' (shared with me), 'all' (both) */
                 ownership?: string;
+                /** @description 'id' (creation order, default) or 'usage' (most visible files first) */
+                sort?: string;
                 /** @description Opaque cursor from the previous next_cursor */
                 cursor?: string | null;
                 limit?: number;

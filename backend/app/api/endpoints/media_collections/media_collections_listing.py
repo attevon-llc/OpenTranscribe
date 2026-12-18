@@ -5,6 +5,8 @@ empty-prefix sub-router cannot hold. Handlers are plain ``def`` on purpose: see 
 ``media_collections`` module docstring (issue #284 A2.5).
 """
 
+from collections.abc import Callable
+from functools import partial
 from typing import Any
 from uuid import UUID
 
@@ -44,6 +46,7 @@ from app.services.media_collections.collection_queries import collections_holdin
 from app.services.media_collections.collection_queries import collections_with_owners
 from app.services.media_collections.collection_queries import ids_in_tenant_of_user
 from app.services.media_collections.collection_queries import ids_matching
+from app.services.media_collections.collection_queries import page_ids_by_usage
 from app.services.media_collections.collection_queries import page_matching_ids
 from app.services.media_collections.collection_queries import page_own_collection_ids
 from app.services.media_collections.collection_queries import share_counts
@@ -191,6 +194,38 @@ def list_collections_on_files(
     ]
 
 
+def _page(
+    db: Session,
+    collection_ids: list[int],
+    preds: list[ColumnElement[bool]],
+    id_page: Callable[[int | None], list[int]],
+    *,
+    sort: str,
+    cursor: str | None,
+    limit: int,
+    include_quarantined: bool,
+) -> tuple[list[int], dict[int, int], str | None]:
+    """One page of ``collection_ids``: (ids, visible member counts, next cursor).
+
+    ``sort="usage"`` orders by visible member count, most first, then id; otherwise by id,
+    through ``id_page`` (which reads ``limit + 1`` ids after the given id). ``preds`` are the
+    same narrowing ``id_page`` applies, for the usage order.
+    """
+    if sort == "usage":
+        return page_ids_by_usage(
+            db,
+            collection_ids,
+            preds,
+            include_quarantined=include_quarantined,
+            cursor=cursor,
+            limit=limit,
+        )
+    ids = id_page(decode_id_cursor(cursor))
+    next_cursor = next_id_cursor(ids[:limit], limit) if len(ids) > limit else None
+    ids = ids[:limit]
+    return ids, visible_media_counts(db, ids, include_quarantined=include_quarantined), next_cursor
+
+
 def _ownership_page(
     db: Session,
     ownership: str,
@@ -199,78 +234,62 @@ def _ownership_page(
     org_pred: ColumnElement[bool],
     *,
     include_quarantined: bool,
-    after_id: int | None,
+    sort: str,
+    cursor: str | None,
     limit: int,
-) -> tuple[list[int], dict[int, int], dict[int, str], dict[int, UserBrief | None]]:
-    """One page of ``list_collections``: (ids, member counts, my permission, shared_by).
-
-    The ids are the page's ``limit`` collections after ``after_id`` in id order plus, when
-    another page exists, one more (the caller cuts it off and mints the cursor from it).
+) -> tuple[list[int], dict[int, int], dict[int, str], dict[int, UserBrief | None], str | None]:
+    """One page of ``list_collections``: (ids, member counts, my permission, shared_by, cursor).
 
     Every id set is the caller's accessible collections, narrowed by ``org_pred`` (the
     request's tenant gate, ``_tenant_pred``).
     """
+    page = partial(
+        _page, db, sort=sort, cursor=cursor, limit=limit, include_quarantined=include_quarantined
+    )
+    shared_by_dict: dict[int, UserBrief | None] = {}
     if ownership == "mine":
         accessible_perms = dict(PermissionService.get_accessible_collection_ids(db, user_id))
-        collection_ids = page_own_collection_ids(
-            db,
-            list(accessible_perms),
-            user_id=user_id,
-            organization_id=ctx.org_id,
-            tenant_pred=org_pred,
-            after_id=after_id,
-            limit=limit,
-        )
-        counts_dict = visible_media_counts(
-            db, collection_ids, include_quarantined=include_quarantined
+        own_ids = list(accessible_perms)
+        collection_ids, counts_dict, next_cursor = page(
+            own_ids,
+            [PermissionService.collection_tenant_pred(user_id, ctx.org_id), org_pred],
+            lambda after_id: page_own_collection_ids(
+                db,
+                own_ids,
+                user_id=user_id,
+                organization_id=ctx.org_id,
+                tenant_pred=org_pred,
+                after_id=after_id,
+                limit=limit,
+            ),
         )
         perm_dict: dict[int, str] = {cid: accessible_perms[cid] for cid in collection_ids}
-        shared_by_dict: dict[int, UserBrief | None] = {}
+        return collection_ids, counts_dict, perm_dict, shared_by_dict, next_cursor
 
-    elif ownership == "shared":
+    if ownership == "shared":
         # Only explicitly shared collections of this tenant (not the tenant's own)
         shared_entries = _explicitly_shared_entries(db, user_id, ctx)
-
-        collection_ids = [cid for cid, _ in shared_entries]
+        candidate_ids = [cid for cid, _ in shared_entries]
         perm_dict = dict(shared_entries)
-        counts_dict = {}
-        shared_by_dict = {}
-
-        if collection_ids:
-            collection_ids = page_matching_ids(
-                db, collection_ids, org_pred, after_id=after_id, limit=limit
-            )
-            counts_dict = visible_media_counts(
-                db, collection_ids, include_quarantined=include_quarantined
-            )
-
-            # Get shared_by info for each shared collection
-            _populate_shared_by(db, collection_ids, user_id, shared_by_dict)
-
     else:
         # All collections: owned + shared
-        accessible = PermissionService.get_accessible_collection_ids(db, user_id)
-        perm_dict = dict(accessible)
-        all_ids = list(perm_dict.keys())
-        shared_by_dict = {}
+        perm_dict = dict(PermissionService.get_accessible_collection_ids(db, user_id))
+        candidate_ids = list(perm_dict.keys())
 
-        if all_ids:
-            collection_ids = page_matching_ids(
-                db, all_ids, org_pred, after_id=after_id, limit=limit
-            )
-            counts_dict = visible_media_counts(
-                db, collection_ids, include_quarantined=include_quarantined
-            )
-
-            # Get shared_by info for non-owned collections
-            non_owned = [cid for cid in collection_ids if perm_dict.get(cid) != "owner"]
-            if non_owned:
-                _populate_shared_by(db, non_owned, user_id, shared_by_dict)
-        else:
-            collection_ids = []
-            counts_dict = {}
-
-    return collection_ids, counts_dict, perm_dict, shared_by_dict
+    if not candidate_ids:
+        return [], {}, perm_dict, shared_by_dict, None
+    collection_ids, counts_dict, next_cursor = page(
+        candidate_ids,
+        [org_pred],
+        lambda after_id: page_matching_ids(
+            db, candidate_ids, org_pred, after_id=after_id, limit=limit
+        ),
+    )
+    # shared_by for the collections the caller does not own
+    not_owned = [cid for cid in collection_ids if perm_dict.get(cid) != "owner"]
+    if not_owned:
+        _populate_shared_by(db, not_owned, user_id, shared_by_dict)
+    return collection_ids, counts_dict, perm_dict, shared_by_dict, next_cursor
 
 
 def list_collections(
@@ -278,6 +297,11 @@ def list_collections(
         "mine",
         pattern="^(mine|shared|all)$",
         description="Filter: 'mine' (owned), 'shared' (shared with me), 'all' (both)",
+    ),
+    sort: str = Query(
+        "id",
+        pattern="^(id|usage)$",
+        description="'id' (creation order, default) or 'usage' (most visible files first)",
     ),
     cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     limit: int = Query(100, ge=1, le=1000),
@@ -306,29 +330,27 @@ def list_collections(
     # Member counts hide quarantined files for non-admins (issue #262g).
     include_quarantined = unavailable_list_exempt(ctx.bypass)
 
-    collection_ids, counts_dict, perm_dict, shared_by_dict = _ownership_page(
+    collection_ids, counts_dict, perm_dict, shared_by_dict, next_cursor = _ownership_page(
         db,
         ownership,
         user_id,
         ctx,
         org_pred,
         include_quarantined=include_quarantined,
-        after_id=decode_id_cursor(cursor),
+        sort=sort,
+        cursor=cursor,
         limit=limit,
     )
-    next_cursor = (
-        next_id_cursor(collection_ids[:limit], limit) if len(collection_ids) > limit else None
-    )
-    collection_ids = collection_ids[:limit]
 
     if not collection_ids:
         return CollectionPage(items=[], limit=limit, next_cursor=None)
 
     # Fetch full collection objects with user and prompt relationships
     # (org_pred re-applied as defense-in-depth against un-gated id sources)
-    # Sorted into the cursor's order (id); the row fetch does not keep it.
+    # Put back into the page's order; the row fetch does not keep it.
+    position = {cid: i for i, cid in enumerate(collection_ids)}
     collections_objs = sorted(
-        collections_for_listing(db, collection_ids, org_pred), key=lambda c: c.id
+        collections_for_listing(db, collection_ids, org_pred), key=lambda c: position[c.id]
     )
 
     held_by_collection = collection_hold_summaries(

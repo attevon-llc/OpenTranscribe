@@ -45589,6 +45589,19 @@
             }
           },
           {
+            "description": "'id' (creation order, default) or 'usage' (most visible files first)",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "id",
+              "description": "'id' (creation order, default) or 'usage' (most visible files first)",
+              "pattern": "^(id|usage)$",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
             "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
             "name": "cursor",

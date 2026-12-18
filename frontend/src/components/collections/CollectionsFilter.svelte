@@ -30,13 +30,8 @@
   const collectionsLoad = latestOnly(() =>
     apiCache.getOrFetch(
       cacheKey.collections(),
-      async (): Promise<Collection[]> => {
-        const all = await CollectionsApi.list('all');
-        // Sort collections by media_count descending (most used first)
-        return all.sort((a: Collection, b: Collection) => {
-          return (b.media_count || 0) - (a.media_count || 0);
-        });
-      },
+      // Most used first: the server's order.
+      (): Promise<Collection[]> => CollectionsApi.list('all', 'usage'),
       CacheTTL.COLLECTIONS
     )
   );

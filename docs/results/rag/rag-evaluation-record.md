@@ -327,7 +327,7 @@ overlap thresholds parameters — a threshold nobody wrote down is a threshold n
 
 ### Where the answer comes from — and why it is never a model
 
-#403 requires aggregation to be answered from **OpenSearch aggregations or Postgres, never by an
+\#403 requires aggregation to be answered from **OpenSearch aggregations or Postgres, never by an
 LLM counting**, and D6 makes the no-LLM deployment first-class. An answer-scoring path that needed a
 model would contradict the property it exists to measure, so `--answerer` selects between two
 model-free sources:
@@ -485,7 +485,7 @@ correct.
 ### The model behind the existing numbers is unknowable, and saying so is the result
 
 Every document in the epic's index — all 210,908 — carries `embedding_model: "neural"`. That is
-#437's single UNKNOWN bucket, kept deliberately as *one* unknown rather than backfilled with the
+\#437's single UNKNOWN bucket, kept deliberately as *one* unknown rather than backfilled with the
 current model, which would assert something nobody can know. So the verdict on every baseline here,
 re-derived ones included, is **`unattributed`**, and the only evidence for the model is
 circumstantial: a 384-dimension index and a configured
@@ -550,7 +550,7 @@ backchannels routinely share an onset — **3,072 tie groups covering 6,152 segm
 Postgres returns tied rows in physical storage order, which a delete-then-bulk-insert reshuffles.
 Tied segments swap, speaker-turn grouping changes, chunk boundaries move:
 
-```
+```text
 471.983  471.993  "Uh - huh ."
 471.983  473.233  "I mean , if you did it at th..."
 ```
@@ -809,7 +809,7 @@ of the problem: corpus-wide nDCG@10 **0.1052** against **0.3296** with an oracle
 
 ### The digest leg, measured as file selection
 
-```
+```text
 queries scored                                     1651
 routed to the digest tier                           401   (of a 404-query summarize class)
 ...and the tier returned something                  401   (100%)
@@ -832,7 +832,7 @@ behind the committed **0.104%** leakage figure.
 The arithmetic between 404 classified `summarize` and 401 that reached the digest tier is worth
 following, because neither number is the other's superset:
 
-```
+```text
 404 summarize-class queries
  −5  carry a QUOTED PHRASE, which removes the digest tier
  ───
@@ -851,7 +851,9 @@ cost a reduced excerpt budget and nothing else.
 `tiers` on the record is what distinguishes "the tier was not asked for" from "the tier was asked
 and returned nothing" — without it, `routed_to_digest_tier` would be unreadable.
 
-### The product's aggregation path: 0.800 -> 1.000, once it knew when meetings happened {/* #the-products-aggregation-path */}
+<a id="the-products-aggregation-path"></a>
+
+### The product's aggregation path: 0.800 -> 1.000, once it knew when meetings happened
 
 | answerer | EM | R3 count | R4 list | R5 events | R6 speaker | R7 temporal |
 |---|---|---|---|---|---|---|
@@ -904,7 +906,9 @@ evidence is three-fold rather than assumed:
   (every nDCG/R/MRR to within 1e-9), and two consecutive `stage4-aggregation` runs produced
   byte-identical `metrics.json`.
 
-### ⚠️ A metric we replaced, and why — do not quietly drop metrics {/* #a-metric-we-replaced */}
+<a id="a-metric-we-replaced"></a>
+
+### ⚠️ A metric we replaced, and why — do not quietly drop metrics
 
 The #383 plan specified, for map-reduce: *"on the summarize class with N files in scope, distinct
 `file_uuid`s represented in the answer goes from ~N/4 (today's `max_chunks_per_file` ceiling) to
@@ -958,7 +962,7 @@ that **the shipped cross-encoder costs 20.6% / 32.7% nDCG@10** on this corpus.
 
 ### "Both tiers" is the gate, and it had to be read before it could be applied
 
-#403's Stage 5 gate is *"adopted config wins in both tiers"*, and D5 spells the rule out: *"per
+\#403's Stage 5 gate is *"adopted config wins in both tiers"*, and D5 spells the rule out: *"per
 query class, per model tier. A win in one tier and a loss in the other is not a win."* The word
 **tier** carries three unrelated meanings on this page — licence tier (A/B/C), evaluation-corpus
 tier (fixtures / public / synthetic), and model tier — so the gate is ambiguous until you trace
@@ -1162,7 +1166,9 @@ still scores `1/(k+rank)`. Hybrid retrieval over speaker-turn chunks is full of 
 large here and would be milder on long, keyword-rich documents. **Do not re-test these two on
 this index expecting a different answer**; test them only if the chunking granularity changes.
 
-#### The two corpora want opposite leg weights {/* #the-two-corpora-want-opposite-leg-weights */}
+<a id="the-two-corpora-want-opposite-leg-weights"></a>
+
+#### The two corpora want opposite leg weights
 
 The weighted arms are the clearest demonstration of why the both-corpus rule exists:
 
@@ -1337,7 +1343,7 @@ below are from a complete re-run.
 
 ### The speaker-turn chunking decision, recorded
 
-#363's second half is not a measurement at all — it is a decision that exists to stop a future
+\#363's second half is not a measurement at all — it is a decision that exists to stop a future
 reader "fixing" something deliberate. It is recorded here because an issue gets closed and a
 methodology page does not.
 
@@ -1464,7 +1470,7 @@ reranking and no diversity sampling.
 | **rerank, pool 48 (SHIPPED)** | 0.0748 | **−0.0194 (−20.6%)** | 0.1605 | **−0.0780 (−32.7%)** |
 | rerank, pool 96 | 0.0740 | −0.0203 (−21.5%) | 0.1695 | −0.0689 (−28.9%) |
 
-#383 predicted the shape and understated the size: *"off-the-shelf cross-encoders have been
+\#383 predicted the shape and understated the size: *"off-the-shelf cross-encoders have been
 observed degrading nDCG 0.3–3.1% ... on corpora unlike their training distribution."* Measured
 here it is **20.6% and 32.7%**, an order of magnitude larger.
 
@@ -1533,7 +1539,9 @@ prerequisite is a domain vocabulary to put in the filter, and this corpus does n
 QMSum is a remote-control design scenario and the synthetic tier's jargon is generated. Testing
 synonym expansion against a corpus with no real domain vocabulary would measure the generator.
 
-## Do the two corpora agree? {/* #corpus-agreement */}
+<a id="corpus-agreement"></a>
+
+## Do the two corpora agree?
 
 Every run on this page scores QMSum and the synthetic tier in the same pass, so both numbers
 have always been present. What was never produced is the **statement about whether they
@@ -1926,7 +1934,7 @@ QMSum's `Product` domain redistributes 137 of AMI v1.6.2's 171 meetings (see "Co
 composition is a result, not a detail" above). The other 34 were **measured directly against
 the real corpus**, not taken from the plan that specified this work:
 
-```
+```text
 AMI meetings.xml observations:        171
 QMSum data/Product/all/*.json stems:  137
 Distractor set (AMI − QMSum):          34   (EN 16, IN 10, IB 7, TS 1)

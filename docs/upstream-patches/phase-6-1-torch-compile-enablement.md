@@ -10,7 +10,7 @@ Phase 2.1 wired `torch.compile` into the fork at `pipelines/speaker_diarization.
 
 **What we discovered:** the compile call succeeds but the first forward pass fails silently in our Docker container:
 
-```
+```text
 torch._inductor.exc.InductorError: BackendCompilerFailed:
 backend='inductor' raised: FileNotFoundError: [Errno 2] No such file or directory: 'gcc'
 ```

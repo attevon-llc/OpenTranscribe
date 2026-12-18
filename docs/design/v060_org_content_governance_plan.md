@@ -128,7 +128,7 @@ directly on them.
 
 ### 1.4 Platform act-as (#1281)
 
-#1122 is **implemented**: `services/platform_bypass.py` (`PlatformBypass.allows`, `record_use`
+\#1122 is **implemented**: `services/platform_bypass.py` (`PlatformBypass.allows`, `record_use`
 fail-closed 503), `api/deps_context.py` (`get_base_context`, `resolve_request_bypass`,
 `refuse_under_support_grant`), `services/support_access_*`. Structural tests exist:
 - `tests/unit/test_platform_bypass_discipline.py`: AST allowlist of `.is_admin` / `is_admin=` sites,

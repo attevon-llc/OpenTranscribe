@@ -270,7 +270,7 @@ Watch each red in a `git archive HEAD` tree (`mktemp -d -t ot-redcheck.XXXXXX`),
 | S4 | `::test_cancelled_entry_never_executes_and_is_not_overdue` | |
 | S5 | `backend/tests/api/test_self_erasure_api.py` | 404 when disabled; 409 last super_admin; 409 duplicate returns existing; other user's uuid 404 on DELETE; support grant refused; step-up required |
 | S6 | `backend/tests/integration/test_self_erasure_journal.py::test_db_restore_reopens_request_as_deferred` | journal round-trip keeps grace semantics |
-| S7 | migration tests in the existing pattern (`rg -n 'def test_.*migration' backend/tests | head`): upgrade idempotent twice; downgrade refuses with open requests | |
+| S7 | migration tests in the existing pattern (`rg -n 'def test_.*migration' backend/tests \| head`): upgrade idempotent twice; downgrade refuses with open requests | |
 | X1 | `backend/tests/integration/test_erasure_index_reconcile.py::test_opensearch_restore_of_erased_user_is_redeleted` (live OpenSearch; marker `integration`; isolated `--fresh` stack) | erase user; re-index their docs directly (simulates snapshot restore); sweep → count 0 in each index; ledger `resurrections_detected` +1 |
 | X2 | `::test_opensearch_unavailable_is_unverified_not_clean` | cursor not advanced, counter set |
 | X3 | `::test_index_check_is_one_query_per_index` | query count bound (spy on client) |

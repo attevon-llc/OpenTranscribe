@@ -10,7 +10,7 @@
 
 The speech/transcription market has three distinct layers. Every competitor operates on exactly one of them. OpenTranscribe is the only product that spans all three.
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────────────┐
 │  TIER 3 — END-USER APPLICATIONS  (finished products, non-developer UI)  │
 │                                                                         │

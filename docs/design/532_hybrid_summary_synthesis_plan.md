@@ -80,7 +80,7 @@ down before the run (section 5).
 
 How F1-F4 were computed, so that Unit U7 reproduces them. USED = |`files_consulted_uuids` ∩
 `scope_file_uuids`| / |scope|. Quote fidelity = `traceability._quote_fidelity_counts` (post-#976).
-The tolerant variant additionally strips `\` before `[_*`[]()#+-.!]` and splits the quote on
+The tolerant variant additionally strips `\` before ``[_*`[]()#+-.!]`` and splits the quote on
 `...`/`…`, requiring each fragment (edge punctuation trimmed) to appear **in order** in the same
 snippet. Uncited-sentence split: `(?<=[.!?])\s+|\n`. AMI recall = `ami_recall.score_answer(answer,
 reference_answer)`. Bootstrap: 20,000 resamples of the per-turn paired differences, seed 0.
@@ -118,7 +118,7 @@ recall of first / middle / last section, and rule R-sec can overturn this choice
 
 Render the fresh `summary_data` as:
 
-```
+```text
 <lead>. Decisions: <d1>; <d2>; <d3>. Action items: <a1>; <a2>; <a3>.
 ```
 
@@ -143,7 +143,7 @@ Render the fresh `summary_data` as:
 Given a bounded scope of `n` files, a file `f` with digest sections `S` (list, may be empty) and a
 **fresh** summary (`_summary_is_fresh`, unchanged):
 
-```
+```text
 entry_budget(n) = sections_budget(n) * DIGEST_SNIPPET_CHARS        # = 3 * 700 = 2100 at AMI scale
 closing        = S[-1] if S else None                               # verbatim, NEVER truncated
 abstractive    = structured_summary_text(summary_data,
@@ -180,7 +180,7 @@ abstractive    = structured_summary_text(summary_data,
 
 Today, for each listed file (`reducers.py:196-212`):
 
-```
+```text
 - {title} ({date})
   {digest}
 ```
@@ -188,7 +188,7 @@ Today, for each listed file (`reducers.py:196-212`):
 Hybrid entry (strings become module constants in `reducers.py`, passed through
 `_sanitize_body_text` exactly like `summary.digest` today):
 
-```
+```text
 - {title} ({date})
   Summary (machine-generated): {abstractive}
   Closing discussion (verbatim): {closing}

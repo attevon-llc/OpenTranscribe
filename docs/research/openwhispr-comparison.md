@@ -1,7 +1,7 @@
 # OpenTranscribe vs. OpenWhispr — Competitive & Technical Comparison
 
 **Research date:** 2026-08-09
-**Sources:** `github.com/OpenWhispr/openwhispr` (cloned locally at `<openwhispr checkout>`, MIT license), cross-referenced against `<transcribe-app checkout>` (backend code, `docs/ARCHITECTURE.md`, `docs/combined-engine-design.md`, `docs/results/diarization-boundary/`, `CHANGELOG.md [0.4.0]`, `README.md`).
+**Sources:** `github.com/OpenWhispr/openwhispr` (cloned locally at `<openwhispr checkout>`, MIT license), cross-referenced against `<transcribe-app checkout>` (backend code, the architecture guide and the combined-engine design note as they stood on that date, `docs/results/diarization-boundary/`, `CHANGELOG.md [0.4.0]`, `README.md`).
 **Scope:** Code-level research only. No code in either repo was modified as part of this document.
 
 ---
@@ -61,7 +61,7 @@ OpenWhispr **does have real speaker diarization**, not a stub — but it's struc
 
 1. Trigger: at meeting end (`src/helpers/ipcHandlers.js:9685`), raw 24kHz PCM → resampled to 16kHz mono WAV.
 2. Spawns a **separately compiled binary**, `sherpa-onnx-diarize` (from `k2-fsa/sherpa-onnx` releases — not written by OpenWhispr), via `child_process.spawn`, with CLI flags:
-   ```
+   ```text
    --segmentation.pyannote-model=<path>
    --embedding.model=<path>
    --clustering.num-clusters=<n>
@@ -274,7 +274,7 @@ Pulled directly from `src/models/modelRegistryData.json` (structured registry: `
 - Search/chat: `src/helpers/qdrantManager.js`, `scripts/download-qdrant.js`, `src/workers/onnxWorker.js`.
 - License: `LICENSE` (MIT, OpenWhispr Team, 2024).
 - Timestamp mechanism: `src/helpers/whisperServer.js:151` (`--no-timestamps`), `src/helpers/audioManager.js:1077` (`Date.now() - recordingStartTime` capture stamping), `src/helpers/diarization.js:471-472` (merge logic reading `seg.timestamp`).
-- OpenTranscribe baseline: `docs/ARCHITECTURE.md`, `docs/combined-engine-design.md`, `docs/results/diarization-boundary/dataset-sweep.md` and `cloud-comparison.md`, `backend/app/services/asr/factory.py`, `backend/app/services/chat/`, `backend/app/services/search/`, `CHANGELOG.md [0.4.0] - 2026-03-22`.
+- OpenTranscribe baseline: the architecture guide (now `docs-site/docs/developer-guide/architecture.md`) and the combined-engine design note (removed from the tree once that work shipped; git history keeps both as read on the research date), `docs/results/diarization-boundary/dataset-sweep.md` and `cloud-comparison.md`, `backend/app/services/asr/factory.py`, `backend/app/services/chat/`, `backend/app/services/search/`, `CHANGELOG.md [0.4.0] - 2026-03-22`.
 - PyTorch/ONNX/TensorRT findings: `docs/upstream-patches/phase-6-2-lessons-learned.md`, `docs/upstream-patches/phase-6-3-spike-results.md`.
 - OpenWhispr Cloud pricing: `openwhispr.com/pricing` (fetched 2026-08-09; pricing/tiers are external and may change — reverify before citing externally).
 - Video support gap: `src/components/notes/UploadAudioView.tsx:1433` (accept list), `src/helpers/urlAudioDownloader.js:929-930` (`-x --audio-format`), `src/helpers/audioStorage.js` (`.webm`-only storage); OpenTranscribe contrast: `backend/app/services/storage_recovery_service.py`, `backend/app/services/media_download_service.py`, `frontend/src/components/VideoPlayer.svelte`, `PlyrMiniPlayer.svelte`.

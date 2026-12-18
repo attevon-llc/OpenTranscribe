@@ -355,7 +355,7 @@ documentation and screenshots. Fill every section that applies.
 ### Bug Reports
 Include the following information:
 
-```markdown
+````markdown
 ## Bug Description
 Clear description of what the bug is
 
@@ -383,10 +383,10 @@ Any other context about the problem
 
 ## Logs
 Relevant log outputs:
-```
+```bash
 ./opentr.sh logs backend
 ```
-```
+````
 
 ### Feature Requests
 ```markdown
@@ -442,7 +442,7 @@ have gone nowhere.
 4. **Reference**: Comprehensive technical details
 
 ### Documentation Standards
-```markdown
+````markdown
 # Use proper heading hierarchy
 
 ## Level 2 headings for main sections
@@ -458,7 +458,7 @@ have gone nowhere.
 # Code blocks with language specification
 ./opentr.sh start dev
 ```
-```
+````
 
 ## 🎯 Best Practices
 

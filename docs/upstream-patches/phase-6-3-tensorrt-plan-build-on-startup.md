@@ -8,7 +8,7 @@
 
 `onnxruntime-gpu`'s TensorRT EP dynamic-loader chain:
 
-```
+```text
 libonnxruntime_providers_tensorrt.so
   ↓ dlopen
 libnvinfer.so.10              (supplied by `pip install tensorrt` — ✅ available)
@@ -62,7 +62,7 @@ On first inference with this provider list, ORT invokes TRT to build a hardware-
 
 ### Cache layout
 
-```
+```text
 ${MODEL_CACHE_DIR}/tensorrt/
 ├── sm_86_trt-10.3_cuda-12.8/      # A6000, A10G, A5000
 │   ├── TensorrtExecutionProvider_TRTKernel_*.engine    # auto-named by ORT

@@ -8,7 +8,7 @@
 
 ## Market Segmentation Framework
 
-```
+```text
                     ┌─────────────────────────────────────────────────────┐
                     │          TRANSCRIPTION + MEETING INTELLIGENCE         │
                     │                                                       │

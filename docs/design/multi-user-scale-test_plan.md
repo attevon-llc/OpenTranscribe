@@ -259,7 +259,7 @@ replaced with values measured after P2.
 It runs **inside the backend container** (app models, settings, storage client), like
 `corpus_injection`:
 
-```
+```text
 python -m app.scripts.scale_dataset {plan,seed-synthetic,seed-export,build,verify,snapshot,restore,reset-run,clean}
 ./opentr.sh scale-data <subcommand> --fresh <name> [...]
 ```

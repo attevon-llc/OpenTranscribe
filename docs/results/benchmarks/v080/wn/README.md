@@ -14,7 +14,7 @@ and nothing is tuned on it.
 
 ## What is here
 
-```
+```text
 README.md            this file
 K-<n>.json           kernel and stage parity of kernel leg n (+ K-<n>.stages-<model>.json)
 P-<n>/               pipeline leg n: <model>/{fw,native}/{hyp-*,scores-*.json}, gate-<set>-<mode>.md,

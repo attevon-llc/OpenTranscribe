@@ -11,7 +11,7 @@ Branch this was planned against: `feat/v0.6.0-frontend-ux` @ `8ec69ebc`
 `rg -n` before editing, the tree moves fast.
 
 Related plan (read its premise corrections PC4-PC6 first, they still hold):
-`v060_transcription_speaker_settings_plan.md` (shipped in v0.6.0 and removed from the tree;
+the v0.6.0 transcription and speaker settings plan (shipped in v0.6.0 and removed from the tree;
 `git log --diff-filter=D -- docs/design/` finds it).
 
 ## 0. The request (owner intent)
@@ -786,7 +786,7 @@ entries in `frontend/src/lib/search/settingsSearchIndex.ts`.
 `frontend/src/components/settings/PipelineOverview.svelte` (new) renders four step cards joined
 by arrows, laid out with logical properties so `ar` mirrors (arrows flip with `dir`):
 
-```
+```text
 Audio -> [1 Transcription] -> [2 Speaker detection] -> [3 Speaker ID / voiceprints] -> [4 AI features]
 ```
 
@@ -1305,7 +1305,7 @@ configuration and speaker-detection pages and covered by WP8's drift check.
 
 ### G1. Order, parallelism, collisions
 
-```
+```text
 WP2 ─┬─► WP3 ─┬─► WP4 (local-ASR rows; parallel_cloud half may start after WP2) ─┐
             │        ├─► WP6 (lite cloud-only) ──────────────────────────────────────────┤
             │        └─► WP7 late hooks (diarization/post stage) ────────────────────────┤

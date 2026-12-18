@@ -374,7 +374,7 @@ Statistical baselines with frozen RTTMs (reference for every future DER comparis
 |---|---|---|---:|---|
 | `baseline_a6000_20260421_213621_short` | A6000 | 0.5h + 2.2h | 5 each | **immutable reference** |
 | `baseline_a6000_20260421_214811_long` | A6000 | 3.2h + 4.7h | 3 each | **immutable reference** |
-| Plus phase-specific: `phase2_smoke`, `phase35`, `phase3_gpu_linkage`, `phase3_smoke`, `phase4_step{2,3,15,20,30}`, `phase6_1_torchcompile_20260423` | |
+| Plus phase-specific: `phase2_smoke`, `phase35`, `phase3_gpu_linkage`, `phase3_smoke`, `phase4_step{2,3,15,20,30}`, `phase6_1_torchcompile_20260423` | | | | |
 
 ---
 

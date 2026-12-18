@@ -39,7 +39,7 @@ windows are provided by the keyring-replacement rotation below. Not hand-rolled 
 `release-artifacts.sums` (a GitHub Release asset, NOT in the git tree, because the key is supplied
 after the tag exists and the signature must cover exactly the tagged bytes):
 
-```
+```text
 # opentranscribe-release-sums v1 <tag>
 <sha256-hex>  <manifest path>
 ...

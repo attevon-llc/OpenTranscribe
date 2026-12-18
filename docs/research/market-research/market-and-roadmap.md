@@ -14,7 +14,7 @@
 
 The speech-to-text market has three tiers. Every competitor lives on exactly one. OpenTranscribe spans all three.
 
-```
+```text
 ┌──────────────────────────────────────────────────────────────────────────┐
 │  TIER 3 — END-USER APPS  (finished products, non-developer UI)           │
 │                                                                          │
@@ -86,7 +86,7 @@ Neither touches pre-recorded file libraries at scale. Neither supports self-host
 
 ### Competitor Segmentation
 
-```
+```text
                     MEETING INTELLIGENCE
                     (real-time + CRM)
                            ▲
@@ -132,7 +132,7 @@ Recall.ai is a meeting bot API (bots join Zoom/Teams/Meet/Webex, capture audio +
 **Why this matters for OpenTranscribe:** Recall.ai is not a competitor — it's a backend. OpenTranscribe treats the Recall.ai webhook payload as a new ingestion source, same as a file upload or yt-dlp URL. No core pipeline changes needed.
 
 **Integration model:**
-```
+```text
 User connects calendar + Zoom/Teams/Meet via Recall.ai OAuth
   → Recall.ai bot auto-joins every scheduled meeting
   → On meeting end: webhook → OpenTranscribe Celery task

@@ -64,7 +64,7 @@ OpenTranscribe currently handles speaker identification on a **per-file basis**:
 
 ### Matching Pipeline
 
-```
+```text
 New Speaker Embedding
     |
     v
@@ -94,7 +94,7 @@ Tier 3: No match found
 
 ### Data Model
 
-```
+```text
 SpeakerProfile (global identity)
     |-- name, description, embedding_count, last_embedding_update
     |-- 1:N relationship to Speaker instances
@@ -330,7 +330,7 @@ Based on industry research and production systems:
 
 ### Incremental Clustering Strategy
 
-```
+```text
 New File Transcribed
     |
     v
@@ -430,7 +430,7 @@ Batch 50+ kNN queries per request for building similarity graphs.
 
 #### 5. Index Warm-Up
 
-```
+```text
 GET /_plugins/_knn/warmup/speakers
 ```
 
@@ -447,7 +447,7 @@ Proactively loads HNSW graph into memory for faster first queries.
 
 ### Recommended Hybrid Architecture
 
-```
+```text
                     OpenSearch                          Python
                  (vector operations)              (graph analysis)
                         |                               |

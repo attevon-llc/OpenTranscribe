@@ -149,8 +149,8 @@ must not trigger. Its realised H2/C char ratio was 1.47× on 2026-09-24 (Q3's tr
 2. **Prompt dump** (there is no app-side dump). Repeat the same question with
    `--llm-name probe-echo --llm-provider custom --llm-model mock-echo
    --llm-base-url http://mock-llm:5199/v1 --llm-max-tokens 60000`, under H's flags and then under C1's.
-   In `--out/results.md`, the H answer must contain `Summary (machine-generated): ` and
-   `Closing discussion (verbatim): ` once per listed file (`reducers.py:31-32`). C must contain
+   In `--out/results.md`, the H answer must contain `"Summary (machine-generated): "` and
+   `"Closing discussion (verbatim): "` once per listed file (`reducers.py:31-32`). C must contain
    neither. A probe run re-activates its own config by base URL, so the next gemma run switches
    back. Confirm this in that run's log.
 3. **Cache:** set `cache_ttl_seconds=0` once for the whole window (`set_cached` no-ops at ttl ≤ 0,

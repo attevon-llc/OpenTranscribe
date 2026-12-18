@@ -111,21 +111,21 @@ rows on the stack (`chat.rag.%` in `system_settings`) rather than trusting any n
 
 ---
 
-# Second campaign — 2026-08-21 (post-ELITR-injection, current build)
+## Second campaign — 2026-08-21 (post-ELITR-injection, current build)
 
 Judge calibrated first: **Cohen's Kappa 0.857 ("almost perfect")**, qwen3.8 judging gemma
 answers vs an owner-authorized provisional grading of all 81 (#518, closed — labels are an AI
 grader's; spot-check sheet + reopen rule recorded on the issue). Zero degraded parses across
 every judge pass so far.
 
-## ⚠️ The injection MOVED the floor — old and new numbers are not comparable
+### ⚠️ The injection MOVED the floor — old and new numbers are not comparable
 
 ELITR-Bench injection (18 files / 5,450 chunks) shifted index-wide document-frequency/length
 statistics; the identical former-BEST config measured **11.5% before, 6.8% after** on scoped
 retrieval. Every comparison below is within the post-injection corpus (2,268 files), one build
 (`35213f11`), GIT_SHA verified per container by the scripted #528 check.
 
-## AMI-81, three arms
+### AMI-81, three arms
 
 | arm | config | AMI recall (ALL) | multi_file | judge content-bearing | neg | med lat |
 |---|---|---|---|---|---|---|
@@ -141,16 +141,16 @@ retrieval. Every comparison below is within the post-injection corpus (2,268 fil
   `max_chunks_per_file` 4→12 only; leave `rerank_enabled` and `candidate_pool` untouched.**
 - `single_general` refusals 0/25 on every arm — the earlier 0→1 blip did not recur.
 
-## SHIPPED (2026-08-21): `final_chunks` 40 / `max_chunks_per_file` 12
+### SHIPPED (2026-08-21): `final_chunks` 40 / `max_chunks_per_file` 12
 
 Owner-approved on the evidence above plus the ELITR no-harm check below; rerank stays ON
 (wash), `candidate_pool` stays 48 (widening measured harmful). The acceptance suite's basis
 run moved to `ami81-postelitr-rerank` — the arm whose config IS the new shipped default —
 and every floor was re-derived there (summaries 22/25, multi 16/25, due-outs 3/6 — a rise
 from 2/6 — speaker 4/11). Deferred by owner decision, tagged `deferred` on the tracker:
-#523/#526 (context expansion), #532 runs (arms coded, flags default-OFF), #506.
+\#523/#526 (context expansion), #532 runs (arms coded, flags default-OFF), #506.
 
-## ELITR-277 (second corpus, #521) — the direction check
+### ELITR-277 (second corpus, #521) — the direction check
 
 Both arms **277/277 clean, negative controls 6/6 each** (one shipped-arm control was a regex
 false-alarm on *"do not mention a 'Legal Counsel'"* — the same trap as before, correct refusal
@@ -171,7 +171,7 @@ held at the wider budget. The honest claim shipping under #531: the gain is demo
 meeting-summary/aggregation shapes (AMI, two instruments); on single-meeting factoid QA the
 change is neutral.
 
-## Acceptance suite (#519) — floors now pinned as ratchets
+### Acceptance suite (#519) — floors now pinned as ratchets
 
 `tests/eval/test_acceptance_query_shapes.py`, graded on the budget-OFF arm + judge:
 summaries **92%** content-bearing · cross-meeting aggregation **68%** · **due-outs 2/6 — the
@@ -179,9 +179,9 @@ product's headline ask is its measured weakest slice** (→ #532-d) · speaker-s
 (→ #523) · map coverage 1.0 wherever a map ran · multi-file offered coverage ≥0.75 min,
 22/25 full. Floors sit at measured values: regressions fail, improvements raise them.
 
-## Also closed/landed this campaign
+### Also closed/landed this campaign
 
-#517 (was already built as `mapreduce/coverage.py` — verified on live artifacts), #524, #528
+\#517 (was already built as `mapreduce/coverage.py` — verified on live artifacts), #524, #528
 (scripted GIT_SHA verify — caught the stack mixed-SHA live), #533 (context-window discovery —
 measured qwen3.8 at **262,144** vs the 8,192 default it was being driven at), #536 filed
 (`<recurrence>` vocabulary leaked into an answer). #532 arms (a)(b)(c) coded behind

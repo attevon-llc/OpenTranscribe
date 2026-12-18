@@ -7,6 +7,7 @@ as a keyword. The helpers commit (unless told not to), so the rows are visible i
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 from collections.abc import Sequence
 from typing import Any
@@ -17,6 +18,7 @@ from app.models.collection import CollectionMember
 from app.models.media import MediaFile
 from app.models.organization import Organization
 from app.models.sharing import CollectionShare
+from app.models.speaker import Speaker
 from app.models.watch_source import WatchSource
 
 
@@ -160,3 +162,45 @@ def add_watch_source(
     else:
         db.flush()
     return source
+
+
+def add_titled_video(
+    db,
+    owner,
+    *,
+    title: str = "Recording",
+    organization_id: int | None = None,
+    quarantined: bool = False,
+) -> MediaFile:
+    """A completed ``.mp4`` named after ``title``, owned by ``owner``, optionally quarantined."""
+    return add_media_file(
+        db,
+        owner.id,
+        organization_id=organization_id,
+        suffix="mp4",
+        filename=f"{title}.mp4",
+        title=title,
+        content_type="video/mp4",
+        file_size=1000,
+        upload_time=dt.datetime.now(dt.UTC),
+        is_quarantined=quarantined,
+    )
+
+
+def add_speaker_row(
+    db, media_file: MediaFile, owner, *, display_name: str, name: str = "SPEAKER_00", **columns: Any
+) -> Speaker:
+    """A verified, committed speaker on ``media_file`` named ``display_name``."""
+    speaker = Speaker(
+        uuid=uuid.uuid4(),
+        user_id=owner.id,
+        media_file_id=media_file.id,
+        name=name,
+        display_name=display_name,
+        verified=True,
+        **columns,
+    )
+    db.add(speaker)
+    db.commit()
+    db.refresh(speaker)
+    return speaker

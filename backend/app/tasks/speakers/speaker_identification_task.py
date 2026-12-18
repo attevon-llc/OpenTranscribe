@@ -1,5 +1,4 @@
-"""
-LLM-powered speaker identification task.
+"""LLM-powered speaker identification task.
 
 Provides speaker name suggestions based on conversation context, metadata,
 and cross-reference analysis. Predictions are stored as suggestions for
@@ -31,6 +30,7 @@ from app.core.languages import DEFAULT_LLM_OUTPUT_LANGUAGE
 from app.core.queues import NLPPriority
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
+from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.services.accounts.user_settings_helpers import get_user_llm_output_language
 from app.services.files.file_provenance import llm_facts
@@ -87,7 +87,7 @@ def _get_known_speakers(
     ]
 
 
-def _build_metadata_context(media_file) -> str:
+def _build_metadata_context(media_file: MediaFile) -> str:
     """Build metadata context from MediaFile for LLM speaker identification.
 
     Extracts useful contextual information (title, author, description, tags)
@@ -153,7 +153,7 @@ def _build_metadata_context(media_file) -> str:
     return "\n".join(context_parts) if context_parts else ""
 
 
-def _store_metadata_hints_as_suggestions(db: Session, file_id: int, media_file) -> None:
+def _store_metadata_hints_as_suggestions(db: Session, file_id: int, media_file: MediaFile) -> None:
     """Extract speaker name hints from file metadata and store them for immediate display.
 
     These hints appear in the UI within seconds of transcription completing,
@@ -383,7 +383,7 @@ def _store_speaker_predictions(
 def _gender_cross_reference_context(
     db: Session,
     file_id: int,
-    media_file,
+    media_file: MediaFile,
     speaker_segments: list[dict[str, Any]],
 ) -> str:
     """Build the voice/name gender cross-reference block, or "" when it must not exist.
@@ -580,14 +580,14 @@ def _mark_identification_failed(task_id: str, error_msg: str) -> None:
     bind=True, name="ai.identify_speakers", base=OneShotTask, priority=NLPPriority.USER_TRIGGERED
 )
 @tracks_post_processing(PostProcessingTask.SPEAKER_IDENTIFICATION, file_param="file_uuid")
-def identify_speakers_llm_task(self, file_uuid: str):
-    """
-    Use LLM to provide speaker identification suggestions
+def identify_speakers_llm_task(self: Any, file_uuid: str) -> dict[str, Any]:
+    """Use LLM to provide speaker identification suggestions.
 
     This task provides suggestions to help users identify speakers manually.
     The predictions are NOT automatically applied to the transcript.
 
     Args:
+        self: The bound Celery task instance.
         file_uuid: UUID of the MediaFile
     """
     from app.legal.processing_gate import refusal_for_file
@@ -614,7 +614,8 @@ def identify_speakers_llm_task(self, file_uuid: str):
         # Phase 1 — read (DB session open, Postgres only).
         inputs = _load_identification_inputs(file_uuid, task_id)
         if "early_result" in inputs:
-            return inputs["early_result"]
+            early_result: dict[str, Any] = inputs["early_result"]
+            return early_result
 
         file_id = inputs["file_id"]
         user_id = inputs["user_id"]
@@ -697,7 +698,9 @@ def _generate_predictions(
     gender_context: str = "",
     llm_egress: str | None = None,
 ) -> dict[str, Any] | None:
-    """Phase 2 — run the LLM. **No DB session is held here.**
+    """Phase 2 — run the LLM.
+
+    **No DB session is held here.**
 
     ``LLMService.create_from_user_settings`` opens and closes its own short
     session internally, which is the shape the rule asks for: a callee that needs

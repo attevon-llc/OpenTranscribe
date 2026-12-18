@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 import re
 
+import httpx
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import Header
@@ -197,7 +198,7 @@ async def _stored(storage_path: str, path: str, range_value: str | None) -> Resp
     return StreamingResponse(part.chunks, status_code=part.status_code, headers=headers)
 
 
-async def _relay(upstream) -> Response:
+async def _relay(upstream: httpx.Response) -> Response:
     code = upstream.status_code
     if code == status.HTTP_404_NOT_FOUND:
         await upstream.aclose()

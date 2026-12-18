@@ -1,3 +1,5 @@
+"""Schemas of media files, comments, tasks and analytics."""
+
 from datetime import datetime
 from typing import Any
 from typing import Literal
@@ -71,6 +73,8 @@ class AudioStreamInfo(BaseModel):
 
 
 class MediaFileBase(BaseModel):
+    """The fields shared by every media file schema."""
+
     filename: str
 
 
@@ -119,6 +123,8 @@ class DerivedFieldProvenance(BaseModel):
 
 
 class MediaFileUpdate(BaseModel):
+    """A change to a media file; ``None`` fields stay unchanged."""
+
     filename: str | None = None
     title: str | None = None
     status: FileStatus | None = None
@@ -139,7 +145,7 @@ class MediaFileUpdate(BaseModel):
 
 
 class MediaFile(MediaFileBase, UUIDBaseSchema):
-    """Media file with UUID as public identifier"""
+    """Media file with UUID as public identifier."""
 
     user_id: UUID
     storage_path: str
@@ -299,6 +305,8 @@ class MediaFile(MediaFileBase, UUIDBaseSchema):
 
 
 class MediaFileDetail(MediaFile):
+    """A media file with its detail-page fields."""
+
     #: Who holds the file against deletion and reprocessing (issue #1276); never a reason.
     #: Always computed here (the detail page asks per file), so never None, unlike the list's.
     hold: HoldSummary = Field(default_factory=HoldSummary)
@@ -407,12 +415,14 @@ class PaginatedMediaFileResponse(BaseModel):
 
 
 class CommentBase(BaseModel):
+    """The fields shared by every comment schema."""
+
     text: str
     timestamp: float | None = None
 
 
 class CommentCreate(CommentBase):
-    pass  # media_file_id will be from URL path
+    """The request body that adds a comment."""
 
 
 class CommentCreateStandalone(CommentBase):
@@ -426,12 +436,14 @@ class CommentCreateStandalone(CommentBase):
 
 
 class CommentUpdate(BaseModel):
+    """A change to a comment."""
+
     text: str | None = None
     timestamp: float | None = None
 
 
 class CommentUser(BaseModel):
-    """Nested user info for comments"""
+    """Nested user info for comments."""
 
     uuid: UUID
     email: str | None = None
@@ -441,7 +453,7 @@ class CommentUser(BaseModel):
 
 
 class Comment(CommentBase, UUIDBaseSchema):
-    """Comment with UUID as public identifier"""
+    """Comment with UUID as public identifier."""
 
     media_file_id: UUID
     user_id: UUID
@@ -450,7 +462,7 @@ class Comment(CommentBase, UUIDBaseSchema):
 
 
 class MediaFileInfo(BaseModel):
-    """Schema for simplified media file information that gets included in tasks"""
+    """Schema for simplified media file information that gets included in tasks."""
 
     uuid: UUID  # Public UUID identifier
     filename: str
@@ -465,13 +477,15 @@ class MediaFileInfo(BaseModel):
 
 
 class TaskBase(BaseModel):
+    """The fields shared by every task schema."""
+
     task_type: str
     status: TaskStatus
     media_file_id: UUID | None = None
 
 
 class Task(TaskBase):
-    """Task schema - uses Celery task ID (string), not UUID"""
+    """Task schema - uses Celery task ID (string), not UUID."""
 
     id: str  # Celery task ID
     user_id: UUID
@@ -500,27 +514,68 @@ class PaginatedTaskResponse(BaseModel):
 
 
 # Analytics-related schemas
+class SpeakerTalkTime(BaseModel):
+    """One speaker's talk time and its share of the total, in percent."""
+
+    speaker: str
+    seconds: float
+    percent: float
+
+
 class SpeakerTimeStats(BaseModel):
-    by_speaker: dict[str, float] = {}
+    """Talk time per speaker, most talk time first (ties by speaker key), and the total.
+
+    Rows stored before this shape hold ``by_speaker`` as a ``{speaker: seconds}`` map; it is
+    ranked on read, so every row answers in the one shape.
+    """
+
+    by_speaker: list[SpeakerTalkTime] = []
     total: float = 0.0
+
+    @model_validator(mode="before")
+    @classmethod
+    def _rank_speakers(cls, data: Any) -> Any:
+        if not isinstance(data, dict) or not isinstance(data.get("by_speaker"), dict):
+            return data
+        total = float(data.get("total") or 0.0)
+        ranked = sorted(data["by_speaker"].items(), key=lambda item: (-item[1], item[0]))
+        return {
+            **data,
+            "by_speaker": [
+                {
+                    "speaker": speaker,
+                    "seconds": seconds,
+                    "percent": seconds / total * 100 if total > 0 else 0.0,
+                }
+                for speaker, seconds in ranked
+            ],
+        }
 
 
 class InterruptionStats(BaseModel):
+    """Interruption counts per speaker."""
+
     by_speaker: dict[str, int] = {}
     total: int = 0
 
 
 class TurnTakingStats(BaseModel):
+    """Turn-taking counts per speaker."""
+
     by_speaker: dict[str, int] = {}
     total_turns: int = 0
 
 
 class QuestionStats(BaseModel):
+    """Question counts per speaker."""
+
     by_speaker: dict[str, int] = {}
     total: int = 0
 
 
 class OverallAnalytics(BaseModel):
+    """Whole-recording analytics: word count and speaking totals."""
+
     word_count: int = 0
     duration_seconds: float = 0.0
     talk_time: SpeakerTimeStats = SpeakerTimeStats()
@@ -532,11 +587,13 @@ class OverallAnalytics(BaseModel):
 
 
 class AnalyticsBase(BaseModel):
+    """The fields shared by every analytics schema."""
+
     overall_analytics: OverallAnalytics | None = None
 
 
 class Analytics(AnalyticsBase, UUIDBaseSchema):
-    """Analytics with UUID as public identifier"""
+    """Analytics with UUID as public identifier."""
 
     media_file_id: UUID
     computed_at: datetime | None = None

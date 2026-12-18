@@ -89,11 +89,12 @@ _TRAILING_HASH = re.compile(r'(?:^|\s)#\s?(.*)$')
 
 
 def tracked_files(repo_root: Path) -> list[str]:
+    """List the files git tracks under ``repo_root``."""
     git = shutil.which('git')
     if git is None:
         msg = 'git not found on PATH; cannot list tracked files'
         raise _baseline.ScanError(msg)
-    out = subprocess.run(  # absolute git path, fixed argv  # nosec B603
+    out = subprocess.run(  # nosec B603 -- absolute git path, fixed argv
         [git, 'ls-files', '-z'], cwd=repo_root, capture_output=True, text=True, check=True
     ).stdout
     return [p for p in out.split('\0') if p]
@@ -158,10 +159,12 @@ def _comment_texts_other(source: str, rel: str) -> list[str]:
 
 
 def count_ids(texts: list[str]) -> int:
+    """Count process-tracking ids (issue and lane references) across the texts."""
     return sum(len(pattern.findall(t)) for t in texts for pattern in ID_PATTERNS)
 
 
 def content_hits(repo_root: Path, rel: str) -> int:
+    """Count process ids inside the comments of one file."""
     source = (repo_root / rel).read_text(encoding='utf-8')
     lowered = source.lower()
     if not (_PREFILTER.search(source) or _PREFILTER_LOWER.search(lowered)):
@@ -182,14 +185,17 @@ def baseline_reason_hits(repo_root: Path, rel: str) -> int:
 
 
 def is_baseline_file(rel: str) -> bool:
+    """Return True for a guard baseline text file."""
     return rel.startswith(f'{BASELINE_DIR.as_posix()}/') and rel.endswith('.txt')
 
 
 def excluded(rel: str) -> bool:
+    """Return True when a path is excluded from the scan."""
     return rel.startswith(EXCLUDED_PREFIXES) or rel in EXCLUDED_FILES
 
 
 def in_content_scope(rel: str) -> bool:
+    """Return True when the file kind's comments are scanned for ids."""
     if rel.endswith(('.py', *C_STYLE, *HASH_STYLE)):
         return True
     return rel in HASH_FILES or _is_dockerfile(rel) or _is_yaml(rel)
@@ -235,6 +241,7 @@ def scan(repo_root: Path, files: list[str] | None = None) -> tuple[dict[str, int
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check process-id counts against the baseline; return non-zero on regression."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--baseline', type=Path, default=BASELINE_PATH)
     parser.add_argument('--tighten', action='store_true', help='Lower baseline values, drop stale.')

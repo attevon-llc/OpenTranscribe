@@ -1,0 +1,234 @@
+{{- /* One engine, Recreate: a live session is bound to one engine by name (the token and the web server's map). */ -}}
+{{- $minioHost := include "opentranscribe.host" (dict "root" . "svc" "minio") -}}
+{{- $minioPort := include "opentranscribe.port" (dict "root" . "svc" "minio") -}}
+{{- $provision := and .Values.minio.enabled .Values.engine.liveArchive.provision -}}
+{{- $gpu := .Values.gpu -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "opentranscribe.fullname" . }}-engine
+  labels:
+    {{- include "opentranscribe.labels" (dict "root" . "component" "engine") | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "opentranscribe.selectorLabels" (dict "root" . "component" "engine") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "opentranscribe.labels" (dict "root" . "component" "engine") | nindent 8 }}
+      {{- include "opentranscribe.podAnnotations" . | nindent 6 }}
+    spec:
+      {{- include "opentranscribe.podCommon" (dict "root" . "placement" false) | nindent 6 }}
+      terminationGracePeriodSeconds: 30
+      {{- if and $gpu.enabled $gpu.runtimeClassName }}
+      runtimeClassName: {{ $gpu.runtimeClassName | quote }}
+      {{- end }}
+      {{- if $gpu.enabled }}
+      {{- with $gpu.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- include "opentranscribe.tolerations" $gpu.tolerations | nindent 6 }}
+      {{- end }}
+      securityContext:
+        {{- include "opentranscribe.podSecurity" (dict "user" 1000 "group" 999 "fsGroup" 999) | nindent 8 }}
+      {{- if $provision }}
+      initContainers:
+        - name: archive-credentials
+          image: {{ .Values.image.minio | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/bin/sh", "/scripts/minio-init.sh"]
+          env:
+            - name: MC_CONFIG_DIR
+              value: /tmp/mc
+            - name: OT_MINIO_URL
+              value: {{ printf "http://%s:%s" $minioHost $minioPort | quote }}
+            - name: OT_ARCHIVE_USER
+              value: ot-engine-archive
+            - name: OT_ARCHIVE_POLICY_NAME
+              value: ot-engine-live-archive
+            - name: OT_ARCHIVE_POLICY
+              value: /tmp/ot_engine_archive_policy.json
+            - name: OT_ARCHIVE_CRED_DIR
+              value: /run/ot-engine-archive
+            - name: OT_MEDIA_BUCKET
+              value: {{ .Values.env.MEDIA_BUCKET_NAME | default "opentranscribe" | quote }}
+            - name: OT_PARTS_PREFIX
+              value: live-parts/
+            - name: OT_PARTS_EXPIRE_DAYS
+              value: "14"
+            - name: OT_PARTS_NONCURRENT_DAYS
+              value: "1"
+            - name: OT_ENGINE_UID_GID
+              value: "1000:999"
+            {{- include "opentranscribe.secretEnv" (dict "root" . "name" "MINIO_ROOT_USER" "key" "MINIO_ROOT_USER") | nindent 12 }}
+            {{- include "opentranscribe.secretEnv" (dict "root" . "name" "MINIO_ROOT_PASSWORD" "key" "MINIO_ROOT_PASSWORD") | nindent 12 }}
+          securityContext:
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" true) | nindent 12 }}
+          volumeMounts:
+            - name: archive-credentials
+              mountPath: /run/ot-engine-archive
+            - name: archive-tmp
+              mountPath: /tmp
+            - name: minio-init
+              mountPath: /scripts
+              readOnly: true
+      {{- end }}
+      containers:
+        - name: engine
+          image: {{ include "opentranscribe.image" (dict "root" . "repo" .Values.image.engine) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8710
+            - name: grpc
+              containerPort: 8711
+          env:
+            - name: OT_ENGINE__GPU__PROFILE
+              value: {{ ternary $gpu.profile "cpu" $gpu.enabled | quote }}
+            - name: OT_ENGINE__CPU__PROFILE
+              value: {{ .Values.engine.cpuProfile | quote }}
+            - name: OT_ENGINE__CATALOG__PROFILE
+              value: {{ .Values.engine.catalogProfile | quote }}
+            - name: OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS
+              value: "true"
+            - name: OT_ENGINE__DECODE__ALLOWED_HOSTS
+              value: {{ printf "[\"%s:%s\"]" $minioHost $minioPort | quote }}
+            {{- include "opentranscribe.secretEnv" (dict "root" . "name" "REDIS_PASSWORD" "key" "REDIS_PASSWORD") | nindent 12 }}
+            - name: OT_ENGINE__LIVE__REDIS_URL
+              value: {{ printf "redis://:$(REDIS_PASSWORD)@%s:%s/0" (include "opentranscribe.host" (dict "root" . "svc" "redis")) (include "opentranscribe.port" (dict "root" . "svc" "redis")) | quote }}
+            - name: OT_ENGINE__LIVE__ALLOWED_ORIGINS
+              value: {{ .Values.env.CORS_ORIGINS | default "" | quote }}
+            - name: OT_ENGINE__LIVE__ARCHIVE__ENDPOINT
+              value: {{ printf "http://%s:%s" $minioHost $minioPort | quote }}
+            - name: OT_ENGINE__LIVE__ARCHIVE__BUCKET
+              value: {{ .Values.env.MEDIA_BUCKET_NAME | default "opentranscribe" | quote }}
+            - name: OT_ENGINE__LIVE__ARCHIVE__ACCESS_KEY_FILE
+              value: /run/ot-engine-archive/access_key
+            - name: OT_ENGINE__LIVE__ARCHIVE__SECRET_KEY_FILE
+              value: /run/ot-engine-archive/secret_key
+            - name: OT_ENGINE_INTERNAL_SECRET_FILE
+              value: /run/secrets/ot_engine_internal_secret
+            {{- if $gpu.enabled }}
+            - name: SPEAKRS_CUDA_TUNE_FILE
+              value: /models/engine/tune/speakrs.json
+            - name: CUDA_CACHE_PATH
+              value: /models/engine/cuda-cache
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: compute,utility,video
+            - name: CUDA_DEVICE_ORDER
+              value: PCI_BUS_ID
+            {{- end }}
+            {{- range $k, $v := .Values.engine.env }}
+            - name: {{ $k }}
+              value: {{ $v | toString | quote }}
+            {{- end }}
+          startupProbe:
+            exec:
+              command: ["ot-engine", "healthcheck"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: {{ div (.Values.engine.startupSeconds | int) 5 | max 1 }}
+          readinessProbe:
+            exec:
+              command: ["ot-engine", "healthcheck", "--ready"]
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command: ["ot-engine", "healthcheck"]
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" true) | nindent 12 }}
+          {{- $res := deepCopy (index .Values.resources "engine" | default dict) }}
+          {{- if $gpu.enabled }}
+          {{- $limits := get $res "limits" | default dict }}
+          {{- $_ := set $limits $gpu.resourceName 1 }}
+          {{- $_ = set $res "limits" $limits }}
+          {{- end }}
+          {{- with $res }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: archive-credentials
+              mountPath: /run/ot-engine-archive
+              readOnly: true
+            - name: scratch
+              mountPath: /scratch/opentranscribe
+              readOnly: true
+            - name: engine-spool
+              mountPath: /var/lib/ot-engine/spool
+            - name: playback-cache
+              mountPath: /scratch/playback
+            - name: models
+              mountPath: /models/engine
+              subPath: engine
+            - name: {{ ternary "models-shared" "models" (not (empty .Values.engine.models.sharedExistingClaim)) }}
+              mountPath: /models/engine-shared
+              {{- if not .Values.engine.models.sharedExistingClaim }}
+              subPath: engine
+              {{- end }}
+              readOnly: true
+            - name: live-keys
+              mountPath: /run/live-keys
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            {{- include "opentranscribe.secretFilesMount" . | nindent 12 }}
+      volumes:
+        - name: archive-credentials
+          {{- if $provision }}
+          emptyDir:
+            medium: Memory
+          {{- else }}
+          secret:
+            secretName: {{ required "engine.liveArchive.existingSecret is required when the archive user is not provisioned" .Values.engine.liveArchive.existingSecret }}
+            defaultMode: 0440
+          {{- end }}
+        {{- if $provision }}
+        - name: archive-tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 8Mi
+        - name: minio-init
+          configMap:
+            name: {{ include "opentranscribe.fullname" . }}-minio-init
+        {{- end }}
+        - name: scratch
+          persistentVolumeClaim:
+            claimName: {{ include "opentranscribe.claimName" (dict "root" . "volume" "scratch") }}
+        - name: models
+          persistentVolumeClaim:
+            claimName: {{ include "opentranscribe.claimName" (dict "root" . "volume" "models") }}
+        {{- with .Values.engine.models.sharedExistingClaim }}
+        - name: models-shared
+          persistentVolumeClaim:
+            claimName: {{ . | quote }}
+            readOnly: true
+        {{- end }}
+        - name: engine-spool
+          persistentVolumeClaim:
+            claimName: {{ include "opentranscribe.fullname" . }}-engine-spool
+        - name: playback-cache
+          persistentVolumeClaim:
+            claimName: {{ include "opentranscribe.fullname" . }}-playback-cache
+        - name: live-keys
+          {{- if .Values.liveKeys.existingConfigMap }}
+          configMap:
+            name: {{ .Values.liveKeys.existingConfigMap | quote }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi
+        {{- include "opentranscribe.secretFilesVolume" (dict "root" . "live" false) | nindent 8 }}

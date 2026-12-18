@@ -8,7 +8,9 @@
 # replaces the TRANSPORT (curl, docker exec psql) with a small in-memory model of a correct
 # v0.6.0 backend, runs every check against it (must report zero FAIL: the positive control), and
 # then breaks that model one defect at a time (each must report at least one FAIL: the must-fire
-# control). It needs no Docker, no network and no stack, and runs in about a second.
+# control). It needs no Docker, no network and no stack, and runs in about 4 s
+# (measured 3.7 s). One Python process serves every predicate via fc_serve_start; one process per
+# predicate took 27 s (441 spawns) and timed out under full-suite load.
 #
 # It does NOT prove the real backend behaves; it proves the checks notice when it does not. The
 # decision predicates have their own good/bad cases in
@@ -33,6 +35,11 @@ export TEST_REPORT_FILE="$TMP/REPORT.md"
 source "$SCRIPT_DIR/lib/assertions.sh"
 # shellcheck source=lib/feature-checks.sh
 source "$SCRIPT_DIR/lib/feature-checks.sh"
+
+# One feature-checks.py process answers every predicate (a spawn per call was ~800 x 26 ms and timed
+# out under load); the real rehearsals keep one process per call.
+fc_serve_start
+trap 'rm -rf "$TMP"; kill "$FC_SRV_PID" 2>/dev/null || true' EXIT
 
 FILE=11111111-1111-4111-8111-111111111111
 SPK=22222222-2222-4222-8222-222222222222

@@ -13,6 +13,9 @@ NC='\033[0m' # No Color
 # group, no GID pin) — gid 999, so chown 1000:1000 sets a group absent from the image (#580).
 # Kept in sync with CONTAINER_UID_GID in scripts/lib/common.sh; this script ships standalone.
 CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"
+# The image ownership repairs run in: the stack's own Redis image, already on every install. The
+# same line as scripts/lib/common.sh's, for a run without it (test_helper_image_pin.py).
+OT_HELPER_IMAGE="redis:8.2.11-alpine3.22@sha256:da23c2478319ceb4903857d77a2fd7aa5137d9e9d4c8165dafbacedac6403e95"
 
 # scripts/lib/common.sh ships with every install (the `scripts/lib/common.sh` row of release-manifest.txt) and holds the ONE
 # implementation of the database backup/restore path (#599/#600/#610). Sourced here rather
@@ -353,7 +356,7 @@ fix_model_cache_permissions() {
 
         # Try using Docker to fix permissions (works without sudo)
         if command -v docker &> /dev/null; then
-            if docker run --rm -v "$MODEL_CACHE_DIR:/models" busybox:latest sh -c "chown -R $CONTAINER_UID_GID /models && chmod -R 755 /models" > /dev/null 2>&1; then
+            if docker run --rm --entrypoint sh --user 0:0 -v "$MODEL_CACHE_DIR:/models" "$OT_HELPER_IMAGE" -c "chown -R $CONTAINER_UID_GID /models && chmod -R 755 /models" > /dev/null 2>&1; then
                 echo -e "${GREEN}✅ Model cache permissions fixed using Docker${NC}"
                 return 0
             fi
@@ -975,8 +978,8 @@ preflight_fix_scratch_permissions() {
             --filter "label=com.docker.compose.project=${scratch_project}" \
             --filter "label=com.docker.compose.volume=pipeline_scratch" 2>/dev/null | head -1)
         if [ -n "$scratch_vol" ]; then
-            docker run --rm -v "$scratch_vol:/scratch" alpine:3 \
-                sh -c "mkdir -p /scratch/engine && chown -R $CONTAINER_UID_GID /scratch && chmod 775 /scratch/engine" \
+            docker run --rm --entrypoint sh --user 0:0 -v "$scratch_vol:/scratch" "$OT_HELPER_IMAGE" \
+                -c "mkdir -p /scratch/engine && chown -R $CONTAINER_UID_GID /scratch && chmod 775 /scratch/engine" \
                 > /dev/null 2>&1 \
                 && echo -e "${BLUE}🔧 pipeline_scratch permissions checked/fixed${NC}" \
                 || echo -e "${YELLOW}⚠️  Could not fix pipeline_scratch permissions — scratch handoff may fall back to MinIO${NC}"
@@ -1002,9 +1005,9 @@ preflight_fix_state_volume_permissions() {
                 --filter "label=com.docker.compose.project=${state_project}" \
                 --filter "label=com.docker.compose.volume=${state_name}" 2>/dev/null | head -1)
             [ -n "$state_vol" ] || continue
-            state_owner=$(docker run --rm -v "$state_vol:/state" alpine:3 stat -c '%u' /state 2>/dev/null || echo unknown)
+            state_owner=$(docker run --rm --entrypoint sh --user 0:0 -v "$state_vol:/state" "$OT_HELPER_IMAGE" -c "stat -c %u /state" 2>/dev/null || echo unknown)
             [ "$state_owner" = "1000" ] && continue
-            docker run --rm -v "$state_vol:/state" alpine:3 sh -c "chown -R $CONTAINER_UID_GID /state" \
+            docker run --rm --entrypoint sh --user 0:0 -v "$state_vol:/state" "$OT_HELPER_IMAGE" -c "chown -R $CONTAINER_UID_GID /state" \
                 > /dev/null 2>&1 \
                 && echo -e "${BLUE}🔧 ${state_name} permissions fixed${NC}" \
                 || echo -e "${YELLOW}⚠️  Could not fix ${state_name} permissions; the backend may fail to write it${NC}"

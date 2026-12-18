@@ -1,5 +1,4 @@
-"""
-Service for detecting and managing speaker embedding mode (v3 vs v4).
+"""Service for detecting and managing speaker embedding mode (v3 vs v4).
 
 This service handles the transition between PyAnnote v3 (512-dim) and v4 (256-dim)
 speaker embeddings, ensuring backward compatibility for existing installations while
@@ -102,8 +101,7 @@ class EmbeddingModeService:
 
     @classmethod
     def _dimension_to_mode(cls, dimension: int, source: str = "index") -> EmbeddingMode | None:
-        """
-        Convert an embedding dimension to the corresponding mode.
+        """Convert an embedding dimension to the corresponding mode.
 
         Args:
             dimension: The embedding dimension to convert.
@@ -125,8 +123,7 @@ class EmbeddingModeService:
 
     @classmethod
     def _get_dimension_from_mapping(cls, client: "OpenSearch", index_name: str) -> int | None:
-        """
-        Get the embedding dimension from the index mapping.
+        """Get the embedding dimension from the index mapping.
 
         Args:
             client: OpenSearch client instance.
@@ -146,8 +143,7 @@ class EmbeddingModeService:
 
     @classmethod
     def detect_mode(cls, force_refresh: bool = False) -> EmbeddingMode:
-        """
-        Detect the current embedding mode from OpenSearch index.
+        """Detect the current embedding mode from OpenSearch index.
 
         For new installs: Returns v4 (256-dim, WeSpeaker)
         For existing v3 installs: Returns v3 (512-dim, pyannote/embedding)
@@ -235,8 +231,7 @@ class EmbeddingModeService:
         client: "OpenSearch",
         index_name: str,
     ) -> int | None:
-        """
-        Detect embedding dimension by sampling existing documents.
+        """Detect embedding dimension by sampling existing documents.
 
         Args:
             client: OpenSearch client instance.
@@ -266,8 +261,7 @@ class EmbeddingModeService:
 
     @classmethod
     def get_embedding_dimension(cls, mode: EmbeddingMode | None = None) -> int:
-        """
-        Get the embedding dimension for the given or current mode.
+        """Get the embedding dimension for the given or current mode.
 
         Args:
             mode: Optional embedding mode. If None, uses the detected mode.
@@ -284,8 +278,7 @@ class EmbeddingModeService:
 
     @classmethod
     def get_embedding_model_name(cls, mode: EmbeddingMode | None = None) -> str:
-        """
-        Get the embedding model name for the given or current mode.
+        """Get the embedding model name for the given or current mode.
 
         Args:
             mode: Optional embedding mode. If None, uses the detected mode.
@@ -302,8 +295,7 @@ class EmbeddingModeService:
 
     @classmethod
     def get_current_mode(cls) -> EmbeddingMode:
-        """
-        Get the current embedding mode (cached).
+        """Get the current embedding mode (cached).
 
         This is a convenience method that returns the cached mode if available,
         otherwise detects and caches the mode.
@@ -315,8 +307,7 @@ class EmbeddingModeService:
 
     @classmethod
     def clear_cache(cls) -> None:
-        """
-        Clear the cached embedding mode everywhere (issue #657, defect 3).
+        """Clear the cached embedding mode everywhere (issue #657, defect 3).
 
         Deletes the Redis-shared key so every process — not just the caller —
         re-detects on its next call, and clears the local same-process
@@ -340,8 +331,7 @@ class EmbeddingModeService:
 
     @classmethod
     def get_mode_info(cls) -> dict[str, str | int]:
-        """
-        Get detailed information about the current embedding mode.
+        """Get detailed information about the current embedding mode.
 
         Returns:
             Dictionary containing mode, dimension, and model name.

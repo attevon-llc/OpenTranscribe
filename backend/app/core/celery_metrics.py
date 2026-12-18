@@ -1,4 +1,4 @@
-"""Celery queue-depth/reserved gauges, sampled at Prometheus scrape time.
+r"""Celery queue-depth/reserved gauges, sampled at Prometheus scrape time.
 
 ``queue_snapshot`` is the single source of truth for "how much work is sitting
 on a Celery queue", read directly off the Redis broker (db 0, the same

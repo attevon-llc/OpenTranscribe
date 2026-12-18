@@ -1,3 +1,5 @@
+"""The API router: mounts every endpoint module under its prefix."""
+
 import logging
 from functools import partial
 

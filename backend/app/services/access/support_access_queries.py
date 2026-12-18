@@ -118,6 +118,7 @@ def to_outs(db: Session, grants: Iterable[SupportAccessGrant]) -> list[SupportGr
 
 
 def to_out(db: Session, grant: SupportAccessGrant) -> SupportGrantOut:
+    """Serialise a support-access grant, resolving its related names."""
     return to_outs(db, [grant])[0]
 
 

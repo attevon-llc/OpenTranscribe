@@ -6,3 +6,7 @@
 engine/target/
 # Machine-local [patch] overrides name host paths that do not exist in the build.
 engine/.cargo/patches.local.toml
+# `!engine/` re-includes the whole folder, so secrets and VCS data under it are dropped again.
+**/.env
+**/.env.*
+**/.git

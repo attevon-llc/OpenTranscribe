@@ -150,16 +150,19 @@ class PublishWindow:
     """
 
     def __init__(self) -> None:
+        """Create the window with an empty measurement."""
         self.result = PublishMeasurement()
         self._start: dict[str, float] = {}
         self._probe_ok = False
 
     def __enter__(self) -> PublishWindow:
+        """Probe the publish hook and snapshot the publish counts."""
         self._probe_ok = probe_publish_hook()
         self._start = published_counts()
         return self
 
     def __exit__(self, *exc: object) -> None:
+        """Record how many publishes happened inside the window."""
         end = published_counts()
         measured = self._probe_ok and probe_publish_hook()
         delta = {
@@ -307,8 +310,7 @@ class InertReport:
 def render(report: InertReport) -> str:
     """The human-readable report."""
     lines = [f"assert-inert: {report.status} ({report.routes_modelled} routes modelled)"]
-    for reason in report.not_measured_reasons:
-        lines.append(f"  not measured: {reason}")
+    lines.extend(f"  not measured: {reason}" for reason in report.not_measured_reasons)
     if report.demo_publish_refused:
         lines.append("  DEMO_MODE refuses every publish (probed): routes and beat cannot enqueue")
     elif report.active_beat:
@@ -318,8 +320,7 @@ def render(report: InertReport) -> str:
         lines.append(f"      {finding.witness}")
     for name, scope, witness in report.publishing_middleware:
         lines.append(f"  middleware {name} ({scope}): {witness}")
-    for name in report.unclassified_beat:
-        lines.append(f"  beat entry without a BeatEffect: {name}")
+    lines.extend(f"  beat entry without a BeatEffect: {name}" for name in report.unclassified_beat)
     if report.unresolved_imports:
         lines.append(f"  model gaps (unimportable): {', '.join(report.unresolved_imports)}")
     return "\n".join(lines)

@@ -49,6 +49,7 @@ def store_profile_embedding_v4(
         embedding: Averaged 256-dim embedding vector.
         speaker_count: Number of speakers contributing to this embedding.
         user_id: ID of the user who owns the profile.
+        organization_id: Tenant scope of the file (``None`` for personal scope).
 
     Returns:
         True if successful, False otherwise.
@@ -215,8 +216,7 @@ def msearch_profile_knn_batch(
 
 
 def get_profile_embedding(profile_uuid: str, *, strict: bool = False) -> list[float] | None:
-    """
-    Get the embedding vector for a speaker profile from OpenSearch
+    """Get the embedding vector for a speaker profile from OpenSearch.
 
     Args:
         profile_uuid: UUID of the speaker profile
@@ -272,8 +272,7 @@ def store_profile_embedding(
     organization_id: int | None = None,
     model_revision: str | None = None,
 ) -> bool:
-    """
-    Store profile embedding with distinct document type for proper filtering.
+    """Store profile embedding with distinct document type for proper filtering.
 
     Args:
         profile_id: ID of the speaker profile (for internal queries)
@@ -402,8 +401,7 @@ def find_matching_profiles(
     *,
     strict: bool = False,
 ) -> list[dict[str, Any]]:
-    """
-    Find matching speaker profiles using embedding similarity in OpenSearch.
+    """Find matching speaker profiles using embedding similarity in OpenSearch.
 
     Args:
         embedding: Query embedding vector

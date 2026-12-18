@@ -48,6 +48,7 @@ class HarnessError(Exception):
     """A refusal that maps to an exit code; the message is safe to print (no corpus text)."""
 
     def __init__(self, message: str, code: int = ExitCode.MISUSE) -> None:
+        """Create the error with a message and the process exit code to use."""
         super().__init__(message)
         self.code = code
 

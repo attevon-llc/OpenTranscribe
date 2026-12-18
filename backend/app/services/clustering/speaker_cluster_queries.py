@@ -24,6 +24,7 @@ from app.services.access.permission_queries import org_scope_pred
 
 
 def speaker_of_user_by_uuid(db: Session, speaker_uuid: str, user_id: int) -> Speaker | None:
+    """Return the user's speaker with ``speaker_uuid``, or None."""
     return (
         db.query(Speaker).filter(Speaker.uuid == speaker_uuid, Speaker.user_id == user_id).first()
     )

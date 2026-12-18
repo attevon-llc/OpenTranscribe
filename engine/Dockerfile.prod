@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # The engine image: the `ot-engine` binary, FFmpeg's shared libraries for the decoder child,
 # and nothing else. Build from the REPOSITORY ROOT (the context carries backend/docker/ffmpeg.sh
 # and engine/; engine/Dockerfile.prod.dockerignore keeps everything else out):
@@ -48,6 +48,7 @@ ARG FFMPEG_MAKE_JOBS=""
 RUN ot-ffmpeg build test && ot-ffmpeg register && ot-ffmpeg verify test
 
 FROM scratch AS ffmpeg-test-export
+# non-root exempt: export-only stage FROM scratch, unpacked on the host; never run as a container.
 COPY --from=ffmpeg-test /opt/ffmpeg /
 
 # -----------------------------------------------------------------------------
@@ -211,12 +212,11 @@ RUN groupadd -r appuser \
 
 COPY --from=build /out/ot-engine /usr/local/bin/ot-engine
 
-# The decoded-PCM spool (scratch.spool_dir). The compose named volume mounted here takes this
-# owner when it is first created; without it the volume is root-owned and the non-root engine
-# cannot write it (docker-compose.engine.yml).
-RUN install -d -o 1000 -g 999 -m 0700 /var/lib/ot-engine/spool
-# The playback cache (playback.cache_dir, the `playback_cache` volume): the same reason.
-RUN install -d -o 1000 -g 999 -m 0700 /scratch/playback
+# The decoded-PCM spool (scratch.spool_dir) and the playback cache (playback.cache_dir, the
+# `playback_cache` volume). A compose named volume mounted on either takes this owner when it is
+# first created; without it the volume is root-owned and the non-root engine cannot write it
+# (the ot-engine service of docker-compose.yml).
+RUN install -d -o 1000 -g 999 -m 0700 /var/lib/ot-engine/spool /scratch/playback
 
 # Which local clone, branch and commit replaced a crate's committed patches ("" = every patched
 # crate from crates.io plus engine/upstream/patches, as engine/upstream/pins.toml lists them).

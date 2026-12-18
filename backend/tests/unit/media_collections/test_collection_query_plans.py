@@ -218,6 +218,32 @@ def test_a_page_of_collections_reads_their_members_by_index(seed_session, seed_h
     assert rows_read(plan, "collection_member") <= members, render(plan)
 
 
+def test_the_usage_order_counts_the_candidates_members_by_index(seed_session, seed_handle):
+    """``sort=usage``: one statement counts each candidate's visible members through the
+    ``collection_member.collection_id`` index and orders by (count, id); the candidates are the
+    caller's accessible collections, so nothing reads past their members."""
+    db, h = seed_session, seed_handle
+    org = h["org_a"]
+    page = _org_collections(db, h["big_a"], org, PAGE)
+    members = sum(_members(db, c) for c in page)
+    tenant = Collection.organization_id == org
+
+    ids, counts, cursor = cq.page_ids_by_usage(
+        db, page, [tenant], include_quarantined=False, cursor=None, limit=5
+    )
+    assert len(ids) == 5 and cursor is not None
+    assert [counts[i] for i in ids] == sorted((counts[i] for i in ids), reverse=True)
+    plan = _plan(
+        db,
+        lambda: cq.page_ids_by_usage(
+            db, page, [tenant], include_quarantined=False, cursor=cursor, limit=5
+        ),
+    )
+    _reads_one_of(plan, indexes_led_by(db, "collection_member", "collection_id"))
+    assert rows_read(plan, "collection_member") <= members, render(plan)
+    assert rows_read(plan, "media_file") <= members, render(plan)
+
+
 def test_the_listing_reads_are_bounded_by_the_page(seed_session, seed_handle):
     db, h = seed_session, seed_handle
     me, org = h["small_member_a"], h["org_a"]

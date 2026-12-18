@@ -125,8 +125,8 @@ frontend/src/components/UsageReportPrompt.svelte	frontend/src/components/setting
 frontend/src/components/UsageReportPrompt.test.ts	frontend/src/components/settings/UsageReportPrompt.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/UserFileStatus.filterDuringLoad.test.ts	frontend/src/components/fileStatus/UserFileStatus.filterDuringLoad.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/UserFileStatus.svelte	frontend/src/components/fileStatus/UserFileStatus.svelte	move	FE-2	-	yes:relative	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-frontend/src/components/UserManagementTable.authType.test.ts	frontend/src/components/users/UserManagementTable.authType.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-frontend/src/components/UserManagementTable.serverParity.test.ts	frontend/src/components/users/UserManagementTable.serverParity.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/UserManagementTable.authType.test.ts	DELETE	DELETE	BE-10B	-	-	applied	FE-2 moved it to components/users/ (5926757fd5); BE-10B deleted it there (0ed53fa8c)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/UserManagementTable.serverParity.test.ts	DELETE	DELETE	BE-10B	-	-	applied	FE-2 moved it to components/users/ (5926757fd5); BE-10B deleted it there (0ed53fa8c)	tst-8 s2: checked against git log on hardening/phase-2
 frontend/src/components/UserManagementTable.svelte	frontend/src/components/users/UserManagementTable.svelte	move	FE-2	-	yes:relative	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/UserManagementTable.test.ts	frontend/src/components/users/UserManagementTable.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/VideoPlayer.captions.test.ts	frontend/src/components/player/VideoPlayer.captions.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1685,7 +1685,7 @@ frontend/src/lib/settings/asrSettingsLoader.test.ts	keep	keep	-	-	-	proposed	-	c
 frontend/src/lib/settings/asrSettingsLoader.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/settings/asrSettingsState.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/settings/authFormDefaults.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-frontend/src/lib/settings/authRegistryFields.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/lib/settings/authRegistryFields.test.ts	DELETE	DELETE	ENV-2B	-	-	applied	deleted by ENV-2B (c7b5d8bd3), the commit that added lib/settings/registryFields.test.ts	tst-8 s2: checked against git log on hardening/phase-2
 frontend/src/lib/settings/dataManagementTabs.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/settings/dataManagementTabs.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/settings/emailConfigPayload.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1877,8 +1877,8 @@ frontend/src/lib/users/accountSessionActions.ts	keep	keep	-	-	-	proposed	-	confi
 frontend/src/lib/users/invitationsController.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/users/rowPermissions.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/users/rowPermissions.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-frontend/src/lib/users/userSearch.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-frontend/src/lib/users/userSearch.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/lib/users/userSearch.test.ts	DELETE	DELETE	BE-10B	-	-	applied	deleted by BE-10B (220fa5ade2): user search runs on the server	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/lib/users/userSearch.ts	DELETE	DELETE	BE-10B	-	-	applied	deleted by BE-10B (220fa5ade2): user search runs on the server	tst-8 s2: checked against git log on hardening/phase-2
 frontend/src/lib/utils/CLAUDE.md	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/utils/apiError.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/utils/apiError.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -2176,3 +2176,9 @@ frontend/src/test-mocks/searchPageMocks.ts	keep	keep	-	-	-	keep	added after the 
 frontend/src/test-mocks/shareFixtures.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
 frontend/src/test-mocks/transcriptionSettingsFixtures.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
 frontend/src/test-mocks/userTableFixtures.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/components/settings/RegistryEnvNote.svelte	keep	keep	-	-	-	keep	added by ENV-2B (c7b5d8bd3)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/RegistryFields.svelte	keep	keep	-	-	-	keep	added by ENV-2B (c7b5d8bd3)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/RegistryFields.test.ts	keep	keep	-	-	-	keep	added by ENV-2B (c7b5d8bd3)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/UserManagementTable.allowedActions.test.ts	keep	keep	-	-	-	keep	added by BE-10B (0ed53fa8c)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/lib/i18n/keyMaps.queues.test.ts	keep	keep	-	-	-	keep	added by XL-4 (5aa1536a9)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/lib/settings/registryFields.test.ts	keep	keep	-	-	-	keep	added by ENV-2B (c7b5d8bd3)	tst-8 s2: checked against git log on hardening/phase-2

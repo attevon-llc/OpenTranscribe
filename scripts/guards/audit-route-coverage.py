@@ -66,6 +66,7 @@ import os
 import pathlib
 import re
 import sys
+import tempfile
 from collections.abc import Callable
 
 _REPO = pathlib.Path(__file__).resolve().parent.parent.parent
@@ -97,7 +98,7 @@ _HELPER_DEPTH = 3  # helper calls followed before a URL counts as unknown
 
 def _load_app():
     """Import the FastAPI app with the env it needs, without touching a real deployment."""
-    scratch = pathlib.Path(os.environ.get('TMPDIR', '/tmp')) / 'ot-route-audit'
+    scratch = pathlib.Path(os.environ.get('TMPDIR') or tempfile.gettempdir()) / 'ot-route-audit'
     for sub in ('uploads', 'models', 'temp'):
         (scratch / sub).mkdir(parents=True, exist_ok=True)
     os.environ.update(
@@ -901,8 +902,7 @@ def _collect_routes(app) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
             if hasattr(route, 'app') or hasattr(route, 'endpoint'):
                 websockets.append((_WEBSOCKET, path))
             continue
-        for method in sorted(methods - {'HEAD', 'OPTIONS'}):
-            http.append((method, path))
+        http.extend((method, path) for method in sorted(methods - {'HEAD', 'OPTIONS'}))
     return http, websockets
 
 
@@ -921,6 +921,7 @@ def _scan_tests() -> tuple[dict[int, list[_Evidence]], int]:
 
 
 def main() -> int:
+    """Audit route test coverage and return a non-zero exit code on new gaps."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--list', action='store_true', help='print every uncovered route')
     ap.add_argument('--json', action='store_true', help='machine-readable output')
@@ -980,10 +981,8 @@ def main() -> int:
     print('  A route counted here is definitely not named by any test; a route NOT counted')
     print('  may still only be touched incidentally.\n')
 
-    by_prefix: collections.Counter[str] = collections.Counter(
-        p.split('/')[2] if p.count('/') > 2 else p for _, p in uncovered
-    )
-    for prefix, count in by_prefix.most_common():
+    prefixes = (p.split('/')[2] if p.count('/') > 2 else p for _, p in uncovered)
+    for prefix, count in collections.Counter(prefixes).most_common():
         print(f'  {count:3d}  {prefix}')
 
     if args.list:

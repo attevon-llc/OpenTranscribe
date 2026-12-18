@@ -172,7 +172,7 @@ def main(argv: list[str] | None = None) -> int:
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument('--write', action='store_true')
     mode.add_argument('--check', action='store_true')
-    ap.add_argument('--date', default=datetime.date.today().isoformat())
+    ap.add_argument('--date', default=datetime.datetime.now().astimezone().date().isoformat())
     args = ap.parse_args(argv)
     if args.write:
         doc = build(args.date)

@@ -310,11 +310,13 @@ def test_every_engine_named_volume_is_reserved_in_the_engine_image() -> None:
     mounted = _all_backend_named_volume_targets(engine=True)
     assert "/scratch/playback" in mounted, "the walk no longer finds the engine's playback volume"
     text = DOCKERFILE_ENGINE.read_text(encoding="utf-8")
+    # One `install -d` may create several directories (hadolint DL3059 merges the RUN lines).
     reserved = {
-        match.group(1)
+        path
         for match in re.finditer(
-            r"^RUN install -d -o 1000 -g 999 (?:-m \S+ )?(\S+)$", text, re.MULTILINE
+            r"^RUN install -d -o 1000 -g 999 (?:-m \S+ )?(/[^\n\\]+?)\s*$", text, re.MULTILINE
         )
+        for path in match.group(1).split()
     }
     missing = sorted(mounted - reserved)
     assert not missing, (

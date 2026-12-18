@@ -1,5 +1,4 @@
-"""
-Auto-labeling service for AI-generated tags and collections.
+"""Auto-labeling service for AI-generated tags and collections.
 
 Provides fuzzy deduplication, automatic application of high-confidence
 suggestions, batch grouping for multi-file uploads, and retroactive
@@ -57,6 +56,7 @@ class AutoLabelService:
     """Service for auto-applying AI-generated tag and collection suggestions."""
 
     def __init__(self, db: Session):
+        """Bind the service to ``db`` with empty per-scope match caches."""
         self.db = db
         # The fuzzy-match pool per scope: one tenant's suggestion must never be matched
         # against (and then attached from) another tenant's vocabulary (v420).

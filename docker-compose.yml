@@ -10,7 +10,7 @@
 services:
   postgres:
     container_name: opentranscribe-postgres
-    image: postgres:17.12-alpine
+    image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     restart: always
     env_file:
       - path: .env
@@ -228,7 +228,7 @@ services:
 
   redis:
     container_name: opentranscribe-redis
-    image: redis:8.2.11-alpine3.22
+    image: redis:8.2.11-alpine3.22@sha256:da23c2478319ceb4903857d77a2fd7aa5137d9e9d4c8165dafbacedac6403e95
     restart: always
     env_file:
       - path: .env
@@ -260,7 +260,7 @@ services:
 
   opensearch:
     container_name: opentranscribe-opensearch
-    image: opensearchproject/opensearch:3.10.1
+    image: opensearchproject/opensearch:3.10.1@sha256:e4376b22e50c281676aba06a35eefcb28c6481d956ac751c71f2a4551eb4a108
     restart: always
     security_opt:
       - no-new-privileges:true

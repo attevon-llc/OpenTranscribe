@@ -15,6 +15,8 @@ from app.core.env import env_bool
 
 
 class SearchSettings(BaseSettings):
+    """OpenSearch connection and index settings."""
+
     # OpenSearch settings
     OPENSEARCH_HOST: str = os.getenv("OPENSEARCH_HOST", "localhost")
     OPENSEARCH_PORT: str = os.getenv("OPENSEARCH_PORT", "9200")

@@ -21,6 +21,7 @@ def _layers(total_size: int, count: int) -> list[dict]:
 
 
 def single_platform(os_: str, arch: str, total_size: int, layer_count: int) -> dict:
+    """Build a single-platform manifest with the given layer sizes."""
     return {
         'platform': {'os': os_, 'architecture': arch},
         'layers': _layers(total_size, layer_count),
@@ -44,6 +45,7 @@ def image_manifest(total_size: int, layer_count: int) -> dict:
 
 
 def index(platforms: list[dict], with_attestation: bool = False) -> dict:
+    """Build an image index from platform manifests, optionally adding an attestation entry."""
     manifests = list(platforms)
     if with_attestation:
         manifests.append({'platform': {'os': 'unknown', 'architecture': 'unknown'}})
@@ -152,6 +154,7 @@ FIXTURES = {
 
 
 def main() -> int:
+    """Write the manifest fixtures to files."""
     name = sys.argv[1]
     json.dump(FIXTURES[name], sys.stdout)
     return 0

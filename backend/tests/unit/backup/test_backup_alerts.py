@@ -3,7 +3,7 @@
 The WebSocket boundary (``send_task_notification``) is mocked. Recipient tests take the
 ``admin_user`` fixture so at least one admin exists even on a fresh CI database — they
 must never assume the dev stack's seeded admin. Counts are always recomputed from
-``_admin_user_ids`` on the same savepoint session, so extra ambient admins are fine.
+``admin_user_ids`` on the same savepoint session, so extra ambient admins are fine.
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ def test_collect_warnings_flags_prune_snapshot_and_recovery():
 # notify_backup_result — failure / warning / silence
 # =============================================================================
 def test_failure_sends_admin_notification(db_session, admin_user):
-    admin_ids = backup_alerts._admin_user_ids(db_session)
+    admin_ids = backup_alerts.admin_user_ids(db_session)
     assert admin_user.id in admin_ids
 
     with mock.patch(
@@ -139,7 +139,7 @@ def test_keys_notice_sent_once(db_session, admin_user):
         first_count = sender.call_count
         backup_alerts.notify_backup_result(db_session, result)
 
-    admin_count = len(backup_alerts._admin_user_ids(db_session))
+    admin_count = len(backup_alerts.admin_user_ids(db_session))
     assert first_count == admin_count
     # Second run: flag is set, no repeat notice.
     assert sender.call_count == first_count

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Toxicity oracle: the app's ``transformers`` text-classification pipeline on the CPU in FP32.
+r"""Toxicity oracle: the app's ``transformers`` text-classification pipeline on the CPU in FP32.
 
-    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/bench/model_parity/oracle_toxicity.py \\
+    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/bench/model_parity/oracle_toxicity.py \
         --model toxicity-en [--limit N] [--threads N]
 
 v0.7.0's production policy (the engine serves it now): ``pipeline("text-classification",
@@ -17,6 +17,7 @@ from __future__ import annotations
 import sys
 import time
 from pathlib import Path
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import oracle_common as oc
@@ -42,6 +43,7 @@ def inputs_for(model_id: str) -> tuple[list[Path], list[dict[str, str]]]:
 
 
 def main() -> int:
+    """Compute the toxicity oracle scores for the chosen model and return the exit status."""
     parser = oc.base_parser(__doc__ or '')
     parser.add_argument('--model', required=True, choices=['toxicity-en', 'toxicity-multi'])
     args = parser.parse_args()
@@ -70,7 +72,11 @@ def main() -> int:
         cut = [it['text'][: oc.TEXT_CAP] for it in items]
         non_blank = [i for i, t in enumerate(cut) if t.strip()]
         with torch.inference_mode():
-            raw_all = pipe([cut[i] for i in non_blank], batch_size=32) if non_blank else []
+            raw_all = (
+                cast(list[list[dict[str, Any]]], pipe([cut[i] for i in non_blank], batch_size=32))
+                if non_blank
+                else []
+            )
         by_index = dict(zip(non_blank, raw_all, strict=True))
         for i, item in enumerate(items):
             if i not in by_index:
@@ -87,7 +93,7 @@ def main() -> int:
     oc.run_cached(
         oracle='toxicity', model_id=args.model, inputs=paths, script=__file__, args=args,
         compute=compute,
-    )  # fmt: skip
+    )  # fmt: skip # hand-wrapped call kept readable
     return 0
 
 

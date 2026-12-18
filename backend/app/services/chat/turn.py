@@ -43,6 +43,7 @@ class ChatTurn:
     """
 
     def __init__(self) -> None:
+        """Initialize the ChatTurn."""
         self.answer_parts: list[str] = []
         # Separate from answer_parts so the collapsible reasoning block in the UI
         # never gets reasoning tokens mixed into the rendered answer.
@@ -68,13 +69,16 @@ class ChatTurn:
 
     @property
     def answer(self) -> str:
+        """Return the answer text of the turn."""
         return "".join(self.answer_parts)
 
     @property
     def reasoning(self) -> str:
+        """Return the reasoning text of the turn."""
         return "".join(self.reasoning_parts)
 
     def status(self) -> str:
+        """Return the turn status."""
         if self.error:
             return STATUS_ERROR
         if self.finish_reason == "cancelled":

@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 import pytest
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
 
 from tests.unit.support._request_session import db_returning
 from tests.unit.support._request_session import forbid_private_sessions
@@ -136,12 +137,13 @@ def test_a_status_report_resolves_and_publishes_through_the_given_session(monkey
 def test_resolve_file_reads_through_the_given_session():
     from app.services.files.post_processing_status import resolve_file
 
-    db = db_returning([(5, uuid.uuid4(), 2)])
+    db = MagicMock(spec=Session)
+    db.execute.return_value.first.return_value = (5, uuid.uuid4(), 2)
 
     ref = resolve_file(file_id=5, db=db)
 
     assert ref is not None and ref.id == 5 and ref.owner_id == 2
-    assert db.query.call_count == 1
+    assert db.execute.call_count == 1
 
 
 def test_a_reindex_dispatch_reports_its_status_through_the_given_session(monkeypatch):

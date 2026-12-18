@@ -391,7 +391,7 @@ jobs:
         group: [1, 2, 3, 4, 5, 6, 7, 8]
     services:
       postgres:
-        image: postgres:17.12-alpine # same tag as docker-compose.yml; test_workflows_pinned.py enforces it
+        image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 # same reference as docker-compose.yml; test_workflows_pinned.py enforces it
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -579,7 +579,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17.12-alpine # same tag as docker-compose.yml; test_workflows_pinned.py enforces it
+        image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 # same reference as docker-compose.yml; test_workflows_pinned.py enforces it
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -710,7 +710,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:17.12-alpine # same tag as docker-compose.yml; test_workflows_pinned.py enforces it
+        image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 # same reference as docker-compose.yml; test_workflows_pinned.py enforces it
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

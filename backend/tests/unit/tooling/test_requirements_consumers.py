@@ -98,6 +98,7 @@ DEV_PIN_CONSUMERS: dict[str, tuple[str, str]] = {
     "python-slugify": ("backend/tests/e2e/trace_capture.py", "slugify"),
     "nvidia-ml-py": ("scripts/bench/bench_parallel/gpu_telemetry.py", "pynvml"),
     "pytest-testmon": ("scripts/test/run-backend-tests.sh", "testmon"),
+    "defusedxml": ("scripts/guards/check-docs-live.py", "from defusedxml.ElementTree import"),
 }
 
 _PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?==", re.MULTILINE)

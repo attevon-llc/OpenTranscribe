@@ -89,8 +89,7 @@ def refresh_access_token(
     body: TokenRefreshRequest = Depends(_refresh_body),
     db: Session = Depends(get_db),
 ) -> Any:
-    """
-    Exchange a refresh token for new access and refresh tokens.
+    """Exchange a refresh token for new access and refresh tokens.
 
     This endpoint allows clients to obtain a new access token without
     requiring the user to re-authenticate with credentials.
@@ -106,6 +105,7 @@ def refresh_access_token(
         request: FastAPI request object (for rate limiting)
         body: Request body containing refresh_token
         db: Database session
+        response: The outgoing response, for headers and cookies.
 
     Returns:
         New access token, token type, and new rotated refresh token
@@ -385,8 +385,7 @@ async def logout(
     token: str | None = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
-    """
-    Logout the current session by revoking the current tokens.
+    """Logout the current session by revoking the current tokens.
 
     This endpoint revokes both the access token (via JTI blacklist) and the
     refresh token carried by the refresh cookie, effectively logging out the
@@ -476,8 +475,7 @@ async def logout_all_sessions(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
-    """
-    Logout from all sessions by revoking all user's refresh tokens.
+    """Logout from all sessions by revoking all user's refresh tokens.
 
     This endpoint revokes all refresh tokens for the current user,
     effectively logging them out from all devices/sessions.
@@ -562,8 +560,7 @@ def get_active_sessions(
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """
-    Get all active sessions for the current user.
+    """Get all active sessions for the current user.
 
     Returns a list of active refresh tokens (sessions) with metadata
     like creation time, user agent, and IP address.

@@ -120,5 +120,5 @@ def test_the_reclaim_snippet_extractor_finds_the_real_block():
     snippet = _extract_reclaim_snippet(source)
 
     assert "docker run --rm" in snippet
-    assert "busybox" in snippet
+    assert "$OT_HELPER_IMAGE" in snippet
     assert 'rm -rf "$engine_dir"' in snippet

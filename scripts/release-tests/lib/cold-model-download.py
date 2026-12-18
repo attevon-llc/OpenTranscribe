@@ -162,11 +162,11 @@ def cmd_verify(args: argparse.Namespace) -> int:
 
 
 def _read_tsv(path: Path) -> list[list[str]]:
-    rows = []
-    for line in path.read_text().splitlines():
-        if line.strip() and not line.startswith('#'):
-            rows.append(line.split('\t'))
-    return rows
+    return [
+        line.split('\t')
+        for line in path.read_text().splitlines()
+        if line.strip() and not line.startswith('#')
+    ]
 
 
 def _raw_outcome(root: Path, criterion: str) -> tuple[str, str]:

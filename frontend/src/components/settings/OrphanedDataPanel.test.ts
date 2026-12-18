@@ -31,12 +31,16 @@ import {
 } from '$lib/api/dataIntegrity';
 import OrphanedDataPanel from './OrphanedDataPanel.svelte';
 
+// The server sends the removable / held totals; a fixture index is never refused, so all of
+// its orphans are removable.
 function searchReport(
   over: Partial<SearchOrphanReport['indices'][number]> = {}
 ): SearchOrphanReport {
   return {
     unavailable: false,
     summary: null,
+    removable_docs: over.orphaned_docs ?? 4,
+    held_docs: 0,
     indices: [
       {
         name: 'transcripts',
@@ -168,6 +172,21 @@ describe('OrphanedDataPanel', () => {
     await fireEvent.click(await screen.findByRole('button', { name: 'Yes, remove anyway' }));
 
     await waitFor(() => expect(removeStorageOrphans).toHaveBeenCalledWith(true));
+  });
+
+  it('shows the held search total the server sends', async () => {
+    seed(
+      {
+        ...searchReport({ refused: 'ratio_guard', orphaned_docs: 6 }),
+        removable_docs: 0,
+        held_docs: 6,
+      },
+      storageReport({ orphan_files: 0, orphan_objects: 0, orphan_bytes: 0, orphans: [] })
+    );
+    render(OrphanedDataPanel);
+
+    expect(await screen.findByTestId('orphan-guard')).toHaveTextContent('6 orphaned documents');
+    expect(await removeButton()).toBeDisabled();
   });
 
   it('offers no override when the database holds no files', async () => {

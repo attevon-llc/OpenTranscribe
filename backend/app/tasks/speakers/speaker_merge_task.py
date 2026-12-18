@@ -104,6 +104,7 @@ def process_speaker_merge_background(
     """Finish a speaker merge after the Postgres side has committed.
 
     Args:
+        self: The bound Celery task instance.
         source_speaker_uuid: UUID of the absorbed speaker. Its Postgres row is already
             gone; only the OpenSearch document remains at this point.
         target_speaker_uuid: UUID of the surviving speaker.

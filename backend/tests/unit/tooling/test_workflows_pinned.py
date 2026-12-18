@@ -279,17 +279,26 @@ def test_detector_rejects_string_permissions(tmp_path: Path) -> None:
     assert any("top-level permissions" in f for f in violations(_write(tmp_path, top_level)))
 
 
-def test_ci_postgres_matches_the_shipped_compose_image() -> None:
+#: Workflow -> the jobs that must own a Postgres service (the server the shipped stack runs).
+POSTGRES_JOBS = {
+    # The sharded suite, its collection proof and the FIPS re-run each own a Postgres.
+    "pre-commit.yml": {"backend-test-shard", "backend-shard-proof", "backend-fips-tests"},
+    # The schema-integrity job sat on postgres:16, a major behind the stack (CTR-3).
+    "release-validate.yml": {"schema"},
+}
+
+
+@pytest.mark.parametrize("workflow", sorted(POSTGRES_JOBS))
+def test_ci_postgres_matches_the_shipped_compose_image(workflow: str) -> None:
     compose = yaml.safe_load((WORKFLOWS_DIR.parents[1] / "docker-compose.yml").read_text())
     shipped = compose["services"]["postgres"]["image"]
-    ci = yaml.safe_load((WORKFLOWS_DIR / "pre-commit.yml").read_text())
+    ci = yaml.safe_load((WORKFLOWS_DIR / workflow).read_text())
     tested = {
         name: job["services"]["postgres"]["image"]
         for name, job in ci["jobs"].items()
         if "postgres" in job.get("services", {})
     }
-    # The sharded suite, its collection proof and the FIPS re-run each own a Postgres.
-    assert {"backend-test-shard", "backend-shard-proof", "backend-fips-tests"} <= set(tested)
+    assert POSTGRES_JOBS[workflow] <= set(tested), tested
     assert set(tested.values()) == {shipped}, tested
 
 

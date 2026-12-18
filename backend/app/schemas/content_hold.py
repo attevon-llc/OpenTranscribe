@@ -61,6 +61,8 @@ class HoldCreate(BaseModel):
 
 
 class HoldRelease(BaseModel):
+    """The request body that releases a content hold, with the reason."""
+
     reason: str = Field(
         ...,
         min_length=REASON_MIN_LENGTH,
@@ -70,6 +72,8 @@ class HoldRelease(BaseModel):
 
 
 class HeldFile(BaseModel):
+    """A file under a content hold."""
+
     uuid: UUID
     title: str | None = None
     filename: str | None = None

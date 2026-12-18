@@ -236,7 +236,6 @@ backend/app/api/endpoints/speakers_list_filters.py	backend/app/api/endpoints/spe
 backend/app/api/endpoints/speakers_merge.py	backend/app/api/endpoints/speakers/speakers_merge.py	move	BE-6	C13	-	planned	flat module -> domain speakers	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/speakers_occurrences.py	backend/app/api/endpoints/speakers/speakers_occurrences.py	move	BE-6	C13	-	planned	flat module -> domain speakers	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/speakers_profile_workflow.py	backend/app/services/speakers/speakers_profile_workflow.py	move	BE-6	C13	-	applied	BE-6 to api/endpoints/speakers/, then BE-2 to services (7d58b68a4)	wavefix-2: checked against git log on hardening/phase-2
-backend/app/api/endpoints/speakers_suggestions.py	backend/app/api/endpoints/speakers/speakers_suggestions.py	move	BE-6	C13	-	planned	flat module -> domain speakers	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/storage/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/summaries/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/summarization.py	backend/app/api/endpoints/summaries/summarization.py	move	BE-6	C13	-	planned	flat module -> domain summaries	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1915,3 +1914,32 @@ backend/app/api/endpoints/chat/budget.py	keep	keep	-	-	-	keep	added by BE-4: cha
 backend/app/api/endpoints/summaries/summary_access.py	keep	keep	-	-	-	keep	added by BE-4: summarization.py split: read, export and delete of a summary; the trigger's one query	BE-4b-api: checked against the tree
 backend/app/services/summaries/summary_trigger_queries.py	keep	keep	-	-	-	keep	added by BE-4: summarization.py split: read, export and delete of a summary; the trigger's one query	BE-4b-api: checked against the tree
 backend/app/api/route_mounting.py	keep	keep	-	-	-	keep	added by BE-4: router.py split: the mount helper with the gates every mount shares	BE-4b-api: checked against the tree
+backend/app/services/accounts/admin_row_actions.py	keep	keep	-	-	-	keep	added by BE-10B (0ed53fa8c)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/backup/backup_queries.py	keep	keep	-	-	-	keep	added by BE-9B-2 (d726ea210)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/captions/caption_queries.py	keep	keep	-	-	-	keep	added by BE-9B-6 (27c6427ac)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/chat/chat_evidence_queries.py	keep	keep	-	-	-	keep	added by BE-9B-6 (d38f1fe9c)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/chat/citation_scrub_queries.py	keep	keep	-	-	-	keep	added by BE-9B-P (076b29aca)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/chat/speaker_roster_queries.py	keep	keep	-	-	-	keep	added by BE-9B-6 (d38f1fe9c)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/engine_roles/redrive_queries.py	keep	keep	-	-	-	keep	added by BE-9B-6 (332e0bbd2)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/files/analytics_queries.py	keep	keep	-	-	-	keep	added by BE-9B-2 (667db32c3)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/files/file_availability_queries.py	keep	keep	-	-	-	keep	added by BE-9B-2 (667db32c3)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/files/file_cleanup_queries.py	keep	keep	-	-	-	keep	added by BE-9B-P (076b29aca)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/files/file_hash_queries.py	keep	keep	-	-	-	keep	added by BE-9B-2 (667db32c3)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/files/file_provenance_queries.py	keep	keep	-	-	-	keep	added by BE-9B-2 (667db32c3)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/files/hidden_media_queries.py	keep	keep	-	-	-	keep	added by BE-9B-2 (667db32c3)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/ingest_artifacts/ingest_queries.py	keep	keep	-	-	-	keep	added by BE-9B-6 (4e00146a4)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/media_collections/collection_visibility_queries.py	keep	keep	-	-	-	keep	added by BE-9B-2 (98aead1b5e)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/media_sources/playlist_queries.py	keep	keep	-	-	-	keep	added by BE-9B-2 (98aead1b5)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/media_sources/youtube_policy_queries.py	keep	keep	-	-	-	keep	added by BE-9B-2 (98aead1b5)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/notifications/file_notification_queries.py	keep	keep	-	-	-	keep	added by SQL-FINAL (571a9e730)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/opensearch_service/search_sync_queries.py	keep	keep	-	-	-	keep	added by BE-9B-6 (4e00146a4c)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/opensearch_service/speaker_tenancy_queries.py	keep	keep	-	-	-	keep	added by BE-9B-P (076b29aca)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/redaction/redaction_queries.py	keep	keep	-	-	-	keep	added by BE-9B-6 (36f1c025a)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/search/index_retry_queries.py	keep	keep	-	-	-	keep	added by BE-9B-6 (c3c24f91c)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/search/reindex_queries.py	keep	keep	-	-	-	keep	added by BE-9B-6 (c3c24f91c)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/speakers/profile_embedding_queries.py	keep	keep	-	-	-	keep	added by BE-9B-P (076b29aca)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/system/initial_data_queries.py	keep	keep	-	-	-	keep	added by BE-9B-6 (76ba07e79)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/system/stats_queries.py	keep	keep	-	-	-	keep	added by BE-9B-6 (76ba07e79)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/system/telemetry_queries.py	keep	keep	-	-	-	keep	added by BE-9B-6 (76ba07e79)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/transcript_document/document_queries.py	keep	keep	-	-	-	keep	added by BE-9B-6 (a1a76b835)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/transcript_import/import_queries.py	keep	keep	-	-	-	keep	added by BE-9B-6 (a1a76b8354)	tst-8 s2: checked against git log on hardening/phase-2

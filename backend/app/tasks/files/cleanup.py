@@ -1,6 +1,4 @@
-"""
-Celery tasks for file cleanup and system maintenance.
-"""
+"""Celery tasks for file cleanup and system maintenance."""
 
 from __future__ import annotations
 
@@ -94,7 +92,7 @@ def orphan_upload_sweeper(self: Any, max_age_minutes: int = 30) -> dict[str, int
       can hold ``/files/complete``'s own verification (B1) hostage for far
       longer than one sweep interval, so a row can sit PENDING long past its
       grace window even though the browser's PUT already landed the bytes.
-      Only :func:`~app.services.minio_service.object_exists_and_size` returning
+      Only :func:`~app.services.storage.minio_service.object_exists_and_size` returning
       ``None`` (a confirmed ``NoSuchKey``) counts as "the object is gone" — a
       real object (upload landed, ``/complete`` just never ran) or a storage
       error (can't tell either way) both leave the row untouched this pass, the
@@ -110,6 +108,7 @@ def orphan_upload_sweeper(self: Any, max_age_minutes: int = 30) -> dict[str, int
     Scheduled every 15 minutes via ``celery_app.conf.beat_schedule``.
 
     Args:
+        self: The bound Celery task instance.
         max_age_minutes: Floor for the per-row window. Raise for noisy test
             environments; lower for tight dedup requirements.
 
@@ -404,8 +403,7 @@ def _purge_expired_loop(
 
 @celery_app.task(name="cleanup_expired_files", base=OneShotTask, priority=UtilityPriority.ROUTINE)
 def cleanup_expired_files(force: bool = False) -> dict[str, Any]:
-    """
-    Delete media files that have exceeded the configured retention window.
+    """Delete media files that have exceeded the configured retention window.
 
     Reads retention configuration from system settings, checks whether the
     task is scheduled to run in the current hour (unless force=True), and

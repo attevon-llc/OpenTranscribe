@@ -15,6 +15,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 PUSH_SH = REPO_ROOT / "scripts" / "build" / "docker-build-push.sh"
+SCAN_MODULE = REPO_ROOT / "scripts" / "lib" / "docker-build-push" / "security-scan.sh"
 
 pytestmark = pytest.mark.skipif(not PUSH_SH.exists(), reason="docker-build-push.sh missing")
 
@@ -60,6 +61,6 @@ def test_local_dir_is_gitignored():
 
 
 def test_run_security_scan_passes_the_resolved_dir():
-    src = PUSH_SH.read_text(encoding="utf-8")
+    src = SCAN_MODULE.read_text(encoding="utf-8")
     assert 'OUTPUT_DIR="$(scan_report_dir)"' in src
     assert 'OUTPUT_DIR="./security/reports"' not in src

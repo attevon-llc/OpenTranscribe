@@ -72,6 +72,7 @@ from __future__ import annotations
 
 import io
 import logging
+from pathlib import Path
 from typing import cast
 from unittest.mock import MagicMock
 
@@ -330,18 +331,18 @@ def test_audio_file_handle_is_closed_when_upload_raises(tmp_path, monkeypatch):
     config = ASRConfig(enable_diarization=False, language="en")
 
     opened: list = []
-    real_open = open
+    real_open = Path.open
 
-    def _tracking_open(path, mode="r", *args, **kwargs):
-        fh = real_open(path, mode, *args, **kwargs)
-        if str(path) == audio_path:
+    def _tracking_open(self, mode="r", *args, **kwargs):
+        fh = real_open(self, mode, *args, **kwargs)
+        if str(self) == audio_path:
             opened.append(fh)
         return fh
 
     def _raise_post(*_args, **_kwargs):
         raise requests.exceptions.ConnectionError("network is down")
 
-    monkeypatch.setattr("builtins.open", _tracking_open)
+    monkeypatch.setattr(Path, "open", _tracking_open)
     _mock_session(monkeypatch, post_side_effect=_raise_post)
 
     with pytest.raises(RuntimeError, match="Gladia upload failed"):

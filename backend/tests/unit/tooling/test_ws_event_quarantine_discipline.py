@@ -105,12 +105,6 @@ _DIRECT_SEND_ALLOWLIST: dict[str, tuple[int, str]] = {
         1,
         "admin migration control-plane event, no MediaFile identity",
     ),
-    "api/endpoints/speakers/speakers_suggestions.py::confirm_speaker_gender": (
-        1,
-        "fallback branch only: the speaker has no media_file at all "
-        "(media_file_uuid is None), so there is no file a quarantine could hide. "
-        "The primary send in this function IS guarded via send_ws_event_for_file.",
-    ),
     "services/notifications/notification_service.py::send_task_notification": (
         1,
         "this IS the pre-#908 quarantine chokepoint — it calls "
@@ -333,8 +327,8 @@ def test_the_scanner_actually_finds_call_sites() -> None:
     scripts/guards/audit-tests.py), any structural gate needs a must-fire assertion
     against the REAL tree, not just its own synthetic selftest cases.
     """
-    assert len(_scan()[0]) >= 25, (
-        f"expected at least 25 distinct direct send_ws_event call sites in the "
+    assert len(_scan()[0]) >= 24, (
+        f"expected at least 24 distinct direct send_ws_event call sites in the "
         f"real tree, found {len(_scan()[0])} — either the scanner regressed or "
         "the codebase genuinely eliminated most of them (update this floor "
         "deliberately if so)"

@@ -129,14 +129,14 @@ def list_uploaded_parts(object_name: str, upload_id: str) -> list[dict[str, Any]
         result = minio_client._list_parts(
             _bucket(), object_name, upload_id, part_number_marker=marker
         )
-        for part in result.parts:
-            parts.append(
-                {
-                    "part_number": int(part.part_number),
-                    "etag": _clean_etag(part.etag),
-                    "size": int(part.size or 0),
-                }
-            )
+        parts.extend(
+            {
+                "part_number": int(part.part_number),
+                "etag": _clean_etag(part.etag),
+                "size": int(part.size or 0),
+            }
+            for part in result.parts
+        )
         if not result.is_truncated:
             break
         marker = str(result.next_part_number_marker)

@@ -81,13 +81,20 @@ def _order_by_calls() -> list[tuple[Path, int, str]]:
 def test_the_scan_finds_the_orderings_it_claims_to():
     """Guard the guard: a scan that finds nothing would pass every assertion below.
 
-    23 sites were fixed for #433; if this ever drops to zero the walker is broken, not the
-    codebase suddenly free of transcript queries.
+    23 sites were fixed for #433. Moving SQL into ``*_queries`` modules (BE-9b) merged
+    copies of the same ordered read into shared helpers (captions, chat evidence, ingest
+    artifacts, redaction and the transcript document now share them), leaving 17 distinct
+    sites. The floor is that measured count: a drop means the walker broke or a site moved
+    behind a helper this scan cannot see, and either needs a look. The canonical per-file
+    read (``list_ordered_segments``) must always be among them.
     """
     calls = _order_by_calls()
-    assert len(calls) >= 20, (
-        f"only {len(calls)} transcript orderings found — #433 touched 23, so the AST walker "
-        "is no longer matching them"
+    assert len(calls) >= 17, (
+        f"only {len(calls)} transcript orderings found (17 measured after the BE-9b query "
+        "consolidation), so the AST walker is no longer matching them"
+    )
+    assert any(path.name == "file_route_queries.py" for path, _line, _args in calls), (
+        "the scan no longer sees list_ordered_segments in services/files/file_route_queries.py"
     )
 
 

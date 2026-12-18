@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import time
 from pathlib import Path
 
 import pytest
@@ -230,13 +229,24 @@ def test_prefilter_never_hides_a_site_of_the_real_tree() -> None:
 
 
 @pytest.mark.unit
-def test_real_repo_matches_committed_baseline() -> None:
-    start = time.process_time()
+def test_real_repo_matches_committed_baseline(monkeypatch: pytest.MonkeyPatch) -> None:
+    walked: list[str] = []
+    count_rules = guard.count_rules
+
+    def spy(source: str, rel: str, tree: object = None) -> dict[str, int]:
+        walked.append(rel)
+        counts: dict[str, int] = count_rules(source, rel, tree)
+        return counts
+
+    monkeypatch.setattr(guard, "count_rules", spy)
     assert guard.main(["--root", str(REPO)]) == 0
-    # Measured 2026-12-12 on a loaded host (load 40-90): 8.4-9.5 s CPU, was 15.8-16.3 s before the
-    # prefilter and the single-pass walk. The budget sits between the two so a regression to a
-    # full parse fails it.
-    assert time.process_time() - start < 13
+    # The prefilter is what keeps the scan cheap (15.8 s CPU without it, 8.4 s with it, measured
+    # 2026-12-12). A CPU-seconds budget failed under full-suite load (13.5 s on wave D, 5.8 s
+    # alone), so the walk itself is counted: 895 of 1,959 modules on 2026-12-18. A regression to
+    # walking every module fails this on any host.
+    modules = list(guard._ast_scan.python_files(REPO, guard.APP_DIR))
+    assert walked, "the scan walked no module: the prefilter or the spy is broken"
+    assert len(walked) <= 0.6 * len(modules), f"walked {len(walked)} of {len(modules)} modules"
 
 
 @pytest.mark.unit

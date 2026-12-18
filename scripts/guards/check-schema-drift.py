@@ -56,6 +56,7 @@ import json
 import logging
 import os
 import sys
+import tempfile
 from collections import defaultdict
 from pathlib import Path
 
@@ -129,7 +130,7 @@ def _bootstrap_env() -> int:
     os.environ.setdefault('POSTGRES_HOST', 'localhost')
     os.environ.setdefault('SKIP_S3', 'True')
     os.environ.setdefault('SKIP_OPENSEARCH', 'True')
-    scratch = Path(os.environ.get('TMPDIR', '/tmp')) / 'ot-schema-drift'
+    scratch = Path(os.environ.get('TMPDIR') or tempfile.gettempdir()) / 'ot-schema-drift'
     scratch.mkdir(parents=True, exist_ok=True)
     for key in ('DATA_DIR', 'MODELS_DIR', 'TEMP_DIR'):
         os.environ.setdefault(key, str(scratch))
@@ -156,6 +157,7 @@ def _include_object(_obj, name: str | None, _type, _reflected, _compare_to) -> b
 
 
 def collect_diffs() -> list:
+    """Compare the model metadata with the migrated database and return Alembic's raw diffs."""
     from alembic.autogenerate import compare_metadata
     from alembic.migration import MigrationContext
 
@@ -185,6 +187,7 @@ def collect_diffs() -> list:
 
 
 def classify(diffs: list) -> dict[str, list[str]]:
+    """Group Alembic diffs by kind (added table, removed column, type change and so on)."""
     grouped: dict[str, list[str]] = defaultdict(list)
     for diff in diffs:
         # Nested diffs arrive as a list of tuples (column-level modifications).
@@ -200,6 +203,7 @@ def classify(diffs: list) -> dict[str, list[str]]:
 
 
 def main() -> int:
+    """Report schema drift and return a non-zero exit code when models and migrations disagree."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--json', action='store_true')
     parser.add_argument(

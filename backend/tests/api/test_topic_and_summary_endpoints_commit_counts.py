@@ -27,21 +27,6 @@ def _file(db_session, owner, *, summary: bool = False) -> MediaFile:
     return mf
 
 
-def test_dismissing_suggestions_commits_once(client, user_token_headers, normal_user, db_session):
-    mf = _file(db_session, normal_user)
-    db_session.add(TopicSuggestion(media_file_id=mf.id, user_id=normal_user.id, status="pending"))
-    db_session.commit()
-    commits = endpoint_commits(
-        client,
-        db_session,
-        "DELETE",
-        f"/api/files/{mf.uuid}/suggestions",
-        expect=204,
-        headers=user_token_headers,
-    )
-    assert commits == 1
-
-
 def test_reading_suggestions_does_not_commit(client, user_token_headers, normal_user, db_session):
     mf = _file(db_session, normal_user)
     db_session.add(

@@ -296,12 +296,8 @@ def test_a_files_tenants_and_the_viewers_collections_on_a_page(seed_session, see
         n=PAGE,
     )
 
-    assert {org} == {t for _f, t in pq.file_tenants(db, page)}
     on_files = pq.tenant_collections_on_files(db, page, me, org)
     assert {f for f, _c in on_files} == set(page)
-    plan = plan_of(db, lambda: pq.file_tenants(db, page))
-    reads_one_of(plan, indexes_led_by(db, "media_file", "id"))
-    assert scanned(plan) < 10 * PAGE, render(plan)
     plan = plan_of(db, lambda: pq.tenant_collections_on_files(db, page, me, org))
     reads_one_of(plan, indexes_led_by(db, "collection_member", "media_file_id"))
     assert_no_seq_scan(plan, "collection_member")

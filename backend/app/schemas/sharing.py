@@ -12,12 +12,16 @@ from app.schemas.user import UserBrief
 
 
 class ShareCreate(BaseModel):
+    """The request body that shares a file with a user or a group."""
+
     target_type: str = Field(..., pattern="^(user|group)$")
     target_uuid: UUID
     permission: str = Field("viewer", pattern="^(viewer|editor)$")
 
 
 class ShareUpdate(BaseModel):
+    """A change to the permission of a share."""
+
     permission: str = Field(..., pattern="^(viewer|editor)$")
 
 

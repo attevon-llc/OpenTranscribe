@@ -107,6 +107,7 @@ class StreamingTraceRecorder:
         queue: asyncio.Queue[WireEvent],
         cap: int = DEFAULT_TRACE_CAP,
     ) -> None:
+        """Initialize the StreamingTraceRecorder."""
         self._loop = loop
         self._queue = queue
         self._cap = cap

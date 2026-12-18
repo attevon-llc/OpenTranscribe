@@ -14,9 +14,9 @@ Requests are made with ``requests``; the options used (``timeout``, ``verify``, 
 from __future__ import annotations
 
 import logging
-import os
 import re
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 from urllib.parse import ParseResult
 from urllib.parse import parse_qs
@@ -265,7 +265,7 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
             progress_callback(_PROGRESS_START, "Starting authenticated media download...")
 
         filename = _download_filename(media_info, token)
-        file_path = os.path.join(directory, filename)
+        file_path = str(Path(directory) / filename)
         try:
             # Re-checked rather than trusted from the login leg: `download_url` is built
             # from a path the MediaCMS server chose, and the host is resolved again here.
@@ -298,8 +298,8 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
             # Clean up partial file on failure. The raw requests exception
             # carries the FULL internal URL, including host:port — never
             # returned to the caller (#859).
-            if os.path.exists(file_path):
-                os.remove(file_path)
+            if Path(file_path).exists():
+                Path(file_path).unlink()
             logger.error("MediaCMS media download failed", exc_info=True)
             raise UpstreamServiceError(
                 "Could not download the media file from the configured media source."
@@ -333,7 +333,7 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
         """
         budget.check_declared(total)
         received = 0
-        with open(file_path, "wb") as out:
+        with Path(file_path).open("wb") as out:
             for chunk in iter_bounded(response.iter_content(chunk_size=_CHUNK_SIZE), budget):
                 if not chunk:
                     continue

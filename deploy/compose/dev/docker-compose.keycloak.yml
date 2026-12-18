@@ -48,7 +48,7 @@ services:
     # morning). ⚠️ Do not "pin back" to an older tag: an earlier revision of this file pinned
     # 26.4.7, which is a DOWNGRADE against a `keycloak_data` volume written by 26.7.3, and
     # this repo's rule is that versions move forward only.
-    image: opentranscribe-keycloak-test:26.7.3-80b268ef
+    image: opentranscribe-keycloak-test:26.7.3-61bbdbb4
     # `--optimized` tells Keycloak the build is already done. It REQUIRES that the build-time
     # options baked into the image (KC_DB, KC_HEALTH_ENABLED) match at run time, or startup
     # refuses rather than silently re-augmenting.
@@ -107,7 +107,7 @@ services:
   # Step CA for PKI testing (dev only)
   # Start with: docker compose -f deploy/compose/dev/docker-compose.keycloak.yml --profile pki up -d
   step-ca:
-    image: smallstep/step-ca:0.30.2
+    image: smallstep/step-ca:0.30.2@sha256:a2b17872915c193259b75a5474c398326f41bd199f0842093e52cf4182bc8270
     profiles: ["pki"]
     security_opt:
       - no-new-privileges:true

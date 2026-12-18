@@ -89,8 +89,11 @@ def _adopt_target_profile(
     source_profile_id: int | None,
     user_id: int,
 ) -> None:
-    """Merging into a promoted cluster says the moved speakers are that person:
-    they take its profile, unless already linked to some third profile."""
+    """Give the moved speakers the promoted cluster's profile.
+
+    Merging into a promoted cluster says the moved speakers are that person: they take its
+    profile, unless already linked to some third profile.
+    """
     for speaker in moved:
         if speaker.profile_id is None or speaker.profile_id == source_profile_id:
             touched = join_cluster_identity(
@@ -124,6 +127,7 @@ def merge_clusters(
         target_uuid: UUID of the cluster to absorb members.
         user_id: Owner user ID.
         organization_id: Tenant both clusters must belong to.
+        self: The service instance.
 
     Returns:
         The target cluster after merge, or None when not found or not permitted.
@@ -219,6 +223,7 @@ def split_cluster(
         speaker_uuids: UUIDs of speakers to move to the new cluster.
         user_id: Owner user ID.
         organization_id: Tenant the source cluster must belong to.
+        self: The service instance.
 
     Returns:
         The newly created cluster, or None when not found or not permitted.

@@ -37,12 +37,8 @@
   const sweepPoller = createPoller(() => checkSweepDone(), { intervalMs: POLL_MS });
 
   // What can go without anyone overriding a safety limit, and what is held back by one.
-  $: searchRemovable = (search?.indices ?? [])
-    .filter((i) => !i.refused)
-    .reduce((n, i) => n + i.orphaned_docs, 0);
-  $: searchHeld = (search?.indices ?? [])
-    .filter((i) => i.refused === 'ratio_guard')
-    .reduce((n, i) => n + i.orphaned_docs, 0);
+  $: searchRemovable = search?.removable_docs ?? 0;
+  $: searchHeld = search?.held_docs ?? 0;
   $: storageRemovable = storage && !storage.refused ? storage.orphan_files : 0;
   $: storageHeld = storage?.refused === 'ratio_guard';
   $: emptyDatabase =

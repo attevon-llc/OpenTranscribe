@@ -154,6 +154,7 @@ class ContextLanguages:
 
     @property
     def total_files(self) -> int:
+        """Return the number of files across all languages."""
         return self.supported_files + self.unsupported_files + self.unknown_files
 
     @property

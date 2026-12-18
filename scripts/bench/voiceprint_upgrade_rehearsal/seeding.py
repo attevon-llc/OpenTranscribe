@@ -35,6 +35,7 @@ _SYSTEM_SETTINGS = {'uuid', 'creation_date', 'provided_name', 'version'}
 
 
 def tag_worktree(rn: Runner, tag: str) -> Path:
+    """Return the worktree path used for a version tag."""
     return rn.repo / '.claude' / 'worktrees' / f'rehearsal-{tag}'
 
 
@@ -123,6 +124,7 @@ def _copy_index(rn: Runner, src: Stack | None, dst: Stack, index: str) -> None:
 
 
 def seed_copy(rn: Runner, stack: Stack, args: Any) -> int:
+    """Copy the live library into the fresh stack, leaving live untouched."""
     if not args.from_live:
         raise SystemExit('seed-copy only supports --from-live')
     if not rn.dry_run and shutil.which('mc') is None:
@@ -195,6 +197,7 @@ def human_subset(speaker_uuids: list[str], every: int = 3) -> list[str]:
 
 
 def seed_corpus(rn: Runner, stack: Stack, args: Any) -> int:
+    """Seed the old-version stack with a corpus of AMI and ICSI meetings."""
     start_old_version(
         rn, stack, args.from_version, port_offset=args.port_offset, gpu=args.gpu_device
     )
@@ -245,6 +248,7 @@ def upgrade(rn: Runner, stack: Stack, args: Any) -> int:
 
 
 def synthetic_vector(seed: str, dim: int = V3_DIM) -> list[float]:
+    """Return a reproducible unit-length random vector for ``seed``."""
     rng = random.Random(seed)
     vec = [rng.gauss(0.0, 1.0) for _ in range(dim)]
     norm = math.sqrt(sum(x * x for x in vec))
@@ -252,6 +256,7 @@ def synthetic_vector(seed: str, dim: int = V3_DIM) -> list[float]:
 
 
 def make_v3(rn: Runner, stack: Stack, args: Any) -> int:
+    """Rebuild the speaker index with the old 3-dimension embedding layout."""
     meta = stack.opensearch(rn, 'speakers_v4').get('speakers_v4', {})
     settings = {
         k: v

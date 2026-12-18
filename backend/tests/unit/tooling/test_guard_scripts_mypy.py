@@ -75,8 +75,11 @@ def test_missing_packages_fail_closed(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-def test_package_outside_the_tooling_set_is_not_scanned(tmp_path: Path) -> None:
-    assert guard.main(_argv(_repo(tmp_path, BAD, package="benchmarks"))) == 2
+def test_every_package_under_scripts_is_scanned_and_nothing_outside(tmp_path: Path) -> None:
+    root = _repo(tmp_path, BAD, package="benchmarks")
+    (root / "backend" / "m.py").write_text(BAD, encoding="utf-8")
+    assert guard.scripts_errors(root) == {"scripts/benchmarks/m.py::assignment": 1}
+    assert guard.main(_argv(root)) == 1
 
 
 @pytest.mark.unit

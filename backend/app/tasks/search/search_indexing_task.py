@@ -87,9 +87,11 @@ def index_transcript_search_task(
     Loads transcript segments from PostgreSQL and indexes them with embeddings.
 
     Args:
+        self: The bound Celery task instance.
         file_id: Media file integer ID.
         file_uuid: Media file UUID string.
         user_id: Owner user ID.
+        pipeline_task_id: Task ID of the pipeline run this stage belongs to, if any.
 
     Returns:
         Dict with indexing stats and timing.

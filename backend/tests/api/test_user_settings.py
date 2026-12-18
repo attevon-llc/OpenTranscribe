@@ -389,7 +389,7 @@ def test_org_context_use_shared_nonexistent_is_404(client, user_token_headers):
     """Using a non-shared/unknown user's context → 404."""
     resp = client.post(
         f"{_BASE}/organization-context/use-shared",
-        json={"user_id": 99999999},
+        json={"user_uuid": "00000000-0000-4000-8000-000000000000"},
         headers=user_token_headers,
     )
     assert resp.status_code == status.HTTP_404_NOT_FOUND
@@ -397,10 +397,10 @@ def test_org_context_use_shared_nonexistent_is_404(client, user_token_headers):
 
 
 def test_org_context_use_shared_clear(client, user_token_headers):
-    """Posting user_id=None reverts to own context (200, no error)."""
+    """Posting user_uuid=None reverts to own context (200, no error)."""
     resp = client.post(
         f"{_BASE}/organization-context/use-shared",
-        json={"user_id": None},
+        json={"user_uuid": None},
         headers=user_token_headers,
     )
     assert resp.status_code == status.HTTP_200_OK
@@ -420,11 +420,11 @@ def test_org_context_cross_user_sharing(
         f"{_BASE}/organization-context/shared", headers=other_user_auth_headers
     ).json()
     shared = listing["shared_contexts"]
-    assert any(c["user_id"] == str(normal_user.id) for c in shared)
+    assert any(c["user_uuid"] == str(normal_user.uuid) for c in shared)
 
     adopt = client.post(
         f"{_BASE}/organization-context/use-shared",
-        json={"user_id": normal_user.id},
+        json={"user_uuid": str(normal_user.uuid)},
         headers=other_user_auth_headers,
     )
     assert adopt.status_code == status.HTTP_200_OK
@@ -479,12 +479,6 @@ def test_speaker_attributes_reset(client, user_token_headers):
     resp = client.delete(f"{_BASE}/speaker-attributes", headers=user_token_headers)
     assert resp.status_code == status.HTTP_200_OK
     assert "default_settings" in resp.json()
-
-
-def test_speaker_attributes_system_defaults(client, user_token_headers):
-    resp = client.get(f"{_BASE}/speaker-attributes/system-defaults", headers=user_token_headers)
-    assert resp.status_code == status.HTTP_200_OK
-    assert "detection_enabled" in resp.json()
 
 
 # ===========================================================================

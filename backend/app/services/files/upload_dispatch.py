@@ -38,8 +38,7 @@ def start_transcription_task(
     task_id: str | None = None,
     reuse_requested_options: bool = False,
 ) -> str | None:
-    """
-    Start the background transcription and waveform generation tasks in parallel.
+    """Start the background transcription and waveform generation tasks in parallel.
 
     The transcription pipeline auto-resolves the correct queue based on the user's
     active ASR provider (cloud-asr for cloud providers, gpu for local).
@@ -52,6 +51,8 @@ def start_transcription_task(
             it's threaded through dispatch_transcription_pipeline and
             generate_waveform_data_task so HTTP-ingress benchmark markers share
             the benchmark:{task_id} Redis hash with the pipeline markers.
+        disable_diarization: Skip speaker diarization for this run.
+        reuse_requested_options: Reuse the options the user requested at upload.
 
     Returns:
         The application-level task_id that was dispatched, or None when

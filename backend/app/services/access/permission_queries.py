@@ -531,14 +531,6 @@ def usable_collections(
     return list(db.execute(stmt.order_by(Collection.id)).scalars().all())
 
 
-def file_tenants(db: Session, file_ids: Sequence[int]) -> list[tuple[int, int | None]]:
-    """``(file_id, organization_id)`` of each existing file among ``file_ids``."""
-    rows = db.execute(
-        select(MediaFile.id, MediaFile.organization_id).where(MediaFile.id.in_(file_ids))
-    )
-    return [(int(fid), org) for fid, org in rows]
-
-
 def tenant_collections_on_files(
     db: Session, file_ids: Sequence[int], user_id: int, organization_id: int | None
 ) -> list[tuple[int, Collection]]:

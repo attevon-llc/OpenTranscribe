@@ -1,3 +1,5 @@
+"""Session helpers: transaction scopes and safe session closing."""
+
 import contextlib
 import logging
 from collections.abc import Iterator

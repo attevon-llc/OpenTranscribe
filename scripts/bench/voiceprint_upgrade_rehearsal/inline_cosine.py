@@ -23,11 +23,12 @@ MAX_FILES = 20
 
 
 def overlap(a: list[list[float]], b: list[list[float]]) -> float:
+    """Return the total time overlap in seconds between two lists of spans."""
     return sum(max(0.0, min(e1, e2) - max(s1, s2)) for s1, e1 in a for s2, e2 in b)
 
 
 def map_labels(stored: dict[str, Any], turns: dict[str, Any]) -> dict[str, str]:
-    """engine label -> stored speaker uuid, by maximum time overlap (labels without overlap dropped)."""
+    """Engine label -> stored speaker uuid, by maximum time overlap (labels without overlap dropped)."""
     out: dict[str, str] = {}
     for label, spans in turns.items():
         best = max(stored, key=lambda u: overlap(spans, stored[u]), default=None)
@@ -37,16 +38,19 @@ def map_labels(stored: dict[str, Any], turns: dict[str, Any]) -> dict[str, str]:
 
 
 def cosine(a: list[float], b: list[float]) -> float:
+    """Return the cosine similarity of two vectors."""
     dot = sum(x * y for x, y in zip(a, b, strict=True))
     return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
 
 
 def percentile(values: list[float], pct: float) -> float:
+    """Return the nearest-rank ``pct`` percentile of ``values``."""
     ordered = sorted(values)
     return ordered[min(len(ordered) - 1, max(0, math.ceil(pct / 100.0 * len(ordered)) - 1))]
 
 
 def stats(values: list[float]) -> dict[str, float]:
+    """Summarise ``values`` as count, p1, p5 and median."""
     return {
         'n': float(len(values)),
         'p1': percentile(values, 1),
@@ -56,6 +60,7 @@ def stats(values: list[float]) -> dict[str, float]:
 
 
 def add_arguments(p: Any) -> None:
+    """Add the inline-cosine subcommand arguments to ``p``."""
     p.add_argument(
         '--inputs', type=Path, required=True, help='directory of per-file JSON (see module doc)'
     )
@@ -69,6 +74,7 @@ def add_arguments(p: Any) -> None:
 
 
 def run(rn: Runner, stack: Stack, args: Any) -> int:
+    """Compare migrated vectors with inline ones and fail when p1 is below ``--min-p1``."""
     files = sorted(args.inputs.glob('*.json'))[:MAX_FILES]
     if rn.dry_run:
         rn.note(

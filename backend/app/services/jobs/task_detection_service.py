@@ -1,5 +1,4 @@
-"""
-Task detection service for identifying problematic tasks and files.
+"""Task detection service for identifying problematic tasks and files.
 
 This service is responsible for detecting various types of task and file issues
 without performing any recovery actions. It follows the single responsibility principle

@@ -88,4 +88,5 @@ class ASRResult:
     metadata: dict = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        """Validate the field combination after construction."""
         self.language = normalize_language(self.language)

@@ -84,7 +84,7 @@ def test_no_function_writes_summary_data_and_indexes_it_in_one_frame() -> None:
     files = [
         _BACKEND_APP / "tasks" / "summaries" / "summarization.py",
         _BACKEND_APP / "tasks" / "summaries" / "summary_retry.py",
-        _BACKEND_APP / "api" / "endpoints" / "summaries" / "summarization.py",
+        _BACKEND_APP / "api" / "endpoints" / "summaries" / "summary_access.py",
     ]
     offenders: dict[str, set[str]] = {}
     for path in files:
@@ -139,7 +139,7 @@ def test_every_summary_data_clear_dispatches_the_reindex_task() -> None:
         _BACKEND_APP / "tasks" / "summaries" / "summary_retry.py": True,
         _BACKEND_APP / "services" / "jobs" / "file_retry.py": True,
         _BACKEND_APP / "api" / "endpoints" / "files" / "reprocess_clear.py": True,
-        _BACKEND_APP / "api" / "endpoints" / "summaries" / "summarization.py": True,
+        _BACKEND_APP / "api" / "endpoints" / "summaries" / "summary_access.py": True,
     }
     for path in sites:
         source = path.read_text(encoding="utf-8")

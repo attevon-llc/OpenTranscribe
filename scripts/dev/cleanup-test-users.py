@@ -39,7 +39,11 @@ from typing import NamedTuple
 
 from dotenv import dotenv_values
 from sqlalchemy import (
+    column,
     create_engine,
+    func,
+    select,
+    table,
     text,
 )
 from sqlalchemy.exc import SQLAlchemyError
@@ -180,6 +184,7 @@ class UserRow(NamedTuple):
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the argument parser for the test-user cleanup tool."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         '--execute',
@@ -237,6 +242,9 @@ def classify(
 #: financial records that must outlive the account): one leaked ``litemode-`` user
 #: made ``run-integration-tests.sh``'s Tier A sweep fail on every subsequent run,
 #: with every test phase green.
+_USER_TABLE = table('user', column('id'), column('email'))
+_MEDIA_FILE_TABLE = table('media_file', column('user_id'))
+
 _BLOCKING_FK_SQL = """
     SELECT c.conrelid::regclass::text AS child, a.attname AS col
     FROM pg_constraint c
@@ -271,8 +279,7 @@ def blocked_by_foreign_keys(conn, ids_by_email: dict[int, str]) -> dict[str, str
     for child, col in _blocking_fk_children(conn):
         matches = (
             conn.execute(
-                text(f'SELECT DISTINCT "{col}" FROM "{child}" WHERE "{col}" = ANY(:ids)'),
-                {'ids': ids},
+                select(column(col)).select_from(table(child)).where(column(col).in_(ids)).distinct()
             )
             .scalars()
             .all()
@@ -313,6 +320,7 @@ def _delete_users(
 
 
 def main() -> int:
+    """Find leftover test users and delete them when ``--execute`` is given (default is a dry run)."""
     parser = build_parser()
     args = parser.parse_args()
 
@@ -346,16 +354,16 @@ def main() -> int:
 
     exit_code = 0
     with engine.connect() as conn:
+        file_count = (
+            select(func.count())
+            .select_from(_MEDIA_FILE_TABLE)
+            .where(_MEDIA_FILE_TABLE.c.user_id == _USER_TABLE.c.id)
+            .scalar_subquery()
+        )
         rows = conn.execute(
-            text(
-                f"""
-                SELECT u.id, u.email,
-                       (SELECT COUNT(*) FROM media_file m WHERE m.user_id = u.id) AS files
-                FROM "user" u
-                WHERE ({where})
-                ORDER BY u.email
-                """
-            )
+            select(_USER_TABLE.c.id, _USER_TABLE.c.email, file_count.label('files'))
+            .where(text(where))
+            .order_by(_USER_TABLE.c.email)
         ).fetchall()
 
         kept, owners, candidates = classify(rows)
@@ -366,11 +374,9 @@ def main() -> int:
         if args.execute_unambiguous and not args.execute and deletable:
             unambiguous_emails = set(
                 conn.execute(
-                    text(
-                        f'SELECT email FROM "user" WHERE email = ANY(:emails) '
-                        f'AND ({where_unambiguous})'
-                    ),
-                    {'emails': [email for _uid, email in deletable]},
+                    select(_USER_TABLE.c.email)
+                    .where(_USER_TABLE.c.email.in_([email for _uid, email in deletable]))
+                    .where(text(where_unambiguous))
                 )
                 .scalars()
                 .all()
@@ -421,11 +427,12 @@ def _sweep_leaked_llm_configs(conn, *, execute: bool) -> None:
     Same contract as the user sweep: dry-run by default, and the match is printed row
     by row so nothing is deleted that was never shown.
     """
-    where = ' OR '.join(f"base_url LIKE '{p}'" for p in LLM_TEST_URL_PATTERNS)
     rows = conn.execute(
         text(
-            f'SELECT id, name, base_url, is_active FROM user_llm_settings WHERE {where} ORDER BY id'
-        )
+            'SELECT id, name, base_url, is_active FROM user_llm_settings '
+            'WHERE base_url LIKE ANY(:patterns) ORDER BY id'
+        ),
+        {'patterns': LLM_TEST_URL_PATTERNS},
     ).fetchall()
 
     if not rows:

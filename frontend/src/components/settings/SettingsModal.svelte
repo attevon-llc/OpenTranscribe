@@ -489,15 +489,19 @@
     recordingSettingsLoading = false;
   }
 
-  // Admin functions
+  // Admin functions. The user table's search is answered by the server; the newest answer wins.
+  let usersQuery = '';
+  let usersRequest = 0;
   async function loadAdminUsers(showLoading = true) {
     // Only show loading spinner on initial load, not on refresh
     if (showLoading) {
       usersLoading = true;
     }
 
+    const request = ++usersRequest;
     try {
-      users = await fetchAdminUsers();
+      const found = await fetchAdminUsers(usersQuery);
+      if (request === usersRequest) users = found;
     } catch (err: unknown) {
       console.error('Error loading admin users:', err);
       const message = getErrorMessage(err, $t('settings.toast.usersLoadFailed'));
@@ -1040,6 +1044,10 @@
               {users}
               loading={usersLoading}
               onRefresh={refreshAdminUsers}
+              onSearch={(query: string) => {
+                usersQuery = query;
+                void loadAdminUsers(false);
+              }}
               onUserRecovery={recoverUserFiles}
             />
           </LazySection>

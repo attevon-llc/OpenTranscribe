@@ -1,9 +1,10 @@
-"""Every THIRD-PARTY image in ``docker-compose*.yml`` must be pinned to a version or digest.
+"""Every THIRD-PARTY image in ``docker-compose*.yml`` must be pinned by an ``@sha256`` digest.
 
-A floating tag (``latest``, ``stable``, ``alpine``) means the stack a developer starts today is
-not the stack CI or a teammate started last month, and a registry push can change behaviour
-under an unchanged repo. ``${VAR:-default}`` defaults count: the default is what runs when the
-variable is unset, which is the common case.
+A tag, even a version tag, is a name the publisher can move: the stack a developer starts today
+is then not the stack CI or a teammate started last month, and a registry push can change
+behaviour under an unchanged repo (plan 11, CTR-3: ``image:tag@sha256:<index digest>``, the tag
+kept for the reader and for Dependabot). ``${VAR:-default}`` defaults count: the default is what
+runs when the variable is unset, which is the common case.
 
 First-party and locally-built images are exempt AS A CLASS, each with its reason in
 ``EXEMPT_CLASSES``. A new floating ref that matches no class fails here.
@@ -26,9 +27,6 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 _VAR_DEFAULT = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*:-([^${}]*)\}")
 _IMAGE_LINE = re.compile(r"^\s*image:\s*(\S+)\s*(?:#.*)?$")
 
-#: Tags that float even though they look like a name.
-FLOATING_TAGS = {"latest", "stable", "alpine", "slim", "main", "master", "edge", "nightly"}
-
 #: (resolved-ref regex, reason). Whole-ref match.
 EXEMPT_CLASSES: list[tuple[str, str]] = [
     (
@@ -40,10 +38,11 @@ EXEMPT_CLASSES: list[tuple[str, str]] = [
         "and rewrites those lines to OT_IMAGE_TAG in the packaged copy.",
     ),
     (
-        r"opentranscribe-[a-z-]+:(bench|latest|dev)",
+        r"opentranscribe-[a-z-]+:(bench|latest|dev|[0-9.]+-[0-9a-f]{8})",
         "Local build tags (docker-compose.bench*.yml and the dev "
-        "override's OT_DEV_IMAGE_TAG default, and docker-compose.engine.yml's :dev ot-engine "
-        "image, which `./opentr.sh build --with-engine` builds): built from this checkout, never pulled.",
+        "override's OT_DEV_IMAGE_TAG default, the :dev ot-engine image, and the Keycloak test "
+        "image tagged <upstream version>-<context digest>, which "
+        "test_keycloak_image_tag_tracks_dockerfile.py holds): built from this checkout, never pulled.",
     ),
 ]
 
@@ -70,13 +69,8 @@ def tag_of(ref: str) -> str | None:
 
 
 def is_pinned(ref: str) -> bool:
-    """A ref is pinned by a digest, or by a non-floating tag containing a version digit."""
-    tag = tag_of(ref)
-    if tag is None:
-        return False
-    if tag == "@digest":
-        return True
-    return tag not in FLOATING_TAGS and any(ch.isdigit() for ch in tag)
+    """A ref is pinned only by a digest; a version tag alone can be re-pushed."""
+    return tag_of(ref) == "@digest"
 
 
 def exemption(ref: str) -> str | None:
@@ -109,7 +103,7 @@ def violations() -> list[str]:
 def test_third_party_images_are_pinned() -> None:
     bad = violations()
     assert not bad, (
-        "Unpinned third-party images (pin to a version tag or @sha256 digest):\n" + "\n".join(bad)
+        "Unpinned third-party images (write image:tag@sha256:<index digest>):\n" + "\n".join(bad)
     )
 
 
@@ -117,7 +111,7 @@ def test_scan_finds_images() -> None:
     # Guards against the regex silently matching nothing (a vacuous pass).
     refs = {ref for _, _, _, ref in collect()}
     assert len(refs) > 10
-    assert "postgres:17.12-alpine" in refs
+    assert any(ref.startswith("postgres:17.12-alpine") for ref in refs)
 
 
 def test_exempt_classes_and_allowlist_are_not_stale() -> None:
@@ -138,6 +132,9 @@ def test_exempt_classes_and_allowlist_are_not_stale() -> None:
         "ollama/ollama:${LLM_TEST_OLLAMA_TAG:-latest}",
         "redis",
         "${BACKEND_IMAGE:-someone/else-backend:${TAG:-latest}}",
+        "redis:8.2.11-alpine3.22",
+        "vllm/vllm-openai:${LLM_TEST_VLLM_TAG:-gemma4-cu130}",
+        "registry:5000/x/y:1.2.3",
     ],
 )
 def test_detector_flags_floating_refs(raw: str) -> None:
@@ -149,10 +146,10 @@ def test_detector_flags_floating_refs(raw: str) -> None:
 @pytest.mark.parametrize(
     "raw",
     [
-        "redis:8.2.11-alpine3.22",
-        "vllm/vllm-openai:${LLM_TEST_VLLM_TAG:-gemma4-cu130}",
+        "redis:8.2.11-alpine3.22@sha256:" + "a" * 64,
+        "vllm/vllm-openai:${LLM_TEST_VLLM_TAG:-gemma4-cu130@sha256:" + "a" * 64 + "}",
         "x/y@sha256:" + "a" * 64,
-        "registry:5000/x/y:1.2.3",
+        "registry:5000/x/y:1.2.3@sha256:" + "a" * 64,
     ],
 )
 def test_detector_accepts_pinned_refs(raw: str) -> None:

@@ -74,6 +74,7 @@ class Usage:
 
     @property
     def reported(self) -> bool:
+        """Return whether the provider reported token usage."""
         return self.prompt_tokens is not None or self.completion_tokens is not None
 
 
@@ -145,6 +146,7 @@ class LLMUsageRun:
 
     @property
     def idempotency_key(self) -> str:
+        """Return the key that makes the usage record idempotent."""
         return f"llm:{self.stage}:{self.file_id}:{self.run_id}"[:128]
 
 

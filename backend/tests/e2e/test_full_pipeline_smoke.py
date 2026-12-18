@@ -317,7 +317,9 @@ def test_the_real_llm_produced_at_least_one_topic_suggestion(
 ):
     """Topic extraction ran against the real model and stored a usable suggestion."""
     file_uuid, _segments = transcribed_file
-    requested = api_session.post(f"{backend_url}/api/files/{file_uuid}/extract", timeout=30)
+    requested = api_session.post(
+        f"{backend_url}/api/files/batch-extract", json={"file_uuids": [file_uuid]}, timeout=30
+    )
     assert requested.status_code == 202, (
         f"topic extraction was rejected: {requested.status_code} {requested.text[:300]}"
     )

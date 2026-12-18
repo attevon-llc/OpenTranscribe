@@ -95,8 +95,10 @@ def gpu_preferred_queue(deployment_mode: str | None = None) -> str:
 
 
 class GPUPriority:
-    """GPU queue (concurrency=1). Controls what runs next when the worker is free.
-    Interactive UI actions must preempt queued long-running jobs.
+    """GPU queue (concurrency=1).
+
+    Controls what runs next when the worker is free. Interactive UI actions must preempt queued
+    long-running jobs.
     """
 
     INTERACTIVE = 0  # User action awaiting instant feedback (~5s), e.g. speaker drag
@@ -149,8 +151,9 @@ class DownloadPriority:
 
 
 class EmbeddingPriority:
-    """Embedding queue (concurrency=1). OpenSearch neural indexing.
-    Single-worker queue — priority controls backlog ordering.
+    """Embedding queue (concurrency=1).
+
+    OpenSearch neural indexing. Single-worker queue — priority controls backlog ordering.
     """
 
     # A retried (or sweep re-dispatched) index run: ahead of first attempts so a file that

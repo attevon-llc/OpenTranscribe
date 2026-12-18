@@ -396,8 +396,7 @@ def recompute_profiles(
             q.zero_profile_embedding_counts(db, ids)
             db.commit()
             impact = SpeakerImpact(erase_profile_uuids=uuids)
-        for residue in reconcile_speaker_impact(db, impact):
-            errors.append(dict(residue))
+        errors.extend(dict(residue) for residue in reconcile_speaker_impact(db, impact))
     finally:
         db.close()
     return len(ids) if remaining == 0 else 0

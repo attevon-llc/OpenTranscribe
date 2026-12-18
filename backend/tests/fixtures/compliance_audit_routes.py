@@ -242,9 +242,6 @@ AUDITED_ROUTES: dict[tuple[str, str], Audited] = {
     ("DELETE", "/api/files/{file_uuid}/summary"): A(
         ("CONTENT_HOLD_REFUSED",), pinned_by="api/test_hold_guards_on_derived_content.py"
     ),
-    ("DELETE", "/api/speakers/{speaker_uuid}"): A(
-        ("CONTENT_HOLD_REFUSED",), pinned_by="api/test_hold_guards_on_derived_content.py"
-    ),
     ("DELETE", "/api/collections/{collection_uuid}"): A(
         ("CONTENT_HOLD_REFUSED",), pinned_by="api/test_org_admin_holds.py"
     ),
@@ -253,9 +250,6 @@ AUDITED_ROUTES: dict[tuple[str, str], Audited] = {
         ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
     ),
     ("DELETE", "/api/comments/{comment_uuid}"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
-    ("DELETE", "/api/files/{file_uuid}/suggestions"): A(
-        ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
-    ),
     ("DELETE", "/api/speaker-profiles/profiles/{profile_uuid}"): A(
         ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
     ),
@@ -268,7 +262,6 @@ AUDITED_ROUTES: dict[tuple[str, str], Audited] = {
         ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
     ),
     ("POST", "/api/files/batch-extract"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
-    ("POST", "/api/files/{file_uuid}/extract"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
     ("POST", "/api/files/{file_uuid}/recover"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
     # A live session's recovery replaces the file's recording and transcript, so a hold refuses it.
     ("POST", "/api/live/sessions/{session_uuid}/recover"): A(
@@ -282,9 +275,6 @@ AUDITED_ROUTES: dict[tuple[str, str], Audited] = {
     ("POST", "/api/speakers"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
     ("POST", "/api/speaker-reviews/{review_uuid}/resolve"): A(
         ("CONTENT_HOLD_REFUSED",), pinned_by="api/test_speaker_reviews_api.py"
-    ),
-    ("POST", "/api/speakers/{speaker_uuid}/confirm-gender"): A(
-        ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
     ),
     ("POST", "/api/speakers/{speaker_uuid}/merge/{target_speaker_uuid}"): A(
         ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE

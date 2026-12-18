@@ -1,4 +1,7 @@
+"""Schemas of users, tokens and their payloads."""
+
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -42,6 +45,8 @@ class UserSearchResult(BaseModel):
 
 
 class UserBase(BaseModel):
+    """The fields shared by every user schema."""
+
     email: EmailStr
     full_name: str | None = None
 
@@ -97,6 +102,8 @@ class UserCreateBase(UserBase):
 
 
 class UserUpdate(BaseModel):
+    """A change to a user; ``None`` fields stay unchanged."""
+
     email: EmailStr | None = None
     full_name: str | None = None
     password: str | None = None
@@ -134,7 +141,7 @@ class UserUpdate(BaseModel):
 
 
 class UserInDB(UserBase, UUIDBaseSchema):
-    """User schema with UUID as public identifier"""
+    """User schema with UUID as public identifier."""
 
     #: Overrides UserBase's EmailStr. Federated JIT provisioning (LDAP, OIDC, SAML,
     #: PKI — see each auth/*/provisioning.py) synthesizes a placeholder address for
@@ -182,18 +189,41 @@ class UserInDB(UserBase, UUIDBaseSchema):
 
 
 class User(UserInDB):
-    pass
+    """A user as returned to the client."""
+
+
+#: An action the admin user table may offer on an account row
+#: (``services.accounts.admin_row_actions``).
+AdminRowAction = Literal[
+    "change_role",
+    "toggle_local_fallback",
+    "reset_password",
+    "lock",
+    "force_logout",
+    "reset_mfa",
+    "link_identity",
+    "edit_expiration",
+    "delete",
+]
+
+
+class AdminUser(User):
+    """An account as the admin user list shows it, with what the caller may do to it."""
+
+    allowed_actions: list[AdminRowAction] = Field(default_factory=list)
 
 
 class UserPage(BaseModel):
     """One keyset page of accounts; ``next_cursor`` goes back as ``cursor`` (``None``: the last)."""
 
-    items: list[User]
+    items: list[AdminUser]
     limit: int
     next_cursor: str | None = None
 
 
 class Token(BaseModel):
+    """An access and refresh token pair."""
+
     access_token: str
     token_type: str
     refresh_token: str | None = None
@@ -207,6 +237,8 @@ class TokenRefreshRequest(BaseModel):
 
 
 class TokenPayload(BaseModel):
+    """The claims carried by a token."""
+
     sub: str | None = None
     exp: int | None = None
     jti: str | None = None

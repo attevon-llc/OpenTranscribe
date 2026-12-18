@@ -161,7 +161,7 @@ def test_transcribe_reads_the_whole_file_in_one_call(tmp_path):
     response = _dg_response(alt_words=[_dg_word("hi", 0.0, 0.5)], alt_transcript="hi")
 
     with (
-        patch("app.services.asr.deepgram_provider.open", m_open),
+        patch("pathlib.Path.open", m_open),
         patch("deepgram.DeepgramClient") as mock_client_cls,
     ):
         mock_client = mock_client_cls.return_value

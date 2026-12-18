@@ -32,6 +32,7 @@ from app.models.user import User
 from app.schemas.auth_config import AuthConfigAuditPage
 from app.schemas.auth_config import AuthConfigAuditResponse
 from app.schemas.auth_config import AuthConfigResponse
+from app.schemas.auth_config import PasswordTierPresetsResponse
 from app.services.accounts.user_queries import get_email_by_user_id
 from app.services.auth import auth_config_keys
 from app.services.auth.auth_config_queries import configs_by_category
@@ -196,6 +197,19 @@ def get_all_configs(
     return result
 
 
+@router.get("/password-policy/tiers", response_model=PasswordTierPresetsResponse)
+def get_password_tier_presets(
+    current_user: User = Depends(get_current_active_superuser),
+) -> PasswordTierPresetsResponse:
+    """The rules each password tier enforces with the stored settings.
+
+    The password-policy panel previews a tier from this before the admin saves it.
+    """
+    from app.auth.password_policy import tier_presets
+
+    return PasswordTierPresetsResponse.model_validate({"tier_presets": tier_presets()})
+
+
 @router.get("/{category}", response_model=dict[str, Any])
 def get_config_by_category(
     category: str,
@@ -206,6 +220,8 @@ def get_config_by_category(
 
     Args:
         category: Configuration category (ldap, oidc, pki, etc.)
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         Dictionary of configuration key-value pairs for the category
@@ -243,6 +259,8 @@ def update_config_category(
         category: Configuration category to update
         config: Dictionary of key-value pairs to update
         request: FastAPI request object for audit logging
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         Success message and update count
@@ -353,6 +371,8 @@ def get_audit_log(
         category: Configuration category to filter by
         limit: Maximum number of entries to return (default 100)
         cursor: ``next_cursor`` of the previous page
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         One page of audit log entries and the cursor after it

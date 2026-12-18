@@ -161,8 +161,33 @@ fc_need() {
 # fc_eval PREDICATE [ARGS...] -- run a feature-checks.py predicate on FC_BODY; sets FC_DETAIL.
 fc_eval() {
     local rc=0
+    if [[ -n "${FC_SRV_PID:-}" ]]; then
+        fc_srv_call "$@"
+        FC_DETAIL="$FC_SRV_OUT"
+        return "$FC_SRV_RC"
+    fi
     FC_DETAIL="$(python3 -I "$FC_PY" "$@" <<<"$FC_BODY")" || rc=$?
     return "$rc"
+}
+
+# fc_serve_start -- OPT-IN (the shell self-test): keep ONE feature-checks.py process alive and send
+# every fc_eval / fc_field to it, instead of spawning an interpreter per call (~800 spawns, 34 s,
+# and over its timeout under load). The rehearsals never call this. Protocol: feature-checks.py serve().
+fc_serve_start() {
+    coproc FC_SRV { exec python3 -I "$FC_PY" --serve; }
+}
+
+# fc_srv_call ARG... -- one request with FC_BODY as stdin; sets FC_SRV_RC and FC_SRV_OUT.
+fc_srv_call() {
+    local LC_ALL=C a body="$FC_BODY"$'\n' len
+    {
+        printf '%d\n' "$#"
+        for a in "$@"; do printf '%d\n%s' "${#a}" "$a"; done
+        printf '%d\n%s' "${#body}" "$body"
+    } >&"${FC_SRV[1]}"
+    read -r -u "${FC_SRV[0]}" FC_SRV_RC len
+    FC_SRV_OUT=""
+    if ((len > 0)); then IFS= read -r -N "$len" -u "${FC_SRV[0]}" FC_SRV_OUT; fi
 }
 
 # Exit codes of feature-checks.py: 0 pass, 1 fail, 2 not applicable (the only SKIP). Anything
@@ -212,6 +237,11 @@ fc_judge() {
 
 # fc_field KEY -- top-level key of FC_BODY (booleans lower-cased); empty when absent.
 fc_field() {
+    if [[ -n "${FC_SRV_PID:-}" ]]; then
+        fc_srv_call @field "$1"
+        printf '%s\n' "$FC_SRV_OUT"
+        return 0
+    fi
     python3 -I -c '
 import json, sys
 try:

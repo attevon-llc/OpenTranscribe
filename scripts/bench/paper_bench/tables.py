@@ -16,6 +16,7 @@ Only AMI and ICSI derived inputs are allowed: a score file of another dataset, o
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -106,6 +107,10 @@ def _joined(blocks: Sequence[Sequence[str]]) -> list[str]:
     return out
 
 
+def _prefixed(prefix: str, system: str) -> str:
+    return f'{prefix} {_esc(system)}'
+
+
 def _accuracy_block(
     doc: Mapping[str, Any],
     kind: str,
@@ -138,7 +143,7 @@ _DIAR_METRICS = ('der_collar_0.25', 'der_collar_0', 'jer')
 def accuracy_asr(doc: Mapping[str, Any]) -> str:
     """Pooled WER, cpWER, WSER and word-start accuracy per pool and system, with 95 % CIs."""
     blocks = [
-        _accuracy_block(doc, 'asr', pool, _ASR_METRICS, lambda s, p=pool: f'{p.upper()} {_esc(s)}')
+        _accuracy_block(doc, 'asr', pool, _ASR_METRICS, partial(_prefixed, pool.upper()))
         for pool in POOL_ORDER
     ]
     header = ['Set and system', 'WER', 'cpWER', 'WSER', r'start $\le$100\,ms']
@@ -156,7 +161,7 @@ def accuracy_diar(doc: Mapping[str, Any]) -> str:
                     kind,
                     pool,
                     _DIAR_METRICS,
-                    lambda s, p=pool, r=ref: f'{p.upper()} {r} {_esc(s)}',
+                    partial(_prefixed, f'{pool.upper()} {ref}'),
                 )
             )
     header = ['Set, reference, system', 'DER (0.25)', 'DER (0)', 'JER']

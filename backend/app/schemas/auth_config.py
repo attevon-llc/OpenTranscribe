@@ -460,6 +460,33 @@ class AuthMethodTestResponse(BaseModel):
     details: dict[str, Any] | None = None
 
 
+class PasswordTierRules(BaseModel):
+    """What one password tier enforces with the stored settings (``auth.password_policy``)."""
+
+    is_preset: bool
+    min_length: int
+    min_length_with_mfa: int
+    #: 0 = no maximum.
+    max_length: int
+    require_uppercase: bool
+    require_lowercase: bool
+    require_digit: bool
+    require_special: bool
+    history_count: int
+    max_age_days: int
+    min_age_hours: int
+    #: The tier's blocklist setting after the ``password_blocklist_enabled`` override.
+    blocklist_enabled: bool
+    #: The tier's own blocklist setting, used while the override is unset.
+    blocklist_default: bool
+
+
+class PasswordTierPresetsResponse(BaseModel):
+    """The rules of every tier, so the admin panel previews a tier without a copy of them."""
+
+    tier_presets: dict[Literal["basic", "standard", "hardened", "custom"], PasswordTierRules]
+
+
 class AuthConfigStatusResponse(BaseModel):
     """Response schema for overall auth configuration status."""
 

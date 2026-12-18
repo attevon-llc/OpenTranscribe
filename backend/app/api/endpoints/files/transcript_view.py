@@ -142,8 +142,7 @@ def _format_transcript_segments(
     redaction_cfg: Any = None,
     reveal_categories: set | None = None,
 ) -> list[Any]:
-    """
-    Format transcript segments with speaker labels and timestamps.
+    """Format transcript segments with speaker labels and timestamps.
 
     Args:
         transcript_segments: List of transcript segments (DB models)

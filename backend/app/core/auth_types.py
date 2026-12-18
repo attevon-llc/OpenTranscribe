@@ -24,7 +24,7 @@ AUTH_TYPE_SERVICE = "service"
 # ``user.hashed_password`` for every account that has no local password (external auth and
 # service accounts). Not a bcrypt hash, so no verification can ever match it. Lives here so
 # the service-account shape CHECK can be rendered from it; ``app.auth.constants`` re-exports it.
-EXTERNAL_AUTH_NO_PASSWORD = "!EXTERNAL_AUTH_NO_LOCAL_PASSWORD!"  # noqa: S105 - placeholder marker, not a credential  # nosec B105
+EXTERNAL_AUTH_NO_PASSWORD = "!EXTERNAL_AUTH_NO_LOCAL_PASSWORD!"  # noqa: S105 - placeholder marker, not a credential  # nosec B105 - placeholder marker, not a credential
 
 # All valid core auth types. Registry-based external providers (cloud edition)
 # define their own auth-type strings in the cloud layer and register via
@@ -98,6 +98,6 @@ def service_account_shape_check_sql() -> str:
 # narrow purpose is accepted wherever any token is accepted — the MFA half-token
 # is handed to a client that has NOT yet passed the second factor, so treating it
 # as an access token silently bypasses MFA entirely.
-TOKEN_TYPE_ACCESS = "access"  # noqa: S105 - JWT type-claim label, not a credential  # nosec B105
-TOKEN_TYPE_REFRESH = "refresh"  # noqa: S105 - JWT type-claim label, not a credential  # nosec B105
-TOKEN_TYPE_MFA = "mfa"  # noqa: S105 - JWT type-claim label, not a credential  # nosec B105
+TOKEN_TYPE_ACCESS = "access"  # noqa: S105 - JWT type-claim label, not a credential  # nosec B105 - JWT type-claim label, not a credential
+TOKEN_TYPE_REFRESH = "refresh"  # noqa: S105 - JWT type-claim label, not a credential  # nosec B105 - JWT type-claim label, not a credential
+TOKEN_TYPE_MFA = "mfa"  # noqa: S105 - JWT type-claim label, not a credential  # nosec B105 - JWT type-claim label, not a credential

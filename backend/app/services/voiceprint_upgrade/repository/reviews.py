@@ -120,8 +120,10 @@ class ReviewCursor:
 
 @dataclass(frozen=True)
 class ReviewRow:
-    """A review with the public keys of what it points at. Names are NOT here: the service reads
-    them through the redacting helpers."""
+    """A review with the public keys of what it points at.
+
+    Names are NOT here: the service reads them through the redacting helpers.
+    """
 
     id: int
     uuid: str

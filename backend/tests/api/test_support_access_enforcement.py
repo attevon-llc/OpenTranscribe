@@ -265,7 +265,6 @@ _REFUSED: list[tuple[str, str, dict[str, Any] | None]] = [
     # Routes that send the tenant's transcript to an LLM, or write the result back as content.
     ("post", "/api/files/{file}/summarize", {}),
     ("post", "/api/files/{file}/retry-summary", {}),
-    ("post", "/api/files/{file}/extract", {}),
     ("post", "/api/files/batch-extract", {"file_uuids": []}),
     ("post", "/api/files/retroactive-auto-label", {}),
 ]

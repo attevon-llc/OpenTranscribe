@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Write the table of Unicode decimal digits the engine's Punkt port needs.
+r"""Write the table of Unicode decimal digits the engine's Punkt port needs.
 
-NLTK's Punkt marks a token as a number with the regular expression ``\\d``, evaluated by the
+NLTK's Punkt marks a token as a number with the regular expression ``\d``, evaluated by the
 third-party ``regex`` module, which matches the Unicode category Nd. Rust's standard library has
 no Nd predicate (``char::is_numeric`` also accepts fractions, superscripts and Roman numerals), so
 ``ot-engine-assemble`` carries the start of every run of ten digits, generated here from the same
@@ -27,7 +27,7 @@ COMMAND = 'backend/venv/bin/python scripts/engine/fixtures/gen_decimal_digit_tab
 
 
 def digit_run_starts() -> list[int]:
-    """First code point of every run of ten consecutive ``\\d`` characters."""
+    r"""First code point of every run of ten consecutive ``\d`` characters."""
     digit = regex.compile(r'\d')
     matched = [cp for cp in range(0x110000) if digit.match(chr(cp))]
     starts = matched[::10]

@@ -12,17 +12,20 @@ name: Security Scanning
 #
 # The gates now are:
 #
-#   Trivy (images + repo fs + repo config)  CRITICAL, --ignore-unfixed
-#   Dockle (images)                         FATAL only
-#   Grype (SBOMs)                           critical, --only-fixed
+#   Trivy and Grype (every published image)  HIGH and CRITICAL with a published fix
+#   Dockle (images)                           FATAL only
+#   Trivy (repo fs + repo config)             CRITICAL, --ignore-unfixed
 #
-# CRITICAL-and-FIXABLE, deliberately. A base image routinely carries CRITICAL
+# FIXABLE, deliberately (ruling R2). A base image routinely carries HIGH and CRITICAL
 # CVEs with no fixed version published; failing on those would make this red
 # permanently for something no change to this repo can resolve, and a gate that
 # is always red gets switched off — which is how it ended up report-only in the
 # first place. Every finding this fails on is one somebody here can act on by
-# bumping a pinned version. HIGH and below stay visible (the SARIF upload and
-# the table output both keep CRITICAL,HIGH,MEDIUM) without blocking.
+# bumping a pinned version or, with a written justification, by an OpenVEX
+# statement in security/vex/. The images are the components of
+# `scripts/build/docker-build-push.sh list-platforms`, built and scanned by the same
+# scripts the release uses; the scanner versions are pinned in scripts/lib/scan-tools.pin.
+# MEDIUM and below stay visible (the SARIF upload and the table output) without blocking.
 #
 # The SARIF steps stay report-only on purpose: they exist to populate the
 # Security tab, and a failing scan step must not cost us the upload.
@@ -50,14 +53,10 @@ name: Security Scanning
   workflow_dispatch:
     inputs:
       component:
-        description: "Component to scan (backend, frontend, or all)"
+        description: "Component to scan: all, or one name from `scripts/build/docker-build-push.sh list-platforms`"
         required: false
         default: "all"
-        type: choice
-        options:
-          - all
-          - backend
-          - frontend
+        type: string
   # push / pull_request stay off: the image build does not fit a GitHub-hosted runner
   # (13.8 GB backend). PR-time dependency checks live in other workflows.
 
@@ -99,14 +98,52 @@ jobs:
           config: .hadolint.yaml
           failure-threshold: warning
 
-  build-and-scan-backend:
-    name: Build & Scan Backend
-    timeout-minutes: 120 # 13.8 GB image build + Trivy, Dockle, Syft, Grype
-    if: github.event_name == 'workflow_dispatch' && (inputs.component == 'all' || inputs.component == 'backend')
+  plan:
+    # One leg per component of `docker-build-push.sh list-platforms`, so a component added to the
+    # platform table is scanned here without anybody editing this file. The runner is amd64, so
+    # each component's amd64 leg is the one built.
+    name: Plan image scans
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      components: ${{ steps.matrix.outputs.components }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: List the components
+        id: matrix
+        env:
+          COMPONENT: ${{ inputs.component }}
+        run: |
+          all="$(./scripts/build/docker-build-push.sh list-platforms | cut -f1)"
+          [ -n "$all" ] || { echo "::error::list-platforms printed no components"; exit 1; }
+          if [ "$COMPONENT" = "all" ] || [ -z "$COMPONENT" ]; then
+            picked="$all"
+          else
+            picked="$(printf '%s\n' "$all" | grep -Fx -- "$COMPONENT" || true)"
+            [ -n "$picked" ] || { echo "::error::unknown component '$COMPONENT'; one of: ${all//$'\n'/ }"; exit 1; }
+          fi
+          echo "components=$(printf '%s\n' "$picked" | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+
+  build-and-scan:
+    name: Build & Scan ${{ matrix.component }}
+    needs: plan
+    if: github.event_name == 'workflow_dispatch'
+    timeout-minutes: 120 # image build (the CUDA images are large) + Trivy, Dockle, Syft, Grype
     runs-on: ubuntu-latest
     permissions:
       contents: read
       security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        component: ${{ fromJSON(needs.plan.outputs.components) }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -116,117 +153,64 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - name: Build backend image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ./backend
-          file: ./backend/Dockerfile.prod
-          tags: opentranscribe-backend:${{ github.sha }}
-          load: true
-          cache-from: type=gha
-          cache-to: type=gha,mode=min
+      # The same build the release `build` stage runs (local mode: --load, nothing pushed), so the
+      # image scanned here is the one a release would publish for this component.
+      - name: Build the amd64 image
+        id: build
+        env:
+          COMPONENT: ${{ matrix.component }}
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          PLATFORMS=linux/amd64 BUILD_MODE=local PUSH_LATEST=false SKIP_SECURITY_SCAN=true \
+            VERSION="$version" ./scripts/build/docker-build-push.sh "$COMPONENT"
+          repo="$(./scripts/security/security-scan.sh list-repos | awk -F'\t' -v c="$COMPONENT" '$1 == c {print $2}')"
+          [ -n "$repo" ] || { echo "::error::no repo for $COMPONENT in list-repos"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "image=${repo}:${version}" >> "$GITHUB_OUTPUT"
 
-      - name: Trivy report and gate
+      # The release `scan` stage's scanner, with the pinned Trivy, Grype, Syft, Hadolint and
+      # Dockle of scripts/lib/scan-tools.pin and the OpenVEX documents of security/vex/. Exit 0
+      # clean, 1 findings (fixable HIGH and CRITICAL), 2 could not scan; the last two fail the job.
+      - name: Install the pinned scanners
+        run: |
+          mkdir -p "$RUNNER_TEMP/scan-bin"
+          SCAN_TOOLS_BIN="$RUNNER_TEMP/scan-bin" ./scripts/security/security-scan.sh install
+          echo "$RUNNER_TEMP/scan-bin" >> "$GITHUB_PATH"
+
+      - name: Scan with the release scanner
+        env:
+          COMPONENT: ${{ matrix.component }}
+          IMAGE_TAG: ${{ steps.build.outputs.version }}
+          OUTPUT_DIR: ${{ runner.temp }}/scan-reports
+          SCAN_SOURCE: local
+          SCAN_PLATFORM: linux/amd64
+          FAIL_ON_FIXABLE_HIGH: "true"
+        run: |
+          ./scripts/security/security-scan.sh pin-dbs
+          rc=0
+          ./scripts/security/security-scan.sh "$COMPONENT" || rc=$?
+          case "$rc" in
+            0) echo "clean" ;;
+            1) echo "::error::$COMPONENT: fixable HIGH or CRITICAL findings" ;;
+            *) echo "::error::$COMPONENT: COULD NOT SCAN (exit $rc); this is not a pass" ;;
+          esac
+          exit "$rc"
+
+      # The Security tab gets the SARIF of the scan above, converted from its JSON report: the
+      # image is scanned once. A scan that could not run leaves no report, so nothing is uploaded.
+      - name: Trivy report (Security tab)
+        if: always()
         uses: ./.github/actions/trivy-report-gate
         with:
-          image-ref: opentranscribe-backend:${{ github.sha }}
-          name: backend
+          report: ${{ runner.temp }}/scan-reports/${{ matrix.component }}-trivy.json
+          name: ${{ matrix.component }}
 
-      # FATAL only: Dockle's WARN tier flags things like a missing HEALTHCHECK,
-      # which is a compose concern here. FATAL is "runs as root" / "credentials
-      # baked into the image".
-      - name: Run Dockle
-        uses: erzz/dockle-action@e8a7c41f36f1236ca3282b298d425ffbfdb2e922 # v1.4.1
-        with:
-          image: opentranscribe-backend:${{ github.sha }}
-          exit-code: "1"
-          failure-threshold: fatal
-
-      - name: Generate SBOM with Syft
-        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
-        with:
-          image: opentranscribe-backend:${{ github.sha }}
-          artifact-name: backend-sbom.spdx.json
-          output-file: backend-sbom.spdx.json
-
-      - name: Scan SBOM with Grype
-        uses: anchore/scan-action@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2 # v7.4.0
-        with:
-          sbom: backend-sbom.spdx.json
-          fail-build: true
-          severity-cutoff: critical
-          only-fixed: true
-
-      - name: Upload SBOM artifact
+      - name: Upload scan reports
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: backend-sbom
-          path: backend-sbom.spdx.json
-          retention-days: 90
-          if-no-files-found: error
-
-  build-and-scan-frontend:
-    name: Build & Scan Frontend
-    timeout-minutes: 60 # image build + the same scanners
-    if: github.event_name == 'workflow_dispatch' && (inputs.component == 'all' || inputs.component == 'frontend')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      security-events: write
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Build frontend image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ./frontend
-          file: ./frontend/Dockerfile.prod
-          tags: opentranscribe-frontend:${{ github.sha }}
-          load: true
-          cache-from: type=gha
-          cache-to: type=gha,mode=min
-
-      - name: Trivy report and gate
-        uses: ./.github/actions/trivy-report-gate
-        with:
-          image-ref: opentranscribe-frontend:${{ github.sha }}
-          name: frontend
-
-      - name: Run Dockle
-        uses: erzz/dockle-action@e8a7c41f36f1236ca3282b298d425ffbfdb2e922 # v1.4.1
-        with:
-          image: opentranscribe-frontend:${{ github.sha }}
-          exit-code: "1"
-          failure-threshold: fatal
-
-      - name: Generate SBOM with Syft
-        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
-        with:
-          image: opentranscribe-frontend:${{ github.sha }}
-          artifact-name: frontend-sbom.spdx.json
-          output-file: frontend-sbom.spdx.json
-
-      - name: Scan SBOM with Grype
-        uses: anchore/scan-action@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2 # v7.4.0
-        with:
-          sbom: frontend-sbom.spdx.json
-          fail-build: true
-          severity-cutoff: critical
-          only-fixed: true
-
-      - name: Upload SBOM artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: frontend-sbom
-          path: frontend-sbom.spdx.json
+          name: scan-${{ matrix.component }}
+          path: ${{ runner.temp }}/scan-reports
           retention-days: 90
           if-no-files-found: error
 
@@ -303,14 +287,14 @@ jobs:
           skip-dirs: "node_modules,venv,.venv"
 
       # Gate on a manual dispatch, report-only on the schedule (see the header: ratchet).
-      - name: Fail on fixable CRITICAL dependency CVEs
+      - name: Fail on fixable HIGH and CRITICAL dependency CVEs
         continue-on-error: ${{ github.event_name == 'schedule' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: "fs"
           scan-ref: "."
           format: "table"
-          severity: "CRITICAL"
+          severity: "CRITICAL,HIGH"
           ignore-unfixed: true
           exit-code: "1"
           skip-dirs: "node_modules,venv,.venv"
@@ -326,14 +310,14 @@ jobs:
 
       # `ignore-unfixed` is meaningless for misconfiguration: every finding is
       # fixable by editing the file it points at.
-      - name: Fail on CRITICAL misconfiguration
+      - name: Fail on HIGH and CRITICAL misconfiguration
         continue-on-error: ${{ github.event_name == 'schedule' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: "config"
           scan-ref: "."
           format: "table"
-          severity: "CRITICAL"
+          severity: "CRITICAL,HIGH"
           exit-code: "1"
           skip-dirs: "node_modules,venv,.venv"
 
@@ -375,24 +359,6 @@ jobs:
       - name: Set up Python
         uses: ./.github/actions/setup-backend-python
 
-      # Exact versions: an unpinned install is flagged by Scorecard and is a moving supply-chain input.
-      - name: Install pip-audit
-        run: python -m pip install "pip==26.2.2" "pip-audit==2.10.1"
-
-      # One resolution of requirements.txt: the markdown table is rendered from the JSON report.
-      - name: pip-audit (backend)
-        run: |
-          pip-audit -r backend/requirements.txt -f json -o pip-audit.json || echo "::warning::pip-audit found advisories or failed (non-blocking for findings; see the dependency-audit artifact)"
-          jq -e '.dependencies' pip-audit.json > /dev/null \
-            || { echo "::error::pip-audit produced no usable report (the tool crashed; this is not a finding)"; exit 1; }
-          {
-            echo "## pip-audit (backend/requirements.txt)"
-            echo
-            echo "| Package | Version | Advisory | Fixed in |"
-            echo "|---|---|---|---|"
-            jq -r '.dependencies[] | select((.vulns | length) > 0) | .name as $n | .version as $v | .vulns[] | "| \($n) | \($v) | \(.id) | \(.fix_versions | join(", ")) |"' pip-audit.json
-          } >> "$GITHUB_STEP_SUMMARY"
-
       - name: Upload audit reports
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -400,7 +366,6 @@ jobs:
           name: dependency-audit
           path: |
             npm-audit.json
-            pip-audit.json
           retention-days: 30
           if-no-files-found: error
 
@@ -418,8 +383,7 @@ jobs:
     needs:
       [
         dockerfile-lint,
-        build-and-scan-backend,
-        build-and-scan-frontend,
+        build-and-scan,
         dependency-scan,
         dependency-audit,
       ]
@@ -437,8 +401,7 @@ jobs:
           COMPONENT: ${{ inputs.component }}
           EVENT_NAME: ${{ github.event_name }}
           R_LINT: ${{ needs.dockerfile-lint.result }}
-          R_BACKEND: ${{ needs.build-and-scan-backend.result }}
-          R_FRONTEND: ${{ needs.build-and-scan-frontend.result }}
+          R_IMAGES: ${{ needs.build-and-scan.result }}
           R_DEPSCAN: ${{ needs.dependency-scan.result }}
           R_DEPAUDIT: ${{ needs.dependency-audit.result }}
         run: |
@@ -462,16 +425,15 @@ jobs:
             echo "| Job | Result |"
             echo "|---|---|"
             echo "| Dockerfile linting (Hadolint) | $(render "$R_LINT") |"
-            echo "| Backend image (Trivy, Dockle, Grype) | $(render "$R_BACKEND") |"
-            echo "| Frontend image (Trivy, Dockle, Grype) | $(render "$R_FRONTEND") |"
+            echo "| Every published image (Trivy, Dockle, Grype, from list-platforms) | $(render "$R_IMAGES") |"
             echo "| Dependency + config scanning (Trivy) | $(render "$R_DEPSCAN") |"
-            echo "| Dependency audit (npm audit, pip-audit) — **blocking at high/critical** | $(render "$R_DEPAUDIT") |"
+            echo "| Dependency audit (npm audit, pip-audit through dependency-audit.py) — **blocking at high/critical** | $(render "$R_DEPAUDIT") |"
             echo
             echo "### What these results mean"
             echo
-            echo "- Gating: Trivy **CRITICAL and fixable**, Dockle **FATAL**, Grype **critical, fixed-only**."
+            echo "- Gating: Trivy and Grype **HIGH and CRITICAL with a published fix**, Dockle **FATAL**."
             echo "- Also gating: any npm advisory at high or above and any pip-audit finding (dependency-audit job; exceptions in security/dependency-audit-allowlist.yaml)."
-            echo "- Not gating: HIGH/MEDIUM image findings and unfixable CRITICALs."
+            echo "- Not gating: MEDIUM image findings and HIGH/CRITICAL findings with no published fix."
             echo "- Scheduled runs are report-only: the Trivy gates run with continue-on-error there."
             echo "- \`⊘ did not run\` means the component filter excluded it — it was **not** scanned."
             echo
@@ -483,7 +445,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           failed=""
-          for pair in "dockerfile-lint:$R_LINT" "backend:$R_BACKEND" "frontend:$R_FRONTEND" \
+          for pair in "dockerfile-lint:$R_LINT" "images:$R_IMAGES" \
                       "dependency-scan:$R_DEPSCAN" "dependency-audit:$R_DEPAUDIT"; do
             case "${pair#*:}" in
               failure|cancelled) failed="$failed ${pair%%:*}" ;;

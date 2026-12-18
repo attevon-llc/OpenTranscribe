@@ -41,6 +41,7 @@ def prepare_media_download_task(
     """Prepare a derived download asset and push a presigned URL over SSE.
 
     Args:
+        self: The bound Celery task instance.
         file_id: MediaFile database ID.
         user_id: Requesting user. **Load-bearing since #85**: for ``video_subtitles``
             it is the subject whose redaction policy masks the burned-in text.
@@ -203,6 +204,7 @@ def prepare_bulk_subtitles_task(
     both decisions and what the alternatives would have leaked (issue #85).
 
     Args:
+        self: The bound Celery task instance.
         file_specs: ``[[file_id, base_filename], ...]``. Permission-filtered by the
             prepare endpoint at dispatch, and RE-CHECKED here for quarantine only
             (issue #818): a takedown can land between the click and the build, and a

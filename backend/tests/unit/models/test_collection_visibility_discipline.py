@@ -24,6 +24,7 @@ _APP_ROOT = Path(__file__).resolve().parents[3] / "app"
 #: Where the rule is implemented; it reads the table by definition.
 _EXCLUDED_FILES = {
     "services/media_collections/collection_visibility.py",
+    "services/media_collections/collection_visibility_queries.py",
     "services/access/permission_service.py",
     "services/access/permission_queries.py",
 }

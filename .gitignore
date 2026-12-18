@@ -4,6 +4,7 @@
 offline-package-build/
 OT_TEST/
 opentranscribe/
+!deploy/helm/opentranscribe/
 reference_repos/
 benchmark/
 benchmarks/

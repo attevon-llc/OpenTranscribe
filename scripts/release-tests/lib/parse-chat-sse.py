@@ -96,6 +96,7 @@ def parse_chat_sse(stream: Iterable[str]) -> dict:
 
 
 def main() -> None:
+    """Parse a chat server-sent-event stream from stdin and print its summary."""
     result = parse_chat_sse(sys.stdin)
     sys.stdout.write(json.dumps(result))
     sys.stdout.write('\n')

@@ -42,6 +42,7 @@ class SpeakerRenameTracker:
     """
 
     def __init__(self) -> None:
+        """Start with no pending renames."""
         self._pending: list[tuple[int, str, str]] = []
 
     def record(self, media_file_id: int | None, old_name: str | None, new_name: str | None) -> None:

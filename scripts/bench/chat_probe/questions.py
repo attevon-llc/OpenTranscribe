@@ -23,8 +23,9 @@ class Question:
 
 @dataclass
 class Result:
-    """One question's full outcome. Carries prose (question/answer/reference) —
-    this is the FULL-fidelity shape, written only to ``--out``, never to
+    """One question's full outcome.
+
+    Carries prose (question/answer/reference); this is the FULL-fidelity shape, written only to ``--out``, never to
     ``--metrics-out``. See :mod:`tests.eval.harness.probe_metrics` for the
     metrics-only shape that IS safe to commit.
     """

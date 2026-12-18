@@ -25,6 +25,12 @@
 # the moment a path needs group-write between two identities, the wrong GID becomes a bug.
 CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"
 
+# The image every ownership repair runs in: the stack's own Redis image (Alpine, BusyBox sh, chown,
+# stat, find), which every install already has, so an air-gapped host pulls nothing. Pinned to the
+# base compose file's `redis` reference (opentranscribe.sh carries the same line for a standalone
+# run); backend/tests/unit/tooling/test_helper_image_pin.py keeps them equal.
+OT_HELPER_IMAGE="redis:8.2.11-alpine3.22@sha256:da23c2478319ceb4903857d77a2fd7aa5137d9e9d4c8165dafbacedac6403e95"
+
 # Grace period (seconds) given to CUDA-holding services on `docker stop`/`down`/`restart`
 # before the daemon SIGKILLs them (issue #782). Ships to end users
 # (the `scripts/lib/common.sh` row of release-manifest.txt), so this is the ONE source both front ends read; opentr.sh's
@@ -369,7 +375,7 @@ fix_model_cache_permissions() {
 
     # Try using Docker to fix permissions (works without sudo)
     if command -v docker &> /dev/null; then
-      if docker run --rm -v "$MODEL_CACHE_DIR:/models" busybox:latest sh -c "chown -R $CONTAINER_UID_GID /models && chmod -R 755 /models" > /dev/null 2>&1; then
+      if docker run --rm --entrypoint sh --user 0:0 -v "$MODEL_CACHE_DIR:/models" "$OT_HELPER_IMAGE" -c "chown -R $CONTAINER_UID_GID /models && chmod -R 755 /models" > /dev/null 2>&1; then
         echo "✅ Model cache permissions fixed using Docker"
         return 0
       fi
@@ -396,7 +402,7 @@ fix_model_cache_permissions() {
 # container user (UID 1000) from staging the preprocessed WAV into it —
 # turning the Phase 2 shared-memory handoff into a silent fallback to
 # MinIO. This helper resolves the namespaced volume (compose prefixes
-# it with the project name) and chowns it via a throwaway busybox
+# it with the project name) and chowns it via a throwaway helper container
 # container — same pattern used for the model cache.
 #
 # Safe to run multiple times. No-op when the volume doesn't exist yet
@@ -429,14 +435,14 @@ fix_pipeline_scratch_permissions() {
 
   # Cheap probe: if the volume already mounts as UID 1000, skip the chown.
   local owner
-  owner=$(docker run --rm -v "$vol:/scratch" busybox:latest stat -c '%u' /scratch 2>/dev/null || echo "unknown")
+  owner=$(docker run --rm --entrypoint sh --user 0:0 -v "$vol:/scratch" "$OT_HELPER_IMAGE" -c "stat -c %u /scratch" 2>/dev/null || echo "unknown")
   if [ "$owner" = "1000" ]; then
     return 0
   fi
 
   echo "🔧 Fixing pipeline_scratch volume permissions for non-root container (UID 1000)..."
-  if docker run --rm -v "$vol:/scratch" busybox:latest \
-      sh -c "chown -R $CONTAINER_UID_GID /scratch && chmod 775 /scratch" > /dev/null 2>&1; then
+  if docker run --rm --entrypoint sh --user 0:0 -v "$vol:/scratch" "$OT_HELPER_IMAGE" \
+      -c "chown -R $CONTAINER_UID_GID /scratch && chmod 775 /scratch" > /dev/null 2>&1; then
     echo "✅ pipeline_scratch permissions fixed"
     return 0
   fi
@@ -444,7 +450,7 @@ fix_pipeline_scratch_permissions() {
   echo "⚠️  Warning: Could not fix pipeline_scratch permissions."
   echo "   Scratch-volume handoff will fall back to MinIO until this is resolved."
   echo "   Manual fix:"
-  echo "     docker run --rm -v $vol:/scratch busybox chown -R $CONTAINER_UID_GID /scratch"
+  echo "     docker run --rm --entrypoint chown --user 0:0 -v $vol:/scratch $OT_HELPER_IMAGE -R $CONTAINER_UID_GID /scratch"
   return 1
 }
 
@@ -453,7 +459,7 @@ fix_pipeline_scratch_permissions() {
 # those mount points at build time, but a named volume takes its ownership from the image only
 # when it is CREATED, so a volume made by an image that did not reserve them (the lite image
 # before it did) stays root-owned after an upgrade and the app user gets EACCES. Same project
-# scoping and busybox pattern as fix_pipeline_scratch_permissions; the stat probe makes it a
+# scoping and helper-container pattern as fix_pipeline_scratch_permissions; the stat probe makes it a
 # no-op once the volume is owned by UID 1000. Safe to run on every start/upgrade.
 fix_state_volume_permissions() {
   command -v docker &> /dev/null || return 0
@@ -466,15 +472,15 @@ fix_state_volume_permissions() {
       --filter "label=com.docker.compose.project=${project}" \
       --filter "label=com.docker.compose.volume=${name}" 2>/dev/null | head -1)
     [ -n "$vol" ] || continue
-    owner=$(docker run --rm -v "$vol:/state" busybox:latest stat -c '%u' /state 2>/dev/null || echo "unknown")
+    owner=$(docker run --rm --entrypoint sh --user 0:0 -v "$vol:/state" "$OT_HELPER_IMAGE" -c "stat -c %u /state" 2>/dev/null || echo "unknown")
     [ "$owner" = "1000" ] && continue
     echo "🔧 Fixing ${name} volume permissions for non-root container (UID 1000)..."
-    if docker run --rm -v "$vol:/state" busybox:latest \
-        sh -c "chown -R $CONTAINER_UID_GID /state" > /dev/null 2>&1; then
+    if docker run --rm --entrypoint sh --user 0:0 -v "$vol:/state" "$OT_HELPER_IMAGE" \
+        -c "chown -R $CONTAINER_UID_GID /state" > /dev/null 2>&1; then
       echo "✅ ${name} permissions fixed"
     else
       echo "⚠️  Warning: Could not fix ${name} permissions; the backend may fail to write it."
-      echo "   Manual fix: docker run --rm -v $vol:/state busybox chown -R $CONTAINER_UID_GID /state"
+      echo "   Manual fix: docker run --rm --entrypoint chown --user 0:0 -v $vol:/state $OT_HELPER_IMAGE -R $CONTAINER_UID_GID /state"
     fi
   done
   return 0

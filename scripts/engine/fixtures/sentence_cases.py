@@ -188,7 +188,9 @@ def karpathy_documents(size: int = 3000, count: int = 4) -> list[tuple[str, str 
         if len(docs[-1]) >= size:
             docs.append('')
         docs[-1] += text.strip() + ' '
-    cases = [(f'karpathy_window_{i}', 'en', d.strip()) for i, d in enumerate(docs[:count])]
+    cases: list[tuple[str, str | None, str]] = [
+        (f'karpathy_window_{i}', 'en', d.strip()) for i, d in enumerate(docs[:count])
+    ]
     cases.append(('karpathy_whole', 'en', ' '.join(d.strip() for d in docs)))
     return cases
 

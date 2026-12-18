@@ -82,8 +82,10 @@ def evict_cannot_linked(
     cannot_link_set: set[tuple[int, int]],
     emb_cache: dict[int, list[float]],
 ) -> None:
-    """Post-AHC constraint enforcement: remove speakers that violate cannot-link constraints
-    from their assigned groups (in place)."""
+    """Remove speakers that violate cannot-link constraints from their groups, in place.
+
+    This is the post-AHC constraint enforcement step.
+    """
     if not cannot_link_set:
         return
     for label_key in list(groups.keys()):
@@ -230,8 +232,10 @@ class _Geometry(NamedTuple):
 
 
 def _centroid_and_confidence(member_ids: list[int], emb_cache: dict[int, list[float]]) -> _Geometry:
-    """Compute centroid and per-member confidence from cached embeddings before adding
-    members to the cluster."""
+    """Compute the centroid and per-member confidence before adding members to the cluster.
+
+    The embeddings come from the cache of the clustering run.
+    """
     member_embs = [emb_cache[sid] for sid in member_ids if sid in emb_cache]
     per_member_conf: dict[int, float] = {}
     arr = centroid = None
@@ -352,7 +356,7 @@ def validate_groups(
     if not (sim_clusters > 0 and emb_cache):
         return
     violations = 0
-    for _lbl, member_ids_v in groups.items():
+    for member_ids_v in groups.values():
         if len(member_ids_v) < 2:
             continue
         vecs = [emb_cache[sid] for sid in member_ids_v if sid in emb_cache]

@@ -3,6 +3,7 @@
  */
 import axiosInstance from '$lib/axios';
 import { invalidateAuthMethods } from '$stores/auth/auth';
+import type { TierPresets } from '$lib/auth/passwordPolicyTiers';
 
 export interface AuthConfigResponse {
   uuid: string;
@@ -272,6 +273,14 @@ export class AuthConfigApi {
   static async getAllConfigs(): Promise<Record<string, AuthConfigResponse[]>> {
     const response = await axiosInstance.get('/admin/auth-config');
     return response.data;
+  }
+
+  /** The rules each password tier enforces with the stored settings, keyed by tier. */
+  static async getPasswordTierPresets(): Promise<TierPresets> {
+    const response = await axiosInstance.get<{ tier_presets: TierPresets }>(
+      '/admin/auth-config/password-policy/tiers'
+    );
+    return response.data.tier_presets;
   }
 
   static async getConfigByCategory(category: string): Promise<AuthConfigValues> {

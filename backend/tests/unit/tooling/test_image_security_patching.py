@@ -143,7 +143,9 @@ def test_every_alpine_image_upgrades_its_os_packages(rel: Path):
 
 def test_the_build_script_supplies_a_changing_refresh_value():
     """The ARG is inert unless the builder actually passes a value that moves."""
-    source = (REPO_ROOT / "scripts" / "build" / "docker-build-push.sh").read_text(encoding="utf-8")
+    source = (REPO_ROOT / "scripts" / "lib" / "docker-build-push" / "build-args.sh").read_text(
+        encoding="utf-8"
+    )
 
     assert "APT_SECURITY_REFRESH=" in source, (
         "docker-build-push.sh never passes --build-arg APT_SECURITY_REFRESH, so the "
@@ -214,7 +216,7 @@ def test_the_alpine_upgrade_layer_cannot_be_frozen_by_the_build_cache(rel: Path)
 def test_the_build_script_passes_a_changing_apk_refresh_to_both_alpine_images():
     source = "".join(
         (REPO_ROOT / "scripts" / rel).read_text(encoding="utf-8")
-        for rel in ("build/docker-build-push.sh", "lib/component-builds.sh")
+        for rel in ("lib/docker-build-push/build-args.sh", "lib/component-builds.sh")
     )
 
     # frontend (via its identity args, in the script) and docs (inline, in the component

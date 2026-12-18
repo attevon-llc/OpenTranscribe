@@ -18,6 +18,8 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from http_only import http_opener
+
 OK, USAGE, NO_PROJECT, WRONG_PROJECT, SCHEMA, STALE_CODE = 0, 2, 20, 21, 22, 23
 UNHEALTHY, MISSING_SETTING, MISSING_ASSET, MISSING_ENV, DOCKER = 24, 25, 26, 27, 28
 CODE_NAMES = {
@@ -32,6 +34,8 @@ CODE_NAMES = {
     MISSING_ENV: 'MISSING_ENV',
     DOCKER: 'DOCKER',
 }
+
+_HTTP_OPENER = http_opener()
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ALEMBIC_HEAD = REPO_ROOT / 'scripts' / 'release-tests' / 'lib' / 'alembic-head.py'
@@ -113,10 +117,12 @@ class StackError(Exception):
     """A failure with a contract exit code, a reason and a one-command fix."""
 
     def __init__(self, code: int, reason: str, fix: str = '', project: str = '?'):
+        """Store the exit code, reason, suggested fix and project."""
         super().__init__(reason)
         self.code, self.reason, self.fix, self.project = code, reason, fix, project
 
     def line(self) -> str:
+        """One-line description for logs: failure name, code, project, reason and fix."""
         fix = f' Fix: {self.fix}' if self.fix else ''
         name = CODE_NAMES.get(self.code, str(self.code))
         return f'stack-target: FAIL {name}({self.code}) project={self.project}: {self.reason}.{fix}'
@@ -124,6 +130,8 @@ class StackError(Exception):
 
 @dataclass
 class Container:
+    """A container as listed by ``docker ps``, with its compose labels and published ports."""
+
     name: str
     project: str
     service: str
@@ -134,6 +142,8 @@ class Container:
 
 @dataclass
 class Stack:
+    """The containers of one compose project and where it came from."""
+
     project: str
     source: str
     repo_root: Path
@@ -142,6 +152,7 @@ class Stack:
     working_dir: str = ''
 
     def service(self, name: str, running_only: bool = True) -> list[Container]:
+        """Return the containers of a compose service, running ones only by default."""
         return [
             c
             for c in self.containers
@@ -149,11 +160,13 @@ class Stack:
         ]
 
     def first(self, name: str) -> str:
+        """Return the name of the first running container of a service, or an empty string."""
         found = self.service(name)
         return found[0].name if found else ''
 
     @property
     def ports(self) -> dict[str, int]:
+        """Host ports observed for the stack's well-known port variables."""
         observed: dict[str, int] = {}
         for var, service, cports in PORT_TABLE:
             for container in self.service(service):
@@ -169,7 +182,7 @@ class Stack:
 def run(argv: list[str], timeout: int = DOCKER_TIMEOUT, cwd: Path | None = None) -> tuple[int, str]:
     """Run a fixed argv, returning (rc, stdout). A missing binary is rc 127."""
     try:
-        done = subprocess.run(  # fixed argv, no shell  # nosec B603
+        done = subprocess.run(  # nosec B603 -- fixed argv, no shell
             argv, capture_output=True, text=True, timeout=timeout, check=False, cwd=cwd
         )
     except FileNotFoundError:
@@ -198,6 +211,7 @@ def sanitize(raw: str) -> str:
 
 
 def parse_ports(text: str) -> dict[int, int]:
+    """Parse a ``docker ps`` ports column into a map of container port to host port."""
     published: dict[int, int] = {}
     for match in re.finditer(r'(?:[\d.]+|\[[0-9a-f:]*\]|::):(\d+)->(\d+)/tcp', text):
         published.setdefault(int(match.group(2)), int(match.group(1)))
@@ -205,6 +219,7 @@ def parse_ports(text: str) -> dict[int, int]:
 
 
 def list_containers(project: str | None = None) -> list[Container]:
+    """List containers (all states), optionally only those of one compose project."""
     args = ['ps', '-a', '--format', PS_FORMAT]
     if project:
         args += ['--filter', f'label={LABEL_PROJECT}={project}']
@@ -222,6 +237,7 @@ def list_containers(project: str | None = None) -> list[Container]:
 
 
 def inspect(name: str) -> dict:
+    """Return ``docker inspect`` data for a container, or an empty dict when unavailable."""
     out = docker('inspect', name)
     try:
         parsed = json.loads(out)
@@ -231,10 +247,23 @@ def inspect(name: str) -> dict:
 
 
 def container_exec(name: str, *cmd: str) -> tuple[int, str]:
+    """Run a command inside a container.
+
+    Returns:
+        Exit code and combined output.
+    """
     return run(['docker', 'exec', name, *cmd], timeout=120)
 
 
 def psql(stack: Stack, sql: str) -> tuple[int, str]:
+    """Run one SQL statement in the stack's Postgres container.
+
+    Returns:
+        Exit code and output.
+
+    Raises:
+        StackError: If no postgres container is running.
+    """
     pg = stack.first('postgres')
     if not pg:
         raise StackError(UNHEALTHY, 'no running postgres container', '', stack.project)
@@ -243,8 +272,9 @@ def psql(stack: Stack, sql: str) -> tuple[int, str]:
 
 
 def http_status(url: str) -> int:
+    """Return the HTTP status of a GET, or 0 when the server cannot be reached."""
     try:
-        with urllib.request.urlopen(url, timeout=5) as resp:  # nosec B310
+        with _HTTP_OPENER.open(url, timeout=5) as resp:
             return int(resp.status)
     except urllib.error.HTTPError as exc:
         return int(exc.code)
@@ -253,8 +283,9 @@ def http_status(url: str) -> int:
 
 
 def http_json(url: str) -> dict:
+    """GET a URL and return its JSON object, or an empty dict on any failure."""
     try:
-        with urllib.request.urlopen(url, timeout=5) as resp:  # nosec B310
+        with _HTTP_OPENER.open(url, timeout=5) as resp:
             parsed = json.loads(resp.read().decode())
             return parsed if isinstance(parsed, dict) else {}
     except (OSError, ValueError):
@@ -262,6 +293,11 @@ def http_json(url: str) -> dict:
 
 
 def git(repo: Path, *args: str) -> tuple[int, str]:
+    """Run a git command in a repository.
+
+    Returns:
+        Exit code and output.
+    """
     return run(['git', '-C', str(repo), *args])
 
 
@@ -269,6 +305,7 @@ def git(repo: Path, *args: str) -> tuple[int, str]:
 
 
 def live_projects(env: dict[str, str]) -> list[str]:
+    """Return the compose project names that hold live data and must not be touched."""
     return [
         env.get('OPENTR_STOP_PROJECT_LABEL', 'opentranscribe'),
         env.get('OPENTR_STOP_PROJECT_LABEL_ALT', 'transcribe-app'),
@@ -303,6 +340,11 @@ def resolve(
     stock: bool = False,
     env: dict[str, str] | None = None,
 ) -> Stack:
+    """Resolve which stack a command targets from ``--fresh``, ``--project`` or ``--stock``.
+
+    Raises:
+        StackError: If more than one selector is given or the stack cannot be found.
+    """
     env = dict(os.environ if env is None else env)
     if sum(bool(x) for x in (fresh, project, stock)) > 1:
         raise StackError(USAGE, 'give exactly one of --fresh, --project, --stock')
@@ -372,6 +414,11 @@ def verify_ports(stack: Stack, env: dict[str, str]) -> None:
 
 
 def verify_isolation(stack: Stack) -> None:
+    """Check a throwaway stack's containers all belong to its own project.
+
+    Raises:
+        StackError: If a container is named for another project.
+    """
     if not stack.project.startswith(SAFE_PROJECT_PREFIXES):
         return
     for container in stack.containers:
@@ -419,6 +466,7 @@ def warn_offset(stack: Stack) -> None:
 
 
 def banner(stack: Stack) -> str:
+    """Return the one-line stack summary printed before any check."""
     ports = stack.ports
     return (
         f'stack-target: project={stack.project} source={stack.source} working_dir={stack.working_dir or "?"} '
@@ -427,6 +475,7 @@ def banner(stack: Stack) -> str:
 
 
 def emit_env(stack: Stack) -> str:
+    """Return shell ``KEY=value`` lines exporting the stack's project name and ports."""
     ports = stack.ports
     lines = {'COMPOSE_PROJECT_NAME': stack.project, **{k: str(v) for k, v in ports.items()}}
     for var in ('MOCK_LLM_PORT', 'MOCK_ASR_PORT'):

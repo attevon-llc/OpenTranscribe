@@ -8,9 +8,9 @@ local temp for import, and can write stitched output back.
 from __future__ import annotations
 
 import logging
-import os
 from datetime import UTC
 from datetime import datetime
+from pathlib import Path
 
 from app.services.watch_sources.base import BaseWatchSourceClient
 from app.services.watch_sources.base import RemoteFileInfo
@@ -24,8 +24,11 @@ logger.addFilter(MessageFreeTracebackFilter())
 
 
 def _smb_errors(*extra: type[Exception]) -> tuple[type[Exception], ...]:
-    """What an SMB call raises. ``smbprotocol`` is absent from the lite image, so it is
-    imported when an error is being classified, not at module import."""
+    """What an SMB call raises.
+
+    ``smbprotocol`` is absent from the lite image, so it is imported when an error is being
+    classified, not at module import.
+    """
     try:
         from smbprotocol.exceptions import SMBException
     except ImportError:
@@ -51,6 +54,7 @@ class SMBWatchClient(BaseWatchSourceClient):
         port: int = 445,
         connect_host: str | None = None,
     ) -> None:
+        """Connect to ``share`` on ``server``; ``path`` is the folder watched within it."""
         if not server or not share:
             raise ValueError("SMB source requires server and share")
         self._server = server
@@ -104,6 +108,7 @@ class SMBWatchClient(BaseWatchSourceClient):
         self._registered = True
 
     def test_connection(self) -> tuple[bool, str]:
+        """Check the share is reachable and say why not."""
         try:
             import smbclient
 
@@ -127,6 +132,7 @@ class SMBWatchClient(BaseWatchSourceClient):
         recursive: bool = True,
         min_modified: datetime | None = None,
     ) -> list[RemoteFileInfo]:
+        """List files under the path, filtered by extension and modification time."""
         import smbclient
 
         self._register()
@@ -136,7 +142,7 @@ class SMBWatchClient(BaseWatchSourceClient):
         walker = smbclient.walk(base) if recursive else [(base, [], smbclient.listdir(base))]
         for dirpath, _dirnames, filenames in walker:
             for fname in filenames:
-                if extensions and os.path.splitext(fname)[1].lower() not in extensions:
+                if extensions and Path(fname).suffix.lower() not in extensions:
                     continue
                 full = dirpath.rstrip("\\") + "\\" + fname
                 try:
@@ -158,12 +164,13 @@ class SMBWatchClient(BaseWatchSourceClient):
         return results
 
     def download_file(self, remote_path: str, local_path: str, max_bytes: int | None = None) -> int:
+        """Download a file to ``local_path``, refusing more than ``max_bytes``; returns the size."""
         import smbclient
 
         self._register()
         remote_path = self._to_wire(remote_path)
         budget = TransferBudget(max_bytes)
-        with smbclient.open_file(remote_path, mode="rb") as src, open(local_path, "wb") as dst:
+        with smbclient.open_file(remote_path, mode="rb") as src, Path(local_path).open("wb") as dst:
             written = copy_bounded(src, dst, budget, chunk_size=_CHUNK)
         # Size verify against the remote stat. The try covers ONLY the stat call —
         # a mismatch must propagate, not be swallowed by the skip handler that
@@ -183,11 +190,12 @@ class SMBWatchClient(BaseWatchSourceClient):
         return written
 
     def upload_file(self, local_path: str, remote_path: str) -> bool:
+        """Upload ``local_path`` as ``remote_path``; True on success."""
         import smbclient
 
         self._register()
         remote_path = self._to_wire(remote_path)
-        with open(local_path, "rb") as src, smbclient.open_file(remote_path, mode="wb") as dst:
+        with Path(local_path).open("rb") as src, smbclient.open_file(remote_path, mode="wb") as dst:
             while True:
                 chunk = src.read(_CHUNK)
                 if not chunk:
@@ -196,6 +204,7 @@ class SMBWatchClient(BaseWatchSourceClient):
         return True
 
     def close(self) -> None:
+        """Release the connection."""
         if not self._registered:
             return
         try:

@@ -14,11 +14,17 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-# Same stdlib parser scripts/test/analyze-test-timing.py uses on junit files this repo wrote itself.
-from xml.etree import ElementTree as ET  # nosec B405
+from defusedxml.ElementTree import fromstring as xml_from_string
 
 
 def node_id(classname: str, name: str, base: Path) -> str:
+    """Convert a JUnit ``classname`` and test name into a pytest node id.
+
+    Args:
+        classname: Dotted class name from the JUnit XML.
+        name: Test name.
+        base: Directory used to find the test file.
+    """
     parts = classname.split('.')
     for i in range(len(parts), 0, -1):
         rel = Path(*parts[:i]).with_suffix('.py')
@@ -28,15 +34,17 @@ def node_id(classname: str, name: str, base: Path) -> str:
 
 
 def failed_ids(xml_path: Path, base: Path) -> list[str]:
-    tree = ET.parse(xml_path)  # nosec B314
-    out: list[str] = []
-    for case in tree.iter('testcase'):
-        if case.find('failure') is not None or case.find('error') is not None:
-            out.append(node_id(case.get('classname', ''), case.get('name', ''), base))
-    return out
+    """Return the pytest node ids of every failed or errored test in a JUnit XML file."""
+    root = xml_from_string(xml_path.read_bytes())
+    return [
+        node_id(case.get('classname', ''), case.get('name', ''), base)
+        for case in root.iter('testcase')
+        if case.find('failure') is not None or case.find('error') is not None
+    ]
 
 
 def main(argv: list[str]) -> int:
+    """Print the failed test ids from a JUnit XML file, one per line."""
     if len(argv) < 2:
         print(__doc__, file=sys.stderr)
         return 2

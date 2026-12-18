@@ -43,16 +43,44 @@ TOKEN_CASES: dict[str, str] = {
 
 #: Words every stemmer gets, whatever the language.
 EDGE_WORDS = [
-    'Running', 'RUNNING', 'running', 'Happiness', "don't", "it's", "O'Neil", 'a', 'I', '5th',
-    '3.14', 'x2', 'e-mail', 'rock’n’roll', 'café', 'Straße', 'İstanbul', '',
-]  # fmt: skip
+    'Running',
+    'RUNNING',
+    'running',
+    'Happiness',
+    "don't",
+    "it's",
+    "O'Neil",
+    'a',
+    'I',
+    '5th',
+    '3.14',
+    'x2',
+    'e-mail',
+    'rock’n’roll',
+    'café',
+    'Straße',
+    'İstanbul',
+    '',
+]  # fmt: skip -- hand-aligned layout kept for readability
 
 #: ISO 639-1 to Snowball name for the languages NLTK's ``SnowballStemmer`` has.
 SNOWBALL = {
-    'ar': 'arabic', 'da': 'danish', 'nl': 'dutch', 'en': 'english', 'fi': 'finnish',
-    'fr': 'french', 'de': 'german', 'hu': 'hungarian', 'it': 'italian', 'no': 'norwegian',
-    'pt': 'portuguese', 'ro': 'romanian', 'ru': 'russian', 'es': 'spanish', 'sv': 'swedish',
-}  # fmt: skip
+    'ar': 'arabic',
+    'da': 'danish',
+    'nl': 'dutch',
+    'en': 'english',
+    'fi': 'finnish',
+    'fr': 'french',
+    'de': 'german',
+    'hu': 'hungarian',
+    'it': 'italian',
+    'no': 'norwegian',
+    'pt': 'portuguese',
+    'ro': 'romanian',
+    'ru': 'russian',
+    'es': 'spanish',
+    'sv': 'swedish',
+}  # fmt: skip -- hand-aligned layout kept for readability
 
 #: Languages whose NLTK stemmer is not the Snowball algorithm the engine runs. NLTK's Arabic
 #: stemmer is its own port with early returns (a word in the stopword list or of two letters is

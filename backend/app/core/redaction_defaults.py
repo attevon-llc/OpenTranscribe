@@ -1,5 +1,6 @@
-"""Content-redaction model names, category/entity tables and coded defaults of the
-DB-backed redaction settings.
+"""Content-redaction model names, category/entity tables and coded defaults.
+
+The defaults are those of the DB-backed redaction settings.
 """
 
 from typing import Final

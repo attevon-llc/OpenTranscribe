@@ -1,5 +1,4 @@
-"""
-API endpoints for AI tag and collection suggestions
+"""API endpoints for AI tag and collection suggestions.
 
 Simplified endpoints for:
 - Getting AI suggestions for a media file
@@ -30,9 +29,7 @@ from app.api.hold_refusal import audit_hold_refusals
 from app.api.hold_refusal import refuse_if_frozen
 from app.core.exceptions import DomainError
 from app.db.base import get_db
-from app.legal.processing_gate import require_processing_allowed_for_file
 from app.models.user import User
-from app.schemas.topic import ExtractTopicsRequest
 from app.schemas.topic import RetroactiveAutoLabelRequest
 from app.schemas.topic import SuggestedCollection
 from app.schemas.topic import SuggestedTag
@@ -43,9 +40,7 @@ from app.services.llm.llm_settings_outage import llm_settings_outage_as_503
 from app.services.summaries.topic_extraction_service import TopicExtractionService
 from app.services.summaries.topic_suggestion_queries import link_files_to_new_batch
 from app.services.summaries.topic_suggestion_queries import suggestion_for_file
-from app.services.transcripts.transcript_segment_queries import file_has_transcript
 from app.services.transcripts.transcript_segment_queries import files_with_transcript
-from app.tasks.summaries.topic_extraction import extract_topics_task
 
 logger = logging.getLogger(__name__)
 
@@ -69,14 +64,14 @@ def batch_extract_topics(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, str | int | list[str] | None]:
-    """
-    Extract AI suggestions for multiple files in batch
+    """Extract AI suggestions for multiple files in batch.
 
     Args:
         file_uuids: List of file UUIDs to process
         force_regenerate: Force re-extraction for all files
         db: Database session
         current_user: Authenticated user
+        ctx: Request context (user, tenant and role).
 
     Returns:
         Acknowledgment that batch processing has been triggered
@@ -255,8 +250,7 @@ def get_topic_suggestions(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> TopicSuggestionResponse | Response:
-    """
-    Get AI tag and collection suggestions for a media file
+    """Get AI tag and collection suggestions for a media file.
 
     Answers 204 (no body) when the file has no suggestions yet, so the file page's routine
     probe is not a failed request; 404 is reserved for a file that does not exist.
@@ -265,6 +259,7 @@ def get_topic_suggestions(
         file_uuid: Media file UUID
         db: Database session
         current_user: Authenticated user
+        ctx: Request context (user, tenant and role).
 
     Returns:
         Tag and collection suggestions from AI
@@ -313,131 +308,3 @@ def get_topic_suggestions(
         if isinstance(suggestion.created_at, str)
         else suggestion.created_at,
     )
-
-
-@router.post(
-    "/{file_uuid}/extract",
-    status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[Depends(refuse_under_support_grant)],
-)
-def extract_topics(
-    file_uuid: str,
-    request_data: ExtractTopicsRequest = Body(default=ExtractTopicsRequest(force_regenerate=False)),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-    ctx: RequestContext = Depends(get_current_context),
-) -> dict[str, str]:
-    """
-    Extract AI suggestions from a transcript (or regenerate existing)
-
-    This endpoint triggers the Celery task for extraction.
-    Results will be delivered via WebSocket notification.
-
-    Args:
-        file_uuid: Media file UUID
-        request_data: Extraction request parameters
-        db: Database session
-        current_user: Authenticated user
-
-    Returns:
-        Acknowledgment that extraction has been triggered
-    """
-    # Get file and verify permission (tenant-gated via ctx.org_id)
-    media_file = get_file_by_uuid_with_permission(
-        db,
-        file_uuid,
-        current_user.id,
-        bypass=ctx.bypass,
-        organization_id=ctx.org_id,
-        min_permission="editor",
-    )
-    refuse_if_frozen(db, int(media_file.id), actor=current_user, action="topic_extract")
-    require_processing_allowed_for_file(db, media_file)
-
-    # Check if file has transcript
-    if not file_has_transcript(db, int(media_file.id)):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="File has no transcript. Complete transcription first.",
-        )
-
-    with llm_settings_outage_as_503():
-        extraction_service = TopicExtractionService.create_from_settings(
-            user_id=current_user.id, db=db
-        )
-
-    if not extraction_service:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="LLM provider not configured. Configure LLM settings first.",
-        )
-
-    # Check if suggestion already exists
-    existing = suggestion_for_file(db, media_file.id)
-
-    if existing and not request_data.force_regenerate:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="AI suggestions already exist. Use force_regenerate=true to re-extract.",
-        )
-
-    # Trigger Celery task
-    task = extract_topics_task.delay(
-        file_uuid=file_uuid,
-        force_regenerate=request_data.force_regenerate,
-    )
-
-    logger.info(f"Triggered AI suggestion extraction for file {file_uuid}, task_id: {task.id}")
-
-    return {
-        "message": "AI suggestion extraction started",
-        "task_id": task.id,
-        "file_uuid": file_uuid,
-    }
-
-
-@router.delete("/{file_uuid}/suggestions", status_code=status.HTTP_204_NO_CONTENT)
-def dismiss_topic_suggestions(
-    file_uuid: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-    ctx: RequestContext = Depends(get_current_context),
-) -> None:
-    """
-    Dismiss/reject AI suggestions
-
-    Updates suggestion status to 'rejected' but keeps the data for
-    future analysis and improvement.
-
-    Args:
-        file_uuid: Media file UUID
-        db: Database session
-        current_user: Authenticated user
-    """
-    # Get file and verify permission (tenant-gated via ctx.org_id)
-    media_file = get_file_by_uuid_with_permission(
-        db,
-        file_uuid,
-        current_user.id,
-        bypass=ctx.bypass,
-        organization_id=ctx.org_id,
-        min_permission="editor",
-    )
-    refuse_if_frozen(db, int(media_file.id), actor=current_user, action="topic_dismiss")
-    file_id = media_file.id
-
-    # Get suggestion
-    suggestion = suggestion_for_file(db, file_id)
-
-    if not suggestion:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"No AI suggestions found for file {file_uuid}",
-        )
-
-    # Update status
-    suggestion.status = "rejected"
-    suggestion.user_decisions = {"rejected": True}
-    db.commit()
-
-    logger.info(f"Dismissed AI suggestions for file {file_uuid}")

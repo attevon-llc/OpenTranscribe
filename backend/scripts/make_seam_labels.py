@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Audacity seam-label tooling for the diarization-boundary benchmark.
+r"""Audacity seam-label tooling for the diarization-boundary benchmark.
 
 Two directions:
 

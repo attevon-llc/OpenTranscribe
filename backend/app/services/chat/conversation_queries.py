@@ -343,11 +343,3 @@ def setting_rows(
         )
         .all()
     )
-
-
-def delete_settings(db: Session, user_id: int, setting_keys: Collection[str]) -> None:
-    """Delete the user's stored settings among ``setting_keys`` (no commit)."""
-    db.query(models.UserSetting).filter(
-        models.UserSetting.user_id == user_id,
-        models.UserSetting.setting_key.in_(list(setting_keys)),
-    ).delete(synchronize_session=False)

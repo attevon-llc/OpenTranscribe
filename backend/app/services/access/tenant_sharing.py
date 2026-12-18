@@ -126,7 +126,7 @@ def shared_usable_by(
 
 
 def user_in_tenant(db: Session, user_id: int, org_id: int | None) -> bool:
-    """Is ``user_id`` in tenant ``org_id``? (a member of it; or, for None, of no org at all)
+    """Is ``user_id`` in tenant ``org_id``? (a member of it; or, for None, of no org at all).
 
     Row-level twin of :func:`owner_in_tenant` for share *targets*: a grant may only name a
     user the grantor's tenant can already see (``GET /users/search`` lists exactly these).

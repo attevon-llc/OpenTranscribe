@@ -89,10 +89,22 @@ def per_job_mb(samples: list[tuple[int, int, int]], inflight: int) -> dict[str, 
 
 
 def engine_pid(container: str, run: Callable[[list[str]], str] | None = None) -> int:
+    """Return the host PID of the engine container's main process.
+
+    Args:
+        container: Container name.
+        run: Optional command runner, injected by tests.
+
+    Raises:
+        RssProbeError: If docker cannot inspect the container or it is not running.
+    """
     cmd = ['docker', 'inspect', '-f', '{{.State.Pid}}', container]
     try:
-        out = run(cmd) if run else subprocess.run(cmd, capture_output=True, text=True, check=True,
-                                                  timeout=15).stdout  # fmt: skip
+        out = (
+            run(cmd)
+            if run
+            else subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=15).stdout
+        )  # fmt: skip -- hand-aligned layout kept for readability
     except (OSError, subprocess.SubprocessError) as exc:
         raise RssProbeError(f'docker inspect {container} failed: {exc}') from exc
     pid = int(out.strip() or 0)

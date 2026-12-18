@@ -11,7 +11,7 @@ this proved the image that got PUSHED is the image that got SCANNED -- both stag
 merely said "v0.5.0". Comparing the local image's digest (`docker image inspect --format
 '{{.Id}}'`) against Trivy's own recorded `Metadata.ImageID` closes that gap.
 
-Reuse also needs the SAME scan policy (SEVERITY_THRESHOLD, FAIL_ON_CRITICAL): a
+Reuse also needs the SAME scan policy (SEVERITY_THRESHOLD, FAIL_ON_FIXABLE_HIGH): a
 digest-identical image scanned under a different policy could legitimately produce a
 different verdict, so a changed policy must re-scan too.
 
@@ -82,9 +82,9 @@ def _run_reuse_check(
     report_digest: str | None = FAKE_DIGEST,
     verdict_exit: str | None = "0",
     verdict_severity: str = "MEDIUM",
-    verdict_fail_crit: str = "true",
+    verdict_fail_high: str = "true",
     env_severity: str = "MEDIUM",
-    env_fail_crit: str = "true",
+    env_fail_high: str = "true",
     verdict_policy: str | None = "policy-1",
     env_policy: str = "policy-1",
     write_trivy: bool = True,
@@ -108,7 +108,7 @@ def _run_reuse_check(
     if write_verdict:
         verdict_payload: dict = {
             "severity_threshold": verdict_severity,
-            "fail_on_critical": verdict_fail_crit,
+            "fail_on_fixable_high": verdict_fail_high,
         }
         if verdict_exit is not None:
             verdict_payload["exit_code"] = verdict_exit
@@ -127,7 +127,7 @@ print_warning() {{ echo "$1"; }}
 print_success() {{ echo "$1"; }}
 OUTPUT_DIR="{output_dir}"
 SEVERITY_THRESHOLD="{env_severity}"
-FAIL_ON_CRITICAL="{env_fail_crit}"
+FAIL_ON_FIXABLE_HIGH="{env_fail_high}"
 scan_policy_sha() {{ echo "{env_policy}"; }}
 {_extract_function("scan_try_reuse_report", REUSE_SH)}
 scan_try_reuse_report "{label}" "some/repo:v1.0.0"
@@ -219,11 +219,11 @@ def test_must_fire_changed_severity_threshold_forces_a_scan(tmp_path: Path) -> N
 
 @pytest.mark.unit
 def test_must_fire_changed_fail_on_critical_forces_a_scan(tmp_path: Path) -> None:
-    """Same digest, same severity, but FAIL_ON_CRITICAL changed -> must scan."""
+    """Same digest, same severity, but FAIL_ON_FIXABLE_HIGH changed -> must scan."""
     rc, stdout, stderr = _run_reuse_check(
         tmp_path=tmp_path,
-        verdict_fail_crit="true",
-        env_fail_crit="false",
+        verdict_fail_high="true",
+        env_fail_high="false",
     )
     assert rc == 1
     assert stdout == ""

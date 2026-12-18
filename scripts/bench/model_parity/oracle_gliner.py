@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""GLiNER-PII oracle: Presidio's ``GLiNERRecognizer`` with the app's configuration, CPU in FP32.
+r"""GLiNER-PII oracle: Presidio's ``GLiNERRecognizer`` with the app's configuration, CPU in FP32.
 
-    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/bench/model_parity/oracle_gliner.py \\
+    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/bench/model_parity/oracle_gliner.py \
         [--sets pii300,e21_5] [--limit N]
 
 v0.7.0's ``build_analyzer(use_gliner=True)`` (``scripts/bench/pii_oracle/v070_analyzer.py``): ``knowledgator/gliner-pii-base-v1.0`` through
@@ -25,6 +25,7 @@ import v070_analyzer
 
 
 def main() -> int:
+    """Compute the GLiNER entity oracle outputs for the chosen sets and return the exit status."""
     parser = oc.base_parser(__doc__ or '')
     parser.add_argument('--sets', default=','.join(units.GLINER_SETS))
     args = parser.parse_args()
@@ -58,7 +59,7 @@ def main() -> int:
     oc.run_cached(
         oracle='gliner', model_id='gliner-pii', inputs=paths, script=__file__, args=args,
         compute=compute,
-    )  # fmt: skip
+    )  # fmt: skip # hand-wrapped call kept readable
     return 0
 
 

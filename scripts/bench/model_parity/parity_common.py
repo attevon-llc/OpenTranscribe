@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import subprocess
 import sys
 from pathlib import Path
@@ -71,6 +72,7 @@ def work_dir() -> Path:
 
 
 def inputs_dir() -> Path:
+    """Return the directory that holds the generated oracle inputs."""
     return work_dir() / 'inputs'
 
 
@@ -86,6 +88,7 @@ def oracle_dir(model: str, input_sha: str) -> Path:
 
 
 def load_json(path: Path) -> Any:
+    """Return the parsed JSON document at ``path``."""
     return json.loads(path.read_text(encoding='utf-8'))
 
 
@@ -95,8 +98,6 @@ def seeded_sample(items: list[Any], count: int, salt: str) -> list[Any]:
     ``salt`` separates the sets that sample the same pool, so changing one set's size never moves
     another's choice. Raises when the pool is smaller than ``count``: a short set must be loud.
     """
-    import random
-
     if count > len(items):
         raise ValueError(f'{salt}: asked for {count} of {len(items)} items')
     rng = random.Random(f'{SEED}:{salt}')

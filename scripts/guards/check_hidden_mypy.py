@@ -84,6 +84,7 @@ def parse_mypy_output(output: str) -> dict[str, int]:
 
 
 def tracked_python(root: Path) -> list[str]:
+    """List tracked Python and stub files under the target directory."""
     try:
         proc = subprocess.run(  # nosec B603 B607  fixed argv
             ['git', '-C', str(root), 'ls-files', '-z', '--', f'{TARGET}/*.py', f'{TARGET}/*.pyi'],
@@ -202,6 +203,7 @@ def hidden_errors(root: Path) -> dict[str, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run mypy over the hidden target and compare against the baseline."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--root', type=Path, default=REPO_ROOT)
     parser.add_argument('--baseline', type=Path, default=None)

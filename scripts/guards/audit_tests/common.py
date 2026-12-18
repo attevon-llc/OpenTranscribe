@@ -26,6 +26,7 @@ def is_test_function(node: ast.AST) -> bool:
 
 
 def assert_nodes(fn: ast.AST) -> list[ast.Assert]:
+    """Return every ``assert`` statement inside a function."""
     return [n for n in ast.walk(fn) if isinstance(n, ast.Assert)]
 
 

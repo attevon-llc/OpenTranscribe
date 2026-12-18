@@ -145,15 +145,15 @@
     }
   }
 
-  async function handleUseShared(sharedUserId: string) {
+  async function handleUseShared(sharedUserUuid: string) {
     saving = true;
     try {
-      const result = await useSharedOrganizationContext(sharedUserId);
+      const result = await useSharedOrganizationContext(sharedUserUuid);
       usingSharedFrom = result.using_shared_from;
       // Update the active state in the local list
       sharedContexts = sharedContexts.map((sc) => ({
         ...sc,
-        is_active: sc.user_id === sharedUserId,
+        is_active: sc.user_uuid === sharedUserUuid,
       }));
       toastStore.success($t('settings.orgContext.usingShared'), 3000);
     } catch (err) {
@@ -190,7 +190,7 @@
     <div class="settings-form">
       <!-- Using shared context banner -->
       {#if usingSharedFrom}
-        {@const activeShared = sharedContexts.find((sc) => sc.user_id === usingSharedFrom)}
+        {@const activeShared = sharedContexts.find((sc) => sc.user_uuid === usingSharedFrom)}
         {#if activeShared}
           <div class="using-shared-banner">
             <div class="banner-content">
@@ -339,7 +339,7 @@
             </svg>
             {$t('settings.orgContext.sharedByOthers')}
           </h4>
-          {#each sharedContexts as shared (shared.user_id)}
+          {#each sharedContexts as shared (shared.user_uuid)}
             <div class="shared-card" class:active={shared.is_active}>
               <div class="shared-card-header">
                 <div class="shared-card-info">
@@ -363,7 +363,7 @@
                   {:else}
                     <button
                       class="btn btn-primary btn-sm"
-                      on:click={() => handleUseShared(shared.user_id)}
+                      on:click={() => handleUseShared(shared.user_uuid)}
                       disabled={saving}
                     >
                       {$t('settings.orgContext.useThis')}

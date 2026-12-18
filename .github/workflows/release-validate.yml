@@ -194,7 +194,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 # same reference as docker-compose.yml; test_workflows_pinned.py enforces it
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

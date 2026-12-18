@@ -20,7 +20,7 @@ REPO_ENGINE="${DOCKERHUB_USERNAME}/opentranscribe-engine"
 SCAN_TARGET="${1:-all}"
 OUTPUT_DIR="${OUTPUT_DIR:-./security/reports}"
 SEVERITY_THRESHOLD="${SEVERITY_THRESHOLD:-MEDIUM}"
-FAIL_ON_CRITICAL="${FAIL_ON_CRITICAL:-true}"
+FAIL_ON_FIXABLE_HIGH="${FAIL_ON_FIXABLE_HIGH:-true}"
 
 # scripts/ (this file's parent folder), so the helpers under scripts/lib/ resolve regardless of the
 # caller's cwd (the release pipeline invokes it from the repo root, docker-build-push.sh from
@@ -32,6 +32,8 @@ source "${SCRIPT_DIR}/lib/scan-db.sh"
 source "${SCRIPT_DIR}/lib/scan-grype.sh"
 # shellcheck source=scripts/lib/scan-dockle.sh
 source "${SCRIPT_DIR}/lib/scan-dockle.sh"
+# shellcheck source=scripts/lib/scan-tools.sh
+source "${SCRIPT_DIR}/lib/scan-tools.sh"
 # shellcheck source=scripts/lib/scan-reuse.sh
 source "${SCRIPT_DIR}/lib/scan-reuse.sh"
 # shellcheck source=scripts/lib/scan-verdict.sh
@@ -163,78 +165,6 @@ scan_components() {
 
 # Create output directory
 mkdir -p "${OUTPUT_DIR}"
-
-# Function to install Trivy
-install_trivy() {
-    if command_exists trivy; then
-        print_info "Trivy already installed: $(trivy --version | head -1)"
-        return 0
-    fi
-
-    print_warning "Trivy not found. Installing..."
-
-    if [[ "$OSTYPE" == "darwin"* ]]; then
-        if command_exists brew; then
-            brew install trivy
-        else
-            print_error "Homebrew not found. Please install Trivy manually: https://aquasecurity.github.io/trivy/latest/getting-started/installation/"
-            return 1
-        fi
-    else
-        curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
-    fi
-
-    print_success "Trivy installed successfully"
-}
-
-# Function to install Grype
-install_grype() {
-    if command_exists grype; then
-        print_info "Grype already installed: $(grype version | head -1)"
-        return 0
-    fi
-
-    print_warning "Grype not found. Installing..."
-    curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin
-    print_success "Grype installed successfully"
-}
-
-# Function to install Syft
-install_syft() {
-    if command_exists syft; then
-        print_info "Syft already installed: $(syft version | head -1)"
-        return 0
-    fi
-
-    print_warning "Syft not found. Installing..."
-    curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
-    print_success "Syft installed successfully"
-}
-
-# Function to install Hadolint
-install_hadolint() {
-    if command_exists hadolint; then
-        print_info "Hadolint already installed: $(hadolint --version)"
-        return 0
-    fi
-
-    print_warning "Hadolint not found. Installing..."
-
-    if [[ "$OSTYPE" == "darwin"* ]]; then
-        if command_exists brew; then
-            brew install hadolint
-        else
-            print_error "Homebrew not found. Please install Hadolint manually: https://github.com/hadolint/hadolint"
-            return 1
-        fi
-    else
-        HADOLINT_VERSION=$(curl -s https://api.github.com/repos/hadolint/hadolint/releases/latest | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/')
-        curl -sL -o /usr/local/bin/hadolint "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-Linux-x86_64"
-        chmod +x /usr/local/bin/hadolint
-    fi
-
-    print_success "Hadolint installed successfully"
-}
 
 # Function to lint Dockerfile with Hadolint
 lint_dockerfile() {
@@ -396,7 +326,7 @@ resolve_platform_image() {
 
         # Ask the REGISTRY what the tag publishes before downloading anything.
         #
-        # Measured: `docker pull --platform linux/s390x davidamacey/opentranscribe-backend:latest`
+        # Measured: `docker pull --platform linux/s390x davidamacey/opentranscribe-backend` (the moving tag)
         # against an index that publishes only amd64+arm64 does not fail fast — it proceeds to
         # download a multi-GB image of a DIFFERENT architecture, and the mismatch is only
         # detectable afterwards. The post-pull check below still catches it (it is the
@@ -513,7 +443,7 @@ scan_component() {
     local platform="${2:-}"
     local dockerfile=""
     local image=""
-    # Tag to scan. Defaults to :latest for dev/post-push workflows; set IMAGE_TAG=0.4.0 (or any
+    # Tag to scan. Defaults to the moving tag, latest, for dev/post-push workflows; set IMAGE_TAG=0.4.0 (or any
     # other tag) to scan a release candidate before pushing it (.claude/commands/release.md).
     local tag="${IMAGE_TAG:-latest}"
     [ -n "${IMAGE_TAG:-}" ] || print_warning "IMAGE_TAG unset: scanning whatever :${tag} this host holds locally; set IMAGE_TAG=<version> for a release image"
@@ -700,10 +630,10 @@ scan_component() {
     if [ "${exit_code}" -lt "${EXIT_COULD_NOT_SCAN}" ]; then
         jq -n --arg exit_code "${exit_code}" \
             --arg severity_threshold "${SEVERITY_THRESHOLD}" \
-            --arg fail_on_critical "${FAIL_ON_CRITICAL}" \
+            --arg fail_on_fixable_high "${FAIL_ON_FIXABLE_HIGH}" \
             --arg trivy_db "$(trivy_db_version)" \
             --arg grype_db "$(grype_db_version)" --arg policy_sha "$(scan_policy_sha)" \
-            '{exit_code: $exit_code, severity_threshold: $severity_threshold, fail_on_critical: $fail_on_critical, trivy_db_updated_at: $trivy_db, grype_db_built: $grype_db, policy_sha: $policy_sha}' \
+            '{exit_code: $exit_code, severity_threshold: $severity_threshold, fail_on_fixable_high: $fail_on_fixable_high, trivy_db_updated_at: $trivy_db, grype_db_built: $grype_db, policy_sha: $policy_sha}' \
             >"${OUTPUT_DIR}/${label}-scan-verdict.json" 2>/dev/null ||
             print_warning "${label}: could not write scan-verdict.json -- a future run will re-scan rather than reuse"
     fi
@@ -765,14 +695,14 @@ Exit codes:
 Environment Variables:
     OUTPUT_DIR              Report output directory (default: ./security/reports)
     SEVERITY_THRESHOLD      Minimum severity to report (default: MEDIUM)
-    FAIL_ON_CRITICAL        Fail if CRITICAL vulnerabilities found (default: true)
+    FAIL_ON_FIXABLE_HIGH        Fail on HIGH and CRITICAL findings that have a published fix (default: true)
     DOCKERHUB_USERNAME      Docker Hub username (default: davidamacey)
     IMAGE_TAG               Image tag to scan (default: latest). Set to a
                             release-candidate tag like 0.4.0 to scan a
                             built-but-not-yet-pushed image.
 
 Examples:
-    $0                      # Scan every component (uses :latest)
+    $0                      # Scan every component (the moving tag)
     $0 backend              # Scan only backend
     $0 lite                 # Scan only the CPU-only backend
     $0 install              # Install all required tools
@@ -783,7 +713,7 @@ Examples:
     # Scan a release-candidate tag before pushing (the release pipeline's
     # scan stage, scripts/release/50-scan.sh, does this for you):
     IMAGE_TAG=0.4.0 $0 all
-    FAIL_ON_CRITICAL=false $0 backend
+    FAIL_ON_FIXABLE_HIGH=false $0 backend
 
 Reports:
     All reports are saved to \${OUTPUT_DIR}/ with multiple formats:
@@ -844,7 +774,7 @@ main() {
     print_header "OpenTranscribe Security Scanner"
     print_info "Output directory: ${OUTPUT_DIR}"
     print_info "Severity threshold: ${SEVERITY_THRESHOLD}"
-    print_info "Fail on critical: ${FAIL_ON_CRITICAL}"
+    print_info "Fail on fixable HIGH: ${FAIL_ON_FIXABLE_HIGH}"
     echo ""
 
     case "${SCAN_TARGET}" in

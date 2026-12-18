@@ -1137,3 +1137,27 @@ scripts/dev/split-module-imports.py	keep	keep	-	-	-	keep	added on hardening/phas
 scripts/engine/fixtures/write_bank_rust_fixture.sh	keep	keep	-	-	-	keep	added on hardening/phase-2 at its D4 place	confirmed (tracked at its final path)
 scripts/guards/allowlists/rust_unused_pub.txt	keep	keep	-	-	-	keep	added on hardening/phase-2 at its D4 place	confirmed (tracked at its final path)
 scripts/guards/baselines/vulture_whitelist_stale.txt	keep	keep	-	-	-	keep	added on hardening/phase-2 at its D4 place	confirmed (tracked at its final path)
+scripts/guards/_audit_report.py	keep	keep	-	-	-	keep	added by SCR-1 (8ce809953)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/guards/drift/__init__.py	keep	keep	-	-	-	keep	added by XL-4 (5acc1229f)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/lib/docker-build-push/build-args.sh	keep	keep	-	-	-	keep	added by CTR-4 (71c659ab9)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/lib/docker-build-push/platforms.sh	keep	keep	-	-	-	keep	added by CTR-4 (c16bbc9dd)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/lib/docker-build-push/prereqs.sh	keep	keep	-	-	-	keep	added by CTR-4 (fd41f48ab)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/lib/docker-build-push/publish.sh	keep	keep	-	-	-	keep	added by CTR-4 (ea0cf7782)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/lib/docker-build-push/security-scan.sh	keep	keep	-	-	-	keep	added by CTR-4 (40654b9ed)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/lib/footprint.sh	keep	keep	-	-	-	keep	added by FP-2 (663ae5244)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/lib/http_only.py	keep	keep	-	-	-	keep	added by SCR-1 (70a51054e)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/lib/rag-eval-archive.sh	keep	keep	-	-	-	keep	added by SH-2 (ea7c77ac3)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/lib/rag-eval-multi-file.sh	keep	keep	-	-	-	keep	added by SH-2 (ea7c77ac3)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/lib/rag-eval-selection.sh	keep	keep	-	-	-	keep	added by SH-2 (ea7c77ac3)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/lib/scan-tools.pin	keep	keep	-	-	-	keep	added by DEP-6 (80d0006e9)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/lib/scan-tools.sh	keep	keep	-	-	-	keep	added by DEP-6 (80d0006e9)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/lib/scan_vex.py	keep	keep	-	-	-	keep	added by DEP-6 (b8b2d09fd)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/lib/visual-corpus-gate.sh	keep	keep	-	-	-	keep	added by SH-2 (a607ef6d9)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/release-tests/lib/guardrails-image-provenance.sh	keep	keep	-	-	-	keep	added by SH-2 (7a05edbd2)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/release-tests/lib/guardrails-stock-volumes.sh	keep	keep	-	-	-	keep	added by SH-2 (7a05edbd2)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/release-tests/lib/upgrade-multi-hop.sh	keep	keep	-	-	-	keep	added by SH-2 (972c79d76)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/release-tests/lib/upgrade-phases-assert.sh	keep	keep	-	-	-	keep	added by SH-2 (972c79d76)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/release-tests/lib/upgrade-phases-backup-swap.sh	keep	keep	-	-	-	keep	added by SH-2 (972c79d76)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/release-tests/lib/upgrade-phases-rollback-prep.sh	keep	keep	-	-	-	keep	added by SH-2 (972c79d76)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/release-tests/lib/upgrade-phases-rollback-run.sh	keep	keep	-	-	-	keep	added by SH-2 (972c79d76)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/release-tests/lib/upgrade-phases-setup.sh	keep	keep	-	-	-	keep	added by SH-2 (972c79d76)	tst-8 s2: checked against git log on hardening/phase-2

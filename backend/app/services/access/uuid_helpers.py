@@ -1,5 +1,4 @@
-"""
-UUID Helper Utilities for Hybrid ID System
+"""UUID Helper Utilities for Hybrid ID System.
 
 This module provides utilities for the hybrid ID approach:
 - Internal: Fast integer IDs for database operations
@@ -50,8 +49,7 @@ def get_by_uuid[T: UuidKeyed](
     uuid: UUID | str,
     error_message: str | None = None,
 ) -> T:
-    """
-    Get a database record by UUID.
+    """Get a database record by UUID.
 
     Args:
         db: Database session
@@ -88,8 +86,7 @@ def get_by_uuid_optional[T: UuidKeyed](
     model: type[T],
     uuid: UUID | str | None,
 ) -> T | None:
-    """
-    Get a database record by UUID, returning None if not found.
+    """Get a database record by UUID, returning None if not found.
 
     Args:
         db: Database session
@@ -113,8 +110,7 @@ def get_by_uuid_optional[T: UuidKeyed](
 
 
 def validate_uuids(uuids: list[str]) -> list[UUID]:
-    """
-    Validate and convert list of UUID strings.
+    """Validate and convert list of UUID strings.
 
     Args:
         uuids: List of UUID strings
@@ -136,42 +132,42 @@ def validate_uuids(uuids: list[str]) -> list[UUID]:
 
 # Convenience functions for common models
 def get_user_by_uuid(db: Session, uuid: UUID | str) -> User:
-    """Get user by UUID"""
+    """Get user by UUID."""
     return get_by_uuid(db, User, uuid, error_message="User not found")
 
 
 def get_file_by_uuid(db: Session, uuid: UUID | str) -> MediaFile:
-    """Get media file by UUID"""
+    """Get media file by UUID."""
     return get_by_uuid(db, MediaFile, uuid, error_message="File not found")
 
 
 def get_speaker_by_uuid(db: Session, uuid: UUID | str) -> Speaker:
-    """Get speaker by UUID"""
+    """Get speaker by UUID."""
     return get_by_uuid(db, Speaker, uuid, error_message="Speaker not found")
 
 
 def get_speaker_profile_by_uuid(db: Session, uuid: UUID | str) -> SpeakerProfile:
-    """Get speaker profile by UUID"""
+    """Get speaker profile by UUID."""
     return get_by_uuid(db, SpeakerProfile, uuid, error_message="Speaker profile not found")
 
 
 def get_collection_by_uuid(db: Session, uuid: UUID | str) -> Collection:
-    """Get collection by UUID"""
+    """Get collection by UUID."""
     return get_by_uuid(db, Collection, uuid, error_message="Collection not found")
 
 
 def get_comment_by_uuid(db: Session, uuid: UUID | str) -> Comment:
-    """Get comment by UUID"""
+    """Get comment by UUID."""
     return get_by_uuid(db, Comment, uuid, error_message="Comment not found")
 
 
 def get_prompt_by_uuid(db: Session, uuid: UUID | str) -> SummaryPrompt:
-    """Get summary prompt by UUID"""
+    """Get summary prompt by UUID."""
     return get_by_uuid(db, SummaryPrompt, uuid, error_message="Prompt not found")
 
 
 def get_llm_config_by_uuid(db: Session, uuid: UUID | str) -> UserLLMSettings:
-    """Get LLM configuration by UUID"""
+    """Get LLM configuration by UUID."""
     return get_by_uuid(db, UserLLMSettings, uuid, error_message="LLM configuration not found")
 
 
@@ -245,8 +241,7 @@ def get_file_by_uuid_with_permission(
     min_permission: str = "viewer",
     conceal_inaccessible: bool = True,
 ) -> MediaFile:
-    """
-    Get media file by UUID with permission check.
+    """Get media file by UUID with permission check.
 
     Loads the row, then lets the platform bypass decide against the ROW'S tenant
     (single-tenant mode only, or a support-access grant), then applies the takedown
@@ -366,8 +361,7 @@ def get_collection_by_uuid_with_permission(
     bypass: PlatformBypass = PlatformBypass.none(),
     organization_id: OrgScope = UNSCOPED,
 ) -> Collection:
-    """
-    Get collection by UUID with permission check.
+    """Get collection by UUID with permission check.
 
     The platform bypass is decided against the loaded collection's own tenant, then
     direct ownership, then shared access via PermissionService (direct shares and
@@ -429,8 +423,7 @@ def get_collection_by_uuid_with_sharing(
     bypass: PlatformBypass = PlatformBypass.none(),
     organization_id: OrgScope = UNSCOPED,
 ) -> tuple[Collection, str]:
-    """
-    Get collection by UUID with permission-aware access checking.
+    """Get collection by UUID with permission-aware access checking.
 
     Returns (collection, effective_permission) tuple. A platform bypass that allows
     WRITE on the collection's tenant receives 'owner'; one that allows only READ

@@ -182,8 +182,10 @@ def test_deletable_owners_are_registered_shapes_older_than_the_cutoff_and_never_
     assert found == {OWNER: OWNER_UUID}  # a KEEP_EMAILS row is refused even if SQL returned it
     assert "created_at < to_timestamp(:cutoff)" in conn.sql
     assert conn.params["cutoff"] == 1234
-    assert "delres-e2e-%@example.com" in conn.sql
-    assert "testuser" not in conn.sql  # review-tier shapes are not in the Tier A pattern list
+    assert "u.email LIKE ANY(:patterns)" in conn.sql  # bound, never spliced into the SQL
+    assert "delres-e2e-%@example.com" in conn.params["patterns"]
+    # review-tier shapes are not in the Tier A pattern list
+    assert not any("testuser" in p for p in conn.params["patterns"])
 
 
 @pytest.mark.unit

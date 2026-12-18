@@ -8,8 +8,8 @@ copies them to a local temp path for import, and can write stitched output back.
 from __future__ import annotations
 
 import logging
-import os
 from datetime import datetime
+from pathlib import Path
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -44,6 +44,7 @@ class S3WatchClient(BaseWatchSourceClient):
         secret_key: str | None = None,
         use_ssl: bool = True,
     ) -> None:
+        """Connect to ``bucket`` at ``endpoint_url``; ``prefix`` scopes the listing."""
         if not bucket:
             raise ValueError("S3 source requires a bucket name")
         self._endpoint_url = endpoint_url or None
@@ -102,6 +103,7 @@ class S3WatchClient(BaseWatchSourceClient):
         request.headers["Host"] = target.host_header
 
     def test_connection(self) -> tuple[bool, str]:
+        """Check the bucket is reachable and say why not."""
         try:
             self._client().head_bucket(Bucket=self._bucket)
             return True, f"OK — bucket '{self._bucket}' reachable"
@@ -121,6 +123,7 @@ class S3WatchClient(BaseWatchSourceClient):
         recursive: bool = True,
         min_modified: datetime | None = None,
     ) -> list[RemoteFileInfo]:
+        """List objects under the prefix, filtered by extension and modification time."""
         client = self._client()
         paginator = client.get_paginator("list_objects_v2")
         results: list[RemoteFileInfo] = []
@@ -152,6 +155,7 @@ class S3WatchClient(BaseWatchSourceClient):
         return results
 
     def download_file(self, remote_path: str, local_path: str, max_bytes: int | None = None) -> int:
+        """Download to ``local_path``, refusing more than ``max_bytes``; returns the size."""
         client = self._client()
         # Resume: skip download if a correctly-sized temp already exists.
         expected = None
@@ -164,18 +168,20 @@ class S3WatchClient(BaseWatchSourceClient):
         # states before the transfer and the size on disk after it.
         budget = TransferBudget(max_bytes)
         budget.check_declared(expected)
-        if expected and os.path.exists(local_path) and os.path.getsize(local_path) == expected:
+        if expected and Path(local_path).exists() and Path(local_path).stat().st_size == expected:
             return expected
         client.download_file(self._bucket, remote_path, local_path)
-        size = os.path.getsize(local_path)
+        size = Path(local_path).stat().st_size
         budget.check_declared(size)
         if expected and size != expected:
             raise RuntimeError(f"S3 download size mismatch ({size} != {expected})")
         return size
 
     def upload_file(self, local_path: str, remote_path: str) -> bool:
+        """Upload ``local_path`` as ``remote_path``; True on success."""
         self._client().upload_file(local_path, self._bucket, remote_path.lstrip("/"))
         return True
 
     def close(self) -> None:
+        """Release the client."""
         self._cached_client = None

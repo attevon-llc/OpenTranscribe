@@ -8,9 +8,10 @@ parsing is needed and the same code serves both corpora. The annotation trees ar
 
 from __future__ import annotations
 
-import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from pathlib import Path
+
+from defusedxml.ElementTree import parse as parse_xml
 
 Interval = tuple[float, float]
 WordsLoader = Callable[[str, str, list[tuple[float, float, str]]], dict[str, list[Interval]]]
@@ -23,7 +24,7 @@ ANNOTATIONS = {
 
 def _timed_events(path: Path) -> list[Interval]:
     out: list[Interval] = []
-    for el in ET.parse(path).getroot():
+    for el in parse_xml(path).getroot():
         try:
             s, e = float(el.get('starttime', '')), float(el.get('endtime', ''))
         except ValueError:

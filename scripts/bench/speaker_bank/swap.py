@@ -109,17 +109,19 @@ def run_recording(
 
 
 def _pool(per_recording: dict[str, dict[str, Any]]) -> dict[str, Any]:
-    pooled: dict[str, dict[str, float]] = {}
+    counts: dict[str, dict[str, int]] = {}
     ahc: dict[str, int] = {}
     for rec in per_recording.values():
         for pair, v in rec['agreement'].items():
-            slot = pooled.setdefault(pair, {'matched': 0, 'slots': 0})
+            slot = counts.setdefault(pair, {'matched': 0, 'slots': 0})
             slot['matched'] += v['matched']
             slot['slots'] += v['slots']
         for pair, n in rec['ahc']['differing_rows'].items():
             ahc[pair] = ahc.get(pair, 0) + n
-    for v in pooled.values():
-        v['agreement'] = v['matched'] / v['slots'] if v['slots'] else None
+    pooled: dict[str, dict[str, float | None]] = {
+        pair: {**c, 'agreement': c['matched'] / c['slots'] if c['slots'] else None}
+        for pair, c in counts.items()
+    }
     return {'agreement': pooled, 'ahc_differing_rows': ahc}
 
 

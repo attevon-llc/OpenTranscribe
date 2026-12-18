@@ -1,0 +1,29 @@
+OpenTranscribe {{ .Chart.AppVersion }} is installed as release "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
+
+One release per namespace: the Services keep fixed names (postgres, redis, minio, opensearch,
+backend, ot-engine, internal-rpc, frontend, flower, docs) because the web server's configuration
+and the live-session token name them.
+
+{{- if .Values.ingress.enabled }}
+
+Open the application at:
+{{- range $host, $_ := .Values.ingress.hosts }}
+  {{ if $.Values.ingress.tlsSecretName }}https{{ else }}http{{ end }}://{{ $host }}
+{{- end }}
+{{- else }}
+
+Reach the web server with a port-forward:
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/frontend 8080:8080
+then open http://localhost:8080
+{{- end }}
+
+Check the install:  helm test {{ .Release.Name }} --namespace {{ .Release.Namespace }}
+{{- if not .Values.liveKeys.existingConfigMap }}
+
+Live sessions are off: set liveKeys.existingConfigMap (public keys, <kid>.pub.pem) and add
+ot_live_token_key to the Secret to enable them.
+{{- end }}
+{{- if not .Values.gpu.enabled }}
+
+The engine runs its CPU profile. Set gpu.enabled=true on a cluster with the NVIDIA device plugin.
+{{- end }}

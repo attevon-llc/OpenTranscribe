@@ -259,9 +259,9 @@ def test_audio_file_handle_is_closed_even_when_the_api_call_raises(tmp_path):
     m_open = mock_open(read_data=b"not-real-audio-bytes")
 
     with (
-        patch("app.services.asr.openai_provider.os.path.exists", return_value=True),
-        patch("app.services.asr.openai_provider.os.path.getsize", return_value=1024),
-        patch("builtins.open", m_open),
+        patch("pathlib.Path.exists", return_value=True),
+        patch("pathlib.Path.stat", return_value=SimpleNamespace(st_size=1024)),
+        patch("pathlib.Path.open", m_open),
         _patched_openai(fake_client),
     ):
         with pytest.raises(RuntimeError, match="OpenAI transcription failed"):
@@ -338,11 +338,11 @@ def _patched_openai(fake_client):
 
 
 def _patched_open():
-    """Patch os.path checks and builtins.open so transcribe() can run against a fake path."""
+    """Patch the Path checks and Path.open so transcribe() can run against a fake path."""
     return _MultiPatch(
-        patch("app.services.asr.openai_provider.os.path.exists", return_value=True),
-        patch("app.services.asr.openai_provider.os.path.getsize", return_value=1024),
-        patch("builtins.open", mock_open(read_data=b"not-real-audio-bytes")),
+        patch("pathlib.Path.exists", return_value=True),
+        patch("pathlib.Path.stat", return_value=SimpleNamespace(st_size=1024)),
+        patch("pathlib.Path.open", mock_open(read_data=b"not-real-audio-bytes")),
     )
 
 

@@ -29,6 +29,8 @@ repos:
         exclude: ^(security/reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/|scripts/bench/parity/data/whisper_normalizer/)
       - id: check-yaml
         args: [--unsafe]  # Allow custom YAML tags in docker-compose
+        # Helm templates are Go templates, not YAML; the helm-lint hook below checks the chart.
+        exclude: ^deploy/helm/[^/]+/templates/
       - id: check-json
         exclude: ^security/reports/
       - id: check-added-large-files
@@ -289,12 +291,34 @@ repos:
       - id: hadolint
         name: Lint Dockerfiles
         language: docker_image
-        entry: hadolint/hadolint:v2.14.0 hadolint
+        entry: hadolint/hadolint:v2.14.0@sha256:27086352fd5e1907ea2b934eb1023f217c5ae087992eb59fde121dce9c9ff21e hadolint
         files: Dockerfile.*
         # `<Dockerfile>.dockerignore` (BuildKit's per-Dockerfile ignore file) matches the name
         # pattern but is not a Dockerfile.
         exclude: \.dockerignore$
         types: [file]
+
+  # Helm chart lint: `helm lint --strict` with the CI values, in the digest-pinned chart-testing
+  # image (Helm 3; the host's Helm 4 must also lint it, checked by the K8S test leg). Replaces the
+  # YAML checks for the chart's Go templates, which check-yaml and yamllint cannot parse.
+  # https://helm.sh/docs/helm/helm_lint/
+  - repo: local
+    hooks:
+      - id: helm-lint
+        name: Lint the Helm chart (helm lint --strict)
+        language: docker_image
+        entry: quay.io/helmpack/chart-testing:v3.15.0@sha256:54317f2d93730ea9ca1236e3d79cd95d74110b8d733b6ab124e5829209b5f4e4 helm lint --strict deploy/helm/opentranscribe -f deploy/helm/opentranscribe/ci/cpu-values.yaml
+        pass_filenames: false
+        files: ^deploy/helm/
+      # The chart README is generated from values.yaml by helm-docs; the hook regenerates it and
+      # pre-commit fails the commit when that changed the file (stage the regenerated README).
+      # https://github.com/norwoodj/helm-docs/tree/v1.16.1
+      - id: helm-docs-current
+        name: The chart README matches values.yaml (helm-docs v1.16.1)
+        language: docker_image
+        entry: jnorwood/helm-docs:v1.16.1@sha256:2a582075b544e7cd3aa4d8aed78d3bd206b2e547ec5cb9c66ffb4cbde75f0525 --chart-search-root deploy/helm
+        pass_filenames: false
+        files: ^deploy/helm/opentranscribe/(values\.yaml|Chart\.yaml|README\.md\.gotmpl|README\.md)$
 
   # Secret detection
   - repo: https://github.com/gitleaks/gitleaks
@@ -620,7 +644,7 @@ repos:
         language: python
         additional_dependencies: *mypy_env
         pass_filenames: false
-        files: ^(scripts/(guards|lib|ops/model_download|dev/cleanup_test_data)/.*\.py|pyproject\.toml|backend/requirements-dev\.txt)$
+        files: ^(scripts/.*\.py|pyproject\.toml|backend/requirements-dev\.txt)$
       # What `type: ignore` hides (the v0.7.0 code-debt design notes G-c). Strips every ignore from a temp
       # copy of backend/ and runs the pinned mypy over it, so it needs the mypy hook's typed
       # world: the `*mypy_env` alias is that hook's dependency list. Whole-tree mypy takes about
@@ -903,7 +927,7 @@ repos:
         entry: python3 scripts/release/check-version-consistency.py --mode ci
         language: system
         pass_filenames: false
-        files: ^(VERSION|pyproject\.toml|frontend/package\.json|frontend/package-lock\.json|backend/alembic/versions/.*\.py|backend/Dockerfile\.prod|docs-site/blog/.*\.md)$
+        files: ^(VERSION|pyproject\.toml|frontend/package\.json|frontend/package-lock\.json|backend/alembic/versions/.*\.py|backend/Dockerfile\.prod|docs-site/blog/.*\.md|deploy/helm/opentranscribe/Chart\.yaml)$
 
   # Test-suite quality gate (issue #431) — finds tests that pass whether the code
   # works or not. The vitest counterpart (`npm run test:audit`) has run in CI since
@@ -1122,17 +1146,17 @@ repos:
     hooks:
       - id: shfmt
         args: [--write, --indent, '4', --case-indent]
-        # NOT formatted, on purpose (29 scripts; formatting them was tried and measured):
+        # NOT formatted, on purpose (28 scripts; formatting them was tried and measured):
         #   - 25 are read as text by unit tests (backend/tests/unit/test_opentr_*, test_release_*,
         #     test_test_matrix_*, test_run_integration_tests_*, ...) that regex their layout: the
         #     6-space `case` arms of opentr.sh, indentation-anchored function bodies, line patterns
         #     in the release-tests scenarios. Reformatting breaks them (78 failures measured).
-        #   - 4 would grow past their scripts/guards/baselines/file_size.txt entry, which may
-        #     only shrink: docker-build-push.sh, run-mutation-tests.sh, update-visual-baselines.sh,
+        #   - 3 would grow past their scripts/guards/baselines/file_size.txt entry, which may
+        #     only shrink: run-mutation-tests.sh, update-visual-baselines.sh,
         #     fetch-rag-eval-data.sh (which also has unquoted array keys shfmt cannot parse).
         # To bring one in: update the tests that parse it, split it under its size baseline, then
         # delete it from this list.
-        exclude: ^(opentr\.sh|opentranscribe\.sh|scripts/lib/common\.sh|scripts/build/docker\-build\-push\.sh|scripts/test/e2e/update\-visual\-baselines\.sh|scripts/bench/fetch\-rag\-eval\-data\.sh|scripts/lib/bench\-rag\.sh|scripts/lib/bench\-stack\.sh|scripts/lib/dev\-test\-overlays\.sh|scripts/lib/embeddings\-overlay\.sh|scripts/lib/engine\-overlay\.sh|scripts/lib/fresh\-prod\.sh|scripts/lib/lite\-demo\-overlay\.sh|scripts/lib/prod\-images\.sh|scripts/bench/perf/load/run\.sh|scripts/release\-tests/lib/assertions\.sh|scripts/release\-tests/lib/feature\-checks\.sh|scripts/release\-tests/lib/guardrails\.sh|scripts/release\-tests/lib/scenario\-targeting\.sh|scripts/release\-tests/lib/versions\.sh|scripts/release\-tests/test\-fresh\-install\.sh|scripts/release\-tests/test\-lite\-mode\.sh|scripts/release\-tests/test\-upgrade\.sh|scripts/release/65\-rehearse\.sh|scripts/test/run\-dev\-tests\.sh|scripts/test/run\-integration\-tests\.sh|scripts/test/run\-mutation\-tests\.sh|scripts/test/test\-matrix\.sh|setup\-opentranscribe\.sh)$
+        exclude: ^(opentr\.sh|opentranscribe\.sh|scripts/lib/common\.sh|scripts/test/e2e/update\-visual\-baselines\.sh|scripts/bench/fetch\-rag\-eval\-data\.sh|scripts/lib/bench\-rag\.sh|scripts/lib/bench\-stack\.sh|scripts/lib/dev\-test\-overlays\.sh|scripts/lib/embeddings\-overlay\.sh|scripts/lib/engine\-overlay\.sh|scripts/lib/fresh\-prod\.sh|scripts/lib/lite\-demo\-overlay\.sh|scripts/lib/prod\-images\.sh|scripts/bench/perf/load/run\.sh|scripts/release\-tests/lib/assertions\.sh|scripts/release\-tests/lib/feature\-checks\.sh|scripts/release\-tests/lib/guardrails\.sh|scripts/release\-tests/lib/scenario\-targeting\.sh|scripts/release\-tests/lib/versions\.sh|scripts/release\-tests/test\-fresh\-install\.sh|scripts/release\-tests/test\-lite\-mode\.sh|scripts/release\-tests/test\-upgrade\.sh|scripts/release/65\-rehearse\.sh|scripts/test/run\-dev\-tests\.sh|scripts/test/run\-integration\-tests\.sh|scripts/test/run\-mutation\-tests\.sh|scripts/test/test\-matrix\.sh|setup\-opentranscribe\.sh)$
 
   # Schema-validate the GitHub config files that otherwise only fail on the server after a push.
   # check-jsonschema documents these hook ids at https://check-jsonschema.readthedocs.io/en/stable/precommit_usage.html
@@ -1201,7 +1225,7 @@ repos:
         entry: scripts/test/selftests/test-scan-not-a-pass.sh
         language: system
         pass_filenames: false
-        files: ^scripts/(build/docker-build-push\.sh|security/security-scan\.sh|lib/scan-db\.sh|lib/scan-grype\.sh|lib/scan-trivy\.sh|lib/scan-verdict\.sh|release/50-scan\.sh|test/selftests/test-scan-not-a-pass\.sh)$
+        files: ^scripts/(build/docker-build-push\.sh|security/security-scan\.sh|lib/scan-db\.sh|lib/scan-grype\.sh|lib/scan-trivy\.sh|lib/scan-verdict\.sh|lib/scan-tools\.sh|lib/scan-tools\.pin|lib/scan_vex\.py|release/50-scan\.sh|test/selftests/test-scan-not-a-pass\.sh)$
 
       # ⚠️ This `files:` list is NOT free-form — it must select every file the suite makes
       # an assertion about, or a change to one of them runs with the guard silent. It was
@@ -1221,7 +1245,7 @@ repos:
         entry: scripts/test/selftests/test-publish-platforms.sh
         language: system
         pass_filenames: false
-        files: ^(setup-opentranscribe\.sh|backend/(Dockerfile\.(prod|lite)|app/services/asr/factory\.py)|scripts/(build/docker-build-push\.sh|engine/engine-image-build\.sh|security/security-scan\.sh|lib/(manifest_platform_check\.py|component-builds\.sh)|release/(80-publish|85-smoke|90-promote|95-finish|published-repos)\.sh|test/selftests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$
+        files: ^(setup-opentranscribe\.sh|backend/(Dockerfile\.(prod|lite)|app/services/asr/factory\.py)|scripts/(build/docker-build-push\.sh|engine/engine-image-build\.sh|security/security-scan\.sh|lib/(manifest_platform_check\.py|component-builds\.sh|docker-build-push/(platforms|build-args)\.sh)|release/(80-publish|85-smoke|90-promote|95-finish|published-repos)\.sh|test/selftests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$
 
   # Rust gates of the native Whisper spike crate (fmt, clippy -D warnings, test --locked, doc,
   # deny). Scoped to that crate only: workspace-wide hooks for `tools/engine-spikes/` replace

@@ -241,9 +241,9 @@ def _detect(
 
 
 class _NotGiven:
-    """Sentinel type for `_redact_snippets`'s `cfg` param, distinct from a real
+    """Sentinel type for `_redact_snippets`'s `cfg` param.
 
-    (already-resolved) `None`: `None` means "resolution was attempted and
+    Distinct from a real (already-resolved) `None`: `None` means "resolution was attempted and
     failed" (fail closed), while this type means "the caller did not resolve it
     at all, do it here" (what ``search()`` does). A
     dedicated class (rather than a bare `object()`) so the parameter's type

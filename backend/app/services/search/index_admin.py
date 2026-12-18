@@ -1,6 +1,9 @@
-"""Chunks-index lifecycle: create (versioned, behind both aliases), additive mapping steps,
-version check and the ``speaker_id`` coverage survey. Replacing an index is a rebuild and an
-alias swap (``chunk_rebuild.py``), never a delete."""
+"""Chunks-index lifecycle.
+
+Create (versioned, behind both aliases), additive mapping steps, version check and the
+``speaker_id`` coverage survey. Replacing an index is a rebuild and an alias swap
+(``chunk_rebuild.py``), never a delete.
+"""
 
 import logging
 from typing import Any

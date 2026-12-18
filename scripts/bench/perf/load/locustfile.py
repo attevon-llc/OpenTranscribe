@@ -135,6 +135,7 @@ class ProfileShape(LoadTestShape):
     """Hands Locust the user count, spawn rate and personas of the ``--load-profile`` in force."""
 
     def tick(self) -> tuple[int, float, list[Any]] | None:
+        """Return the next ``(users, spawn rate, user classes)`` step, or ``None`` to stop."""
         options = self.runner.environment.parsed_options if self.runner else None
         profile = profiles.get(options.load_profile if options else 'smoke')
         step = profile.tick(self.get_run_time(), profiles.Params.from_options(options))

@@ -1,23 +1,18 @@
 /**
- * The password-policy tiers an admin can pick, and the rules each one enforces.
+ * The password-policy tiers an admin can pick, and how the panel previews one.
  *
- * Mirrors backend/app/auth/password_policy.py (`is_preset`, `min_length_for`, ...). The
- * server is the authority; this only previews what a selection will do before it is
- * saved, so keep the two in step.
+ * The rules of each tier come from the server (`GET /admin/auth-config/password-policy/tiers`,
+ * `auth.password_policy.tier_rules`); this module holds no copy of them. A preset tier shows
+ * the server's rules; `hardened` and `custom` enforce the individual values exactly as set, so
+ * the preview reads those from the form, which is how an unsaved edit shows at once.
  */
+import type { components } from '$lib/api/generated/openapi';
 
 export const PASSWORD_TIERS = ['basic', 'standard', 'hardened', 'custom'] as const;
 export type PasswordTier = (typeof PASSWORD_TIERS)[number];
 
-/** Tiers whose rules are fixed; the individual values below are then ignored. */
-const PRESET_TIERS: readonly PasswordTier[] = ['basic', 'standard'];
-
-/** The single-factor / MFA minimums of the presets (NIST SP 800-63B-4 for `standard`). */
-const BASIC_MIN = 8;
-const STANDARD_MIN = 15;
-const STANDARD_MIN_WITH_MFA = 8;
-const PRESET_DEFAULT_MAX = 128;
-const PRESET_MIN_ACCEPTED_MAX = 64;
+export type TierRules = components['schemas']['PasswordTierRules'];
+export type TierPresets = Partial<Record<PasswordTier, TierRules>>;
 
 /** `nist` and `stig` are the earlier spellings of `standard` and `hardened`. */
 export function normalizeTier(value: unknown): PasswordTier {
@@ -27,10 +22,6 @@ export function normalizeTier(value: unknown): PasswordTier {
   if (name === 'nist') return 'standard';
   if (name === 'stig') return 'hardened';
   return (PASSWORD_TIERS as readonly string[]).includes(name) ? (name as PasswordTier) : 'hardened';
-}
-
-export function isPreset(tier: PasswordTier): boolean {
-  return PRESET_TIERS.includes(tier);
 }
 
 /** The individual values stored for the policy (what `custom` and `hardened` use). */
@@ -55,51 +46,30 @@ export interface PasswordPolicyFormData extends PolicyValues {
   password_policy_enabled: boolean;
 }
 
-export interface EffectiveRules {
-  minLength: number;
-  /** Minimum for an account protected by MFA; equals `minLength` unless the tier differs. */
-  minLengthWithMfa: number;
-  /** 0 = no maximum. */
-  maxLength: number;
-  uppercase: boolean;
-  lowercase: boolean;
-  digit: boolean;
-  special: boolean;
-  historyCount: number;
-  maxAgeDays: number;
-  minAgeHours: number;
-  blocklist: boolean;
-}
-
-function tierMinLength(tier: PasswordTier, values: PolicyValues): number {
-  if (tier === 'basic') return BASIC_MIN;
-  return tier === 'standard' ? STANDARD_MIN : values.password_min_length;
-}
-
-// A preset never allows less than PRESET_MIN_ACCEPTED_MAX, and defaults when none is set.
-function effectiveMaxLength(preset: boolean, configuredMax: number): number {
-  if (!preset) return configuredMax;
-  return configuredMax > 0 ? Math.max(configuredMax, PRESET_MIN_ACCEPTED_MAX) : PRESET_DEFAULT_MAX;
-}
-
-export function effectiveRules(tier: PasswordTier, values: PolicyValues): EffectiveRules {
-  const preset = isPreset(tier);
-  const override = String(values.password_blocklist_enabled ?? '')
-    .trim()
-    .toLowerCase();
-  const maxLength = effectiveMaxLength(preset, Number(values.password_max_length) || 0);
-  const minLength = tierMinLength(tier, values);
+/**
+ * What the panel previews for `tier`: the server's rules for a preset, the form's values for
+ * a tier that uses them. `null` until the server's answer is in.
+ */
+export function previewRules(
+  server: TierRules | undefined,
+  values: PolicyValues
+): TierRules | null {
+  if (!server) return null;
+  if (server.is_preset) return server;
+  const override = values.password_blocklist_enabled;
+  const minLength = Number(values.password_min_length) || 0;
   return {
-    minLength,
-    minLengthWithMfa: tier === 'standard' ? STANDARD_MIN_WITH_MFA : minLength,
-    maxLength,
-    uppercase: !preset && values.password_require_uppercase,
-    lowercase: !preset && values.password_require_lowercase,
-    digit: !preset && values.password_require_digit,
-    special: !preset && values.password_require_special,
-    historyCount: preset ? 0 : values.password_history_count,
-    maxAgeDays: preset ? 0 : values.password_max_age_days,
-    minAgeHours: preset ? 0 : values.password_min_age_hours,
-    blocklist: override ? ['true', '1', 'yes', 'on'].includes(override) : preset,
+    ...server,
+    min_length: minLength,
+    min_length_with_mfa: minLength,
+    max_length: Number(values.password_max_length) || 0,
+    require_uppercase: values.password_require_uppercase,
+    require_lowercase: values.password_require_lowercase,
+    require_digit: values.password_require_digit,
+    require_special: values.password_require_special,
+    history_count: values.password_history_count,
+    max_age_days: values.password_max_age_days,
+    min_age_hours: values.password_min_age_hours,
+    blocklist_enabled: override ? override === 'true' : server.blocklist_default,
   };
 }

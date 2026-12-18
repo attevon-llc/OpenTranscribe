@@ -33,7 +33,7 @@ import json
 import shutil
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -45,20 +45,23 @@ COPY_NAMES = {
     'preprocessor_config.json', 'modules.json', 'sentence_bert_config.json',
     'config_sentence_transformers.json', 'gliner_config.json', 'vocab.txt', 'vocab.json',
     'merges.txt', 'added_tokens.json', 'sentencepiece.bpe.model', 'spm.model', 'unigram.json',
-}  # fmt: skip
+}  # fmt: skip # hand-aligned literal layout
 COPY_DIRS = ('1_Pooling', '2_Dense')
 
 
 def snapshot_dir(model: dict[str, Any]) -> Path:
+    """Return the local Hugging Face snapshot directory of a manifest model."""
     repo = 'models--' + model['repo'].replace('/', '--')
-    return work_dir() / 'hf-home' / 'hub' / repo / 'snapshots' / model['revision']
+    return cast(Path, work_dir() / 'hf-home' / 'hub' / repo / 'snapshots' / model['revision'])
 
 
 def has_safetensors(directory: Path) -> bool:
+    """Return whether ``directory`` holds ``model.safetensors``."""
     return (directory / 'model.safetensors').exists()
 
 
 def has_tokenizer_json(directory: Path) -> bool:
+    """Return whether ``directory`` holds ``tokenizer.json``."""
     return (directory / 'tokenizer.json').exists()
 
 
@@ -204,6 +207,7 @@ def verify(directory: Path) -> list[str]:
 
 
 def main() -> int:
+    """Run the inventory, convert or verify subcommand and return the exit status."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0], epilog=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
     sub.add_parser('inventory', help='which models lack safetensors or tokenizer.json')

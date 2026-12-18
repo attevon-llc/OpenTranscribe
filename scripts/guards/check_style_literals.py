@@ -63,7 +63,7 @@ import _baseline as bl
 _HERE = Path(__file__).resolve().parent
 _PREFIX = 'frontend/src/'
 _THEME_CSS = 'frontend/src/styles/theme.css'
-_TOKEN_SOURCE_DIR = 'frontend/src/styles/'
+_STYLES_DIR = 'frontend/src/styles/'
 _TOKEN_BLOCK_SELECTORS = frozenset({':root', "[data-theme='dark']", '[data-theme="dark"]'})
 
 
@@ -296,6 +296,7 @@ class Decl:
     __slots__ = ('prop', 'reduced_motion', 'selector', 'value')
 
     def __init__(self, prop: str, value: str, selector: str, reduced_motion: bool = False) -> None:
+        """Record one hard-coded style literal and where it was found."""
         self.prop, self.value, self.selector = prop, value, selector
         self.reduced_motion = reduced_motion
 
@@ -548,7 +549,7 @@ def count_decl(decl: Decl, rel: str) -> dict[str, int]:
     value = raw.strip()
     low = value.lower()
     is_custom = prop.startswith('--')
-    if is_custom and rel.startswith(_TOKEN_SOURCE_DIR) and decl.selector in _TOKEN_BLOCK_SELECTORS:
+    if is_custom and rel.startswith(_STYLES_DIR) and decl.selector in _TOKEN_BLOCK_SELECTORS:
         return {}  # a component token source: its literals ARE the definition
 
     counts: dict[str, int] = {
@@ -628,6 +629,7 @@ def scan(root: Path, files: list[str] | None = None) -> dict[str, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check hard-coded style literals against the baseline; return non-zero on new ones."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--root', type=Path, default=None, help='repository root')
     parser.add_argument('--baseline', type=Path, default=None, help='baseline file')

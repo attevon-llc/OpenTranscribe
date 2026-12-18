@@ -84,8 +84,7 @@ def get_audit_logs(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_superuser),
 ) -> dict[str, Any]:
-    """
-    Query audit logs with filtering. Super admin only (global, all tenants).
+    """Query audit logs with filtering. Super admin only (global, all tenants).
 
     Org-admins get a tenant-scoped view of the same data at
     ``GET /org-admin/audit-logs`` (see ``endpoints/org_admin.py``).

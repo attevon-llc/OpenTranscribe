@@ -295,7 +295,7 @@ services:
     image: opentranscribe-docs:${OT_DEV_IMAGE_TAG:-latest}
     build:
       context: ./docs-site
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.prod
       args:
         # Repo-root VERSION is outside this build context; opentr.sh exports it.
         OT_VERSION: ${APP_VERSION:-}

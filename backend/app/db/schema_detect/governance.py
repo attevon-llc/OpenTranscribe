@@ -1,5 +1,7 @@
-"""Schema detection, v434-v462: data-only resets, provenance, takedowns, policy, holds, legal
-acceptance, erasure receipts, audit-row guards, voiceprint consent and unique object keys.
+"""Schema detection, v434-v462.
+
+data-only resets, provenance, takedowns, policy, holds, legal acceptance, erasure receipts,
+audit-row guards, voiceprint consent and unique object keys.
 
 The data-only revisions (v434, v436, v439) key on the ABSENCE of the rows they rewrite, read
 through each revision's own ``DETECT_SQL`` so detection and rewrite cannot drift apart. Then
@@ -236,6 +238,7 @@ def probe(cat: Catalog, tables: list[str]) -> GovernanceFacts:
 
 # Bound to a name: v443 and v444 are each v442's fingerprint plus one more probe.
 def matches_v442(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v442."""
     return (
         matches_v433(f)
         and not f.governance.has_unusable_pyannote_source
@@ -251,6 +254,7 @@ def matches_v442(f: SchemaFacts) -> bool:
 
 # Bound to a name: v450 onward are each v449's fingerprint plus one more probe.
 def matches_v449(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v449."""
     return (
         matches_v442(f)
         and f.governance.has_takedown_notice

@@ -88,7 +88,7 @@ class Artifacts:
     @property
     def active(self) -> np.ndarray:
         """``[chunks, speakers]``: the local speaker is on in at least one frame of the chunk."""
-        return self.segmentation.sum(axis=1) > 0
+        return np.asarray(self.segmentation.sum(axis=1) > 0)
 
     @property
     def step_s(self) -> float:
@@ -143,15 +143,15 @@ def _ahc_primitives(
         if method != 'centroid':
             raise BankError(f'the fork asked for linkage {method!r}, expected centroid')
         if dtype == 'f64' and rule == 'scipy':
-            return real_linkage(condensed, method=method)
-        return centroid_linkage(condensed, DTYPES[dtype])
+            return np.asarray(real_linkage(condensed, method=method))
+        return np.asarray(centroid_linkage(condensed, DTYPES[dtype]))
 
     def fcluster(dendrogram: np.ndarray, t: float, criterion: str = 'distance') -> np.ndarray:
         if criterion != 'distance':
             raise BankError(f'the fork asked for criterion {criterion!r}, expected distance')
         labels = flat_cut(dendrogram, t, rule)
         seen['ahc'] = labels
-        return labels + 1
+        return np.asarray(labels + 1)
 
     module.linkage, module.fcluster = linkage, fcluster
     try:

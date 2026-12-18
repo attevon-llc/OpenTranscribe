@@ -150,7 +150,7 @@ for component in "${components[@]}"; do
     done
     (
         SCAN_SOURCE=local \
-            FAIL_ON_CRITICAL="${FAIL_ON_CRITICAL:-true}" \
+            FAIL_ON_FIXABLE_HIGH="${FAIL_ON_FIXABLE_HIGH:-true}" \
             OUTPUT_DIR="$OUT_DIR" \
             IMAGE_TAG="$VERSION" \
             exec env "${SCAN_LEG_ENV[@]}" ./scripts/security/security-scan.sh "$component"
@@ -341,6 +341,42 @@ elif ((${#legs_wrong_version[@]} > 0)); then
         "reports describing another version: ${legs_wrong_version[*]}"
 else
     record reports-describe-this-version pass
+fi
+
+# The licence report names the image tags it describes; the committed one sat at v0.6.1 for a
+# v0.7.0 release. Regeneration (README.md of the folder) is opt-in because it rewrites tracked
+# files; the check always runs and is what blocks.
+regenerate_license_report() {
+    local backend="${REPO_FOR_COMPONENT[backend]:-}" frontend="${REPO_FOR_COMPONENT[frontend]:-}"
+    local tmp="${TMPDIR:-/tmp}" py="${PY:-backend/venv/bin/python}" site="${TMPDIR:-/tmp}/frontend-sbom-install"
+    [[ -n "$backend" && -n "$frontend" ]] || return 1
+    trivy image --scanners license --format json --skip-version-check \
+        "${backend}:${VERSION}" >"${tmp}/trivy-backend.json" || return 1
+    trivy image --scanners license --format json --skip-version-check \
+        "${frontend}:${VERSION}" >"${tmp}/trivy-frontend.json" || return 1
+    rm -rf "$site" && mkdir -p "$site" || return 1
+    cp frontend/package.json frontend/package-lock.json "$site/" || return 1
+    (cd "$site" && npm ci --no-audit --no-fund --omit=dev &&
+        npx --yes license-checker --json --out "${tmp}/license-checker-frontend-prod.json" &&
+        npm install --no-audit --no-fund --include=dev --package-lock=false &&
+        npx --yes license-checker --json --out "${tmp}/license-checker-frontend-all.json") || return 1
+    "$py" scripts/security/generate-sbom-report.py
+}
+
+license_detail=""
+if [[ "${OT_REGENERATE_LICENSE_REPORT:-}" == "1" ]]; then
+    regenerate_license_report >&2 || license_detail="regeneration failed (see above); "
+fi
+license_py="${PY:-backend/venv/bin/python}"
+[[ -x "$license_py" ]] || license_py=python3
+license_rc=0
+license_out="$("$license_py" scripts/security/check-licenses.py --verify-report-version 2>&1)" || license_rc=$?
+if [[ -z "$license_detail" && "$license_rc" -eq 0 ]]; then
+    record license-report-matches-version pass
+else
+    rc=1
+    record license-report-matches-version fail "${license_detail}${license_out##*$'\n'}" \
+        "OT_REGENERATE_LICENSE_REPORT=1 ./scripts/release/release.sh scan $VERSION, then commit security/reports/license-compliance/"
 fi
 
 # Both halves of the contract.

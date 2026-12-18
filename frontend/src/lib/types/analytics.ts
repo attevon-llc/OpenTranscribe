@@ -1,21 +1,7 @@
-/** Conversation analytics computed by the backend for one transcribed file. */
-export interface OverallAnalytics {
-  word_count?: number;
-  duration_seconds?: number;
-  talk_time?: {
-    by_speaker: Record<string, number>;
-    total: number;
-  };
-  turn_taking?: {
-    by_speaker: Record<string, number>;
-    total_turns: number;
-  };
-  interruptions?: {
-    by_speaker: Record<string, number>;
-    total: number;
-  };
-  questions?: {
-    by_speaker: Record<string, number>;
-    total: number;
-  };
-}
+import type { components } from '$lib/api/generated/openapi';
+
+/**
+ * Conversation analytics computed by the backend for one transcribed file: every key present,
+ * `talk_time.by_speaker` ranked most talk time first with each speaker's share.
+ */
+export type OverallAnalytics = components['schemas']['OverallAnalytics'];

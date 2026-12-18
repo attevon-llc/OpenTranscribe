@@ -670,6 +670,7 @@ def assert_voiceprint_write_allowed(
         organization_id: Tenant of the document (from its row).
         db: A session the caller already holds, if any. Otherwise a short one is opened and
             closed before returning (never held across slow work).
+        media_file_id: Internal id of the media file the write is for.
     """
     if media_file_id is not None:
         return _write_allowed_for_file(user_id, organization_id, media_file_id, db)

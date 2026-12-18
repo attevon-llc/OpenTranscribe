@@ -145,6 +145,7 @@ const sidebars: SidebarsConfig = {
         'operations/storage-recovery',
         'operations/object-storage',
         'operations/monitoring',
+        'operations/observability',
         'operations/engine-preview',
         'operations/live-capacity',
         'operations/performance-tuning',

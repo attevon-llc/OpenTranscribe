@@ -7,21 +7,23 @@ title: Queue map
 Every Celery queue, the tasks routed to it, and the worker service that consumes it in each
 compose layout. Each queue has exactly one consumer service per layout. Generated from
 `TASK_ROUTES`, `CeleryQueues` and the `-Q` of each worker in `docker-compose.yml` and its
-overlays; the `queue-map-current` hook fails when this page is stale.
+overlays; the `queue-map-current` hook fails when this page is stale. The home layout is
+the one the `tiny` and `small` footprints run (`deploy/footprints.tsv`); its concurrency is
+the `small` row, the default written in its overlay.
 
-| Queue | Tasks | Consumer (base) | Pool, concurrency | Consumer (`--gpu-scale`) | Consumer (lite) | Longest own time limit |
-|---|---|---|---|---|---|---|
-| `gpu` | 2 | `celery-worker` | threads, 1 | `celery-worker-gpu-scaled` | none | `detect_speaker_attributes_batch` 2100 s |
-| `download` | 7 | `celery-download-worker` | prefork, 5 | `celery-download-worker` | `celery-download-worker` | none of its own |
-| `cpu` | 45 | `celery-cpu-worker` | prefork, 8 | `celery-cpu-worker` | `celery-cpu-worker` | `detect_speaker_attributes` 660 s |
-| `nlp` | 8 | `celery-nlp-worker` | prefork, 4 | `celery-nlp-worker` | `celery-nlp-worker` | none of its own |
-| `embedding` | 3 | `celery-embedding-worker` | prefork, 1 | `celery-embedding-worker` | `celery-embedding-worker` | none of its own |
-| `utility` | 60 | `celery-cpu-worker` | prefork, 8 | `celery-cpu-worker` | `celery-cpu-worker` | `live.assemble_archive` 2100 s |
-| `cloud-asr` | 0 | `celery-cloud-asr-worker` | prefork, 16 | `celery-cloud-asr-worker` | `celery-cloud-asr-worker` | none of its own |
-| `redaction` | 3 | `celery-redaction` | threads, 2 | `celery-redaction` | `celery-redaction` | none of its own |
-| `engine` | 2 | `celery-cloud-asr-worker` | prefork, 16 | `celery-cloud-asr-worker` | `celery-cloud-asr-worker` | none of its own |
-| `voiceprint-upgrade` | 2 | `celery-cpu-worker` | prefork, 8 | `celery-cpu-worker` | `celery-cpu-worker` | none of its own |
-| `celery` | 0 | `celery-nlp-worker` | prefork, 4 | `celery-nlp-worker` | `celery-nlp-worker` | none of its own |
+| Queue | Tasks | Consumer (base) | Pool, concurrency | Consumer (`--gpu-scale`) | Consumer (lite) | Consumer (home) | Pool, concurrency (home) | Longest own time limit |
+|---|---|---|---|---|---|---|---|---|
+| `gpu` | 2 | `celery-worker` | threads, 1 | `celery-worker-gpu-scaled` | none | `celery-worker` | threads, 1 | `detect_speaker_attributes_batch` 2100 s |
+| `download` | 7 | `celery-download-worker` | prefork, 5 | `celery-download-worker` | `celery-download-worker` | `celery-download-worker` | prefork, 8 | none of its own |
+| `cpu` | 45 | `celery-cpu-worker` | prefork, 8 | `celery-cpu-worker` | `celery-cpu-worker` | `celery-cpu-worker` | prefork, 4 | `detect_speaker_attributes` 660 s |
+| `nlp` | 8 | `celery-nlp-worker` | prefork, 4 | `celery-nlp-worker` | `celery-nlp-worker` | `celery-cpu-worker` | prefork, 4 | none of its own |
+| `embedding` | 3 | `celery-embedding-worker` | prefork, 1 | `celery-embedding-worker` | `celery-embedding-worker` | `celery-embedding-worker` | prefork, 1 | none of its own |
+| `utility` | 60 | `celery-cpu-worker` | prefork, 8 | `celery-cpu-worker` | `celery-cpu-worker` | `celery-cpu-worker` | prefork, 4 | `live.assemble_archive` 2100 s |
+| `cloud-asr` | 0 | `celery-cloud-asr-worker` | prefork, 16 | `celery-cloud-asr-worker` | `celery-cloud-asr-worker` | `celery-download-worker` | prefork, 8 | none of its own |
+| `redaction` | 3 | `celery-redaction` | threads, 2 | `celery-redaction` | `celery-redaction` | `celery-cpu-worker` | prefork, 4 | none of its own |
+| `engine` | 2 | `celery-cloud-asr-worker` | prefork, 16 | `celery-cloud-asr-worker` | `celery-cloud-asr-worker` | `celery-download-worker` | prefork, 8 | none of its own |
+| `voiceprint-upgrade` | 2 | `celery-cpu-worker` | prefork, 8 | `celery-cpu-worker` | `celery-cpu-worker` | `celery-cpu-worker` | prefork, 4 | none of its own |
+| `celery` | 0 | `celery-nlp-worker` | prefork, 4 | `celery-nlp-worker` | `celery-nlp-worker` | `celery-cpu-worker` | prefork, 4 | none of its own |
 
 132 routed tasks.
 

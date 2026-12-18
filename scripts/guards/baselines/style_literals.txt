@@ -8,7 +8,8 @@ colour::frontend/src/components/upload/MediaUrlPanel.svelte	1	waits on #125 (UX 
 fallback::frontend/src/components/settings/PromptSettings.svelte	2	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands
 font-size::frontend/src/components/collections/CollectionsPanel.svelte	3	waits on #125 (UX audit): no --font-size-* token of equal value
 font-size::frontend/src/components/fileDetail/FileHeader.svelte	3	waits on #125 (UX audit): no --font-size-* token of equal value
-font-size::frontend/src/components/navbar/Navbar.svelte	3	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands
+font-size::frontend/src/components/navbar/Navbar.svelte	2	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands
+font-size::frontend/src/components/navbar/NavbarRecording.svelte	1	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands
 font-size::frontend/src/components/summary/SummaryModal.svelte	1	waits on #125 (UX audit): no --font-size-* token of equal value
 font-size::frontend/src/components/chat/ChatComposer.svelte	1	waits on #125 (UX audit): no --font-size-* token of equal value
 font-size::frontend/src/components/chat/ChatControlsPanel.svelte	2	waits on #125 (UX audit): no --font-size-* token of equal value
@@ -31,7 +32,7 @@ font-weight::frontend/src/components/auth/LoginBanner.svelte	2	waits on #125 (UX
 font-weight::frontend/src/components/auth/ClassificationBanner.svelte	1	waits on #125 (UX audit): the weight scale stops at 600 on purpose; 700/bold has no token
 physical::frontend/src/components/settings/PromptSettings.svelte	1	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands
 physical::frontend/src/components/ui/Spinner.svelte	1	waits on #125 (UX audit): border-right-color of a rotating ring; a logical property would change the ring in RTL
-shadow::frontend/src/components/navbar/Navbar.svelte	3	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands
+shadow::frontend/src/components/navbar/NavbarRecording.svelte	3	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands
 shadow::frontend/src/components/transcript/SegmentSpeakerDropdown.svelte	2	waits on #125 (UX audit): no --shadow-* token of equal value (rings and tinted glows)
 shadow::frontend/src/components/gallery/GalleryHeader.svelte	1	waits on #125 (UX audit): no --shadow-* token of equal value (rings and tinted glows)
 shadow::frontend/src/components/gallery/VirtualGrid.svelte	2	waits on #125 (UX audit): no --shadow-* token of equal value (rings and tinted glows)

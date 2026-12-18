@@ -27,7 +27,7 @@ const ALLOWED: Record<string, string> = {
     'positions its popover with computePopoverPlacement directly (the geometry anchoredPanel is built on) because it also needs the bottom-sheet mode under 560px',
   'components/notifications/NotificationsPanel.svelte':
     'a viewport-pinned panel under the fixed top bar (top/right offsets, max-height to the viewport, scrolls itself); it is not anchored to a trigger that can scroll',
-  'components/navbar/Navbar.svelte':
+  'components/navbar/NavbarRecording.svelte':
     'the recording-controls popup hangs off a control inside the fixed top bar, which never scrolls and always has the whole page below it',
   'components/chat/ChatControlsPanel.svelte':
     'a dialog pinned to the chat header with its own viewport-bounded max-height and internal scroll; the header is at the top of the page so there is always room below',

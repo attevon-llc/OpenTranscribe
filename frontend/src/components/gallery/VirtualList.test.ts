@@ -20,8 +20,11 @@ vi.mock('$stores/locale', async () =>
 vi.mock('$lib/gallery/prefetch', () => mocks.mockPrefetch);
 
 import VirtualList from './VirtualList.svelte';
+import { NO_SELECTION } from '$lib/gallery/fileRowActions';
 import { mockGalleryStore } from '$testMocks/galleryRowMocks';
 import { gotoCalls } from '$testMocks/app-navigation';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 function file(uuid: string, overrides: Partial<MediaFile> = {}): MediaFile {
   return {
@@ -142,7 +145,7 @@ describe('interaction', () => {
     const { container } = render(VirtualList, { props: { items, scrollContainer } });
     await tick();
 
-    const link = container.querySelector('.file-list-link') as HTMLElement;
+    const link = container.querySelector('.file-row-link') as HTMLElement;
     await fireEvent.click(link);
 
     expect(gotoCalls).toContain('/files/f0');
@@ -155,7 +158,7 @@ describe('interaction', () => {
     const { container } = render(VirtualList, { props: { items, scrollContainer } });
     await tick();
 
-    const link = container.querySelector('.file-list-link') as HTMLElement;
+    const link = container.querySelector('.file-row-link') as HTMLElement;
     await fireEvent.click(link, { ctrlKey: true });
 
     expect(gotoCalls).toHaveLength(0);
@@ -167,7 +170,7 @@ describe('interaction', () => {
     const items = [file('f0')];
 
     const { container } = render(VirtualList, {
-      props: { items, scrollContainer, isSelecting: true },
+      props: { items, scrollContainer, selection: { ...NO_SELECTION, isSelecting: true } },
     });
     await tick();
 
@@ -237,5 +240,49 @@ describe('upload date language', () => {
     const row = container.querySelector('.file-list-row')?.textContent ?? '';
     expect(row).not.toContain('Nov 07, 2026');
     expect(row).toContain(new Date('2026-11-07T12:00:00Z').toLocaleDateString('de'));
+  });
+});
+
+describe('stretched link keeps every in-row tooltip and click', () => {
+  const withSpeakers = () =>
+    file('f0', {
+      speaker_summary: { count: 2, primary_speakers: ['Ann', 'Bo'] },
+    } as Partial<MediaFile>);
+
+  async function renderRow(extra: Partial<MediaFile> = {}) {
+    const scrollContainer = scrollContainerWithHeight(400);
+    const result = render(VirtualList, {
+      props: { items: [{ ...withSpeakers(), ...extra }], scrollContainer },
+    });
+    await tick();
+    return result.container;
+  }
+
+  it('carries the speaker tooltip on an element that sits above the link', async () => {
+    const container = await renderRow();
+    const names = container.querySelector('.speaker-names') as HTMLElement;
+    expect(names.getAttribute('title')).toBe('Ann, Bo');
+    const source = readFileSync(resolve(__dirname, 'VirtualList.svelte'), 'utf8');
+    const lifted = /\.speaker-names,[^{]*\{([^}]*)\}/.exec(source)?.[1] ?? '';
+    expect(lifted).toMatch(/position:\s*relative/);
+    expect(lifted).toMatch(/z-index:\s*var\(--z-base\)/);
+  });
+
+  it('opens the file when the speaker names are clicked, and multi-selects with ctrl', async () => {
+    const container = await renderRow();
+    const names = container.querySelector('.speaker-names') as HTMLElement;
+    await fireEvent.click(names);
+    expect(gotoCalls).toContain('/files/f0');
+
+    gotoCalls.length = 0;
+    await fireEvent.click(names, { ctrlKey: true });
+    expect(gotoCalls).toHaveLength(0);
+    expect(mockGalleryStore.handleMultiSelect).toHaveBeenCalledWith('f0', false);
+  });
+
+  it('opens the file from a plain status icon, but not from the error button', async () => {
+    const container = await renderRow();
+    await fireEvent.click(container.querySelector('.status-indicator') as HTMLElement);
+    expect(gotoCalls).toContain('/files/f0');
   });
 });

@@ -89,7 +89,7 @@ def test_list_profiles_owner_sees_own(client, user_token_headers, normal_user, d
     prof = _make_profile(db_session, normal_user, name="MyProfile")
     resp = client.get(f"{PREFIX}/profiles", headers=user_token_headers)
     assert resp.status_code == status.HTTP_200_OK
-    by_uuid = {p["uuid"]: p for p in resp.json()}
+    by_uuid = {p["uuid"]: p for p in resp.json()["items"]}
     assert str(prof.uuid) in by_uuid
     item = by_uuid[str(prof.uuid)]
     assert item["name"] == "MyProfile"
@@ -103,7 +103,7 @@ def test_list_profiles_excludes_other_users_private(
     prof = _make_profile(db_session, normal_user)
     resp = client.get(f"{PREFIX}/profiles", headers=other_user_auth_headers)
     assert resp.status_code == status.HTTP_200_OK
-    assert str(prof.uuid) not in {p["uuid"] for p in resp.json()}
+    assert str(prof.uuid) not in {p["uuid"] for p in resp.json()["items"]}
 
 
 def test_list_profiles_reports_a_presigned_avatar_url(
@@ -123,7 +123,7 @@ def test_list_profiles_reports_a_presigned_avatar_url(
         resp = client.get(f"{PREFIX}/profiles", headers=user_token_headers)
 
     assert resp.status_code == status.HTTP_200_OK
-    item = {p["uuid"]: p for p in resp.json()}[str(prof.uuid)]
+    item = {p["uuid"]: p for p in resp.json()["items"]}[str(prof.uuid)]
     assert item["avatar_url"] == "https://signed.example/a.png"
     mock_url.assert_called_once_with(prof.avatar_path, expires=3600)
 
@@ -145,7 +145,7 @@ def test_list_profiles_survives_an_avatar_url_failure(
         resp = client.get(f"{PREFIX}/profiles", headers=user_token_headers)
 
     assert resp.status_code == status.HTTP_200_OK
-    item = {p["uuid"]: p for p in resp.json()}[str(prof.uuid)]
+    item = {p["uuid"]: p for p in resp.json()["items"]}[str(prof.uuid)]
     assert item["avatar_url"] is None
 
 
@@ -339,7 +339,7 @@ def test_list_profiles_by_collection_owner_empty_200(
     client, user_token_headers, normal_user, db_session
 ):
     """Owner filtering by their OWN (empty) collection passes the ownership gate
-    and returns [] — pins the happy collection-filter path."""
+    and returns an empty page — pins the happy collection-filter path."""
     col = _make_collection(db_session, normal_user)
     resp = client.get(
         f"{PREFIX}/profiles",
@@ -347,4 +347,4 @@ def test_list_profiles_by_collection_owner_empty_200(
         params={"collection_uuid": str(col.uuid)},
     )
     assert resp.status_code == status.HTTP_200_OK
-    assert resp.json() == []
+    assert resp.json() == {"items": [], "next_cursor": None}

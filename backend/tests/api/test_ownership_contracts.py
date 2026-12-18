@@ -265,7 +265,7 @@ class TestSpeakerCollectionOwnership:
     def test_list_profiles_no_accessible_profiles_returns_empty(
         self, client, db_session, normal_user, other_user, other_user_auth_headers
     ):
-        """Pin the early-return branch: a caller with no profiles gets [] (200),
+        """Pin the early-return branch: a caller with no profiles gets an empty page (200),
         NOT a 403 — the collection check at :63 is never reached. Phase-6 dedup
         must preserve this ordering."""
         col = _make_speaker_collection(db_session, normal_user)
@@ -274,7 +274,7 @@ class TestSpeakerCollectionOwnership:
             headers=other_user_auth_headers,
         )
         assert resp.status_code == 200
-        assert resp.json() == []
+        assert resp.json() == {"items": [], "next_cursor": None}
 
 
 # --------------------------------------------------------------------------- #

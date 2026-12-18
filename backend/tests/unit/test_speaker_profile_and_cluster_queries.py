@@ -42,7 +42,7 @@ def test_collection_counts_and_names(db_session, normal_user):
     db_session.flush()
     assert profiles.list_profiles(
         db_session, SpeakerProfile.user_id == normal_user.id, collection_id=col.id
-    ) == [prof]
+    ) == ([prof], None)
     assert profiles.profile_ids_owned_by(db_session, normal_user.id) == {prof.id}
 
 

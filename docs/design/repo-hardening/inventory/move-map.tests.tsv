@@ -449,7 +449,7 @@ backend/tests/api/test_websocket_session_revocation.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_wire_list_keyset_paging.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_ws_origin_gate.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_youtube_settings_api.py	keep	keep	-	-	-	keep	-
-backend/tests/app_plan.py	backend/tests/fixtures/app_plan.py	move	TST-8	-	no	proposed	rule: helper of 39 folders across tiers (130 users)
+backend/tests/app_plan.py	keep	keep	-	-	-	keep	imported by bare name (from app_plan import); it refuses a second module object (ruling T1)
 backend/tests/audit-allowlist.txt	backend/tests/parity/audit-allowlist.txt	move	TST-8	-	no	proposed	by hand: the allowlist of scripts/guards/audit-tests.py; parity/ holds the test-integrity records; the tool's default path moves with it
 backend/tests/audit_maintenance.py	backend/tests/fixtures/audit_maintenance.py	move	TST-8	-	no	proposed	rule: helper of 4 folders across tiers (9 users)
 backend/tests/commit_counter.py	backend/tests/api/commit_counter.py	move	TST-8	-	no	proposed	rule: helper of api only (5 users)
@@ -1175,7 +1175,7 @@ backend/tests/integration/test_voiceprint_file_purge.py	keep	keep	-	-	-	keep	-
 backend/tests/integration/test_voiceprint_upgrade_lease_redis.py	keep	keep	-	-	-	keep	-
 backend/tests/integration/throwaway_pg.py	keep	keep	-	-	-	keep	-
 backend/tests/jwt_compat.py	backend/tests/fixtures/jwt_compat.py	move	TST-8	-	no	proposed	rule: helper of 4 folders across tiers (18 users)
-backend/tests/library_plan.py	backend/tests/unit/support/library_plan.py	move	TST-8	-	no	proposed	rule: helper of 3 folders (4 users)
+backend/tests/library_plan.py	keep	keep	-	-	-	keep	imported by bare name (from library_plan import); it refuses a second module object (ruling T1)
 backend/tests/llm_stream_helpers.py	backend/tests/fixtures/llm_stream_helpers.py	move	TST-8	-	no	proposed	rule: helper of 3 folders across tiers (9 users)
 backend/tests/notes/db-tests-without-stack.md	keep	keep	-	-	-	keep	-
 backend/tests/notes/ddl-isolation-lock.md	keep	keep	-	-	-	keep	-
@@ -1194,6 +1194,7 @@ backend/tests/parity/ledger/be-9a-3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-9a-7.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-9b-5.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/dep-2.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/env-2b.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fe-2.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fe-8.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fe-9.tsv	keep	keep	-	-	-	keep	-
@@ -1207,6 +1208,7 @@ backend/tests/parity/ledger/job-4-2.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/rs-4.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/rs-4c.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/rs-5.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/tst-3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/w0-bandit.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/wavefix-0.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/wavefix-3a.tsv	keep	keep	-	-	-	keep	-
@@ -1216,7 +1218,7 @@ backend/tests/pki_auth/test_pki_endpoints.py	keep	keep	-	-	-	keep	-
 backend/tests/pki_auth/test_pki_parsing.py	keep	keep	-	-	-	keep	-
 backend/tests/pki_auth/test_pki_proxy_trust.py	keep	keep	-	-	-	keep	-
 backend/tests/pki_auth/test_pki_revocation.py	keep	keep	-	-	-	keep	-
-backend/tests/plan_worlds.py	backend/tests/unit/support/plan_worlds.py	move	TST-8	-	no	proposed	rule: helper of 11 folders (20 users)
+backend/tests/plan_worlds.py	keep	keep	-	-	-	keep	imported by bare name (from plan_worlds import); it refuses a second module object (ruling T1)
 backend/tests/probe_join.py	backend/tests/fixtures/probe_join.py	move	TST-8	-	no	proposed	rule: helper of 2 folders across tiers (2 users)
 backend/tests/query_budget.py	backend/tests/fixtures/query_budget.py	move	TST-8	-	no	proposed	rule: helper of 17 folders across tiers (45 users)
 backend/tests/redaction/__init__.py	keep	keep	-	-	-	keep	-
@@ -1241,6 +1243,7 @@ backend/tests/redaction/test_read_mask_characterisation.py	keep	keep	-	-	-	keep	
 backend/tests/redaction/test_redact_action_gating.py	keep	keep	-	-	-	keep	-
 backend/tests/redaction/test_redaction_failure_visibility.py	keep	keep	-	-	-	keep	-
 backend/tests/redaction/test_redaction_model_version.py	keep	keep	-	-	-	keep	-
+backend/tests/redaction/test_redaction_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/redaction/test_reindex_single_run.py	keep	keep	-	-	-	keep	-
 backend/tests/redaction/test_request_thread_detection.py	keep	keep	-	-	-	keep	-
 backend/tests/redaction/test_rescan_coordination.py	keep	keep	-	-	-	keep	-
@@ -1263,7 +1266,7 @@ backend/tests/services/test_search_file_scope.py	keep	keep	-	-	-	keep	-
 backend/tests/services/test_search_highlight_span.py	keep	keep	-	-	-	keep	-
 backend/tests/shard_manifest.py	keep	keep	-	-	-	keep	pytest loads it by name (-p tests.shard_manifest)
 backend/tests/stack_preflight.py	backend/tests/fixtures/stack_preflight.py	move	TST-8	-	yes:indirect	proposed	rule: helper of 5 folders across tiers (16 users); self-paths: indirect x1
-backend/tests/state_resets.py	backend/tests/fixtures/state_resets.py	move	TST-8	-	no	proposed	rule: helper of 11 folders across tiers (48 users)
+backend/tests/state_resets.py	backend/tests/fixtures/state_resets.py	move	TST-8	-	no	proposed	rule: helper of 12 folders across tiers (48 users)
 backend/tests/test_admin_endpoints.py	backend/tests/api/test_admin_endpoints.py	move	TST-8	-	no	proposed	rule: a loose test runs in the api tier (L4 rule 2)
 backend/tests/test_admin_security.py	backend/tests/api/test_admin_security.py	move	TST-8	-	no	proposed	rule: a loose test runs in the api tier (L4 rule 2)
 backend/tests/test_asr_settings.py	backend/tests/api/test_asr_settings.py	move	TST-8	-	no	proposed	rule: a loose test runs in the api tier (L4 rule 2)
@@ -1320,7 +1323,7 @@ backend/tests/transcription/test_engine_config_no_bare_tmp_default.py	keep	keep	
 backend/tests/transcription/test_engine_job.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/_asr_stubs.py	backend/tests/unit/support/_asr_stubs.py	move	TST-8	-	no	proposed	rule: helper of 3 folders (5 users)
-backend/tests/unit/_audit_rows.py	backend/tests/unit/support/_audit_rows.py	move	TST-8	-	no	proposed	rule: helper of 4 folders (5 users)
+backend/tests/unit/_audit_rows.py	backend/tests/unit/support/_audit_rows.py	move	TST-8	-	no	proposed	rule: helper of 3 folders (5 users)
 backend/tests/unit/_cosign_v3_1_6_flags.json	backend/tests/unit/tooling/_cosign_v3_1_6_flags.json	move	TST-8	-	no	proposed	rule: helper of unit/tooling only (1 user)
 backend/tests/unit/_demo_bundle.py	backend/tests/unit/support/_demo_bundle.py	move	TST-8	-	no	proposed	rule: helper of 2 folders (3 users)
 backend/tests/unit/_downloader_package.py	backend/tests/unit/tooling/_downloader_package.py	move	TST-8	-	yes:parents	proposed	rule: helper of unit/tooling only (1 user); self-paths: parents x1
@@ -1334,7 +1337,7 @@ backend/tests/unit/_fake_pg_admin.py	backend/tests/unit/support/_fake_pg_admin.p
 backend/tests/unit/_guard_harness.py	backend/tests/unit/support/_guard_harness.py	move	TST-8	-	yes:parents	proposed	rule: unit/tooling already holds a file of this name, so support/ (helper of unit/tooling only (5 users)); self-paths: parents x1
 backend/tests/unit/_hold_freeze_scanner.py	backend/tests/unit/holds/_hold_freeze_scanner.py	move	TST-8	-	yes:parents	proposed	rule: helper of unit/holds only (1 user); self-paths: parents x1
 backend/tests/unit/_internal_rpc_harness.py	backend/tests/unit/live/_internal_rpc_harness.py	move	TST-8	-	no	proposed	rule: helper of unit/live only (3 users)
-backend/tests/unit/_migration_detection.py	backend/tests/unit/support/_migration_detection.py	move	TST-8	-	yes:parents	proposed	rule: helper of 17 folders (99 users); self-paths: parents x2
+backend/tests/unit/_migration_detection.py	backend/tests/unit/support/_migration_detection.py	move	TST-8	-	yes:parents	proposed	rule: helper of 16 folders (99 users); self-paths: parents x2
 backend/tests/unit/_migration_scratch.py	backend/tests/unit/support/_migration_scratch.py	move	TST-8	-	yes:parents	proposed	rule: helper of 2 folders (4 users); self-paths: parents x1
 backend/tests/unit/_monospace_measurer.py	backend/tests/unit/transcript_document/_monospace_measurer.py	move	TST-8	-	no	proposed	rule: helper of unit/transcript_document only (1 user)
 backend/tests/unit/_opentr_stubbed.py	backend/tests/unit/tooling/_opentr_stubbed.py	move	TST-8	-	yes:parents	proposed	rule: helper of unit/tooling only (7 users); self-paths: parents x1
@@ -1346,7 +1349,7 @@ backend/tests/unit/_request_session.py	backend/tests/unit/support/_request_sessi
 backend/tests/unit/_scale_snapshot_fakes.py	backend/tests/unit/scripts/_scale_snapshot_fakes.py	move	TST-8	-	no	proposed	rule: helper of unit/scripts only (2 users)
 backend/tests/unit/_schema_detection_fake.py	backend/tests/unit/support/_schema_detection_fake.py	move	TST-8	-	yes:parents	proposed	rule: helper of 2 folders (3 users); self-paths: parents x1
 backend/tests/unit/_session_lifetime_trackers.py	backend/tests/unit/support/_session_lifetime_trackers.py	move	TST-8	-	no	proposed	rule: helper of 10 folders (16 users)
-backend/tests/unit/_shell_extract.py	backend/tests/unit/support/_shell_extract.py	move	TST-8	-	yes:parents	proposed	rule: helper of 2 folders (37 users); self-paths: parents x1
+backend/tests/unit/_shell_extract.py	backend/tests/unit/support/_shell_extract.py	move	TST-8	-	yes:parents	proposed	rule: helper of 2 folders (55 users); self-paths: parents x1
 backend/tests/unit/_svelte_check_guard_harness.py	backend/tests/unit/tooling/_svelte_check_guard_harness.py	move	TST-8	-	yes:parents	proposed	rule: helper of unit/tooling only (2 users); self-paths: parents x1
 backend/tests/unit/_tenant_move_world.py	backend/tests/unit/support/_tenant_move_world.py	move	TST-8	-	no	proposed	rule: helper of 3 folders (6 users)
 backend/tests/unit/_visual_corpus_stub.py	backend/tests/unit/tooling/_visual_corpus_stub.py	move	TST-8	-	no	proposed	rule: helper of unit/tooling only (2 users)
@@ -1377,7 +1380,11 @@ backend/tests/unit/auth_dependencies/test_dependencies_survivor_mutants.py	keep	
 backend/tests/unit/auth_dependencies/test_privileged_dependency_mutants.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/auth_dependencies/test_service_sweeps_do_not_swallow_a_db_overload.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/auth_dependencies/test_service_token_branch_contracts.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/captions/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/captions/test_caption_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/chat/test_chat_evidence_query_plans.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/chat/test_chat_message_stream_frames.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_hidden_files_in_the_counted_leg.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_hidden_files_in_the_query.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_retention_query_plans.py	keep	keep	-	-	-	keep	-
@@ -1386,6 +1393,7 @@ backend/tests/unit/conftest.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/contracts/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/contracts/test_notification_types_reach_the_frontend.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/contracts/test_validation_error_scrub.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/contracts/test_websocket_frame_shapes.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/core/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/core/test_task_policy.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/core/test_task_policy_table.py	keep	keep	-	-	-	keep	-
@@ -1397,6 +1405,8 @@ backend/tests/unit/embeddings/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/embeddings/test_migration_file_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/embeddings/test_migration_task_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/engine_assembly_goldens.py	backend/tests/unit/engine_client/engine_assembly_goldens.py	move	TST-8	-	yes:parents	proposed	rule: helper of unit/engine_client only (2 users); self-paths: parents x1
+backend/tests/unit/engine_roles/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/engine_roles/test_redrive_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/files/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/files/test_file_task_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/fixtures/llm_seam_golden.json	keep	keep	-	-	-	keep	-
@@ -1420,6 +1430,8 @@ backend/tests/unit/identity_email/test_identity_email_case.py	keep	keep	-	-	-	ke
 backend/tests/unit/identity_email/test_legacy_twin_order.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/identity_email/test_lookup_email_index.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/identity_email/test_v502_migration_consistency.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/ingest_artifacts/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/ingest_artifacts/test_ingest_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_job_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_job_survives_worker_restart.py	keep	keep	-	-	-	keep	-
@@ -1441,6 +1453,8 @@ backend/tests/unit/media/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/media/test_media_task_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/media_sources/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/media_sources/test_download_claim_query_plans.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/opensearch_service/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/opensearch_service/test_search_sync_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/organizations/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/organizations/test_org_content_transfer_statements.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/organizations/test_organization_query_plans.py	keep	keep	-	-	-	keep	-
@@ -1457,6 +1471,7 @@ backend/tests/unit/privacy/test_erasure_ledger_record_shapes.py	keep	keep	-	-	-	
 backend/tests/unit/privacy/test_erasure_notification_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/privacy/test_erasure_org_member_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/privacy/test_erasure_statement_counts.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/privacy/test_file_destroy_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/privacy/test_gdpr_erasure_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/privacy/test_identity_reverify_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/privacy/test_label_drift_outage.py	keep	keep	-	-	-	keep	-
@@ -1479,6 +1494,7 @@ backend/tests/unit/scripts/test_scale_dataset_query_plans.py	keep	keep	-	-	-	kee
 backend/tests/unit/search/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_language_filter.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_reindex_lock_lease.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/search/test_reindex_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_search_task_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/settings_sources/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/settings_sources/test_derived_cache_retention_source.py	keep	keep	-	-	-	keep	-
@@ -1504,6 +1520,9 @@ backend/tests/unit/storage/test_storage_keys.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/summaries/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/summaries/test_summary_statement_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/summaries/test_summary_task_query_plans.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/summaries/test_summary_trigger_queries.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/system/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/system/test_system_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tags/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tags/_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tags/test_auto_label_query_plans.py	keep	keep	-	-	-	keep	-
@@ -1822,7 +1841,7 @@ backend/tests/unit/test_chunks_index_read_write_discipline.py	backend/tests/unit
 backend/tests/unit/test_chunks_plane_repoint_discipline.py	backend/tests/unit/tooling/test_chunks_plane_repoint_discipline.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_ci_sharding.py	backend/tests/unit/tooling/test_ci_sharding.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_citation_round_trip.py	backend/tests/unit/schemas/test_citation_round_trip.py	move	TST-8	-	no	proposed	rule: imports schemas x2
-backend/tests/unit/test_cleanup_failure_visibility.py	backend/tests/unit/files/test_cleanup_failure_visibility.py	move	TST-8	-	no	proposed	rule: imports files x1
+backend/tests/unit/test_cleanup_failure_visibility.py	backend/tests/unit/files/test_cleanup_failure_visibility.py	move	TST-8	-	no	proposed	by hand: subject tasks.files.cleanup; access.uuid_helpers is a helper
 backend/tests/unit/test_cleanup_test_data_injected_and_bench.py	backend/tests/unit/tooling/test_cleanup_test_data_injected_and_bench.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_cleanup_test_data_organizations.py	backend/tests/unit/tooling/test_cleanup_test_data_organizations.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_cleanup_test_data_owner_delete.py	backend/tests/unit/tooling/test_cleanup_test_data_owner_delete.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
@@ -1839,11 +1858,11 @@ backend/tests/unit/test_cluster_document_tenant_stamp.py	backend/tests/unit/open
 backend/tests/unit/test_cluster_geometry_scores.py	backend/tests/unit/clustering/test_cluster_geometry_scores.py	move	TST-8	-	no	proposed	rule: imports clustering x1
 backend/tests/unit/test_cluster_inbox_query_shape.py	backend/tests/unit/models/test_cluster_inbox_query_shape.py	move	TST-8	-	no	proposed	rule: imports models x2
 backend/tests/unit/test_codeql_workflow.py	backend/tests/unit/tooling/test_codeql_workflow.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
-backend/tests/unit/test_collection_access_reindex_task.py	backend/tests/unit/holds/test_collection_access_reindex_task.py	move	TST-8	-	no	proposed	rule: imports tie holds=search x2, first by name
+backend/tests/unit/test_collection_access_reindex_task.py	backend/tests/unit/search/test_collection_access_reindex_task.py	move	TST-8	-	no	proposed	by hand: subject tasks.search.search_file_field_tasks.update_file_access_index_for_collection
 backend/tests/unit/test_collection_membership_reindexes.py	backend/tests/unit/tooling/test_collection_membership_reindexes.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
-backend/tests/unit/test_collection_permission_ranks_plan.py	backend/tests/unit/access/test_collection_permission_ranks_plan.py	move	TST-8	-	no	proposed	rule: imports tie access=media_collections x1, first by name
+backend/tests/unit/test_collection_permission_ranks_plan.py	backend/tests/unit/media_collections/test_collection_permission_ranks_plan.py	move	TST-8	-	no	proposed	by hand: collection_permission_ranks is in services.media_collections.collection_visibility
 backend/tests/unit/test_collection_queries.py	backend/tests/unit/media_collections/test_collection_queries.py	move	TST-8	-	no	proposed	rule: imports media_collections x1
-backend/tests/unit/test_collection_query_plans.py	backend/tests/unit/files/test_collection_query_plans.py	move	TST-8	-	no	proposed	rule: imports tie files=media_collections x2, first by name
+backend/tests/unit/test_collection_query_plans.py	backend/tests/unit/media_collections/test_collection_query_plans.py	move	TST-8	-	no	proposed	by hand: the collection routes' statements
 backend/tests/unit/test_collection_visibility.py	backend/tests/unit/media_collections/test_collection_visibility.py	move	TST-8	-	no	proposed	rule: imports media_collections x5
 backend/tests/unit/test_collection_visibility_discipline.py	backend/tests/unit/models/test_collection_visibility_discipline.py	move	TST-8	-	yes:parents	proposed	rule: names only in strings models x2; self-paths: parents x1
 backend/tests/unit/test_comment_queries.py	backend/tests/unit/files/test_comment_queries.py	move	TST-8	-	no	proposed	rule: imports files x7
@@ -1878,7 +1897,7 @@ backend/tests/unit/test_config_env_file_resolution.py	backend/tests/unit/core/te
 backend/tests/unit/test_conftest_fixture_visibility.py	backend/tests/unit/tooling/test_conftest_fixture_visibility.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_consent_record_guard.py	backend/tests/unit/tooling/test_consent_record_guard.py	move	TST-8	-	no	proposed	rule: imports nothing from app
 backend/tests/unit/test_consent_service.py	backend/tests/unit/privacy/test_consent_service.py	move	TST-8	-	no	proposed	rule: imports privacy x5
-backend/tests/unit/test_constants_single_home.py	backend/tests/unit/media_sources/test_constants_single_home.py	move	TST-8	-	yes:parents	proposed	rule: imports tie media_sources=redaction=watch_sources x1, first by name; self-paths: parents x1
+backend/tests/unit/test_constants_single_home.py	backend/tests/unit/core/test_constants_single_home.py	move	TST-8	-	yes:parents	proposed	by hand: subject app.core.constants, pipeline_constants; the three only re-export; self-paths: parents x1
 backend/tests/unit/test_container_error_echo_sanitization.py	backend/tests/unit/llm/test_container_error_echo_sanitization.py	move	TST-8	-	no	proposed	rule: imports llm x3
 backend/tests/unit/test_container_uid_gid_guard.py	backend/tests/unit/tooling/test_container_uid_gid_guard.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_content_audit_writer.py	backend/tests/unit/audit/test_content_audit_writer.py	move	TST-8	-	no	proposed	rule: imports audit x6
@@ -1939,7 +1958,7 @@ backend/tests/unit/test_demo_seed_bundle.py	backend/tests/unit/scripts/test_demo
 backend/tests/unit/test_demo_seed_collections.py	backend/tests/unit/scripts/test_demo_seed_collections.py	move	TST-8	-	no	proposed	rule: imports scripts x2
 backend/tests/unit/test_demo_seed_conversations.py	backend/tests/unit/scripts/test_demo_seed_conversations.py	move	TST-8	-	no	proposed	rule: imports scripts x3
 backend/tests/unit/test_demo_seed_export.py	backend/tests/unit/scripts/test_demo_seed_export.py	move	TST-8	-	no	proposed	rule: imports scripts x3
-backend/tests/unit/test_demo_seed_import_count.py	backend/tests/unit/db/test_demo_seed_import_count.py	move	TST-8	-	no	proposed	rule: imports tie db=scripts x1, first by name
+backend/tests/unit/test_demo_seed_import_count.py	backend/tests/unit/scripts/test_demo_seed_import_count.py	move	TST-8	-	no	proposed	by hand: subject app.scripts.demo_seed
 backend/tests/unit/test_demo_seed_neural_wait.py	backend/tests/unit/scripts/test_demo_seed_neural_wait.py	move	TST-8	-	no	proposed	rule: imports scripts x1
 backend/tests/unit/test_demo_seed_processing.py	backend/tests/unit/media/test_demo_seed_processing.py	move	TST-8	-	no	proposed	rule: imports media x2
 backend/tests/unit/test_demo_seed_relabel.py	backend/tests/unit/scripts/test_demo_seed_relabel.py	move	TST-8	-	no	proposed	rule: imports scripts x2
@@ -1990,7 +2009,7 @@ backend/tests/unit/test_docs_build_hook.py	backend/tests/unit/tooling/test_docs_
 backend/tests/unit/test_docs_build_once_per_pr.py	backend/tests/unit/tooling/test_docs_build_once_per_pr.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_docs_settings_paths.py	backend/tests/unit/tooling/test_docs_settings_paths.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_docs_site_sidebar_covers_every_page.py	backend/tests/unit/tooling/test_docs_site_sidebar_covers_every_page.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
-backend/tests/unit/test_document_export_side_effect_failures.py	backend/tests/unit/files/test_document_export_side_effect_failures.py	move	TST-8	-	no	proposed	rule: imports tie files=transcript_document x1, first by name
+backend/tests/unit/test_document_export_side_effect_failures.py	backend/tests/unit/transcript_document/test_document_export_side_effect_failures.py	move	TST-8	-	no	proposed	by hand: subject tasks.transcript_document.transcript_document
 backend/tests/unit/test_document_export_stream_frames.py	backend/tests/unit/files/test_document_export_stream_frames.py	move	TST-8	-	no	proposed	rule: imports files x2
 backend/tests/unit/test_domain_error_handler.py	backend/tests/unit/startup/test_domain_error_handler.py	move	TST-8	-	no	proposed	rule: imports startup x2
 backend/tests/unit/test_domain_errors.py	backend/tests/unit/utils/test_domain_errors.py	move	TST-8	-	no	proposed	rule: imports utils x1
@@ -2090,7 +2109,7 @@ backend/tests/unit/test_engine_roles.py	backend/tests/unit/engine_roles/test_eng
 backend/tests/unit/test_engine_routing.py	backend/tests/unit/transcription/test_engine_routing.py	move	TST-8	-	yes:parents	proposed	rule: imports transcription x7; self-paths: parents x1
 backend/tests/unit/test_engine_sentences_client.py	backend/tests/unit/search/test_engine_sentences_client.py	move	TST-8	-	no	proposed	rule: imports search x1
 backend/tests/unit/test_engine_sentences_goldens_current.py	backend/tests/unit/tooling/test_engine_sentences_goldens_current.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
-backend/tests/unit/test_engine_settings_and_index_health_outages.py	backend/tests/unit/access/test_engine_settings_and_index_health_outages.py	move	TST-8	-	no	proposed	rule: imports tie access=search x1, first by name
+backend/tests/unit/test_engine_settings_and_index_health_outages.py	backend/tests/unit/search/test_engine_settings_and_index_health_outages.py	move	TST-8	-	no	proposed	by hand: subject api.endpoints.search.search_index_health
 backend/tests/unit/test_engine_settings_descriptions.py	backend/tests/unit/engine_roles/test_engine_settings_descriptions.py	move	TST-8	-	no	proposed	rule: imports engine_roles x3
 backend/tests/unit/test_engine_shared_volume_resolution.py	backend/tests/unit/core/test_engine_shared_volume_resolution.py	move	TST-8	-	yes:parents	proposed	rule: imports core x2; self-paths: parents x1
 backend/tests/unit/test_engine_shared_volume_toggle.py	backend/tests/unit/transcription/test_engine_shared_volume_toggle.py	move	TST-8	-	no	proposed	rule: imports transcription x2
@@ -2139,7 +2158,7 @@ backend/tests/unit/test_erasure_reconciliation.py	backend/tests/unit/privacy/tes
 backend/tests/unit/test_erasure_tests_avoid_default_storage_client.py	backend/tests/unit/privacy/test_erasure_tests_avoid_default_storage_client.py	move	TST-8	-	no	proposed	rule: imports privacy x1
 backend/tests/unit/test_erasure_world_cleanup_covers_blockers.py	backend/tests/unit/models/test_erasure_world_cleanup_covers_blockers.py	move	TST-8	-	no	proposed	rule: imports models x5
 backend/tests/unit/test_error_categorization_no_raw_echo.py	backend/tests/unit/transcription/test_error_categorization_no_raw_echo.py	move	TST-8	-	no	proposed	rule: imports transcription x2
-backend/tests/unit/test_error_category_wire_separation.py	backend/tests/unit/files/test_error_category_wire_separation.py	move	TST-8	-	no	proposed	rule: imports tie files=jobs=transcription x1, first by name
+backend/tests/unit/test_error_category_wire_separation.py	backend/tests/unit/transcription/test_error_category_wire_separation.py	move	TST-8	-	no	proposed	by hand: subject services.transcription.error_categorization_service
 backend/tests/unit/test_error_disclosure_audit.py	backend/tests/unit/tooling/test_error_disclosure_audit.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_error_handlers.py	backend/tests/unit/api/test_error_handlers.py	move	TST-8	-	no	proposed	rule: imports api x1
 backend/tests/unit/test_eslint_cache_safety.py	backend/tests/unit/tooling/test_eslint_cache_safety.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
@@ -2175,7 +2194,7 @@ backend/tests/unit/test_ffmpeg_wasm_emsdk_pin.py	backend/tests/unit/tooling/test
 backend/tests/unit/test_field_rewrite_conflict_rebuild.py	backend/tests/unit/search/test_field_rewrite_conflict_rebuild.py	move	TST-8	-	no	proposed	rule: imports search x6
 backend/tests/unit/test_file_availability_single_source.py	backend/tests/unit/tooling/test_file_availability_single_source.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_file_created_event.py	backend/tests/unit/files/test_file_created_event.py	move	TST-8	-	no	proposed	rule: imports tie files=media_sources=notifications x1, named in the file name
-backend/tests/unit/test_file_erasure_plane_verification.py	backend/tests/unit/ingest_artifacts/test_file_erasure_plane_verification.py	move	TST-8	-	no	proposed	rule: imports tie ingest_artifacts=privacy=search x1, first by name
+backend/tests/unit/test_file_erasure_plane_verification.py	backend/tests/unit/privacy/test_file_erasure_plane_verification.py	move	TST-8	-	no	proposed	by hand: subject services.privacy.opensearch_erasure
 backend/tests/unit/test_file_extension_helpers.py	backend/tests/unit/files/test_file_extension_helpers.py	move	TST-8	-	no	proposed	rule: imports tie files=storage x1, named in the file name
 backend/tests/unit/test_file_facts_backfill.py	backend/tests/unit/chat/test_file_facts_backfill.py	move	TST-8	-	no	proposed	rule: imports chat x2
 backend/tests/unit/test_file_facts_dispatch_priority.py	backend/tests/unit/ingest_artifacts/test_file_facts_dispatch_priority.py	move	TST-8	-	no	proposed	rule: imports tie ingest_artifacts=search x1, first by name
@@ -2190,7 +2209,7 @@ backend/tests/unit/test_file_stage_timings_route.py	backend/tests/unit/core/test
 backend/tests/unit/test_file_status_query_plans.py	backend/tests/unit/jobs/test_file_status_query_plans.py	move	TST-8	-	no	proposed	rule: imports jobs x4
 backend/tests/unit/test_file_validation_container_hardening.py	backend/tests/unit/utils/test_file_validation_container_hardening.py	move	TST-8	-	yes:parents	proposed	rule: imports utils x2; self-paths: parents x1
 backend/tests/unit/test_filter_shareable_profiles_statements.py	backend/tests/unit/privacy/test_filter_shareable_profiles_statements.py	move	TST-8	-	no	proposed	rule: imports privacy x1
-backend/tests/unit/test_finalize_stage_timer.py	backend/tests/unit/diarization/test_finalize_stage_timer.py	move	TST-8	-	no	proposed	rule: imports tie diarization=transcription x2, first by name
+backend/tests/unit/test_finalize_stage_timer.py	backend/tests/unit/transcription/test_finalize_stage_timer.py	move	TST-8	-	no	proposed	by hand: subject tasks.transcription.finalize
 backend/tests/unit/test_find_matching_speaker_profile_centroid.py	backend/tests/unit/opensearch_service/test_find_matching_speaker_profile_centroid.py	move	TST-8	-	no	proposed	rule: imports opensearch_service x4
 backend/tests/unit/test_finish_release_body_limits.py	backend/tests/unit/tooling/test_finish_release_body_limits.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_fips_phase_ci_parity.py	backend/tests/unit/tooling/test_fips_phase_ci_parity.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
@@ -2216,7 +2235,7 @@ backend/tests/unit/test_frontend_docker_build_efficiency.py	backend/tests/unit/t
 backend/tests/unit/test_frontend_nginx_security_headers.py	backend/tests/unit/tooling/test_frontend_nginx_security_headers.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_frontend_warm_probe.py	backend/tests/unit/tooling/test_frontend_warm_probe.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_gallery_query_plans.py	backend/tests/unit/files/test_gallery_query_plans.py	move	TST-8	-	no	proposed	rule: imports files x8
-backend/tests/unit/test_garbage_cleanup_user_setting.py	backend/tests/unit/system/test_garbage_cleanup_user_setting.py	move	TST-8	-	no	proposed	rule: imports tie system=transcription x1, first by name
+backend/tests/unit/test_garbage_cleanup_user_setting.py	backend/tests/unit/transcription/test_garbage_cleanup_user_setting.py	move	TST-8	-	no	proposed	by hand: subject tasks.transcription.finalize.apply_garbage_cleanup
 backend/tests/unit/test_gate_container_runtime.py	backend/tests/unit/tooling/test_gate_container_runtime.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_gate_effb_phase_changes.py	backend/tests/unit/tooling/test_gate_effb_phase_changes.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_gate_host_venv_only_selection.py	backend/tests/unit/tooling/test_gate_host_venv_only_selection.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
@@ -2307,7 +2326,7 @@ backend/tests/unit/test_image_hygiene.py	backend/tests/unit/tooling/test_image_h
 backend/tests/unit/test_image_security_patching.py	backend/tests/unit/tooling/test_image_security_patching.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_image_signing.py	backend/tests/unit/tooling/test_image_signing.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_imohash_package_parity.py	backend/tests/unit/files/test_imohash_package_parity.py	move	TST-8	-	no	proposed	rule: imports files x1
-backend/tests/unit/test_import_contracts.py	backend/tests/unit/auth/test_import_contracts.py	move	TST-8	-	yes:parents	proposed	rule: names only in strings auth x1; self-paths: parents x1
+backend/tests/unit/test_import_contracts.py	backend/tests/unit/tooling/test_import_contracts.py	move	TST-8	-	yes:parents	proposed	by hand: tests the import-linter contracts of backend/pyproject.toml; self-paths: parents x1
 backend/tests/unit/test_imported_files_query_plan.py	backend/tests/unit/files/test_imported_files_query_plan.py	move	TST-8	-	no	proposed	rule: imports files x1
 backend/tests/unit/test_in_memory_store_keys_and_sets.py	backend/tests/unit/auth/test_in_memory_store_keys_and_sets.py	move	TST-8	-	no	proposed	rule: imports auth x2
 backend/tests/unit/test_index_additive_version.py	backend/tests/unit/search/test_index_additive_version.py	move	TST-8	-	no	proposed	rule: imports search x2
@@ -2319,7 +2338,7 @@ backend/tests/unit/test_index_wait.py	backend/tests/unit/models/test_index_wait.
 backend/tests/unit/test_index_writers_stamp_availability.py	backend/tests/unit/opensearch_service/test_index_writers_stamp_availability.py	move	TST-8	-	yes:parents	proposed	rule: imports opensearch_service x5; self-paths: parents x1
 backend/tests/unit/test_index_writes_route_by_tenant.py	backend/tests/unit/search/test_index_writes_route_by_tenant.py	move	TST-8	-	no	proposed	rule: imports search x4
 backend/tests/unit/test_indexed_speaker_list_is_ordered.py	backend/tests/unit/transcription/test_indexed_speaker_list_is_ordered.py	move	TST-8	-	no	proposed	rule: imports transcription x1
-backend/tests/unit/test_inert_checker.py	backend/tests/unit/api/test_inert_checker.py	move	TST-8	-	no	proposed	rule: imports tie api=scripts=startup x1, first by name
+backend/tests/unit/test_inert_checker.py	backend/tests/unit/core/test_inert_checker.py	move	TST-8	-	no	proposed	by hand: the checker's parts are core.inert, core.inert_reach, core.celery_beat (the rule skips core as a setup layer)
 backend/tests/unit/test_infile_paging.py	backend/tests/unit/search/test_infile_paging.py	move	TST-8	-	no	proposed	rule: imports search x2
 backend/tests/unit/test_infra_requeue_terminal_clear.py	backend/tests/unit/transcription/test_infra_requeue_terminal_clear.py	move	TST-8	-	no	proposed	rule: imports tie jobs=transcription x3, most patch targets
 backend/tests/unit/test_ingest_artifacts_digest.py	backend/tests/unit/ingest_artifacts/test_ingest_artifacts_digest.py	move	TST-8	-	no	proposed	rule: imports ingest_artifacts x6
@@ -2365,7 +2384,7 @@ backend/tests/unit/test_l2_gb_auth_errors.py	backend/tests/unit/auth/test_l2_gb_
 backend/tests/unit/test_l2_gc_download_errors.py	backend/tests/unit/media_sources/test_l2_gc_download_errors.py	move	TST-8	-	no	proposed	rule: imports media_sources x6
 backend/tests/unit/test_l2_gd_permission_errors.py	backend/tests/unit/access/test_l2_gd_permission_errors.py	move	TST-8	-	no	proposed	rule: imports access x9
 backend/tests/unit/test_l2_ge_policy_errors.py	backend/tests/unit/accounts/test_l2_ge_policy_errors.py	move	TST-8	-	no	proposed	rule: imports accounts x4
-backend/tests/unit/test_l2_gf_error_handlers.py	backend/tests/unit/api/test_l2_gf_error_handlers.py	move	TST-8	-	no	proposed	rule: imports api x1
+backend/tests/unit/test_l2_gf_error_handlers.py	backend/tests/unit/api/test_l2_gf_error_handlers.py	move	TST-8	-	no	proposed	by hand: subject app.api.error_handlers.ErrorHandler
 backend/tests/unit/test_label_resync_scope_event.py	backend/tests/unit/privacy/test_label_resync_scope_event.py	move	TST-8	-	no	proposed	rule: imports privacy x1
 backend/tests/unit/test_lan_harness_script.py	backend/tests/unit/tooling/test_lan_harness_script.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_lan_install_probe_arguments.py	backend/tests/unit/tooling/test_lan_install_probe_arguments.py	move	TST-8	-	no	proposed	rule: imports nothing from app
@@ -2373,7 +2392,7 @@ backend/tests/unit/test_lan_install_scripts.py	backend/tests/unit/tooling/test_l
 backend/tests/unit/test_lan_nginx_install.py	backend/tests/unit/tooling/test_lan_nginx_install.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_lane_check.py	backend/tests/unit/tooling/test_lane_check.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_language_field_selection.py	backend/tests/unit/search/test_language_field_selection.py	move	TST-8	-	no	proposed	rule: imports search x2
-backend/tests/unit/test_language_normalization.py	backend/tests/unit/asr/test_language_normalization.py	move	TST-8	-	no	proposed	rule: imports tie asr=chat=redaction=transcription x1, first by name
+backend/tests/unit/test_language_normalization.py	backend/tests/unit/utils/test_language_normalization.py	move	TST-8	-	no	proposed	by hand: subject app.utils.language.normalize_language
 backend/tests/unit/test_laptop_deployment_invariant.py	backend/tests/unit/chat/test_laptop_deployment_invariant.py	move	TST-8	-	yes:parents	proposed	rule: imports chat x12; self-paths: parents x1
 backend/tests/unit/test_launchers_engine_secret_and_no_sidecar.py	backend/tests/unit/tooling/test_launchers_engine_secret_and_no_sidecar.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_lavfi_ffmpeg.py	backend/tests/unit/tooling/test_lavfi_ffmpeg.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
@@ -2413,13 +2432,13 @@ backend/tests/unit/test_legal_acceptance_query_plans.py	backend/tests/unit/priva
 backend/tests/unit/test_legal_hold_delete_guard.py	backend/tests/unit/organizations/test_legal_hold_delete_guard.py	move	TST-8	-	no	proposed	rule: imports organizations x5
 backend/tests/unit/test_legal_retention_sweep.py	backend/tests/unit/accounts/test_legal_retention_sweep.py	move	TST-8	-	no	proposed	rule: imports accounts x3
 backend/tests/unit/test_legal_vendored_manifest.py	backend/tests/unit/privacy/test_legal_vendored_manifest.py	move	TST-8	-	yes:parents	proposed	rule: imports privacy x1; self-paths: parents x1
-backend/tests/unit/test_lexical_engine_callers.py	backend/tests/unit/ingest_artifacts/test_lexical_engine_callers.py	move	TST-8	-	no	proposed	rule: imports tie ingest_artifacts=search=summaries x1, first by name
+backend/tests/unit/test_lexical_engine_callers.py	backend/tests/unit/engine_client/test_lexical_engine_callers.py	move	TST-8	-	no	proposed	by hand: subject app.engine_client.text and its three callers
 backend/tests/unit/test_license_policy.py	backend/tests/unit/tooling/test_license_policy.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_license_report_covers_pins.py	backend/tests/unit/tooling/test_license_report_covers_pins.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_lifecycle_denial_audit_records.py	backend/tests/unit/auth/test_lifecycle_denial_audit_records.py	move	TST-8	-	no	proposed	rule: imports auth x12
 backend/tests/unit/test_lifecycle_gate_coverage.py	backend/tests/unit/startup/test_lifecycle_gate_coverage.py	move	TST-8	-	no	proposed	rule: imports startup x1
 backend/tests/unit/test_lifecycle_gates_attribute_defaults.py	backend/tests/unit/auth/test_lifecycle_gates_attribute_defaults.py	move	TST-8	-	no	proposed	rule: imports auth x2
-backend/tests/unit/test_list_indexes_specs.py	backend/tests/unit/files/test_list_indexes_specs.py	move	TST-8	-	no	proposed	rule: imports tie files=speakers x2, first by name
+backend/tests/unit/test_list_indexes_specs.py	backend/tests/unit/db/test_list_indexes_specs.py	move	TST-8	-	no	proposed	by hand: subject app.db.list_indexes, lookup_indexes
 backend/tests/unit/test_lite_dispatch_refusals.py	backend/tests/unit/transcription/test_lite_dispatch_refusals.py	move	TST-8	-	no	proposed	rule: imports transcription x2
 backend/tests/unit/test_lite_mode_happy_path_shares_one_upload.py	backend/tests/unit/tooling/test_lite_mode_happy_path_shares_one_upload.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_lite_mode_queue_consumers.py	backend/tests/unit/transcription/test_lite_mode_queue_consumers.py	move	TST-8	-	yes:parents	proposed	rule: imports transcription x2; self-paths: parents x1
@@ -2456,7 +2475,7 @@ backend/tests/unit/test_live_recording_failed_reason.py	backend/tests/unit/trans
 backend/tests/unit/test_live_recording_state.py	backend/tests/unit/live/test_live_recording_state.py	move	TST-8	-	no	proposed	rule: imports live x3
 backend/tests/unit/test_live_recovery_exclusion.py	backend/tests/unit/jobs/test_live_recovery_exclusion.py	move	TST-8	-	no	proposed	rule: imports jobs x2
 backend/tests/unit/test_live_session_api.py	backend/tests/unit/live/test_live_session_api.py	move	TST-8	-	no	proposed	rule: imports live x13
-backend/tests/unit/test_live_session_ended_handler.py	backend/tests/unit/engine_client/test_live_session_ended_handler.py	move	TST-8	-	no	proposed	rule: imports tie engine_client=internal_rpc x1, first by name
+backend/tests/unit/test_live_session_ended_handler.py	backend/tests/unit/internal_rpc/test_live_session_ended_handler.py	move	TST-8	-	no	proposed	by hand: subject internal_rpc.live_control.handle_session_ended (a new folder)
 backend/tests/unit/test_live_session_lock.py	backend/tests/unit/live/test_live_session_lock.py	move	TST-8	-	no	proposed	rule: imports live x1
 backend/tests/unit/test_live_session_query_plans.py	backend/tests/unit/live/test_live_session_query_plans.py	move	TST-8	-	no	proposed	rule: imports live x6
 backend/tests/unit/test_live_stack_lib.py	backend/tests/unit/tooling/test_live_stack_lib.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
@@ -2569,7 +2588,7 @@ backend/tests/unit/test_mask_email_for_display.py	backend/tests/unit/auth/test_m
 backend/tests/unit/test_media_credentials.py	backend/tests/unit/media_sources/test_media_credentials.py	move	TST-8	-	no	proposed	rule: imports media_sources x1
 backend/tests/unit/test_media_credentials_handoff.py	backend/tests/unit/media_sources/test_media_credentials_handoff.py	move	TST-8	-	yes:parents	proposed	rule: imports media_sources x4; self-paths: parents x1
 backend/tests/unit/test_media_delivery_gate_branches.py	backend/tests/unit/files/test_media_delivery_gate_branches.py	move	TST-8	-	no	proposed	rule: imports tie files=redaction=storage x2, first by name
-backend/tests/unit/test_media_delivery_handler_wiring.py	backend/tests/unit/access/test_media_delivery_handler_wiring.py	move	TST-8	-	no	proposed	rule: imports tie access=files x1, first by name
+backend/tests/unit/test_media_delivery_handler_wiring.py	backend/tests/unit/files/test_media_delivery_handler_wiring.py	move	TST-8	-	no	proposed	by hand: same module as 29
 backend/tests/unit/test_media_download_metadata.py	backend/tests/unit/media/test_media_download_metadata.py	move	TST-8	-	no	proposed	rule: imports tie media=media_sources x1, named in the file name
 backend/tests/unit/test_media_download_protected_routing.py	backend/tests/unit/media_sources/test_media_download_protected_routing.py	move	TST-8	-	no	proposed	rule: imports media_sources x9
 backend/tests/unit/test_media_download_staging_streams_upload.py	backend/tests/unit/media_sources/test_media_download_staging_streams_upload.py	move	TST-8	-	no	proposed	rule: imports media_sources x4
@@ -2582,7 +2601,7 @@ backend/tests/unit/test_media_mirror_engine.py	backend/tests/unit/backup/test_me
 backend/tests/unit/test_media_mirror_erasure.py	backend/tests/unit/backup/test_media_mirror_erasure.py	move	TST-8	-	no	proposed	rule: imports tie backup=erasure_receipt=privacy x1, most patch targets
 backend/tests/unit/test_media_mirror_service.py	backend/tests/unit/backup/test_media_mirror_service.py	move	TST-8	-	no	proposed	rule: imports backup x4
 backend/tests/unit/test_media_revocation.py	backend/tests/unit/storage/test_media_revocation.py	move	TST-8	-	no	proposed	rule: imports storage x3
-backend/tests/unit/test_media_revocation_copies_and_ordering.py	backend/tests/unit/storage/test_media_revocation_copies_and_ordering.py	move	TST-8	-	no	proposed	rule: imports tie storage=takedown x2, first by name
+backend/tests/unit/test_media_revocation_copies_and_ordering.py	backend/tests/unit/takedown/test_media_revocation_copies_and_ordering.py	move	TST-8	-	no	proposed	by hand: subject services.takedown.media_revocation
 backend/tests/unit/test_media_revocation_probe.py	backend/tests/unit/takedown/test_media_revocation_probe.py	move	TST-8	-	no	proposed	rule: imports takedown x1
 backend/tests/unit/test_media_serializer_fields.py	backend/tests/unit/files/test_media_serializer_fields.py	move	TST-8	-	no	proposed	rule: imports files x3
 backend/tests/unit/test_media_source_ssrf.py	backend/tests/unit/media_sources/test_media_source_ssrf.py	move	TST-8	-	no	proposed	rule: imports media_sources x2
@@ -2823,7 +2842,7 @@ backend/tests/unit/test_permission_query_plans.py	backend/tests/unit/access/test
 backend/tests/unit/test_phased_restart_project_scope.py	backend/tests/unit/tooling/test_phased_restart_project_scope.py	move	TST-8	-	no	proposed	rule: imports nothing from app
 backend/tests/unit/test_pii_organization_default.py	backend/tests/unit/core/test_pii_organization_default.py	move	TST-8	-	yes:parents	proposed	rule: imports core x5; self-paths: parents x1
 backend/tests/unit/test_pipefail_grep_q_inversion.py	backend/tests/unit/tooling/test_pipefail_grep_q_inversion.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
-backend/tests/unit/test_pipeline_docs_tables.py	backend/tests/unit/asr/test_pipeline_docs_tables.py	move	TST-8	-	yes:parents	proposed	rule: imports tie asr=transcription x1, first by name; self-paths: parents x1
+backend/tests/unit/test_pipeline_docs_tables.py	backend/tests/unit/transcription/test_pipeline_docs_tables.py	move	TST-8	-	yes:parents	proposed	by hand: the tables are generated from services.transcription.pipeline_plan; self-paths: parents x1
 backend/tests/unit/test_pipeline_execution_matrix.py	backend/tests/unit/transcription/test_pipeline_execution_matrix.py	move	TST-8	-	no	proposed	rule: imports transcription x13
 backend/tests/unit/test_pipeline_plan.py	backend/tests/unit/transcription/test_pipeline_plan.py	move	TST-8	-	no	proposed	rule: imports transcription x5
 backend/tests/unit/test_pipeline_plan_privacy.py	backend/tests/unit/transcription/test_pipeline_plan_privacy.py	move	TST-8	-	no	proposed	rule: imports transcription x2
@@ -2868,7 +2887,7 @@ backend/tests/unit/test_precommit_mypy_env_parity.py	backend/tests/unit/tooling/
 backend/tests/unit/test_precommit_stage_ci_parity.py	backend/tests/unit/tooling/test_precommit_stage_ci_parity.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_precommit_tool_pin_parity.py	backend/tests/unit/tooling/test_precommit_tool_pin_parity.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_prepare_upload_extracted_metadata.py	backend/tests/unit/schemas/test_prepare_upload_extracted_metadata.py	move	TST-8	-	no	proposed	rule: imports schemas x2
-backend/tests/unit/test_preprocess_engine_reads_the_object.py	backend/tests/unit/storage/test_preprocess_engine_reads_the_object.py	move	TST-8	-	no	proposed	rule: imports storage x2
+backend/tests/unit/test_preprocess_engine_reads_the_object.py	backend/tests/unit/transcription/test_preprocess_engine_reads_the_object.py	move	TST-8	-	no	proposed	by hand: subject tasks.transcription.preprocess
 backend/tests/unit/test_preprocess_engine_wav_link.py	backend/tests/unit/transcription/test_preprocess_engine_wav_link.py	move	TST-8	-	no	proposed	rule: imports transcription x1
 backend/tests/unit/test_preprocess_lite.py	backend/tests/unit/transcription/test_preprocess_lite.py	move	TST-8	-	no	proposed	rule: imports transcription x2
 backend/tests/unit/test_preprocess_playback_profile.py	backend/tests/unit/transcription/test_preprocess_playback_profile.py	move	TST-8	-	no	proposed	rule: imports transcription x1
@@ -2898,8 +2917,8 @@ backend/tests/unit/test_privacy_voiceprint_decisions_batched.py	backend/tests/un
 backend/tests/unit/test_probe_chat_rag_cleanup.py	backend/tests/unit/tooling/test_probe_chat_rag_cleanup.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_probe_metadata.py	backend/tests/unit/media/test_probe_metadata.py	move	TST-8	-	no	proposed	rule: imports media x3
 backend/tests/unit/test_processing_gate.py	backend/tests/unit/privacy/test_processing_gate.py	move	TST-8	-	no	proposed	rule: imports privacy x8
-backend/tests/unit/test_processing_gate_coverage.py	backend/tests/unit/files/test_processing_gate_coverage.py	move	TST-8	-	yes:parents	proposed	rule: imports tie files=transcription x1, first by name; self-paths: parents x1
-backend/tests/unit/test_processing_gate_task_backstops.py	backend/tests/unit/media_sources/test_processing_gate_task_backstops.py	move	TST-8	-	no	proposed	rule: imports tie media_sources=redaction=summaries x2, first by name
+backend/tests/unit/test_processing_gate_coverage.py	backend/tests/unit/privacy/test_processing_gate_coverage.py	move	TST-8	-	yes:parents	proposed	by hand: the gate is app/legal/processing_gate.py (layer legal is folder privacy), beside test_processing_gate.py; self-paths: parents x1
+backend/tests/unit/test_processing_gate_task_backstops.py	backend/tests/unit/privacy/test_processing_gate_task_backstops.py	move	TST-8	-	no	proposed	by hand: same gate
 backend/tests/unit/test_processing_provenance_build.py	backend/tests/unit/files/test_processing_provenance_build.py	move	TST-8	-	no	proposed	rule: imports files x4
 backend/tests/unit/test_prod_flower_password_required.py	backend/tests/unit/tooling/test_prod_flower_password_required.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_prod_images_carry_git_sha.py	backend/tests/unit/tooling/test_prod_images_carry_git_sha.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
@@ -2909,7 +2928,7 @@ backend/tests/unit/test_profile_assignment_retroactive_matching.py	backend/tests
 backend/tests/unit/test_profile_blend_retry_idempotent.py	backend/tests/unit/opensearch_service/test_profile_blend_retry_idempotent.py	move	TST-8	-	no	proposed	rule: imports tie opensearch_service=speaker_matching x1, most patch targets
 backend/tests/unit/test_profile_centroid_excludes_declined.py	backend/tests/unit/privacy/test_profile_centroid_excludes_declined.py	move	TST-8	-	no	proposed	rule: imports privacy x3
 backend/tests/unit/test_profile_consent_gate.py	backend/tests/unit/privacy/test_profile_consent_gate.py	move	TST-8	-	no	proposed	rule: imports privacy x7
-backend/tests/unit/test_profile_embedding_clear_uses_uuid.py	backend/tests/unit/opensearch_service/test_profile_embedding_clear_uses_uuid.py	move	TST-8	-	no	proposed	rule: imports tie opensearch_service=speakers x1, first by name
+backend/tests/unit/test_profile_embedding_clear_uses_uuid.py	backend/tests/unit/speakers/test_profile_embedding_clear_uses_uuid.py	move	TST-8	-	no	proposed	by hand: subject services.speakers.profile_embedding_service
 backend/tests/unit/test_profile_embedding_count_drift.py	backend/tests/unit/speaker_matching/test_profile_embedding_count_drift.py	move	TST-8	-	no	proposed	rule: imports speaker_matching x2
 backend/tests/unit/test_profile_embedding_erasure_false_return.py	backend/tests/unit/opensearch_service/test_profile_embedding_erasure_false_return.py	move	TST-8	-	no	proposed	rule: imports opensearch_service x3
 backend/tests/unit/test_profile_embedding_update_outcomes.py	backend/tests/unit/speakers/test_profile_embedding_update_outcomes.py	move	TST-8	-	no	proposed	rule: imports speakers x2
@@ -2963,14 +2982,14 @@ backend/tests/unit/test_rate_limited_endpoints_declare_response.py	backend/tests
 backend/tests/unit/test_readiness_schema_gate.py	backend/tests/unit/db/test_readiness_schema_gate.py	move	TST-8	-	no	proposed	rule: imports db x2
 backend/tests/unit/test_rebuild_dirty_tracking.py	backend/tests/unit/search/test_rebuild_dirty_tracking.py	move	TST-8	-	no	proposed	rule: imports search x3
 backend/tests/unit/test_reclaimed_run_stays_terminal.py	backend/tests/unit/jobs/test_reclaimed_run_stays_terminal.py	move	TST-8	-	no	proposed	rule: imports jobs x3
-backend/tests/unit/test_recluster_clear_defers_erasure.py	backend/tests/unit/privacy/test_recluster_clear_defers_erasure.py	move	TST-8	-	no	proposed	rule: imports tie privacy=speakers x2, first by name
+backend/tests/unit/test_recluster_clear_defers_erasure.py	backend/tests/unit/clustering/test_recluster_clear_defers_erasure.py	move	TST-8	-	no	proposed	by hand: subject services.clustering.recluster, with the four other recluster tests
 backend/tests/unit/test_recluster_engine_cluster.py	backend/tests/unit/clustering/test_recluster_engine_cluster.py	move	TST-8	-	no	proposed	rule: imports clustering x1
 backend/tests/unit/test_recluster_eviction_rules.py	backend/tests/unit/clustering/test_recluster_eviction_rules.py	move	TST-8	-	no	proposed	rule: imports clustering x2
 backend/tests/unit/test_recluster_respects_holds.py	backend/tests/unit/clustering/test_recluster_respects_holds.py	move	TST-8	-	no	proposed	rule: imports tie clustering=speakers x1, first by name
 backend/tests/unit/test_recommended_per_task.py	backend/tests/unit/core/test_recommended_per_task.py	move	TST-8	-	no	proposed	rule: imports core x1
 backend/tests/unit/test_recorded_date_sources.py	backend/tests/unit/ingest_artifacts/test_recorded_date_sources.py	move	TST-8	-	no	proposed	rule: imports ingest_artifacts x5
 backend/tests/unit/test_recover_stuck_file_dispatch_failure.py	backend/tests/unit/jobs/test_recover_stuck_file_dispatch_failure.py	move	TST-8	-	no	proposed	rule: imports jobs x4
-backend/tests/unit/test_recovery_handlers_visible_failures.py	backend/tests/unit/opensearch_service/test_recovery_handlers_visible_failures.py	move	TST-8	-	no	proposed	rule: imports tie opensearch_service=storage x2, first by name
+backend/tests/unit/test_recovery_handlers_visible_failures.py	backend/tests/unit/storage/test_recovery_handlers_visible_failures.py	move	TST-8	-	no	proposed	by hand: the handlers are tasks.storage.recovery_tasks; OpenSearch is the dependency made to fail
 backend/tests/unit/test_recovery_tasks.py	backend/tests/unit/storage/test_recovery_tasks.py	move	TST-8	-	no	proposed	rule: imports storage x8
 backend/tests/unit/test_recovery_tasks_sidecar_outage.py	backend/tests/unit/storage/test_recovery_tasks_sidecar_outage.py	move	TST-8	-	no	proposed	rule: imports storage x4
 backend/tests/unit/test_redaction_engine_waiting.py	backend/tests/unit/redaction/test_redaction_engine_waiting.py	move	TST-8	-	no	proposed	rule: imports redaction x7
@@ -3062,14 +3081,14 @@ backend/tests/unit/test_relevance_arm_field_boosts.py	backend/tests/unit/search/
 backend/tests/unit/test_relevance_arm_file_scoring.py	backend/tests/unit/search/test_relevance_arm_file_scoring.py	move	TST-8	-	no	proposed	rule: imports search x4
 backend/tests/unit/test_relevance_arm_recency.py	backend/tests/unit/search/test_relevance_arm_recency.py	move	TST-8	-	no	proposed	rule: imports search x5
 backend/tests/unit/test_remote_llm_masking_floor.py	backend/tests/unit/redaction/test_remote_llm_masking_floor.py	move	TST-8	-	no	proposed	rule: imports redaction x7
-backend/tests/unit/test_remove_embedding_callers_honour_result.py	backend/tests/unit/opensearch_service/test_remove_embedding_callers_honour_result.py	move	TST-8	-	no	proposed	rule: imports tie opensearch_service=speakers x2, first by name
+backend/tests/unit/test_remove_embedding_callers_honour_result.py	backend/tests/unit/speakers/test_remove_embedding_callers_honour_result.py	move	TST-8	-	no	proposed	by hand: the callers are the subject
 backend/tests/unit/test_rename_digest_regeneration.py	backend/tests/unit/search/test_rename_digest_regeneration.py	move	TST-8	-	no	proposed	rule: imports search x8
-backend/tests/unit/test_rename_handlers_visible_failures.py	backend/tests/unit/chat/test_rename_handlers_visible_failures.py	move	TST-8	-	no	proposed	rule: imports tie chat=opensearch_service=search x1, first by name
+backend/tests/unit/test_rename_handlers_visible_failures.py	backend/tests/unit/search/test_rename_handlers_visible_failures.py	move	TST-8	-	no	proposed	by hand: subject tasks.search.rename_propagation_task
 backend/tests/unit/test_rename_propagation_privacy.py	backend/tests/unit/search/test_rename_propagation_privacy.py	move	TST-8	-	no	proposed	rule: imports search x2
 backend/tests/unit/test_reprocess_stage_registry.py	backend/tests/unit/transcription/test_reprocess_stage_registry.py	move	TST-8	-	no	proposed	rule: imports transcription x2
 backend/tests/unit/test_request_deadline.py	backend/tests/unit/db/test_request_deadline.py	move	TST-8	-	no	proposed	rule: imports db x10
 backend/tests/unit/test_request_path_redis_is_bounded.py	backend/tests/unit/tooling/test_request_path_redis_is_bounded.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
-backend/tests/unit/test_request_paths_use_one_session.py	backend/tests/unit/api/test_request_paths_use_one_session.py	move	TST-8	-	yes:parents	proposed	rule: names only in strings tie api=db=middleware x1, first by name; self-paths: parents x1
+backend/tests/unit/test_request_paths_use_one_session.py	backend/tests/unit/db/test_request_paths_use_one_session.py	move	TST-8	-	yes:parents	proposed	by hand: subject: one database session per request; self-paths: parents x1
 backend/tests/unit/test_request_redis_timeouts.py	backend/tests/unit/chat/test_request_redis_timeouts.py	move	TST-8	-	no	proposed	rule: imports chat x4
 backend/tests/unit/test_request_scope_contract.py	backend/tests/unit/utils/test_request_scope_contract.py	move	TST-8	-	yes:parents	proposed	rule: imports utils x2; self-paths: parents x1
 backend/tests/unit/test_request_session_threading.py	backend/tests/unit/search/test_request_session_threading.py	move	TST-8	-	no	proposed	rule: imports search x12
@@ -3132,7 +3151,7 @@ backend/tests/unit/test_scan_stage_concurrency.py	backend/tests/unit/tooling/tes
 backend/tests/unit/test_scan_stage_image_hygiene.py	backend/tests/unit/tooling/test_scan_stage_image_hygiene.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_scheduled_erasure_executor.py	backend/tests/unit/privacy/test_scheduled_erasure_executor.py	move	TST-8	-	no	proposed	rule: imports privacy x3
 backend/tests/unit/test_scheduled_erasure_service.py	backend/tests/unit/privacy/test_scheduled_erasure_service.py	move	TST-8	-	no	proposed	rule: imports privacy x3
-backend/tests/unit/test_scheduled_job_settings_characterization.py	backend/tests/unit/auth/test_scheduled_job_settings_characterization.py	move	TST-8	-	no	proposed	rule: imports tie auth=backup=system=watch_sources x1, first by name
+backend/tests/unit/test_scheduled_job_settings_characterization.py	backend/tests/unit/system/test_scheduled_job_settings_characterization.py	move	TST-8	-	no	proposed	by hand: the shared plumbing is services.system.system_settings_service
 backend/tests/unit/test_schema_catalog.py	backend/tests/unit/db/test_schema_catalog.py	move	TST-8	-	no	proposed	rule: imports db x1
 backend/tests/unit/test_schema_constraint_rejections.py	backend/tests/unit/auth/test_schema_constraint_rejections.py	move	TST-8	-	no	proposed	rule: imports auth x1
 backend/tests/unit/test_schema_detection_data_probe_columns.py	backend/tests/unit/tooling/test_schema_detection_data_probe_columns.py	move	TST-8	-	no	proposed	rule: imports nothing from app
@@ -3164,7 +3183,7 @@ backend/tests/unit/test_search_filter_params.py	backend/tests/unit/search/test_s
 backend/tests/unit/test_search_fusion_strategy.py	backend/tests/unit/search/test_search_fusion_strategy.py	move	TST-8	-	no	proposed	rule: imports search x7
 backend/tests/unit/test_search_fusion_threading.py	backend/tests/unit/search/test_search_fusion_threading.py	move	TST-8	-	no	proposed	rule: imports search x7
 backend/tests/unit/test_search_highlight_language.py	backend/tests/unit/search/test_search_highlight_language.py	move	TST-8	-	no	proposed	rule: imports search x4
-backend/tests/unit/test_search_index_awaiting_plan.py	backend/tests/unit/search/test_search_index_awaiting_plan.py	move	TST-8	-	no	proposed	rule: imports search x1
+backend/tests/unit/test_search_index_awaiting_plan.py	backend/tests/unit/search/test_search_index_awaiting_plan.py	move	TST-8	-	no	proposed	rule: imports search x6
 backend/tests/unit/test_search_index_health_repair.py	backend/tests/unit/search/test_search_index_health_repair.py	move	TST-8	-	yes:parents	proposed	rule: imports search x13; self-paths: parents x1
 backend/tests/unit/test_search_index_retry_1182.py	backend/tests/unit/search/test_search_index_retry_1182.py	move	TST-8	-	yes:parents	proposed	rule: imports search x19; self-paths: parents x1
 backend/tests/unit/test_search_index_run_query_plans.py	backend/tests/unit/search/test_search_index_run_query_plans.py	move	TST-8	-	no	proposed	rule: imports search x1
@@ -3202,7 +3221,7 @@ backend/tests/unit/test_semantic_clause_carries_acl_filter_1076.py	backend/tests
 backend/tests/unit/test_semantic_clause_single_builder.py	backend/tests/unit/tooling/test_semantic_clause_single_builder.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_semantic_confidence_score_spaces_698.py	backend/tests/unit/search/test_semantic_confidence_score_spaces_698.py	move	TST-8	-	no	proposed	rule: imports search x2
 backend/tests/unit/test_semantic_confidence_threshold.py	backend/tests/unit/search/test_semantic_confidence_threshold.py	move	TST-8	-	yes:parents	proposed	rule: imports search x1; self-paths: parents x1
-backend/tests/unit/test_semantic_fallback.py	backend/tests/unit/embeddings/test_semantic_fallback.py	move	TST-8	-	no	proposed	rule: imports tie embeddings=search x3, first by name
+backend/tests/unit/test_semantic_fallback.py	backend/tests/unit/search/test_semantic_fallback.py	move	TST-8	-	no	proposed	by hand: search degrades to BM25
 backend/tests/unit/test_semantic_highlight.py	backend/tests/unit/search/test_semantic_highlight.py	move	TST-8	-	no	proposed	rule: imports search x5
 backend/tests/unit/test_service_account_guards_unit.py	backend/tests/unit/auth/test_service_account_guards_unit.py	move	TST-8	-	no	proposed	rule: imports auth x5
 backend/tests/unit/test_service_credentials_preflight.py	backend/tests/unit/tooling/test_service_credentials_preflight.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
@@ -3299,7 +3318,7 @@ backend/tests/unit/test_speaker_identity_source.py	backend/tests/unit/privacy/te
 backend/tests/unit/test_speaker_identity_source_discipline.py	backend/tests/unit/speakers/test_speaker_identity_source_discipline.py	move	TST-8	-	yes:parents	proposed	rule: names only in strings speakers x2; self-paths: parents x1
 backend/tests/unit/test_speaker_index_outage_callers.py	backend/tests/unit/opensearch_service/test_speaker_index_outage_callers.py	move	TST-8	-	no	proposed	rule: imports opensearch_service x3
 backend/tests/unit/test_speaker_index_rebuild_safety.py	backend/tests/unit/opensearch_service/test_speaker_index_rebuild_safety.py	move	TST-8	-	no	proposed	rule: imports opensearch_service x1
-backend/tests/unit/test_speaker_index_v5_mapping.py	backend/tests/unit/backup/test_speaker_index_v5_mapping.py	move	TST-8	-	no	proposed	rule: imports tie backup=opensearch_service=search x1, first by name
+backend/tests/unit/test_speaker_index_v5_mapping.py	backend/tests/unit/opensearch_service/test_speaker_index_v5_mapping.py	move	TST-8	-	no	proposed	by hand: subject services.opensearch_service.indices
 backend/tests/unit/test_speaker_label_call_site_discipline.py	backend/tests/unit/tooling/test_speaker_label_call_site_discipline.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_speaker_label_normalization.py	backend/tests/unit/asr/test_speaker_label_normalization.py	move	TST-8	-	no	proposed	rule: imports asr x4
 backend/tests/unit/test_speaker_label_propagation_plane.py	backend/tests/unit/search/test_speaker_label_propagation_plane.py	move	TST-8	-	no	proposed	rule: imports search x3
@@ -3350,7 +3369,7 @@ backend/tests/unit/test_split_shared_storage_paths.py	backend/tests/unit/scripts
 backend/tests/unit/test_sql_like_escape.py	backend/tests/unit/access/test_sql_like_escape.py	move	TST-8	-	no	proposed	rule: imports access x1
 backend/tests/unit/test_sse_shared_async_redis.py	backend/tests/unit/files/test_sse_shared_async_redis.py	move	TST-8	-	no	proposed	rule: imports files x1
 backend/tests/unit/test_ssrf_chat_completion.py	backend/tests/unit/llm/test_ssrf_chat_completion.py	move	TST-8	-	no	proposed	rule: imports llm x3
-backend/tests/unit/test_ssrf_connection_pinning.py	backend/tests/unit/auth/test_ssrf_connection_pinning.py	move	TST-8	-	no	proposed	rule: imports tie auth=llm x1, first by name
+backend/tests/unit/test_ssrf_connection_pinning.py	backend/tests/unit/utils/test_ssrf_connection_pinning.py	move	TST-8	-	no	proposed	by hand: subject app.utils.url_validation
 backend/tests/unit/test_ssrf_url_validation.py	backend/tests/unit/watch_sources/test_ssrf_url_validation.py	move	TST-8	-	no	proposed	rule: imports watch_sources x6
 backend/tests/unit/test_stack_app_runs.py	backend/tests/unit/tooling/test_stack_app_runs.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_stack_images.py	backend/tests/unit/tooling/test_stack_images.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
@@ -3364,7 +3383,7 @@ backend/tests/unit/test_stale_chunk_index_recreate.py	backend/tests/unit/search/
 backend/tests/unit/test_stale_stock_volume_holders.py	backend/tests/unit/tooling/test_stale_stock_volume_holders.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_startup_elections.py	backend/tests/unit/startup/test_startup_elections.py	move	TST-8	-	yes:parents	proposed	rule: imports startup x1; self-paths: parents x1
 backend/tests/unit/test_startup_outages_are_visible.py	backend/tests/unit/redaction/test_startup_outages_are_visible.py	move	TST-8	-	no	proposed	rule: imports redaction x1
-backend/tests/unit/test_startup_preserves_live_locks.py	backend/tests/unit/embeddings/test_startup_preserves_live_locks.py	move	TST-8	-	no	proposed	rule: imports tie embeddings=search x1, first by name
+backend/tests/unit/test_startup_preserves_live_locks.py	backend/tests/unit/startup/test_startup_preserves_live_locks.py	move	TST-8	-	no	proposed	by hand: subject app.startup.maintenance._clear_stale_task_state
 backend/tests/unit/test_statement_timeout.py	backend/tests/unit/db/test_statement_timeout.py	move	TST-8	-	yes:parents	proposed	rule: imports db x2; self-paths: parents x1
 backend/tests/unit/test_stats_helpers.py	backend/tests/unit/system/test_stats_helpers.py	move	TST-8	-	no	proposed	rule: imports system x12
 backend/tests/unit/test_status_formatting_coverage.py	backend/tests/unit/files/test_status_formatting_coverage.py	move	TST-8	-	no	proposed	rule: imports files x1
@@ -3456,7 +3475,7 @@ backend/tests/unit/test_telemetry_deployment_modes.py	backend/tests/unit/system/
 backend/tests/unit/test_telemetry_disabled.py	backend/tests/unit/system/test_telemetry_disabled.py	move	TST-8	-	yes:parents	proposed	rule: imports system x2; self-paths: parents x1
 backend/tests/unit/test_telemetry_enable_race.py	backend/tests/unit/system/test_telemetry_enable_race.py	move	TST-8	-	no	proposed	rule: imports system x1
 backend/tests/unit/test_telemetry_report.py	backend/tests/unit/system/test_telemetry_report.py	move	TST-8	-	yes:parents	proposed	rule: imports system x2; self-paths: parents x1
-backend/tests/unit/test_temp_audio_exists_outage.py	backend/tests/unit/diarization/test_temp_audio_exists_outage.py	move	TST-8	-	no	proposed	rule: imports tie diarization=media=storage=transcription x1, first by name
+backend/tests/unit/test_temp_audio_exists_outage.py	backend/tests/unit/media/test_temp_audio_exists_outage.py	move	TST-8	-	no	proposed	by hand: subject services.media.temp_audio_probe.temp_audio_exists
 backend/tests/unit/test_tenancy_mode.py	backend/tests/unit/access/test_tenancy_mode.py	move	TST-8	-	no	proposed	rule: imports access x4
 backend/tests/unit/test_tenant_limits.py	backend/tests/unit/organizations/test_tenant_limits.py	move	TST-8	-	no	proposed	rule: imports organizations x23
 backend/tests/unit/test_tenant_move_copier.py	backend/tests/unit/search/test_tenant_move_copier.py	move	TST-8	-	no	proposed	rule: imports search x3
@@ -3494,9 +3513,9 @@ backend/tests/unit/test_token_type_binding.py	backend/tests/unit/auth/test_token
 backend/tests/unit/test_tooling_config_paths.py	backend/tests/unit/tooling/test_tooling_config_paths.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_topic_extraction_against_mock_llm.py	backend/tests/unit/llm/test_topic_extraction_against_mock_llm.py	move	TST-8	-	no	proposed	rule: imports llm x4
 backend/tests/unit/test_topic_extraction_error_codes.py	backend/tests/unit/summaries/test_topic_extraction_error_codes.py	move	TST-8	-	no	proposed	rule: imports summaries x2
-backend/tests/unit/test_topic_extraction_factory_settings_outage.py	backend/tests/unit/llm/test_topic_extraction_factory_settings_outage.py	move	TST-8	-	no	proposed	rule: imports tie llm=summaries x1, first by name
+backend/tests/unit/test_topic_extraction_factory_settings_outage.py	backend/tests/unit/summaries/test_topic_extraction_factory_settings_outage.py	move	TST-8	-	no	proposed	by hand: TopicExtractionService is in services.summaries
 backend/tests/unit/test_topic_extraction_mock_llm.py	backend/tests/unit/llm/test_topic_extraction_mock_llm.py	move	TST-8	-	no	proposed	rule: imports llm x3
-backend/tests/unit/test_topic_extraction_parse_and_store.py	backend/tests/unit/llm/test_topic_extraction_parse_and_store.py	move	TST-8	-	no	proposed	rule: imports tie llm=summaries x1, first by name
+backend/tests/unit/test_topic_extraction_parse_and_store.py	backend/tests/unit/summaries/test_topic_extraction_parse_and_store.py	move	TST-8	-	no	proposed	by hand: same
 backend/tests/unit/test_topic_extraction_skip_loop.py	backend/tests/unit/jobs/test_topic_extraction_skip_loop.py	move	TST-8	-	no	proposed	rule: imports jobs x4
 backend/tests/unit/test_topic_suggestion_and_summary_queries.py	backend/tests/unit/summaries/test_topic_suggestion_and_summary_queries.py	move	TST-8	-	no	proposed	rule: imports summaries x3
 backend/tests/unit/test_total_order_statements.py	backend/tests/unit/privacy/test_total_order_statements.py	move	TST-8	-	no	proposed	rule: imports privacy x4
@@ -3518,8 +3537,8 @@ backend/tests/unit/test_transcript_parsers.py	backend/tests/unit/transcript_impo
 backend/tests/unit/test_transcript_segment_queries.py	backend/tests/unit/transcripts/test_transcript_segment_queries.py	move	TST-8	-	no	proposed	rule: imports transcripts x3
 backend/tests/unit/test_transcript_segments_loading.py	backend/tests/unit/files/test_transcript_segments_loading.py	move	TST-8	-	no	proposed	rule: imports files x1
 backend/tests/unit/test_transcript_summaries_index_retired.py	backend/tests/unit/startup/test_transcript_summaries_index_retired.py	move	TST-8	-	yes:parents	proposed	rule: imports startup x1; self-paths: parents x1
-backend/tests/unit/test_transcription_config_single_source.py	backend/tests/unit/diarization/test_transcription_config_single_source.py	move	TST-8	-	yes:parents	proposed	rule: imports tie diarization=engine_roles x1, first by name; self-paths: parents x1
-backend/tests/unit/test_transcription_env_knobs.py	backend/tests/unit/media_sources/test_transcription_env_knobs.py	move	TST-8	-	no	proposed	rule: imports tie media_sources=storage x1, first by name
+backend/tests/unit/test_transcription_config_single_source.py	backend/tests/unit/core/test_transcription_config_single_source.py	move	TST-8	-	yes:parents	proposed	by hand: subject app.core.config.Settings (issue 1206); self-paths: parents x1
+backend/tests/unit/test_transcription_env_knobs.py	backend/tests/unit/core/test_transcription_env_knobs.py	move	TST-8	-	no	proposed	by hand: subject app.core.env
 backend/tests/unit/test_transcription_fairness.py	backend/tests/unit/transcription/test_transcription_fairness.py	move	TST-8	-	no	proposed	rule: imports transcription x1
 backend/tests/unit/test_transcription_finalize_cleanup.py	backend/tests/unit/transcription/test_transcription_finalize_cleanup.py	move	TST-8	-	no	proposed	rule: imports transcription x1
 backend/tests/unit/test_transcription_narrowed_handlers.py	backend/tests/unit/transcription/test_transcription_narrowed_handlers.py	move	TST-8	-	no	proposed	rule: imports transcription x9
@@ -3531,7 +3550,7 @@ backend/tests/unit/test_transcripts_index_is_keyword_only.py	backend/tests/unit/
 backend/tests/unit/test_trash_post_filters_for_reviewers.py	backend/tests/unit/chat/test_trash_post_filters_for_reviewers.py	move	TST-8	-	no	proposed	rule: imports tie chat=search x1, first by name
 backend/tests/unit/test_trash_restore_purge_race.py	backend/tests/unit/trash/test_trash_restore_purge_race.py	move	TST-8	-	no	proposed	rule: imports trash x2
 backend/tests/unit/test_trash_tasks_registered.py	backend/tests/unit/core/test_trash_tasks_registered.py	move	TST-8	-	no	proposed	rule: imports core x7
-backend/tests/unit/test_trigram_indexes.py	backend/tests/unit/accounts/test_trigram_indexes.py	move	TST-8	-	no	proposed	rule: imports tie accounts=files x1, first by name
+backend/tests/unit/test_trigram_indexes.py	backend/tests/unit/db/test_trigram_indexes.py	move	TST-8	-	no	proposed	by hand: subject app.db.trigram_indexes
 backend/tests/unit/test_trigram_query_plans.py	backend/tests/unit/files/test_trigram_query_plans.py	move	TST-8	-	no	proposed	rule: imports files x3
 backend/tests/unit/test_unassign_members_only.py	backend/tests/unit/clustering/test_unassign_members_only.py	move	TST-8	-	no	proposed	rule: imports clustering x1
 backend/tests/unit/test_undecryptable_secret_callers.py	backend/tests/unit/watch_sources/test_undecryptable_secret_callers.py	move	TST-8	-	no	proposed	rule: imports watch_sources x3
@@ -3565,10 +3584,10 @@ backend/tests/unit/test_user_setting_query_plans.py	backend/tests/unit/accounts/
 backend/tests/unit/test_user_settings_helpers.py	backend/tests/unit/accounts/test_user_settings_helpers.py	move	TST-8	-	no	proposed	rule: imports accounts x1
 backend/tests/unit/test_user_settings_null_value_defaults.py	backend/tests/unit/transcription/test_user_settings_null_value_defaults.py	move	TST-8	-	no	proposed	rule: imports transcription x2
 backend/tests/unit/test_user_task_replay_idempotence.py	backend/tests/unit/speakers/test_user_task_replay_idempotence.py	move	TST-8	-	no	proposed	rule: imports speakers x7
-backend/tests/unit/test_utils_outages_are_visible.py	backend/tests/unit/jobs/test_utils_outages_are_visible.py	move	TST-8	-	no	proposed	rule: imports tie jobs=system x1, first by name
+backend/tests/unit/test_utils_outages_are_visible.py	backend/tests/unit/utils/test_utils_outages_are_visible.py	move	TST-8	-	no	proposed	by hand: subject app.utils
 backend/tests/unit/test_uuid7.py	backend/tests/unit/utils/test_uuid7.py	move	TST-8	-	no	proposed	rule: imports utils x1
 backend/tests/unit/test_uuid7_migration_guard.py	backend/tests/unit/tooling/test_uuid7_migration_guard.py	move	TST-8	-	no	proposed	rule: imports nothing from app
-backend/tests/unit/test_uuid_parse_callers.py	backend/tests/unit/access/test_uuid_parse_callers.py	move	TST-8	-	no	proposed	rule: imports tie access=chat=clustering=jobs x1, first by name
+backend/tests/unit/test_uuid_parse_callers.py	backend/tests/unit/utils/test_uuid_parse_callers.py	move	TST-8	-	no	proposed	by hand: the shared core is app.utils.uuid_parse
 backend/tests/unit/test_v030_ldap_migration_contract.py	backend/tests/unit/db/test_v030_ldap_migration_contract.py	move	TST-8	-	yes:parents	proposed	rule: imports db x1; self-paths: parents x1
 backend/tests/unit/test_v372_migration_consistency.py	backend/tests/unit/db/test_v372_migration_consistency.py	move	TST-8	-	yes:parents	proposed	rule: imports db x2; self-paths: parents x2
 backend/tests/unit/test_v373_migration_consistency.py	backend/tests/unit/db/test_v373_migration_consistency.py	move	TST-8	-	yes:parents	proposed	rule: imports db x2; self-paths: parents x2
@@ -3622,7 +3641,7 @@ backend/tests/unit/test_v453_migration_consistency.py	backend/tests/unit/db/test
 backend/tests/unit/test_v454_migration_consistency.py	backend/tests/unit/db/test_v454_migration_consistency.py	move	TST-8	-	yes:parents	proposed	rule: imports db x2; self-paths: parents x2
 backend/tests/unit/test_v455_migration_consistency.py	backend/tests/unit/db/test_v455_migration_consistency.py	move	TST-8	-	yes:parents	proposed	rule: imports db x2; self-paths: parents x2
 backend/tests/unit/test_v456_migration_consistency.py	backend/tests/unit/db/test_v456_migration_consistency.py	move	TST-8	-	yes:parents	proposed	rule: imports db x3; self-paths: parents x1
-backend/tests/unit/test_v457_migration_consistency.py	backend/tests/unit/privacy/test_v457_migration_consistency.py	move	TST-8	-	yes:parents	proposed	rule: imports tie privacy=system x1, first by name; self-paths: parents x1
+backend/tests/unit/test_v457_migration_consistency.py	backend/tests/unit/db/test_v457_migration_consistency.py	move	TST-8	-	yes:parents	proposed	by hand: migration consistency: 69 of its family are in db; self-paths: parents x1
 backend/tests/unit/test_v458_migration_consistency.py	backend/tests/unit/db/test_v458_migration_consistency.py	move	TST-8	-	yes:parents	proposed	rule: imports db x9; self-paths: parents x1
 backend/tests/unit/test_v459_migration_consistency.py	backend/tests/unit/db/test_v459_migration_consistency.py	move	TST-8	-	no	proposed	rule: imports db x2
 backend/tests/unit/test_v460_migration_consistency.py	backend/tests/unit/db/test_v460_migration_consistency.py	move	TST-8	-	yes:parents	proposed	rule: imports db x4; self-paths: parents x2
@@ -3685,7 +3704,7 @@ backend/tests/unit/test_voiceprint_average_sites_honour_file_consent.py	backend/
 backend/tests/unit/test_voiceprint_backup_coverage.py	backend/tests/unit/core/test_voiceprint_backup_coverage.py	move	TST-8	-	yes:parents	proposed	rule: imports core x1; self-paths: parents x1
 backend/tests/unit/test_voiceprint_change_publishers.py	backend/tests/unit/tooling/test_voiceprint_change_publishers.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_voiceprint_document_stamps_by_writer.py	backend/tests/unit/opensearch_service/test_voiceprint_document_stamps_by_writer.py	move	TST-8	-	no	proposed	rule: imports opensearch_service x3
-backend/tests/unit/test_voiceprint_erasure_event.py	backend/tests/unit/opensearch_service/test_voiceprint_erasure_event.py	move	TST-8	-	no	proposed	rule: imports tie opensearch_service=privacy x2, first by name
+backend/tests/unit/test_voiceprint_erasure_event.py	backend/tests/unit/privacy/test_voiceprint_erasure_event.py	move	TST-8	-	no	proposed	by hand: subject services.privacy.gdpr_voiceprint_erasure
 backend/tests/unit/test_voiceprint_events.py	backend/tests/unit/opensearch_service/test_voiceprint_events.py	move	TST-8	-	no	proposed	rule: imports opensearch_service x2
 backend/tests/unit/test_voiceprint_file_purge.py	backend/tests/unit/privacy/test_voiceprint_file_purge.py	move	TST-8	-	no	proposed	rule: imports privacy x3
 backend/tests/unit/test_voiceprint_matching_outage_handoff.py	backend/tests/unit/speakers/test_voiceprint_matching_outage_handoff.py	move	TST-8	-	no	proposed	rule: imports speakers x3
@@ -3715,7 +3734,7 @@ backend/tests/unit/test_vpu_never_changes_a_label.py	backend/tests/unit/tooling/
 backend/tests/unit/test_vpu_never_recreates_erased_voiceprint.py	backend/tests/unit/privacy/test_vpu_never_recreates_erased_voiceprint.py	move	TST-8	-	no	proposed	rule: imports privacy x2
 backend/tests/unit/test_vpu_outlier.py	backend/tests/unit/tooling/test_vpu_outlier.py	move	TST-8	-	no	proposed	rule: imports nothing from app
 backend/tests/unit/test_vpu_pacing.py	backend/tests/unit/voiceprint_upgrade/test_vpu_pacing.py	move	TST-8	-	no	proposed	rule: imports voiceprint_upgrade x3
-backend/tests/unit/test_vpu_reembed_gate.py	backend/tests/unit/privacy/test_vpu_reembed_gate.py	move	TST-8	-	no	proposed	rule: imports tie privacy=voiceprint_upgrade x2, first by name
+backend/tests/unit/test_vpu_reembed_gate.py	backend/tests/unit/voiceprint_upgrade/test_vpu_reembed_gate.py	move	TST-8	-	no	proposed	by hand: subject services.voiceprint_upgrade.reembed
 backend/tests/unit/test_vpu_rematch_reviews.py	backend/tests/unit/voiceprint_upgrade/test_vpu_rematch_reviews.py	move	TST-8	-	no	proposed	rule: imports voiceprint_upgrade x2
 backend/tests/unit/test_vpu_resume_from_cursor.py	backend/tests/unit/voiceprint_upgrade/test_vpu_resume_from_cursor.py	move	TST-8	-	no	proposed	rule: imports voiceprint_upgrade x2
 backend/tests/unit/test_vpu_reviews_voided_on_erasure.py	backend/tests/unit/erasure_receipt/test_vpu_reviews_voided_on_erasure.py	move	TST-8	-	no	proposed	rule: imports erasure_receipt x4
@@ -3759,13 +3778,16 @@ backend/tests/unit/test_youtube_processing.py	backend/tests/unit/media_sources/t
 backend/tests/unit/test_youtube_rate_limiter.py	backend/tests/unit/media_sources/test_youtube_rate_limiter.py	move	TST-8	-	yes:parents	proposed	rule: imports media_sources x1; self-paths: parents x1
 backend/tests/unit/test_ytdlp_find_downloaded_file.py	backend/tests/unit/media_sources/test_ytdlp_find_downloaded_file.py	move	TST-8	-	no	proposed	rule: imports media_sources x1
 backend/tests/unit/tooling/_catalog_text.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/_drift.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_guard_harness.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_move_map_tree.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/_opentr_source.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_tests_move_rule.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/compose_config_golden.json	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/contract_snapshots/beat.txt	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/contract_snapshots/routes.txt	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/contract_snapshots/tasks.txt	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/snapshots/opentr_help.txt	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_apply_move_map.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_apply_move_map_forms.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_apply_move_map_frontend.py	keep	keep	-	-	-	keep	-
@@ -3779,6 +3801,7 @@ backend/tests/unit/tooling/test_catalog_text_canonical.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_compose_comment_paths.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_compose_config_golden.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_compose_floor.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_container_ports_agree.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_contract_snapshots.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_dockerfile_rules.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_docs_folder_layout.py	keep	keep	-	-	-	keep	-
@@ -3805,6 +3828,7 @@ backend/tests/unit/tooling/test_guard_tier_matrix.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_guard_unused_pub.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_guard_usage.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_guard_yaml_lint.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_image_repositories_agree.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_install_closure.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_installer_whisper_models.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_license_gate_cargo_policy.py	keep	keep	-	-	-	keep	-
@@ -3814,23 +3838,32 @@ backend/tests/unit/tooling/test_lite_requirements_parity.py	keep	keep	-	-	-	keep
 backend/tests/unit/tooling/test_manager_layout_migration.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_manager_verifier_bootstrap.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_no_integer_ids_on_wire.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_opentr_help_snapshot.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_opentr_overlay_chain_from_table.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_overlay_table.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_port_defaults_agree.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_from_tree_version_probe.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_raw_mirror.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_requirements_consumers.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_run_backend_tests_harness_verdict.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_runner_artifacts_dir.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_service_sets_match_compose.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_split_module_imports.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_tests_move_ledger.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_tool_scope_complete.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_upgrade_layout_assertions.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_user_contracts.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/transcript_document/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/transcript_document/test_document_query_plans.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/transcript_import/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/transcript_import/test_import_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/transcription/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/transcription/test_pipeline_run_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/transcription/test_transcription_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/transcription/test_v4_profile_batch_statements.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/transcripts/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/transcripts/test_export_names_inline_cut.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/transcripts/test_realign_and_reindex_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/transcripts/test_time_format_tenths.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/watch_sources/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/watch_sources/test_address_pinning.py	keep	keep	-	-	-	keep	-

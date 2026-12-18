@@ -1,5 +1,4 @@
 backend/tests/AUTH_TEST_SETUP.md	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
-backend/tests/app_plan.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/audit-allowlist.txt	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/audit_maintenance.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/commit_counter.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
@@ -14,10 +13,8 @@ backend/tests/env_gate.py	1	a loose test file that TST-8 moves into its tier or 
 backend/tests/gpu_memory.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/helpers.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/jwt_compat.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
-backend/tests/library_plan.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/llm_stream_helpers.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/organization_residue.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
-backend/tests/plan_worlds.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/probe_join.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/query_budget.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/run_identity.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty

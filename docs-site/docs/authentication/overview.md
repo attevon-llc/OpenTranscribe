@@ -300,29 +300,7 @@ those providers an OIDC login will no longer take over a pre-existing local acco
 same address. Use one of the two remedies above.
 :::
 
-## Multi-factor authentication
-
-TOTP per RFC 6238 (Google Authenticator, Authy, Microsoft Authenticator), with one-time backup
-codes.
-
-| Setting | Default |
-|---|---|
-| `mfa_enabled` | `false` |
-| `mfa_required` | `false` |
-| `mfa_required_for_admins` | `false` (administrators must use MFA even when `mfa_required` is off; no effect while `mfa_enabled` is off) |
-| `mfa_issuer_name` | `OpenTranscribe` |
-| `mfa_backup_code_count` | 10 |
-| `mfa_token_expire_minutes` | 5 |
-
-- **`mfa_required` is enforced at the server**, not just in the SPA. A user who has not enrolled
-  receives a short-lived, enrolment-scoped half-token that authorizes only `/mfa/setup` and
-  `/mfa/verify-setup`; completing enrolment issues the session. An API client that ignores the
-  hint gets nothing.
-- **Every token carries a purpose claim and every consumer checks it.** Access, refresh and MFA
-  tokens are signed with the same key, so the claim is the only thing separating them.
-- **PKI and OIDC users bypass local MFA only when they used their native method.** If they fall
-  back to a local password, MFA applies.
-- TOTP codes are single-use; the MFA half-token's JTI is blacklisted after verification.
+Multi-factor authentication: see [Multi-factor authentication](./mfa.md).
 
 ## Password policy, lockout, rate limiting
 
@@ -360,46 +338,7 @@ Settings → Audit Logs (super_admin). Separately, **Settings → Authentication
 changes to the auth configuration itself, read from the `auth_config_audit` table in Postgres —
 including *who* made each change.
 
-## SCIM 2.0 provisioning
-
-For deployments that want their IdP to create, update and deactivate accounts directly (rather
-than relying on JIT provisioning at login), OpenTranscribe exposes a SCIM 2.0 (RFC 7643/7644)
-endpoint at **`/scim/v2`** — mounted at the application root, not under `/api`, because RFC 7644
-§3.1 fixes the base path and every connector appends `/Users` / `/Groups` to it itself.
-
-Authentication is a bearer token (`scim_token`, hashed at rest) issued and revoked by a
-super_admin at **Settings → Authentication → SCIM provisioning** (`/api/admin/scim-tokens`). A SCIM connector
-cannot create or touch a `super_admin`, and cannot write a role; group membership it creates is
-tagged `source='scim'`, which is shielded from directory-sync reconciliation and vice versa.
-
-### Service tokens for API clients
-
-SCIM tokens provision accounts. A program that needs to *use* the API (upload media, read
-transcripts, delete them) authenticates instead with a scoped, expiring, revocable **service
-token** that belongs to a non-person service account. See
-[Service tokens for API clients](./service-tokens.md).
-
-### Filter support
-
-Only `<attribute> eq "<value>"` is implemented (`userName` or `externalId` for `/Users`,
-`displayName` for `/Groups`); any other filter is refused with `400 invalidFilter`.
-
-### Rate limiting
-
-`/scim/v2` carries no per-IP rate limit: the bearer token is 256 random bits and a directory sync
-legitimately bursts from a few egress IPs.
-
-### Soft-disable semantics
-
-Both `PATCH .../Users/{id}` with `active: false` and `DELETE .../Users/{id}` **disable the
-account and revoke its sessions** — neither one deletes it. `DELETE` is a soft-disable, not a
-hard delete: a connector dropping someone from its assignment scope (removed from an Okta app
-group, for example) must not erase their transcripts, only their access. Re-adding the same
-identity to the connector's scope re-enables the same account rather than minting a duplicate.
-
-See `backend/app/auth/CLAUDE.md` for the exact `PATCH` surface that is supported — it is a
-closed, explicitly documented list; an unsupported path is `400 invalidPath`, never a silent
-200 for a change that did not happen.
+SCIM 2.0 provisioning: see [SCIM provisioning](./scim.md).
 
 ## Compliance
 
@@ -424,4 +363,65 @@ closed, explicitly documented list; an unsupported path is `400 invalidPath`, ne
 - [PKI / X.509](./pki)
 - [Trusted-header (reverse proxy)](./proxy)
 - [IdP group mapping](./groups)
+- [Environment variables](../configuration/environment-variables.md)
+
+## Authentication & Security
+
+The deployment decides where identity lives, and the product enforces that decision everywhere.
+Six identity sources can run at the same time, all configured from one admin surface
+(Settings, Authentication), stored encrypted in the database and changeable without a restart.
+
+This page is the tour. Concepts, settings and the full reference are in the
+[Authentication overview](../authentication/overview.md); setup guides are linked below.
+
+## Identity sources
+
+| Source | What it is for | Guide |
+|---|---|---|
+| Local passwords | Self-registration, admin invitation or admin creation, with a password policy | [Overview](../authentication/overview.md) |
+| LDAP / Active Directory | Auto-provisioning, group-based admission, and a periodic sweep that deprovisions removed accounts | [LDAP](./ldap.md) |
+| OpenID Connect | Any conforming provider, authorization code flow with PKCE | [OIDC](./oidc.md) |
+| SAML 2.0 | Identity providers that only speak SAML | [SAML](./saml.md) |
+| PKI / X.509 | Mutual TLS at the reverse proxy, CAC/PIV, OCSP and CRL checks | [PKI](./pki.md) |
+| Trusted header | A reverse proxy that already authenticates the user | [Proxy](./proxy.md) |
+
+Directory groups map onto in-app groups and an optional role grant capped at `admin`; see
+[IdP group mapping](./groups.md).
+
+## Roles
+
+Anything that changes how the deployment runs, or stores infrastructure credentials, needs
+`super_admin`. Anything that manages users and their content needs `admin`. External identity
+providers grant at most `admin`: `super_admin` is local-only, so it stays available when the
+identity provider fails. The last `super_admin` cannot be demoted or deleted. The tier table is
+in [Privilege tiers](#privilege-tiers).
+
+## What the server enforces
+
+- **MFA** (TOTP with backup codes) is enforced at the server, not only in the interface: an
+  unenrolled user gets a token that authorizes only the two setup endpoints.
+- **Sessions** are refresh-token rows, rotated on every use, with idle and absolute timeouts and an
+  optional concurrent-session limit. Changing a credential or a privilege revokes sessions.
+- **Account lifecycle** is checked on every authenticated request: pending approval, expiry, an
+  unacknowledged login banner and a forced password change each refuse the request with a
+  machine-readable `detail.code`.
+- **Lockout and rate limiting** apply to password logins and the authentication routes.
+- **Secrets never leave the API.** Sensitive values come back as unset or set, never as text, and
+  are stored encrypted (AES-256-GCM, keys derived with HKDF-SHA256).
+- **Audit.** Every configuration change records the account that made it, under Settings,
+  Authentication, Change history.
+
+## Compliance posture
+
+OpenTranscribe implements controls aligned with FedRAMP and NIST 800-53 families (IA-2, IA-5, AC-2,
+AC-7, AC-8, AC-10, AC-12, AU-2, SC-12, SC-13, SC-28). This is a statement about implemented
+controls, not a certification. FIPS 140-3 mode (`FIPS_MODE=true`) selects PBKDF2-SHA256 password
+hashing, AES-256-GCM encryption, HMAC-SHA512 JWTs and SHA-512 token hashing; see the
+[FIPS mode](../operations/fips-mode.md).
+
+## Next steps
+
+- [Authentication overview](../authentication/overview.md)
+- [Email delivery](./email-delivery.md) for password resets and invitations
+- [Admin panel](../user-guide/admin-panel.md)
 - [Environment variables](../configuration/environment-variables.md)

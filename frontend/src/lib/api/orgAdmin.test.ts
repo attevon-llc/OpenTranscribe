@@ -52,13 +52,13 @@ describe('OrgAdminApi (issue #1253)', () => {
       user_uuid: 'u-1',
       resource_uuid: 'r-1',
       limit: 50,
-      offset: 100,
+      cursor: 'c1',
     });
 
     expect(get).toHaveBeenCalledWith('/org-admin/audit-logs', {
-      params: { user_uuid: 'u-1', resource_uuid: 'r-1', limit: 50, offset: 100 },
+      params: { user_uuid: 'u-1', resource_uuid: 'r-1', limit: 50, cursor: 'c1' },
     });
-    expect(result).toEqual({ logs: [{ id: 1 }], total: 7 });
+    expect(result).toEqual({ logs: [{ id: 1 }], total: 7, next_cursor: null });
   });
 
   it('exports as a blob with the format and the same filters', async () => {

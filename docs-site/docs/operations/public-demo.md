@@ -30,7 +30,7 @@ variable that marks a deployment as a demo for the anonymous usage report (see
 [Telemetry](./telemetry.md)). The report is off by default (`DO_NOT_TRACK=1` ships in the images), so
 a demo reports nothing unless someone opts in.
 
-Asking new questions in chat is turned off on the demo: it would call a language model, which costs money and compute. Instead the demo user finds a few finished conversations in the chat sidebar, generated once with a real model (see [Pre-generated chat conversations](#pre-generated-chat-conversations)).
+Asking new questions in chat is turned off on the demo: it would call a language model, which costs money and compute. Instead the demo user finds a few finished conversations in the chat sidebar, generated once with a real model (see [Pre-generated chat conversations](./public-demo-seed-bundle.md#pre-generated-chat-conversations)).
 
 ## Runbook order
 
@@ -38,13 +38,13 @@ A separate team can deploy and run the demo from this page alone. Work through i
 order; each step names the section that has the detail.
 
 1. [Prerequisites](#prerequisites)
-2. [Instance and security group](#why-a-separate-instance) and [sizing](#instance-size-and-cost)
+2. [Instance and security group](#why-a-separate-instance) and [sizing](./public-demo-aws.md#instance-size-and-cost)
 3. [Cloudflare DNS, SSL mode and Origin CA](#behind-cloudflare-on-aws-demoopentranscribeapp)
 4. [Install with the demo and Cloudflare overlays](#set-up-the-host)
-5. [Place the seed bundle and run the first reset](#building-the-seed-bundle)
+5. [Place the seed bundle and run the first reset](./public-demo-seed-bundle.md#building-the-seed-bundle)
 6. [The nightly reset timer](#nightly-reset)
 7. [Auto-upgrade on release and the status file](#upgrades)
-8. [Billing and disk alarms](#billing-and-disk-alarms)
+8. [Billing and disk alarms](./public-demo-aws.md#billing-and-disk-alarms)
 9. [Verification checklist](#verification-checklist)
 10. [Rollback](#rollback)
 11. [Troubleshooting](#troubleshooting)
@@ -56,7 +56,7 @@ order; each step names the section that has the detail.
 - A domain on Cloudflare (the demo uses `demo.opentranscribe.app`) and permission to add a DNS
   record and an Origin CA certificate.
 - An email address (or SNS topic) for alarms, and someone who reads it.
-- A seed bundle built by the project (see [Building the seed bundle](#building-the-seed-bundle))
+- A seed bundle built by the project (see [Building the seed bundle](./public-demo-seed-bundle.md#building-the-seed-bundle))
   and its path on the host. The demo host never builds one.
 - Outbound internet from the host to Docker Hub and `api.github.com` (release lookups and image
   pulls). The host stores no credential.
@@ -79,39 +79,7 @@ Run the demo on its own low-cost instance, never on staging or production, for t
 The demo is inert by design: no worker, no scheduler, no GPU and no language model, so it needs
 a small CPU instance, and chat is limited to the canned conversations in the bundle.
 
-## Instance size and cost
-
-Target an AWS Graviton (arm64) `t4g.large` (2 vCPU, 8 GiB). The lite image is multi-arch
-(`./scripts/build/docker-build-push.sh list-platforms` prints `lite  cpu  linux/amd64,linux/arm64`),
-so it runs natively on Graviton. Move to `t4g.xlarge` (4 vCPU, 16 GiB) only if OpenSearch (the
-largest consumer) runs short of memory: watch `docker stats` and `free -m` after a reset and
-under a few visitors. Resize **vertically** (stop, change instance type, start); do not add
-autoscaling, since the demo is one stateful host that resets itself.
-
-On-demand Linux prices in us-east-1, read on 2026-11-08 (a mirror of the AWS price list, as the
-EC2 pricing page is JavaScript-rendered; confirm on the
-[EC2 on-demand pricing page](https://aws.amazon.com/ec2/pricing/on-demand/) before you commit):
-
-| Instance | vCPU / memory | Per hour | About per month (730 h) |
-|---|---|---|---|
-| `t4g.large` (Graviton2) | 2 / 8 GiB | $0.0672 | $49 |
-| `t3.large` (Intel) | 2 / 8 GiB | $0.0832 | $61 |
-| `t4g.xlarge` (Graviton2) | 4 / 16 GiB | $0.1344 | $98 |
-| `t3.xlarge` (Intel) | 4 / 16 GiB | $0.1664 | $121 |
-
-The t4g is 19 to 20% cheaper than the matching t3. AWS's own claim, on the
-[Graviton page](https://aws.amazon.com/ec2/graviton/), is that Graviton instances cost "up to
-20% less than comparable x86-based" instances, and it describes Graviton as "the best price
-performance for a broad range of workloads" (no benchmark figure is given there).
-
-Budget about **$50 to $100 per month** for compute, plus roughly $4 for a 50 GiB `gp3` volume
-and $3.65 for the public IPv4 address, so about $57 on `t4g.large` and about $106 on
-`t4g.xlarge`. Cloudflare's free plan is enough. Caching and limits at Cloudflare keep traffic
-off the instance: cache the static frontend assets (the `/assets/` path), never cache `/api/`,
-and add a Cloudflare rate-limiting rule on `/api/auth/demo/session` in addition to the per-visitor
-limits nginx enforces (see [Cloudflare per-visitor limits](#behind-cloudflare-on-aws-demoopentranscribeapp)).
-T4g instances launch in "unlimited" CPU-credit mode, so sustained bursts bill surplus credits:
-alarm on `CPUSurplusCreditsCharged` too, or choose standard mode.
+Instance size and cost, Billing and disk alarms: see [Host the public demo on AWS behind Cloudflare](./public-demo-aws.md).
 
 ## Set up the host
 
@@ -258,138 +226,7 @@ running, `4` the rollback failed too.
 
 The host stores no credential: it reads public release information and pulls public images.
 
-## Building the seed bundle
-
-The demo never transcribes anything itself. Recordings are processed once, on a machine with a
-GPU, and packed into a seed bundle:
-
-```text
-manifest.json
-media/<item>.mp3
-transcripts/<item>.json
-conversations/<id>.json      (optional, see below)
-```
-
-Each item in `manifest.json` records its source, licence, licence page and attribution. Only
-these licences are accepted: CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0, the Public Domain Mark, and works
-of the US federal government. Every item must declare that it contains no private individual;
-any personal details used to show redaction must be invented and marked `synthetic_pii`.
-`deploy/demo/seed-catalog.json` lists the candidate sources. Check a bundle before copying it to the
-host:
-
-```bash
-./opentr.sh shell backend
-python -m app.scripts.demo_seed validate --bundle /path/to/bundle
-```
-
-The transcripts come from a real stack. Write the manifest (media paths, hashes, licences), copy
-the media into the bundle's `media/`, then upload each recording to a throwaway `--fresh` stack
-so it is transcribed and diarized. Name each upload with the item's `title` or media filename;
-`export` finds the newest completed file with that title or filename and writes
-`transcripts/<item>.json` (segments in time order, plus the speakers' display names):
-
-```bash
-./opentr.sh shell backend
-python -m app.scripts.demo_seed export --bundle /path/to/bundle --manifest /path/to/manifest.json
-```
-
-It copies the manifest into the bundle and lists every item with no finished file instead of
-writing a partial bundle.
-
-### What goes in the bundle
-
-`deploy/demo/seed-catalog.json` lists the candidate sources by collection. Each item in a bundle names
-its `collection`, one of: News, Government meetings & public talks, Business & finance, Training & education,
-Science & briefings, Privacy demo. The seeder creates each collection for the demo user and files
-the item in it; `demo_seed validate` refuses an item whose collection is missing or unknown.
-
-| Collection | Sources | Licence |
-|---|---|---|
-| News | Voice of America English reports (VOA Learning English) | US-GOV-PD |
-| Government meetings & public talks | NASA public meetings, USGS public lectures | US-GOV-PD |
-| Business & finance | Federal Reserve FOMC introductory statements, SEC open-meeting openings, BLS explainers | US-GOV-PD |
-| Training & education | NASA education, FEMA preparedness, BLS career tools, NOAA National Ocean Service | US-GOV-PD |
-| Science & briefings | NASA, NOAA / National Weather Service | US-GOV-PD |
-| Privacy demo | The scripted clip with invented personal details | CC0-1.0 |
-
-The catalogue records, for every source, its licence, licence page, attribution, why it is
-allowed, and exclusion rules (for example, public-comment segments by private citizens are always
-cut, and third-party material a page marks as such is excluded). Items must also be politically
-and socially neutral: no elections or partisan politics, health or drug controversy, crashes or
-casualties, conflict, crime or immigration. FCC and OSHA are excluded because their licence pages
-could not be read, and LibriVox is excluded because volunteer readers are private individuals.
-Re-read every licence page and set `license_checked_on` when you build the bundle. A project
-maintainer approves the final item list.
-
-### Pre-generated chat conversations
-
-The demo cannot answer new questions, so the bundle carries finished conversations. They must
-be real model output produced by the application's own chat pipeline over the seeded
-recordings; the mock LLM is refused. Generate them once, when you build the bundle, on a
-throwaway stack:
-
-1. Seed the bundle's recordings into a `--fresh` stack with `DEMO_MODE=false` and configure a
-   real model for the demo user (for example a vLLM server).
-2. Write the questions in `deploy/demo/conversation-prompts.json` (conversation id, title, the bundle
-   item ids it covers, the questions).
-3. Run the generator, which asks each question over the chat API and writes the answers, with
-   their citations, into the bundle:
-
-   ```bash
-   DEMO_USER_PASSWORD=... python3 scripts/ops/demo/generate_demo_conversations.py \
-       --bundle /path/to/bundle --base-url http://localhost:<frontend port> \
-       --email demo@example.com
-   ```
-
-   The generator finds each recording by the key the seeder records (the `demo__<item id>.transcript`
-   filename), then by the media filename it was uploaded under, then by manifest title, so it
-   works on a stack seeded with `demo_seed import` and on one where you uploaded the media.
-   A prompt naming an item that is not in the bundle is skipped with a message (`--strict` fails
-   instead). A remote model's hourly chat limit (HTTP 429) is waited out using the server's
-   `Retry-After`, and an answer with no citations stops the run, because it means retrieval failed.
-
-4. Read every answer. Do not edit model text: delete the conversation and regenerate.
-5. `python -m app.scripts.demo_seed validate --bundle /path/to/bundle` checks the structure
-   (alternating question and answer, provider and model recorded, citations inside the
-   conversation's recordings).
-
-The seeder stores each conversation as a finished chat owned by the demo user, with citations
-pointing at the seeded recordings, so the visitor can open and read them; sending a message is
-refused like every other write.
-
-## Billing and disk alarms
-
-Create both before the demo is public. Alarm mail goes to a monitored address.
-
-**Monthly cost budget** ([AWS Budgets, Creating a budget](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-create.html)):
-
-1. Open the Billing and Cost Management console, then **Budgets**, **Create budget**.
-2. Choose the **Customize (advanced)** template and **Cost budget**. Next.
-3. Name it `opentranscribe-demo`, period **Monthly**, **Recurring**, **Fixed** amount `$100`
-   (or $120 for `t4g.xlarge`). Under filters, scope it to the demo's account, or to a cost
-   allocation tag `project=opentranscribe-demo` set on the instance and volume.
-4. Add alert thresholds: **Actual** at 80% and 100%, and **Forecasted** at 100%, each with the
-   alarm email as recipient (see
-   [Adding email recipients](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-email-recipients.html)).
-5. Create budget. Budgets updates about three times a day, so it is a safety net, not a meter.
-
-**Disk-full alarm.** EC2 does not publish disk use; the CloudWatch agent does
-([Collect metrics with the CloudWatch agent](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Install-CloudWatch-Agent.html)).
-
-1. Attach an instance role with the `CloudWatchAgentServerPolicy` managed policy.
-2. Install the agent and a config that collects `disk` `used_percent` for `/` and the Docker
-   data path (it publishes `disk_used_percent` in the `CWAgent` namespace; see
-   [Metrics collected by the CloudWatch agent](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/metrics-collected-by-CloudWatch-agent.html)).
-   Start it with `amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s -c file:<config>`.
-3. In CloudWatch, **Alarms**, **Create alarm**, select metric `CWAgent` > `disk_used_percent`
-   for the instance and path `/`; statistic Maximum, period 5 minutes; threshold greater than
-   or equal to `80`, 2 of 2 datapoints. Notification: an SNS topic that emails the alarm
-   address ([Alarm that sends email](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/AlarmThatSendsEmail.html)).
-4. Add a second alarm at `90` for escalation, and one on the built-in `StatusCheckFailed`
-   metric, which needs no agent.
-
-The nightly reset empties every store, so a rising disk almost always means old Docker images
-from upgrades: `docker image prune -f` (never `-a` on a shared daemon).
+Building the seed bundle: see [Build the public demo seed bundle](./public-demo-seed-bundle.md).
 
 ## Verification checklist
 

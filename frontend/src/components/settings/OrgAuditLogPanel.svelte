@@ -39,7 +39,8 @@
   $: eventTypes = Object.entries(ORG_AUDIT_EVENT_KEYS)
     .filter(([value]) => contentAudited || !CONTENT_EVENTS.includes(value))
     .map(([value, key]) => ({ value, label: $t(key) }));
-  $: hasMore = logs.length < total;
+  let nextCursor: string | null = null;
+  $: hasMore = nextCursor !== null;
 
   function query(): OrgAuditQuery {
     const pick = (value: string) => value.trim() || undefined;
@@ -56,9 +57,10 @@
   async function load() {
     loading = true;
     try {
-      const result = await OrgAdminApi.listAuditLogs({ ...query(), limit: PAGE_SIZE, offset: 0 });
+      const result = await OrgAdminApi.listAuditLogs({ ...query(), limit: PAGE_SIZE });
       logs = result.logs;
       total = result.total;
+      nextCursor = result.next_cursor;
     } catch (error) {
       console.error('Failed to load the organization audit log:', error);
       toastStore.error($t('settings.auditLog.loadError'));
@@ -74,10 +76,11 @@
       const result = await OrgAdminApi.listAuditLogs({
         ...query(),
         limit: PAGE_SIZE,
-        offset: logs.length,
+        cursor: nextCursor ?? undefined,
       });
       logs = [...logs, ...result.logs];
       total = result.total;
+      nextCursor = result.next_cursor;
     } catch (error) {
       console.error('Failed to load more audit events:', error);
     } finally {

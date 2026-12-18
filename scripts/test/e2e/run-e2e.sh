@@ -251,13 +251,14 @@ E2E_SKIP_CEILING="${E2E_SKIP_CEILING:-23}"              # 23 measured with overl
 E2E_CHAT_SKIP_CEILING="${E2E_CHAT_SKIP_CEILING:-2}"     # 2 with the mock LLM up; 24 = the whole family gated off
 E2E_VISUAL_SKIP_CEILING="${E2E_VISUAL_SKIP_CEILING:-0}" # corpus surfaces are deselected, so nothing here may skip
 
-port_open() { (exec 3<>"/dev/tcp/$1/$2") 2>/dev/null && exec 3>&- && return 0 || return 1; }
+# shellcheck source=scripts/lib/port.sh
+source "$SCRIPT_DIR/../../lib/port.sh"
 
 if [ ! -x "$VENV_PY" ]; then
     echo -e "${RED}backend/venv not found — create it per CLAUDE.md first.${NC}"
     exit 1
 fi
-if ! port_open "$FRONTEND_HOST" "$FRONTEND_PORT" || ! port_open "$BACKEND_HOST" "$BACKEND_PORT"; then
+if ! port_open "$FRONTEND_PORT" "$FRONTEND_HOST" || ! port_open "$BACKEND_PORT" "$BACKEND_HOST"; then
     echo -e "${RED}Frontend (${E2E_FRONTEND_URL}) / backend (${E2E_BACKEND_URL}) not reachable.${NC}"
     echo -e "Start the stack with: ${YELLOW}./opentr.sh start dev${NC}" \
         "(or point --fresh <name> / E2E_FRONTEND_URL+E2E_BACKEND_URL at an isolated stack)"

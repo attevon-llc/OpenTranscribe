@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import uuid
 from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime
@@ -59,7 +60,7 @@ class AuditSinkUnavailableError(RuntimeError):
 
 #: Fields added for content governance (#1277). A pre-existing index gets them through
 #: ``put_mapping``; a new month's index is created with every property below.
-_TYPED_FIELDS = ("resource_type", "resource_uuid", "tenant_scope")
+_TYPED_FIELDS = ("resource_type", "resource_uuid", "tenant_scope", "event_id")
 
 AUDIT_PROPERTIES: dict[str, Any] = {
     "timestamp": {"type": "date"},
@@ -76,6 +77,8 @@ AUDIT_PROPERTIES: dict[str, Any] = {
     "resource_type": {"type": "keyword"},
     "resource_uuid": {"type": "keyword"},
     "tenant_scope": {"type": "keyword"},
+    # The document id, repeated as a sortable field: the read path's paging tiebreaker.
+    "event_id": {"type": "keyword"},
     "details": {"type": "object", "enabled": True},
 }
 
@@ -164,7 +167,8 @@ class AuditSink:
         index_name = audit_index_name()
         try:
             self._ensure_index(client, index_name)
-            client.index(index=index_name, body=event)
+            event_id = uuid.uuid4().hex
+            client.index(index=index_name, id=event_id, body={**event, "event_id": event_id})
         except (OpenSearchException, OSError) as e:
             # Forget the index: if it was deleted underneath us, the next write
             # re-creates it with the proper mapping instead of trusting the cache.
@@ -241,7 +245,12 @@ class AuditSink:
             for index_name in set(indices.values()):
                 self._ensure_index(client, index_name)
             actions = [
-                {"_op_type": "create", "_index": indices[event_id], "_id": event_id, "_source": doc}
+                {
+                    "_op_type": "create",
+                    "_index": indices[event_id],
+                    "_id": event_id,
+                    "_source": {**doc, "event_id": event_id},
+                }
                 for event_id, doc in docs.items()
             ]
             answers = list(

@@ -96,19 +96,7 @@ echo "0 0 1 * * certbot renew --quiet && docker restart opentranscribe-nginx" | 
 | `NGINX_CERT_FILE` | `./nginx/ssl/server.crt` | Path to SSL certificate |
 | `NGINX_CERT_KEY` | `./nginx/ssl/server.key` | Path to SSL private key |
 
-## Routes
-
-With NGINX active everything is served from one HTTPS port.
-
-| Path | Destination | Description |
-|------|-------------|-------------|
-| `/` | Frontend | Svelte SPA |
-| `/docs/` | Docs | Embedded documentation site |
-| `/api/ws` | Backend WebSocket | Real-time notifications |
-| `/api/` | Backend REST API | All API endpoints |
-| `/flower/` | Flower | Celery task monitoring |
-| `/minio/` | MinIO console | S3 storage management |
-| `/s3/` | MinIO API | Presigned upload and playback URLs |
+The Routes reference is on [Ports, services and proxy routes](./ports-and-services.md#routes).
 
 ## Troubleshooting
 

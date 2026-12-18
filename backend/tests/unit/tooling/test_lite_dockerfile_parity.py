@@ -1,37 +1,44 @@
-"""The lite runtime image ships everything the CUDA image's runtime ships, bar a named list.
+"""The lite image ships everything the CUDA image ships: both are targets of one Dockerfile.
 
-"Lite" means no GPU, not fewer features. Dockerfile.lite had lost three things the CUDA image
-carries: `pg_dump` (apt `postgresql-client`; `backup_service.run_pg_dump`), `gpg` (apt
-`gnupg`; encrypted backups and signature verification) and `deno` (the JavaScript runtime
-yt-dlp needs for YouTube proof-of-origin tokens, `services/media_download_formats.py`). The
-runtime stage of Dockerfile.prod is the source of truth: each of its apt packages and its
-deno layer must be in Dockerfile.lite, unless named with a reason in LITE_RUNTIME_EXEMPT.
-That dict is the one place a difference is allowed; it is empty because the only things
-lite does without are the GPU-only ones, and those are not installed through apt here (the
-`video` group the CUDA image adds for device access is not a package).
+"Lite" means no GPU, not fewer features. When lite had its own Dockerfile it lost three things
+the CUDA image carries: `pg_dump` (apt `postgresql-client`; `backup_service.run_pg_dump`),
+`gpg` (apt `gnupg`; encrypted backups) and `deno` (the JavaScript runtime yt-dlp needs for
+YouTube proof-of-origin tokens, `services/media_download_formats.py`). Since CTR-3 both images
+are targets of `backend/Dockerfile.prod`, each `FROM runtime-base`, and that is the guarantee:
+a target stage may only set metadata (`LABEL`, `ENV`), so nothing that installs, copies or runs
+can exist in one image and not the other. The apt and deno checks below read each target as
+built (`_backend_targets.target_text`) to prove the folding sees what the image ships.
 """
 
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
-BACKEND = Path(__file__).resolve().parents[4] / "backend"
+from tests.unit.tooling._backend_targets import DOCKERFILE
+from tests.unit.tooling._backend_targets import target_text
 
-#: apt package (as written in Dockerfile.prod) -> why the lite runtime does without it.
-LITE_RUNTIME_EXEMPT: dict[str, str] = {}
+#: Instructions a target stage may hold: metadata only, never a filesystem change.
+METADATA_ONLY = {"FROM", "LABEL", "ENV"}
 
-_DENO_STAGE = re.compile(r"^FROM (denoland/deno:bin-\S+) AS deno-bin$", re.MULTILINE)
 _DENO_COPY = "COPY --from=deno-bin /deno /usr/local/bin/deno"
 
 
-def _runtime_stage(dockerfile: str) -> str:
-    """The text of the last stage, the one that ships."""
-    return re.split(r"^FROM ", (BACKEND / dockerfile).read_text(encoding="utf-8"), flags=re.M)[-1]
+def _target_stage(text: str, target: str) -> list[str]:
+    """Logical instructions (comments dropped, continuations joined) of stage *target*."""
+    code = re.sub(r"\\\s*\n\s*", " ", text)
+    lines = [
+        ln.strip() for ln in code.splitlines() if ln.strip() and not ln.strip().startswith("#")
+    ]
+    start = next(i for i, ln in enumerate(lines) if re.match(rf"^FROM \S+ AS {target}$", ln))
+    end = next(
+        (i for i in range(start + 1, len(lines)) if lines[i].startswith("FROM ")), len(lines)
+    )
+    return lines[start:end]
 
 
-def _apt_packages(stage: str) -> set[str]:
-    """Packages named by every `apt-get install` of a stage (comments dropped, `\\` joined)."""
+def _apt_packages(text: str) -> set[str]:
+    """Packages named by every `apt-get install` in the last stage of *text*."""
+    stage = re.split(r"^FROM ", text, flags=re.M)[-1]
     code = "\n".join(line for line in stage.splitlines() if not line.lstrip().startswith("#"))
     joined = re.sub(r"\\\s*\n\s*", " ", code)
     packages: set[str] = set()
@@ -40,36 +47,35 @@ def _apt_packages(stage: str) -> set[str]:
     return packages
 
 
-def test_the_apt_parser_reads_the_runtime_packages() -> None:
-    """Guard on the guard: the CUDA runtime must show the packages this test is about."""
-    assert {"postgresql-client", "gnupg"} <= _apt_packages(_runtime_stage("Dockerfile.prod"))
-    assert _apt_packages(
-        "RUN apt-get install -y --no-install-recommends \\\n    a \\\n    b \\\n && c"
-    ) == {
-        "a",
-        "b",
-    }
+def _metadata_findings(text: str) -> list[str]:
+    found = []
+    for target in ("cuda", "lite"):
+        stage = _target_stage(text, target)
+        if not stage[0].startswith("FROM runtime-base "):
+            found.append(f"{target}: {stage[0]!r} is not FROM runtime-base")
+        found += [f"{target}: {ins}" for ins in stage if ins.split()[0] not in METADATA_ONLY]
+    return found
 
 
-def test_lite_runtime_installs_every_apt_package_the_cuda_runtime_does() -> None:
-    wanted = _apt_packages(_runtime_stage("Dockerfile.prod")) - set(LITE_RUNTIME_EXEMPT)
-    missing = sorted(wanted - _apt_packages(_runtime_stage("Dockerfile.lite")))
-    assert not missing, (
-        f"Dockerfile.lite's runtime stage lacks apt packages Dockerfile.prod installs: {missing} "
-        "(postgresql-client is pg_dump for backups, gnupg is gpg for encrypted backups). "
-        "Name a package in LITE_RUNTIME_EXEMPT, with a reason, only if lite cannot run it."
+def test_both_targets_are_metadata_over_runtime_base() -> None:
+    assert _metadata_findings(DOCKERFILE.read_text(encoding="utf-8")) == []
+
+
+def test_the_metadata_rule_fires_on_a_target_that_installs_something() -> None:
+    text = DOCKERFILE.read_text(encoding="utf-8").replace(
+        "ENV DEPLOYMENT_MODE=lite", "ENV DEPLOYMENT_MODE=lite\nRUN apt-get install -y curl"
     )
+    assert _metadata_findings(text) == ["lite: RUN apt-get install -y curl"]
 
 
-def test_lite_carries_the_same_pinned_deno_as_the_cuda_image() -> None:
-    prod = _DENO_STAGE.search((BACKEND / "Dockerfile.prod").read_text(encoding="utf-8"))
-    assert prod, "Dockerfile.prod lost its `FROM denoland/deno:bin-<version> AS deno-bin` stage"
-    lite_text = (BACKEND / "Dockerfile.lite").read_text(encoding="utf-8")
-    lite = _DENO_STAGE.search(lite_text)
-    assert lite and lite.group(1) == prod.group(1), (
-        f"Dockerfile.lite must build the deno binary from the same pinned image as "
-        f"Dockerfile.prod ({prod.group(1)}), found {lite.group(1) if lite else None}"
-    )
-    assert _DENO_COPY in _runtime_stage("Dockerfile.lite"), (
-        "Dockerfile.lite's runtime stage does not copy deno to /usr/local/bin/deno"
-    )
+def test_lite_sets_its_deployment_mode_and_cuda_does_not() -> None:
+    text = DOCKERFILE.read_text(encoding="utf-8")
+    assert "ENV DEPLOYMENT_MODE=lite" in _target_stage(text, "lite")
+    assert not any("DEPLOYMENT_MODE" in ins for ins in _target_stage(text, "cuda"))
+
+
+def test_lite_installs_every_apt_package_and_deno_the_cuda_image_does() -> None:
+    cuda, lite = target_text("cuda"), target_text("lite")
+    assert {"postgresql-client", "gnupg"} <= _apt_packages(cuda)
+    assert _apt_packages(lite) == _apt_packages(cuda)
+    assert _DENO_COPY in re.split(r"^FROM ", lite, flags=re.M)[-1]

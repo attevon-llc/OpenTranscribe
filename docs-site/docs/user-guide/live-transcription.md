@@ -101,6 +101,6 @@ Live transcription is on by default. The system settings `live.enabled`, `live.m
 (default 1) and `live.default_engine` (default `auto`) control it, with no restart. A voice-match
 name is shown only as a suggestion by default (`live.identity_display = suggestion_only`). How many
 sessions the engine runs at once per model, the token key pair and the allowed origins are engine
-settings; see [Engine, live sessions](../operations/engine-preview.md#live-sessions). A session
+settings; see [Engine, live sessions](../operations/live-engine.md#live-sessions). A session
 that opens and is never used, or whose browser vanishes, is closed by a sweeper after
 `live.abandon_after_s` (120 seconds).

@@ -1,7 +1,11 @@
 ---
-title: How task recovery works
-description: How a periodic check and the startup pass reclaim work whose worker died, and which failures are retried
+title: "How task recovery works"
+description: "How task recovery works"
 ---
+
+Part of [configuration/environment-variables](../configuration/environment-variables.md).
+
+## Task Recovery
 
 A periodic health check (every 10 minutes) and a startup recovery pass reclaim work whose worker
 died. They never fail, or dispatch a second copy of, a transcription that is only **waiting** for
@@ -19,7 +23,7 @@ message is gone from the queue. When recovery does retry a file, it cancels the 
 stage that picks up a run which has since been replaced exits without doing any work. If Redis
 cannot be read, recovery leaves transcriptions alone.
 
-## When a worker dies mid-transcription
+### When a worker dies mid-transcription
 
 A worker killed while it holds a stage (out of memory, SIGKILL at the end of a container's stop
 grace period, node loss, container restart) used to leave that stage's message in the broker's
@@ -60,7 +64,7 @@ TRANSCRIPTION_INFRA_REQUEUE_ALERT_THRESHOLD=3 # Default: 3 — for the poison-fi
 applies to every late-acknowledged task however long it legitimately runs; lowering it re-runs
 live work. Recovery no longer depends on it.
 
-## Failures: permanent vs transient
+### Failures: permanent vs transient
 
 Every processing failure is sorted into one of two classes:
 
@@ -99,7 +103,7 @@ TASK_RECOVERY_ORPHANED_HOURS=1                # Default: 1
 An invalid value (non-numeric, or below 1) logs a warning and falls back to the default. The
 values are read when a worker starts, so restart the workers after changing them.
 
-## Tasks whose worker dies
+### Tasks whose worker dies
 
 When a worker is killed mid-task (out of memory, SIGKILL, node loss), Celery can't hand the
 task to another worker. Most tasks are acknowledged as soon as a worker receives them, so the

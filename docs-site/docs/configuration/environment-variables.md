@@ -241,11 +241,11 @@ construction, not the call sites.
 
 On S3, quarantining a file does not by itself revoke media URLs already issued for it: they stay
 valid for up to `MEDIA_URL_EXPIRE_SECONDS`. See
-[Production Deployment](../operations/production-deployment.md#native-aws-s3-backend-alternative-to-minio)
+[Production Deployment](../operations/s3-quarantine.md#native-aws-s3-backend-alternative-to-minio)
 for the bucket policy that enforces revocation and the TTL trade-off. Revocation also needs the
 app's identity to hold `s3:GetObjectTagging` and `s3:PutObjectTagging` on the media objects and
 `s3:GetBucketPolicy` on the bucket, plus `s3:ListBucket` and `s3:DeleteObject` on the cache bucket
-([permissions](../operations/production-deployment.md#permissions-quarantine-needs-on-s3));
+([permissions](../operations/s3-quarantine.md#permissions-quarantine-needs-on-s3));
 startup logs an ERROR naming any it lacks.
 
 ```bash
@@ -789,7 +789,7 @@ pick the multilingual model → **Download & deploy** → Apply (re-embeds every
 transcript; measured ~3.2 documents/sec on the OpenSearch CPU node).
 
 Measured floors and the "deployed but not working" failure mode:
-[Performance Tuning](../operations/performance-tuning.md#opensearch-heap-what-it-is-actually-for).
+[Performance Tuning](../operations/opensearch-tuning.md#opensearch-heap-what-it-is-actually-for).
 The full list of selectable models is in the
 [Admin Panel guide](../user-guide/admin-search-and-data.md#embedding-model-selection).
 
@@ -1142,6 +1142,8 @@ from object storage itself, so the Python workers hold no gender model and need 
 tuning for it. The clip length (20 seconds, taken from the middle of a speaking turn) and the
 number of clips per speaker are the engine's policy. SPEAKER_ATTRIBUTE_MAX_CLIP_SECONDS and
 SPEAKER_ATTRIBUTE_MAX_CONCURRENCY are no longer read; remove them from your `.env`.
+
+Task Recovery: see [How task recovery works](../operations/task-recovery.md).
 
 ## Flower Monitoring Dashboard
 

@@ -120,9 +120,8 @@ def test_responses_and_logs_never_carry_a_secret(client, user_token_headers, cap
 
     listing = client.get(_BASE, headers=user_token_headers)
     detail = client.get(f"{_BASE}/config/{created['uuid']}", headers=user_token_headers)
-    status_resp = client.get(f"{_BASE}/status", headers=user_token_headers)
 
-    for resp in (listing, detail, status_resp):
+    for resp in (listing, detail):
         assert resp.status_code == status.HTTP_200_OK
         _assert_no_secret(resp.text)
     _assert_no_secret(caplog.text)

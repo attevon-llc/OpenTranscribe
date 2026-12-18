@@ -24,6 +24,7 @@ from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.constants.audit import AUDIT_RETENTION_FLOOR_DAYS
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 from app.db.audit_protection import prunable_tables
 from app.services.audit.audit_index_retention import IndexPruneResult
 from app.services.audit.audit_index_retention import build_client
@@ -52,7 +53,7 @@ def prune_audit_tables(db: Session, keep_days: int) -> dict[str, int]:
     return removed
 
 
-@celery_app.task(bind=True, name=TASK_NAME, priority=UtilityPriority.BACKGROUND)
+@celery_app.task(bind=True, name=TASK_NAME, base=OneShotTask, priority=UtilityPriority.BACKGROUND)
 def audit_retention_sweep(self: Any) -> dict:  # bind=True signature
     """Delete audit rows older than ``AUDIT_LOG_RETENTION_DAYS`` (no-op when it is 0)."""
     from app.auth.audit import AuditEventType

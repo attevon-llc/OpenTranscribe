@@ -13,6 +13,7 @@ from typing import Any
 from app.core.celery import celery_app
 from app.core.constants.audit import AUDIT_OUTBOX_BATCH_SIZE
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ TASK_NAME = "audit.outbox_relay"
 # is the smaller choice.
 
 
-@celery_app.task(bind=True, name=TASK_NAME, priority=UtilityPriority.OPERATIONAL)
+@celery_app.task(bind=True, name=TASK_NAME, base=OneShotTask, priority=UtilityPriority.OPERATIONAL)
 def audit_outbox_relay(self: Any) -> dict:
     """Deliver pending audit events, prune sent ones, report stuck ones."""
     from app.db.session_utils import session_scope

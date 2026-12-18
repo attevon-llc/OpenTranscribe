@@ -725,24 +725,24 @@ Change the path wherever you call one directly:
 
 | 0.6.x path | 0.7.0 path |
 |---|---|
-| `scripts/common.sh` <!-- move-map: keep --> | `scripts/lib/common.sh` |
-| `scripts/offline-common.sh` <!-- move-map: keep --> | `scripts/lib/offline-common.sh` |
-| `scripts/download-models.sh` <!-- move-map: keep --> | `scripts/ops/download-models.sh` |
-| `scripts/download-models.py` <!-- move-map: keep --> | `scripts/ops/download-models.py` |
-| `scripts/download-password-blocklist.sh` <!-- move-map: keep --> | `scripts/ops/download-password-blocklist.sh` |
-| `scripts/fix-model-permissions.sh` <!-- move-map: keep --> | `scripts/ops/fix-model-permissions.sh` |
-| `scripts/fix-shared-volume-perms.sh` <!-- move-map: keep --> | `scripts/ops/fix-shared-volume-perms.sh` |
-| `scripts/generate-ssl-cert.sh` <!-- move-map: keep --> | `scripts/ops/generate-ssl-cert.sh` |
-| `scripts/install-cosign.sh` <!-- move-map: keep --> | `scripts/ops/install-cosign.sh` |
-| `scripts/install-offline-package.sh` <!-- move-map: keep --> | `scripts/ops/install-offline-package.sh` |
-| `scripts/uninstall-offline-package.sh` <!-- move-map: keep --> | `scripts/ops/uninstall-offline-package.sh` |
-| `scripts/opentr-offline.sh` <!-- move-map: keep --> | `scripts/ops/opentr-offline.sh` |
-| `scripts/models-backup.py` <!-- move-map: keep --> | `scripts/ops/models-backup.py` |
-| `scripts/speaker-profiles-backup.sh` <!-- move-map: keep --> | `scripts/ops/speaker-profiles-backup.sh` |
-| `scripts/voiceprint-backup.py` <!-- move-map: keep --> | `scripts/ops/voiceprint-backup.py` |
-| `scripts/model_download/` <!-- move-map: keep --> | `scripts/ops/model_download/` |
-| `scripts/demo/` <!-- move-map: keep --> | `scripts/ops/demo/` |
-| `scripts/pki/` <!-- move-map: keep --> | `scripts/ops/pki/` |
+| `scripts/common.sh` {/*move-map: keep*/} | `scripts/lib/common.sh` |
+| `scripts/offline-common.sh` {/*move-map: keep*/} | `scripts/lib/offline-common.sh` |
+| `scripts/download-models.sh` {/*move-map: keep*/} | `scripts/ops/download-models.sh` |
+| `scripts/download-models.py` {/*move-map: keep*/} | `scripts/ops/download-models.py` |
+| `scripts/download-password-blocklist.sh` {/*move-map: keep*/} | `scripts/ops/download-password-blocklist.sh` |
+| `scripts/fix-model-permissions.sh` {/*move-map: keep*/} | `scripts/ops/fix-model-permissions.sh` |
+| `scripts/fix-shared-volume-perms.sh` {/*move-map: keep*/} | `scripts/ops/fix-shared-volume-perms.sh` |
+| `scripts/generate-ssl-cert.sh` {/*move-map: keep*/} | `scripts/ops/generate-ssl-cert.sh` |
+| `scripts/install-cosign.sh` {/*move-map: keep*/} | `scripts/ops/install-cosign.sh` |
+| `scripts/install-offline-package.sh` {/*move-map: keep*/} | `scripts/ops/install-offline-package.sh` |
+| `scripts/uninstall-offline-package.sh` {/*move-map: keep*/} | `scripts/ops/uninstall-offline-package.sh` |
+| `scripts/opentr-offline.sh` {/*move-map: keep*/} | `scripts/ops/opentr-offline.sh` |
+| `scripts/models-backup.py` {/*move-map: keep*/} | `scripts/ops/models-backup.py` |
+| `scripts/speaker-profiles-backup.sh` {/*move-map: keep*/} | `scripts/ops/speaker-profiles-backup.sh` |
+| `scripts/voiceprint-backup.py` {/*move-map: keep*/} | `scripts/ops/voiceprint-backup.py` |
+| `scripts/model_download/` {/*move-map: keep*/} | `scripts/ops/model_download/` |
+| `scripts/demo/` {/*move-map: keep*/} | `scripts/ops/demo/` |
+| `scripts/pki/` {/*move-map: keep*/} | `scripts/ops/pki/` |
 
 In an offline package, `install.sh`, `uninstall.sh` and `opentr-offline.sh` stay at the package
 root. The installed helper is now `scripts/ops/fix-model-permissions.sh`, with

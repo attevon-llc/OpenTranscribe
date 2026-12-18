@@ -2196,6 +2196,7 @@ Used by:
 - crc-fast 1.10.0 (https://github.com/awesomized/crc-fast-rust)
 - crypto-primes 0.7.2 (https://github.com/entropyxyz/crypto-primes)
 - esaxx-rs 0.1.10 (https://github.com/Narsil/esaxx-rs)
+- opentelemetry-proto 0.33.1 (https://github.com/open-telemetry/opentelemetry-rust/tree/main/opentelemetry-proto)
 - rustls-platform-verifier 0.7.1 (https://github.com/rustls/rustls-platform-verifier)
 - safetensors 0.8.0 (https://github.com/huggingface/safetensors)
 - spm_precompiled 0.1.4 (https://github.com/huggingface/spm_precompiled)
@@ -3943,6 +3944,8 @@ Used by:
 Used by:
 - futures-channel 0.3.34 (https://github.com/rust-lang/futures-rs)
 - futures-core 0.3.34 (https://github.com/rust-lang/futures-rs)
+- futures-executor 0.3.34 (https://github.com/rust-lang/futures-rs)
+- futures-io 0.3.34 (https://github.com/rust-lang/futures-rs)
 - futures-macro 0.3.34 (https://github.com/rust-lang/futures-rs)
 - futures-sink 0.3.34 (https://github.com/rust-lang/futures-rs)
 - futures-task 0.3.34 (https://github.com/rust-lang/futures-rs)
@@ -5658,7 +5661,7 @@ limitations under the License.
 ## Apache License 2.0 (Apache-2.0)
 
 Used by:
-- ecdsa 0.17.0 (https://github.com/RustCrypto/signatures)
+- ecdsa 0.17.1 (https://github.com/RustCrypto/signatures)
 - ed25519 3.0.0 (https://github.com/RustCrypto/signatures)
 - rfc6979 0.6.0 (https://github.com/RustCrypto/signatures)
 
@@ -9688,6 +9691,10 @@ Used by:
 - monostate 0.1.18 (https://github.com/dtolnay/monostate)
 - murmur2 0.1.0 (https://github.com/jcaesar/murmur2rs)
 - num-conv 0.2.2 (https://github.com/jhpratt/num-conv)
+- opentelemetry-http 0.33.1 (https://github.com/open-telemetry/opentelemetry-rust/tree/main/opentelemetry-http)
+- opentelemetry-otlp 0.33.1 (https://github.com/open-telemetry/opentelemetry-rust/tree/main/opentelemetry-otlp)
+- opentelemetry 0.33.1 (https://github.com/open-telemetry/opentelemetry-rust/tree/main/opentelemetry)
+- opentelemetry_sdk 0.33.1 (https://github.com/open-telemetry/opentelemetry-rust/tree/main/opentelemetry-sdk)
 - paste 1.0.15 (https://github.com/dtolnay/paste)
 - pastey 0.2.3 (https://github.com/as1100k/pastey)
 - pathfinding 4.17.0 (https://github.com/evenfurther/pathfinding)
@@ -9714,9 +9721,9 @@ Used by:
 - ryu 1.0.23 (https://github.com/dtolnay/ryu)
 - semver 1.0.28 (https://github.com/dtolnay/semver)
 - seq-macro 0.3.6 (https://github.com/dtolnay/seq-macro)
-- serde 1.0.229 (https://github.com/serde-rs/serde)
-- serde_core 1.0.229 (https://github.com/serde-rs/serde)
-- serde_derive 1.0.229 (https://github.com/serde-rs/serde)
+- serde 1.0.230 (https://github.com/serde-rs/serde)
+- serde_core 1.0.230 (https://github.com/serde-rs/serde)
+- serde_derive 1.0.230 (https://github.com/serde-rs/serde)
 - serde_derive_internals 0.30.0 (https://github.com/serde-rs/serde)
 - serde_json 1.0.157 (https://github.com/serde-rs/json)
 - serde_path_to_error 0.1.20 (https://github.com/dtolnay/path-to-error)
@@ -11743,6 +11750,7 @@ SOFTWARE.
 Used by:
 - tracing-attributes 0.1.31 (https://github.com/tokio-rs/tracing)
 - tracing-core 0.1.36 (https://github.com/tokio-rs/tracing)
+- tracing-opentelemetry 0.34.0 (https://github.com/tokio-rs/tracing-opentelemetry)
 - tracing-serde 0.2.0 (https://github.com/tokio-rs/tracing)
 - tracing-subscriber 0.3.23 (https://github.com/tokio-rs/tracing)
 - tracing 0.1.44 (https://github.com/tokio-rs/tracing)

@@ -11,6 +11,9 @@ repository.workspace = true
 [dependencies]
 prometheus-client.workspace = true
 thiserror.workspace = true
+# One span per stage run, under the job span the context carries (src/dag.rs).
+# Docs: https://docs.rs/tracing/0.1.44/tracing/struct.Span.html#method.current
+tracing.workspace = true
 tokio = { workspace = true, features = ["sync", "time", "macros", "rt"] }
 tokio-util = { workspace = true, features = ["rt"] }
 uuid.workspace = true

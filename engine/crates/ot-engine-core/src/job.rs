@@ -213,11 +213,16 @@ pub struct JobCtx {
     pub progress: ProgressTx,
     /// Stage timings and transfer totals of this job.
     pub meter: Arc<JobMeter>,
+    /// The job's tracing span: the one current where the job was admitted. Each stage run is a
+    /// child of it, so a request's trace reaches the stages.
+    pub span: tracing::Span,
     hold: PermitHold,
 }
 
 impl JobCtx {
     /// The context of an admitted job, and the receiver of its progress reports.
+    ///
+    /// The job's span is the current span of the caller (`tracing::Span::current()`).
     ///
     /// The job registry builds one per job; a caller that runs a pipeline directly (the
     /// `Embed` RPC) builds its own from the permit admission gave it.
@@ -238,6 +243,7 @@ impl JobCtx {
             deadline,
             progress,
             meter: Arc::new(JobMeter::default()),
+            span: tracing::Span::current(),
             hold: permit.defer_release(),
         };
         (ctx, rx)

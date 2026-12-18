@@ -8,7 +8,7 @@ noqa::backend/app	72	suppression-counts: count at the rule landing, only falls; 
 noqa::backend/other	2	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 noqa::backend/tests	55	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 noqa::scripts	4	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
-nosec::backend/app	53	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
+nosec::backend/app	51	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 nosec::backend/other	2	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 nosec::backend/tests	37	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 nosec::scripts	20	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry

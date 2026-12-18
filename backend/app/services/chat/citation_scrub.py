@@ -9,8 +9,7 @@ recovery pass of ``chat.retention_sweep``.
 
 from sqlalchemy.orm import Session
 
-from app.services.chat.citation_scrub_queries import rewrite_orphaned_citations
-from app.services.chat.citation_scrub_queries import scrub_citation_chunk
+from app.services.chat import citation_scrub_queries
 
 
 def scrub_chat_citations(db: Session, file_uuids: list[str]) -> int:
@@ -43,17 +42,12 @@ def scrub_chat_citations(db: Session, file_uuids: list[str]) -> int:
     """
     if not file_uuids:
         return 0
-    # One OR arm per file in the probe, so a big batch is chunked rather than building an
-    # unbounded statement.
-    rewritten = 0
-    for start in range(0, len(file_uuids), _CITATION_PROBE_CHUNK):
-        chunk = [str(u) for u in file_uuids[start : start + _CITATION_PROBE_CHUNK]]
-        rewritten += scrub_citation_chunk(db, chunk)
-    return rewritten
-
-
-#: File uuids per probe statement.
-_CITATION_PROBE_CHUNK = 200
+    # Probe first, through the GIN index (JSONB ``@>``): the UPDATE's EXISTS scanned every
+    # message and matched nothing on 54 of 54 profiled calls (#1337). One statement for any
+    # number of files (unnest joined to the index), not one per chunk.
+    if not citation_scrub_queries.citations_name_any_file(db, file_uuids):
+        return 0
+    return citation_scrub_queries.remove_citations_of_files(db, file_uuids)
 
 
 def scrub_orphaned_citations(db: Session) -> int:
@@ -68,7 +62,9 @@ def scrub_orphaned_citations(db: Session) -> int:
     Returns:
         Number of chat messages rewritten.
     """
-    return rewrite_orphaned_citations(db)
+    # A malformed file_uuid casts to NULL and is left alone: only a well-formed UUID with no
+    # media_file row is an orphan.
+    return citation_scrub_queries.remove_orphaned_citations(db)
 
 
 def scrub_deferred_citations(file_uuids: list[str]) -> int:

@@ -1,6 +1,6 @@
 """The chat evidence statements plan over a library-sized world and batch per turn.
 
-Every statement of ``chat_evidence_queries``, ``aggregation_queries.speaker_facts_rows`` and
+Every statement of ``chat_evidence_queries`` (the citation scrub's are in ``tests/unit/privacy/test_file_destroy_query_plans.py``), ``aggregation_queries.speaker_facts_rows`` and
 ``speaker_roster_queries`` is captured and explained in natural mode as the request role
 (``app_plan``) over ``plan_worlds.LIBRARY_SEED``. Needs Postgres. Asserted: no sequential scan
 of a big table, a batch read is ONE statement, and a speaker roster for several candidates is
@@ -23,7 +23,6 @@ from app.core.tenancy import UNSCOPED
 from app.models.media import MediaFile
 from app.services.access.permission_service import PermissionService
 from app.services.chat import chat_evidence_queries as ceq
-from app.services.chat import citation_scrub_queries as csq
 from app.services.chat import speaker_roster_queries as srq
 from app.services.chat.aggregation_queries import speaker_facts_rows
 from app.services.chat.speaker_roster import build_candidate_roster
@@ -36,10 +35,6 @@ PLAN_SEED = LIBRARY_SEED
 BIG_TABLES = ("media_file", "transcript_segment", "speaker", "chat_conversation", "chat_message")
 #: Name -> why a sequential scan of a big table is accepted for it.
 FULL_SCANS = {
-    "rewrite_citations_naming": (
-        "only run once the GIN probe hit; its EXISTS over jsonb_array_elements is not indexable"
-    ),
-    "rewrite_orphaned_citations": "the daily recovery pass is a set-based scan of chat_message",
     "speaker_facts_rows": "the caller's predicate is the accessible-files subquery, a scan by design",
 }
 
@@ -55,10 +50,6 @@ CASES: dict[str, Callable[[Any, list[int], list[str], int], object]] = {
     "segments_in_window": lambda db, ids, uuids, cid: ceq.segments_in_window(db, ids[0], 0.0, 30.0),
     "segments_by_ids": lambda db, ids, uuids, cid: ceq.segments_by_ids(db, [1, 2, 3]),
     "languages_of_files": lambda db, ids, uuids, cid: ceq.languages_of_files(db, uuids),
-    "citations_name_any": lambda db, ids, uuids, cid: csq.citations_name_any(db, uuids),
-    "rewrite_citations_naming": lambda db, ids, uuids, cid: csq.rewrite_citations_naming(db, uuids),
-    "scrub_citation_chunk": lambda db, ids, uuids, cid: csq.scrub_citation_chunk(db, uuids),
-    "rewrite_orphaned_citations": lambda db, ids, uuids, cid: csq.rewrite_orphaned_citations(db),
     "get_conversation": lambda db, ids, uuids, cid: ceq.get_conversation(db, cid),
     "speaker_facts_rows": lambda db, ids, uuids, cid: speaker_facts_rows(db, MediaFile.id.in_(ids)),
 }

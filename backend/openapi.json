@@ -541,17 +541,6 @@
       },
       "ASRSettingsList": {
         "properties": {
-          "active_config_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Active Config Id"
-          },
           "active_config_uuid": {
             "anyOf": [
               {
@@ -1452,10 +1441,6 @@
             "title": "Created At",
             "type": "string"
           },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
           "ip_address": {
             "anyOf": [
               {
@@ -1495,7 +1480,6 @@
           }
         },
         "required": [
-          "id",
           "uuid",
           "config_key",
           "change_type",
@@ -1550,10 +1534,6 @@
             ],
             "title": "Description"
           },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
           "is_sensitive": {
             "default": false,
             "title": "Is Sensitive",
@@ -1582,7 +1562,6 @@
         "required": [
           "config_key",
           "category",
-          "id",
           "uuid",
           "created_at",
           "updated_at"
@@ -6309,10 +6288,6 @@
             "title": "Domain",
             "type": "string"
           },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
           "is_active": {
             "title": "Is Active",
             "type": "boolean"
@@ -6338,20 +6313,14 @@
             ],
             "title": "Updated At"
           },
-          "user_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "User Id"
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
           }
         },
         "required": [
-          "id",
+          "uuid",
           "term",
           "domain",
           "is_active"
@@ -7908,6 +7877,34 @@
         "title": "EmailConfigOption",
         "type": "object"
       },
+      "EmailConfigOptionPage": {
+        "description": "A keyset page of linkable configs in name order; ``next_cursor`` continues it.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EmailConfigOption"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "EmailConfigOptionPage",
+        "type": "object"
+      },
       "EmailConfigResponse": {
         "description": "Email config as returned by the API — never includes secrets.",
         "properties": {
@@ -8318,15 +8315,26 @@
         "type": "object"
       },
       "EmailConfigsList": {
-        "description": "List of email notification configs.",
+        "description": "A keyset page of email notification configs in name order; ``next_cursor`` continues it.",
         "properties": {
-          "configs": {
+          "items": {
             "default": [],
             "items": {
               "$ref": "#/components/schemas/EmailConfigResponse"
             },
-            "title": "Configs",
+            "title": "Items",
             "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           }
         },
         "title": "EmailConfigsList",
@@ -22482,6 +22490,34 @@
         "title": "SCIMTokenCreatedResponse",
         "type": "object"
       },
+      "SCIMTokenPage": {
+        "description": "A keyset page of tokens, newest first; pass ``next_cursor`` back as ``cursor``.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SCIMTokenResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SCIMTokenPage",
+        "type": "object"
+      },
       "SCIMTokenResponse": {
         "description": "A token as listed. Never carries the secret.",
         "properties": {
@@ -25851,28 +25887,23 @@
         "type": "object"
       },
       "StorageOrphanFile": {
-        "description": "One file whose row is gone but whose objects remain.",
+        "description": "One file whose row is gone but whose objects remain.\n\nNamed by its opaque object-key prefix (``user_<n>/file_<n>/``): the row is gone, so there is\nno public uuid to give, and the integer keys the sweep parses stay on the server (BE-10,\nruling K13).",
         "properties": {
           "bytes": {
             "title": "Bytes",
             "type": "integer"
           },
-          "file_id": {
-            "title": "File Id",
-            "type": "integer"
+          "key_prefix": {
+            "title": "Key Prefix",
+            "type": "string"
           },
           "objects": {
             "title": "Objects",
             "type": "integer"
-          },
-          "user_id": {
-            "title": "User Id",
-            "type": "integer"
           }
         },
         "required": [
-          "file_id",
-          "user_id",
+          "key_prefix",
           "objects",
           "bytes"
         ],
@@ -30365,10 +30396,6 @@
             "title": "Has Api Key",
             "type": "boolean"
           },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
           "is_active": {
             "default": true,
             "title": "Is Active",
@@ -30496,7 +30523,6 @@
           "name",
           "provider",
           "model_name",
-          "id",
           "uuid",
           "has_api_key"
         ],
@@ -34147,7 +34173,7 @@
     },
     "/api/admin/audit-logs": {
       "get": {
-        "description": "Query audit logs with filtering. Super admin only (global, all tenants).\n\nOrg-admins get a tenant-scoped view of the same data at\n``GET /org-admin/audit-logs`` (see ``endpoints/org_admin.py``).\n\n``user_id`` filters by the ACTOR who performed the action; ``target_user_id``\nfilters by the SUBJECT the action was performed on (e.g. the erased user in a\nGDPR erasure) — see issue #443/#828 for the actor/subject convention.\n\nNote: This endpoint queries OpenSearch if audit logging to OpenSearch is\nenabled. If OpenSearch is not available, returns an error message.",
+        "description": "Query audit logs with filtering. Super admin only (global, all tenants).\n\nOrg-admins get a tenant-scoped view of the same data at\n``GET /org-admin/audit-logs`` (see ``endpoints/org_admin.py``).\n\n``user_uuid`` filters by the ACTOR who performed the action; ``target_user_uuid``\nfilters by the SUBJECT the action was performed on (e.g. the erased user in a\nGDPR erasure) — see issue #443/#828 for the actor/subject convention. An unknown\nuuid matches nothing. Each event names people and its organization by uuid\n(``user_uuid``, ``target_user_uuid``, ``organization_uuid``), never the integer keys\nthe append-only index stores (BE-10).\n\nNote: This endpoint queries OpenSearch if audit logging to OpenSearch is\nenabled. If OpenSearch is not available, returns an error message.",
         "operationId": "get_audit_logs_api_admin_audit_logs_get",
         "parameters": [
           {
@@ -34207,39 +34233,41 @@
             }
           },
           {
-            "description": "Filter by user ID (the actor)",
+            "description": "Filter by the actor's uuid",
             "in": "query",
-            "name": "user_id",
+            "name": "user_uuid",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "type": "integer"
+                  "format": "uuid",
+                  "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Filter by user ID (the actor)",
-              "title": "User Id"
+              "description": "Filter by the actor's uuid",
+              "title": "User Uuid"
             }
           },
           {
-            "description": "Filter by the affected/erased subject's user ID",
+            "description": "Filter by the affected/erased subject's uuid",
             "in": "query",
-            "name": "target_user_id",
+            "name": "target_user_uuid",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "type": "integer"
+                  "format": "uuid",
+                  "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Filter by the affected/erased subject's user ID",
-              "title": "Target User Id"
+              "description": "Filter by the affected/erased subject's uuid",
+              "title": "Target User Uuid"
             }
           },
           {
@@ -38764,22 +38792,62 @@
     },
     "/api/admin/scim-tokens": {
       "get": {
-        "description": "List every SCIM token, including revoked ones (they explain past events).",
+        "description": "One keyset page of SCIM tokens, newest first; a foreign cursor answers 422.\n\nRevoked tokens are included: they explain past events.",
         "operationId": "list_scim_tokens_api_admin_scim_tokens_get",
+        "parameters": [
+          {
+            "description": "Page size",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page; omit for the first",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page; omit for the first",
+              "title": "Cursor"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/SCIMTokenResponse"
-                  },
-                  "title": "Response List Scim Tokens Api Admin Scim Tokens Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/SCIMTokenPage"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -40631,7 +40699,7 @@
     },
     "/api/admin/timing": {
       "get": {
-        "description": "Return the most recent persisted timing rows, most-recent first.",
+        "description": "Return the most recent persisted timing rows, most-recent first.\n\nAn unknown ``user_uuid`` matches nothing (an empty list, never every row).",
         "operationId": "list_recent_timings_api_admin_timing_get",
         "parameters": [
           {
@@ -40647,21 +40715,22 @@
             }
           },
           {
-            "description": "Filter by owning user",
+            "description": "Filter by the owning user's uuid",
             "in": "query",
-            "name": "user_id",
+            "name": "user_uuid",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "type": "integer"
+                  "format": "uuid",
+                  "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Filter by owning user",
-              "title": "User Id"
+              "description": "Filter by the owning user's uuid",
+              "title": "User Uuid"
             }
           }
         ],
@@ -46923,18 +46992,19 @@
         ]
       }
     },
-    "/api/custom-vocabulary/{term_id}": {
+    "/api/custom-vocabulary/{term_uuid}": {
       "delete": {
         "description": "Delete a custom vocabulary term (users can only delete their own terms).",
-        "operationId": "delete_vocabulary_term_api_custom_vocabulary__term_id__delete",
+        "operationId": "delete_vocabulary_term_api_custom_vocabulary__term_uuid__delete",
         "parameters": [
           {
             "in": "path",
-            "name": "term_id",
+            "name": "term_uuid",
             "required": true,
             "schema": {
-              "title": "Term Id",
-              "type": "integer"
+              "format": "uuid",
+              "title": "Term Uuid",
+              "type": "string"
             }
           }
         ],
@@ -46965,15 +47035,16 @@
       },
       "put": {
         "description": "Update a custom vocabulary term (users can only modify their own terms).",
-        "operationId": "update_vocabulary_term_api_custom_vocabulary__term_id__put",
+        "operationId": "update_vocabulary_term_api_custom_vocabulary__term_uuid__put",
         "parameters": [
           {
             "in": "path",
-            "name": "term_id",
+            "name": "term_uuid",
             "required": true,
             "schema": {
-              "title": "Term Id",
-              "type": "integer"
+              "format": "uuid",
+              "title": "Term Uuid",
+              "type": "string"
             }
           }
         ],
@@ -53117,7 +53188,7 @@
     },
     "/api/org-admin/audit-logs": {
       "get": {
-        "description": "Read audit events for the caller's OWN organization (org-admin only).\n\nVisibility (issue #262a): events STAMPED with this org's id — including\nevents with ``user_id`` NULL, e.g. failed logins, which become visible to\nthe org once stamped — plus **legacy** un-stamped events attributed via the\norg's member user-ids (the pre-v372 rule, kept so history written before\norg stamping stays readable; see ``build_org_scope_clause`` for the\nlegacy-window caveat about shared members). Events stamped with another\norg are never visible. The ``user_id`` filter, if given, is constrained to\na member of the org (403 otherwise) so it can't be used to probe outside\nthe tenant. ``target_user_id`` (the subject — e.g. the erased user in a GDPR\nerasure, issue #443/#828) gets the identical membership guard: without it,\nan org-admin could enumerate erasure/action history for a user outside\ntheir own org merely by supplying an ID and reading whether any rows came\nback, even though the org-scope clause on the query itself already narrows\nthe result set to nothing for a non-member — the guard exists so that\nprobe fails loudly (403) rather than silently (empty list indistinguishable\nfrom \"no such events\"). ``user_uuid`` / ``target_user_uuid`` are the same\nfilters by uuid, which is what the SPA holds.\n\nEach event gains ``actor_display``, ``target_display`` and ``resource_display``, resolved at\nread time and only inside this organization (see ``services/org_audit_view``); an id that\ncannot be resolved there is ``null``, never another tenant's label.",
+        "description": "Read audit events for the caller's OWN organization (org-admin only).\n\nVisibility (issue #262a): events STAMPED with this org's id — including\nevents with ``user_id`` NULL, e.g. failed logins, which become visible to\nthe org once stamped — plus **legacy** un-stamped events attributed via the\norg's member user-ids (the pre-v372 rule, kept so history written before\norg stamping stays readable; see ``build_org_scope_clause`` for the\nlegacy-window caveat about shared members). Events stamped with another\norg are never visible. The ``user_uuid`` filter, if given, is constrained to\na member of the org (403 otherwise) so it can't be used to probe outside\nthe tenant. ``target_user_uuid`` (the subject — e.g. the erased user in a GDPR\nerasure, issue #443/#828) gets the identical membership guard: without it,\nan org-admin could enumerate erasure/action history for a user outside\ntheir own org merely by supplying an ID and reading whether any rows came\nback, even though the org-scope clause on the query itself already narrows\nthe result set to nothing for a non-member — the guard exists so that\nprobe fails loudly (403) rather than silently (empty list indistinguishable\nfrom \"no such events\"). Integer user keys are not accepted (BE-10).\n\nEach event gains ``actor_display``, ``target_display`` and ``resource_display``, resolved at\nread time and only inside this organization (see ``services/org_audit_view``); an id that\ncannot be resolved there is ``null``, never another tenant's label.",
         "operationId": "get_org_audit_logs_api_org_admin_audit_logs_get",
         "parameters": [
           {
@@ -53177,24 +53248,6 @@
             }
           },
           {
-            "description": "Filter by user ID — the actor (must be an org member)",
-            "in": "query",
-            "name": "user_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Filter by user ID — the actor (must be an org member)",
-              "title": "User Id"
-            }
-          },
-          {
             "description": "Filter by the actor's uuid (must be an org member)",
             "in": "query",
             "name": "user_uuid",
@@ -53211,24 +53264,6 @@
               ],
               "description": "Filter by the actor's uuid (must be an org member)",
               "title": "User Uuid"
-            }
-          },
-          {
-            "description": "Filter by the affected/erased subject's user ID (must be an org member)",
-            "in": "query",
-            "name": "target_user_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Filter by the affected/erased subject's user ID (must be an org member)",
-              "title": "Target User Id"
             }
           },
           {
@@ -53444,24 +53479,6 @@
             }
           },
           {
-            "description": "Filter by actor user ID (an org member)",
-            "in": "query",
-            "name": "user_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Filter by actor user ID (an org member)",
-              "title": "User Id"
-            }
-          },
-          {
             "description": "Filter by actor uuid (an org member)",
             "in": "query",
             "name": "user_uuid",
@@ -53478,24 +53495,6 @@
               ],
               "description": "Filter by actor uuid (an org member)",
               "title": "User Uuid"
-            }
-          },
-          {
-            "description": "Filter by subject user ID (a member)",
-            "in": "query",
-            "name": "target_user_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Filter by subject user ID (a member)",
-              "title": "Target User Id"
             }
           },
           {
@@ -57316,25 +57315,7 @@
             }
           },
           {
-            "description": "Filter by collection integer ID (API callers). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_uuid`.",
-            "in": "query",
-            "name": "collection_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Filter by collection integer ID (API callers). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_uuid`.",
-              "title": "Collection Id"
-            }
-          },
-          {
-            "description": "Filter by collection UUID (what the SPA sends). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_id`.",
+            "description": "Filter by collection UUID. A collection the caller cannot see matches nothing.",
             "in": "query",
             "name": "collection_uuid",
             "required": false,
@@ -57348,7 +57329,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Filter by collection UUID (what the SPA sends). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_id`.",
+              "description": "Filter by collection UUID. A collection the caller cannot see matches nothing.",
               "title": "Collection Uuid"
             }
           },
@@ -57937,25 +57918,7 @@
             }
           },
           {
-            "description": "Filter by collection integer ID (API callers). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_uuid`.",
-            "in": "query",
-            "name": "collection_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Filter by collection integer ID (API callers). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_uuid`.",
-              "title": "Collection Id"
-            }
-          },
-          {
-            "description": "Filter by collection UUID (what the SPA sends). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_id`.",
+            "description": "Filter by collection UUID. A collection the caller cannot see matches nothing.",
             "in": "query",
             "name": "collection_uuid",
             "required": false,
@@ -57969,7 +57932,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Filter by collection UUID (what the SPA sends). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_id`.",
+              "description": "Filter by collection UUID. A collection the caller cannot see matches nothing.",
               "title": "Collection Uuid"
             }
           },
@@ -60133,7 +60096,7 @@
     },
     "/api/speaker-profiles/profiles": {
       "get": {
-        "description": "List the caller's speaker profiles in the active tenant, including shared ones.",
+        "description": "One keyset page of the caller's speaker profiles in the active tenant, shared ones included.\n\n``{\"items\": [...], \"next_cursor\": ...}``, newest profile first; pass ``next_cursor`` back as\n``cursor`` for the next page (``None``: the last). A foreign cursor answers 422.",
         "operationId": "list_speaker_profiles_api_speaker_profiles_profiles_get",
         "parameters": [
           {
@@ -60153,6 +60116,38 @@
               "description": "Filter by collection UUID",
               "title": "Collection Uuid"
             }
+          },
+          {
+            "description": "Page size",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page; omit for the first",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page; omit for the first",
+              "title": "Cursor"
+            }
           }
         ],
         "responses": {
@@ -60160,12 +60155,9 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  },
+                  "additionalProperties": true,
                   "title": "Response List Speaker Profiles Api Speaker Profiles Profiles Get",
-                  "type": "array"
+                  "type": "object"
                 }
               }
             },
@@ -65934,8 +65926,42 @@
     },
     "/api/watch-sources/email-configs": {
       "get": {
-        "description": "List every email-notification config, name-ordered (super_admin only).\n\nConsumed by the admin Settings UI and by ops scripts auditing which mailers a\ndeployment has. The configs are deployment-wide, not per-user, which is why\nthis is the super_admin tier and why there is no owner filter. Secrets are\nnever returned — ``_email_to_response`` emits ``has_*`` booleans instead.",
+        "description": "One keyset page of email-notification configs in name order (super_admin only).\n\nConsumed by the admin Settings UI and by ops scripts auditing which mailers a\ndeployment has. The configs are deployment-wide, not per-user, which is why\nthis is the super_admin tier and why there is no owner filter. Secrets are\nnever returned — ``_email_to_response`` emits ``has_*`` booleans instead.",
         "operationId": "list_email_configs_api_watch_sources_email_configs_get",
+        "parameters": [
+          {
+            "description": "Page size",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page; omit for the first",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page; omit for the first",
+              "title": "Cursor"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -65946,6 +65972,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -66558,6 +66594,38 @@
               "title": "Source Uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "Page size",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page; omit for the first",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page; omit for the first",
+              "title": "Cursor"
+            }
           }
         ],
         "responses": {
@@ -66565,11 +66633,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/EmailConfigOption"
-                  },
-                  "title": "Response List Available Email Configs Api Watch Sources  Source Uuid  Emails Available Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/EmailConfigOptionPage"
                 }
               }
             },

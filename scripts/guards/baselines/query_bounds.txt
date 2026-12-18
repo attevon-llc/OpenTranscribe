@@ -10,9 +10,7 @@ backend/app/services/opensearch_service/speaker_tenancy.py (unordered_page)	1	a 
 backend/app/services/privacy/policy.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/redact_view.py (query_in_loop)	2	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/retention_steps.py (query_in_loop)	2	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/scim/scim_token_service.py (unbounded_read)	1	scim_token_service.list_tokens is a wire list; BE-10a converts it to cursor paging (K11, 2026-12-18)
 backend/app/services/storage/storage_recovery_service.py (query_in_loop)	2	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/transcript_import/writer.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/trash/trash_service.py (query_in_loop)	1	cancelling the in-flight task of a trashed file is jobs.task_cancel.cancel_active_task, a per-file state machine (Redis arm, status write, reconcile dispatch) run only for files that have an active task and isolated per file by its own except; batching it is a jobs-domain change (BE-9a.7)
-backend/app/services/watch_sources/watch_email_queries.py (unbounded_read)	2	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/media_sources/youtube_policy.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes

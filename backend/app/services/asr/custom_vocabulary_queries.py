@@ -9,6 +9,7 @@ arguments, and none commits.
 from __future__ import annotations
 
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import ColumnElement
 from sqlalchemy.orm import Query
@@ -43,9 +44,9 @@ def _narrow(
     return query
 
 
-def find_vocabulary_term(db: Session, term_id: int) -> CustomVocabulary | None:
-    """The term with this primary key, whatever its owner or tenant."""
-    return db.query(CustomVocabulary).filter(CustomVocabulary.id == term_id).first()
+def find_vocabulary_term(db: Session, term_uuid: UUID) -> CustomVocabulary | None:
+    """The term with this public id, whatever its owner or tenant (``uq_custom_vocabulary_uuid``)."""
+    return db.query(CustomVocabulary).filter(CustomVocabulary.uuid == term_uuid).first()
 
 
 def list_own_vocabulary(

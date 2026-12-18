@@ -2,6 +2,7 @@
  * API client for speaker clustering operations
  */
 import axiosInstance from '$lib/axios';
+import { fetchAllPages, type CursorPage } from '$lib/paging/cursorPages';
 import type { components } from '$lib/api/generated/openapi';
 import type {
   SpeakerCluster,
@@ -193,11 +194,16 @@ export async function mergeSpeakers(
   return response.data;
 }
 
+/** Every profile the caller may see: walks the keyset pages of the profile list. */
 export async function listProfiles(): Promise<
   import('$lib/types/speakerCluster').SpeakerProfile[]
 > {
-  const response = await axiosInstance.get('/speaker-profiles/profiles');
-  return response.data;
+  return fetchAllPages(async (cursor) => {
+    const response = await axiosInstance.get<
+      CursorPage<import('$lib/types/speakerCluster').SpeakerProfile>
+    >('/speaker-profiles/profiles', { params: { limit: 100, ...(cursor ? { cursor } : {}) } });
+    return response.data;
+  });
 }
 
 export async function uploadProfileAvatar(

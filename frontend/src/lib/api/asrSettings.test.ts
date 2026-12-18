@@ -203,10 +203,16 @@ describe('CustomVocabularyApi.getVocabulary', () => {
     mockInstance.get.mockResolvedValue({
       data: {
         terms: [
-          { id: 1, term: 'OpenTranscribe', domain: 'general', is_active: true, is_system: false },
+          {
+            uuid: 'u-1',
+            term: 'OpenTranscribe',
+            domain: 'general',
+            is_active: true,
+            is_system: false,
+          },
         ],
         system_terms: [
-          { id: 2, term: 'PyAnnote', domain: 'general', is_active: true, is_system: true },
+          { uuid: 'u-2', term: 'PyAnnote', domain: 'general', is_active: true, is_system: true },
         ],
       },
     });
@@ -219,7 +225,7 @@ describe('CustomVocabularyApi.getVocabulary', () => {
   it('passes domain and active_only through as query params, but omits domain for "all"', async () => {
     mockInstance.get.mockResolvedValue({
       data: {
-        terms: [{ id: 1, term: 'x', domain: 'medical', is_active: true, is_system: false }],
+        terms: [{ uuid: 'u-1', term: 'x', domain: 'medical', is_active: true, is_system: false }],
         system_terms: [],
       },
     });
@@ -235,6 +241,23 @@ describe('CustomVocabularyApi.getVocabulary', () => {
     expect(mockInstance.get).toHaveBeenCalledWith('/custom-vocabulary', {
       params: { active_only: false },
     });
+  });
+});
+
+describe('CustomVocabularyApi update and delete', () => {
+  it('names the term by its uuid in the path, never an integer id', async () => {
+    mockInstance.put.mockResolvedValue({ data: { uuid: 'term-uuid', is_active: false } });
+    mockInstance.delete.mockResolvedValue({ data: null });
+
+    const updated = await CustomVocabularyApi.updateTerm('term-uuid', { is_active: false });
+    await CustomVocabularyApi.deleteTerm('term-uuid');
+
+    expect(updated).toEqual({ uuid: 'term-uuid', is_active: false });
+
+    expect(mockInstance.put).toHaveBeenCalledWith('/custom-vocabulary/term-uuid', {
+      is_active: false,
+    });
+    expect(mockInstance.delete).toHaveBeenCalledWith('/custom-vocabulary/term-uuid');
   });
 });
 

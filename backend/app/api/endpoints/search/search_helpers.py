@@ -68,7 +68,6 @@ def _search_response_to_schema(response: SearchResponse) -> dict[str, Any]:
         "results": [
             {
                 "file_uuid": hit.file_uuid,
-                "file_id": hit.file_id,
                 "title": hit.title,
                 "speakers": hit.speakers,
                 "tags": hit.tags,
@@ -120,23 +119,21 @@ def _search_response_to_schema(response: SearchResponse) -> dict[str, Any]:
 
 
 def _attach_visible_collections(
-    db: Session, ctx: RequestContext, hits: list[dict[str, Any]]
+    db: Session, ctx: RequestContext, hits: list[dict[str, Any]], file_ids: dict[str, int]
 ) -> None:
     """Add ``collections`` (``uuid`` + ``name``) to each hit, for the whole page in one batch.
 
     Per caller, after the search response was copied into ``hits``, so one user's
-    collections never reach another user's page.
+    collections never reach another user's page. ``file_ids`` maps each hit's ``file_uuid``
+    to its row id, which stays on the server (the response carries the uuid only).
     """
     by_file = collections_on_files(
-        db,
-        [hit["file_id"] for hit in hits if hit.get("file_id")],
-        ctx.user.id,
-        organization_id=ctx.org_id,
+        db, [i for i in file_ids.values() if i], ctx.user.id, organization_id=ctx.org_id
     )
     for hit in hits:
         hit["collections"] = [
             {"uuid": str(collection.uuid), "name": collection.name}
-            for collection in by_file.get(hit.get("file_id") or 0, [])
+            for collection in by_file.get(file_ids.get(hit["file_uuid"]) or 0, [])
         ]
 
 
@@ -365,7 +362,6 @@ def _summary_search_payload(result: "SummarySearchResult") -> dict[str, Any]:
         "summary_results": [
             {
                 "file_uuid": hit.file_uuid,
-                "file_id": hit.file_id,
                 "title": hit.title,
                 "matches": [
                     {"key_path": m.key_path, "snippet": m.snippet, "score": m.score}

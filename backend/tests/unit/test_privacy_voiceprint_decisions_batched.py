@@ -319,8 +319,8 @@ def test_profile_list_statements_do_not_grow_with_voiceprint_scopes(
     with count_statements(db_session.connection()) as large:
         r12 = client.get("/api/speaker-profiles/profiles", headers=user_token_headers)
 
-    body = r12.json()
-    assert (len(r2.json()), len(body)) == (2, 12)  # control: the rows came back
+    body = r12.json()["items"]
+    assert (len(r2.json()["items"]), len(body)) == (2, 12)  # control: the rows came back
     # Control: the policy really ran per scope; an off owner's voiceprint link is not counted.
     counts = {p["name"]: p["instance_count"] for p in body}
     assert {n for n, c in counts.items() if c == 0} == off_large

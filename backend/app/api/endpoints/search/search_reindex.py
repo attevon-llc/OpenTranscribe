@@ -291,7 +291,6 @@ def get_degraded_embeddings(
             {
                 "file_uuid": f.file_uuid,
                 "title": titles.get(f.file_uuid) or f.file_uuid,
-                "user_id": f.user_id,
             }
             for f in listed
         ],

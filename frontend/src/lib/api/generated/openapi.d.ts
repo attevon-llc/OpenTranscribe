@@ -42,9 +42,12 @@ export interface paths {
          *     Org-admins get a tenant-scoped view of the same data at
          *     ``GET /org-admin/audit-logs`` (see ``endpoints/org_admin.py``).
          *
-         *     ``user_id`` filters by the ACTOR who performed the action; ``target_user_id``
+         *     ``user_uuid`` filters by the ACTOR who performed the action; ``target_user_uuid``
          *     filters by the SUBJECT the action was performed on (e.g. the erased user in a
-         *     GDPR erasure) — see issue #443/#828 for the actor/subject convention.
+         *     GDPR erasure) — see issue #443/#828 for the actor/subject convention. An unknown
+         *     uuid matches nothing. Each event names people and its organization by uuid
+         *     (``user_uuid``, ``target_user_uuid``, ``organization_uuid``), never the integer keys
+         *     the append-only index stores (BE-10).
          *
          *     Note: This endpoint queries OpenSearch if audit logging to OpenSearch is
          *     enabled. If OpenSearch is not available, returns an error message.
@@ -1997,7 +2000,9 @@ export interface paths {
         };
         /**
          * List Scim Tokens
-         * @description List every SCIM token, including revoked ones (they explain past events).
+         * @description One keyset page of SCIM tokens, newest first; a foreign cursor answers 422.
+         *
+         *     Revoked tokens are included: they explain past events.
          */
         get: operations["list_scim_tokens_api_admin_scim_tokens_get"];
         put?: never;
@@ -2649,6 +2654,8 @@ export interface paths {
         /**
          * List Recent Timings
          * @description Return the most recent persisted timing rows, most-recent first.
+         *
+         *     An unknown ``user_uuid`` matches nothing (an empty list, never every row).
          */
         get: operations["list_recent_timings_api_admin_timing_get"];
         put?: never;
@@ -5536,7 +5543,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/custom-vocabulary/{term_id}": {
+    "/api/custom-vocabulary/{term_uuid}": {
         parameters: {
             query?: never;
             header?: never;
@@ -5548,13 +5555,13 @@ export interface paths {
          * Update Vocabulary Term
          * @description Update a custom vocabulary term (users can only modify their own terms).
          */
-        put: operations["update_vocabulary_term_api_custom_vocabulary__term_id__put"];
+        put: operations["update_vocabulary_term_api_custom_vocabulary__term_uuid__put"];
         post?: never;
         /**
          * Delete Vocabulary Term
          * @description Delete a custom vocabulary term (users can only delete their own terms).
          */
-        delete: operations["delete_vocabulary_term_api_custom_vocabulary__term_id__delete"];
+        delete: operations["delete_vocabulary_term_api_custom_vocabulary__term_uuid__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7992,17 +7999,16 @@ export interface paths {
          *     org's member user-ids (the pre-v372 rule, kept so history written before
          *     org stamping stays readable; see ``build_org_scope_clause`` for the
          *     legacy-window caveat about shared members). Events stamped with another
-         *     org are never visible. The ``user_id`` filter, if given, is constrained to
+         *     org are never visible. The ``user_uuid`` filter, if given, is constrained to
          *     a member of the org (403 otherwise) so it can't be used to probe outside
-         *     the tenant. ``target_user_id`` (the subject — e.g. the erased user in a GDPR
+         *     the tenant. ``target_user_uuid`` (the subject — e.g. the erased user in a GDPR
          *     erasure, issue #443/#828) gets the identical membership guard: without it,
          *     an org-admin could enumerate erasure/action history for a user outside
          *     their own org merely by supplying an ID and reading whether any rows came
          *     back, even though the org-scope clause on the query itself already narrows
          *     the result set to nothing for a non-member — the guard exists so that
          *     probe fails loudly (403) rather than silently (empty list indistinguishable
-         *     from "no such events"). ``user_uuid`` / ``target_user_uuid`` are the same
-         *     filters by uuid, which is what the SPA holds.
+         *     from "no such events"). Integer user keys are not accepted (BE-10).
          *
          *     Each event gains ``actor_display``, ``target_display`` and ``resource_display``, resolved at
          *     read time and only inside this organization (see ``services/org_audit_view``); an id that
@@ -10358,7 +10364,10 @@ export interface paths {
         };
         /**
          * List Speaker Profiles
-         * @description List the caller's speaker profiles in the active tenant, including shared ones.
+         * @description One keyset page of the caller's speaker profiles in the active tenant, shared ones included.
+         *
+         *     ``{"items": [...], "next_cursor": ...}``, newest profile first; pass ``next_cursor`` back as
+         *     ``cursor`` for the next page (``None``: the last). A foreign cursor answers 422.
          */
         get: operations["list_speaker_profiles_api_speaker_profiles_profiles_get"];
         put?: never;
@@ -12628,7 +12637,7 @@ export interface paths {
         };
         /**
          * List Email Configs
-         * @description List every email-notification config, name-ordered (super_admin only).
+         * @description One keyset page of email-notification configs in name order (super_admin only).
          *
          *     Consumed by the admin Settings UI and by ops scripts auditing which mailers a
          *     deployment has. The configs are deployment-wide, not per-user, which is why
@@ -13671,8 +13680,6 @@ export interface components {
         };
         /** ASRSettingsList */
         ASRSettingsList: {
-            /** Active Config Id */
-            active_config_id?: number | null;
             /** Active Config Uuid */
             active_config_uuid?: string | null;
             /** Configs */
@@ -14058,8 +14065,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Id */
-            id: number;
             /** Ip Address */
             ip_address?: string | null;
             /** New Value */
@@ -14092,8 +14097,6 @@ export interface components {
             data_type: string;
             /** Description */
             description?: string | null;
-            /** Id */
-            id: number;
             /**
              * Is Sensitive
              * @default false
@@ -16123,8 +16126,6 @@ export interface components {
             created_at?: string | null;
             /** Domain */
             domain: string;
-            /** Id */
-            id: number;
             /** Is Active */
             is_active: boolean;
             /**
@@ -16136,8 +16137,11 @@ export interface components {
             term: string;
             /** Updated At */
             updated_at?: string | null;
-            /** User Id */
-            user_id?: number | null;
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
         };
         /**
          * CustomVocabularyUpdate
@@ -16764,6 +16768,16 @@ export interface components {
             uuid: string;
         };
         /**
+         * EmailConfigOptionPage
+         * @description A keyset page of linkable configs in name order; ``next_cursor`` continues it.
+         */
+        EmailConfigOptionPage: {
+            /** Items */
+            items: components["schemas"]["EmailConfigOption"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
          * EmailConfigResponse
          * @description Email config as returned by the API — never includes secrets.
          */
@@ -16875,14 +16889,16 @@ export interface components {
         };
         /**
          * EmailConfigsList
-         * @description List of email notification configs.
+         * @description A keyset page of email notification configs in name order; ``next_cursor`` continues it.
          */
         EmailConfigsList: {
             /**
-             * Configs
+             * Items
              * @default []
              */
-            configs: components["schemas"]["EmailConfigResponse"][];
+            items: components["schemas"]["EmailConfigResponse"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * EmailLinkCreate
@@ -22868,6 +22884,16 @@ export interface components {
             uuid: string;
         };
         /**
+         * SCIMTokenPage
+         * @description A keyset page of tokens, newest first; pass ``next_cursor`` back as ``cursor``.
+         */
+        SCIMTokenPage: {
+            /** Items */
+            items: components["schemas"]["SCIMTokenResponse"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
          * SCIMTokenResponse
          * @description A token as listed. Never carries the secret.
          */
@@ -24220,16 +24246,18 @@ export interface components {
         /**
          * StorageOrphanFile
          * @description One file whose row is gone but whose objects remain.
+         *
+         *     Named by its opaque object-key prefix (``user_<n>/file_<n>/``): the row is gone, so there is
+         *     no public uuid to give, and the integer keys the sweep parses stay on the server (BE-10,
+         *     ruling K13).
          */
         StorageOrphanFile: {
             /** Bytes */
             bytes: number;
-            /** File Id */
-            file_id: number;
+            /** Key Prefix */
+            key_prefix: string;
             /** Objects */
             objects: number;
-            /** User Id */
-            user_id: number;
         };
         /**
          * StorageOrphanReport
@@ -26453,8 +26481,6 @@ export interface components {
             has_access_key_id: boolean;
             /** Has Api Key */
             has_api_key: boolean;
-            /** Id */
-            id: number;
             /**
              * Is Active
              * @default true
@@ -27852,10 +27878,10 @@ export interface operations {
                 end_date?: string | null;
                 /** @description Filter by event type */
                 event_type?: string | null;
-                /** @description Filter by user ID (the actor) */
-                user_id?: number | null;
-                /** @description Filter by the affected/erased subject's user ID */
-                target_user_id?: number | null;
+                /** @description Filter by the actor's uuid */
+                user_uuid?: string | null;
+                /** @description Filter by the affected/erased subject's uuid */
+                target_user_uuid?: string | null;
                 /** @description Filter by outcome */
                 outcome?: string | null;
                 /** @description Maximum results */
@@ -30750,7 +30776,12 @@ export interface operations {
     };
     list_scim_tokens_api_admin_scim_tokens_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page size */
+                limit?: number;
+                /** @description `next_cursor` of the previous page; omit for the first */
+                cursor?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -30763,7 +30794,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SCIMTokenResponse"][];
+                    "application/json": components["schemas"]["SCIMTokenPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -31873,8 +31913,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                /** @description Filter by owning user */
-                user_id?: number | null;
+                /** @description Filter by the owning user's uuid */
+                user_uuid?: string | null;
             };
             header?: never;
             path?: never;
@@ -35760,12 +35800,12 @@ export interface operations {
             };
         };
     };
-    update_vocabulary_term_api_custom_vocabulary__term_id__put: {
+    update_vocabulary_term_api_custom_vocabulary__term_uuid__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                term_id: number;
+                term_uuid: string;
             };
             cookie?: never;
         };
@@ -35795,12 +35835,12 @@ export interface operations {
             };
         };
     };
-    delete_vocabulary_term_api_custom_vocabulary__term_id__delete: {
+    delete_vocabulary_term_api_custom_vocabulary__term_uuid__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                term_id: number;
+                term_uuid: string;
             };
             cookie?: never;
         };
@@ -39295,12 +39335,8 @@ export interface operations {
                 end_date?: string | null;
                 /** @description Filter by event type */
                 event_type?: string | null;
-                /** @description Filter by user ID — the actor (must be an org member) */
-                user_id?: number | null;
                 /** @description Filter by the actor's uuid (must be an org member) */
                 user_uuid?: string | null;
-                /** @description Filter by the affected/erased subject's user ID (must be an org member) */
-                target_user_id?: number | null;
                 /** @description Filter by the subject's uuid (must be an org member) */
                 target_user_uuid?: string | null;
                 /** @description Filter by outcome */
@@ -39352,12 +39388,8 @@ export interface operations {
                 end_date?: string | null;
                 /** @description Filter by event type */
                 event_type?: string | null;
-                /** @description Filter by actor user ID (an org member) */
-                user_id?: number | null;
                 /** @description Filter by actor uuid (an org member) */
                 user_uuid?: string | null;
-                /** @description Filter by subject user ID (a member) */
-                target_user_id?: number | null;
                 /** @description Filter by subject uuid (a member) */
                 target_user_uuid?: string | null;
                 /** @description Filter by outcome */
@@ -41430,9 +41462,7 @@ export interface operations {
                 date_to?: string | null;
                 /** @description Filter by file type: audio, video */
                 file_type?: string[] | null;
-                /** @description Filter by collection integer ID (API callers). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_uuid`. */
-                collection_id?: number | null;
-                /** @description Filter by collection UUID (what the SPA sends). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_id`. */
+                /** @description Filter by collection UUID. A collection the caller cannot see matches nothing. */
                 collection_uuid?: string | null;
                 /** @description Minimum duration in seconds */
                 min_duration?: number | null;
@@ -41687,9 +41717,7 @@ export interface operations {
                 date_to?: string | null;
                 /** @description Filter by file type: audio, video */
                 file_type?: string[] | null;
-                /** @description Filter by collection integer ID (API callers). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_uuid`. */
-                collection_id?: number | null;
-                /** @description Filter by collection UUID (what the SPA sends). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_id`. */
+                /** @description Filter by collection UUID. A collection the caller cannot see matches nothing. */
                 collection_uuid?: string | null;
                 /** @description Minimum duration in seconds */
                 min_duration?: number | null;
@@ -43000,6 +43028,10 @@ export interface operations {
             query?: {
                 /** @description Filter by collection UUID */
                 collection_uuid?: string | null;
+                /** @description Page size */
+                limit?: number;
+                /** @description `next_cursor` of the previous page; omit for the first */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -43015,7 +43047,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
-                    }[];
+                    };
                 };
             };
             /** @description Validation Error */
@@ -46539,7 +46571,12 @@ export interface operations {
     };
     list_email_configs_api_watch_sources_email_configs_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page size */
+                limit?: number;
+                /** @description `next_cursor` of the previous page; omit for the first */
+                cursor?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -46553,6 +46590,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmailConfigsList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -46950,7 +46996,12 @@ export interface operations {
     };
     list_available_email_configs_api_watch_sources__source_uuid__emails_available_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page size */
+                limit?: number;
+                /** @description `next_cursor` of the previous page; omit for the first */
+                cursor?: string | null;
+            };
             header?: never;
             path: {
                 source_uuid: string;
@@ -46965,7 +47016,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EmailConfigOption"][];
+                    "application/json": components["schemas"]["EmailConfigOptionPage"];
                 };
             };
             /** @description Validation Error */

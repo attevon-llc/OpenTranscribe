@@ -560,7 +560,8 @@ def test_degraded_listing_names_only_files_of_the_active_tenant(support_world, s
     assert body["affected_users"] == 1
     for tag in seeded.canaries.values():
         assert tag not in response.text
-    assert str(w.owner.id) not in {str(f["user_id"]) for f in body["files"]}
+    # BE-10: no owner key at all on the wire, so another tenant's owner cannot leak by id.
+    assert all(set(f) == {"file_uuid", "title"} for f in body["files"])
 
 
 def test_degraded_listing_in_an_org_context_is_the_callers_rows_inside_that_org(

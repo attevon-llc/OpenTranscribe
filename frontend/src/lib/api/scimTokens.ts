@@ -6,6 +6,7 @@
  * only a SHA-256 digest.
  */
 import axiosInstance from '$lib/axios';
+import { fetchAllPages, type CursorPage } from '$lib/paging/cursorPages';
 
 export interface ScimToken {
   uuid: string;
@@ -27,9 +28,14 @@ export interface ScimTokenCreatedResponse extends ScimToken {
 }
 
 export class ScimTokensApi {
+  /** Every token, newest first: walks the keyset pages of `GET /admin/scim-tokens`. */
   static async list(): Promise<ScimToken[]> {
-    const response = await axiosInstance.get('/admin/scim-tokens');
-    return response.data;
+    return fetchAllPages(async (cursor) => {
+      const response = await axiosInstance.get<CursorPage<ScimToken>>('/admin/scim-tokens', {
+        params: { limit: 100, ...(cursor ? { cursor } : {}) },
+      });
+      return response.data;
+    });
   }
 
   static async create(payload: ScimTokenCreateRequest): Promise<ScimTokenCreatedResponse> {

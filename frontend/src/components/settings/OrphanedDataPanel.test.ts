@@ -65,8 +65,8 @@ function storageReport(over: Partial<StorageOrphanReport> = {}): StorageOrphanRe
     orphan_objects: 6,
     orphan_bytes: 3 * 1024 * 1024,
     orphans: [
-      { file_id: 11, user_id: 1, objects: 3, bytes: 100 },
-      { file_id: 12, user_id: 1, objects: 3, bytes: 100 },
+      { key_prefix: 'user_1/file_11/', objects: 3, bytes: 100 },
+      { key_prefix: 'user_1/file_12/', objects: 3, bytes: 100 },
     ],
     orphans_truncated: false,
     skipped_recent_files: 0,
@@ -105,7 +105,7 @@ describe('OrphanedDataPanel', () => {
     expect(await screen.findByTestId('orphan-search-docs')).toHaveTextContent('4');
     expect(screen.getByTestId('orphan-storage-files')).toHaveTextContent('2');
     expect(screen.getByTestId('orphan-storage-size')).toHaveTextContent('3.0 MB');
-    expect(screen.getByText(/11, 12/)).toBeInTheDocument();
+    expect(screen.getByText(/user_1\/file_11\/, user_1\/file_12\//)).toBeInTheDocument();
   });
 
   it('is disabled and says why when nothing is orphaned', async () => {

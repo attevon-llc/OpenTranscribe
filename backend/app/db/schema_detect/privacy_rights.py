@@ -1,11 +1,12 @@
-"""Schema detection, v498 onward: privacy rights (#1132), v500's trigram extension, v501-v505, v523.
+"""Schema detection, v498 onward: privacy rights (#1132), v500's trigram extension, v501-v523.
 
 v498 adds the voiceprint consent record and the speaker profile's consent state; v499 the data
 subject request log and the privacy export job table; v500 the ``pg_trgm`` extension; v501 drops
 two redundant ``media_file`` indexes; v502 lower-cases stored account emails (audit D9); v503 removes
 seeded default rows that would hide a ``.env`` value (settings registry); v505 drops the unused
 ``ix_model_licence_acceptance_recent``; v523 adds the two partial indexes of the erasure ledger's
-finished-row reads. This era
+finished-row reads; v504 (chained after v523) adds the custom vocabulary uuid and three list paging
+indexes (BE-10). This era
 builds on the top rung of ``data_safety.py`` (``matches_v497``), which outgrew its size cap.
 ``probe()`` issues this era's queries after every older era's; ``ARMS`` is this era's slice of the
 newest-first ladder (``ladder.py``), and its first arm is the top of it.
@@ -36,6 +37,7 @@ class PrivacyRightsFacts:
     has_registry_seed_record: bool
     has_licence_recent_index: bool
     has_ledger_complete_indexes: bool
+    has_list_paging_indexes: bool
 
 
 def probe(cat: Catalog, tables: list[str]) -> PrivacyRightsFacts:
@@ -72,6 +74,11 @@ def probe(cat: Catalog, tables: list[str]) -> PrivacyRightsFacts:
             "ix_erasure_ledger_completed", table="erasure_ledger"
         )
         and cat.has_index("ix_erasure_ledger_index_check", table="erasure_ledger"),
+        # v504 (chained after v523): keyed on the email config paging index, the last object
+        # the revision creates (after the vocabulary uuid and the speaker profile index).
+        has_list_paging_indexes=cat.has_index(
+            "ix_email_notification_config_name_id", table="email_notification_config"
+        ),
     )
 
 
@@ -115,7 +122,13 @@ def matches_v523(f: SchemaFacts) -> bool:
     return matches_v505(f) and f.privacy.has_ledger_complete_indexes
 
 
+def matches_v504(f: SchemaFacts) -> bool:
+    """v523 plus the email config paging index, the last object v504 creates."""
+    return matches_v523(f) and f.privacy.has_list_paging_indexes
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v504, "v504_public_ids_and_list_paging"),
     (matches_v523, "v523_erasure_ledger_complete_indexes"),
     (matches_v505, "v505_drop_model_licence_acceptance_recent_index"),
     (matches_v503, "v503_settings_registry"),

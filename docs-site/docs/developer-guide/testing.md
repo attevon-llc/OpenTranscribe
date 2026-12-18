@@ -335,7 +335,7 @@ shipped every variant of that, so four tools now check for it — and each was c
 against a real instance found here (issue #431).
 
 ```bash
-python3 scripts/audit-tests.py backend/tests   # AST detectors (--list prints them), exits 1 on new offenders
+python3 scripts/guards/audit-tests.py backend/tests   # AST detectors (--list prints them), exits 1 on new offenders
 cd frontend && npm run test:audit              # the vitest sibling
 npm run test:audit:selftest                    #   ...and ITS self-test
 python3 scripts/analyze-test-timing.py <junit.xml> [--baseline baseline.xml]

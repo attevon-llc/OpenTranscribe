@@ -192,7 +192,7 @@ Watch each red in a `git archive HEAD` tree (`mktemp -d -t ot-redcheck.XXXXXX`).
 | C11 | migration test: upgrade twice idempotent; default `unspecified`; downgrade refuses with declined rows | |
 | C12 | vitest `UploadStepSpeakers.voiceprintConsent.test.ts`; Playwright `backend/tests/e2e/test_upload_voiceprint_consent.py` (uploads a test file, deletes it after) | |
 
-`python3 scripts/audit-tests.py backend/tests` and `npm run test:audit` to 0 findings.
+`python3 scripts/guards/audit-tests.py backend/tests` and `npm run test:audit` to 0 findings.
 
 ## 8. Upgrade and rollback
 

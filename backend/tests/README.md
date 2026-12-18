@@ -119,9 +119,9 @@ Frontend coverage (`cd frontend && npm run test:coverage`) is report-only.
 A test that cannot fail is worse than no test. These keep the suite honest:
 
 ```bash
-python3 scripts/audit-tests.py backend/tests              # AST detectors; exits 1 on a new finding
-python3 scripts/audit-tests.py --selftest                 # run after touching a detector
-python3 scripts/audit-tests.py --help                     # lists the detector categories
+python3 scripts/guards/audit-tests.py backend/tests              # AST detectors; exits 1 on a new finding
+python3 scripts/guards/audit-tests.py --selftest                 # run after touching a detector
+python3 scripts/guards/audit-tests.py --help                     # lists the detector categories
 python3 scripts/analyze-test-timing.py <junit.xml>        # barriers / slow tail
 python3 scripts/audit-route-coverage.py                   # API routes no test references
 cd frontend && npm run test:audit && npm run test:audit:selftest   # the vitest sibling
@@ -192,7 +192,7 @@ def test_example_endpoint(client, user_token_headers):
 ```
 
 - Assert the exact status code (`!= 403` also passes on a 500) and assert a non-empty result
-  before looping over it. `scripts/audit-tests.py` rejects both shapes.
+  before looping over it. `scripts/guards/audit-tests.py` rejects both shapes.
 - A test that cannot run on a given host should be deselected by marker, not left to skip.
 - Gate an opt-in suite with `gate_enabled`:
 

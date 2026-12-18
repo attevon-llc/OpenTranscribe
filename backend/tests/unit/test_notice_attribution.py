@@ -15,7 +15,7 @@ Two ways this file can silently lie:
    Cargo.lock carries no ort/ct2 crate and no requirements file pins them), so their credits
    left NOTICE and are no longer required here.
 
-This is a static scan in the same style as scripts/audit-tests.py: a must-fire case (the
+This is a static scan in the same style as scripts/guards/audit-tests.py: a must-fire case (the
 guard trips on a mutated tree) and a must-stay-clean case (the real tree passes).
 """
 

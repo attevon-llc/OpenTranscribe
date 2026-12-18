@@ -427,7 +427,7 @@ def _webstorage_flag_findings(package_json: Path, major: int) -> list[str]:
     re-implementing its comparison. A control that asserts on `_vitest_scripts` output
     instead proves only that the *helper* works: strip the `assert` out of the test that
     consumes it and such a control stays green, which is the "detector that cannot fire"
-    shape `scripts/audit-tests.py` exists to reject.
+    shape `scripts/guards/audit-tests.py` exists to reject.
     """
     if major < NODE_WEBSTORAGE_FIRST_AFFECTED_MAJOR:
         return []

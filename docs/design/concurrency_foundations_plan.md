@@ -347,7 +347,7 @@ Neighbouring suites re-run green with the fixes: the chat endpoint suite, the LL
 summary-status API suites, the WebSocket revocation suites, `test_handler_blocking_io.py`,
 `test_handler_and_ws_hardening.py`, `test_llm_settings_unavailable.py` (its handler doubles now
 offer `close()`), `test_celery_reliability.py` (its string check for `dispose()` was replaced by
-the real fork test). `scripts/audit-tests.py tests`: 0 open findings.
+the real fork test). `scripts/guards/audit-tests.py tests`: 0 open findings.
 
 ---
 

@@ -705,7 +705,7 @@ shape as `v389_add_erasure_ledger`). No existing row changes.
 
 Prove each test red against the old code in a `git archive HEAD` tree (root `CLAUDE.md`), never
 by swapping files in the checkout. Run against the stack (`./opentr.sh start dev`, or `--fresh`
-when other agents are active), then run `python3 scripts/audit-tests.py backend/tests` to 0
+when other agents are active), then run `python3 scripts/guards/audit-tests.py backend/tests` to 0
 findings. Creating an `Organization` row in a test flips auto mode to MULTI, because the cache is
 bypassed under `TESTING=true`. Paths are relative to `backend/`.
 
@@ -806,7 +806,7 @@ from the active upstream). Use a `--fresh` stack (`./opentr.sh start dev --fresh
 | Phase | Commit | Contents | Tests made green | Gate before committing |
 |---|---|---|---|---|
 | 1 | `feat(tenancy): add TENANCY_MODE and fail-closed mode detection` | §5.1, A1, A12 (compose + `.env.example`) | 1-6 | `pytest tests/unit/test_tenancy_mode.py -v`; pre-commit commit tier via `scripts/safe-precommit.sh run --all-files` |
-| 2 | `security(tenancy): evaluate platform bypass on the loaded row` | §5.2 `PlatformBypass` + context split (grant resolution stubbed to "no grant"), §5.3 chokepoints, §5.4 inline sites, thumbnail, reveal, redaction subject, presign clamp, guards 38-39 | 7-18, 38, 39 | `./scripts/run-backend-tests.sh` (full unit/API) + `python3 scripts/audit-tests.py backend/tests` at 0 + commit tier |
+| 2 | `security(tenancy): evaluate platform bypass on the loaded row` | §5.2 `PlatformBypass` + context split (grant resolution stubbed to "no grant"), §5.3 chokepoints, §5.4 inline sites, thumbnail, reveal, redaction subject, presign clamp, guards 38-39 | 7-18, 38, 39 | `./scripts/run-backend-tests.sh` (full unit/API) + `python3 scripts/guards/audit-tests.py backend/tests` at 0 + commit tier |
 | 3 | `feat(tenancy): support-access grants, use log and lifecycle API` | §5.5-5.6 (models, migration with derived number, detection arm, consistency test, service, routes, WS, audit types, seam bump), §6 contract | 19-37 | `./opentr.sh start dev` restart applies the migration cleanly over an existing DB **and** `./opentr.sh reset dev` on a `--fresh` stack (full chain); `alembic-head.py backend` prints exactly one head; full backend suite; audit-tests 0 |
 | 4 | `docs(tenancy): document operator access and the TENANCY_MODE escape hatch` | §5.7 docs, CHANGELOG, docs-site page | none | `./scripts/run-integration-tests.sh` (the pre-merge gate), then both pre-commit tiers (`--all-files` and `--hook-stage pre-push`) |
 

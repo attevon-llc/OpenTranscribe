@@ -6,7 +6,7 @@ pytest fixture machinery.
 
 Issue #785 replaced the old flat, rule-ID-only ``a11y_baseline.json`` with a per-surface,
 count-aware, reason-carrying allowlist (``a11y-allowlist.txt``), modelled on the design
-``scripts/audit-tests.py`` and ``frontend/test-audit-allowlist.txt`` already ship: a required
+``scripts/guards/audit-tests.py`` and ``frontend/test-audit-allowlist.txt`` already ship: a required
 written reason, a ``BACKLOG`` prefix for deferred work (counted and printed separately so a
 green gate is never read as a clean tree), and a stale entry that fails the run. The old
 baseline's one real ratchet property — failing when a rule id everywhere accepted turns out to
@@ -22,7 +22,7 @@ name) genuinely doesn't vary by ``data-theme``, so it earns one entry per theme 
 count; a colour-contrast rule is theme-specific by construction and must never be duplicated
 across themes with an unmeasured guess for the second one.
 
-``scripts/audit_tests/allowlist.py``'s ``load_allowlist``/``apply_allowlist`` is the design
+``scripts/guards/audit_tests/allowlist.py``'s ``load_allowlist``/``apply_allowlist`` is the design
 this reuses, and its reason-validation primitives (``NOT_A_REAL_REASON``/``is_real_reason``/
 ``BACKLOG_PREFIX``) are imported from there directly (via :func:`importlib`) rather than copied — one vocabulary of "what counts as a real,
 written reason", never two that can drift apart. What is genuinely NOT reused is the finding
@@ -89,7 +89,7 @@ KNOWN_THEMES = frozenset({"light", "dark"})
 
 
 def _load_audit_tests_allowlist() -> ModuleType:
-    """Import ``scripts/audit_tests/allowlist.py`` for its reason-validation primitives.
+    """Import ``scripts/guards/audit_tests/allowlist.py`` for its reason-validation primitives.
 
     Reused here rather than reinvented so both allowlists reject the exact same placeholder
     reasons under the exact same rule, forever, with one change site.
@@ -119,7 +119,7 @@ class AllowlistFormatError(ValueError):
     ``<surface>::<theme>::<rule id>::<count>``, a surface not in :data:`KNOWN_SURFACES`, a
     theme not in :data:`KNOWN_THEMES`, a non-positive or non-integer count, a duplicate
     ``surface::theme::rule_id`` key, or a reason ``_is_real_reason`` (imported from
-    ``scripts/audit-tests.py``) rejects. Same philosophy as that module's
+    ``scripts/guards/audit-tests.py``) rejects. Same philosophy as that module's
     ``AllowlistReasonError``: a bad entry must fail the run rather than sit in the allowlist
     looking reviewed.
     """

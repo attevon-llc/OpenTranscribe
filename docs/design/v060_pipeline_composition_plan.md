@@ -904,7 +904,7 @@ this server when the provider returns text only"), `source.local` -> "This serve
 
 Rules for every WP: worktree under `.claude/worktrees/<name>`, one writer per worktree; red-first
 (watch each new test fail on a `git archive HEAD` tree, root `CLAUDE.md`); `scripts/safe-
-precommit.sh run --all-files` + `--hook-stage pre-push`; `python3 scripts/audit-tests.py
+precommit.sh run --all-files` + `--hook-stage pre-push`; `python3 scripts/guards/audit-tests.py
 backend/tests` at 0 open findings; `cd frontend && npm run check:i18n` for locale edits; frontend
 changes opened in a browser (light, dark, `ar`) before reporting done.
 

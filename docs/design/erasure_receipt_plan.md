@@ -270,7 +270,7 @@ D4 = API-only: **no frontend change, no i18n keys.** If D4 changes, the viewer g
 | R14 | (D1 = b) `api/test_erase_file_receipt.py` | File erasure produces a ledger entry `file` plus a verified receipt | |
 | R15 | `unit/test_vNNN_migration_consistency.py` | Chain, detection arm, idempotency, downgrade (drops the table; docstring states this destroys compliance evidence, like v389) | |
 
-Then `python3 scripts/audit-tests.py backend/tests` to 0 open findings.
+Then `python3 scripts/guards/audit-tests.py backend/tests` to 0 open findings.
 
 ## 6. Verification
 

@@ -2,7 +2,6 @@ scripts/analyze-test-timing.py	1	a loose or mis-named script that ROOT-3 moves i
 scripts/audit-error-disclosure.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/audit-route-coverage.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/audit-session-lifetime.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/audit-tests.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/bench-transcript-document.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/bench_common.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/bench_identity.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty

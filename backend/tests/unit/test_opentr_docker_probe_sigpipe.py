@@ -356,7 +356,7 @@ _CHATTY_PRODUCER = re.compile(
 
 #: Findings that are examined and deliberately not fixed. Keyed
 #: ``"<file name>:<line>"`` -> written reason, the same shape (and the same rules) as
-#: ``scripts/audit-tests.py``'s allowlist and ``test_shell_expansion_guards.py``'s
+#: ``scripts/guards/audit-tests.py``'s allowlist and ``test_shell_expansion_guards.py``'s
 #: ``_ALLOWLIST``: a reason is **mandatory**, and a **stale entry fails the run** so an
 #: exemption can never outlive its subject.
 #:
@@ -654,7 +654,7 @@ def test_no_owned_script_pipes_a_live_producer_into_an_early_exiting_reader() ->
     """
     found = [line for path in _OWNED_SCRIPTS for line in _pipefail_offenders(path)]
 
-    # A stale exemption FAILS, exactly as scripts/audit-tests.py's allowlist does: the file
+    # A stale exemption FAILS, exactly as scripts/guards/audit-tests.py's allowlist does: the file
     # can only ever shrink, and an exemption cannot outlive the finding it excuses.
     keys = {line.split("  ", 1)[0] for line in found}
     stale = sorted(set(_PIPEFAIL_ALLOWLIST) - keys)
@@ -762,7 +762,7 @@ def test_the_scanner_fires_on_the_shape_it_is_meant_to_catch(tmp_path: Path) -> 
     """Guard the guard, must-fire half.
 
     A scanner that matches nothing reports zero offenders and reads exactly like a
-    clean tree -- the failure mode ``scripts/audit-tests.py --selftest`` exists for.
+    clean tree -- the failure mode ``scripts/guards/audit-tests.py --selftest`` exists for.
     So: hand it the real broken line and require it to fire.
     """
     script = tmp_path / "broken.sh"
@@ -960,7 +960,7 @@ def test_the_scanner_fires_on_every_shape_the_two_bug_fixes_could_have_blinded_i
     boundary, and heredoc bodies are no longer read. Either change is one over-reach away
     from a scanner that reports nothing -- and a detector reporting 0 findings is
     indistinguishable from a clean tree, which is the exact failure
-    ``scripts/audit-tests.py --selftest`` was built for and which this repo has shipped
+    ``scripts/guards/audit-tests.py --selftest`` was built for and which this repo has shipped
     twice. So every shape the fixes pass through gets a must-fire case.
     """
     script = tmp_path / "fires.sh"

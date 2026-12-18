@@ -217,7 +217,7 @@ def _real_return_arity() -> int:
 
     Read from the source with ``ast`` rather than from ``typing.get_type_hints``: the
     annotation names dataclasses from three modules, and a resolution failure would make
-    this guard skip rather than fail — the silent-zero shape ``scripts/audit-tests.py``
+    this guard skip rather than fail — the silent-zero shape ``scripts/guards/audit-tests.py``
     exists to catch.
     """
     tree = ast.parse(_CONTEXT_PREP.read_text(encoding="utf-8"))

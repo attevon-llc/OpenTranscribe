@@ -103,7 +103,7 @@ moves into`tsconfig.json`and this config goes away.`--tighten` drops fixed entri
 
 ## Test quality gate — `npm run test:audit`
 
-`scripts/audit-frontend-tests.mjs` is the vitest counterpart of `scripts/audit-tests.py`
+`scripts/audit-frontend-tests.mjs` is the vitest counterpart of `scripts/guards/audit-tests.py`
 (pytest). It parses every `src/**/*.{test,spec}.{ts,js}` with the **TypeScript compiler API**
 (already a devDependency — do not swap it for a regex or a new parser) and exits non-zero on
 any un-allowlisted finding, so it can gate a commit. Detectors: `only-leak`, `skipped-test`,

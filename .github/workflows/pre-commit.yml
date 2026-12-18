@@ -551,7 +551,7 @@ jobs:
       - name: Self-test the test auditor
         # Once per run, not once per shard: it does not depend on which tests ran.
         if: matrix.group == 1
-        run: python3 scripts/audit-tests.py --selftest
+        run: python3 scripts/guards/audit-tests.py --selftest
 
       # Fails on any un-allowlisted test that passes whether the code works or not.
       # Also prints the DEFERRED-WORK (BACKLOG) count from
@@ -560,7 +560,7 @@ jobs:
       - name: Audit backend test quality
         # Once per run, not once per shard: it does not depend on which tests ran.
         if: matrix.group == 1
-        run: python3 scripts/audit-tests.py backend/tests
+        run: python3 scripts/guards/audit-tests.py backend/tests
 
   # The proof that sharding is lossless (issue #1099): collects the WHOLE suite once, unsplit,
   # in parallel with the shards, and backend-tests compares its list with the union of the

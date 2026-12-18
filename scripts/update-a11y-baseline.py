@@ -69,7 +69,7 @@ from privacy_ui import (  # noqa: E402 - importable only after the sys.path inse
 )
 
 #: Placeholder reason. Visibly wrong if pasted into the allowlist unedited — the point is
-#: that a reviewer (or `scripts/audit-tests.py`-style CI check on the a11y allowlist parser)
+#: that a reviewer (or `scripts/guards/audit-tests.py`-style CI check on the a11y allowlist parser)
 #: can never mistake this for a considered decision.
 _PLACEHOLDER_REASON = f'{BACKLOG_PREFIX} — REPLACE THIS REASON'
 

@@ -346,7 +346,7 @@ def test_production_dockerfile_set_is_derived_and_non_empty() -> None:
     """Guards the guard: the published-image set must be read, present, and complete.
 
     An empty or unresolvable table would make the label tests below scan nothing and pass —
-    the exact shape `scripts/audit-tests.py` exists to catch.
+    the exact shape `scripts/guards/audit-tests.py` exists to catch.
     """
     dockerfiles = _production_dockerfiles()
     assert set(dockerfiles) == {"backend", "lite", "frontend", "docs", "engine"}

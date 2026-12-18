@@ -116,10 +116,10 @@ Detectors
 
 Usage::
 
-    scripts/audit-tests.py backend/tests
-    scripts/audit-tests.py backend/tests --json
-    scripts/audit-tests.py backend/tests --category permissive-status
-    scripts/audit-tests.py --selftest        # audit the auditor (no tree needed)
+    scripts/guards/audit-tests.py backend/tests
+    scripts/guards/audit-tests.py backend/tests --json
+    scripts/guards/audit-tests.py backend/tests --category permissive-status
+    scripts/guards/audit-tests.py --selftest        # audit the auditor (no tree needed)
 
 ``tests/e2e`` is scanned by DEFAULT (``--no-e2e`` opts out). It used to be excluded, which
 hid 21 findings in the suite that drives a real browser — including the conditional-only

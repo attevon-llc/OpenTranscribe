@@ -3,7 +3,7 @@
 
 The mypy pre-commit hook only sees ``backend/``; the guards, shared libraries and audit tooling
 that decide whether a commit may land were never type-checked. This runs the pinned mypy with the
-repo config over ``scripts/{guards,lib,audit_tests,model_download,cleanup_test_data}`` (the ones
+repo config over ``scripts/{guards,lib,ops/model_download,dev/cleanup_test_data}`` (the ones
 that exist) and ratchets the ``path::error-code`` counts against
 ``baselines/scripts_mypy.txt``. The baseline only shrinks (``--tighten``); a mypy crash or a
 version other than the ``backend/requirements-dev.txt`` pin exits 2.
@@ -21,6 +21,7 @@ import argparse
 import os
 import subprocess
 import sys
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -28,7 +29,7 @@ import _baseline
 import check_hidden_mypy as hidden
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PACKAGES = ('guards', 'lib', 'audit_tests', 'model_download', 'cleanup_test_data')
+PACKAGES = ('guards', 'lib', 'ops/model_download', 'dev/cleanup_test_data')
 
 
 def _mypy_env(root: Path) -> dict[str, str]:
@@ -41,7 +42,7 @@ def _mypy_env(root: Path) -> dict[str, str]:
     ``MYPYPATH`` names those roots; see mypy docs, "Running mypy and managing imports" >
     "How imports are found" (https://mypy.readthedocs.io/en/stable/running_mypy.html).
     """
-    roots = [root / 'scripts', root / 'scripts' / 'guards', root / 'scripts' / 'lib']
+    roots = [root / 'scripts' / name for name in ('guards', 'lib', 'ops', 'dev')]
     existing = os.environ.get('MYPYPATH')
     parts = [str(p) for p in roots] + ([existing] if existing else [])
     return {**os.environ, 'MYPYPATH': os.pathsep.join(parts)}
@@ -64,7 +65,9 @@ def scripts_errors(root: Path) -> dict[str, int]:
                 '--config-file',
                 'pyproject.toml',
                 '--cache-dir',
-                str(state / 'mypy'),
+                # One cache per package layout: mypy reports a module under the path its
+                # cache entry was written for, so a moved package kept its old path.
+                str(state / f'mypy-{zlib.crc32(" ".join(targets).encode()):08x}'),
                 '--no-color-output',
                 '--no-error-summary',
                 '--show-error-codes',

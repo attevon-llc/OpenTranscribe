@@ -3,7 +3,7 @@
 ``backend/tests/e2e/a11y_lib.py``'s ``parse_allowlist_text`` is the whole safeguard behind
 ``a11y-allowlist.txt``: it must REJECT a malformed or reason-less entry rather than silently
 accept it. A parser that cannot reject anything is indistinguishable from no parser at all —
-the same "guard the guard" concern ``scripts/audit-tests.py --selftest`` and
+the same "guard the guard" concern ``scripts/guards/audit-tests.py --selftest`` and
 ``frontend/scripts/audit-frontend-tests.mjs``'s self-test exist for, so this file follows the
 same must-fire / must-stay-clean shape rather than inventing a third one.
 

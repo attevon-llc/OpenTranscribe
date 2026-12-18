@@ -367,7 +367,7 @@ rolled back. `CREATE ROLE` is transactional, so nothing persists. Test files go 
 | A16 | Integration: a stack started with the split (`POSTGRES_APP_USER=ot_app POSTGRES_APP_PASSWORD=... ./opentr.sh start dev --fresh auditsplit --port-offset 100`, exported in the shell) | `SELECT current_user` from backend and from a celery worker is `ot_app`; the status endpoint reports `enforced: true`; `./scripts/run-dev-tests.sh --backend-only` with the `*_PORT` vars exported is green. **This is the oracle that no app path needs a forbidden privilege** | |
 | A17 | (D3a) `test_audit_prune.py` | The app role deletes only rows older than the floor; a younger row survives with `keep_days=1`; ledger refused | |
 
-Then run `python3 scripts/audit-tests.py backend/tests` to 0 open findings.
+Then run `python3 scripts/guards/audit-tests.py backend/tests` to 0 open findings.
 
 ## 7. Verification steps
 

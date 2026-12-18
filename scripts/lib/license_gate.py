@@ -380,8 +380,8 @@ def load_pip_report(path: Path) -> list[Package]:
 
 
 def _reason_checker() -> Callable[[str], bool]:
-    """The ``is_real_reason`` primitive ``scripts/audit_tests`` owns, so the repo has one vocabulary."""
-    scripts_dir = str(Path(__file__).resolve().parents[1])
+    """The ``is_real_reason`` primitive ``scripts/guards/audit_tests`` owns, so the repo has one vocabulary."""
+    scripts_dir = str(Path(__file__).resolve().parents[1] / 'guards')
     sys.path.insert(0, scripts_dir)
     try:
         module = importlib.import_module('audit_tests.allowlist')

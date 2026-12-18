@@ -131,7 +131,7 @@ declare -A OVERLAY_TIER=(
     #
     # The cost is real (~6 min on a ~22 min run) and was weighed against it: this is the
     # only automated coverage the lite path has, and a permanently-skipping test is the
-    # false confidence scripts/audit-tests.py exists to remove.
+    # false confidence scripts/guards/audit-tests.py exists to remove.
     [mock-asr]=auto
 )
 # Which RUN_* phase(s) gate each overlay — "either" (backend or e2e), "e2e", or "backend".

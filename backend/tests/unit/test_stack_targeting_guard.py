@@ -35,7 +35,7 @@ EXEMPT: dict[tuple[str, str], str] = {
         "live-port-default",
     ): "an OIDC callback URL stored and read back as test data (the settings round trip); nothing connects to it",
     (
-        "scripts/audit_tests/selftest_cases.py",
+        "scripts/guards/audit_tests/selftest_cases.py",
         "live-port-default",
     ): "source text fed to the audit-tests detectors as must-fire cases; it is never executed",
     (

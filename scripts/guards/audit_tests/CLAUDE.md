@@ -1,10 +1,10 @@
-# scripts/audit_tests — test-suite quality tooling (issue #431)
+# scripts/guards/audit_tests — test-suite quality tooling (issue #431)
 
-Moved intact from `scripts/CLAUDE.md`. Entry point: `scripts/audit-tests.py` (the detectors, allowlist, selftest cases and CLI live in this package). Siblings covered here: `analyze-test-timing.py`, `run-mutation-tests.sh`, the session-lifetime and error-disclosure auditors. The gate's own contract is summarised in `backend/tests/CLAUDE.md`.
+Moved intact from `scripts/CLAUDE.md`. Entry point: `scripts/guards/audit-tests.py` (the detectors, allowlist, selftest cases and CLI live in this package). Siblings covered here: `analyze-test-timing.py`, `run-mutation-tests.sh`, the session-lifetime and error-disclosure auditors. The gate's own contract is summarised in `backend/tests/CLAUDE.md`.
 
 - **Test-suite quality tooling** (issue #431) — four scripts whose job is to stop a test that
   cannot fail from looking like a passing one:
-  - `audit-tests.py <dir>` (thin entry point; the detectors, allowlist, selftest and CLI live in the `scripts/audit_tests/` package) — **21** AST detectors. The original seven (permissive-status,
+  - `audit-tests.py <dir>` (thin entry point; the detectors, allowlist, selftest and CLI live in the `scripts/guards/audit_tests/` package) — **21** AST detectors. The original seven (permissive-status,
     conditional-only, conditional-skip, no-assertion, failure-masking, mock-heavy,
     fixture-named-test) missed 17 of 18 known evasion shapes, so seven more landed:
     `negated-status` (`assert r.status_code != 403` — **a 500 passes**), `status-guarded-assert`
@@ -46,7 +46,7 @@ Moved intact from `scripts/CLAUDE.md`. Entry point: `scripts/audit-tests.py` (th
     **Five more landed since**, past the seven-then-two count above (16): `broad-raises`,
     `bare-return`, `self-comparison`, `sleep-sync`, `skipped-test` — bringing the total to the
     21 named at the top of this bullet. Per the repo's "ask the tool, don't transcribe counts"
-    convention, don't trust that number either as it ages: `python3 scripts/audit-tests.py
+    convention, don't trust that number either as it ages: `python3 scripts/guards/audit-tests.py
     --help` shows the live set via its `--category` flag's `choices=CATEGORIES`
     (`--list` prints every finding, not the detectors). There is no `--list-detectors` flag.
     **`--selftest` is not optional.** 82 cases (must-fire, must-stay-clean, path-tier,
@@ -253,7 +253,7 @@ tests gated off behind stale env vars, and a progress endpoint returning a hardc
 no test referenced.
 
 ```bash
-python3 scripts/audit-tests.py backend/tests        # 21 AST detectors, exits 1 on new offenders
+python3 scripts/guards/audit-tests.py backend/tests        # 21 AST detectors, exits 1 on new offenders
 cd frontend && npm run test:audit                   # the vitest sibling, 10 detectors
 npm run test:audit:selftest                         #   ...and ITS self-test (prints its case count; 32 when last counted)
 python3 scripts/analyze-test-timing.py <junit.xml> [--baseline baseline.xml]

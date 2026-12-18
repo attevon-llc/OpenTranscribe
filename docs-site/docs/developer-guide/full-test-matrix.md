@@ -43,7 +43,7 @@ Five outcomes, and none of them is a placeholder:
 | `ABORT` | the leg reported an operator abort (e.g. a declined `I UNDERSTAND` prompt) | `4` |
 
 A run with any `SKIP` prints `A green matrix with skips is not a fully measured one.` — the same
-discipline `scripts/audit-tests.py` applies to its DEFERRED count.
+discipline `scripts/guards/audit-tests.py` applies to its DEFERRED count.
 
 `BLOCKED` and `ABORT` exist because collapsing every non-zero into `FAIL` made "the operator said
 no" and "the rehearsal found a regression" look identical. `gr_confirmation_gate` in

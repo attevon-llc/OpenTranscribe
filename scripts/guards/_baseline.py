@@ -234,8 +234,8 @@ def self_tighten(
 
 
 def _is_real_reason(reason: str) -> bool:
-    """Apply ``scripts/audit_tests``'s placeholder-reason rule, so every allowlist agrees."""
-    scripts_dir = str(Path(__file__).resolve().parents[1])
+    """Apply ``scripts/guards/audit_tests``'s placeholder-reason rule, so every allowlist agrees."""
+    scripts_dir = str(Path(__file__).resolve().parent)
     sys.path.insert(0, scripts_dir)
     try:
         module = importlib.import_module('audit_tests.allowlist')

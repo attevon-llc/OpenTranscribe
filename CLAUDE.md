@@ -233,7 +233,7 @@ MinIO/OpenSearch-backed tests **auto-enable** when the dev stack is reachable (c
 
 ### Four tools that keep the suite honest (issue #431)
 
-A test that cannot fail is worse than no test. `python3 scripts/audit-tests.py backend/tests` (21 AST detectors, exits 1 on new offenders), `cd frontend && npm run test:audit`, `python3 scripts/analyze-test-timing.py <junit.xml>`, and the opt-in `./scripts/run-mutation-tests.sh --module <m>`. Allowlists are keyed `<file>::<test>::<category>` with a written reason; never loosen a test to kill a mutant. Detail and the measured lessons: `scripts/audit_tests/CLAUDE.md` (root text moved intact to its end).
+A test that cannot fail is worse than no test. `python3 scripts/guards/audit-tests.py backend/tests` (21 AST detectors, exits 1 on new offenders), `cd frontend && npm run test:audit`, `python3 scripts/analyze-test-timing.py <junit.xml>`, and the opt-in `./scripts/run-mutation-tests.sh --module <m>`. Allowlists are keyed `<file>::<test>::<category>` with a written reason; never loosen a test to kill a mutant. Detail and the measured lessons: `scripts/guards/audit_tests/CLAUDE.md` (root text moved intact to its end).
 
 ### E2E (pytest + Playwright)
 

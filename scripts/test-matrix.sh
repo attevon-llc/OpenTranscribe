@@ -432,7 +432,7 @@ check_stage4_tooling() {
 # a FAIL, so "the operator said no" and "the rehearsal found a regression" looked identical.
 #
 # A SKIP does not fail the run, but it is counted and printed loudly at the end, the same
-# discipline scripts/audit-tests.py uses for its DEFERRED count: a green matrix must never be
+# discipline scripts/guards/audit-tests.py uses for its DEFERRED count: a green matrix must never be
 # mistaken for a fully measured one.
 SKIP_COUNT=0
 declare -a SKIPPED_LEGS=()
@@ -654,7 +654,7 @@ fi
 
 if [[ "$MODE_DRY_RUN" != "true" ]]; then
     # A run with skipped legs is NOT a fully measured matrix, and must not read like one.
-    # Same discipline as scripts/audit-tests.py's DEFERRED count.
+    # Same discipline as scripts/guards/audit-tests.py's DEFERRED count.
     if (( SKIP_COUNT > 0 )); then
         info ""
         info "${YELLOW}${SKIP_COUNT} leg(s) reported NOT MEASURED — this run did not cover them:${NC}"

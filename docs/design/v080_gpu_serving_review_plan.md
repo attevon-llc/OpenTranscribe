@@ -693,7 +693,7 @@ release.
 | Rust: fmt, clippy `-D warnings`, no `unwrap` outside tests, bounded channels and waits, blocking work off tokio workers | all lanes | `engine-*` pre-commit hooks via `scripts/safe-precommit.sh run --files`; J2, W3 are these rules |
 | Split by concern, no duplicate path | W1 deletes the stepwise replay from the lane; R-steps keep one eviction rule | review at merge; dead-code audit of `lane/replay.rs` |
 | Never hand-roll what a library does | D1 uses speakrs' tuner; W2 uses cudarc pinned slices; W6 uses cuBLASLt; M4 / R5 use CUDA's pool counters | review question at merge, docs cited in commits |
-| Tests that can fail | every step lists its red-first test | watched failing before the fix; `python3 scripts/audit-tests.py backend/tests` for the Python added in M5, D3 |
+| Tests that can fail | every step lists its red-first test | watched failing before the fix; `python3 scripts/guards/audit-tests.py backend/tests` for the Python added in M5, D3 |
 | Shell and Python gates | D3, M5 | `shellcheck`, ruff, mypy through the hooks |
 | Config: measured against provisional | R6, D4 | `class_sources` entries; `ot-engine config check`; `/healthz profile_values` |
 | Upstream ledger | 5.6 | `cargo xtask upstream check --offline --local` |

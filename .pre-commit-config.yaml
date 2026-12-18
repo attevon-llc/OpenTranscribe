@@ -885,7 +885,7 @@ repos:
 
   # Test-suite quality gate (issue #431) — finds tests that pass whether the code
   # works or not. The vitest counterpart (`npm run test:audit`) has run in CI since
-  # #431; the pytest one, `scripts/audit-tests.py`, was in NEITHER pre-commit NOR CI
+  # #431; the pytest one, `scripts/guards/audit-tests.py`, was in NEITHER pre-commit NOR CI
   # and appeared only in prose. A gate nothing invokes is documentation.
   #
   # SELF-TEST FIRST, and never reorder these two. The detectors are code, and a
@@ -905,16 +905,16 @@ repos:
     hooks:
       - id: audit-tests-selftest
         name: audit-tests self-test (every detector must still fire)
-        entry: python3 scripts/audit-tests.py --selftest
+        entry: python3 scripts/guards/audit-tests.py --selftest
         language: system
         pass_filenames: false
-        files: ^(backend/tests/.*\.py|scripts/audit-tests\.py|scripts/audit_tests/.*\.py)$
+        files: ^(backend/tests/.*\.py|scripts/guards/audit-tests\.py|scripts/guards/audit_tests/.*\.py)$
       - id: audit-tests
         name: audit backend test quality (tests that cannot fail)
-        entry: python3 scripts/audit-tests.py backend/tests
+        entry: python3 scripts/guards/audit-tests.py backend/tests
         language: system
         pass_filenames: false
-        files: ^(backend/tests/.*\.py|backend/tests/audit-allowlist\.txt|scripts/audit-tests\.py|scripts/audit_tests/.*\.py)$
+        files: ^(backend/tests/.*\.py|backend/tests/audit-allowlist\.txt|scripts/guards/audit-tests\.py|scripts/guards/audit_tests/.*\.py)$
 
   # DB session-lifetime gate (issue #440) — a session held across slow non-DB work keeps a
   # transaction open, and a plain SELECT holds ACCESS SHARE for its life. That QUEUES

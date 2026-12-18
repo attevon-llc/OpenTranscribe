@@ -393,7 +393,7 @@ Frontend (vitest): the `OrgPrivacyPolicyPanel` locked state, PATCH payload, purg
 nav hidden for members and when the key is off; `SpeakerAttributeSettings` locked; suggestion UI hidden
 from the store; `privacyRedactionTabs` card visibility. E2E (one test, `-m settings`): super_admin turns
 voiceprints off, a file shows the notice and no suggestions, then the test **restores the setting in a
-finalizer** (dev-data rule). Run `python3 scripts/audit-tests.py backend/tests` and `npm run test:audit`
+finalizer** (dev-data rule). Run `python3 scripts/guards/audit-tests.py backend/tests` and `npm run test:audit`
 to 0 findings.
 
 ## 7. Work packages

@@ -322,6 +322,8 @@ _OWNED_SCRIPTS = (
     REPO_ROOT / "scripts" / "release-tests" / "lib" / "assertions.sh",
     REPO_ROOT / "scripts" / "release-tests" / "lib" / "compose-chain.sh",
     REPO_ROOT / "scripts" / "release-tests" / "lib" / "guardrails.sh",
+    REPO_ROOT / "scripts" / "release-tests" / "lib" / "guardrails-stock-volumes.sh",
+    REPO_ROOT / "scripts" / "release-tests" / "lib" / "guardrails-image-provenance.sh",
 )
 
 #: Every script that decides, for itself, whether this host has a usable NVIDIA

@@ -9,7 +9,7 @@ scripts/release-tests/selftest-feature-checks.sh::SC2329	13	Shell functions that
 scripts/release-tests/test-cold-model-download.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
 scripts/release-tests/test-fresh-install.sh::SC2329	11	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
 scripts/release-tests/test-lite-mode.sh::SC2329	13	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
-scripts/release-tests/test-upgrade.sh::SC2329	31	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
+scripts/release-tests/test-upgrade.sh::SC2329	2	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
 scripts/release/60-test.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
 scripts/release/65-rehearse.sh::SC2329	2	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
 scripts/release/85-smoke.sh::SC2329	2	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1

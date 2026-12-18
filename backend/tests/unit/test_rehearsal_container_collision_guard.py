@@ -43,6 +43,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import script_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 GUARDRAILS = REPO_ROOT / "scripts" / "release-tests" / "lib" / "guardrails.sh"
 COMPOSE = REPO_ROOT / "docker-compose.yml"
@@ -580,7 +582,7 @@ def test_scenario_guards_use_the_derived_names_not_a_prefix_filter(script):
     tests_dir = REPO_ROOT / "scripts" / "release-tests"
     # fresh-install and lite-mode share the guard in lib/scenario.sh.
     shared = script != "test-upgrade.sh"
-    guard = (tests_dir / ("lib/scenario.sh" if shared else script)).read_text()
+    guard = script_text(tests_dir / ("lib/scenario.sh" if shared else script))
     offenders = [
         line.strip()
         for line in guard.splitlines()

@@ -35,6 +35,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import script_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 COMMON_SH = REPO_ROOT / "scripts" / "lib" / "common.sh"
 UPGRADE = REPO_ROOT / "scripts" / "release-tests" / "test-upgrade.sh"
@@ -74,7 +76,7 @@ def test_the_sibling_helper_set_is_not_empty():
 )
 def test_every_helper_common_sh_needs_is_staged_beside_it():
     # test-upgrade.sh stages through cp_copy_manager_helpers, which copies the list in the library.
-    assert "cp_copy_manager_helpers" in UPGRADE.read_text(encoding="utf-8")
+    assert "cp_copy_manager_helpers" in script_text(UPGRADE)
     staging = STAGING_LIB.read_text(encoding="utf-8")
     missing = [name for name in sorted(_siblings_common_sh_needs()) if name not in staging]
     assert not missing, (

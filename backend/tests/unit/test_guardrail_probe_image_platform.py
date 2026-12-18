@@ -38,6 +38,8 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 GUARDRAILS = REPO_ROOT / "scripts" / "release-tests" / "lib" / "guardrails.sh"
 # Sourced by guardrails.sh; the ownership cleanups (and their probe call sites) live here.
 STACK_OWNERSHIP = REPO_ROOT / "scripts" / "release-tests" / "lib" / "stack-ownership.sh"
+# Sourced by guardrails.sh: the stale-stock-volume checks and the pinned probe image live here.
+STOCK_VOLUMES = REPO_ROOT / "scripts" / "release-tests" / "lib" / "guardrails-stock-volumes.sh"
 SCRIPTS = REPO_ROOT / "scripts"
 
 pytestmark = pytest.mark.skipif(
@@ -159,7 +161,7 @@ def test_the_scanner_sees_a_continued_docker_run(tmp_path: Path):
 
 
 def test_the_probe_image_is_pinned_not_latest():
-    source = GUARDRAILS.read_text(encoding="utf-8")
+    source = STOCK_VOLUMES.read_text(encoding="utf-8")
     match = re.search(r'GR_PROBE_IMAGE="\$\{GR_PROBE_IMAGE:-([^}"]+)\}"', source)
     assert match, "GR_PROBE_IMAGE is gone — the probe image is no longer pinned in one place"
     assert not match.group(1).endswith(":latest"), (
@@ -239,7 +241,9 @@ def test_every_call_site_refuses_on_could_not_check_as_well_as_on_marker_present
     before ``$?`` can be read. So the presence of ``if`` is REQUIRED here, not forbidden —
     what distinguishes right from wrong is whether the status lands in a variable.
     """
-    source = "\n".join(p.read_text(encoding="utf-8") for p in (GUARDRAILS, STACK_OWNERSHIP))
+    source = "\n".join(
+        p.read_text(encoding="utf-8") for p in (GUARDRAILS, STOCK_VOLUMES, STACK_OWNERSHIP)
+    )
 
     call_lines = [
         line.strip()

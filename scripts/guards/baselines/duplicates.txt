@@ -264,12 +264,11 @@ engine/crates/ot-whisper/tests/sm75_tier_gpu.rs	2	Rust clone present when the gu
 engine/xtask/tests/upstream_check.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 frontend/Dockerfile.prod	1	Dockerfile clone present when the guard started reading Dockerfiles, merged by CTR-3
 frontend/ffmpeg-wasm-build/Dockerfile	1	Dockerfile clone present when the guard started reading Dockerfiles, merged by CTR-3
-frontend/src/components/collections/CollectionsFilter.test.ts	1	FE-2: the same 100-token mock block as gallery/FilterSidebar.test.ts; it became a clone when FilterSidebar.test.ts changed ../lib/axios to the $lib alias the lint rule requires
 frontend/src/components/reprocess/AudioTrackSelect.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/collections/CollectionsPanel.svelte	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/upload/FileUploader.sources.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/upload/FileUploader.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/gallery/FilterSidebar.test.ts	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/gallery/FilterSidebar.test.ts	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/navbar/Navbar.aboutModal.test.ts	4	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/navbar/Navbar.aboutModalFailure.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/navbar/Navbar.mobileNotifications.test.ts	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced

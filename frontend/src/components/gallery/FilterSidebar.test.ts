@@ -50,24 +50,16 @@ const mockListTags = vi.hoisted(() => vi.fn());
 vi.mock('$lib/api/tags', () => ({ listTags: mockListTags }));
 
 const mockAxios = vi.hoisted(() => ({ get: vi.fn() }));
-// The real `isRequestCancelled`, so a cancelled request is classified the way the app does it.
-vi.mock('$lib/axios', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('$lib/axios')>()),
-  default: mockAxios,
-}));
-
-// Bypass the real cache (a module-level singleton that would otherwise leak
-// state across tests) — just call straight through to the fetcher.
-vi.mock('$lib/api/apiCache', () => ({
-  apiCache: { getOrFetch: (_key: string, fetchFn: () => unknown) => fetchFn() },
-  cacheKey: {
-    tags: () => 'tags',
-    speakers: () => 'speakers',
-    metadataFilters: () => 'meta',
-    owners: () => 'owners',
-  },
-  CacheTTL: { TAGS: 0, SPEAKERS: 0, METADATA: 0, OWNERS: 0 },
-}));
+// The real `$lib/axios` around the mock client, and no cache: see $testMocks/apiModuleMocks.
+vi.mock('$lib/axios', async (importOriginal) =>
+  (await import('$testMocks/apiModuleMocks')).axiosModuleWith(importOriginal, mockAxios)
+);
+vi.mock('$lib/api/apiCache', async () =>
+  (await import('$testMocks/apiModuleMocks')).passThroughApiCache(
+    ['tags', 'speakers', 'metadataFilters', 'owners'],
+    ['TAGS', 'SPEAKERS', 'METADATA', 'OWNERS']
+  )
+);
 
 // Heavy third-party widgets not under test here — stub to keep the DOM small
 // and avoid unrelated jsdom incompatibilities.

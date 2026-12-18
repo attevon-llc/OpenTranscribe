@@ -17,15 +17,12 @@ vi.mock('$stores/locale', () => ({
 }));
 
 const mockAxios = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock('$lib/axios', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('$lib/axios')>()),
-  default: mockAxios,
-}));
-vi.mock('$lib/api/apiCache', () => ({
-  apiCache: { getOrFetch: (_key: string, fetchFn: () => unknown) => fetchFn() },
-  cacheKey: { collections: () => 'collections' },
-  CacheTTL: { COLLECTIONS: 0 },
-}));
+vi.mock('$lib/axios', async (importOriginal) =>
+  (await import('$testMocks/apiModuleMocks')).axiosModuleWith(importOriginal, mockAxios)
+);
+vi.mock('$lib/api/apiCache', async () =>
+  (await import('$testMocks/apiModuleMocks')).passThroughApiCache(['collections'], ['COLLECTIONS'])
+);
 
 import CollectionsFilter from './CollectionsFilter.svelte';
 

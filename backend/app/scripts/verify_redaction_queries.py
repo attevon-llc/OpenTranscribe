@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 
 

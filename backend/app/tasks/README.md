@@ -35,7 +35,7 @@ tasks/
 │   ├── speaker_update_task.py, speaker_merge_task.py   # Background speaker updates and merges
 │   ├── speaker_attribute_task.py, speaker_attribute_migration_task.py
 │   ├── speaker_clustering.py, rename_propagation_task.py, rediarize_task.py
-│   ├── embedding_migration_v4_scope.py, embedding_migration_v4_finalize.py, speaker_embedding_migration.py, migration_pipeline.py
+│   ├── embedding_migration_v4_scope.py, speaker_embedding_migration.py, migration_pipeline.py
 ├── Search
 │   ├── search_indexing_task.py              # Index a completed transcript (retries over a horizon)
 │   ├── search_file_field_tasks.py           # Partial index rewrites: ACL, tags, summary plane
@@ -47,7 +47,7 @@ tasks/
 │   └── ingest_artifacts_task.py             # Deterministic (no-LLM) facts / digest / keyphrases
 ├── Media
 │   ├── media_download.py, youtube_processing.py, transcript_document.py   # Downloads, yt-dlp, DOCX/PDF export
-│   ├── thumbnail.py, thumbnail_migration.py, waveform.py, waveform_generation.py, playback_purge.py, playback_migration.py
+│   ├── thumbnail.py, thumbnail_migration.py, waveform_generation.py, playback_purge.py, playback_migration.py
 │   └── imohash_recompute.py
 ├── Governance and compliance
 │   ├── redaction_task.py                    # Content-redaction detection (redaction queue)
@@ -145,7 +145,7 @@ All Celery tasks use an explicit `name=` in the decorator. New tasks use a dotte
 |--------|---------|---------|
 | `transcription.*` | Core transcription pipeline | `transcription.gpu_transcribe` |
 | `ai.*` | LLM/AI enrichment | `ai.generate_summary` |
-| `media.*` | Media processing | `media.generate_waveform` |
+| `media.*` | Media processing | `media.generate_waveform_data` |
 | `download.*` | URL/playlist downloads, prepared exports | `download.media_url` |
 | `analytics.*` | Transcript analytics | `analytics.analyze_transcript` |
 | `system.*` | Health checks, recovery, GPU stats | `system.health_check` |

@@ -5,7 +5,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app.api import websockets as ws
+import app.api.websockets.connection_manager as connection_manager_websockets
+import app.api.websockets.redis_bridge as redis_bridge_websockets
 
 
 def _sock():
@@ -14,8 +15,8 @@ def _sock():
 
 @pytest.fixture
 def mgr(monkeypatch):
-    m = ws.ConnectionManager()
-    monkeypatch.setattr(ws, "manager", m)
+    m = connection_manager_websockets.ConnectionManager()
+    monkeypatch.setattr(connection_manager_websockets, "manager", m)
     return m
 
 
@@ -24,8 +25,12 @@ def _sent(sock):
 
 
 async def _dispatch(payload: dict):
-    await ws._dispatch_notification({"type": "message", "data": json.dumps(payload)})
-    await ws.manager.flush()  # the fan-out only enqueues; wait for the writes
+    await redis_bridge_websockets._dispatch_notification(
+        {"type": "message", "data": json.dumps(payload)}
+    )
+    await (
+        connection_manager_websockets.manager.flush()
+    )  # the fan-out only enqueues; wait for the writes
 
 
 @pytest.mark.asyncio
@@ -84,14 +89,19 @@ class _U:
 
 def test_host_telemetry_follows_the_hardware_stats_capability(monkeypatch):
     """Community: admins get it. Tenant-hidden capability: only platform staff do."""
-    from app.api import websockets as ws
+    import app.api.websockets.handshake as handshake_websockets
 
-    monkeypatch.setattr(ws, "capability_enabled", lambda key, request=None: True)
-    assert ws._may_receive_host_telemetry(_U("admin")) is True
-    assert ws._may_receive_host_telemetry(_U("super_admin")) is True
-    assert ws._may_receive_host_telemetry(_U("user")) is False
+    monkeypatch.setattr(handshake_websockets, "capability_enabled", lambda key, request=None: True)
+    assert handshake_websockets.may_receive_host_telemetry(_U("admin")) is True
+    assert handshake_websockets.may_receive_host_telemetry(_U("super_admin")) is True
+    assert handshake_websockets.may_receive_host_telemetry(_U("user")) is False
 
-    monkeypatch.setattr(ws, "capability_enabled", lambda key, request=None: False)
-    assert ws._may_receive_host_telemetry(_U("admin")) is False, "a tenant's own admin"
-    assert ws._may_receive_host_telemetry(_U("super_admin")) is False
-    assert ws._may_receive_host_telemetry(_U("super_admin", is_superuser=True)) is True
+    monkeypatch.setattr(handshake_websockets, "capability_enabled", lambda key, request=None: False)
+    assert handshake_websockets.may_receive_host_telemetry(_U("admin")) is False, (
+        "a tenant's own admin"
+    )
+    assert handshake_websockets.may_receive_host_telemetry(_U("super_admin")) is False
+    assert (
+        handshake_websockets.may_receive_host_telemetry(_U("super_admin", is_superuser=True))
+        is True
+    )

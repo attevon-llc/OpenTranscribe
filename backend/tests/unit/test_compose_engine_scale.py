@@ -115,8 +115,14 @@ def test_no_two_engines_share_a_spool_or_a_playback_cache() -> None:
 
 
 def test_no_slot_defaults_to_a_card() -> None:
-    text = (REPO_ROOT / OVERLAY).read_text()
-    ids = re.findall(r"device_ids: \['([^']*)'\]", text)
+    ids = [
+        str(device_id)
+        for svc in _services(OVERLAY).values()
+        for device in ((svc.get("deploy") or {}).get("resources") or {})
+        .get("reservations", {})
+        .get("devices", [])
+        for device_id in device.get("device_ids", [])
+    ]
     assert len(ids) == len(SLOTS)
     assert all(re.fullmatch(r"\$\{ENGINE_GPU_[BCD]_DEVICE_ID:-\}", i) for i in ids), ids
 

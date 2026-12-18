@@ -12,14 +12,14 @@ from datetime import timedelta
 from sqlalchemy.orm import Session
 
 from app.core.broker_orphans import dead_unqueued_run_ids
+from app.core.enums import FileStatus
 from app.core.task_config import TaskRecoveryConfig
 from app.core.task_liveness import TRANSCRIPTION_TASK_TYPE
 from app.core.task_liveness import RunState
 from app.core.task_liveness import probe_runs
 from app.core.task_replay import replay_tracked_ids
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs import file_job_queries
 from app.services.jobs import task_row_queries
 from app.services.jobs.task_status import update_media_file_from_task_status

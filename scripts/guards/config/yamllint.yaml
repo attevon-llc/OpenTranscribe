@@ -10,4 +10,12 @@ rules:
   line-length: disable
   indentation: disable
   comments-indentation: disable
+  # Prettier prints a flow mapping as `{ a: b }` (bracketSpacing); yamllint's default of no space
+  # would make the two tools fight over every such line.
+  # Prettier writes one space before a trailing comment; yamllint's default asks for two.
+  comments:
+    min-spaces-from-content: 1
+  braces:
+    min-spaces-inside: 0
+    max-spaces-inside: 1
   # Left at the default of not resolving tags: Compose files use custom tags (!reset, !override).

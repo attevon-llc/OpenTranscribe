@@ -19,6 +19,7 @@
 # This file is slot a's; each slot has its own docker-compose.embeddings-gpu-<slot>.yml.
 # Compose has no per-service `if`, so placement is chosen per slot by loading or not loading
 # its file (scripts/lib/embeddings-overlay.sh). The three files are identical but for the slot.
+---
 x-tei-gpu: &tei-gpu
   image: ${EMBEDDINGS_GPU_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:86-1.10.1@sha256:097109eeac801e1ddc330d555261715a504517b2b8a9f3c7e30c0a5262d0c0c6}
   environment:
@@ -29,7 +30,7 @@ x-tei-gpu: &tei-gpu
         devices:
           - driver: nvidia
             capabilities: [gpu]
-            device_ids: ['${EMBEDDINGS_GPU_DEVICE_ID:-1}']
+            device_ids: ["${EMBEDDINGS_GPU_DEVICE_ID:-1}"]
 
 services:
   text-embeddings-a: *tei-gpu

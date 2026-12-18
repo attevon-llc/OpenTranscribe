@@ -280,7 +280,7 @@ def _skip_stage(
     releases the temp audio. Reports ``skipped``, never ``success``.
     """
     from app.services.jobs.task_status import update_task_status
-    from app.services.storage.minio_service import cleanup_temp_audio
+    from app.services.storage.temp_audio import cleanup_temp_audio
 
     file_id = inputs["file_id"]
     logger.info("Voiceprint stage for file %s skipped: %s", file_id, reason)
@@ -342,7 +342,7 @@ def extract_speaker_embeddings_task(
             meters the parent task). False after a post stage, which already did both.
     """
     from app.services.jobs.task_status import update_task_status
-    from app.services.storage.minio_service import cleanup_temp_audio
+    from app.services.storage.temp_audio import cleanup_temp_audio
 
     task_id = self.request.id
     benchmark_timing.mark(pipeline_task_id, "speaker_upsert_start")
@@ -458,7 +458,7 @@ def _wait_for_voiceprint_engine(
     The engine reads the media object itself, so the re-run needs no temp audio.
     """
     from app.services.jobs.task_status import update_task_status
-    from app.services.storage.minio_service import cleanup_temp_audio
+    from app.services.storage.temp_audio import cleanup_temp_audio
 
     attempt = int(task.request.retries)
     state = WaitingState(unavailable.role, unavailable.reason)
@@ -491,7 +491,7 @@ def _fail_embedding_task(
 ) -> dict:
     """Record the voiceprint stage as failed, release its temp WAV and close the run."""
     from app.services.jobs.task_status import update_task_status
-    from app.services.storage.minio_service import cleanup_temp_audio
+    from app.services.storage.temp_audio import cleanup_temp_audio
 
     with contextlib.suppress(Exception), session_scope() as db:
         update_task_status(db, task_id, "failed", error_message=str(e), completed=True)

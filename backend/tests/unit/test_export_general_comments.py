@@ -14,9 +14,9 @@ import json
 
 import pytest
 
-from app.models.media import Comment
-from app.models.media import TranscriptSegment
+from app.models.comment import Comment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.services.transcript_document.blocks import build_blocks
 from app.services.transcript_document.model import CommentBlock

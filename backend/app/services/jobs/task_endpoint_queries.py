@@ -9,16 +9,17 @@ from __future__ import annotations
 
 from collections.abc import Collection
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import case
 from sqlalchemy import func
 from sqlalchemy import true
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.tenancy import OrgScope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task as TaskModel
+from app.models.task import Task as TaskModel
 from app.models.user import User
 from app.services.access.permission_service import org_scope_pred
 from app.services.access.platform_bypass import PlatformBypass
@@ -95,6 +96,14 @@ def visible_file_uuids(
     }
 
 
+def file_uuids_by_id(db: Session, file_ids: Collection[int]) -> dict[int, str]:
+    """``{file id: uuid}`` for ``file_ids``, one primary-key read (for operator messages)."""
+    if not file_ids:
+        return {}
+    rows = db.query(MediaFile.id, MediaFile.uuid).filter(MediaFile.id.in_(list(file_ids)))
+    return {int(row[0]): str(row[1]) for row in rows}
+
+
 def find_task_row(
     db: Session, task_id: str, current_user: User, bypass: PlatformBypass
 ) -> TaskModel | None:
@@ -111,14 +120,18 @@ def find_task_row(
 
 def find_visible_media_file(
     db: Session,
-    file_id: int,
+    file_ref: int | UUID,
     current_user: User,
     organization_id: OrgScope,
     bypass: PlatformBypass,
 ) -> MediaFile | None:
-    """The file with this id when the caller may see it; a quarantined file reads as absent."""
+    """The file with this id (or public uuid) when the caller may see it.
+
+    A quarantined file reads as absent. The uuid form is what a synthesized task id carries.
+    """
+    key = MediaFile.uuid == file_ref if isinstance(file_ref, UUID) else MediaFile.id == file_ref
     query = db.query(MediaFile).filter(
-        MediaFile.id == file_id,
+        key,
         visible_in_tenant(current_user, organization_id, bypass),
     )
     media_file: MediaFile | None = exclude_unavailable(

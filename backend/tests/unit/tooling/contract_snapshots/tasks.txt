@@ -37,7 +37,6 @@ erasure.receipt_reverify	utility
 extract_speaker_embeddings	cpu
 files.purge_trash	utility
 files.purge_trash_now	utility
-finalize_v4_migration	utility
 gdpr.erasure_execute_due	utility
 gdpr.erasure_reconcile	utility
 generate_thumbnail	cpu
@@ -52,7 +51,6 @@ live.sweep_orphan_archives	utility
 live.sweep_sessions	utility
 media.backfill_playback_profiles	cpu
 media.backfill_pre_render_playback	cpu
-media.generate_waveform	cpu
 media.generate_waveform_data	cpu
 media.pre_render_playback	cpu
 media.purge_playback_cache	cpu

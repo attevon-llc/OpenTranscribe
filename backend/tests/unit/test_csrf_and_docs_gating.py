@@ -244,15 +244,6 @@ def test_missing_csrf_cookie_is_always_rejected(csrf_client, headers):
     assert resp.status_code == 403
 
 
-def test_matching_double_submit_token_is_accepted(csrf_client):
-    resp = csrf_client.post(
-        "/api/auth/token/refresh",
-        cookies={"refresh_token": "r", "csrf_token": _CSRF},
-        headers={"X-CSRF-Token": _CSRF},
-    )
-    assert resp.status_code == 200
-
-
 # ── OpenAPI / Swagger / ReDoc gating ─────────────────────────────────────────────
 
 

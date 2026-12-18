@@ -7,10 +7,10 @@ cooperative checkpoint.
 
 import logging
 
+from app.core.enums import FileStatus
 from app.core.task_cancellation import clear_cancel
 from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.notifications import transcription_notifications
 from app.services.transcription.cancelled_run_queries import mark_task_cancelled

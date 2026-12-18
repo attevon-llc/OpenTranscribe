@@ -42,9 +42,9 @@ from app.auth.audit_events import AuditEventType
 from app.core import redaction_defaults
 from app.core.redaction_config import EffectiveRedactionConfig
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.organization import Organization
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.services.access.platform_bypass import PlatformBypass
 from app.services.access.platform_bypass import SupportGrantView

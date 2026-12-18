@@ -32,7 +32,7 @@ class FakeStore:
         self.objects -= {key for key in self.objects if key.startswith(prefix)}
 
     def write_object_quarantine_tag(self, object_name, quarantined, **_kw):
-        from app.services.storage.minio_service import QuarantineTagWrite
+        from app.services.storage.object_controls import QuarantineTagWrite
 
         self.tags.append((object_name, quarantined))
         return QuarantineTagWrite("applied" if object_name in self.objects else "absent")
@@ -40,13 +40,16 @@ class FakeStore:
 
 @pytest.fixture
 def store(monkeypatch) -> FakeStore:
-    from app.services.storage import minio_service
+    import app.services.storage.object_controls as object_controls_minio_service
+    import app.services.storage.objects as objects_minio_service
 
     fake = FakeStore()
-    monkeypatch.setattr(minio_service, "delete_file", fake.delete_file)
-    monkeypatch.setattr(minio_service, "delete_prefix", fake.delete_prefix)
+    monkeypatch.setattr(objects_minio_service, "delete_file", fake.delete_file)
+    monkeypatch.setattr(objects_minio_service, "delete_prefix", fake.delete_prefix)
     monkeypatch.setattr(
-        minio_service, "write_object_quarantine_tag", fake.write_object_quarantine_tag
+        object_controls_minio_service,
+        "write_object_quarantine_tag",
+        fake.write_object_quarantine_tag,
     )
     monkeypatch.setattr(
         "app.services.storage.storage_presign_identity.presign_identity_available", lambda: True

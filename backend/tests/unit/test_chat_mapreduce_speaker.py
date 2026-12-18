@@ -55,8 +55,7 @@ def _digest(sections: list[dict]) -> dict:
 def _query_returns(db: MagicMock, rows: list) -> None:
     """Configure the ``.outerjoin().filter().filter().all()`` chain both
     ``scope_digest_hits`` and ``scope_speaker_digest_hits`` share."""
-    chain = db.query.return_value.outerjoin.return_value.filter.return_value
-    chain.filter.return_value.all.return_value = rows
+    db.execute.return_value.all.return_value = rows
 
 
 MIXED_DIGEST = _digest(
@@ -83,12 +82,12 @@ def test_no_scope_or_no_speakers_returns_nothing_without_touching_the_database()
     db = MagicMock()
     assert scope_speaker_digest_hits(db, [], ["Dana Whitfield"]) == []
     assert scope_speaker_digest_hits(db, ["uuid-1"], []) == []
-    assert db.query.called is False
+    assert db.execute.called is False
 
 
 def test_a_failed_read_degrades_rather_than_breaking_the_turn():
     db = MagicMock()
-    db.query.side_effect = RuntimeError("postgres is down")
+    db.execute.side_effect = RuntimeError("postgres is down")
     hits = scope_speaker_digest_hits(db, ["uuid-1"], ["Dana Whitfield"])
     assert hits == []
     assert hits.coverage["files_without_artifacts"] == 0
@@ -359,7 +358,7 @@ def test_build_file_summaries_attaches_speaker_stats_when_focused():
 
     hit = ChunkHit(file_uuid="uuid-1", file_id=1, chunk_index=-1, content="x", digest_section=0)
     db = MagicMock()
-    db.query.return_value.filter.return_value.all.return_value = [
+    db.execute.return_value.all.return_value = [
         (1, _facts_with_speaker("Dana Whitfield", 620.0, 9, 88.0), {})
     ]
 
@@ -379,7 +378,7 @@ def test_build_file_summaries_reports_roster_membership_without_stats():
 
     hit = ChunkHit(file_uuid="uuid-1", file_id=1, chunk_index=-1, content="x", digest_section=0)
     db = MagicMock()
-    db.query.return_value.filter.return_value.all.return_value = [
+    db.execute.return_value.all.return_value = [
         (1, {"roster": ["Dana Whitfield"], "speakers": []}, {})
     ]
 

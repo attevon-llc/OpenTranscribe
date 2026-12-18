@@ -548,6 +548,40 @@ def test_cleanup_orphaned_recovers_a_stuck_file(
     assert recovered == [media_file.id]
 
 
+def test_cleanup_errors_name_a_file_by_uuid_and_echo_no_exception(
+    client, admin_token_headers, admin_user, db_session
+):
+    """BE-10: a per-file error names the file's uuid, never its integer key, and the raw
+    exception text stays in the log (#786)."""
+    failed = _make_file(db_session, admin_user, file_status="processing")
+    raised = _make_file(db_session, admin_user, file_status="processing")
+    ids = {"failed": failed.id, "raised": raised.id}
+    uuids = {"failed": str(failed.uuid), "raised": str(raised.uuid)}
+
+    def _recover(db, file_id):
+        if file_id == ids["raised"]:
+            raise RuntimeError("secret-internal-detail")
+        return False
+
+    with (
+        patch(
+            "app.api.endpoints.files.management.check_for_stuck_files",
+            lambda db, stuck_threshold_hours=6: [ids["failed"], ids["raised"]],
+        ),
+        patch("app.api.endpoints.files.management.recover_stuck_file", _recover),
+    ):
+        response = client.post(
+            "/api/files/management/cleanup-orphaned", headers=admin_token_headers
+        )
+
+    assert response.status_code == status.HTTP_200_OK, response.text
+    assert response.json()["errors"] == [
+        f"Failed to recover file {uuids['failed']}",
+        f"Error processing file {uuids['raised']}",
+    ]
+    assert "secret-internal-detail" not in response.text
+
+
 @pytest.mark.parametrize(
     "method,path_suffix",
     [

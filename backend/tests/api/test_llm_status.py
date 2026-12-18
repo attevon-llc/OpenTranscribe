@@ -61,7 +61,7 @@ def test_status_unconfigured_shape(client, user_token_headers, normal_user):
     assert data["available"] is False
     assert data["provider"] is None
     assert data["model"] is None
-    assert data["user_id"] == normal_user.id
+    assert "user_id" not in data  # BE-10: no integer key on the wire
     assert "not available" in data["message"]
 
 

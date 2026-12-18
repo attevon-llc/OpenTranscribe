@@ -209,7 +209,7 @@ class TestFilterForwarding:
         filters to nothing (``TestCollectionFilter``)."""
         own = _make_collection(db_session, normal_user)
         # Read before the request: the handler releases the shared session (concurrency audit F4).
-        own_id = own.id
+        own_id, own_uuid = own.id, str(own.uuid)
         response = client.get(
             SEARCH_PATH,
             params={
@@ -224,7 +224,7 @@ class TestFilterForwarding:
                 "sort_order": "asc",
                 "search_mode": "keyword",
                 "file_type": ["audio"],
-                "collection_id": own_id,
+                "collection_uuid": own_uuid,
                 "min_duration": 10.5,
                 "max_duration": 900.0,
                 "min_file_size": 1000,
@@ -462,25 +462,16 @@ class TestCollectionFilter:
         theirs = _make_collection(db_session, other_user)
         # Read before the request: the handler releases the session the test client shares
         # (concurrency audit F4), and the auth commit has already expired these objects.
-        theirs_uuid, theirs_id = str(theirs.uuid), theirs.id
+        theirs_uuid = str(theirs.uuid)
 
         by_uuid = client.get(
             SEARCH_PATH,
             params={"q": "test", "collection_uuid": theirs_uuid},
             headers=user_token_headers,
         )
-        by_id = client.get(
-            SEARCH_PATH,
-            params={"q": "test", "collection_id": theirs_id},
-            headers=user_token_headers,
-        )
 
         assert by_uuid.status_code == 200, by_uuid.text
-        assert by_id.status_code == 200, by_id.text
-        assert [call["collection_id"] for call in search_recorder] == [
-            NO_VISIBLE_COLLECTION,
-            NO_VISIBLE_COLLECTION,
-        ]
+        assert [call["collection_id"] for call in search_recorder] == [NO_VISIBLE_COLLECTION]
 
     def test_no_collection_parameter_means_no_collection_filter(
         self, client, user_token_headers, search_recorder
@@ -489,17 +480,18 @@ class TestCollectionFilter:
         assert response.status_code == 200, response.text
         assert search_recorder[0]["collection_id"] is None
 
-    def test_both_collection_parameters_at_once_is_400(
+    def test_an_integer_collection_id_no_longer_filters(
         self, client, user_token_headers, normal_user, db_session, search_recorder
     ):
+        """Integer keys left the wire (BE-10): ``collection_id`` is not a parameter, so a
+        caller still sending it gets an unfiltered search, never a filter by row id."""
         own = _make_collection(db_session, normal_user)
+        own_id = own.id
         response = client.get(
-            SEARCH_PATH,
-            params={"q": "test", "collection_uuid": str(own.uuid), "collection_id": own.id},
-            headers=user_token_headers,
+            SEARCH_PATH, params={"q": "test", "collection_id": own_id}, headers=user_token_headers
         )
-        assert response.status_code == 400, response.text
-        assert search_recorder == []
+        assert response.status_code == 200, response.text
+        assert [call["collection_id"] for call in search_recorder] == [None]
 
     def test_a_malformed_collection_uuid_is_422(self, client, user_token_headers):
         response = client.get(

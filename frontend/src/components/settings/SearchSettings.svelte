@@ -10,6 +10,7 @@
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import SearchChunkingProvenance, { type ChunkingReport } from './SearchChunkingProvenance.svelte';
   import SearchChunkingSettings from './SearchChunkingSettings.svelte';
+  import RegistryFields from '$components/settings/RegistryFields.svelte';
   import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import StatusChip from './StatusChip.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
@@ -309,6 +310,17 @@
   $: hasRedIndices = indexHealth
     ? Object.values(indexHealth).some((i) => i.status === 'red')
     : false;
+  const REGISTRY_NAMES = [
+    'SEARCH_COMBINATION_TECHNIQUE',
+    'SEARCH_COMBINATION_WEIGHTS',
+    'SEARCH_FUSION_STRATEGY',
+    'SEARCH_HYBRID_MIN_SCORE',
+    'SEARCH_NORMALIZATION_TECHNIQUE',
+    'SEARCH_RRF_RANK_CONSTANT',
+    'SEARCH_RRF_WINDOW_SIZE',
+    'SEARCH_SEMANTIC_HIGH_CONFIDENCE',
+    'SEARCH_SEMANTIC_SUPPRESS_RATIO',
+  ];
 </script>
 
 {#if isLoading}
@@ -351,6 +363,8 @@
     />
     <SearchChunkingProvenance chunking={indexStatus.chunking} />
   {/if}
+
+  <RegistryFields names={REGISTRY_NAMES} />
 
   {#if statusUnknown}
     <Banner tone="neutral">{$t('settings.search.statusUnavailable')}</Banner>

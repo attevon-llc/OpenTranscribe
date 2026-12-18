@@ -22,7 +22,8 @@ from starlette.websockets import WebSocket
 from starlette.websockets import WebSocketDisconnect
 from starlette.websockets import WebSocketState
 
-from app.api import websockets as ws_module
+import app.api.websockets.connection_manager as connection_manager_websockets
+import app.api.websockets.redis_bridge as redis_bridge_websockets
 from app.core.config import settings
 from tests.fixtures.ws_handshake import access_token
 from tests.fixtures.ws_handshake import cookie_header
@@ -57,7 +58,7 @@ class _Peer:
 
 @pytest.fixture
 def short_send_timeout(monkeypatch) -> None:
-    monkeypatch.setattr(ws_module, "WS_SEND_TIMEOUT_S", _SEND_TIMEOUT_S)
+    monkeypatch.setattr(connection_manager_websockets, "WS_SEND_TIMEOUT_S", _SEND_TIMEOUT_S)
 
 
 def _message(event: dict[str, Any]) -> dict[str, Any]:
@@ -65,8 +66,8 @@ def _message(event: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_a_stalled_socket_does_not_hold_the_subscriber(short_send_timeout, monkeypatch):
-    manager = ws_module.ConnectionManager()
-    monkeypatch.setattr(ws_module, "manager", manager)
+    manager = connection_manager_websockets.ConnectionManager()
+    monkeypatch.setattr(connection_manager_websockets, "manager", manager)
     stalled, fast = _Peer(stall=True), _Peer()
     manager.connect(stalled.socket, 1)
     manager.connect(fast.socket, 2)
@@ -75,7 +76,7 @@ def test_a_stalled_socket_does_not_hold_the_subscriber(short_send_timeout, monke
         loop = asyncio.get_running_loop()
         start = loop.time()
         for _ in range(3):
-            await ws_module._dispatch_notification(_message(_EVENT))
+            await redis_bridge_websockets._dispatch_notification(_message(_EVENT))
         dispatched = loop.time() - start
         # Three notifications went through the subscriber's dispatch while one socket's
         # first send was still pending; none of them waited on it.
@@ -90,8 +91,10 @@ def test_a_stalled_socket_does_not_hold_the_subscriber(short_send_timeout, monke
 
 def test_a_socket_that_cannot_keep_up_is_dropped_when_its_queue_fills(monkeypatch):
     monkeypatch.setattr(settings, "WS_SEND_QUEUE_SIZE", 2)
-    monkeypatch.setattr(ws_module, "WS_SEND_TIMEOUT_S", 30.0)  # the queue, not the timeout
-    manager = ws_module.ConnectionManager()
+    monkeypatch.setattr(
+        connection_manager_websockets, "WS_SEND_TIMEOUT_S", 30.0
+    )  # the queue, not the timeout
+    manager = connection_manager_websockets.ConnectionManager()
     stalled, fast = _Peer(stall=True), _Peer()
     manager.connect(stalled.socket, 1)
     manager.connect(fast.socket, 2)
@@ -110,18 +113,18 @@ def test_a_socket_that_cannot_keep_up_is_dropped_when_its_queue_fills(monkeypatc
 
 
 def test_the_subscriber_task_is_referenced(monkeypatch):
-    monkeypatch.setattr(ws_module, "redis_client", None)
-    monkeypatch.setattr(ws_module, "_subscriber_task", None, raising=False)
+    monkeypatch.setattr(redis_bridge_websockets, "redis_client", None)
+    monkeypatch.setattr(redis_bridge_websockets, "_subscriber_task", None, raising=False)
 
     async def _forever() -> None:
         await asyncio.Event().wait()
 
-    monkeypatch.setattr(ws_module, "redis_subscriber", _forever)
+    monkeypatch.setattr(redis_bridge_websockets, "redis_subscriber", _forever)
 
     async def _main() -> bool:
-        ws_module.setup_redis()
-        task = ws_module._subscriber_task
-        client = ws_module.redis_client
+        redis_bridge_websockets.setup_redis()
+        task = redis_bridge_websockets._subscriber_task
+        client = redis_bridge_websockets.redis_client
         assert task is not None and client is not None
         alive = not task.done()
         task.cancel()
@@ -202,7 +205,7 @@ def test_a_handshake_over_the_ip_rate_limit_is_refused_before_accept(client, mon
 
 def test_a_full_process_refuses_the_handshake(client, monkeypatch):
     monkeypatch.setattr(settings, "WS_MAX_SOCKETS_PER_PROCESS", 1)
-    ws_module.manager.connect(_Peer().socket, 999_999)
+    connection_manager_websockets.manager.connect(_Peer().socket, 999_999)
     assert _refused_before_accept(client) == TRY_AGAIN_LATER
 
 

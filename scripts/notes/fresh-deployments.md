@@ -37,7 +37,7 @@ so nothing here re-implements a competing global timeout.
   - `backend` gets an offset-aware `CORS_ORIGINS` (a JSON array — pydantic-settings JSON-decodes
     a `list[str]` env var BEFORE its `mode="before"` validator runs, so a comma-separated value
     raises `SettingsError` at startup) whenever `--port-offset` is non-zero. It was the #968 fix
-    for the WebSocket origin check (`_origin_is_allowed`, `backend/app/api/websockets.py`) at a
+    for the WebSocket origin check (`origin_is_allowed`, `backend/app/api/websockets/handshake.py`) at a
     time when the Vite proxy rewrote `Host`; the `/api/ws` proxy now forwards the browser's
     `Host` (`changeOrigin: false`), so the same-origin rule admits the offset origin and any
     LAN address of it on its own. The list stays as belt and braces.

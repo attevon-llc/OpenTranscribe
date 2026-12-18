@@ -79,13 +79,12 @@ def reindex(monkeypatch):
         "delay",
         lambda file_id, user_id, only_stale: scans.append(file_id),
     )
-    query = MagicMock()
-    query.filter.return_value = query
-    query.all.return_value = stale_files
-    session = MagicMock()
-    session.query.return_value = query
     monkeypatch.setattr(
-        "app.db.session_utils.session_scope", lambda: contextlib.nullcontext(session)
+        "app.db.session_utils.session_scope", lambda: contextlib.nullcontext(MagicMock())
+    )
+    monkeypatch.setattr(
+        "app.services.redaction.reindex_queries.completed_files_for_reindex",
+        lambda db, **kw: stale_files,
     )
     admin = models.User(email="admin@example.com")
 

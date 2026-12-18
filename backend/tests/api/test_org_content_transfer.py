@@ -302,8 +302,8 @@ def _pipeline_speaker(db, file: MediaFile, label: str = "SPEAKER_00"):
     diarized segment pointing at it."""
     import uuid as uuid_pkg
 
-    from app.models.media import TranscriptSegment
     from app.models.speaker import Speaker
+    from app.models.transcript_segment import TranscriptSegment
 
     speaker = Speaker(
         name=label,
@@ -326,10 +326,10 @@ def _pipeline_speaker(db, file: MediaFile, label: str = "SPEAKER_00"):
 def test_deleting_an_account_keeps_the_handed_over_files_speakers_and_voiceprints(
     gov, search, monkeypatch
 ):
-    from app.models.media import Task
-    from app.models.media import TranscriptSegment
     from app.models.speaker import Speaker
+    from app.models.task import Task
     from app.models.topic import TopicSuggestion
+    from app.models.transcript_segment import TranscriptSegment
 
     _world(gov)
     db = gov.db

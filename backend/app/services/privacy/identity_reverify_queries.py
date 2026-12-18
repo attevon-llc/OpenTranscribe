@@ -25,6 +25,7 @@ from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.system_settings import SystemSettings
+from app.services.speakers.speaker_identity_history import record_bulk_identity_events
 from app.utils.speaker_identity_detail import ORIGIN_V449_BACKFILL
 from app.utils.speaker_identity_source import BACKFILL_RECORD_SETTING_KEY
 from app.utils.speaker_identity_source import VOICEPRINT
@@ -164,14 +165,17 @@ def count_protected(db: Session, speaker_ids: list[int]) -> int:
     )
 
 
-def clear_backfill_stamps(db: Session, speaker_ids: list[int]) -> list[tuple[int, str]]:
-    """Clear the backfill stamp of these rows; ``(id, uuid)`` of those cleared. No commit.
+def clear_backfill_stamps(
+    db: Session, speaker_ids: list[int], *, detail: dict[str, Any]
+) -> list[tuple[int, str]]:
+    """Clear the backfill stamp of these rows and record each in the identity history.
 
-    The ``WHERE`` repeats the stamp test, so a row a person or the matcher rewrote since the
-    measurement keeps its new record, and the protection test, so a speaker of a file held or
+    Returns ``(id, uuid)`` of the rows cleared; ``detail`` is the history's origin record. No
+    commit. The ``WHERE`` repeats the stamp test, so a row a person or the matcher rewrote since
+    the measurement keeps its new record, and the protection test, so a speaker of a file held or
     quarantined since is left as it is.
     """
-    return [
+    cleared = [
         (int(row[0]), str(row[1]))
         for row in db.execute(
             update(Speaker)
@@ -181,3 +185,7 @@ def clear_backfill_stamps(db: Session, speaker_ids: list[int]) -> list[tuple[int
             .execution_options(synchronize_session=False)
         )
     ]
+    record_bulk_identity_events(
+        db, [speaker_id for speaker_id, _ in cleared], kind="confirmed", user_id=None, detail=detail
+    )
+    return cleared

@@ -10,8 +10,8 @@ from app_plan import assert_no_seq_scan
 from app_plan import explain_last
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.services.speakers.speaker_timeline_queries import turns_statement
 
 pytestmark = pytest.mark.usefixtures("speaker_os_seams")

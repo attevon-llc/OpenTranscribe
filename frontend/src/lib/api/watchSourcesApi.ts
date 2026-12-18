@@ -7,6 +7,7 @@
  */
 
 import axiosInstance from '$lib/axios';
+import { fetchAllPages, type CursorPage } from '$lib/paging/cursorPages';
 
 export type SourceType = 'local' | 's3' | 'smb';
 export type EmailProvider = 'smtp' | 'm365' | 'exchange';
@@ -495,9 +496,14 @@ export async function updateGlobalSettings(
 }
 
 // ----- email configs (admin) -----
+/** Every email config in name order: walks the keyset pages of `GET /email-configs`. */
 export async function getEmailConfigs(): Promise<EmailConfig[]> {
-  const { data } = await axiosInstance.get(`${BASE}/email-configs`);
-  return data.configs ?? [];
+  return fetchAllPages(async (cursor) => {
+    const { data } = await axiosInstance.get<CursorPage<EmailConfig>>(`${BASE}/email-configs`, {
+      params: { limit: 100, ...(cursor ? { cursor } : {}) },
+    });
+    return data;
+  });
 }
 
 export async function createEmailConfig(payload: EmailConfigCreate): Promise<EmailConfig> {
@@ -539,8 +545,13 @@ export async function getEmailLinks(uuid: string): Promise<EmailLink[]> {
  * config but may not manage one.
  */
 export async function getAvailableEmailConfigs(uuid: string): Promise<EmailConfigOption[]> {
-  const { data } = await axiosInstance.get(`${BASE}/${uuid}/emails/available`);
-  return data ?? [];
+  return fetchAllPages(async (cursor) => {
+    const { data } = await axiosInstance.get<CursorPage<EmailConfigOption>>(
+      `${BASE}/${uuid}/emails/available`,
+      { params: { limit: 100, ...(cursor ? { cursor } : {}) } }
+    );
+    return data;
+  });
 }
 
 export async function linkEmailConfig(uuid: string, payload: EmailLinkCreate): Promise<void> {

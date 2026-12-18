@@ -110,7 +110,9 @@ def test_listing_profiles_does_not_move_the_clock(
     db_session.commit()
     r = client.get("/api/speaker-profiles/profiles", headers=user_token_headers)
     assert r.status_code == 200, r.text
-    assert any(row.get("uuid") == str(p.uuid) or row.get("id") == str(p.uuid) for row in r.json())
+    assert any(
+        row.get("uuid") == str(p.uuid) or row.get("id") == str(p.uuid) for row in r.json()["items"]
+    )
     db_session.expire_all()
     assert _stamp(db_session, p) == _OLD
 

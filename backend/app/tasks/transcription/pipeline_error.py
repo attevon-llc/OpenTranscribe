@@ -12,9 +12,9 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
+from app.core.enums import FileStatus
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
-from app.models.media import FileStatus
 from app.services.files.file_route_queries import get_file_by_public_uuid
 from app.services.jobs.task_endpoint_queries import get_task
 from app.services.jobs.task_status import update_task_status
@@ -41,7 +41,7 @@ def on_pipeline_error(file_uuid: str, task_id: str) -> None:
     """
     from app.services.access.uuid_helpers import get_file_by_uuid
     from app.services.notifications.transcription_notifications import send_error_notification
-    from app.services.storage.minio_service import cleanup_temp_audio
+    from app.services.storage.temp_audio import cleanup_temp_audio
     from app.utils import benchmark_timing
 
     logger.warning(f"Pipeline error handler triggered for file {file_uuid}")

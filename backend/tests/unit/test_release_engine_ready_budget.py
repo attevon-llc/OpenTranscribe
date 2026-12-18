@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import script_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RT_DIR = REPO_ROOT / "scripts" / "release-tests"
 API_CLIENT = RT_DIR / "lib" / "api-client.sh"
@@ -104,7 +106,7 @@ def test_every_scenario_uses_the_shared_helper(name: str) -> None:
     path = RT_DIR / name
     if not path.exists():
         pytest.skip(f"{name} not present in this checkout")
-    text = path.read_text(encoding="utf-8")
+    text = script_text(path)
 
     assert "ac_wait_for_engine_ready" in text, (
         f"{name} must wait on engine readiness through the shared helper, not its own loop"

@@ -47,7 +47,7 @@ def bucket(monkeypatch) -> Iterator[str]:
     from minio.deleteobjects import DeleteObject
 
     from app.core.config import settings
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     name = f"e2e-key-owner-{uuid_pkg.uuid4().hex[:12]}"
     monkeypatch.setattr(settings, "MEDIA_BUCKET_NAME", name)
@@ -68,7 +68,7 @@ def bucket(monkeypatch) -> Iterator[str]:
 def _exists(bucket: str, key: str) -> bool:
     from minio.error import S3Error
 
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     try:
         minio_client.stat_object(bucket, key)
@@ -78,7 +78,7 @@ def _exists(bucket: str, key: str) -> bool:
 
 
 def _keys(bucket: str, prefix: str) -> list[str]:
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     return sorted(o.object_name for o in minio_client.list_objects(bucket, prefix, recursive=True))
 
@@ -226,7 +226,7 @@ def avatar_profile(db_session, normal_user) -> Iterator[ProfileRef]:
     from minio.deleteobjects import DeleteObject
 
     from app.core.config import settings
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     profile = SpeakerProfile(user_id=normal_user.id, name=f"Avatar {uuid_pkg.uuid4().hex[:6]}")
     db_session.add(profile)

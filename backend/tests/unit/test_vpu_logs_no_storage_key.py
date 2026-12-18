@@ -46,7 +46,7 @@ def test_a_storage_failure_logs_its_class_not_its_text(ready, caplog, monkeypatc
     def fail(path):
         raise OSError(f"connection reset while reading {path}")
 
-    monkeypatch.setattr(embed_phase.minio_service, "object_exists_and_size", fail)
+    monkeypatch.setattr(embed_phase.objects_minio_service, "object_exists_and_size", fail)
     with caplog.at_level(logging.DEBUG):
         run_one_step(run.uuid)
     assert "OSError" in caplog.text

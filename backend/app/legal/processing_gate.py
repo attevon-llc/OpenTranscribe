@@ -230,7 +230,7 @@ def mark_file_refused(db: Session, file_id: int, refusal: ProcessingRefusal) -> 
     The file goes to ERROR with the refusal as its last error and a permanent error category,
     so automatic retry and recovery never pick it up again (they would only be refused again).
     """
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.utils.error_classification import ErrorCategory
     from app.utils.task_utils import update_media_file_status
 

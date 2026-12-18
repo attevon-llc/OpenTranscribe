@@ -77,7 +77,12 @@ _LINK = re.compile(
 )
 #: ``config\docker-compose.yml``: segments joined by one backslash, or by the two a string
 #: literal writes. A backslash before a dot is a regular expression's escape, not a separator.
-_BACKSLASH_PATH = re.compile(r'[A-Za-z0-9_.$@~+/-]+(?:\\{1,2}[A-Za-z0-9_][A-Za-z0-9_.$@~+/-]*)+')
+#: A match starts only where a run of path characters starts: a run with no backslash after it
+#: fails from every later start too, and retrying each one made a long run quadratic (732 s of
+#: ``--check`` on the merged tree went to this pattern; 3.8 s with the lookbehind, same spans).
+_BACKSLASH_PATH = re.compile(
+    r'(?<![A-Za-z0-9_.$@~+/-])[A-Za-z0-9_.$@~+/-]+(?:\\{1,2}[A-Za-z0-9_][A-Za-z0-9_.$@~+/-]*)+'
+)
 
 
 def backslash_paths(text: str) -> list[tuple[int, int, int]]:

@@ -92,7 +92,7 @@ def voiceprint_task(monkeypatch) -> SimpleNamespace:
     for quiet in ("_set_task_progress", "_close_pipeline_task"):
         monkeypatch.setattr(mod, quiet, lambda *a, **k: None)
     monkeypatch.setattr(mod, "session_scope", _no_db)
-    monkeypatch.setattr("app.services.storage.minio_service.cleanup_temp_audio", lambda *a: None)
+    monkeypatch.setattr("app.services.storage.temp_audio.cleanup_temp_audio", lambda *a: None)
     monkeypatch.setattr(
         "app.services.jobs.task_status.update_task_status",
         lambda db, task_id, status, **kw: record.failed.append(status),

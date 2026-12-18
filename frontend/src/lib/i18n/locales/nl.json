@@ -7293,5 +7293,12 @@
   "orgAudit.event.requestReceived": "Een verzoek van een betrokkene ontvangen",
   "orgAudit.event.requestStatusChanged": "De status van een verzoek van een betrokkene gewijzigd",
   "orgAudit.event.profileDeleted": "Een sprekerprofiel verwijderd",
-  "orgAudit.event.profileViewed": "Een sprekerprofiel bekeken"
+  "orgAudit.event.profileViewed": "Een sprekerprofiel bekeken",
+  "settings.registry.envSuppliedNote": "Ingesteld in .env en hier nog niet opgeslagen: {{names}}. Een hier opgeslagen waarde vervangt de waarde uit .env.",
+  "settings.registry.saved": "Opgeslagen.",
+  "settings.registry.saveFailed": "De instelling kon niet worden opgeslagen.",
+  "settings.registry.useDefault": ".env of standaardwaarde gebruiken",
+  "settings.registry.source.database": "Hier opgeslagen",
+  "settings.registry.source.env": "Ingesteld in .env",
+  "settings.registry.source.default": "Standaardwaarde in de code"
 }

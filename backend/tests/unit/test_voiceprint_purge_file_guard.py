@@ -213,7 +213,7 @@ def test_the_all_protected_abort_is_readable_from_the_status_record(
 def test_the_status_endpoint_exposes_the_abort_reason(
     client, user_token_headers, db_session, normal_user, monkeypatch
 ):
-    from app.models.media import Task
+    from app.models.task import Task
     from app.tasks.privacy.privacy_purge_task import TASK_TYPE
 
     task_id = "purge-reason-test"

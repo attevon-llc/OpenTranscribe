@@ -50,6 +50,9 @@ vi.mock('$lib/settings/sectionLoaders', async (importOriginal) => {
   return { ...actual, startIdlePrefetch: vi.fn(() => mockWarmup.cancel) };
 });
 
+vi.mock('$lib/api/registrySettings', async () =>
+  (await import('$testMocks/authSettingsMocks')).emptyRegistrySettingsMock()
+);
 import SettingsModal from './SettingsModal.svelte';
 import { user as mockUser } from '$stores/auth/auth';
 import { settingsModalStore, type SettingsSection } from '$stores/settingsModalStore';

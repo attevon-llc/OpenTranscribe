@@ -22,6 +22,9 @@ from app.api.hold_refusal import refuse_if_frozen
 from app.core.exceptions import DomainError
 from app.core.exceptions import StorageError
 from app.db.base import get_db
+from app.db.keyset import PAGE_LIMIT_DEFAULT
+from app.db.keyset import PAGE_LIMIT_MAX
+from app.db.keyset import InvalidCursorError
 from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
@@ -67,7 +70,7 @@ def _owner_names_for_shared(
 
 def _profile_avatar_url(profile: SpeakerProfile, bypass: PlatformBypass) -> str | None:
     """Presigned avatar URL for ``profile``, or ``None`` when absent or unavailable."""
-    from app.services.storage.minio_service import get_file_url
+    from app.services.storage.presigned import get_file_url
 
     avatar_url = None
     if profile.avatar_path:
@@ -122,15 +125,23 @@ def _profile_list_entry(
     }
 
 
-@router.get("/profiles", response_model=list[dict[str, Any]])
+@router.get("/profiles", response_model=dict[str, Any])
 def list_speaker_profiles(
     request: Request,
     collection_uuid: str | None = Query(None, description="Filter by collection UUID"),
+    limit: int = Query(PAGE_LIMIT_DEFAULT, ge=1, le=PAGE_LIMIT_MAX, description="Page size"),
+    cursor: str | None = Query(
+        None, description="`next_cursor` of the previous page; omit for the first"
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
-) -> list[dict[str, Any]]:
-    """List the caller's speaker profiles in the active tenant, including shared ones."""
+) -> dict[str, Any]:
+    """One keyset page of the caller's speaker profiles in the active tenant, shared ones included.
+
+    ``{"items": [...], "next_cursor": ...}``, newest profile first; pass ``next_cursor`` back as
+    ``cursor`` for the next page (``None``: the last). A foreign cursor answers 422.
+    """
     try:
         # A caller who sees all in scope gets every profile of the tenant; regular users
         # see own + shared
@@ -144,7 +155,7 @@ def list_speaker_profiles(
                 db, current_user.id, organization_id=ctx.org_id
             )
             if not accessible:
-                return []
+                return {"items": [], "next_cursor": None}
             accessible_ids = [pid for pid, _ in accessible]
             owned_ids = {pid for pid, is_own in accessible if is_own}
             scope_pred = SpeakerProfile.id.in_(accessible_ids)
@@ -164,7 +175,9 @@ def list_speaker_profiles(
             )
             collection_id = collection.id
 
-        profiles = list_profiles(db, scope_pred, collection_id=collection_id)
+        profiles, next_cursor = list_profiles(
+            db, scope_pred, collection_id=collection_id, limit=limit, cursor=cursor
+        )
 
         # For a see-all caller, compute owned_ids to mark is_shared correctly
         if sees_all:
@@ -217,9 +230,9 @@ def list_speaker_profiles(
             profile_uuids=[entry["uuid"] for entry in result],
             bypass=ctx.bypass,
         )
-        return result
+        return {"items": result, "next_cursor": next_cursor}
 
-    except (HTTPException, DomainError):
+    except (HTTPException, DomainError, InvalidCursorError):
         # Intentional auth/validation errors (e.g. the foreign-collection 403 at
         # :65) must propagate unchanged — do not mask them as a generic 500.
         raise

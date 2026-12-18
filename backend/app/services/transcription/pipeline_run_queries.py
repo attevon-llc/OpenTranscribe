@@ -17,8 +17,8 @@ from sqlalchemy.orm import Session
 
 from app.models.custom_vocabulary import CustomVocabulary
 from app.models.media import MediaFile
-from app.models.media import Task
-from app.models.media import TranscriptSegment
+from app.models.task import Task
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.utils.db_helpers import org_stamp_is
 

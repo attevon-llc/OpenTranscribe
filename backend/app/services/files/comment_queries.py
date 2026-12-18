@@ -9,7 +9,7 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import joinedload
 
-from app.models.media import Comment
+from app.models.comment import Comment
 from app.models.media import MediaFile
 
 

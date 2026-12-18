@@ -103,12 +103,12 @@ def cluster_speakers_for_file(self: Any, file_uuid: str, user_id: int) -> dict[s
 
     with session_scope() as db:
         try:
-            from app.models.media import MediaFile
             from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
+            from app.services.files.file_route_queries import get_file_by_public_uuid
             from app.services.jobs.task_status import create_task_record
             from app.services.jobs.task_status import update_task_status
 
-            media_file = db.query(MediaFile).filter(MediaFile.uuid == file_uuid).first()
+            media_file = get_file_by_public_uuid(db, file_uuid)
             if not media_file:
                 logger.warning(f"Media file {file_uuid} not found for clustering")
                 return {"status": "skipped", "reason": "file_not_found"}
@@ -119,8 +119,8 @@ def cluster_speakers_for_file(self: Any, file_uuid: str, user_id: int) -> dict[s
                 logger.info(f"Clustering for file {file_uuid} skipped by privacy policy")
                 return {"status": "skipped", "reason": "skipped_by_policy"}
 
-            # Tracked via active_task_id so `is_file_safe_to_delete` (file_retry.py)
-            # can see this task is live and refuse a concurrent delete — clustering
+            # Tracked via active_task_id so the delete, cancel and reprocess paths that read
+            # it can see this task is live and refuse a concurrent delete — clustering
             # writes to the same speaker-embedding OpenSearch plane a file delete
             # cleans up, so an unguarded delete mid-cluster can leave orphaned
             # embeddings the same way an untracked search_indexing run left orphaned

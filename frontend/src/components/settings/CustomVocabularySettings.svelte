@@ -82,8 +82,10 @@
 
   async function toggleActive(term: CustomVocabularyItem) {
     try {
-      const updated = await CustomVocabularyApi.updateTerm(term.id, { is_active: !term.is_active });
-      terms = terms.map((t) => (t.id === updated.id ? updated : t));
+      const updated = await CustomVocabularyApi.updateTerm(term.uuid, {
+        is_active: !term.is_active,
+      });
+      terms = terms.map((t) => (t.uuid === updated.uuid ? updated : t));
     } catch (err: unknown) {
       toastStore.error(getErrorMessage(err, $t('settings.vocabulary.updateFailed')), 4000);
     }
@@ -105,8 +107,8 @@
     termToDelete = null;
     showDeleteConfirm = false;
     try {
-      await CustomVocabularyApi.deleteTerm(term.id);
-      terms = terms.filter((t) => t.id !== term.id);
+      await CustomVocabularyApi.deleteTerm(term.uuid);
+      terms = terms.filter((t) => t.uuid !== term.uuid);
       toastStore.success($t('settings.vocabulary.termRemoved', { term: term.term }));
     } catch (err: unknown) {
       toastStore.error(getErrorMessage(err, $t('settings.vocabulary.deleteFailed')), 4000);
@@ -245,7 +247,7 @@
     </div>
   {:else}
     <div class="terms-list">
-      {#each filteredTerms as term (term.id)}
+      {#each filteredTerms as term (term.uuid)}
         <div class="term-row" class:inactive={!term.is_active}>
           <div class="term-info">
             <span class="term-text">{term.term}</span>
@@ -274,7 +276,7 @@
               />
             </span>
             {#if !term.is_system}
-              {#if showDeleteConfirm && termToDelete?.id === term.id}
+              {#if showDeleteConfirm && termToDelete?.uuid === term.uuid}
                 <span class="delete-confirm-inline">
                   <button
                     class="btn btn-danger btn-sm"

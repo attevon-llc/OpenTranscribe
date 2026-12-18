@@ -23,14 +23,13 @@ from sqlalchemy.orm import Session
 
 from app.models.chat import ChatConversation
 from app.models.collection import Collection
+from app.models.comment import Comment
 from app.models.content_hold import ContentHold
 from app.models.custom_vocabulary import CustomVocabulary
 from app.models.erasure import ErasureLedgerEntry
 from app.models.hidden_media import UserHiddenMedia
 from app.models.legal_acceptance import LegalAcceptance
-from app.models.media import Comment
 from app.models.media import MediaFile
-from app.models.media import Task
 from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
 from app.models.prompt import SummaryPrompt
@@ -38,9 +37,10 @@ from app.models.prompt import UserSetting
 from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerProfile
 from app.models.tag import Tag
+from app.models.task import Task
 from app.models.user import User
 from app.models.watch_source import WatchSource
-from app.services.erasure_receipt.capture import profile_keeps_held_voice
+from app.services.erasure_receipt.capture_queries import profile_keeps_held_voice
 from app.services.privacy.erasure_org_member_queries import owned_since
 
 

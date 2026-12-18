@@ -17,10 +17,10 @@ from fixtures.fake_tagging_store import FakeTaggingStore
 from fixtures.fake_tagging_store import install
 from fixtures.fake_tagging_store import quarantine_deny_policy
 
+import app.services.storage.object_controls as object_controls_minio_service
 from app.core.config import settings
 from app.core.constants.storage import STORAGE_QUARANTINE_TAG_KEY
 from app.models.media import MediaFile
-from app.services.storage import minio_service
 from app.services.storage import storage_backend
 from app.services.storage import storage_presign_identity
 from app.services.takedown import media_revocation
@@ -69,7 +69,7 @@ class TestWriteObjectQuarantineTag:
             monkeypatch, FakeTaggingStore(objects=["k"], deny=[PUT_TAGS]), native_s3=True
         )
 
-        write = minio_service.write_object_quarantine_tag("k", True)
+        write = object_controls_minio_service.write_object_quarantine_tag("k", True)
 
         assert write.outcome == "failed"
         assert write.error_code == "AccessDenied"
@@ -80,7 +80,7 @@ class TestWriteObjectQuarantineTag:
     def test_a_refused_tag_read_is_reported_against_the_read_action(self, monkeypatch):
         install(monkeypatch, FakeTaggingStore(objects=["k"], deny=[GET_TAGS]), native_s3=True)
 
-        write = minio_service.write_object_quarantine_tag("k", True)
+        write = object_controls_minio_service.write_object_quarantine_tag("k", True)
 
         assert (write.outcome, write.failed_action) == ("failed", GET_TAGS)
 
@@ -88,15 +88,21 @@ class TestWriteObjectQuarantineTag:
         store = install(monkeypatch, FakeTaggingStore(objects=["k"]), native_s3=True)
         store.tags["k"] = {"owner-tag": "keep"}
 
-        assert minio_service.write_object_quarantine_tag("k", True).outcome == "applied"
+        assert (
+            object_controls_minio_service.write_object_quarantine_tag("k", True).outcome
+            == "applied"
+        )
         assert store.tags["k"] == {"owner-tag": "keep", STORAGE_QUARANTINE_TAG_KEY: "true"}
-        assert minio_service.write_object_quarantine_tag("k", False).outcome == "applied"
+        assert (
+            object_controls_minio_service.write_object_quarantine_tag("k", False).outcome
+            == "applied"
+        )
         assert store.tags["k"] == {"owner-tag": "keep"}
 
     def test_a_missing_object_is_absent_not_failed(self, monkeypatch):
         install(monkeypatch, FakeTaggingStore(), native_s3=True)
 
-        write = minio_service.write_object_quarantine_tag("gone", True)
+        write = object_controls_minio_service.write_object_quarantine_tag("gone", True)
 
         assert (write.outcome, write.error_code) == ("absent", None)
 

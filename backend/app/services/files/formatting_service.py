@@ -42,7 +42,7 @@ from datetime import UTC
 from datetime import datetime
 from typing import Any
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.schemas.media import MediaFile as MediaFileSchema

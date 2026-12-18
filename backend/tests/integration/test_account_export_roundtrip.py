@@ -24,10 +24,10 @@ from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
-from app.models.media import Comment
-from app.models.media import TranscriptSegment
+from app.models.comment import Comment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
+from app.models.transcript_segment import TranscriptSegment
 from app.services.privacy import consent_record_queries as consent
 from app.services.privacy import dsr_queries
 from app.services.privacy.export import archive_schema as schema

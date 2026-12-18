@@ -161,7 +161,7 @@ def test_file_detailed_status_task_rows_do_not_echo_the_raw_error(
     client, user_token_headers, normal_user, db_session
 ):
     """#959: ``task.error_message`` was the one wire field #786's sanitizing missed."""
-    from app.models.media import Task
+    from app.models.task import Task
 
     sentinel = "SENTINEL-/srv/internal/secret-path"
     mf = _make_file(db_session, normal_user, file_status="error", filename="failed.wav")
@@ -189,7 +189,7 @@ def test_file_detailed_status_names_the_engine_role_a_task_waits_for(
     client, user_token_headers, normal_user, db_session
 ):
     """A task parked on an engine role says which role and why, pre-formatted (engine_roles)."""
-    from app.models.media import Task
+    from app.models.task import Task
 
     mf = _make_file(db_session, normal_user, file_status="completed", filename="waits.wav")
     task = Task(

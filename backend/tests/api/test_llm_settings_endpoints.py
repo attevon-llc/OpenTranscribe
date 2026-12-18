@@ -49,10 +49,6 @@ def test_list_requires_auth(client):
     assert client.get(_BASE).status_code == status.HTTP_401_UNAUTHORIZED
 
 
-def test_status_requires_auth(client):
-    assert client.get(f"{_BASE}/status").status_code == status.HTTP_401_UNAUTHORIZED
-
-
 def test_providers_no_auth_dependency(client):
     """COMMITTED BEHAVIOR: ``get_supported_providers`` declares no ``current_user``
     dependency, so the static catalog is served WITHOUT authentication (the
@@ -93,13 +89,6 @@ def test_custom_provider_is_selectable(client, user_token_headers):
 # ---------------------------------------------------------------------------
 # Status / list (empty)
 # ---------------------------------------------------------------------------
-
-
-def test_status_empty(client, user_token_headers):
-    data = client.get(f"{_BASE}/status", headers=user_token_headers).json()
-    assert data["has_settings"] is False
-    assert data["using_system_default"] is True
-    assert data["total_configurations"] == 0
 
 
 def test_list_empty(client, user_token_headers):

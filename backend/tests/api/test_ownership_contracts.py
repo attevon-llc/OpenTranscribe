@@ -23,15 +23,15 @@ Run: ``venv/bin/pytest tests/api/test_ownership_contracts.py -v -n0``
 import uuid as uuid_pkg
 
 from app.models.collection import Collection
+from app.models.comment import Comment
 from app.models.custom_vocabulary import CustomVocabulary
 from app.models.group import UserGroup
-from app.models.media import Comment
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.prompt import SummaryPrompt
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerProfile
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user_llm_settings import UserLLMSettings
 from app.models.watch_source import WatchSource
 
@@ -265,7 +265,7 @@ class TestSpeakerCollectionOwnership:
     def test_list_profiles_no_accessible_profiles_returns_empty(
         self, client, db_session, normal_user, other_user, other_user_auth_headers
     ):
-        """Pin the early-return branch: a caller with no profiles gets [] (200),
+        """Pin the early-return branch: a caller with no profiles gets an empty page (200),
         NOT a 403 — the collection check at :63 is never reached. Phase-6 dedup
         must preserve this ordering."""
         col = _make_speaker_collection(db_session, normal_user)
@@ -274,7 +274,7 @@ class TestSpeakerCollectionOwnership:
             headers=other_user_auth_headers,
         )
         assert resp.status_code == 200
-        assert resp.json() == []
+        assert resp.json() == {"items": [], "next_cursor": None}
 
 
 # --------------------------------------------------------------------------- #
@@ -389,7 +389,7 @@ class TestCustomVocabularyOwnership:
     ):
         term = _make_vocab(db_session, normal_user)
         resp = client.put(
-            f"/api/custom-vocabulary/{term.id}",
+            f"/api/custom-vocabulary/{term.uuid}",
             headers=other_user_auth_headers,
             json={"term": "hijacked"},
         )
@@ -400,7 +400,7 @@ class TestCustomVocabularyOwnership:
         self, client, db_session, normal_user, other_user, other_user_auth_headers
     ):
         term = _make_vocab(db_session, normal_user)
-        resp = client.delete(f"/api/custom-vocabulary/{term.id}", headers=other_user_auth_headers)
+        resp = client.delete(f"/api/custom-vocabulary/{term.uuid}", headers=other_user_auth_headers)
         assert resp.status_code == 403
         assert resp.json()["detail"] == "Not authorized to delete this vocabulary term"
 
@@ -630,7 +630,7 @@ class TestOwnerStillAllowed:
     def test_owner_can_update_own_vocab(self, client, db_session, normal_user, user_token_headers):
         term = _make_vocab(db_session, normal_user)
         resp = client.put(
-            f"/api/custom-vocabulary/{term.id}",
+            f"/api/custom-vocabulary/{term.uuid}",
             headers=user_token_headers,
             json={"term": "owner-edit"},
         )

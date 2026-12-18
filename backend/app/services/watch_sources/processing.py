@@ -24,8 +24,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.enums import FileStatus
 from app.db.session_utils import session_scope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
@@ -353,7 +353,7 @@ def _store_ingest_object(
     local_path: str, storage_path: str, file_size: int, content_type: str
 ) -> None:
     """Upload the imported file to object storage. Plain data only: it may run for minutes."""
-    from app.services.storage.minio_service import upload_file_tuned
+    from app.services.storage.objects import upload_file_tuned
 
     with open(local_path, "rb") as fp:
         upload_file_tuned(

@@ -8,12 +8,13 @@
 # job may only use checkout, upload-artifact, codeql upload-sarif, scorecard-action and
 # step-security/harden-runner, with no `run:` steps. Do not add steps or a top-level `defaults:`.
 # issues/pull-requests/checks read are documented as needed only for private repositories.
+---
 name: Scorecard
 
-on:
+"on":
   branch_protection_rule: # re-score when protection settings change
   schedule:
-    - cron: '23 6 * * 2' # default branch only
+    - cron: "23 6 * * 2" # default branch only
   push:
     branches: [master]
   workflow_dispatch: # README marks this trigger experimental; if publishing is rejected from a manual run, delete this trigger and rely on push/schedule

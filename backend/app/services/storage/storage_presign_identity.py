@@ -364,7 +364,7 @@ def presign_client() -> Minio:
                 "is resolved. See the preceding log line for why provisioning failed."
             )
             _fallback_error_logged = True
-        from app.services.storage.minio_service import minio_client
+        from app.services.storage.client import minio_client
 
         return minio_client
 

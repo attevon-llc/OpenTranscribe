@@ -57,11 +57,11 @@ from app.services.files.admin_file_search import ADMIN_FILE_SEARCH_MAX
 from app.services.files.admin_file_search import admin_file_search_result
 from app.services.files.admin_file_search import search_files_for_admin
 from app.services.holds import content_hold_service as holds
+from app.services.holds.content_hold_queries import account_labels
+from app.services.holds.content_hold_queries import collection_by_uuid
+from app.services.holds.content_hold_queries import files_by_uuid
+from app.services.holds.content_hold_queries import find_platform_hold
 from app.services.holds.content_hold_queries import list_platform_holds
-from app.services.holds.content_hold_records import account_labels
-from app.services.holds.content_hold_records import collection_by_uuid
-from app.services.holds.content_hold_records import files_by_uuid
-from app.services.holds.content_hold_records import find_platform_hold
 from app.services.holds.content_hold_records import hold_records
 from app.services.holds.content_hold_records import people_of
 from app.services.holds.content_hold_records import tenants_of

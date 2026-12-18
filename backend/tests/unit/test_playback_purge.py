@@ -162,15 +162,15 @@ def test_a_file_purge_queues_the_cache_purge(queued, monkeypatch):
 
 
 def test_a_takedown_queues_the_cache_purge(admin_user, db_session, queued, monkeypatch):
+    import app.services.storage.object_controls as object_controls_minio_service
     from app.models.media import MediaFile
-    from app.services.storage import minio_service
     from app.services.takedown.takedown_service import TakedownActor
     from app.services.takedown.takedown_service import quarantine_file
 
     monkeypatch.setattr(
-        minio_service,
+        object_controls_minio_service,
         "write_object_quarantine_tag",
-        lambda *_a, **_k: minio_service.QuarantineTagWrite("absent"),
+        lambda *_a, **_k: object_controls_minio_service.QuarantineTagWrite("absent"),
     )
     monkeypatch.setattr(
         "app.services.storage.storage_presign_identity.presign_identity_available", lambda: True

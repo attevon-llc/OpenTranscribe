@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.api.error_handlers import ErrorHandler
 from app.core.config import settings
 from app.core.db_overload import reraise_db_overload
+from app.core.enums import FileStatus
 from app.core.env import env_bool
 from app.core.exceptions import DomainError
 from app.core.exceptions import StorageError
@@ -22,11 +23,10 @@ from app.core.media_origin import has_media
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.core.tenancy import _Unscoped
-from app.models.media import Analytics
-from app.models.media import FileStatus
+from app.models.analytics import Analytics
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.schemas.collection import Collection as CollectionSchema
 from app.schemas.media import MediaFileDetail
@@ -182,7 +182,7 @@ def set_file_urls(db_file: MediaFile, bypass: PlatformBypass = PlatformBypass.no
             thumbnail URL is capped to a few minutes (issue #1122).
     """
     from app.services.files.file_availability import is_unavailable_for
-    from app.services.storage.minio_service import get_file_url
+    from app.services.storage.presigned import get_file_url
 
     # Fail closed: a taken-down file gets no media URLs here, whoever called. Callers filter
     # quarantined rows first, but this is the one place a thumbnail URL is minted for a list

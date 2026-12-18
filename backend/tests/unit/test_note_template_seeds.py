@@ -16,6 +16,7 @@ from typing import cast
 import pytest
 from sqlalchemy.orm import Session
 
+from app import initial_data
 from app.core.prompt_content_types import ALLOWED_CONTENT_TYPES
 from app.core.prompt_content_types import SELECTABLE_CONTENT_TYPES
 from app.core.prompt_seeds import SYSTEM_PROMPT_SEEDS
@@ -117,26 +118,11 @@ def test_every_example_output_in_a_prompt_parses_and_names_the_envelope() -> Non
         assert set(ENVELOPE_KEYS) <= set(json.loads(example))
 
 
-class _Query:
-    def __init__(self, existing: object | None) -> None:
-        self._existing = existing
-
-    def filter(self, *_a: object, **_k: object) -> _Query:
-        return self
-
-    def first(self) -> object | None:
-        return self._existing
-
-
 class _Session:
-    """Stand-in for the ORM session: ``existing`` is what the lookup finds, ``added`` what is created."""
+    """Stand-in for the ORM session: ``added`` is what the seeder creates."""
 
-    def __init__(self, existing: object | None = None) -> None:
-        self._existing = existing
+    def __init__(self) -> None:
         self.added: list[SummaryPrompt] = []
-
-    def query(self, *_a: object) -> _Query:
-        return _Query(self._existing)
 
     def add(self, obj: SummaryPrompt) -> None:
         self.added.append(obj)
@@ -151,7 +137,19 @@ class _Session:
         return None
 
 
-def test_a_fresh_install_creates_every_seed_with_its_envelope_version() -> None:
+def _existing_prompt(monkeypatch: pytest.MonkeyPatch, row: object | None) -> None:
+    """Make the seeder's one lookup find ``row`` under every seeded content type (or nothing)."""
+    monkeypatch.setattr(
+        initial_data,
+        "system_prompts_by_content_type",
+        lambda _db, types: dict.fromkeys(types, row) if row is not None else {},
+    )
+
+
+def test_a_fresh_install_creates_every_seed_with_its_envelope_version(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _existing_prompt(monkeypatch, None)
     session = _Session()
     _ensure_system_prompts(cast("Session", session))
     created = {row.content_type: row for row in session.added}
@@ -163,19 +161,25 @@ def test_a_fresh_install_creates_every_seed_with_its_envelope_version() -> None:
         assert row.is_system_default is True
 
 
-def test_an_upgrade_marks_an_existing_row_without_touching_its_text() -> None:
+def test_an_upgrade_marks_an_existing_row_without_touching_its_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A system prompt seeded before the envelope existed becomes a template; an edit survives."""
     row = SimpleNamespace(envelope_version=None, prompt_text="edited by an admin")
-    session = _Session(existing=row)
+    _existing_prompt(monkeypatch, row)
+    session = _Session()
     _ensure_system_prompts(cast("Session", session))
     assert row.envelope_version == 1
     assert row.prompt_text == "edited by an admin"
     assert session.added == []
 
 
-def test_an_upgrade_leaves_a_row_with_a_newer_envelope_version_alone() -> None:
+def test_an_upgrade_leaves_a_row_with_a_newer_envelope_version_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     row = SimpleNamespace(envelope_version=7, prompt_text="x")
-    _ensure_system_prompts(cast("Session", _Session(existing=row)))
+    _existing_prompt(monkeypatch, row)
+    _ensure_system_prompts(cast("Session", _Session()))
     assert row.envelope_version == 7
 
 

@@ -3,6 +3,7 @@
   import FormField from '$components/ui/FormField.svelte';
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
+  import RegistryFields from '$components/settings/RegistryFields.svelte';
   import type { SessionConfig } from '$lib/api/authConfig';
 
   export let config: Partial<SessionConfig> = {};
@@ -84,12 +85,15 @@
       return `${weeks} ${weeks > 1 ? $t('settings.session.weeks') : $t('settings.session.week')}`;
     return `${weeks}w ${remainingDays}d`;
   }
+  const REGISTRY_NAMES = ['EXTERNAL_SESSION_ABSOLUTE_TIMEOUT_ENFORCED'];
 </script>
 
 <div class="settings-panel">
   <div class="intro-text">
     <p>{$t('settings.session.introText')}</p>
   </div>
+
+  <RegistryFields names={REGISTRY_NAMES} />
 
   <div class="section">
     <SettingsCard title={$t('settings.session.tokenLifetimes')}>

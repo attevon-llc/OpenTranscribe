@@ -19,7 +19,12 @@ This file is the module map. Modules marked *(planned, lane)* do not exist yet.
   `purge_voiceprints_queries.py`: session first, never commits, id lists bound as one
   `ANY(array)`; plan tests `tests/unit/privacy/test_purge_voiceprints_plans.py`),
   `purge_residual.py`, `purge_pending.py`, `purge_file_guard.py`, `measure.py`, `label_reindex.py`,
-  `identity_reverify.py`, `migration_scope.py`.
+  `identity_reverify.py`, `migration_scope.py`. The rest of the purge's SQL is repository modules
+  (session first, never commits, ids bound as one `ANY(array)`): `purge_queries.py` (also the one
+  `rowcount` and `id_in` every purge repository uses), `purge_residual_queries.py`,
+  `purge_pending_queries.py`, `purge_file_guard_queries.py`, `purge_scope_queries.py`; plans:
+  `tests/unit/privacy/test_purge_queries_plans.py`, statement counts:
+  `test_purge_queries_statement_count.py`.
 - The GDPR erasure ledger: `ledger.py` (the only writer of `erasure_ledger` rows),
   `ledger_journal.py` (the journal outside the database), `ledger_queries.py` (its reads).
 
@@ -55,13 +60,19 @@ This file is the module map. Modules marked *(planned, lane)* do not exist yet.
   `mark_expired`, `due_expiry_batch`, `stale_running_batch`.
 - `profile_privacy_queries.py` — `stale_profiles_batch` (skips profiles named on a held file),
   `profile_ids_linked_speakers`.
+- Policy-side repositories (BE-9a.2r; session first, never commit; plans and statement counts in
+  `tests/unit/privacy/test_privacy_sql_plans.py`, `test_privacy_statement_counts.py`):
+  `policy_queries` (the stored layers, file consent and scope), `redact_view_queries` (file scopes,
+  off-scope files, gender vote), `settings_queries`, `label_reindex_queries`, `policy_admin_queries`,
+  `profile_consent_queries`, `migration_scope_queries`. The decision modules keep the savepoints and
+  every fail-closed `except`; a layer read that fails denies exactly the scopes that read it.
 - The lists' opaque keyset cursor is `app/db/keyset.py` (`decode_id_cursor`, `next_id_cursor`,
   `clamp_limit`); lists page newest first, never `OFFSET`.
 - Every function above has a plan test in `tests/unit/test_privacy_rights_query_plans.py`.
 
 ## Profile lifecycle, retention and the access log (#1132, L2)
 
-- `purge_profile_scope.py` — the `profile` purge scope's SQL (`PurgeScope(kind="profile")`: the
+- `purge_profile_scope_queries.py` — the `profile` purge scope's SQL (`PurgeScope(kind="profile")`: the
   profile, plus the speakers linked to it as snapshotted at request time; held and quarantined files
   excluded). Reasons: `withdrawal`, `profile_delete`, `retention`; a switch never authorises it.
 - `profile_lifecycle.py` — `withdraw` (state + append-only record in one transaction, then the purge;

@@ -1,11 +1,12 @@
 # Seeded population for the scale dataset builder (docs/design/multi-user-scale-test_plan.md, section 6).
 # Every draw is keyed by (dataset, user, file), so a dataset id fully determines the library.
+---
 files_per_user:
   median: 8
   mean: 20
   cap: 1000
 comments:
-  share_without: 0.6   # files with no comment
+  share_without: 0.6 # files with no comment
   poisson_mean: 4
 edits:
   share_without: 0.7
@@ -20,13 +21,13 @@ chat:
   share_without: 0.4
   conversations_poisson_mean: 5
   messages_mean: 6
-window_days: 365        # upload times spread over this many days ending at the anchor
+window_days: 365 # upload times spread over this many days ending at the anchor
 anchor: "2026-12-01T00:00:00+00:00"
 tiers:
-  S: {users: 10, active_bots: 5}
-  T1: {users: 100, active_bots: 50}
-  T2: {users: 1000, active_bots: 250}
-  T3: {users: 10000, active_bots: 1000}
+  S: { users: 10, active_bots: 5 }
+  T1: { users: 100, active_bots: 50 }
+  T2: { users: 1000, active_bots: 250 }
+  T3: { users: 10000, active_bots: 1000 }
 vocabulary:
   - budget
   - roadmap

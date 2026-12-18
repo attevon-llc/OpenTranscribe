@@ -36,7 +36,6 @@ from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.legal.processing_gate import ProcessingRefusal
 from app.legal.processing_gate import check_processing_allowed
-from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
 from app.services.organizations.tenant_limits import effective_upload_ceiling
 from app.services.watch_sources import create_client
@@ -49,6 +48,10 @@ from app.services.watch_sources.base import parse_extensions
 from app.services.watch_sources.multipart import MultipartGroup
 from app.services.watch_sources.processing import TERMINAL_STATUSES
 from app.services.watch_sources.processing import disable_if_owner_left_org
+from app.services.watch_sources.watch_source_task_queries import enabled_sources
+from app.services.watch_sources.watch_source_task_queries import source_by_id
+from app.services.watch_sources.watch_source_task_queries import terminal_paths
+from app.services.watch_sources.watch_source_task_queries import tracked_files_by_path
 from app.utils.bounded_transfer import TransferBudget
 from app.utils.scratch_volume import stitch_part_path
 from app.utils.task_lock import task_lock_manager
@@ -88,7 +91,7 @@ def scan_all(self: Any) -> dict:
                 return {"skipped": True, "reason": "watch sources disabled"}
 
             now = datetime.now(UTC)
-            sources = db.query(WatchSource).filter(WatchSource.is_enabled.is_(True)).all()
+            sources = enabled_sources(db)
             due_ids: list[int] = []
             for src in sources:
                 interval = timedelta(minutes=max(1, src.polling_interval_minutes or 15))
@@ -241,7 +244,7 @@ def _load_scan_plan(source_id: int) -> dict | None:
     instead of a silent second transaction mid-scan.
     """
     with session_scope() as db:
-        source = db.query(WatchSource).filter(WatchSource.id == source_id).first()
+        source = source_by_id(db, source_id)
         if not source or not source.is_enabled:
             return None
         if disable_if_owner_left_org(db, source):
@@ -283,7 +286,7 @@ def _record_scan_result(
 ) -> dict | None:
     """Phase 3 — persist scan status/counters and report what to notify."""
     with session_scope() as db:
-        source = db.query(WatchSource).filter(WatchSource.id == source_id).first()
+        source = source_by_id(db, source_id)
         if source is None:
             return None
         source.last_scan_status = status
@@ -303,15 +306,7 @@ def _record_scan_result(
 def _load_terminal_paths(source_id: int) -> set[str]:
     """Remote paths already in a terminal tracking state (short session)."""
     with session_scope() as db:
-        return {
-            row[0]
-            for row in db.query(WatchSourceFile.remote_path)
-            .filter(
-                WatchSourceFile.watch_source_id == source_id,
-                WatchSourceFile.status.in_(TERMINAL_STATUSES),
-            )
-            .all()
-        }
+        return terminal_paths(db, source_id, TERMINAL_STATUSES)
 
 
 def _perform_scan(
@@ -379,16 +374,9 @@ def _perform_scan(
 def _record_age_skips(source_id: int, files: list[RemoteFileInfo]) -> None:
     """Persist one-time ``skipped_old`` rows for too-old files (one short session)."""
     with session_scope() as db:
+        known = tracked_files_by_path(db, source_id, [fi.path for fi in files])
         for fi in files:
-            exists = (
-                db.query(WatchSourceFile.id)
-                .filter(
-                    WatchSourceFile.watch_source_id == source_id,
-                    WatchSourceFile.remote_path == fi.path,
-                )
-                .first()
-            )
-            if exists:
+            if fi.path in known:
                 continue
             db.add(
                 WatchSourceFile(
@@ -415,15 +403,9 @@ def _handle_group(source_id: int, group: MultipartGroup, wait_scans: int) -> boo
     # Upsert waiting rows for each part and track how many scans we've waited.
     waited = 0
     with session_scope() as db:
+        tracked = tracked_files_by_path(db, source_id, [fi.path for _, fi in group.parts])
         for part_num, fi in group.parts:
-            row = (
-                db.query(WatchSourceFile)
-                .filter(
-                    WatchSourceFile.watch_source_id == source_id,
-                    WatchSourceFile.remote_path == fi.path,
-                )
-                .first()
-            )
+            row = tracked.get(fi.path)
             if row is None:
                 row = WatchSourceFile(
                     uuid=uuid_pkg.uuid4(),
@@ -502,7 +484,7 @@ def stitch_and_import(
     try:
         # Phase 1 — read (short). Snapshot plain scalars and build the client.
         with session_scope() as db:
-            source = db.query(WatchSource).filter(WatchSource.id == source_id).first()
+            source = source_by_id(db, source_id)
             if not source:
                 return {"skipped": True, "reason": "source missing"}
             source_type = str(source.source_type)
@@ -549,7 +531,7 @@ def stitch_and_import(
             # Phase 3 — write (short): tracking rows + ingest of the one
             # stitched artifact.
             with session_scope() as db:
-                source = db.query(WatchSource).filter(WatchSource.id == source_id).first()
+                source = source_by_id(db, source_id)
                 if not source:
                     return {"skipped": True, "reason": "source missing"}
 
@@ -574,15 +556,9 @@ def stitch_and_import(
                 result_status = str(result.status)
 
                 # Mark each part as a consumed stitched_part linked to the result.
+                part_rows = tracked_files_by_path(db, source.id, [fi.path for fi in file_infos])
                 for fi in file_infos:
-                    part_row = (
-                        db.query(WatchSourceFile)
-                        .filter(
-                            WatchSourceFile.watch_source_id == source.id,
-                            WatchSourceFile.remote_path == fi.path,
-                        )
-                        .first()
-                    )
+                    part_row = part_rows.get(fi.path)
                     if part_row is None:
                         part_row = WatchSourceFile(
                             uuid=uuid_pkg.uuid4(),
@@ -647,7 +623,7 @@ def send_notification(self: Any, source_id: int, summary: dict) -> dict:
 
     # Phase 1 — read (short).
     with session_scope() as db:
-        source = db.query(WatchSource).filter(WatchSource.id == source_id).first()
+        source = source_by_id(db, source_id)
         if not source:
             return {"skipped": True}
         source_name = str(source.name)

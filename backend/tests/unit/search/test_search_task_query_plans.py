@@ -19,7 +19,7 @@ from app_plan import app_explain
 from app_plan import assert_no_seq_scan
 from app_plan import capture
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.services.search import search_task_queries as q
 
 pytestmark = pytest.mark.unit

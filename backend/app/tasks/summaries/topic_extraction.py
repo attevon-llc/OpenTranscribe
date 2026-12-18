@@ -87,8 +87,8 @@ def _record_task_start(task_id: str, user_id: int, file_id: int) -> None:
     """Record the task as running (short session, Postgres only).
 
     ``create_task_record`` sets ``MediaFile.active_task_id`` — this task
-    previously ran with no such tracking at all, so ``is_file_safe_to_delete``
-    (file_retry.py) could not see it as live and a concurrent delete could run
+    previously ran with no such tracking at all, so the paths that read
+    ``active_task_id`` (delete, cancel, reprocess) could not see it as live and a concurrent delete could run
     while topic/tag extraction was mid-write.
 
     Called only once a provider has been resolved. A run that skips for want of
@@ -141,37 +141,21 @@ def _trigger_batch_grouping(user_id: int, upload_batch_id: int | None) -> None:
         return
     try:
         with session_scope() as db:
-            from app.models.media import MediaFile
-            from app.models.topic import TopicSuggestion
-            from app.models.upload_batch import UploadBatch
+            from app.services.summaries import summary_task_queries as queries
 
-            batch = db.query(UploadBatch).filter(UploadBatch.id == upload_batch_id).first()
+            batch = queries.get_upload_batch(db, upload_batch_id)
             if not batch or batch.grouping_status != "pending":
                 return
 
-            batch_file_id_rows = (
-                db.query(MediaFile.id).filter(MediaFile.upload_batch_id == batch.id).all()
-            )
-            batch_file_ids = [r[0] for r in batch_file_id_rows]
-            completed_count = (
-                db.query(TopicSuggestion)
-                .filter(TopicSuggestion.media_file_id.in_(batch_file_ids))
-                .count()
-            )
+            batch_file_ids = queries.batch_file_ids(db, batch.id)
+            completed_count = queries.suggestion_count(db, batch_file_ids)
             if completed_count < len(batch_file_ids) or len(batch_file_ids) < 2:
                 return
 
             # Atomic compare-and-swap to prevent duplicate dispatches
-            rows_updated = (
-                db.query(UploadBatch)
-                .filter(
-                    UploadBatch.id == batch.id,
-                    UploadBatch.grouping_status == "pending",
-                )
-                .update({"grouping_status": "processing"})
-            )
+            claimed = queries.claim_batch_grouping(db, batch.id)
             db.commit()
-            if rows_updated > 0:
+            if claimed:
                 from app.tasks.tags.auto_labeling import group_batch_files_task
 
                 group_batch_files_task.delay(batch.id, user_id)

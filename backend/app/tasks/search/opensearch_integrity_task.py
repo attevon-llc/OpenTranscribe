@@ -574,7 +574,7 @@ def get_postgres_counts(db: Session) -> tuple[dict[str, int], str | None]:
     """
     pg_stats: dict[str, int] = {}
     try:
-        from app.models.media import FileStatus
+        from app.core.enums import FileStatus
         from app.services.search.search_task_queries import count_completed_files
         from app.services.search.search_task_queries import count_files_not_in
         from app.services.search.search_task_queries import count_speakers

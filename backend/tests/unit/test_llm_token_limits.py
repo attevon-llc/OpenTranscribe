@@ -22,10 +22,10 @@ from sqlalchemy import text
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.organization import Organization
 from app.models.prompt import SummaryPrompt
 from app.models.system_settings import SystemSettings
+from app.models.transcript_segment import TranscriptSegment
 from app.models.usage_event import UsageEvent
 from app.services.llm import llm_usage
 from app.services.llm.llm_budget import LLMBudgetExceededError

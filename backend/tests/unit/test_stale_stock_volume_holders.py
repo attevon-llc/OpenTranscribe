@@ -37,7 +37,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-GUARDRAILS = REPO_ROOT / "scripts" / "release-tests" / "lib" / "guardrails.sh"
+GUARDRAILS = REPO_ROOT / "scripts" / "release-tests" / "lib" / "guardrails-stock-volumes.sh"
 
 #: A `docker` that records argv and answers the three queries these functions make.
 #: `$HOLDERS` is the container list a volume reports; `$LABELED` names the subset

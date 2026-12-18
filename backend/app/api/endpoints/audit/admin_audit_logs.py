@@ -3,6 +3,7 @@
 import logging
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
@@ -20,6 +21,8 @@ from app.core.config import settings
 from app.db.base import get_db
 from app.models.user import User
 from app.services.accounts.user_queries import count_user_accounts
+from app.services.accounts.user_queries import get_user_by_uuid
+from app.services.audit.audit_public_ids import with_public_ids
 from app.services.auth.mfa_queries import count_totp_enabled
 
 # No basicConfig here — this module is imported via the API router before
@@ -71,9 +74,9 @@ def get_audit_logs(
     start_date: datetime | None = Query(None, description="Start date for log query"),
     end_date: datetime | None = Query(None, description="End date for log query"),
     event_type: str | None = Query(None, description="Filter by event type"),
-    user_id: int | None = Query(None, description="Filter by user ID (the actor)"),
-    target_user_id: int | None = Query(
-        None, description="Filter by the affected/erased subject's user ID"
+    user_uuid: UUID | None = Query(None, description="Filter by the actor's uuid"),
+    target_user_uuid: UUID | None = Query(
+        None, description="Filter by the affected/erased subject's uuid"
     ),
     outcome: str | None = Query(None, description="Filter by outcome"),
     limit: int = Query(default=100, le=1000, description="Maximum results"),
@@ -87,25 +90,37 @@ def get_audit_logs(
     Org-admins get a tenant-scoped view of the same data at
     ``GET /org-admin/audit-logs`` (see ``endpoints/org_admin.py``).
 
-    ``user_id`` filters by the ACTOR who performed the action; ``target_user_id``
+    ``user_uuid`` filters by the ACTOR who performed the action; ``target_user_uuid``
     filters by the SUBJECT the action was performed on (e.g. the erased user in a
-    GDPR erasure) — see issue #443/#828 for the actor/subject convention.
+    GDPR erasure) — see issue #443/#828 for the actor/subject convention. An unknown
+    uuid matches nothing. Each event names people and its organization by uuid
+    (``user_uuid``, ``target_user_uuid``, ``organization_uuid``), never the integer keys
+    the append-only index stores (BE-10).
 
     Note: This endpoint queries OpenSearch if audit logging to OpenSearch is
     enabled. If OpenSearch is not available, returns an error message.
     """
     from app.auth.audit_query import query_audit_logs
 
-    return query_audit_logs(
+    actor = get_user_by_uuid(db, user_uuid) if user_uuid is not None else None
+    target = get_user_by_uuid(db, target_user_uuid) if target_user_uuid is not None else None
+    if (user_uuid is not None and actor is None) or (
+        target_user_uuid is not None and target is None
+    ):
+        return {"logs": [], "total": 0, "offset": offset, "limit": limit}
+    result = query_audit_logs(
         start_date=start_date,
         end_date=end_date,
         event_type=event_type,
-        user_id=user_id,
-        target_user_id=target_user_id,
+        user_id=int(actor.id) if actor is not None else None,
+        target_user_id=int(target.id) if target is not None else None,
         outcome=outcome,
         limit=limit,
         offset=offset,
     )
+    if result.get("logs"):
+        result = {**result, "logs": with_public_ids(db, result["logs"])}
+    return result
 
 
 @router.get("/audit-logs/export")
@@ -114,6 +129,7 @@ def export_audit_logs(
     export_format: str = Query("csv", description="Export format (csv or json)"),
     start_date: datetime | None = Query(None, description="Start date for export"),
     end_date: datetime | None = Query(None, description="End date for export"),
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_superuser),
 ) -> Response:
     """Export audit logs for compliance reporting. Super admin only (all tenants).
@@ -151,7 +167,7 @@ def export_audit_logs(
             detail="An internal error occurred. Please try again.",
         )
 
-    logs = result["logs"]
+    logs = with_public_ids(db, result["logs"])
     truncated = int(result["total"]) > len(logs)
     ctx_info = get_request_context(request)
     audit_logger.log(

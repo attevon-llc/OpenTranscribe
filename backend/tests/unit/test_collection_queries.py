@@ -4,11 +4,11 @@ import uuid as uuid_pkg
 
 import pytest
 
+from app.core.enums import FileStatus
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
 from app.models.group import UserGroup
 from app.models.group import UserGroupMember
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.sharing import CollectionShare
 from app.models.user import User

@@ -9,7 +9,7 @@ Four things pinned here:
 2. **Every speaker is stamped, verdict or not.** A speaker with no verdict still sets
    ``attributes_predicted_at = now`` with
    ``predicted_gender=None`` / ``attribute_confidence={"gender": 0.0}``. Because
-   ``_get_files_needing_attribute_detection`` filters on
+   ``completed_files_with_unpredicted_speakers`` filters on
    ``Speaker.attributes_predicted_at.is_(None)``, that speaker is never offered again in
    non-force mode — pinned by re-running the query after the writer and checking the file
    drops out of it.
@@ -42,6 +42,7 @@ from app.engine_client.errors import EngineUnavailableError
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.services.embeddings import migration_admin_notify
+from app.services.embeddings.migration_task_queries import completed_files_with_unpredicted_speakers
 from app.services.speakers.speaker_gender import GenderVerdict
 from app.tasks.embeddings import speaker_attribute_migration_task as sat
 from app.tasks.embeddings.migration_pipeline import PreparedFile
@@ -175,7 +176,7 @@ def test_a_speaker_the_engine_could_not_classify_is_still_stamped_and_becomes_un
     mf = _media_file(db_session, normal_user)
     sp = _speaker(db_session, mf, normal_user, "SPEAKER_00", predicted_gender="female")
     assert sp.attributes_predicted_at is None
-    pending_before = sat._get_files_needing_attribute_detection(db_session)
+    pending_before = completed_files_with_unpredicted_speakers(db_session)
     assert mf.id in {f.id for f in pending_before}
     _engine(monkeypatch, {})
     monkeypatch.setattr(sat, "session_scope", lambda: _scope_yielding(db_session))
@@ -190,7 +191,7 @@ def test_a_speaker_the_engine_could_not_classify_is_still_stamped_and_becomes_un
     assert refreshed.attributes_predicted_at is not None, (
         "the intentional behaviour: stamped even with no verdict"
     )
-    pending_after = sat._get_files_needing_attribute_detection(db_session)
+    pending_after = completed_files_with_unpredicted_speakers(db_session)
     assert mf.id not in {f.id for f in pending_after}, (
         "a stamped-but-unpredicted speaker must never be retried in non-force mode — "
         "the query filters on attributes_predicted_at.is_(None)"

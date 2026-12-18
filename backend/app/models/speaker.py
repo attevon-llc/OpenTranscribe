@@ -30,7 +30,7 @@ from app.utils.uuid7 import uuid7
 
 if TYPE_CHECKING:
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
     from app.models.user import User
 
 
@@ -135,6 +135,8 @@ class SpeakerProfile(OwnerSinceMixin, Base):
             postgresql_where=text("consent_record_id IS NOT NULL"),
         ),
         Index("ix_speaker_profile_consent_state_id", "consent_state", text("id DESC")),
+        # The profile list's keyset page of one tenant (v504).
+        Index("ix_speaker_profile_org_id_id", "organization_id", "id"),
         Index(
             "uq_speaker_profile_user_tenant_name",
             "user_id",

@@ -126,7 +126,7 @@ def llm_detector_user(db_session, normal_user):
 def _seed_unscanned_file(db_session, user, language: str | None = "en"):
     from app.core.enums import FileStatus
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     media = MediaFile(
         uuid=uuid_pkg.uuid4(),

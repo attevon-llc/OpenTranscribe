@@ -15,13 +15,13 @@ import uuid as uuid_pkg
 
 import pytest
 
+from app.core.enums import FileStatus
 from app.models.collection import Collection
 from app.models.content_hold import ContentHold
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
+from app.models.task import Task
 from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 from tests.query_budget import count_statements
 

@@ -25,14 +25,16 @@ from datetime import datetime
 from typing import Final
 
 from redis.exceptions import RedisError
-from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.core.constants.engine_roles import ENGINE_ROLE_MAX_REDRIVES
 from app.core.constants.engine_roles import ENGINE_ROLE_REDRIVE_BATCH
 from app.core.constants.engine_roles import ENGINE_ROLE_REDRIVE_SPACING_S
-from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
+from app.services.engine_roles.redrive_queries import count_waiting
+from app.services.engine_roles.redrive_queries import media_file_of
+from app.services.engine_roles.redrive_queries import set_status_from
+from app.services.engine_roles.redrive_queries import waiting_rows_by_role
 from app.services.engine_roles.roles import ROLE_LABELS
 from app.services.engine_roles.roles import EngineRole
 from app.services.engine_roles.targets import RedriveTarget
@@ -91,18 +93,11 @@ def _count_redrive(task_id: str) -> None:
 def _set_status_from(
     db: Session, task_id: str, *, from_status: str, to_status: str, message: str, done: bool
 ) -> bool:
-    now = datetime.now(UTC)
-    values: dict[str, object] = {"status": to_status, "error_message": message, "updated_at": now}
-    if done:
-        values["completed_at"] = now
-    result = db.execute(
-        update(Task)
-        .where(Task.id == task_id, Task.status == from_status)
-        .values(**values)
-        .execution_options(synchronize_session=False)
+    claimed = set_status_from(
+        db, task_id, from_status=from_status, to_status=to_status, message=message, done=done
     )
     db.commit()
-    return bool(getattr(result, "rowcount", 0))
+    return claimed
 
 
 def _redrive_row(
@@ -129,7 +124,7 @@ def _redrive_row(
             done=True,
         )
         return "gave_up" if gave_up else "skipped"
-    media_file = db.get(MediaFile, row.media_file_id) if row.media_file_id is not None else None
+    media_file = media_file_of(db, row.media_file_id) if row.media_file_id is not None else None
     if media_file is None:
         return "skipped"
     reopened = reopen_if_slot_free(
@@ -185,28 +180,16 @@ def redrive_waiting(
         role that is not ready, or beyond this pass's batch).
     """
     summary = {"redriven": 0, "gave_up": 0, "dispatch_failed": 0, "still_waiting": 0}
-    waiting = db.query(Task.id).filter(
-        Task.status == TASK_STATUS_WAITING, Task.task_type.in_(list(targets))
-    )
-    total = waiting.count()
+    total = count_waiting(db, targets)
     if total == 0:
         return summary
+    by_role = waiting_rows_by_role(db, list(targets), [r.value for r in EngineRole], batch)
     for task_type, target in targets.items():
         for role in EngineRole:
             remaining = batch - summary["redriven"] - summary["gave_up"]
             if remaining <= 0:
                 break
-            rows = (
-                db.query(Task)
-                .filter(
-                    Task.status == TASK_STATUS_WAITING,
-                    Task.task_type == task_type,
-                    Task.error_message.like(f"%[{role.value}/%]"),
-                )
-                .order_by(Task.updated_at, Task.id)
-                .limit(remaining)
-                .all()
-            )
+            rows = by_role.get((task_type, role.value), [])[:remaining]
             if not rows or not target.ready(role):
                 continue
             for row in rows:

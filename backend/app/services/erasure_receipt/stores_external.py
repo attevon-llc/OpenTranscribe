@@ -199,10 +199,10 @@ def ignored_indices() -> set[str]:
     import json
 
     from app.db.session_utils import session_scope
-    from app.models.system_settings import SystemSettings
+    from app.services.system.system_setting_queries import find_system_setting
 
     with session_scope() as db:
-        row = db.query(SystemSettings).filter(SystemSettings.key == IGNORED_INDICES_KEY).first()
+        row = find_system_setting(db, IGNORED_INDICES_KEY)
         raw = row.value if row is not None else None
     try:
         parsed = json.loads(raw) if raw else []
@@ -241,7 +241,7 @@ def _os_unclassified(scope: ErasureScope, captured: Captured) -> int:
 
 
 def _client() -> Any:
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     return minio_client
 
@@ -310,7 +310,7 @@ def _s3_exports(scope: ErasureScope, captured: Captured) -> int:
 
 def _s3_temp(scope: ErasureScope, captured: Captured) -> int:
     from app.core.config import settings
-    from app.services.storage.minio_service import TEMP_PREPROCESS_PREFIX
+    from app.services.storage.temp_audio import TEMP_PREPROCESS_PREFIX
 
     return sum(
         _count_versions(settings.MEDIA_BUCKET_NAME, f"{TEMP_PREPROCESS_PREFIX}/{u}/")

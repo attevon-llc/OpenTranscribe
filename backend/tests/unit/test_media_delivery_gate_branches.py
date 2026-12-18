@@ -137,14 +137,14 @@ class _Service:
 
 @pytest.fixture
 def storage(monkeypatch):
+    import app.services.storage.presigned as presigned_minio_service
     from app.services.media import video_processing_service
     from app.services.storage import minio_bucket_admin
-    from app.services.storage import minio_service
 
     monkeypatch.setattr(video_processing_service, "VideoProcessingService", _Service)
     monkeypatch.setattr(minio_bucket_admin, "MinIOService", lambda: None)
     monkeypatch.setattr(
-        minio_service,
+        presigned_minio_service,
         "get_presigned_download_url",
         lambda path, download_filename, content_type: f"https://store/{path}",
     )

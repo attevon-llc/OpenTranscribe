@@ -15,6 +15,7 @@ same applies to the nested ``BackgroundTasks`` callables: they call the synchron
 import logging
 from types import SimpleNamespace
 from typing import Any
+from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
@@ -27,12 +28,12 @@ from app.api.deps_context import get_current_context
 from app.api.endpoints.jobs import tasks_file_repair
 from app.api.endpoints.jobs import tasks_recovery
 from app.api.endpoints.jobs import tasks_system_health
+from app.core.enums import FileStatus
 from app.core.exceptions import DomainError
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.db.base import get_db
 from app.db.keyset import InvalidCursorError
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 from app.schemas.media import PaginatedTaskResponse
@@ -145,7 +146,7 @@ def _create_task_dict_from_media_file(
         updated_at = task.updated_at or task.created_at or file.upload_time
         completed_at = task.completed_at or completed_at
     else:
-        task_id = f"task_{file.id}"
+        task_id = f"task_{file.uuid}"
         task_type = "transcription"
         task_status = _map_file_status_to_task_status(file_status)
         progress = 1.0 if file_status == FileStatus.COMPLETED else 0.0
@@ -329,19 +330,19 @@ def _get_task_row_by_id(
     return task if task is not None and task.media_file_id is not None else None
 
 
-def _parse_task_id(task_id: str) -> int:
-    """Parse task ID to extract media file ID."""
+def _parse_task_id(task_id: str) -> UUID:
+    """The file uuid inside a synthesized ``task_<file uuid>`` id (never an integer key)."""
     if not task_id.startswith("task_"):
         raise ValueError("Invalid task ID format")
     try:
-        return int(task_id.split("_")[1])
-    except (ValueError, IndexError) as e:
+        return UUID(task_id.removeprefix("task_"))
+    except ValueError as e:
         raise ValueError("Invalid task ID format") from e
 
 
 def _get_media_file_by_id(
     db: Session,
-    file_id: int,
+    file_id: int | UUID,
     current_user: User,
     organization_id: OrgScope = UNSCOPED,
     bypass: PlatformBypass = PlatformBypass.none(),

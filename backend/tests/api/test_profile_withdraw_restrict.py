@@ -14,8 +14,8 @@ from typing import Any
 import pytest
 from fastapi import status
 
-from app.models.media import Task
 from app.models.speaker import SpeakerProfile
+from app.models.task import Task
 from app.models.voiceprint_consent_record import VoiceprintConsentRecord
 from app.services.live import voiceprint_events
 from app.tasks.privacy.privacy_purge_task import privacy_purge_task

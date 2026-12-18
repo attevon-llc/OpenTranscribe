@@ -36,7 +36,6 @@ class SearchFilterParams:
     date_from: str | None
     date_to: str | None
     file_type: list[str] | None
-    collection_id: int | None
     collection_uuid: UUID | None
     min_duration: float | None
     max_duration: float | None
@@ -53,18 +52,10 @@ def search_filter_params(
     date_from: str | None = Query(None, description="Filter from date (ISO format)"),
     date_to: str | None = Query(None, description="Filter to date (ISO format)"),
     file_type: list[str] | None = Query(None, description="Filter by file type: audio, video"),
-    collection_id: int | None = Query(
-        None,
-        description=(
-            "Filter by collection integer ID (API callers). A collection the caller "
-            "cannot see matches nothing. Mutually exclusive with `collection_uuid`."
-        ),
-    ),
     collection_uuid: UUID | None = Query(
         None,
         description=(
-            "Filter by collection UUID (what the SPA sends). A collection the caller "
-            "cannot see matches nothing. Mutually exclusive with `collection_id`."
+            "Filter by collection UUID. A collection the caller cannot see matches nothing."
         ),
     ),
     min_duration: float | None = Query(None, description="Minimum duration in seconds"),
@@ -83,23 +74,18 @@ def search_filter_params(
         ),
     ),
 ) -> SearchFilterParams:
-    """Parse and validate the shared filters: 400 on a bad date or on both collection forms."""
+    """Parse and validate the shared filters: 400 on a bad date or language code."""
     _require_iso_date_bounds(date_from=date_from, date_to=date_to)
     if language:
         language = normalize_language(language)
         if language is None:
             raise HTTPException(status_code=400, detail="Unknown language code")
-    if collection_uuid is not None and collection_id is not None:
-        raise HTTPException(
-            status_code=400, detail="Pass collection_uuid or collection_id, not both"
-        )
     return SearchFilterParams(
         speakers=speakers,
         tags=tags,
         date_from=date_from,
         date_to=date_to,
         file_type=file_type,
-        collection_id=collection_id,
         collection_uuid=collection_uuid,
         min_duration=min_duration,
         max_duration=max_duration,
@@ -130,7 +116,6 @@ def resolve_filter_kwargs(
             user_id=ctx.user.id,
             organization_id=ctx.org_id,
             collection_uuid=params.collection_uuid,
-            collection_id=params.collection_id,
         ),
         "min_duration": params.min_duration,
         "max_duration": params.max_duration,

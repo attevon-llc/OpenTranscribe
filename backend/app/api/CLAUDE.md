@@ -22,8 +22,10 @@ business logic belongs in `app/services`, pipeline work in `app/tasks`.
 - `deps_context.py` — tenant-aware DI: `get_current_context` → `RequestContext(user, org_id,
   org_role)`, `require_org_admin` (the **server-side** authority for org-admin actions — the
   frontend capability check is cosmetic), `require_org_owner` (v468: the organization's single owner; 403 `org_owner_only` for another admin, 409 `org_owner_required` when there is none; used for the whole-organization erasure and the ownership transfer), and, for queries, `services.tenant_scope.context_scope_criterion(model, ctx)`.
-- `websockets.py` — `/ws`, the in-process `ConnectionManager`, and the Redis subscriber on the
-  `websocket_notifications` channel.
+- `websockets/` (package) — `endpoint.py` (`/ws`), `handshake.py` (auth and origin policy),
+  `connection_manager.py` (the in-process `ConnectionManager`) and `redis_bridge.py` (the subscriber on
+  the `websocket_notifications` channel). A module that needs `manager` or `redis_client` reads it
+  through its defining module (`connection_manager.manager`): tests patch it there.
 - `endpoints/metrics.py` — `/metrics` and `/metrics/queues`, mounted at **root** (no `/api`),
   unauthenticated by design. `/metrics/queues` is the autoscaler page: only
   `celery_queue_depth`/`celery_queue_reserved`, one Redis round trip, no DB. On `/metrics` the
@@ -51,7 +53,7 @@ business logic belongs in `app/services`, pipeline work in `app/tasks`.
   `services/file_route_queries.py` and `services/upload_prepare_queries.py`, the gallery filters in
   `services/file_list_filters.py`, which `listing` imports directly.
   The helpers never commit; each route keeps its own commit. Comments use `services/comment_queries.py`,
-  speaker-segment lookups `services/transcript_segment_queries.py`, tag lookups `tag_scope.visible_tag_id` / `tag_sharing.get_tag`.
+  speaker-segment lookups `services/transcript_segment_queries.py`, tag lookups `tag_scope_queries.visible_tag_id` / `tag_sharing_queries.get_tag`.
 
 ## Conventions / patterns
 
@@ -348,7 +350,7 @@ See `backend/CLAUDE.md`, `backend/app/auth/CLAUDE.md`, `backend/app/services/CLA
   pub/sub channel, then read it **again**. A single check-then-subscribe loses a worker
   completion published in the gap and the stream waits on `get_message` forever (#284 A1.22,
   #334). `test_handler_blocking_io.py` AST-pins the ordering for both.
-- **The WS endpoint is `/api/ws`, not `/ws`** — `websockets.router` declares `/ws` and
+- **The WS endpoint is `/api/ws`, not `/ws`** — `websockets.endpoint.router` declares `/ws` and
   `main.py` mounts `api_router` under `settings.API_PREFIX`. A websocket to an unmatched
   path is closed by Starlette's router with a clean **1000**, which reads exactly like the
   app hanging up on you; that is what a test connecting to `/ws` sees.
@@ -364,7 +366,7 @@ See `backend/CLAUDE.md`, `backend/app/auth/CLAUDE.md`, `backend/app/services/CLA
 - After that gate, the endpoint `accept()`s *before* authenticating (cookie, else a 10 s
   first-message `authenticate` frame), then closes with 4001/4002/4003 — not HTTP status
   codes.
-- Never touch `websockets.manager` from sync code; publish with
+- Never touch `websockets.connection_manager.manager` from sync code; publish with
   `app/utils/websocket_notify.py:send_ws_event` (Redis pub/sub) so all API/worker processes reach
   the connection-owning process. **If the event names a `MediaFile`**, use
   `send_ws_event_for_file(..., file_id=… | file_uuid=… | file_uuids=…)` instead — `send_ws_event`

@@ -94,7 +94,7 @@ async def _drain_websockets() -> None:
     must not block shutdown.
     """
     try:
-        from app.api.websockets import manager
+        from app.api.websockets.connection_manager import manager
 
         await manager.drain()
     except Exception as e:  # never block shutdown on drain

@@ -30,11 +30,11 @@ import pytest
 
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
-from app.models.media import Comment
-from app.models.media import Task
+from app.models.comment import Comment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.support_access import SupportAccessUse
+from app.models.task import Task
 from app.models.watch_source import WatchSource
 
 # ---------------------------------------------------------------------------
@@ -51,6 +51,7 @@ class Resource:
     path: str
     resource_uuid: str | None  # the uuid a use row must name once the guard passed
     canary: str | None  # text only this resource's response may contain
+    method: str = "GET"  # a kind with no read route is probed with a write that changes nothing
 
 
 @dataclass
@@ -103,10 +104,13 @@ def _seed_tenant(w, label: str, org_id: int | None, file) -> tuple[dict[str, Res
                 f"/api/collections/{collection.uuid}", str(collection.uuid), f"{tag}-coll"
             ),
             "speaker": Resource(f"/api/speakers/{speaker.uuid}", str(speaker.uuid), f"{tag}-spk"),
+            # A profile has no read route, so the probe is a PUT with no field set: it passes
+            # the same context and scope checks as any profile write and changes nothing.
             "speaker_profile": Resource(
                 f"/api/speaker-profiles/profiles/{profile.uuid}",
                 str(profile.uuid),
                 None,
+                method="PUT",
             ),
             "comment": Resource(
                 f"/api/comments/{comment.uuid}", str(comment.uuid), f"{tag}-comment"
@@ -255,7 +259,7 @@ def test_every_chokepoint_demands_a_valid_grant(support_world, seeded, kind):
     personal = seeded.resources[(kind, "personal")]
 
     def call(resource: Resource, headers):
-        return w.client.get(resource.path, headers=headers)
+        return w.client.request(resource.method, resource.path, headers=headers)
 
     # 1. no grant at all: the platform role alone reaches nothing of a tenant's
     plain = call(target, w.admin_headers)
@@ -294,8 +298,7 @@ def test_every_chokepoint_demands_a_valid_grant(support_world, seeded, kind):
         assert not _helper_refuses(w, kind, live, target)
         assert _use_rows(w, live, target.resource_uuid or ""), "honoured but not recorded"
         # the route does not forward the bypass today: it fails closed even for a valid grant
-        # (405: a profile has no read route, only write ones, so a GET is refused outright)
-        assert call(target, w.with_grant(live)).status_code in REFUSED_STATUSES | {405}
+        assert call(target, w.with_grant(live)).status_code in REFUSED_STATUSES
         return
 
     # 5. valid, but for the organization and not the tenant the resource is in
@@ -557,7 +560,8 @@ def test_degraded_listing_names_only_files_of_the_active_tenant(support_world, s
     assert body["affected_users"] == 1
     for tag in seeded.canaries.values():
         assert tag not in response.text
-    assert str(w.owner.id) not in {str(f["user_id"]) for f in body["files"]}
+    # BE-10: no owner key at all on the wire, so another tenant's owner cannot leak by id.
+    assert all(set(f) == {"file_uuid", "title"} for f in body["files"])
 
 
 def test_degraded_listing_in_an_org_context_is_the_callers_rows_inside_that_org(

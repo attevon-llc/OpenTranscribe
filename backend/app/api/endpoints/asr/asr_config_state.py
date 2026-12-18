@@ -77,7 +77,6 @@ def _config_to_dict(config: Any, *, owner: models.User | None = None, is_own: bo
     say whose config it is.
     """
     return {
-        "id": config.id,
         "uuid": str(config.uuid),
         "name": config.name,
         "provider": config.provider,

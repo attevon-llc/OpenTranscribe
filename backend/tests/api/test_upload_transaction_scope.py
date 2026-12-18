@@ -101,9 +101,9 @@ def test_a_failure_after_storage_removes_the_object_and_the_row(
 ):
     # The upload closes the shared session, detaching fixture rows; read the id first.
     owner_id = normal_user.id
+    import app.services.storage.object_controls as object_controls_minio_service
     from app.api.endpoints.files import upload as upload_mod
-    from app.services.storage import minio_service
-    from app.services.storage.minio_service import QuarantineTagWrite
+    from app.services.storage.object_controls import QuarantineTagWrite
 
     removed: list[str] = []
 
@@ -117,7 +117,7 @@ def test_a_failure_after_storage_removes_the_object_and_the_row(
     monkeypatch.setenv("SKIP_S3", "false")
     monkeypatch.setattr(upload_mod, "upload_file_to_storage", lambda *a, **k: None)
     monkeypatch.setattr(upload_mod, "_finish_upload_record", _commit_fails)
-    monkeypatch.setattr(minio_service, "remove_object_reported", _remove)
+    monkeypatch.setattr(object_controls_minio_service, "remove_object_reported", _remove)
     filename = f"tx-orphan-{uuid.uuid4().hex[:8]}.wav"
 
     response = _post(client, user_token_headers, sample_wav_bytes, filename)

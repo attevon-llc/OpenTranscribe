@@ -179,7 +179,6 @@ def get_all_configs(
             # overwriting the real credential on the next Save. `is_set` carries
             # the only thing the UI actually needs: whether a value exists.
             config_dict = {
-                "id": config.id,
                 "uuid": str(config.uuid),
                 "config_key": config.config_key,
                 "config_value": (None if config.is_sensitive else config.config_value),
@@ -389,7 +388,6 @@ def get_audit_log(
 
     items = [
         AuthConfigAuditResponse(
-            id=audit.id,
             uuid=str(audit.uuid),
             config_key=audit.config_key,
             old_value=audit.old_value,

@@ -14,8 +14,8 @@ import pytest
 
 from app.core.constants.accounts import LEGAL_PROCESSING_REQUIRED_KEYS_KEY
 from app.models.media import MediaFile
-from app.models.media import Task
 from app.models.system_settings import SystemSettings
+from app.models.task import Task
 from app.tasks.transcription import hooks
 from app.tasks.transcription.dispatch import _run_pre_dispatch_gate
 from app.tasks.transcription.hooks import LegalAcceptanceRequiredError

@@ -415,7 +415,7 @@ class TestOrgAuditLogRead:
         filter is applied inside ``query_audit_logs``, so an unchecked ``user_id``
         returns another tenant's events verbatim."""
         response = client.get(
-            AUDIT_LOGS_PATH, params={"user_id": other_user.id}, headers=org_admin_request
+            AUDIT_LOGS_PATH, params={"user_uuid": str(other_user.uuid)}, headers=org_admin_request
         )
         assert response.status_code == 403, response.text
         assert audit_query_recorder == [], "the refused filter must not reach the query"
@@ -436,7 +436,7 @@ class TestOrgAuditLogRead:
         db_session.commit()
 
         response = client.get(
-            AUDIT_LOGS_PATH, params={"user_id": other_user.id}, headers=org_admin_request
+            AUDIT_LOGS_PATH, params={"user_uuid": str(other_user.uuid)}, headers=org_admin_request
         )
         assert response.status_code == 200, response.text
         assert len(audit_query_recorder) == 1
@@ -473,7 +473,9 @@ class TestOrgAuditLogRead:
         user N" for a user outside their own org by supplying an id and reading
         whether any rows came back."""
         response = client.get(
-            AUDIT_LOGS_PATH, params={"target_user_id": other_user.id}, headers=org_admin_request
+            AUDIT_LOGS_PATH,
+            params={"target_user_uuid": str(other_user.uuid)},
+            headers=org_admin_request,
         )
         assert response.status_code == 403, response.text
         assert audit_query_recorder == [], "the refused filter must not reach the query"
@@ -494,7 +496,9 @@ class TestOrgAuditLogRead:
         db_session.commit()
 
         response = client.get(
-            AUDIT_LOGS_PATH, params={"target_user_id": other_user.id}, headers=org_admin_request
+            AUDIT_LOGS_PATH,
+            params={"target_user_uuid": str(other_user.uuid)},
+            headers=org_admin_request,
         )
         assert response.status_code == 200, response.text
         assert len(audit_query_recorder) == 1

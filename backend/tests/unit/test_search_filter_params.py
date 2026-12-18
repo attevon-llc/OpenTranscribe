@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 from functools import cache
 from typing import Any
-from uuid import uuid4
 
 import pytest
 from fastapi import FastAPI
@@ -31,7 +30,6 @@ _FILTERS = {
     "date_from",
     "date_to",
     "file_type",
-    "collection_id",
     "collection_uuid",
     "min_duration",
     "max_duration",
@@ -75,13 +73,6 @@ def test_an_unparseable_date_is_a_400_for_both_routes(bound):
     assert bound in str(caught.value.detail)
 
 
-def test_both_collection_forms_together_are_a_400():
-    with pytest.raises(HTTPException) as caught:
-        search_filter_params(**_defaults(collection_id=3, collection_uuid=uuid4()))
-
-    assert caught.value.status_code == 400
-
-
 def test_valid_filters_pass_through_unchanged():
     parsed = search_filter_params(
         **_defaults(speakers=["Ann"], date_from="2026-01-01", min_duration=5.0)
@@ -90,7 +81,7 @@ def test_valid_filters_pass_through_unchanged():
     assert parsed.speakers == ["Ann"]
     assert parsed.date_from == "2026-01-01"
     assert parsed.min_duration == 5.0
-    assert parsed.collection_id is None
+    assert parsed.collection_uuid is None
 
 
 def _defaults(**overrides: Any) -> dict[str, Any]:

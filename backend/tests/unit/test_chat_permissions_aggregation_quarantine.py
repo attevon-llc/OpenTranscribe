@@ -61,7 +61,7 @@ def _make_file(db, user, *, quarantined=False, title="Recording"):
 
 
 def _add_segment(db, media_file, text):
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     segment = TranscriptSegment(
         media_file_id=media_file.id, start_time=0.0, end_time=5.0, text=text

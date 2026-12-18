@@ -16,10 +16,10 @@ from typing import Any
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.db.session_utils import get_refreshed_object
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs import task_row_queries as task_queries
 from app.services.jobs import task_row_supersede_queries as queries
 from app.services.jobs.task_row_supersede import record_superseded
@@ -250,7 +250,7 @@ def update_task_status_with_duration(
 
             # Clear active task once it reaches any terminal state — completed,
             # failed, or skipped. Leaving this set after a skip would misreport
-            # the file as still busy to `is_file_safe_to_delete` and friends,
+            # the file as still busy to every reader of `active_task_id`,
             # even though nothing is running any more (issue #622).
             if status in _ROW_SETTLED_STATUSES:
                 if task.completed_at is not None and media_file.task_started_at is not None:

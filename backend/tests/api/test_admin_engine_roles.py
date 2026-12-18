@@ -27,7 +27,7 @@ _HEALTHZ = {
 
 
 def _waiting_row(db_session, user) -> None:
-    from app.models.media import Task
+    from app.models.task import Task
 
     db_session.add(
         Task(

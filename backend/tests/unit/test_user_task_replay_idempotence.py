@@ -537,7 +537,7 @@ def test_the_speaker_labeling_workflow_run_twice_changes_nothing_the_second_time
 
 
 def placeholder(**over):
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
 
     meta = {"from_playlist": True, "playlist_id": "PL1"}
     meta.update(over.pop("meta", {}))
@@ -556,7 +556,7 @@ def test_a_replayed_playlist_adopts_placeholders_it_never_dispatched():
 
 
 def test_a_replayed_playlist_leaves_dispatched_or_foreign_placeholders_alone():
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.services.media_sources.media_download_playlist import (
         _is_unstarted_playlist_placeholder,
     )
@@ -625,7 +625,7 @@ def test_dispatching_one_placeholder_twice_sends_one_download(db_session, normal
     """The claim against Postgres: the second dispatch of the same placeholder finds the mark."""
     import uuid as uuid_module
 
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
     from app.tasks.media_sources import media_playlist_processing as mpp
 
@@ -655,5 +655,7 @@ def test_dispatching_one_placeholder_twice_sends_one_download(db_session, normal
     assert len(sent) == 1
     assert mf.metadata_raw is not None
     assert mf.metadata_raw["from_playlist"] is True
-    assert mf.metadata_raw[mpp.DOWNLOAD_DISPATCHED_KEY] is True
+    from app.services.media_sources.media_download_playlist import DOWNLOAD_DISPATCHED_KEY
+
+    assert mf.metadata_raw[DOWNLOAD_DISPATCHED_KEY] is True
     assert mf.status == FileStatus.QUEUED

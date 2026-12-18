@@ -13,7 +13,7 @@ import logging
 from typing import Any
 
 from app.db import session_utils
-from app.models.media import MediaFile
+from app.services.files.file_task_queries import file_id_for_uuid
 from app.services.holds.hold_guard import hold_state
 from app.services.holds.hold_guard import is_frozen
 
@@ -28,8 +28,7 @@ def _file_id(db: Any, file_id: int | None, file_uuid: str | None) -> int | None:
         return int(file_id)
     if file_uuid is None:
         return None
-    row = db.query(MediaFile.id).filter(MediaFile.uuid == str(file_uuid)).first()
-    return None if row is None else int(row[0])
+    return file_id_for_uuid(db, file_uuid)
 
 
 def file_is_frozen(*, file_id: int | None = None, file_uuid: str | None = None) -> bool:

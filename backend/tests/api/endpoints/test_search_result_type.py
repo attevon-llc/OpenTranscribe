@@ -22,11 +22,11 @@ from app.core.config import settings
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
 from app.models.tag import FileTag
 from app.models.tag import Tag
+from app.models.transcript_segment import TranscriptSegment
 from app.services.search.hybrid_search_service import HybridSearchService
 from app.services.search.search_types import SearchHit
 from app.services.search.search_types import SearchResponse
@@ -794,7 +794,7 @@ class TestSummaryLegHonoursTagsAndCollections:
         collection = _collect_file(db_session, normal_user, member, "Q1 planning")
 
         total, uuids = _summary_search(
-            client, user_token_headers, "roadmap", collection_id=collection.id
+            client, user_token_headers, "roadmap", collection_uuid=str(collection.uuid)
         )
         assert uuids == [member_uuid]
         assert total == 1

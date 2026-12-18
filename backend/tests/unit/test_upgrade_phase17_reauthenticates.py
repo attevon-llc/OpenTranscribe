@@ -28,6 +28,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import script_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 UPGRADE = REPO_ROOT / "scripts" / "release-tests" / "test-upgrade.sh"
 
@@ -38,7 +40,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def _phase_17_body() -> str:
-    text = UPGRADE.read_text(encoding="utf-8")
+    text = script_text(UPGRADE)
     match = re.search(r"^phase_17_roll_forward_again\(\) \{(?P<body>.*?)^\}", text, re.S | re.M)
     assert match, "phase_17_roll_forward_again has moved or been renamed; re-point this guard"
     return match.group("body")
@@ -99,7 +101,7 @@ def test_r7_reports_why_it_could_not_read_the_head():
     empty string that could mean the container was gone, the database was mid-recreate, or
     the table did not exist yet. stderr was going to /dev/null.
     """
-    text = UPGRADE.read_text(encoding="utf-8")
+    text = script_text(UPGRADE)
     assert "restored_head_err" in text, (
         "R-7 still discards psql's stderr, so an unreadable alembic_version reports as "
         "actual='' with no way to tell which of several causes it was"
@@ -151,7 +153,7 @@ def test_the_restored_row_set_is_actually_recorded():
     This nearly shipped — the F-4 rewrite read ``snapshots/restored/media_files.txt`` while
     nothing in the script wrote it, which would have compared against an absent file.
     """
-    text = UPGRADE.read_text(encoding="utf-8")
+    text = script_text(UPGRADE)
     # `: > file` (the truncate-on-failure fallback beside it) is deliberately NOT counted:
     # it guarantees the file EXISTS, which is the opposite of guaranteeing it holds the rows.
     writes = re.findall(r'(?<!:)\s>\s*"\$TEST_ROOT/snapshots/restored/media_files\.txt"', text)
@@ -173,7 +175,7 @@ def test_the_restored_rows_are_not_read_through_the_stopped_api():
     queries the API (files.json, routes.txt, version.json), every call of which would fail at
     this point. Only the DB half is meaningful here.
     """
-    text = UPGRADE.read_text(encoding="utf-8")
+    text = script_text(UPGRADE)
     marker = '"$TEST_ROOT/snapshots/restored/media_files.txt"'
     assert marker in text, (
         "there is no restored-snapshot write site to check, so this guard would pass by "
@@ -234,7 +236,7 @@ def test_r7_skips_when_the_from_release_predates_alembic():
     A SKIP, not a silent pass: "this release has no head to restore" and "the head restored
     correctly" are different statements and the report must not conflate them.
     """
-    text = UPGRADE.read_text(encoding="utf-8")
+    text = script_text(UPGRADE)
     window = _r7_block(text)
     assert "pre-Alembic schema" in window, (
         "R-7 does not consult snapshots/before/alembic_head.txt for the pre-Alembic sentinel, "
@@ -251,7 +253,7 @@ def test_r7_still_asserts_the_head_on_an_alembic_from_release():
 
     The v0.4.1 hop DOES have an alembic_version row and R-7 passing there is real evidence.
     """
-    text = UPGRADE.read_text(encoding="utf-8")
+    text = script_text(UPGRADE)
     window = _r7_block(text)
     assert 'as_record FAIL "R-7' in window or "as_assert" in window, (
         "R-7 can no longer fail at all — the pre-Alembic skip has swallowed the assertion "

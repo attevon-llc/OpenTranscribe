@@ -21,7 +21,7 @@ from app.core.task_liveness import run_heartbeat
 from app.core.task_policy import DurableTask
 from app.core.worker_shutdown import TranscriptionAbortedError
 from app.engine_client.job import EngineResult
-from app.tasks.media.waveform import _save_waveform_data
+from app.tasks.media.waveform_generation import save_waveform_data
 
 from .cancellation import finish_cancelled
 from .context import TranscriptionContext
@@ -122,10 +122,10 @@ def _store_waveform(ctx: TranscriptionContext, peaks: dict | None) -> None:
         )
         _dispatch_waveform_fallback(ctx)
         return
-    _save_waveform_data(ctx.file_id, stored)
+    save_waveform_data(ctx.file_id, stored)
 
 
 def _dispatch_waveform_fallback(ctx: TranscriptionContext) -> None:
-    from app.tasks.media.waveform import generate_waveform_task
+    from app.tasks.media.waveform_generation import generate_waveform_data_task
 
-    generate_waveform_task.delay(file_id=ctx.file_id, file_uuid=ctx.file_uuid, task_id=ctx.task_id)
+    generate_waveform_data_task.delay(file_id=ctx.file_id, task_id=ctx.task_id)

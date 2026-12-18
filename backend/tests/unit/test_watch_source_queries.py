@@ -159,10 +159,13 @@ def test_email_config_lookups_and_links(db_session):
     assert found is not None
     assert found.id == first.id
     assert eq.find_email_config(db_session, str(uuid.uuid4())) is None
-    names = [c.name for c in eq.list_all_configs_by_name(db_session)]
+    page, _ = eq.list_email_configs_with_links(db_session)
+    names = [c.name for c in page]
     assert names.index("aaa mailer") < names.index("zzz mailer")
-    assert {c.id for c in eq.list_email_configs_with_links(db_session)} >= {first.id, second.id}
-    assert eq.linked_config_ids(db_session, source.id) == {first.id}
+    assert {c.id for c in page} >= {first.id, second.id}
+    unlinked, _ = eq.list_configs_not_linked(db_session, source.id)
+    assert second.id in {c.id for c in unlinked}
+    assert first.id not in {c.id for c in unlinked}
     assert [link.email_config.id for link in eq.links_of_source(db_session, source.id)] == [
         first.id
     ]

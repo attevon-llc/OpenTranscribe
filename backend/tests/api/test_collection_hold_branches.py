@@ -20,7 +20,7 @@ from app.core.capabilities import set_capability_resolver
 @pytest.fixture
 def holds_on(monkeypatch):
     monkeypatch.setattr(
-        "app.services.storage.minio_service.set_object_legal_hold", lambda *a, **k: True
+        "app.services.storage.object_controls.set_object_legal_hold", lambda *a, **k: True
     )
     set_capability_resolver(
         lambda _r: {**COMMUNITY_CAPABILITIES, "organizations": True, "org.legal_hold": True}
@@ -78,7 +78,7 @@ def test_the_list_reveals_hold_uuids_only_to_the_org_admin(client, gov, holds_on
 def test_a_file_joining_a_held_collection_gets_the_object_lock(client, gov, holds_on, monkeypatch):
     locked: list[tuple[str, bool]] = []
     monkeypatch.setattr(
-        "app.services.storage.minio_service.set_object_legal_hold",
+        "app.services.storage.object_controls.set_object_legal_hold",
         lambda path, on: locked.append((path, on)),
     )
     held, free = gov.collection(gov.alice), gov.collection(gov.alice)

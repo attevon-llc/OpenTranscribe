@@ -16,6 +16,7 @@
 #     (test_ldap_oidc.py does) still overrides them.
 # The bind account and password are LLDAP's published test bootstrap admin
 # (deploy/compose/dev/docker-compose.ldap-test.yml), a throwaway IdP reachable only on loopback.
+---
 x-ldap-test-env: &ldap-test-env
   LDAP_ENABLED: "true"
   LDAP_SERVER: ldaps://lldap-test

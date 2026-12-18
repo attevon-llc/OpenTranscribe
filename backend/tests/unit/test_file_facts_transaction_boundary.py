@@ -31,18 +31,19 @@ ARTIFACTS = {
 
 
 class _Session:
-    """Records session calls into ``events``; answers each model's ``first()`` from a queue."""
+    """Records session calls into ``events``; answers each model's ``scalars(...).first()`` from a queue."""
 
     def __init__(self, events: list[str], answers: dict[type, list[Any]]) -> None:
         self.events = events
         self.added: list[Any] = []
         self._answers = {model: list(rows) for model, rows in answers.items()}
 
-    def query(self, model: type) -> MagicMock:
+    def scalars(self, statement: Any) -> MagicMock:
+        model = statement.column_descriptions[0]["entity"]
         self.events.append(f"query:{model.__name__}")
-        chain = MagicMock()
-        chain.filter.return_value.first.return_value = self._answers[model].pop(0)
-        return chain
+        result = MagicMock()
+        result.first.return_value = self._answers[model].pop(0)
+        return result
 
     def add(self, row: Any) -> None:
         self.added.append(row)

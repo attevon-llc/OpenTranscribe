@@ -38,7 +38,6 @@ from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.core.exceptions import DomainError
 from app.db.base import get_db
-from app.models.media import Task
 from app.schemas.privacy import AdminPurgeRequest
 from app.schemas.privacy import EffectivePrivacy
 from app.schemas.privacy import PrivacyDecision
@@ -59,6 +58,7 @@ from app.services.access.platform_access import TenancyMode
 from app.services.access.platform_access import tenancy_mode
 from app.services.access.request_context import RequestContext
 from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.jobs import task_row_queries
 from app.services.privacy import policy_admin
 from app.services.privacy import settings_admin
 from app.services.privacy.policy import gender_decision
@@ -246,7 +246,7 @@ def get_purge_status(
     _grant: RequestContext = Depends(refuse_under_support_grant),
 ) -> PurgeStatus:
     """Status of a purge the caller started. Anyone else's, or an unknown id, is a 404."""
-    task = db.get(Task, task_id)
+    task = task_row_queries.get_task(db, task_id)
     if task is None or task.task_type != TASK_TYPE or int(task.user_id) != int(ctx.user.id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Purge not found")
     record = read_record(task_id) or {}

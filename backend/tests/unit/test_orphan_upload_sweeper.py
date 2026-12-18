@@ -26,9 +26,9 @@ from datetime import timedelta
 
 import pytest
 
+import app.services.storage.objects as objects_minio_service
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.services.storage import minio_service
 from app.tasks.files import cleanup
 
 pytestmark = pytest.mark.xdist_group("orphan_upload_sweeper")
@@ -57,7 +57,9 @@ def sweeper_env(db_session, normal_user, monkeypatch):
     # Confirmed-absent by default — matches every pre-existing test's "the upload
     # never actually landed" scenario. Tests proving the confirmation gate itself
     # override this per-test.
-    monkeypatch.setattr(minio_service, "object_exists_and_size", lambda path: None, raising=True)
+    monkeypatch.setattr(
+        objects_minio_service, "object_exists_and_size", lambda path: None, raising=True
+    )
 
     def _make_pending(*, file_size: int, age_minutes: int) -> int:
         pending = MediaFile(
@@ -84,7 +86,7 @@ def test_large_upload_still_in_flight_is_left_alone(db_session, sweeper_env, mon
     ``/files/complete``, and the sweeper deleted both it and the parts already
     stored, so the user's upload failed at the very end with no explanation.
     """
-    monkeypatch.setattr(minio_service, "delete_file", lambda path: None, raising=True)
+    monkeypatch.setattr(objects_minio_service, "delete_file", lambda path: None, raising=True)
     file_id = sweeper_env(file_size=15 * _GIGABYTE, age_minutes=45)
 
     result = cleanup.orphan_upload_sweeper.run(max_age_minutes=30)
@@ -100,7 +102,7 @@ def test_genuinely_abandoned_upload_is_swept(db_session, sweeper_env, monkeypatc
     Without this the grace window above could be satisfied by a sweeper that
     never deletes anything, and abandoned rows would accumulate forever.
     """
-    monkeypatch.setattr(minio_service, "delete_file", lambda path: None, raising=True)
+    monkeypatch.setattr(objects_minio_service, "delete_file", lambda path: None, raising=True)
     file_id = sweeper_env(file_size=1024, age_minutes=180)
 
     result = cleanup.orphan_upload_sweeper.run(max_age_minutes=30)
@@ -116,8 +118,10 @@ def test_an_object_that_actually_landed_is_never_deleted(db_session, sweeper_env
     ``/files/complete`` can never mark a row COMPLETED even though the browser's
     PUT already landed the real bytes — so a confirmed-PRESENT object must leave
     the row (and the object) untouched, not just a confirmed-PENDING status."""
-    monkeypatch.setattr(minio_service, "delete_file", lambda path: None, raising=True)
-    monkeypatch.setattr(minio_service, "object_exists_and_size", lambda path: 4096, raising=True)
+    monkeypatch.setattr(objects_minio_service, "delete_file", lambda path: None, raising=True)
+    monkeypatch.setattr(
+        objects_minio_service, "object_exists_and_size", lambda path: 4096, raising=True
+    )
     file_id = sweeper_env(file_size=1024, age_minutes=180)
 
     result = cleanup.orphan_upload_sweeper.run(max_age_minutes=30)
@@ -133,12 +137,12 @@ def test_a_storage_outage_during_the_sweep_leaves_the_row_alone(
     """Control for the same defect: when storage cannot even be asked (a real
     MinIO-down scenario), the sweeper must not guess — it must skip the row
     this pass rather than treat "can't confirm" the same as "confirmed absent"."""
-    monkeypatch.setattr(minio_service, "delete_file", lambda path: None, raising=True)
+    monkeypatch.setattr(objects_minio_service, "delete_file", lambda path: None, raising=True)
 
     def _raise(path: str):
         raise OSError("simulated storage outage")
 
-    monkeypatch.setattr(minio_service, "object_exists_and_size", _raise, raising=True)
+    monkeypatch.setattr(objects_minio_service, "object_exists_and_size", _raise, raising=True)
     file_id = sweeper_env(file_size=1024, age_minutes=180)
 
     result = cleanup.orphan_upload_sweeper.run(max_age_minutes=30)
@@ -164,7 +168,7 @@ def test_row_is_gone_before_the_object_is_deleted(db_session, sweeper_env, monke
             db_session.query(MediaFile).filter(MediaFile.id == file_id).first() is not None
         )
 
-    monkeypatch.setattr(minio_service, "delete_file", _record_delete, raising=True)
+    monkeypatch.setattr(objects_minio_service, "delete_file", _record_delete, raising=True)
 
     result = cleanup.orphan_upload_sweeper.run(max_age_minutes=30)
 
@@ -191,7 +195,7 @@ def test_storage_outage_skip_logs_the_traceback(db_session, sweeper_env, monkeyp
     def _raise(path: str):
         raise OSError("simulated storage outage")
 
-    monkeypatch.setattr(minio_service, "object_exists_and_size", _raise, raising=True)
+    monkeypatch.setattr(objects_minio_service, "object_exists_and_size", _raise, raising=True)
     sweeper_env(file_size=1024, age_minutes=180)
 
     with caplog.at_level(logging.WARNING, logger=cleanup.logger.name):
@@ -211,7 +215,7 @@ def test_a_programming_error_in_the_storage_check_is_not_treated_as_an_outage(
     def _raise(path: str):
         raise TypeError("bug, not an outage")
 
-    monkeypatch.setattr(minio_service, "object_exists_and_size", _raise, raising=True)
+    monkeypatch.setattr(objects_minio_service, "object_exists_and_size", _raise, raising=True)
     sweeper_env(file_size=1024, age_minutes=180)
 
     with caplog.at_level(logging.ERROR, logger=cleanup.logger.name):

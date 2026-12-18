@@ -15,28 +15,18 @@ import pytest
 from app.tasks.embeddings import migration_pipeline as pipeline_mod
 
 
-def _make_query_db(speakers, segments):
-    """A MagicMock db whose .query(Model) returns the right rows per model.
-
-    prepare_file queries Speaker (no order_by) then TranscriptSegment (with
-    an order_by chain) — a flat ``.filter().all()`` side_effect list can't
-    tell those two calls apart because order_by() returns a distinct mock.
-    """
-    from app.models.media import TranscriptSegment
-    from app.models.speaker import Speaker
-
-    db = MagicMock()
-
-    def _query(model, *args, **kwargs):
-        result = MagicMock()
-        if model is Speaker:
-            result.filter.return_value.all.return_value = speakers
-        elif model is TranscriptSegment:
-            result.filter.return_value.order_by.return_value.all.return_value = segments
-        return result
-
-    db.query.side_effect = _query
-    return db
+def _make_query_db(monkeypatch, speakers, segments):
+    """A stand-in session, with the two repository reads ``prepare_file`` makes answering
+    ``speakers`` and ``segments`` (in time order) for the file."""
+    monkeypatch.setattr(
+        "app.services.embeddings.migration_task_queries.speakers_of_file",
+        lambda db, file_id: speakers,
+    )
+    monkeypatch.setattr(
+        "app.services.transcripts.segment_task_queries.file_segments_in_order",
+        lambda db, file_id: segments,
+    )
+    return MagicMock()
 
 
 @pytest.mark.unit
@@ -46,7 +36,7 @@ class TestPrepareFileDistinguishesSkipFromFailure:
         speaker = MagicMock(id=10, uuid="spk-uuid", name="Speaker 1", profile_id=None)
         segment = MagicMock(speaker_id=10, start_time=0.0, end_time=1.0)
 
-        db = _make_query_db(speakers=[speaker], segments=[segment])
+        db = _make_query_db(monkeypatch, speakers=[speaker], segments=[segment])
 
         monkeypatch.setattr(pipeline_mod, "session_scope", lambda: _FakeSessionCtx(db))
         monkeypatch.setattr(
@@ -61,7 +51,7 @@ class TestPrepareFileDistinguishesSkipFromFailure:
         speaker = MagicMock(id=10, uuid="spk-uuid", name="Speaker 1", profile_id=None)
         segment = MagicMock(speaker_id=10, start_time=0.0, end_time=1.0)
 
-        db = _make_query_db(speakers=[speaker], segments=[segment])
+        db = _make_query_db(monkeypatch, speakers=[speaker], segments=[segment])
 
         monkeypatch.setattr(pipeline_mod, "session_scope", lambda: _FakeSessionCtx(db))
         monkeypatch.setattr(
@@ -70,14 +60,14 @@ class TestPrepareFileDistinguishesSkipFromFailure:
 
         fake_minio = MagicMock()
         fake_minio.stat_object.side_effect = Exception("NoSuchKey")
-        monkeypatch.setattr("app.services.storage.minio_service.minio_client", fake_minio)
+        monkeypatch.setattr("app.services.storage.client.minio_client", fake_minio)
 
         with pytest.raises(pipeline_mod.PermanentFileError):
             pipeline_mod.prepare_file("file-uuid-1")
 
     def test_no_speakers_is_a_legitimate_skip_returns_none(self, monkeypatch):
         media_file = MagicMock(storage_path="path/to/object", id=1, user_id=1)
-        db = _make_query_db(speakers=[], segments=[])
+        db = _make_query_db(monkeypatch, speakers=[], segments=[])
 
         monkeypatch.setattr(pipeline_mod, "session_scope", lambda: _FakeSessionCtx(db))
         monkeypatch.setattr(

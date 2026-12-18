@@ -69,7 +69,6 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     "download.prepare_bulk_subtitles": {"queue": CeleryQueues.DOWNLOAD},
     "download.prepare_transcript_document": {"queue": CeleryQueues.DOWNLOAD},
     # CPU Queue - CPU-intensive parallel tasks (concurrency=8, no GPU)
-    "media.generate_waveform": {"queue": CeleryQueues.CPU},
     "media.generate_waveform_data": {"queue": CeleryQueues.CPU},
     "media.purge_playback_cache": {"queue": CeleryQueues.CPU},
     "media.retire_legacy_playback_renditions": {"queue": CeleryQueues.CPU},
@@ -190,7 +189,6 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     "search.availability_reconcile": {"queue": CeleryQueues.UTILITY},
     "cleanup.scratch_janitor": {"queue": CeleryQueues.CPU},
     "cleanup.orphan_upload_sweeper": {"queue": CeleryQueues.UTILITY},
-    "finalize_v4_migration": {"queue": CeleryQueues.UTILITY},
     "imohash_recompute.recompute_all": {"queue": CeleryQueues.UTILITY},
     # Watch Sources (issue #26)
     "watch_source.scan_all": {"queue": CeleryQueues.UTILITY},

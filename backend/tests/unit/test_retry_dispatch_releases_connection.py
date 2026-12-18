@@ -26,10 +26,10 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import sessionmaker
 
+from app.core.enums import FileStatus
 from app.db.base import engine as app_engine
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.models.user import User
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from tests.unit._fake_liveness_redis import install_fake_redis

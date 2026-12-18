@@ -16,7 +16,7 @@ from app.api.hold_refusal import refuse_if_frozen
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.db.base import get_db
-from app.models.media import Comment
+from app.models.comment import Comment
 from app.models.media import MediaFile
 from app.models.user import User
 from app.schemas.media import Comment as CommentSchema

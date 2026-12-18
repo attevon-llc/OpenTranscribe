@@ -20,9 +20,9 @@ from app.core.config import settings
 from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.tag import FileTag
 from app.models.tag import Tag
+from app.models.transcript_segment import TranscriptSegment
 from app.schemas.transcript_export import TranscriptDocumentExportRequest
 from app.services.takedown.takedown_service import is_review_admin
 from app.services.transcript_document.build import DocumentExportRefusedError

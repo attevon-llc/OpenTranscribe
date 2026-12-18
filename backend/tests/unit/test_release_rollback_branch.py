@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import script_text
+
 HERE = Path(__file__).resolve().parent
 RT = HERE.parents[2] / "scripts" / "release-tests"
 LIB = RT / "lib" / "update-commands.sh"
@@ -174,7 +176,7 @@ def test_a_rollback_that_went_ahead_fails_b1_b2_and_b4(tmp_path: Path) -> None:
 
 @pytest.mark.unit
 def test_the_tail_takes_the_branch_before_running_the_rollback() -> None:
-    text = TEST_UPGRADE.read_text(encoding="utf-8")
+    text = script_text(TEST_UPGRADE)
     order = [text.index(f"    phase {p} ") for p in ("14", "14b", "15", "16")]
     assert order == sorted(order), "14b runs between the damage and the restore"
     body = re.search(r"\nphase_16_rollback_and_assert\(\) \{.*?\n\}\n", text, re.S)

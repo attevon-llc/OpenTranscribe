@@ -1,3 +1,4 @@
+---
 name: Dependency Review
 
 # What a PR does to the dependency set, as evidence a reviewer can download:
@@ -6,9 +7,9 @@ name: Dependency Review
 #   License gate       the licence policy over the shipped Python + npm closure (artifact: license-evidence)
 # Nothing here needs a secret or a write token, so it behaves the same on a fork PR.
 
-on:
+"on":
   pull_request:
-    branches: [master, 'release/**']
+    branches: [master, "release/**"]
   # A queued entry runs against master-plus-the-queue; a check that is (or later becomes)
   # required must report there too or the queue hangs.
   merge_group:
@@ -36,7 +37,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -98,7 +99,7 @@ jobs:
 
       - name: Upload the dependency diff
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dependency-diff
           path: out/
@@ -115,14 +116,14 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       # Needs the repository's dependency graph to be enabled (Settings > Advanced Security).
       # The action writes its own job summary; nothing here needs to repeat it.
       - name: Review dependency changes
-        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294  # v5.0.0
+        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
         with:
           fail-on-severity: high
           fail-on-scopes: runtime
@@ -144,7 +145,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -174,7 +175,7 @@ jobs:
 
       - name: Upload the licence evidence
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: license-evidence
           path: out/

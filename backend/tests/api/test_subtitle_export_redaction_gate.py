@@ -39,7 +39,7 @@ from fastapi import status
 
 from app.core import redaction_defaults
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 
 PROFANITY = "damn"
 CLEAN_TEXT = "the quarterly numbers look fine"
@@ -217,7 +217,7 @@ def test_an_owner_reveal_request_cannot_bypass_the_gate(
     response = client.get(
         f"/api/files/{media_file.uuid}/export",
         headers=user_token_headers,
-        params={"redact": "false"},
+        params={"format": "srt", "redact": "false"},
     )
 
     assert response.status_code == status.HTTP_409_CONFLICT

@@ -37,7 +37,7 @@ def test_the_probe_of_the_presigned_object_fills_the_technical_fields(monkeypatc
         return _probe_reply()
 
     monkeypatch.setattr(
-        "app.services.storage.minio_service.get_internal_presigned_url",
+        "app.services.storage.presigned.get_internal_presigned_url",
         lambda key, expires=3600: f"http://minio.test/{key}?sig",
     )
     monkeypatch.setattr(probe_metadata, "probe_source", probe)
@@ -54,7 +54,7 @@ def test_the_probe_of_the_presigned_object_fills_the_technical_fields(monkeypatc
 
 def test_an_unreadable_object_leaves_the_fields_empty(monkeypatch):
     monkeypatch.setattr(
-        "app.services.storage.minio_service.get_internal_presigned_url",
+        "app.services.storage.presigned.get_internal_presigned_url",
         lambda key, expires=3600: "u",
     )
     monkeypatch.setattr(probe_metadata, "probe_source", lambda url: None)

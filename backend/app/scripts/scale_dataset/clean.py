@@ -46,9 +46,9 @@ def clean_dataset(
     )
     removed["documents"] = int(resp.get("deleted", 0))
     if drop_objects:
-        from app.services.storage import minio_service
+        import app.services.storage.objects as objects_minio_service
 
-        minio_service.delete_prefix(f"loadtest/{dataset}/")
+        objects_minio_service.delete_prefix(f"loadtest/{dataset}/")
     return removed
 
 

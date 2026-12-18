@@ -54,7 +54,7 @@ def stubs(monkeypatch):
     monkeypatch.setattr(preprocess, "_dispatch_waveform_if_missing", calls.hit("waveform"))
     monkeypatch.setattr(preprocess, "stage_engine_shared_volume_wav", calls.hit("shared_wav"))
     monkeypatch.setattr(
-        "app.services.storage.minio_service.upload_temp_audio", calls.hit("upload_temp")
+        "app.services.storage.temp_audio.upload_temp_audio", calls.hit("upload_temp")
     )
 
     def _media(*_args, extract_audio, **_kwargs):
@@ -67,7 +67,7 @@ def stubs(monkeypatch):
 
     monkeypatch.setattr(preprocess, "_preprocess_media", _media)
     monkeypatch.setattr(
-        "app.services.storage.minio_service.get_internal_presigned_url",
+        "app.services.storage.presigned.get_internal_presigned_url",
         lambda *_a, **_k: "http://minio/x",
     )
     monkeypatch.setattr(preprocess.os.path, "getsize", lambda _p: 4096)

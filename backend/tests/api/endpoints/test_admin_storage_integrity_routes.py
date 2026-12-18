@@ -68,7 +68,8 @@ def test_counts_returns_the_dry_run_report(client, admin_token_headers, seams):
     body = response.json()
     assert body["orphan_files"] == 1
     assert body["orphan_bytes"] == 50
-    assert body["orphans"] == [{"file_id": 9, "user_id": 2, "objects": 5, "bytes": 50}]
+    # BE-10 (ruling K13): the opaque key prefix, not the two integer keys the sweep parsed.
+    assert body["orphans"] == [{"key_prefix": "user_2/file_9/", "objects": 5, "bytes": 50}]
     assert seams.sweep.dispatches == []
 
 
@@ -155,7 +156,7 @@ def test_status_reports_running_and_last_run(client, admin_token_headers, seams)
 
 def test_a_failed_listing_returns_a_fixed_code_not_the_exception_text(monkeypatch):
     """The sweep reports ``storage_listing_failed``; the cause stays in the server log."""
-    from app.services.storage import minio_service
+    import app.services.storage.client as client_minio_service
     from app.tasks.storage import storage_orphan_sweep_task as sweeper
 
     class _Boom:
@@ -163,7 +164,7 @@ def test_a_failed_listing_returns_a_fixed_code_not_the_exception_text(monkeypatc
             raise RuntimeError("SECRET-endpoint-detail http://internal:9000")
 
     monkeypatch.setattr(sweeper, "_get_all_file_ids_from_db", lambda: {1})
-    monkeypatch.setattr(minio_service, "minio_client", _Boom())
+    monkeypatch.setattr(client_minio_service, "minio_client", _Boom())
 
     result = sweeper.run_storage_orphan_sweep(dry_run=True)
 

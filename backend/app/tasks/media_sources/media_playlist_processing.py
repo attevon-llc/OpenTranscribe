@@ -9,31 +9,22 @@ delays. Split out of ``youtube_processing`` so each module holds one task.
 from __future__ import annotations
 
 import logging
-import time
 import uuid
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import TypedDict
 
 from kombu.exceptions import KombuError
-from sqlalchemy import BigInteger
-from sqlalchemy import Text
-from sqlalchemy import and_
-from sqlalchemy import cast
-from sqlalchemy import func
-from sqlalchemy import literal
-from sqlalchemy import update
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
+from app.core.enums import FileStatus
 from app.core.queues import DownloadPriority
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.user import User
-from app.services.media_sources.media_download_playlist import DOWNLOAD_DISPATCHED_KEY
+from app.services.accounts.user_queries import get_user_by_id
+from app.services.media_sources.download_claim_queries import claim_playlist_dispatch
 from app.services.media_sources.media_download_playlist import DOWNLOAD_DUE_AT_KEY
 from app.services.media_sources.media_download_playlist import DOWNLOAD_OPTIONS_KEY
 from app.services.media_sources.media_download_playlist import DOWNLOAD_STARTED_KEY
@@ -135,31 +126,15 @@ def _claim_playlist_dispatch(
     NEW id, with the start mark taken off in the same UPDATE, since a second start under the
     started id is turned away.
     """
-    current = func.coalesce(MediaFile.metadata_raw, literal({}, JSONB))
-    if previous_due_at is None:
-        unclaimed = ~current.has_key(DOWNLOAD_DISPATCHED_KEY)
-    else:
-        unclaimed = and_(
-            MediaFile.status == FileStatus.QUEUED,
-            MediaFile.metadata_raw[DOWNLOAD_DUE_AT_KEY].astext.cast(BigInteger) == previous_due_at,
-        )
-    stamp = {
-        DOWNLOAD_DISPATCHED_KEY: True,
-        DOWNLOAD_TASK_ID_KEY: task_id,
-        DOWNLOAD_DUE_AT_KEY: int(time.time()) + countdown,
-        DOWNLOAD_OPTIONS_KEY: options,
-    }
-    kept = (
-        current.op("-", return_type=JSONB)(cast(DOWNLOAD_STARTED_KEY, Text)) if restart else current
+    claimed = claim_playlist_dispatch(
+        db,
+        media_file_id,
+        countdown=countdown,
+        task_id=task_id,
+        options=options,
+        previous_due_at=previous_due_at,
+        restart=restart,
     )
-    claim = (
-        update(MediaFile)
-        .where(MediaFile.id == media_file_id, unclaimed)
-        .values(metadata_raw=kept.op("||", return_type=JSONB)(literal(stamp, JSONB)))
-        .returning(MediaFile.id)
-        .execution_options(synchronize_session=False)
-    )
-    claimed = db.execute(claim).scalar_one_or_none() is not None
     db.commit()
     return claimed
 
@@ -392,7 +367,7 @@ def _process_playlist_with_db(
         YouTubePlaylistProcessingResult with processing outcome.
     """
     with session_scope() as db:
-        user = db.query(User).filter(User.id == user_id).first()
+        user = get_user_by_id(db, user_id)
 
         if not user:
             logger.error(f"User {user_id} not found")

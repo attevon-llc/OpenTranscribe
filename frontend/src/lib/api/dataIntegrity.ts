@@ -40,8 +40,8 @@ export interface SearchOrphanReport {
 }
 
 interface StorageOrphanFile {
-  file_id: number;
-  user_id: number;
+  /** Opaque object-key prefix (`user_<n>/file_<n>/`); the row is gone, so there is no uuid. */
+  key_prefix: string;
   objects: number;
   bytes: number;
 }

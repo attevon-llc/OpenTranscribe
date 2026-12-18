@@ -96,7 +96,7 @@ def invalidate_cache() -> None:
 
 
 def _cache_disabled() -> bool:
-    # The same escape hatches as ``core/settings_cache``: TTL 0, and the test suite, where
+    # The same escape hatches as ``services/system/settings_cache``: TTL 0, and the test suite, where
     # settings rows live in a rolled-back savepoint and a cached answer would leak across tests.
     from app.core.config import settings
 

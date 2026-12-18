@@ -21,7 +21,7 @@ site in ``login.py`` / ``pki.py`` / ``admin.py`` / ``users.py``. Both forms are
 the same :class:`DynamicAuthSettings` and therefore the same DB > .env > coded
 default rule; they differ only in where the session comes from and, for the
 process-level one, in accepting up to ``AUTH_CONFIG_CACHE_SECONDS`` of staleness
-in *other* processes — the same trade ``core/settings_cache.py`` already makes
+in *other* processes — the same trade ``services/system/settings_cache.py`` already makes
 for ``SystemSettings``.
 """
 

@@ -50,6 +50,7 @@ from app.core.env import env_str
 from app.core.env import parse_bool
 from app.core.version import APP_VERSION
 from app.schemas.telemetry import TelemetryOffReason
+from app.services.system import settings_cache
 from app.services.system.system_settings_service import get_settings_map
 from app.services.system.system_settings_service import insert_setting_if_absent
 from app.services.system.system_settings_service import set_setting
@@ -231,8 +232,6 @@ def read_state(db: Session) -> dict[str, Any]:
 
 
 def _delete_keys(db: Session, keys: list[str]) -> None:
-    from app.core.settings import settings_cache
-
     delete_settings(db, keys)
     db.commit()
     for key in keys:

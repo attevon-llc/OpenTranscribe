@@ -22,8 +22,8 @@ from urllib.parse import urlparse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.exceptions import UnprocessableInputError
-from app.core.settings import settings_cache
 from app.schemas.media_source import normalise_source_address
+from app.services.system import settings_cache
 from app.services.system.system_settings_service import set_setting
 from app.utils.media_origin import pin_media_target
 from app.utils.media_origin import same_source_origin

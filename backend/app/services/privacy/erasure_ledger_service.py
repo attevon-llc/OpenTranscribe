@@ -69,10 +69,6 @@ from pathlib import Path
 from typing import Any
 
 from minio.error import MinioException
-from sqlalchemy import ColumnElement
-from sqlalchemy import Select
-from sqlalchemy import and_
-from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from urllib3.exceptions import HTTPError as Urllib3HTTPError
@@ -81,6 +77,16 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.models.erasure import ErasureLedgerEntry
+from app.services.privacy import erasure_ledger_queries as queries
+from app.services.privacy.erasure_ledger_queries import ADMIN_ACTOR_KINDS as ADMIN_ACTOR_KINDS
+from app.services.privacy.erasure_ledger_queries import completed_entries as completed_entries
+from app.services.privacy.erasure_ledger_queries import due_grace_entries as due_grace_entries
+from app.services.privacy.erasure_ledger_queries import index_check_entries as index_check_entries
+from app.services.privacy.erasure_ledger_queries import open_entries as open_entries
+from app.services.privacy.erasure_ledger_queries import overdue_entries as overdue_entries
+from app.services.privacy.erasure_ledger_queries import (
+    owners_pending_removal as owners_pending_removal,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -365,10 +371,7 @@ def restore_from_journal(db: Session) -> int:
     if not object_backend and not journal_path().exists():
         return 0
 
-    known = {
-        str(u)
-        for (u,) in db.query(ErasureLedgerEntry.uuid).all()  # one column, not whole rows
-    }
+    known = set(queries.journalled_uuids(db))
     records = _object_journal_records(known) if object_backend else _file_journal_records()
     if records is None:
         return 0
@@ -650,111 +653,6 @@ def record_resurrection(
         action="gdpr_erasure_resurrection_detected",
         outcome=AuditOutcome.FAILURE,
         extra={"store_key": store_key} if store_key else None,
-    )
-
-
-#: Ledger actor kinds of an administrator's account removal (issue #1104).
-ADMIN_ACTOR_KINDS = ("super_admin", "org_admin")
-
-
-def owners_pending_removal() -> Select[Any]:
-    """``SELECT user_id`` of accounts whose administrator removal waits out its grace period.
-
-    The sharing resolvers use it so a removed member's files stay unreachable by others.
-    """
-    return select(ErasureLedgerEntry.subject_user_id).where(
-        ErasureLedgerEntry.subject_type == "user",
-        ErasureLedgerEntry.status == "deferred",
-        ErasureLedgerEntry.deferred_reason == "grace_period",
-        ErasureLedgerEntry.actor_kind.in_(ADMIN_ACTOR_KINDS),
-        ErasureLedgerEntry.subject_user_id.is_not(None),
-    )
-
-
-def _is_open_grace() -> ColumnElement[bool]:
-    return and_(
-        ErasureLedgerEntry.status == "deferred",
-        ErasureLedgerEntry.deferred_reason == "grace_period",
-    )
-
-
-def open_entries(db: Session, *, limit: int) -> list[ErasureLedgerEntry]:
-    """Entries the reconciliation sweep still owes work on, oldest request first.
-
-    Everything that is not finished: ``pending`` (including the row a crashed worker
-    left behind), ``deferred`` (a legal hold or a store outage), and ``failed``. Excluded:
-    ``cancelled`` (withdrawn) and ``deferred`` / ``grace_period`` (a self-service request,
-    which :func:`due_grace_entries` hands to the executor once ``scheduled_for`` passes, and
-    which must NEVER be retried as an ordinary deferral before then).
-    """
-    return (
-        db.query(ErasureLedgerEntry)
-        .filter(
-            ErasureLedgerEntry.status.notin_(("complete", "cancelled")),
-            ~_is_open_grace(),
-        )
-        .order_by(ErasureLedgerEntry.requested_at.asc(), ErasureLedgerEntry.id.asc())
-        .limit(limit)
-        .all()
-    )
-
-
-def due_grace_entries(
-    db: Session, *, limit: int, now: datetime | None = None
-) -> list[ErasureLedgerEntry]:
-    """Self-service requests whose grace period has run out, soonest first."""
-    return (
-        db.query(ErasureLedgerEntry)
-        .filter(_is_open_grace(), ErasureLedgerEntry.scheduled_for <= (now or datetime.now(UTC)))
-        .order_by(ErasureLedgerEntry.scheduled_for.asc(), ErasureLedgerEntry.id.asc())
-        .limit(limit)
-        .all()
-    )
-
-
-def completed_entries(db: Session, *, limit: int) -> list[ErasureLedgerEntry]:
-    """Finished entries, newest first — the sweep's resurrection-check population."""
-    return (
-        db.query(ErasureLedgerEntry)
-        .filter(ErasureLedgerEntry.status == "complete")
-        .order_by(ErasureLedgerEntry.completed_at.desc().nullslast(), ErasureLedgerEntry.id.desc())
-        .limit(limit)
-        .all()
-    )
-
-
-def index_check_entries(db: Session, *, limit: int) -> list[ErasureLedgerEntry]:
-    """Completed entries for the index-level check, least recently checked first."""
-    return (
-        db.query(ErasureLedgerEntry)
-        .filter(
-            ErasureLedgerEntry.status == "complete",
-            ErasureLedgerEntry.subject_type.in_(("user", "organization", "org_member")),
-        )
-        .order_by(
-            ErasureLedgerEntry.index_checked_at.asc().nullsfirst(),
-            ErasureLedgerEntry.id.asc(),
-        )
-        .limit(limit)
-        .all()
-    )
-
-
-def overdue_entries(db: Session, *, now: datetime | None = None) -> list[ErasureLedgerEntry]:
-    """Open entries past their Art. 12(3) one-month deadline.
-
-    The SLA was previously a constant echoed into an API response and measured by
-    nothing. This is the measurement. A ``cancelled`` request is not open.
-    """
-    cutoff = now or datetime.now(UTC)
-    return (
-        db.query(ErasureLedgerEntry)
-        .filter(
-            ErasureLedgerEntry.status.notin_(("complete", "cancelled")),
-            ErasureLedgerEntry.sla_due_at < cutoff,
-        )
-        .order_by(ErasureLedgerEntry.sla_due_at.asc())
-        .all()
     )
 
 

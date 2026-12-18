@@ -1,0 +1,2 @@
+# BE-2c: tests renamed when the private-host policy moved from the request schema to the service (schemas validate shape only).
+backend/tests/unit/media_sources/test_media_source_ssrf.py::test_media_source_update_rejects_link_local	replaced: the PUT schema now checks shape only (test_media_source_update_rejects_a_malformed_hostname); the PUT private-host refusal is pinned at the endpoint by backend/tests/api/test_media_private_hosts_api.py::test_moving_a_source_to_a_private_host_follows_the_list

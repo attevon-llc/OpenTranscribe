@@ -8,14 +8,12 @@ from pydantic import BaseModel
 from pydantic import Field
 from pydantic import field_validator
 
-from app.utils.url_validation import is_safe_url
-
 logger = logging.getLogger(__name__)
 
 ALLOWED_PROVIDER_TYPES = {"mediacms"}
 
 #: Syntax only — an LDH hostname, optionally dotted. Says nothing about whether the host
-#: is safe to fetch; :func:`app.utils.url_validation.is_safe_url` answers that.
+#: is safe to fetch; ``services/media_sources/media_private_hosts`` answers that.
 _HOSTNAME_RE = re.compile(r"^[a-z0-9]([a-z0-9\-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9\-]*[a-z0-9])?)*$")
 
 
@@ -55,44 +53,13 @@ def normalise_source_address(v: str) -> str:
     return f"{scheme}://{authority}"
 
 
-#: The 422 text for a refused address. The ``media_source_private_host`` code lets the SPA show
-#: the translated explanation; the wording is identical for a private and an unresolvable name
-#: on purpose, so this endpoint cannot be used to tell which internal names exist.
-PRIVATE_HOST_REFUSED = (
-    "media_source_private_host: This address is not publicly reachable (it is private, "
-    "loopback or does not resolve). A super administrator can allow it under "
-    "Settings > Media Sources > Private media hosts."
-)
-
-
-def _private_host_allowed(address: str) -> bool:
-    """True when a super administrator listed this origin; a database error reads as no."""
-    from sqlalchemy.exc import SQLAlchemyError
-
-    from app.utils.media_private_hosts import is_private_host_allowed
-
-    try:
-        return is_private_host_allowed(address)
-    except SQLAlchemyError:
-        logger.warning("Private media host allowlist unreadable; refusing %r", address)
-        return False
-
-
 def _validated_hostname(v: str) -> str:
-    """Normalise a media source address and refuse anything not publicly reachable.
+    """Normalise a media source address; its shape only.
 
-    This value is **not** inert configuration: it becomes an allowed host for MediaCMS
-    ingestion (``protected_media_plugins/mediacms.py::_get_allowed_hosts``) which the
-    server then fetches with the user's credentials, echoing response and error
-    differences back — a non-blind SSRF oracle available to any authenticated
-    non-admin user.
-
-    Safety is therefore judged by :mod:`app.utils.url_validation`, the one
-    implementation in this codebase that resolves the name and inspects **every**
-    address it answers with. What used to be here — a regex, a "must contain a dot"
-    rule and a hardcoded first-label blocklist — never resolved anything, and passed
-    ``169.254.169.254``, ``127.0.0.1``, ``10.0.0.5``, ``0.0.0.0`` and
-    ``metadata.google.internal`` alike.
+    Whether the host may be fetched server-side is a DB-backed policy (the super-admin
+    private-host allowlist), so it is enforced where the address is used:
+    ``services/media_sources/media_private_hosts.assert_source_address_reachable`` when it is
+    stored, and ``pin_media_url`` before every outbound request.
 
     Args:
         v: The raw ``hostname`` field value; see :func:`normalise_source_address`.
@@ -101,20 +68,9 @@ def _validated_hostname(v: str) -> str:
         The normalised ``scheme://host[:port]`` value.
 
     Raises:
-        ValueError: if the value is malformed, or names a host that must not be
-            fetched server-side.
+        ValueError: if the value is malformed.
     """
     v = normalise_source_address(v)
-    safe, reason = is_safe_url(v)
-    if not safe and _private_host_allowed(v):
-        # Lifts the private-address block for this exact origin only; the cloud-metadata
-        # carve-out in url_validation still applies.
-        safe, reason = is_safe_url(v, allow_private=True)
-    if not safe:
-        # The reason distinguishes "private address" from "cannot resolve", which would
-        # turn this endpoint into a network scanner. Logged, never returned.
-        logger.warning("Blocked media source hostname %r: %s", v, reason)
-        raise ValueError(PRIVATE_HOST_REFUSED)
     if v.startswith("http://"):
         logger.warning(
             "Media source %s is configured for plain http: its credentials will be sent "

@@ -20,7 +20,6 @@ from app.auth.audit_events import AuditOutcome
 from app.db.base import get_db
 from app.services.media_sources import media_private_hosts
 from app.utils.client_ip import known_client_ip
-from app.utils.media_private_hosts import get_private_hosts as read_private_hosts
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +45,7 @@ def get_private_hosts(
     current_user: models.User = Depends(get_current_active_superuser),
 ) -> PrivateHosts:
     """Return the private hosts media sources may use."""
-    return PrivateHosts(hosts=read_private_hosts(db))
+    return PrivateHosts(hosts=media_private_hosts.get_private_hosts(db))
 
 
 @router.put("/media-private-hosts", response_model=PrivateHosts)

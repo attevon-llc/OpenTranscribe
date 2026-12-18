@@ -54,7 +54,7 @@ def _setup(monkeypatch, hostname: str) -> tuple[MediacmsProvider, _Wire]:
     row = {"hostname": hostname, "username": "stored-user", "password": "stored-pass"}
     monkeypatch.setattr(provider, "_get_all_sources", lambda user_id=None: [row])
     wire = _Wire()
-    monkeypatch.setattr(mediacms, "_pin_media_url", wire.pin)
+    monkeypatch.setattr(mediacms, "pin_media_url", wire.pin)
     monkeypatch.setattr(mediacms, "pinned_requests_session", wire.open)
     return provider, wire
 
@@ -159,8 +159,6 @@ def test_saving_an_http_source_is_logged(monkeypatch, caplog):
         "ftp://media.example.com",
         "https://media.example.com/mediacms",
         "https://",
-        "http://169.254.169.254",
-        "http://10.0.0.5:8080",
     ],
 )
 def test_unusable_addresses_are_refused(monkeypatch, given):

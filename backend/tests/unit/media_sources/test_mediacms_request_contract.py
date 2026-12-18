@@ -2,7 +2,7 @@
 
 Characterization tests for
 ``protected_media_plugins/mediacms.py``. Every outbound request goes through the module's
-``_pin_media_url`` and ``pinned_requests_session``; most tests here replace both with
+``pin_media_target`` and ``pinned_requests_session``; most tests here replace both with
 recorders so the exact URL pinned, the target dialled and the request options can be read
 back. ``test_download_leg_is_pinned_again_and_refused_on_its_own`` keeps the real pin and
 refuses only the download address. Tests marked "current behaviour, see defect D-n" pin a
@@ -75,7 +75,7 @@ class _Wire:
 
 def _wire(monkeypatch, **kw: Any) -> _Wire:
     wire = _Wire(**kw)
-    monkeypatch.setattr(mediacms, "_pin_media_url", wire.pin)
+    monkeypatch.setattr(mediacms, "pin_media_url", wire.pin)
     monkeypatch.setattr(mediacms, "pinned_requests_session", wire.open)
     return wire
 

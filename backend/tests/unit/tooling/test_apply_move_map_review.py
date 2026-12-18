@@ -8,6 +8,7 @@ half way.
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ import pytest
 from tests.unit.tooling._move_map_tree import ITEM
 from tests.unit.tooling._move_map_tree import Tree
 from tests.unit.tooling._move_map_tree import after_move
+from tests.unit.tooling._move_map_tree import tool
 
 MODULE = {"backend/app/services/foo.py": "backend/app/services/llm/foo.py"}
 DOWN_ONE = {"backend/tests/unit/test_x.py": "backend/tests/unit/tooling/test_x.py"}
@@ -113,3 +115,61 @@ def test_a_module_moved_into_a_package_of_its_own_name_is_rewritten_once(tmp_pat
     _, printed = tree.run("--rows", ITEM)
     assert f"{ITEM}: 0 moved, 3 already applied, 0 files rewritten" in printed
     assert tree.read(OWN_NAME_HOLDER) == OWN_NAME_AFTER, "a second run rewrites nothing"
+
+
+# --- a run that cannot finish leaves the tree as it found it -------------------------------
+
+TWO_FILES = {"a/one.py": "a/b/one.py", "a/two.py": "a/b/two.py"}
+ROOT_LINE = "ROOT = Path(__file__).resolve().parents[1]\n"
+
+
+def two_file_tree(root: Path) -> Tree:
+    tree = Tree(root)
+    tree.write(dict.fromkeys(TWO_FILES, ROOT_LINE) | {"run.sh": "python a/one.py\n"})
+    tree.ledger(TWO_FILES)
+    tree.git("commit", "--quiet", "--message", "start")
+    return tree
+
+
+def test_a_destination_that_is_already_on_disk_stops_the_run_before_any_change(
+    tmp_path: Path,
+) -> None:
+    tree = two_file_tree(tmp_path)
+    (tree.root / "a/b").mkdir()
+    (tree.root / "a/b/two.py").write_text("someone else's file\n", encoding="utf-8")
+
+    code, printed = tree.run("--rows", ITEM)
+
+    assert code == 2
+    assert "a/two.py: its new path a/b/two.py is on disk and is not the same file" in printed
+    assert tree.git("status", "--porcelain") == "?? a/b/\n", "nothing moved, nothing rewritten"
+    assert tree.read("run.sh") == "python a/one.py\n"
+
+
+def test_a_failed_git_mv_undoes_the_run_and_a_second_run_shifts_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tree = two_file_tree(tmp_path)
+    cli = tool("cli")
+    real_git = cli.Tree.git
+
+    def failing_git(self: object, *arguments: str) -> None:
+        if arguments[0] == "mv" and "a/b/two.py" in arguments:
+            raise subprocess.CalledProcessError(128, ["git", *arguments])
+        real_git(self, *arguments)
+
+    monkeypatch.setattr(cli.Tree, "git", failing_git)
+    code, printed = tree.run("--rows", ITEM)
+
+    assert code == 2
+    assert "every move of this run was undone" in printed
+    assert tree.git("status", "--porcelain") == "", "no half state: not moved, not rewritten"
+
+    monkeypatch.undo()
+    code, _ = tree.run("--rows", ITEM)
+
+    assert code == 0
+    assert sorted(tree.renames()) == ["a/one.py -> a/b/one.py", "a/two.py -> a/b/two.py"]
+    shifted = "ROOT = Path(__file__).resolve().parents[2]\n"
+    assert (tree.read("a/b/one.py"), tree.read("a/b/two.py")) == (shifted, shifted)
+    assert tree.read("run.sh") == "python a/b/one.py\n"

@@ -65,6 +65,49 @@ def split_by_state(rows: list[Row], files: set[str]) -> tuple[list[Row], list[Ro
     return pending, applied, problems
 
 
+def destination_problems(tree: Tree, pending: list[Row]) -> list[str]:
+    """Why a row's file cannot go to its new path, read from the disk before anything changes.
+
+    ``split_by_state`` has already refused a new path that is tracked. Left to find: a file on
+    disk there that git does not track (a byte-for-byte copy of the file to move is not in the
+    way: ``git mv -f`` replaces it), and a folder of the new path that is a file.
+    """
+    problems = []
+    for row in pending:
+        old, new = tree.repo / row.old, tree.repo / row.new
+        if (new.exists() or new.is_symlink()) and not _same_file(old, new):
+            problems.append(
+                f'{row.old}: its new path {row.new} is on disk and is not the same file'
+            )
+        problems += [
+            f'{row.old}: {folder} of its new path {row.new} is a file'
+            for folder in new.relative_to(tree.repo).parents
+            if (tree.repo / folder).is_file()
+        ]
+    return problems
+
+
+def _same_file(old: Path, new: Path) -> bool:
+    plain = old.is_file() and new.is_file() and not old.is_symlink() and not new.is_symlink()
+    return plain and old.read_bytes() == new.read_bytes()
+
+
+def move_all(tree: Tree, pending: list[Row]) -> str | None:
+    """``git mv`` every row, or none of them: the reason when a move failed and all were undone."""
+    done: list[Row] = []
+    for row in pending:
+        (tree.repo / row.new).parent.mkdir(parents=True, exist_ok=True)
+        try:
+            tree.git('mv', '-f', '--', row.old, row.new)
+        except subprocess.CalledProcessError as error:
+            for moved in reversed(done):
+                (tree.repo / moved.old).parent.mkdir(parents=True, exist_ok=True)
+                tree.git('mv', '--', moved.new, moved.old)
+            return f'git mv {row.old} {row.new} failed (exit {error.returncode})'
+        done.append(row)
+    return None
+
+
 def rewritten(tree: Tree, moves: Moves, files: list[str]) -> tuple[dict[str, str], list[str]]:
     """New text of every tracked file a move changes, and the glob patterns that lose files."""
     changed: dict[str, str] = {}
@@ -110,21 +153,25 @@ def apply(tree: Tree, work_item: str, under: str | None, dry_run: bool) -> int:
     files = tree.tracked()
     selected = select(tree.rows, work_item, under)
     pending, applied, problems = split_by_state(selected, set(files))
+    problems += destination_problems(tree, pending)
     if problems:
         print('\n'.join(problems))
         return EXIT_LEDGER
     moving = {row.old: row.new for row in pending}
     paths = moving | {row.old: row.new for row in applied}
     changed, lost = rewritten(tree, Moves.of(paths, moving, files), files)
+    # Move first, then write: a file is never left rewritten for a place it did not reach,
+    # which a second run would shift again. A failed move undoes the ones before it.
+    failure = None if dry_run else move_all(tree, pending)
+    if failure is not None:
+        print(f'STOPPED {failure}: every move of this run was undone, nothing was rewritten')
+        return EXIT_LEDGER
+    for row in pending:
+        print(f'move {row.old} -> {row.new}')
     for path in sorted(changed):
         print(f'rewrite {path}')
         if not dry_run:
-            (tree.repo / path).write_bytes(changed[path].encode('utf-8'))
-    for row in pending:
-        print(f'move {row.old} -> {row.new}')
-        if not dry_run:
-            (tree.repo / row.new).parent.mkdir(parents=True, exist_ok=True)
-            tree.git('mv', '--', row.old, row.new)
+            (tree.repo / moving.get(path, path)).write_bytes(changed[path].encode('utf-8'))
     for line in lost:
         print(f'GLOB {line}')
     for row in selected:

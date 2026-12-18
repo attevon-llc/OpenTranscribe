@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 import pytest
 
+from app.api.endpoints.chat import budget
 from app.api.endpoints.chat import messages
 from app.schemas.chat import ChatScope
 from app.services.access.request_context import RequestContext
@@ -62,18 +63,18 @@ def test_a_failure_after_the_stream_opened_is_one_error_frame() -> None:
     [(None, "unknown"), (0.0, "ok"), (69.9, "ok"), (70.0, "warn"), (99.9, "warn"), (100.0, "over")],
 )
 def test_the_estimate_warning_levels(pct: float | None, level: str) -> None:
-    assert messages._estimate_warning_level(pct) == level
+    assert budget._estimate_warning_level(pct) == level
 
 
 def test_the_estimate_answer_has_exactly_these_fields() -> None:
     ctx = cast(RequestContext, SimpleNamespace(user=SimpleNamespace(id=1), org_id=None))
     llm = SimpleNamespace(user_context_window=7000)
     with (
-        patch.object(messages, "resolve_llm_config_id", return_value=None),
-        patch.object(messages, "count_scope_files", return_value=5),
-        patch.object(messages.LLMService, "create_from_settings", return_value=llm),
+        patch.object(budget, "resolve_llm_config_id", return_value=None),
+        patch.object(budget, "count_scope_files", return_value=5),
+        patch.object(budget.LLMService, "create_from_settings", return_value=llm),
     ):
-        answer = messages.estimate_context(
+        answer = budget.estimate_context(
             body=ChatScope(),
             assumed_context_window=None,
             llm_config_uuid=None,

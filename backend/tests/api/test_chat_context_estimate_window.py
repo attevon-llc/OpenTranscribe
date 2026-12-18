@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 import pytest
 
-from app.api.endpoints.chat.messages import _ESTIMATED_TOKENS_PER_FILE
+from app.api.endpoints.chat.budget import _ESTIMATED_TOKENS_PER_FILE
 from app.core.constants.llm import LLM_CONTEXT_WINDOW_MAX
 from app.core.constants.llm import LLM_CONTEXT_WINDOW_MIN
 from app.services.llm.llm_service import LLMConfigFailure
@@ -27,7 +27,7 @@ SCOPE: dict[str, list[str]] = {
     "speakers": [],
 }
 FROM_USER = "app.services.llm.llm_service.LLMService.create_from_user_settings"
-COUNT = "app.api.endpoints.chat.messages.count_scope_files"
+COUNT = "app.api.endpoints.chat.budget.count_scope_files"
 FILES = 10
 ESTIMATED = FILES * _ESTIMATED_TOKENS_PER_FILE
 
@@ -130,10 +130,10 @@ def test_out_of_range_assumption_is_422(client, auth_headers, bad):
 
 def test_unknown_window_is_logged_with_reason_and_no_scope_content(client, auth_headers, caplog):
     scope = {**SCOPE, "tag_names": ["board-minutes-secret-tag"]}
-    with _unusable(), caplog.at_level(logging.WARNING, logger="app.api.endpoints.chat.messages"):
+    with _unusable(), caplog.at_level(logging.WARNING, logger="app.api.endpoints.chat.budget"):
         client.post(URL, json=scope, headers=auth_headers)
 
-    records = [r for r in caplog.records if r.name == "app.api.endpoints.chat.messages"]
+    records = [r for r in caplog.records if r.name == "app.api.endpoints.chat.budget"]
     assert len(records) == 1
     assert "llm_config_unusable" in records[0].getMessage()
     assert "board-minutes-secret-tag" not in records[0].getMessage()

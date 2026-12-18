@@ -9,6 +9,7 @@ Three routers, mounted under different prefixes by ``app.api.router``:
 from fastapi import APIRouter
 
 from app.api.endpoints.chat import admin_settings
+from app.api.endpoints.chat import budget
 from app.api.endpoints.chat import conversations
 from app.api.endpoints.chat import export
 from app.api.endpoints.chat import messages
@@ -19,6 +20,7 @@ router = APIRouter()
 router.include_router(projects.router)
 router.include_router(conversations.router)
 router.include_router(messages.router)
+router.include_router(budget.router)
 router.include_router(export.router)
 
 user_router = user_settings.router

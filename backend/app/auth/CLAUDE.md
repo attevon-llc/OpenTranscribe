@@ -192,7 +192,7 @@ issue #1122). In single-tenant mode nothing changes. A grant never confers `org:
   `tests/unit/test_optional_auth_lifecycle_gates.py::TestNoGateIsLeftOut` fails when a new
   `_enforce_*` gate is added to the strict dependency without a predicate on this path.
 - `direct_auth.py`, `external_sync.py`, `cookies.py`, `password_policy.py` (what a password must contain), `password_aging.py` (expiry, minimum age), `user_create.py` (the `UserCreate` body with the policy applied; `schemas.user.UserCreateBase` has none),
-  `password_history.py` (history rows and the reuse check), `token_verify.py` (`verify_token`, audits the FIPS legacy fallback), `password_reset.py`, `identity_email_queries.py` (email lookups, D9).
+  `password_history.py` (history rows and the reuse check), `token_verify.py` (`verify_token`, audits the FIPS legacy fallback), `password_reset.py`, `identity_email_queries.py` (email lookups, D9), `account_queries.py` (provider-identifier lookups, auth type, upgraded hash), `password_history_queries.py`, `local_login.py` (`authenticate_user`, the ORM password path; moved out of `core/security.py`, which may not import `app.auth`).
 
 ## Conventions / patterns
 

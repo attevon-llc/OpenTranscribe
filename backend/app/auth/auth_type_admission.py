@@ -19,9 +19,9 @@ from __future__ import annotations
 import logging
 import re
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.auth.account_queries import constraint_definition
 from app.core.auth_types import DB_ADMITTED_AUTH_TYPES
 from app.core.exceptions import ExternalProviderNotAdmittedError
 
@@ -44,10 +44,7 @@ def _live_admitted_values(db: Session) -> set[str] | None:
     bind = db.get_bind()
     if bind.dialect.name != "postgresql":
         return None
-    definition = db.execute(
-        text("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = :name"),
-        {"name": _CONSTRAINT},
-    ).scalar()
+    definition = constraint_definition(db, _CONSTRAINT)
     if not definition:
         return None
     return set(_LITERAL.findall(str(definition)))

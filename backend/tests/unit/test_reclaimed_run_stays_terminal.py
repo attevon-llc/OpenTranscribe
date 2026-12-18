@@ -29,12 +29,12 @@ from datetime import timedelta
 
 import pytest
 
+from app.core.enums import FileStatus
 from app.core.task_config import TaskRecoveryConfig
 from app.core.task_config import task_recovery_config
 from app.core.task_liveness import TRANSCRIPTION_TASK_TYPE
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs.task_recovery_service import TaskRecoveryService
 from app.services.jobs.task_status import create_task_record
 from app.services.jobs.task_status import update_task_status

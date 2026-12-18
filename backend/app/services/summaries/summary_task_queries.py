@@ -15,9 +15,9 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm import joinedload
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.prompt import UserSetting
 from app.models.topic import TopicSuggestion
+from app.models.transcript_segment import TranscriptSegment
 from app.models.upload_batch import UploadBatch
 from app.services.access.tenant_sharing import owner_shares_tenant_with
 

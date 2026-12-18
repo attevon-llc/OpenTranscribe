@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 
@@ -25,15 +27,15 @@ pytestmark = pytest.mark.skipif(
 
 
 def _extract_reclaim_snippet(source: str) -> str:
-    start = source.index('  local engine_dir_left=""')
+    start = source.index('    local engine_dir_left=""')
     success_line = source.index('"✅ Fresh deployment', start)
     # the snippet's own closing "fi" for the if/else, one line after the echo
-    end = source.index("\n  fi\n", success_line) + len("\n  fi\n")
+    end = source.index("\n    fi\n", success_line) + len("\n    fi\n")
     return source[start:end]
 
 
 def _run_reclaim(tmp_path: Path, *, rm_succeeds: bool, docker_available: bool) -> str:
-    source = OPENTR.read_text(encoding="utf-8")
+    source = opentr_text()
     snippet = _extract_reclaim_snippet(source)
     assert "engine_dir_left" in snippet
 
@@ -114,7 +116,7 @@ def test_a_successful_reclaim_still_reports_success(tmp_path: Path):
 def test_the_reclaim_snippet_extractor_finds_the_real_block():
     """Must-fire control: proves the extractor is reading the actual fix, not
     an empty/missing region that would make every test above vacuous."""
-    source = OPENTR.read_text(encoding="utf-8")
+    source = opentr_text()
     snippet = _extract_reclaim_snippet(source)
 
     assert "docker run --rm" in snippet

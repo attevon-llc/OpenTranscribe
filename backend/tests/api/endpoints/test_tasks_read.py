@@ -17,9 +17,9 @@ import uuid
 
 import pytest
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task as TaskModel
+from app.models.task import Task as TaskModel
 
 
 @pytest.fixture

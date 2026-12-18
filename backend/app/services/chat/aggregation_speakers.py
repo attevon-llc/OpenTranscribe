@@ -19,6 +19,7 @@ from app.services.chat.aggregation_queries import _accessible_scoped_files
 from app.services.chat.aggregation_queries import _flag_enabled
 from app.services.chat.aggregation_queries import _speaker_tally
 from app.services.chat.aggregation_queries import _unavailable_among
+from app.services.chat.aggregation_queries import speaker_facts_rows
 from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABELS
 from app.utils.speaker_labels import canonical_speaker_label
 
@@ -189,18 +190,8 @@ def _run_speaker_stats(
     if not file_uuids:
         return None
 
-    from sqlalchemy import select
-
-    from app.models.file_facts import FileFacts
-    from app.models.media import MediaFile
-
     scoped_predicate = _accessible_scoped_files(db, user_id, organization_id, file_uuids)
-    rows = db.execute(
-        select(MediaFile.uuid, FileFacts.facts)
-        .select_from(MediaFile)
-        .outerjoin(FileFacts, FileFacts.media_file_id == MediaFile.id)
-        .where(scoped_predicate)
-    ).all()
+    rows = speaker_facts_rows(db, scoped_predicate)
 
     missing = sum(1 for _uuid, facts in rows if facts is None)
     if missing:

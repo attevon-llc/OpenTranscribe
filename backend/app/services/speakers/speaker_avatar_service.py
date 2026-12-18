@@ -50,7 +50,7 @@ def delete_avatar_object(key: str | None, *, current: str | None = None) -> None
     """
     if not key or key == current:
         return
-    from app.services.storage.minio_service import delete_file
+    from app.services.storage.objects import delete_file
 
     try:
         delete_file(key)

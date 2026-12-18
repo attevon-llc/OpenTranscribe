@@ -1,0 +1,3 @@
+# ENV-2b: the Authentication-only form-field guard became the all-areas guard registryFields.test.ts.
+frontend/src/lib/settings/authRegistryFields.test.ts::every key has a form field on its page	replaced by registryFields.test.ts: every authentication key has a form field on its page (same check, one test per area now)
+frontend/src/lib/settings/authRegistryFields.test.ts::reads the registry (a broken parser must not pass the check below)	replaced by registryFields.test.ts: reads the registry (a broken parser must not pass the checks below)

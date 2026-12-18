@@ -11,6 +11,7 @@
 # Delete this file, the flag and the operator file together when M0's go-no-go.md lands and the
 # profiles carry the measured values.
 
+---
 services:
   ot-engine:
     command: ["serve", "--operator-file", "/etc/ot-engine/operator.sweep.toml"]

@@ -13,6 +13,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR_SH = REPO_ROOT / "opentr.sh"
 
@@ -59,15 +61,13 @@ def test_the_case_flag_extractor_can_actually_fail() -> None:
 
 
 def test_the_parser_names_the_flags_that_decide_the_compute_mode() -> None:
-    flags = _case_flags(
-        _function_body(OPENTR_SH.read_text(encoding="utf-8"), "parse_stack_options")
-    )
+    flags = _case_flags(_function_body(opentr_text(), "parse_stack_options"))
 
     assert {"--cpu", "--lite", "--with-mock-llm", "--with-llm-test", "--fresh"} <= flags
 
 
 def test_start_and_reset_delegate_parsing_and_keep_no_parser_of_their_own() -> None:
-    source = OPENTR_SH.read_text(encoding="utf-8")
+    source = opentr_text()
 
     for function, verb in (("start_app", "start"), ("reset_and_init", "reset")):
         body = _function_body(source, function)
@@ -77,8 +77,10 @@ def test_start_and_reset_delegate_parsing_and_keep_no_parser_of_their_own() -> N
 
 
 def test_reset_refuses_the_isolated_deployment_options_before_parsing_them() -> None:
-    parser = _function_body(OPENTR_SH.read_text(encoding="utf-8"), "parse_stack_options")
-    refusal = parser[: parser.index('case "$1" in\n      --build')]
+    parser = _function_body(opentr_text(), "parse_stack_options")
+    main_case = re.search(r'case "\$1" in\n\s+--build', parser)
+    assert main_case, "the option parser's main case moved -- update this test"
+    refusal = parser[: main_case.start()]
 
     assert 'if [ "$verb" = "reset" ]' in refusal
     for flag in REFUSED_BY_RESET:

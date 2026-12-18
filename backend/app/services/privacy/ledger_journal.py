@@ -115,7 +115,7 @@ def journal_object_name(entry_uuid: str) -> str:
 def _journal_storage() -> tuple[Any, str]:
     """The object-storage client and bucket the journal uses (the media bucket)."""
     from app.core.config import settings
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     return minio_client, settings.MEDIA_BUCKET_NAME
 

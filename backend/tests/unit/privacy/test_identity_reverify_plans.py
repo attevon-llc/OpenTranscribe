@@ -48,7 +48,9 @@ def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
         "unmarked_shape_counts": lambda: q.unmarked_shape_counts(db, scope),
         "files_with_voiceprint_summary": lambda: q.files_with_voiceprint_summary(db, scope),
         "count_protected": lambda: q.count_protected(db, [speaker.id]),
-        "clear_backfill_stamps": lambda: q.clear_backfill_stamps(db, [speaker.id], reason="plan"),
+        "clear_backfill_stamps": lambda: q.clear_backfill_stamps(
+            db, [speaker.id], detail={"origin": "plan"}
+        ),
     }
 
 

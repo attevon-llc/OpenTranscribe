@@ -24,7 +24,7 @@ import pytest
 from fixtures.media_rows import add_media_file
 
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs.task_status import update_task_status
 from app.tasks.speakers.speaker_embedding_task import _close_pipeline_task
 

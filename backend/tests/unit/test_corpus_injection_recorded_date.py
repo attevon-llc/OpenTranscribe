@@ -152,7 +152,7 @@ def test_the_skip_path_does_not_touch_the_segments(db_session, owner):
     retrieval baseline measured against the previous injection would stop being comparable —
     which is precisely what using ``--force`` would have cost.
     """
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     doc = _doc(f"m-{uuid_pkg.uuid4().hex[:8]}")
     _record, media_file = _injected(db_session, owner, doc)

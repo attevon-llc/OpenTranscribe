@@ -21,7 +21,7 @@ from app.core.constants.transcription import TRANSCRIPTION_FAIR_SHARE_THRESHOLD_
 from app.core.queues import DownloadPriority
 from app.core.queues import NLPPriority
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.system.system_settings_service import set_setting
 from tests.fixtures.ws_handshake import make_user
 

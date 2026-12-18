@@ -13,9 +13,9 @@ from contextlib import contextmanager
 import pytest
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.services.speakers.speaker_attribute_settings import resolve_speaker_attribute_flags
 from app.services.speakers.speaker_gender import GenderVerdict
 from app.services.system import system_settings_service

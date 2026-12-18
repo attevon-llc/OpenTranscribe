@@ -16,10 +16,10 @@ from typing import Any
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.db.session_utils import get_refreshed_object
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs import task_row_queries as task_queries
 from app.services.jobs import task_row_supersede_queries as queries
 from app.services.jobs.task_row_supersede import record_superseded

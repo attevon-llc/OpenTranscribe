@@ -10,7 +10,7 @@ from app.api.error_handlers import ErrorHandler
 from app.core.env import env_bool
 from app.core.exceptions import DomainError
 from app.models.media import MediaFile
-from app.services.storage.minio_service import download_file
+from app.services.storage.objects import download_file
 from app.utils.content_disposition import attachment_header
 
 logger = logging.getLogger(__name__)

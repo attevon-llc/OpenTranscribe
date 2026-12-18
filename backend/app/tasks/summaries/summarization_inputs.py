@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.enums import LLMTask
 from app.db.session_utils import session_scope
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.services.accounts.user_settings_helpers import get_user_llm_output_language
 from app.services.ingest_artifacts.service import source_fingerprint
 from app.services.privacy.gates import voiceprints_allowed

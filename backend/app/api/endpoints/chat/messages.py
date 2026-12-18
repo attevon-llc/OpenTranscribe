@@ -15,7 +15,6 @@ import time
 import uuid as uuid_pkg
 from datetime import UTC
 from datetime import datetime
-from typing import Literal
 
 from fastapi import APIRouter
 from fastapi import Depends
@@ -34,32 +33,23 @@ from starlette.concurrency import run_in_threadpool
 from app.api.deps_context import get_current_context
 from app.api.endpoints.chat.common import get_owned_conversation
 from app.api.endpoints.chat.common import read_user_chat_settings
+from app.api.endpoints.chat.common import resolve_chat_llm
 from app.api.endpoints.chat.common import resolve_effective_scope
-from app.api.endpoints.chat.common import resolve_llm_config_id
 from app.api.endpoints.chat.common import resolve_use_context
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
 from app.core.config import settings
-from app.core.constants.llm import LLM_CONTEXT_WINDOW_MAX
-from app.core.constants.llm import LLM_CONTEXT_WINDOW_MIN
-from app.core.enums import LLMTask
 from app.db.base import get_db
 from app.models.chat import ROLE_USER
 from app.models.chat import STATUS_SUPERSEDED
 from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
-from app.schemas.chat import MAX_ANSWER_TOKENS_REQUEST
 from app.schemas.chat import MAX_MESSAGE_CHARS
-from app.schemas.chat import AnswerBudget
-from app.schemas.chat import ChatScope
 from app.schemas.chat import Citation
-from app.schemas.chat import ContextEstimate
 from app.schemas.chat import MessageCreate
 from app.schemas.chat import MessageList
 from app.services.access.request_context import RequestContext
-from app.services.access.support_access_service import coded_error
 from app.services.chat import limits
-from app.services.chat.context_resolver import count_scope_files
 from app.services.chat.context_resolver import resolve_scope_file_uuids
 from app.services.chat.context_resolver import unscoped_hidden_file_uuids
 from app.services.chat.conversation_queries import find_user_message
@@ -75,16 +65,12 @@ from app.services.chat.frames import sse
 from app.services.chat.hooks import ChatDispatchContext
 from app.services.chat.hooks import fire_before_message
 from app.services.chat.message_source_queries import quarantined_source_message_ids
-from app.services.chat.prompt_budget import resolve_answer_tokens
 from app.services.chat.prompting import build_system_prompt
 from app.services.chat.service import ChatService
 from app.services.chat.settings import apply_tenant_limits
 from app.services.chat.settings import apply_user_preferences
 from app.services.chat.settings import get_chat_settings
 from app.services.llm import llm_reasoning
-from app.services.llm.llm_service import LLMConfigurationError
-from app.services.llm.llm_service import LLMService
-from app.services.llm.llm_settings_outage import llm_settings_outage_as_503
 from app.services.organizations.tenant_limits import resolve_allowed_models
 from app.services.redaction.llm_guard import is_local_provider
 
@@ -100,8 +86,6 @@ STREAM_HEADERS = {
     "X-Accel-Buffering": "no",
 }
 
-# Rough tokens-per-file estimate for the context sizing hint (a typical
-# transcript chunk set, not the full transcript — chat retrieves excerpts).
 #: Chat turns (send, regenerate, edit) per user per minute, across every conversation.
 #: A named scope rather than ``@limiter.limit``: the limiter keys buckets by request path
 #: by default (``key_style="url"``), which made the limit per conversation, so opening
@@ -109,8 +93,6 @@ STREAM_HEADERS = {
 #: path in the bucket key (slowapi, ``Limiter.shared_limit``).
 CHAT_TURN_LIMIT = "20/minute"
 CHAT_CANCEL_LIMIT = "60/minute"
-
-_ESTIMATED_TOKENS_PER_FILE = 700
 
 
 def _serialize_message(message: ChatMessage) -> dict:
@@ -296,7 +278,7 @@ def _prepare_turn(
         )
 
     try:
-        llm = _resolve_chat_llm(
+        llm = resolve_chat_llm(
             ctx.user.id,
             int(conversation.llm_config_id) if conversation.llm_config_id is not None else None,
         )
@@ -653,139 +635,3 @@ def cancel_message(
 
     limits.request_cancel(str(parsed))
     return {"status": "cancelling", "message_uuid": message_uuid}
-
-
-def _resolve_chat_llm(user_id: int, config_id: int | None) -> LLMService | None:
-    """The chat LLM for a turn, never a fallback.
-
-    Raises:
-        DomainError: 400 for an unusable configuration, 503 when the settings cannot be read.
-    """
-    try:
-        with llm_settings_outage_as_503():
-            if config_id is not None:
-                return LLMService.create_from_config_id(user_id, config_id)
-            return LLMService.create_from_settings(
-                user_id=user_id, raise_on_unusable=True, task=LLMTask.CHAT
-            )
-    except LLMConfigurationError as unusable:
-        # A stable code so the client can tell "unusable" from "none configured"; the message
-        # is a fixed sentence per failure reason and safe to show.
-        raise coded_error(400, "llm_config_unusable", unusable.user_message) from None
-
-
-def _estimate_warning_level(pct: float | None) -> Literal["ok", "warn", "over", "unknown"]:
-    """Bucket a context-usage percentage; ``None`` (no known window) is its own level."""
-    if pct is None:
-        return "unknown"
-    if pct < 70:
-        return "ok"
-    return "warn" if pct < 100 else "over"
-
-
-@router.post("/context/estimate", response_model=ContextEstimate)
-def estimate_context(
-    body: ChatScope,
-    assumed_context_window: int | None = Query(
-        default=None, ge=LLM_CONTEXT_WINDOW_MIN, le=LLM_CONTEXT_WINDOW_MAX
-    ),
-    llm_config_uuid: str | None = Query(default=None, max_length=64),
-    db: Session = Depends(get_db),
-    ctx: RequestContext = Depends(get_current_context),
-) -> ContextEstimate:
-    """Estimate how much of the model's context a selection would occupy.
-
-    Advisory only — the prompt builder enforces the real budget. This exists so
-    the picker can warn before someone selects 400 recordings.
-
-    When the caller has no usable model the window is unknown, and the response
-    says so (``context_window`` null, ``warning_level`` ``unknown``) rather than
-    measuring against a guess. ``assumed_context_window`` lets an API caller choose
-    a window for that case; it is ignored whenever a model window is known.
-
-    ``llm_config_uuid`` is the conversation's pinned model, the one its turns use; omitted
-    means the account default (the same choice ``_prepare_turn`` and ``answer-budget`` make).
-    A config the caller may not use is a 404.
-    """
-    config_id = resolve_llm_config_id(db, ctx, llm_config_uuid)
-    file_count = count_scope_files(db, ctx, body)
-    window: int | None = None
-    source: Literal["model", "assumed", "unknown"] = "unknown"
-    unknown_reason: Literal["llm_not_configured", "llm_config_unusable"] | None = None
-    with llm_settings_outage_as_503():
-        try:
-            llm = (
-                LLMService.create_from_config_id(ctx.user.id, config_id)
-                if config_id is not None
-                else LLMService.create_from_settings(
-                    user_id=ctx.user.id, raise_on_unusable=True, task=LLMTask.CHAT
-                )
-            )
-        except LLMConfigurationError:
-            llm = None
-            unknown_reason = "llm_config_unusable"
-        else:
-            unknown_reason = None if llm else "llm_not_configured"
-    if llm is not None:
-        window, source = llm.user_context_window, "model"
-    else:
-        # Reason code and user id only: the log must never carry scope or model details.
-        logger.warning(
-            "Context estimate for user %s has no known context window (%s)%s",
-            ctx.user.id,
-            unknown_reason,
-            "; using the caller's assumed window" if assumed_context_window else "",
-        )
-        if assumed_context_window:
-            window, source = assumed_context_window, "assumed"
-
-    estimated = file_count * _ESTIMATED_TOKENS_PER_FILE
-    pct = round(estimated / window * 100, 1) if window else None
-
-    return ContextEstimate(
-        file_count=file_count,
-        estimated_tokens=estimated,
-        context_window=window,
-        context_window_source=source,
-        context_window_unknown_reason=unknown_reason,
-        pct=pct,
-        warning_level=_estimate_warning_level(pct),
-    )
-
-
-@router.get("/answer-budget", response_model=AnswerBudget)
-def answer_budget(
-    llm_config_uuid: str | None = Query(default=None, max_length=64),
-    db: Session = Depends(get_db),
-    ctx: RequestContext = Depends(get_current_context),
-) -> AnswerBudget:
-    """Report the reply budget a turn would use, for the chat settings panel.
-
-    ``llm_config_uuid`` is the conversation's pinned model; omitted means the
-    account default — the same choice ``_prepare_turn`` makes. Both numbers come
-    from ``resolve_answer_tokens`` with the same inputs the stream passes, so the
-    panel can never advertise a default the turn does not actually send.
-
-    Raises:
-        HTTPException: 404 for a config the caller may not use, 400 when no LLM
-            is configured, 503 when the LLM settings cannot be read.
-    """
-    chat_settings = apply_tenant_limits(get_chat_settings(db), ctx.org_id)
-    config_id = resolve_llm_config_id(db, ctx, llm_config_uuid)
-    llm = _resolve_chat_llm(ctx.user.id, config_id)
-    if llm is None:
-        raise HTTPException(status_code=400, detail="No LLM is configured.")
-
-    def resolve(requested: int | None) -> int:
-        return resolve_answer_tokens(
-            requested=requested,
-            tenant_ceiling=chat_settings.max_output_tokens,
-            default_tokens=llm.response_tokens,
-            context_window=llm.user_context_window,
-        )
-
-    return AnswerBudget(
-        default_tokens=resolve(None),
-        max_tokens=resolve(MAX_ANSWER_TOKENS_REQUEST),
-        context_window=llm.user_context_window,
-    )

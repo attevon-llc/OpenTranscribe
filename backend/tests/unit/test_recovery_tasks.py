@@ -100,10 +100,10 @@ def recovery_seams(monkeypatch):
     monkeypatch.setattr(recovery_tasks.recovery, "fetch_youtube_metadata", _fetch)
 
     # The task constructs these inside its body; neither stub is ever called by the stubs above.
-    import app.services.storage.minio_service as minio_service
+    import app.services.storage.client as client_minio_service
 
     monkeypatch.setattr("app.services.storage.minio_bucket_admin.MinIOService", lambda: object())
-    monkeypatch.setattr(minio_service, "minio_client", object(), raising=False)
+    monkeypatch.setattr(client_minio_service, "minio_client", object(), raising=False)
 
     return rec
 
@@ -476,7 +476,7 @@ import contextlib
 import uuid as uuid_module
 
 from app.core.enums import FileStatus
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 
 
 def _patch_session_scope_to_test_db(monkeypatch, db_session):
@@ -564,12 +564,12 @@ def test_dry_run_reports_counts_and_writes_nothing(monkeypatch, db_session, norm
 
 def test_tier_a_corrects_from_metadata_with_no_minio_call(monkeypatch, db_session, normal_user):
     """A row with a usable ``metadata_important.Duration`` is corrected by a pure dict read."""
-    import app.services.storage.minio_service as minio_service
+    import app.services.storage.presigned as presigned_minio_service
 
     def _boom(*_a, **_k):
         raise AssertionError("Tier A must not touch MinIO")
 
-    monkeypatch.setattr(minio_service, "get_internal_presigned_url", _boom)
+    monkeypatch.setattr(presigned_minio_service, "get_internal_presigned_url", _boom)
     _patch_session_scope_to_test_db(monkeypatch, db_session)
 
     mf = _corrupted_file(
@@ -596,10 +596,12 @@ def _probed(duration: float):
 def test_tier_b_probes_minio_when_metadata_has_no_duration(monkeypatch, db_session, normal_user):
     """No usable metadata Duration -> the MinIO object is re-probed in the engine."""
     import app.services.media.probe_metadata as probe_metadata
-    import app.services.storage.minio_service as minio_service
+    import app.services.storage.presigned as presigned_minio_service
 
     monkeypatch.setattr(
-        minio_service, "get_internal_presigned_url", lambda path, expires=3600: f"https://x/{path}"
+        presigned_minio_service,
+        "get_internal_presigned_url",
+        lambda path, expires=3600: f"https://x/{path}",
     )
     monkeypatch.setattr(probe_metadata, "probe_source", lambda url: _probed(358.19))
     _patch_session_scope_to_test_db(monkeypatch, db_session)
@@ -620,10 +622,12 @@ def test_unrecoverable_leaves_duration_untouched_and_labels_it_transcript_extent
 ):
     """When neither tier produces a duration, the row is labelled honestly, not silently skipped."""
     import app.services.media.probe_metadata as probe_metadata
-    import app.services.storage.minio_service as minio_service
+    import app.services.storage.presigned as presigned_minio_service
 
     monkeypatch.setattr(
-        minio_service, "get_internal_presigned_url", lambda path, expires=3600: f"https://x/{path}"
+        presigned_minio_service,
+        "get_internal_presigned_url",
+        lambda path, expires=3600: f"https://x/{path}",
     )
     monkeypatch.setattr(probe_metadata, "probe_source", lambda url: None)
     _patch_session_scope_to_test_db(monkeypatch, db_session)
@@ -641,10 +645,12 @@ def test_unrecoverable_leaves_duration_untouched_and_labels_it_transcript_extent
 
 def test_a_second_run_is_a_no_op(monkeypatch, db_session, normal_user):
     """Idempotency: ``duration_source`` cleared on the first run means nothing matches the second."""
-    import app.services.storage.minio_service as minio_service
+    import app.services.storage.presigned as presigned_minio_service
 
     monkeypatch.setattr(
-        minio_service, "get_internal_presigned_url", lambda path, expires=3600: f"https://x/{path}"
+        presigned_minio_service,
+        "get_internal_presigned_url",
+        lambda path, expires=3600: f"https://x/{path}",
     )
     _patch_session_scope_to_test_db(monkeypatch, db_session)
 
@@ -703,11 +709,13 @@ def test_quarantined_or_legal_hold_rows_are_never_touched(
 
 def test_updated_files_are_dispatched_for_reindexing(monkeypatch, db_session, normal_user):
     """Issue #969: duration is indexed and copied into every chunk's metadata."""
-    import app.services.storage.minio_service as minio_service
+    import app.services.storage.presigned as presigned_minio_service
     import app.tasks.search.search_indexing_task as search_indexing_task
 
     monkeypatch.setattr(
-        minio_service, "get_internal_presigned_url", lambda path, expires=3600: f"https://x/{path}"
+        presigned_minio_service,
+        "get_internal_presigned_url",
+        lambda path, expires=3600: f"https://x/{path}",
     )
     dispatched: list[dict] = []
     monkeypatch.setattr(

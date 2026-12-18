@@ -1107,7 +1107,7 @@ def _seed_account(engine, created: Ledger, admin_id: int) -> tuple[str, SeededFi
     """A throwaway account owning a full file, an avatar, and a chat; plus an admin chat
     that cites the account's file (a shared file's quotes live in OTHER users' history)."""
     from app.core.config import settings
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     with Session(engine) as db:
         uid, user_uuid, _email = create_throwaway_user(db)

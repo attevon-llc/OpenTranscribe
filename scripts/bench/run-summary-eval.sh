@@ -150,7 +150,7 @@ run() {
     fi
     "$@"
 }
-step() {
+next_step() {
     STEP=$((STEP + 1))
     echo
     say "step $STEP: $*"
@@ -330,7 +330,7 @@ echo "summary quality evaluation: inputs=$INPUTS runs=$RUNS judge=$JUDGE model s
 echo "run dir: $RUN_DIR   lock: $LOCK_DIR"
 $DRY_RUN && echo "(--dry-run: every command below is printed, none is executed)"
 
-step "GPU check"
+next_step "GPU check"
 gpu_check
 rc=$?
 if [[ $rc -eq $EXIT_MISUSE ]]; then
@@ -339,22 +339,22 @@ elif [[ $rc -ne 0 ]]; then
     $DRY_RUN && echo "    (dry-run: a real run would stop here with exit $rc)" || exit "$rc"
 fi
 
-step "stack"
+next_step "stack"
 start_stack || exit $?
 
-step "slice lock (CPU only)"
+next_step "slice lock (CPU only)"
 ensure_lock || exit $?
 
 if [[ "$INPUTS" != smoke ]]; then
-    step "smoke: one I1 summary per arm, then project the matrix against the ${BUDGET_HOURS} h budget"
+    next_step "smoke: one I1 summary per arm, then project the matrix against the ${BUDGET_HOURS} h budget"
     smoke || exit $?
 fi
 
-step "the run: run, replay-merge, judge, report"
+next_step "the run: run, replay-merge, judge, report"
 measure || exit $?
 
 if $REMOTE_LEG; then
-    step "remote leg: one I1 summary per arm through the Anthropic dialect (Haiku 4.5)"
+    next_step "remote leg: one I1 summary per arm through the Anthropic dialect (Haiku 4.5)"
     remote_leg || exit $?
 fi
 

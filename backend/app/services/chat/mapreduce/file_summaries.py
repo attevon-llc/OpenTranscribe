@@ -327,25 +327,11 @@ def scope_digest_hits(
     """
     if not file_uuids:
         return DigestScopeHits([], {"files_without_artifacts": 0, "files_no_content": 0})
-    from app.models.file_facts import FileFacts
-    from app.models.media import MediaFile
-    from app.services.files.file_availability import available_pred
+    from app.services.chat.chat_evidence_queries import scope_map_rows
     from app.services.search.chunk_retrieval import ChunkHit
 
-    columns: list[Any] = [MediaFile.id, MediaFile.uuid, MediaFile.title, FileFacts.digest]
-    if use_summaries:
-        # Only requested when the flag is set: keeps the flag-off query — and
-        # every existing mock of it — byte-identical to before #464.
-        columns += [FileFacts.source_fingerprint, MediaFile.summary_status, MediaFile.summary_data]
-
     try:
-        rows = (
-            db.query(*columns)
-            .outerjoin(FileFacts, FileFacts.media_file_id == MediaFile.id)
-            .filter(MediaFile.uuid.in_(list(file_uuids)))
-            .filter(available_pred())
-            .all()
-        )
+        rows = scope_map_rows(db, file_uuids, use_summaries=use_summaries)
     except Exception:  # a missing map degrades the answer, never breaks it
         logger.exception("Could not read file_facts for the scope map")
         return DigestScopeHits([], {"files_without_artifacts": 0, "files_no_content": 0})
@@ -445,13 +431,9 @@ def scope_digest_hits(
 def _load_facts(db: Session, file_ids: list[int]) -> dict[str, dict[str, Any]]:
     """`str(file_id) -> {facts, keyphrases}` for the files in scope. One query."""
     try:
-        from app.models.file_facts import FileFacts
+        from app.services.chat.chat_evidence_queries import facts_and_keyphrases
 
-        rows = (
-            db.query(FileFacts.media_file_id, FileFacts.facts, FileFacts.keyphrases)
-            .filter(FileFacts.media_file_id.in_(list(file_ids)))
-            .all()
-        )
+        rows = facts_and_keyphrases(db, file_ids)
     except Exception:  # a summary without facts is degraded, not broken
         logger.exception("Could not load file_facts for the overview; composing without them")
         return {}

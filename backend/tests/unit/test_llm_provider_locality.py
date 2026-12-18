@@ -136,19 +136,6 @@ def test_ambiguous_dns_failure_is_masked():
         assert is_local_provider(cfg) is False
 
 
-def test_force_floor_locked_and_local_still_masks():
-    """The floor is read by `redactor._gather`, not this function — but the function
-
-    must still correctly report "local" so the floor has something to override.
-    Locking is proven end to end in `test_chat_redactor_provider_locality.py`; this
-    is the half that belongs to this module: `is_local_provider` itself carries no
-    admin-floor awareness and must not — that decision is `cfg.redact_before_llm_locked`,
-    resolved elsewhere.
-    """
-    cfg = _Config(provider="vllm", base_url="http://localhost:8012/v1")
-    assert is_local_provider(cfg) is True
-
-
 # --------------------------------------------------------------------------- #
 # Fail-closed: every ambiguity resolves to False (remote — mask)
 # --------------------------------------------------------------------------- #

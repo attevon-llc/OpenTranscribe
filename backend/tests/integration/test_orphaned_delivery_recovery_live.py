@@ -46,10 +46,10 @@ import redis as redis_lib
 from kombu import Connection
 from kombu.transport.redis import Channel
 
+from app.core.enums import FileStatus
 from app.core.queues import CPUPriority
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from tests.fixtures.redis_accessors import route_redis_accessors
 from tests.stack_preflight import stack_port
 

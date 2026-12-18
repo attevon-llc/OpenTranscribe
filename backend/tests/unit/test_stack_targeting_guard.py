@@ -67,9 +67,25 @@ EXEMPT: dict[tuple[str, str], str] = {
         "live-port-default",
     ): "sourced only by the rehearsal scenarios; the default is overridden by their TEST_FRONTEND_PORT, which is the installer's stock port by design",
     (
-        "opentr.sh",
+        "scripts/cli/opentr-fresh.sh",
         "live-port-default",
-    ): "opentr.sh OWNS the stack: the stock ports are its definition (FRESH_PORT_VARS), not a guess about another stack",
+    ): "a module of opentr.sh (CLI-1), which OWNS the stack: the stock ports are its definition (FRESH_PORT_VARS), not a guess about another stack",
+    (
+        "scripts/cli/opentr-fresh-ops.sh",
+        "live-port-default",
+    ): "a module of opentr.sh (CLI-1), which OWNS the stack: the stock ports are its definition (FRESH_PORT_VARS), not a guess about another stack",
+    (
+        "scripts/cli/opentr-health.sh",
+        "live-port-default",
+    ): "a module of opentr.sh (CLI-1), which OWNS the stack: the stock ports are its definition (FRESH_PORT_VARS), not a guess about another stack",
+    (
+        "scripts/cli/opentr-overlays.sh",
+        "live-port-default",
+    ): "a module of opentr.sh (CLI-1), which OWNS the stack: the stock ports are its definition (FRESH_PORT_VARS), not a guess about another stack",
+    (
+        "scripts/cli/opentr-start.sh",
+        "live-port-default",
+    ): "a module of opentr.sh (CLI-1), which OWNS the stack: the stock ports are its definition (FRESH_PORT_VARS), not a guess about another stack",
     (
         "opentranscribe.sh",
         "live-port-default",
@@ -81,7 +97,13 @@ EXEMPT: dict[tuple[str, str], str] = {
 }
 
 # Files whose compose invocations are the stack owners (they derive the project themselves).
-D4_OWNERS = ("opentr.sh", "opentranscribe.sh", "scripts/lib/common.sh")
+#: The front ends own their compose chain; opentr.sh's command-group modules ARE opentr.sh (CLI-1).
+D4_OWNERS = (
+    "opentr.sh",
+    *sorted(f"scripts/cli/{p.name}" for p in (REPO / "scripts" / "cli").glob("opentr-*.sh")),
+    "opentranscribe.sh",
+    "scripts/lib/common.sh",
+)
 
 
 # ----------------------------------------------------------------------------- text extraction

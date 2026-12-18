@@ -29,7 +29,7 @@ from plan_worlds import LIBRARY_SEED
 from sqlalchemy import text
 
 from app.core.tenancy import UNSCOPED
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs import file_job_queries as fjq
 from app.services.jobs import task_row_queries as trq
 from app.services.jobs import task_row_supersede_queries as tsq

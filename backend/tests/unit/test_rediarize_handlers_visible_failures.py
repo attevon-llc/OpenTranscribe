@@ -13,19 +13,27 @@ def _traceback_logged(caplog, fragment: str) -> bool:
     return any(fragment in r.getMessage() and r.exc_info for r in caplog.records)
 
 
-def test_asr_provider_lookup_outage_falls_back_with_a_traceback(caplog):
-    db = MagicMock()
-    db.query.side_effect = OperationalError("select", {}, Exception("db down"))
+def _lookup_raising(exc: Exception):
+    def _lookup(db, file_id):
+        raise exc
+
+    return _lookup
+
+
+def test_asr_provider_lookup_outage_falls_back_with_a_traceback(monkeypatch, caplog):
+    down = OperationalError("select", {}, Exception("db down"))
+    monkeypatch.setattr(rediarize_task, "recorded_asr_provider", _lookup_raising(down))
     with caplog.at_level(logging.WARNING, logger=rediarize_task.logger.name):
-        assert rediarize_task._resolve_asr_provider(db, 5) == "local"
+        assert rediarize_task._resolve_asr_provider(MagicMock(), 5) == "local"
     assert _traceback_logged(caplog, "Could not resolve asr_provider")
 
 
-def test_asr_provider_lookup_bug_propagates():
-    db = MagicMock()
-    db.query.side_effect = AttributeError("bug")
+def test_asr_provider_lookup_bug_propagates(monkeypatch):
+    monkeypatch.setattr(
+        rediarize_task, "recorded_asr_provider", _lookup_raising(AttributeError("bug"))
+    )
     with pytest.raises(AttributeError):
-        rediarize_task._resolve_asr_provider(db, 5)
+        rediarize_task._resolve_asr_provider(MagicMock(), 5)
 
 
 class _ReachedOriginalFallbackError(Exception):
@@ -46,11 +54,13 @@ def test_temp_wav_fetch_outage_falls_back_to_the_engine_decode_with_a_traceback(
     def _original(url, path, **_kwargs):
         raise _ReachedOriginalFallbackError
 
-    from app.services.storage import minio_service
+    import app.services.storage.presigned as presigned_minio_service
     from app.tasks.transcription import audio_processor
 
     monkeypatch.setattr(rediarize_task, "download_temp_audio", _down)
-    monkeypatch.setattr(minio_service, "get_internal_presigned_url", lambda *_a, **_k: "url")
+    monkeypatch.setattr(
+        presigned_minio_service, "get_internal_presigned_url", lambda *_a, **_k: "url"
+    )
     monkeypatch.setattr(audio_processor, "write_wav", _original)
     with caplog.at_level(logging.WARNING, logger=rediarize_task.logger.name):
         with pytest.raises(_ReachedOriginalFallbackError):

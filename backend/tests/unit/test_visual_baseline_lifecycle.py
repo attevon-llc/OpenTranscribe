@@ -429,7 +429,7 @@ class TestTheSidecarRecordsTheCorpus:
     [
         ("derive_seed_manifest", CORPUS_LIB),
         ("seed_capture_corpus", CORPUS_LIB),
-        ("assert_corpus_is_the_seed", SCRIPT),
+        ("assert_corpus_is_the_seed", CORPUS_LIB.with_name("visual-corpus-gate.sh")),
         ("rebuild_capture_project", SCRIPT),
         ("destroy_capture_project", SCRIPT),
     ],

@@ -65,7 +65,7 @@ class _RecordingDestination:
 def test_bounded_live_mirror_roundtrip(tmp_path):
     from app.core.config import settings
     from app.services.backup import media_mirror_engine as eng
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     dest_root = tmp_path / "mirror-dest"
     dest_root.mkdir()

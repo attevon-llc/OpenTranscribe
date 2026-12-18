@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from app.models.live_session import LiveSession
 from app.models.live_session import LiveSessionCheckpoint
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.services.live import checkpoint_queries as cq
 from app.services.live import checkpoints
 from app.services.live import finalise

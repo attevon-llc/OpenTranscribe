@@ -51,7 +51,7 @@ def test_an_unverified_media_delete_is_a_residual_error(
     db_session, normal_user, stubbed_planes, monkeypatch
 ):
     monkeypatch.setattr(
-        "app.services.storage.minio_service.delete_file",
+        "app.services.storage.objects.delete_file",
         lambda key: RemovalResult(1, unverified=True),
     )
 
@@ -66,9 +66,7 @@ def test_an_unverified_media_delete_is_a_residual_error(
 def test_a_verified_media_delete_has_no_residual(
     db_session, normal_user, stubbed_planes, monkeypatch
 ):
-    monkeypatch.setattr(
-        "app.services.storage.minio_service.delete_file", lambda key: RemovalResult(1)
-    )
+    monkeypatch.setattr("app.services.storage.objects.delete_file", lambda key: RemovalResult(1))
 
     result = fcs.purge_media_file(db_session, _row(db_session, normal_user))
 
@@ -80,7 +78,7 @@ def test_an_unverified_avatar_delete_is_recorded_by_erasure(monkeypatch):
     from app.services.privacy.gdpr_erasure_service import _erase_avatar_objects
 
     monkeypatch.setattr(
-        "app.services.storage.minio_service.delete_file",
+        "app.services.storage.objects.delete_file",
         lambda key: RemovalResult(1, unverified=True),
     )
     errors: list[dict] = []

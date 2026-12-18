@@ -37,7 +37,7 @@ def _announce(
         return
     from app.services.files.download_events import publish_download_event
     from app.services.redaction.masked_media import download_variant
-    from app.services.storage.minio_service import get_presigned_download_url
+    from app.services.storage.presigned import get_presigned_download_url
 
     variant = download_variant(fingerprint)
     if copy is None:

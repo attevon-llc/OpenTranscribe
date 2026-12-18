@@ -17,10 +17,10 @@ from sqlalchemy.orm import Session
 
 from app.core.enums import FileStatus
 from app.core.redaction_config import EffectiveRedactionConfig
-from app.models.media import Comment
+from app.models.comment import Comment
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.services.privacy.export import collect
 

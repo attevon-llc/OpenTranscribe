@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_module_for
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MANAGER = REPO_ROOT / "opentranscribe.sh"
 OPENTR = REPO_ROOT / "opentr.sh"
@@ -72,7 +74,9 @@ def _opentr_says_cpu(tmp_path: Path, value: str) -> bool:
         stub.chmod(0o755)
     body = (
         "set -uo pipefail\n"
-        + _function(OPENTR, "detect_and_configure_hardware")
+        + _function(
+            opentr_module_for("detect_and_configure_hardware"), "detect_and_configure_hardware"
+        )
         + "detect_and_configure_hardware 2>&1\n"
     )
     proc = _run(body, tmp_path, {"FORCE_CPU_MODE": value, "PATH": f"{stubs}:{os.environ['PATH']}"})

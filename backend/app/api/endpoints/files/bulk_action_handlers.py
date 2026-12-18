@@ -18,13 +18,13 @@ from sqlalchemy.orm import Session
 
 from app.api.endpoints.files.crud import delete_media_file
 from app.core.constants.files import HIDDEN_MEDIA_PER_USER_CAP
+from app.core.enums import FileStatus
 from app.core.enums import LLMTask
 from app.core.env import env_bool
 from app.core.exceptions import DomainError
 from app.core.queues import NLPPriority
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.access.delete_permissions import DELETE_FORBIDDEN_DETAIL

@@ -227,7 +227,7 @@ def masked_stream_response(
             },
         )
     from app.core.config import settings
-    from app.services.storage.minio_service import get_presigned_download_url
+    from app.services.storage.presigned import get_presigned_download_url
 
     if offer.object_key is None or offer.plan is None:
         raise RuntimeError("a ready offer carries the copy's key and plan")

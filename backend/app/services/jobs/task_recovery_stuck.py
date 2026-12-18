@@ -10,6 +10,7 @@ from datetime import datetime
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.task_config import RECOVERED_AFTER_STUCK
 from app.core.task_config import RECOVERY_ATTEMPT_MARKER
 from app.core.task_liveness import TRANSCRIPTION_TASK_TYPE
@@ -17,9 +18,8 @@ from app.core.task_liveness import RunState
 from app.core.task_liveness import probe_runs
 from app.core.task_liveness import supersede_run
 from app.db.session_utils import get_refreshed_object
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs import task_row_queries
 from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.jobs.task_recovery_retry import TaskRecoveryRetryMixin

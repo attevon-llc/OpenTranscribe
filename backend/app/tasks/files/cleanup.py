@@ -119,8 +119,8 @@ def orphan_upload_sweeper(self: Any, max_age_minutes: int = 30) -> dict[str, int
     """
     from app.services.files.file_task_queries import lock_pending_file
     from app.services.files.file_task_queries import pending_uploads_before
-    from app.services.storage.minio_service import delete_file
-    from app.services.storage.minio_service import object_exists_and_size
+    from app.services.storage.objects import delete_file
+    from app.services.storage.objects import object_exists_and_size
 
     base_minutes = max(1, int(max_age_minutes))
     cutoff = datetime.now(UTC) - timedelta(minutes=base_minutes)
@@ -317,7 +317,7 @@ def _select_expired_files(
     three-valued. ``purge_media_file`` refuses a held file as well; this
     predicate is the efficient filter, that one is the fail-closed backstop.
     """
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.services.files.file_task_queries import expired_file_candidates
     from app.services.organizations.tenant_limits import RetentionResolverError
 

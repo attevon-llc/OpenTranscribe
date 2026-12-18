@@ -11,13 +11,20 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 OPENTR_SH = Path(__file__).resolve().parents[3] / "opentr.sh"
 
 
 def test_fresh_stop_down_call_enables_every_profile() -> None:
-    source = OPENTR_SH.read_text(encoding="utf-8")
+    source = opentr_text()
     match = re.search(r"^fresh_stop\(\)\s*\{(.*?)^\}\s*$", source, re.MULTILINE | re.DOTALL)
     assert match, "fresh_stop() not found in opentr.sh"
-    down = re.search(r"^.*docker compose \$chain down\b.*$", match.group(1), re.MULTILINE)
+    # The chain is word-split into an array before use (CLI-1, SC2086).
+    down = re.search(
+        r'^.*docker compose (?:\$chain|"\$\{chain_args\[@\]\}") down\b.*$',
+        match.group(1),
+        re.MULTILINE,
+    )
     assert down, "fresh_stop() no longer runs 'docker compose $chain down'"
     assert 'COMPOSE_PROFILES="*"' in down.group(0)

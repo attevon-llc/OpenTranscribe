@@ -112,10 +112,10 @@ def test_internal_error_detail_does_not_leak_exception_text(func_name):
 
 
 def test_websocket_auth_checks_is_active_and_revocation():
-    from app.api import websockets as ws_module
+    import app.api.websockets.handshake as handshake_websockets
     from app.auth.token_service import TokenService
 
-    source = inspect.getsource(ws_module._try_authenticate_token)
+    source = inspect.getsource(handshake_websockets._try_authenticate_token)
     verdict = inspect.getsource(TokenService.access_token_revoked)
 
     assert "access_token_revoked" in source, "WS auth must take the shared revocation verdict"
@@ -127,7 +127,7 @@ def test_websocket_auth_returns_none_for_inactive_user(monkeypatch):
     """A deactivated account must not open a socket even with a valid token."""
     from types import SimpleNamespace
 
-    from app.api import websockets as ws_module
+    import app.api.websockets.handshake as handshake_websockets
 
     inactive = SimpleNamespace(is_active=False, uuid="u-1")
 
@@ -140,18 +140,18 @@ def test_websocket_auth_returns_none_for_inactive_user(monkeypatch):
 
     db = cast("Session", SimpleNamespace(query=lambda *a, **k: _Query()))
 
-    monkeypatch.setattr(ws_module, "verify_token", lambda t: {"sub": "u-1", "jti": None})
+    monkeypatch.setattr(handshake_websockets, "verify_token", lambda t: {"sub": "u-1", "jti": None})
     import app.auth.provider_registry as _registry
 
     monkeypatch.setattr(_registry, "has_verifiers", lambda: False)
 
-    assert ws_module._try_authenticate_token("tok", db, fake_websocket()) is None
+    assert handshake_websockets._try_authenticate_token("tok", db, fake_websocket()) is None
 
 
 def test_websocket_auth_returns_none_for_revoked_token(monkeypatch):
     from types import SimpleNamespace
 
-    from app.api import websockets as ws_module
+    import app.api.websockets.handshake as handshake_websockets
     from app.core.config import settings
 
     active = SimpleNamespace(is_active=True, uuid="u-1", auth_type="local")
@@ -166,19 +166,23 @@ def test_websocket_auth_returns_none_for_revoked_token(monkeypatch):
     db = cast("Session", SimpleNamespace(query=lambda *a, **k: _Query()))
 
     monkeypatch.setattr(settings, "TOKEN_REVOCATION_ENABLED", True)
-    monkeypatch.setattr(ws_module, "verify_token", lambda t: {"sub": "u-1", "jti": "abcd1234"})
+    monkeypatch.setattr(
+        handshake_websockets, "verify_token", lambda t: {"sub": "u-1", "jti": "abcd1234"}
+    )
     import app.auth.provider_registry as _registry
 
     monkeypatch.setattr(_registry, "has_verifiers", lambda: False)
-    monkeypatch.setattr(ws_module.token_service, "is_token_revoked", lambda jti, **_kw: True)
+    monkeypatch.setattr(
+        handshake_websockets.token_service, "is_token_revoked", lambda jti, **_kw: True
+    )
 
-    assert ws_module._try_authenticate_token("tok", db, fake_websocket()) is None
+    assert handshake_websockets._try_authenticate_token("tok", db, fake_websocket()) is None
 
 
 def test_websocket_auth_accepts_active_user_with_valid_token(monkeypatch):
     from types import SimpleNamespace
 
-    from app.api import websockets as ws_module
+    import app.api.websockets.handshake as handshake_websockets
     from app.core.config import settings
 
     active = SimpleNamespace(is_active=True, uuid="u-1", auth_type="local")
@@ -193,13 +197,19 @@ def test_websocket_auth_accepts_active_user_with_valid_token(monkeypatch):
     db = cast("Session", SimpleNamespace(query=lambda *a, **k: _Query()))
 
     monkeypatch.setattr(settings, "TOKEN_REVOCATION_ENABLED", True)
-    monkeypatch.setattr(ws_module, "verify_token", lambda t: {"sub": "u-1", "jti": "abcd1234"})
+    monkeypatch.setattr(
+        handshake_websockets, "verify_token", lambda t: {"sub": "u-1", "jti": "abcd1234"}
+    )
     import app.auth.provider_registry as _registry
 
     monkeypatch.setattr(_registry, "has_verifiers", lambda: False)
-    monkeypatch.setattr(ws_module.token_service, "is_token_revoked", lambda jti, **_kw: False)
+    monkeypatch.setattr(
+        handshake_websockets.token_service, "is_token_revoked", lambda jti, **_kw: False
+    )
 
-    assert ws_module._try_authenticate_token("tok", db, fake_websocket()) is cast("User", active)
+    assert handshake_websockets._try_authenticate_token("tok", db, fake_websocket()) is cast(
+        "User", active
+    )
 
 
 @pytest.mark.asyncio
@@ -243,7 +253,9 @@ async def test_websocket_endpoint_survives_session_close(db_session, normal_user
     from fastapi import WebSocketDisconnect
     from sqlalchemy.orm import Session
 
-    from app.api import websockets as ws_module
+    import app.api.websockets.endpoint as endpoint_websockets
+    import app.api.websockets.handshake as handshake_websockets
+    import app.api.websockets.redis_bridge as redis_bridge_websockets
     from app.auth.direct_auth import create_access_token
 
     # session_scope() normally opens its own SessionLocal() connection, which can't see
@@ -263,10 +275,10 @@ async def test_websocket_endpoint_survives_session_close(db_session, normal_user
         finally:
             scoped.close()
 
-    monkeypatch.setattr(ws_module, "session_scope", _fake_session_scope)
+    monkeypatch.setattr(handshake_websockets, "session_scope", _fake_session_scope)
     # Not exercising Redis pub/sub here — irrelevant to the DB session bug, and a real
     # subscribe attempt against an unreachable Redis would just add unrelated noise.
-    monkeypatch.setattr(ws_module, "setup_redis", lambda: None)
+    monkeypatch.setattr(redis_bridge_websockets, "setup_redis", lambda: None)
 
     token = create_access_token({"sub": str(normal_user.uuid), "role": normal_user.role})
 
@@ -286,7 +298,7 @@ async def test_websocket_endpoint_survives_session_close(db_session, normal_user
     # No exception — especially no DetachedInstanceError — means both auth-block
     # expunges are doing their job.
     with does_not_raise("the endpoint must survive the session closing under it"):
-        await ws_module.websocket_endpoint(fake_ws)
+        await endpoint_websockets.websocket_endpoint(fake_ws)
 
 
 # ── A0.8: startup assertions ─────────────────────────────────────────────────────

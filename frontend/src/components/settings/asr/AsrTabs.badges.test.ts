@@ -14,6 +14,9 @@ vi.mock('$lib/api/transcriptionSettings', () => speakerApi);
 vi.mock('$stores/toast');
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 
+vi.mock('$lib/api/registrySettings', async () =>
+  (await import('$testMocks/authSettingsMocks')).emptyRegistrySettingsMock()
+);
 import AsrTabsHost from './AsrTabsTestHost.svelte';
 
 // The catalog as the server sends it: OpenAI is text-only at provider level, and three of

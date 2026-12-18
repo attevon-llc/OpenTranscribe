@@ -29,12 +29,14 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR_SH = REPO_ROOT / "opentr.sh"
 
 
 def _fresh_destroy_body() -> str:
-    source = OPENTR_SH.read_text(encoding="utf-8")
+    source = opentr_text()
     match = re.search(
         r"^fresh_destroy\(\)\s*\{(.*?)^\}\s*$",
         source,
@@ -51,7 +53,10 @@ def _fresh_images_lib() -> str:
 
 def test_fresh_destroy_down_call_enables_every_profile() -> None:
     body = _fresh_destroy_body()
-    down_call_match = re.search(r"^.*docker compose \$chain down\b.*$", body, re.MULTILINE)
+    # The chain is word-split into an array before use (CLI-1, SC2086).
+    down_call_match = re.search(
+        r'^.*docker compose (?:\$chain|"\$\{chain_args\[@\]\}") down\b.*$', body, re.MULTILINE
+    )
     assert down_call_match, (
         "fresh_destroy() no longer runs 'docker compose $chain down' in the shape "
         "this guard expects -- re-point it if the teardown call moved"

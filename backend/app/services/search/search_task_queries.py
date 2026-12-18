@@ -21,16 +21,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import defer
 
+from app.core.enums import FileStatus
 from app.db.keyset import Keyset
 from app.db.keyset import after
 from app.models.collection import CollectionMember
 from app.models.file_facts import FileFacts
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.tag import FileTag
 from app.models.tag import Tag
+from app.models.transcript_segment import TranscriptSegment
 
 #: Rows per statement of a whole-table key read.
 KEY_PAGE_SIZE = 5000

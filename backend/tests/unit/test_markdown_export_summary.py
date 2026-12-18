@@ -17,8 +17,8 @@ import pytest
 import yaml
 
 from app.core.redaction_config import EffectiveRedactionConfig
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.services.redaction.summary_redaction import SummaryMaskingUnavailableError
 from app.services.summaries.summary_envelope import ordered_sections
 from app.services.transcripts.transcript_export_markdown import MarkdownMeta

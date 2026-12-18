@@ -32,9 +32,9 @@ from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.services.media import media_task_queries as media_queries
 from app.services.media.thumbnail import generate_thumbnail_from_url
-from app.services.storage.minio_service import delete_file
-from app.services.storage.minio_service import get_file_url
-from app.services.storage.minio_service import upload_file
+from app.services.storage.objects import delete_file
+from app.services.storage.objects import upload_file
+from app.services.storage.presigned import get_file_url
 from app.services.system.system_setting_queries import find_system_setting
 
 logger = logging.getLogger(__name__)

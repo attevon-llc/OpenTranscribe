@@ -16,10 +16,10 @@ from sqlalchemy import func
 from sqlalchemy import true
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.tenancy import OrgScope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task as TaskModel
+from app.models.task import Task as TaskModel
 from app.models.user import User
 from app.services.access.permission_service import org_scope_pred
 from app.services.access.platform_bypass import PlatformBypass

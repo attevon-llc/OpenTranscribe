@@ -64,6 +64,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 
@@ -211,7 +213,7 @@ def _extract_straggler_loop() -> str:
 
     Raw text, with no safety precondition applied -- only ever run this under a
     fake `docker`. The real daemon is reached through ``straggler_loop_only``."""
-    body = _function_body(OPENTR.read_text(encoding="utf-8"), "stop_all_containers")
+    body = _function_body(opentr_text(), "stop_all_containers")
     loop_start = body.index("for container in")
     loop_end = body.index("\n}\n", loop_start)
     return body[loop_start:loop_end]
@@ -414,7 +416,7 @@ def test_with_the_override_unset_the_loop_targets_the_real_project_names(
     checkout = tmp_path / "this-checkout"
     checkout.mkdir()
     calls = _run_loop_with_fake_docker(
-        f"{_function_body(OPENTR.read_text(encoding='utf-8'), 'ot_compose_project')}\n{raw_straggler_loop}",
+        f"{_function_body(opentr_text(), 'ot_compose_project')}\n{raw_straggler_loop}",
         tmp_path,
         overrides={},
         cwd=checkout,
@@ -537,7 +539,7 @@ def test_an_unlabeled_container_sharing_the_name_prefix_survives(
 def _extract_gpu_drain_function() -> str:
     """The full `ot_drain_gpu_workers_by_container() { ... }` definition, unmodified --
     only ever run this under a fake `docker`, or through `gpu_drain_function_only`."""
-    return _function_body(OPENTR.read_text(encoding="utf-8"), "ot_drain_gpu_workers_by_container")
+    return _function_body(opentr_text(), "ot_drain_gpu_workers_by_container")
 
 
 @pytest.fixture
@@ -667,7 +669,7 @@ def test_with_the_override_unset_the_gpu_drain_function_targets_the_real_project
     filters on exactly the two real compose project names it always did."""
     checkout = tmp_path / "this-checkout"
     checkout.mkdir()
-    project_fn = _function_body(OPENTR.read_text(encoding="utf-8"), "ot_compose_project")
+    project_fn = _function_body(opentr_text(), "ot_compose_project")
     script = f"{project_fn}\n{raw_gpu_drain_function}\not_drain_gpu_workers_by_container"
     calls = _run_loop_with_fake_docker(
         script, tmp_path, overrides={"OT_STOP_GRACE_GPU": "1"}, cwd=checkout

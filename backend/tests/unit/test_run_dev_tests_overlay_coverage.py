@@ -26,6 +26,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 OPENTR = Path(__file__).resolve().parents[3] / "opentr.sh"
 # The overlay table (OVERLAY_SERVICE / EXEMPT_WITH_FLAGS) lives in the sourced lib file, not
 # run-dev-tests.sh itself — split out to keep that script under this repo's ~300-line
@@ -37,7 +39,7 @@ RUN_DEV_TESTS = Path(__file__).resolve().parents[3] / "scripts" / "lib" / "dev-t
 @pytest.fixture(scope="module")
 def opentr_source() -> str:
     assert OPENTR.is_file(), f"opentr.sh not found at {OPENTR}"
-    return OPENTR.read_text(encoding="utf-8")
+    return opentr_text()
 
 
 @pytest.fixture(scope="module")

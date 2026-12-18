@@ -22,6 +22,7 @@ pytestmark = pytest.mark.unit
 
 REVISION = "v503_settings_registry"
 DOWN_REVISION = "v502_lowercase_user_emails"
+NEXT_REVISION = "v505_drop_model_licence_acceptance_recent_index"
 
 
 def test_revision_chain_has_one_head():
@@ -66,17 +67,20 @@ def test_detection_arm_returns_v503_or_later_on_current_schema(db_session):
 
 
 @pytest.mark.parametrize("record_present", [True, False])
-def test_detection_keys_on_the_record_row(db_session, record_present):
+def test_detection_keys_on_the_record_row(ddl_session, record_present):
     from app.db.migrations import _detect_schema_version
 
     module = load_revision_module(REVISION)
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         module.drop_record(conn)
         if record_present:
             module.check_and_record(conn, {})
+        # The later revisions would make the ladder answer higher: v505 keys on its index
+        # being gone, and v523 and v504 build on v505. Putting the index back stops it at v503.
+        conn.execute(text(load_revision_module(NEXT_REVISION).DOWNGRADE_SQL))
         detected = _detect_schema_version(conn, inspect(conn).get_table_names())
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
     assert (detected == REVISION) is record_present

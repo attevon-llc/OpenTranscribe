@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 
 
 def file_segments_in_order(db: Session, file_id: int) -> list[TranscriptSegment]:

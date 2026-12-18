@@ -22,7 +22,6 @@ from pathlib import Path
 from app.db.session_utils import session_scope
 from app.engine_client.media import presigned_source
 from app.engine_client.media_redact import redact_media
-from app.models.media import MediaFile
 from app.services.media.video_processing_service import VideoProcessingService
 from app.services.redaction.config import resolve_effective_config
 from app.services.redaction.export_policy import ExportRedactionNotReadyError
@@ -33,8 +32,9 @@ from app.services.redaction.masked_media import audio_mask_applies
 from app.services.redaction.masked_media import download_filename
 from app.services.redaction.masked_media import is_maskable_media
 from app.services.redaction.masked_media import plan_masked_media
+from app.services.redaction.redaction_queries import get_media_file
 from app.services.storage.minio_bucket_admin import MinIOService
-from app.services.storage.minio_service import get_internal_presigned_url
+from app.services.storage.presigned import get_internal_presigned_url
 from app.utils.audio_stream import effective_audio_index
 
 logger = logging.getLogger(__name__)
@@ -90,7 +90,7 @@ def masked_copy_job(
         ExportRedactionNotReadyError: The file's span scan has not finished.
     """
     with session_scope() as db:
-        media_file = db.get(MediaFile, file_id)
+        media_file = get_media_file(db, file_id)
         if media_file is None or not is_maskable_media(media_file):
             return None
         cfg = resolve_effective_config(db, user_id, organization_id=organization_id)

@@ -96,7 +96,7 @@ def byo_server():
 def staged_media():
     """``sample_short.wav`` in the media bucket under a unique key; removed afterwards."""
     from app.engine_client.client import engine_registered
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     assert engine_registered(), "no engine is registered (OT_ENGINE_INTERNAL_SECRET_FILE)"
     data = (_MEDIA / "sample_short.wav").read_bytes()

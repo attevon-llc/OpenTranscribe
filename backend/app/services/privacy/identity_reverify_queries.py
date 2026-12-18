@@ -31,9 +31,6 @@ from app.utils.speaker_identity_source import BACKFILL_RECORD_SETTING_KEY
 from app.utils.speaker_identity_source import VOICEPRINT
 from app.utils.speaker_identity_source import cleared_provenance_values
 
-#: ``origin`` of the identity-history row a cleared stamp gets.
-ORIGIN_IDENTITY_REVERIFY = "identity_reverify"
-
 
 def shape_clause() -> ColumnElement[bool]:
     """The v449 auto-accept shape, as a clause on ``Speaker``.
@@ -169,16 +166,14 @@ def count_protected(db: Session, speaker_ids: list[int]) -> int:
 
 
 def clear_backfill_stamps(
-    db: Session, speaker_ids: list[int], *, reason: str
+    db: Session, speaker_ids: list[int], *, detail: dict[str, Any]
 ) -> list[tuple[int, str]]:
     """Clear the backfill stamp of these rows and record each in the identity history.
 
-    Returns ``(id, uuid)`` of those cleared. No commit.
-
-    The ``WHERE`` repeats the stamp test, so a row a person or the matcher rewrote since the
-    measurement keeps its new record, and the protection test, so a speaker of a file held or
-    quarantined since is left as it is. The history rows (``reason`` in each detail) are written
-    for exactly the rows the statement changed.
+    Returns ``(id, uuid)`` of the rows cleared; ``detail`` is the history's origin record. No
+    commit. The ``WHERE`` repeats the stamp test, so a row a person or the matcher rewrote since
+    the measurement keeps its new record, and the protection test, so a speaker of a file held or
+    quarantined since is left as it is.
     """
     cleared = [
         (int(row[0]), str(row[1]))
@@ -191,14 +186,6 @@ def clear_backfill_stamps(
         )
     ]
     record_bulk_identity_events(
-        db,
-        [speaker_id for speaker_id, _ in cleared],
-        kind="confirmed",
-        user_id=None,
-        detail={
-            "origin": ORIGIN_IDENTITY_REVERIFY,
-            "previous_origin": ORIGIN_V449_BACKFILL,
-            "reason": reason,
-        },
+        db, [speaker_id for speaker_id, _ in cleared], kind="confirmed", user_id=None, detail=detail
     )
     return cleared

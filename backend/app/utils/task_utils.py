@@ -5,9 +5,9 @@ from datetime import datetime
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.enums import TaskStatus
 from app.db.session_utils import get_refreshed_object
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 
 logger = logging.getLogger(__name__)

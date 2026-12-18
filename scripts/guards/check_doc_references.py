@@ -49,8 +49,12 @@ SKIP_PREFIXES = ('docs/design/',)
 ROOT_FILE_RE = re.compile(r'`((?:docker-compose[\w.-]*\.ya?ml)|(?:[\w-]+\.sh))`')
 # The two commands whose subcommands docs spell out, and the dispatcher that defines them.
 COMMAND_RE = re.compile(r'(?<![\w/])\./(opentr|opentranscribe)\.sh[ \t]+([a-z][a-z0-9_-]*)')
-_DISPATCH_START = re.compile(r'^case "\$\{?1(?::-[^}]*)?\}?" in\s*$')
-_DISPATCH_ARM = re.compile(r'^([ \t]+)([A-Za-z0-9_*|-]+)\)')
+_DISPATCH_START = re.compile(r'^(\s*)case "\$\{?1(?::-[^}]*)?\}?" in\s*$')
+#: A CLI whose command table lives in a sourced module (opentr.sh dispatches from a function).
+_DISPATCHERS = {'opentr.sh': 'scripts/cli/opentr-dispatch.sh'}
+_DISPATCH_ARM = re.compile(
+    r'^([ \t]+)([A-Za-z0-9_*-]+(?:\s*\|\s*[A-Za-z0-9_*-]+)*)\)'
+)  # shfmt: `a | b)`
 
 
 def doc_files() -> list[str]:
@@ -114,22 +118,27 @@ def module_resolves(mod: str) -> bool:
 
 
 def subcommands(script: str) -> set[str]:
-    """The arms of ``script``'s final top-level ``case "$1" in`` (its command dispatcher)."""
-    lines = (ROOT / script).read_text(encoding='utf-8').splitlines()
-    starts = [i for i, ln in enumerate(lines) if _DISPATCH_START.match(ln)]
+    """The arms of ``script``'s command dispatcher: the final ``case "$1" in`` at the least depth.
+
+    A script listed in ``_DISPATCHERS`` keeps that case in a module it sources.
+    """
+    lines = (ROOT / _DISPATCHERS.get(script, script)).read_text(encoding='utf-8').splitlines()
+    starts = [(i, m.group(1)) for i, ln in enumerate(lines) if (m := _DISPATCH_START.match(ln))]
     if not starts:
         msg = f'no command dispatcher found in {script}'
         raise bl.ScanError(msg)
+    depth = min(len(case_indent) for _, case_indent in starts)
+    start, case_indent = [(i, ci) for i, ci in starts if len(ci) == depth][-1]
     arms: set[str] = set()
     indent: str | None = (
         None  # the indentation of the first arm; deeper `x)` lines are nested cases
     )
-    for ln in lines[starts[-1] + 1 :]:
-        if ln.startswith('esac'):
+    for ln in lines[start + 1 :]:
+        if ln.startswith(case_indent + 'esac'):
             break
         if (m := _DISPATCH_ARM.match(ln)) and indent in (None, m.group(1)):
             indent = m.group(1)
-            arms.update(a for a in m.group(2).split('|') if a != '*')
+            arms.update(a.strip() for a in m.group(2).split('|') if a.strip() != '*')
     if not arms:
         msg = f'no command arms found in {script}'
         raise bl.ScanError(msg)

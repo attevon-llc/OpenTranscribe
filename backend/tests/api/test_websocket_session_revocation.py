@@ -23,7 +23,8 @@ from fastapi.testclient import TestClient
 from starlette.requests import Request
 from starlette.websockets import WebSocketDisconnect
 
-from app.api import websockets as ws_module
+import app.api.websockets.connection_manager as connection_manager_websockets
+import app.api.websockets.redis_bridge as redis_bridge_websockets
 from app.api.endpoints.auth import sessions
 from app.auth.token_service import TokenService
 from app.models.user import User
@@ -51,7 +52,7 @@ class _LoopbackRedis:
         message: dict[str, Any] = {"type": "message", "data": payload}
         portal = self._client.portal
         assert portal is not None
-        portal.call(ws_module._dispatch_notification, message)
+        portal.call(redis_bridge_websockets._dispatch_notification, message)
         return 1
 
 
@@ -104,7 +105,7 @@ def test_logout_all_closes_the_users_open_socket(db_session, revocation, client,
         with pytest.raises(WebSocketDisconnect) as closed:
             _next_frame(socket)
 
-    assert closed.value.code == ws_module.SESSION_REVOKED_CLOSE
+    assert closed.value.code == connection_manager_websockets.SESSION_REVOKED_CLOSE
 
 
 def test_another_users_socket_stays_open(db_session, revocation, client, owner, bystander):
@@ -172,7 +173,7 @@ def test_deleting_the_account_closes_its_open_socket(
         with pytest.raises(WebSocketDisconnect) as closed:
             _next_frame(socket)
 
-    assert closed.value.code == ws_module.SESSION_REVOKED_CLOSE
+    assert closed.value.code == connection_manager_websockets.SESSION_REVOKED_CLOSE
 
 
 def test_single_session_logout_closes_only_that_tokens_socket(
@@ -197,7 +198,7 @@ def test_single_session_logout_closes_only_that_tokens_socket(
         staying.send_text("still here")
         echoed = json.loads(staying.receive_text())
 
-    assert closed.value.code == ws_module.SESSION_REVOKED_CLOSE
+    assert closed.value.code == connection_manager_websockets.SESSION_REVOKED_CLOSE
     assert echoed == {"type": "echo", "data": "still here"}
 
 
@@ -220,7 +221,7 @@ def test_a_socket_does_not_outlive_its_access_token(db_session, revocation, clie
             time.sleep(0.2)
 
     assert closed is not None, "the socket outlived its access token"
-    assert closed.code == ws_module.SESSION_REVOKED_CLOSE
+    assert closed.code == connection_manager_websockets.SESSION_REVOKED_CLOSE
     assert closed.reason == "Session expired"
 
 
@@ -274,4 +275,4 @@ def test_a_credential_or_status_change_closes_the_open_socket(
         with pytest.raises(WebSocketDisconnect) as closed:
             _next_frame(socket)
 
-    assert closed.value.code == ws_module.SESSION_REVOKED_CLOSE
+    assert closed.value.code == connection_manager_websockets.SESSION_REVOKED_CLOSE

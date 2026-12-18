@@ -34,6 +34,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import script_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = REPO_ROOT / "scripts"
 
@@ -130,9 +132,7 @@ def _script(rel: str) -> Path:
 
 def _code_lines(path: Path) -> list[str]:
     """Source lines with comments dropped — prose about a command is not a command."""
-    return [
-        line for line in path.read_text(encoding="utf-8").splitlines() if not _CODE_ONLY.match(line)
-    ]
+    return [line for line in script_text(path).splitlines() if not _CODE_ONLY.match(line)]
 
 
 def _names_a_compose_file(path: Path) -> list[str]:
@@ -145,7 +145,16 @@ def _names_a_compose_file(path: Path) -> list[str]:
 
 
 def _all_scripts() -> list[Path]:
-    return sorted(p for p in SCRIPTS.rglob("*.sh") if p.is_file())
+    """Every script under scripts/, except the modules of ``./opentr.sh`` itself.
+
+    ``scripts/cli/opentr-*.sh`` are ``opentr.sh`` split by command group (CLI-1): sourced by it
+    alone, they ARE the dev front end, which owns its chain, as the root file did before.
+    """
+    return sorted(
+        p
+        for p in SCRIPTS.rglob("*.sh")
+        if p.is_file() and not (p.parent.name == "cli" and p.name.startswith("opentr-"))
+    )
 
 
 @pytest.mark.parametrize("rel", sorted(DELEGATING_SCRIPTS), ids=lambda r: r)

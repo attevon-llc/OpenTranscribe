@@ -7382,5 +7382,12 @@
   "orgAudit.event.requestReceived": "Recebeu uma solicitação de titular de dados",
   "orgAudit.event.requestStatusChanged": "Alterou o status de uma solicitação de titular de dados",
   "orgAudit.event.profileDeleted": "Excluiu um perfil de falante",
-  "orgAudit.event.profileViewed": "Visualizou um perfil de falante"
+  "orgAudit.event.profileViewed": "Visualizou um perfil de falante",
+  "settings.registry.envSuppliedNote": "Definido em .env e ainda não salvo aqui: {{names}}. Um valor salvo aqui substitui o valor de .env.",
+  "settings.registry.saved": "Salvo.",
+  "settings.registry.saveFailed": "Não foi possível salvar a configuração.",
+  "settings.registry.useDefault": "Usar .env ou o padrão",
+  "settings.registry.source.database": "Salvo aqui",
+  "settings.registry.source.env": "Definido em .env",
+  "settings.registry.source.default": "Padrão do código"
 }

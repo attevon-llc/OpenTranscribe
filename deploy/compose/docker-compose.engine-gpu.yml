@@ -21,6 +21,7 @@
 # it tunes. CUDA_CACHE_PATH keeps the JIT cache of the driver on the models volume, so a restart
 # does not recompile (M1 row E8 measures a cold and a warm cache).
 
+---
 services:
   ot-engine:
     environment:
@@ -48,4 +49,4 @@ services:
           devices:
             - driver: nvidia
               capabilities: [gpu]
-              device_ids: ['${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-1}}']
+              device_ids: ["${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-1}}"]

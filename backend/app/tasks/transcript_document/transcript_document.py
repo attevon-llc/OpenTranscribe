@@ -116,7 +116,7 @@ def prepare_transcript_document_task(
         guard_key: The dispatcher's Redis dedupe key, released when the job ends.
     """
     from app.core.redis import get_redis
-    from app.services.storage.minio_service import get_presigned_download_url
+    from app.services.storage.presigned import get_presigned_download_url
     from app.services.transcript_document.build import DocumentExportRefusedError
     from app.services.transcript_document.build import prepare_document
     from app.services.transcript_document.model import DocumentTooLongError

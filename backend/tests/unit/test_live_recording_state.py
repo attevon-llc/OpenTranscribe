@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.services.live import recording_state as rs
 from app.services.live.archive_keys import archive_key
 from app.services.live.archive_keys import wav_archive_key

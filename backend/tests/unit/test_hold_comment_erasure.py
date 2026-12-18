@@ -22,7 +22,7 @@ from fixtures.media_rows import add_media_file
 
 from app.core.exceptions import ConflictError
 from app.core.security import get_password_hash
-from app.models.media import Comment
+from app.models.comment import Comment
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.accounts.user_deletion_service import delete_user_account

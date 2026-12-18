@@ -35,9 +35,9 @@ from minio.error import S3Error
 
 from app.core.config import settings
 from app.services.storage import storage_backend
-from app.services.storage.minio_service import STORAGE_UNAVAILABLE_ERRORS
-from app.services.storage.minio_service import ensure_bucket_exists
-from app.services.storage.minio_service import minio_client
+from app.services.storage.client import minio_client
+from app.services.storage.errors import STORAGE_UNAVAILABLE_ERRORS
+from app.services.storage.objects import ensure_bucket_exists
 from app.services.storage.storage_backend import clamp_presigned_expiry
 from app.services.storage.storage_backend import rewrite_public_host
 
@@ -296,7 +296,7 @@ def build_upload_plan(
     Returns:
         A dict merged into the ``/files/prepare`` response, or ``None``.
     """
-    from app.services.storage.minio_service import presigned_put_url
+    from app.services.storage.presigned import presigned_put_url
 
     if storage_backend.use_multipart_upload(file_size):
         size = int(file_size or 0)

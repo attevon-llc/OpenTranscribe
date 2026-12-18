@@ -16,8 +16,9 @@ import urllib3
 from minio import Minio
 from minio.error import S3Error
 
+import app.services.storage.client as client_minio_service
+import app.services.storage.object_controls as object_controls_minio_service
 from app.services.files import multipart_upload
-from app.services.storage import minio_service
 from app.services.storage.minio_bucket_admin import MinIOService
 
 
@@ -115,10 +116,10 @@ def test_a_bug_in_multipart_abort_is_not_swallowed(monkeypatch):
 def test_legal_hold_outage_returns_false_with_traceback(monkeypatch, caplog):
     client = MagicMock()
     client.enable_object_legal_hold.side_effect = _s3_error("InvalidRequest")
-    monkeypatch.setattr(minio_service, "minio_client", client)
-    with caplog.at_level(logging.WARNING, logger=minio_service.logger.name):
-        assert minio_service.set_object_legal_hold("obj", True) is False
-    assert _traceback_records(caplog, minio_service.logger.name)
+    monkeypatch.setattr(client_minio_service, "minio_client", client)
+    with caplog.at_level(logging.WARNING, logger=object_controls_minio_service.logger.name):
+        assert object_controls_minio_service.set_object_legal_hold("obj", True) is False
+    assert _traceback_records(caplog, object_controls_minio_service.logger.name)
 
 
 def test_notification_suppression_fails_closed_with_traceback_on_a_db_outage(monkeypatch, caplog):

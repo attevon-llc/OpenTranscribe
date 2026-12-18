@@ -26,15 +26,15 @@ import uuid as uuid_pkg
 from datetime import UTC
 from pathlib import Path
 
+import app.services.storage.objects as objects_minio_service
 from app.core.config import settings
+from app.core.enums import FileStatus
 from app.db.session_utils import session_scope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
-from app.services.storage import minio_service
 from app.tasks.watch_sources.watch_source_tasks import scan_all
 from app.tasks.watch_sources.watch_source_tasks import scan_single
 
@@ -111,7 +111,7 @@ def _delete_source(source_id: int) -> None:
                 mf = db.get(MediaFile, row.media_file_id)
                 if mf and mf.storage_path:
                     with contextlib.suppress(Exception):
-                        minio_service.delete_file(str(mf.storage_path))
+                        objects_minio_service.delete_file(str(mf.storage_path))
                 if mf:
                     db.delete(mf)
         src = db.get(WatchSource, source_id)

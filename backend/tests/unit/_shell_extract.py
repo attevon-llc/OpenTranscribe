@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from pathlib import Path
 
 import pytest
+
+from tests.unit.tooling._opentr_source import opentr_module_for
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -30,6 +33,31 @@ DOWNLOADER_PY = REPO_ROOT / "scripts" / "ops" / "download-models.py"
 COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 
 
+#: The sourced parts test-upgrade.sh was split into (scripts/release-tests/lib/upgrade-*.sh).
+_SPLIT_PART = re.compile(
+    r'^source "\$LIB_DIR/(upgrade-(?:multi-hop|phases-[a-z-]+)\.sh)"$', re.MULTILINE
+)
+
+
+def script_text(script: Path) -> str:
+    """A script's text with the parts it was split into inlined where it sources them.
+
+    Tests that assert on a scenario's text (what it calls, in which order) read it through this,
+    so a split by concern does not change what they see.
+    """
+    text = script.read_text(encoding="utf-8")
+    return _SPLIT_PART.sub(
+        lambda m: (script.parent / "lib" / m.group(1)).read_text(encoding="utf-8").rstrip("\n"),
+        text,
+    )
+
+
+def _split_parts(script: Path) -> list[Path]:
+    """The script itself, then the parts it sources that hold its functions."""
+    text = script.read_text(encoding="utf-8")
+    return [script, *(script.parent / "lib" / n for n in _SPLIT_PART.findall(text))]
+
+
 def extract_function(script: Path, name: str) -> str:
     """Pull one shell function out of a script so it can be run in isolation.
 
@@ -38,13 +66,22 @@ def extract_function(script: Path, name: str) -> str:
     ``if ! declare -F <name>; then ... fi`` guard (common.sh's copy wins when present) —
     they are indented, and a ``^name()`` match cannot see them. Extracting the whole
     guard block yields valid bash either way.
+
+    ``opentr.sh`` is a dispatcher over ``scripts/cli/opentr-*.sh`` modules (CLI-1), so a function
+    asked of it is read from the module that defines it.
     """
-    out = subprocess.run(
-        ["sed", "-n", f"/^{name}()/,/^}}/p", str(script)],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
+    if script == REPO_ROOT / "opentr.sh":
+        script = opentr_module_for(name)
+    out = ""
+    for part in _split_parts(script):
+        out = subprocess.run(
+            ["sed", "-n", f"/^{name}()/,/^}}/p", str(part)],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        if out.strip():
+            break
     if not out.strip():
         out = subprocess.run(
             ["sed", "-n", rf"/^if ! declare -F {name}\b/,/^fi$/p", str(script)],

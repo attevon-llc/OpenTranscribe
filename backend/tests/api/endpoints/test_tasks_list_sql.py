@@ -19,9 +19,9 @@ from datetime import timedelta
 
 from fixtures.cursor_pages import walk_pages
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task as TaskModel
+from app.models.task import Task as TaskModel
 from tests.query_budget import count_statements
 
 

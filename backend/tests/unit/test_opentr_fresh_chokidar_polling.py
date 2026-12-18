@@ -27,6 +27,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 
@@ -51,7 +53,7 @@ def _environment_map(service: dict) -> dict[str, str]:
 
 
 def _generate(tmp_path: Path, *, chokidar_interval: str | None = None) -> dict[str, Any]:
-    text = OPENTR.read_text(encoding="utf-8")
+    text = opentr_text()
     script_parts = [
         _function_body(text, "fresh_sanitize_name"),
         _function_body(text, "fresh_project_name"),

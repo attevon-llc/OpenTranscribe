@@ -28,6 +28,8 @@ from sqlalchemy.orm import sessionmaker
 
 from app.api.endpoints.auth.dependencies import get_current_active_user
 from app.auth.direct_auth import create_access_token
+from app.auth.session import InMemoryStore
+from app.auth.token_service import token_service
 from app.core.config import settings
 from app.db.base import engine as app_engine
 from app.db.base import get_db
@@ -89,7 +91,12 @@ def assert_server_busy(response, caplog) -> None:
     assert tracebacks == []
 
 
-def test_pool_exhaustion_during_authentication_is_a_503(client, tiny_engine, caplog):
+def test_pool_exhaustion_during_authentication_is_a_503(client, tiny_engine, caplog, monkeypatch):
+    # The revocation check opens its store lazily, once per process. Whether this request is the
+    # first to do so depends on test order, and with Redis down that probe logs its own warning
+    # with a traceback. A store of the test's own keeps the request about the pool.
+    monkeypatch.setattr(token_service, "_store", InMemoryStore())
+    monkeypatch.setattr(token_service, "_degraded", False)
     caplog.set_level(logging.DEBUG)
     with tiny_engine.connect():  # hold the only connection
         response = client.get(ROUTE, headers=_token_headers())

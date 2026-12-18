@@ -15,7 +15,7 @@ import app.services.jobs.file_job_queries as file_job_queries
 from app.core.enums import LLMTask
 from app.core.task_config import RECOVERED_AFTER_STUCK
 from app.core.task_config import TaskRecoveryConfig
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs import task_row_queries
 from app.services.llm.llm_service import LLMService
 

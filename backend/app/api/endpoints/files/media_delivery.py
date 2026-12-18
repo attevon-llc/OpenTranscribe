@@ -94,7 +94,7 @@ def _resolve_ready_download(
     """
     from app.services.media.video_processing_service import VideoProcessingService
     from app.services.storage.minio_bucket_admin import MinIOService
-    from app.services.storage.minio_service import get_presigned_download_url
+    from app.services.storage.presigned import get_presigned_download_url
 
     if masked is not None:
         masked_service = VideoProcessingService(MinIOService())

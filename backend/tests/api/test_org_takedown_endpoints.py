@@ -111,19 +111,19 @@ def audit(monkeypatch):
 @pytest.fixture
 def storage(monkeypatch):
     """Record every storage and cache side effect a takedown has."""
-    from app.services.storage.minio_service import QuarantineTagWrite
+    from app.services.storage.object_controls import QuarantineTagWrite
 
     tag = MagicMock(return_value=QuarantineTagWrite("applied"))
     hold = MagicMock()
     bump = MagicMock()
-    monkeypatch.setattr("app.services.storage.minio_service.write_object_quarantine_tag", tag)
+    monkeypatch.setattr("app.services.storage.object_controls.write_object_quarantine_tag", tag)
     monkeypatch.setattr(
         "app.services.storage.storage_presign_identity.presign_identity_available", lambda: True
     )
     monkeypatch.setattr(
         "app.services.takedown.media_revocation_cache.remove_cache_copies", lambda *_a, **_k: []
     )
-    monkeypatch.setattr("app.services.storage.minio_service.set_object_legal_hold", hold)
+    monkeypatch.setattr("app.services.storage.object_controls.set_object_legal_hold", hold)
     monkeypatch.setattr("app.services.chat.retrieval_cache.bump_corpus_version", bump)
     return MagicMock(tag=tag, hold=hold, bump=bump)
 

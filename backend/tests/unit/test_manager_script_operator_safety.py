@@ -19,6 +19,7 @@ from tests.unit._shell_extract import COMMON
 from tests.unit._shell_extract import MANAGER
 from tests.unit._shell_extract import REPO_ROOT
 from tests.unit._shell_extract import extract_function
+from tests.unit.tooling._opentr_source import opentr_text
 
 pytestmark = pytest.mark.unit
 
@@ -210,7 +211,7 @@ def test_state_volumes_already_owned_by_the_app_user_are_left_alone(tmp_path, so
 
 def test_every_start_and_upgrade_path_that_fixes_scratch_also_fixes_state_volumes():
     manager = MANAGER.read_text()
-    opentr = OPENTR.read_text()
+    opentr = opentr_text()
     assert (
         "    preflight_fix_scratch_permissions\n    preflight_fix_state_volume_permissions\n"
         in manager
@@ -252,10 +253,10 @@ def test_watch_folder_chown_applies_to_a_dedicated_folder(tmp_path):
 
 def test_stack_build_and_up_exit_codes_are_checked():
     needles = (
-        'docker compose $COMPOSE_FILES up -d --build --no-deps "$gpu_service"',
-        "docker compose ${BENCH_COMPOSE:?set by bench_stack_env} up -d --build",
+        'docker compose "${compose_args[@]}" up -d --build --no-deps "$gpu_service"',
+        'docker compose "${bench_compose[@]}" up -d --build',
     )
-    lines = OPENTR.read_text().splitlines()
+    lines = opentr_text().splitlines()
     sites = [ln.strip() for ln in lines if any(n in ln for n in needles)]
     unchecked = [ln for ln in sites if "if ! " not in ln]
     assert len(sites) == len(needles)

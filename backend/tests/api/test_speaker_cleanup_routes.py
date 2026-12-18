@@ -14,10 +14,10 @@ import uuid as uuid_pkg
 
 import pytest
 
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerProfile
+from app.models.transcript_segment import TranscriptSegment
 from tests.fixtures.privacy_purge import assert_profile_delete_accepted
 from tests.fixtures.privacy_purge import capture_purges
 from tests.fixtures.speaker_cleanup_seams import VOICE_A

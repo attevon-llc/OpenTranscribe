@@ -119,23 +119,19 @@ def _db_with(status, segments, coverage=None, language="en", user_id=1):
     DIFFERENT owner passes an explicit value.
     """
     db = MagicMock()
-    scan_q = MagicMock()
     # Both accessors, deliberately: the pre-coverage code read `.scalar()` for the
     # status alone and the current code reads `.first()` for the whole scan row.
     # Answering only one couples the fixture to an implementation detail, and a
     # red run against the older code then fails on the fixture rather than on the
     # behaviour under test — which is indistinguishable from real evidence.
-    scan_q.filter.return_value.scalar.return_value = status
-    scan_q.filter.return_value.first.return_value = SimpleNamespace(
+    db.execute.return_value.first.return_value = SimpleNamespace(
         id=1,
         redaction_status=status,
         redaction_coverage=coverage,
         language=language,
         user_id=user_id,
     )
-    seg_q = MagicMock()
-    seg_q.filter.return_value.order_by.return_value.all.return_value = segments
-    db.query.side_effect = [scan_q, seg_q]
+    db.scalars.return_value.all.return_value = segments
     return db
 
 
@@ -710,8 +706,7 @@ def test_every_chunk_is_gathered_in_one_session():
     connection-pool cost on a turn that retrieves a dozen excerpts.
     """
     ledger = _SessionLedger(_db_with("done", []))
-    ledger.db.query.side_effect = None  # any number of scan probes, all "no file"
-    ledger.db.query.return_value.filter.return_value.first.return_value = None
+    ledger.db.execute.return_value.first.return_value = None  # any number of scan probes: no file
 
     with (
         patch(

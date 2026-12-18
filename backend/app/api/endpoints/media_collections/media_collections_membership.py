@@ -183,7 +183,7 @@ def add_media_to_collection(
     # that into the storage object lock, best effort and after the commit.
     covered = held_by_collection_hold(db, collection_id, added_file_ids)
     if covered:
-        from app.services.storage.minio_service import set_object_legal_hold
+        from app.services.storage.object_controls import set_object_legal_hold
 
         for f in media_files:
             if f.id in covered and f.storage_path:

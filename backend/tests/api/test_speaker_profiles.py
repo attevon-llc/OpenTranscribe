@@ -117,7 +117,7 @@ def test_list_profiles_reports_a_presigned_avatar_url(
     db_session.commit()
 
     with patch(
-        "app.services.storage.minio_service.get_file_url",
+        "app.services.storage.presigned.get_file_url",
         return_value="https://signed.example/a.png",
     ) as mock_url:
         resp = client.get(f"{PREFIX}/profiles", headers=user_token_headers)
@@ -139,7 +139,7 @@ def test_list_profiles_survives_an_avatar_url_failure(
     db_session.commit()
 
     with patch(
-        "app.services.storage.minio_service.get_file_url",
+        "app.services.storage.presigned.get_file_url",
         side_effect=StorageUnavailableError("minio down"),
     ):
         resp = client.get(f"{PREFIX}/profiles", headers=user_token_headers)
@@ -339,7 +339,7 @@ def test_list_profiles_by_collection_owner_empty_200(
     client, user_token_headers, normal_user, db_session
 ):
     """Owner filtering by their OWN (empty) collection passes the ownership gate
-    and returns [] — pins the happy collection-filter path."""
+    and returns an empty page — pins the happy collection-filter path."""
     col = _make_collection(db_session, normal_user)
     resp = client.get(
         f"{PREFIX}/profiles",

@@ -62,13 +62,15 @@ def test_list_tasks_unauthorized(client):
 
 def test_get_task_not_found(client, user_token_headers):
     """A well-formed task ID for a non-existent file returns 404"""
-    response = client.get("/api/tasks/task_999999999", headers=user_token_headers)
+    response = client.get(f"/api/tasks/task_{uuid.uuid4()}", headers=user_token_headers)
     assert response.status_code == 404  # Not found
 
 
 def test_get_task_invalid_format(client, user_token_headers):
-    """A malformed task ID is rejected with 400 (format is task_<media_file_id>)"""
+    """A malformed task ID is rejected with 400 (format is task_<file uuid>, never an integer key)"""
     response = client.get("/api/tasks/not-a-task-id", headers=user_token_headers)
+    assert response.status_code == 400
+    response = client.get("/api/tasks/task_999999999", headers=user_token_headers)
     assert response.status_code == 400
 
 

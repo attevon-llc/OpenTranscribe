@@ -112,8 +112,8 @@ PLANTS = [
     ),
     pytest.param(
         "app/models/_probe.py",
-        "def f():\n    from app.services.storage.minio_service import upload_file\n    return upload_file\n",
-        "app/services/storage/minio_service.py",
+        "def f():\n    from app.services.storage.objects import upload_file\n    return upload_file\n",
+        "app/services/storage/objects.py",
         {C_MODELS, C_LAYERS},
         id="models-to-services",
     ),

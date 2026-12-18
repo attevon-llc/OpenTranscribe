@@ -1,3 +1,4 @@
+---
 name: Set up cargo tools
 description: >-
   Installs the pinned cargo-deny (and optionally cargo-about and cargo-shear) from crates.io with `cargo install
@@ -9,10 +10,10 @@ inputs:
     default: 0.20.2
   about-version:
     description: cargo-about version; empty skips cargo-about.
-    default: ''
+    default: ""
   shear:
     description: Install cargo-shear ('true' or 'false').
-    default: 'false'
+    default: "false"
   shear-version:
     description: cargo-shear version, used when `shear` is 'true'.
     default: 1.14.1
@@ -20,7 +21,7 @@ runs:
   using: composite
   steps:
     - name: Cache cargo-deny and cargo-about
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ~/.cargo/bin/cargo-deny

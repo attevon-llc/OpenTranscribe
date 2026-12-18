@@ -20,9 +20,9 @@ import pytest
 from celery.exceptions import Retry
 
 from app.core import task_liveness
+from app.core.enums import FileStatus
 from app.core.task_liveness import RunLiveness
 from app.core.task_liveness import RunState
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.jobs.task_detection_service import task_detection_service
 from tests.unit._fake_liveness_redis import FakeRedis

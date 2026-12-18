@@ -7204,5 +7204,12 @@
   "orgAudit.event.requestReceived": "收到了数据主体请求",
   "orgAudit.event.requestStatusChanged": "更改了数据主体请求的状态",
   "orgAudit.event.profileDeleted": "删除了说话人档案",
-  "orgAudit.event.profileViewed": "查看了说话人档案"
+  "orgAudit.event.profileViewed": "查看了说话人档案",
+  "settings.registry.envSuppliedNote": "已在 .env 中设置，尚未在此保存：{{names}}。在此保存的值会替换 .env 中的值。",
+  "settings.registry.saved": "已保存。",
+  "settings.registry.saveFailed": "无法保存该设置。",
+  "settings.registry.useDefault": "使用 .env 或默认值",
+  "settings.registry.source.database": "已在此保存",
+  "settings.registry.source.env": "在 .env 中设置",
+  "settings.registry.source.default": "代码默认值"
 }

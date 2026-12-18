@@ -13,6 +13,9 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
+vi.mock('$lib/api/registrySettings', async () =>
+  (await import('$testMocks/authSettingsMocks')).emptyRegistrySettingsMock()
+);
 import SessionSettings from './SessionSettings.svelte';
 import { defined } from '$testMocks/defined';
 

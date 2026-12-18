@@ -219,7 +219,7 @@ def seeded_file(db_session, normal_user, monkeypatch):
     """
     from app.core.enums import FileStatus
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
     from app.services.redaction.detectors import toxicity as tox
 
     monkeypatch.setattr(tox, "score_texts", lambda texts, _lang: [None] * len(texts))

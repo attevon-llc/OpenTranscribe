@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 pytestmark = pytest.mark.unit
 
 _REPO = Path(__file__).resolve().parents[3]
@@ -22,7 +24,7 @@ _LIB = _REPO / "scripts" / "lib" / "bench-parity.sh"
 
 def _arm() -> str:
     """The body of the ``parity)`` arm of the bench case; raises when it is missing."""
-    source = _OPENTR.read_text()
+    source = opentr_text()
     start = source.index("      parity)\n")
     end = source.index("      rag)\n", start)
     return source[start:end]
@@ -32,7 +34,7 @@ def test_the_arm_exists_and_delegates_to_the_library():
     arm = _arm()
 
     assert "bench_parity " in arm
-    assert "source ./scripts/lib/bench-parity.sh" in _OPENTR.read_text()
+    assert "source ./scripts/lib/bench-parity.sh" in opentr_text()
 
 
 def test_the_three_scripts_run_in_order():
@@ -58,7 +60,7 @@ def test_it_starts_no_stack():
 
 
 def test_bench_help_and_top_level_help_list_it():
-    source = _OPENTR.read_text()
+    source = opentr_text()
 
     assert source.count("bench parity --set S --family F") == 2
 

@@ -66,10 +66,6 @@ def _by_uuid(items):
     return {i["uuid"]: i for i in items}
 
 
-def _profiles_by_uuid(page):
-    return _by_uuid(page["items"])
-
-
 def test_the_speaker_list_shows_inferred_gender_while_the_switch_is_on(
     client, user_token_headers, pair, knn_off
 ):
@@ -150,10 +146,8 @@ def test_confirming_a_gender_still_works_while_inference_is_off(
 
     assert resp.status_code == 200
     assert resp.json()["predicted_gender"] == "female"
-    listing = _profiles_by_uuid(
-        client.get(f"{PROFILES}/profiles", headers=user_token_headers).json()
-    )
-    assert listing[str(profile.uuid)]["predicted_gender"] == "female"
+    page = client.get(f"{PROFILES}/profiles", headers=user_token_headers).json()
+    assert _by_uuid(page["items"])[str(profile.uuid)]["predicted_gender"] == "female"
 
 
 def test_the_profile_list_derives_a_gender_only_while_inference_is_on(
@@ -161,11 +155,11 @@ def test_the_profile_list_derives_a_gender_only_while_inference_is_on(
 ):
     profile = _profile_with_inferred_members(db_session, normal_user)
 
-    on = _profiles_by_uuid(client.get(f"{PROFILES}/profiles", headers=user_token_headers).json())
+    on = _by_uuid(client.get(f"{PROFILES}/profiles", headers=user_token_headers).json()["items"])
     assert on[str(profile.uuid)]["predicted_gender"] == "male"
 
     set_instance_switch(db_session, "gender", False)
-    off = _profiles_by_uuid(client.get(f"{PROFILES}/profiles", headers=user_token_headers).json())
+    off = _by_uuid(client.get(f"{PROFILES}/profiles", headers=user_token_headers).json()["items"])
     assert off[str(profile.uuid)]["predicted_gender"] is None
 
 
@@ -177,8 +171,8 @@ def test_a_gender_confirmed_on_the_profile_shows_while_inference_is_off(
     db_session.commit()
     set_instance_switch(db_session, "gender", False)
 
-    listing = _profiles_by_uuid(
-        client.get(f"{PROFILES}/profiles", headers=user_token_headers).json()
+    listing = _by_uuid(
+        client.get(f"{PROFILES}/profiles", headers=user_token_headers).json()["items"]
     )
 
     assert listing[str(profile.uuid)]["predicted_gender"] == "female"

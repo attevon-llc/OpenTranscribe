@@ -178,17 +178,14 @@ def _factory(db):
 
 def _chunk_db(segment, *, user_id=1):
     db = MagicMock()
-    scan_q = MagicMock()
-    scan_q.filter.return_value.first.return_value = SimpleNamespace(
+    db.execute.return_value.first.return_value = SimpleNamespace(
         id=1,
         redaction_status=redaction_defaults.REDACTION_STATUS_DONE,
         redaction_coverage=None,
         language="en",
         user_id=user_id,
     )
-    seg_q = MagicMock()
-    seg_q.filter.return_value.order_by.return_value.all.return_value = [segment]
-    db.query.side_effect = [scan_q, seg_q]
+    db.scalars.return_value.all.return_value = [segment]
     return db
 
 
@@ -253,27 +250,30 @@ def _digest_db(sentence_segment_rows, *, user_id=1):
         ]
     }
 
-    def _query(*targets):
-        key = " ".join(str(t) for t in targets)
+    def _execute(statement):
+        key = str(statement)
         result = MagicMock()
         if "redaction_status" in key:
-            result.filter.return_value.first.return_value = SimpleNamespace(
-                id=1,
+            row = SimpleNamespace(
+                id=5,  # the digest hit's file id: the scan rows are read by id in one statement
                 redaction_status=redaction_defaults.REDACTION_STATUS_DONE,
                 redaction_coverage=None,
                 language="en",
                 user_id=user_id,
             )
-        elif "digest" in key:
-            result.filter.return_value.all.return_value = [(5, digest_payload)]
+            result.all.return_value = [row]
         else:
-            result.filter.return_value.order_by.return_value.all.return_value = (
-                sentence_segment_rows
-            )
+            result.all.return_value = [(5, digest_payload)]
+        return result
+
+    def _scalars(statement):
+        result = MagicMock()
+        result.all.return_value = sentence_segment_rows
         return result
 
     db = MagicMock()
-    db.query.side_effect = _query
+    db.execute.side_effect = _execute
+    db.scalars.side_effect = _scalars
     return db
 
 

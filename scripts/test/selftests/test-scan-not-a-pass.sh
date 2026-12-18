@@ -70,16 +70,8 @@ REPORTS_DIR="$TMP_ROOT/reports"
 DOCKER_LOG="$TMP_ROOT/docker.log"
 : >"$DOCKER_LOG"
 
-pass=0
-fail=0
-ok() {
-    echo "  ok   - $1"
-    pass=$((pass + 1))
-}
-bad() {
-    echo "  FAIL - $1"
-    fail=$((fail + 1))
-}
+# shellcheck source=scripts/lib/selftest.sh
+source "$REPO_ROOT/scripts/lib/selftest.sh"
 
 # ⚠️ NEVER write `<producer> | grep -q ...` in an `if` in this file (or its sibling).
 #
@@ -785,5 +777,5 @@ scan_run case_stage_with_a_dead_trivy || rc=$?
 expect_rc 2 "$rc" "a dead trivy makes the whole stage COULD NOT SCAN"
 
 echo ""
-echo "passed: $pass   failed: $fail"
-[ "$fail" -eq 0 ]
+echo "passed: $ST_PASS   failed: $ST_FAIL"
+[ "$ST_FAIL" -eq 0 ]

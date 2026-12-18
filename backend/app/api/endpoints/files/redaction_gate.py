@@ -17,11 +17,11 @@ from sqlalchemy.orm import Session
 from app.core import redaction_defaults
 from app.core.config import settings
 from app.core.db_overload import reraise_db_overload
+from app.core.enums import FileStatus
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.core.tenancy import _Unscoped
 from app.db.request_deadline import RequestDeadlineExceededError
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.access.platform_bypass import PlatformBypass

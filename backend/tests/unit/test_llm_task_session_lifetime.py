@@ -18,10 +18,10 @@ from celery.exceptions import Retry
 
 from app.core.enums import LLMProvider
 from app.models.media import MediaFile
-from app.models.media import Task as TaskModel
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.task import Task as TaskModel
 from app.models.topic import TopicSuggestion
+from app.models.transcript_segment import TranscriptSegment
 from app.tasks.speakers import speaker_identification_task as _sid_module
 from tests.unit._session_lifetime_trackers import ScopeTracker
 from tests.unit._session_lifetime_trackers import leak

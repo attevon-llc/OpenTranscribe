@@ -75,6 +75,7 @@ import app.api.endpoints.media_collections.media_collections_listing as media_co
 import app.api.endpoints.media_collections.media_collections_membership as media_collections_membership
 import app.api.endpoints.media_collections.media_collections_shares as media_collections_shares
 import app.api.endpoints.summaries.summarization as summarization
+import app.api.endpoints.summaries.summary_access as summary_access
 import app.api.endpoints.summaries.topics as topics
 import app.api.endpoints.system.admin as admin
 import app.api.endpoints.system.admin_maintenance as admin_maintenance
@@ -89,7 +90,8 @@ import app.api.endpoints.tags.discovery as tags_discovery
 import app.api.endpoints.tags.operations as tags_operations
 import app.api.endpoints.tags.sharing as tags_sharing
 import app.api.endpoints.takedown.admin_quarantine as admin_quarantine
-import app.api.websockets as websockets
+import app.api.websockets.connection_manager as ws_connection_manager
+import app.api.websockets.redis_bridge as ws_redis_bridge
 import app.services.files.file_hash as file_hash
 import app.services.search.neural_bootstrap as neural_bootstrap
 import app.startup.maintenance as startup_maintenance
@@ -135,6 +137,7 @@ HARDENED_MODULES = [
     speaker_attribute_migration,
     subtitles,
     summarization,
+    summary_access,
     system_endpoints,
     tags_crud,
     tags_discovery,
@@ -258,8 +261,8 @@ HARDENED_HANDLERS = [
     (llm_status, "test_llm_connection"),
     (speaker_attribute_migration, "get_attribute_migration_status"),
     (subtitles, "bulk_export_stream"),
-    (summarization, "get_file_summary"),
-    (summarization, "delete_summary"),
+    (summary_access, "get_file_summary"),
+    (summary_access, "delete_summary"),
     (system_endpoints, "get_system_stats"),
     (tags_crud, "add_tag_to_file"),
     (user_files, "request_user_recovery"),
@@ -321,9 +324,9 @@ BLOCKING_HELPERS = [
     # ensure_neural_search_bootstrap.
     (neural_bootstrap, "_adopt_registered_model"),
     # Builds a lazily-connecting async pool and schedules a task; nothing to await.
-    (websockets, "setup_redis"),
+    (ws_redis_bridge, "setup_redis"),
     # In-memory bookkeeping only, mirroring ConnectionManager.disconnect.
-    (websockets, "ConnectionManager.connect"),
+    (ws_connection_manager, "ConnectionManager.connect"),
     # Blocking SQLAlchemy (+ object-storage deletes) on the upload request path.
     (file_hash, "check_duplicate_by_fingerprint"),
     (file_hash, "cleanup_failed_duplicates"),

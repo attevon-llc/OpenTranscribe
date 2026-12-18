@@ -26,8 +26,9 @@ class FakeSession:
     def __init__(self, log: list[str]):
         self.log = log
 
-    def get(self, model: Any, pk: int) -> Any:
-        return SimpleNamespace(id=pk, kind="profile")
+    def merge(self, profile: Any, *, load: bool = True) -> Any:
+        assert load is False  # the batch already read the row: no statement per profile
+        return profile
 
     def commit(self) -> None:
         self.log.append("commit")
@@ -63,6 +64,11 @@ def world(monkeypatch):
         return list(w.stale_ids)
 
     monkeypatch.setattr(steps.profile_privacy_queries, "stale_profiles_batch", stale)
+    monkeypatch.setattr(
+        steps.profile_privacy_queries,
+        "profiles_by_ids",
+        lambda db, ids: [SimpleNamespace(id=i, kind="profile") for i in ids],
+    )
 
     def expire(db, profile):
         if profile.id in w.fail_on:
@@ -144,7 +150,7 @@ def test_expired_consent_records_are_deleted_in_one_bounded_batch(monkeypatch, w
 
 
 def test_an_export_row_is_expired_only_after_its_archive_is_verifiably_gone(monkeypatch, world):
-    import app.services.storage.minio_service as minio
+    import app.services.storage.objects as objects_minio_service
 
     removed: list[str] = []
     marked: list[int] = []
@@ -154,7 +160,7 @@ def test_an_export_row_is_expired_only_after_its_archive_is_verifiably_gone(monk
         if key == "exports/u/b.zip":
             raise StorageError("Error deleting file: some object versions remain")
 
-    monkeypatch.setattr(minio, "delete_file", delete_file)
+    monkeypatch.setattr(objects_minio_service, "delete_file", delete_file)
     monkeypatch.setattr(
         steps.export_queries,
         "due_expiry_batch",
@@ -165,11 +171,11 @@ def test_an_export_row_is_expired_only_after_its_archive_is_verifiably_gone(monk
         ],
     )
 
-    def mark_expired(db, export_id):
-        marked.append(export_id)
-        return True
+    def mark_expired_batch(db, export_ids):
+        marked.extend(export_ids)
+        return len(export_ids)
 
-    monkeypatch.setattr(steps.export_queries, "mark_expired", mark_expired)
+    monkeypatch.setattr(steps.export_queries, "mark_expired_batch", mark_expired_batch)
     stale: dict[str, Any] = {}
     monkeypatch.setattr(
         steps.export_queries,

@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 LIB = REPO_ROOT / "scripts" / "release" / "fresh-stack-lib.sh"
 STAGE = REPO_ROOT / "scripts" / "release" / "60-test.sh"
@@ -53,7 +55,7 @@ def _stub_repo(tmp_path: Path) -> Path:
     """A repo root whose opentr.sh logs argv + the env the gate depends on, and succeeds."""
     repo = tmp_path / "repo"
     repo.mkdir()
-    real = REAL_OPENTR.read_text(encoding="utf-8")
+    real = opentr_text()
     block = re.search(r"^FRESH_PORT_VARS=\(.*?^\)", real, re.S | re.M)
     assert block, "opentr.sh no longer defines FRESH_PORT_VARS"
     stub = repo / "opentr.sh"
@@ -80,7 +82,7 @@ def test_name_is_derived_from_the_version_and_overridable() -> None:
 
 
 def test_ports_come_from_opentr_and_move_with_the_offset() -> None:
-    real = REAL_OPENTR.read_text(encoding="utf-8")
+    real = opentr_text()
 
     def stock_of(arr: str) -> dict[str, str]:
         found = re.search(rf"^{arr}=\((.*?)^\)", real, re.S | re.M)

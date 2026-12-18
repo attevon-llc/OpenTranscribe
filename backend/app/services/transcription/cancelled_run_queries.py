@@ -5,7 +5,7 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
-from app.models.media import Task
+from app.models.task import Task
 from app.utils.task_utils import TASK_STATUS_FAILED
 
 #: Message recorded on the ``Task`` row, and the string the pre-#823 ``cancel_active_task``

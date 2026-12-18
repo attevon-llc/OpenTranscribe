@@ -153,7 +153,7 @@ def _seed_unscanned_file(db_session, user, language: str = "en"):
     """A completed transcript whose redaction scan has not run yet."""
     from app.core.enums import FileStatus
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     media = MediaFile(
         uuid=uuid_pkg.uuid4(),

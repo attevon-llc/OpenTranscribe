@@ -18,10 +18,10 @@ from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import update
 
+from app.core.enums import FileStatus
 from app.models.live_session import CONTROL_STATES
 from app.models.live_session import LiveSession
 from app.models.live_session import LiveSessionCheckpoint
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.organization import Organization
 from app.models.user import User

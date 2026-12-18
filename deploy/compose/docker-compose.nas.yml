@@ -22,6 +22,7 @@
 #   mkdir -p /mnt/nvm/opentranscribe/pg /mnt/nvm/opentranscribe/os
 #   chown -R 1000:1000 /mnt/nvm/opentranscribe/os   # OpenSearch runs as UID 1000
 
+---
 services:
   minio:
     volumes:

@@ -634,11 +634,11 @@ class FakeBucket:
 
 @pytest.fixture
 def bucket(monkeypatch) -> FakeBucket:
-    from app.services.storage import minio_service
+    import app.services.storage.objects as objects_minio_service
 
     fake = FakeBucket()
-    monkeypatch.setattr(minio_service, "object_exists_and_size", fake.size)
-    monkeypatch.setattr(minio_service, "open_object_stream", fake.stream)
+    monkeypatch.setattr(objects_minio_service, "object_exists_and_size", fake.size)
+    monkeypatch.setattr(objects_minio_service, "open_object_stream", fake.stream)
     return fake
 
 

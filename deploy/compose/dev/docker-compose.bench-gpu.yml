@@ -12,6 +12,7 @@
 #     -f docker-compose.yml -f deploy/compose/docker-compose.gpu.yml -f deploy/compose/dev/docker-compose.bench.yml \
 #     -f deploy/compose/docker-compose.gpu-scale.yml -f deploy/compose/dev/docker-compose.bench-gpu.yml up -d
 
+---
 services:
   # Phase 3: parallel pipelines on the scaled GPU. GPU reservation + concurrency
   # come from deploy/compose/docker-compose.gpu-scale.yml; here we only provide image + caches.

@@ -331,7 +331,7 @@ def transcribed_file(db_session, normal_user, monkeypatch):
     """A completed file with one speaker; its media counts as present in storage."""
     import uuid as uuid_pkg
 
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
     from app.models.speaker import Speaker
     from app.services.jobs import file_retry

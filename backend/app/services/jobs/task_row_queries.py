@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm import selectinload
 
 from app.core.enums import TaskStatus
-from app.models.media import Task
+from app.models.task import Task
 
 ACTIVE_STATUSES = (TaskStatus.PENDING, TaskStatus.IN_PROGRESS)
 LLM_TASK_TYPES = ("speaker_identification", "summarization", "topic_extraction")

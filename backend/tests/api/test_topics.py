@@ -19,8 +19,8 @@ import uuid
 from fastapi import status
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.topic import TopicSuggestion
+from app.models.transcript_segment import TranscriptSegment
 
 
 def _make_file(db_session, owner, *, with_transcript: bool = False) -> MediaFile:

@@ -124,7 +124,7 @@ class TestPresignClientFallback:
         self, monkeypatch, caplog
     ):
         monkeypatch.setattr(pid, "ensure_presign_identity", lambda: False)
-        from app.services.storage.minio_service import minio_client as root_client
+        from app.services.storage.client import minio_client as root_client
 
         with caplog.at_level("ERROR", logger="app.services.storage.storage_presign_identity"):
             client = pid.presign_client()
@@ -146,7 +146,7 @@ class TestPresignClientFallback:
     def test_returns_restricted_client_when_identity_available(self, monkeypatch):
         monkeypatch.setattr(pid, "ensure_presign_identity", lambda: True)
         monkeypatch.setattr(settings, "JWT_SECRET_KEY", "restricted-client-test-secret")
-        from app.services.storage.minio_service import minio_client as root_client
+        from app.services.storage.client import minio_client as root_client
 
         client = pid.presign_client()
 
@@ -164,7 +164,7 @@ class TestExpectedFallbacksAreNotErrors:
         self, monkeypatch, caplog
     ):
         from app.services.storage import storage_backend
-        from app.services.storage.minio_service import minio_client as root_client
+        from app.services.storage.client import minio_client as root_client
 
         monkeypatch.setattr(storage_backend, "is_native_s3", lambda: True)
         monkeypatch.setattr(settings, "STORAGE_PRESIGN_IDENTITY_ENABLED", True)
@@ -400,7 +400,7 @@ class TestAdminFailureWithAnExistingIdentity:
 
     def test_an_identity_that_answers_is_still_used(self, monkeypatch):
         monkeypatch.setattr(pid, "_derived_identity_works", lambda: True)
-        from app.services.storage.minio_service import minio_client as root_client
+        from app.services.storage.client import minio_client as root_client
 
         assert pid.ensure_presign_identity() is True
         assert pid.presign_client() is not root_client

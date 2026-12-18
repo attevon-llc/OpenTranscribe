@@ -7382,5 +7382,12 @@
   "orgAudit.event.requestReceived": "Recibió una solicitud de un interesado",
   "orgAudit.event.requestStatusChanged": "Cambió el estado de una solicitud de un interesado",
   "orgAudit.event.profileDeleted": "Eliminó un perfil de hablante",
-  "orgAudit.event.profileViewed": "Consultó un perfil de hablante"
+  "orgAudit.event.profileViewed": "Consultó un perfil de hablante",
+  "settings.registry.envSuppliedNote": "Definido en .env y aún no guardado aquí: {{names}}. Un valor guardado aquí sustituye al valor de .env.",
+  "settings.registry.saved": "Guardado.",
+  "settings.registry.saveFailed": "No se pudo guardar el ajuste.",
+  "settings.registry.useDefault": "Usar .env o el valor predeterminado",
+  "settings.registry.source.database": "Guardado aquí",
+  "settings.registry.source.env": "Definido en .env",
+  "settings.registry.source.default": "Valor predeterminado del código"
 }

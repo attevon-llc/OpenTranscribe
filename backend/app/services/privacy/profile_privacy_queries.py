@@ -82,3 +82,16 @@ def owner_and_org_uuids(
         else None
     )
     return str(user_uuid), (str(org_uuid) if org_uuid is not None else None)
+
+
+def profiles_by_ids(db: Session, profile_ids: list[int]) -> list[SpeakerProfile]:
+    """The profiles with these ids, ascending (primary key), in one statement."""
+    if not profile_ids:
+        return []
+    return list(
+        db.execute(
+            select(SpeakerProfile)
+            .where(SpeakerProfile.id.in_(profile_ids))
+            .order_by(SpeakerProfile.id)
+        ).scalars()
+    )

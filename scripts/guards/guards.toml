@@ -12,7 +12,7 @@ env_prefixes = [
 # A backticked route is checked only when it starts with one of these.
 route_prefixes = ["/api/"]
 # Routes the app serves that the OpenAPI snapshot cannot hold: the WebSocket endpoint
-# (backend/app/api/websockets.py) and FastAPI's own schema and documentation pages
+# (backend/app/api/websockets/endpoint.py) and FastAPI's own schema and documentation pages
 # (backend/app/main.py, docs_url / redoc_url / openapi_url).
 route_extra = ["/api/ws", "/api/docs", "/api/redoc", "/api/openapi.json"]
 # The route source: the OpenAPI snapshot the openapi-snapshot hook keeps current.

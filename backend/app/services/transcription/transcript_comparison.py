@@ -6,8 +6,8 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.models.media import TranscriptSegment
-from app.models.speaker import Speaker
+from app.services.files.file_route_queries import list_file_speakers
+from app.services.files.file_route_queries import list_ordered_segments
 
 logger = logging.getLogger(__name__)
 
@@ -36,22 +36,9 @@ def export_word_reference(
     """
     from app.services.transcription.rttm import words_to_rttm
 
-    segments = (
-        db.query(TranscriptSegment)
-        .filter(TranscriptSegment.media_file_id == file_id)
-        .order_by(
-            TranscriptSegment.start_time,
-            TranscriptSegment.end_time,
-            TranscriptSegment.id,
-        )
-        .all()
-    )
-    speakers = (
-        db.query(Speaker.id, Speaker.name, Speaker.display_name)
-        .filter(Speaker.media_file_id == file_id)
-        .all()
-    )
-    speaker_map = {s.id: (s.display_name or s.name) for s in speakers}
+    segments = list_ordered_segments(db, file_id)
+    speakers = list_file_speakers(db, file_id)
+    speaker_map: dict[int | None, str] = {s.id: (s.display_name or s.name) for s in speakers}
 
     words: list[dict] = []
     for seg in segments:

@@ -116,7 +116,7 @@ def _drive_real_chunk_masking(monkeypatch, *, llm) -> list[str]:
         ),
     )
     monkeypatch.setattr(
-        "app.services.redaction.service.RedactionService.mask_segment",
+        "app.services.redaction.read_mask.mask_segment",
         lambda *_a, **_k: ("my number is [PHONE]", []),
     )
     monkeypatch.setattr("app.services.chat.redactor.mask_digests", _digest_masker)

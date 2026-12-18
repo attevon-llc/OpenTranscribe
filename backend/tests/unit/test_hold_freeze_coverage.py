@@ -783,7 +783,8 @@ CLI_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
     "scripts/reverify_identity_sources.py::main": (
         "services/privacy/identity_reverify.py::reverify_identity_sources",
         "services/privacy/identity_reverify.py::_clear",
-        "services/privacy/identity_reverify.py::_on_unprotected_file",
+        "services/privacy/identity_reverify_queries.py::clear_backfill_stamps",
+        "services/privacy/identity_reverify_queries.py::_on_unprotected_file",
         "services/privacy/purge_file_guard.py::unprotected_file_pred",
     ),
     # Repoints a file's storage_path and clears its playback_path.

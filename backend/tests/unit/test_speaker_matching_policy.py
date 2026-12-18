@@ -57,8 +57,8 @@ def knn(monkeypatch) -> dict[str, int]:
             f"app.services.speaker_matching.{module}.find_matching_speaker", find_matching_speaker
         )
     monkeypatch.setattr(
-        "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.calculate_profile_similarity",
-        staticmethod(calculate_profile_similarity),
+        "app.services.speakers.profile_similarity.calculate_profile_similarity",
+        calculate_profile_similarity,
     )
     return calls
 

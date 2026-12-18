@@ -15,7 +15,7 @@ import uuid
 import pytest
 
 from app.db.keyset import InvalidCursorError
-from app.legal import acceptance
+from app.legal import acceptance_queries
 from app.models.legal_acceptance import LegalAcceptance
 from tests.fixtures.cursor_pages import LIMIT
 from tests.fixtures.cursor_pages import SEEDED
@@ -55,7 +55,7 @@ def test_an_organizations_acceptances_walk_every_row_once_newest_first(db_sessio
     org, user, newest_first = _seed(db_session, tied)
 
     def fetch(cursor):
-        rows, nxt = acceptance.list_acceptances_with_email(
+        rows, nxt = acceptance_queries.list_acceptances_with_email(
             db_session, org.id, cursor=cursor, limit=LIMIT
         )
         assert {email for _, email in rows} == {user.email}
@@ -71,7 +71,9 @@ def test_the_instance_wide_list_leads_with_the_newest_rows_and_pages_on(db_sessi
     _, _, newest_first = _seed(db_session, tied)
 
     def fetch(cursor):
-        rows, nxt = acceptance.list_acceptances_with_email(db_session, cursor=cursor, limit=LIMIT)
+        rows, nxt = acceptance_queries.list_acceptances_with_email(
+            db_session, cursor=cursor, limit=LIMIT
+        )
         return [r.id for r, _ in rows], nxt
 
     pages, _ = walk_pages(fetch, max_pages=3)
@@ -81,4 +83,6 @@ def test_the_instance_wide_list_leads_with_the_newest_rows_and_pages_on(db_sessi
 
 def test_a_foreign_cursor_is_refused(db_session):
     with pytest.raises(InvalidCursorError):
-        acceptance.list_acceptances_with_email(db_session, cursor="not-a-cursor", limit=LIMIT)
+        acceptance_queries.list_acceptances_with_email(
+            db_session, cursor="not-a-cursor", limit=LIMIT
+        )

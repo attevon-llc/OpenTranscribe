@@ -48,7 +48,6 @@ from datetime import timedelta
 from typing import Any
 from typing import Literal
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.constants.llm import DEFAULT_LLM_BUDGET_INSTANCE_MONTHLY_TOKENS
@@ -59,6 +58,7 @@ from app.core.constants.llm import LLM_BUDGET_LOCAL_UNLIMITED_KEY
 from app.core.constants.llm import LLM_BUDGET_USER_DAILY_TOKENS_KEY
 from app.models.llm_token_budget import SCOPE_INSTANCE_MONTH
 from app.models.llm_token_budget import SCOPE_USER_DAY
+from app.services.llm import llm_budget_queries as queries
 from app.services.llm.llm_usage import STAGE_EVENT_TYPES
 
 logger = logging.getLogger(__name__)
@@ -239,44 +239,6 @@ def estimate_tokens(messages: list[dict[str, Any]], reply_budget: int) -> int:
     return max(1, chars // _CHARS_PER_TOKEN + max(0, int(reply_budget or 0)))
 
 
-_ENSURE_SQL = text(
-    """
-    INSERT INTO llm_token_budget (scope, user_id, period, used)
-    SELECT :scope, :user_id, :period, COALESCE(SUM(quantity), 0)::bigint
-      FROM usage_event
-     WHERE event_type = ANY(:types)
-       AND created_at >= :start AND created_at < :end
-       AND (CAST(:user_id AS INTEGER) IS NULL OR user_id = :user_id)
-    ON CONFLICT (scope, (COALESCE(user_id, 0)), period) DO NOTHING
-    """
-)
-
-_TAKE_SQL = text(
-    """
-    UPDATE llm_token_budget
-       SET used = used + :amount, updated_at = now()
-     WHERE scope = :scope AND COALESCE(user_id, 0) = :subject AND period = :period
-       AND (:limit = 0 OR used + :amount <= :limit)
-    RETURNING used
-    """
-)
-
-_USED_SQL = text(
-    """
-    SELECT used FROM llm_token_budget
-     WHERE scope = :scope AND COALESCE(user_id, 0) = :subject AND period = :period
-    """
-)
-
-_ADJUST_SQL = text(
-    """
-    UPDATE llm_token_budget
-       SET used = GREATEST(0, used + :delta), updated_at = now()
-     WHERE scope = :scope AND COALESCE(user_id, 0) = :subject AND period = :period
-    """
-)
-
-
 def _ensure_counter(
     db: Session, scope: str, user_id: int | None, period: str, now: datetime
 ) -> None:
@@ -286,39 +248,19 @@ def _ensure_counter(
     :func:`_take_seeded` found no counter row, never on every call.
     """
     start, end = period_bounds(scope, now)
-    db.execute(
-        _ENSURE_SQL,
-        {
-            "scope": scope,
-            "user_id": user_id,
-            "period": period,
-            "types": list(TOKEN_EVENT_TYPES),
-            "start": start,
-            "end": end,
-        },
-    )
+    queries.ensure_counter(db, scope, user_id, period, list(TOKEN_EVENT_TYPES), start, end)
 
 
 def _take(
     db: Session, scope: str, user_id: int | None, period: str, amount: int, limit: int
 ) -> int | None:
     """Add ``amount`` if it fits under ``limit`` (0 = no limit); the new total, or None."""
-    row = db.execute(
-        _TAKE_SQL,
-        {
-            "scope": scope,
-            "subject": user_id or 0,
-            "period": period,
-            "amount": amount,
-            "limit": limit,
-        },
-    ).first()
-    return None if row is None else int(row[0])
+    return queries.take(db, scope, user_id or 0, period, amount, limit)
 
 
 def _used(db: Session, scope: str, user_id: int | None, period: str) -> int:
-    row = db.execute(_USED_SQL, {"scope": scope, "subject": user_id or 0, "period": period}).first()
-    return 0 if row is None else int(row[0])
+    used = queries.counter_used(db, scope, user_id or 0, period)
+    return 0 if used is None else used
 
 
 def _take_seeded(
@@ -342,7 +284,7 @@ def _take_seeded(
     taken = _take(db, scope, user_id, period, amount, limit)
     if taken is not None:
         return taken
-    if db.execute(_USED_SQL, {"scope": scope, "subject": user_id or 0, "period": period}).first():
+    if queries.counter_used(db, scope, user_id or 0, period) is not None:
         return None
     _ensure_counter(db, scope, user_id, period, now)
     return _take(db, scope, user_id, period, amount, limit)
@@ -467,24 +409,8 @@ def settle(reservation: Reservation, actual: int) -> None:
     db = _session()
     try:
         if reservation.user_id:
-            db.execute(
-                _ADJUST_SQL,
-                {
-                    "scope": SCOPE_USER_DAY,
-                    "subject": reservation.user_id,
-                    "period": reservation.day,
-                    "delta": delta,
-                },
-            )
-        db.execute(
-            _ADJUST_SQL,
-            {
-                "scope": SCOPE_INSTANCE_MONTH,
-                "subject": 0,
-                "period": reservation.month,
-                "delta": delta,
-            },
-        )
+            queries.adjust(db, SCOPE_USER_DAY, reservation.user_id, reservation.day, delta)
+        queries.adjust(db, SCOPE_INSTANCE_MONTH, 0, reservation.month, delta)
         db.commit()
     except Exception:  # accounting never fails a call that already ran
         db.rollback()
@@ -506,25 +432,15 @@ class BudgetStatus:
 
 def _period_events_sum(db: Session, scope: str, user_id: int | None, now: datetime) -> int:
     start, end = period_bounds(scope, now)
-    row = db.execute(
-        text(
-            """
-            SELECT COALESCE(SUM(quantity), 0)::bigint FROM usage_event
-             WHERE event_type = ANY(:types) AND created_at >= :start AND created_at < :end
-               AND (CAST(:user_id AS INTEGER) IS NULL OR user_id = :user_id)
-            """
-        ),
-        {"types": list(TOKEN_EVENT_TYPES), "start": start, "end": end, "user_id": user_id},
-    ).first()
-    return 0 if row is None else int(row[0])
+    return queries.events_sum(db, list(TOKEN_EVENT_TYPES), start, end, user_id)
 
 
 def _counter_or_events(
     db: Session, scope: str, user_id: int | None, period: str, now: datetime
 ) -> int:
-    row = db.execute(_USED_SQL, {"scope": scope, "subject": user_id or 0, "period": period}).first()
-    if row is not None:
-        return int(row[0])
+    used = queries.counter_used(db, scope, user_id or 0, period)
+    if used is not None:
+        return used
     return _period_events_sum(db, scope, user_id, now)
 
 

@@ -38,8 +38,11 @@ from app.core.exceptions import EmailTransientError
 from app.core.security import get_password_hash
 from app.models.invitation import UserInvitation
 from app.models.user import User
+from app.services.accounts.user_queries import get_user_by_id
 from app.services.auth.email_service import EmailDeliveryError
 from app.services.auth.email_service import email_service
+from app.services.auth.invitation_queries import find_invitation_by_token_hash
+from app.services.auth.invitation_queries import get_invitation
 from app.utils.identity_email import normalize_identity_email
 
 logger = logging.getLogger(__name__)
@@ -143,10 +146,10 @@ def deliver_invitation(
     Raises:
         EmailTransientError: The send failed transiently and attempts remain.
     """
-    invitation = db.query(UserInvitation).filter(UserInvitation.id == invitation_id).first()
+    invitation = get_invitation(db, invitation_id)
     if invitation is None or invitation.used_at is not None or invitation.revoked_at is not None:
         return
-    inviter = db.query(User).filter(User.id == invitation.created_by_id).first()
+    inviter = get_user_by_id(db, int(invitation.created_by_id))
 
     raw_token = secrets.token_urlsafe(32)
     invitation.token_hash = _hash(raw_token)
@@ -184,9 +187,7 @@ def lookup_invitation(db: Session, raw_token: str) -> UserInvitation | None:
     """
     if not raw_token:
         return None
-    invitation = (
-        db.query(UserInvitation).filter(UserInvitation.token_hash == _hash(raw_token)).first()
-    )
+    invitation = find_invitation_by_token_hash(db, _hash(raw_token))
     if invitation is None or not invitation.is_redeemable():
         return None
     return invitation

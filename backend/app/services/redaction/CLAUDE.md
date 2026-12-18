@@ -25,7 +25,8 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
   half is read on the caller's own session and a DB error PROPAGATES (an unreadable floor must not read as "no floor"); the
   resolver half stays best-effort. Personal scope (`organization_id=None`) never reads an organization row. The floor can only
   add. The Settings screen for it is not part of v0.6.0; the API field `redaction_floor` is.
-- `service.py` — `RedactionService.detect_and_store` / `mask_segment` / `is_segment_toxic`.
+- `service.py` — `RedactionService.detect_and_store` (detection, cached spans).
+- `read_mask.py` — `mask_segment` / `is_segment_toxic`: the read-time mask, pure (no database).
 - `edit_guard.py` — **a segment edit must not write a mask over the stored original** (E-1). The editor opens on the masked
   rendering; `files/segment_edit_guard.py` resolves the editor's policy as the transcript read does and refuses (422) a PUT
   carrying a placeholder (`[NAME]`, asterisks, blur markup, the masking-unavailable text) the stored text lacks. A revealed

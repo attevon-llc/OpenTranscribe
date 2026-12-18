@@ -14,11 +14,10 @@ import json
 import logging
 from typing import Any
 
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.session_utils import session_scope
-from app.models.pipeline_timing import FilePipelineTiming
+from app.services.transcription.pipeline_timing_queries import upsert_pipeline_timing
 from app.utils import benchmark_timing
 
 logger = logging.getLogger(__name__)
@@ -241,18 +240,7 @@ def record_pipeline_timing(
 
     try:
         with session_scope() as db:
-            stmt = pg_insert(FilePipelineTiming).values(**payload)
-            update_cols = {
-                c: stmt.excluded[c] for c in payload if c not in ("task_id", "file_id", "user_id")
-            }
-            if update_cols:
-                stmt = stmt.on_conflict_do_update(
-                    index_elements=["task_id"],
-                    set_=update_cols,
-                )
-            else:
-                stmt = stmt.on_conflict_do_nothing(index_elements=["task_id"])
-            db.execute(stmt)
+            upsert_pipeline_timing(db, payload)
             db.commit()
         return True
     except (SQLAlchemyError, TypeError, ValueError) as e:

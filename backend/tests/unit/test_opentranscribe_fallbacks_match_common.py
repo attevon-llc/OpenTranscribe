@@ -2,7 +2,7 @@
 
 The script is sometimes run without ``scripts/lib/common.sh`` (see the sourcing note at the top of
 ``opentranscribe.sh``), so ``host_architecture`` and ``effective_deployment_mode`` are defined in
-both places. The bodies are compared with leading whitespace removed.
+both places. The bodies are compared with whitespace and `;` removed (layout may differ).
 """
 
 from __future__ import annotations
@@ -20,7 +20,9 @@ OPENTRANSCRIBE = REPO_ROOT / "opentranscribe.sh"
 def _body(text: str, name: str, indent: str = "") -> str:
     m = re.search(rf"^{indent}{name}\(\) \{{\n.*?^{indent}\}}\n", text, re.S | re.M)
     assert m, name
-    return re.sub(r"^\s+", "", m.group(0), flags=re.M)
+    # Layout is not part of the contract: scripts/lib/common.sh is shfmt-formatted, the manager's
+    # copy is not yet, so compare the tokens with all whitespace and `;` separators removed.
+    return re.sub(r"[\s;]+", "", m.group(0))
 
 
 @pytest.mark.parametrize("name", ["host_architecture", "effective_deployment_mode"])

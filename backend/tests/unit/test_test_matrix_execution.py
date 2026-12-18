@@ -275,10 +275,11 @@ def test_a_declined_confirmation_is_an_abort_not_a_failure():
     assert "gr_die" not in body, (
         f"gr_confirmation_gate still exits via gr_die (exit 1) somewhere: {body}"
     )
-    # gr_abort is a one-liner whose body interpolates ${GR_YELLOW}, so a `[^}]*` body match
-    # stops at that brace — check the definition line itself.
-    abort_def = [ln for ln in source.splitlines() if ln.lstrip().startswith("gr_abort()")]
-    assert len(abort_def) == 1, f"expected exactly one gr_abort definition, got {abort_def}"
+    # gr_abort's body interpolates ${GR_YELLOW}, so a `[^}]*` body match would stop at that brace;
+    # match to the closing brace on its own line instead, whatever the layout.
+    abort_defs = re.findall(r"^\s*gr_abort\(\)\s*\{.*?^\s*\}", source, re.DOTALL | re.MULTILINE)
+    assert len(abort_defs) == 1, f"expected exactly one gr_abort definition, got {abort_defs}"
+    abort_def = abort_defs
     assert "exit 4" in abort_def[0], (
         f"gr_abort does not exit 4 — the shared contract's operator-abort code: {abort_def[0]}"
     )
@@ -369,7 +370,7 @@ def test_not_measured_legs_do_not_exit_zero(rc_in: int, skip_count: int, expecte
     """
     source = _matrix_source()
     block = re.search(
-        r"^    if \(\( SKIP_COUNT > 0 \)\); then\n.*?^    fi$",
+        r"^    if \(\(\s*SKIP_COUNT > 0\s*\)\); then\n.*?^    fi$",
         source,
         re.DOTALL | re.MULTILINE,
     )

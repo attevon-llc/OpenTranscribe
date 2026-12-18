@@ -51,7 +51,7 @@ def test_t4_titles_appear_once_each_and_are_joined() -> None:
     for t in STACK_INDEPENDENT_PHASES:
         assert (_GATE + _TAIL).count(f'"{t}"') == 1
     assert 'wait "$T4_PID"' in _GATE
-    assert 'if [ -z "$T4_PID" ]; then\n    t4_stack_independent_phases' in _GATE
+    assert re.search(r'if \[ -z "\$T4_PID" \]; then\s+t4_stack_independent_phases', _GATE)
 
 
 def test_g1b_gpu_phase_excludes_integration_marked_tests() -> None:

@@ -38,6 +38,7 @@ from __future__ import annotations
 import ast
 import json
 import os
+import re
 import shutil
 import subprocess
 import textwrap
@@ -456,7 +457,7 @@ def test_check_mode_passes_when_nothing_differs(tmp_path: Path) -> None:
 def test_check_mode_needs_no_reason_and_is_wired_into_main() -> None:
     """`--check` is parsed, exempt from --reason, never accepts, and its verdict is called."""
     source = SCRIPT.read_text(encoding="utf-8")
-    assert "--check)       CHECK_ONLY=true" in source
+    assert re.search(r"--check\)\s*CHECK_ONLY=true", source)
     assert '|| $CHECK_ONLY || die "--reason is required' in source
     main_body = source.split("\nmain() {", 1)[1]
     gate = main_body.split("if $CHECK_ONLY; then", 1)[1].split("fi", 1)[0]

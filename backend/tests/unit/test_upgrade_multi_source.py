@@ -483,7 +483,9 @@ def test_must_fire_a_bare_exit_0_is_not_mistaken_for_the_real_assignment() -> No
 @pytest.mark.unit
 def test_cleanup_precedes_dispatcher_precedes_from_banner() -> None:
     text = _read(TEST_UPGRADE_SH)
-    cleanup_idx = text.index("if (( DO_CLEANUP == 1 )); then")
+    cleanup_match = re.search(r"if \(\(\s*DO_CLEANUP == 1\s*\)\); then", text)
+    assert cleanup_match, "the --cleanup early-exit was not found"
+    cleanup_idx = cleanup_match.start()
     dispatcher_def_idx = text.index("_ot_dispatch_multi_hop_upgrade() {")
     dispatcher_call_idx = text.index('_ot_dispatch_multi_hop_upgrade "$TEST_ROOT"')
     from_banner_idx = text.index("# ─── Resolve FROM ")

@@ -154,13 +154,13 @@ def test_yes_does_not_imply_auto_stop_stack(tmp_path: Path) -> None:
     other variable.
     """
     text = TEST_MATRIX.read_text(encoding="utf-8")
-    yes_arm = re.search(r"^\s*--yes\)(.*)$", text, re.M)
+    yes_arm = re.search(r"^\s*--yes\)(.*?);;", text, re.M | re.S)
     assert yes_arm, "no --yes argument arm found"
     assert "AUTO_STOP_STACK" not in yes_arm.group(1), (
         f"--yes must not enable stack stopping: {yes_arm.group(0)!r}"
     )
 
-    assert re.search(r"^\s*--auto-stop-stack\) AUTO_STOP_STACK=true", text, re.M), (
+    assert re.search(r"^\s*--auto-stop-stack\)\s*AUTO_STOP_STACK=true", text, re.M), (
         "--auto-stop-stack must be its own argument arm"
     )
     assert re.search(r"^AUTO_STOP_STACK=false$", text, re.M), (

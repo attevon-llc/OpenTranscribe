@@ -4,7 +4,7 @@ Every way platform staff can act as another user or reach their content, enumera
 live route table and an AST scan of ``app/``, never from prose. ``docs/security/
 platform-access-matrix.tsv`` is the committed rendering of ``build_rows()``; the unit test
 ``tests/unit/test_platform_access_matrix.py`` fails when the two differ, and
-``scripts/generate-platform-access-matrix.py --write`` regenerates the file.
+``scripts/build/generate-platform-access-matrix.py --write`` regenerates the file.
 
 Two kinds of row:
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import SearchableSelect from './SearchableSelect.svelte';
+import { defined } from '$testMocks/defined';
 
 interface Item {
   id: number;
@@ -58,7 +59,10 @@ describe('SearchableSelect', () => {
 
     await fireEvent.click(screen.getByRole('option', { name: 'Beta' }));
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect((onSelect.mock.calls[0][0] as CustomEvent).detail).toEqual({ id: 2, name: 'Beta' });
+    expect((defined(onSelect.mock.calls[0])[0] as CustomEvent).detail).toEqual({
+      id: 2,
+      name: 'Beta',
+    });
   });
 
   it('selects the highlighted item with arrow keys + Enter', async () => {
@@ -76,7 +80,10 @@ describe('SearchableSelect', () => {
     // Highlight defaults to index 0; move down to index 1, then select.
     await fireEvent.keyDown(input, { key: 'ArrowDown' });
     await fireEvent.keyDown(input, { key: 'Enter' });
-    expect((onSelect.mock.calls[0][0] as CustomEvent).detail).toEqual({ id: 2, name: 'Beta' });
+    expect((defined(onSelect.mock.calls[0])[0] as CustomEvent).detail).toEqual({
+      id: 2,
+      name: 'Beta',
+    });
   });
 
   it('closes the dropdown on Escape', async () => {

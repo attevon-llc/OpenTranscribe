@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sourced by scripts/security-scan.sh: scan timing stamps and the one-time vulnerability DB pin.
+# Sourced by scripts/security/security-scan.sh: scan timing stamps and the one-time vulnerability DB pin.
 # Needs print_info/print_error and EXIT_COULD_NOT_SCAN from the caller.
 
 # One start/end line per tool per leg (R9): makes every duration in a scan measurable from its log.

@@ -223,7 +223,7 @@ should import `app.api` or `app.services` at module scope.
   import `app.main`, so the entry point lives in `app/scripts/`). NOT MEASURED (exit 3) also covers
   fewer than `MIN_ROUTES_MODELLED` routes and any unresolved import; MUTATING/INGEST beat entries
   fail unless `probe_demo_publish_refusal()` proves `DEMO_MODE` refuses publishes.
-  `scripts/demo/demo-reset.sh` gates on the exit code.
+  `scripts/ops/demo/demo-reset.sh` gates on the exit code.
 - `tenancy.py` — `UNSCOPED` sentinel + `OrgScope`; stdlib-only so any layer can import it.
   `tenant_limits.py` — per-org limit resolver hooks (community no-op).
 

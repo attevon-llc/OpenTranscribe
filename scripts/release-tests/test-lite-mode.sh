@@ -2,11 +2,11 @@
 # Scenario C — lite-mode full pipeline rehearsal (mocked cloud ASR + mocked LLM).
 #
 # Where test-fresh-install.sh proves the one-liner install path and
-# scripts/lite-smoke.sh proves lite/cpu-only TOPOLOGY (no GPU worker, no GPU
+# scripts/test/lite-smoke.sh proves lite/cpu-only TOPOLOGY (no GPU worker, no GPU
 # memory resident), NEITHER exercises the lite deployment's actual pipeline:
 # upload -> cloud ASR -> segments/speakers -> search -> chat. This scenario
-# does, using the mocked Gladia stand-in (scripts/mock-asr-server.py) and the
-# mocked LLM (scripts/mock-llm-server.py) so it needs no GPU, no vendor API
+# does, using the mocked Gladia stand-in (scripts/test/mock-asr-server.py) and the
+# mocked LLM (scripts/test/mock-llm-server.py) so it needs no GPU, no vendor API
 # key, and no network egress — see backend/tests/integration/
 # test_lite_mode_mocked_providers.py (Phase 3 of this same effort), whose
 # proven-correct request/response shapes this script reuses via
@@ -31,7 +31,7 @@
 #     `curl … setup-opentranscribe.sh | bash` install downloads it.
 #   * `opentranscribe.sh:get_compose_files()` HAS a lite branch keyed on
 #     DEPLOYMENT_MODE, so a production install can select it.
-#   * `scripts/docker-build-push.sh all` builds the lite image, so a release publishes
+#   * `scripts/build/docker-build-push.sh all` builds the lite image, so a release publishes
 #     `davidamacey/opentranscribe-backend-lite`.
 #
 # That change was not cosmetic: the full/CUDA image publishes an **amd64-only** manifest
@@ -53,7 +53,7 @@
 # with the cpu profile (no deploy/compose/docker-compose.engine-gpu.yml, so no GPU reservation); its weights
 # come from `${MODEL_CACHE_DIR}/engine`, pre-seeded here from the shared model cache so the run
 # is deterministic rather than depending on network access mid-rehearsal. The engine image is
-# the CPU one, built locally from the code under test (scripts/engine-image-build.sh --component
+# the CPU one, built locally from the code under test (scripts/engine/engine-image-build.sh --component
 # engine-lite) and tagged davidamacey/opentranscribe-engine-lite:$LOCAL_IMAGE_TAG, which
 # deploy/compose/docker-compose.lite.yml's ot-engine names (${OT_IMAGE_TAG}).
 # This does NOT make lite shippable; it is still reachable only from here and from opentr.sh.
@@ -61,7 +61,7 @@
 # Idempotent: phases are tracked under $TEST_ROOT/.phase/<phase>.done so
 # re-running picks up where it left off. Pass --force to clear them.
 #
-# Exit codes — the contract scripts/release.sh and scripts/test-matrix.sh share:
+# Exit codes — the contract scripts/release/release.sh and scripts/test/test-matrix.sh share:
 #   0 every assertion PASSed · 1 an assertion FAILed or a guardrail refused ·
 #   2 misuse (unknown argument) · 4 operator abort (declined the I UNDERSTAND prompt)
 # Preconditions that a real operator can clear (live containers up, ports bound, disk
@@ -276,7 +276,7 @@ phase_01_build_lite_images() {
         gr_ok "engine-lite image already present"
     else
         gr_log "building the CPU engine image (engine-lite)"
-        "$REPO_ROOT/scripts/engine-image-build.sh" --component engine-lite \
+        "$REPO_ROOT/scripts/engine/engine-image-build.sh" --component engine-lite \
             --tag "davidamacey/opentranscribe-engine-lite:${LOCAL_IMAGE_TAG}" -- --label "$GR_REVISION_LABEL"
     fi
     docker image inspect "davidamacey/opentranscribe-backend-lite:${LOCAL_IMAGE_TAG}" \
@@ -335,8 +335,8 @@ phase_03_pin_and_layer_overlays() {
     cp "$REPO_ROOT/deploy/compose/dev/docker-compose.mock-asr.yml" "$target/deploy/compose/dev/docker-compose.mock-asr.yml"
     cp "$REPO_ROOT/deploy/compose/dev/docker-compose.mock-llm.yml" "$target/deploy/compose/dev/docker-compose.mock-llm.yml"
     mkdir -p "$target/scripts" "$target/backend/tests/fixtures/media"
-    cp "$REPO_ROOT/scripts/mock-asr-server.py" "$target/scripts/mock-asr-server.py"
-    cp "$REPO_ROOT/scripts/mock-llm-server.py" "$target/scripts/mock-llm-server.py"
+    cp "$REPO_ROOT/scripts/test/mock-asr-server.py" "$target/scripts/test/mock-asr-server.py"
+    cp "$REPO_ROOT/scripts/test/mock-llm-server.py" "$target/scripts/test/mock-llm-server.py"
     cp "$REPO_ROOT/backend/tests/fixtures/media/sample_transcript.json" \
         "$target/backend/tests/fixtures/media/sample_transcript.json"
 
@@ -441,7 +441,7 @@ phase_06_topology_check() {
     : > "$report"
 
     local verdict_json
-    if verdict_json=$("$REPO_ROOT/scripts/lite-smoke.sh" --project "$TEST_PROJECT_NAME" --json 2>&1); then
+    if verdict_json=$("$REPO_ROOT/scripts/test/lite-smoke.sh" --project "$TEST_PROJECT_NAME" --json 2>&1); then
         echo "lite-smoke.sh: PASS" | tee -a "$report"
         echo "$verdict_json" >> "$report"
     else

@@ -44,7 +44,7 @@ services:
       - --storage.tsdb.retention.time=15d
       - --web.enable-lifecycle
     volumes:
-      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/prometheus/rules:/etc/prometheus/rules:ro
       - prometheus_data:/prometheus
     ports:
@@ -61,7 +61,7 @@ services:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
     volumes:
-      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./deploy/monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - alertmanager_data:/alertmanager
     secrets:
       - alertmanager_webhook_token
@@ -128,13 +128,13 @@ services:
       - prometheus
 
   # --- Load-test exporters (issue #1174) ------------------------------------------------
-  # Off unless COMPOSE_PROFILES=load-monitoring (README: scripts/perf/load). Maintained upstream
+  # Off unless COMPOSE_PROFILES=load-monitoring (README: scripts/bench/perf/load). Maintained upstream
   # exporters, pinned by tag AND digest (resolved 2026-11-12):
   #   postgres_exporter  https://github.com/prometheus-community/postgres_exporter
   #   redis_exporter     https://github.com/oliver006/redis_exporter
   #   cAdvisor           https://github.com/google/cadvisor/blob/master/docs/running.md
   # --fresh isolation: no container_name and no published port; Prometheus scrapes them by
-  # service name (monitoring/prometheus/prometheus.yml) and the compose project namespaces them.
+  # service name (deploy/monitoring/prometheus/prometheus.yml) and the compose project namespaces them.
   postgres-exporter:
     profiles: [load-monitoring]
     image: prometheuscommunity/postgres-exporter:v0.20.1@sha256:ac5ec343104fae0e2d84a27bb8d69b38430a11910c5382cad85d478d2bab713e

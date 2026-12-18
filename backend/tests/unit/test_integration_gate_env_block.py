@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-GATE = REPO_ROOT / "scripts" / "run-integration-tests.sh"
+GATE = REPO_ROOT / "scripts" / "test" / "run-integration-tests.sh"
 
 
 def _block(name: str) -> str:
@@ -74,7 +74,7 @@ COMPOSE_PROJECT_NAME=otfresh-fake
 # a8c5ba714: the gate resolves the stack through st_target/st_container (scripts/lib/stack-target.sh)
 # and exports the OBSERVED ports, instead of scraping `docker ps` itself. Stand in for that library.
 st_container() {{ echo fake-backend; }}
-source "{GATE.parent / "lib" / "gate-synonyms-dir.sh"}"
+source "{GATE.parents[1] / "lib" / "gate-synonyms-dir.sh"}"
 export REDIS_PORT=5177 OPENSEARCH_PORT=9200
 {_extract_block()}
 echo "ENV=${{INTEGRATION_ENV[*]:-}}"

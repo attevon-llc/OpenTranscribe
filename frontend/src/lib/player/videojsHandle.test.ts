@@ -17,6 +17,7 @@ import type { PlayerHandle } from './types';
 import type { VideojsStore } from './videojsStore';
 import { createVideojsHandle } from './videojsHandle';
 import { asMedia, fakeMedia, fakeStore } from './fakeVideojs';
+import { defined } from '$testMocks/defined';
 
 type VideoPlayer = ReturnType<typeof createPlayer<typeof videoFeatures>>['PlayerElement'];
 type AudioPlayer = ReturnType<typeof createPlayer<typeof audioFeatures>>['PlayerElement'];
@@ -94,7 +95,7 @@ describe('createVideojsHandle', () => {
     expect(value).toBe(0);
     refuse = false;
     media.readyState = 1;
-    listeners.loadedmetadata();
+    defined(listeners.loadedmetadata)();
     await Promise.resolve();
     expect(value).toBe(30);
   });

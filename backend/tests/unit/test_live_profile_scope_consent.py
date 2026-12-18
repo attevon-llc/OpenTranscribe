@@ -5,7 +5,7 @@ no usable voiceprint, and the scope query applies the same clause a second time
 (``profile_consent_gate.profile_consent_clause``). These tests hold three things: the live scope
 of a session follows the consent switch exactly as batch does; the scope query refuses a profile
 the layer denies even when the matcher is bypassed; and live and batch never disagree. Needs
-Postgres (``scripts/run-backend-tests.sh --throwaway-db``).
+Postgres (``scripts/test/run-backend-tests.sh --throwaway-db``).
 """
 
 from __future__ import annotations

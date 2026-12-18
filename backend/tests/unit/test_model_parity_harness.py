@@ -1,6 +1,6 @@
 """The model parity harness (RF-A): sets manifest, inputs builder, fixtures and the compare kinds.
 
-Stdlib-only scripts under ``scripts/model_parity`` are imported by path, like the WN oracle tests.
+Stdlib-only scripts under ``scripts/bench/model_parity`` are imported by path, like the WN oracle tests.
 Tests that need the NAS or the built inputs skip when they are absent (CI); the rest are pure.
 """
 
@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
-_DIR = _REPO / "scripts" / "model_parity"
+_DIR = _REPO / "scripts" / "bench" / "model_parity"
 if str(_DIR) not in sys.path:
     sys.path.insert(0, str(_DIR))
 
@@ -312,7 +312,7 @@ def test_query_fixtures_have_the_planned_sizes() -> None:
 
 # --- the dataset fetcher group -----------------------------------------------------------------
 
-_FETCH = _REPO / "scripts" / "fetch-rag-eval-data.sh"
+_FETCH = _REPO / "scripts" / "bench" / "fetch-rag-eval-data.sh"
 _MP_KEYS = ("civil-comments", "nemotron-pii", "textdetox")
 
 
@@ -337,7 +337,11 @@ def test_the_beir_arms_still_resolve_after_their_metadata_moved() -> None:
 
 def test_pinned_manifests_exist_for_every_model_parity_arm() -> None:
     for key in _MP_KEYS:
-        rows = (_REPO / "scripts" / "rag-eval-manifests" / f"{key}.tsv").read_text().splitlines()
+        rows = (
+            (_REPO / "scripts" / "bench" / "rag-eval-manifests" / f"{key}.tsv")
+            .read_text()
+            .splitlines()
+        )
         assert rows, key
         for row in rows:
             digest, rel, url = row.split("\t")
@@ -741,7 +745,7 @@ def test_the_rule_bounds_equal_the_tolerances_the_comparisons_use() -> None:
 
 
 def test_the_gate_accepts_the_model_family_and_selects_by_target_prefix(tmp_path: Path) -> None:
-    gate = _REPO / "scripts" / "parity_gate.py"
+    gate = _REPO / "scripts" / "bench" / "parity_gate.py"
     scores = tmp_path / "scores.json"
     metrics = {"max_abs_delta": 0.0, "flag_disagreements": 0.0, "missing_or_extra": 0.0}
     doc = {
@@ -1001,7 +1005,7 @@ def test_the_silero_target_fails_on_a_probability_or_a_region_that_moves(tmp_pat
 
 
 def _bank_with_attributes(tmp_path: Path):
-    sys.path.insert(0, str(_REPO / "scripts"))
+    sys.path.insert(0, str(_REPO / "scripts" / "bench"))
     from gender_head import data as gender_data
     from speaker_bank import attributes
     from speaker_bank import store

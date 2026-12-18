@@ -12,7 +12,7 @@
 //! nearest reference voiceprint of the meeting is the right speaker.
 //!
 //! The example uses speakrs directly (not `load`, whose recipe check refuses unpatched speakrs),
-//! so the same source measures both sides; `scripts/voiceprint-short-clip-eval.sh` builds it
+//! so the same source measures both sides; `scripts/bench/voiceprint-short-clip-eval.sh` builds it
 //! against crates.io speakrs (`before`) and the U16-patched one (`after`).
 //!
 //! ```text

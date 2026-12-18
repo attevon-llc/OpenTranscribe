@@ -34,8 +34,8 @@ PRECOMMIT_CONFIG = REPO_ROOT / ".pre-commit-config.yaml"
 # hook id -> the shell suite it runs. Both suites are offline, fixture-driven guards over the
 # build/publish plane; both are wired as local pre-commit hooks with a `files:` pattern.
 GUARD_SUITES = {
-    "publish-platforms-not-a-pass": "scripts/tests/test-publish-platforms.sh",
-    "scan-not-a-pass": "scripts/tests/test-scan-not-a-pass.sh",
+    "publish-platforms-not-a-pass": "scripts/test/selftests/test-publish-platforms.sh",
+    "scan-not-a-pass": "scripts/test/selftests/test-scan-not-a-pass.sh",
 }
 
 # Paths a suite references that are NOT single files it asserts about, and so are not expected
@@ -44,12 +44,12 @@ GUARD_SUITES = {
 _READ_EXEMPTIONS = {
     # Directory prefixes consumed with a loop variable appended (`$REPO_ROOT/backend/$df`).
     # The concrete files they expand to are declared individually.
-    "scripts/tests/test-publish-platforms.sh": {
+    "scripts/test/selftests/test-publish-platforms.sh": {
         "backend/",
         "scripts/lib",
         "scripts/release/",
     },
-    "scripts/tests/test-scan-not-a-pass.sh": set(),
+    "scripts/test/selftests/test-scan-not-a-pass.sh": set(),
 }
 
 
@@ -152,7 +152,7 @@ def test_the_selection_check_actually_fires_on_an_unselected_subject():
         r"|tests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$"
     )
     compiled = re.compile(stale_pattern)
-    subjects = _declared_subjects("scripts/tests/test-publish-platforms.sh")
+    subjects = _declared_subjects("scripts/test/selftests/test-publish-platforms.sh")
 
     missed = [s for s in subjects if not compiled.search(s)]
     assert "scripts/release/95-finish.sh" in missed, (

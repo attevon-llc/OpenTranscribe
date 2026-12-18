@@ -12,6 +12,7 @@ vi.mock('$stores/locale', async () =>
 import axiosInstance from '$lib/axios';
 import { toastStore } from '$stores/toast';
 import EngineSettings from './EngineSettings.svelte';
+import { defined } from '$testMocks/defined';
 
 const get = vi.mocked(axiosInstance.get);
 const del = vi.mocked(axiosInstance.delete);
@@ -105,10 +106,10 @@ describe('EngineSettings - dirty state, translated options, headings', () => {
     render(EngineSettings);
     await screen.findByLabelText('settings.engineSettings.familyWhisper');
     await fireEvent.click(
-      screen.getAllByRole('button', { name: 'settings.engineSettings.resetKey' })[0]
+      defined(screen.getAllByRole('button', { name: 'settings.engineSettings.resetKey' })[0])
     );
     await waitFor(() => expect(toastStore.error).toHaveBeenCalled());
-    expect(vi.mocked(toastStore.error).mock.calls[0][0]).toBe(
+    expect(defined(vi.mocked(toastStore.error).mock.calls[0])[0]).toBe(
       'settings.engineSettings.resetFailed:{"key":"engine_families"}'
     );
   });

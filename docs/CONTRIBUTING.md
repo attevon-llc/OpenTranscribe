@@ -160,7 +160,7 @@ Postgres, vitest), but the complete suite needs the live dev stack
 ```bash
 # THE pre-merge gate — runs everything (ungated + security-gated suites in
 # both FIPS modes + integration tests) against the live stack
-./scripts/run-integration-tests.sh        # flags: --coverage --e2e-smoke --cleanup
+./scripts/test/run-integration-tests.sh        # flags: --coverage --e2e-smoke --cleanup
 ```
 
 #### Backend Tests
@@ -204,9 +204,9 @@ npm run test:coverage     # with coverage (genuinely report-only — CI never ru
 
 #### Browser E2E Tests (Playwright, against the live stack)
 ```bash
-./scripts/e2e/run-e2e.sh                # full suite, headless
-./scripts/e2e/run-e2e-smoke.sh          # quick read-mostly subset
-./scripts/e2e/run-e2e.sh -m upload      # by marker: upload, search, settings,
+./scripts/test/e2e/run-e2e.sh                # full suite, headless
+./scripts/test/e2e/run-e2e-smoke.sh          # quick read-mostly subset
+./scripts/test/e2e/run-e2e.sh -m upload      # by marker: upload, search, settings,
                                         # transcription, gallery, auth, visual
 ```
 
@@ -303,8 +303,8 @@ try {
   concurrency-guarded wrapper before pushing (CI runs both):
   ```bash
   pip install pre-commit && pre-commit install --install-hooks   # once per checkout
-  scripts/safe-precommit.sh run --all-files                       # commit-stage tier
-  scripts/safe-precommit.sh run --all-files --hook-stage pre-push # push-stage tier
+  scripts/dev/safe-precommit.sh run --all-files                       # commit-stage tier
+  scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push # push-stage tier
   ```
   See the [Developer Guide](https://docs.opentranscribe.app/docs/developer-guide/contributing) for the
   hook inventory.

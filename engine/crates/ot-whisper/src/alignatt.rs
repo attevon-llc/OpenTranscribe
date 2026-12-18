@@ -6,7 +6,7 @@
 //! The port is of the policy as `ufal/SimulStreaming` runs it for Whisper: `PaddedAlignAttWhisper.
 //! infer` in `simulstreaming/whisper/simul_whisper/simul_whisper.py` at commit
 //! `077ea37d5ab4ff98bc567e4507f140dc4e5d5ad6` (MIT; the pin and the file's sha256 are in
-//! `scripts/live_goldens/refs.toml`). At every decoding step the alignment heads' cross-attention
+//! `scripts/bench/live_goldens/refs.toml`). At every decoding step the alignment heads' cross-attention
 //! over all rows fed so far is normalised per frame over the rows (mean and population standard
 //! deviation), median-filtered along the frames with width 7 (`whisper.timing.median_filter`,
 //! reflect padding), averaged over the heads and cropped to the frames that hold audio; the newest

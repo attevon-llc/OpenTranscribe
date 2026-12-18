@@ -1,9 +1,9 @@
 ot-pii reproduces the behaviour of Microsoft Presidio's analyzer (its pattern recognizers and
 its spaCy NER recognizer) as OpenTranscribe v0.7.0 configures them, and of the libraries they
 call (python-phonenumbers, tldextract). No source file is copied; the cited functions are
-reimplemented and tested against recorded runs of the originals (scripts/pii_oracle/). The
+reimplemented and tested against recorded runs of the originals (scripts/bench/pii_oracle/). The
 data the recognizers carry is recorded from the Python packages by
-scripts/pii_oracle/gen_data.py into data/:
+scripts/bench/pii_oracle/gen_data.py into data/:
 
   data/presidio.json         patterns, scores, context words, flags and IBAN country formats,
                              the NER label mapping and entity lists of presidio-analyzer

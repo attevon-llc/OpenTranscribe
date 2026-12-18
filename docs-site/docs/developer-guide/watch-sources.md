@@ -271,7 +271,7 @@ facts would be unavailable for exactly the rows whose warnings need them.
   "a broken observer degrades to polling instead of raising" invariant).
 - UI E2E (Playwright): `backend/tests/e2e/test_watch_sources_e2e.py` (panel, stepper,
   create→list→delete).
-- Full live E2E incl. real GPU transcription: `./scripts/test-watch-e2e.sh` runs
+- Full live E2E incl. real GPU transcription: `./scripts/test/test-watch-e2e.sh` runs
   `backend/scripts/e2e_watch_sources.py` inside the backend container (the host harness sets
   `SKIP_CELERY/REDIS/S3`). It synthesizes speech with ffmpeg's `flite` filter, imports it, waits
   for the `MediaFile` to reach `COMPLETED`, and asserts the transcript contains the spoken
@@ -282,4 +282,4 @@ facts would be unavailable for exactly the rows whose warnings need them.
 `deploy/compose/docker-compose.watch.yml` mounts `WATCH_HOST_PATH` into the backend + download + cpu workers
 + celery-beat (the FS-event observer);
 `deploy/compose/dev/docker-compose.smb-test.yml` is a Samba test share. `opentr.sh` adds `--with-watch` and
-`--with-smb-test`. Seed data: `scripts/setup-watch-source-test-data.sh`.
+`--with-smb-test`. Seed data: `scripts/test/setup-watch-source-test-data.sh`.

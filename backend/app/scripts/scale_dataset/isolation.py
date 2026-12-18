@@ -3,7 +3,7 @@
 A flag names a target; it does not prove it. Inside any backend container the settings are the
 compose-internal ones (``postgres:5432``, ``opensearch:9200``), so a port check alone passes there.
 The proof is a token the wrapper script mints only after the stack resolver has verified that the
-ports belong to the ``otfresh-<name>`` compose project (``scripts/scale-data.sh``) or the throwaway
+ports belong to the ``otfresh-<name>`` compose project (``scripts/bench/scale-data.sh``) or the throwaway
 Postgres has been provisioned (``scripts/lib/throwaway-pg.sh``). This module refuses unless the
 host and port the process is about to connect to equal that token, so an environment the wrapper
 never saw cannot pass. There is deliberately no override flag.
@@ -71,7 +71,7 @@ def _prove_throwaway(get: Reader) -> None:
     proven = get("OT_THROWAWAY_PG")
     if not proven or actual != proven or get("POSTGRES_HOST") not in LOOPBACK_HOSTS:
         raise NotIsolatedError(
-            f"--throwaway-db needs the database `scripts/run-backend-tests.sh --throwaway-db` "
+            f"--throwaway-db needs the database `scripts/test/run-backend-tests.sh --throwaway-db` "
             f"provisioned ({proven or 'OT_THROWAWAY_PG is not set'}); this process would connect "
             f"to {actual!r}."
         )

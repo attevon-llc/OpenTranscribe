@@ -72,6 +72,7 @@ vi.mock('$lib/services/fileFingerprint', () => ({ fingerprintFile: mockFingerpri
 
 import { AudioExtractionService } from './audioExtractionService';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
+import { defined } from '$testMocks/defined';
 
 function videoFile(name = 'clip.mp4', size = 1024): File {
   return new File([new Uint8Array(size)], name, { type: 'video/mp4', lastModified: Date.now() });
@@ -261,7 +262,7 @@ describe('extractAudio — success path', () => {
     await new AudioExtractionService().extractAudio(videoFile('clip.mp4', 1000));
 
     expect(extractionArgs).toHaveLength(1);
-    const args = extractionArgs[0];
+    const args = defined(extractionArgs[0]);
     expect(args[args.indexOf('-map') + 1]).toBe('0:a:0?');
   });
 

@@ -1,4 +1,4 @@
-"""Tests for ``scripts/lane-check.sh`` and the hook-entry resolver it is built on.
+"""Tests for ``scripts/dev/lane-check.sh`` and the hook-entry resolver it is built on.
 
 lane-check runs each pre-commit-backed guard through the hook's own ``entry``, so the two things
 worth pinning are: the resolver refuses anything it cannot run faithfully (unknown id, a hook that
@@ -18,7 +18,7 @@ import pytest
 import yaml
 
 _REPO = Path(__file__).resolve().parents[3]
-_SCRIPT = _REPO / "scripts" / "lane-check.sh"
+_SCRIPT = _REPO / "scripts" / "dev" / "lane-check.sh"
 _RESOLVER = _REPO / "scripts" / "lib" / "precommit_entry.py"
 
 

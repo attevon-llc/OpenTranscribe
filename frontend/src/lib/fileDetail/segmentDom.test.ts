@@ -6,6 +6,7 @@ import {
   scrollToSegmentAtTime,
   segmentDomId,
 } from './segmentDom';
+import { defined } from '$testMocks/defined';
 
 const SEGMENTS = [
   { uuid: 'a', start_time: 0, end_time: 2 },
@@ -95,8 +96,8 @@ describe('scrollToAndHighlight', () => {
     });
     expect(el('b').classList.contains('highlight-flash')).toBe(true);
     expect(scheduled).toHaveLength(1);
-    expect(scheduled[0][1]).toBe(2000);
-    scheduled[0][0]();
+    expect(defined(scheduled[0])[1]).toBe(2000);
+    defined(scheduled[0])[0]();
     expect(el('b').classList.contains('highlight-flash')).toBe(false);
   });
 
@@ -117,7 +118,7 @@ describe('scrollToSegmentAtTime', () => {
 
     expect(scheduled.map(([, ms]) => ms)).toEqual([300]);
     expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
-    scheduled[0][0]();
+    defined(scheduled[0])[0]();
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
     expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts[0]).toBe(el('c'));
   });

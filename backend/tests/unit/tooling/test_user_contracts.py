@@ -43,7 +43,7 @@ def _tree_surface(edit: tuple[str, str] | None = None) -> set[str]:
     """The surface of this tree, after an (old, new) text edit applied to every file it is in."""
     files = {
         "manager": "opentranscribe.sh",
-        "common": "scripts/common.sh",
+        "common": "scripts/lib/common.sh",
         "setup": "setup-opentranscribe.sh",
         "compose": "docker-compose.yml",
     }

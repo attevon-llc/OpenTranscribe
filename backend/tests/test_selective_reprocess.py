@@ -79,7 +79,7 @@ def _sweep_stale_fixture_uploads(headers) -> None:
     persisted duplicate-detection hit against this module's own committed fixture,
     since the imohash is deterministic — see #issue-audit-remediation), self-heal on
     the next run: sweep for the module's own prefix and clear it before uploading a
-    fresh copy. Mirrors ``scripts/cleanup-test-users.py``'s ``ORPHAN_PATTERNS`` backstop
+    fresh copy. Mirrors ``scripts/dev/cleanup-test-users.py``'s ``ORPHAN_PATTERNS`` backstop
     for the same class of mid-flight-death leak, one layer down (files, not users).
     """
     try:

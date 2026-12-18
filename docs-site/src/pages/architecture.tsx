@@ -14,7 +14,7 @@ import styles from './architecture.module.css';
  * spec under docs-site/architecture-diagrams/specs/, built from real repo evidence
  * (routers, Celery task_routes, services/ layout, frontend directory structure) and
  * regenerated into docs-site/static/architecture/*.html by
- * scripts/generate-architecture-diagrams.sh. Treat a diagram going stale the same
+ * scripts/build/generate-architecture-diagrams.sh. Treat a diagram going stale the same
  * way as any other doc: fix the spec when the code it describes changes.
  */
 

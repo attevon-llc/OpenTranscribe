@@ -15,5 +15,9 @@ suppressions.txt
 svelte_unused.txt
 type_ignore.txt
 vulture.txt
+eslint.txt
+nuia.txt
+knip_production.txt
 broad_except.txt
 vulture_whitelist_stale.txt
+layout_scripts.txt

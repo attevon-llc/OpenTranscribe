@@ -97,7 +97,7 @@ cleanly (watchdog timeouts), so this is suggestive, not conclusive.
 ## Reproducing
 
 ```bash
-python3 scripts/probe_chat_rag.py --port 5274 \
+python3 scripts/bench/probe_chat_rag.py --port 5274 \
   --question-set <question-set.json> --concurrency 4 \
   --llm-provider vllm --llm-base-url http://llm-test-vllm:8000/v1 \
   --llm-model gemma-4-e4b --llm-max-tokens 60000 \

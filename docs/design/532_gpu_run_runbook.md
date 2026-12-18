@@ -27,7 +27,7 @@ control, re-derived 2026-09-09). This is a synthesis problem, not a retrieval on
 All of these are DB-backed `SystemSettings`. They can be edited with no restart through
 `PUT /api/admin/chat-settings`. Set them **only** with `probe_chat_rag.py --chat-flag FIELD=bool`.
 It PUTs the value, reads it back, and exits on a mismatch (`ensure_chat_flags`,
-`scripts/probe_chat_rag.py:335`). Never edit the rows by hand.
+`scripts/bench/probe_chat_rag.py:335`). Never edit the rows by hand.
 
 **Arms, in this order, on one stack, one SHA, with nothing edited in between:**
 
@@ -129,15 +129,15 @@ D and H silently degrade to C on a stale file (plan T9).
 The file uuids are uuid5 values, deterministic per meeting.
 
 ```bash
-$PY scripts/build_probe_question_set.py --pg-container otfresh-v060synth-postgres \
+$PY scripts/bench/build_probe_question_set.py --pg-container otfresh-v060synth-postgres \
     --per-stratum 25 --seed 20260820 --out $R/ami81-v060synth-$SHA.json
-$PY scripts/build_probe_question_set.py --pg-container otfresh-v060synth-postgres \
+$PY scripts/bench/build_probe_question_set.py --pg-container otfresh-v060synth-postgres \
     --multi-file-expanded --out $R/mfx-v060synth-$SHA.json      # expect 140 entries
 ```
 
 Assert that the AMI-81 labels and uuids match `$R/532-control-c9ec0380/results.json`, and that the
 expanded set has 140 entries (the count the oracle recorded in `probe-532-oracle/oracle.md`).
-Re-run the no-GPU oracle (`scripts/overview_content_oracle.py --question-set $R/mfx-… --pg-container
+Re-run the no-GPU oracle (`scripts/bench/overview_content_oracle.py --question-set $R/mfx-… --pg-container
 otfresh-v060synth-postgres --out /tmp/oracle-$SHA`). It must still print `gate_p0_pass=True`, and K0
 must not trigger. Its realised H2/C char ratio was 1.47× on 2026-09-24 (Q3's trigger is 1.5×).
 
@@ -167,11 +167,11 @@ Only if `v060synth` fails P0 irrecoverably.
 2. Inject the Product split, ASR-free. The settle check is built in:
    ```bash
    Q=/mnt/nas/opentranscribe-benchmarks/qmsum/QMSum-83d7768c1f2b4dfeb091385d3dc7e239b8e5bb7e/data/Product/all
-   ./scripts/inject-eval-corpus.sh --fresh m532 --corpus qmsum \
+   ./scripts/bench/inject-eval-corpus.sh --fresh m532 --corpus qmsum \
      --manifest-dir <main checkout>/.rag-403/injections/qmsum-m532 \
      --only $(ls $Q | sed 's/\.json$//')        # 137 ids; blocks until settled, exits non-zero otherwise
    ```
-   Re-verify at any time with `$PY scripts/verify-eval-corpus-settled.py --manifest-dir <that dir>`.
+   Re-verify at any time with `$PY scripts/bench/verify-eval-corpus-settled.py --manifest-dir <that dir>`.
    Export `OPENSEARCH_PORT=5680` first, the same way the injector does.
 3. Activate gemma with the smoke turn in 2.3 step 1. Then call
    `POST /api/files/<uuid>/summarize` with `{"force_regenerate": true}` once for each of the 137
@@ -189,7 +189,7 @@ section 1:
 FLAGS="--chat-flag map_tier_summaries=<bool> --chat-flag map_tier_hybrid=<bool> \
  --chat-flag overview_citable=false --chat-flag overview_block_rule=false \
  --chat-flag overview_after_excerpts=false"
-$PY scripts/probe_chat_rag.py --port 6074 --question-set $R/$S-v060synth-$SHA.json \
+$PY scripts/bench/probe_chat_rag.py --port 6074 --question-set $R/$S-v060synth-$SHA.json \
   --llm-model gemma-4-e4b --llm-max-tokens 60000 --llm-temperature 0.0 --concurrency 1 $FLAGS \
   --out $R/532h-$N-$S-$SHA \
   --metrics-out backend/tests/eval/baselines/probe-532h-$N-$S --run-name 532h-$N-$S \
@@ -235,7 +235,7 @@ U7 is built (8.3). After the window run it over the expanded-set arms and commit
    Paste the read-back into the notes.
 2. Judge the AMI-81 legs:
    ```bash
-   $PY scripts/judge_chat_answers.py judge \
+   $PY scripts/bench/judge_chat_answers.py judge \
      --results $R/532h-<arm>-ami81-$SHA/results.json \
      --out <main checkout>/.rag-403/labels/532h-<arm>-judgements.jsonl \
      --judge-base-url <URL> --judge-model <not gemma-4-e4b>
@@ -365,7 +365,7 @@ to stay under 2 GiB and never stop, restart or signal that container; and that
 a summary is hybrid (`meta["overview_citable_suppressed"]="hybrid"`). So `overview_citable=true`
 with H is **silently identical to H**.
 
-**8.3 U7 is built.** `scripts/compare_probe_arms.py` over `harness/arm_compare.py` takes
+**8.3 U7 is built.** `scripts/bench/compare_probe_arms.py` over `harness/arm_compare.py` takes
 `--arm control=DIR --arm arm-d=DIR --arm hybrid=DIR --arm repeat-control=DIR --out DIR` (control and
 hybrid required) and writes metrics-only `arm_compare.{json,md}`. Exit 0 WIN, 1 FAIL, 2 bad input,
 3 VOID. It covers M1, M2, OFFERED, the applied-checks of section 3 and the A/A void rule; M3-M6 and
@@ -478,7 +478,7 @@ preemption lines in the vLLM log across the whole window. Zero provider errors, 
   after the main stack was stopped. On the A6000 it needs `VLLM_ATTENTION_BACKEND=TRITON_ATTN_VLLM_V1`
   (the default FlashAttention path asserts "Sinks are only supported in FlashAttention 3"). **Its labels
   are not calibrated against the human labels**, so the judge numbers below are indicative only.
-- `scripts/overview_content_oracle.py` run from the host venv needs `TEMP_DIR` set.
+- `scripts/bench/overview_content_oracle.py` run from the host venv needs `TEMP_DIR` set.
 - Section 8.3 stands: `compare_probe_arms.py` / `arm_compare.py` did not exist and `origin/feat/532-arm-compare`
   was not fetchable at the end of the run, so the verdict was computed with an ad-hoc script on
   `harness/significance.py` and `harness/ami_recall.py`; its output is committed as
@@ -535,11 +535,11 @@ all five flags false, `cache_ttl_seconds=300`, `max_concurrent_streams=6`. GPU 2
 `entries_hybrid` / `entries_summary_only` / `closing_*` counters (they could only be non-zero on the deleted
 branch). Kept: `map_tier_summaries` (Q7 is open), the U4 counters that still mean something
 (`entries_digest`, `block_chars`, `summary_chars`, `digest_chars`), U6-U9. `structured_summary_text` moved into
-`scripts/overview_content_oracle.py` because the U9 oracle still scores that candidate text. A deployed DB may
+`scripts/bench/overview_content_oracle.py` because the U9 oracle still scores that candidate text. A deployed DB may
 hold a stale `chat.rag.map_tier_hybrid` row: `get_chat_settings` asks only for registered keys, so the row is
 never read and is harmless (pinned by `test_chat_map_tier_hybrid_removed.py`); no migration. Results are in
 `backend/tests/eval/baselines/probe-532h-*`. The correction above about arm D's applied-check is now in code
 (`arm_compare.applied_checks`: `summary_chars > 0`, `entries_digest == 0`, `entries_hybrid == 0`), and re-running
-`scripts/compare_probe_arms.py` over the same four runs gives verdict FAIL (not VOID), hybrid-vs-baseline USED
+`scripts/bench/compare_probe_arms.py` over the same four runs gives verdict FAIL (not VOID), hybrid-vs-baseline USED
 delta -0.4485, committed as `backend/tests/eval/baselines/probe-532h-compare-tool/`. `arm_compare` still reads
 `entries_hybrid` / `entries_summary_only` with a default of 0, so the recorded hybrid runs stay comparable.

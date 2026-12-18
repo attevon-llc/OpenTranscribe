@@ -27,7 +27,7 @@ LOCATION = re.compile(r"location\s+~\s+\^/engine/\(\?<eng>\[a-z0-9-\]\+\)/v1/liv
 CONFIGS = (
     ("frontend/nginx.conf", 1),
     ("frontend/nginx-pki.conf", 2),
-    ("scripts/pki/nginx-pki-dev.conf", 1),
+    ("scripts/ops/pki/nginx-pki-dev.conf", 1),
     ("nginx/site.conf.template", 1),
 )
 #: A live session ends at the user's recording limit, at most 8 h (``VALID_RECORDING_DURATIONS``).

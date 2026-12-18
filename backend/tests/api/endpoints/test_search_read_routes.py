@@ -1,6 +1,6 @@
 """Functional tests for ``GET /api/search/count`` and ``GET /api/search/suggestions``.
 
-Both were listed by ``scripts/audit-route-coverage.py`` as referenced by no test.
+Both were listed by ``scripts/guards/audit-route-coverage.py`` as referenced by no test.
 They are the two "as you type" reads: the in-page find bar polls ``/count`` on every
 keystroke to learn whether matches exist past the segments the browser has loaded,
 and the search box polls ``/suggestions`` for autocomplete.

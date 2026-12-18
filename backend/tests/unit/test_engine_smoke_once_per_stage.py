@@ -49,7 +49,8 @@ def test_the_release_stage_marks_only_its_second_call() -> None:
     calls = [
         i
         for i, ln in enumerate(lines)
-        if ln.lstrip().startswith("./scripts/run-dev-tests.sh --") and "print-overlay" not in ln
+        if ln.lstrip().startswith("./scripts/test/run-dev-tests.sh --")
+        and "print-overlay" not in ln
     ]
     assert len(calls) == 2, calls
     mark = [

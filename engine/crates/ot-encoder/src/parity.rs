@@ -111,7 +111,7 @@ pub fn compare_outputs(ours: &Output, want: &Output) -> Result<HeadAgreement, Pa
     }
 }
 
-/// The Python oracle's output in `outputs.safetensors` (`scripts/encoder_oracle/real_refs.py`:
+/// The Python oracle's output in `outputs.safetensors` (`scripts/bench/encoder_oracle/real_refs.py`:
 /// `logits` and `scores`, or `embedding`; a CTC model's per-frame `logits`; `relpos_refs.py`: `hidden`, `[rows, seq, d]` padded,
 /// of which the valid tokens of `lengths` are kept), shaped like `like`.
 ///

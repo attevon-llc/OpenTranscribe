@@ -26,7 +26,6 @@ backend/app/services/organizations/org_content_transfer.py (query_in_loop)	7	pre
 backend/app/services/privacy/policy.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/purge.py (query_in_loop)	2	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/purge_pending.py (query_in_loop)	2	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/privacy/purge_voiceprints.py (query_in_loop)	11	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/redact_view.py (query_in_loop)	2	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/retention_steps.py (query_in_loop)	2	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/scim/scim_token_service.py (unbounded_read)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes

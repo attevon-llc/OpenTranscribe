@@ -32,9 +32,9 @@ confirmed by counsel is listed under "Open questions for the owner".
 | Hacker Public Radio interview episode (to be chosen) | proposed replacement for the Karpathy role | CC BY 4.0 by default for shows since 2021, CC BY-SA 4.0 before, "unless otherwise stated", [HPR about page][hpr] | yes | yes, with attribution (share-alike for BY-SA shows) | yes | yes | yes | **USE WITH CONDITIONS** once a specific episode is chosen and its own page confirms the licence; not adopted yet |
 
 Not datasets, listed because the paper names them: the BUT `AMI-diarization-setup` repository is
-a **method** source (its "only_words" construction is re-implemented in `scripts/parity/diar_metrics.py`;
+a **method** source (its "only_words" construction is re-implemented in `scripts/bench/parity/diar_metrics.py`;
 no file of it is read); DIHARD II is cited only for the definition of JER, no DIHARD data is used;
-the Whisper text normaliser's spelling map is vendored code (MIT, `scripts/parity/data/whisper_normalizer/`).
+the Whisper text normaliser's spelling map is vendored code (MIT, `scripts/bench/parity/data/whisper_normalizer/`).
 Model weights are outside this audit.
 
 ## AMI Meeting Corpus
@@ -74,7 +74,7 @@ Model weights are outside this audit.
 
 - Source: `https://www.youtube.com/watch?v=kwSVtQ7dziU` ("Skill Issue: Andrej Karpathy on Code
   Agents, AutoResearch, and the Loopy Era of AI", No Priors), downloaded 2026-05-29 with `yt-dlp`
-  (`benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/provenance.md`).
+  (`backend/tests/eval/diarization_boundary_corpus/karpathy/karpathy_kwSVtQ7dziU/provenance.md`).
 - The video page shows no Creative Commons licence, so the standard YouTube licence applies.
   [YouTube's Terms of Service][yt-tos] (accessed 2026-12-08), "Permissions and Restrictions": users may
   not "access, reproduce, download, distribute, transmit, broadcast, display, sell, license, alter,
@@ -99,11 +99,11 @@ Model weights are outside this audit.
 - **Replacement (proposed, not adopted).** A two-speaker, about one-hour, English interview episode
   from Hacker Public Radio whose own episode page states CC BY 4.0 (the default for shows since 2021,
   [HPR about page][hpr]), downloaded from hackerpublicradio.org (not YouTube), hand-labelled with the
-  workflow of `benchmark/diarization-boundary/README.md`. It fills the acceptance row and the T8 slot
+  workflow of `backend/tests/eval/diarization_boundary_corpus/README.md`. It fills the acceptance row and the T8 slot
   with the same role. Choosing the episode and labelling it is maintainer work; adding it is a
   pre-T-1 amendment with a manifest and sha256s like the other sets.
 - **Repository exposure found while auditing (outside the paper, for the owner):**
-  `benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/reference.rttm` is committed: 382
+  `backend/tests/eval/diarization_boundary_corpus/karpathy/karpathy_kwSVtQ7dziU/reference.rttm` is committed: 382
   speaker turns of the recording with the two speakers' real names, no words. It is a derived
   annotation of a recording we hold no licence to, and names two private individuals. Recommendation:
   move it out of git into the main checkout's git-ignored copy and keep only its sha256 (as
@@ -145,7 +145,7 @@ it is kept with any copy (we make none).
 | `preregistration.md` | amendment A-1 drops Karpathy from the evaluation sets, B-fp16's sets and the acceptance row | done (this branch) |
 | `RUNBOOK.md` section 3 and 7 | dataset table and licence paragraph point here; leg commands pass sets without `parity_karpathy` | done (this branch) |
 | `opentranscribe_engine.tex` | data statement, licence, ethics; Karpathy only in the excluded-data paragraph | done (this branch) |
-| `scripts/paper_bench/systems.py` | `ACCURACY_SETS` and the `A-Bfp16` default still list `parity_karpathy` | **open**: code lane, before T-1 (runbook passes `--set` explicitly until then) |
+| `scripts/bench/paper_bench/systems.py` | `ACCURACY_SETS` and the `A-Bfp16` default still list `parity_karpathy` | **open**: code lane, before T-1 (runbook passes `--set` explicitly until then) |
 | `docs/results/benchmark-corpus/paper_timing_t8.json` | still holds `karpathy_full`; its `licence` field says "metrics only" | **open**: replace with the licensed two-speaker file (or drop to 7 files by amendment) before W7 |
 | `docs/results/benchmark-corpus/speaker_bank_sets.json`, `wn_oracle_windows.json` | list Karpathy | not used by any paper leg (RQ10 is not measured; U runs `--sets ami-test16`); dev tooling, out of scope |
 | plan section 3 | Karpathy and Earnings-21 rows | superseded by this file; the plan is a historical design doc and is not rewritten |

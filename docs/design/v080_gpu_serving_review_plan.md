@@ -237,7 +237,7 @@ or portable kernel default > library fallback" [doc: `/mnt/nvm/repos/speakrs/doc
   (`config/defaults.toml:210-211`), `SPEAKRS_CUDA_TUNE_FILE` set by `deploy/compose/docker-compose.engine-gpu.yml:39`
   and the scale overlay, `LoadReport::tune_file_active` (`ot-engine-diar/src/load.rs:222-224`).
   `tune_cuda` has one caller, `tools/engine-spikes/crates/spike-diar/src/bin/spike-speakrs-tune.rs`.
-  `scripts/download-models.sh:272` creates `engine/tune/`; the main cache's is empty. The S1
+  `scripts/ops/download-models.sh:272` creates `engine/tune/`; the main cache's is empty. The S1
   profile rows name no tune file. Plans X11, S1 and proposal U10 intended this ("Run the tuner on
   the 3080 Ti, ship the tune file"); it was not done. Shipping a file cannot work in any case:
   the key includes the driver release, so the file must be written on the host that serves.
@@ -418,9 +418,9 @@ contract BI-1 for Whisper. Ranked by expected gain x certainty; "adopt" rows fee
 | Anything in `ot-whisper` | BI-1: a window's result does not depend on its neighbours | `engine/crates/ot-whisper/tests/batch_invariance_gpu.rs`, `ot-engine-asr/tests/native_concurrency_gpu.rs`, `ot-whisper-bench determinism --device cuda`, `tests/cuda_lane_gpu.rs` |
 | One-pass alignment (GS-W1) | tokens and scores bit-identical to before (the search is untouched); alignment matrix within the `walign` kernel tolerance class; word start within 100 ms on AMI dev not below 69.0 % - 0.5 pp for turbo (M-4 row) | `tests/kernels_gpu.rs` + `tests/kernel_tolerances.toml`; `wn.align_identical.*`, `wn.ami_test16.beam5.word_start_*` in `docs/results/benchmark-corpus/parity_thresholds.json`; session step 7 |
 | Pinned copies, host work off the device thread, feed order (GS-W2-W4) | results bit-identical | same BI-1 tests; AMI dev turbo WER must print 27.84 % / 23.58 % (M-2A, M-3 and M-4 agree to two decimals) |
-| VAD overlapped with decode (GS-J) | probabilities bit-identical to a scan of the finished file | new test in `ot-engine-vad/tests/scan.rs`; `scripts/model_parity/run-model-parity.sh --model silero-vad` |
-| speakrs tune file (GS-D) | DER collar 0.25 and JER each within 0.001 abs of the untuned run on AMI test16; vector cosine tuned against untuned min 0.999 (the S4 floor); short-clip top-1 within 1 clip of 314 | `scripts/score_diar_parity.py`; `spike-embed-drift`; `scripts/voiceprint-short-clip-eval.sh` |
-| `cuda-fast` | `diar.der_collar_0.25` and `diar.jer` (`max_delta_abs` 0.005) against the `cuda` run on AMI test16 and ICSI s8; speaker count per file unchanged on at least 15 of 16 | `scripts/score_diar_parity.py`, `scripts/parity_gate.py --family diar` |
+| VAD overlapped with decode (GS-J) | probabilities bit-identical to a scan of the finished file | new test in `ot-engine-vad/tests/scan.rs`; `scripts/bench/model_parity/run-model-parity.sh --model silero-vad` |
+| speakrs tune file (GS-D) | DER collar 0.25 and JER each within 0.001 abs of the untuned run on AMI test16; vector cosine tuned against untuned min 0.999 (the S4 floor); short-clip top-1 within 1 clip of 314 | `scripts/bench/score_diar_parity.py`; `spike-embed-drift`; `scripts/bench/voiceprint-short-clip-eval.sh` |
+| `cuda-fast` | `diar.der_collar_0.25` and `diar.jer` (`max_delta_abs` 0.005) against the `cuda` run on AMI test16 and ICSI s8; speaker count per file unchanged on at least 15 of 16 | `scripts/bench/score_diar_parity.py`, `scripts/bench/parity_gate.py --family diar` |
 | Registry policy (GS-R) | no job fails for memory while an idle lazy model is resident; no model is evicted while it has work | registry unit tests on the fake device; session step 6 |
 | Profiles | `ot-engine config check` passes for every shipped profile and class | `ot-engine-config` tests |
 
@@ -508,10 +508,10 @@ the stack and run diarization-only cells (`asr.family = EXTERNAL`) with and with
 (move it aside and restart the engine for the "without" leg) through the committed probe:
 
 ```bash
-$REPO/backend/venv/bin/python "$TREE/scripts/wn_oracle/engine_concurrency_probe.py" \
+$REPO/backend/venv/bin/python "$TREE/scripts/bench/wn_oracle/engine_concurrency_probe.py" \
   --grpc <engine ip>:8711 --http http://<engine ip>:8710 --secret-file <stack secret> --gpu 1 --engine-pid <pid> \
   --audio <id>=<scratch path> ... --group solo-<id>=<id> ... --group c4=<4 ids> --out "$OUT/diar-<leg>.json"
-python3 "$TREE/scripts/score_diar_parity.py" --hyp "$OUT/diar-<leg>/hyp" --ref "$TREE/benchmark/parity_refs/ami" \
+python3 "$TREE/scripts/bench/score_diar_parity.py" --hyp "$OUT/diar-<leg>/hyp" --ref "$TREE/benchmark/parity_refs/ami" \
   --out "$OUT/scores_diar_<leg>.json" --rttm-root /mnt/nas/datasets/speech
 ```
 
@@ -529,7 +529,7 @@ the tune file is not used and the row says why.
 **Step 3, `cuda-fast` (D2, 30 min).** Operator file with `[models.speakrs-community1] mode =
 "cuda-fast"`, engine restarted; the same cells and scoring on AMI test16 and ICSI s8, plus the
 60-file T15 batch (M-3's bL set) for whole-app throughput. Pass to offer it as an opt-in:
-diarization GPU seconds at least 1.6x lower; `python3 scripts/parity_gate.py --family diar` green
+diarization GPU seconds at least 1.6x lower; `python3 scripts/bench/parity_gate.py --family diar` green
 against the `cuda` run (0.005 abs on DER collar 0.25 and JER); whole-app batch throughput at
 least 1.3x the `cuda` run. Never a default without the owner's decision; record the per-file
 speaker counts beside it.
@@ -585,9 +585,9 @@ and 6, and `ot-engine config check` green on the measured profile.
 
 Rules for every lane (owner's standing rules): one lane = one worktree under
 `<repo>/.claude/worktrees/<name>` on its own branch from the integration branch; light checks
-only (unit tests of touched crates through `scripts/engine-cargo-hook.sh test` with
-`OT_ENGINE_TEST_FFMPEG="$(scripts/engine-test-ffmpeg.sh)"`, hooks through
-`scripts/safe-precommit.sh run --files <paths>`); no GPU, container or stack; conventional
+only (unit tests of touched crates through `scripts/engine/engine-cargo-hook.sh test` with
+`OT_ENGINE_TEST_FFMPEG="$(scripts/engine/engine-test-ffmpeg.sh)"`, hooks through
+`scripts/dev/safe-precommit.sh run --files <paths>`); no GPU, container or stack; conventional
 commits, one scope; never `--no-verify`; build output in
 `CARGO_TARGET_DIR=<repo>/.claude/tmp/cargo-target/<lane>`; shared dependencies, no installs in a
 worktree. Each lane reads the docs of the crates it touches for the pinned version and cites the
@@ -620,7 +620,7 @@ lands in the next decode observation. Say so in the series' help text (M6); do n
 |---|---|---|---|
 | D1 | `ot-engine-diar/src/tune.rs` (new), `lib.rs`; `ot-engine-server/src/models_cli.rs` (`ModelsCommand::Tune`), `models/` | `ot-engine models tune --set diar [--dry-run]`: calls `speakrs::inference::cuda::tune_cuda(&CudaTuneOptions { model_dir, output_path: Some(config tune_file), device: 0, dry_run, include_library: false, segmentation_math, embedding_math })` with the configured math, prints the table, writes the configured `tune_file`. Refuses when the card has other users (NVML used above the idle level + 256 MiB) or when another engine holds the engine's lock, because the tuner's doc says "The caller must serialize GPU benchmarking against other workloads". CUDA builds only | CLI test: `models tune` without the cuda feature exits with the typed "not built for CUDA" error; argument test for `--dry-run` not writing (fake tuner behind a trait) |
 | D2 | `ot-engine-server/src/diar/speakrs.rs`, `provenance.rs` / `/healthz` | report `diar.tune = active \| absent \| rejected` from `LoadReport::tune_file_active` and the file's presence; INFO line with the count of layers by source if speakrs exposes it, else the three states | health test with a scripted `LoadReport` |
-| D3 | `scripts/download-models.sh`, `scripts/lib/engine-overlay.sh`, `opentr.sh` (`engine-tune` subcommand), docs | after provisioning on a CUDA host, when the tune file is absent and the card is idle: run `models tune --set diar` in the engine image under `timeout 900`; a failure is a warning, never a failed install. `./opentr.sh engine-tune [--fresh <name>]` runs it on demand. Docs: `docs-site/docs/` engine operations page says when to re-run (driver or engine upgrade: speakrs rejects the file by its key) | `backend/tests/unit/test_opentr_engine_overlay.py`-style test of the new subcommand's compose invocation; `shellcheck` hook |
+| D3 | `scripts/ops/download-models.sh`, `scripts/lib/engine-overlay.sh`, `opentr.sh` (`engine-tune` subcommand), docs | after provisioning on a CUDA host, when the tune file is absent and the card is idle: run `models tune --set diar` in the engine image under `timeout 900`; a failure is a warning, never a failed install. `./opentr.sh engine-tune [--fresh <name>]` runs it on demand. Docs: `docs-site/docs/` engine operations page says when to re-run (driver or engine upgrade: speakrs rejects the file by its key) | `backend/tests/unit/test_opentr_engine_overlay.py`-style test of the new subcommand's compose invocation; `shellcheck` hook |
 | D4 | `engine/config/defaults.toml` comment at `mode`, `docs-site` | document `cuda-fast` with the measured row once step 3 has run; no default change | config docs test |
 
 Docs to read and cite: speakrs `docs/cuda.md` (Tuning, Accuracy rules, Tune files), speakrs
@@ -690,10 +690,10 @@ release.
 
 | Rule | Applies to | Check |
 |---|---|---|
-| Rust: fmt, clippy `-D warnings`, no `unwrap` outside tests, bounded channels and waits, blocking work off tokio workers | all lanes | `engine-*` pre-commit hooks via `scripts/safe-precommit.sh run --files`; J2, W3 are these rules |
+| Rust: fmt, clippy `-D warnings`, no `unwrap` outside tests, bounded channels and waits, blocking work off tokio workers | all lanes | `engine-*` pre-commit hooks via `scripts/dev/safe-precommit.sh run --files`; J2, W3 are these rules |
 | Split by concern, no duplicate path | W1 deletes the stepwise replay from the lane; R-steps keep one eviction rule | review at merge; dead-code audit of `lane/replay.rs` |
 | Never hand-roll what a library does | D1 uses speakrs' tuner; W2 uses cudarc pinned slices; W6 uses cuBLASLt; M4 / R5 use CUDA's pool counters | review question at merge, docs cited in commits |
-| Tests that can fail | every step lists its red-first test | watched failing before the fix; `python3 scripts/audit-tests.py backend/tests` for the Python added in M5, D3 |
+| Tests that can fail | every step lists its red-first test | watched failing before the fix; `python3 scripts/guards/audit-tests.py backend/tests` for the Python added in M5, D3 |
 | Shell and Python gates | D3, M5 | `shellcheck`, ruff, mypy through the hooks |
 | Config: measured against provisional | R6, D4 | `class_sources` entries; `ot-engine config check`; `/healthz profile_values` |
 | Upstream ledger | 5.6 | `cargo xtask upstream check --offline --local` |

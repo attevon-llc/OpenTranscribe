@@ -5,7 +5,7 @@
 //! `392d53a1b0cd67701ecc20b683bb10614df2f7fc` (MIT, Copyright (c) 2021 Universite Paris-Saclay and
 //! CNRS; the notice is in the repository `NOTICE`), files `blocks/clustering.py`, `mapping.py`,
 //! `blocks/aggregation.py`, `blocks/utils.py` (`Binarize`) and the loop of `blocks/diarization.py`.
-//! The pins and file hashes live in `scripts/live_goldens/refs.toml`; `tests/parity.rs` compares
+//! The pins and file hashes live in `scripts/bench/live_goldens/refs.toml`; `tests/parity.rs` compares
 //! this port with goldens that the reference code writes.
 //!
 //! This crate has no model, no audio and no engine crate: it takes one window's local

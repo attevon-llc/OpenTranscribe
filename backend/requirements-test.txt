@@ -46,13 +46,13 @@ pytest-split==0.11.0
 # pyproject.toml) and fails, not skips, under CI without it. The import-linter hook pins the same.
 import-linter==2.17
 
-# The accuracy scorers (tests/diarization_scoring.py, scripts/parity/): cpWER and WER through meeteval,
+# The accuracy scorers (tests/diarization_scoring.py, scripts/bench/parity/): cpWER and WER through meeteval,
 # the optimal speaker mapping of WSER through scipy.optimize.linear_sum_assignment (scipy docs:
 # https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.linear_sum_assignment.html),
 # and DER / JER / purity through pyannote.metrics (docs: https://pyannote.github.io/pyannote-metrics/).
 # pyannote.metrics is a torch-free scoring library, the one piece of the pyannote family the test
 # suite still needs; it used to arrive as a dependency of pyannote.audio and now has to be pinned
-# here (the note in scripts/parity/__init__.py). Used by benchmarks and tests only, so they are test
+# here (the note in scripts/bench/parity/__init__.py). Used by benchmarks and tests only, so they are test
 # tooling: the production image carries none of it (tests/unit/test_scoring_deps_stay_out_of_app.py,
 # tests/unit/test_no_removed_ml_package.py). Every transitive package is pinned like the rest
 # (issue #492). meeteval and kaldialign ship as sdists only: backend/Dockerfile.test compiles
@@ -75,9 +75,9 @@ threadpoolctl==3.8.0  # via scikit-learn
 # Test tooling that reads and writes files the engine's tools make, not model runtimes: the product
 # image carries neither (tests/unit/test_no_removed_ml_package.py keeps both out of the runtime files).
 #  - safetensors: the container format of the speaker-bank vectors and the encoder oracle references
-#    (scripts/speaker_bank/, scripts/model_parity/); a Rust-backed reader with no torch behind it.
+#    (scripts/bench/speaker_bank/, scripts/bench/model_parity/); a Rust-backed reader with no torch behind it.
 #    ~25 unit modules import those scripts.
-#  - matplotlib: the paper benchmark's PDF figures (scripts/paper_bench/figures.py). Its transitive
+#  - matplotlib: the paper benchmark's PDF figures (scripts/bench/paper_bench/figures.py). Its transitive
 #    packages are pinned like the rest (issue #492); numpy, pillow, fonttools, packaging and
 #    python-dateutil are already in the image.
 safetensors==0.8.0

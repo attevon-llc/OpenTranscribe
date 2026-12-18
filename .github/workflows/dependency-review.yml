@@ -70,8 +70,8 @@ jobs:
             # --no-drift-check: the lite-vs-prod parity gate lives in pre-commit.yml; here a
             # drift must not turn this evidence-only job red.
             only=(--only requirements.txt --only requirements-lite.txt --no-drift-check)
-            python3 scripts/check-requirements-resolve.py "${only[@]}" --report-dir "$RUNNER_TEMP/resolved-head"
-            python3 scripts/check-requirements-resolve.py "${only[@]}" --report-dir "$RUNNER_TEMP/resolved-base" \
+            python3 scripts/guards/check-requirements-resolve.py "${only[@]}" --report-dir "$RUNNER_TEMP/resolved-head"
+            python3 scripts/guards/check-requirements-resolve.py "${only[@]}" --report-dir "$RUNNER_TEMP/resolved-base" \
               --backend-dir "$RUNNER_TEMP/base/backend"
             echo "resolved=true" >> "$GITHUB_OUTPUT"
           else
@@ -87,7 +87,7 @@ jobs:
           if [ "$RESOLVED" = "true" ]; then
             args+=(--resolved-base "$RUNNER_TEMP/resolved-base" --resolved-head "$RUNNER_TEMP/resolved-head")
           fi
-          python3 scripts/dependency-diff.py "${args[@]}"
+          python3 scripts/security/dependency-diff.py "${args[@]}"
 
       - name: Write the job summary
         if: ${{ !cancelled() }}
@@ -156,14 +156,14 @@ jobs:
       - name: Resolve the shipped Python closure
         run: |
           python -m pip install --upgrade pip
-          python3 scripts/check-requirements-resolve.py \
+          python3 scripts/guards/check-requirements-resolve.py \
             --only requirements.txt --only requirements-lite.txt \
             --no-drift-check --report-dir pipreports
 
       # Fails the job on exit 1 (policy violation) and 2 (unusable input): the gate is not report-only.
       - name: Check licences and the committed report version
         run: |
-          python3 scripts/check-licenses.py --pip-report-dir pipreports --out-dir out --verify-report-version
+          python3 scripts/security/check-licenses.py --pip-report-dir pipreports --out-dir out --verify-report-version
 
       - name: Write the job summary
         if: ${{ !cancelled() }}

@@ -67,7 +67,7 @@ def test_every_listed_path_exists():
 
 
 def test_every_model_download_package_file_is_listed():
-    """download-models.py imports scripts/model_download/*.py at run time.
+    """download-models.py imports scripts/ops/model_download/*.py at run time.
 
     A package file missing from the manifest is absent from every installed tree, so the
     NLTK downloader dies with ModuleNotFoundError for every user on that tag. The check globs
@@ -76,11 +76,11 @@ def test_every_model_download_package_file_is_listed():
     listed = {path for path, _ in _entries()}
     package = sorted(
         p.relative_to(REPO_ROOT).as_posix()
-        for p in (REPO_ROOT / "scripts" / "model_download").rglob("*.py")
+        for p in (REPO_ROOT / "scripts" / "ops" / "model_download").rglob("*.py")
     )
-    assert len(package) >= 3, f"scripts/model_download/ looks empty: {package}"
+    assert len(package) >= 3, f"scripts/ops/model_download/ looks empty: {package}"
     assert not [p for p in package if p not in listed], (
-        f"scripts/model_download files missing from release-manifest.txt: "
+        f"scripts/ops/model_download files missing from release-manifest.txt: "
         f"{[p for p in package if p not in listed]}"
     )
 
@@ -384,7 +384,7 @@ def test_opentr_sh_is_not_shipped_and_the_shipped_script_covers_it():
         "`docker compose` with no -f chain — shipping it as-is gives production operators a "
         "restore command that dies on its first `docker compose exec` (issue #613 §2.1). If "
         "this is intentional, opentr.sh's compose calls must first be threaded through a "
-        "real -f chain the way scripts/common.sh's backup_database/restore_database are."
+        "real -f chain the way scripts/lib/common.sh's backup_database/restore_database are."
     )
 
     manager_source = MANAGER.read_text()
@@ -451,7 +451,7 @@ def test_no_shipped_script_references_scripts_lib():
 
     This is the invariant that would have caught that mistake, and the guard against
     it recurring for any future script added to the manifest: a shipped script must
-    read its .env values via scripts/common.sh's read_env_value() (also shipped),
+    read its .env values via scripts/lib/common.sh's read_env_value() (also shipped),
     never scripts/lib/env_reader.py.
     """
     offenders = []
@@ -466,7 +466,7 @@ def test_no_shipped_script_references_scripts_lib():
             offenders.append(path)
     assert not offenders, (
         f"shipped script(s) reference scripts/lib/, which is dev/CI-only and never "
-        f"reaches a standalone install: {offenders}. Use scripts/common.sh's "
+        f"reaches a standalone install: {offenders}. Use scripts/lib/common.sh's "
         f"read_env_value() instead (issue #590/#581)."
     )
 

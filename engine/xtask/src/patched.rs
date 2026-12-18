@@ -1,6 +1,6 @@
 //! `cargo xtask patched [--scratch <dir>] [--engine-dir <dir>] <cargo args...>`: one cargo
 //! command in the engine workspace against the PATCHED upstream crates, the way the engine image
-//! builds (`engine/docker/Dockerfile`; `engine/README.md`, "Patched upstream crates").
+//! builds (`engine/Dockerfile.prod`; `engine/README.md`, "Patched upstream crates").
 //!
 //! The ledger crates are vendored (crates.io package plus `engine/upstream/patches`, each checked
 //! against its `pins.toml` sha256) to `<scratch>/current`, replaced only when the patched content

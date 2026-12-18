@@ -15,6 +15,7 @@ import { api, asrApi, pipelineApi } from '$testMocks/transcriptionSettingsFixtur
 import { toastStore } from '$stores/toast';
 import { capabilities, resetCapabilities } from '$stores/capabilities';
 import { fullLocalView, liteCloudView } from '$lib/settings/pipelineViewFixtures';
+import { defined } from '$testMocks/defined';
 
 const toast = vi.mocked(toastStore);
 
@@ -81,7 +82,7 @@ const choose = (c: HTMLElement, value: string) =>
 const save = async (c: HTMLElement) => {
   await fireEvent.click(c.querySelector('[data-testid="form-actions-save"]') as HTMLButtonElement);
   await waitFor(() => expect(api.updateTranscriptionSettings).toHaveBeenCalledOnce());
-  return api.updateTranscriptionSettings.mock.calls[0][0] as Record<string, unknown>;
+  return defined(api.updateTranscriptionSettings.mock.calls[0])[0] as Record<string, unknown>;
 };
 const conflict = (code: string) => ({
   response: { status: 409, data: { detail: { code, message: 'fixed sentence' } } },

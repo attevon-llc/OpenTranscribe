@@ -1,4 +1,4 @@
-"""``scripts/build-all.sh`` must carry its version argument through, and report where it built.
+"""``scripts/build/build-all.sh`` must carry its version argument through, and report where it built.
 
 Three defects, all found by reading the script against the two it drives:
 
@@ -26,10 +26,12 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-BUILD_ALL = REPO_ROOT / "scripts" / "build-all.sh"
-OFFLINE = REPO_ROOT / "scripts" / "build-offline-package.sh"
+BUILD_ALL = REPO_ROOT / "scripts" / "build" / "build-all.sh"
+OFFLINE = REPO_ROOT / "scripts" / "build" / "build-offline-package.sh"
 
-pytestmark = pytest.mark.skipif(not BUILD_ALL.exists(), reason="scripts/build-all.sh not present")
+pytestmark = pytest.mark.skipif(
+    not BUILD_ALL.exists(), reason="scripts/build/build-all.sh not present"
+)
 
 
 def _exe(path: Path, body: str) -> None:
@@ -41,18 +43,19 @@ def _exe(path: Path, body: str) -> None:
 def scratch(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
     (root / "scripts" / "lib").mkdir(parents=True)
-    shutil.copy(BUILD_ALL, root / "scripts" / "build-all.sh")
+    (root / "scripts" / "build").mkdir()
+    shutil.copy(BUILD_ALL, root / "scripts" / "build" / "build-all.sh")
     shutil.copy(REPO_ROOT / "scripts" / "lib" / "log.sh", root / "scripts" / "lib" / "log.sh")
     (root / "docker-compose.yml").write_text("services: {}\n")
     (root / "VERSION").write_text("v9.8.7\n")
     # The recorder: what VERSION did the push script actually receive?
     _exe(
-        root / "scripts" / "docker-build-push.sh",
-        'echo "push VERSION=${VERSION-<unset>}" >> "$(dirname "$0")/../calls.log"\n',
+        root / "scripts" / "build" / "docker-build-push.sh",
+        'echo "push VERSION=${VERSION-<unset>}" >> "$(dirname "$0")/../../calls.log"\n',
     )
     _exe(
-        root / "scripts" / "build-offline-package.sh",
-        'echo "offline ARG=$1" >> "$(dirname "$0")/../calls.log"\n'
+        root / "scripts" / "build" / "build-offline-package.sh",
+        'echo "offline ARG=$1" >> "$(dirname "$0")/../../calls.log"\n'
         "mkdir -p offline-package-build/linux\n"
         'touch "offline-package-build/linux/opentranscribe-offline-v${1#v}.tar.xz"\n',
     )
@@ -67,7 +70,7 @@ def scratch(tmp_path: Path) -> Path:
 
 def _run(root: Path, *args: str) -> tuple[subprocess.CompletedProcess[str], list[str]]:
     proc = subprocess.run(
-        ["bash", str(root / "scripts" / "build-all.sh"), *args],
+        ["bash", str(root / "scripts" / "build" / "build-all.sh"), *args],
         capture_output=True,
         text=True,
         cwd=str(root),

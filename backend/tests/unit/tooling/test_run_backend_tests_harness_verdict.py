@@ -1,7 +1,7 @@
 """``run-backend-tests.sh`` says "the harness failed" with ONE exit code, apart from "tests failed".
 
 KR-P006: ``--throwaway-db -n 4`` with about 30 files ended "no tests ran" and the runner passed
-pytest's exit 5 on. Under the matrix's ``standard`` leg contract (``scripts/test-matrix.sh``) 5 is
+pytest's exit 5 on. Under the matrix's ``standard`` leg contract (``scripts/test/test-matrix.sh``) 5 is
 NOT MEASURED, which that script counts as a skip and returns 0 for; pytest's 3 (internal error)
 reads there as BLOCKED, its 4 (usage error) as an operator abort and its 2 as misuse. So a run
 that proved nothing could leave a gate green.
@@ -26,7 +26,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 _REPO = Path(__file__).resolve().parents[4]
-_RUNNER = _REPO / "scripts" / "run-backend-tests.sh"
+_RUNNER = _REPO / "scripts" / "test" / "run-backend-tests.sh"
 EXIT_HARNESS = 70
 MANY_FILES = [f"tests/unit/test_m{i:02d}.py" for i in range(24)] + [
     f"tests/api/test_a{i:02d}.py" for i in range(8)
@@ -50,13 +50,13 @@ def _junit(tests: int, failures: int = 0, errors: int = 0) -> str:
 def checkout(tmp_path: Path) -> Path:
     """A copy of the script tree with a stub docker and a stub interpreter (alembic and pytest)."""
     root = tmp_path / "repo"
-    (root / "scripts").mkdir(parents=True)
+    (root / "scripts" / "test").mkdir(parents=True)
     (root / "backend").mkdir()
     for rel in MANY_FILES:
         (root / "backend" / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / "backend" / rel).touch()
-    shutil.copy(_RUNNER, root / "scripts" / "run-backend-tests.sh")
-    shutil.copytree(_RUNNER.parent / "lib", root / "scripts" / "lib")
+    shutil.copy(_RUNNER, root / "scripts" / "test" / "run-backend-tests.sh")
+    shutil.copytree(_RUNNER.parents[1] / "lib", root / "scripts" / "lib")
     stubs = root / "stubs"
     stubs.mkdir()
     docker = stubs / "docker"
@@ -91,7 +91,7 @@ def _run(root: Path, *args: str, rc: int, junit: str = "", tail: str = "") -> tu
         "STUB_TAIL": tail,
     }
     proc = subprocess.run(
-        ["bash", str(root / "scripts" / "run-backend-tests.sh"), *args],
+        ["bash", str(root / "scripts" / "test" / "run-backend-tests.sh"), *args],
         env=env,
         cwd=root,
         capture_output=True,
@@ -124,7 +124,7 @@ def test_no_tests_ran_under_the_throwaway_db_is_a_harness_failure_not_exit_5(
     forwarded = (checkout / "pytest-argv.txt").read_text().splitlines()[2:]  # after `-m pytest`
     assert forwarded[: len(MANY_FILES) + 2] == [*MANY_FILES, "-n", "4"], "the selection was altered"
     assert rc == EXIT_HARNESS, (
-        f"exit {rc}: 5 is NOT MEASURED (a skip) to scripts/test-matrix.sh\n{out}"
+        f"exit {rc}: 5 is NOT MEASURED (a skip) to scripts/test/test-matrix.sh\n{out}"
     )
     lines = _harness_lines(out)
     assert len(lines) == 1, out

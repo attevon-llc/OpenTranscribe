@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sourced by scripts/e2e/update-visual-baselines.sh: git provenance, the per-baseline JSON sidecar
+# Sourced by scripts/test/e2e/update-visual-baselines.sh: git provenance, the per-baseline JSON sidecar
 # writer and its JSON helpers. Needs the caller's log(), colours, REPO_ROOT, SELECTED_SURFACES,
 # SCREENSHOT_DIR, PROVENANCE_DIR, WORKDIR, REASON, FRESH_NAME, PORT_OFFSET, GPU_DEVICE, SEED_MANIFEST.
 
@@ -71,7 +71,7 @@ record_provenance() {
   "git_dirty": ${GIT_DIRTY},
   "git_dirty_paths": ${GIT_DIRTY_COUNT},
   "reason": $(json_string "$REASON"),
-  "captured_by": "scripts/e2e/update-visual-baselines.sh",
+  "captured_by": "scripts/test/e2e/update-visual-baselines.sh",
   "stack": {
     "compose_project": "otfresh-${FRESH_NAME}",
     "port_offset": ${PORT_OFFSET},

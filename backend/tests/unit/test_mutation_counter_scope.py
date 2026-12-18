@@ -23,7 +23,7 @@ pytestmark = pytest.mark.unit
 
 _ROOT = Path(__file__).resolve().parents[3]
 _LIB = _ROOT / "scripts" / "lib"
-_SCRIPT = _ROOT / "scripts" / "run-mutation-tests.sh"
+_SCRIPT = _ROOT / "scripts" / "test" / "run-mutation-tests.sh"
 _PYPROJECT = _ROOT / "backend" / "pyproject.toml"
 
 _OWN = "app/api/endpoints/auth/external_token.py"
@@ -133,7 +133,7 @@ def test_a_module_measured_after_another_in_the_same_cache_is_admissible(tmp_pat
     _run_log(out / "external_token.log")
     # The fixture run has 1 survivor of 2; the ratchet row is the fixture's own, not the repo's
     # (whose external_token floor falls as tests kill survivors).
-    baselines = tmp_path / "repo" / "scripts" / "mutation-baselines.tsv"
+    baselines = tmp_path / "repo" / "scripts" / "test" / "mutation-baselines.tsv"
     baselines.parent.mkdir(parents=True)
     baselines.write_text("external_token\t1\t93\t2026-12-10\tfixture row\n")
     script = f"""

@@ -3,7 +3,7 @@
 `test` runs on the legs `build` made (60-test.sh, `--local-images`), so it cannot start
 before `build` finishes; it overlaps `scan`, which also only reads those images.
 
-Drives the REAL scripts/release.sh copied into a scratch tree beside stub stage scripts that
+Drives the REAL scripts/release/release.sh copied into a scratch tree beside stub stage scripts that
 sleep and log start/end times, so the schedule is observed, not read from source. Nothing here
 builds an image or starts a stack: the stubs stand in for the 45-minute stages.
 """
@@ -55,7 +55,7 @@ def tree(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
     (root / "scripts" / "release").mkdir(parents=True)
     (root / "scripts" / "release-tests" / "lib").mkdir(parents=True)
-    shutil.copy(SCRIPTS / "release.sh", root / "scripts" / "release.sh")
+    shutil.copy(SCRIPTS / "release" / "release.sh", root / "scripts" / "release" / "release.sh")
     shutil.copy(
         SCRIPTS / "release-tests" / "lib" / "versions.sh", root / "scripts/release-tests/lib"
     )
@@ -65,7 +65,7 @@ def tree(tmp_path: Path) -> Path:
         path = root / "scripts" / "release" / fname
         path.write_text(STUB.format(stage=stage))
         path.chmod(0o755)
-    (root / "scripts" / "release.sh").chmod(0o755)
+    (root / "scripts" / "release" / "release.sh").chmod(0o755)
     return root
 
 
@@ -73,7 +73,7 @@ def _run(tree: Path, *args: str, env: dict[str, str] | None = None):
     log = tree.parent / "stub.log"
     log.write_text("")
     proc = subprocess.run(
-        [str(tree / "scripts" / "release.sh"), "run", "1.2.3", *args],
+        [str(tree / "scripts" / "release" / "release.sh"), "run", "1.2.3", *args],
         cwd=tree,
         capture_output=True,
         text=True,

@@ -15,6 +15,7 @@ import {
   trashSelection,
 } from './galleryTrash';
 import { toastStore } from '$stores/toast';
+import { defined } from '$testMocks/defined';
 
 const { englishLocale } = await import('$testMocks/galleryToolbarMocks');
 const t = get(englishLocale().t);
@@ -113,7 +114,7 @@ describe('trashSelection', () => {
     expect(h.removeFiles).toHaveBeenCalledWith(['a', 'b']);
     expect(h.clearSelection).toHaveBeenCalledTimes(1);
     expect(show).toHaveBeenCalledTimes(1);
-    expect(show.mock.calls[0][3]).toMatchObject({ action: { label: t('gallery.undo') } });
+    expect(defined(show.mock.calls[0])[3]).toMatchObject({ action: { label: t('gallery.undo') } });
     show.mockRestore();
   });
 

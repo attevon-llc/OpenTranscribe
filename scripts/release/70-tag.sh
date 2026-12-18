@@ -36,7 +36,7 @@ source "$SCRIPT_DIR/criteria-lib.sh"
 fail_out() {
     local rc="$1"
     if [[ "$JSON_OUT" == "true" ]]; then
-        printf '{"stage":"tag","version":"%s","status":"fail","criteria":[%s],"next":["fix the finding, then re-run: ./scripts/release.sh tag %s --yes"]}\n' \
+        printf '{"stage":"tag","version":"%s","status":"fail","criteria":[%s],"next":["fix the finding, then re-run: ./scripts/release/release.sh tag %s --yes"]}\n' \
             "$VERSION" "$(criteria_json)" "$VERSION"
     fi
     exit "$rc"
@@ -148,7 +148,7 @@ if [[ ${#stale_stages[@]} -gt 0 ]]; then
     done
     record artifacts-match-tagged-commit fail \
         "stale evidence: ${stale_detail}" \
-        "re-run each named stage on HEAD ./scripts/release.sh <stage> $VERSION, or override: ./scripts/release.sh tag $VERSION --force-tag \"reason\""
+        "re-run each named stage on HEAD ./scripts/release/release.sh <stage> $VERSION, or override: ./scripts/release/release.sh tag $VERSION --force-tag \"reason\""
     echo -e "${RED}refusing to tag: these stages did not run on HEAD: ${stale_detail}${NC}" >&2
     fail_out 1
 fi
@@ -165,7 +165,7 @@ host_arch="$(docker version --format '{{.Server.Arch}}' 2>/dev/null || echo amd6
 if [[ ! -s "$parity_dir/tested-images.tsv" || ! -s "$parity_dir/legs.tsv" ]]; then
     record shipped-images-equal-tested not-measured \
         "no tested-images.tsv or no legs.tsv" \
-        "./scripts/release.sh build $VERSION && ./scripts/release.sh test $VERSION"
+        "./scripts/release/release.sh build $VERSION && ./scripts/release/release.sh test $VERSION"
     echo -e "${RED}cannot prove the shipped images are the tested images${NC}" >&2
     fail_out 1
 fi
@@ -173,7 +173,7 @@ fi
 source "$SCRIPT_DIR/tested-legs-lib.sh"
 if ! legs_why="$(tested_images_are_built_legs "$parity_dir/legs.tsv" "$parity_dir/tested-images.tsv" "$host_arch")"; then
     record shipped-images-equal-tested fail "the legs that would ship are not the images the gate ran: ${legs_why}" \
-        "re-run test on the current build (./scripts/release.sh test $VERSION); override only with --force-tag \"reason\""
+        "re-run test on the current build (./scripts/release/release.sh test $VERSION); override only with --force-tag \"reason\""
     echo -e "${RED}refusing to tag: ${legs_why}${NC}" >&2
     fail_out 1
 fi

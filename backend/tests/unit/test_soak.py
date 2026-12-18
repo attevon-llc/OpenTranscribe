@@ -1,4 +1,4 @@
-"""``scripts/soak_corpus_manifest.py`` and the ``soak-monitor`` / ``soak-report`` drivers.
+"""``scripts/bench/soak_corpus_manifest.py`` and the ``soak-monitor`` / ``soak-report`` drivers.
 
 The stack, the card and Docker are faked: the watch-source API and the database at the HTTP and
 SQL boundaries (so the real tracking code runs), ``docker`` by an executable placed first on PATH
@@ -20,7 +20,7 @@ from typing import Any
 
 import pytest
 
-_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 sys.path.insert(0, str(_SCRIPTS))
 from stack_app import client
 from stack_app import metrics

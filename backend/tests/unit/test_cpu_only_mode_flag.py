@@ -284,13 +284,15 @@ def _opentr_sandbox(tmp_path: Path) -> tuple[Path, Path]:
     checkout = tmp_path / "checkout"
     checkout.mkdir()
     (checkout / "opentr.sh").write_text(OPENTR.read_text(encoding="utf-8"), encoding="utf-8")
-    # opentr.sh sources its whole library set at the top; copy it so the script runs as shipped.
-    shutil.copytree(
-        COMMON.parent,
-        checkout / "scripts",
-        ignore=shutil.ignore_patterns("__pycache__", "*.py", "*.md"),
-        dirs_exist_ok=True,
-    )
+    # opentr.sh sources its whole library set at the top (scripts/lib and scripts/cli); copy both
+    # so the script runs as shipped.
+    for folder in ("lib", "cli"):
+        shutil.copytree(
+            REPO_ROOT / "scripts" / folder,
+            checkout / "scripts" / folder,
+            ignore=shutil.ignore_patterns("__pycache__", "*.py", "*.md"),
+            dirs_exist_ok=True,
+        )
     (checkout / "VERSION").write_text("0.0.0-test\n", encoding="utf-8")
     for overlay in (
         "docker-compose.yml",

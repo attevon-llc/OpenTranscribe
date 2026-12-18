@@ -4,7 +4,7 @@
 //! adapted from snakers4/silero-vad, MIT) **without** the `max_speech_duration_s` split, which is
 //! Whisper's window rule and lives in Whisper's planner. The oracle is faster-whisper itself:
 //! `tests/fixtures/silero_v6_sample_short.json` holds its probabilities and its regions for
-//! several parameter sets, recorded by `scripts/engine_fixtures/record_silero_probs.py`.
+//! several parameter sets, recorded by `scripts/engine/fixtures/record_silero_probs.py`.
 //! Thresholds are compared in f64, as Python compares a float32 probability with a float.
 
 use std::ops::Range;

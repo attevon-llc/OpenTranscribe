@@ -18,8 +18,8 @@ of differing pixels exceeds a small tolerance (anti-aliasing slack).
 
 **To refresh the baselines, use the wrapper — not the env var**::
 
-    ./scripts/e2e/update-visual-baselines.sh --reason "<what changed in the UI>"
-    ./scripts/e2e/update-visual-baselines.sh --reason "..." --surface chat_trace
+    ./scripts/test/e2e/update-visual-baselines.sh --reason "<what changed in the UI>"
+    ./scripts/test/e2e/update-visual-baselines.sh --reason "..." --surface chat_trace
 
 ``UPDATE_SCREENSHOTS=1`` below is the raw mechanism and is deliberately NOT the
 documented path. It writes whatever the stack in front of it renders, so run
@@ -39,7 +39,7 @@ Then re-run WITHOUT update mode to compare against the committed baselines::
 Requirements:
 - An ISOLATED, seeded stack — never the shared live dev stack (issue #451).
   The wrapper above starts one (``--fresh visual --port-offset 100``) and imports
-  the neutral demo-bundle slice in ``scripts/e2e/visual-seed-corpus.json`` into it
+  the neutral demo-bundle slice in ``scripts/test/e2e/visual-seed-corpus.json`` into it
   (#43: never the benchmark recordings); point ``--base-url``/``--backend-url``
   (or ``base_url``/``backend_url``, see conftest) at its ports. Keep it with
   ``--keep`` to compare against it.
@@ -142,12 +142,12 @@ def _compare_or_write(name: str, png_bytes: bytes) -> None:
         # This used to write the file and `pytest.skip`, which made the suite
         # self-approving in two runs with no human ever looking at the image:
         # run once to write, run again to "pass" against what the possibly
-        # broken build just produced. `scripts/e2e/run-e2e.sh` treats skips as
+        # broken build just produced. `scripts/test/e2e/run-e2e.sh` treats skips as
         # success, so the first run was green too.
         pytest.fail(
             f"No baseline for '{name}' at {baseline_path}. A screenshot is only "
             f"a baseline once a human has looked at it. Generate it with:\n"
-            f"    ./scripts/e2e/update-visual-baselines.sh "
+            f"    ./scripts/test/e2e/update-visual-baselines.sh "
             f"--reason '<why>' --surface {name.rsplit('-', 1)[0]}\n"
             f"which captures against an isolated seeded stack and shows you the "
             f"image before it is accepted."
@@ -167,7 +167,7 @@ def _compare_or_write(name: str, png_bytes: bytes) -> None:
             f"Visual regression on '{name}': {fraction:.2%} of pixels changed "
             f"(tolerance {DIFF_TOLERANCE:.2%}). Wrote {actual_path.name} for "
             f"inspection. If the UI legitimately changed, refresh with:\n"
-            f"    ./scripts/e2e/update-visual-baselines.sh "
+            f"    ./scripts/test/e2e/update-visual-baselines.sh "
             f"--reason '<why>' --surface {name.rsplit('-', 1)[0]}\n"
             f"NOT with a bare UPDATE_SCREENSHOTS=1 against this stack — if this "
             f"is the shared dev stack, that records its library content as the "
@@ -227,10 +227,10 @@ def transcribed_file_uuid(owned_transcribed_file: dict[str, Any]) -> str:
       clip through the real pipeline: the same audio, the same transcript, on any stack.
 
     Refresh the ``file_detail-{light,dark}`` baselines with
-    ``./scripts/e2e/update-visual-baselines.sh --surface file_detail``, which stands up
+    ``./scripts/test/e2e/update-visual-baselines.sh --surface file_detail``, which stands up
     the isolated stack this module requires, shows the diff, and records the commit the
     image came from. ``_skip_unless_isolated_stack`` deselects ``file_detail`` on the
-    shared dev stack that ``scripts/e2e/run-e2e.sh`` drives.
+    shared dev stack that ``scripts/test/e2e/run-e2e.sh`` drives.
     """
     return str(owned_transcribed_file["uuid"])
 
@@ -725,7 +725,7 @@ def _skip_unless_isolated_stack(surface: str, base_url: str, backend_url: str) -
             f"'{surface}' visual capture needs an isolated, seeded stack — the shared dev "
             f"stack's file/cluster counts change between runs and cannot be fully masked "
             f"(row/page-height drift). To capture or refresh it, run:\n"
-            f"    ./scripts/e2e/update-visual-baselines.sh "
+            f"    ./scripts/test/e2e/update-visual-baselines.sh "
             f"--reason '<why>' --surface {surface}\n"
             f"which brings that stack up (--fresh visual --port-offset 100 "
             f"--with-mock-llm), imports the neutral seed corpus (DEMO_SEED_BUNDLE), "
@@ -736,7 +736,9 @@ def _skip_unless_isolated_stack(surface: str, base_url: str, backend_url: str) -
         )
 
 
-_SEED_CORPUS = Path(__file__).resolve().parents[3] / "scripts" / "e2e" / "visual-seed-corpus.json"
+_SEED_CORPUS = (
+    Path(__file__).resolve().parents[3] / "scripts" / "test" / "e2e" / "visual-seed-corpus.json"
+)
 
 
 def _skip_unless_library_is_seeded(surface: str, backend_url: str, token: str) -> None:
@@ -767,7 +769,7 @@ def _skip_unless_library_is_seeded(surface: str, backend_url: str, token: str) -
         pytest.skip(
             f"'{surface}' photographs the seed corpus ({expected} files) and this stack's "
             f"library holds {len(held)} other file(s). Capture or compare on a stack seeded by "
-            f"./scripts/e2e/update-visual-baselines.sh (--keep), not on the shared e2e stack."
+            f"./scripts/test/e2e/update-visual-baselines.sh (--keep), not on the shared e2e stack."
         )
 
 
@@ -851,7 +853,7 @@ def _open_fixed_chat_answer(page: Page, base_url: str) -> None:
 
 # The seed-corpus surfaces carry `visual_corpus`, so a run on the shared e2e stack deselects them
 # (`-m "visual and not visual_corpus"`) instead of skipping them as NOT MEASURED. They are
-# measured by `./scripts/e2e/update-visual-baselines.sh --check`, which builds the stack they exist on.
+# measured by `./scripts/test/e2e/update-visual-baselines.sh --check`, which builds the stack they exist on.
 _SURFACE_PARAMS = [
     pytest.param(surface, marks=pytest.mark.visual_corpus)
     if surface in _NEEDS_ISOLATED_STACK

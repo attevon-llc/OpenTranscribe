@@ -47,7 +47,7 @@ The rehearsal instead hardcoded `-f docker-compose.yml -f deploy/compose/docker-
 1000:999 …` instead of letting the shipped `fix_model_cache_permissions()` (called by
 `opentranscribe.sh start`) do it. A regression in the shipped one was invisible.
 
-Note the prior write-up said that function "calls `scripts/fix-model-permissions.sh`".
+Note the prior write-up said that function "calls `scripts/ops/fix-model-permissions.sh`".
 It does not — it inlines the busybox chown and only *mentions* that script in a
 failure hint. The fix is the same either way: call the shipped path.
 
@@ -130,7 +130,7 @@ therefore never downloads it and can never select it. `README.md` nevertheless
 advertises "API-Lite Deployment"; the only documented invocation
 (`docs-site/docs/operations/deployment-configuration.md`) is `./opentr.sh start dev
 --lite` — the *dev* script. The lite image is also not built by
-`scripts/docker-build-push.sh all` (backend, frontend, docs only), so no
+`scripts/build/docker-build-push.sh all` (backend, frontend, docs only), so no
 `opentranscribe-backend-lite` is published as part of a release.
 
 Making `--lite` genuinely shippable means: manifest entry + a `get_compose_files()`
@@ -145,7 +145,7 @@ cannot outlive its subject. Left for the owner to decide the other way.
 Historical: the sidecar overlay was correctly absent from `release-manifest.txt` and every
 rehearsal chain. v0.8.0 deleted the overlay and the sidecar; the engine (`ot-engine`) is a
 service of `docker-compose.yml`, so every chain carries it and the rehearsals wait on it with
-`ac_wait_for_engine_ready` (lib/api-client.sh) and check it with `scripts/engine-smoke.sh`.
+`ac_wait_for_engine_ready` (lib/api-client.sh) and check it with `scripts/engine/engine-smoke.sh`.
 
 ## Change set, in commit order
 
@@ -183,13 +183,13 @@ change to overlay selection propagates by itself". Verified by reading each scri
 
 | Script | What it IS | Who calls it |
 |---|---|---|
-| `scripts/run-dev-tests.sh` | The fast dev loop: backend gate → e2e → frontend check, one report. Auto-starts/stops the overlays the requested phase needs via `scripts/lib/dev-test-overlays.sh`, reconciling the `auth_config` rows it flips. | a developer, per branch |
+| `scripts/test/run-dev-tests.sh` | The fast dev loop: backend gate → e2e → frontend check, one report. Auto-starts/stops the overlays the requested phase needs via `scripts/lib/dev-test-overlays.sh`, reconciling the `auth_config` rows it flips. | a developer, per branch |
 | `scripts/lib/dev-test-overlays.sh` | The declarative overlay table + detect/start/teardown for the above. Already delegates to `./opentr.sh start dev --with-*`, batched into one call. | `run-dev-tests.sh` |
-| `scripts/run-auth-e2e.sh` | The auth-specific E2E driver (local / LDAP / OIDC / PKI / MFA), including the PKI frontend swap that no other script does. | a developer; `test-matrix.sh` leg 2a's cycle |
+| `scripts/test/run-auth-e2e.sh` | The auth-specific E2E driver (local / LDAP / OIDC / PKI / MFA), including the PKI frontend swap that no other script does. | a developer; `test-matrix.sh` leg 2a's cycle |
 | `scripts/{engine,gpu-scale,lite}-smoke.sh` | Falsifiable topology checks against an **already-running** stack (GPU residency via nvidia-smi, worker topology, concurrent uploads). They start nothing. | `test-matrix.sh` legs 2b/2c/2d |
 | `scripts/release-tests/test-fresh-install.sh` · `test-upgrade.sh` · `test-lite-mode.sh` | **The engine.** The only things that actually install, upgrade, damage, restore and roll back a real deployment. | `release.sh rehearse`, `test-matrix.sh` stage 3 |
-| `scripts/release.sh` | Ships a release: 12 stages, ledger, gates, the only path to Docker Hub/GitHub. Its `rehearse` stage runs Scenario A → cleanup → Scenario B. | a release manager |
-| `scripts/test-matrix.sh` | A **dispatcher**, by its own header: "owns no test logic of its own". Four stages of legs, each wrapping an existing script; self-enforces against `full-test-matrix.md` drift in both directions. | a release manager, pre-release |
+| `scripts/release/release.sh` | Ships a release: 12 stages, ledger, gates, the only path to Docker Hub/GitHub. Its `rehearse` stage runs Scenario A → cleanup → Scenario B. | a release manager |
+| `scripts/test/test-matrix.sh` | A **dispatcher**, by its own header: "owns no test logic of its own". Four stages of legs, each wrapping an existing script; self-enforces against `full-test-matrix.md` drift in both directions. | a release manager, pre-release |
 
 ### Where it only LOOKS like duplication
 

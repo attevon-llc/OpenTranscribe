@@ -1,4 +1,4 @@
-"""Static guards for ``scripts/smoke-container-free.sh``.
+"""Static guards for ``scripts/test/smoke-container-free.sh``.
 
 The script is only useful while it stays container-free, reports every step, and fails the
 run when any step fails. None of those properties announce themselves when they regress: a
@@ -11,7 +11,7 @@ import re
 import subprocess
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "smoke-container-free.sh"
+SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "test" / "smoke-container-free.sh"
 
 REQUIRED_STEPS = (
     'run_step "bash -n: release-manifest shell files + opentr.sh"',

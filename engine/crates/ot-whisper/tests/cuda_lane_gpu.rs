@@ -25,7 +25,7 @@
 //! values reach 20, so the encoder's FP16 rounding (relative L2 about 6e-3) moves a later choice
 //! by more than a nat (measured: input 1, token 19, 0.52 nats one way on the FP32 encoder's K/V,
 //! 0.54 the other way on the device's). The real-model checks (token identity
-//! against faster-whisper, WER) are measured by `scripts/wn_oracle/run-baseline3.sh`.
+//! against faster-whisper, WER) are measured by `scripts/bench/wn_oracle/run-baseline3.sh`.
 //!
 //! GPU only, under the guard of `tests/gpu` (`OT_WHISPER_REQUIRE_GPU=1`, never GPU 0):
 //!

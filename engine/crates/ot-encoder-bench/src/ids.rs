@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::BenchError;
 
 /// `{"ids": [[...]], "type_ids"?: [[...]], "lengths"?: [...]}`, as
-/// `scripts/encoder_oracle/*.py` writes `inputs.json`.
+/// `scripts/bench/encoder_oracle/*.py` writes `inputs.json`.
 #[derive(Debug, Deserialize)]
 struct IdsFile {
     ids: Vec<Vec<u32>>,

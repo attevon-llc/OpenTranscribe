@@ -32,7 +32,7 @@
   import { badgeVariantForStatus } from '$lib/fileStatus/statusVariant';
 
   /**
-   * @typedef {Object} User
+   * @typedef {object} User
    * @property {string} uuid
    * @property {string} email
    * @property {string} role
@@ -154,7 +154,10 @@
     expired: $t('userManagement.invitationStatusExpired'),
   });
 
-  /** The account whose password-reset dialog is open, or null. @type {User|null} */
+  /**
+   * The account whose password-reset dialog is open, or null.
+   * @type {User|null}
+   */
   let passwordResetUser = null;
 
   /** @type {boolean} */
@@ -287,7 +290,10 @@
    */
   let expirationEditUuid = null;
 
-  /** Value bound to the open row's `<input type="date">`. @type {string} */
+  /**
+   * Value bound to the open row's `<input type="date">`.
+   * @type {string}
+   */
   let expirationEditValue = '';
 
   /**

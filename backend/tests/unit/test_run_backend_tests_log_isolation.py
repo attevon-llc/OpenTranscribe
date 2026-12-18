@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-RUNNER = REPO_ROOT / "scripts" / "run-backend-tests.sh"
+RUNNER = REPO_ROOT / "scripts" / "test" / "run-backend-tests.sh"
 
 pytestmark = pytest.mark.skipif(not RUNNER.is_file(), reason="runner not present")
 
@@ -32,10 +32,10 @@ _XML = (
 def _checkout(tmp_path: Path, name: str) -> Path:
     """A fake checkout: a copy of the script tree under its own toplevel path."""
     root = tmp_path / name
-    (root / "scripts").mkdir(parents=True)
+    (root / "scripts" / "test").mkdir(parents=True)
     (root / "backend").mkdir()
-    shutil.copy(RUNNER, root / "scripts" / "run-backend-tests.sh")
-    shutil.copytree(RUNNER.parent / "lib", root / "scripts" / "lib")
+    shutil.copy(RUNNER, root / "scripts" / "test" / "run-backend-tests.sh")
+    shutil.copytree(RUNNER.parents[1] / "lib", root / "scripts" / "lib")
     return root
 
 
@@ -61,7 +61,7 @@ def _run(root: Path, base: Path, shim: Path | None, *args: str) -> subprocess.Co
     if shim:
         env["OT_TEST_PYTHON"] = str(shim)
     return subprocess.run(
-        [str(root / "scripts" / "run-backend-tests.sh"), *args],
+        [str(root / "scripts" / "test" / "run-backend-tests.sh"), *args],
         capture_output=True,
         text=True,
         env=env,
@@ -114,7 +114,7 @@ def test_only_newest_runs_of_this_checkout_are_kept(tmp_path: Path) -> None:
     env_keep = dict(os.environ, OT_TEST_KEEP_RUNS="2")
     for _ in range(3):
         subprocess.run(
-            [str(a / "scripts" / "run-backend-tests.sh"), "tests/x"],
+            [str(a / "scripts" / "test" / "run-backend-tests.sh"), "tests/x"],
             env=dict(
                 env_keep, OT_TEST_OUT_DIR=str(base), OT_TEST_PYTHON=str(_shim(tmp_path, "test_a"))
             ),

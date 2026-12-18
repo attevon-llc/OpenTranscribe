@@ -35,19 +35,19 @@ EXEMPT: dict[tuple[str, str], str] = {
         "live-port-default",
     ): "an OIDC callback URL stored and read back as test data (the settings round trip); nothing connects to it",
     (
-        "scripts/audit_tests/selftest_cases.py",
+        "scripts/guards/audit_tests/selftest_cases.py",
         "live-port-default",
     ): "source text fed to the audit-tests detectors as must-fire cases; it is never executed",
     (
-        "scripts/install-offline-package.sh",
+        "scripts/ops/install-offline-package.sh",
         "live-port-default",
     ): "ships inside the offline install package to end users: the stock URL it prints is the installer's documented layout, not a developer stack guess",
     (
-        "scripts/opentr-offline.sh",
+        "scripts/ops/opentr-offline.sh",
         "live-port-default",
     ): "ships inside the offline install package to end users: the stock URL it prints is the installer's documented layout, not a developer stack guess",
     (
-        "scripts/pki/generate-test-env.sh",
+        "scripts/ops/pki/generate-test-env.sh",
         "live-port-default",
     ): "writes a pki-test.env FILE whose port flags default to the documented PKI ports; it connects to nothing and the stack that reads it is started with opentr.sh",
     (
@@ -75,13 +75,13 @@ EXEMPT: dict[tuple[str, str], str] = {
         "live-port-default",
     ): "ships standalone to end users: stock ports and container names are its documented install layout, not a developer stack guess",
     (
-        "scripts/opentr-info.sh",
+        "scripts/cli/opentr-info.sh",
         "live-port-default",
     ): "display only: print_access_info echoes the URLs from the same *_PORT variables compose interpolates (opentr.sh exports them for --fresh and --port-offset); it connects to nothing",
 }
 
 # Files whose compose invocations are the stack owners (they derive the project themselves).
-D4_OWNERS = ("opentr.sh", "opentranscribe.sh", "scripts/common.sh")
+D4_OWNERS = ("opentr.sh", "opentranscribe.sh", "scripts/lib/common.sh")
 
 
 # ----------------------------------------------------------------------------- text extraction

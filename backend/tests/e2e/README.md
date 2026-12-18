@@ -57,12 +57,12 @@ DISPLAY=:11 pytest backend/tests/e2e/ -v --headed
 ### Runner Scripts
 
 ```bash
-./scripts/e2e/run-e2e.sh                # full suite (checks the stack first)
-./scripts/e2e/run-e2e-smoke.sh          # quick read-mostly subset (five test files, listed in the script)
-./scripts/e2e/run-e2e.sh -m upload      # one marker (single pytest run, no skip ceilings)
-DISPLAY=:11 ./scripts/e2e/run-e2e.sh --headed   # visible browser
-./scripts/e2e/run-e2e.sh --fresh myname # target an isolated `--fresh --port-offset` deployment
-./scripts/e2e/update-visual-baselines.sh --reason "<why>"   # the supported way to refresh visual baselines
+./scripts/test/e2e/run-e2e.sh                # full suite (checks the stack first)
+./scripts/test/e2e/run-e2e-smoke.sh          # quick read-mostly subset (five test files, listed in the script)
+./scripts/test/e2e/run-e2e.sh -m upload      # one marker (single pytest run, no skip ceilings)
+DISPLAY=:11 ./scripts/test/e2e/run-e2e.sh --headed   # visible browser
+./scripts/test/e2e/run-e2e.sh --fresh myname # target an isolated `--fresh --port-offset` deployment
+./scripts/test/e2e/update-visual-baselines.sh --reason "<why>"   # the supported way to refresh visual baselines
 ```
 
 Without `-m`/`-n`, `run-e2e.sh` runs three phases: (1) everything except `visual`, `chat` and
@@ -117,7 +117,7 @@ the dev environment stays clean.
 ## Styling A/B tool (frontend styling layer)
 
 Not a pytest suite: `styling_ab.py` (with `styling_screens.py`, the screen manifest, and the shared
-`_visual_capture.py`) compares two frontends screen by screen, and `scripts/e2e/styling-ab.sh` is the
+`_visual_capture.py`) compares two frontends screen by screen, and `scripts/test/e2e/styling-ab.sh` is the
 one command. The styling layer design notes. It photographs
 68 screens x 4 variants (`en-light en-dark ar-light ar-dark`) and diffs **computed styles of every
 visible element** as well as pixels, because a 2 px padding change on one button is far below any
@@ -129,14 +129,14 @@ pixel tolerance of a full page.
 #    wait until every seeded file has left "processing"
 
 # 2. Self-check: before == after on one server. Must pass `zero` (this is the noise floor).
-scripts/e2e/styling-ab.sh --lane noise --base HEAD --selfcheck --stack styling
+scripts/test/e2e/styling-ab.sh --lane noise --base HEAD --selfcheck --stack styling
 
 # 3. Negative control: injects a +1px .btn padding on AFTER. Must FAIL on every screen with a .btn
 #    and list padding-left / padding-right; the last line must read "NEGATIVE CONTROL OK".
-scripts/e2e/styling-ab.sh --lane negctl --base HEAD --negative-control --stack styling
+scripts/test/e2e/styling-ab.sh --lane negctl --base HEAD --negative-control --stack styling
 
 # 4. A real comparison: base git ref vs the working tree (a snapshot, rsync'd), pass rule `zero`.
-scripts/e2e/styling-ab.sh --lane p0 --base master --after WORKTREE --mode zero --stack styling
+scripts/test/e2e/styling-ab.sh --lane p0 --base master --after WORKTREE --mode zero --stack styling
 #    --after <ref> compares two refs; --screens 'login,settings-*'; --variants en-light,ar-dark
 #    --mode intended reports changes (changes.txt) instead of failing; --control a,b must still be zero
 ```

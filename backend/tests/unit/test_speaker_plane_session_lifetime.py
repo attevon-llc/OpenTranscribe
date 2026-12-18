@@ -7,7 +7,7 @@
 Sibling of the ``test_*_task_session_lifetime`` modules (shared stand-in in
 ``_session_lifetime_trackers.py``). Those cover the Celery tasks found
 in the first two sweeps; this one covers the sixteen findings
-``scripts/audit-session-lifetime.py`` catalogued in the **speaker** plane, which had
+``scripts/guards/audit-session-lifetime.py`` catalogued in the **speaker** plane, which had
 been allowlisted as ``BACKLOG`` rather than fixed:
 
 ===========================================================  =========================
@@ -873,5 +873,5 @@ def test_speaker_plane_has_no_session_lifetime_findings_left(auditor):
     residual = {f.scope for f in findings}
     assert residual == _KNOWN_RESIDUAL_SCOPES, (
         "the known residual changed — if it is fixed, delete its allowlist line in "
-        f"scripts/session-lifetime-allowlist.txt and this set. Found: {sorted(residual)}"
+        f"scripts/guards/allowlists/session-lifetime-allowlist.txt and this set. Found: {sorted(residual)}"
     )

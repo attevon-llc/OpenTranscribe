@@ -63,9 +63,11 @@
    * body scrolls, as in the sized dialog; the width cap from `size` is dropped.
    */
   export let fullscreen = false;
-  /** CSS z-index value. Defaults to the shared `--z-modal` tier (H5) — pass a
+  /**
+   * CSS z-index value. Defaults to the shared `--z-modal` tier (H5) — pass a
    *  higher value (e.g. a toast/critical tier) only for a modal that must
-   *  layer above another modal it can be opened from. */
+   *  layer above another modal it can be opened from.
+   */
   export let zIndex: string | number = 'var(--z-modal)';
   /**
    * Whether clicking the backdrop dismisses the modal.
@@ -78,8 +80,10 @@
   export let closeOnBackdropClick = true;
   export let onClose: () => void = () => {};
 
-  /** Id of the <h2> title. Generated when omitted; pass one only where a test or a
-   *  `aria-labelledby` consumer outside this component needs a stable value. */
+  /**
+   * Id of the <h2> title. Generated when omitted; pass one only where a test or a
+   *  `aria-labelledby` consumer outside this component needs a stable value.
+   */
   export let titleId = '';
   /** WAI-ARIA role. Use `alertdialog` for a confirmation that interrupts the user (destructive confirms). */
   export let role: 'dialog' | 'alertdialog' = 'dialog';

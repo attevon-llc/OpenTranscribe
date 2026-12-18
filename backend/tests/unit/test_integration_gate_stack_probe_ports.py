@@ -21,7 +21,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-GATE = REPO_ROOT / "scripts" / "run-integration-tests.sh"
+GATE = REPO_ROOT / "scripts" / "test" / "run-integration-tests.sh"
 
 STUB_LIB = """
 st_target() { echo "st_target $*" >> "$STUB_LOG"; return "${STUB_TARGET_RC:-0}"; }
@@ -32,7 +32,7 @@ HARNESS = """
 RED=''; GREEN=''; YELLOW=''; NC=''
 ST_PROJECT=otfresh-fake
 TARGET_ARGS=(${STUB_TARGET_ARGS:-})
-SCRIPT_DIR="$STUB_DIR"
+SCRIPT_DIR="$STUB_DIR/test"
 port_open() { (exec 3<>"/dev/tcp/localhost/$1") 2>/dev/null && exec 3>&- && return 0 || return 1; }
 """
 
@@ -59,6 +59,8 @@ def _closed_port() -> int:
 
 
 def _run(tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
+    # The gate sits in scripts/test and sources ../lib/stack-target.sh.
+    (tmp_path / "test").mkdir(exist_ok=True)
     (tmp_path / "lib").mkdir(exist_ok=True)
     (tmp_path / "lib" / "stack-target.sh").write_text(STUB_LIB, encoding="utf-8")
     script = HARNESS + _block() + '\necho "INCOMPLETE=${STACK_INCOMPLETE[*]}"\n'

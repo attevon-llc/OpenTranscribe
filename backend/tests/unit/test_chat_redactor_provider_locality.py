@@ -581,7 +581,7 @@ def test_scope_map_site_receives_the_local_exemption(monkeypatch, llm, expect_lo
 # `redaction/CLAUDE.md`'s warning, "555-1234" is NOT Presidio-detectable and
 # would pass this test whether or not masking ran, so this uses a real email
 # address instead. Together with Layer B these discharge the mock-only
-# finding `scripts/audit-tests.py` would otherwise raise against Layer B alone.
+# finding `scripts/guards/audit-tests.py` would otherwise raise against Layer B alone.
 # --------------------------------------------------------------------------- #
 
 _PII_TEXT = "Email me at alice@example.com to confirm"

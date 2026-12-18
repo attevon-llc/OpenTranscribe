@@ -40,13 +40,13 @@ source "$SCRIPT_DIR/criteria-lib.sh"
 # are unchecked, and the library exits 2 for that, which would rewrite a gate failure (1) or
 # a misuse (2 from the usage checks) into something else.
 #
-# This stage had NO --json emitter at all, while scripts/release.sh's header states every
+# This stage had NO --json emitter at all, while scripts/release/release.sh's header states every
 # stage emits one with a stable shape. That gap is closed here rather than left as the one
 # stage an agent driving --json gets silence from.
 die() {
     echo -e "${RED}[bump] ✗${NC} $1" >&2
     if [[ "$JSON_OUT" == "true" ]]; then
-        printf '{"stage":"bump","version":"%s","status":"fail","criteria":[%s],"next":["fix the finding above, then re-run: ./scripts/release.sh bump %s"]}\n' \
+        printf '{"stage":"bump","version":"%s","status":"fail","criteria":[%s],"next":["fix the finding above, then re-run: ./scripts/release/release.sh bump %s"]}\n' \
             "${VERSION:-}" "$(criteria_json)" "${VERSION:-vX.Y.Z}"
     fi
     exit "${2:-1}"
@@ -158,12 +158,12 @@ fi
 # and a GitHub blip must not block a release over a docs data file when the live site is
 # correct regardless.
 log "refreshing the roadmap snapshot the docs image ships"
-if python3 scripts/generate-roadmap.py >/dev/null 2>&1; then
+if python3 scripts/build/generate-roadmap.py >/dev/null 2>&1; then
     record roadmap-regenerated pass "docs-site/src/data/roadmap.json refreshed from the tracker"
     ok "roadmap.json"
 else
     record roadmap-regenerated fail "generate-roadmap.py failed — the docs image will ship the committed snapshot" \
-        "gh auth status && python3 scripts/generate-roadmap.py"
+        "gh auth status && python3 scripts/build/generate-roadmap.py"
     log "roadmap regeneration failed — shipping the committed snapshot (see the warning above)"
 fi
 

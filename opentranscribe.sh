@@ -11,10 +11,10 @@ NC='\033[0m' # No Color
 
 # Container user ownership. appuser is `useradd -u 1000` but `groupadd -r appuser` (system
 # group, no GID pin) — gid 999, so chown 1000:1000 sets a group absent from the image (#580).
-# Kept in sync with CONTAINER_UID_GID in scripts/common.sh; this script ships standalone.
+# Kept in sync with CONTAINER_UID_GID in scripts/lib/common.sh; this script ships standalone.
 CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"
 
-# scripts/common.sh ships with every install (the `scripts/common.sh` row of release-manifest.txt) and holds the ONE
+# scripts/lib/common.sh ships with every install (the `scripts/lib/common.sh` row of release-manifest.txt) and holds the ONE
 # implementation of the database backup/restore path (#599/#600/#610). Sourced here rather
 # than reimplemented so a production install cannot drift from the dev one — issue #613.
 #
@@ -31,9 +31,9 @@ CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"
 # parent) — it cannot fall back to a newer common.sh. A real install ran with these
 # diverged (missing diar-native, parent-only check); both are pinned by
 # backend/tests/unit/test_shipped_scripts_p0_regressions.py.
-if [ -f ./scripts/common.sh ]; then
-    # shellcheck source=scripts/common.sh
-    . ./scripts/common.sh
+if [ -f ./scripts/lib/common.sh ]; then
+    # shellcheck source=scripts/lib/common.sh
+    . ./scripts/lib/common.sh
 fi
 
 # ===== common.sh companions and standalone fallbacks =====
@@ -59,7 +59,7 @@ fi
 STACK_HEALTH_TIMEOUT=900
 
 # Fallback definition: common.sh is sourced conditionally above (an install predating
-# `scripts/common.sh` row of release-manifest.txt may not have it), and every command that tears the stack down
+# `scripts/lib/common.sh` row of release-manifest.txt may not have it), and every command that tears the stack down
 # must keep working without it. Identical body to common.sh's ot_drain_gpu_workers();
 # common.sh's wins when present. Same standalone-shipping rationale as
 # CONTAINER_UID_GID/read_env_value above.
@@ -75,7 +75,7 @@ if ! declare -F ot_drain_gpu_workers >/dev/null 2>&1; then
 fi
 
 # Fallback definition: common.sh is sourced conditionally above (an install predating the
-# `scripts/common.sh` row of release-manifest.txt may not have it), and every non-DB command must
+# `scripts/lib/common.sh` row of release-manifest.txt may not have it), and every non-DB command must
 # keep working without it. Identical body to common.sh's read_env_value (its comment holds the
 # grammar); common.sh's wins when present. Pinned by test_env_value_reader.py.
 if ! declare -F read_env_value >/dev/null 2>&1; then
@@ -136,7 +136,7 @@ if ! declare -F read_env_value >/dev/null 2>&1; then
     }
 fi
 
-# Fallback definitions: this script is standalone and scripts/common.sh may be absent or
+# Fallback definitions: this script is standalone and scripts/lib/common.sh may be absent or
 # older. Identical bodies to common.sh's ot_is_valid_hostname() / ot_detect_lan_ip();
 # common.sh's win when present. Pinned by backend/tests/unit/test_lan_install_scripts.py.
 if ! declare -F ot_is_valid_hostname >/dev/null 2>&1; then
@@ -215,7 +215,7 @@ resolve_latest_release() {
 # file list, so update-full refused the very upgrade the docs tell such a user to run. Nothing
 # resolvable means return 1, never a guess. OPENTRANSCRIBE_BRANCH still overrides, for testing.
 # A function, not inline in the update-full arm, so the invariant is testable —
-# scripts/verify-install-paths.sh and the unit tests both run this directly.
+# scripts/guards/verify-install-paths.sh and the unit tests both run this directly.
 deployment_ref() {
     local pinned latest
     pinned=$(read_env_value OT_IMAGE_TAG)
@@ -293,17 +293,17 @@ check_environment() {
     fi
 }
 
-# The two DB commands are the only ones that need scripts/common.sh. Everything else still
+# The two DB commands are the only ones that need scripts/lib/common.sh. Everything else still
 # works standalone, so the source above is unconditional but this check is not — an install
 # whose common.sh predates issue #613 (or is somehow missing) gets a remedy instead of an
 # "unknown function" crash mid-backup/restore.
 require_db_helpers() {
     if ! declare -F backup_database >/dev/null || ! declare -F restore_database >/dev/null; then
-        echo -e "${RED}❌ scripts/common.sh is missing or too old — it provides the database${NC}"
+        echo -e "${RED}❌ scripts/lib/common.sh is missing or too old — it provides the database${NC}"
         echo -e "${RED}   backup/restore implementation.${NC}"
         echo -e "${YELLOW}   Fix with:  ./opentranscribe.sh update-full${NC}"
         echo -e "${YELLOW}   Or fetch it directly:${NC}"
-        echo -e "     mkdir -p scripts && curl -fsSL $(raw_url_for scripts/common.sh) -o scripts/common.sh && chmod +x scripts/common.sh"
+        echo -e "     mkdir -p scripts/lib && curl -fsSL $(raw_url_for scripts/lib/common.sh) -o scripts/lib/common.sh && chmod +x scripts/lib/common.sh"
         exit 1
     fi
 }
@@ -322,7 +322,7 @@ fix_model_cache_permissions() {
         echo -e "${BLUE}📁 Creating model cache directory: $MODEL_CACHE_DIR${NC}"
     fi
 
-    # Kept in lockstep with scripts/common.sh's subdirectory list — pinned by
+    # Kept in lockstep with scripts/lib/common.sh's subdirectory list — pinned by
     # backend/tests/unit/test_shipped_scripts_p0_regressions.py, do not let these two
     # lists diverge again. Unconditional (not gated behind "parent dir didn't exist"):
     # an install whose MODEL_CACHE_DIR already existed before a directory was added to
@@ -367,7 +367,7 @@ fix_model_cache_permissions() {
 
         # If both methods fail, show warning
         echo -e "${YELLOW}⚠️  Warning: Could not automatically fix model cache permissions${NC}"
-        echo "   If you encounter permission errors, run: ./scripts/fix-model-permissions.sh"
+        echo "   If you encounter permission errors, run: ./scripts/ops/fix-model-permissions.sh"
         return 1
     fi
 
@@ -392,7 +392,7 @@ detect_nvidia_runtime() {
 }
 
 # Fallback definitions: the canonical host_architecture()/effective_deployment_mode() live in
-# scripts/common.sh; this script is sometimes run
+# scripts/lib/common.sh; this script is sometimes run
 # without common.sh (see the sourcing note at the top), so keep identical bodies here.
 # Parity is pinned by backend/tests/unit/test_opentranscribe_fallbacks_match_common.py.
 if ! declare -F host_architecture >/dev/null 2>&1; then
@@ -576,7 +576,7 @@ warn_engine_models_missing() {
 # --- BEGIN layout-migration ---
 # Moves an install to this release's layout once, with a backup first (docs/design/repo-hardening,
 # README "What the 0.7.0 manager does"). The offline package ships no opentranscribe.sh, so
-# scripts/build-offline-package.sh writes this block into it as layout-migration.sh, which
+# scripts/build/build-offline-package.sh writes this block into it as layout-migration.sh, which
 # its installer sources: this is the only copy (test_manager_layout_migration.py).
 
 # Every root overlay a 0.5.x or 0.6.x release shipped: release-manifest.txt at v0.5.0, v0.5.1,
@@ -908,7 +908,7 @@ get_compose_files() {
     # #628: last, so its refusals win over every overlay above
     compose_files="$compose_files$(compose_overlay_demo "$compose_files")"
     # Test seam, after everything: extra `-f FILE` arguments, e.g. the container-name renames that
-    # address a --fresh stack (scripts/demo/demo-target.sh). Unset on a real install.
+    # address a --fresh stack (scripts/ops/demo/demo-target.sh). Unset on a real install.
     compose_files="$compose_files${OPENTRANSCRIBE_EXTRA_COMPOSE_FILES:+ $OPENTRANSCRIBE_EXTRA_COMPOSE_FILES}"
 
     echo "$compose_files"
@@ -955,9 +955,9 @@ preflight_check_secrets() {
 
 preflight_fix_scratch_permissions() {
     # Issue #661 E2: production installs have NEVER had a pipeline_scratch chown.
-    # `fix_pipeline_scratch_permissions` (scripts/common.sh) is opentr.sh-only; this curl-style
-    # installer sources scripts/common.sh only conditionally (see the `if [ -f
-    # ./scripts/common.sh ]` guard near the top of this file), and a fresh curl install has no
+    # `fix_pipeline_scratch_permissions` (scripts/lib/common.sh) is opentr.sh-only; this curl-style
+    # installer sources scripts/lib/common.sh only conditionally (see the `if [ -f
+    # ./scripts/lib/common.sh ]` guard near the top of this file), and a fresh curl install has no
     # such file at all yet, so fall back to an inline chown using the same CONTAINER_UID_GID
     # this script already uses for MODEL_CACHE_DIR above. Best-effort and non-blocking (never
     # added to `problems`): a stale volume here degrades to the MinIO fallback, it doesn't
@@ -988,7 +988,7 @@ preflight_fix_state_volume_permissions() {
     # The durable-state volumes app_data and audit_fallback_logs: a named volume takes its owner
     # from the image only when it is created, so one made by an image that did not reserve the
     # mount point (the lite image before it did) stays root-owned across an upgrade and the
-    # non-root backend gets EACCES. Standalone twin of scripts/common.sh's
+    # non-root backend gets EACCES. Standalone twin of scripts/lib/common.sh's
     # fix_state_volume_permissions, with the same compose-label scoping; best-effort, never
     # added to `problems`.
     if command -v fix_state_volume_permissions > /dev/null 2>&1; then
@@ -1506,7 +1506,7 @@ cmd_start() {
     # unusable placeholder, which crash-loops MinIO on its very first boot. #613
     # promoted this script to the real production entry point, so it needs the
     # same first-run protection -- guarded (not require_db_helpers' hard failure)
-    # because an install whose scripts/common.sh predates this fix should still be
+    # because an install whose scripts/lib/common.sh predates this fix should still be
     # able to `start`; it just doesn't get the auto-fix and hits the pre-existing
     # MinIO KMS error, exactly as it did before common.sh was ever sourced here.
     if declare -F ensure_minio_kms_secret >/dev/null; then
@@ -1514,7 +1514,7 @@ cmd_start() {
     fi
     # Unconditional owner-only lock (issue #857) -- not reachable via
     # ensure_minio_kms_secret alone once a real key is already in place.
-    # Same guard rationale as above: an install whose scripts/common.sh
+    # Same guard rationale as above: an install whose scripts/lib/common.sh
     # predates this fix should still be able to `start`, just without it.
     if declare -F ensure_env_permissions >/dev/null; then
         ensure_env_permissions ".env"
@@ -1599,22 +1599,22 @@ cmd_download_models() {
     model_group="${2:-}"
     case "$model_group" in
         ""|all)
-            if [ ! -f scripts/download-models.sh ]; then
-                echo -e "${RED}❌ scripts/download-models.sh not found.${NC}"
+            if [ ! -f scripts/ops/download-models.sh ]; then
+                echo -e "${RED}❌ scripts/ops/download-models.sh not found.${NC}"
                 echo -e "${YELLOW}   Fix with: ./opentranscribe.sh update-full${NC}"
                 exit 1
             fi
             dl_cache_dir=$(read_env_value MODEL_CACHE_DIR)
-            bash scripts/download-models.sh "${dl_cache_dir:-./models}"
+            bash scripts/ops/download-models.sh "${dl_cache_dir:-./models}"
             ;;
         password-blocklist)
-            if [ ! -f scripts/download-password-blocklist.sh ]; then
-                echo -e "${RED}❌ scripts/download-password-blocklist.sh not found.${NC}"
+            if [ ! -f scripts/ops/download-password-blocklist.sh ]; then
+                echo -e "${RED}❌ scripts/ops/download-password-blocklist.sh not found.${NC}"
                 echo -e "${YELLOW}   Fix with: ./opentranscribe.sh update-full${NC}"
                 exit 1
             fi
             dl_cache_dir=$(read_env_value MODEL_CACHE_DIR)
-            bash scripts/download-password-blocklist.sh "${dl_cache_dir:-./models}"
+            bash scripts/ops/download-password-blocklist.sh "${dl_cache_dir:-./models}"
             ;;
         *)
             echo -e "${RED}❌ Unknown model group: '${model_group}'${NC}"
@@ -2020,7 +2020,7 @@ update_report_env_drift() {
 # So say so, and make refreshing the cache one command rather than
 # something the user has to know about.
 update_print_model_cache_note() {
-    if [ -f scripts/download-models.sh ]; then
+    if [ -f scripts/ops/download-models.sh ]; then
         echo ""
         echo -e "${BLUE}🧠 Model cache${NC}"
         echo "  This release may need engine models your cache does not have yet."
@@ -2376,13 +2376,13 @@ cmd_health() {
 }
 
 setup_ssl_check_prereqs() {
-    if [ ! -f scripts/generate-ssl-cert.sh ]; then
+    if [ ! -f scripts/ops/generate-ssl-cert.sh ]; then
         echo -e "${RED}❌ SSL certificate generation script not found${NC}"
-        echo "   Expected: scripts/generate-ssl-cert.sh"
+        echo "   Expected: scripts/ops/generate-ssl-cert.sh"
         echo ""
         echo "   Download it from:"
-        echo "   curl -fsSL $(raw_url_for scripts/generate-ssl-cert.sh) -o scripts/generate-ssl-cert.sh"
-        echo "   chmod +x scripts/generate-ssl-cert.sh"
+        echo "   mkdir -p scripts/ops && curl -fsSL $(raw_url_for scripts/ops/generate-ssl-cert.sh) -o scripts/ops/generate-ssl-cert.sh"
+        echo "   chmod +x scripts/ops/generate-ssl-cert.sh"
         exit 1
     fi
 
@@ -2458,7 +2458,7 @@ setup_ssl_issue_certs() {
 
     if [ "${keep_certs:-}" != true ]; then
         echo -e "${BLUE}Generating SSL certificates...${NC}"
-        if bash scripts/generate-ssl-cert.sh "$hostname" --auto-ip; then
+        if bash scripts/ops/generate-ssl-cert.sh "$hostname" --auto-ip; then
             echo ""
             echo -e "${GREEN}✓ SSL certificates generated successfully!${NC}"
         else

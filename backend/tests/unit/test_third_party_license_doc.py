@@ -1,6 +1,6 @@
 """The third-party licence page must name every non-permissive package in the generated inventory.
 
-``pinned-requirements-licenses.csv`` is written by ``scripts/check-licenses.py``; the page is
+``pinned-requirements-licenses.csv`` is written by ``scripts/security/check-licenses.py``; the page is
 prose, so the only thing a tool can check is coverage. A package family may be covered by a
 backticked wildcard such as ``lightningcss*``.
 """
@@ -14,7 +14,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-INVENTORY = ROOT / "security-reports" / "license-compliance" / "pinned-requirements-licenses.csv"
+INVENTORY = (
+    ROOT / "security" / "reports" / "license-compliance" / "pinned-requirements-licenses.csv"
+)
 DOC = ROOT / "docs-site" / "docs" / "legal" / "third-party-licenses.md"
 NOTICE = ROOT / "NOTICE"
 COVERED_CLASSES = {"REVIEW", "BLOCKER", "PROPRIETARY-REVIEW", "UNKNOWN"}

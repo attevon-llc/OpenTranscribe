@@ -3,7 +3,7 @@
 A request that needs a connection while every one is checked out waits up to the pool
 timeout (30 s) and then fails. Under concurrent load that saturation, not slow SQL, is often
 the cause of a latency cliff, and nothing exported it: the load-test runbook
-(``scripts/perf/load/README.md``) samples these gauges to tell the two apart.
+(``scripts/bench/perf/load/README.md``) samples these gauges to tell the two apart.
 """
 
 from __future__ import annotations

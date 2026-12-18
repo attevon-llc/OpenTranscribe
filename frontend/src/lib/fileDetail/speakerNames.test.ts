@@ -11,6 +11,7 @@ import {
   validateSpeakerName,
   type SpeakerItem,
 } from './speakerNames';
+import { defined } from '$testMocks/defined';
 
 const t = (key: string) => key;
 
@@ -88,9 +89,8 @@ describe('renameProfileSuggestions', () => {
         { name: 'Bob', confidence: 0.9, suggestion_type: 'profile' },
       ],
     });
-    const [out] = renameProfileSuggestions(
-      [s],
-      new Map([['p1', { oldName: 'Alice', newName: 'Alicia' }]])
+    const out = defined(
+      renameProfileSuggestions([s], new Map([['p1', { oldName: 'Alice', newName: 'Alicia' }]]))[0]
     );
     expect(out.profile_suggestions?.map((x) => x.name)).toEqual(['Alicia', 'Alice', 'Bob']);
   });

@@ -2,7 +2,7 @@
 # Keyed cosign signing and verification of the published container images, in ONE place.
 #
 # Sourced by scripts/release/{10-preflight,80-publish,85-smoke,90-promote}.sh and by
-# scripts/docker-build-push.sh (push mode), so the cosign flags cannot drift between callers.
+# scripts/build/docker-build-push.sh (push mode), so the cosign flags cannot drift between callers.
 # DEV/CI-only (scripts/lib/ is not shipped to installs; see test_release_manifest.py).
 #
 # Design and the measured behaviour of the pinned cosign: docs/design/container_image_signing_plan.md
@@ -59,13 +59,13 @@ _imgsign_cosign_is_pinned() {
     local want got out
     want="$(imgsign_pinned_version)"
     if ! command -v cosign >/dev/null 2>&1; then
-        IMGSIGN_PROBLEMS+=("cosign is not installed (run scripts/install-cosign.sh)")
+        IMGSIGN_PROBLEMS+=("cosign is not installed (run scripts/ops/install-cosign.sh)")
         return 1
     fi
     out="$(cosign version 2>/dev/null)" || out=""
     got="$(sed -n 's/^GitVersion:[[:space:]]*//p' <<<"$out" | head -n 1)"
     if [[ -z "$want" || "$got" != "$want" ]]; then
-        IMGSIGN_PROBLEMS+=("cosign is '${got:-unknown}', the pinned release is '${want:-unknown}' (run scripts/install-cosign.sh)")
+        IMGSIGN_PROBLEMS+=("cosign is '${got:-unknown}', the pinned release is '${want:-unknown}' (run scripts/ops/install-cosign.sh)")
         return 1
     fi
     return 0

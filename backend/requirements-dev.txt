@@ -15,7 +15,7 @@ sqlfluff==4.6.1  # SQL lint ratchet (scripts/guards/check_sql_lint.py); the guar
 shellcheck-py==0.12.0.1  # Shell dead-code ratchet (scripts/guards/check_shell_dead_code.py); the guard-shell-dead-code hook pins the same version
 libcst==1.9.0  # Syntax-tree rewrites of the move tool (scripts/dev/apply-move-map.py); venv only, no app code imports it
 
-# ot-engine contract stubs (scripts/gen-engine-proto.sh, the engine-proto-drift hook). Same
+# ot-engine contract stubs (scripts/build/gen-engine-proto.sh, the engine-proto-drift hook). Same
 # release line as grpcio in requirements.txt, and it requires protobuf>=7.35.1,<8, which the
 # pinned protobuf satisfies: the generator is never newer than the runtime. The hook pins the
 # same version; a different one generates different files and reads as drift.
@@ -31,7 +31,7 @@ grpcio-tools==1.85.3
 # Lives here and not in requirements-test.txt on purpose: the CI `backend-tests` job
 # installs requirements.txt plus requirements-test.txt, and a mutation run is minutes
 # to tens of minutes per module. Config is [tool.mutmut] in pyproject.toml; the
-# entry point is scripts/run-mutation-tests.sh, which is not part of any gate.
+# entry point is scripts/test/run-mutation-tests.sh, which is not part of any gate.
 mutmut==3.8.1
 
 # E2E (Playwright) test infrastructure
@@ -63,10 +63,10 @@ playwright==1.65.2
 python-slugify==8.0.4  # tests/e2e/trace_capture.py names trace folders the way pytest-playwright does
 
 # NVML bindings (NVIDIA's official package, BSD-3-Clause) for the paper benchmark's GPU sampler
-# (scripts/bench_parallel/gpu_telemetry.py): per-process VRAM and the device energy counter. Venv
+# (scripts/bench/bench_parallel/gpu_telemetry.py): per-process VRAM and the device energy counter. Venv
 # only; no app code and no image imports it.
 nvidia-ml-py==13.615.71
 
-# Dev-loop only change-aware selection (scripts/run-backend-tests.sh --affected). MIT licence,
+# Dev-loop only change-aware selection (scripts/test/run-backend-tests.sh --affected). MIT licence,
 # never installed in CI or an image, never used by a gate (-p no:testmon on every gate call).
 pytest-testmon==2.3.0

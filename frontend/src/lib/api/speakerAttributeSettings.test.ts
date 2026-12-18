@@ -12,7 +12,6 @@ import {
   getSpeakerAttributeSettings,
   updateSpeakerAttributeSettings,
   resetSpeakerAttributeSettings,
-  getSpeakerAttributeSystemDefaults,
 } from './speakerAttributeSettings';
 
 beforeEach(() => {
@@ -62,23 +61,5 @@ describe('resetSpeakerAttributeSettings', () => {
 
     expect(mockInstance.delete).toHaveBeenCalledWith('/user-settings/speaker-attributes');
     expect(result).toBeUndefined();
-  });
-});
-
-describe('getSpeakerAttributeSystemDefaults', () => {
-  it('reads the system defaults and returns them unchanged', async () => {
-    const defaults = {
-      detection_enabled: true,
-      gender_detection_enabled: true,
-      show_attributes_on_cards: false,
-    };
-    mockInstance.get.mockResolvedValue({ data: defaults });
-
-    const result = await getSpeakerAttributeSystemDefaults();
-
-    expect(mockInstance.get).toHaveBeenCalledWith(
-      '/user-settings/speaker-attributes/system-defaults'
-    );
-    expect(result).toEqual(defaults);
   });
 });

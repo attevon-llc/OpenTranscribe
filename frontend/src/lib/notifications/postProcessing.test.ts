@@ -16,6 +16,7 @@ import {
   type PostProcessingRun,
 } from './postProcessing';
 import { isAutoClearable } from './retention';
+import { defined } from '$testMocks/defined';
 
 const NOW = 1_800_000_000_000;
 
@@ -170,7 +171,7 @@ describe('upsertPostProcessingRecord', () => {
     const twoHoursAgo = NOW / 1000 - 7200;
     const snap = plan(twoHoursAgo, { analytics: 'done' });
     const next = upsertPostProcessingRecord([tx], snap, NOW, ids, 'T', true);
-    expect(next?.[0].timestamp.getTime()).toBe(twoHoursAgo * 1000);
+    expect(defined(next?.[0]).timestamp.getTime()).toBe(twoHoursAgo * 1000);
   });
 
   it("a snapshot with no run on record keeps the file card's own time, not the read time", () => {
@@ -182,7 +183,7 @@ describe('upsertPostProcessingRecord', () => {
       'T',
       true
     );
-    expect(next?.[0].timestamp).toEqual(tx.timestamp);
+    expect(defined(next?.[0]).timestamp).toEqual(tx.timestamp);
   });
 
   it('a live frame is still stamped with its arrival', () => {
@@ -193,12 +194,12 @@ describe('upsertPostProcessingRecord', () => {
       ids,
       'T'
     );
-    expect(next?.[0].timestamp.getTime()).toBe(NOW);
+    expect(defined(next?.[0]).timestamp.getTime()).toBe(NOW);
   });
 
   it('is pinned by retention while outstanding, clearable once finished, kept when failed', () => {
     const open = upsertPostProcessingRecord([tx], plan(10, { analytics: 'queued' }), NOW, ids, 'T');
-    expect(open && isAutoClearable(open[0])).toBe(false);
+    expect(open && isAutoClearable(defined(open[0]))).toBe(false);
 
     const done = upsertPostProcessingRecord(
       open ?? [],
@@ -207,8 +208,8 @@ describe('upsertPostProcessingRecord', () => {
       ids,
       'T'
     );
-    expect(done?.[0].status).toBe('completed');
-    expect(done && isAutoClearable(done[0])).toBe(true);
+    expect(defined(done?.[0]).status).toBe('completed');
+    expect(done && isAutoClearable(defined(done[0]))).toBe(true);
 
     const failed = upsertPostProcessingRecord(
       open ?? [],
@@ -217,8 +218,8 @@ describe('upsertPostProcessingRecord', () => {
       ids,
       'T'
     );
-    expect(failed?.[0].status).toBe('error');
-    expect(failed && isAutoClearable(failed[0])).toBe(false);
+    expect(defined(failed?.[0]).status).toBe('error');
+    expect(failed && isAutoClearable(defined(failed[0]))).toBe(false);
   });
 
   it('keeps the read flag through intermediate frames and clears it when the run finishes', () => {
@@ -231,7 +232,7 @@ describe('upsertPostProcessingRecord', () => {
     );
     const read = (open ?? []).map((n) => ({ ...n, read: true, readAt: new Date(NOW) }));
     const mid = upsertPostProcessingRecord(read, frame('analytics', 'done', 11), NOW, ids, 'T');
-    expect(mid?.[0].read).toBe(true);
+    expect(defined(mid?.[0]).read).toBe(true);
     const end = upsertPostProcessingRecord(
       mid ?? [],
       frame('file_facts', 'done', 12),
@@ -239,7 +240,7 @@ describe('upsertPostProcessingRecord', () => {
       ids,
       'T'
     );
-    expect(end?.[0].read).toBe(false);
+    expect(defined(end?.[0]).read).toBe(false);
     expect(end?.map((n) => n.id)).toEqual(['pp1', 'tx']);
   });
 });

@@ -1,4 +1,4 @@
-"""``scripts/build_probe_question_set.py`` — pure question-assembly logic.
+"""``scripts/bench/build_probe_question_set.py`` — pure question-assembly logic.
 
 Loaded via ``importlib`` the same way ``test_eval_probe_cli.py`` loads
 ``probe_chat_rag.py`` — it lives outside the ``tests.eval`` package tree, under
@@ -28,7 +28,7 @@ pytestmark = pytest.mark.unit
 
 
 def _module():
-    path = Path(__file__).resolve().parents[3] / "scripts" / "build_probe_question_set.py"
+    path = Path(__file__).resolve().parents[3] / "scripts" / "bench" / "build_probe_question_set.py"
     spec = importlib.util.spec_from_file_location("build_probe_question_set_under_test", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

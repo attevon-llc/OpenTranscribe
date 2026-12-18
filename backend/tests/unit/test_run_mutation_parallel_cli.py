@@ -6,7 +6,7 @@ import os
 import subprocess
 from pathlib import Path
 
-_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "run-mutation-tests.sh"
+_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "test" / "run-mutation-tests.sh"
 
 
 def _run(out_dir: Path, *args: str, env_extra: dict[str, str] | None = None):
@@ -37,7 +37,7 @@ def test_dry_run_prints_the_per_module_isolation_and_touches_no_docker(tmp_path)
 def test_worktrees_default_to_inside_the_checkout(tmp_path):
     r = _run(tmp_path, "--parallel", "--modules", "spans", "--dry-run", "--jobs", "1")
     assert r.returncode == 0, r.stderr
-    repo = _SCRIPT.parents[1]
+    repo = _SCRIPT.parents[2]
     assert f"worktree={repo}/.claude/worktrees/ot-mut-" in r.stdout
 
 
@@ -55,7 +55,7 @@ def test_the_dirty_file_check_names_a_modified_module_file():
     # would race other writers, so this asserts the helper on a throwaway repo instead.
     helper = (
         "set -u; RED=;GREEN=;YELLOW=;BLUE=;NC=; declare -A MODULE_PATH=([k]=app/m.py) MODULE_TESTS=([k]='tests/t.py');"
-        f"source {_SCRIPT.parent}/lib/mutation-stack.sh;"
+        f"source {_SCRIPT.parents[1]}/lib/mutation-stack.sh;"
         "d=$(mktemp -d); git -C $d init -q; mkdir -p $d/backend/app $d/backend/tests;"
         "echo a >$d/backend/app/m.py; echo a >$d/backend/tests/t.py; git -C $d add -A;"
         "git -C $d -c user.email=a@b -c user.name=n commit -qm x; echo b >>$d/backend/app/m.py;"

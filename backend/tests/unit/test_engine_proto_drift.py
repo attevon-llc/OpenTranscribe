@@ -1,6 +1,6 @@
 """The committed engine stubs equal what the proto generates, and the check notices when not.
 
-Runs ``scripts/gen-engine-proto.sh --check`` with this interpreter, which must hold the
+Runs ``scripts/build/gen-engine-proto.sh --check`` with this interpreter, which must hold the
 ``grpcio-tools`` pin of ``requirements-dev.txt`` (the script refuses any other version, exit 2,
 so a missing generator fails here rather than skipping).
 """
@@ -17,7 +17,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 _REPO = Path(__file__).resolve().parents[3]
-_SCRIPT = _REPO / "scripts" / "gen-engine-proto.sh"
+_SCRIPT = _REPO / "scripts" / "build" / "gen-engine-proto.sh"
 _PROTO = _REPO / "engine" / "proto" / "ot_engine" / "v1" / "engine.proto"
 
 

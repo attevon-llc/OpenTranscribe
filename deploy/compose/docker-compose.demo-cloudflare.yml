@@ -9,7 +9,7 @@
 # the visitor typed (RATE_LIMIT_TRUSTED_PROXIES stays nginx-only).
 #
 # nginx/cloudflare-real-ip.conf is a pinned snapshot of Cloudflare's published ranges, refreshed
-# with scripts/demo/refresh-cloudflare-ips.sh. Docs: Operations > Public demo.
+# with scripts/ops/demo/refresh-cloudflare-ips.sh. Docs: Operations > Public demo.
 services:
   nginx:
     volumes:

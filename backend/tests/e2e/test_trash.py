@@ -8,7 +8,7 @@ forever (``delete_media_file`` ends in ``DELETE /api/files/{uuid}/purge``), so n
 in the dev library or the dev trash whatever the outcome.
 
 Run:
-    ./scripts/e2e/run-e2e.sh backend/tests/e2e/test_trash.py
+    ./scripts/test/e2e/run-e2e.sh backend/tests/e2e/test_trash.py
     DISPLAY=:11 pytest backend/tests/e2e/test_trash.py -v --headed
 """
 

@@ -28,13 +28,13 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-PUSH_SH = REPO_ROOT / "scripts" / "docker-build-push.sh"
+PUSH_SH = REPO_ROOT / "scripts" / "build" / "docker-build-push.sh"
 # The per-component build functions live in the library the script sources.
 COMPONENT_BUILDS_SH = REPO_ROOT / "scripts" / "lib" / "component-builds.sh"
 BUILD_STAGE_SH = REPO_ROOT / "scripts" / "release" / "40-build.sh"
 
 pytestmark = pytest.mark.skipif(
-    not PUSH_SH.exists(), reason="scripts/docker-build-push.sh not present in this checkout"
+    not PUSH_SH.exists(), reason="scripts/build/docker-build-push.sh not present in this checkout"
 )
 
 
@@ -130,7 +130,7 @@ def test_every_release_built_component_passes_cache_args_to_buildx() -> None:
 @pytest.mark.parametrize(
     ("path", "invocation_marker"),
     [
-        (BUILD_STAGE_SH, './scripts/docker-build-push.sh "$component"'),
+        (BUILD_STAGE_SH, './scripts/build/docker-build-push.sh "$component"'),
     ],
 )
 def test_the_release_pipeline_threads_the_cache_opt_in_through(
@@ -143,7 +143,7 @@ def test_the_release_pipeline_threads_the_cache_opt_in_through(
     40-build.sh and 80-publish.sh are the only two places that actually invoke
     docker-build-push.sh during a real release, and neither named BUILD_CACHE_REGISTRY in its
     env-var prefix before this test existed. An operator opting in
-    (`BUILD_CACHE_REGISTRY=true ./scripts/release.sh build ...`) would set the variable, it
+    (`BUILD_CACHE_REGISTRY=true ./scripts/release/release.sh build ...`) would set the variable, it
     would do nothing, and nothing would say so -- the cache would just silently never hit,
     indistinguishable from "not measured yet".
     """

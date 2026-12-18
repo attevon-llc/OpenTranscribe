@@ -1,4 +1,4 @@
-"""``download_engine_models`` (scripts/download-models.sh) provisions every set the engine serves.
+"""``download_engine_models`` (scripts/ops/download-models.sh) provisions every set the engine serves.
 
 The step runs the engine image as one-shot containers. Here ``docker`` is a stub that records each
 call and answers ``models list`` with a set list, so the test needs no Docker and no network: it
@@ -263,7 +263,9 @@ def test_help_prints_the_usage_and_creates_no_directory(tmp_path: Path) -> None:
     for flag in ("-h", "--help"):
         done = _script(tmp_path, flag)
         assert done.returncode == 0, done.stdout + done.stderr
-        assert "Usage: ./scripts/download-models.sh [-h|--help] [model_cache_dir]" in done.stdout
+        assert (
+            "Usage: ./scripts/ops/download-models.sh [-h|--help] [model_cache_dir]" in done.stdout
+        )
     assert list(tmp_path.iterdir()) == [], "--help must not be taken as the cache directory"
 
 

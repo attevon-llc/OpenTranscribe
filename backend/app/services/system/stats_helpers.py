@@ -365,7 +365,7 @@ def eta_from_counts(completed_3h: int, remaining: int) -> dict[str, Any]:
 def get_throughput_and_eta(db: Session) -> tuple[dict[str, Any], dict[str, Any]]:
     """Rolling 1h/3h completion throughput and the remaining-work ETA in ONE ``media_file`` scan.
 
-    Ported from scripts/bulk-processing-cheatsheet.sh bulk-throughput / bulk-eta. The three-hour
+    Ported from scripts/dev/bulk-processing-cheatsheet.sh bulk-throughput / bulk-eta. The three-hour
     completed count is the same number for both, so they share it (#1337 A2: three statements
     became one).
 

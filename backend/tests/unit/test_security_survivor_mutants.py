@@ -10,7 +10,7 @@ of the 95 survivors sit in two functions -- ``_create_password_context`` (37) an
 calls ``needs_rehash_for_fips_v3`` directly); what was missing was ASSERTIONS on the
 exact values, not EXECUTION of the lines. Registering this file moved coverage
 79% -> 92% and the survivor count 95 -> **19** (measured; see
-``scripts/mutation-baselines.tsv``).
+``scripts/test/mutation-baselines.tsv``).
 
 This is the JWT-verification and password-hashing module. An inverted comparison or
 a downgraded algorithm here is a direct authentication bypass, so -- per the handoff

@@ -2,10 +2,10 @@
 
 THE BUG IT EXISTS FOR
 
-v0.6.0 shipped `scripts/download-models.py` with a `pyannote` group that exits 1 from an
+v0.6.0 shipped `scripts/ops/download-models.py` with a `pyannote` group that exits 1 from an
 empty cache on every host, CPU and GPU. Every release gate passed: the rehearsal installs
 unattended, which skips the download, then seeds a warm cache. v0.8.0 provisions engine-only
-(`scripts/download-models.sh`: `ot-engine models pull | convert | export-whisper | verify` for
+(`scripts/ops/download-models.sh`: `ot-engine models pull | convert | export-whisper | verify` for
 every set of `engine/models/manifest.toml`, plus the punkt_tab data), and the same hole would open
 again if nothing ran that script from an empty cache.
 

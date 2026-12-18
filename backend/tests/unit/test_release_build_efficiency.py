@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[3]
 OPENTR = ROOT / "opentr.sh"
 PROD_IMAGES = ROOT / "scripts" / "lib" / "prod-images.sh"
 BUILDER_LIB = ROOT / "scripts" / "lib" / "builder-select.sh"
-BUILD_PUSH = ROOT / "scripts" / "docker-build-push.sh"
+BUILD_PUSH = ROOT / "scripts" / "build" / "docker-build-push.sh"
 BUILD_STAGE = ROOT / "scripts" / "release" / "40-build.sh"
 
 
@@ -72,7 +72,7 @@ def test_host_arch_only_detection():
 
 def _prod_build_driver(failing: str, stub_dir: Path) -> str:
     """Run the real build_prod_images with `docker` stubbed twice: as a shell function for the
-    builds it runs itself, and on PATH for scripts/engine-image-build.sh, a child process that
+    builds it runs itself, and on PATH for scripts/engine/engine-image-build.sh, a child process that
     cannot see the function (and must never reach the real daemon from a unit test)."""
     stub_dir.mkdir(exist_ok=True)
     stub = stub_dir / "docker"
@@ -101,7 +101,7 @@ echo "RC=$?"
         "frontend/Dockerfile.prod",
         "docs-site",
         "backend/Dockerfile.prod",
-        "engine/docker/Dockerfile",
+        "engine/Dockerfile.prod",
     ],
 )
 def test_prod_builds_run_all_four_and_any_failure_fails_the_function(failing, tmp_path):
@@ -119,7 +119,7 @@ def test_prod_builds_all_succeed(tmp_path):
     assert "RC=0" in proc.stdout, proc.stdout + proc.stderr
     built = calls.read_text().splitlines()
     assert len(built) == 4
-    assert any("engine/docker/Dockerfile" in b and "opentranscribe-engine:" in b for b in built)
+    assert any("engine/Dockerfile.prod" in b and "opentranscribe-engine:" in b for b in built)
 
 
 @pytest.mark.unit
@@ -174,7 +174,7 @@ def test_dev_only_attestation_opt_out():
 
 @pytest.mark.unit
 def test_auth_e2e_polls_instead_of_sleeping():
-    text = (ROOT / "scripts" / "run-auth-e2e.sh").read_text()
+    text = (ROOT / "scripts" / "test" / "run-auth-e2e.sh").read_text()
     assert "sleep 5" not in text
     assert re.search(r"wait_for_http \"[^\"]*openid-configuration\" 60 ", text)
 

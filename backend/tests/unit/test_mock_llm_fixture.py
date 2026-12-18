@@ -1,4 +1,4 @@
-"""The mock LLM provider itself (``scripts/mock-llm-server.py``).
+"""The mock LLM provider itself (``scripts/test/mock-llm-server.py``).
 
 These are tests OF the test tool. They exist because every other suite that
 uses the mock trusts its scenarios to behave: if ``mock-error`` quietly started

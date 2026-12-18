@@ -1,6 +1,6 @@
 """The QMSum ↔ synthetic agreement analysis must be able to report disagreement.
 
-``scripts/rag_corpus_agreement.py`` answers one question — *do the two evaluation corpora
+``scripts/bench/rag_corpus_agreement.py`` answers one question — *do the two evaluation corpora
 rank retrieval arms the same way?* — and the answer is the justification for the
 both-corpora gate. A statistics helper that silently returns ``0.0`` where it means
 "undefined", or that counts an arm which moved nothing as agreement, would report a
@@ -31,7 +31,7 @@ from typing import Any
 
 import pytest
 
-_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "rag_corpus_agreement.py"
+_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "bench" / "rag_corpus_agreement.py"
 
 
 def _load_module() -> Any:

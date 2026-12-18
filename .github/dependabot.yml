@@ -138,7 +138,7 @@ updates:
       # that is group-writable or not owned by the running user. On such a tree punkt is
       # reported missing and sentence splitting silently degrades (2 backend tests fail on a
       # umask-002 host). Take it together with a startup step that tightens the nltk_data
-      # permissions, next to ensure_nltk_data_unlinked in scripts/common.sh.
+      # permissions, next to ensure_nltk_data_unlinked in scripts/lib/common.sh.
       - dependency-name: "nltk"
         versions: [">=3.10.4"]
       # multidict 7 is a major; 6.9.1 is the release that fixes GHSA-54p9-h82j-f925.
@@ -260,7 +260,7 @@ updates:
   # Docs site base image (nginx + the discarded Node build stage) — issue #780.
   #
   # This ecosystem was MISSING entirely: the docker ecosystem only rewrites `FROM` lines, so
-  # nothing was watching docs-site/Dockerfile and it drifted onto Node 20 after it went EOL
+  # nothing was watching docs-site/Dockerfile.prod and it drifted onto Node 20 after it went EOL
   # with no PR ever proposing the bump. The sibling `npm` / `/docs-site` entry below only
   # tracks package.json/lockfile deps — it cannot see a Dockerfile `FROM` line either.
   - package-ecosystem: "docker"
@@ -307,23 +307,6 @@ updates:
   # human ran a scanner: backend/tests/unit/test_dependabot_yml_validity.py now fails when a tracked
   # package-lock.json, Cargo.lock, Dockerfile* or requirements*.txt has no entry for its directory.
   # Every entry carries both `applies-to` groups for the reason in the header.
-
-  # Repo-root npm lockfile (the one runtime dependency of the release tooling).
-  - package-ecosystem: "npm"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-    cooldown:
-      default-days: 7
-    groups:
-      root-npm:
-        applies-to: version-updates
-        patterns:
-          - "*"
-      root-npm-security:
-        applies-to: security-updates
-        patterns:
-          - "*"
 
   # Rust workspaces. engine/ is the shipped engine; the kernel crates, the fuzz workspace and the
   # spikes each have their own Cargo.lock, so each is its own directory.
@@ -443,7 +426,7 @@ updates:
   # Dockerfiles outside the three service directories above.
 
   - package-ecosystem: "docker"
-    directory: "/engine/docker"
+    directory: "/engine"
     schedule:
       interval: "monthly"
     cooldown:
@@ -459,7 +442,7 @@ updates:
           - "*"
 
   - package-ecosystem: "docker"
-    directory: "/docker/keycloak"
+    directory: "/deploy/compose/dev/keycloak"
     schedule:
       interval: "monthly"
     cooldown:
@@ -493,7 +476,7 @@ updates:
   # Python tooling with its own requirements file (not installed into the backend image).
 
   - package-ecosystem: "pip"
-    directory: "/scripts/live_goldens"
+    directory: "/scripts/bench/live_goldens"
     schedule:
       interval: "weekly"
     cooldown:
@@ -509,7 +492,7 @@ updates:
           - "*"
 
   - package-ecosystem: "pip"
-    directory: "/scripts/model_parity"
+    directory: "/scripts/bench/model_parity"
     schedule:
       interval: "weekly"
     cooldown:
@@ -525,7 +508,7 @@ updates:
           - "*"
 
   - package-ecosystem: "pip"
-    directory: "/scripts/perf/load"
+    directory: "/scripts/bench/perf/load"
     schedule:
       interval: "weekly"
     cooldown:

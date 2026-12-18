@@ -45,7 +45,7 @@ def test_settings_follow_postgres_db_and_the_redis_index(monkeypatch):
 def test_no_module_under_mutation_builds_a_redis_client_from_host_kwargs():
     """`redis.Redis(host=...)` ignores the URL's DB index, so it would escape the isolation."""
     backend = Path(__file__).resolve().parents[2]
-    script = (backend.parent / "scripts" / "run-mutation-tests.sh").read_text()
+    script = (backend.parent / "scripts" / "test" / "run-mutation-tests.sh").read_text()
     import re
 
     paths = re.findall(r'\[\w+\]="(app/[^"]+\.py)"', script)

@@ -2,7 +2,7 @@
 
 Same method as ``test_privacy_rights_query_plans.py``: each call is captured, then EXPLAINed with
 ``enable_seqscan = off``; a plan that still reads one of the large tables sequentially has no
-usable index for that query. Run with ``scripts/run-backend-tests.sh --throwaway-db``.
+usable index for that query. Run with ``scripts/test/run-backend-tests.sh --throwaway-db``.
 """
 
 from __future__ import annotations

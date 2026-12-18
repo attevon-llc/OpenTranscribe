@@ -14,6 +14,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { defined } from '$testMocks/defined';
 
 const SRC = resolve(process.cwd(), 'src');
 
@@ -59,7 +60,7 @@ function seamExports(source: string): string[] {
 function findStaticCloudImports(source: string): string[] {
   const pattern =
     /^[ \t]*import\s+(?!type\b)(?:[^;'"]*?\s+from\s+)?['"](\$lib\/cloud(?:\/[^'"]*)?)['"]/gm;
-  return [...source.matchAll(pattern)].map((m) => m[1]).sort();
+  return [...source.matchAll(pattern)].map((m) => defined(m[1])).sort();
 }
 
 function sourceFiles(dir: string): string[] {

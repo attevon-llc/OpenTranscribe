@@ -33,6 +33,7 @@ vi.mock('$lib/api/fileSearch', () => mocks.fileSearch);
 import LegalHoldsPanel from './LegalHoldsPanel.svelte';
 import { collectionsApi, fileSearch } from '$testMocks/legalHoldMocks';
 import { toastStore } from '$stores/toast';
+import { defined } from '$testMocks/defined';
 
 const toast = vi.mocked(toastStore);
 
@@ -75,6 +76,10 @@ async function chooseCollection(): Promise<HTMLElement> {
   await fireEvent.click(screen.getByRole('radio', { name: 'A whole collection' }));
   return screen.findByRole('combobox', { name: 'Collection' });
 }
+
+/** Type into the n-th text box of the panel. */
+const typeInto = (index: number, value: string) =>
+  fireEvent.input(defined(screen.getAllByRole('textbox')[index]), { target: { value } });
 
 describe('LegalHoldsPanel (organization scope, the default)', () => {
   it('lists holds in force with the reason, the matter, who placed it and the file count', async () => {
@@ -166,11 +171,11 @@ describe('LegalHoldsPanel (organization scope, the default)', () => {
     await fireEvent.change(await chooseCollection(), { target: { value: COLLECTION } });
     expect(place).toBeDisabled(); // a collection alone is not enough
     const reasons = screen.getAllByRole('textbox');
-    await fireEvent.input(reasons[0], { target: { value: 'too short' } });
+    await fireEvent.input(defined(reasons[0]), { target: { value: 'too short' } });
     expect(place).toBeDisabled(); // 9 characters
-    await fireEvent.input(reasons[0], { target: { value: `  ${REASON}  ` } });
+    await fireEvent.input(defined(reasons[0]), { target: { value: `  ${REASON}  ` } });
     expect(place).toBeEnabled();
-    await fireEvent.input(screen.getAllByRole('textbox')[1], { target: { value: ' CASE-42 ' } });
+    await typeInto(1, ' CASE-42 ');
 
     await fireEvent.click(place);
 
@@ -223,7 +228,7 @@ describe('LegalHoldsPanel (organization scope, the default)', () => {
     });
     await openPlace();
     await fireEvent.change(await chooseCollection(), { target: { value: COLLECTION } });
-    await fireEvent.input(screen.getAllByRole('textbox')[0], { target: { value: REASON } });
+    await typeInto(0, REASON);
 
     await fireEvent.click(screen.getByRole('button', { name: 'Place hold' }));
 
@@ -268,7 +273,7 @@ describe('LegalHoldsPanel (platform scope)', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Place a hold' }));
     await screen.findByText('Place a legal hold');
     await fireEvent.change(await chooseCollection(), { target: { value: COLLECTION } });
-    await fireEvent.input(screen.getAllByRole('textbox')[0], { target: { value: REASON } });
+    await typeInto(0, REASON);
     await fireEvent.click(screen.getByRole('button', { name: 'Place hold' }));
     await waitFor(() =>
       expect(adminApi.placeHold).toHaveBeenCalledWith({

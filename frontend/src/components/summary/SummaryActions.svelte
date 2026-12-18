@@ -126,7 +126,7 @@
     <!-- The status probe cannot tell "none configured" from "configured but unusable"; the link fixes both. -->
     <button
       type="button"
-      class="hint-link"
+      class="link-btn-inline hint-link"
       data-testid="open-ai-settings"
       on:click={openAiSettings}
     >
@@ -209,7 +209,7 @@
         </span>
         <button
           type="button"
-          class="hint-link"
+          class="link-btn-inline hint-link"
           data-testid="open-ai-settings-from-picker"
           on:click={openAiSettings}
         >
@@ -318,14 +318,7 @@
   }
 
   .hint-link {
-    background: none;
-    border: none;
-    padding: 0;
-    font: inherit;
     font-size: var(--font-size-sm);
-    color: var(--primary-on-surface);
-    text-decoration: underline;
-    cursor: pointer;
   }
 
   @media (max-width: 768px) {

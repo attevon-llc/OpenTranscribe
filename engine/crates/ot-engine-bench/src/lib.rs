@@ -1,7 +1,7 @@
 //! The live load harness (the v0.8.0 live transcription design notes section 6).
 //!
 //! A paced stream simulator for `/v1/live` (protocol v1), whose log is scored by
-//! `scripts/score_live_latency.py`, and a scripted fake server that speaks the same protocol, so
+//! `scripts/bench/score_live_latency.py`, and a scripted fake server that speaks the same protocol, so
 //! the harness, the scorer and the frontend can be exercised without a GPU.
 //!
 //! - [`schedule`]: which audio each simulated session plays, deterministic for a seed.

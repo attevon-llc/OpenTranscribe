@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="../../../assets/logo-banner.png" alt="OpenTranscribe Logo" width="250">
+  <img src="../../../.github/assets/logo-banner.png" alt="OpenTranscribe Logo" width="250">
 
   # API Layer Documentation
 </div>
@@ -401,7 +401,7 @@ def test_create_resource(client, auth_headers):
 - **Test client**: `client` fixture (FastAPI TestClient)
 - **Auth headers**: `auth_headers` / `admin_token_headers` fixtures
 - **Database**: `db_session` fixture against the live dev stack's PostgreSQL
-- Run with `./scripts/run-backend-tests.sh tests/api`; see `backend/README.md` and `backend/tests/CLAUDE.md`
+- Run with `./scripts/test/run-backend-tests.sh tests/api`; see `backend/README.md` and `backend/tests/CLAUDE.md`
 
 ## 📈 Performance Considerations
 
@@ -485,7 +485,7 @@ async def async_operation(background_tasks: BackgroundTasks, db: Session = Depen
        pass
    ```
 
-7. **Refresh the API snapshot**: `backend/venv/bin/python scripts/generate-openapi.py --write` (CI fails when `backend/openapi.json` is stale)
+7. **Refresh the API snapshot**: `backend/venv/bin/python scripts/build/generate-openapi.py --write` (CI fails when `backend/openapi.json` is stale)
 
 ---
 

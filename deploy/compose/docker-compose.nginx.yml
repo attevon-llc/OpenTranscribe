@@ -8,12 +8,12 @@
 #
 # Usage:
 #   1. Set NGINX_SERVER_NAME in .env (e.g., transcribe.local or your domain)
-#   2. Generate SSL certificates (see scripts/generate-ssl-cert.sh)
+#   2. Generate SSL certificates (see scripts/ops/generate-ssl-cert.sh)
 #   3. Run: ./opentranscribe.sh start (installed deployment) or ./opentr.sh start prod.
 #      This overlay is loaded in production only; ./opentr.sh start dev skips it.
 #
 # For homelab (local CA + server certificate):
-#   ./scripts/generate-ssl-cert.sh transcribe.local
+#   ./scripts/ops/generate-ssl-cert.sh transcribe.local
 #
 # For production with Let's Encrypt:
 #   See docs-site/docs/configuration/nginx-setup.md for Certbot instructions
@@ -43,7 +43,7 @@ services:
       RATE_LIMIT_TRUSTED_PROXIES: ${RATE_LIMIT_TRUSTED_PROXIES:-127.0.0.1/32,172.16.0.0/12}
 
   nginx:
-    # Same tag as frontend/Dockerfile.prod and docs-site/Dockerfile; bump all three
+    # Same tag as frontend/Dockerfile.prod and docs-site/Dockerfile.prod; bump all three
     # together (issue #1369). Dependabot's docker-compose ecosystem watches this line.
     image: nginx:1.31.10-alpine3.24
     container_name: opentranscribe-nginx

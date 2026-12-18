@@ -17,6 +17,7 @@ import fs from 'fs';
 import path from 'path';
 import { SRC, walkSource } from './sourceTree';
 import { loadThemeTokens, resolveToken, type Theme, type TokenSets } from './themeTokens';
+import { defined } from '$testMocks/defined';
 
 const sets = loadThemeTokens();
 
@@ -57,7 +58,7 @@ function isThemed(s: TokenSets, name: string, seen: string[] = []): boolean {
   if (name in THEME_INVARIANT) return true;
   const raw = s.root.get(name);
   if (raw === undefined || seen.includes(name)) return false;
-  const refs = [...raw.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]);
+  const refs = [...raw.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => defined(m[1]));
   if (refs.length === 0) return !COLOUR_VALUE.test(raw); // not a colour: nothing to theme
   return refs.every((r) => isThemed(s, r, [...seen, name]));
 }
@@ -126,7 +127,7 @@ describe('token parity: elevation', () => {
   // shadow keeps its geometry and gets a stronger alpha in dark.
   const blackAlphas = (theme: Theme, name: string) =>
     [...resolveToken(sets, theme, name).matchAll(/rgba\(0, 0, 0, ([\d.]+)\)/g)].map((m) =>
-      Number(m[1])
+      Number(defined(m[1]))
     );
   const geometry = (theme: Theme, name: string) =>
     resolveToken(sets, theme, name).replace(/rgba\([^)]*\)/g, 'c');
@@ -217,13 +218,15 @@ describe('token parity: every var(--x) resolves', () => {
   const used: Array<{ name: string; file: string }> = [];
   for (const file of files) {
     const text = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    for (const m of text.matchAll(/(?<![\w-])(--[a-zA-Z][\w-]*)\s*:/g)) declaredAnywhere.add(m[1]);
-    for (const m of text.matchAll(/setProperty\(\s*['"`](--[\w-]+)/g)) declaredAnywhere.add(m[1]);
-    for (const m of text.matchAll(/['"`](--[\w-]+)['"`]\s*:/g)) declaredAnywhere.add(m[1]);
+    for (const m of text.matchAll(/(?<![\w-])(--[a-zA-Z][\w-]*)\s*:/g))
+      declaredAnywhere.add(defined(m[1]));
+    for (const m of text.matchAll(/setProperty\(\s*['"`](--[\w-]+)/g))
+      declaredAnywhere.add(defined(m[1]));
+    for (const m of text.matchAll(/['"`](--[\w-]+)['"`]\s*:/g)) declaredAnywhere.add(defined(m[1]));
     if (/\.test\.(ts|js)$/.test(file)) continue; // tests quote tokens as fixtures
     // Tokens built by interpolation (`var(--icon-size-${size})`) end in a dash: not checkable.
     for (const m of text.matchAll(/var\(\s*(--[\w-]*[\w])\s*[,)]/g)) {
-      used.push({ name: m[1], file: path.relative(SRC, file) });
+      used.push({ name: defined(m[1]), file: path.relative(SRC, file) });
     }
   }
 

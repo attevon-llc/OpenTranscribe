@@ -63,8 +63,10 @@
     return isValid(parsed) ? parsed : null;
   }
 
-  /** Typed input must write BOTH the props and the plugin's own start/end
-   * state, or the calendar renders a different range than the text field. */
+  /**
+   * Typed input must write BOTH the props and the plugin's own start/end
+   * state, or the calendar renders a different range than the text field.
+   */
   function handleFromTyped(event: Event) {
     const parsed = parseTypedDate((event.target as HTMLInputElement).value);
     from = parsed;

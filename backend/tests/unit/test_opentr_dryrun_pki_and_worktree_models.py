@@ -1,7 +1,7 @@
 """Two `opentr.sh` host-side contracts (finish-list A13).
 
 * `--with-pki --dry-run` must write nothing: `add_pki_overlay` used to run
-  `scripts/pki/generate-test-env.sh` (which writes gitignored files) even for a preview.
+  `scripts/ops/pki/generate-test-env.sh` (which writes gitignored files) even for a preview.
 * A relative `MODEL_CACHE_DIR` (`./models`, the `.env.example` default) resolves against
   the project dir, so in a git worktree it bind-mounted an empty directory. opentr.sh now
   resolves it with `scripts/lib/model-cache-dir.sh` (the documented contract: relative
@@ -33,13 +33,13 @@ def _run(script: str, cwd: Path, env: dict[str, str]) -> subprocess.CompletedPro
 
 
 def _pki_run(tmp_path: Path, dry_run: str) -> Path:
-    scripts = tmp_path / "scripts" / "pki"
+    scripts = tmp_path / "scripts" / "ops" / "pki"
     scripts.mkdir(parents=True)
     marker = tmp_path / "generated"
     gen = scripts / "generate-test-env.sh"
     gen.write_text(
-        f"#!/bin/bash\ntouch {marker}\nmkdir -p {tmp_path}/scripts/pki/test-certs\n"
-        f": > {tmp_path}/scripts/pki/test-certs/pki-test.env\n"
+        f"#!/bin/bash\ntouch {marker}\nmkdir -p {tmp_path}/scripts/ops/pki/test-certs\n"
+        f": > {tmp_path}/scripts/ops/pki/test-certs/pki-test.env\n"
     )
     gen.chmod(0o755)
     (tmp_path / "deploy/compose/dev/docker-compose.pki-dev.yml").parent.mkdir(

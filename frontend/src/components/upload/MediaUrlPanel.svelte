@@ -337,7 +337,7 @@
       <span>
         {$t('uploader.urlTermsNotice')}
         {#if termsAvailable}
-          <button type="button" class="url-terms-link" on:click={() => (termsOpen = true)}>
+          <button type="button" class="link-btn-inline" on:click={() => (termsOpen = true)}>
             {$t('uploader.urlTermsLink')}
           </button>
         {/if}
@@ -624,16 +624,6 @@
     font-size: var(--font-size-2xs);
     line-height: 1.4;
     color: var(--text-tertiary);
-  }
-
-  .url-terms-link {
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--primary-on-surface);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
   }
 
   .url-terms-notice svg {

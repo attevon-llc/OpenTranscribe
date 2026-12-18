@@ -22,9 +22,9 @@ import pytest
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-GATE = REPO_ROOT / "scripts" / "run-integration-tests.sh"
+GATE = REPO_ROOT / "scripts" / "test" / "run-integration-tests.sh"
 LIB = REPO_ROOT / "scripts" / "lib" / "gate-engine-env.sh"
-SHIM = REPO_ROOT / "scripts" / "gate-container-python.sh"
+SHIM = REPO_ROOT / "scripts" / "test" / "gate-container-python.sh"
 
 SECRET_PATH = "/stacks/.fresh/demo/engine/ot_engine_internal_secret"
 SECRET_DEST = "/run/secrets/ot_engine_internal_secret"

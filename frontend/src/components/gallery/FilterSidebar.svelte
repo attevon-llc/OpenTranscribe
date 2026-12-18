@@ -41,19 +41,14 @@
   // and on /search's own query box, never in this sidebar. The prop stays only
   // so the `filter` event keeps echoing the page's current search text back to
   // the route handler unchanged.
-  /** @type {string} */
   export let searchQuery = '';
 
-  /** @type {string[]} */
   export let selectedTags: string[] = [];
 
-  /** @type {string[]} */
   export let selectedSpeakers: string[] = [];
 
-  /** @type {DateRange} */
   export let dateRange: { from: Date | null; to: Date | null } = { from: null, to: null };
 
-  /** @type {string|null} */
   export let selectedCollectionId: string | null = null;
   // Transcript language (#453). Options come from /files/metadata-filters, which
   // now returns the distinct languages of the user's own library — a static list
@@ -61,7 +56,6 @@
   export let selectedLanguage: string | null = null;
 
   // Duration range for filtering
-  /** @type {{ min: number|null, max: number|null }} */
   export let durationRange: { min: number | null; max: number | null } = {
     min: null,
     max: null,
@@ -84,13 +78,10 @@
   // Slider values (two-element arrays for dual handles)
   let durationSliderValues: [number, number] = [0, 3600];
 
-  /** @type {string[]} */
   export let selectedFileTypes: string[] = []; // ['audio', 'video']
 
-  /** @type {string[]} */
   export let selectedStatuses: string[] = []; // ['pending', 'processing', 'completed', 'error']
 
-  /** @type {'all' | 'mine' | 'shared'} */
   export let ownershipFilter: 'all' | 'mine' | 'shared' = 'all';
 
   // Specific-owner filter (issue #966) — orthogonal to `ownershipFilter` above:
@@ -98,7 +89,6 @@
   // can already see, layered on top of the coarse all/mine/shared bucket
   // rather than replacing it (the backend applies it as an additional
   // predicate — see `resolve_owner_user_ids`/`apply_owner_filter`).
-  /** @type {string[]} */
   export let selectedOwners: string[] = []; // Owner UUIDs
 
   // `GET /search` has no notion of a specific-owner filter (it ranks
@@ -108,7 +98,6 @@
   export let showOwnerFilter = true;
 
   // State
-  /** @type {Tag[]} */
   let allTags: TagWithCount[] = [];
   /** The option shape SearchableMultiSelect expects (its own `Option` type is component-local). */
   type MultiSelectOption = { id: string; name: string; count: number };
@@ -140,7 +129,6 @@
   // Component refs
   let collectionsFilterRef: CollectionsFilter | undefined;
 
-  /** @type {Speaker[]} */
   let allSpeakers: FilterSpeaker[] = [];
 
   // Named people vs. unlabeled diarization placeholders (#743).
@@ -180,9 +168,7 @@
   let errorSpeakers: string | null = null;
 
   // Available options for filters
-  /** @type {string[]} */
   const availableFileTypes = ['audio', 'video'];
-  /** @type {string[]} */
   const availableStatuses = ['pending', 'processing', 'completed', 'error'];
 
   // Event dispatcher
@@ -308,7 +294,7 @@
 
   /**
    * Handle tag selection from multiselect dropdown
-   * @param {CustomEvent} event - Event with tag id
+   * @param event - Event with tag id
    */
   function handleTagSelect(event: CustomEvent) {
     const tagId = event.detail.id;
@@ -321,7 +307,7 @@
 
   /**
    * Handle tag deselection from multiselect dropdown
-   * @param {CustomEvent} event - Event with tag id
+   * @param event - Event with tag id
    */
   function handleTagDeselect(event: CustomEvent) {
     const tagId = event.detail.id;
@@ -334,7 +320,7 @@
 
   /**
    * Handle owner selection from the multiselect dropdown (issue #966).
-   * @param {CustomEvent} event - Event with owner uuid
+   * @param event - Event with owner uuid
    */
   function handleOwnerSelect(event: CustomEvent) {
     const ownerUuid = event.detail.id;
@@ -346,7 +332,7 @@
 
   /**
    * Handle owner deselection from the multiselect dropdown (issue #966).
-   * @param {CustomEvent} event - Event with owner uuid
+   * @param event - Event with owner uuid
    */
   function handleOwnerDeselect(event: CustomEvent) {
     const ownerUuid = event.detail.id;
@@ -381,7 +367,7 @@
 
   /**
    * Handle speaker selection from multiselect dropdown
-   * @param {CustomEvent} event - Event with speaker id
+   * @param event - Event with speaker id
    */
   function handleSpeakerSelect(event: CustomEvent) {
     const speakerId = event.detail.id;
@@ -397,7 +383,7 @@
 
   /**
    * Handle speaker deselection from multiselect dropdown
-   * @param {CustomEvent} event - Event with speaker id
+   * @param event - Event with speaker id
    */
   function handleSpeakerDeselect(event: CustomEvent) {
     const speakerId = event.detail.id;

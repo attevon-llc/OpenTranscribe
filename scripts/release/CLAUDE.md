@@ -1,6 +1,6 @@
 # scripts/release — the staged release orchestrator
 
-Moved intact from `scripts/CLAUDE.md`. Entry point: `scripts/release.sh`. Operator guide: `docs-site/docs/developer-guide/releasing.md`; agent interface: `.claude/skills/release/SKILL.md`.
+Moved intact from `scripts/CLAUDE.md`. Entry point: `scripts/release/release.sh`. Operator guide: `docs-site/docs/developer-guide/releasing.md`; agent interface: `.claude/skills/release/SKILL.md`.
 
 - **Cutting a release** — `release.sh` is the ONLY entry point; never hand-run
   `git tag` / `docker push` / `gh release`. 12 stages in `release/NN-<stage>.sh`,
@@ -154,7 +154,7 @@ operator steps: releasing.md, "Signing the published images" and "Release signin
   verify). A missing cosign or key is `not-measured` (blocking), never a pass. `publish` reads each index
   digest ONCE after assembling and checks and signs that `repo@digest`; `promote` resolves `:vX.Y.Z` once,
   verifies and copies that digest, then verifies `:latest`.
-- **Pinned cosign.** `scripts/lib/cosign.pin` + `scripts/install-cosign.sh`; `imgsign_*` refuse any other
+- **Pinned cosign.** `scripts/lib/cosign.pin` + `scripts/ops/install-cosign.sh`; `imgsign_*` refuse any other
   `GitVersion`. v3 flags differ from v2 and from the main-branch docs (`--no-signing-config` does not
   exist in v3.1.6), so check a bump against `cosign <cmd> --help` of the new binary.
 - Tests: `backend/tests/unit/test_image_signing.py` (fake `cosign`, `tests/unit/_fake_cosign_bin.py`, accepts only the
@@ -192,20 +192,20 @@ and **must capture the `docker run` exit status**: an image that cannot execute 
 an empty string too, so discarding rc turns "could not check" into "CPU-only confirmed" — the
 #680 failure mode with a green tick, in the stage whose job is to catch it.
 
-### Cutting a release — `./scripts/release.sh`, never by hand
+### Cutting a release — `./scripts/release/release.sh`, never by hand
 
 **Do not hand-run git tag / docker push / gh release.** Everything mechanical is a
-stage in `scripts/release/NN-<stage>.sh`; `scripts/release.sh` owns arg parsing,
+stage in `scripts/release/NN-<stage>.sh`; `scripts/release/release.sh` owns arg parsing,
 the ledger, and dispatch.
 
 ```bash
-./scripts/release.sh status                 # where am I? (ledger table)
-./scripts/release.sh explain publish        # preconditions, side effects, reversibility
-./scripts/release.sh reset 0.5.0            # clear rehearsal history before a REAL run
-./scripts/release.sh preflight 0.5.0        # seconds — fails fast
-./scripts/release.sh run 0.5.0              # the whole sequence
-./scripts/release.sh run 0.5.0 --dry-run    # print every command, execute nothing
-./scripts/release.sh scan 0.5.0 --force-scan "reason"   # override, recorded
+./scripts/release/release.sh status                 # where am I? (ledger table)
+./scripts/release/release.sh explain publish        # preconditions, side effects, reversibility
+./scripts/release/release.sh reset 0.5.0            # clear rehearsal history before a REAL run
+./scripts/release/release.sh preflight 0.5.0        # seconds — fails fast
+./scripts/release/release.sh run 0.5.0              # the whole sequence
+./scripts/release/release.sh run 0.5.0 --dry-run    # print every command, execute nothing
+./scripts/release/release.sh scan 0.5.0 --force-scan "reason"   # override, recorded
 ```
 
 Stage order (each independently runnable, skippable with `--skip`, resumable with

@@ -9,7 +9,7 @@
 //! `TIME` to `DATE_TIME`), an unmapped label (`CARDINAL`, `FAC`, `MONEY`, ...) is kept under its
 //! own name and then dropped by `SpacyRecognizer`, whose supported entities are the mapping's
 //! values, and every entity scores `default_score` (0.85). The configuration is data, recorded
-//! from the app's analyzer by `scripts/pii_oracle/gen_data.py` (`presidio.json`, key `ner`).
+//! from the app's analyzer by `scripts/bench/pii_oracle/gen_data.py` (`presidio.json`, key `ner`).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 

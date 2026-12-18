@@ -6,7 +6,7 @@
 `release-tests/`, `e2e/`, `lib/`, `pki/`, `tests/`). **`scripts/README.md` (~900 lines) already documents the
 build / offline-package / model-download / remote-builder family in depth — read it for those
 and don't duplicate it here.** It does not mention the other ~60 files (test gates, e2e,
-benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that is what this file is for. Ratchet guards (`scripts/guards/`, baselines vs allowlists): `scripts/notes/ratchet-guards.md`; `scripts/lane-check.sh` runs every fast whole-tree guard in one command (run it before reporting a lane).
+benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that is what this file is for. Ratchet guards (`scripts/guards/`, baselines vs allowlists): `scripts/notes/ratchet-guards.md`; `scripts/dev/lane-check.sh` runs every fast whole-tree guard in one command (run it before reporting a lane).
 
 ## Which script to reach for
 
@@ -21,7 +21,7 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   `backend/openapi.json`; `--check` (no default — the flag is mutually-exclusive-required)
   verifies it is current, which is what CI's `backend-tests` job runs as its
   "OpenAPI snapshot is current" step, right after `Verify app imports`. Any change to a
-  request/response schema needs `backend/venv/bin/python scripts/generate-openapi.py --write`
+  request/response schema needs `backend/venv/bin/python scripts/build/generate-openapi.py --write`
   before committing, or CI fails. The venv is 3.12, CI is 3.13 — verified byte-identical output
   at current pins. `info.version` is normalized to a fixed sentinel so a release version bump
   alone never causes drift.
@@ -75,8 +75,8 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   `nvidia-smi` are missing, so a green run always measured something. `--smoke` runs
   `engine-smoke.sh` against the stack; `--parity RUN_DIR DB` runs `./opentr.sh bench parity --family diar`.
   `backend/Dockerfile.test` now only builds the `gate` target (`lib/gate-container.sh`).
-- **E2E** — `e2e/run-e2e.sh` (two phases: non-visual in parallel, then visual serially) and `e2e/run-e2e-smoke.sh`. Phase behaviour, exit codes and the zero-collected rules: `scripts/e2e/CLAUDE.md`.
-- **Test-suite quality tooling** (issue #431) — `audit-tests.py` (21 AST detectors, allowlist-gated, `--selftest`), `analyze-test-timing.py`, `run-mutation-tests.sh` and the other auditors. Every detector, allowlist rule, selftest and the mutation-harness traps: `scripts/audit_tests/CLAUDE.md`. **Speed (measured 2026-11-12):** `audit-tests.py` memoizes `ast.walk` per node (`audit_tests/cli.py`) and scans files in a `concurrent.futures` process pool (`OT_AUDIT_WORKERS`, default `min(8, cpus)`, `1` = serial): whole `backend/tests` 128 s -> 45 s serial -> 6 s at 8 workers, findings byte-identical (`test_audit_tests_parallel_parity.py`). `check_scripts_mypy.py` / `check_hidden_mypy.py` keep a per-checkout mypy cache (and, for hidden-mypy, the stripped tree, rewritten only when a file changed) under the git-ignored `.cache/ot-guards/<guard>/`, serialised by a flock: scripts-mypy 135 s -> 111 s cold -> 4 s warm, hidden-mypy 202 s -> 177 s cold -> 12 s warm, same findings. Deleting `.cache/ot-guards/` is always safe (cold run).
+- **E2E** — `e2e/run-e2e.sh` (two phases: non-visual in parallel, then visual serially) and `e2e/run-e2e-smoke.sh`. Phase behaviour, exit codes and the zero-collected rules: `scripts/test/e2e/CLAUDE.md`.
+- **Test-suite quality tooling** (issue #431) — `audit-tests.py` (21 AST detectors, allowlist-gated, `--selftest`), `analyze-test-timing.py`, `run-mutation-tests.sh` and the other auditors. Every detector, allowlist rule, selftest and the mutation-harness traps: `scripts/guards/audit_tests/CLAUDE.md`. **Speed (measured 2026-11-12):** `audit-tests.py` memoizes `ast.walk` per node (`audit_tests/cli.py`) and scans files in a `concurrent.futures` process pool (`OT_AUDIT_WORKERS`, default `min(8, cpus)`, `1` = serial): whole `backend/tests` 128 s -> 45 s serial -> 6 s at 8 workers, findings byte-identical (`test_audit_tests_parallel_parity.py`). `check_scripts_mypy.py` / `check_hidden_mypy.py` keep a per-checkout mypy cache (and, for hidden-mypy, the stripped tree, rewritten only when a file changed) under the git-ignored `.cache/ot-guards/<guard>/`, serialised by a flock: scripts-mypy 135 s -> 111 s cold -> 4 s warm, hidden-mypy 202 s -> 177 s cold -> 12 s warm, same findings. Deleting `.cache/ot-guards/` is always safe (cold run).
 - **Summary-merge quality gate** — `run-summary-eval.sh --fresh NAME --arm old=@module --arm new=<file>`
   (design: "Summary-merge quality gate" in `backend/tests/eval/CLAUDE.md`; package `summary_bench/`, entry
   `benchmark_summary.py`). Measures the multi-slice scope/merge rules on a real local model:
@@ -111,7 +111,7 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   `--no-eslint` because `guard-eslint-ratchet` lints the same tree in the same stage
   (`test_superseded_hook_skips.py`, `WIDENED`).
 - **Requirements resolve check** — `check-requirements-resolve.py [--only FILE]` (a variant named in `--only` also pulls in requirements.txt, the drift reference): `pip install --dry-run` of requirements.txt, -nodeps (`--no-deps`), -dev, -lite and -ci, failing on ResolutionImpossible and on any package lite/CI/dev resolve at a different version than prod (CI job `Requirements resolve`; run with the images' Python 3.13; ~5 min, needs network; offline logic in `test_check_requirements_resolve.py`).
-- **Prometheus rules check** — `check-prometheus-rules.sh` (issue #791). Runs `promtool check config`/`check rules`/`test rules` and `amtool check-config` in the digest-pinned images read from `deploy/compose/services/docker-compose.monitoring.yml` (the single home of the pins), network off. Needs Docker; CI runs it in the always-run pre-commit job. Rules: `monitoring/prometheus/rules/`, their unit tests: `monitoring/prometheus/tests/`.
+- **Prometheus rules check** — `check-prometheus-rules.sh` (issue #791). Runs `promtool check config`/`check rules`/`test rules` and `amtool check-config` in the digest-pinned images read from `deploy/compose/services/docker-compose.monitoring.yml` (the single home of the pins), network off. Needs Docker; CI runs it in the always-run pre-commit job. Rules: `deploy/monitoring/prometheus/rules/`, their unit tests: `deploy/monitoring/prometheus/tests/`.
 - **mypy hook negative control** — `mypy-hook-negative-control.sh [--ref REF]` (issue #1271). Builds a
   throwaway repo from `git archive REF` under an `ot-redcheck.` temp dir, drops
   `mypy_negative_control_fixture.py.txt` into it as `backend/app/zz_mypy_negative_control.py`, runs the
@@ -127,9 +127,9 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   (Nemotron EN and 3.5) on one explicit card; `env` prints the variables the parity tests read.
   Work dir `<main checkout>/.claude/tmp/nemo-refs`. Tests: `unit/test_nemo_parity_refs_script.py`.
 - **Publish images** — `docker-build-push.sh`; prefer the skill at `.claude/skills/docker-build-push/SKILL.md`.
-- **Model provisioning** — `download-models.sh [cache-dir]` is engine-only (v0.8.0 has no Python ML pipeline, so there is no WhisperX, PyAnnote, wav2vec2, sentence-transformers, redaction or diar-native download left). It runs (1) `download_engine_models`: one-shot containers of the engine image run `models list`, then `models pull` for every set, `models convert` for every set (a no-op unless the manifest lists `[[sets.<n>.converted]]`: GLiNER-PII's pickle becomes the pinned safetensors, in Rust, no torch), `models export-whisper` for each `<model>-native` set, and `models verify`, which writes the marker the engine reads at start; a set that does not verify fails the run. `resolve_engine_image` picks the image like the compose files (`OT_ENGINE_IMAGE`, else `davidamacey/opentranscribe-engine:<OT_IMAGE_TAG>`, else the local `opentranscribe-engine:dev`); `OT_ENGINE_MODELS=false` skips the engine step. (2) `download_nltk_corpora`: the backend image runs `download-models.py`, which fetches the one NLTK data package left, `punkt_tab` (plain data the engine's Punkt port reads; pinned by sha256; no NLTK package is installed). It never prompts and needs no Hugging Face token (every set is ungated); a re-run resumes because `pull` keeps files already on disk with the pinned hash. The model library's **Install** runs the same library steps for one set inside the serving engine (`AdminService.InstallModelSet`, `engine/crates/ot-engine-server/src/models/install.rs`: pull, convert, `export_provisioned`, verify), so the CLI and the UI share one implementation. `download-models.py` keeps its historical name and writes `punkt_tab` into `$NLTK_DATA`. Its logic lives in `scripts/model_download/` (`nltk`, `ui`); every container that runs it must mount the package beside the script (`-v scripts/model_download:/app/model_download`), and every file must be in `release-manifest.txt` (`test_release_manifest.py` globs it). `cleanup-test-data.py` is likewise an entry over `scripts/cleanup_test_data/`; `.gitignore` has a negation for it because `*_data/` would otherwise hide the package from git and from the ruff guards.
+- **Model provisioning** — `download-models.sh [cache-dir]` is engine-only (v0.8.0 has no Python ML pipeline, so there is no WhisperX, PyAnnote, wav2vec2, sentence-transformers, redaction or diar-native download left). It runs (1) `download_engine_models`: one-shot containers of the engine image run `models list`, then `models pull` for every set, `models convert` for every set (a no-op unless the manifest lists `[[sets.<n>.converted]]`: GLiNER-PII's pickle becomes the pinned safetensors, in Rust, no torch), `models export-whisper` for each `<model>-native` set, and `models verify`, which writes the marker the engine reads at start; a set that does not verify fails the run. `resolve_engine_image` picks the image like the compose files (`OT_ENGINE_IMAGE`, else `davidamacey/opentranscribe-engine:<OT_IMAGE_TAG>`, else the local `opentranscribe-engine:dev`); `OT_ENGINE_MODELS=false` skips the engine step. (2) `download_nltk_corpora`: the backend image runs `download-models.py`, which fetches the one NLTK data package left, `punkt_tab` (plain data the engine's Punkt port reads; pinned by sha256; no NLTK package is installed). It never prompts and needs no Hugging Face token (every set is ungated); a re-run resumes because `pull` keeps files already on disk with the pinned hash. The model library's **Install** runs the same library steps for one set inside the serving engine (`AdminService.InstallModelSet`, `engine/crates/ot-engine-server/src/models/install.rs`: pull, convert, `export_provisioned`, verify), so the CLI and the UI share one implementation. `download-models.py` keeps its historical name and writes `punkt_tab` into `$NLTK_DATA`. Its logic lives in `scripts/ops/model_download/` (`nltk`, `ui`); every container that runs it must mount the package beside the script (`-v scripts/ops/model_download:/app/model_download`), and every file must be in `release-manifest.txt` (`test_release_manifest.py` globs it). `cleanup-test-data.py` is likewise an entry over `scripts/dev/cleanup_test_data/`; `.gitignore` has a negation for it because `*_data/` would otherwise hide the package from git and from the ruff guards.
 - **Model backup** — `models-backup.py --dest DIR [--sets a,b] [--dry-run]` (header and `--help` say how): rsync (nice/ionice, incremental, never deletes) of the engine cache's verified sets to `<dest>/<set>/<revision>/`, sha256-verified against `engine/models/manifest.toml` (exit 1 on any mismatch), one `MODEL_CARD.md` per set and a `README.md` table; secrets (`token`, `*.key`, `*.pem`, `.env*`) are never copied and `models/huggingface` is never read. Re-run it to add later precision exports (`*-i8`). Tests: `tests/unit/test_models_backup.py`.
-- **Models** — `fix-model-permissions.sh` chowns the cache to **`$CONTAINER_UID_GID`** (`scripts/common.sh`,
+- **Models** — `fix-model-permissions.sh` chowns the cache to **`$CONTAINER_UID_GID`** (`scripts/lib/common.sh`,
   default **1000:999**) — `appuser` is `useradd -u 1000` but `groupadd -r`, so its GID is 999,
   not 1000 (issue #580). Never hardcode `1000:1000` in a new chown. `1000:999` has no static
   source of truth — `Dockerfile.prod` uses `groupadd -r` with no GID pin, so the GID is
@@ -153,7 +153,7 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   first, return `EXIT_COULD_NOT_SCAN` (2) when the tool fails, and read counts only through `lib/scan-verdict.sh`'s
   `scan_report_count` (a missing, empty or wrong-shaped report is 2, never a clean 0). The stage collector scores a tool status of
   0 clean, 1 findings, anything else could-not-scan. Self-test: the "scanner that failed" section of
-  `scripts/tests/test-scan-not-a-pass.sh` (stubbed scanners, no Docker).
+  `scripts/test/selftests/test-scan-not-a-pass.sh` (stubbed scanners, no Docker).
 - **Install-path gate** — `verify-install-paths.sh` (issue #683): the only check that compares the scripts at the tip against the published releases. Details: `scripts/release/CLAUDE.md`.
 - **Image hygiene** — `check-image-hygiene.sh <image>...` (exit 0 clean / 1 found / 2 could not
   check). Reads the image via `docker create --pull never` + `docker export | tar -t` (never runs
@@ -174,7 +174,7 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
 - **Release gates** — `check-schema-drift.py` (model-vs-schema, report-first),
   `validate-deployments.sh` (~20 compose permutations in ~15 s),
   `release/check-version-consistency.py` (the six version sources + Alembic single head), `dependency-audit.py` (npm/pip/cargo advisories in the locked tree; PR workflow, weekly scan and release `verify`; exceptions only in `security/dependency-audit-allowlist.yaml` with expiry; exit 3 = could not run).
-- **PKI** — `pki/`: `setup-test-pki.sh`, `generate-test-env.sh`, `run-pki-e2e-leg.sh`; the gitignored `test-certs/` holds private keys. Details: `scripts/pki/CLAUDE.md`.
+- **PKI** — `pki/`: `setup-test-pki.sh`, `generate-test-env.sh`, `run-pki-e2e-leg.sh`; the gitignored `test-certs/` holds private keys. Details: `scripts/ops/pki/CLAUDE.md`.
 - **`common.sh`** is sourced by both front ends (`opentr.sh`, `opentranscribe.sh`) and owns `backup_database` / `restore_database` (`opentr.sh backup|restore [--fresh <name>]` go through `backup_restore_run`, which reuses `restart_resolve_target` and exports `COMPOSE_PROJECT_NAME`; unknown flags error). `logs`/`shell` take `--fresh` via `service_cmd_run`; `remove`, `purge`, `health`, `healthcheck-all`, `build` refuse every argument via `reject_args` (`remove --fresh x` used to wipe the live volumes); every `$VAR` in `opentr.sh` + `common.sh` must be defaulted. It also owns `compose_run_migrate`: any path that starts the API without `up`'s `depends_on` (`up --no-deps`; never `compose start`, which fails once the tidy-up removed `migrate`) must call it first, because the prod API does not migrate itself (`docs/design/migrate_job_plan.md`). `verify_stack_health` treats an exited-0 container with restart policy `no` (the `migrate` one-shot) as done, not broken. Once a start is healthy, both managers call `ot_remove_finished_oneshots`: each one-shot (resolved config `restart: "no"`) that exited 0 has its log appended to `logs/<service>.log` (opentr.sh: `logs/<project>/`) and is `compose rm`-ed; a failed or running one is kept; `OT_KEEP_ONESHOT_CONTAINERS=true` keeps all (`unit/test_oneshot_container_cleanup.py`). Details, restore primitives (#599/#600) and the guard's false-positive cases: `scripts/notes/common-sh.md`.
 ## Fresh deployments (`opentr.sh --fresh`, state in `.fresh/`)
 
@@ -188,30 +188,30 @@ the dev stack: the seed tool and the driver refuse its ports. Method and traps:
 
 ```bash
 ./opentr.sh start dev --fresh perf1337 --port-offset 300            # isolated stack (backend :5474, Postgres :5476)
-./scripts/seed-query-review.sh --fresh perf1337                      # default shape: 100k files, 1M speakers, 10M segments (~30 min)
-./scripts/seed-query-review.sh --fresh perf1337 --files 1000 --users 50 --segments-per-file 10   # quick run
+./scripts/bench/seed-query-review.sh --fresh perf1337                      # default shape: 100k files, 1M speakers, 10M segments (~30 min)
+./scripts/bench/seed-query-review.sh --fresh perf1337 --files 1000 --users 50 --segments-per-file 10   # quick run
 docker exec "$PG" pg_dump -U postgres -Fc -d opentranscribe > ${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/perf/seed-perf1337.dump   # snapshot
 docker exec -i "$PG" pg_restore -U postgres -d opentranscribe --clean --if-exists < ${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/perf/seed-perf1337.dump   # restore, then ANALYZE
-scripts/perf/query-review/drive.py run --check-routes --base-url http://localhost:5474
-scripts/perf/query-review/drive.py run --base-url http://localhost:5474 --out <run dir> --repeat 20
-scripts/perf/query-review/drive.py summarise --calls <run dir>/calls.csv --access-log <run dir>/access.log > <run dir>/driver.csv
-PG=<fresh postgres container> scripts/perf/query-review/explain.sh <run-id> [id ...]
+scripts/bench/perf/query-review/drive.py run --check-routes --base-url http://localhost:5474
+scripts/bench/perf/query-review/drive.py run --base-url http://localhost:5474 --out <run dir> --repeat 20
+scripts/bench/perf/query-review/drive.py summarise --calls <run dir>/calls.csv --access-log <run dir>/access.log > <run dir>/driver.csv
+PG=<fresh postgres container> scripts/bench/perf/query-review/explain.sh <run-id> [id ...]
 ```
 
 - `seed-query-review.sh` wraps `python -m app.scripts.scale_dataset seed-rows` (`backend/app/scripts/scale_dataset/`);
-  `./opentr.sh scale-data <subcommand> --fresh NAME` (`scripts/scale-data.sh`) runs the rest of that package:
+  `./opentr.sh scale-data <subcommand> --fresh NAME` (`scripts/bench/scale-data.sh`) runs the rest of that package:
   `plan`, `seed-synthetic`, `seed-export`, `build`, `verify`, `snapshot`, `restore`, `reset-run`, `clean`
-  (the fast-built multi-user dataset; `scripts/perf/load/README.md`, "The fast-built dataset"); identities `perf-1@loadtest.invalid` (admin), `perf-2@...` (heavy), `perf-3@...`, password `loadtest-password`.
-- `scripts/perf/query-review/queries/<id>.sql` are the replayable statements (`<id>.after.sql` is the
+  (the fast-built multi-user dataset; `scripts/bench/perf/load/README.md`, "The fast-built dataset"); identities `perf-1@loadtest.invalid` (admin), `perf-2@...` (heavy), `perf-3@...`, password `loadtest-password`.
+- `scripts/bench/perf/query-review/queries/<id>.sql` are the replayable statements (`<id>.after.sql` is the
   rewrite, `C1`-`C3` are controls that must not move more than 15% between runs, `queries/setup/<id>.sql`
   runs first inside the same rolled-back transaction). `backend/tests/unit/test_query_review_sql_files.py`
   plans every one against the current schema.
 - Enable `pg_stat_statements`/`auto_explain` with an UNQUOTED
   `ALTER SYSTEM SET shared_preload_libraries = pg_stat_statements, auto_explain;` (quoted, Postgres will not start).
-- Concurrent users: `scripts/perf/load/run.sh --fresh NAME --profile smoke|steady|ramp|spike|soak|pipeline|knee|waves|herd|hot-file|egress|leak|soak-8h|soak-24h
+- Concurrent users: `scripts/bench/perf/load/run.sh --fresh NAME --profile smoke|steady|ramp|spike|soak|pipeline|knee|waves|herd|hot-file|egress|leak|soak-8h|soak-24h
   [--mix mixed|read-only|mixed-gpu]` (Locust from its own venv, `LOCUST=...`; sampler + summary with a
   pass/fail verdict from `thresholds.toml`), same seed plus `--waveform-pm 1000`, same `--fresh`-only guard,
-  stack started `--with-mock-llm`; runbook in `scripts/perf/load/README.md`; side tools in `scripts/perf/load/tools/` (chain/run_profile/pg_probe/report_table/build_snapshot). `backend/tests/unit/test_load_*.py`
+  stack started `--with-mock-llm`; runbook in `scripts/bench/perf/load/README.md`; side tools in `scripts/bench/perf/load/tools/` (chain/run_profile/pg_probe/report_table/build_snapshot). `backend/tests/unit/test_load_*.py`
   check requests vs `backend/openapi.json`, group coverage, cleanup, profiles, seed needs. Realistic roles: `personas_roles.py`; exporters via `COMPOSE_PROFILES=load-monitoring` + `--with-monitoring`; soak-8h/24h are ready, not routinely run.
 - Regression checks use `backend/tests/query_budget.py` (`count_statements`): assert the statement count is
   EQUAL at two row counts (for example 2 and 12) with a control that the response held both, never a ceiling.
@@ -219,16 +219,12 @@ PG=<fresh postgres container> scripts/perf/query-review/explain.sh <run-id> [id 
 
 ## docker-build-push.sh
 
-The tag grammar (capability in the repository, restated in the tag, issue #680), the platform table and the build/push traps: `scripts/notes/docker-build-push.md`. Ask `./scripts/docker-build-push.sh list-platforms` for the platform set; never transcribe it.
+The tag grammar (capability in the repository, restated in the tag, issue #680), the platform table and the build/push traps: `scripts/notes/docker-build-push.md`. Ask `./scripts/build/docker-build-push.sh list-platforms` for the platform set; never transcribe it.
 ### `80-publish.sh`
 
 `80-publish.sh` pushes the BUILT legs and never builds; its manifest gate has two document shapes and three exit codes. Both: `scripts/release/CLAUDE.md`.
 ## DESTRUCTIVE — never run casually
 
-- `reset-retries.sh` — bare `UPDATE media_file SET retry_count = 0` on the live DB: **no WHERE clause,
-  no confirmation, no dry-run.**
-- `fix-database-issues.sql` / `fix-false-error-files.sql` — mass status UPDATEs; both are stale one-offs
-  superseded by `backend/app/tasks/jobs/recovery.py`. (`comprehensive-database-review.sql` is read-only.)
 - `cleanup-test-users.py` — `DELETE FROM "user"`; dry-run unless `--execute`. Targets
   `POSTGRES_HOST`/`POSTGRES_PORT` (env var, or `.env` fallback for the port only — `POSTGRES_HOST`
   is env-var-only, see the script's `_host_setting` docstring for why), never the orphaned
@@ -267,7 +263,7 @@ The tag grammar (capability in the repository, restated in the tag, issue #680),
     prefix, so `e2e-tag-notes` a human typed by hand survives); `--execute` adds Tier B
     (currently none defined for this script — every registered signature here is
     unambiguous by construction).
-  - **Liveness cutoff, not a name-embedded seed** (`scripts/testrun-registry.sh`): every
+  - **Liveness cutoff, not a name-embedded seed** (`scripts/test/testrun-registry.sh`): every
     candidate table already carries a creation timestamp, so a row created by a
     CONCURRENTLY LIVE run is protected by comparing its timestamp against
     `min(started_at)` across every currently-held `.testruns/*.lock` flock marker — a
@@ -381,8 +377,8 @@ The tag grammar (capability in the repository, restated in the tag, issue #680),
 ## Gotchas
 
 - Stack must be up (`./opentr.sh start dev`) for `run-integration-tests.sh` (probes Postgres on 5176),
-  `e2e/run-e2e.sh` (5173+5174), `test-watch-e2e.sh`, `speaker-profiles-backup.sh`, and the recovery
-  `test-*.sh`. Others — `reset-retries.sh`, the benchmarks, the `.sql` files — have **no precondition
+  `e2e/run-e2e.sh` (5173+5174), `test-watch-e2e.sh` and `speaker-profiles-backup.sh`. Others (the
+  benchmarks) have **no precondition
   check** and just fail with cryptic docker errors.
 - `run-integration-tests.sh --cleanup` runs `cleanup-test-users.py` in **dry-run only**; it reports,
   it does not delete.

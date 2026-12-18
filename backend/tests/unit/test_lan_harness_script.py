@@ -1,4 +1,4 @@
-"""``scripts/test-lan-install.sh`` argument handling and verdict logic (issue #1264).
+"""``scripts/test/test-lan-install.sh`` argument handling and verdict logic (issue #1264).
 
 The harness itself needs a real server and a second device, so it cannot run in CI. What can
 be pinned is the part that decides PASS or FAIL: the script is sourced with
@@ -15,7 +15,7 @@ import pytest
 
 pytestmark = pytest.mark.unit
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "test-lan-install.sh"
+SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "test" / "test-lan-install.sh"
 
 
 def _bash(snippet: str, *, stdin: str = "") -> subprocess.CompletedProcess[str]:

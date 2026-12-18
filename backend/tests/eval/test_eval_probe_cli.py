@@ -1,7 +1,7 @@
-"""``scripts/probe_chat_rag.py`` — the pure (non-network) half of the live chat probe.
+"""``scripts/bench/probe_chat_rag.py`` — the pure (non-network) half of the live chat probe.
 
-Imports the ``scripts/chat_probe`` package the way ``test_eval_fusion_arm.py`` imports the
-CLI half of ``scripts/benchmark_rag.py`` — it lives outside the ``tests.eval`` package tree.
+Imports the ``scripts/bench/chat_probe`` package the way ``test_eval_fusion_arm.py`` imports the
+CLI half of ``scripts/bench/benchmark_rag.py`` — it lives outside the ``tests.eval`` package tree.
 Only functions that touch neither the network nor a live stack are exercised here:
 argument parsing, question-set loading/validation, scope parsing, and the raw-record
 assembly. Everything that calls ``requests`` (``login``, ``create_conversation``,
@@ -22,8 +22,8 @@ pytestmark = pytest.mark.unit
 
 
 def _probe_module() -> SimpleNamespace:
-    """Gather the ``scripts/chat_probe`` package's modules under one name."""
-    scripts_dir = Path(__file__).resolve().parents[3] / "scripts"
+    """Gather the ``scripts/bench/chat_probe`` package's modules under one name."""
+    scripts_dir = Path(__file__).resolve().parents[3] / "scripts" / "bench"
     sys.path.insert(0, str(scripts_dir))
     try:
         from chat_probe import cli

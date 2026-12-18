@@ -209,7 +209,7 @@ def test_a_fresh_stack_without_verified_main_models_is_told_the_command_to_run(
 ) -> None:
     out = _warn(stack, tmp_path, FRESH_NAME="e1", ENGINE_SHARED_MODELS_DIR="/data/models/engine")
     assert "/data/models/engine" in out
-    assert "./scripts/download-models.sh" in out
+    assert "./scripts/ops/download-models.sh" in out
     assert "--fresh e1" in out
     assert "will not become ready" in out
 
@@ -229,7 +229,7 @@ def test_the_main_stack_message_names_the_pull_and_verify_commands(
     tmp_path: Path, stack: Path
 ) -> None:
     out = _warn(stack, tmp_path)
-    assert "./scripts/download-models.sh" in out
+    assert "./scripts/ops/download-models.sh" in out
     assert "./opentr.sh engine models pull --set <set>" in out
     assert "--fresh" not in out
 
@@ -255,4 +255,4 @@ def test_engine_configure_links_a_fresh_stack_and_warns_when_the_cache_is_empty(
     empty = tmp_path / "empty"
     empty.mkdir()
     out = _configure(tmp_path, tmp_path / ".fresh" / "e2" / "engine" / "models", empty)
-    assert "./scripts/download-models.sh" in out
+    assert "./scripts/ops/download-models.sh" in out

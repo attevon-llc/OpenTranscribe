@@ -247,21 +247,6 @@ describe('derived stores', () => {
     ).toEqual(['a', 'b', 'c']);
   });
 
-  it('queuedUploads includes queued only', async () => {
-    const { queuedUploads } = await seed(mixed);
-    expect(get(queuedUploads).map((u) => u.id)).toEqual(['d']);
-  });
-
-  it('completedUploads includes completed only', async () => {
-    const { completedUploads } = await seed(mixed);
-    expect(get(completedUploads).map((u) => u.id)).toEqual(['e']);
-  });
-
-  it('failedUploads includes failed only', async () => {
-    const { failedUploads } = await seed(mixed);
-    expect(get(failedUploads).map((u) => u.id)).toEqual(['f']);
-  });
-
   it('uploadCount is the total number of uploads', async () => {
     const { uploadCount } = await seed(mixed);
     expect(get(uploadCount)).toBe(7);

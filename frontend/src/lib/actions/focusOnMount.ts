@@ -6,7 +6,6 @@
  * user has any context. Every caller here is an input that appears in response to a user
  * action (opening a modal, entering an inline rename), where moving focus to it is the
  * expected behaviour, so the focus belongs to the behaviour and not to a markup attribute.
- *
  * @example
  * <input use:focusOnMount bind:value={name} />
  */

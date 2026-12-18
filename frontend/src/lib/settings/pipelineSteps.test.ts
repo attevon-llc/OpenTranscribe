@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import en from '$lib/i18n/locales/en.json';
 import { audioVendors, buildPipelineSteps } from './pipelineSteps';
 import { fullLocalView, issue, liteCloudView, step, twoVendorView } from './pipelineViewFixtures';
+import { defined } from '$testMocks/defined';
 
 const EN_KEYS = new Set(Object.keys(en));
 const hasKey = (key: string) => EN_KEYS.has(key);
@@ -13,7 +14,7 @@ describe('buildPipelineSteps', () => {
   });
 
   it('shows this-server steps with the server chip and no vendor', () => {
-    const [transcription] = buildPipelineSteps(fullLocalView()).steps;
+    const transcription = defined(buildPipelineSteps(fullLocalView()).steps[0]);
     expect(transcription.where).toBe('server');
     expect(transcription.vendor).toBeNull();
     expect(transcription.engineLabelKey).toBe('settings.pipeline.engine.local_gpu');
@@ -21,7 +22,8 @@ describe('buildPipelineSteps', () => {
   });
 
   it('names the cloud vendor on a cloud step and prints the provider as the engine line', () => {
-    const [transcription, diarization] = buildPipelineSteps(liteCloudView()).steps;
+    const transcription = defined(buildPipelineSteps(liteCloudView()).steps[0]);
+    const diarization = defined(buildPipelineSteps(liteCloudView()).steps[1]);
     expect(transcription.where).toBe('cloud');
     expect(transcription.vendor).toBe('Deepgram');
     expect(transcription.engineLabelKey).toBeNull();
@@ -31,22 +33,22 @@ describe('buildPipelineSteps', () => {
 
   it('reports the speakers and timing badges from the transcription step only', () => {
     const { steps } = buildPipelineSteps(twoVendorView());
-    expect(steps[0].returnsSpeakers).toBe(false);
-    expect(steps[0].timing).toBe('segment');
-    expect(steps[1].returnsSpeakers).toBeNull();
-    expect(steps[1].timing).toBeNull();
+    expect(defined(steps[0]).returnsSpeakers).toBe(false);
+    expect(defined(steps[0]).timing).toBe('segment');
+    expect(defined(steps[1]).returnsSpeakers).toBeNull();
+    expect(defined(steps[1]).timing).toBeNull();
   });
 
   it('carries the adapter billing flag to the speaker detection step', () => {
     const { steps } = buildPipelineSteps(twoVendorView());
-    expect(steps[1].adapterBilling).toBe(true);
-    expect(steps[0].adapterBilling).toBe(false);
+    expect(defined(steps[1]).adapterBilling).toBe(true);
+    expect(defined(steps[0]).adapterBilling).toBe(false);
   });
 
   it('dims a step that does not run and gives it no chip', () => {
     const view = fullLocalView();
     view.steps[3] = step({ step: 'llm', enabled: false, where: null, engine: 'off' });
-    const llm = buildPipelineSteps(view).steps[3];
+    const llm = defined(buildPipelineSteps(view).steps[3]);
     expect(llm.enabled).toBe(false);
     expect(llm.where).toBeNull();
     expect(llm.engineLabelKey).toBeNull();
@@ -62,20 +64,23 @@ describe('buildPipelineSteps', () => {
       ],
     });
     const { steps } = buildPipelineSteps(view);
-    expect(steps[0].issues.map((i) => i.code)).toEqual(['local_asr_unavailable']);
-    expect(steps[1].issues.map((i) => i.code)).toEqual([
+    expect(defined(steps[0]).issues.map((i) => i.code)).toEqual(['local_asr_unavailable']);
+    expect(defined(steps[1]).issues.map((i) => i.code)).toEqual([
       'pyannote_key_missing',
       'segment_timing_only',
     ]);
-    expect(steps[1].issues[0].messageKey).toBe('settings.pipeline.issue.pyannote_key_missing');
-    expect(steps[1].issues[0].fixSections).toEqual(['speaker-identification']);
+    expect(defined(defined(steps[1]).issues[0]).messageKey).toBe(
+      'settings.pipeline.issue.pyannote_key_missing'
+    );
+    expect(defined(defined(steps[1]).issues[0]).fixSections).toEqual(['speaker-identification']);
   });
 
   it('never prints the server sentence for a known code, only for one it cannot translate', () => {
     const view = fullLocalView({
       issues: [issue('pyannote_key_missing', 'error'), issue('brand_new_code', 'warning')],
     });
-    const [known, unknown] = buildPipelineSteps(view).steps[1].issues;
+    const known = defined(defined(buildPipelineSteps(view).steps[1]).issues[0]);
+    const unknown = defined(defined(buildPipelineSteps(view).steps[1]).issues[1]);
     expect(known.messageKey).toBe('settings.pipeline.issue.pyannote_key_missing');
     expect(known.fallbackText).toBeNull();
     expect(unknown.messageKey).toBeNull();
@@ -89,7 +94,7 @@ describe('buildPipelineSteps', () => {
     });
     const built = buildPipelineSteps(lite);
     expect(built.liteBanner).toBe(true);
-    expect(built.steps[1].issues[0].severity).toBe('error');
+    expect(defined(defined(built.steps[1]).issues[0]).severity).toBe('error');
   });
 
   it('exposes the deep link target of every step', () => {

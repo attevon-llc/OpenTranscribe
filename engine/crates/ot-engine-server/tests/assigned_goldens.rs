@@ -1,7 +1,7 @@
 //! `assigned_segments_equal_python`: the job pipeline's `ASSIGNED` assembly (the request's
 //! options, the wire types, the assembly crate) returns what the Python finalize stage produced
 //! on the committed goldens (`backend/tests/fixtures/engine_assembly/`, made by
-//! `scripts/engine_fixtures/gen_assembly_goldens.py`).
+//! `scripts/engine/fixtures/gen_assembly_goldens.py`).
 //!
 //! The crate-level port is held to the same goldens in `ot-engine-assemble`; this test holds the
 //! wiring: a smoothing preset sent as `SmoothingOptions` must give the Python's `finalized_on`,

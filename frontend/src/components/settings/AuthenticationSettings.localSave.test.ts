@@ -35,6 +35,7 @@ import { toastStore } from '$stores/toast';
 import AuthenticationSettings from './AuthenticationSettings.svelte';
 import { clearSectionData } from '$lib/settings/sectionData';
 import { authTabLoaders } from '$lib/settings/sectionLoaders';
+import { defined } from '$testMocks/defined';
 
 const mockedGetAll = vi.mocked(AuthConfigApi.getAllConfigs);
 const mockedUpdate = vi.mocked(AuthConfigApi.updateCategory);
@@ -247,7 +248,7 @@ describe('Local auth tab — split save', () => {
 
     await waitFor(() => expect(toastStore.error).toHaveBeenCalled());
     expect(toastStore.success).not.toHaveBeenCalled();
-    expect(vi.mocked(toastStore.error).mock.calls[0][0]).toBe(
+    expect(defined(vi.mocked(toastStore.error).mock.calls[0])[0]).toBe(
       'settings.authentication.configSavePartialFailure'
     );
   });
@@ -257,7 +258,7 @@ describe('Local auth tab — split save', () => {
     await save();
 
     await waitFor(() => expect(toastStore.success).toHaveBeenCalled());
-    expect(vi.mocked(toastStore.success).mock.calls[0][0]).toBe(
+    expect(defined(vi.mocked(toastStore.success).mock.calls[0])[0]).toBe(
       'settings.authentication.localConfigSaved'
     );
     expect(toastStore.error).not.toHaveBeenCalled();

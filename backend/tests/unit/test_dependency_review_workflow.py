@@ -48,7 +48,7 @@ REVIEW_INPUTS = {
 }  # fmt: skip
 _PIN_RE = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
 _VERSION_COMMENT_RE = re.compile(r"#\s*v\d+\.\d+\.\d+\s*$")
-_SCRIPT_RE = re.compile(r"scripts/([\w-]+\.py)")
+_SCRIPT_RE = re.compile(r"scripts/((?:[\w-]+/)*[\w-]+\.py)")
 _FLAG_RE = re.compile(r"(?<![\w-])(--[a-z][a-z-]*)")
 
 
@@ -240,7 +240,7 @@ def test_no_secrets_are_referenced() -> None:
 
 def test_licence_gate_is_not_report_only() -> None:
     steps = _steps(_load(), "license-gate")
-    gate = next(s for s in steps if "scripts/check-licenses.py" in str(s.get("run", "")))
+    gate = next(s for s in steps if "scripts/security/check-licenses.py" in str(s.get("run", "")))
     assert "continue-on-error" not in gate
     assert "|| true" not in gate["run"]
     assert "--verify-report-version" in gate["run"]
@@ -274,7 +274,11 @@ def test_workflow_invokes_real_scripts_with_flags_that_exist() -> None:
         unknown = flags - _script_flags(script)
         assert not unknown, f"{script} has no flag(s) {sorted(unknown)}"
         seen.add(script)
-    assert seen == {"dependency-diff.py", "check-requirements-resolve.py", "check-licenses.py"}
+    assert seen == {
+        "security/dependency-diff.py",
+        "guards/check-requirements-resolve.py",
+        "security/check-licenses.py",
+    }
 
 
 def test_diff_job_passes_base_head_and_out_dir() -> None:
@@ -374,7 +378,8 @@ def test_gate_resolve_step_writes_the_reports_where_the_gate_reads_them(
     import requirements_resolve as rr
 
     spec = importlib.util.spec_from_file_location(
-        "check_requirements_resolve_wf", REPO / "scripts" / "check-requirements-resolve.py"
+        "check_requirements_resolve_wf",
+        REPO / "scripts" / "guards" / "check-requirements-resolve.py",
     )
     assert spec and spec.loader
     script = importlib.util.module_from_spec(spec)

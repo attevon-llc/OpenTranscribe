@@ -16,7 +16,7 @@ from app.core.scratch_paths import resolve_engine_shared_volume_path
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from app.transcription.config import TranscriptionConfig
+    from app.services.transcription.config import TranscriptionConfig
 
 
 # The single home of the boundary re-check defaults: the dataclass fields below, the admin
@@ -113,7 +113,7 @@ class EngineConfig:
     @property
     def transcription_config(self) -> TranscriptionConfig:
         if self._transcription_config is None:
-            from app.transcription.config import TranscriptionConfig
+            from app.services.transcription.config import TranscriptionConfig
 
             self._transcription_config = TranscriptionConfig.from_environment()
         return self._transcription_config

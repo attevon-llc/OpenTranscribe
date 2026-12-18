@@ -1060,7 +1060,7 @@ class TestTranscriptionConfigResolvesModel:
     def test_resolve_falls_back_to_env(self, monkeypatch):
         """Without a DB setting, falls back to WHISPER_MODEL env var."""
         monkeypatch.setattr("app.core.config.settings.WHISPER_MODEL", "tiny")
-        from app.transcription.config import TranscriptionConfig
+        from app.services.transcription.config import TranscriptionConfig
 
         result = TranscriptionConfig._resolve_model_name()
         # May return DB value if one exists; if not, env var
@@ -1069,7 +1069,7 @@ class TestTranscriptionConfigResolvesModel:
 
     def test_resolve_returns_string(self):
         """_resolve_model_name always returns a non-empty string."""
-        from app.transcription.config import TranscriptionConfig
+        from app.services.transcription.config import TranscriptionConfig
 
         result = TranscriptionConfig._resolve_model_name()
         assert isinstance(result, str)

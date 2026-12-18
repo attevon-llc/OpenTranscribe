@@ -266,7 +266,7 @@ def get_system_ai_summary_setting(
     current_user: User = Depends(get_current_admin_user),
 ) -> dict:
     """Get system-wide AI summary setting (admin only)."""
-    from app.utils.summary_settings import is_summary_enabled_system
+    from app.services.summaries.summary_settings import is_summary_enabled_system
 
     enabled = is_summary_enabled_system(db)
     return {"ai_summary_enabled": enabled, "scope": "system"}

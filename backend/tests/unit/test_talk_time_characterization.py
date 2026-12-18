@@ -13,7 +13,7 @@ import pytest
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.services.files.analytics_service import AnalyticsService
-from app.utils.transcript_builders import compute_speaker_stats
+from app.services.transcripts.transcript_builders import compute_speaker_stats
 
 pytestmark = pytest.mark.unit
 

@@ -172,7 +172,6 @@ def test_api_contract_covers_every_lower_package() -> None:
         "app.utils",
         "app.services",
         "app.tasks",
-        "app.transcription",
         "app.auth",
         "app.middleware",
     }

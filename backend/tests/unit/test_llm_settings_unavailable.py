@@ -93,9 +93,11 @@ def test_summary_status_flags_the_outage_instead_of_no_provider(unreadable_setti
         "app.services.access.uuid_helpers.get_file_by_uuid_with_permission",
         lambda *a, **k: media_file,
     )
-    monkeypatch.setattr("app.utils.summary_settings.is_summary_enabled_system", lambda db: True)
     monkeypatch.setattr(
-        "app.utils.summary_settings.is_summary_enabled_for_user", lambda db, uid: True
+        "app.services.summaries.summary_settings.is_summary_enabled_system", lambda db: True
+    )
+    monkeypatch.setattr(
+        "app.services.summaries.summary_settings.is_summary_enabled_for_user", lambda db, uid: True
     )
     ctx = _ns(bypass=_ns(user_is_admin=False), org_id=None)
 

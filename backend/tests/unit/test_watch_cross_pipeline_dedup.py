@@ -9,7 +9,7 @@ import uuid as uuid_pkg
 
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.utils.file_hash import check_duplicate_by_imohash
+from app.services.files.file_hash import check_duplicate_by_imohash
 
 
 def _make_media(db, user, imohash, status=FileStatus.COMPLETED, storage_path="user_1/file_x/a.mp4"):

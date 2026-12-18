@@ -234,7 +234,7 @@ def read_state(db: Session) -> dict[str, Any]:
 
 
 def _delete_keys(db: Session, keys: list[str]) -> None:
-    from app.core import settings_cache
+    from app.core.settings import settings_cache
 
     db.query(SystemSettings).filter(SystemSettings.key.in_(keys)).delete(synchronize_session=False)
     db.commit()

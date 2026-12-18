@@ -34,6 +34,7 @@ from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.services.access.permission_service import org_scope_pred
+from app.services.accounts.user_settings_helpers import get_user_llm_output_language
 from app.services.files.file_provenance import llm_facts
 from app.services.files.file_provenance import record_stage
 from app.services.files.post_processing_status import tracks_post_processing
@@ -49,12 +50,11 @@ from app.services.redaction.llm_guard import resolve_llm_masking
 from app.services.speakers.metadata_speaker_extractor import MetadataSpeakerExtractor
 from app.services.speakers.metadata_speaker_extractor import build_cross_reference_context
 from app.services.speakers.metadata_speaker_extractor import cross_reference_attributes
+from app.services.transcripts.transcript_builders import build_full_transcript
+from app.services.transcripts.transcript_builders import build_speaker_segments
 from app.utils.speaker_identity_detail import llm_detail
 from app.utils.speaker_identity_source import record_suggestion
 from app.utils.task_utils import task_error_text
-from app.utils.transcript_builders import build_full_transcript
-from app.utils.transcript_builders import build_speaker_segments
-from app.utils.user_settings_helpers import get_user_llm_output_language
 
 logger = logging.getLogger(__name__)
 

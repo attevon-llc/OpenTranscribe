@@ -1,4 +1,4 @@
-"""Unit tests for the per-tenant limit resolver seam (app.core.tenant_limits).
+"""Unit tests for the per-tenant limit resolver seam (app.services.organizations.tenant_limits).
 
 GPU-free, no DB. Verifies the community no-op default and that a registered
 resolver overrides it — plus the upload-size validation helper that the upload
@@ -20,7 +20,9 @@ _NO_DB = cast(Session, None)
 @pytest.fixture(autouse=True)
 def _no_stored_floor(monkeypatch):
     """These cases use a database stand-in; the stored floor has its own real-database tests."""
-    monkeypatch.setattr("app.core.tenant_limits._stored_org_floor", lambda db, org_id: None)
+    monkeypatch.setattr(
+        "app.services.organizations.tenant_limits._stored_org_floor", lambda db, org_id: None
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -33,10 +35,10 @@ def _reset_resolvers():
 
 
 def test_community_default_is_noop():
-    from app.core.tenant_limits import min_retention_override_days
-    from app.core.tenant_limits import resolve_redaction_floor
-    from app.core.tenant_limits import resolve_retention_days
-    from app.core.tenant_limits import resolve_upload_limits
+    from app.services.organizations.tenant_limits import min_retention_override_days
+    from app.services.organizations.tenant_limits import resolve_redaction_floor
+    from app.services.organizations.tenant_limits import resolve_retention_days
+    from app.services.organizations.tenant_limits import resolve_upload_limits
 
     # No resolver registered -> every dimension falls back to the global value.
     assert resolve_retention_days(None) is None
@@ -48,9 +50,9 @@ def test_community_default_is_noop():
 
 
 def test_registered_retention_resolver_overrides():
-    from app.core.tenant_limits import min_retention_override_days
-    from app.core.tenant_limits import resolve_retention_days
-    from app.core.tenant_limits import set_retention_resolver
+    from app.services.organizations.tenant_limits import min_retention_override_days
+    from app.services.organizations.tenant_limits import resolve_retention_days
+    from app.services.organizations.tenant_limits import set_retention_resolver
 
     # A free tier with 7-day retention alongside a 365-day premium tier: the
     # cleanup candidate window must key on the SHORTEST override so free-tier
@@ -66,9 +68,9 @@ def test_registered_retention_resolver_overrides():
 
 
 def test_registered_upload_limits_resolver_overrides():
-    from app.core.tenant_limits import TenantUploadLimits
-    from app.core.tenant_limits import resolve_upload_limits
-    from app.core.tenant_limits import set_upload_limits_resolver
+    from app.services.organizations.tenant_limits import TenantUploadLimits
+    from app.services.organizations.tenant_limits import resolve_upload_limits
+    from app.services.organizations.tenant_limits import set_upload_limits_resolver
 
     set_upload_limits_resolver(
         lambda org_id: (
@@ -83,9 +85,9 @@ def test_registered_upload_limits_resolver_overrides():
 
 
 def test_registered_redaction_floor_resolver_overrides():
-    from app.core.tenant_limits import RedactionFloor
-    from app.core.tenant_limits import resolve_redaction_floor
-    from app.core.tenant_limits import set_redaction_floor_resolver
+    from app.services.organizations.tenant_limits import RedactionFloor
+    from app.services.organizations.tenant_limits import resolve_redaction_floor
+    from app.services.organizations.tenant_limits import set_redaction_floor_resolver
 
     seen: list[tuple[object, int | None]] = []
 
@@ -118,7 +120,7 @@ def test_redaction_floor_is_frozen_and_defaults_to_no_addition():
     """An empty floor must be inert, and a caller must not be able to edit one."""
     import dataclasses
 
-    from app.core.tenant_limits import RedactionFloor
+    from app.services.organizations.tenant_limits import RedactionFloor
 
     floor = RedactionFloor()
     assert floor.forced_categories == frozenset()
@@ -135,10 +137,10 @@ def test_redaction_floor_is_frozen_and_defaults_to_no_addition():
 
 
 def test_resolver_error_falls_back_to_global():
-    from app.core.tenant_limits import resolve_redaction_floor
-    from app.core.tenant_limits import resolve_upload_limits
-    from app.core.tenant_limits import set_redaction_floor_resolver
-    from app.core.tenant_limits import set_upload_limits_resolver
+    from app.services.organizations.tenant_limits import resolve_redaction_floor
+    from app.services.organizations.tenant_limits import resolve_upload_limits
+    from app.services.organizations.tenant_limits import set_redaction_floor_resolver
+    from app.services.organizations.tenant_limits import set_upload_limits_resolver
 
     def _boom(_org_id):
         raise RuntimeError("resolver exploded")
@@ -156,8 +158,8 @@ def test_validate_file_size_for_tenant_blocks_over_limit():
     from fastapi import HTTPException
 
     from app.api.endpoints.files.upload import validate_file_size_for_tenant
-    from app.core.tenant_limits import TenantUploadLimits
-    from app.core.tenant_limits import set_upload_limits_resolver
+    from app.services.organizations.tenant_limits import TenantUploadLimits
+    from app.services.organizations.tenant_limits import set_upload_limits_resolver
 
     set_upload_limits_resolver(
         lambda org_id: TenantUploadLimits(max_file_bytes=1000) if org_id else None
@@ -176,9 +178,9 @@ def test_validate_file_size_for_tenant_blocks_over_limit():
 
 def test_retention_resolver_error_is_reported_not_defaulted():
     """Retention has no safe default: the caller must be told the override is unknown."""
-    from app.core.tenant_limits import RetentionResolverError
-    from app.core.tenant_limits import resolve_retention_days
-    from app.core.tenant_limits import set_retention_resolver
+    from app.services.organizations.tenant_limits import RetentionResolverError
+    from app.services.organizations.tenant_limits import resolve_retention_days
+    from app.services.organizations.tenant_limits import set_retention_resolver
 
     def _boom(_org_id):
         raise RuntimeError("resolver exploded")

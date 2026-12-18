@@ -69,7 +69,7 @@ A controlled A/B: the **same** `diar-server` binary (sha256
 `4745ca3f62519d2fec32c76a3c69297b99fcd0c48cfee01e210a20c62d10254c`, verified byte-identical
 in both images), the same model export, the same audio, both arms pinned `DIAR_MODE=cpu`
 (CPU is the bit-reproducible device — CUDA is not deterministic with itself, see
-`backend/app/transcription/CLAUDE.md`). The only intended difference is the OpenBLAS the
+`backend/app/services/diarization/CLAUDE.md`). The only intended difference is the OpenBLAS the
 loader resolves, read back from `/proc/1/maps` rather than assumed.
 
 Clip: `karpathy_10m.wav` (600 s, 2 speakers) against the maintainer's hand labels in

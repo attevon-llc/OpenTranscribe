@@ -17,7 +17,7 @@ from app.core.config import settings
 from app.core.enums import LLMProvider
 from app.core.llm_providers import PROVIDERS
 from app.schemas.summary import SummaryTaskRequest
-from app.utils.stats_helpers import get_models_info
+from app.services.system.stats_helpers import get_models_info
 
 #: Every provider with a ``<PREFIX>_MODEL_NAME`` environment fallback.
 ENV_PROVIDERS = sorted(

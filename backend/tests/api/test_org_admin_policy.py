@@ -22,14 +22,14 @@ from app.core import redaction_defaults
 from app.core.capabilities import COMMUNITY_CAPABILITIES
 from app.core.capabilities import reset_capability_resolver
 from app.core.capabilities import set_capability_resolver
-from app.core.tenant_limits import RedactionFloor
-from app.core.tenant_limits import set_redaction_floor_resolver
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
 from app.models.organization_policy import OrganizationPolicy
 from app.models.prompt import UserSetting
+from app.services.organizations.tenant_limits import RedactionFloor
+from app.services.organizations.tenant_limits import set_redaction_floor_resolver
 from tests.fixtures.privacy_switches import upsert_system_setting
 from tests.state_resets import reset_resolvers
 

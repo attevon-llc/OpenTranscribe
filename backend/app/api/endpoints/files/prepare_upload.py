@@ -21,6 +21,8 @@ from app.legal.processing_gate import require_processing_allowed
 from app.models.media import MediaFile
 from app.models.user import User
 from app.schemas.processing_request import PrepareUploadRequest
+from app.services.files.file_hash import check_duplicate_by_fingerprint
+from app.services.files.file_hash import cleanup_failed_duplicates
 from app.services.files.upload_prepare_queries import UploadBatchInUseError
 from app.services.files.upload_prepare_queries import add_file_to_collections
 from app.services.files.upload_prepare_queries import add_tags_to_file
@@ -33,8 +35,6 @@ from app.services.privacy.notices import Notice
 from app.services.privacy.notices import NoticeError
 from app.services.privacy.notices import NoticeRef
 from app.utils import benchmark_timing
-from app.utils.file_hash import check_duplicate_by_fingerprint
-from app.utils.file_hash import cleanup_failed_duplicates
 from app.utils.media_types import normalize_media_content_type
 
 logger = logging.getLogger(__name__)

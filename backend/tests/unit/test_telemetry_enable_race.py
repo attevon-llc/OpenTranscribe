@@ -22,7 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import NullPool
 
-from app.core import settings_cache
+from app.core.settings import settings_cache
 from app.db.base import SessionLocal
 from app.db.base import engine as app_engine
 from app.models.system_settings import SystemSettings

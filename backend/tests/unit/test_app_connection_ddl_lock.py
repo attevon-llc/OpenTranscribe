@@ -2,7 +2,7 @@
 
 ``db_session`` takes ``tests/db_locks.py``'s advisory lock on ITS connection, but app code
 opens its own ``SessionLocal()`` sessions (``app/db/session_utils.py``,
-``app/utils/prompt_manager.py``, the Core logins in ``app/auth/direct_auth.py``, ...). Before
+``app/services/summaries/prompt_manager.py``, the Core logins in ``app/auth/direct_auth.py``, ...). Before
 these tests those sessions held no lock at all, so a ``ddl_exclusive`` test's drain did not
 wait for them: ``DROP TABLE tag_share`` deadlocked against another worker's app session
 writing a referenced row (``test_detection_stamps_lower_without_the_table``).

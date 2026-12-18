@@ -8,7 +8,7 @@ supported`` — and did so *quietly*, because the task catches the exception and
 bug; this asserts the actual outcome.
 
 Root cause (confirmed by direct reproduction against the real pandas 3.0.5 install):
-``app.transcription.speaker_assigner.assign_speakers``/``_batch_assign`` typed their
+``app.services.diarization.speaker_assigner.assign_speakers``/``_batch_assign`` typed their
 diarization input as ``DiarizeResult`` (numpy arrays) but never defensively converted
 ``.start``/``.end``/``.speaker`` to ``ndarray``. A pandas DataFrame answers the same
 attribute names via column access (as ``Series``, not ``ndarray``), and pandas 3.0 hard-errors

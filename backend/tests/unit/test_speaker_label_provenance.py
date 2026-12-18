@@ -178,9 +178,9 @@ def test_every_writer_and_reader_plane_agrees_on_an_llm_speaker():
     from app.api.endpoints.files.crud import _resolve_segment_speaker_name
     from app.services.files.formatting_service import FormattingService
     from app.services.speakers.speaker_status_service import SpeakerStatusService
+    from app.services.transcripts.transcript_builders import get_speaker_name
     from app.tasks.search.reindex_task import _resolve_reindex_speaker_name
     from app.tasks.search.search_indexing_task import resolve_chunk_speaker_name
-    from app.utils.transcript_builders import get_speaker_name
 
     speaker = _llm(0.95)
     assert resolve_chunk_speaker_name(speaker, voiceprint_names=True) == _PLACEHOLDER
@@ -197,9 +197,9 @@ def test_every_plane_names_a_voiceprint_matched_speaker():
     from app.api.endpoints.files.crud import _resolve_segment_speaker_name
     from app.services.files.formatting_service import FormattingService
     from app.services.speakers.speaker_status_service import SpeakerStatusService
+    from app.services.transcripts.transcript_builders import get_speaker_name
     from app.tasks.search.reindex_task import _resolve_reindex_speaker_name
     from app.tasks.search.search_indexing_task import resolve_chunk_speaker_name
-    from app.utils.transcript_builders import get_speaker_name
 
     speaker = _row(suggested_name="Priya Patel", confidence=0.8, suggestion_source="voice_match")
     assert resolve_chunk_speaker_name(speaker, voiceprint_names=True) == "Priya Patel"

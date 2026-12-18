@@ -17,7 +17,7 @@ from app.db.session_utils import get_refreshed_object
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
-from app.utils.task_cancel import cancel_active_task
+from app.services.jobs.task_cancel import cancel_active_task
 
 logger = logging.getLogger(__name__)
 

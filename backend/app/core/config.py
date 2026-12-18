@@ -19,16 +19,16 @@ from app.core.auth_settings_checks import validate_pki_settings
 from app.core.broker_connection import assemble_redis_url
 from app.core.constants import AUDIT_RETENTION_FLOOR_DAYS
 from app.core.env import env_bool
-from app.core.settings_capacity import CapacitySettings
-from app.core.settings_concurrency import ConcurrencySettings
-from app.core.settings_deployment import DeploymentSettings
-from app.core.settings_identity import IdentitySettings
-from app.core.settings_providers import ProviderSettings
-from app.core.settings_proxy_auth import ProxyAuthSettings
-from app.core.settings_request_limits import RequestLimitSettings
-from app.core.settings_search import SearchSettings
-from app.core.settings_security import SecuritySettings
-from app.core.settings_storage import StorageSettings
+from app.core.settings.settings_capacity import CapacitySettings
+from app.core.settings.settings_concurrency import ConcurrencySettings
+from app.core.settings.settings_deployment import DeploymentSettings
+from app.core.settings.settings_identity import IdentitySettings
+from app.core.settings.settings_providers import ProviderSettings
+from app.core.settings.settings_proxy_auth import ProxyAuthSettings
+from app.core.settings.settings_request_limits import RequestLimitSettings
+from app.core.settings.settings_search import SearchSettings
+from app.core.settings.settings_security import SecuritySettings
+from app.core.settings.settings_storage import StorageSettings
 
 _config_logger = logging.getLogger(__name__)
 

@@ -14,13 +14,13 @@ from typing import cast
 import pytest
 
 from app.api.endpoints.local_models import local_models
-from app.core import live_streaming_catalog
 from app.core import local_asr_catalog as catalog
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.errors import EngineInternalError
 from app.engine_client.errors import EnginePreconditionError
 from app.engine_client.errors import EngineUnavailableError
 from app.services.local_models import engine_install
+from app.services.local_models import live_streaming_catalog
 
 NO_DB = cast(Any, None)
 NO_USER = cast(Any, None)

@@ -92,7 +92,7 @@ def validate_file_size_for_tenant(file_size: int, organization_id: int | None) -
     if not file_size or file_size <= 0:
         return
 
-    from app.core.tenant_limits import effective_upload_ceiling
+    from app.services.organizations.tenant_limits import effective_upload_ceiling
 
     ceiling = effective_upload_ceiling(organization_id)
     if ceiling.max_bytes is None or file_size <= ceiling.max_bytes:
@@ -450,7 +450,7 @@ async def process_file_upload(
     # check for a matching file and 409 out before reading bytes.
     # prepare_upload already does this check for the presigned flow.
     if client_file_hash and not existing_file_uuid:
-        from app.utils.file_hash import check_duplicate_by_fingerprint
+        from app.services.files.file_hash import check_duplicate_by_fingerprint
 
         duplicate_uuid = await run_in_threadpool(
             check_duplicate_by_fingerprint,

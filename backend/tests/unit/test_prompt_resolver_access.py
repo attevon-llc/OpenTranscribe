@@ -12,8 +12,8 @@ from __future__ import annotations
 import pytest
 
 from app.models.prompt import SummaryPrompt
-from app.utils.prompt_manager import get_system_default_prompt_record
-from app.utils.prompt_manager import resolve_active_prompt_record
+from app.services.summaries.prompt_manager import get_system_default_prompt_record
+from app.services.summaries.prompt_manager import resolve_active_prompt_record
 
 
 def _prompt(db, owner, name, *, shared=False, active=True, system=False, content_type="general"):

@@ -10,7 +10,7 @@ This exists because disabling self-registration was only half a feature:
 account was ``local`` and could not authenticate at all on a deployment where
 local passwords are off.
 
-Token handling mirrors :mod:`app.auth.password_reset`: SHA-256 hash at rest,
+Token handling mirrors :mod:`app.services.auth.password_reset`: SHA-256 hash at rest,
 single use, expiring, and one generic failure message for every rejection.
 """
 

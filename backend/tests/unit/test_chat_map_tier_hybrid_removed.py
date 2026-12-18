@@ -15,10 +15,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.core.chat_flag_registry import CHAT_FLAG_REGISTRY
 from app.schemas.chat import ChatAdminSettings
 from app.schemas.chat import ChatAdminSettingsUpdate
 from app.services.chat import settings as chat_settings
+from app.services.chat.chat_flag_registry import CHAT_FLAG_REGISTRY
 from app.services.chat.mapreduce import FileSummary
 from app.services.chat.mapreduce import build_file_summaries
 from app.services.chat.mapreduce import scope_digest_hits

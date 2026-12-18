@@ -6,7 +6,7 @@ Why
 name, link and recommendation: who made it, when, and from what. Each new write overwrites the
 last, so nothing can show a user how a name came to be, support an audit, or say which model
 made a mistaken machine match so it can be undone. ``speaker_identity_event`` keeps one row per
-change, written in the SAME transaction as the change (``app/services/speaker_identity_history``).
+change, written in the SAME transaction as the change (``app/services/speakers/speaker_identity_history``).
 
 - ``speaker_id`` ``ON DELETE CASCADE``: the history is part of the speaker and goes with it (and
   so with its file). ``organization_id`` is the tenant stamp copied from the speaker,

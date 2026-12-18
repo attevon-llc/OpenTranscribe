@@ -19,8 +19,8 @@ from app.api.endpoints.engine_roles import engine_settings as es
 from app.core.constants import FORCED_ALIGNMENT_LANGUAGES_KEY
 from app.engine_client import contract
 from app.engine_client import request_builder as rb
-from app.transcription.engine.config import EngineConfig
-from app.transcription.engine.config import parse_alignment_languages
+from app.engine_client.config import EngineConfig
+from app.engine_client.config import parse_alignment_languages
 
 pytestmark = pytest.mark.unit
 

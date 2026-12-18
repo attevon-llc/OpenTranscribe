@@ -258,7 +258,7 @@ def test_deleting_an_account_that_owns_an_org_held_file_is_refused(gov):
 
 
 def test_retention_does_not_select_an_org_held_file(gov):
-    from app.core.tenant_limits import resolve_retention_days
+    from app.services.organizations.tenant_limits import resolve_retention_days
     from app.tasks.files import cleanup
 
     old = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=400)
@@ -375,7 +375,7 @@ def test_reprocess_and_retry_are_refused_while_held_and_say_so(client, gov):
 
 
 def test_the_retry_reset_backstop_refuses_a_held_file(gov):
-    from app.utils.file_retry import reset_file_for_retry
+    from app.services.jobs.file_retry import reset_file_for_retry
 
     f = gov.file(gov.alice, status=FileStatus.ERROR.value)
     hold = _hold(gov, f)

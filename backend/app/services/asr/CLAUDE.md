@@ -35,7 +35,7 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
   new provider needs both fields, or `get_model_capabilities` fails closed to "no speakers, no
   timing" and the plan refuses speaker detection for it.
 - `local_provider.py` — a **stub**: `transcribe()` raises `NotImplementedError`. Local transcription
-  runs through `app/transcription/`; this class exists for `validate_connection()` and so
+  runs in `ot-engine` through `app/engine_client/`; this class exists for `validate_connection()` and so
   `provider_name == "local"` can be the routing signal.
 - `model_discovery.py` — `served_local_models()` lists the catalog models the engine serves now
   (`services/local_models/engine_install.served_engine_ids`, the cached `loaded_models` of

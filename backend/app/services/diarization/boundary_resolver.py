@@ -24,8 +24,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.core.env import env_raw
-from app.transcription.engine.config import DEFAULT_BOUNDARY_ACOUSTIC_COSINE_MARGIN
-from app.transcription.engine.config import DEFAULT_BOUNDARY_ACOUSTIC_MAX_WORD_DUR
+from app.engine_client.config import DEFAULT_BOUNDARY_ACOUSTIC_COSINE_MARGIN
+from app.engine_client.config import DEFAULT_BOUNDARY_ACOUSTIC_MAX_WORD_DUR
 
 logger = logging.getLogger(__name__)
 

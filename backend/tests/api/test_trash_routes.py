@@ -132,7 +132,7 @@ def test_a_file_with_a_task_in_flight_is_trashed_not_refused(
         cancelled.append(file_id)
         return True
 
-    monkeypatch.setattr("app.utils.task_cancel.cancel_active_task", _cancel)
+    monkeypatch.setattr("app.services.jobs.task_cancel.cancel_active_task", _cancel)
 
     response = client.delete(f"/api/files/{media_file.uuid}", headers=user_token_headers)
 

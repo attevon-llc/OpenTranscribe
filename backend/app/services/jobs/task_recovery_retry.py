@@ -20,8 +20,8 @@ from app.db.session_utils import end_read_transaction
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
+from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.system import system_settings_service
-from app.utils.file_retry import reset_file_for_retry
 from app.utils.task_utils import update_media_file_status
 
 logger = logging.getLogger(__name__)

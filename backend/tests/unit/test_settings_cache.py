@@ -26,7 +26,7 @@ from prometheus_client import REGISTRY
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-from app.core import settings_cache
+from app.core.settings import settings_cache
 
 
 class _SessionSpy:

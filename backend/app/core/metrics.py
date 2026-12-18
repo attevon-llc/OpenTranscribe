@@ -371,7 +371,7 @@ def _register() -> None:
     )
     # Backup collectors run in a Celery worker, so their state is persisted to
     # SystemSettings by the run task and projected here at scrape time by
-    # ``app.core.backup_metrics.update_backup_metrics`` — at most once per
+    # ``app.services.system.backup_metrics.update_backup_metrics`` — at most once per
     # ``JOB_METRICS_TTL_SECONDS``, not on every scrape (issue #1001).
     backup_runs_total = Counter(
         "backup_runs_total",
@@ -392,7 +392,7 @@ def _register() -> None:
     )
     # Media mirror (issue #242) — same sample-at-scrape pattern as the backup
     # collectors above (state persisted to SystemSettings by the download-queue
-    # worker, projected here by app.core.backup_metrics.update_media_mirror_metrics).
+    # worker, projected here by app.services.system.backup_metrics.update_media_mirror_metrics).
     backup_stale_after_seconds = Gauge(
         "backup_stale_after_seconds",
         "Age in seconds past which the last successful backup counts as stale: 1.5x the "
@@ -426,7 +426,7 @@ def _register() -> None:
 
     # Search indexing (issue #1182). The two counters are incremented inside the indexing
     # task (served on the worker's WORKER_METRICS_PORT when enabled); the gauge is derived
-    # from the database at scrape time (app.core.backup_metrics.update_search_indexing_metrics)
+    # from the database at scrape time (app.services.system.backup_metrics.update_search_indexing_metrics)
     # so it is correct on the API process, which is the one that is always scraped.
     search_indexing_failures_total = Counter(
         "search_indexing_failures_total",

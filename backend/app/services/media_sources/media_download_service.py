@@ -16,7 +16,6 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import InvalidInputError
-from app.core.tenant_limits import effective_upload_ceiling
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.media_sources import media_download_ytdlp
@@ -30,6 +29,7 @@ from app.services.media_sources.protected_media_providers import registry
 from app.services.media_sources.protected_media_types import DownloadedMedia
 from app.services.media_sources.protected_media_types import MediaCredentials
 from app.services.media_sources.protected_media_types import MediaRequest
+from app.services.organizations.tenant_limits import effective_upload_ceiling
 from app.utils.url_validation import is_safe_url
 
 logger = logging.getLogger(__name__)

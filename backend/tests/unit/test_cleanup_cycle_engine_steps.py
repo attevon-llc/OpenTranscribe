@@ -47,7 +47,7 @@ def no_sleep():
 
 def _run(file: MagicMock, *, cancel, purge):
     with (
-        patch("app.utils.task_cancel.cancel_active_task", cancel),
+        patch("app.services.jobs.task_cancel.cancel_active_task", cancel),
         patch.object(cycle, "purge_media_file", purge),
         patch.object(cycle, "scrub_chat_citations"),
     ):

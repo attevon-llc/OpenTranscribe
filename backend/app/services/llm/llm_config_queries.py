@@ -17,8 +17,8 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.models.user_llm_settings import UserLLMSettings
-from app.utils.tenant_sharing import owner_in_tenant
-from app.utils.tenant_sharing import shared_visible_in_tenant
+from app.services.access.tenant_sharing import owner_in_tenant
+from app.services.access.tenant_sharing import shared_visible_in_tenant
 
 
 def list_own_llm_configs(db: Session, user_id: int) -> list[UserLLMSettings]:

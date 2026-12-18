@@ -40,10 +40,10 @@ detection is paired with a text-only provider).
 | Axis | Who sets it | Storage | Values | Reader |
 |---|---|---|---|---|
 | **Where** speakers are detected | each user | `UserSetting["transcription_diarization_source"]` | `provider` \| `local` \| `pyannote` \| `off`, default `provider` (`backend/app/core/constants.py:812-813`, duplicated at `backend/app/services/diarization/factory.py:19-20`) | see A3 |
-| **Which local engine** runs when "local" | super_admin | `SystemSettings["engine.diarizer_backend"]` -> env `ENGINE_DIARIZER_BACKEND` -> `native` (`backend/app/transcription/config.py:358-399`, `backend/app/api/endpoints/engine_roles/engine_settings.py:36,46,202-214`) | `native` (diar-native sidecar, in-process PyAnnote failover) \| `pyannote` | `backend/app/transcription/model_manager.py:99-180` |
+| **Which local engine** runs when "local" | super_admin | `SystemSettings["engine.diarizer_backend"]` -> env `ENGINE_DIARIZER_BACKEND` -> `native` (`backend/app/services/transcription/config.py:358-399`, `backend/app/api/endpoints/engine_roles/engine_settings.py:36,46,202-214`) | `native` (diar-native sidecar, in-process PyAnnote failover) \| `pyannote` | `backend/app/transcription/model_manager.py:99-180` |
 | **Which transcription engine** | each user | `UserSetting["active_asr_config_id"]` -> `UserASRSettings` row (own or shared) -> env `ASR_PROVIDER` -> `local` (`backend/app/services/asr/factory.py:540-614`) | `local` or one of 9 vendors | `dispatch.py:_resolve_gpu_queue`, `core.py:_resolve_asr_provider_or_none` |
 | Local Whisper model | super_admin, deployment-wide | `SystemSettings["asr.local_model"]` | any faster-whisper model | `transcription/config.py` |
-| Per-file model | per upload/reprocess | `media_file.requested_whisper_model` | admin model, or `tiny`/`tiny.en`/`base`/`base.en` (`backend/app/transcription/config.py:17`) | `dispatch.py:349` routes lightweight models to CPU |
+| Per-file model | per upload/reprocess | `media_file.requested_whisper_model` | admin model, or `tiny`/`tiny.en`/`base`/`base.en` (`backend/app/services/transcription/config.py:17`) | `dispatch.py:349` routes lightweight models to CPU |
 
 The pyannote.ai credential is its own table, one row per user: `user_diarization_settings`
 (`provider='pyannote'`), read by `get_pyannote_credential` / `has_pyannote_credential`

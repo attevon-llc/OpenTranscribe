@@ -24,8 +24,8 @@ from sqlalchemy.orm import Session
 from app.core import redaction_defaults
 from app.core.env import parse_bool
 from app.core.redaction_config import EffectiveRedactionConfig
-from app.core.tenant_limits import RedactionFloor as TenantRedactionFloor
-from app.core.tenant_limits import resolve_redaction_floor
+from app.services.organizations.tenant_limits import RedactionFloor as TenantRedactionFloor
+from app.services.organizations.tenant_limits import resolve_redaction_floor
 
 # Re-imported, NOT redefined (issue #545). The copy that used to live here returned "en" for
 # every sentinel and echoed everything else verbatim, which is what made `detector_language_

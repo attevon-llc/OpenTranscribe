@@ -1,6 +1,6 @@
 """Static shape checks for the scheduled `-Fc` backup's restore path (issue #600).
 
-``backend/app/services/backup_service.run_pg_dump`` produces ``pg_dump --format=custom``
+``backend/app/services/backup/backup_service.run_pg_dump`` produces ``pg_dump --format=custom``
 (``-Fc``) output. Before this fix, ``pg_restore`` — the only tool that reads that format —
 appeared nowhere in this repo: ``./opentr.sh restore`` sniffed the ``PGDMP`` magic bytes and
 printed a hint command that was itself corrupting (fixing its missing stdin redirect

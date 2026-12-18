@@ -18,13 +18,13 @@ from app.core.celery import celery_app
 from app.core.constants import FORCED_ALIGNMENT_LANGUAGES_KEY
 from app.core.queues import CPUPriority
 from app.db.session_utils import session_scope
+from app.engine_client.config import parse_alignment_languages
 from app.engine_client.errors import EngineError
 from app.services.system.system_settings_service import get_settings_map
 from app.services.transcripts.transcript_realign import repository
 from app.services.transcripts.transcript_realign.realign import NOT_REALIGNED
 from app.services.transcripts.transcript_realign.realign import Outcome
 from app.services.transcripts.transcript_realign.realign import realign
-from app.transcription.engine.config import parse_alignment_languages
 
 logger = logging.getLogger(__name__)
 

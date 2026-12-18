@@ -150,10 +150,10 @@ def get_admin_stats(
             }
 
         # Consolidated database statistics (3 aggregate queries instead of 15+)
-        from app.utils.stats_helpers import get_file_stats
-        from app.utils.stats_helpers import get_recent_tasks
-        from app.utils.stats_helpers import get_task_stats
-        from app.utils.stats_helpers import get_user_stats
+        from app.services.system.stats_helpers import get_file_stats
+        from app.services.system.stats_helpers import get_recent_tasks
+        from app.services.system.stats_helpers import get_task_stats
+        from app.services.system.stats_helpers import get_user_stats
 
         user_stats = get_user_stats(db, include_breakdown=True)
         file_stats = get_file_stats(db, include_status_breakdown=True)
@@ -166,7 +166,7 @@ def get_admin_stats(
         from app.engine_client.health import describe_speaker_detection
         from app.engine_client.health import engine_diagnostics
 
-        # Shared with /system/stats (app/utils/stats_helpers.py). Bounded (<=5s, TTL-cached)
+        # Shared with /system/stats (app/services/system/stats_helpers.py). Bounded (<=5s, TTL-cached)
         # network probes; fine here because this handler runs in the threadpool.
         detection = describe_speaker_detection()
         engine_info = engine_diagnostics()

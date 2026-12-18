@@ -19,7 +19,7 @@ def query_user_media_sources(db: Any, user_id: int | None) -> list[Any]:
     from sqlalchemy import or_
 
     from app.models.user_media_source import UserMediaSource
-    from app.utils.tenant_sharing import owner_shares_tenant_with
+    from app.services.access.tenant_sharing import owner_shares_tenant_with
 
     if user_id is None:
         return []

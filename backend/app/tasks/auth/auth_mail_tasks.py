@@ -52,7 +52,7 @@ def _is_final_attempt(task: Any) -> bool:
 @celery_app.task(name=RESET_MAIL_TASK, bind=True, priority=UtilityPriority.OPERATIONAL, **_RETRY)
 def send_password_reset_mail(self: Any, user_id: int | None, ip_address: str) -> None:
     """Issue and mail a password-reset link for ``user_id`` (``None`` = no such account)."""
-    from app.auth.password_reset import deliver_password_reset
+    from app.services.auth.password_reset import deliver_password_reset
 
     with session_scope() as db:
         deliver_password_reset(db, user_id, ip_address, final_attempt=_is_final_attempt(self))
@@ -66,7 +66,7 @@ def send_password_reset_mail(self: Any, user_id: int | None, ip_address: str) ->
 )
 def send_email_verification_mail(self: Any, user_id: int | None, ip_address: str) -> None:
     """Issue and mail an address-verification link for ``user_id`` (``None`` = no account)."""
-    from app.auth.email_verification import deliver_verification
+    from app.services.auth.email_verification import deliver_verification
 
     with session_scope() as db:
         deliver_verification(db, user_id, ip_address, final_attempt=_is_final_attempt(self))
@@ -75,7 +75,7 @@ def send_email_verification_mail(self: Any, user_id: int | None, ip_address: str
 @celery_app.task(name=INVITATION_TASK, bind=True, priority=UtilityPriority.OPERATIONAL, **_RETRY)
 def send_invitation_mail(self: Any, invitation_id: int, expires_in_hours: int) -> None:
     """Mint the single-use link for an invitation row and mail it."""
-    from app.auth.invitations import deliver_invitation
+    from app.services.auth.invitations import deliver_invitation
 
     with session_scope() as db:
         deliver_invitation(

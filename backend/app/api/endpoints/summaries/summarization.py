@@ -171,7 +171,7 @@ def _summarize_preconditions(
 
     # Check system-wide disable (non-admin users blocked)
     if not ctx.bypass.user_is_admin:
-        from app.utils.summary_settings import is_summary_enabled_system
+        from app.services.summaries.summary_settings import is_summary_enabled_system
 
         if not is_summary_enabled_system(db):
             raise HTTPException(

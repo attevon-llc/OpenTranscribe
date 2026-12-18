@@ -10,8 +10,8 @@ import json
 
 import pytest
 
-from app.transcription.engine.job import EngineResult
-from app.transcription.engine.job import JobResult
+from app.engine_client.job import EngineResult
+from app.engine_client.job import JobResult
 
 # ---------------------------------------------------------------------------
 # Helpers

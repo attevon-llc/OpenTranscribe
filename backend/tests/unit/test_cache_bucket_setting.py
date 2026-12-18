@@ -26,7 +26,7 @@ import pytest
 
 from app.core.config import settings
 from app.core.constants import STORAGE_QUARANTINE_TAG_KEY
-from app.core.settings_storage import DEFAULT_CACHE_BUCKET_NAME
+from app.core.settings.settings_storage import DEFAULT_CACHE_BUCKET_NAME
 from app.services.media.video_processing_service import VideoProcessingService
 from app.services.storage import storage_presign_identity as pid
 from app.services.storage.minio_bucket_admin import MinIOService

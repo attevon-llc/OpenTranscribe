@@ -28,9 +28,9 @@ def _dispatch_automatic_summary(
     """
     from app.core.queues import NLPPriority
     from app.services.jobs.dispatch_priority import nlp_priority
+    from app.services.summaries.summary_settings import get_summary_disable_reason
     from app.tasks.summaries.summarization import send_summary_notification
     from app.tasks.summaries.summarization import summarize_transcript_task
-    from app.utils.summary_settings import get_summary_disable_reason
 
     with session_scope() as db:
         media_file = db.query(MediaFile).filter(MediaFile.uuid == file_uuid).first()

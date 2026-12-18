@@ -18,8 +18,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core import chat_defaults
-from app.core.chat_flag_registry import CHAT_FLAG_REGISTRY
 from app.core.env import is_truthy
+from app.services.chat.chat_flag_registry import CHAT_FLAG_REGISTRY
 
 logger = logging.getLogger(__name__)
 
@@ -273,7 +273,7 @@ def apply_tenant_limits(base: ChatSettings, organization_id: int | None) -> Chat
     Returns ``base`` unchanged in the community edition, where the resolver is a
     no-op returning ``None``.
     """
-    from app.core.tenant_limits import resolve_chat_limits
+    from app.services.organizations.tenant_limits import resolve_chat_limits
 
     limits = resolve_chat_limits(organization_id)
     if limits is None:

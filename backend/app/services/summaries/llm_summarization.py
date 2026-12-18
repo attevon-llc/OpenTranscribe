@@ -72,7 +72,7 @@ class LLMSummarizationMixin(LLMChunkingMixin, LLMJsonExtractMixin):
         Returns:
             Structured summary dict with metadata
         """
-        from app.utils.prompt_manager import get_user_active_prompt
+        from app.services.summaries.prompt_manager import get_user_active_prompt
 
         prompt_template = get_user_active_prompt(user_id, prompt_uuid=prompt_uuid)
 

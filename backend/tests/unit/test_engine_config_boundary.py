@@ -13,7 +13,7 @@ from unittest.mock import MagicMock
 import pytest
 from sqlalchemy.orm import Session
 
-from app.transcription.engine.config import EngineConfig
+from app.engine_client.config import EngineConfig
 
 
 @pytest.fixture(autouse=True)

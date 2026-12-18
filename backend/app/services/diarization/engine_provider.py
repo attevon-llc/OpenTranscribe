@@ -112,7 +112,7 @@ class EngineDiarizationProvider(DiarizationProvider):
 
 
 def _diarize_result(result, job_id: str) -> DiarizeResult:
-    from app.transcription.speaker_assigner import diarize_segments_to_frame
+    from app.services.diarization.speaker_assigner import diarize_segments_to_frame
 
     raw = job_result_to_engine_result(result, task_id=job_id)
     segments = [

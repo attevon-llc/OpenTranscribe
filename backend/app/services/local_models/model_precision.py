@@ -4,7 +4,7 @@ The engine lists per model set the precisions it can serve (``ModelSetStatus.pre
 build and lane: FP16 and, with the INT8 encoder, INT8 on the CUDA lane; FP32 alone on the CPU
 lane), the one it serves, and whether a new choice waits for the next load. FP16 is the default;
 INT8 is an opt-in whose trade the library discloses before it is chosen, from the one table of
-measured trades (:mod:`app.core.local_asr_precision`). A variant with no row there is "not
+measured trades (:mod:`app.services.local_models.local_asr_precision`). A variant with no row there is "not
 measured", never a guessed number. Choosing asks the engine (``SetModelPrecision``), which runs it
 as a job like an install (an INT8 export first when there is none on disk).
 """
@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import logging
 
-from app.core import local_asr_precision
 from app.core.local_asr_catalog import LocalAsrModel
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.errors import EngineError
@@ -22,6 +21,7 @@ from app.schemas.local_models import Precision
 from app.schemas.local_models import PrecisionOption
 from app.schemas.local_models import PrecisionTradeOut
 from app.services.local_models import engine_install
+from app.services.local_models import local_asr_precision
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +52,7 @@ def precision_options(
     """The precisions the engine lists for ``model``'s set, each with its disclosure.
 
     The first one the engine lists is the default; every other carries its measured trade from
-    :mod:`app.core.local_asr_precision`, or none when it was not measured.
+    :mod:`app.services.local_models.local_asr_precision`, or none when it was not measured.
     """
     if status is None:
         return []

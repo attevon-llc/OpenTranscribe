@@ -132,7 +132,7 @@ def test_the_engine_writes_where_finalise_reads() -> None:
     backend = _env(services["backend"])
     assert env["ENDPOINT"] == f"http://{backend['MINIO_HOST']}:{backend['MINIO_PORT']}"
     assert env["BUCKET"] == BUCKET_EXPR
-    storage = (REPO / "backend/app/core/settings_storage.py").read_text(encoding="utf-8")
+    storage = (REPO / "backend/app/core/settings/settings_storage.py").read_text(encoding="utf-8")
     assert 'os.getenv("MEDIA_BUCKET_NAME", "opentranscribe")' in storage
 
 

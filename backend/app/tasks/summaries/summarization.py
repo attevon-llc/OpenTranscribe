@@ -351,7 +351,7 @@ def _generate_llm_summary(
 
 def _resolve_used_prompt(db: Any, user_id: int | None, prompt_uuid: str | None) -> Any:
     """The prompt row the summary was made with, or None when it cannot be told."""
-    from app.utils.prompt_manager import resolve_active_prompt_record
+    from app.services.summaries.prompt_manager import resolve_active_prompt_record
 
     try:
         return resolve_active_prompt_record(user_id or None, db, prompt_uuid)
@@ -423,7 +423,7 @@ def _persist_summary(
         # "most used prompts" metric meaningful.
         if used_prompt is not None:
             try:
-                from app.utils.prompt_manager import increment_prompt_usage
+                from app.services.summaries.prompt_manager import increment_prompt_usage
 
                 increment_prompt_usage(db, int(used_prompt.id))
             except SQLAlchemyError as usage_err:

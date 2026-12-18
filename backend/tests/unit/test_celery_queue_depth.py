@@ -145,7 +145,7 @@ def test_a_reserved_task_is_still_counted(monkeypatch):
 
     assert snapshot["gpu"]["reserved"] == 1
 
-    from app.utils.stats_helpers import get_queue_depths
+    from app.services.system.stats_helpers import get_queue_depths
 
     monkeypatch.setattr("app.core.redis.get_request_redis", lambda: fake)
     depths = get_queue_depths()

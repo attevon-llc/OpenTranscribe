@@ -127,10 +127,10 @@ def test_byo_transcript_plus_engine_diarization_labels_every_word(
     from app.services.asr.openai_compatible_provider import OpenAICompatibleProvider
     from app.services.asr.types import ASRConfig
     from app.services.diarization.engine_provider import EngineDiarizationProvider
+    from app.services.diarization.speaker_assigner import assign_speakers
+    from app.services.diarization.speaker_assigner import diarize_segments_to_frame
     from app.services.diarization.types import DiarizeConfig
     from app.services.diarization.types import EngineJobRef
-    from app.transcription.speaker_assigner import assign_speakers
-    from app.transcription.speaker_assigner import diarize_segments_to_frame
 
     key, file_ref = staged_media
     monkeypatch.setattr(settings, "ASR_ALLOW_PRIVATE_ENDPOINTS", True)

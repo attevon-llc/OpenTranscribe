@@ -25,12 +25,12 @@ from app.api.endpoints.system.admin_system_metrics import get_system_uptime
 from app.core.config import settings
 from app.core.env import env_bool
 from app.core.exceptions import DomainError
-from app.core.tenant_limits import effective_upload_ceiling
 from app.core.version import APP_VERSION
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.protected_media import ProtectedMediaAuthConfig
 from app.services.media_sources.protected_media_providers import registry
+from app.services.organizations.tenant_limits import effective_upload_ceiling
 
 logger = logging.getLogger(__name__)
 
@@ -215,13 +215,13 @@ def get_system_stats(
             }
 
         # Consolidated database statistics (efficient aggregate queries)
-        from app.utils.stats_helpers import get_file_stats
-        from app.utils.stats_helpers import get_models_info
-        from app.utils.stats_helpers import get_queue_depths
-        from app.utils.stats_helpers import get_recent_tasks
-        from app.utils.stats_helpers import get_task_and_timing_stats
-        from app.utils.stats_helpers import get_throughput_and_eta
-        from app.utils.stats_helpers import get_user_stats
+        from app.services.system.stats_helpers import get_file_stats
+        from app.services.system.stats_helpers import get_models_info
+        from app.services.system.stats_helpers import get_queue_depths
+        from app.services.system.stats_helpers import get_recent_tasks
+        from app.services.system.stats_helpers import get_task_and_timing_stats
+        from app.services.system.stats_helpers import get_throughput_and_eta
+        from app.services.system.stats_helpers import get_user_stats
 
         user_stats = get_user_stats(db)
         file_stats = get_file_stats(db)

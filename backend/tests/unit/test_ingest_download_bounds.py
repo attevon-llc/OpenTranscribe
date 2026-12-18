@@ -182,8 +182,8 @@ def test_ytdlp_uses_the_given_ceiling_and_not_a_hardcoded_one(monkeypatch, tmp_p
 
 
 def test_the_download_service_resolves_the_ceiling_from_the_requests_tenant(monkeypatch, tmp_path):
-    from app.core import tenant_limits
     from app.core.config import settings
+    from app.services.organizations import tenant_limits
 
     monkeypatch.setattr(settings, "MAX_UPLOAD_BYTES", 10**12)
     monkeypatch.setattr(

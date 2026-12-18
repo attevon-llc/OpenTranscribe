@@ -56,7 +56,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 SYSTEM = 'ot-engine-native'
 MODEL = 'whisper-large-v3-turbo'
-# v0.7.0's TranscriptionConfig defaults (backend/app/transcription/config.py) as the snapshot the
+# v0.7.0's TranscriptionConfig defaults (backend/app/services/transcription/config.py) as the snapshot the
 # request builder reads. request_gender is turned on per run when the engine advertises
 # jobs.gender (a verified gender set); the verdicts do not change the transcript or the turns.
 SNAPSHOT: dict[str, Any] = {

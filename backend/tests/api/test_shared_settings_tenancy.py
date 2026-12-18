@@ -217,7 +217,9 @@ def _point_at(db, user: User, owner: User) -> None:
     db.commit()
 
 
-@patch("app.utils.prompt_manager.get_user_active_prompt_info", return_value=("p", True))
+@patch(
+    "app.services.summaries.prompt_manager.get_user_active_prompt_info", return_value=("p", True)
+)
 def test_summarization_ignores_cross_org_shared_context(_prompt, world):
     """A pre-existing pointer to another org's context must not be honoured."""
     from app.tasks.summaries.summarization_inputs import _get_organization_context
@@ -226,7 +228,9 @@ def test_summarization_ignores_cross_org_shared_context(_prompt, world):
     assert _get_organization_context(world.db, world.b1.id) != world.a1_ctx
 
 
-@patch("app.utils.prompt_manager.get_user_active_prompt_info", return_value=("p", True))
+@patch(
+    "app.services.summaries.prompt_manager.get_user_active_prompt_info", return_value=("p", True)
+)
 def test_summarization_uses_same_org_shared_context(_prompt, world):
     from app.tasks.summaries.summarization_inputs import _get_organization_context
 

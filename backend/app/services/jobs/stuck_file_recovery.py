@@ -19,10 +19,10 @@ from app.db.session_utils import get_refreshed_object
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import exclude_open_live_files
+from app.services.jobs.file_retry import reset_file_for_retry
+from app.services.jobs.task_cancel import cancel_active_task
 from app.services.system import system_settings_service
 from app.utils.error_classification import ErrorCategory
-from app.utils.file_retry import reset_file_for_retry
-from app.utils.task_cancel import cancel_active_task
 
 _LEGAL_REFUSAL_CATEGORY = ErrorCategory.LEGAL_ACCEPTANCE_REQUIRED.value
 

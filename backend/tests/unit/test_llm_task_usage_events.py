@@ -140,7 +140,7 @@ def _system_default_summary_prompt(db_session, monkeypatch):
         def close(self) -> None:  # the caller closes a session it opened; this one is ours
             pass
 
-    monkeypatch.setattr("app.utils.prompt_manager.SessionLocal", _NonClosing)
+    monkeypatch.setattr("app.services.summaries.prompt_manager.SessionLocal", _NonClosing)
 
 
 class _SavepointSession:

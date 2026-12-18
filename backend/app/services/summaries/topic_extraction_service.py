@@ -520,8 +520,8 @@ IMPORTANT GUIDELINES:
         """
         from app.models.media import TranscriptSegment
         from app.services.privacy.gates import voiceprints_allowed
-        from app.utils.transcript_builders import get_speaker_name
-        from app.utils.transcript_builders import mask_segment_text
+        from app.services.transcripts.transcript_builders import get_speaker_name
+        from app.services.transcripts.transcript_builders import mask_segment_text
 
         segments = (
             self._session(db)

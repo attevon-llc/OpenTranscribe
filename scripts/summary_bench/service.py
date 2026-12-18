@@ -217,7 +217,7 @@ def inject_arm(arm: Arm) -> Iterator[None]:
 @contextlib.contextmanager
 def default_prompt(prompt: str) -> Iterator[None]:
     """Serve the default summary prompt without a database (`get_user_active_prompt` reads one)."""
-    from app.utils import prompt_manager
+    from app.services.summaries import prompt_manager
 
     with mock.patch.object(
         prompt_manager, 'get_user_active_prompt', lambda *_args, **_kwargs: prompt

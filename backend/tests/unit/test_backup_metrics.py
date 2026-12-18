@@ -15,10 +15,10 @@ from datetime import datetime
 import pytest
 from prometheus_client import REGISTRY
 
-from app.core.backup_metrics import update_backup_metrics
 from app.services.backup import backup_config
 from app.services.backup import backup_service as bs
 from app.services.system import system_settings_service as sss
+from app.services.system.backup_metrics import update_backup_metrics
 
 # This file, test_backup_service.py, and test_backup_alerts.py all upsert the same
 # backup.* SystemSettings keys (bs.KEY_*) with no coordination between them — under

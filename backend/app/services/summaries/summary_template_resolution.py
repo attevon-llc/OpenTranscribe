@@ -18,9 +18,9 @@ from sqlalchemy.orm import Session
 from app.models.media import MediaFile
 from app.models.prompt import SummaryPrompt
 from app.models.prompt import prompt_text_sha256
+from app.services.summaries.prompt_manager import usable_prompt_by_uuid
 from app.services.summaries.summary_prompt_queries import collection_default_prompt_uuid
 from app.services.summaries.summary_prompt_queries import prompt_text_digest_by_uuid
-from app.utils.prompt_manager import usable_prompt_by_uuid
 
 
 def template_stamp(prompt: SummaryPrompt) -> dict[str, str | None]:

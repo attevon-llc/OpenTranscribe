@@ -29,7 +29,6 @@ import requests
 
 from app.core.exceptions import InvalidInputError
 from app.core.exceptions import UpstreamServiceError
-from app.core.tenant_limits import effective_upload_ceiling
 from app.schemas.protected_media import AuthField
 from app.schemas.protected_media import ProtectedMediaAuthConfig
 from app.services.media_sources.media_source_resolution import MediaSourceResolver
@@ -37,6 +36,7 @@ from app.services.media_sources.protected_media_protocol import ProtectedMediaPr
 from app.services.media_sources.protected_media_types import DownloadedMedia
 from app.services.media_sources.protected_media_types import MediaCredentials
 from app.services.media_sources.protected_media_types import MediaRequest
+from app.services.organizations.tenant_limits import effective_upload_ceiling
 from app.utils.bounded_transfer import TransferBudget
 from app.utils.bounded_transfer import iter_bounded
 from app.utils.media_origin import UrlOrigin

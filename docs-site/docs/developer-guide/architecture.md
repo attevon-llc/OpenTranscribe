@@ -62,7 +62,7 @@ flowchart TB
   - `app/core/exceptions.py` — custom exception hierarchy (`OpenTranscribeError` base)
   - `app/core/redis.py` — shared Redis singleton via `get_redis()` (process-wide, lazily created)
   - `app/services/notifications/notification_service.py` — unified `send_task_notification()` wrapper
-  - `app/utils/transcript_builders.py` — shared transcript formatting functions
+  - `app/services/transcripts/transcript_builders.py` — shared transcript formatting functions
   - `app/services/jobs/progress_tracker.py` — EWMA-based ETA for all long-running tasks
 
 ### Workers (Celery)

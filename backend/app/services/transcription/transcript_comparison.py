@@ -113,7 +113,7 @@ def export_word_reference(
     """
     import json
 
-    from app.utils.rttm import words_to_rttm
+    from app.services.transcription.rttm import words_to_rttm
 
     segments = (
         db.query(TranscriptSegment)

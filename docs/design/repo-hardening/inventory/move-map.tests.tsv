@@ -2180,7 +2180,7 @@ backend/tests/unit/test_image_hygiene.py	backend/tests/unit/tooling/test_image_h
 backend/tests/unit/test_image_security_patching.py	backend/tests/unit/tooling/test_image_security_patching.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_image_signing.py	backend/tests/unit/tooling/test_image_signing.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_imohash_package_parity.py	backend/tests/unit/files/test_imohash_package_parity.py	move	TST-8	-	no	proposed	rule: imports files x1
-backend/tests/unit/test_import_contracts.py	backend/tests/unit/auth/test_import_contracts.py	move	TST-8	-	yes:parents	proposed	rule: names only in strings tie auth=transcription x1, first by name; self-paths: parents x1
+backend/tests/unit/test_import_contracts.py	backend/tests/unit/auth/test_import_contracts.py	move	TST-8	-	yes:parents	proposed	rule: names only in strings auth x1; self-paths: parents x1
 backend/tests/unit/test_imported_files_query_plan.py	backend/tests/unit/files/test_imported_files_query_plan.py	move	TST-8	-	no	proposed	rule: imports files x1
 backend/tests/unit/test_in_memory_store_keys_and_sets.py	backend/tests/unit/auth/test_in_memory_store_keys_and_sets.py	move	TST-8	-	no	proposed	rule: imports auth x2
 backend/tests/unit/test_index_additive_version.py	backend/tests/unit/search/test_index_additive_version.py	move	TST-8	-	no	proposed	rule: imports search x2

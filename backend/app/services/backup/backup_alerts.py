@@ -13,7 +13,7 @@ module closes the loop after every recorded run (``backup_service._record_result
   restorable. Gated by the ``backup.recovery_notice_sent`` flag so it fires once.
 
 Everything here is best-effort and never raises — alerting must not break the backup.
-Prometheus surfacing lives in ``app.core.backup_metrics`` (scrape-time, DB-backed).
+Prometheus surfacing lives in ``app.services.system.backup_metrics`` (scrape-time, DB-backed).
 """
 
 from __future__ import annotations

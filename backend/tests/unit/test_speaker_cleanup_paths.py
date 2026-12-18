@@ -138,7 +138,7 @@ def test_purge_rebuilds_the_profile_of_a_deleted_files_speaker(
 def test_retry_reset_erases_the_voiceprints_it_deletes(
     db_session, normal_user, speaker_os_seams, monkeypatch
 ):
-    from app.utils import file_retry
+    from app.services.jobs import file_retry
 
     monkeypatch.setattr(file_retry, "transcript_is_regenerable", lambda db, mf: True)
     monkeypatch.setattr(

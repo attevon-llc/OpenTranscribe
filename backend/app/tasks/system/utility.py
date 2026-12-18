@@ -16,8 +16,8 @@ from app.core.celery import celery_app
 from app.core.env import env_str
 from app.core.queues import CPUPriority
 from app.core.redis import get_redis
-from app.utils.gpu_stats import engine_gpu_device_id
-from app.utils.gpu_stats import query_gpu_stats
+from app.services.system.gpu_stats import engine_gpu_device_id
+from app.services.system.gpu_stats import query_gpu_stats
 
 logger = logging.getLogger(__name__)
 

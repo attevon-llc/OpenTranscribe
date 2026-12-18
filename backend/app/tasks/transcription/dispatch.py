@@ -175,10 +175,10 @@ def _run_pre_dispatch_gate(
     """
     from decimal import Decimal
 
-    from app.core.tenant_limits import resolve_upload_limits
     from app.legal.processing_gate import check_processing_allowed_for_file
     from app.legal.processing_gate import mark_file_refused
     from app.legal.processing_gate import refusal_error
+    from app.services.organizations.tenant_limits import resolve_upload_limits
 
     from .hooks import DispatchContext
     from .hooks import fire_before_dispatch

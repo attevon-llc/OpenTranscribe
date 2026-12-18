@@ -18,7 +18,7 @@ from .user_settings import _get_user_transcription_settings
 from .user_settings import load_vocabulary_terms
 
 if TYPE_CHECKING:
-    from app.transcription import EngineConfig
+    from app.engine_client.config import EngineConfig
 
 logger = logging.getLogger(__name__)
 
@@ -29,8 +29,8 @@ def _build_engine_config(overrides: dict) -> EngineConfig:
     The engine job's frozen snapshot (``engine_task._job_inputs``), so it honours the admin
     Engine panel.
     """
-    from app.transcription import EngineConfig
-    from app.transcription import TranscriptionConfig as _TranscriptionConfig
+    from app.engine_client.config import EngineConfig
+    from app.services.transcription.config import TranscriptionConfig as _TranscriptionConfig
 
     config = _TranscriptionConfig.from_environment(**overrides)
     with session_scope() as db:

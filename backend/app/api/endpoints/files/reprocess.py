@@ -125,7 +125,7 @@ def refuse_unrunnable_rerun(
 
 def _reset_file_for_reprocess(db: Session, file_id: int) -> None:
     """Return the file to a re-runnable state, keeping its retry count."""
-    from app.utils.file_retry import reset_file_for_retry
+    from app.services.jobs.file_retry import reset_file_for_retry
 
     if not reset_file_for_retry(db, file_id, reset_retry_count=False):
         raise HTTPException(
@@ -212,8 +212,8 @@ def process_file_reprocess(
         HTTPException: If file not found or user doesn't have permission
     """
     from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
-    from app.utils.file_retry import transcript_is_regenerable
-    from app.utils.task_cancel import cancel_active_task
+    from app.services.jobs.file_retry import transcript_is_regenerable
+    from app.services.jobs.task_cancel import cancel_active_task
 
     try:
         is_admin = current_user.is_admin

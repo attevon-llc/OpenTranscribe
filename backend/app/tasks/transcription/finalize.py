@@ -1,7 +1,7 @@
 """Critical-path result processing: segments -> speakers -> database.
 
 Boundary smoothing is applied at the ``finalize_segments()`` chokepoint
-here (issue #193); see ``app/transcription/CLAUDE.md``.
+here (issue #193); see ``app/services/diarization/CLAUDE.md``.
 """
 
 from __future__ import annotations
@@ -170,8 +170,8 @@ def _process_and_save_critical(
 
     # Boundary smoothing (issue #193) → resegment → merge, via the shared chokepoint. A result
     # whose segments are already final (the engine's ``ASSIGNED`` transcript) skips it.
-    from app.transcription.boundary_resolver import BoundarySmoothingConfig
-    from app.utils.segment_postprocess import finalize_segments
+    from app.services.diarization.boundary_resolver import BoundarySmoothingConfig
+    from app.services.diarization.segment_postprocess import finalize_segments
 
     send_progress_notification(
         ctx.user_id,

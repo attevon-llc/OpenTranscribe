@@ -18,7 +18,7 @@ import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
 DOC = _REPO / "docs-site" / "docs" / "authentication" / "ldap.md"
-CONFIG = _REPO / "backend" / "app" / "core" / "settings_identity.py"
+CONFIG = _REPO / "backend" / "app" / "core" / "settings" / "settings_identity.py"
 
 #: Every LDAP setting an operator can put in ``.env``.
 SETTINGS = (

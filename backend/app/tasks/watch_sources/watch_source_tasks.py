@@ -32,12 +32,12 @@ from redis.exceptions import RedisError
 from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.queues import CPUPriority
-from app.core.tenant_limits import effective_upload_ceiling
 from app.db.session_utils import session_scope
 from app.legal.processing_gate import ProcessingRefusal
 from app.legal.processing_gate import check_processing_allowed
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
+from app.services.organizations.tenant_limits import effective_upload_ceiling
 from app.services.watch_sources import create_client
 from app.services.watch_sources import import_single_file
 from app.services.watch_sources import ingest_prepared_file

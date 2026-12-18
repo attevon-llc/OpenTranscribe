@@ -193,8 +193,8 @@ def _merge_turns(
     midpoint would win a 30-second segment, and a midpoint in a pause between two turns
     would leave it with no speaker (#1236).
     """
-    from app.transcription.speaker_assigner import assign_speakers
-    from app.transcription.speaker_assigner import diarize_segments_to_frame
+    from app.services.diarization.speaker_assigner import assign_speakers
+    from app.services.diarization.speaker_assigner import diarize_segments_to_frame
 
     assign_speakers(
         diarize_segments_to_frame(diarize_result.segments),

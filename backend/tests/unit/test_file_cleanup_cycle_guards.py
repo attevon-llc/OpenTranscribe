@@ -111,7 +111,7 @@ def test_force_cleanup_cancels_an_attached_task_first(
         cancelled.append(file_id)
         return True  # recorded, as cancel_active_task reports it
 
-    monkeypatch.setattr("app.utils.task_cancel.cancel_active_task", cancel)
+    monkeypatch.setattr("app.services.jobs.task_cancel.cancel_active_task", cancel)
 
     results = file_cleanup_cycle.cleanup_service.force_cleanup_orphaned_files(db_session)
 

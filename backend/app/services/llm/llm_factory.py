@@ -125,10 +125,10 @@ class LLMFactoryMixin:
         """
         from app.db.base import SessionLocal
         from app.models.user_llm_settings import UserLLMSettings
+        from app.services.access.tenant_sharing import shared_usable_by
         from app.services.llm.llm_service import LLMConfigFailure
         from app.services.llm.llm_service import LLMConfigurationError
         from app.services.llm.llm_service import LLMService
-        from app.utils.tenant_sharing import shared_usable_by
 
         db = SessionLocal()
         try:
@@ -214,10 +214,10 @@ class LLMFactoryMixin:
         """
         from app import models
         from app.models.user_llm_settings import UserLLMSettings
+        from app.services.access.tenant_sharing import shared_usable_by
         from app.services.llm.llm_service import LLMConfigFailure
         from app.services.llm.llm_service import LLMConfigurationError
         from app.services.llm.llm_service import LLMService
-        from app.utils.tenant_sharing import shared_usable_by
 
         config_id = find_assigned_config_id(db, user_id, task) if task is not None else None
         if config_id is None:

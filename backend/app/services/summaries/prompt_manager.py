@@ -14,7 +14,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.db.base import SessionLocal
 from app.models import SummaryPrompt
 from app.models import UserSetting
-from app.utils.tenant_sharing import shared_usable_by
+from app.services.access.tenant_sharing import shared_usable_by
 
 # Database-only prompt management - no fallbacks needed
 

@@ -17,11 +17,11 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app.services.access.request_context import RequestContext
+from app.services.access.tenant_sharing import owner_in_tenant
+from app.services.access.tenant_sharing import shared_visible_in_tenant
 from app.services.summaries.summary_prompt_queries import active_prompt_matches_uuid
 from app.services.summaries.summary_prompt_queries import count_active_user_prompts
 from app.services.summaries.summary_prompt_queries import prompt_matches
-from app.utils.tenant_sharing import owner_in_tenant
-from app.utils.tenant_sharing import shared_visible_in_tenant
 
 MAX_USER_PROMPTS = 50
 

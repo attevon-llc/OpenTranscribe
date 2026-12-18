@@ -11,7 +11,7 @@ from subprocess import SubprocessError
 from app.core.config import settings
 from app.core.env import env_int
 from app.core.env import env_is_set
-from app.utils.stats_helpers import format_bytes
+from app.services.system.stats_helpers import format_bytes
 
 logger = logging.getLogger(__name__)
 

@@ -26,7 +26,7 @@ from fastapi import status
 
 from app.core.constants import DEFAULT_AI_SUMMARY_ENABLED
 from app.models.system_settings import SystemSettings
-from app.utils.summary_settings import is_summary_enabled_system
+from app.services.summaries.summary_settings import is_summary_enabled_system
 
 BASE = "/api/admin/system/ai-summary"
 SETTING_KEY = "ai.summary_enabled"

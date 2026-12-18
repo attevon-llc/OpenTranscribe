@@ -126,7 +126,7 @@ HTTP client user-agent).
 Tinfoil (`inference.tinfoil.sh`, open-weight models in confidential-computing enclaves) are API-key
 providers that an administrator or user configures; each gets transcript text and prompts. This
 server does not verify Tinfoil's enclave attestation
-(`backend/app/core/llm_providers.py`, `backend/app/core/settings_providers.py`); the operator can
+(`backend/app/core/llm_providers.py`, `backend/app/core/settings/settings_providers.py`); the operator can
 point it at Tinfoil's local proxy, and it is still treated as a remote provider. **Google Vertex
 AI is admin-only** (`requires_admin=True`) and has no API key: it signs in with the *server's*
 Google Cloud identity (Application Default Credentials, `backend/app/services/llm/llm_vertex_auth.py`),
@@ -220,7 +220,7 @@ info@attevon.com.
    privacy context, or is it adequately covered as ordinary downloading?
 4. (Resolved by engineering: the OpenRouter `HTTP-Referer` now defaults to
    `https://github.com/attevon-llc/OpenTranscribe`, `OPENROUTER_HTTP_REFERER` in
-   `backend/app/core/settings_providers.py`. Counsel to confirm that is acceptable.)
+   `backend/app/core/settings/settings_providers.py`. Counsel to confirm that is acceptable.)
 5. Should this statement carry a disclaimer that operators who modify the software are
    responsible for their own data flows?
 6. Vertex AI uses the server's Google Cloud identity, not a per-user account. Is the

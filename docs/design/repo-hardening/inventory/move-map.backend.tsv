@@ -440,6 +440,7 @@ backend/app/core/scratch_paths.py	keep	keep	-	-	-	keep	-	confirmed (old path tra
 backend/app/core/search_model_baselines.py	backend/app/services/search/search_model_baselines.py	move	BE-6	-	-	planned	imported only by the search domain	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/security.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/service_scopes.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/core/settings/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/settings_cache.py	backend/app/core/settings/settings_cache.py	move	BE-6	-	-	planned	L1: the 11 settings modules form core/settings/	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/settings_capacity.py	backend/app/core/settings/settings_capacity.py	move	BE-6	-	-	planned	L1: the 11 settings modules form core/settings/	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/settings_concurrency.py	backend/app/core/settings/settings_concurrency.py	move	BE-6	-	-	planned	L1: the 11 settings modules form core/settings/	confirmed (old path tracked, once in the ledger; new path unique and free)

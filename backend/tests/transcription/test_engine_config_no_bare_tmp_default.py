@@ -9,7 +9,7 @@ scratch dir the engine cannot see.
 from __future__ import annotations
 
 from app.core.scratch_paths import ENGINE_SHARED_VOLUME_DEFAULT
-from app.transcription.engine.config import EngineConfig
+from app.engine_client.config import EngineConfig
 
 
 def test_dataclass_default_is_not_bare_tmp():

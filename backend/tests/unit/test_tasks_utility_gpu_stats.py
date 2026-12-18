@@ -42,11 +42,11 @@ import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.core.config import settings
+from app.services.system import gpu_stats as gpu_stats_module
+from app.services.system.gpu_stats import _safe_float
+from app.services.system.gpu_stats import query_gpu_stats
+from app.services.system.stats_helpers import format_bytes
 from app.tasks.system import utility
-from app.utils import gpu_stats as gpu_stats_module
-from app.utils.gpu_stats import _safe_float
-from app.utils.gpu_stats import query_gpu_stats
-from app.utils.stats_helpers import format_bytes
 
 #: The env vars the device-selection logic reads. Cleared per test so a developer's own
 #: shell (or the dev stack's .env) cannot decide the outcome.

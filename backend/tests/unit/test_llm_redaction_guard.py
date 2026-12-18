@@ -24,10 +24,10 @@ from app.core import redaction_defaults
 from app.services.redaction.llm_guard import RedactionNotReadyError
 from app.services.redaction.llm_guard import defer_for_redaction
 from app.services.redaction.llm_guard import resolve_llm_masking
-from app.utils.transcript_builders import build_full_transcript
-from app.utils.transcript_builders import build_speaker_segments
-from app.utils.transcript_builders import build_transcript_and_stats
-from app.utils.transcript_builders import mask_segment_text
+from app.services.transcripts.transcript_builders import build_full_transcript
+from app.services.transcripts.transcript_builders import build_speaker_segments
+from app.services.transcripts.transcript_builders import build_transcript_and_stats
+from app.services.transcripts.transcript_builders import mask_segment_text
 
 SECRET = "my ssn is 123-45-6789"
 

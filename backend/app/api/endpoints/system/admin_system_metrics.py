@@ -8,9 +8,9 @@ from typing import Any
 import psutil
 
 from app.core.queues import CeleryQueues
-from app.utils.gpu_stats import engine_gpu_device_id
-from app.utils.gpu_stats import query_gpu_stats
-from app.utils.stats_helpers import format_bytes
+from app.services.system.gpu_stats import engine_gpu_device_id
+from app.services.system.gpu_stats import query_gpu_stats
+from app.services.system.stats_helpers import format_bytes
 
 # No basicConfig here — this module is imported via the API router before
 # configure_logging() runs; a default root handler would double every log line.

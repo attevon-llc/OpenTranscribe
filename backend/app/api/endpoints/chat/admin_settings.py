@@ -20,10 +20,10 @@ from app.api.endpoints.auth import get_current_admin_user
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from app.core.chat_flag_registry import DESCRIPTIONS as _DESCRIPTIONS
 from app.db.base import get_db
 from app.schemas.chat import ChatAdminSettings
 from app.schemas.chat import ChatAdminSettingsUpdate
+from app.services.chat.chat_flag_registry import DESCRIPTIONS as _DESCRIPTIONS
 from app.services.chat.settings import SETTING_KEYS
 from app.services.chat.settings import get_chat_settings
 from app.services.system.system_settings_service import set_setting

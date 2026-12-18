@@ -323,8 +323,8 @@ class TestStreamingModelLicences:
     def test_accepting_it_records_the_set_and_the_row_reports_the_engine_install(
         self, client, super_admin_token_headers, model_engine, monkeypatch, tmp_path
     ):
-        from app.core import live_streaming_catalog
         from app.services.local_models import licence_acceptance
+        from app.services.local_models import live_streaming_catalog
 
         monkeypatch.setattr(licence_acceptance, "MODEL_LICENCES_DIR", str(tmp_path))
         model = live_streaming_catalog.get(self.EN)

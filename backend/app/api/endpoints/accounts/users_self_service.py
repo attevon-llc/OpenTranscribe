@@ -24,8 +24,6 @@ from app.auth.account_linking import emails_agree
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from app.auth.email_verification import email_verification_required
-from app.auth.email_verification import issue_verification_token
 from app.auth.identity_email_queries import find_other_user_by_identity_email
 from app.auth.password_history import add_password_to_history
 from app.auth.password_history import check_password_against_history
@@ -43,6 +41,8 @@ from app.services.accounts.account_security_service import enforce_password_poli
 from app.services.accounts.account_security_service import notify_email_changed
 from app.services.accounts.account_security_service import reissue_current_session
 from app.services.accounts.account_security_service import revoke_all_sessions
+from app.services.auth.email_verification import email_verification_required
+from app.services.auth.email_verification import issue_verification_token
 
 logger = logging.getLogger(__name__)
 

@@ -555,7 +555,7 @@ class TestDispatchPriority:
 
 class TestObservabilityAndSchedule:
     def test_awaiting_gauge_counts_failed_and_missing_files(self, db_session, normal_user):
-        from app.core.backup_metrics import update_search_indexing_metrics
+        from app.services.system.backup_metrics import update_search_indexing_metrics
 
         failed = _make_file(db_session, normal_user)
         _add_index_task(db_session, normal_user, failed, "failed")

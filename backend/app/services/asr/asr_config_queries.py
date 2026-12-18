@@ -14,8 +14,8 @@ from sqlalchemy.orm import Session
 
 from app.models.user import User
 from app.models.user_asr_settings import UserASRSettings
-from app.utils.tenant_sharing import owner_in_tenant
-from app.utils.tenant_sharing import shared_visible_in_tenant
+from app.services.access.tenant_sharing import owner_in_tenant
+from app.services.access.tenant_sharing import shared_visible_in_tenant
 
 
 def list_own_asr_configs(db: Session, user_id: int) -> list[UserASRSettings]:

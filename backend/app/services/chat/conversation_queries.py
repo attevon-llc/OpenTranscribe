@@ -24,9 +24,9 @@ from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
 from app.models.chat import ChatProject
 from app.models.user_llm_settings import UserLLMSettings
+from app.services.access.tenant_sharing import shared_visible_in_tenant
 from app.utils.db_helpers import org_stamp_is
 from app.utils.sql_like import escape_like
-from app.utils.tenant_sharing import shared_visible_in_tenant
 
 # --- conversations -----------------------------------------------------------------------
 

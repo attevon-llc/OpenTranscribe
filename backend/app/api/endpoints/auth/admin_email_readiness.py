@@ -14,11 +14,11 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from app.api.endpoints.auth import get_current_admin_user
-from app.auth.email_verification import email_verification_required
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.email_notification import AuthMailReadinessResponse
 from app.services.auth import auth_mail_config_service as designation
+from app.services.auth.email_verification import email_verification_required
 
 router = APIRouter()
 

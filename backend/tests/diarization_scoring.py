@@ -3,7 +3,7 @@
 Lives under ``tests/`` because nothing in ``backend/app`` scores itself: its dependencies
 (scipy for the optimal speaker mapping, meeteval for cpWER) are dev tooling pinned in
 ``requirements-dev.txt`` (``test_scoring_deps_stay_out_of_app.py``). Writing an RTTM from
-words is app code and lives in ``app.utils.rttm``.
+words is app code and lives in ``app.services.transcription.rttm``.
 
 Headline metric is WSER (Word Speaker Error Rate): because Whisper words+timings are
 held fixed across reference and hypothesis, every word has an identity, so the metric

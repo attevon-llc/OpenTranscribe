@@ -139,7 +139,7 @@ def test_auth_config_undecryptable_secret_reads_unset_and_keeps_ciphertext(stale
 
 def test_queue_depths_outage_is_unknown_not_zero(monkeypatch):
     import app.core.celery_metrics as cm
-    from app.utils.stats_helpers import get_queue_depths
+    from app.services.system.stats_helpers import get_queue_depths
 
     def _down(**_kwargs):
         raise RedisError("down")

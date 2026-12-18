@@ -16,14 +16,14 @@ from sqlalchemy.orm import joinedload
 from app.core.enums import LLMTask
 from app.db.session_utils import session_scope
 from app.models.media import TranscriptSegment
+from app.services.accounts.user_settings_helpers import get_user_llm_output_language
 from app.services.ingest_artifacts.service import source_fingerprint
 from app.services.privacy.gates import voiceprints_allowed
 from app.services.redaction.llm_guard import RedactionNotReadyError
 from app.services.redaction.llm_guard import planned_llm_egress
 from app.services.redaction.llm_guard import resolve_llm_masking
-from app.utils.transcript_builders import build_transcript_and_stats
-from app.utils.transcript_builders import get_speaker_name
-from app.utils.user_settings_helpers import get_user_llm_output_language
+from app.services.transcripts.transcript_builders import build_transcript_and_stats
+from app.services.transcripts.transcript_builders import get_speaker_name
 
 logger = logging.getLogger(__name__)
 
@@ -78,8 +78,8 @@ def _get_organization_context(db: Session, user_id: int) -> str:
     3. Return empty string
     """
     from app import models
-    from app.utils.prompt_manager import get_user_active_prompt_info
-    from app.utils.tenant_sharing import owner_shares_tenant_with
+    from app.services.access.tenant_sharing import owner_shares_tenant_with
+    from app.services.summaries.prompt_manager import get_user_active_prompt_info
 
     # Check if user is using someone else's shared context
     use_shared_setting = (

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models.user import User
 from app.models.user_media_source import UserMediaSource
-from app.utils.tenant_sharing import owner_in_tenant
+from app.services.access.tenant_sharing import owner_in_tenant
 
 
 def list_own_media_sources(db: Session, user_id: int) -> list[UserMediaSource]:

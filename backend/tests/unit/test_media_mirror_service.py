@@ -16,9 +16,9 @@ import pytest
 from prometheus_client import REGISTRY
 
 from app.core import constants
-from app.core.backup_metrics import update_media_mirror_metrics
 from app.services.backup import media_mirror_service as mm
 from app.services.system import system_settings_service as sss
+from app.services.system.backup_metrics import update_media_mirror_metrics
 
 # All tests here upsert the same backup.mirror_* SystemSettings keys — run them on
 # one xdist worker to avoid unique-index deadlocks during parallel execution (the

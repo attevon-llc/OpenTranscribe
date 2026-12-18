@@ -17,10 +17,10 @@ import pytest
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
+import app.services.jobs.file_retry as file_retry
+import app.services.system.gpu_stats as gpu_stats
 import app.utils.benchmark_timing as bt
 import app.utils.boot_once as boot_once
-import app.utils.file_retry as file_retry
-import app.utils.gpu_stats as gpu_stats
 import app.utils.websocket_notify as ws_notify
 
 

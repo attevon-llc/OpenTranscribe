@@ -17,7 +17,7 @@ API Request → Task Dispatch → Celery Worker → AI Processing → Database U
 
 ### Core Technologies
 - **Celery** with a **Redis** broker; **Flower** for monitoring (http://localhost:5175/flower)
-- **`ot-engine`** (Rust) for transcription, diarization, speaker embeddings and PII detection; the Python tasks hand it jobs (`app/engine_client/`, `app/transcription/engine/`)
+- **`ot-engine`** (Rust) for transcription, diarization, speaker embeddings and PII detection; the Python tasks hand it jobs (`app/engine_client/`)
 - **Multi-provider LLMs** for summarization, topics and speaker suggestions (`app/services/llm/llm_service.py`)
 - **FFmpeg / ffprobe** for media processing, run by the engine's sandboxed child
 
@@ -85,7 +85,7 @@ Enrichment (speaker embeddings, indexing, summarization, topics, facts, redactio
 | Module | Role |
 |---|---|
 | `preprocess.py` | Stage 1: download from MinIO, extract audio with FFmpeg, probe metadata |
-| `core.py` | Stage 2 (GPU): transcription with the engine in `app/transcription/` |
+| `core.py` | Stage 2 (GPU): transcription with the engine through `app/engine_client/` |
 | `postprocess.py` | Stage 3: results, voiceprints, indexing, notifications, downstream dispatch |
 | `enrich.py` | Fire-and-forget fan-out after the transcript commit: indexing, redaction, speaker attributes/clustering, one plan |
 | `dispatch.py` | Plan resolution and Celery chain orchestration |

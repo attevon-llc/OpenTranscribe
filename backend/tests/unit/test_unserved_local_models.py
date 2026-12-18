@@ -83,7 +83,7 @@ def test_a_served_name_reads_as_its_catalog_id(name, expected):
 @pytest.mark.usefixtures("unserved_model")
 def test_the_deployment_default_from_the_environment_reads_as_a_served_model(monkeypatch):
     from app.db import session_utils
-    from app.transcription.config import TranscriptionConfig
+    from app.services.transcription.config import TranscriptionConfig
 
     def no_database():
         raise OperationalError("SELECT", {}, Exception("down"))

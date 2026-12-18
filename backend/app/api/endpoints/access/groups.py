@@ -41,9 +41,9 @@ from app.services.access.group_queries import list_members_with_users
 from app.services.access.group_queries import member_counts_by_group
 from app.services.access.group_queries import roles_by_group
 from app.services.access.request_context import RequestContext
+from app.services.access.tenant_sharing import user_in_tenant
 from app.services.access.uuid_helpers import get_by_uuid
 from app.services.access.uuid_helpers import require_resource_owner
-from app.utils.tenant_sharing import user_in_tenant
 from app.utils.websocket_notify import send_ws_event
 
 logger = logging.getLogger(__name__)

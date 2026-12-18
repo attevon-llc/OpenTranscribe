@@ -25,22 +25,22 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.tenant_limits import effective_upload_ceiling
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
+from app.services.files.file_hash import check_duplicate_by_imohash
+from app.services.files.file_hash import import_tenant_predicate
 from app.services.files.imohash_service import compute_from_path
 from app.services.notifications.file_created_event import (
     notify_file_created as _notify_file_created,
 )
+from app.services.organizations.tenant_limits import effective_upload_ceiling
 from app.services.watch_sources.base import RemoteFileInfo
 from app.services.watch_sources.local_client import LocalWatchClient
 from app.utils.bounded_transfer import TransferBudget
 from app.utils.bounded_transfer import TransferLimitError
-from app.utils.file_hash import check_duplicate_by_imohash
-from app.utils.file_hash import import_tenant_predicate
 from app.utils.file_validation import validate_uploaded_file
 from app.utils.filename import get_safe_storage_filename
 from app.utils.filename import sanitize_filename

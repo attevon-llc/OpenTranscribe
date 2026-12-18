@@ -19,8 +19,8 @@ from app.core.task_cancellation import cancellation_scope
 from app.core.task_cancellation import stand_down_if_requested
 from app.core.task_liveness import run_heartbeat
 from app.core.worker_shutdown import TranscriptionAbortedError
+from app.engine_client.job import EngineResult
 from app.tasks.media.waveform import _save_waveform_data
-from app.transcription.engine.job import EngineResult
 
 from .cancellation import finish_cancelled
 from .context import TranscriptionContext

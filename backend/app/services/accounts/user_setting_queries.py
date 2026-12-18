@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.models.prompt import UserSetting
 from app.models.user import User
-from app.utils.tenant_sharing import owner_in_tenant
+from app.services.access.tenant_sharing import owner_in_tenant
 
 
 def find_user_setting(db: Session, user_id: int, setting_key: str) -> UserSetting | None:

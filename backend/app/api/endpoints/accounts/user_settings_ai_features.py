@@ -59,8 +59,8 @@ def get_ai_summary_setting(
         ``ai_summary_enabled`` (the caller's preference) and ``system_enabled`` (the admin's
         deployment-wide switch, read from the setting ``PUT /admin/system/ai-summary`` writes).
     """
-    from app.utils.summary_settings import is_summary_enabled_for_user
-    from app.utils.summary_settings import is_summary_enabled_system
+    from app.services.summaries.summary_settings import is_summary_enabled_for_user
+    from app.services.summaries.summary_settings import is_summary_enabled_system
 
     return AiSummaryPreference(
         ai_summary_enabled=is_summary_enabled_for_user(db, current_user.id),

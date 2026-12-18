@@ -1,4 +1,4 @@
-"""Tests for ``app.utils.stats_helpers`` — the consolidated admin/system stats
+"""Tests for ``app.services.system.stats_helpers`` — the consolidated admin/system stats
 aggregate queries (issue #474).
 
 Every function here runs a FILTER-based aggregate over a WHOLE table
@@ -70,17 +70,17 @@ from app.models.media import Task
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.user import User
-from app.utils.stats_helpers import eta_from_counts
-from app.utils.stats_helpers import format_bytes
-from app.utils.stats_helpers import get_file_stats
-from app.utils.stats_helpers import get_models_info
-from app.utils.stats_helpers import get_queue_depths
-from app.utils.stats_helpers import get_recent_tasks
-from app.utils.stats_helpers import get_task_and_timing_stats
-from app.utils.stats_helpers import get_task_stats
-from app.utils.stats_helpers import get_throughput_and_eta
-from app.utils.stats_helpers import get_user_stats
-from app.utils.stats_helpers import table_row_counts
+from app.services.system.stats_helpers import eta_from_counts
+from app.services.system.stats_helpers import format_bytes
+from app.services.system.stats_helpers import get_file_stats
+from app.services.system.stats_helpers import get_models_info
+from app.services.system.stats_helpers import get_queue_depths
+from app.services.system.stats_helpers import get_recent_tasks
+from app.services.system.stats_helpers import get_task_and_timing_stats
+from app.services.system.stats_helpers import get_task_stats
+from app.services.system.stats_helpers import get_throughput_and_eta
+from app.services.system.stats_helpers import get_user_stats
+from app.services.system.stats_helpers import table_row_counts
 from app.utils.task_utils import TASK_STATUS_COMPLETED
 from app.utils.task_utils import TASK_STATUS_FAILED
 from app.utils.task_utils import TASK_STATUS_IN_PROGRESS
@@ -1023,7 +1023,7 @@ class TestFormatBytes:
         assert admin_system_metrics.format_bytes is format_bytes
 
     def test_gpu_stats_module_imports_the_same_function(self):
-        from app.utils import gpu_stats
+        from app.services.system import gpu_stats
 
         assert gpu_stats.format_bytes is format_bytes
 

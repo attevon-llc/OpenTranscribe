@@ -348,7 +348,7 @@ A structural "does it call session_scope" test is not enough.
   **`app/api/endpoints/files/upload_dispatch.py`**, not here. `services/watch_sources/processing.py`
   calls it so auto-import and manual upload share one path.
 - Boundary smoothing is applied in `transcription/core.py` at the `finalize_segments()`
-  chokepoint (`app/utils/segment_postprocess.py`). Deep detail: `app/transcription/CLAUDE.md`.
+  chokepoint (`app/services/diarization/segment_postprocess.py`). Deep detail: `app/services/diarization/CLAUDE.md`.
 - Watch-source tasks: `watch_source_tasks.py`; deep detail in
   `app/services/watch_sources/CLAUDE.md`.
 

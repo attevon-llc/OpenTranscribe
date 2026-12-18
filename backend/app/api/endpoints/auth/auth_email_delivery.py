@@ -35,13 +35,13 @@ from app.api.endpoints.auth import get_current_active_superuser
 from app.api.endpoints.auth.lifecycle_gates import _get_client_info
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
-from app.auth.email_verification import email_verification_required
 from app.core.constants import AUTH_EMAIL_CONFIG_SETTING_KEY
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.email_notification import AuthMailDesignationResponse
 from app.schemas.email_notification import AuthMailDesignationUpdate
 from app.services.auth import auth_mail_config_service as designation
+from app.services.auth.email_verification import email_verification_required
 
 logger = logging.getLogger(__name__)
 router = APIRouter()

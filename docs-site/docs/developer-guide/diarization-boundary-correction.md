@@ -23,7 +23,7 @@ speech.
 
 ## Stage 1 — Boundary smoothing
 
-**Module:** `backend/app/transcription/boundary_resolver.py`
+**Module:** `backend/app/services/diarization/boundary_resolver.py`
 
 The core is `smooth_word_speakers(segments, cfg)`. It flattens the per-word speaker labels,
 builds maximal same-speaker runs, and collapses a short "island" run of speaker B back into
@@ -65,7 +65,7 @@ this dataclass but are consumed by Stage 2 via `EngineConfig` — see below.)
 
 ### The `finalize_segments` chokepoint
 
-**Module:** `backend/app/utils/segment_postprocess.py`
+**Module:** `backend/app/services/diarization/segment_postprocess.py`
 
 `finalize_segments(segments, smoothing_config)` is the **single** post-diarization
 chokepoint that every transcription path routes through (legacy pipeline, combined engine,
@@ -83,8 +83,8 @@ It is called from the post-processing path in `backend/app/tasks/transcription/c
 which resolves the config once per file inside a DB session:
 
 ```python
-from app.transcription.boundary_resolver import BoundarySmoothingConfig
-from app.utils.segment_postprocess import finalize_segments
+from app.services.diarization.boundary_resolver import BoundarySmoothingConfig
+from app.services.diarization.segment_postprocess import finalize_segments
 
 with session_scope() as db:
     smoothing_cfg = BoundarySmoothingConfig.from_db_env(db)
@@ -98,7 +98,7 @@ listening speaker that diarization absorbed into the dominant speaker's turn is 
 island, so there is no rule-based signal. The acoustic re-check resolves it by listening to
 the word again.
 
-**Function:** `acoustic_recheck(...)` in `backend/app/transcription/boundary_resolver.py`.
+**Function:** `acoustic_recheck(...)` in `backend/app/services/diarization/boundary_resolver.py`.
 
 For each candidate word it embeds the word's audio window and reassigns it to the speaker
 whose centroid it is cosine-closest to. Candidates are short words
@@ -126,7 +126,7 @@ After `assign_speakers()`, while `audio` and `native_embeddings` are still in me
 
 ```python
 if native_embeddings and config is not None and config.boundary_acoustic_recheck_enabled:
-    from app.transcription.boundary_resolver import acoustic_recheck
+    from app.services.diarization.boundary_resolver import acoustic_recheck
     words = [w for s in result["segments"] for w in s.get("words", []) or []
              if "speaker" in w and "start" in w]
     try:
@@ -146,7 +146,7 @@ re-checked assignment drives segmentation.
 
 ### Keeping the engine DB-free: `EngineConfig` injection
 
-**Module:** `backend/app/transcription/engine/config.py`.
+**Module:** `backend/app/engine_client/config.py`.
 
 The engine stage must not perform database reads (it runs in GPU workers, and the multi-GPU
 split serializes config across processes). The three acoustic settings are therefore carried

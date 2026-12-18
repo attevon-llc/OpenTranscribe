@@ -29,9 +29,9 @@ from app.models.file_facts import FileFacts
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.services.privacy.gates import voiceprints_allowed
+from app.services.transcripts.transcript_builders import compute_speaker_stats
+from app.services.transcripts.transcript_builders import get_speaker_name
 from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABEL
-from app.utils.transcript_builders import compute_speaker_stats
-from app.utils.transcript_builders import get_speaker_name
 
 from .digest import DIGEST_SCHEMA_VERSION
 from .digest import build_digest

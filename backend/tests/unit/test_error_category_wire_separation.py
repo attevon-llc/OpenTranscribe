@@ -22,9 +22,9 @@ from app.models.media import MediaFile as MediaFileModel
 from app.models.user import User
 from app.schemas.media import MediaFile as MediaFileSchema
 from app.services.files.formatting_service import FormattingService
+from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.transcription.error_categorization_service import UserErrorReason
 from app.utils.error_classification import ErrorCategory
-from app.utils.file_retry import reset_file_for_retry
 
 
 def test_the_retry_vocabulary_is_not_a_wire_field():

@@ -19,7 +19,7 @@ from typing import Protocol
 
 import numpy as np
 
-from app.transcription.diarize_result import DiarizeResult
+from app.services.diarization.diarize_result import DiarizeResult
 
 logger = logging.getLogger(__name__)
 

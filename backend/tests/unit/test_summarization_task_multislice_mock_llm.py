@@ -128,7 +128,7 @@ def world(db_session, normal_user, monkeypatch: pytest.MonkeyPatch, mock_llm_url
     monkeypatch.setattr(summ, "send_summary_notification", record_notification)
     monkeypatch.setattr(search_file_field_tasks.index_file_summary, "delay", indexed.append)
     monkeypatch.setattr(
-        "app.utils.prompt_manager.get_user_active_prompt",
+        "app.services.summaries.prompt_manager.get_user_active_prompt",
         lambda *a, **kw: UNIVERSAL_CONTENT_ANALYZER_PROMPT,
     )
 

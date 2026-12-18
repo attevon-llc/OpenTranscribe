@@ -373,7 +373,7 @@ def refresh_stuck_gauge(db: Session) -> None:
     ``db`` is the scrape request's session.
     """
     global _gauge_refreshed_at
-    from app.core.backup_metrics import JOB_METRICS_TTL_SECONDS
+    from app.services.system.backup_metrics import JOB_METRICS_TTL_SECONDS
 
     with _gauge_lock:
         now = time.monotonic()

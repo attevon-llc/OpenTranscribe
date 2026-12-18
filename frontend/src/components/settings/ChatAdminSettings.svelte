@@ -16,7 +16,7 @@
 
   // Experimental (measurement-gated) settings — knobs that only do anything
   // with a working LLM provider behind them (a future planner/enrichment
-  // toggle is the motivating case; see `backend/app/core/chat_flag_registry.py`).
+  // toggle is the motivating case; see `backend/app/services/chat/chat_flag_registry.py`).
   // None are registered yet, so this renders explanatory copy rather than
   // controls — the section exists so the FIRST one only needs a registry
   // entry, not a new mechanism or a second gating pattern.

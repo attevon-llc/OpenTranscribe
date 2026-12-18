@@ -1,4 +1,4 @@
-"""Tests for ``app/utils/user_settings_helpers.py`` (issue #474).
+"""Tests for ``app/services/accounts/user_settings_helpers.py`` (issue #474).
 
 ``get_user_llm_output_language`` is a thin DB read with a coded fallback. Real behavior
 worth pinning: it returns the stored value when a row exists, falls back to
@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from app.core.languages import DEFAULT_LLM_OUTPUT_LANGUAGE
 from app.models.prompt import UserSetting
-from app.utils.user_settings_helpers import get_user_llm_output_language
+from app.services.accounts.user_settings_helpers import get_user_llm_output_language
 from tests.user_owned_rows import make_user
 
 

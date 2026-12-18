@@ -942,7 +942,7 @@ class TestPromptUsageCount:
 
     def test_increment_prompt_usage_bumps_count(self, db_session, normal_user):
         """increment_prompt_usage(+1) raises usage_count by one."""
-        from app.utils.prompt_manager import increment_prompt_usage
+        from app.services.summaries.prompt_manager import increment_prompt_usage
 
         p = _create_prompt(db_session, normal_user, shared=True)
         assert p.usage_count == 0
@@ -957,7 +957,7 @@ class TestPromptUsageCount:
 
     def test_increment_prompt_usage_by_uuid(self, db_session, normal_user):
         """increment_prompt_usage accepts a UUID as well as an int id."""
-        from app.utils.prompt_manager import increment_prompt_usage
+        from app.services.summaries.prompt_manager import increment_prompt_usage
 
         p = _create_prompt(db_session, normal_user, shared=True)
         increment_prompt_usage(db_session, str(p.uuid))
@@ -966,7 +966,7 @@ class TestPromptUsageCount:
 
     def test_increment_missing_prompt_is_noop(self, db_session):
         """Incrementing a non-existent prompt does not raise."""
-        from app.utils.prompt_manager import increment_prompt_usage
+        from app.services.summaries.prompt_manager import increment_prompt_usage
 
         with does_not_raise("incrementing a prompt that does not exist is a no-op, not an error"):
             increment_prompt_usage(db_session, 999_999_999)  # no row; must not raise
@@ -975,7 +975,7 @@ class TestPromptUsageCount:
         self, client, db_session, normal_user, other_user, other_user_auth_headers
     ):
         """The 'popular' sort orders a heavily-used prompt above a fresh one."""
-        from app.utils.prompt_manager import increment_prompt_usage
+        from app.services.summaries.prompt_manager import increment_prompt_usage
 
         unique = uuid.uuid4().hex[:8]
         low = _create_prompt(db_session, normal_user, shared=True, name=f"low-{unique}")

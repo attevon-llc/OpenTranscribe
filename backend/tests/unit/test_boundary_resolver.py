@@ -6,8 +6,8 @@ import copy
 from collections.abc import Sequence
 from typing import Any
 
-from app.transcription.boundary_resolver import BoundarySmoothingConfig
-from app.transcription.boundary_resolver import smooth_word_speakers
+from app.services.diarization.boundary_resolver import BoundarySmoothingConfig
+from app.services.diarization.boundary_resolver import smooth_word_speakers
 
 
 def _cfg(**kw: Any) -> BoundarySmoothingConfig:

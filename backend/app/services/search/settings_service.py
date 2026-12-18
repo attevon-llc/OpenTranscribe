@@ -138,7 +138,7 @@ def _set_setting(key: str, value: str, description: str = "") -> None:
             db.commit()
         # Bust the in-process settings cache — this writes the same
         # SystemSettings table that system_settings_service.get_setting reads.
-        from app.core import settings_cache
+        from app.core.settings import settings_cache
 
         settings_cache.invalidate(key)
     except SQLAlchemyError as e:

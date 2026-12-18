@@ -4,7 +4,7 @@
 narrow row per *stage run*, so a file's stages can be laid out as a waterfall, a stage's
 realtime factor compared across runs, and the engine's own stage timings stored beside the
 Python stages (``source``). Rows are written in one batch when a task's timing is flushed
-(``app/services/pipeline_stage_record_service``), never one INSERT per stage.
+(``app/services/transcription/pipeline_stage_record_service``), never one INSERT per stage.
 """
 
 from __future__ import annotations

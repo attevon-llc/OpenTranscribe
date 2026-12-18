@@ -82,7 +82,7 @@ def get_diarizer_asr_config(
     if not capability_enabled("asr.user_providers", request):
         return None
     from app.models.user_asr_settings import UserASRSettings
-    from app.utils.tenant_sharing import shared_usable_by
+    from app.services.access.tenant_sharing import shared_usable_by
 
     cfg: UserASRSettings | None = (
         db.query(UserASRSettings)

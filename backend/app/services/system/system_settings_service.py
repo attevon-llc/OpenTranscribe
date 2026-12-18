@@ -44,7 +44,7 @@ def get_setting(db: Session, key: str, default: str | None = None) -> str | None
     Get a system setting by key.
 
     Reads are served from the in-process TTL cache
-    (``app.core.settings_cache``), which falls through to the database on a miss
+    (``app.core.settings.settings_cache``), which falls through to the database on a miss
     and bypasses entirely under tests / when ``SETTINGS_CACHE_TTL == 0``. The
     ``get_setting_int`` / ``get_setting_bool`` / ``get_system_media_sources`` wrappers
     funnel through here, so they are cached for free. Writes via ``set_setting``
@@ -58,7 +58,7 @@ def get_setting(db: Session, key: str, default: str | None = None) -> str | None
     Returns:
         Setting value as string, or default if not found
     """
-    from app.core import settings_cache
+    from app.core.settings import settings_cache
 
     return settings_cache.cached_get(db, key, default)
 
@@ -163,7 +163,7 @@ def set_setting(
 
     # Bust the in-process cache so this writer (and every other reader in the
     # process) sees the new value immediately.
-    from app.core import settings_cache
+    from app.core.settings import settings_cache
 
     settings_cache.invalidate(key)
     return setting
@@ -187,7 +187,7 @@ def insert_setting_if_absent(
     )
     db.commit()
 
-    from app.core import settings_cache
+    from app.core.settings import settings_cache
 
     settings_cache.invalidate(key)
     stored: str | None = db.execute(
@@ -222,7 +222,7 @@ def _set_settings_batch(db: Session, updates: dict[str, tuple[Any, str | None]])
     db.commit()
 
     # Bust every written key in the in-process cache.
-    from app.core import settings_cache
+    from app.core.settings import settings_cache
 
     for key in updates:
         settings_cache.invalidate(key)

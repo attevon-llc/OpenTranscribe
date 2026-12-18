@@ -180,7 +180,7 @@ class ASRProviderFactory:
             return None
         try:
             from app.models.user_asr_settings import UserASRSettings
-            from app.utils.tenant_sharing import shared_usable_by
+            from app.services.access.tenant_sharing import shared_usable_by
 
             cfg: UserASRSettings | None = (
                 db.query(UserASRSettings)

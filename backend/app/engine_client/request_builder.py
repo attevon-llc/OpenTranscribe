@@ -26,7 +26,7 @@ from app.engine_client.contract import stamp_required_features
 from app.engine_client.errors import EngineFeatureMissingError
 from app.engine_client.media import object_source
 from app.engine_client.media import scratch_source
-from app.transcription.boundary_resolver import BoundarySmoothingConfig
+from app.services.diarization.boundary_resolver import BoundarySmoothingConfig
 
 logger = logging.getLogger(__name__)
 

@@ -498,7 +498,7 @@ class TestDeliveryTasksAbsorb:
     """
 
     def test_password_reset_swallows_a_delivery_failure(self, monkeypatch, caplog):
-        from app.auth import password_reset
+        from app.services.auth import password_reset
 
         def explode(*_args, **_kwargs):
             raise EmailDeliveryError("no transport")
@@ -514,7 +514,7 @@ class TestDeliveryTasksAbsorb:
         assert any("could not be delivered" in r.getMessage() for r in caplog.records)
 
     def test_verification_resend_swallows_a_delivery_failure(self, monkeypatch, caplog):
-        from app.auth import email_verification
+        from app.services.auth import email_verification
 
         def explode(*_args, **_kwargs):
             raise EmailDeliveryError("no transport")

@@ -90,9 +90,9 @@ import app.api.endpoints.tags.operations as tags_operations
 import app.api.endpoints.tags.sharing as tags_sharing
 import app.api.endpoints.takedown.admin_quarantine as admin_quarantine
 import app.api.websockets as websockets
+import app.services.files.file_hash as file_hash
 import app.services.search.neural_bootstrap as neural_bootstrap
 import app.startup.maintenance as startup_maintenance
-import app.utils.file_hash as file_hash
 from app.services.media import thumbnail
 
 # Modules whose route handlers must never be awaitless coroutines.

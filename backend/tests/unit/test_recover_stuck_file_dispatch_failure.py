@@ -132,7 +132,7 @@ class TestRecoverStuckFileDispatchFailure:
         try:
             row.null_out("recovery_attempts")
 
-            from app.utils import stuck_file_recovery
+            from app.services.jobs import stuck_file_recovery
 
             result = stuck_file_recovery.recover_stuck_file(row.session, row.id)
 
@@ -145,7 +145,7 @@ class TestRecoverStuckFileDispatchFailure:
         _fail_dispatch(monkeypatch)
         row = _RealRow(status=FileStatus.ORPHANED)
         try:
-            from app.utils import stuck_file_recovery
+            from app.services.jobs import stuck_file_recovery
 
             with caplog.at_level("ERROR"):
                 stuck_file_recovery.recover_stuck_file(row.session, row.id)
@@ -164,7 +164,7 @@ class TestRecoverStuckFileDispatchFailure:
     ):
         """CONTROL: same shape, dispatch succeeds — `db.rollback()` never runs, so the
         ordinary savepoint-nested ``db_session`` fixture is safe to use here."""
-        from app.utils import stuck_file_recovery
+        from app.services.jobs import stuck_file_recovery
 
         monkeypatch.setenv("SKIP_CELERY", "true")
 
@@ -209,7 +209,7 @@ class TestRecoverStuckFileDispatchFailure:
         try:
             row.null_out("recovery_attempts")
 
-            from app.utils import stuck_file_recovery
+            from app.services.jobs import stuck_file_recovery
 
             result = stuck_file_recovery.recover_stuck_file(row.session, row.id)
 

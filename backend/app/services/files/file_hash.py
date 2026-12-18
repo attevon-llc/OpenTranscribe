@@ -65,7 +65,7 @@ def import_tenant_predicate(
     from sqlalchemy import and_
 
     from app.models.organization import OrganizationMembership
-    from app.utils.tenant_sharing import owner_in_tenant
+    from app.services.access.tenant_sharing import owner_in_tenant
 
     if organization_id is not None:
         return org_col == organization_id

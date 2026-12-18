@@ -163,7 +163,7 @@ def test_rows_that_are_not_superseded_are_left_alone(db_session, normal_user):
 
 def test_the_gauge_counts_exactly_what_the_sweep_resolves(db_session, normal_user):
     """One predicate: an alert on the gauge always names rows the sweep can act on."""
-    from app.core.backup_metrics import update_task_row_metrics
+    from app.services.system.backup_metrics import update_task_row_metrics
 
     media_file = _file(db_session, normal_user)
     for step in ("summarization", "analytics", "topic_extraction"):

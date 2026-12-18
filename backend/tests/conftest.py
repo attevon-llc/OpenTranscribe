@@ -918,7 +918,7 @@ def db_session(request):
     can't leave the suite wedged).
 
     App code opens its own connections during a test (~20 paths call ``SessionLocal()``:
-    app/db/session_utils.py, app/utils/prompt_manager.py, …; app/auth/direct_auth.py uses a
+    app/db/session_utils.py, app/services/summaries/prompt_manager.py, …; app/auth/direct_auth.py uses a
     Core connection). ``tests/db_locks.py``'s ``install_connection_lock_hook`` (installed by
     ``pytest_configure``) makes each of them take the SHARED form at its first statement, so
     the drain waits for them too. While this process already holds the lock it does not block:

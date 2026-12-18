@@ -18,7 +18,7 @@ from fixtures.media_rows import add_media_file
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 
-SWITCH = "app.utils.summary_settings.is_summary_enabled_system"
+SWITCH = "app.services.summaries.summary_settings.is_summary_enabled_system"
 
 
 def _file(db_session, owner) -> MediaFile:

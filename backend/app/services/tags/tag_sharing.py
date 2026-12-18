@@ -26,9 +26,9 @@ from app.models.tag import Tag
 from app.models.user import User
 from app.services.access.platform_access import TenancyMode
 from app.services.access.platform_access import tenancy_mode
-from app.utils.tenant_sharing import group_members_in_any_org
-from app.utils.tenant_sharing import group_members_outside_org
-from app.utils.tenant_sharing import user_in_tenant
+from app.services.access.tenant_sharing import group_members_in_any_org
+from app.services.access.tenant_sharing import group_members_outside_org
+from app.services.access.tenant_sharing import user_in_tenant
 
 logger = logging.getLogger(__name__)
 

@@ -38,8 +38,8 @@ from app.services.privacy import dsr_queries
 from app.services.privacy import erasure_ledger_service
 from app.services.privacy import export_queries
 from app.services.search import tenant_move_queries
+from app.services.system import stats_helpers
 from app.services.transcription import pipeline_timing_queries
-from app.utils import stats_helpers
 
 pytestmark = pytest.mark.unit
 

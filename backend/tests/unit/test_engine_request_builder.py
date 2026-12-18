@@ -11,7 +11,7 @@ from app.engine_client import contract
 from app.engine_client import request_builder as rb
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.errors import EngineFeatureMissingError
-from app.transcription.boundary_resolver import BoundarySmoothingConfig
+from app.services.diarization.boundary_resolver import BoundarySmoothingConfig
 
 pytestmark = pytest.mark.unit
 

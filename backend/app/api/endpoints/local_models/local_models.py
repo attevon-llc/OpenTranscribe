@@ -39,7 +39,6 @@ from app.api.rate_limit import user_or_ip_key
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from app.core import live_streaming_catalog
 from app.core import local_asr_catalog as catalog
 from app.db.base import get_db
 from app.schemas.local_models import LicenceAcceptanceRequest
@@ -56,6 +55,7 @@ from app.services.local_models import catalog_profile
 from app.services.local_models import engine_install
 from app.services.local_models import licence_acceptance
 from app.services.local_models import licence_acknowledgement
+from app.services.local_models import live_streaming_catalog
 from app.services.local_models import model_precision
 from app.services.local_models import streaming_models
 from app.services.local_models.engine_install import ERROR_MESSAGES

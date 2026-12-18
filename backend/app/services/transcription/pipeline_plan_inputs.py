@@ -161,7 +161,7 @@ def load_plan_inputs(
     from app.core.locked_settings import locked_transcription_fields
     from app.services.asr.factory import ASRProviderFactory
     from app.services.diarization.factory import get_pyannote_credential
-    from app.transcription.config import LIGHTWEIGHT_MODELS
+    from app.services.transcription.config import LIGHTWEIGHT_MODELS
 
     if active_asr_config is _UNSET:
         provider, model, cfg = ASRProviderFactory.resolve_active_config(user_id, db)

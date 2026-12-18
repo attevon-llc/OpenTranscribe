@@ -34,7 +34,7 @@ from app.services.redaction.llm_guard import RedactionNotReadyError
 from app.services.redaction.llm_guard import ensure_prepared_for
 from app.services.redaction.llm_guard import planned_llm_egress
 from app.services.redaction.llm_guard import resolve_llm_masking
-from app.utils.transcript_builders import build_full_transcript
+from app.services.transcripts.transcript_builders import build_full_transcript
 from tests.fixtures.tag_world import make_user
 
 SSN = "123-45-6789"

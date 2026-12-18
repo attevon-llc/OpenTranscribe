@@ -12,7 +12,7 @@ import uuid as uuid_pkg
 import pytest
 
 from app.models.media import MediaFile
-from app.utils.file_hash import cleanup_failed_duplicates
+from app.services.files.file_hash import cleanup_failed_duplicates
 
 
 @pytest.fixture

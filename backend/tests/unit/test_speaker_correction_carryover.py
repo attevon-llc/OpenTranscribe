@@ -94,7 +94,7 @@ def _corrected_file(db, user, seams) -> dict[str, Any]:
 
 def _clear(db, media, how: str, monkeypatch) -> None:
     if how == "retry":
-        from app.utils import file_retry
+        from app.services.jobs import file_retry
 
         monkeypatch.setattr(file_retry, "transcript_is_regenerable", lambda *a, **k: True)
         monkeypatch.setattr(

@@ -100,7 +100,7 @@ def test_the_retention_preview_agrees_with_the_sweep(normal_user, db_session):
 
 
 def test_a_trashed_file_is_not_a_duplicate_of_a_re_upload(normal_user, db_session):
-    from app.utils.file_hash import check_duplicate_by_fingerprint
+    from app.services.files.file_hash import check_duplicate_by_fingerprint
 
     media_file = make_file(db_session, normal_user)
     media_file.file_hash = "ab" * 32

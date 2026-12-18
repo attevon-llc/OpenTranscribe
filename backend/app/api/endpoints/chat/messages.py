@@ -43,7 +43,6 @@ from app.core.config import settings
 from app.core.constants import LLM_CONTEXT_WINDOW_MAX
 from app.core.constants import LLM_CONTEXT_WINDOW_MIN
 from app.core.enums import LLMTask
-from app.core.tenant_limits import resolve_allowed_models
 from app.db.base import get_db
 from app.models.chat import ROLE_USER
 from app.models.chat import STATUS_SUPERSEDED
@@ -86,6 +85,7 @@ from app.services.llm import llm_reasoning
 from app.services.llm.llm_service import LLMConfigurationError
 from app.services.llm.llm_service import LLMService
 from app.services.llm.llm_settings_outage import llm_settings_outage_as_503
+from app.services.organizations.tenant_limits import resolve_allowed_models
 from app.services.redaction.llm_guard import is_local_provider
 
 logger = logging.getLogger(__name__)

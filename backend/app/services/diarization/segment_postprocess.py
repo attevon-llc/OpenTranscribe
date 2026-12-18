@@ -130,7 +130,7 @@ def finalize_segments(
             when ``smoothing_config.enabled`` is truthy.
     """
     if smoothing_config is not None and getattr(smoothing_config, "enabled", False):
-        from app.transcription.boundary_resolver import smooth_word_speakers
+        from app.services.diarization.boundary_resolver import smooth_word_speakers
 
         segments = smooth_word_speakers(segments, smoothing_config)
     return merge_consecutive_segments(resegment_by_speaker(segments))

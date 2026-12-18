@@ -287,8 +287,8 @@ def _detect(
     Raises:
         _CloudDetectionFailedError: a cloud detector failed at the vendor.
     """
+    from app.services.diarization.speaker_assigner import diarize_segments_to_frame
     from app.services.diarization.types import DiarizeConfig
-    from app.transcription.speaker_assigner import diarize_segments_to_frame
 
     config = DiarizeConfig(
         return_centroids=return_centroids,
@@ -329,9 +329,9 @@ def _merge_turns(detection: _Detection, transcript: dict, merge: str) -> list[di
     ``finalize_segments`` (boundary smoothing, re-segment at word-speaker boundaries, merge
     same-speaker neighbours), the chokepoint every transcription path routes through.
     """
-    from app.transcription.boundary_resolver import BoundarySmoothingConfig
-    from app.transcription.speaker_assigner import assign_speakers
-    from app.utils.segment_postprocess import finalize_segments
+    from app.services.diarization.boundary_resolver import BoundarySmoothingConfig
+    from app.services.diarization.segment_postprocess import finalize_segments
+    from app.services.diarization.speaker_assigner import assign_speakers
 
     result = assign_speakers(
         detection.frame, transcript, granularity="segment" if merge == "segment" else "word"

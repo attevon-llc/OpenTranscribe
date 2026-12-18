@@ -37,10 +37,10 @@ from pathlib import Path
 
 import pytest
 
+from app.services.diarization.speaker_assigner import MergeGranularity
+from app.services.diarization.speaker_assigner import assign_speakers
+from app.services.diarization.speaker_assigner import diarize_segments_to_frame
 from app.services.diarization.types import DiarizeSegment
-from app.transcription.speaker_assigner import MergeGranularity
-from app.transcription.speaker_assigner import assign_speakers
-from app.transcription.speaker_assigner import diarize_segments_to_frame
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "boundary"
 _REAL = ("karpathy_10m", "karpathy_10m_native")

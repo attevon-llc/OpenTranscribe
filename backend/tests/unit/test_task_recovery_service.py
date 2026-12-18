@@ -216,7 +216,7 @@ def test_abandoned_file_with_an_unfinished_transcription_is_reset_and_cleaned(
     renders each line twice with no way for the user to tell which is which.
     """
     # The reset refuses a file whose media is gone (#872); this fixture's media is present.
-    monkeypatch.setattr("app.utils.file_retry.media_object_is_resolvable", lambda mf: True)
+    monkeypatch.setattr("app.services.jobs.file_retry.media_object_is_resolvable", lambda mf: True)
     monkeypatch.setattr(
         "app.tasks.search.search_file_field_tasks.index_file_summary.delay", lambda *a: None
     )

@@ -169,7 +169,7 @@ def trash_files(
 
 def _after_trash(db: Session, trashed: Sequence[MediaFile], actor: User) -> None:
     """Best-effort side effects of a committed trash: none of them can undo it."""
-    from app.utils.task_cancel import cancel_active_task
+    from app.services.jobs.task_cancel import cancel_active_task
 
     for f in trashed:
         if f.active_task_id:

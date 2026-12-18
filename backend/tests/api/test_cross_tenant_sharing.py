@@ -279,7 +279,10 @@ def _org_context_worker(db, user: User, owner_id: str) -> bool:
 
     _set_setting(db, user, "org_context_use_shared_from", owner_id)
     owner = db.get(User, int(owner_id))
-    with patch("app.utils.prompt_manager.get_user_active_prompt_info", return_value=("p", True)):
+    with patch(
+        "app.services.summaries.prompt_manager.get_user_active_prompt_info",
+        return_value=("p", True),
+    ):
         return _get_organization_context(db, user.id) == f"context of {owner.email}"
 
 
@@ -328,7 +331,7 @@ def _prompt_use(client, prompt_uuid: str) -> bool:
 
 
 def _prompt_worker(db, user: User, prompt_uuid: str) -> bool:
-    from app.utils.prompt_manager import resolve_active_prompt_record
+    from app.services.summaries.prompt_manager import resolve_active_prompt_record
 
     prompt = db.query(SummaryPrompt).filter(SummaryPrompt.uuid == prompt_uuid).one()
     _set_setting(db, user, "active_summary_prompt_id", str(prompt.id))

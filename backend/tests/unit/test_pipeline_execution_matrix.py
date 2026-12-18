@@ -455,7 +455,7 @@ class _FakeDetector:
         self.engine, self.native, self.turns, self.calls = engine, native, turns, 0
 
     def diarize(self, audio_path, config, progress_callback=None):
-        from app.transcription.speaker_assigner import diarize_segments_to_frame
+        from app.services.diarization.speaker_assigner import diarize_segments_to_frame
 
         self.calls += 1
         segments = [

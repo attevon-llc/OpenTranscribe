@@ -99,7 +99,7 @@ def load_input(spec: dict[str, Any]) -> tuple[list[dict], list[dict]]:
 
 def frame(turns: list[dict]) -> Any:
     """The frame ``assign_speakers`` reads, built as ``_FinalizeStage`` builds it."""
-    from app.transcription.diarize_result import DiarizeResult
+    from app.services.diarization.diarize_result import DiarizeResult
 
     return DiarizeResult(
         start=np.array([t['start'] for t in turns]),
@@ -185,10 +185,10 @@ def run_case(name: str, spec: dict[str, Any], recorded: dict[str, Any]) -> dict[
 
 def python_stages(spec: dict[str, Any], raw: list[dict], turns: list[dict]) -> dict[str, Any]:
     """``split`` through ``finalized_on``, from the live Python functions."""
-    from app.transcription.boundary_resolver import BoundarySmoothingConfig
-    from app.transcription.segment_dedup import clean_segments, split_sentences
-    from app.transcription.speaker_assigner import assign_speakers
-    from app.utils.segment_postprocess import finalize_segments
+    from app.services.diarization.boundary_resolver import BoundarySmoothingConfig
+    from app.services.diarization.segment_dedup import clean_segments, split_sentences
+    from app.services.diarization.segment_postprocess import finalize_segments
+    from app.services.diarization.speaker_assigner import assign_speakers
 
     granularity = spec['granularity']
     clean = clean_segments(copy.deepcopy(raw))

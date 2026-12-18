@@ -13,12 +13,12 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import app.transcription.speaker_assigner as speaker_assigner_module
-from app.transcription.boundary_resolver import BoundarySmoothingConfig
-from app.transcription.boundary_resolver import smooth_word_speakers
-from app.transcription.diarize_result import DiarizeResult
-from app.transcription.speaker_assigner import _batch_assign
-from app.transcription.speaker_assigner import assign_speakers
+import app.services.diarization.speaker_assigner as speaker_assigner_module
+from app.services.diarization.boundary_resolver import BoundarySmoothingConfig
+from app.services.diarization.boundary_resolver import smooth_word_speakers
+from app.services.diarization.diarize_result import DiarizeResult
+from app.services.diarization.speaker_assigner import _batch_assign
+from app.services.diarization.speaker_assigner import assign_speakers
 
 
 def _diarize(intervals: list[tuple[float, float, str]]) -> DiarizeResult:

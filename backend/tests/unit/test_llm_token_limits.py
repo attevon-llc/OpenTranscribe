@@ -116,7 +116,7 @@ def _own_sessions_are_the_test_session(db_session, monkeypatch):
     monkeypatch.setattr("app.tasks.summaries.summarization.session_scope", scope)
     monkeypatch.setattr("app.db.base.SessionLocal", lambda: _SavepointSession(db_session))
     monkeypatch.setattr(
-        "app.utils.prompt_manager.SessionLocal", lambda: _SavepointSession(db_session)
+        "app.services.summaries.prompt_manager.SessionLocal", lambda: _SavepointSession(db_session)
     )
     monkeypatch.setattr(llm_usage, "_default_run_id", lambda: f"{TASK_ID}:0")
     if (

@@ -27,6 +27,6 @@ def test_org_id_zero_is_an_org_not_personal_scope():
 
 
 def test_file_hash_no_longer_defines_its_own_copy():
-    from app.utils import file_hash
+    from app.services.files import file_hash
 
     assert file_hash.org_stamp_is is org_stamp_is

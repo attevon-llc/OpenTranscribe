@@ -16,10 +16,10 @@ from app.core.pipeline_stages import MEDIA_REQUIRING_STAGES
 from app.core.pipeline_stages import ReprocessStage
 from app.models.media import FileStatus
 from app.services.files.file_route_queries import get_file_by_id
+from app.services.jobs.file_retry import reset_file_for_retry
+from app.services.jobs.file_retry import transcript_is_regenerable
 from app.services.system import system_settings_service
 from app.tasks.transcription import dispatch_transcription_pipeline
-from app.utils.file_retry import reset_file_for_retry
-from app.utils.file_retry import transcript_is_regenerable
 
 
 def _handle_retry_action(

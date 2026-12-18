@@ -334,7 +334,7 @@ def transcribed_file(db_session, normal_user, monkeypatch):
     from app.models.media import FileStatus
     from app.models.media import MediaFile
     from app.models.speaker import Speaker
-    from app.utils import file_retry
+    from app.services.jobs import file_retry
 
     monkeypatch.setattr(file_retry, "transcript_is_regenerable", lambda db, media_file: True)
     media = MediaFile(

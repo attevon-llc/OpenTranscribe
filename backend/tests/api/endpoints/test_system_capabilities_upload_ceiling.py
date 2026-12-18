@@ -14,10 +14,10 @@ from unittest.mock import MagicMock
 import pytest
 
 from app.api.endpoints.system import system
-from app.core import tenant_limits
 from app.core.config import settings
-from app.core.tenant_limits import TenantUploadLimits
-from app.core.tenant_limits import set_upload_limits_resolver
+from app.services.organizations import tenant_limits
+from app.services.organizations.tenant_limits import TenantUploadLimits
+from app.services.organizations.tenant_limits import set_upload_limits_resolver
 from tests.state_resets import reset_resolvers
 
 GLOBAL = 15 * 1024**3

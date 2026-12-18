@@ -38,7 +38,7 @@ documented form for this workflow; the stack must already be up through `./opent
 3. **Hand-label** in the segment UI (fix wrong-speaker fragments), then run the
    ±2 s seam audit in Audacity (`python -m scripts.make_seam_labels emit transcript.json --out seams.txt`).
 4. **Export the reference** (in-container, DB session) via
-   `app.utils.transcript_comparison.export_word_reference(db, file_id, "reference.words.json", "reference.rttm")`,
+   `app.services.transcription.transcript_comparison.export_word_reference(db, file_id, "reference.words.json", "reference.rttm")`,
    and build `reference.turns.rttm` from the corrected seam audit
    (`python -m scripts.make_seam_labels to-rttm corrected.txt --out reference.turns.rttm`).
 5. **Public datasets** ship RTTM directly (AMI, VoxConverse) or via `nlp_to_rttm.py` (Earnings-21).

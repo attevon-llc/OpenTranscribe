@@ -100,8 +100,8 @@ def _read_summary_state(
 ) -> dict[str, Any]:
     """Read what the summary-status response needs as plain data, then release ``db``."""
     from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
-    from app.utils.summary_settings import is_summary_enabled_for_user
-    from app.utils.summary_settings import is_summary_enabled_system
+    from app.services.summaries.summary_settings import is_summary_enabled_for_user
+    from app.services.summaries.summary_settings import is_summary_enabled_system
 
     # Get file by UUID (tenant-gated via ctx.org_id)
     media_file = get_file_by_uuid_with_permission(

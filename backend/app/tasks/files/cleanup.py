@@ -175,7 +175,7 @@ def emergency_file_recovery(self: Any, file_uuids: list) -> dict[str, Any]:
         }
 
         with session_scope() as db:
-            from app.utils.stuck_file_recovery import recover_stuck_file
+            from app.services.jobs.stuck_file_recovery import recover_stuck_file
 
             for file_uuid in file_uuids:
                 try:
@@ -485,9 +485,9 @@ def _select_expired_files(
     three-valued. ``purge_media_file`` refuses a held file as well; this
     predicate is the efficient filter, that one is the fail-closed backstop.
     """
-    from app.core.tenant_limits import RetentionResolverError
     from app.models.media import FileStatus
     from app.models.media import MediaFile
+    from app.services.organizations.tenant_limits import RetentionResolverError
 
     eligible_statuses = [FileStatus.COMPLETED.value]
     if config["delete_error_files"]:
@@ -678,8 +678,8 @@ def cleanup_expired_files(force: bool = False) -> dict[str, Any]:
             # applies each file's own effective retention (longer-retention
             # tenants' files are simply kept). Community: no resolver -> min is
             # None -> unchanged global window.
-            from app.core.tenant_limits import min_retention_override_days
-            from app.core.tenant_limits import resolve_retention_days
+            from app.services.organizations.tenant_limits import min_retention_override_days
+            from app.services.organizations.tenant_limits import resolve_retention_days
 
             min_override = min_retention_override_days()
             query_days = (

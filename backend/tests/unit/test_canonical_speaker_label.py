@@ -20,11 +20,11 @@ import pytest
 from app.services.ingest_artifacts.digest import build_digest
 from app.services.ingest_artifacts.facts import build_facts
 from app.services.speakers.speaker_status_service import SpeakerStatusService
+from app.services.transcripts.transcript_builders import compute_speaker_stats
+from app.services.transcripts.transcript_builders import get_speaker_name
 from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABEL
 from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABELS
 from app.utils.speaker_labels import canonical_speaker_label
-from app.utils.transcript_builders import compute_speaker_stats
-from app.utils.transcript_builders import get_speaker_name
 
 pytestmark = pytest.mark.usefixtures("fake_text_engine")
 

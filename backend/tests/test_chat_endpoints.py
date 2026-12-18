@@ -893,7 +893,7 @@ def test_answer_budget_reports_what_an_unset_turn_sends(client, auth_headers, st
 def test_answer_budget_shows_the_tenant_cap_instead_of_applying_it_silently(
     client, auth_headers, stub_llm
 ):
-    from app.core import tenant_limits
+    from app.services.organizations import tenant_limits
 
     tenant_limits.set_chat_limits_resolver(
         lambda _org: tenant_limits.TenantChatLimits(max_output_tokens=600)

@@ -46,7 +46,8 @@ Service tokens are for external callers acting as one owner; internal service-to
 ## 3. Backend layout by domain: moved import paths
 
 Every flat module under `app/services`, `app/api/endpoints` and `app/tasks` moved into a domain
-package. Names, signatures, task names, queues, routes and schedule keys are unchanged; only the
+package, and so did the domain modules that sat in `app/core`, `app/utils`, `app/auth` and
+`app/transcription` (that package is gone). Names, signatures, task names, queues, routes and schedule keys are unchanged; only the
 import path of a module changed, and no alias is left at the old path. The documented extension
 surface (`backend/tests/fixtures/extension_surface.txt`) moved as follows; an extension that
 imports any other core module by path finds its new home in
@@ -57,3 +58,11 @@ imports any other core module by path finds its new home in
 | `app.services.request_context.RequestContext` | `app.services.access.request_context.RequestContext` <!-- move-map: keep --> |
 | `app.services.usage_service.record_event` | `app.services.llm.usage_service.record_event` <!-- move-map: keep --> |
 | `app.services.collection_visibility.visible_collection_ids` | `app.services.media_collections.collection_visibility.visible_collection_ids` <!-- move-map: keep --> |
+| `app.core.tenant_limits.TenantUploadLimits` | `app.services.organizations.tenant_limits.TenantUploadLimits` <!-- move-map: keep --> |
+| `app.core.tenant_limits.RedactionFloor` | `app.services.organizations.tenant_limits.RedactionFloor` <!-- move-map: keep --> |
+| `app.core.tenant_limits.set_retention_resolver` | `app.services.organizations.tenant_limits.set_retention_resolver` <!-- move-map: keep --> |
+| `app.core.tenant_limits.set_upload_limits_resolver` | `app.services.organizations.tenant_limits.set_upload_limits_resolver` <!-- move-map: keep --> |
+| `app.core.tenant_limits.set_chat_limits_resolver` | `app.services.organizations.tenant_limits.set_chat_limits_resolver` <!-- move-map: keep --> |
+| `app.core.tenant_limits.set_allowed_models_resolver` | `app.services.organizations.tenant_limits.set_allowed_models_resolver` <!-- move-map: keep --> |
+| `app.core.tenant_limits.set_redaction_floor_resolver` | `app.services.organizations.tenant_limits.set_redaction_floor_resolver` <!-- move-map: keep --> |
+| `app.core.tenant_limits.resolve_redaction_floor` | `app.services.organizations.tenant_limits.resolve_redaction_floor` <!-- move-map: keep --> |

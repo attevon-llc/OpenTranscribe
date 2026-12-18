@@ -382,7 +382,7 @@ def test_prepare_upload_duplicate_is_tenant_scoped(client, world, file_org, call
 
 
 def test_failed_duplicate_cleanup_only_touches_the_active_tenant(world):
-    from app.utils.file_hash import cleanup_failed_duplicates
+    from app.services.files.file_hash import cleanup_failed_duplicates
 
     w = world
     digest = uuid_pkg.uuid4().hex

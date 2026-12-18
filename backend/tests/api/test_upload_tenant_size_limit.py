@@ -13,8 +13,8 @@ import io
 import pytest
 from fastapi import status
 
-from app.core.tenant_limits import TenantUploadLimits
-from app.core.tenant_limits import set_upload_limits_resolver
+from app.services.organizations.tenant_limits import TenantUploadLimits
+from app.services.organizations.tenant_limits import set_upload_limits_resolver
 from tests.state_resets import reset_resolvers
 
 

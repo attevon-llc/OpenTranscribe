@@ -152,7 +152,7 @@ def test_a_word_timed_plan_keeps_per_word_attribution():
     every path saves through. So the transcript says SPEAKER_01 spoke "hi there", even though
     SPEAKER_00 holds most of the vendor's 10-second segment interval.
     """
-    from app.utils.segment_postprocess import finalize_segments
+    from app.services.diarization.segment_postprocess import finalize_segments
 
     plan = make_plan("cloud_text_word", "pyannote")
     assert plan.diarization.merge == "word"

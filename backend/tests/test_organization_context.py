@@ -139,7 +139,7 @@ class TestOrgContextPromptTypeToggle:
         result = _get_organization_context(mock_db, user_id=1)
         assert result == ""
 
-    @patch("app.utils.prompt_manager.get_user_active_prompt_info")
+    @patch("app.services.summaries.prompt_manager.get_user_active_prompt_info")
     def test_system_prompt_enabled_returns_context(
         self, mock_prompt_info: MagicMock, mock_db: Mock
     ):
@@ -161,7 +161,7 @@ class TestOrgContextPromptTypeToggle:
         result = _get_organization_context(mock_db, user_id=1)
         assert result == context_text
 
-    @patch("app.utils.prompt_manager.get_user_active_prompt_info")
+    @patch("app.services.summaries.prompt_manager.get_user_active_prompt_info")
     def test_system_prompt_disabled_returns_empty(self, mock_prompt_info: MagicMock, mock_db: Mock):
         """When using system prompt but toggle is off, context is excluded."""
         mock_prompt_info.return_value = ("prompt text", True)  # is_system_default=True
@@ -179,7 +179,7 @@ class TestOrgContextPromptTypeToggle:
         result = _get_organization_context(mock_db, user_id=1)
         assert result == ""
 
-    @patch("app.utils.prompt_manager.get_user_active_prompt_info")
+    @patch("app.services.summaries.prompt_manager.get_user_active_prompt_info")
     def test_custom_prompt_enabled_returns_context(
         self, mock_prompt_info: MagicMock, mock_db: Mock
     ):
@@ -200,7 +200,7 @@ class TestOrgContextPromptTypeToggle:
         result = _get_organization_context(mock_db, user_id=1)
         assert result == context_text
 
-    @patch("app.utils.prompt_manager.get_user_active_prompt_info")
+    @patch("app.services.summaries.prompt_manager.get_user_active_prompt_info")
     def test_custom_prompt_default_off_returns_empty(
         self, mock_prompt_info: MagicMock, mock_db: Mock
     ):
@@ -220,7 +220,7 @@ class TestOrgContextPromptTypeToggle:
         result = _get_organization_context(mock_db, user_id=1)
         assert result == ""
 
-    @patch("app.utils.prompt_manager.get_user_active_prompt_info")
+    @patch("app.services.summaries.prompt_manager.get_user_active_prompt_info")
     def test_system_prompt_default_on_returns_context(
         self, mock_prompt_info: MagicMock, mock_db: Mock
     ):
@@ -245,10 +245,10 @@ class TestOrgContextPromptTypeToggle:
 class TestPromptManagerInfo:
     """Test that prompt_manager returns is_system_default metadata."""
 
-    @patch("app.utils.prompt_manager.SessionLocal")
+    @patch("app.services.summaries.prompt_manager.SessionLocal")
     def test_get_user_active_prompt_info_returns_tuple(self, mock_session_local: MagicMock):
         """get_user_active_prompt_info returns (prompt_text, is_system_default)."""
-        from app.utils.prompt_manager import get_user_active_prompt_info
+        from app.services.summaries.prompt_manager import get_user_active_prompt_info
 
         mock_db = Mock(spec=Session)
         mock_session_local.return_value = mock_db
@@ -277,8 +277,8 @@ class TestPromptManagerInfo:
 
     def test_get_user_active_prompt_backward_compatible(self):
         """get_user_active_prompt still returns just the string."""
-        from app.utils.prompt_manager import get_user_active_prompt
-        from app.utils.prompt_manager import get_user_active_prompt_info
+        from app.services.summaries.prompt_manager import get_user_active_prompt
+        from app.services.summaries.prompt_manager import get_user_active_prompt_info
 
         # Both functions exist and have correct signatures
         assert callable(get_user_active_prompt)

@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 from sqlalchemy.orm import Session
 
 from app.api.endpoints.engine_roles.engine_settings import _KEYS
-from app.transcription.engine.config import EngineConfig
+from app.engine_client.config import EngineConfig
 
 DEAD_KEYS = {"engine.gpu_split", "engine.precompute_vad", "engine.shared_volume_path"}
 

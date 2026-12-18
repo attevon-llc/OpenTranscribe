@@ -115,7 +115,7 @@ def owned_late_speech_audio(backend_url: str, admin_token: str) -> Iterator[dict
 
     ``owned_transcribed_file`` cannot back the segment-click test: its clip is one voice
     talking from 0.2 s, and the pipeline merges a speaker's consecutive sentences into one
-    segment (``app/utils/segment_postprocess.py``, ``merge_consecutive_segments``), so its
+    segment (``app/services/diarization/segment_postprocess.py``, ``merge_consecutive_segments``), so its
     only segment starts at 0.2 s: a click on it seeks (with the 0.5 s lead-in) to 0 s, where
     a freshly opened player already is. The silence moves the speech, and so the segment,
     to ~3 s.

@@ -1,9 +1,9 @@
 /**
- * Tests for `$lib/utils/sanitizeHtml` — the last line of defence for 36 `{@html}`
+ * Tests for `$lib/utils/sanitizeHtml` — the last line of defence for 36 `@html`
  * sites.
  *
  * DEFECT THESE CATCH: this module had NO test file at all, while
- * `sanitizeHighlightHtml` is the sanitizer for every `{@html}` in the search,
+ * `sanitizeHighlightHtml` is the sanitizer for every `@html` in the search,
  * summary and topics surfaces. Its whole value is the ALLOWED_TAGS /
  * ALLOWED_ATTR pair, and a one-word edit to either list — adding `a`, adding
  * `onclick`, dropping `data-match-index` — is invisible in review and breaks

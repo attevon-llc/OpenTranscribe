@@ -244,8 +244,10 @@ describe('multi-file selection', () => {
   });
 });
 
-/** Media -> tags -> "review with defaults" (skipToReview), matching how a
- * user who doesn't need the intermediate steps actually flows. */
+/**
+ * Media -> tags -> "review with defaults" (skipToReview), matching how a
+ * user who doesn't need the intermediate steps actually flows.
+ */
 async function reachReviewStep(container: HTMLElement, selected: File) {
   await waitFor(() => expect(container.querySelector('input[type="file"]')).not.toBeNull());
   await selectFile(container, selected);

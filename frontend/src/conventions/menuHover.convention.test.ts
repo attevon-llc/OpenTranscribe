@@ -44,7 +44,7 @@ interface Rule {
   body: string;
 }
 
-/** Innermost `selector { body }` pairs, comments stripped, so rules nested in @media count too. */
+/** Innermost `selector { body }` pairs, comments stripped, so rules nested in \@media count too. */
 function rules(css: string): Rule[] {
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
   return [...clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({

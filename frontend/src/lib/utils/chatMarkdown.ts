@@ -206,8 +206,7 @@ export function mathPending(markdown: string | null | undefined): boolean {
 }
 
 /**
- * Render assistant markdown to sanitized HTML safe for `{@html}`.
- *
+ * Render assistant markdown to sanitized HTML safe for `@html`.
  * @param markdown - Raw model output (may be a partial buffer while streaming).
  * @returns Sanitized HTML. Empty string for empty input.
  */

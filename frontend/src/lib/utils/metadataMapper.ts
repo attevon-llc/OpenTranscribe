@@ -190,7 +190,6 @@ function addExtraTags(metadata: VideoMetadata, formatTags: Tags): void {
 
 /**
  * Map FFmpeg probe data to backend's VideoMetadata schema
- *
  * @param probeData - FFmpeg probe output (JSON parsed)
  * @param file - Original File object for additional metadata
  * @returns Mapped metadata matching backend schema
@@ -225,7 +224,6 @@ export function mapFFmpegMetadata(probeData: FFmpegProbeData, file: File): Video
  * Rough heuristic for a video's duration before its real metadata is available,
  * based on a typical size-to-duration ratio. Shared by the upload wizard and the
  * bulk extraction modal so both size estimates are derived the same way.
- *
  * @param fileSizeBytes - Video file size in bytes
  * @returns Estimated duration in seconds
  */
@@ -235,7 +233,6 @@ export function estimateDurationFromFileSize(fileSizeBytes: number): number {
 
 /**
  * Estimate compressed audio size based on video duration
- *
  * @param duration - Video duration in seconds
  * @param bitrate - Target audio bitrate in kbps. Defaults to
  *   `DEFAULT_EXTRACTION_CONFIG.bitrate` — the single source of truth for the
@@ -259,7 +256,6 @@ export function estimateAudioSize(
 
 /**
  * Calculate compression ratio
- *
  * @param originalSize - Original video file size in bytes
  * @param compressedSize - Compressed audio file size in bytes
  * @returns Compression ratio as percentage (0-100)

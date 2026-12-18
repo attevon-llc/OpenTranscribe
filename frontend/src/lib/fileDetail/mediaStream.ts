@@ -82,12 +82,12 @@ export function createMediaStream(onRefresh: (url: string) => void) {
    * Resolve the stream URL for `fileId` and (re)start its refresher. Rejects when the media
    * is unavailable (or `PlaybackBusyError` when a needed HLS session has no free slot); the
    * previous refresher is stopped either way.
-   *
-   * @param redact false plays the original (the owner's audited reveal), which the page offers
-   *   only while the reader's own redacted copy is still rendering.
+   * @param fileId - The file whose stream to resolve.
    * @param keepCached First load only. The only cached entry can then be the gallery's hover
    *   prefetch (seconds old, and `getMediaStreamUrl` already refuses one near expiry);
    *   clearing it made a second identical request.
+   * @param redact false plays the original (the owner's audited reveal), which the page offers
+   *   only while the reader's own redacted copy is still rendering.
    */
   async function open(
     fileId: string,

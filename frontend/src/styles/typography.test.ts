@@ -29,7 +29,7 @@ function downloadedFontFiles(): Map<string, string> {
   return map;
 }
 
-/** weight -> file basename, as `app.html`'s @font-face rules reference them. */
+/** weight -> file basename, as `app.html`'s \@font-face rules reference them. */
 function declaredFontFaces(): Map<string, string> {
   const html = read('src/app.html');
   const map = new Map<string, string>();

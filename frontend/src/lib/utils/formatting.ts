@@ -85,8 +85,8 @@ export function getInitials(name: string | null, email: string): string {
 /**
  * Formats a duration in seconds for video player UI (HH:MM:SS or MM:SS format).
  * `padHours` always emits the `HH:` part so a live timer keeps one width across the hour mark.
- * @param {number} totalSeconds - The duration in seconds.
- * @returns {string} The formatted duration string.
+ * @param totalSeconds - The duration in seconds.
+ * @returns The formatted duration string.
  */
 export function formatDuration(
   totalSeconds: number,
@@ -314,7 +314,6 @@ export function taskProgressPercent(progress: unknown): number {
  * would re-announce on every assistive-tech pass since the toast/error region
  * is `role="alert"`/`role="status"`. One number, chosen once, is both simpler
  * and more accessible than a per-second re-render.
- *
  * @param seconds Seconds to wait, as parsed from a `Retry-After` header.
  *   Non-finite or non-positive input is clamped to 1 second — "try again in a
  *   moment" is safer than a nonsensical "in -3 seconds" or "in NaN seconds".
@@ -340,7 +339,6 @@ export function retryWaitLabel(seconds: number): { key: string; count: number } 
  * for the whole call if the runtime lacks it, so an unrecognised code degrades to
  * "es" rather than disappearing. A language silently dropped from this list would
  * understate the warning it appears in.
- *
  * @param codes ISO 639-1 codes, e.g. `['es', 'fr']`.
  * @param locale BCP-47 locale to render the names in; defaults to the browser's.
  * @returns A localized, comma-joined list, or `''` when `codes` is empty.
@@ -372,7 +370,6 @@ export function formatLanguageNames(codes: string[], locale?: string): string {
  *
  * The server's `formatted_file_age` is English text; this is the client-side `Intl` replacement.
  * Returns `''` for a missing or unparseable time so callers can fall back to the server text.
- *
  * @param uploadTime ISO timestamp (or Date) of the upload.
  * @param locale BCP-47 locale of the interface.
  * @param now Epoch milliseconds to measure against (injectable for tests and ticking labels).

@@ -282,7 +282,7 @@
     }
   }
 
-  /** @param fromPrefetch First load only: join the gallery's hover prefetch (see getFileDetail). */
+  // `fromPrefetch`: first load only; join the gallery's hover prefetch (see getFileDetail).
   async function fetchFileDetails(fileIdOrEvent?: string, fromPrefetch = false): Promise<void> {
     const targetFileId = typeof fileIdOrEvent === 'string' ? fileIdOrEvent : fileId;
 

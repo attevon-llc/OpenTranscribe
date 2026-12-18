@@ -22,7 +22,8 @@ const BACKEND_SCHEMA_PATH = resolve(
 );
 const TS_TYPES_PATH = resolve(dirname(fileURLToPath(import.meta.url)), './media.ts');
 
-/** The exact fields the plan pins for this group. Kept explicit (not regex-derived on the
+/**
+ * The exact fields the plan pins for this group. Kept explicit (not regex-derived on the
  * backend side) because `is_retryable` doesn't contain "error" or "message" at all — a
  * name-substring filter would silently drop it.
  */
@@ -64,7 +65,8 @@ function readBackendErrorGroupFields(): string[] {
   return fields;
 }
 
-/** Extract top-level field names declared directly on one `interface Name { ... }` block
+/**
+ * Extract top-level field names declared directly on one `interface Name { ... }` block
  * (not fields inherited via `extends`) from the TS types file.
  */
 function readInterfaceFieldNames(source: string, interfaceName: string): string[] {

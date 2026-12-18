@@ -56,8 +56,10 @@ function makeFile(overrides: Partial<SegmentBearingFile> = {}): SegmentBearingFi
   };
 }
 
-/** Read a segment positionally. The helper keeps the assertions readable now that
- * `transcript_segments` is optional on the payload type. */
+/**
+ * Read a segment positionally. The helper keeps the assertions readable now that
+ * `transcript_segments` is optional on the payload type.
+ */
 function seg(file: SegmentBearingFile, index: number): any {
   const segments = file.transcript_segments;
   if (!segments) throw new Error('expected transcript_segments');

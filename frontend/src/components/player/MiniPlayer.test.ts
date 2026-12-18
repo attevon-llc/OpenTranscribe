@@ -33,9 +33,11 @@ vi.mock('$lib/player/videojsHandle', async () => {
 import MiniPlayer from './MiniPlayer.svelte';
 import { fakePlayers } from '$lib/player/fakePlayer';
 
-/** A couple of microtask turns — enough for the synchronous portion of an
+/**
+ * A couple of microtask turns — enough for the synchronous portion of an
  * async function (everything before its first `await`) to have run, without
- * needing real timers or a metadata event that this suite never fires. */
+ * needing real timers or a metadata event that this suite never fires.
+ */
 async function flushMicrotasks() {
   await Promise.resolve();
   await Promise.resolve();

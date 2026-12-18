@@ -158,7 +158,6 @@ function appendChild(nodes: TraceNode[], parentKey: string, child: TraceNode): T
 
 /**
  * Fold one frame into the tree, returning a NEW state.
- *
  * @param prev - The state so far, or undefined for the first frame of a turn.
  * @param frame - One `trace` SSE frame.
  */

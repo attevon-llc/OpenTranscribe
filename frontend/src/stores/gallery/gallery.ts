@@ -88,8 +88,10 @@ export interface GalleryActions {
   triggerExport: (format: string) => void;
   triggerSpeakerId: () => void;
   triggerCancelProcessing: () => void;
-  /** Admin-only takedown (issue #576). Every status is quarantinable, deliberately
-   * — do not filter to `completed` the way the chat/summarize entries do. */
+  /**
+   * Admin-only takedown (issue #576). Every status is quarantinable, deliberately
+   * — do not filter to `completed` the way the chat/summarize entries do.
+   */
   triggerQuarantine: () => void;
   /** Some files were hidden or unhidden for the caller (issue #1102): reload the list. */
   notifyHiddenChanged: () => void;

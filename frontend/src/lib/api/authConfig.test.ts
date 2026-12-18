@@ -87,8 +87,10 @@ describe('testConnection', () => {
 });
 
 describe('getAuditLog clamping', () => {
-  /** Pulls the request path and query params out of the captured call, so assertions
-   * read the captured values rather than re-asserting the call itself. */
+  /**
+   * Pulls the request path and query params out of the captured call, so assertions
+   * read the captured values rather than re-asserting the call itself.
+   */
   function lastGetCall(): { path: string; params: { limit: number; cursor?: string } } {
     const call = mockInstance.get.mock.calls[mockInstance.get.mock.calls.length - 1];
     const [path, config] = call as [string, { params: { limit: number; cursor?: string } }];

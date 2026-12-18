@@ -1,6 +1,6 @@
 /**
  * DEFECT THESE CATCH: success and error toasts drew their icon as a text glyph (a check mark and
- * a ballot X) through `{@html}`, while warning and info drew SVG, and info drew a CHECK in a
+ * a ballot X) through `@html`, while warning and info drew SVG, and info drew a CHECK in a
  * circle, so an info toast read as a success. Each type now has its own named SVG mark.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';

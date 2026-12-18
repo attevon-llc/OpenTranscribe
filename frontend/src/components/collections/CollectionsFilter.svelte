@@ -64,7 +64,7 @@
   /**
    * Handle collection selection from multiselect dropdown
    * Single selection mode: only one collection can be selected at a time
-   * @param {CustomEvent} event - Event with collection id
+   * @param event - Event with collection id
    */
   function handleCollectionSelect(event: CustomEvent) {
     const collectionId = event.detail.id;

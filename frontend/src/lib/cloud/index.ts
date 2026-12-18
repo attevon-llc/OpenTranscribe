@@ -99,8 +99,10 @@ export async function openAccountPortal(_props: Record<string, unknown> = {}): P
 
 // --- Billing / usage / quota surface (managed edition only) -----------------
 
-/** Minimal usage snapshot shared files may read. The managed edition's store
- *  value is a structural superset of this. */
+/**
+ * Minimal usage snapshot shared files may read. The managed edition's store
+ *  value is a structural superset of this.
+ */
 export interface UsageState {
   loaded: boolean;
 }

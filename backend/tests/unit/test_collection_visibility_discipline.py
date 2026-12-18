@@ -102,9 +102,17 @@ def scan_tree() -> set[str]:
 
 #: ``key -> reason``; see the module docstring for the classes.
 ALLOWLIST: dict[str, str] = {
-    "services/accounts/user_deletion_service.py::_delete_user_owned_records": (
-        "W: account deletion removes the user's personal collections and de-attributes the "
-        "organization ones; it deletes rows, it names no collection to anyone"
+    "services/accounts/user_deletion_queries.py::deattribute_org_collections": (
+        "W: account deletion de-attributes the user's organization collections; it updates "
+        "rows, it names no collection to anyone"
+    ),
+    "services/accounts/user_deletion_queries.py::personal_collection_ids": (
+        "W: account deletion reads the ids of the user's own collections only to delete their "
+        "members; it names no collection to anyone"
+    ),
+    "services/accounts/user_deletion_queries.py::delete_collections_of_user": (
+        "W: account deletion removes the user's personal collections; it deletes rows, it names "
+        "no collection to anyone"
     ),
     "services/media_collections/collection_queries.py::ids_in_tenant_of_user": (
         "A: narrows ids PermissionService.get_accessible_collection_ids already derived from "

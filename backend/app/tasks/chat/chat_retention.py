@@ -42,9 +42,10 @@ def chat_retention_sweep(self: Any) -> dict:  # bind=True signature
         deleted (``{"status": "disabled"}`` when retention is off).
     """
     from app.db.session_utils import session_scope
-    from app.models.chat import ChatConversation
     from app.services.chat.citation_scrub import scrub_orphaned_citations
     from app.services.chat.derived_message_policy import reconcile_orphaned_sources
+    from app.services.chat.retention_queries import conversations_idle_since
+    from app.services.chat.retention_queries import unreplied_conversations_created_before
     from app.services.chat.settings import get_chat_settings
 
     with session_scope() as db:
@@ -64,27 +65,10 @@ def chat_retention_sweep(self: Any) -> dict:  # bind=True signature
         cutoff = datetime.now(UTC) - timedelta(days=settings.retention_days)
 
         # Fall back to created_at for conversations that never received a reply.
-        stale = (
-            db.query(ChatConversation)
-            .filter(
-                ChatConversation.last_message_at.isnot(None),
-                ChatConversation.last_message_at < cutoff,
-            )
-            .order_by(ChatConversation.last_message_at, ChatConversation.id)
-            .limit(MAX_DELETIONS_PER_RUN)
-            .all()
+        stale = conversations_idle_since(db, cutoff, MAX_DELETIONS_PER_RUN)
+        empty = unreplied_conversations_created_before(
+            db, cutoff, max(0, MAX_DELETIONS_PER_RUN - len(stale))
         )
-        empty = (
-            db.query(ChatConversation)
-            .filter(
-                ChatConversation.last_message_at.is_(None),
-                ChatConversation.created_at < cutoff,
-            )
-            .order_by(ChatConversation.created_at, ChatConversation.id)
-            .limit(max(0, MAX_DELETIONS_PER_RUN - len(stale)))
-            .all()
-        )
-
         deleted = 0
         for conversation in [*stale, *empty]:
             db.delete(conversation)

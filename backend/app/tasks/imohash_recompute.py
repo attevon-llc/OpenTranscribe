@@ -29,9 +29,10 @@ from app.core.queues import CeleryQueues
 from app.core.queues import CPUPriority
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
-from app.models.media import FileStatus
-from app.models.media import MediaFile
 from app.services.embeddings.migration_progress_service import MigrationProgressService
+from app.services.files.file_task_queries import fingerprint_page
+from app.services.files.file_task_queries import fingerprintable_count
+from app.services.files.file_task_queries import set_imohashes
 from app.services.files.imohash_service import compute_from_minio
 from app.services.system.system_settings_service import get_setting_bool
 from app.services.system.system_settings_service import set_setting
@@ -59,9 +60,6 @@ recompute_progress = MigrationProgressService(key_prefix="imohash_recompute")
 # System-settings flag that marks the one-time recompute as finished.
 RECOMPUTE_FLAG_KEY = "imohash_package_recompute_complete"
 
-# Rows that can never produce a fingerprint are skipped.
-_SKIP_STATUSES = (FileStatus.ERROR, FileStatus.CANCELLED, FileStatus.ORPHANED)
-
 
 def _recompute_already_complete() -> bool:
     """Whether the completion flag is set (one short read session)."""
@@ -71,15 +69,7 @@ def _recompute_already_complete() -> bool:
 
 def _count_eligible(db: Session) -> int:
     """Count rows that have storage and are not in a terminal-failed state."""
-    return int(
-        db.query(MediaFile.id)
-        .filter(
-            MediaFile.storage_path.isnot(None),
-            MediaFile.storage_path != "",
-            MediaFile.status.notin_(_SKIP_STATUSES),
-        )
-        .count()
-    )
+    return fingerprintable_count(db)
 
 
 def _load_recompute_batch(after_id: int, batch_size: int) -> tuple[list[dict], bool]:
@@ -98,23 +88,7 @@ def _load_recompute_batch(after_id: int, batch_size: int) -> tuple[list[dict], b
         ``{"id", "uuid", "storage_path", "file_size"}``.
     """
     with session_scope() as db:
-        rows = (
-            db.query(
-                MediaFile.id,
-                MediaFile.uuid,
-                MediaFile.storage_path,
-                MediaFile.file_size,
-            )
-            .filter(
-                MediaFile.id > after_id,
-                MediaFile.storage_path.isnot(None),
-                MediaFile.storage_path != "",
-                MediaFile.status.notin_(_SKIP_STATUSES),
-            )
-            .order_by(MediaFile.id.asc())
-            .limit(batch_size + 1)  # one extra to detect more
-            .all()
-        )
+        rows = fingerprint_page(db, after_id, batch_size + 1)  # one extra to detect more
 
     has_more = len(rows) > batch_size
     batch = [
@@ -138,10 +112,7 @@ def _store_fingerprints(fingerprints: dict[int, str]) -> None:
     if not fingerprints:
         return
     with session_scope() as db:
-        for file_id, fingerprint in fingerprints.items():
-            db.query(MediaFile).filter(MediaFile.id == file_id).update(
-                {"imohash": fingerprint}, synchronize_session=False
-            )
+        set_imohashes(db, fingerprints)
         db.commit()
 
 

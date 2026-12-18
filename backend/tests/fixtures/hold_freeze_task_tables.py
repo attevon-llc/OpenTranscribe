@@ -120,7 +120,6 @@ TASK_EXEMPT: dict[str, str] = {
     **dict.fromkeys(
         (
             "tasks/files/analytics.py::analyze_transcript_task",
-            "tasks/embedding_migration_v4_finalize.py::finalize_v4_migration_task",
             "tasks/imohash_recompute.py::recompute_all",
             "tasks/ingest_artifacts/ingest_artifacts_task.py::generate_file_facts_task",
             "tasks/search/opensearch_integrity_task.py::opensearch_orphan_cleanup_task",
@@ -165,7 +164,6 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/media/thumbnail.py::generate_thumbnail_task",
             "tasks/media/thumbnail_migration.py::migrate_thumbnails_to_webp",
             "tasks/media/thumbnail_migration.py::backfill_missing_thumbnails",
-            "tasks/media/waveform.py::generate_waveform_task",
             "tasks/media/waveform_generation.py::generate_waveform_data_task",
         ),
         _T_DERIVED,

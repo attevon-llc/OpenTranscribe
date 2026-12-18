@@ -38,8 +38,7 @@ class LockState(enum.Enum):
 class MigrationLockService:
     """Redis-based lock that pauses transcription during GPU migrations.
 
-    Reference-counted: multiple migrations can call activate() and
-    transcription stays paused until the last one calls deactivate().
+    Read side only: ``is_active()`` is true while the reference count in Redis is positive.
     """
 
     def __init__(self) -> None:
@@ -55,25 +54,6 @@ class MigrationLockService:
                 logger.error(f"Migration lock: Redis unavailable: {e}", exc_info=True)
                 self._client = None
         return self._client
-
-    def deactivate(self) -> bool:
-        """Decrement the lock reference count. Removes key when zero.
-
-        Returns:
-            True if lock was fully released (ref_count reached 0).
-        """
-        client = self._redis
-        if not client:
-            return False
-
-        count = client.decr(_LOCK_KEY)
-        if count <= 0:
-            client.delete(_LOCK_KEY)
-            logger.info("Migration lock released (all migrations complete)")
-            return True
-
-        logger.info("Migration lock decremented (ref_count=%d)", count)
-        return False
 
     def state(self) -> LockState:
         """Read the lock: held, released, or unobservable (Redis down)."""

@@ -103,12 +103,12 @@ def cluster_speakers_for_file(self: Any, file_uuid: str, user_id: int) -> dict[s
 
     with session_scope() as db:
         try:
-            from app.models.media import MediaFile
             from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
+            from app.services.files.file_route_queries import get_file_by_public_uuid
             from app.services.jobs.task_status import create_task_record
             from app.services.jobs.task_status import update_task_status
 
-            media_file = db.query(MediaFile).filter(MediaFile.uuid == file_uuid).first()
+            media_file = get_file_by_public_uuid(db, file_uuid)
             if not media_file:
                 logger.warning(f"Media file {file_uuid} not found for clustering")
                 return {"status": "skipped", "reason": "file_not_found"}

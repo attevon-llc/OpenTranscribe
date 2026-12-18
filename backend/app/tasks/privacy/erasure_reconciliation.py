@@ -109,29 +109,18 @@ def _subject_is_alive(db: Session, entry: ErasureLedgerEntry) -> bool:
 
     Both surviving cases match on id AND uuid: a restored dump rewinds the id sequence.
     """
-    from app.models.organization import Organization
-    from app.models.user import User
+    from app.services.privacy.erasure_task_queries import organization_exists
+    from app.services.privacy.erasure_task_queries import user_exists
 
     if entry.subject_type == "user":
         if entry.subject_user_id is None or entry.subject_user_uuid is None:
             return False
-        return (
-            db.query(User.id)
-            .filter(User.id == entry.subject_user_id, User.uuid == entry.subject_user_uuid)
-            .first()
-            is not None
-        )
+        return user_exists(db, entry.subject_user_id, entry.subject_user_uuid)
     if entry.subject_type == "organization":
         if entry.subject_organization_id is None or entry.subject_organization_uuid is None:
             return False
-        return (
-            db.query(Organization.id)
-            .filter(
-                Organization.id == entry.subject_organization_id,
-                Organization.uuid == entry.subject_organization_uuid,
-            )
-            .first()
-            is not None
+        return organization_exists(
+            db, entry.subject_organization_id, entry.subject_organization_uuid
         )
     return False
 
@@ -155,12 +144,12 @@ def erasure_reconciliation_sweep(self: Any) -> dict:  # bind=True signature
         Art. 12(3) deadline (``overdue`` — a reportable breach, not a housekeeping number).
     """
     from app.db.session_utils import session_scope
-    from app.models.erasure import ErasureLedgerEntry
     from app.services.privacy import ledger
     from app.services.privacy import ledger_queries
     from app.services.privacy import scheduled_erasure_service as scheduled_erasure
     from app.services.privacy.erasure_index_reconcile import run_index_phase
     from app.services.privacy.erasure_org_member_rerun import rerun_state
+    from app.services.privacy.erasure_task_queries import ledger_entry_by_id
 
     retried = completed = resurrected = failures = 0
     org_member_rerun = org_member_needs_review = 0
@@ -197,7 +186,7 @@ def erasure_reconciliation_sweep(self: Any) -> dict:  # bind=True signature
         retried += 1
         try:
             with session_scope() as db:
-                entry = db.get(ErasureLedgerEntry, entry_id)
+                entry = ledger_entry_by_id(db, entry_id)
                 if entry is None:
                     continue
                 summary = scheduled_erasure.run_entry(db, entry)
@@ -210,7 +199,7 @@ def erasure_reconciliation_sweep(self: Any) -> dict:  # bind=True signature
     for entry_id in completed_ids:
         try:
             with session_scope() as db:
-                entry = db.get(ErasureLedgerEntry, entry_id)
+                entry = ledger_entry_by_id(db, entry_id)
                 if entry is None or entry.status != "complete":
                     continue
                 if entry.subject_type == "org_member":

@@ -338,30 +338,6 @@ def test_force_stop_when_nothing_is_running_returns_false_and_changes_nothing(sv
 
 
 # =============================================================================
-# clear_status()
-# =============================================================================
-def test_clear_status_removes_both_keys(svc, redis_container):
-    svc.start_migration(total_files=4)
-    svc.complete_migration(success=True)
-    assert redis_container.get(svc._get_key("completed")) is not None
-
-    ok = svc.clear_status()
-
-    assert ok is True
-    assert svc.get_status() == {
-        "running": False,
-        "total_files": 0,
-        "processed_files": 0,
-        "failed_files": [],
-        "started_at": None,
-        "completed_at": None,
-        "orchestrator_task_id": None,
-        "last_updated": None,
-    }
-    assert redis_container.get(svc._get_key("completed")) is None
-
-
-# =============================================================================
 # Redis unavailable — every method degrades to a safe no-op, never raises
 # =============================================================================
 @pytest.fixture
@@ -379,7 +355,6 @@ def test_all_writes_return_false_when_redis_is_unreachable(unreachable_svc):
     assert unreachable_svc.start_migration(total_files=5) is False
     assert unreachable_svc.increment_processed(success=True) is False
     assert unreachable_svc.complete_migration(success=True) is False
-    assert unreachable_svc.clear_status() is False
     assert unreachable_svc.force_stop() is False
 
 

@@ -70,8 +70,8 @@ REPLAYABLE_TASKS: frozenset[str] = frozenset(
         "detect_speaker_attributes",
         "speaker.cluster_for_file",
         "analytics.analyze_transcript",
-        # The pipeline's per-file waveform (dispatched by preprocess) and the bulk backfill.
-        "media.generate_waveform",
+        # The pipeline's per-file waveform (dispatched by preprocess), the API's on-demand one
+        # and the bulk backfill: one task.
         "media.generate_waveform_data",
         # Redaction spans, recomputed per segment; a lost run left the file's redaction status
         # in progress, so the LLM tasks that wait for it deferred until they gave up.

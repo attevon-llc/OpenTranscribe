@@ -328,6 +328,58 @@ class TestGenerateWaveformDataTask:
         assert "message" in result
 
 
+class TestPipelineRun:
+    """The pipeline names ``file_id``: the file is still processing and may have a waveform."""
+
+    def test_a_file_still_processing_is_drawn_and_overwritten(
+        self, ddl_session, waveform_seams, make_media_file
+    ):
+        media_file = make_media_file(
+            status=FileStatus.PROCESSING, waveform_data={"peaks": [9.9]}, filename="mid.mp3"
+        )
+
+        with patch(_DRAW, return_value={"peaks": [1.0]}):
+            result = generate_waveform_data_task(file_id=media_file.id, task_id=None)
+
+        assert (result["status"], result["processed"], result["total"]) == ("success", 1, 1)
+        ddl_session.refresh(media_file)
+        assert media_file.waveform_data == {"peaks": [1.0]}
+
+    def test_the_shared_volume_wav_is_read_in_place_when_it_is_there(
+        self, ddl_session, waveform_seams, make_media_file, tmp_path
+    ):
+        media_file = make_media_file(status=FileStatus.PROCESSING, filename="mid.mp3")
+        wav = tmp_path / "preprocessed.wav"
+        wav.write_bytes(b"RIFF")
+
+        with patch(_DRAW, return_value={"peaks": [1.0]}) as draw:
+            generate_waveform_data_task(file_id=media_file.id, local_wav_path=str(wav))
+
+        waveform_seams["presign"].assert_not_called()
+        assert draw.call_args.args[0].scratch_path == str(wav)
+        assert draw.call_args.kwargs == {"audio_stream_index": None}
+        ddl_session.refresh(media_file)
+        assert media_file.waveform_data == {"peaks": [1.0]}
+
+    def test_a_transient_error_of_a_targeted_run_is_raised_for_the_retry_policy(
+        self, ddl_session, waveform_seams, make_media_file
+    ):
+        media_file = make_media_file(status=FileStatus.PROCESSING, filename="mid.mp3")
+
+        with patch(_DRAW, side_effect=OSError("minio unreachable")), pytest.raises(OSError):
+            generate_waveform_data_task(file_id=media_file.id)
+
+    def test_a_transient_error_of_the_bulk_run_is_counted_not_raised(
+        self, ddl_session, waveform_seams, make_media_file
+    ):
+        make_media_file(filename="bulk.mp3")
+
+        with patch(_DRAW, side_effect=OSError("minio unreachable")):
+            result = generate_waveform_data_task(file_uuid=None, skip_existing=True)
+
+        assert result["errors"] == 1
+
+
 class TestTriggerWaveformGeneration:
     """``.delay(...)`` is a no-op under ``SKIP_CELERY`` (conftest's
     ``_skip_celery_dispatch`` autouse fixture patches ``Task.apply_async``),

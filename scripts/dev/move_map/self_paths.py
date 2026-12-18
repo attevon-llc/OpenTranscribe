@@ -114,8 +114,8 @@ def shift(source: str, old: str, new: str) -> str:
     except cst.ParserSyntaxError:
         return source
     forms = [node for node in walk(module, stop_below=_is_form) if _is_form(node)]
-    pairs = [(node, moved) for node in forms if (moved := _shifted(node, old, new)) is not None]
-    return replace_all(module, pairs).code
+    moved = {node: new_node for node in forms if (new_node := _shifted(node, old, new)) is not None}
+    return replace_all(module, moved).code if moved else source
 
 
 def listing(path: str, text: str) -> list[str]:

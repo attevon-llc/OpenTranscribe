@@ -36,7 +36,7 @@ import libcst as cst
 from libcst.helpers import get_full_name_for_node
 
 from move_map.refs import Moves, dotted_names
-from move_map.tree import replace_all, walk
+from move_map.tree import replace_all, swap, walk
 
 _QUOTED = re.compile(r'[\'"]([^\'"/\s]+)[\'"]')
 _FROM = re.compile(r'^[ \t]*from[ \t]+([.\w]+)[ \t]+import[ \t]+(\([^)]*\)|[^\n]*)', re.M)
@@ -173,20 +173,29 @@ class _Imports:
             *(cst.SimpleStatementLine(body=[part]) for part in parts[1:]),
         ]
 
-    def block(self, block: cst.Module | cst.IndentedBlock) -> cst.CSTNode | None:
-        """A block with its import lines rewritten, or None when none changes."""
+    def block(self, original: cst.CSTNode, updated: cst.CSTNode) -> cst.CSTNode:
+        """A block with its import lines rewritten; any other node as it is.
+
+        An import line is rewritten from the node as parsed. Every other statement is taken
+        from ``updated``, which holds the blocks below this one already rewritten.
+        """
+        if not isinstance(original, cst.Module | cst.IndentedBlock):
+            return updated
+        after = cst.ensure_type(updated, type(original)).body
         body: list[cst.BaseStatement] = []
-        for statement in block.body:
-            body += (
+        changed = False
+        for statement, kept in zip(original.body, after, strict=True):
+            lines = (
                 self.line(statement)
                 if isinstance(statement, cst.SimpleStatementLine)
                 else [statement]
             )
-        if len(body) == len(block.body) and all(
-            new is old for new, old in zip(body, block.body, strict=True)
-        ):
-            return None
-        return block.with_changes(body=body)
+            if len(lines) == 1 and lines[0] is statement:
+                body.append(kept)
+            else:
+                body += lines
+                changed = True
+        return updated.with_changes(body=body) if changed else updated
 
 
 class _JoinedPaths:
@@ -269,9 +278,7 @@ def rewrite_python(source: str, holder: str, moves: Moves) -> str:
         return source
     # Imports: every block is rewritten from the original tree, in one pass.
     imports = _Imports(holder, moves)
-    blocks = [node for node in walk(module) if isinstance(node, cst.Module | cst.IndentedBlock)]
-    pairs = [(block, new) for block in blocks if (new := imports.block(block)) is not None]
-    module = replace_all(module, pairs)
+    module = swap(module, imports.block)
     # Joined paths: one at a time, outermost first, until none is left. A rewritten path is not
     # a moved path (the ledger refuses a target that is another row's old path), so this ends.
     paths = _JoinedPaths(moves)
@@ -282,7 +289,7 @@ def rewrite_python(source: str, holder: str, moves: Moves) -> str:
         )
         if found is None:
             break
-        module = replace_all(module, [found])
+        module = replace_all(module, {found[0]: found[1]})
     return module.code
 
 

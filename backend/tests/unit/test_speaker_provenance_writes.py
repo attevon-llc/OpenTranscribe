@@ -328,24 +328,6 @@ def test_assigning_one_speaker_a_profile_differs_from_a_batch_assign(as_owner):
         assert row.identity_source_user_id == as_owner.user.id
 
 
-def test_an_inbox_accept_of_a_profile_records_the_accepted_suggestion(as_owner):
-    profile = make_profile(as_owner.db, as_owner.user, "Alice")
-    speaker = _voice_suggested(as_owner.db, as_owner.user)
-    as_owner.db.commit()
-
-    with patch(_RENAME_DELAY):
-        response = as_owner.post(
-            f"/api/speakers/{speaker.uuid}/verify",
-            params={"action": "accept", "profile_uuid": str(profile.uuid)},
-        )
-
-    assert response.status_code == 200, response.text
-    row = _fresh(as_owner.db, speaker.id)
-    assert row.identity_source_user_id == as_owner.user.id
-    assert _idd(row)["origin"] == "accepted_suggestion"
-    assert _idd(row)["accepted_suggestion"]["source"] == "voice_match"
-
-
 def test_promoting_a_cluster_records_the_person_on_every_member(db_session, normal_user):
     members = [
         make_speaker(db_session, normal_user, make_file(db_session, normal_user)) for _ in range(2)
@@ -541,21 +523,6 @@ def test_a_cluster_split_is_an_unassignment_that_clears_the_profiles_record(
     row = _fresh(db_session, speaker.id)
     assert (row.display_name, row.profile_id, row.identity_source) == (None, None, None)
     assert (row.identity_source_at, row.identity_source_user_id) == (None, None)
-
-
-def test_rejecting_a_suggestion_withdraws_its_detail(as_owner):
-    speaker = _llm_suggested(as_owner.db, as_owner.user)
-    as_owner.db.commit()
-
-    with patch(_RENAME_DELAY):
-        response = as_owner.post(
-            f"/api/speakers/{speaker.uuid}/verify",
-            params={"action": "reject"},
-        )
-
-    assert response.status_code == 200, response.text
-    row = _fresh(as_owner.db, speaker.id)
-    assert (row.suggested_name, row.confidence, row.suggestion_detail) == (None, None, None)
 
 
 # --------------------------------------------------------------------------- #

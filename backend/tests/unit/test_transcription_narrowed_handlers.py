@@ -7,7 +7,6 @@ traceback) and a programming error that must no longer be swallowed (it propagat
 from __future__ import annotations
 
 import logging
-import urllib.error
 from unittest.mock import MagicMock
 
 import pytest
@@ -185,26 +184,3 @@ def test_owner_llm_check_programming_error_propagates(monkeypatch):
 
 
 # --- engine_client/health.py ----------------------------------------------------------------
-
-
-def test_engine_healthz_unreachable_is_not_live_with_traceback(monkeypatch, caplog):
-    from app.engine_client import health
-
-    def refused(*a, **k):
-        raise urllib.error.URLError("refused")
-
-    monkeypatch.setattr(health.urllib.request, "urlopen", refused)
-    with caplog.at_level(logging.DEBUG):
-        assert health._live_uncached("http://x") is False
-    assert _tb(caplog, "/healthz probe failed")
-
-
-def test_engine_healthz_programming_error_propagates(monkeypatch):
-    from app.engine_client import health
-
-    def bug(*a, **k):
-        raise TypeError("bug")
-
-    monkeypatch.setattr(health.urllib.request, "urlopen", bug)
-    with pytest.raises(TypeError):
-        health._live_uncached("http://x")

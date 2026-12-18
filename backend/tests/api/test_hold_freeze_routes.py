@@ -189,25 +189,12 @@ CASES: dict[str, Case] = {
         lambda w: {"name": "SPEAKER_09"},
         succeeds=True,
     ),
-    # W6
-    "speaker_verify": Case(
-        "speaker_verify", "POST", lambda w: f"/api/speakers/{w.sp2.uuid}/verify?action=reject"
-    ),
     # W7
     "speaker_gender": Case(
         "speaker_gender",
         "POST",
         lambda w: f"/api/speakers/{w.sp2.uuid}/confirm-gender?gender=male",
         succeeds=True,
-    ),
-    # W8
-    "speaker_link": Case(
-        "speaker_link",
-        "POST",
-        lambda w: (
-            f"/api/speaker-profiles/speakers/{w.sp2.uuid}/assign-profile"
-            f"?profile_uuid={w.profile.uuid}"
-        ),
     ),
     # W9
     "file_update": Case(
@@ -219,24 +206,14 @@ CASES: dict[str, Case] = {
     ),
     # W10-W12
     "summary_generate": Case("summary_generate", "POST", lambda w: f"/api/files/{_f(w)}/summarize"),
-    "identify_speakers": Case(
-        "identify_speakers", "POST", lambda w: f"/api/files/{_f(w)}/identify-speakers"
-    ),
     "summary_retry": Case(
         "summary_generate", "POST", lambda w: f"/api/files/{_f(w)}/retry-summary"
     ),
     # W13-W17
     "topic_extract": Case("topic_extract", "POST", lambda w: f"/api/files/{_f(w)}/extract"),
-    "topic_apply": Case(
-        "topic_apply",
-        "POST",
-        lambda w: f"/api/files/{_f(w)}/apply",
-        lambda w: {"accepted_tags": ["x"], "accepted_collections": []},
-    ),
     "topic_dismiss": Case(
         "topic_dismiss", "DELETE", lambda w: f"/api/files/{_f(w)}/suggestions", succeeds=True
     ),
-    "auto_label": Case("auto_label", "POST", lambda w: f"/api/files/{_f(w)}/auto-label"),
     "batch_extract": Case(
         "topic_extract",
         "POST",

@@ -40,7 +40,6 @@ ROUTES: dict[str, tuple[str, str]] = {
     'collections.for_files': ('GET', '/api/collections/for-files'),
     'files.stream_url': ('GET', '/api/files/{file_uuid}/stream-url'),
     'files.waveform': ('GET', '/api/files/{file_uuid}/waveform'),
-    'files.subtitles': ('GET', '/api/files/{file_uuid}/subtitles'),
     'files.export': ('GET', '/api/files/{file_uuid}/export'),
     'files.captions': ('GET', '/api/files/{file_uuid}/captions'),
     # search, speakers, tasks
@@ -48,11 +47,8 @@ ROUTES: dict[str, tuple[str, str]] = {
     'search.suggestions': ('GET', '/api/search/suggestions'),
     'search.count': ('GET', '/api/search/count'),
     'profiles.list': ('GET', '/api/speaker-profiles/profiles'),
-    'profiles.occurrences': ('GET', '/api/speaker-profiles/profiles/{profile_uuid}/occurrences'),
     'clusters.list': ('GET', '/api/speaker-clusters'),
-    'clusters.stats': ('GET', '/api/speaker-clusters/stats'),
     'clusters.inbox': ('GET', '/api/speaker-clusters/unverified/inbox'),
-    'speakers.suggestions': ('GET', '/api/speaker-profiles/speakers/{speaker_uuid}/suggestions'),
     'speakers.history': ('GET', '/api/speakers/{speaker_uuid}/identity-history'),
     'speakers.cross_media': ('GET', '/api/speakers/{speaker_uuid}/cross-media'),
     'collections.shares': ('GET', '/api/collections/{collection_uuid}/shares'),
@@ -99,7 +95,6 @@ ROUTES: dict[str, tuple[str, str]] = {
     # uploads
     'files.prepare': ('POST', '/api/files/prepare'),
     'files.upload': ('POST', '/api/files'),
-    'files.status_detail': ('GET', '/api/files/{file_uuid}/status-detail'),
     'files.delete': ('DELETE', '/api/files/{file_uuid}'),
     'files.purge': ('DELETE', '/api/files/{file_uuid}/purge'),
     # chat
@@ -113,7 +108,6 @@ ROUTES: dict[str, tuple[str, str]] = {
     'chat.send': ('POST', '/api/chat/conversations/{conversation_uuid}/messages'),
     'chat.delete': ('DELETE', '/api/chat/conversations/{conversation_uuid}'),
     # administrator
-    'admin.stats': ('GET', '/api/admin/stats'),
     'system.stats': ('GET', '/api/system/stats'),
     'admin.users': ('GET', '/api/admin/users'),
     'admin.audit_logs': ('GET', '/api/admin/audit-logs'),
@@ -131,6 +125,7 @@ ROUTES: dict[str, tuple[str, str]] = {
     'admin.takedowns': ('GET', '/api/admin/takedown-notices'),
     'admin.timing_recent': ('GET', '/api/admin/timing-summary/recent'),
     'admin.first_run': ('GET', '/api/admin/first-run-wizard/status'),
+    'admin.auth_config': ('GET', '/api/admin/auth-config'),
     'admin.group_mappings': ('GET', '/api/admin/group-mappings'),
     'admin.scim_tokens': ('GET', '/api/admin/scim-tokens'),
     'admin.service_accounts': ('GET', '/api/admin/service-accounts'),
@@ -225,12 +220,7 @@ GROUP_PERSONAS: dict[str, tuple[str, ...]] = {
         'HeavyOwner',
         'Administrator',
     ),
-    'file-management': (
-        'Editor',
-        'Administrator',
-        'PipelineUploader',
-        'StatusPoller',
-    ),
+    'file-management': ('Administrator',),
     'files': (
         'Viewer',
         'HeavyOwner',
@@ -310,7 +300,6 @@ GROUP_PERSONAS: dict[str, tuple[str, ...]] = {
         'Viewer',
         'HeavyOwner',
         'Administrator',
-        'SpeakerCurator',
     ),
     'speakers': (
         'Viewer',

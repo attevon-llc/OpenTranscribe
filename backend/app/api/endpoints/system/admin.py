@@ -1,5 +1,4 @@
 import logging
-import platform
 from typing import Any
 
 from fastapi import APIRouter
@@ -12,16 +11,10 @@ from sqlalchemy.orm import Session
 
 from app.api.endpoints.auth import get_current_admin_user
 from app.api.endpoints.auth.lifecycle_gates import _get_client_info
-from app.api.endpoints.system.admin_system_metrics import get_cpu_usage
-from app.api.endpoints.system.admin_system_metrics import get_disk_usage
-from app.api.endpoints.system.admin_system_metrics import get_gpu_usage
-from app.api.endpoints.system.admin_system_metrics import get_memory_usage
-from app.api.endpoints.system.admin_system_metrics import get_system_uptime
 from app.auth.roles import ELEVATED_ROLES
 from app.auth.roles import ROLE_SUPER_ADMIN
 from app.auth.roles import ROLE_USER
 from app.core.exceptions import DomainError
-from app.core.version import APP_VERSION
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import User as UserSchema
@@ -62,182 +55,6 @@ def _validate_user_deletion(user: User, current_user: User) -> None:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Cannot delete a super_admin account",
         )
-
-
-@router.get("/stats", response_model=dict[str, Any])
-def get_admin_stats(
-    db: Session = Depends(get_db), current_user: User = Depends(get_current_admin_user)
-) -> dict[str, Any]:
-    """Report application and host statistics for the admin dashboard.
-
-    Two fields have a fixed contract worth stating, because both were wrong:
-
-    - ``system.version`` is ``app.core.version.APP_VERSION`` — the build identity
-      every other surface reports (``/health``, ``/api/system/stats``, the About
-      dialog's staleness check). It was a hardcoded ``"1.0.0"`` that never moved
-      through any release.
-    - ``system.gpu`` is **always a list** of per-device dicts, one per active GPU
-      (``--gpu-scale`` runs more than one). The stats-collection fallback below
-      used to substitute a bare dict, so the key's type depended on whether
-      psutil raised.
-
-    - ``transcripts.total_segments`` and ``speakers.total`` are planner estimates (from
-      ``pg_class.reltuples``) once the table holds 100,000 rows or more, because an exact count
-      of a 10-million-row table costs about 700 ms per call; ``total_segments_is_estimate`` and
-      ``total_is_estimate`` say which. Smaller tables report exact counts.
-
-    Returns:
-        Nested user/file/transcript/speaker/model/system/task statistics.
-
-    Raises:
-        HTTPException: 500 if the aggregation fails.
-    """
-    logger.info(f"Admin stats requested by user {current_user.email}")
-
-    logger.info("Admin stats requested")
-
-    try:
-        # System statistics. This handler is a plain `def`, so FastAPI runs it in its
-        # threadpool and the blocking psutil and database calls below never stall the event
-        # loop (https://fastapi.tiangolo.com/async/#in-a-hurry).
-        def _collect_system_stats() -> dict[str, Any]:
-            return {
-                "cpu": get_cpu_usage(),
-                "memory": get_memory_usage(),
-                "disk": get_disk_usage(),
-                "gpu": get_gpu_usage(),
-                "uptime": get_system_uptime(),
-            }
-
-        try:
-            system_stats = _collect_system_stats()
-        except Exception as e:
-            logger.exception(f"Error getting system stats: {e}")
-            system_stats = {
-                "cpu": {
-                    "total_percent": "Unknown",
-                    "per_cpu": [],
-                    "logical_cores": 0,
-                    "physical_cores": 0,
-                },
-                # A LIST, like every `get_gpu_usage()` return: one entry per GPU
-                # (`--gpu-scale` runs several). A bare dict here made the key's type
-                # depend on whether psutil happened to raise, so a client
-                # indexing `gpu[0]` broke only in the failure path.
-                "gpu": [
-                    {
-                        "available": False,
-                        "name": "Error",
-                        "memory_total": "Unknown",
-                        "memory_used": "Unknown",
-                        "memory_free": "Unknown",
-                        "memory_percent": "Unknown",
-                    }
-                ],
-                "memory": {
-                    "total": "Unknown",
-                    "available": "Unknown",
-                    "used": "Unknown",
-                    "percent": "Unknown",
-                },
-                "disk": {
-                    "total": "Unknown",
-                    "used": "Unknown",
-                    "free": "Unknown",
-                    "percent": "Unknown",
-                },
-                "uptime": "Unknown",
-            }
-
-        # Consolidated database statistics (3 aggregate queries instead of 15+)
-        from app.services.system.stats_helpers import get_file_stats
-        from app.services.system.stats_helpers import get_recent_tasks
-        from app.services.system.stats_helpers import get_task_stats
-        from app.services.system.stats_helpers import get_user_stats
-
-        user_stats = get_user_stats(db, include_breakdown=True)
-        file_stats = get_file_stats(db, include_status_breakdown=True)
-        task_stats = get_task_stats(db)
-        recent = get_recent_tasks(db, limit=10)
-
-        # Get AI model configuration
-        from app.core.config import settings
-        from app.engine_client.health import DIARIZATION_MODEL_NAME
-        from app.engine_client.health import describe_speaker_detection
-        from app.engine_client.health import engine_diagnostics
-
-        # Shared with /system/stats (app/services/system/stats_helpers.py). Bounded (<=5s, TTL-cached)
-        # network probes; fine here because this handler runs in the threadpool.
-        detection = describe_speaker_detection()
-        engine_info = engine_diagnostics()
-
-        models_info = {
-            "whisper": {
-                "name": settings.WHISPER_MODEL,
-                "description": f"Whisper {settings.WHISPER_MODEL}",
-                "purpose": "Speech Recognition & Transcription",
-            },
-            "diarization": {
-                "name": DIARIZATION_MODEL_NAME,
-                "description": detection["description"],
-                "purpose": "Speaker Identification & Segmentation",
-                "effective_backend": detection["effective"],
-                "refusing": detection["refusing"],
-                "engine": engine_info,
-            },
-        }
-
-        total_files = file_stats["total"]
-        total_speakers = file_stats["speakers"]
-        total_segments = file_stats["segments"]
-
-        # Construct the response
-        return {
-            "users": user_stats,
-            "files": {
-                "total": total_files,
-                "new": file_stats["new"],
-                "total_duration": file_stats["total_duration"],
-                "segments": total_segments,
-                "by_status": file_stats.get("by_status", {}),
-                "total_size": file_stats["total_size"],
-                "trashed_files": file_stats["trashed_files"],
-                "trashed_bytes": file_stats["trashed_bytes"],
-            },
-            "transcripts": {
-                "total_segments": total_segments,
-                "total_segments_is_estimate": file_stats["segments_estimated"],
-            },
-            "speakers": {
-                "total": total_speakers,
-                "total_is_estimate": file_stats["speakers_estimated"],
-                "avg_per_file": round(total_speakers / total_files, 2) if total_files > 0 else 0,
-            },
-            "models": models_info,
-            "system": {
-                "version": APP_VERSION,
-                "uptime": system_stats["uptime"],
-                "memory": system_stats["memory"],
-                "cpu": system_stats["cpu"],
-                "disk": system_stats["disk"],
-                "gpu": system_stats["gpu"],
-                "platform": platform.platform(),
-                "python_version": platform.python_version(),
-            },
-            "tasks": {**task_stats, "recent": recent},
-        }
-
-    except (HTTPException, DomainError):
-        # Re-raise deliberate HTTP responses unchanged. The broad handler below turns
-        # anything it catches into a 500, which would report a deliberate 401/403/404/422
-        # raised inside this block as an internal server error (issue #431).
-        raise
-    except Exception as e:
-        logger.error("Error getting admin stats: %s", e, exc_info=True)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="An internal error occurred. Please try again.",
-        ) from e
 
 
 @router.get("/users", response_model=UserPage)

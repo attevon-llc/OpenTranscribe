@@ -71,17 +71,11 @@ ROUTE_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
     # W4, W5 speaker update / create.
     _r("speakers/speakers.py::update_speaker"): (_r("speakers/speakers.py::update_speaker"),),
     _r("speakers/speakers.py::create_speaker"): (_r("speakers/speakers.py::create_speaker"),),
-    # W6, W7 verify / confirm gender.
-    _r("speakers/speakers_suggestions.py::verify_speaker_identification"): (
-        _r("speakers/speakers_suggestions.py::verify_speaker_identification"),
-    ),
+    # W7 confirm gender.
     _r("speakers/speakers_suggestions.py::confirm_speaker_gender"): (
         _r("speakers/speakers_suggestions.py::confirm_speaker_gender"),
     ),
     # W8 link a speaker to a profile.
-    _r("speakers/speaker_profiles_matching.py::assign_speaker_to_profile"): (
-        _r("speakers/speaker_profiles_matching.py::assign_speaker_to_profile"),
-    ),
     # W8b answer a voiceprint-upgrade review (keep / accept / unlink / reembed a speaker).
     _r("voiceprint_upgrade/speaker_reviews.py::resolve_speaker_review"): (
         _r("voiceprint_upgrade/speaker_reviews.py::resolve_speaker_review"),
@@ -95,22 +89,13 @@ ROUTE_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
     _r("summaries/summarization.py::trigger_summarization"): (
         _r("summaries/summarization.py::_summarize_preconditions"),
     ),
-    _r("summaries/summarization.py::identify_speakers"): (
-        _r("summaries/summarization.py::_identify_speakers_preconditions"),
-    ),
     _r("files/summary_status.py::retry_summary"): (
         _r("files/summary_status.py::_retry_preconditions"),
     ),
     # W13-W18 topics and auto-label.
     _r("summaries/topics.py::extract_topics"): (_r("summaries/topics.py::extract_topics"),),
-    _r("summaries/topics.py::apply_topic_suggestions"): (
-        _r("summaries/topics.py::apply_topic_suggestions"),
-    ),
     _r("summaries/topics.py::dismiss_topic_suggestions"): (
         _r("summaries/topics.py::dismiss_topic_suggestions"),
-    ),
-    _r("summaries/topics.py::auto_label_single_file"): (
-        _r("summaries/topics.py::auto_label_single_file"),
     ),
     _r("summaries/topics.py::batch_extract_topics"): (
         _r("summaries/topics.py::batch_extract_topics"),
@@ -648,7 +633,6 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
         _r(k): _DERIVED
         for k in (
             "files/__init__.py::clear_video_cache",
-            "files/__init__.py::refresh_analytics",
             # Queues stored playback renders of the unchanged originals (a derived copy, like the
             # waveform); the original object and the file's record are never rewritten.
             "playback/admin_playback_settings.py::start_pre_render_backfill",
@@ -671,7 +655,6 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "search/search_spaces.py::rollback_space_run",
             "search/search_spaces.py::cancel_space_run",
             "system/admin_settings.py::clear_cache_now",
-            "system/admin_maintenance.py::repair_profile_embeddings",
             "clustering/speaker_clusters.py::trigger_recluster",
             "clustering/speaker_clusters.py::analyze_outliers",
         )
@@ -699,9 +682,6 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "tags/sharing.py::revoke_tag_share",
         )
     },
-    _r("tags/crud.py::cleanup_unused_tags"): (
-        "deletes tags no file carries: an unused tag has no file link, so no held file changes"
-    ),
     _r("files/hidden.py::hide_file"): _VIEW,
     _r("files/hidden.py::unhide_file"): _VIEW,
     _r("files/trash.py::restore_file"): _RESTORE,
@@ -725,7 +705,6 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "speakers/speaker_profiles.py::create_speaker_profile",
             "speakers/speaker_profiles_attributes.py::upload_profile_avatar",
             "speakers/speaker_profiles_attributes.py::delete_profile_avatar",
-            "speakers/speaker_profiles_collections.py::create_speaker_collection",
         )
     },
     _r("clustering/speaker_clusters.py::update_cluster"): _CLUSTER_GROUPING,
@@ -753,13 +732,8 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
         _r(k): _MIGRATION
         for k in (
             "system/admin_maintenance.py::start_media_duration_backfill",
-            "embeddings/embedding_migration.py::stop_migration",
-            "embeddings/embedding_migration.py::finalize_migration",
-            "embeddings/embedding_migration.py::clear_progress",
-            "embeddings/embedding_migration.py::force_complete_migration",
             "embeddings/speaker_attribute_migration.py::start_attribute_migration",
             "embeddings/speaker_attribute_migration.py::stop_attribute_migration",
-            "embeddings/speaker_attribute_migration.py::clear_attribute_progress",
         )
     },
     _r("system/admin_maintenance.py::start_data_integrity_check"): _ORPHANS,

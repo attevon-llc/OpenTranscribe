@@ -96,21 +96,6 @@ class TopicSuggestionResponse(UUIDBaseSchema):
 # ============================================================================
 
 
-class ApplyTopicSuggestionsRequest(BaseModel):
-    """
-    Request to apply approved tag/collection suggestions
-
-    Attributes:
-        accepted_collections: Collection names to create/add to
-        accepted_tags: Tag names to apply
-    """
-
-    accepted_collections: list[str] = Field(
-        default_factory=list, description="Collection names to create/add to"
-    )
-    accepted_tags: list[str] = Field(default_factory=list, description="Tag names to apply")
-
-
 class ExtractTopicsRequest(BaseModel):
     """
     Request to extract AI suggestions from transcript

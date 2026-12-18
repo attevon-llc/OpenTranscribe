@@ -259,18 +259,13 @@ _REFUSED: list[tuple[str, str, dict[str, Any] | None]] = [
     ("post", "/api/tags", {}),
     ("post", "/api/watch-sources", {}),
     ("get", "/api/files/{file}/export", None),
-    ("get", "/api/files/{file}/subtitles", None),
     ("post", "/api/files/{file}/prepare-download", {}),
     ("post", "/api/files/bulk-export/prepare", {}),
     ("get", "/api/files/{file}/summary/export", None),
-    ("get", "/api/admin/stats", None),
     # Routes that send the tenant's transcript to an LLM, or write the result back as content.
     ("post", "/api/files/{file}/summarize", {}),
     ("post", "/api/files/{file}/retry-summary", {}),
-    ("post", "/api/files/{file}/identify-speakers", {}),
     ("post", "/api/files/{file}/extract", {}),
-    ("post", "/api/files/{file}/auto-label", {}),
-    ("post", "/api/files/{file}/apply", {}),
     ("post", "/api/files/batch-extract", {"file_uuids": []}),
     ("post", "/api/files/retroactive-auto-label", {}),
 ]

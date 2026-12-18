@@ -47,7 +47,6 @@ from .llm_settings import ConnectionTestResponse
 from .llm_settings import ConnectionUsage30d
 from .llm_settings import ContextWindowCapability
 from .llm_settings import LLMProvider
-from .llm_settings import LLMSettingsStatus
 from .llm_settings import LLMTaskAssignmentIn
 from .llm_settings import LLMTaskAssignmentOut
 from .llm_settings import LLMTaskAssignmentsList
@@ -157,7 +156,6 @@ __all__ = [
     "ConnectionTestResponse",
     "ProviderDefaults",
     "SupportedProvidersResponse",
-    "LLMSettingsStatus",
     "LocalEndpointStatus",
     "LocalEndpointsResponse",
     "ContextWindowCapability",

@@ -430,16 +430,6 @@ class TestSessionTermination:
 class TestRoleBasedAccess:
     """Test role-based access control for admin endpoints."""
 
-    def test_user_role_cannot_access_admin_stats(self, client, user_token_headers):
-        """Test that user role cannot access admin statistics."""
-        response = client.get("/api/admin/stats", headers=user_token_headers)
-        assert response.status_code == 403
-
-    def test_admin_role_can_access_admin_stats(self, client, admin_token_headers):
-        """Test that admin role can access admin statistics."""
-        response = client.get("/api/admin/stats", headers=admin_token_headers)
-        assert response.status_code == 200
-
     def test_user_role_cannot_list_users(self, client, user_token_headers):
         """Test that user role cannot list all users."""
         response = client.get("/api/admin/users", headers=user_token_headers)
@@ -453,7 +443,6 @@ class TestRoleBasedAccess:
     def test_unauthenticated_access_denied(self, client):
         """Test that unauthenticated requests are denied."""
         endpoints = [
-            "/api/admin/stats",
             "/api/admin/users",
             "/api/admin/reports/account-status",
         ]

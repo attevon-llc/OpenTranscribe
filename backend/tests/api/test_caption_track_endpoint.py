@@ -223,12 +223,12 @@ class TestDownloadsAgreeWithThePlayer:
             _get(
                 client,
                 user_token_headers,
-                f"/api/files/{long_file.uuid}/subtitles",
-                subtitle_format="webvtt",
+                f"/api/files/{long_file.uuid}/export",
+                format="vtt",
             ).text
         )
         subtitles_srt = _cues(
-            _get(client, user_token_headers, f"/api/files/{long_file.uuid}/subtitles").text
+            _get(client, user_token_headers, f"/api/files/{long_file.uuid}/export").text
         )
         export_vtt = _cues(
             _get(
@@ -251,8 +251,6 @@ class TestDownloadsAgreeWithThePlayer:
         ("path", "params"),
         [
             ("captions", {}),
-            ("subtitles", {"subtitle_format": "srt"}),
-            ("subtitles", {"subtitle_format": "txt"}),
             ("export", {"format": "vtt"}),
             ("export", {"format": "txt"}),
             ("export", {"format": "json"}),

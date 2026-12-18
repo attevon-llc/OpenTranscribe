@@ -169,8 +169,7 @@ See `backend/CLAUDE.md`, `backend/app/auth/CLAUDE.md`, `backend/app/services/CLA
   promote, batch-verify and `DELETE`. When the cleanup cannot finish they answer **503** with a
   fixed message although the change committed — the status reports the privacy cleanup, not
   the write. A route wrapping its body in `except Exception` must re-raise
-  `SpeakerCleanupIncompleteError` (as `verify_speaker_identification` and
-  `delete_speaker_profile` do) or it becomes a 500.
+  `SpeakerCleanupIncompleteError` (as `delete_speaker_profile` does) or it becomes a 500.
 - **A route that ASSIGNS a speaker to a cluster or profile must honour the blacklist an
   unassign recorded** (issue #1233; rule and per-path table in
   `app/services/CLAUDE.md` → "Unassigning"). `POST /speaker-clusters/{uuid}/unassign` now
@@ -178,8 +177,7 @@ See `backend/CLAUDE.md`, `backend/app/auth/CLAUDE.md`, `backend/app/services/CLA
   rows; `/split` is the same unassignment, and so is `/speakers/{uuid}/verify?action=reject`
   on a linked speaker. Bulk routes REFUSE a blocked speaker and say so
   (`/batch-verify` per-speaker `errors` + `blocked_speaker_uuids`, `/{source}/merge/{target}`'s
-  `blocked_speaker_uuids`); single-speaker explicit routes (`/speaker-profiles/speakers/{uuid}/assign-profile`,
-  `/speakers/{uuid}/verify?action=accept`, a typed display name, and `/batch-verify` with
+  `blocked_speaker_uuids`); single-speaker explicit routes (a typed display name and `/batch-verify` with
   `override_unassignment: true` for exactly ONE speaker — 422 for more) LIFT it via
   `speaker_identity_rules.lift_profile_blacklist`. A 200 from `/batch-verify` can still carry
   `failed_count > 0`: a client must never read it as success. `POST /speakers/{uuid}/merge/{target}` carries
@@ -310,21 +308,13 @@ See `backend/CLAUDE.md`, `backend/app/auth/CLAUDE.md`, `backend/app/services/CLA
   which is now exactly `stuck_files_found` · `recovered` · `errors` · `dry_run` (#431). It had no
   consumer in `frontend/src` or the tests. Don't re-add an orphan counter to this handler; nothing
   in it marks a file orphaned.
-- **`GET /admin/stats`: `system.version` is `core.version.APP_VERSION` and `system.gpu` is always
-  a LIST.** The version was a hardcoded `"1.0.0"` that no release moved, so the admin panel
-  disagreed with `/health` and the About dialog about the running build; and the
-  stats-collection `except` branch substituted a bare **dict** for `gpu` while every
-  `get_gpu_usage()` return is a list, so the key's type depended on whether psutil raised (#431).
-  Note the sibling `GET /system/stats` spells the same list `gpus` and is what the SPA reads —
-  `/admin/stats`' `gpu` has no frontend consumer, so don't "align" the names without checking the
-  runbooks.
-- **`GET /files/{uuid}/subtitles` is a transcript read surface and is gated like one.**
+- **`GET /files/{uuid}/export` (subtitle formats included; the separate `/subtitles` route is gone) is a transcript read surface and is gated like one.**
   `SubtitleService` masks with the segment's **cached** spans (`seg.redactions or []`), so on a
   file whose detection scan never ran, is queued, or is mid-flight there is nothing to apply and
   the export writes the **raw transcript to disk** — with nothing in the file to say the scan was
   incomplete. The endpoint therefore calls the same `_redaction_pending` (`files/redaction_gate.py`) the
   detail and segments endpoints use, and answers **409** when it returns True. Not 503: that code
-  is already taken by `_resolve_subtitle_redaction`'s "the policy could not be resolved", and the
+  is already taken by the export's "the policy could not be resolved", and the
   two are different problems (the server is fine; the *file* is not ready). Deliberately not an
   on-demand inline scan either — a cold PII model load is ~10 s on a download request, and the
   page the file would be exported from already answers "not yet".
@@ -379,8 +369,8 @@ See `backend/CLAUDE.md`, `backend/app/auth/CLAUDE.md`, `backend/app/services/CLA
   the connection-owning process. **If the event names a `MediaFile`**, use
   `send_ws_event_for_file(..., file_id=… | file_uuid=… | file_uuids=…)` instead — `send_ws_event`
   itself has no notion of quarantine, and a taken-down file must not be disclosed over a live WS
-  push (issue #908). Both `speakers.py::verify_speaker_identification` and `::confirm_speaker_gender`
-  also gate on `file_availability.is_unavailable` before mutating anything, so a quarantined file
+  push (issue #908). `speakers.py::confirm_speaker_gender`
+  also gates on `file_availability.is_unavailable` before mutating anything, so a quarantined file
   404s there exactly like every other resource lookup.
 - Middleware order is load-bearing: `ObservabilityMiddleware` is added **last** in `main.py` so
   it runs outermost.

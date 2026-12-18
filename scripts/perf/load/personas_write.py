@@ -131,7 +131,7 @@ class _Uploads(SpeakerWork):
         status = 'pending'
         while time.perf_counter() - started < deadline_s:
             self._sleep(poll_s)
-            resp = self._call('files.status_detail', fill={'file_uuid': file_uuid})
+            resp = self._call('files.detail', fill={'file_uuid': file_uuid})
             if resp.status_code == 200:
                 status = str(resp.json().get('status', status))
                 if status in TERMINAL:

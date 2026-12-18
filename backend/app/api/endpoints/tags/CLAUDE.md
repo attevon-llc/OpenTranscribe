@@ -60,17 +60,3 @@ Moved intact from `backend/app/api/CLAUDE.md`. The frontend side is `frontend/sr
 - **Bulk tag paths must stay batched.** `prepare_upload.add_tags_to_file` goes through
   `TagResolver.resolve_all` (constant SELECTs, issue #284 A2.8), not the per-name resolver;
   `tests/api/test_upload_prep_batching.py` fails if the per-name loop returns.
-- **`DELETE /tags/cleanup` defaults to the CALLER's tags; the deployment-wide sweep must be asked
-  for twice.** It used to delete every owned tag (`user_id IS NOT NULL`) unreferenced by any
-  `FileTag` across all users and orgs, while its inspection sibling `GET /tags/unused` is
-  caller-scoped — so an admin who read the list and then called `/cleanup` irreversibly deleted
-  rows they were never shown, with no impact preview and no parameter that could have warned them
-  (#431). Now: `scope=mine` (**the default**) sweeps only the caller's rows; `scope=all_users`
-  needs `confirm=true` as well or it is a **400**, the same double opt-in as
-  `POST /org-admin/gdpr/erase-organization`. The response gained `scope`; `deleted_count` and
-  `message` are unchanged. The sweep lives in `services/tag_operations.TagMutations.sweep_unused`
-  and measures "unreferenced" **globally**, not against accessible files — an owned tag can sit on
-  a file the owner can no longer see, and deleting it would strip the tag off someone else's file,
-  so `/unused` may list a tag `/cleanup` declines to delete. System tags are exempt in both
-  scopes. Still gated by an **inline** `is_admin` check rather than a dependency, so a
-  dependency-based authz audit does not see it.

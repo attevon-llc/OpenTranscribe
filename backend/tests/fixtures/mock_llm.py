@@ -258,10 +258,10 @@ def mock_llm_registrar(mock_llm_base_url_for_backend: str) -> Iterator:
             lock.acquire()
         headers = {"X-CSRF-Token": session.cookies.get("csrf_token")}
         if not prior_active:
-            status = session.get(f"{api_base}/llm-settings/status", headers=headers, timeout=30)
+            status = session.get(f"{api_base}/llm-settings", headers=headers, timeout=30)
             status.raise_for_status()
-            active = status.json().get("active_configuration")
-            prior_active.append(active["uuid"] if active else None)
+            active = status.json().get("active_configuration_id")
+            prior_active.append(active)
         response = session.post(
             f"{api_base}/llm-settings",
             json={

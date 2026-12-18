@@ -231,18 +231,6 @@ class TestProtectedEndpoints:
 class TestAdminEndpoints:
     """Test admin-only endpoints."""
 
-    def test_admin_can_access_stats(self, client, admin_token_headers):
-        """Admin can access /admin/stats endpoint."""
-        response = client.get("/api/admin/stats", headers=admin_token_headers)
-        assert response.status_code == 200
-        stats = response.json()
-        assert "users" in stats
-
-    def test_user_cannot_access_admin_stats(self, client, user_token_headers):
-        """Regular user cannot access /admin/stats endpoint."""
-        response = client.get("/api/admin/stats", headers=user_token_headers)
-        assert response.status_code == 403
-
     def test_admin_can_list_users(self, client, admin_token_headers):
         """Admin can list all users."""
         response = client.get("/api/admin/users", headers=admin_token_headers)
@@ -738,10 +726,6 @@ class TestFullAuthenticationFlow:
         )
         assert login_response.status_code == 200
         admin_headers = {"Authorization": f"Bearer {login_response.json()['access_token']}"}
-
-        # View stats
-        stats_response = client.get("/api/admin/stats", headers=admin_headers)
-        assert stats_response.status_code == 200
 
         # List users
         users_response = client.get("/api/admin/users", headers=admin_headers)

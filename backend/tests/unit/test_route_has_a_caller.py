@@ -114,7 +114,6 @@ NO_FRONTEND_CALLER: dict[str, str] = {
     # click) -- docs-site/docs/operations/object-storage.md names the route.
     "/api/admin/privacy-policy/purge-reverify": "API-only operator command (#1334): runs the scheduled privacy.purge_reverify now; documented in docs-site/docs/operations/upgrading-to-0-7-0.md, pinned by api/privacy_purge/test_privacy_purge_reverify_command.py",
     "/api/admin/data-integrity/storage/keys": "API-only: operator probe paired with `python -m app.scripts.split_shared_storage_paths`; documented as an API read in docs-site/docs/operations/object-storage.md",
-    "/api/llm-settings/status": "Real caller: E2E setup in backend/tests/e2e/test_chat_grounding.py, test_chat_trace_panel.py, test_full_pipeline_smoke.py, test_visual_regression.py (active-config pointer); the SPA uses /api/llm/status since #1046",
     # v400 (#362 lane C5). CommentSection.svelte serves BOTH planes from one
 }
 
@@ -196,11 +195,7 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     # are gone. The CSV export is an href (UPGRADE_EXPORT_URLS), which this scanner cannot see.
     "/api/admin/voiceprint-upgrade/export.csv": _VOICEPRINT_UPGRADE_REASON,
     # --- v3/v4 embedding migration: SPA panels deleted ahead of LE-E ---
-    "/api/embeddings/migration/finalize": _V3_V4_EMBEDDING_REASON,
-    "/api/embeddings/migration/force-complete": _V3_V4_EMBEDDING_REASON,
-    "/api/embeddings/migration/progress": _V3_V4_EMBEDDING_REASON,
     "/api/embeddings/migration/status": _V3_V4_EMBEDDING_REASON,
-    "/api/embeddings/migration/stop": _V3_V4_EMBEDDING_REASON,
     # --- versioned chunk-index rebuild (#1232 Lane A): backend lands first ---
     "/api/search/rebuild": _SEARCH_REBUILD_REASON,
     "/api/search/rebuild/cancel": _SEARCH_REBUILD_REASON,
@@ -219,12 +214,9 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     # --- admin maintenance / migration / repair triggers ---
     "/api/admin/engine-settings/metrics": _MAINTENANCE_OPS_REASON,
     "/api/admin/media-duration-backfill": _MAINTENANCE_OPS_REASON,
-    "/api/admin/profile-embeddings/repair": _MAINTENANCE_OPS_REASON,
     "/api/admin/timing": _MAINTENANCE_OPS_REASON,
     "/api/admin/timing/{task_id}": _MAINTENANCE_OPS_REASON,
     "/api/admin/timing-summary/recent": _MAINTENANCE_OPS_REASON,
-    "/api/embeddings/migration/mode": _MAINTENANCE_OPS_REASON,
-    "/api/speaker-attributes/migration/progress": _MAINTENANCE_OPS_REASON,
     "/api/search/repair-indices": _MAINTENANCE_OPS_REASON,
     "/api/search/models/neural/{model_name:path}/register": _MAINTENANCE_OPS_REASON,
     "/api/search/models/neural/{model_name:path}/deploy": _MAINTENANCE_OPS_REASON,
@@ -234,8 +226,6 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     "/api/search/models/neural/{model_name:path}/undeploy": _MAINTENANCE_OPS_REASON,
     "/api/files/management/stuck": _MAINTENANCE_OPS_REASON,
     "/api/files/management/cleanup-orphaned": _MAINTENANCE_OPS_REASON,
-    "/api/tags/cleanup": _MAINTENANCE_OPS_REASON,
-    "/api/tags/unused": _MAINTENANCE_OPS_REASON,
     # --- exists, no admin UI panel over it yet (documented pattern) ---
     "/api/admin/gdpr/erase-user/{user_uuid}": _NO_ADMIN_PANEL_REASON,
     "/api/org-admin/gdpr/erase-organization": _NO_ADMIN_PANEL_REASON,
@@ -260,30 +250,13 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     # --- investigation found the SPA calling a different route for this feature ---
     "/api/files/{file_uuid}/thumbnail": _SUPERSEDED_OR_DUPLICATE_REASON,
     # --- unverified: no call site found, no specific alternate explanation ---
-    "/api/admin/stats": _UNVERIFIED_REASON,
     "/api/tasks/{task_id}": _UNVERIFIED_REASON,
     "/api/admin/users/{user_uuid}": _UNVERIFIED_REASON,
-    "/api/custom-vocabulary/all": _UNVERIFIED_REASON,
     "/api/custom-vocabulary/export": _UNVERIFIED_REASON,
     "/api/files/batch-extract": _UNVERIFIED_REASON,
-    "/api/files/youtube/quota": _UNVERIFIED_REASON,
-    "/api/files/{file_uuid}/analytics/refresh": _UNVERIFIED_REASON,
-    "/api/files/{file_uuid}/apply": _UNVERIFIED_REASON,
-    "/api/files/{file_uuid}/auto-label": _UNVERIFIED_REASON,
     "/api/files/{file_uuid}/cancel": _UNVERIFIED_REASON,
     "/api/files/{file_uuid}/force": _UNVERIFIED_REASON,
-    "/api/files/{file_uuid}/identify-speakers": _UNVERIFIED_REASON,
-    "/api/files/{file_uuid}/info": _UNVERIFIED_REASON,
     "/api/files/{file_uuid}/recover": _UNVERIFIED_REASON,
-    "/api/files/{file_uuid}/status-detail": _UNVERIFIED_REASON,
-    "/api/files/{file_uuid}/subtitles": _UNVERIFIED_REASON,
-    "/api/speaker-clusters/stats": _UNVERIFIED_REASON,
-    "/api/speaker-profiles/collections": _UNVERIFIED_REASON,
-    "/api/speaker-profiles/profiles/{profile_uuid}/occurrences": _UNVERIFIED_REASON,
-    "/api/speaker-profiles/speakers/{speaker_uuid}/assign-profile": _UNVERIFIED_REASON,
-    "/api/speaker-profiles/speakers/{speaker_uuid}/suggestions": _UNVERIFIED_REASON,
-    "/api/speakers/{speaker_uuid}/verify": _UNVERIFIED_REASON,
-    "/api/users": _UNVERIFIED_REASON,
     "/api/usage/me/daily": _USAGE_REASON,
 }
 

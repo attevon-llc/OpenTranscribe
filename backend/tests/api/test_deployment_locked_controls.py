@@ -89,24 +89,6 @@ class TestUrlIngest:
         )
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
-    def test_youtube_quota_404_when_off(self, client, user_token_headers, caps_off):
-        caps_off("url_ingest")
-        response = client.get("/api/files/youtube/quota", headers=user_token_headers)
-        assert response.status_code == status.HTTP_404_NOT_FOUND
-
-    def test_off_applies_to_platform_admins_too(self, client, super_admin_token_headers, caps_off):
-        caps_off("url_ingest")
-        response = client.get("/api/files/youtube/quota", headers=super_admin_token_headers)
-        assert response.status_code == status.HTTP_404_NOT_FOUND
-
-    def test_youtube_quota_reachable_by_default(self, client, user_token_headers):
-        with patch(
-            "app.services.media_sources.youtube_rate_limiter.youtube_rate_limiter.get_remaining_quota",
-            return_value={"hourly_remaining": -1},
-        ):
-            response = client.get("/api/files/youtube/quota", headers=user_token_headers)
-        assert response.status_code == status.HTTP_200_OK
-
 
 # ---------------------------------------------------------------------------
 # transcription.model_choice

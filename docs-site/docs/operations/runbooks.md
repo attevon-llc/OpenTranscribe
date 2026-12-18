@@ -75,6 +75,11 @@ recreated), or `./opentr.sh stop` then `./opentr.sh start dev|prod` in a checkou
      -H "Authorization: Bearer <admin-access-token>"
    ```
 
+2. For cron jobs and runbooks, `GET /api/files/management/stuck` lists the stuck files and
+   `POST /api/files/management/cleanup-orphaned` recovers them (admin only; despite the name it
+   recovers stuck files and does not delete orphans, and it takes a `dry_run` flag). The interface
+   does not call either route.
+
 *Option C: Cancel and retry individual files*
 
 1. In the UI, click **Cancel** on the stuck file and wait for it to reach `cancelled`

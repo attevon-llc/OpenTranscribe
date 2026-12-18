@@ -762,9 +762,9 @@ class TestBulkActions:
         """SRT export should return valid subtitle content via the backend API."""
         file_uuid = api_owned_file_uuid
         resp = requests.get(
-            f"{backend_url}/api/files/{file_uuid}/subtitles",
+            f"{backend_url}/api/files/{file_uuid}/export",
             headers={"Authorization": f"Bearer {api_token}"},
-            params={"subtitle_format": "srt"},
+            params={"format": "srt"},
             timeout=30,
         )
         assert resp.status_code == 200, f"SRT export failed: {resp.status_code} {resp.text[:200]}"
@@ -777,9 +777,9 @@ class TestBulkActions:
         """WebVTT export should return valid subtitle content."""
         file_uuid = api_owned_file_uuid
         resp = requests.get(
-            f"{backend_url}/api/files/{file_uuid}/subtitles",
+            f"{backend_url}/api/files/{file_uuid}/export",
             headers={"Authorization": f"Bearer {api_token}"},
-            params={"subtitle_format": "webvtt"},
+            params={"format": "vtt"},
             timeout=30,
         )
         assert resp.status_code == 200, (
@@ -794,9 +794,9 @@ class TestBulkActions:
         """TXT export should return plain text transcript content."""
         file_uuid = api_owned_file_uuid
         resp = requests.get(
-            f"{backend_url}/api/files/{file_uuid}/subtitles",
+            f"{backend_url}/api/files/{file_uuid}/export",
             headers={"Authorization": f"Bearer {api_token}"},
-            params={"subtitle_format": "txt"},
+            params={"format": "txt"},
             timeout=30,
         )
         assert resp.status_code == 200, f"TXT export failed: {resp.status_code} {resp.text[:200]}"
@@ -1006,11 +1006,11 @@ class TestBulkActionAPI:
     ) -> None:
         """All three subtitle formats should return valid content."""
         file_uuid = api_owned_file_uuid
-        for fmt, marker in [("srt", "-->"), ("webvtt", "WEBVTT"), ("txt", "")]:
+        for fmt, marker in [("srt", "-->"), ("vtt", "WEBVTT"), ("txt", "")]:
             resp = requests.get(
-                f"{backend_url}/api/files/{file_uuid}/subtitles",
+                f"{backend_url}/api/files/{file_uuid}/export",
                 headers={"Authorization": f"Bearer {api_token}"},
-                params={"subtitle_format": fmt},
+                params={"format": fmt},
                 timeout=30,
             )
             assert resp.status_code == 200, f"{fmt} export failed: {resp.status_code}"
@@ -1143,9 +1143,9 @@ class TestEndToEndProcessing:
         # Phase 4 — with a transcript. Real speech in the fixture is what keeps this
         # assertion meaningful; a synthetic tone would make it a test of ASR noise.
         resp = requests.get(
-            f"{backend_url}/api/files/{file_uuid}/subtitles",
+            f"{backend_url}/api/files/{file_uuid}/export",
             headers={"Authorization": f"Bearer {api_token}"},
-            params={"subtitle_format": "srt"},
+            params={"format": "srt"},
             timeout=30,
         )
         assert resp.status_code == 200, f"SRT export failed after reprocess: {resp.status_code}"
@@ -1210,23 +1210,19 @@ class TestEndToEndProcessing:
         assert status == "completed", f"File not completed for speaker ID: {status}"
 
         resp = requests.post(
-            f"{backend_url}/api/files/{file_uuid}/identify-speakers",
-            headers={"Authorization": f"Bearer {api_token}"},
+            f"{backend_url}/api/files/management/bulk-action",
+            headers={"Authorization": f"Bearer {api_token}", "Content-Type": "application/json"},
+            json={"file_uuids": [file_uuid], "action": "identify_speakers"},
             timeout=30,
         )
-        # Either succeeds (LLM configured) or returns 503 (LLM not available)
-        if resp.status_code == 200:
-            data: dict[str, Any] = resp.json()
-            assert "task_id" in data, f"Expected task_id in response: {data}"
-            assert "message" in data
-        elif resp.status_code == 503:
-            # LLM not configured - this is acceptable
-            data = resp.json()
-            assert "detail" in data
-        else:
-            pytest.fail(
-                f"Speaker ID returned unexpected status {resp.status_code}: {resp.text[:300]}"
-            )
+        assert resp.status_code == 200, (
+            f"Speaker ID returned unexpected status {resp.status_code}: {resp.text[:300]}"
+        )
+        (result,) = resp.json()
+        # Either started (LLM configured) or refused with a reason (LLM not available).
+        assert "success" in result, f"Speaker ID result has no verdict: {result}"
+        if not result["success"]:
+            assert result.get("error"), "an unsuccessful speaker ID must say why"
 
 
 # ---------------------------------------------------------------------------
@@ -1318,14 +1314,18 @@ class TestLLMActionsWithMockLLM:
         """An LLM suggestion is surfaced for a person to verify; it never renames the speaker."""
         file_uuid = owned_media_file["uuid"]
         resp = requests.post(
-            f"{backend_url}/api/files/{file_uuid}/identify-speakers",
-            headers={"Authorization": f"Bearer {api_token}"},
+            f"{backend_url}/api/files/management/bulk-action",
+            headers={"Authorization": f"Bearer {api_token}", "Content-Type": "application/json"},
+            json={"file_uuids": [file_uuid], "action": "identify_speakers"},
             timeout=30,
         )
         assert resp.status_code == 200, (
             f"identify-speakers refused with the mock active: {resp.status_code} {resp.text[:300]}"
         )
-        assert "task_id" in resp.json()
+        (result,) = resp.json()
+        assert result["success"] is True, (
+            f"identify-speakers refused with the mock active: {result}"
+        )
 
         suggested = self._wait_for_llm_suggestions(backend_url, api_token, file_uuid)
 

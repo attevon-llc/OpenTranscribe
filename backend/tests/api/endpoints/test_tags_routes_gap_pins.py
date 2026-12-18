@@ -107,26 +107,6 @@ def test_a_support_grant_neither_reads_nor_writes_the_list_cache(support_world, 
     assert cache.gets == [] and cache.sets == []
 
 
-def test_unused_rows_carry_ownership_and_write_rights(
-    client, db_session, normal_user, user_token_headers
-):
-    mine = make_tag(db_session, word("unused-mine"), user_id=normal_user.id)
-    system = make_tag(db_session, word("unused-system"), user_id=None)
-
-    response = client.get("/api/tags/unused", headers=user_token_headers)
-
-    assert response.status_code == 200, response.text
-    rows = {row["uuid"]: row for row in response.json()}
-    assert (rows[str(mine.uuid)]["ownership"], rows[str(mine.uuid)]["can_write"]) == (
-        "mine",
-        True,
-    )
-    assert (rows[str(system.uuid)]["ownership"], rows[str(system.uuid)]["can_write"]) == (
-        "system",
-        False,
-    )
-
-
 def test_for_files_gates_a_repeated_uuid_once(
     client, db_session, normal_user, user_token_headers, monkeypatch
 ):

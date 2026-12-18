@@ -163,10 +163,10 @@ def trigger_reprocess(token: str, file_uuid: str) -> bool:
 
 
 def get_file_status(token: str, file_uuid: str) -> str:
-    """Get current file status via API (uses info endpoint for lightweight response)."""
+    """Get current file status via API (the file detail read)."""
     try:
         resp = requests.get(
-            f'{BACKEND_URL}/api/files/{file_uuid}/info',
+            f'{BACKEND_URL}/api/files/{file_uuid}',
             headers={'Authorization': f'Bearer {token}'},
             timeout=10,
         )

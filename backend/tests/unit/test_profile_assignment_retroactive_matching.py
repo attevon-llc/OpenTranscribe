@@ -147,34 +147,3 @@ class TestProfileAssignmentTriggersMatching:
             old_profile_id=7,
             new_profile_id=7,
         )
-
-    def test_the_assign_endpoint_queues_the_background_task(
-        self, db_session, normal_user, file_with_speaker, profile
-    ):
-        """The endpoint never queued it at all, so the gate above was unreachable."""
-        from app.api.endpoints.speakers import speaker_profiles_matching
-
-        _, speaker = file_with_speaker
-        dispatched: list[dict] = []
-
-        with patch.object(
-            speaker_profiles_matching.process_speaker_update_background,
-            "delay",
-            side_effect=lambda **kw: dispatched.append(kw),
-        ):
-            speaker_profiles_matching._queue_retroactive_matching_after_assignment(
-                speaker_uuid=str(speaker.uuid),
-                user_id=int(normal_user.id),
-                speaker_id=int(speaker.id),
-                old_profile_id=None,
-                new_profile_id=int(profile.id),
-                media_file_id=int(speaker.media_file_id),
-            )
-
-        assert len(dispatched) == 1
-        kw = dispatched[0]
-        assert kw["new_profile_id"] == int(profile.id)
-        assert kw["old_profile_id"] is None
-        # Critically NOT a rename: setting this would send the assignment down
-        # the labeling workflow, which re-runs profile auto-creation.
-        assert kw["display_name_changed"] is False

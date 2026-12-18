@@ -3,8 +3,7 @@
 The UI path a user takes when an unassignment was wrong is the Inbox: the unassigned
 speaker shows up there, and the per-speaker "assign" / "accept" goes through
 ``/speaker-clusters/batch-verify``. That route refuses a corrected speaker unless the
-request explicitly overrides the correction for that one speaker. Rejecting an
-identification (``/speakers/{uuid}/verify?action=reject``) is itself a correction.
+request explicitly overrides the correction for that one speaker.
 
 Driven through the real app against savepoint-isolated rows; OpenSearch is the recorders
 of ``speaker_os_seams`` / ``speaker_assignment_seams``.
@@ -16,7 +15,6 @@ import pytest
 
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCannotLink
-from app.models.speaker import SpeakerClusterMember
 from app.models.speaker import SpeakerProfileBlacklist
 from tests.fixtures.speaker_cleanup_seams import VOICE_A
 from tests.fixtures.speaker_cleanup_seams import VOICE_B
@@ -176,35 +174,3 @@ def test_the_speaker_list_never_suggests_an_identity_the_user_unassigned(
     offered = {row["uuid"]: [s["name"] for s in row["profile_suggestions"]] for row in resp.json()}
     assert offered[str(d.uuid)] == [NAME], "control: the uncorrected look-alike is offered Dana"
     assert offered[str(c.uuid)] == [], "the speaker the user unassigned is offered Dana again"
-
-
-def test_rejecting_a_linked_identification_is_an_unassignment(
-    client, user_token_headers, db_session, normal_user, speaker_os_seams
-):
-    """Reject on a member of the profile's cluster: out of the cluster and the profile."""
-    headers = _headers(user_token_headers)
-    profile, cluster, (a, b, c) = _promoted_trio(db_session, normal_user, speaker_os_seams)
-
-    resp = client.post(
-        f"/api/speakers/{c.uuid}/verify", params={"action": "reject"}, headers=headers
-    )
-
-    assert resp.status_code == 200, resp.text
-    db_session.expire_all()
-    c = db_session.get(Speaker, c.id)
-    assert (c.profile_id, c.display_name, c.cluster_id) == (None, None, None)
-    assert (
-        db_session.query(SpeakerClusterMember)
-        .filter(SpeakerClusterMember.speaker_id == c.id)
-        .count()
-        == 0
-    )
-    assert _blacklisted(db_session, c.id, profile.id)
-    partners = {
-        int(r.cannot_link_speaker_id)
-        for r in db_session.query(SpeakerCannotLink).filter(SpeakerCannotLink.speaker_id == c.id)
-    }
-    assert partners == {a.id, b.id}
-    survivors = [x + y for x, y in zip(VOICE_A, VOICE_B, strict=True)]
-    assert cosine(speaker_os_seams["clusters"][str(cluster.uuid)], survivors) >= MATCH
-    assert cosine(speaker_os_seams["profiles"][str(profile.uuid)], survivors) >= MATCH

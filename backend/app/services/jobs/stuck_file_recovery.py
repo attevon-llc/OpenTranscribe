@@ -100,24 +100,6 @@ def _retry_exhausted(db: Session, file: MediaFile) -> bool:
     )
 
 
-def is_file_stuck(db: Session, file_id: int, stuck_threshold_hours: float = 2.0) -> bool:
-    """Whether one file looks stuck, by the scan's own rules. Reads only; writes nothing.
-
-    For a request about one file: the deployment-wide :func:`check_for_stuck_files` asks Celery
-    about every candidate of every user and commits status changes, which is the recovery
-    sweep's job, not a GET's. A task that SUCCEEDED counts as stuck only without a transcript.
-    """
-    file = _candidates(db, stuck_threshold_hours).filter(MediaFile.id == file_id).first()
-    if file is None or _retry_exhausted(db, file):
-        return False
-    if not file.active_task_id:
-        return True
-    state = _celery_state(file)
-    if state is None or state in _STUCK_STATES:
-        return True
-    return state == "SUCCESS" and not _has_transcript(db, file_id)
-
-
 def check_for_stuck_files(db: Session, stuck_threshold_hours: float = 2.0) -> list[int]:
     """Find files that appear to be stuck in processing or pending; repair finished ones.
 

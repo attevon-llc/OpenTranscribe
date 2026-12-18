@@ -145,9 +145,9 @@ def test_org_redaction_floor_masks_a_word_the_users_own_prefs_leave_off(
     org_context(org_id=org.id, org_role="org:member", only_for=normal_user.id)
 
     response = client.get(
-        f"/api/files/{media_file.uuid}/subtitles",
+        f"/api/files/{media_file.uuid}/export",
         headers=user_token_headers,
-        params={"subtitle_format": "srt"},
+        params={"format": "srt"},
     )
 
     assert response.status_code == status.HTTP_200_OK
@@ -207,9 +207,9 @@ def test_without_org_context_the_same_users_export_is_unmasked(
     db_session.commit()
 
     response = client.get(
-        f"/api/files/{media_file.uuid}/subtitles",
+        f"/api/files/{media_file.uuid}/export",
         headers=user_token_headers,
-        params={"subtitle_format": "srt"},
+        params={"format": "srt"},
     )
 
     assert response.status_code == status.HTTP_200_OK

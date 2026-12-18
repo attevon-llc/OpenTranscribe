@@ -158,44 +158,6 @@ def test_merging_a_corrected_speaker_carries_its_blacklist_to_the_target(
     assert partners == {a.id, b.id}
 
 
-@pytest.mark.parametrize("route", ["assign-profile", "verify-accept"])
-def test_naming_one_speaker_explicitly_lifts_its_correction(
-    client, user_token_headers, db_session, normal_user, speaker_os_seams, route
-):
-    headers = _headers(user_token_headers)
-    profile, cluster, (a, _b, c) = _promoted_pair_plus_victim(
-        db_session, normal_user, speaker_os_seams
-    )
-    assert _unassign(client, headers, cluster, c).status_code == 200
-    assert _blacklisted(db_session, c.id, profile.id), "control: the unassign recorded it"
-
-    if route == "assign-profile":
-        resp = client.post(
-            f"/api/speaker-profiles/speakers/{c.uuid}/assign-profile",
-            params={"profile_uuid": str(profile.uuid)},
-            headers=headers,
-        )
-    else:
-        resp = client.post(
-            f"/api/speakers/{c.uuid}/verify",
-            params={"action": "accept", "profile_uuid": str(profile.uuid)},
-            headers=headers,
-        )
-
-    assert resp.status_code == 200, resp.text
-    db_session.expire_all()
-    assert db_session.get(Speaker, c.id).profile_id == profile.id
-    assert not _blacklisted(db_session, c.id, profile.id)
-    assert (
-        db_session.query(SpeakerCannotLink)
-        .filter(
-            SpeakerCannotLink.speaker_id == c.id, SpeakerCannotLink.cannot_link_speaker_id == a.id
-        )
-        .count()
-        == 0
-    )
-
-
 def test_batch_assign_route_refuses_the_corrected_speaker(
     client, user_token_headers, db_session, normal_user, speaker_os_seams
 ):

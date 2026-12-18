@@ -62,19 +62,16 @@ USER_CALLS: list[tuple[str, str, dict[str, object]]] = [
     ('profiles.list', '/api/speaker-profiles/profiles', {}),
     ('clusters.list', '/api/speaker-clusters', {}),
     ('clusters.inbox', '/api/speaker-clusters/unverified/inbox', {}),
-    ('clusters.stats', '/api/speaker-clusters/stats', {}),
     ('tasks.list', '/api/tasks', {}),
 ]
 ADMIN_ONLY: list[tuple[str, str, dict[str, object]]] = [
     ('tasks.system_health', '/api/tasks/system/health', {}),
-    ('admin.stats', '/api/admin/stats', {}),
     ('system.stats', '/api/system/stats', {}),
     ('admin.holds', '/api/admin/holds', {}),
     ('admin.quarantined', '/api/admin/files/quarantined', {}),
 ]
 # {profile_uuid} / {speaker_uuid} are filled from the first row each list returns.
 TEMPLATED: list[tuple[str, str, str]] = [
-    ('profiles.occurrences', '/api/speaker-profiles/profiles/{profile}/occurrences', 'profile'),
     ('speakers.cross_media', '/api/speakers/{speaker}/cross-media', 'speaker'),
 ]
 ACCESS_RE = re.compile(

@@ -359,16 +359,15 @@ def trace_conversation_uuid(
     # The backend only auto-activates a config when it is the user's FIRST one
     # ever; the shared e2e account accumulates configs across runs, so this is
     # essentially never true here. ChatComposer's disabled state is driven by
-    # that global "active" pointer (GET /api/llm-settings/status), not by the
+    # that global "active" pointer (GET /api/llm/status), not by the
     # conversation's own pinned llm_config_uuid — without this the composer
     # stays disabled with "Chat needs a language model" and the traced turn
     # below never sends. This mutates the SHARED e2e account's active-config
     # pointer, which the dev-data-hygiene rule covers just as much as a
     # created row does — captured before activating, restored in the finally.
-    status = requests.get(f"{backend_url}/api/llm-settings/status", headers=auth, timeout=30)
+    status = requests.get(f"{backend_url}/api/llm-settings", headers=auth, timeout=30)
     assert status.ok, f"Could not read prior LLM status: {status.status_code} {status.text}"
-    prior_active = status.json().get("active_configuration")
-    prior_active_uuid = prior_active["uuid"] if prior_active else None
+    prior_active_uuid = status.json().get("active_configuration_id")
 
     activate = requests.post(
         f"{backend_url}/api/llm-settings/set-active",

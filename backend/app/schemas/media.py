@@ -430,28 +430,6 @@ class MediaFileInfo(BaseModel):
     upload_time: datetime | None = None
 
 
-class MediaFilePublicInfo(BaseModel):
-    """
-    Lightweight file metadata for the /info endpoint.
-
-    Returns core identity and status fields without transcript or summary data.
-    """
-
-    model_config = ConfigDict(from_attributes=True)
-
-    uuid: UUID
-    filename: str
-    title: str | None = None
-    user_id: UUID
-    storage_path: str
-    upload_time: datetime | None = None
-    file_size: int | None = None
-    content_type: str | None = None
-    duration: float | None = None
-    language: str | None = None
-    status: FileStatus
-
-
 class TaskBase(BaseModel):
     task_type: str
     status: TaskStatus
@@ -529,3 +507,10 @@ class Analytics(AnalyticsBase, UUIDBaseSchema):
     media_file_id: UUID
     computed_at: datetime | None = None
     version: str | None = None
+
+
+class CancelFileResponse(BaseModel):
+    """The answer to cancelling a file's active processing."""
+
+    message: str
+    file_id: str

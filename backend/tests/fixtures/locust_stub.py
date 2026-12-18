@@ -225,7 +225,7 @@ class _Jar(list):
 _BODIES: list[tuple[str, str, Any]] = [
     ("GET", r"/api/files", {"items": [{"uuid": f"file-{c}"} for c in "abc"]}),
     ("POST", r"/api/files/prepare", {"file_id": "file-new", "is_duplicate": 0}),
-    ("GET", r"/api/files/[^/]+/status-detail", {"status": "completed"}),
+    ("GET", r"/api/files/[^/]+", {"status": "completed"}),
     (
         "GET",
         r"/api/files/[^/]+/segments",

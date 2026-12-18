@@ -26,7 +26,7 @@ from app.engine_client.errors import EngineError
 from app.models.media import MediaFile
 from app.models.task import Task
 from app.models.transcript_segment import TranscriptSegment
-from tests.unit._fake_liveness_redis import install_fake_redis
+from tests.unit.support._fake_liveness_redis import install_fake_redis
 
 pytestmark = pytest.mark.unit
 

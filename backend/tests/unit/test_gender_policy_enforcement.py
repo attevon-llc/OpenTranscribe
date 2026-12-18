@@ -42,7 +42,7 @@ from app.tasks.embeddings import speaker_attribute_migration_task as migration
 from app.tasks.speakers import speaker_attribute_task as sat
 from app.tasks.speakers import speaker_identification_task as sid
 from app.tasks.transcription.speaker_processor import apply_sidecar_gender_for_user
-from tests.helpers import StoreBackedTaskLocks
+from tests.fixtures.helpers import StoreBackedTaskLocks
 
 pytestmark = pytest.mark.xdist_group("privacy_system_settings")
 

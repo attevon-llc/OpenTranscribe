@@ -23,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.orm import Session
 
-from tests.helpers import does_not_raise
+from tests.fixtures.helpers import does_not_raise
 
 pytestmark = pytest.mark.unit
 

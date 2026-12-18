@@ -20,8 +20,8 @@ import pytest
 
 from tests.fixtures.compose_tree import copy_compose_files
 from tests.unit._opentr_stubbed import make_port_probe
-from tests.unit._shell_extract import REPO_ROOT
-from tests.unit._shell_extract import extract_function
+from tests.unit.support._shell_extract import REPO_ROOT
+from tests.unit.support._shell_extract import extract_function
 from tests.unit.tooling._opentr_source import opentr_text
 
 pytestmark = pytest.mark.unit

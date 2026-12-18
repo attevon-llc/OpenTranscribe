@@ -27,7 +27,7 @@ from app.tasks.transcription.engine_routing import EngineRoute
 from app.tasks.transcription.engine_routing import resolve_engine_route as _resolve
 from app.tasks.transcription.engine_task import engine_model_id
 from app.tasks.transcription.hooks import DispatchBlockedError
-from tests.unit._plan_contexts import make_plan
+from tests.unit.support._plan_contexts import make_plan
 
 pytestmark = pytest.mark.unit
 

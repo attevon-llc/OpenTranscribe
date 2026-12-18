@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from tests import stack_preflight
+from tests.fixtures import stack_preflight
 
 _SOURCE = Path(stack_preflight.__file__)
 

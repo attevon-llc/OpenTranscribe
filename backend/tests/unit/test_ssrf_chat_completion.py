@@ -42,7 +42,7 @@ from typing import cast
 
 import pytest
 
-from tests.llm_stream_helpers import drain
+from tests.fixtures.llm_stream_helpers import drain
 
 FIRST_ANSWER = "127.0.0.1"
 SECOND_ANSWER = "127.0.0.2"

@@ -41,8 +41,8 @@ import pytest
 import redis
 
 from app.services.embeddings.migration_progress_service import MigrationProgressService
-from tests.docker_ops import remove_container
-from tests.docker_ops import run_container
+from tests.fixtures.docker_ops import remove_container
+from tests.fixtures.docker_ops import run_container
 from tests.fixtures.net import free_port
 
 # All tests in this file share ONE module-scoped throwaway Redis container

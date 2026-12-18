@@ -20,7 +20,7 @@ from app.services.asr import openai_compatible_provider as module
 from app.services.asr.errors import ASRRateLimitedError
 from app.services.asr.openai_compatible_provider import OpenAICompatibleProvider
 from app.services.asr.types import ASRConfig
-from tests.helpers import stub_public_dns
+from tests.fixtures.helpers import stub_public_dns
 
 _BASE = "https://asr.example.com"
 _KEY = "sk-live-secret-1234567890"  # gitleaks:allow - fake fixture value

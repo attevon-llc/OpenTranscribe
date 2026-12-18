@@ -4,7 +4,7 @@
 in ``.github/workflows/pre-commit.yml`` are two copies of one list, and copies drift silently.
 They already had:
 
-* CI listed ``tests/test_admin_endpoints.py``, which the gate does not — and which the job's
+* CI listed ``tests/api/test_admin_endpoints.py``, which the gate does not — and which the job's
   own ``pytest tests/`` step had already run, so it bought a duplicate EXECUTION and no test;
 * CI exported seven ``RUN_*_TESTS`` variables no test reads. Commit ``b75ecc5b`` deleted the
   local half and missed the CI twin, so a step named "Run security-gated suites" went on

@@ -27,7 +27,7 @@ import pytest
 from app.core import stage_timing
 from app.core.stage_timing import OUTCOMES
 from app.core.stage_timing import STAGES
-from tests.unit._plan_contexts import plan_context
+from tests.unit.support._plan_contexts import plan_context
 
 APP_DIR = Path(__file__).resolve().parents[2] / "app"
 _LINE = re.compile(

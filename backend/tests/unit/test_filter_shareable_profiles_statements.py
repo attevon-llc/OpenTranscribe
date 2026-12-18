@@ -10,7 +10,7 @@ from app.core.security import get_password_hash
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
 from app.services.privacy import policy
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import count_statements
 
 
 def _owners_profiles(db_session, n: int) -> list[int]:

@@ -21,7 +21,7 @@ from app.models.user import User
 from app.services.files.file_availability import filter_suppressed_file_uuids
 from app.services.files.file_availability import is_notification_suppressed_for_uuid
 from app.services.notifications.file_ws_event import send_ws_event_for_file
-from tests.unit._request_session import bridge_own_session
+from tests.unit.support._request_session import bridge_own_session
 
 
 def _mk_user(db, *, admin: bool = False) -> User:

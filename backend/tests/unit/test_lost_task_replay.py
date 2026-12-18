@@ -31,9 +31,9 @@ from app.models.media import MediaFile
 from app.models.task import Task
 from app.services.jobs import lost_task_reclaim as reclaim
 from app.services.jobs.task_detection_service import TaskDetectionService
-from tests.unit._fake_liveness_redis import BrokenRedis
-from tests.unit._fake_liveness_redis import FakeRedis
-from tests.unit._fake_liveness_redis import install_fake_redis
+from tests.unit.support._fake_liveness_redis import BrokenRedis
+from tests.unit.support._fake_liveness_redis import FakeRedis
+from tests.unit.support._fake_liveness_redis import install_fake_redis
 
 
 @pytest.fixture

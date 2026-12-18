@@ -36,7 +36,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from tests.db_session_support import add_user
+from tests.fixtures.db_session_support import add_user
 from tests.fixtures.seed_cache import Seed
 
 REVISION = "v458_speaker_machine_identity_index"
@@ -302,7 +302,7 @@ def test_run_migrations_builds_the_index_and_survives_a_held_transaction(monkeyp
     """The real ``run_migrations()`` (advisory-lock connection and all) on a private database."""
     from app.db import concurrent_indexes
     from app.db import migrations
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     with _scratch_database(None) as (scratch, url):
         monkeypatch.setenv("MIGRATION_DATABASE_URL", url)

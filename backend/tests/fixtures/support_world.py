@@ -33,9 +33,9 @@ from app.models.organization import OrganizationMembership
 from app.models.support_access import SupportAccessGrant
 from app.models.user import User
 from fixtures.media_rows import add_media_file
-from tests.audit_maintenance import audit_maintenance
-from tests.run_identity import RUN_TOKEN
-from tests.state_resets import reset_tenancy_mode_cache
+from tests.fixtures.audit_maintenance import audit_maintenance
+from tests.fixtures.run_identity import RUN_TOKEN
+from tests.fixtures.state_resets import reset_tenancy_mode_cache
 
 GRANT_HEADER = "X-Support-Access-Grant"
 #: Random per process: these accounts exist only inside a rolled-back transaction, and a

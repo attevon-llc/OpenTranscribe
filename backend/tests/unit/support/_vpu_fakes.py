@@ -34,7 +34,7 @@ from app.services.voiceprint_upgrade import notify
 from app.services.voiceprint_upgrade import repository as repo
 from app.services.voiceprint_upgrade import source_index
 from app.services.voiceprint_upgrade.vocab import LegacyKind
-from tests.unit._session_lifetime_trackers import ScopeTracker
+from tests.unit.support._session_lifetime_trackers import ScopeTracker
 
 REV = SPEAKER_EMBEDDING_MODEL.model_revision or "unpinned"
 SOURCE = get_speaker_index_v4()

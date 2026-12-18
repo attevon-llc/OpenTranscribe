@@ -334,7 +334,7 @@ storage is set and reset. `tests/unit/test_idle_in_transaction_backstop.py` asse
 - **A superseded revision's detection test compares chain position, not identity.**
   `assert _detect_schema_version(...) == REVISION` is only true while that revision is
   head, so each new revision silently turned its predecessor's test red (three were
-  already failing that way). `tests/unit/_migration_detection.py:
+  already failing that way). `tests/unit/support/_migration_detection.py:
   assert_detected_at_or_after` asserts what the test is actually for: the ladder must
   never stamp *lower* than the revision whose markers the schema carries.
 - Only the **migrate step and the backend** run migrations — Celery workers do not. The

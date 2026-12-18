@@ -24,7 +24,7 @@ from app.services.watch_sources.fs_events import detection
 from app.services.watch_sources.fs_events import observers
 from app.services.watch_sources.fs_events.dispatcher import ScanDispatcher
 from app.services.watch_sources.fs_events.handler import WatchEventHandler
-from tests.helpers import does_not_raise
+from tests.fixtures.helpers import does_not_raise
 
 pytestmark = pytest.mark.unit
 

@@ -68,7 +68,7 @@ risk and dependencies.
 | `engine.pipeline_backend` default flip (old L3-C step 1) | No `pipeline_backend` left in `backend/app`; the Python ML path is deleted; the engine is in every default stack. The rest of L3-C is FU-01. |
 | speakrs VRAM lease (gender classifier counted beside it) | `3c9cc8d49`; `engine/config/profiles/rtx3080ti-12g.toml:59-80`. GPU confirmation is part of the release test run. |
 | SpeakerTimeline accessibility ratchet red | `bb011bdb3`. |
-| #779 test-audit BACKLOG allowlist | `backend/tests/audit-allowlist.txt` has no `BACKLOG` entries. |
+| #779 test-audit BACKLOG allowlist | `backend/tests/parity/audit-allowlist.txt` has no `BACKLOG` entries. |
 | #1232 search-ready latency metric | `backend/app/core/metrics.py:136` `search_ready_latency_seconds`. |
 | #1213 404 concealment across the file API | `backend/tests/unit/test_file_route_conceal_guard.py`. |
 | #1171 stage waterfall | `4a890e824`, `9ab744463`. |

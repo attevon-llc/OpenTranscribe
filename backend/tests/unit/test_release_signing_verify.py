@@ -23,11 +23,11 @@ import pytest
 
 from tests.unit._fake_cosign import install_fake_cosign
 from tests.unit._fake_cosign import read_cosign_calls
-from tests.unit._shell_extract import INSTALLER
-from tests.unit._shell_extract import MANAGER
-from tests.unit._shell_extract import REPO_ROOT
-from tests.unit._shell_extract import extract_function
-from tests.unit._shell_extract import extract_release_verify_block
+from tests.unit.support._shell_extract import INSTALLER
+from tests.unit.support._shell_extract import MANAGER
+from tests.unit.support._shell_extract import REPO_ROOT
+from tests.unit.support._shell_extract import extract_function
+from tests.unit.support._shell_extract import extract_release_verify_block
 
 LIB = REPO_ROOT / "scripts" / "lib" / "release-verify.sh"
 RELEASE_DIR = REPO_ROOT / "scripts" / "release"

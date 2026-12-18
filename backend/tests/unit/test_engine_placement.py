@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from tests.engine_placement import declared_bus_ids
-from tests.engine_placement import engine_card_bus_ids
+from tests.fixtures.engine_placement import declared_bus_ids
+from tests.fixtures.engine_placement import engine_card_bus_ids
 
 pytestmark = pytest.mark.unit
 

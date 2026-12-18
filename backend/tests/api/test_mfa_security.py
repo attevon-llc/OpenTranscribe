@@ -20,7 +20,7 @@ from uuid import uuid4
 import pyotp
 import pytest
 from fastapi import HTTPException
-from tests.jwt_compat import jwt
+from tests.fixtures.jwt_compat import jwt
 
 # Runs by DEFAULT. This module was gated behind RUN_MFA_TESTS with the reason
 # "MFA security tests need review" — but every test in it passes, and did so on the first run once the gate

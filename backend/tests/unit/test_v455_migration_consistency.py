@@ -15,7 +15,7 @@ from sqlalchemy import Table
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from tests.unit._migration_detection import governance_facts_with
+from tests.unit.support._migration_detection import governance_facts_with
 
 REVISION = "v455_add_self_service_erasure_request"
 _PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"

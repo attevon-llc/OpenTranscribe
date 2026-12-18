@@ -16,7 +16,7 @@ from sqlalchemy.engine import make_url
 
 from app.core.config import settings
 
-VERSIONS_DIR = Path(__file__).resolve().parents[2] / "alembic" / "versions"
+VERSIONS_DIR = Path(__file__).resolve().parents[3] / "alembic" / "versions"
 
 
 def revision_path(revision: str) -> Path:

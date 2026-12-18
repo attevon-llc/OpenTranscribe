@@ -43,7 +43,7 @@ import pytest
 
 from app.utils.url_validation import PinnedTarget
 from app.utils.url_validation import resolve_pinned_target
-from tests import state_resets
+from tests.fixtures import state_resets
 
 # ── Loopback fixtures: two distinct addresses, both allowed under allow_private ──────
 #

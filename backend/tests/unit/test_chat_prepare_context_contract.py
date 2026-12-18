@@ -272,7 +272,7 @@ def test_the_double_sweep_finds_the_known_stubs() -> None:
         "unit/test_chat_reasoning_sse_frames.py",
         "unit/test_chat_retrieval_failed.py",
         "unit/test_chat_speaker_resolver_wiring.py",
-        "test_chat_language_scope.py",
+        "api/test_chat_language_scope.py",
     ):
         assert expected in locations, (
             f"the sweep no longer reaches the _prepare_context double in {expected} — "

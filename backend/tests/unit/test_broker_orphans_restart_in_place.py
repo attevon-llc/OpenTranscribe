@@ -30,8 +30,8 @@ import pytest
 
 from app.core import broker_orphans
 from app.core.task_config import task_recovery_config
-from tests.unit._fake_liveness_redis import FakeRedis
-from tests.unit._fake_liveness_redis import install_fake_redis
+from tests.unit.support._fake_liveness_redis import FakeRedis
+from tests.unit.support._fake_liveness_redis import install_fake_redis
 
 NODE = "celery@gpu-worker-0"  # the restarted process keeps the dead one's node name
 

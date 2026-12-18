@@ -15,10 +15,10 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from tests.unit._migration_detection import assert_detected_at_or_after
-from tests.unit._migration_detection import assert_follows_with_single_head
-from tests.unit._migration_detection import load_revision_module
-from tests.unit._migration_detection import scratch_connection
+from tests.unit.support._migration_detection import assert_detected_at_or_after
+from tests.unit.support._migration_detection import assert_follows_with_single_head
+from tests.unit.support._migration_detection import load_revision_module
+from tests.unit.support._migration_detection import scratch_connection
 
 REVISION = "v500_add_pg_trgm_extension"
 DOWN_REVISION = "v499_add_data_subject_request_and_export"

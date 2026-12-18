@@ -18,7 +18,7 @@ from app.services.ingest_artifacts.digest import build_digest
 from app.services.ingest_artifacts.digest import candidate_sentences
 from app.services.ingest_artifacts.digest import digest_text
 from app.services.ingest_artifacts.provenance import validate_provenance
-from tests.helpers import estimate_wordpieces
+from tests.fixtures.helpers import estimate_wordpieces
 
 _SCRIPT = [
     ("Dana", "Let us start with the quarterly budget review for the new product line."),

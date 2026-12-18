@@ -19,7 +19,7 @@ import types
 import pytest
 
 from app.services.watch_sources.smb_client import SMBWatchClient
-from tests.helpers import make_stub_module
+from tests.fixtures.helpers import make_stub_module
 
 REMOTE = "\\\\server\\share\\clip.mp4"
 

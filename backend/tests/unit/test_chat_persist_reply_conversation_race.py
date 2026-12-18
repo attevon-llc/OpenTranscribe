@@ -59,7 +59,7 @@ def _turn(answer: str = "the answer") -> ChatTurn:
 def bridge_session_scope(db_session):
     """Point `_persist_reply`'s internal `session_scope()` at the test session.
 
-    Mirrors `tests/test_chat_endpoints.py::stub_llm`'s bridge for the same
+    Mirrors `tests/api/test_chat_endpoints.py::stub_llm`'s bridge for the same
     reason: `_persist_reply` opens its own session rather than accepting one,
     and a genuinely separate connection under the savepoint harness cannot see
     rows this test has not committed to the outer transaction.

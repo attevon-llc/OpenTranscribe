@@ -24,7 +24,7 @@ import pandas as pd
 import pytest
 
 from app.services.opensearch_service.client import OpenSearchUnavailableError
-from tests.unit._plan_contexts import plan_context
+from tests.unit.support._plan_contexts import plan_context
 
 FILE_UUID = "11111111-2222-3333-4444-555555555555"
 

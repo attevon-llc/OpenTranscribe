@@ -22,7 +22,7 @@ from app.schemas.media_source import UserMediaSourceCreate
 from app.services.media_sources.protected_media_plugins import mediacms
 from app.services.media_sources.protected_media_plugins.mediacms import MediacmsProvider
 from app.services.media_sources.protected_media_types import MediaRequest
-from tests.helpers import stub_public_dns
+from tests.fixtures.helpers import stub_public_dns
 
 
 @pytest.fixture(autouse=True)

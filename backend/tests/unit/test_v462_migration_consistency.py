@@ -103,7 +103,7 @@ def test_the_purge_switch_is_the_one_the_purge_sets():
 
 
 def test_detection_arm_returns_v462_or_later_on_current_schema(db_session):
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)

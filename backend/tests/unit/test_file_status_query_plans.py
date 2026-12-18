@@ -55,7 +55,7 @@ from app.services.jobs.task_list_query import list_task_page
 from app.services.jobs.task_list_query import visible_files_query
 from app.services.transcription import cancelled_run_queries as crq
 from app.services.transcripts import transcript_segment_queries as tsq
-from tests.query_budget import count_at_two_sizes
+from tests.fixtures.query_budget import count_at_two_sizes
 
 pytestmark = pytest.mark.unit
 

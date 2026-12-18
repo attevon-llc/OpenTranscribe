@@ -187,7 +187,7 @@ def _speechmatics(tmp_path, model: str, monkeypatch) -> list[ASRSegment]:
 
 def _gladia(tmp_path, model: str, monkeypatch) -> list[ASRSegment]:
     from app.services.asr.gladia_provider import GladiaProvider
-    from tests.helpers import stub_public_dns
+    from tests.fixtures.helpers import stub_public_dns
     from tests.unit.test_gladia_provider import _BASE
     from tests.unit.test_gladia_provider import _dispatch_post
     from tests.unit.test_gladia_provider import _FakeResponse
@@ -236,7 +236,7 @@ def _openai_compatible(tmp_path, model: str, monkeypatch) -> list[ASRSegment]:
 
     from app.services.asr import openai_compatible_provider as module
     from app.services.asr.openai_compatible_provider import OpenAICompatibleProvider
-    from tests.helpers import stub_public_dns
+    from tests.fixtures.helpers import stub_public_dns
 
     stub_public_dns(monkeypatch, domain="asr.example.com")
     body = {

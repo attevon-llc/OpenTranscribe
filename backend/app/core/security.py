@@ -163,7 +163,7 @@ def _bcrypt_rounds() -> int:
     compute, not which code path runs. bcrypt_sha256 is still the scheme under test, hashes
     still round-trip, and the rounds are embedded in each hash so verification is unaffected.
     The properties worth asserting about the *configured* cost are asserted directly by
-    ``tests/test_fips_140_3.py``, which this cannot reach — see below.
+    ``tests/api/test_fips_140_3.py``, which this cannot reach — see below.
 
     Two independent gates, matching the existing contract for ``TESTING`` documented at
     ``app/main.py:153-163`` and applied the same way at
@@ -177,7 +177,7 @@ def _bcrypt_rounds() -> int:
     ``RELAXED_ENVIRONMENTS`` set unhardens it, so an unset or misspelled value fails closed.
 
     FIPS mode is deliberately untouched: ``_get_pbkdf2_iterations()`` stays at its real
-    value because ``tests/test_fips_140_3.py`` reads the iteration count back out of the
+    value because ``tests/api/test_fips_140_3.py`` reads the iteration count back out of the
     hash and asserts it equals ``settings.PBKDF2_ITERATIONS_V3`` (600,000). The FIPS gate
     phase therefore stays slow by design.
     """

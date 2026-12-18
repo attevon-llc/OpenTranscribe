@@ -16,7 +16,7 @@ from app.auth.audit import AuditLogger
 from app.auth.audit_sink import AuditSink
 from app.auth.audit_sink import AuditSinkUnavailableError
 from app.core.config import settings
-from tests.unit.audit_bulk_fakes import FakeBulkOpenSearch
+from tests.unit.support.audit_bulk_fakes import FakeBulkOpenSearch
 
 
 @pytest.fixture

@@ -531,7 +531,7 @@ def test_the_backfill_count_is_logged_and_recorded_once(db_session, normal_user,
 
 
 def test_detected_at_or_after_v449(db_session):
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
@@ -540,7 +540,7 @@ def test_detected_at_or_after_v449(db_session):
 def test_detection_stamps_lower_without_the_last_created_object(ddl_session):
     """The arm keys on the person column's foreign key, the last object the revision creates."""
     from app.db.migrations import _detect_schema_version
-    from tests.unit._migration_detection import _chain_order
+    from tests.unit.support._migration_detection import _chain_order
 
     conn = ddl_session.connection()
     try:

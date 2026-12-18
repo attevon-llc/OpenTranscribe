@@ -25,8 +25,8 @@ import pytest
 import redis
 
 from app.engine_client import fleet
-from tests.compose_project import compose_service_containers
-from tests.stack_preflight import stack_port
+from tests.fixtures.compose_project import compose_service_containers
+from tests.fixtures.stack_preflight import stack_port
 
 pytestmark = [pytest.mark.integration, pytest.mark.gpu, pytest.mark.multi_gpu]
 

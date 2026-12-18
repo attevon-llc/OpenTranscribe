@@ -11,8 +11,8 @@ from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.tasks.transcription import postprocess as postprocess_module
 from app.tasks.transcription import run_ownership
-from tests.unit._fake_liveness_redis import install_fake_redis
-from tests.unit._plan_contexts import plan_context
+from tests.unit.support._fake_liveness_redis import install_fake_redis
+from tests.unit.support._plan_contexts import plan_context
 
 _POSTPROCESS = "app.tasks.transcription.postprocess"
 

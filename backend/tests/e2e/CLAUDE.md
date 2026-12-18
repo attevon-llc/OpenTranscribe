@@ -111,10 +111,10 @@ Three layers, each needed:
    included, not just `_PREFIX` constants — must start with a registered prefix; the leaked
    profile `E2E Propagated <hex8>` was an inline f-string no constant scan could see). Use a
    lowercase registered prefix plus `uuid4().hex[:N]`, never a title-case literal.
-   Docker resources a test starts carry `--label ot-test-artifact=1` (`tests/docker_ops.py`
+   Docker resources a test starts carry `--label ot-test-artifact=1` (`tests/fixtures/docker_ops.py`
    `TEST_ARTIFACT_LABEL`).
 3. **Liveness**: every pytest controller registers a flock marker in the main checkout's
-   `.testruns/` (`tests/testrun_marker.py`, via `conftest.py`), so a concurrent sweep never
+   `.testruns/` (`tests/fixtures/testrun_marker.py`, via `conftest.py`), so a concurrent sweep never
    removes a store a running test is using, even a bare `pytest` run from another worktree.
 
 Four more rules from issue #1222:

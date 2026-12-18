@@ -16,10 +16,10 @@ from sqlalchemy.exc import IntegrityError
 
 from app.db.source_kind_indexes import USER_SOURCE_KIND
 from app.models.media import MediaFile
-from tests.unit._migration_detection import assert_detected_at_or_after
-from tests.unit._migration_detection import assert_follows_with_single_head
-from tests.unit._migration_detection import load_revision_module
-from tests.unit._migration_detection import scratch_connection
+from tests.unit.support._migration_detection import assert_detected_at_or_after
+from tests.unit.support._migration_detection import assert_follows_with_single_head
+from tests.unit.support._migration_detection import load_revision_module
+from tests.unit.support._migration_detection import scratch_connection
 
 pytestmark = pytest.mark.unit
 

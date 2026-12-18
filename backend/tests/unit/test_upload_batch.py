@@ -3,7 +3,7 @@
 ``UploadBatch`` tracks files uploaded together for batch topic grouping
 (``app/api/endpoints/files/prepare_upload.py::get_or_create_upload_batch``). Real rows
 against the live dev Postgres via the savepoint-rolled-back ``db_session`` fixture
-(``backend/tests/user_owned_rows.py::make_user`` for the owner), covering: column
+(``backend/tests/fixtures/user_owned_rows.py::make_user`` for the owner), covering: column
 defaults, the UUID uniqueness constraint, the ``user`` FK requirement, and the
 bidirectional relationship to ``MediaFile`` including the ``ON DELETE SET NULL``
 behavior on ``media_file.upload_batch_id``.
@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models.media import MediaFile
 from app.models.upload_batch import UploadBatch
-from tests.user_owned_rows import make_user
+from tests.fixtures.user_owned_rows import make_user
 
 
 def _make_media_file(db_session, user_id: int, **overrides) -> MediaFile:

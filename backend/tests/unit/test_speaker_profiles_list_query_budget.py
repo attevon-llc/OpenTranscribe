@@ -14,7 +14,7 @@ from app.core.security import get_password_hash
 from tests.fixtures.media_rows import add_collection
 from tests.fixtures.media_rows import add_media_file
 from tests.fixtures.media_rows import grant_collection
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import count_statements
 
 pytestmark = pytest.mark.unit
 

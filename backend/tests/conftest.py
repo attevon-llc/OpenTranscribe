@@ -23,7 +23,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 if TYPE_CHECKING:
-    from tests.testrun_marker import LiveRunMarker
+    from tests.fixtures.testrun_marker import LiveRunMarker
 
 # git exports GIT_DIR and the other repository-local variables to every hook (githooks(5):
 # "git sets GIT_DIR ... environment variables"). A test that runs `git init`/`git add` in a scratch
@@ -118,7 +118,7 @@ def _service_reachable(host: str, port: int, timeout: float = 0.3) -> bool:
 
 
 def _observed_stack_ports() -> dict[str, str]:
-    """Ports the resolved stack publishes (tests/stack_preflight.py), loaded by path because this
+    """Ports the resolved stack publishes (tests/fixtures/stack_preflight.py), loaded by path because this
     runs before any package path is set up. Only worth the docker call when a port is unset."""
     needed = ("POSTGRES_PORT", "MINIO_PORT", "OPENSEARCH_PORT")
     if all(os.environ.get(v) not in (None, "", "5432") for v in needed):
@@ -126,7 +126,7 @@ def _observed_stack_ports() -> dict[str, str]:
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
-        "_ot_stack_preflight", Path(__file__).with_name("stack_preflight.py")
+        "_ot_stack_preflight", Path(__file__).parent / "fixtures" / "stack_preflight.py"
     )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -306,8 +306,8 @@ def _register_live_test_run(config: pytest.Config) -> None:
     """
     if hasattr(config, "workerinput"):
         return
-    from tests.testrun_marker import LiveRunMarker
-    from tests.testrun_marker import default_testruns_dir
+    from tests.fixtures.testrun_marker import LiveRunMarker
+    from tests.fixtures.testrun_marker import default_testruns_dir
 
     config.stash[_LIVE_RUN_MARKER] = LiveRunMarker(default_testruns_dir(_project_root))
 
@@ -333,17 +333,17 @@ def pytest_xdist_auto_num_workers(config: pytest.Config) -> int | None:
 
 def pytest_sessionstart(session: pytest.Session) -> None:
     """Refuse a stack whose schema is not this checkout's head (controller only; see
-    ``tests/stack_preflight.py``). Override with ``ST_ALLOW='schema-head=<reason>'``."""
+    ``tests/fixtures/stack_preflight.py``). Override with ``ST_ALLOW='schema-head=<reason>'``."""
     if hasattr(session.config, "workerinput"):
         return
-    from tests.stack_preflight import EXIT_CODE
-    from tests.stack_preflight import run_preflight
+    from tests.fixtures.stack_preflight import EXIT_CODE
+    from tests.fixtures.stack_preflight import run_preflight
 
     problem = run_preflight()
     if problem:
         pytest.exit(problem, returncode=EXIT_CODE)
 
-    from tests import organization_residue
+    from tests.fixtures import organization_residue
 
     residue = organization_residue.run_preflight()
     if residue:
@@ -357,18 +357,18 @@ def pytest_unconfigure(config: pytest.Config) -> None:
 
 
 def _install_connection_lock_hook() -> None:
-    """Every connection this process opens joins the DDL isolation lock (``tests/db_locks.py``).
+    """Every connection this process opens joins the DDL isolation lock (``tests/fixtures/db_locks.py``).
 
     A hook rather than import time, like the CUDA guard below: ``tests/e2e/conftest.py``
     imports this module for its side effects, and e2e must not take test-suite locks.
     """
-    from tests.db_locks import install_connection_lock_hook
+    from tests.fixtures.db_locks import install_connection_lock_hook
 
     install_connection_lock_hook()
 
 
 class _DdlLockTestScope:
-    """Per-test scope of the DDL isolation lock's hold (``tests/db_locks.py``).
+    """Per-test scope of the DDL isolation lock's hold (``tests/fixtures/db_locks.py``).
 
     A plugin object rather than module-level hooks: this conftest already defines
     ``pytest_runtest_setup`` for the CUDA guard, and a second function of that name would
@@ -378,7 +378,7 @@ class _DdlLockTestScope:
     @pytest.hookimpl(wrapper=True, tryfirst=True)
     def pytest_runtest_setup(self, item: pytest.Item):
         """Open the scope before any fixture of this test touches the database."""
-        from tests.db_locks import begin_test
+        from tests.fixtures.db_locks import begin_test
 
         begin_test()
         return (yield)
@@ -386,7 +386,7 @@ class _DdlLockTestScope:
     @pytest.hookimpl(wrapper=True, tryfirst=True)
     def pytest_runtest_teardown(self, item: pytest.Item, nextitem: pytest.Item | None):
         """Release the hold only after every fixture of this test has torn down."""
-        from tests.db_locks import end_test
+        from tests.fixtures.db_locks import end_test
 
         try:
             return (yield)
@@ -804,7 +804,7 @@ def _join_inflight_detector_probe():
     and returns would leave it asking a (fake) engine during a later test.
     """
     yield
-    from tests.probe_join import join_inflight_detector_probe
+    from tests.fixtures.probe_join import join_inflight_detector_probe
 
     join_inflight_detector_probe()
 
@@ -817,7 +817,7 @@ def _clear_sidecar_readiness_cache():
     dicts with a multi-second TTL, so a verdict cached by one test would be visible to every
     later test in the same xdist worker. Clearing costs two dict ``.clear()`` calls per test.
     """
-    from tests.state_resets import reset_readiness_cache
+    from tests.fixtures.state_resets import reset_readiness_cache
 
     reset_readiness_cache()
     yield
@@ -839,13 +839,13 @@ def engine_deployed(monkeypatch, tmp_path):
     return secret
 
 
-#: The DDL isolation lock is defined in `tests/db_locks.py` so that this fixture and the
+#: The DDL isolation lock is defined in `tests/fixtures/db_locks.py` so that this fixture and the
 #: tests that open their own DB connection share ONE definition of the key. A second copy
 #: of the literal would stop protecting anything the moment either copy changed.
-from tests.db_locks import acquire_ddl_lock_exclusive
-from tests.db_locks import acquire_ddl_lock_shared
-from tests.db_session_support import add_user
-from tests.db_session_support import savepoint_session
+from tests.fixtures.db_locks import acquire_ddl_lock_exclusive
+from tests.fixtures.db_locks import acquire_ddl_lock_shared
+from tests.fixtures.db_session_support import add_user
+from tests.fixtures.db_session_support import savepoint_session
 
 
 @pytest.fixture
@@ -919,7 +919,7 @@ def db_session(request):
 
     App code opens its own connections during a test (~20 paths call ``SessionLocal()``:
     app/db/session_utils.py, app/services/summaries/prompt_manager.py, …; app/auth/direct_auth.py uses a
-    Core connection). ``tests/db_locks.py``'s ``install_connection_lock_hook`` (installed by
+    Core connection). ``tests/fixtures/db_locks.py``'s ``install_connection_lock_hook`` (installed by
     ``pytest_configure``) makes each of them take the SHARED form at its first statement, so
     the drain waits for them too. While this process already holds the lock it does not block:
     under EXCLUSIVE it skips (the drain is done, and waiting on our own lock is a cycle Postgres

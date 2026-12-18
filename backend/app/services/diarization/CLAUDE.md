@@ -193,7 +193,7 @@ Two post-processing stages fix speaker mislabeling at turn boundaries. **Setting
   engine default). It needs the diarizer's speaker model and at least two speakers; without them it is
   skipped and the max-overlap labels stay.
 - Settings API: `app/api/endpoints/engine_roles/engine_settings.py`. Metrics (WSER, islands, cpWER):
-  `tests/diarization_scoring.py`; DER lives in `backend/scripts/der_metric.py`. Benchmark:
+  `tests/fixtures/diarization_scoring.py`; DER lives in `backend/scripts/der_metric.py`. Benchmark:
   `backend/scripts/benchmark_boundary.py`. GPU-free regression:
   `backend/tests/integration/test_boundary_regression.py` (fixtures: `backend/tests/fixtures/boundary/`).
 

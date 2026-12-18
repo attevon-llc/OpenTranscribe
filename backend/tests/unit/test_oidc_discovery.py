@@ -32,7 +32,7 @@ from app.auth.oidc.claims import _claim_by_path
 from app.auth.oidc.claims import _normalize_roles
 from app.auth.oidc.endpoints import _get_realm_urls
 from app.utils.url_validation import PinnedTarget
-from tests import state_resets
+from tests.fixtures import state_resets
 
 AUTHENTIK_DISCOVERY = (
     "https://auth.example.com/application/o/opentranscribe/.well-known/openid-configuration"

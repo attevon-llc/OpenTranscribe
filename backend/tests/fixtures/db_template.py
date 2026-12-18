@@ -53,9 +53,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.pool import NullPool
 
-from tests.db_locks import register_private_engine
-from tests.db_session_support import add_user
-from tests.db_session_support import rolled_back_session
+from tests.fixtures.db_locks import register_private_engine
+from tests.fixtures.db_session_support import add_user
+from tests.fixtures.db_session_support import rolled_back_session
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import Connection

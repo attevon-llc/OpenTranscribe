@@ -15,10 +15,10 @@ from sqlalchemy import text
 
 from app.db.llm_usage_indexes import LLM_CONFIG_TIME
 from app.models.usage_event import UsageEvent
-from tests.unit._migration_detection import assert_detected_at_or_after
-from tests.unit._migration_detection import assert_follows_with_single_head
-from tests.unit._migration_detection import load_revision_module
-from tests.unit._migration_detection import scratch_connection
+from tests.unit.support._migration_detection import assert_detected_at_or_after
+from tests.unit.support._migration_detection import assert_follows_with_single_head
+from tests.unit.support._migration_detection import load_revision_module
+from tests.unit.support._migration_detection import scratch_connection
 
 pytestmark = pytest.mark.unit
 

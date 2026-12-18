@@ -44,7 +44,7 @@ from app.models.media import MediaFile
 from app.models.user import User
 from app.services.chat import aggregation_queries as aq
 from app.services.chat import scope_queries as sq
-from tests.query_budget import count_at_two_sizes
+from tests.fixtures.query_budget import count_at_two_sizes
 
 pytestmark = pytest.mark.unit
 

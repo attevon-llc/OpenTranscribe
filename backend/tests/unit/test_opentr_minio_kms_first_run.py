@@ -41,7 +41,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit._shell_extract import extract_function
+from tests.unit.support._shell_extract import extract_function
 from tests.unit.tooling._opentr_source import opentr_text
 
 REPO_ROOT = Path(__file__).resolve().parents[3]

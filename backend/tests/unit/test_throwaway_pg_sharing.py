@@ -28,7 +28,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.docker_ops import TEST_ARTIFACT_LABEL
+from tests.fixtures.docker_ops import TEST_ARTIFACT_LABEL
 from tests.integration import throwaway_pg
 
 _INTEGRATION_DIR = Path(throwaway_pg.__file__).resolve().parent

@@ -15,7 +15,7 @@ every decode site honours it. Three did not — they decoded with
 
 ``test_jwt_algorithm_single_owner.py`` is the static guard that every decode site
 calls the owner; these are the behavioural proofs that doing so changes the outcome.
-Tokens are encoded through ``tests/jwt_compat.py``, an independent path into
+Tokens are encoded through ``tests/fixtures/jwt_compat.py``, an independent path into
 joserfc, so the "old" token does not depend on any app issuer.
 """
 
@@ -32,7 +32,7 @@ from app.core.auth_types import TOKEN_TYPE_ACCESS
 from app.core.auth_types import TOKEN_TYPE_MFA
 from app.core.auth_types import TOKEN_TYPE_REFRESH
 from app.core.config import settings
-from tests.jwt_compat import jwt
+from tests.fixtures.jwt_compat import jwt
 
 #: 64 bytes, so HS512 is a legitimate configuration rather than a warned-about one.
 SECRET = "migration-window-suite-hs512-secret-padded-to-64-bytes-012345678"

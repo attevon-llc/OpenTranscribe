@@ -18,9 +18,9 @@ import pytest
 
 from app.services.asr.azure_provider import AzureASRProvider
 from app.services.asr.types import ASRConfig
-from tests.helpers import make_stub_module
-from tests.unit._asr_stubs import StubASRProvider
-from tests.unit._plan_contexts import make_plan
+from tests.fixtures.helpers import make_stub_module
+from tests.unit.support._asr_stubs import StubASRProvider
+from tests.unit.support._plan_contexts import make_plan
 
 _CORE = "app.tasks.transcription.core"
 

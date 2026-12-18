@@ -38,7 +38,7 @@ from app.models.organization import Organization
 from app.models.user import User
 from app.services.privacy import ledger
 from app.services.privacy import ledger_journal
-from tests.audit_maintenance import audit_maintenance
+from tests.fixtures.audit_maintenance import audit_maintenance
 
 # One worker for the whole module. The sweep walks EVERY committed ledger entry (the index
 # check stamps ``index_checked_at`` on each completed one), not only this test's, and the

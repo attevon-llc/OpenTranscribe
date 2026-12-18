@@ -328,7 +328,7 @@ TEST_OBJECT_SPECS: list[ObjectSpec] = [
         'media/test/thumbs/',
         re.compile(rf'media/test/thumbs/{_UUID}\.webp'),
         TIER_A,
-        'test_media_security.py',
+        'api/test_media_security.py',
     ),
     # A real recording could be called "issue695.mp4", so its derived render is Tier B.
     ObjectSpec(
@@ -413,7 +413,7 @@ TEST_CONTAINER_SPECS: list[ArtifactSpec] = [
         rf'ot-(restore600-(gpgprobe|pgdump)|chown-idprobe)-{_H12}',
         TIER_B,
         'a one-shot run of the locally built backend image (no compose labels, '
-        'backend/tests/docker_ops.no_compose_identity): scheduled backup roundtrip, '
+        'backend/tests/fixtures/docker_ops.no_compose_identity): scheduled backup roundtrip, '
         'test_chown_scripts_real_tree.py',
     ),
     _spec(

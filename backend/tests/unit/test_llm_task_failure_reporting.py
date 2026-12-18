@@ -16,8 +16,8 @@ from sqlalchemy.exc import OperationalError
 
 from app.models.task import Task as TaskModel
 from app.services.jobs.task_status import create_task_record
-from tests.unit._session_lifetime_trackers import ScopeTracker
-from tests.unit._session_lifetime_trackers import make_transcribed_file
+from tests.unit.support._session_lifetime_trackers import ScopeTracker
+from tests.unit.support._session_lifetime_trackers import make_transcribed_file
 
 LEAK_MARKER = "SELECT secret_column FROM transcript_segment"
 

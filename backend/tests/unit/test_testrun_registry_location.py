@@ -1,7 +1,7 @@
 """One liveness registry for every writer and the sweep (issue #1195).
 
 Three things resolve where live test runs register themselves: ``scripts/test/testrun-registry.sh``
-(the gate scripts), ``backend/tests/testrun_marker.py`` (every pytest process, via conftest)
+(the gate scripts), ``backend/tests/fixtures/testrun_marker.py`` (every pytest process, via conftest)
 and ``scripts/dev/cleanup-test-data.py`` (the sweep reading them). If any of them disagrees, the
 sweep cannot see a live run and deletes its throwaway stores mid-use — so all three are
 asked, for real, and compared. The directory is the MAIN checkout's, shared by worktrees: a
@@ -80,7 +80,8 @@ def _main_checkout() -> Path:
 
 def _marker_module():
     spec = importlib.util.spec_from_file_location(
-        "testrun_marker_under_test", _REPO_ROOT / "backend" / "tests" / "testrun_marker.py"
+        "testrun_marker_under_test",
+        _REPO_ROOT / "backend" / "tests" / "fixtures" / "testrun_marker.py",
     )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

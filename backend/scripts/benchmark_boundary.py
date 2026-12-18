@@ -243,8 +243,8 @@ def _ref_words_for(
     Returns (ref_words, error). On length mismatch in the words.json path returns
     (None, "<reason>") so the caller can log+skip rather than raise.
     """
-    from tests.diarization_scoring import assign_words_from_turns
-    from tests.diarization_scoring import read_rttm
+    from tests.fixtures.diarization_scoring import assign_words_from_turns
+    from tests.fixtures.diarization_scoring import read_rttm
 
     if reference["kind"] == "words":
         ref_words = json.loads(Path(reference["path"]).read_text())
@@ -275,14 +275,14 @@ def score_variant(
     """
     from app.services.transcription.rttm import words_to_rttm
     from scripts.der_metric import der
-    from tests.diarization_scoring import boundary_prf
-    from tests.diarization_scoring import count_bleed_islands
-    from tests.diarization_scoring import cpwer
-    from tests.diarization_scoring import flatten_words
-    from tests.diarization_scoring import island_histogram
-    from tests.diarization_scoring import map_hyp_to_ref
-    from tests.diarization_scoring import speaker_count_match
-    from tests.diarization_scoring import wser
+    from tests.fixtures.diarization_scoring import boundary_prf
+    from tests.fixtures.diarization_scoring import count_bleed_islands
+    from tests.fixtures.diarization_scoring import cpwer
+    from tests.fixtures.diarization_scoring import flatten_words
+    from tests.fixtures.diarization_scoring import island_histogram
+    from tests.fixtures.diarization_scoring import map_hyp_to_ref
+    from tests.fixtures.diarization_scoring import speaker_count_match
+    from tests.fixtures.diarization_scoring import wser
 
     hyp_words = flatten_words(segments)
     ref_words, err = _ref_words_for(hyp_words, reference)
@@ -329,7 +329,7 @@ def score_variant(
 
 def _rttm_turns_from_words(words: list[dict[str, Any]], words_to_rttm: Any) -> list[tuple]:
     """Collapse words -> RTTM text -> (start, end, speaker) turns."""
-    from tests.diarization_scoring import read_rttm
+    from tests.fixtures.diarization_scoring import read_rttm
 
     text = words_to_rttm(words, uri="bench")
     if not text.strip():
@@ -388,7 +388,7 @@ def regression_flags(off: dict[str, Any], on: dict[str, Any]) -> list[str]:
 
 def aggregate(per_file: list[dict[str, Any]], n_boot: int) -> dict[str, Any]:
     """Pooled per-dataset + overall WSER and the paired bootstrap CI."""
-    from tests.diarization_scoring import paired_bootstrap_wser
+    from tests.fixtures.diarization_scoring import paired_bootstrap_wser
 
     by_dataset: dict[Any, list[dict[str, Any]]] = {}
     for rec in per_file:

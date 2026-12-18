@@ -16,7 +16,7 @@ import pytest
 
 from app.utils.url_validation import assert_safe_outbound_url
 from app.utils.url_validation import is_safe_url
-from tests.helpers import does_not_raise
+from tests.fixtures.helpers import does_not_raise
 
 
 @pytest.mark.parametrize(

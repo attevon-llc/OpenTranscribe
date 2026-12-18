@@ -49,8 +49,8 @@ from app.models.user_mfa import UserMFA
 from app.schemas.user import MFADisableRequest
 from app.schemas.user import MFAVerifySetupRequest
 from app.services.audit import audit_outbox
-from tests.helpers import fake_request
-from tests.jwt_compat import jwt
+from tests.fixtures.helpers import fake_request
+from tests.fixtures.jwt_compat import jwt
 
 USER_UUID = "019ec90a-1b2c-7def-8000-0000000000aa"
 

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit._shell_extract import script_text
+from tests.unit.support._shell_extract import script_text
 
 HERE = Path(__file__).resolve().parent
 RT = HERE.parents[2] / "scripts" / "release-tests"

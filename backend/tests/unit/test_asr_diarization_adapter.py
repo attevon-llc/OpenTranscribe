@@ -291,7 +291,7 @@ def _speechmatics(tmp_path, model, monkeypatch):
 
 def _gladia(tmp_path, model, monkeypatch):
     from app.services.asr.gladia_provider import GladiaProvider
-    from tests.helpers import stub_public_dns
+    from tests.fixtures.helpers import stub_public_dns
     from tests.unit.test_gladia_provider import _BASE
     from tests.unit.test_gladia_provider import _dispatch_post
     from tests.unit.test_gladia_provider import _FakeResponse

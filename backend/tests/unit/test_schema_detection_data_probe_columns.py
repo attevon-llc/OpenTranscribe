@@ -13,14 +13,14 @@ from __future__ import annotations
 
 import pytest
 
-from tests.unit._schema_detection_fake import DATA_COLUMNS
-from tests.unit._schema_detection_fake import FakeCatalog
-from tests.unit._schema_detection_fake import FakeSchema
-from tests.unit._schema_detection_fake import MissingColumnError
-from tests.unit._schema_detection_fake import col
-from tests.unit._schema_detection_fake import detect
-from tests.unit._schema_detection_fake import detect_sql
-from tests.unit._schema_detection_fake import state
+from tests.unit.support._schema_detection_fake import DATA_COLUMNS
+from tests.unit.support._schema_detection_fake import FakeCatalog
+from tests.unit.support._schema_detection_fake import FakeSchema
+from tests.unit.support._schema_detection_fake import MissingColumnError
+from tests.unit.support._schema_detection_fake import col
+from tests.unit.support._schema_detection_fake import detect
+from tests.unit.support._schema_detection_fake import detect_sql
+from tests.unit.support._schema_detection_fake import state
 
 _V439 = "v439_infer_legacy_voiceprint_suggestion_source"
 _SPEAKER_TABLES = {"speaker", "speaker_profile", "speaker_match"}
@@ -65,6 +65,6 @@ def test_the_fake_still_raises_on_a_missing_column():
 
 
 def test_every_modelled_data_column_is_a_real_data_revision():
-    from tests.unit._schema_detection_fake import DATA_REVISIONS
+    from tests.unit.support._schema_detection_fake import DATA_REVISIONS
 
     assert set(DATA_COLUMNS) <= set(DATA_REVISIONS)

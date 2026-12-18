@@ -15,9 +15,9 @@ from __future__ import annotations
 
 import pytest
 
-from tests.env_gate import InvalidGateValueError
-from tests.env_gate import gate_enabled
-from tests.env_gate import parse_bool_env
+from tests.fixtures.env_gate import InvalidGateValueError
+from tests.fixtures.env_gate import gate_enabled
+from tests.fixtures.env_gate import parse_bool_env
 
 # ---------------------------------------------------------------------------
 # parse_bool_env

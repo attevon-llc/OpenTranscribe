@@ -7,9 +7,9 @@ import pytest
 from app.engine_client import client as engine_client
 from app.engine_client import errors
 from app.engine_client._gen import engine_pb2 as pb
-from tests.unit._engine_fakes import FakeEngine
-from tests.unit._engine_fakes import result_event
-from tests.unit._engine_fakes import serve
+from tests.unit.support._engine_fakes import FakeEngine
+from tests.unit.support._engine_fakes import result_event
+from tests.unit.support._engine_fakes import serve
 
 pytestmark = pytest.mark.unit
 

@@ -12,10 +12,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from tests.unit._shell_extract import MANAGER
-from tests.unit._shell_extract import extract_functions
-from tests.unit._shell_extract import requires_install_scripts
-from tests.unit._shell_extract import run_shell
+from tests.unit.support._shell_extract import MANAGER
+from tests.unit.support._shell_extract import extract_functions
+from tests.unit.support._shell_extract import requires_install_scripts
+from tests.unit.support._shell_extract import run_shell
 
 pytestmark = requires_install_scripts
 

@@ -50,7 +50,7 @@ from app.core.auth_types import TOKEN_TYPE_ACCESS
 from app.core.auth_types import TOKEN_TYPE_MFA
 from app.core.config import settings
 from app.core.exceptions import AuthenticationError
-from tests.jwt_compat import jwt
+from tests.fixtures.jwt_compat import jwt
 
 #: HS512 wants a 64-byte key, and ``config.py`` warns when ``JWT_SECRET_KEY`` is shorter.
 #: Pinned here so these tests neither depend on nor are weakened by the operator's .env.
@@ -69,7 +69,7 @@ V3_ALGORITHM = "HS512"
 def _token(algorithm: str) -> str:
     """Mint an otherwise-valid access token signed with *algorithm*.
 
-    Encoded through ``tests/jwt_compat.py`` — a second, independent path into joserfc —
+    Encoded through ``tests/fixtures/jwt_compat.py`` — a second, independent path into joserfc —
     rather than through the app's own token minting, so a bug shared by the app's
     encode/decode pair cannot hide from the test meant to catch it.
     """

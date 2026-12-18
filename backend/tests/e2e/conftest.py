@@ -77,9 +77,9 @@ from timeouts import APP_SHELL_READY_MS
 from timeouts import LOGIN_FORM_READY_MS
 from trace_capture import TraceCapturePlugin
 
-from tests.stack_preflight import e2e_stack_problem
-from tests.stack_preflight import missing_stack_problem
-from tests.stack_preflight import resolved_urls
+from tests.fixtures.stack_preflight import e2e_stack_problem
+from tests.fixtures.stack_preflight import missing_stack_problem
+from tests.fixtures.stack_preflight import resolved_urls
 
 importlib.import_module("tests.conftest")  # side effects only, see above
 

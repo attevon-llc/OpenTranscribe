@@ -44,7 +44,7 @@ from app.services.auth import auth_config_queries
 from app.services.auth import group_mapping_queries
 from app.services.auth import invitation_queries
 from app.services.auth import mfa_queries
-from tests.query_budget import count_at_two_sizes
+from tests.fixtures.query_budget import count_at_two_sizes
 
 pytestmark = pytest.mark.unit
 

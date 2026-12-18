@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests.query_budget import count_at_two_sizes
+from tests.fixtures.query_budget import count_at_two_sizes
 
 pytestmark = pytest.mark.unit
 

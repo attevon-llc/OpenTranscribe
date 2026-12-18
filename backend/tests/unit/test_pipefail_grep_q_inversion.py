@@ -65,7 +65,7 @@ _GREP_Q_RE = re.compile(r"\|\s*grep\s+-[a-zA-Z]*q")
 # Producers that provably make NO FURTHER WRITE after the match, so there is nothing for
 # `grep -q`'s early exit to break. Keyed `<repo-relative script>::<producer>` with a MANDATORY
 # reason. A stale entry — one whose site no longer exists — FAILS, so this file can only
-# shrink: same convention as `backend/tests/audit-allowlist.txt`.
+# shrink: same convention as `backend/tests/parity/audit-allowlist.txt`.
 #
 # ⚠️ **"MEASURED OUTPUT SIZE" IS NOT AN ADMISSIBLE REASON ANY MORE.** Eight entries used to
 # live here on that basis; every one has been converted to `grep -c` instead, because the

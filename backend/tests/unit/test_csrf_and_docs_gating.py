@@ -192,7 +192,7 @@ def test_csrf_cookie_outlives_the_access_cookie():
     from app.api.cookies import CSRF_COOKIE
     from app.api.cookies import REFRESH_MAX_AGE
     from app.api.cookies import set_auth_cookies
-    from tests.helpers import fake_request
+    from tests.fixtures.helpers import fake_request
 
     response = Response()
     set_auth_cookies(response, "access", "refresh", fake_request())
@@ -212,7 +212,7 @@ def test_refresh_cookie_is_samesite_strict():
 
     from app.api.cookies import REFRESH_COOKIE
     from app.api.cookies import set_auth_cookies
-    from tests.helpers import fake_request
+    from tests.fixtures.helpers import fake_request
 
     response = Response()
     set_auth_cookies(response, "access", "refresh", fake_request())

@@ -5,7 +5,7 @@ Exercises the real API endpoints against a completed file in the database.
 Run from the repo root with the dev environment running:
 
     source backend/venv/bin/activate
-    pytest backend/tests/test_selective_reprocess.py -v -s
+    pytest backend/tests/api/test_selective_reprocess.py -v -s
 
 Requires:
     - Dev environment running (./opentr.sh start dev)
@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 import requests
 
-from tests.stack_preflight import stack_port
+from tests.fixtures.stack_preflight import stack_port
 
 logger = logging.getLogger(__name__)
 
@@ -137,13 +137,13 @@ def headers(auth_token):
 
 #: The committed 10 s / mono / 16 kHz fixture — see `tests/fixtures/media/README.md`.
 #: Small, deterministic and GPU-light, so this module runs the same way everywhere.
-_SAMPLE_AUDIO = Path(__file__).resolve().parent / "fixtures" / "media" / "sample_short.wav"
+_SAMPLE_AUDIO = Path(__file__).resolve().parents[1] / "fixtures" / "media" / "sample_short.wav"
 
 #: Local-only override for real-corpus verification (`test_videos/`, the AMI corpus, a long
 #: meeting recording). CI runners have no GPU and no such assets, so the committed fixture
 #: stays the default and this is opt-in:
 #:
-#:     REPROCESS_TEST_MEDIA=test_videos/test_ai_video.mp4 pytest tests/test_selective_reprocess.py
+#:     REPROCESS_TEST_MEDIA=test_videos/test_ai_video.mp4 pytest tests/api/test_selective_reprocess.py
 #:
 #: Mind the VRAM: diarizing a multi-hour file needs far more than the 12 GB on this box —
 #: that is what made these tests fail before they used a short clip.
@@ -158,7 +158,7 @@ def _source_media() -> Path:
     path = Path(override)
     if not path.is_absolute():
         # Relative paths resolve from the repo root, which is where these are run from.
-        path = Path(__file__).resolve().parents[2] / path
+        path = Path(__file__).resolve().parents[3] / path
     if not path.exists():
         pytest.fail(f"{_MEDIA_OVERRIDE_ENV}={override!r} does not exist (resolved to {path})")
     return path

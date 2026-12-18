@@ -33,7 +33,7 @@ from app.auth.token_service import TokenService
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
 from app.services.auth.auth_config_service import AuthConfigService
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import count_statements
 
 pytestmark = pytest.mark.xdist_group("auth_config_behaviour")
 

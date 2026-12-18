@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit._guard_harness import REPO
-from tests.unit._guard_harness import load_guard
-from tests.unit._guard_harness import make_tree
-from tests.unit._guard_harness import record_baseline
-from tests.unit._guard_harness import run_guard
+from tests.unit.support._guard_harness import REPO
+from tests.unit.support._guard_harness import load_guard
+from tests.unit.support._guard_harness import make_tree
+from tests.unit.support._guard_harness import record_baseline
+from tests.unit.support._guard_harness import run_guard
 
 guard = load_guard("check_sql_layer")
 

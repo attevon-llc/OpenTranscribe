@@ -10,7 +10,7 @@ Tests verify the full MFA lifecycle through FastAPI endpoints with a real databa
 - MFA disable
 - PKI/OIDC users cannot set up MFA
 
-Run with: pytest tests/test_mfa_integration.py -v
+Run with: pytest tests/api/test_mfa_integration.py -v
 """
 
 import time

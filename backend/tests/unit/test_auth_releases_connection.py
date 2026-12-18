@@ -40,8 +40,8 @@ from app.auth.provider_registry import unregister_verifier
 from app.db.base import engine as app_engine
 from app.db.base import get_db
 from app.models.user import User
-from tests.query_budget import StatementLog
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import StatementLog
+from tests.fixtures.query_budget import count_statements
 
 pytestmark = pytest.mark.unit
 

@@ -192,7 +192,7 @@ def test_the_full_erasure_sequence_agrees_on_actor_and_subject_everywhere(
 class _FilteringFakeAuditOS:
     """An in-memory OpenSearch stand-in that actually FILTERS, not just records.
 
-    ``_FakeAuditOS`` elsewhere in this repo (``tests/test_org_admin_gdpr.py``) only
+    ``_FakeAuditOS`` elsewhere in this repo (``tests/api/test_org_admin_gdpr.py``) only
     captures the query body — enough to assert on the request shape, but it would
     let a filter that never reaches OpenSearch pass vacuously, since a query that
     is silently ignored returns everything and "everything" can equal "the right

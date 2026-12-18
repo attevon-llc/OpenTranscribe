@@ -55,7 +55,7 @@ from app.core.auth_types import TOKEN_TYPE_REFRESH
 from app.core.config import settings
 from app.core.security import accepted_algorithms
 from app.core.security import signing_algorithm
-from tests.jwt_compat import jwt
+from tests.fixtures.jwt_compat import jwt
 
 #: HS512 wants a 512-bit key and ``config.py`` warns when ``JWT_SECRET_KEY`` is
 #: shorter. Pinned so these tests neither depend on nor are weakened by the
@@ -326,7 +326,7 @@ class TestRefreshTokensNoLongerCarryTheFipsProfileByDefault:
         """MIGRATION SAFETY. Every session in every live deployment is an HS512
         refresh token today; changing the signer must not sign any of them out.
 
-        Encoded through ``tests/jwt_compat.py`` — a second, independent path into
+        Encoded through ``tests/fixtures/jwt_compat.py`` — a second, independent path into
         joserfc — rather than by reverting the issuer, so this keeps testing the
         real thing after the old branch is gone.
         """

@@ -11,7 +11,7 @@ from __future__ import annotations
 #:
 #: Deliberately NOT here: ``POSTGRES_*``, ``MINIO_*``, ``OPENSEARCH_*`` and the other
 #: ``*_PORT`` variables. Stack-backed tests in this tree read those at test time to reach
-#: the stack (``tests/compose_project.py`` resolves the project from ``POSTGRES_PORT``),
+#: the stack (``tests/fixtures/compose_project.py`` resolves the project from ``POSTGRES_PORT``),
 #: and the settings singleton has already read everything at import, so clearing a
 #: variable here can only change what a NEW ``Settings`` or child process sees.
 STACK_POINTER_VARS = (

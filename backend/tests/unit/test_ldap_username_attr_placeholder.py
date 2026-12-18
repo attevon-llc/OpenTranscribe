@@ -12,7 +12,7 @@ LDAP login. The fix extracts the substitution into
 ``core/config.resolve_ldap_search_filter`` and calls it from both loaders.
 
 A full DB-round-trip version of this also lives in
-``tests/test_auth_config_integration.py::TestLdapConfigFromDb`` — this sibling
+``tests/api/test_auth_config_integration.py::TestLdapConfigFromDb`` — this sibling
 patches ``get_auth_settings`` so it needs no live Postgres and stays runnable
 anywhere, including a ``git archive HEAD`` red-check tree with no ``.env``.
 """

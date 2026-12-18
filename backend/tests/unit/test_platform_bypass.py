@@ -28,7 +28,7 @@ from app.services.access.uuid_helpers import get_collection_by_uuid_with_permiss
 from app.services.access.uuid_helpers import get_collection_by_uuid_with_sharing
 from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 from app.services.access.uuid_helpers import require_resource_owner
-from tests.state_resets import reset_tenancy_mode_cache
+from tests.fixtures.state_resets import reset_tenancy_mode_cache
 
 _AUDIT = "app.auth.audit.audit_logger.log"
 

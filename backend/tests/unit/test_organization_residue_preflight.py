@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy import text
 
-from tests import organization_residue
+from tests.fixtures import organization_residue
 
 
 @pytest.fixture

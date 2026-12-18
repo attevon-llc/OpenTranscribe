@@ -24,8 +24,8 @@ import make_seam_labels
 import nlp_to_rttm
 
 from app.services.transcription.rttm import words_to_rttm
-from tests.diarization_scoring import assign_words_from_turns
-from tests.diarization_scoring import read_rttm
+from tests.fixtures.diarization_scoring import assign_words_from_turns
+from tests.fixtures.diarization_scoring import read_rttm
 
 # Tiny inline Earnings-21-style .nlp fixture: header + 5 tokens, two speakers.
 # Layout: token|speaker|ts|endTs|punctuation|case|tags

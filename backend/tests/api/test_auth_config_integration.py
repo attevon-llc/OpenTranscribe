@@ -11,7 +11,7 @@ Tests verify:
 - Type conversion accuracy (bool, int, string)
 - DB > .env precedence via get_effective_config()
 
-Run with: pytest tests/test_auth_config_integration.py -v
+Run with: pytest tests/api/test_auth_config_integration.py -v
 """
 
 import uuid

@@ -33,7 +33,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.env_gate import gate_enabled
+from tests.fixtures.env_gate import gate_enabled
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DRIFT_SCRIPT = REPO_ROOT / "scripts" / "guards" / "check-schema-drift.py"

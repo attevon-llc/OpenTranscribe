@@ -21,9 +21,9 @@ from app.services.search import chunk_rebuild_verify as verify
 from app.services.search import copy_rebuild
 from app.services.search.copy_rebuild import CopyState
 from app.tasks.search import chunk_copy_task
-from tests.unit._fake_liveness_redis import FakeRedis
 from tests.unit._rebuild_begin_world import stub_begin_world
-from tests.unit._rebuild_run_store import MemoryRunStore
+from tests.unit.support._fake_liveness_redis import FakeRedis
+from tests.unit.support._rebuild_run_store import MemoryRunStore
 
 LIVE = "transcript_chunks_v6_0001"
 NEW = "transcript_chunks_v6_0002"

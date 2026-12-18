@@ -10,15 +10,15 @@ from __future__ import annotations
 import pytest
 
 from app.services.transcription.rttm import words_to_rttm
-from tests.diarization_scoring import assign_words_from_turns
-from tests.diarization_scoring import boundary_prf
-from tests.diarization_scoring import count_bleed_islands
-from tests.diarization_scoring import flatten_words
-from tests.diarization_scoring import island_histogram
-from tests.diarization_scoring import map_hyp_to_ref
-from tests.diarization_scoring import paired_bootstrap_wser
-from tests.diarization_scoring import speaker_count_match
-from tests.diarization_scoring import wser
+from tests.fixtures.diarization_scoring import assign_words_from_turns
+from tests.fixtures.diarization_scoring import boundary_prf
+from tests.fixtures.diarization_scoring import count_bleed_islands
+from tests.fixtures.diarization_scoring import flatten_words
+from tests.fixtures.diarization_scoring import island_histogram
+from tests.fixtures.diarization_scoring import map_hyp_to_ref
+from tests.fixtures.diarization_scoring import paired_bootstrap_wser
+from tests.fixtures.diarization_scoring import speaker_count_match
+from tests.fixtures.diarization_scoring import wser
 
 
 def _words(speakers: list[str], dur: float = 1.0) -> list[dict]:
@@ -149,7 +149,7 @@ def test_der_identity_zero():
 
 def test_cpwer_identity_zero():
     pytest.importorskip("meeteval")
-    from tests.diarization_scoring import cpwer
+    from tests.fixtures.diarization_scoring import cpwer
 
     words = [
         {"word": "hello", "start": 0, "end": 1, "speaker": "A"},

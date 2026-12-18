@@ -14,7 +14,7 @@ from fastapi import status
 from app.services.voiceprint_upgrade import repository as repo
 from app.services.voiceprint_upgrade.control import UPGRADE_RUNNING_CODE
 from app.services.voiceprint_upgrade.vocab import LegacyKind
-from tests.unit._session_lifetime_trackers import ScopeTracker
+from tests.unit.support._session_lifetime_trackers import ScopeTracker
 
 pytestmark = pytest.mark.unit
 

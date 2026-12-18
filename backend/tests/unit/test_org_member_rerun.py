@@ -172,7 +172,7 @@ def _hand_over_to_the_erased_member(db, member, org):
     from app.models.organization import OrganizationMembership
     from app.models.speaker import SpeakerProfile
     from app.services.organizations import org_content_transfer
-    from tests.user_owned_rows import make_user
+    from tests.fixtures.user_owned_rows import make_user
 
     colleague = make_user(db, "leaver")
     db.add_all(

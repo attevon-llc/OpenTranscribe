@@ -19,7 +19,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
 
 from app.services.live import profile_scope_queries as queries
-from tests.db_session_support import add_user
+from tests.fixtures.db_session_support import add_user
 from tests.fixtures.seed_cache import Seed
 
 pytestmark = pytest.mark.unit

@@ -16,9 +16,9 @@ from app.services.search import chunk_rebuild_run as runs
 from app.services.search import tenant_move_progress as progress
 from app.services.search.chunk_rebuild_run import RebuildState
 from app.tasks.search import tenant_move_task
-from tests.unit._tenant_move_world import ORG
-from tests.unit._tenant_move_world import a_run
-from tests.unit._tenant_move_world import build_world
+from tests.unit.support._tenant_move_world import ORG
+from tests.unit.support._tenant_move_world import a_run
+from tests.unit.support._tenant_move_world import build_world
 
 pytestmark = pytest.mark.unit
 

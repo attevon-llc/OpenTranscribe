@@ -12,7 +12,7 @@ What is pinned here:
 
 1. **There is exactly ONE module-level ``def normalize_language`` under ``app/``.** The two
    old modules keep the *name* as a re-import, so ``chat/language.py``'s intra-module callers
-   and ``tests/test_chat_language_scope.py`` are untouched — but a second *definition* is the
+   and ``tests/api/test_chat_language_scope.py`` are untouched — but a second *definition* is the
    thing that can drift, and that is what the test counts.
 2. **``None`` means "we could not identify this", never ``"en"``.** ``default`` is the
    explicit opt-in for a caller that genuinely wants a fallback; nothing in the app passes one.
@@ -68,7 +68,7 @@ def test_exactly_one_module_level_definition_of_normalize_language() -> None:
 def test_the_two_old_modules_still_export_the_name() -> None:
     """CONTROL. Deleting the names would be a different change — every caller would move.
 
-    ``chat/language.py`` uses it twice intra-module and ``tests/test_chat_language_scope.py``
+    ``chat/language.py`` uses it twice intra-module and ``tests/api/test_chat_language_scope.py``
     calls it on that module; ``redaction/service.py`` imports it from ``redaction/config.py``.
     Both keep the name as a re-import, which is why the count above is 1 and not 3.
     """

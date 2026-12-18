@@ -35,7 +35,7 @@ from app.services.live import identity_carry_queries as icq
 from app.services.live import session_queries as q
 from app.services.live import sweeper_queries as sq
 from app.services.live import voiceprint_event_queries as vq
-from tests.db_session_support import add_user
+from tests.fixtures.db_session_support import add_user
 from tests.fixtures.seed_cache import Seed
 
 pytestmark = pytest.mark.unit

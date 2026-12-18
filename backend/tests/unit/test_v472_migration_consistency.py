@@ -11,9 +11,9 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 
 from app.models.audit_outbox import AuditOutbox
-from tests.unit._migration_detection import assert_follows_with_single_head
-from tests.unit._migration_detection import load_revision_module
-from tests.unit._migration_detection import scratch_connection
+from tests.unit.support._migration_detection import assert_follows_with_single_head
+from tests.unit.support._migration_detection import load_revision_module
+from tests.unit.support._migration_detection import scratch_connection
 
 REVISION = "v472_add_audit_outbox_line_written"
 DOWN_REVISION = "v471_add_owner_since"
@@ -36,7 +36,7 @@ def test_the_model_declares_the_column_the_revision_adds():
 
 
 def test_detection_arm_returns_v472_or_later_on_current_schema(db_session):
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)

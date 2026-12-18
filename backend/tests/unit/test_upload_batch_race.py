@@ -20,7 +20,7 @@ from app.services.files.upload_prepare_queries import UploadBatchInUseError
 from app.services.files.upload_prepare_queries import bump_upload_batch_file_count
 from app.services.files.upload_prepare_queries import get_or_create_upload_batch
 from tests.conftest import engine
-from tests.user_owned_rows import make_user
+from tests.fixtures.user_owned_rows import make_user
 
 Session = sessionmaker(bind=engine)
 

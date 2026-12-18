@@ -11,7 +11,7 @@ from types import ModuleType
 
 import pytest
 
-from tests import stack_preflight
+from tests.fixtures import stack_preflight
 from tests.unit.test_stack_target import FAKE_DOCKER
 from tests.unit.test_stack_target import mk
 

@@ -15,7 +15,7 @@ each of its three failure modes is silent when it is wrong:
 * an **inactive** external account must be the same 400 a local deactivated
   account gets, not a 401 — the credential was fine, the account is not.
 
-``tests/test_cloud_seams.py`` covers the happy path and the "not my token" fall
+``tests/api/test_cloud_seams.py`` covers the happy path and the "not my token" fall
 through. This suite is the complement: the two exception branches, the
 ``request.state`` contract the observability layer reads, and the fact that a
 verifier is only consulted when one is registered.

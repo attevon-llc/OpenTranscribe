@@ -6,7 +6,7 @@
 # tests/unit/test_proxy_identity_consistency.py.
 """Speaker-audio and cloud-diarization tasks hold no DB transaction across their slow phase.
 
-See ``tests/unit/_session_lifetime_trackers.py`` for the depth-tracking scope stand-in
+See ``tests/unit/support/_session_lifetime_trackers.py`` for the depth-tracking scope stand-in
 and the measured incident behind this family of tests.
 """
 
@@ -30,9 +30,9 @@ from app.services.voiceprint_upgrade import fingerprint
 from app.tasks.speakers import speaker_embedding_reassignment_task as rsb
 from app.tasks.speakers import speaker_embedding_task as seb
 from app.tasks.transcription import embeddings as temb
-from tests.unit._session_lifetime_trackers import ScopeTracker
-from tests.unit._session_lifetime_trackers import leak
-from tests.unit._session_lifetime_trackers import make_transcribed_file
+from tests.unit.support._session_lifetime_trackers import ScopeTracker
+from tests.unit.support._session_lifetime_trackers import leak
+from tests.unit.support._session_lifetime_trackers import make_transcribed_file
 
 # --------------------------------------------------------------------------- #
 # 1. extract_speaker_embeddings (GPU queue) — the same table as the known leak
@@ -437,7 +437,7 @@ def test_another_providers_speaker_detection_calls_the_vendor_outside_the_sessio
     from app.tasks.transcription import cloud_asr
     from app.tasks.transcription.context import TranscriptionContext
     from app.utils.encryption import encrypt_api_key
-    from tests.unit._plan_contexts import make_plan
+    from tests.unit.support._plan_contexts import make_plan
 
     tracker = ScopeTracker(db_session)
     monkeypatch.setattr(cloud_asr, "session_scope", tracker.scope)

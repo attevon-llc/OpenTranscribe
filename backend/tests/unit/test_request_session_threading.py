@@ -14,8 +14,8 @@ from unittest.mock import patch
 import pytest
 
 from app.core.embedding_models import OPENSEARCH_DEFAULT_MODEL
-from tests.unit._request_session import db_returning
-from tests.unit._request_session import forbid_private_sessions
+from tests.unit.support._request_session import db_returning
+from tests.unit.support._request_session import forbid_private_sessions
 
 
 @pytest.fixture(autouse=True)

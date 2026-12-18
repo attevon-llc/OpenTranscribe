@@ -10,8 +10,8 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from tests.unit._shell_extract import MANAGER
-from tests.unit._shell_extract import extract_function
+from tests.unit.support._shell_extract import MANAGER
+from tests.unit.support._shell_extract import extract_function
 
 _STEPS = [
     "compose_overlay_lite",

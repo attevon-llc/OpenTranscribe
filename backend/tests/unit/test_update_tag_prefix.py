@@ -12,11 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit._shell_extract import INSTALLER
-from tests.unit._shell_extract import extract_function
-from tests.unit._shell_extract import requires_install_scripts
-from tests.unit._shell_extract import run_shell
 from tests.unit.manager_update_stub import run_update
+from tests.unit.support._shell_extract import INSTALLER
+from tests.unit.support._shell_extract import extract_function
+from tests.unit.support._shell_extract import requires_install_scripts
+from tests.unit.support._shell_extract import run_shell
 
 pytestmark = requires_install_scripts
 

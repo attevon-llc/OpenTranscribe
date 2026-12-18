@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import text
 
 from app.db.schema_detect.catalog import PgCatalog
-from tests.db_locks import acquire_ddl_lock_exclusive
+from tests.fixtures.db_locks import acquire_ddl_lock_exclusive
 from tests.integration import test_v436_lite_settings_migration as _pg_harness
 
 pytestmark = pytest.mark.integration

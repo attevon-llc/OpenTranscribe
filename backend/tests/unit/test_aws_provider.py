@@ -50,7 +50,7 @@ from app.core.config import settings
 from app.services.asr import aws_provider as aws_provider_module
 from app.services.asr.aws_provider import AWSTranscribeProvider
 from app.services.asr.types import ASRConfig
-from tests import state_resets
+from tests.fixtures import state_resets
 
 
 def _provider(**kwargs) -> AWSTranscribeProvider:

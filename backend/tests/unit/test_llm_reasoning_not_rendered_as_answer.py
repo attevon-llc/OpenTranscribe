@@ -21,7 +21,7 @@ from app.services.llm.llm_service import LLMService
 from app.services.llm.llm_stream import LLMStreamEvent
 from app.services.llm.llm_types import LLMConfig
 from app.services.llm.llm_types import LLMProvider
-from tests.llm_stream_helpers import drain
+from tests.fixtures.llm_stream_helpers import drain
 
 CONTROL_TOKENS = ("<channel|>", "<|channel>", "<|think|>", "<turn|>", "<|turn>")
 

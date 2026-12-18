@@ -46,7 +46,7 @@ from app.services.embeddings.migration_task_queries import completed_files_with_
 from app.services.speakers.speaker_gender import GenderVerdict
 from app.tasks.embeddings import speaker_attribute_migration_task as sat
 from app.tasks.embeddings.migration_pipeline import PreparedFile
-from tests.helpers import StoreBackedTaskLocks
+from tests.fixtures.helpers import StoreBackedTaskLocks
 
 # --------------------------------------------------------------------------------------
 # Fixtures / helpers

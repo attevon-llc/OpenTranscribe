@@ -22,8 +22,8 @@ from sqlalchemy import text
 
 from app.db import object_key_indexes as oki
 from app.models.media import MediaFile
-from tests.unit._migration_detection import assert_detected_at_or_after
-from tests.unit._migration_detection import governance_facts_with
+from tests.unit.support._migration_detection import assert_detected_at_or_after
+from tests.unit.support._migration_detection import governance_facts_with
 
 REVISION = "v456_unique_object_keys"
 _PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"

@@ -8,7 +8,7 @@ from app.services.embeddings.types import EmbeddingSpec
 from app.services.search import chunk_index_topology as topology
 from app.services.search import chunk_rebuild_run as runs
 from app.services.search.chunk_rebuild_run import RebuildState
-from tests.unit._rebuild_run_store import holds_slot
+from tests.unit.support._rebuild_run_store import holds_slot
 
 pytestmark = pytest.mark.unit
 

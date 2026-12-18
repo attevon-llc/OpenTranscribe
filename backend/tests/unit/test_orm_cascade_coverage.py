@@ -69,8 +69,8 @@ from app.models.user_asr_settings import UserASRSettings
 from app.models.user_diarization_settings import UserDiarizationSettings
 from app.models.user_media_source import UserMediaSource
 from app.models.user_mfa import UserMFA
-from tests.user_owned_rows import make_media_file
-from tests.user_owned_rows import make_user
+from tests.fixtures.user_owned_rows import make_media_file
+from tests.fixtures.user_owned_rows import make_user
 
 #: ``MediaFile`` child -> the model, and whether the DATABASE also cascades.
 #: ``False`` means the ORM declaration is the ONLY thing that removes the row, so a bulk

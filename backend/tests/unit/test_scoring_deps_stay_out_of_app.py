@@ -1,6 +1,6 @@
 """The accuracy scorers' dependencies (meeteval, scipy.optimize) are dev tooling, not app code.
 
-``wser`` / ``cpwer`` and the other boundary metrics live in ``tests/diarization_scoring.py`` and are
+``wser`` / ``cpwer`` and the other boundary metrics live in ``tests/fixtures/diarization_scoring.py`` and are
 used by benchmarks and tests only. If a module under ``backend/app`` imported ``meeteval`` or
 ``scipy.optimize`` again, the production image would need the packages again; they are pinned in
 ``requirements-dev.txt`` for that reason alone.

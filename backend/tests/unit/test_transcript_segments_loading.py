@@ -11,7 +11,7 @@ from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.transcript_segment import TranscriptSegment
 from app.services.files.file_route_queries import page_transcript_segments
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import count_statements
 
 pytestmark = pytest.mark.unit
 

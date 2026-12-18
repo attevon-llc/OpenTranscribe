@@ -14,7 +14,7 @@ from sqlalchemy import text
 from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
 from app.services.chat.citation_scrub import scrub_chat_citations
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import count_statements
 
 pytestmark = pytest.mark.unit
 

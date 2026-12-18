@@ -333,7 +333,7 @@ def test_the_non_consumer_exemptions_are_all_real():
 def test_a_comment_mention_is_not_a_live_read():
     """The exact shape that made the old guard vacuous.
 
-    ``tests/test_mfa_security.py`` reads, verbatim, ``# Runs by DEFAULT. This module was gated
+    ``tests/api/test_mfa_security.py`` reads, verbatim, ``# Runs by DEFAULT. This module was gated
     behind RUN_MFA_TESTS with the reason ...`` — and nothing else. A substring detector calls
     that gated; this one must not.
     """

@@ -243,7 +243,7 @@ def test_an_unusable_choice_makes_detection_stamp_v433(db_session, local_env):
 def test_with_no_unusable_choice_left_detection_stamps_v434_or_later(db_session, local_env):
     """The whole table is reset inside the savepoint (rolled back), so the result does not
     depend on what the deployment's own users stored."""
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     module = _revision_module()
     conn = db_session.connection()

@@ -23,7 +23,7 @@ from app.models.media import MediaFile
 from app.models.user import User
 from app.services.accounts.user_queries import user_text_matches
 from app.services.files.admin_file_search import title_or_filename_matches
-from tests.unit._migration_detection import load_revision_module
+from tests.unit.support._migration_detection import load_revision_module
 
 pytestmark = pytest.mark.unit
 

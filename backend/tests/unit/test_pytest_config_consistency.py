@@ -51,7 +51,7 @@ _BUILTIN_MARKERS = frozenset(
 #: "there was nothing to do", not "your selector is broken"; root ``CLAUDE.md`` documents that
 #: exact command.
 #:
-#: Same rules as ``backend/tests/audit-allowlist.txt``: the reason is mandatory, a reason
+#: Same rules as ``backend/tests/parity/audit-allowlist.txt``: the reason is mandatory, a reason
 #: starting ``BACKLOG`` is deferred work rather than an accepted pattern, and a STALE entry
 #: fails — so the list can only shrink and an exemption cannot outlive its subject.
 #: Empty, and that is the point: `gallery` was the only entry and it was FIXED rather than

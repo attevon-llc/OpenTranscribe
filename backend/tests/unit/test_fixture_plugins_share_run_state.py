@@ -8,7 +8,7 @@ was ``uuid4().hex``: the plugin's ``support_world`` fixture hashed one value,
 refused with ``reauth_required`` on every run.
 
 So a registered fixture module never draws a random or time-based value at its top level; it
-reads ``tests.run_identity.RUN_TOKEN``. That module is imported as ``tests.run_identity`` and
+reads ``tests.fixtures.run_identity.RUN_TOKEN``. That module is imported as ``tests.fixtures.run_identity`` and
 under no other name, so every copy of every fixture module sees the same token.
 """
 
@@ -19,7 +19,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 TESTS = Path(__file__).resolve().parents[1]
-RUN_IDENTITY = "tests.run_identity"
+RUN_IDENTITY = "tests.fixtures.run_identity"
 NONDETERMINISTIC_CALLS = frozenset(
     {"uuid1", "uuid4", "token_hex", "token_urlsafe", "token_bytes", "random", "randint", "now"}
 )
@@ -74,7 +74,7 @@ def _imported_names(tree: ast.Module) -> Iterator[tuple[int, str]]:
 
 
 def run_identity_under_another_name(tests_root: Path) -> list[str]:
-    """Imports of the run-identity module by any name but ``tests.run_identity``."""
+    """Imports of the run-identity module by any name but ``tests.fixtures.run_identity``."""
     leaf = RUN_IDENTITY.rsplit(".", 1)[1]
     found: list[str] = []
     for path in sorted(tests_root.rglob("*.py")):
@@ -98,7 +98,9 @@ def test_flags_a_random_constant_in_a_fixture_plugin(tmp_path):
 
 
 def test_a_token_from_run_identity_is_clean(tmp_path):
-    root = _world(tmp_path, "from tests.run_identity import RUN_TOKEN\nPASSWORD = RUN_TOKEN\n")
+    root = _world(
+        tmp_path, "from tests.fixtures.run_identity import RUN_TOKEN\nPASSWORD = RUN_TOKEN\n"
+    )
     assert per_import_state(root) == []
 
 
@@ -108,7 +110,9 @@ def test_a_random_value_drawn_inside_a_function_is_clean(tmp_path):
 
 
 def test_flags_run_identity_imported_by_its_short_name(tmp_path):
-    root = _world(tmp_path, "", "from run_identity import RUN_TOKEN\nimport tests.run_identity\n")
+    root = _world(
+        tmp_path, "", "from run_identity import RUN_TOKEN\nimport tests.fixtures.run_identity\n"
+    )
     assert run_identity_under_another_name(root) == ["test_user.py:1: run_identity"]
 
 
@@ -116,7 +120,7 @@ def test_no_fixture_plugin_draws_per_import_state():
     found = per_import_state(TESTS)
     assert found == [], (
         "a fixture plugin is loaded twice (as fixtures.<module> and tests.fixtures.<module>), "
-        "so these values differ between the copies; read tests.run_identity.RUN_TOKEN:\n"
+        "so these values differ between the copies; read tests.fixtures.run_identity.RUN_TOKEN:\n"
         + "\n".join(found)
     )
 

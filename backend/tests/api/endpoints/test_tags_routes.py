@@ -23,7 +23,7 @@ from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.services.access.permission_service import PermissionService
 from app.services.files.formatting_service import FormattingService
-from tests.state_resets import reset_tenancy_mode_cache
+from tests.fixtures.state_resets import reset_tenancy_mode_cache
 
 _ANY_UUID = "00000000-0000-7000-8000-000000000001"
 

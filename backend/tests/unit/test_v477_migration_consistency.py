@@ -19,9 +19,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.models import search_index_run as model
-from tests.unit._migration_detection import assert_follows_with_single_head
-from tests.unit._migration_detection import load_revision_module
-from tests.unit._migration_detection import scratch_connection
+from tests.unit.support._migration_detection import assert_follows_with_single_head
+from tests.unit.support._migration_detection import load_revision_module
+from tests.unit.support._migration_detection import scratch_connection
 
 REVISION = "v477_add_search_tenant_move_runs"
 DOWN_REVISION = "v476_add_search_embedding_spaces"
@@ -92,7 +92,7 @@ def test_the_model_declares_what_the_revision_creates():
 
 
 def test_detection_arm_returns_v477_or_later_on_current_schema(db_session):
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)

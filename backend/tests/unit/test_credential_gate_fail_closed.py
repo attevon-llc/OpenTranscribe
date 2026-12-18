@@ -54,7 +54,7 @@ from app.api.endpoints.auth.dependencies import get_current_user
 from app.api.endpoints.auth.lifecycle_gates import ERROR_CODE_ACCOUNT_EXPIRED
 from app.core.auth_types import TOKEN_TYPE_ACCESS
 from app.core.config import settings
-from tests.jwt_compat import jwt
+from tests.fixtures.jwt_compat import jwt
 
 USER_UUID = "019ec90a-1b2c-7def-8000-0000000000ee"
 

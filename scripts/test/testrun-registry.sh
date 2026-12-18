@@ -29,7 +29,7 @@ set -uo pipefail
 # Resolve relative to THIS file, not the caller's cwd, so a caller in any directory
 # still finds the same .testruns/. It lives in the MAIN checkout (git's common dir), shared
 # by every worktree: two worktrees can target one stack, and a marker in a per-worktree
-# directory is invisible to a sweep started from the other. backend/tests/testrun_marker.py
+# directory is invisible to a sweep started from the other. backend/tests/fixtures/testrun_marker.py
 # and scripts/dev/cleanup-test-data.py resolve the same path; test_testrun_registry_location.py
 # fails if they diverge. TESTRUN_REGISTRY_DIR overrides this — used by the tests that need an
 # isolated throwaway directory rather than the repo's own.

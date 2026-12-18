@@ -11,7 +11,7 @@ import pytest
 
 from tests.unit.tooling._opentr_source import opentr_module_for
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[4]
 
 # opentr.sh links the main checkout's .env into a worktree it runs in; the shell tests run it
 # from the checkout root, so they would litter the worktree. This opts the whole process out.

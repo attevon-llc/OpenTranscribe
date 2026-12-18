@@ -6,7 +6,7 @@
 # tests/unit/test_proxy_identity_consistency.py.
 """The OpenSearch reindex task holds no DB transaction across its re-index round trips.
 
-See ``tests/unit/_session_lifetime_trackers.py`` for the depth-tracking scope stand-in
+See ``tests/unit/support/_session_lifetime_trackers.py`` for the depth-tracking scope stand-in
 and the measured incident behind this family of tests.
 """
 
@@ -16,9 +16,9 @@ from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.transcript_segment import TranscriptSegment
 from app.tasks.search import reindex_task as rix
-from tests.unit._session_lifetime_trackers import ScopeTracker
-from tests.unit._session_lifetime_trackers import leak
-from tests.unit._session_lifetime_trackers import make_transcribed_file
+from tests.unit.support._session_lifetime_trackers import ScopeTracker
+from tests.unit.support._session_lifetime_trackers import leak
+from tests.unit.support._session_lifetime_trackers import make_transcribed_file
 
 
 # --------------------------------------------------------------------------- #

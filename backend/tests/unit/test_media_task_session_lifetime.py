@@ -6,14 +6,14 @@
 # tests/unit/test_proxy_identity_consistency.py.
 """Media download/transcode and expired-file cleanup hold no DB transaction across MinIO, ffmpeg or OpenSearch work.
 
-See ``tests/unit/_session_lifetime_trackers.py`` for the depth-tracking scope stand-in
+See ``tests/unit/support/_session_lifetime_trackers.py`` for the depth-tracking scope stand-in
 and the measured incident behind this family of tests.
 """
 
 from app.tasks.files import media_download as mdl
-from tests.unit._session_lifetime_trackers import ScopeTracker
-from tests.unit._session_lifetime_trackers import leak
-from tests.unit._session_lifetime_trackers import make_transcribed_file
+from tests.unit.support._session_lifetime_trackers import ScopeTracker
+from tests.unit.support._session_lifetime_trackers import leak
+from tests.unit.support._session_lifetime_trackers import make_transcribed_file
 
 
 # --------------------------------------------------------------------------- #

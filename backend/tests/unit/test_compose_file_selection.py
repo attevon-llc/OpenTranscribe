@@ -27,7 +27,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit._shell_extract import script_text
+from tests.unit.support._shell_extract import script_text
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MANAGER = REPO_ROOT / "opentranscribe.sh"
@@ -350,7 +350,7 @@ def _rehearsal_source(name: str) -> str:
 
 # Scenario scripts that bring a stack up, and whether they are allowed to hand-build a
 # `docker compose -f ... up` chain. An entry may only be True with a written reason —
-# same stale-exemption discipline as backend/tests/audit-allowlist.txt.
+# same stale-exemption discipline as backend/tests/parity/audit-allowlist.txt.
 _HAND_BUILT_BRINGUP_EXEMPTIONS = {
     "test-lite-mode.sh": (
         "ISSUE #680 INVALIDATED THIS ENTRY'S ORIGINAL REASON and it is deliberately "

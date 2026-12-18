@@ -18,8 +18,8 @@ from app.services.embeddings.space import identity_for
 from app.services.embeddings.types import EmbeddingSpec
 from app.services.search import space_routing
 from app.services.search.space_queries import TenantSpace
-from tests.unit._tenant_move_world import MINILM
-from tests.unit._tenant_move_world import MPNET
+from tests.unit.support._tenant_move_world import MINILM
+from tests.unit.support._tenant_move_world import MPNET
 
 pytestmark = pytest.mark.unit
 

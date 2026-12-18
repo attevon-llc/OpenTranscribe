@@ -97,7 +97,7 @@ def test_no_query_helper_commits(normal_user, db_session):
 def test_a_bulk_upsert_is_one_statement_whether_the_keys_are_new_or_existing(
     normal_user, db_session
 ):
-    from tests.query_budget import count_statements
+    from tests.fixtures.query_budget import count_statements
 
     with count_statements(db_session.connection(), include_app_engine=False) as fresh:
         q.upsert_user_settings(db_session, normal_user.id, {"a": 1, "b": True, "c": "x"})
@@ -145,7 +145,7 @@ def test_saving_the_same_key_twice_in_one_transaction_never_violates_the_constra
 
 
 def test_an_empty_bulk_upsert_issues_no_statement(normal_user, db_session):
-    from tests.query_budget import count_statements
+    from tests.fixtures.query_budget import count_statements
 
     with count_statements(db_session.connection(), include_app_engine=False) as log:
         q.upsert_user_settings(db_session, normal_user.id, {})
@@ -153,7 +153,7 @@ def test_an_empty_bulk_upsert_issues_no_statement(normal_user, db_session):
 
 
 def test_bulk_upsert_statements_do_not_grow_with_the_number_of_keys(normal_user, db_session):
-    from tests.query_budget import count_at_two_sizes
+    from tests.fixtures.query_budget import count_at_two_sizes
 
     def call(size: int) -> None:
         q.upsert_user_settings(db_session, normal_user.id, {f"k{size}_{i}": i for i in range(size)})

@@ -163,7 +163,7 @@ Run the FIPS 140-3 test suite (it runs by default with the backend suite and is 
 full pre-merge gate; see `./scripts/test/run-integration-tests.sh`):
 
 ```bash
-cd backend && pytest tests/test_fips_140_3.py -v
+cd backend && pytest tests/api/test_fips_140_3.py -v
 ```
 
 This checks password hashing algorithm and iterations, JWT signing algorithm, encryption algorithm, and token hash algorithm.

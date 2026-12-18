@@ -32,7 +32,7 @@ import pytest
 from app.models.media import MediaFile
 from app.services.llm.llm_stream import LLMStreamEvent
 from app.services.search.chunk_retrieval import retrieve_chunks
-from tests.helpers import caller_access_gate
+from tests.fixtures.helpers import caller_access_gate
 
 
 class _FakeLLM:

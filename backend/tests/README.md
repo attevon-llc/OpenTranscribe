@@ -84,7 +84,7 @@ the equivalent variables in the shell).
 
 ### Opt-in `RUN_*` gates
 
-Opt-in gates are parsed by `tests/env_gate.py`'s `gate_enabled()` (accepts `1/true/yes/on`,
+Opt-in gates are parsed by `tests/fixtures/env_gate.py`'s `gate_enabled()` (accepts `1/true/yes/on`,
 raises on a typo). The seven security-suite gates that used to exist (`RUN_PKI_TESTS`,
 `RUN_MFA_TESTS`, `RUN_LLM_TESTS`, `RUN_FEDRAMP_TESTS`, `RUN_FIPS_TESTS`,
 `RUN_AUTH_CONFIG_TESTS`, `RUN_ADVANCED_ADMIN_TESTS`) are gone: those suites run by default, and
@@ -129,7 +129,7 @@ cd frontend && npm run test:audit && npm run test:audit:selftest   # the vitest 
 ```
 
 The pytest auditor is a pre-commit hook and runs in the `backend-tests` CI job. Findings are
-exempted only through `backend/tests/audit-allowlist.txt`
+exempted only through `backend/tests/parity/audit-allowlist.txt`
 (`<file>::<test>::<category>  # reason`); a stale entry fails the run.
 
 ## Running Specific Tests
@@ -137,7 +137,7 @@ exempted only through `backend/tests/audit-allowlist.txt`
 ```bash
 cd backend
 pytest tests/api/endpoints/test_auth_comprehensive.py -v
-pytest tests/test_asr_settings.py -v
+pytest tests/api/test_asr_settings.py -v
 pytest tests/api/endpoints/test_admin.py -v
 pytest tests/api/endpoints/test_users.py -v
 pytest tests/api/endpoints/test_tags_routes.py -v

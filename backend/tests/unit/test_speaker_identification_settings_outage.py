@@ -11,8 +11,8 @@ import pytest
 from sqlalchemy.exc import OperationalError
 
 from app.models.task import Task as TaskModel
-from tests.unit._session_lifetime_trackers import ScopeTracker
-from tests.unit._session_lifetime_trackers import make_transcribed_file
+from tests.unit.support._session_lifetime_trackers import ScopeTracker
+from tests.unit.support._session_lifetime_trackers import make_transcribed_file
 
 LEAK_MARKER = "SELECT secret_column FROM user_llm_settings"
 

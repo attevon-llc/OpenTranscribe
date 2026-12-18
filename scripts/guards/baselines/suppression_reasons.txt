@@ -144,7 +144,7 @@ nosec::backend/app/utils/error_classification.py	1	suppression-reasons: sites th
 nosec::backend/app/services/system/gpu_stats.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/scripts/e2e_watch_sources.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/tests/api/test_admin_approvals.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-nosec::backend/tests/compose_project.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
+nosec::backend/tests/fixtures/compose_project.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/tests/integration/test_orphaned_delivery_recovery_live.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/tests/unit/test_backend_named_volume_ownership.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/tests/unit/test_billiard_shutdown_is_not_acked.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3

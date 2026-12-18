@@ -30,7 +30,7 @@ from tests.fixtures.privacy_switches import file_in
 from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.privacy_switches import set_instance_switch
 from tests.fixtures.privacy_switches import set_user_switch
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import count_statements
 
 pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("privacy_system_settings")]
 

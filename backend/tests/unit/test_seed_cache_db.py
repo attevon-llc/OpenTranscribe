@@ -20,9 +20,9 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 
-from tests.db_locks import register_private_engine
-from tests.db_session_support import add_user
 from tests.fixtures import seed_cache as sc
+from tests.fixtures.db_locks import register_private_engine
+from tests.fixtures.db_session_support import add_user
 from tests.fixtures.db_template import ConnectionAdmin
 from tests.fixtures.db_template import _admin_engine
 from tests.fixtures.db_template import clone

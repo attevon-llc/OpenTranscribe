@@ -21,7 +21,7 @@ What the kit's other tests became here: one head and one base are
 names are rules R8 and R7 of ``scripts/guards/check_migration_safety.py`` (a static check needs
 no database); ``op.f()`` does not apply, the models use no naming convention by design.
 
-Every database here is a private scratch database (``tests/unit/_migration_scratch.py``,
+Every database here is a private scratch database (``tests/unit/support/_migration_scratch.py``,
 ``ot_<tag>_<hex>_test``, dropped ``WITH (FORCE)`` afterwards, swept by ``./opentr.sh
 test-cleanup`` if a run dies). Its schema changes lock nothing any other worker uses, so the
 tests carry no ``ddl_exclusive`` (``tests/notes/ddl-isolation-lock.md``; the marker acts only
@@ -53,8 +53,8 @@ from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
 from tests.fixtures.db_template import run_migrate_step
-from tests.unit._migration_detection import _chain_order
-from tests.unit._migration_scratch import scratch_database
+from tests.unit.support._migration_detection import _chain_order
+from tests.unit.support._migration_scratch import scratch_database
 from tests.unit.tooling._catalog_text import canonical_array_casts
 
 pytestmark = pytest.mark.integration

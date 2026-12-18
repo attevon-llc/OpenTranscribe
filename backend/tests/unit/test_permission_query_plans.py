@@ -41,7 +41,7 @@ from sqlalchemy import text
 from app.core.tenancy import UNSCOPED
 from app.models.speaker import Speaker
 from app.services.access import permission_queries as pq
-from tests.query_budget import count_at_two_sizes
+from tests.fixtures.query_budget import count_at_two_sizes
 
 pytestmark = pytest.mark.unit
 

@@ -18,9 +18,9 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models.chat import ChatMessage
 from app.models.chat import ChatMessageSource
-from tests.unit._migration_detection import assert_follows_with_single_head
-from tests.unit._migration_detection import load_revision_module
-from tests.unit._migration_detection import scratch_connection
+from tests.unit.support._migration_detection import assert_follows_with_single_head
+from tests.unit.support._migration_detection import load_revision_module
+from tests.unit.support._migration_detection import scratch_connection
 
 REVISION = "v474_add_chat_message_source"
 DOWN_REVISION = "v473_add_service_tokens"
@@ -62,7 +62,7 @@ def test_the_models_declare_what_the_revision_creates():
 
 
 def test_detection_arm_returns_v474_or_later_on_current_schema(db_session):
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)

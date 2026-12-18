@@ -21,8 +21,8 @@ from app.services.chat.trace import Outcome
 from app.services.chat.trace import QueryStage
 from app.services.chat.trace import TraceEvent
 from app.services.chat.trace import emit
+from tests.fixtures.helpers import does_not_raise
 from tests.fixtures.list_trace_recorder import ListTraceRecorder
-from tests.helpers import does_not_raise
 
 
 class _ExplodingRecorder:

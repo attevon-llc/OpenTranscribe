@@ -30,8 +30,8 @@ from app.services.watch_sources.s3_client import S3WatchClient
 from app.services.watch_sources.smb_client import SMBWatchClient
 from app.utils.bounded_transfer import TransferBudget
 from app.utils.bounded_transfer import TransferLimitError
-from tests.helpers import make_stub_module
-from tests.helpers import stub_public_dns
+from tests.fixtures.helpers import make_stub_module
+from tests.fixtures.helpers import stub_public_dns
 
 
 def test_smb_download_stops_at_the_ceiling(monkeypatch, tmp_path):

@@ -14,7 +14,7 @@ from fixtures.speaker_cleanup_seams import make_file
 from fixtures.speaker_cleanup_seams import make_speaker
 from sqlalchemy import text
 
-from tests.unit._audit_rows import assert_refused
+from tests.unit.support._audit_rows import assert_refused
 
 
 def _event(conn, speaker_id: int, *, voiceprint: bool = False, actor: int | None = None) -> int:

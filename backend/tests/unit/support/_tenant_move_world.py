@@ -30,8 +30,8 @@ from app.services.search.tenant_move_db import FlipResult
 from app.services.search.tenant_move_db import SpaceRow
 from app.services.search.tenant_move_db import SwappedMove
 from app.services.search.tenant_move_queries import FileStanding
-from tests.unit._fake_liveness_redis import FakeRedis
-from tests.unit._rebuild_run_store import MemoryRunStore
+from tests.unit.support._fake_liveness_redis import FakeRedis
+from tests.unit.support._rebuild_run_store import MemoryRunStore
 
 MINILM = EmbeddingSpec(
     "sentence-transformers/all-MiniLM-L6-v2", None, 384, 128, "cosinesimil", "remote"

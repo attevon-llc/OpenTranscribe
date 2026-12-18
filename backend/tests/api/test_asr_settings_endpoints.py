@@ -1,6 +1,6 @@
 """Gap-filling characterization tests for the ASR settings endpoints.
 
-The existing ``backend/tests/test_asr_settings.py`` (68 tests, ungated) already
+The existing ``backend/tests/api/test_asr_settings.py`` (68 tests, ungated) already
 covers schema validation, the provider catalog, CRUD, activation, sharing,
 factory resolution, connection testing, status, capabilities and admin
 local-model set/get. This suite deliberately AVOIDS that overlap and pins the

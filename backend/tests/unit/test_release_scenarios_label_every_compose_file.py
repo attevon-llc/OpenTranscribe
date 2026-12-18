@@ -41,7 +41,7 @@ import pytest
 
 from tests.fixtures.compose_tree import compose_files
 from tests.fixtures.compose_tree import copy_compose_files
-from tests.unit._shell_extract import script_text
+from tests.unit.support._shell_extract import script_text
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RELEASE_TESTS = REPO_ROOT / "scripts" / "release-tests"

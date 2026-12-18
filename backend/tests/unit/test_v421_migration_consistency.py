@@ -82,7 +82,7 @@ def test_the_orm_mirrors_the_column(db_session):
 
 def test_detection_arm_returns_v421_or_later_on_current_schema(db_session):
     """Step 4 of the procedure in backend/app/db/CLAUDE.md — the step that gets skipped."""
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
@@ -95,7 +95,7 @@ def test_detection_stamps_lower_without_the_marker(ddl_session):
     ``==`` on a lower revision goes red or vacuous the next time the ladder changes.
     """
     from app.db.migrations import _detect_schema_version
-    from tests.unit._migration_detection import _chain_order
+    from tests.unit.support._migration_detection import _chain_order
 
     conn = ddl_session.connection()
     try:

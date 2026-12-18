@@ -26,9 +26,9 @@ from app.services.privacy.consent import register_voiceprint_consent_hook
 from app.services.privacy.policy import reset_privacy_ceiling_resolver
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import canonical_speaker_label_for_row
+from tests.fixtures.helpers import persist_speaker_status
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_speaker
-from tests.helpers import persist_speaker_status
 
 
 @pytest.fixture(autouse=True)

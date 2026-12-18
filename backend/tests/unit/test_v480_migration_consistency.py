@@ -18,12 +18,12 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models import live_session as model
 from app.models.media import MediaFile
-from tests.unit._migration_detection import assert_detected_at_or_after
-from tests.unit._migration_detection import assert_follows_with_single_head
-from tests.unit._migration_detection import assert_foreign_keys_lead_an_index
-from tests.unit._migration_detection import assert_sql_creates_what_the_table_declares
-from tests.unit._migration_detection import load_revision_module
-from tests.unit._migration_detection import scratch_connection
+from tests.unit.support._migration_detection import assert_detected_at_or_after
+from tests.unit.support._migration_detection import assert_follows_with_single_head
+from tests.unit.support._migration_detection import assert_foreign_keys_lead_an_index
+from tests.unit.support._migration_detection import assert_sql_creates_what_the_table_declares
+from tests.unit.support._migration_detection import load_revision_module
+from tests.unit.support._migration_detection import scratch_connection
 from tests.unit.test_v479_migration_consistency import _apply
 from tests.unit.test_v479_migration_consistency import _flat
 from tests.unit.test_v479_migration_consistency import _rejects

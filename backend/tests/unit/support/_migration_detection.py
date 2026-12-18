@@ -26,7 +26,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 from sqlalchemy.engine import make_url
 
-_VERSIONS = Path(__file__).resolve().parents[2] / "alembic" / "versions"
+_VERSIONS = Path(__file__).resolve().parents[3] / "alembic" / "versions"
 
 
 def _chain_order() -> list[str]:
@@ -36,7 +36,7 @@ def _chain_order() -> list[str]:
     from app.db.migrations import get_alembic_config
 
     config = get_alembic_config()
-    backend_dir = Path(__file__).resolve().parents[2]
+    backend_dir = Path(__file__).resolve().parents[3]
     config.set_main_option("script_location", str(backend_dir / "alembic"))
     scripts = ScriptDirectory.from_config(config)
     return [rev.revision for rev in reversed(list(scripts.walk_revisions()))]

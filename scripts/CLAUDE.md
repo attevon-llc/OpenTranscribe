@@ -42,7 +42,7 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   synthetic speech to PDF/DOCX and prints wall time, peak RSS, pages and size. MANUAL ONLY, never a
   test (a wall-clock budget is a flaky gate); run it on a quiet host, ideally inside the backend
   image where the real fonts live (`--font-dir` otherwise).
-- **Backend pytest from any worktree, no dev stack** — `run-backend-tests.sh --throwaway-db [--keep] <pytest args>` (engine: `lib/throwaway-pg.sh`, the only one): throwaway branch-migrated postgres on a free loopback port, removed on any exit; a venv-less worktree borrows the main checkout's. Details: `backend/tests/notes/db-tests-without-stack.md`. `OPENTR_NO_ENV_LINK=1` stops opentr.sh symlinking the main checkout's `.env` into a worktree (the test conftest and `tests/unit/_shell_extract.py` export it); `start|reset ... --dry-run` (incl. `--fresh`) writes nothing and prints the `.fresh/` files it would write.
+- **Backend pytest from any worktree, no dev stack** — `run-backend-tests.sh --throwaway-db [--keep] <pytest args>` (engine: `lib/throwaway-pg.sh`, the only one): throwaway branch-migrated postgres on a free loopback port, removed on any exit; a venv-less worktree borrows the main checkout's. Details: `backend/tests/notes/db-tests-without-stack.md`. `OPENTR_NO_ENV_LINK=1` stops opentr.sh symlinking the main checkout's `.env` into a worktree (the test conftest and `tests/unit/support/_shell_extract.py` export it); `start|reset ... --dry-run` (incl. `--fresh`) writes nothing and prints the `.fresh/` files it would write.
 - **Quick dev-cycle check** — `run-dev-tests.sh --full` (or `--fast`/`--backend-only`/`--e2e-only`/`--frontend-only`): chains the backend gate, e2e and the frontend check, auto-starting the overlays each phase needs. Full flag table, overlay reconciliation and the `run-backend-tests.sh --summary` runs-no-tests warning: `scripts/notes/dev-test-gate.md` (also: test-runner artifacts are per checkout, `/tmp/ot-backend-tests/<hash>/`).
 - **Pre-merge gate** — `run-integration-tests.sh` (`--coverage --e2e-smoke --search-quality --cleanup`).
   Runs the Unit/API suite, then the security suites **once** under `FIPS_MODE=true`, then
@@ -213,7 +213,7 @@ PG=<fresh postgres container> scripts/bench/perf/query-review/explain.sh <run-id
   pass/fail verdict from `thresholds.toml`), same seed plus `--waveform-pm 1000`, same `--fresh`-only guard,
   stack started `--with-mock-llm`; runbook in `scripts/bench/perf/load/README.md`; side tools in `scripts/bench/perf/load/tools/` (chain/run_profile/pg_probe/report_table/build_snapshot). `backend/tests/unit/test_load_*.py`
   check requests vs `backend/openapi.json`, group coverage, cleanup, profiles, seed needs. Realistic roles: `personas_roles.py`; exporters via `COMPOSE_PROFILES=load-monitoring` + `--with-monitoring`; soak-8h/24h are ready, not routinely run.
-- Regression checks use `backend/tests/query_budget.py` (`count_statements`): assert the statement count is
+- Regression checks use `backend/tests/fixtures/query_budget.py` (`count_statements`): assert the statement count is
   EQUAL at two row counts (for example 2 and 12) with a control that the response held both, never a ceiling.
   Prove each check red on a `git archive HEAD` tree first.
 
@@ -344,7 +344,7 @@ The tag grammar (capability in the repository, restated in the tag, issue #680),
   one and there is no PID-reuse hazard. `TESTRUN_REGISTRY_DIR` overrides the `.testruns/`
   location — used only by the isolated-DB test proving this mechanism, never in normal use.
   The directory is the MAIN checkout's `.testruns/` (resolved through `git rev-parse
-  --git-common-dir`), shared by every worktree; `backend/tests/testrun_marker.py` (every
+  --git-common-dir`), shared by every worktree; `backend/tests/fixtures/testrun_marker.py` (every
   pytest controller) and `cleanup-test-data.py` resolve the same path
   (`unit/test_testrun_registry_location.py`). `testrun_end` releases and removes a run's own
   marker; stale markers are pruned by the sweep's tmp plane (issue #1195).

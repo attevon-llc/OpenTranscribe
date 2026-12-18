@@ -26,8 +26,8 @@ from app.services.speakers.speaker_gender import GenderVerdict
 from app.services.speakers.speaker_gender import classify_speakers
 from app.services.speakers.speaker_gender import store_verdicts
 from app.tasks.speakers import speaker_attribute_task as sat
-from tests.unit._engine_fakes import FakeEngine
-from tests.unit._engine_fakes import serve
+from tests.unit.support._engine_fakes import FakeEngine
+from tests.unit.support._engine_fakes import serve
 
 pytestmark = pytest.mark.unit
 

@@ -58,7 +58,7 @@ from app.services.files.file_list_filters import apply_all_filters
 from app.services.files.file_route_queries import gallery_base_query
 from app.services.files.file_route_queries import gallery_page
 from app.services.files.hidden_media_service import apply_hidden_mode
-from tests.query_budget import count_at_two_sizes
+from tests.fixtures.query_budget import count_at_two_sizes
 
 pytestmark = pytest.mark.unit
 

@@ -20,7 +20,7 @@ from typing import Any
 import pytest
 
 from tests.fixtures import db_template as tpl
-from tests.unit._fake_pg_admin import CatalogDdlAdmin
+from tests.unit.support._fake_pg_admin import CatalogDdlAdmin
 
 _BACKEND = Path(__file__).resolve().parents[2]
 _SWEEP_PATH = _BACKEND.parent / "scripts" / "lib" / "test_artifact_sweep.py"
@@ -379,7 +379,7 @@ def test_the_ddl_lock_hook_leaves_a_private_engine_alone() -> None:
     """An advisory lock is local to its database: a hold in a clone would protect nothing."""
     from sqlalchemy import create_engine
 
-    from tests import db_locks
+    from tests.fixtures import db_locks
 
     private = create_engine("postgresql://u:p@127.0.0.1:1/ot_t_x")
     shared = create_engine("postgresql://u:p@127.0.0.1:1/opentranscribe")

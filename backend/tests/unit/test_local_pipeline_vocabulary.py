@@ -17,7 +17,7 @@ from app.engine_client.config import EngineConfig
 from app.services.transcription import config as tconfig
 from app.services.transcription.config import TranscriptionConfig
 from app.tasks.transcription import pipelines
-from tests.unit._plan_contexts import plan_context
+from tests.unit.support._plan_contexts import plan_context
 
 USER_SETTINGS = {
     "vad_threshold": 0.4,

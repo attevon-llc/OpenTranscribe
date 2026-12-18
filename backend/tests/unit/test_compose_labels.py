@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from tests import docker_ops
+from tests.fixtures import docker_ops
 
 _REPO = Path(__file__).resolve().parents[3]
 _SH = _REPO / "scripts" / "lib" / "compose-labels.sh"

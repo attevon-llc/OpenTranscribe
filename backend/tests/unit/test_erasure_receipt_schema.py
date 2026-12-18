@@ -18,7 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.models.erasure import RECEIPT_MAP_COLUMNS
-from tests.audit_maintenance import audit_maintenance
+from tests.fixtures.audit_maintenance import audit_maintenance
 
 ENUM_COLUMNS = {"phase", "outcome", "digest"}
 GOOD_DIGEST = "a" * 64

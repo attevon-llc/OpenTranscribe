@@ -12,7 +12,7 @@ import uuid as uuid_pkg
 
 import pytest
 
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import count_statements
 
 pytestmark = pytest.mark.unit
 

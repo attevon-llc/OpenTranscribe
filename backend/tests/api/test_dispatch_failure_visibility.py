@@ -39,7 +39,7 @@ from app.core.enums import FileStatus
 from app.core.pipeline_constants import ISSUE_MESSAGES
 from app.models.media import MediaFile
 from app.models.task import Task as TaskModel
-from tests.unit._fake_liveness_redis import install_fake_redis
+from tests.unit.support._fake_liveness_redis import install_fake_redis
 
 pytestmark = pytest.mark.usefixtures("engine_deployed")
 

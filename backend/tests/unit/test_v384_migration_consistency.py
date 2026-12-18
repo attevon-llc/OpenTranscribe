@@ -56,7 +56,7 @@ def test_detection_arm_returns_v384_or_later_on_current_schema(db_session):
     for testing the CURRENT head against itself: with no later revision to be
     "at or after", it returns an empty set and the assertion can never pass.
     """
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     tables = inspect(conn).get_table_names()

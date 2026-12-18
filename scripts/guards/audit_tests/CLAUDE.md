@@ -69,7 +69,7 @@ Moved intact from `scripts/CLAUDE.md`. Entry point: `scripts/guards/audit-tests.
     `Attribute(attr='object')`, so every `patch.object(...)` scored 2 and `_MAX_PATCH_REFS = 6`
     really meant "3 calls", while `monkeypatch.setattr` scored 0 and was invisible. Counting
     calls dropped 41 findings to **3** — 38 were artefacts of the double-count, not tests.
-    Exits 1 on any finding not in `backend/tests/audit-allowlist.txt`, whose keys are
+    Exits 1 on any finding not in `backend/tests/parity/audit-allowlist.txt`, whose keys are
     `<file>::<test>::<category>` with a mandatory reason. **The category is part of the key on
     purpose** — an entry keyed by test alone exempted one test from all six detectors at once.
     Two allowlist rules that make it safe to run as a gate over a pre-existing backlog:

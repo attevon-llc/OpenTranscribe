@@ -738,4 +738,4 @@ class TestAdminPasswordResetRequest:
         assert len(request.new_password) == 8
 
 
-# Run with: pytest tests/test_admin_security.py -v
+# Run with: pytest tests/api/test_admin_security.py -v

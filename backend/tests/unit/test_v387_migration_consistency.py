@@ -159,7 +159,7 @@ def test_the_revision_and_this_suite_agree_on_the_five_fks():
 
 def test_detection_arm_returns_v387_or_later_on_current_schema(db_session):
     """Step 4 of the procedure in backend/app/db/CLAUDE.md — the step that gets skipped."""
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     tables = inspect(conn).get_table_names()
@@ -175,7 +175,7 @@ def test_detection_stamps_lower_without_the_tag_share_check(ddl_session):
     ladder above it changes, which is what happened to three of these suites already.
     """
     from app.db.migrations import _detect_schema_version
-    from tests.unit._migration_detection import _chain_order
+    from tests.unit.support._migration_detection import _chain_order
 
     conn = ddl_session.connection()
     conn.execute(text("ALTER TABLE tag_share DROP CONSTRAINT _tag_share_target_type_check"))
@@ -200,7 +200,7 @@ def test_detection_stamps_lower_while_the_duplicate_role_check_survives(ddl_sess
     drop — leaving exactly the two-constraint state the revision exists to end.
     """
     from app.db.migrations import _detect_schema_version
-    from tests.unit._migration_detection import _chain_order
+    from tests.unit.support._migration_detection import _chain_order
 
     conn = ddl_session.connection()
     conn.execute(

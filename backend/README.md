@@ -370,7 +370,7 @@ pytest --cov=app tests/ --ignore=tests/e2e
 - **Unit/API tests** (`tests/unit/`, `tests/api/`, `tests/services/`, `tests/redaction/`, `tests/transcription/`, `tests/onnx/` plus top-level `test_*.py` files): API endpoints, auth, ASR settings, FIPS/FedRAMP controls, MFA, PKI, search, chat
 - **Integration tests** (`tests/integration/`, marker `integration`): need the running stack; deselected by default
 - **E2E tests** (`tests/e2e/`): Playwright browser tests (login, upload, gallery, search, settings, auth flows)
-- **Auth tests**: see `tests/AUTH_TEST_SETUP.md` for credentials and container setup
+- **Auth tests**: see `tests/notes/AUTH_TEST_SETUP.md` for credentials and container setup
 
 ### Test Configuration
 - `pyproject.toml` `addopts` runs `-n auto`, a 300 s per-test timeout, and deselects `integration` and `gpu` tests by default; select them with `-m integration` / `-m gpu`

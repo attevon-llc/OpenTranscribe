@@ -55,8 +55,8 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
-#: ``backend/tests/compose_project.py`` -> the repo root.
-_REPO_ROOT = Path(__file__).resolve().parents[2]
+#: ``backend/tests/fixtures/compose_project.py`` -> the repo root.
+_REPO_ROOT = Path(__file__).resolve().parents[3]
 
 #: Fixed at import: tests re-point ``_REPO_ROOT`` at a tmp dir to model a worktree.
 _STACK_TARGET_PATH = _REPO_ROOT / "scripts" / "lib" / "stack_target.py"

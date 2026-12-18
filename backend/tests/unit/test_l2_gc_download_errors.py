@@ -35,8 +35,8 @@ from app.utils import media_origin
 from app.utils.error_classification import ErrorCategory
 from app.utils.error_classification import categorize_error
 from app.utils.url_validation import assert_safe_outbound_url
-from tests.helpers import stub_pinned_session
-from tests.helpers import stub_public_dns
+from tests.fixtures.helpers import stub_pinned_session
+from tests.fixtures.helpers import stub_public_dns
 
 _MEDIACMS_MODULE = "app.services.media_sources.protected_media_plugins.mediacms"
 

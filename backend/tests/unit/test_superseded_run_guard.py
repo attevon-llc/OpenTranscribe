@@ -36,10 +36,10 @@ from app.tasks.transcription import core as core_module
 from app.tasks.transcription import postprocess as postprocess_module
 from app.tasks.transcription import preprocess as preprocess_module
 from app.tasks.transcription import run_ownership
-from tests.unit._fake_liveness_redis import BrokenRedis
-from tests.unit._fake_liveness_redis import FakeRedis
-from tests.unit._fake_liveness_redis import install_fake_redis
-from tests.unit._plan_contexts import plan_context
+from tests.unit.support._fake_liveness_redis import BrokenRedis
+from tests.unit.support._fake_liveness_redis import FakeRedis
+from tests.unit.support._fake_liveness_redis import install_fake_redis
+from tests.unit.support._plan_contexts import plan_context
 
 pytestmark = pytest.mark.usefixtures("engine_deployed")
 

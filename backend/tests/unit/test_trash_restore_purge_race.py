@@ -32,7 +32,7 @@ from app.services.files import file_cleanup_service
 from app.services.trash import trash_purge
 from app.services.trash import trash_service
 from tests.conftest import engine
-from tests.user_owned_rows import make_user
+from tests.fixtures.user_owned_rows import make_user
 
 Session = sessionmaker(bind=engine)
 

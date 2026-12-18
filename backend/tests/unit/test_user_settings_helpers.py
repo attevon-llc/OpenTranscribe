@@ -14,7 +14,7 @@ from __future__ import annotations
 from app.core.languages import DEFAULT_LLM_OUTPUT_LANGUAGE
 from app.models.prompt import UserSetting
 from app.services.accounts.user_settings_helpers import get_user_llm_output_language
-from tests.user_owned_rows import make_user
+from tests.fixtures.user_owned_rows import make_user
 
 
 def test_returns_default_when_no_setting_row_exists(db_session):

@@ -31,7 +31,7 @@ from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.notifications import transcription_notifications as notif
-from tests.unit._request_session import bridge_own_session
+from tests.unit.support._request_session import bridge_own_session
 
 
 def _mk_user(db, *, admin: bool = False) -> User:

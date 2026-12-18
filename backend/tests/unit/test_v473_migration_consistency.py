@@ -24,8 +24,8 @@ from app.core.service_scopes import service_token_scopes_check_sql
 from app.models import service_token as service_token_model
 from app.models.service_token import ServiceToken
 from app.models.user import User
-from tests.unit._migration_detection import assert_follows_with_single_head
-from tests.unit._migration_detection import load_revision_module
+from tests.unit.support._migration_detection import assert_follows_with_single_head
+from tests.unit.support._migration_detection import load_revision_module
 
 REVISION = "v473_add_service_tokens"
 DOWN_REVISION = "v472_add_audit_outbox_line_written"
@@ -113,7 +113,7 @@ def test_the_migration_has_no_dynamic_upgrade_sql_and_the_set_matches_the_litera
 
 
 def test_detection_arm_returns_v473_or_later_on_current_schema(db_session):
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
@@ -136,7 +136,7 @@ CREATE TABLE user_invitation (
 
 
 def test_upgrade_is_idempotent_and_the_checks_bite():
-    from tests.unit._migration_detection import scratch_connection
+    from tests.unit.support._migration_detection import scratch_connection
 
     module = load_revision_module(REVISION)
     with scratch_connection("ot_v473") as conn:
@@ -149,7 +149,7 @@ def test_upgrade_is_idempotent_and_the_checks_bite():
 
 
 def test_the_downgrade_refuses_with_a_service_account_and_runs_without_one():
-    from tests.unit._migration_detection import scratch_connection
+    from tests.unit.support._migration_detection import scratch_connection
 
     module = load_revision_module(REVISION)
     with scratch_connection("ot_v473") as conn:

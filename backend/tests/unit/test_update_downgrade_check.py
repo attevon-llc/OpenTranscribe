@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit._shell_extract import requires_install_scripts
 from tests.unit.manager_update_stub import run_update
+from tests.unit.support._shell_extract import requires_install_scripts
 
 pytestmark = requires_install_scripts
 

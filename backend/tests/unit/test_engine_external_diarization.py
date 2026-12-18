@@ -16,8 +16,8 @@ from app.services.diarization.factory import DiarizationProviderFactory
 from app.services.diarization.types import DiarizeConfig
 from app.services.diarization.types import EngineJobRef
 from app.services.engine_roles import engine_switch
-from tests.unit._engine_fakes import FakeEngine
-from tests.unit._engine_fakes import serve
+from tests.unit.support._engine_fakes import FakeEngine
+from tests.unit.support._engine_fakes import serve
 
 pytestmark = pytest.mark.unit
 

@@ -19,7 +19,7 @@ import re
 
 import pytest
 
-from tests.unit._shell_extract import REPO_ROOT
+from tests.unit.support._shell_extract import REPO_ROOT
 
 # Every script that creates the deployment's model-cache layout (installers, the managers'
 # permission repair, the offline and Windows packages).

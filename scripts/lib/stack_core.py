@@ -285,7 +285,7 @@ def port_owner(port: int | str, containers: list[Container] | None = None) -> st
 
 
 def project_from_env(env: dict[str, str], owners_of_port: list[str]) -> str | None:
-    """Pure decision rule shared with backend/tests/compose_project.py.
+    """Pure decision rule shared with backend/tests/fixtures/compose_project.py.
 
     ``COMPOSE_PROJECT_NAME`` wins; otherwise the single project publishing the exported
     ``POSTGRES_PORT``. Ambiguity or silence is None: never "the only postgres anywhere", which

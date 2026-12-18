@@ -31,7 +31,7 @@ from app.services.notifications.notification_service import send_task_notificati
 from app.services.takedown.takedown_service import TakedownActor
 from app.services.takedown.takedown_service import quarantine_file
 from app.services.takedown.takedown_service import release_file
-from tests.unit._request_session import bridge_own_session
+from tests.unit.support._request_session import bridge_own_session
 
 
 def _mk_user(db, *, admin: bool = False) -> User:

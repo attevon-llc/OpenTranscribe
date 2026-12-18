@@ -61,7 +61,7 @@ from app.services.chat import chat_evidence_queries as evidence_queries
 
 # Re-imported, NOT redefined (issue #545). This module used to carry its own copy, which
 # disagreed with `redaction/config.py`'s on 13 of 21 inputs. The name stays here because
-# `_classify`, `resolve_text_field_preset_for_locale` and `tests/test_chat_language_scope.py`
+# `_classify`, `resolve_text_field_preset_for_locale` and `tests/api/test_chat_language_scope.py`
 # reach it through this module; what must not exist twice is the implementation.
 from app.utils.language import normalize_language
 from app.utils.uuid_parse import parse_uuid_or_none

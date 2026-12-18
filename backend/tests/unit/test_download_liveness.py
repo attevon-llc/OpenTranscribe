@@ -25,8 +25,8 @@ from app.core.task_liveness import RunLiveness
 from app.core.task_liveness import RunState
 from app.models.media import MediaFile
 from app.services.jobs.task_detection_service import task_detection_service
-from tests.unit._fake_liveness_redis import FakeRedis
-from tests.unit._fake_liveness_redis import install_fake_redis
+from tests.unit.support._fake_liveness_redis import FakeRedis
+from tests.unit.support._fake_liveness_redis import install_fake_redis
 
 
 class _Query:
@@ -108,7 +108,7 @@ def url_task_seams(monkeypatch, db_session) -> Any:
     import contextlib
 
     from app.tasks.media_sources import youtube_processing
-    from tests.helpers import set_youtube_policy
+    from tests.fixtures.helpers import set_youtube_policy
 
     @contextlib.contextmanager
     def _scope():

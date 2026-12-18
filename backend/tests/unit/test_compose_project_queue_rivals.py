@@ -5,8 +5,8 @@ The diar-native live tests used a hardcoded rival service name and missed the de
 watching (v070verify gate, issue #711).
 """
 
-from tests.compose_project import consumed_queues
-from tests.compose_project import rivals_from_commands
+from tests.fixtures.compose_project import consumed_queues
+from tests.fixtures.compose_project import rivals_from_commands
 
 CMDS = {
     "p-celery-worker": ["celery", "-A", "app.core.celery", "worker", "-Q", "gpu", "-E"],

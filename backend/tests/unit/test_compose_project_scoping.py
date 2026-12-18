@@ -1,4 +1,4 @@
-"""`tests/compose_project.py` must resolve containers in the stack UNDER TEST, and no other.
+"""`tests/fixtures/compose_project.py` must resolve containers in the stack UNDER TEST, and no other.
 
 The defect this pins: the live-stack tests resolved their target with
 ``docker ps --filter name=<service>`` and took ``[0]``. That filter is not scoped to a
@@ -23,7 +23,7 @@ from typing import NamedTuple
 
 import pytest
 
-from tests import compose_project
+from tests.fixtures import compose_project
 
 
 class _Container(NamedTuple):

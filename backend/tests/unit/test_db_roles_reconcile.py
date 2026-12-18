@@ -18,8 +18,8 @@ from app.db.base import engine as test_engine
 from app.db.role_check import enforce_runtime_role
 from app.db.role_check import measure_role
 from app.db.roles import reconcile_app_role
-from tests.unit._audit_rows import assert_refused
-from tests.unit._audit_rows import seed_audit_rows
+from tests.unit.support._audit_rows import assert_refused
+from tests.unit.support._audit_rows import seed_audit_rows
 
 
 def _new_role(conn, *, login: bool = False, superuser: bool = False) -> str:

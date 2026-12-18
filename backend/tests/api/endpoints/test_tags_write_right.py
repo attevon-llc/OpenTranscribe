@@ -19,7 +19,7 @@ from fixtures.tenant_rows import make_tag
 from app.core.config import settings
 from app.models.sharing import TagShare
 from app.models.tag import Tag
-from tests.state_resets import reset_tenancy_mode_cache
+from tests.fixtures.state_resets import reset_tenancy_mode_cache
 
 
 @pytest.fixture

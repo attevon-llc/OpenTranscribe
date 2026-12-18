@@ -33,8 +33,8 @@ import pytest
 # so a regression surfaces on the commit that causes it rather than at merge time.
 from app.core import entropy
 from app.core.config import settings
-from tests.helpers import does_not_raise
-from tests.jwt_compat import jwt
+from tests.fixtures.helpers import does_not_raise
+from tests.fixtures.jwt_compat import jwt
 
 #: Published explicitly rather than read from the ambient environment, so each case
 #: exercises a real branch and gives the same verdict whichever mode the suite was
@@ -830,7 +830,7 @@ class TestFIPSSafeNonSecurityHashes:
 
     def test_every_md5_call_in_the_app_declares_usedforsecurity_false(self):
         """Repo-wide invariant, checked by AST over ``backend/app``."""
-        app_dir = Path(__file__).resolve().parents[1] / "app"
+        app_dir = Path(__file__).resolve().parents[2] / "app"
         sources = sorted(app_dir.rglob("*.py"))
         assert len(sources) > 100, (
             f"expected to scan the whole backend app tree, found {len(sources)} files "
@@ -1095,4 +1095,4 @@ class TestEntropyFloorsAgainstRealKeyShapes:
             entropy.validate_secret_entropy("ENCRYPTION_KEY", value)
 
 
-# Run with: pytest tests/test_fips_140_3.py -v
+# Run with: pytest tests/api/test_fips_140_3.py -v

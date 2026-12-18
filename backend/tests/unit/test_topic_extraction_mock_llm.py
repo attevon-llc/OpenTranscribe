@@ -30,7 +30,7 @@ from app.services.llm.llm_service import LLMService
 from app.services.llm.llm_types import LLMConfig
 from app.services.llm.llm_types import LLMProvider
 from app.services.summaries.topic_extraction_service import TopicExtractionService
-from tests.unit._session_lifetime_trackers import ScopeTracker
+from tests.unit.support._session_lifetime_trackers import ScopeTracker
 
 pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("fake_text_engine")]
 

@@ -10,7 +10,7 @@ from requests.adapters import HTTPAdapter
 from requests.structures import CaseInsensitiveDict
 
 from app.services.media_sources.media_download_thumbnails import _download_media_thumbnail_sync
-from tests.helpers import stub_public_dns
+from tests.fixtures.helpers import stub_public_dns
 
 _FILE_KEY = re.compile(r"^user_(\d+)/file_(\d+)/")
 

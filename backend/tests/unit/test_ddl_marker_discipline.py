@@ -61,7 +61,7 @@ _DDL = re.compile(
 _TEMP_TABLE = re.compile(r"\bCREATE\s+(GLOBAL\s+|LOCAL\s+)?TEMP(ORARY)?\s+TABLE\b", re.IGNORECASE)
 
 #: A test that opens its own connection can still be protected — by taking the same lock
-#: explicitly. ``tests/db_locks.py`` exposes the helpers; naming one is the opt-in.
+#: explicitly. ``tests/fixtures/db_locks.py`` exposes the helpers; naming one is the opt-in.
 _EXPLICIT_LOCK_HELPERS = frozenset({"acquire_ddl_lock_exclusive"})
 
 #: Calling a revision's own entry point runs every statement in it. ``module.downgrade()``
@@ -81,7 +81,7 @@ _REVISION_ID = re.compile(r"^v\d+_[a-z0-9_]+$")
 #: Tests that execute DDL with no isolation at all, and the reason it is accepted. Empty is
 #: the correct state: an entry here says "I accept a deadlock that can wedge the suite".
 #: It is deliberately NOT a place to park work — prefer routing through ``db_session`` or
-#: calling a ``tests/db_locks.py`` helper.
+#: calling a ``tests/fixtures/db_locks.py`` helper.
 _UNPROTECTED_ALLOWLIST: dict[str, str] = {}
 
 
@@ -288,11 +288,11 @@ def _created_database_names(fn: ast.AST) -> set[str]:
 
 @functools.cache
 def _shared_openers(module: str) -> frozenset[str]:
-    """Functions of the shared helper ``tests/unit/<module>.py`` that create a database of their own.
+    """Functions of the shared helper ``tests/unit/support/<module>.py`` that create a database of their own.
 
     Read from the helper's own source, so a name is trusted only while its body really runs
     ``CREATE DATABASE`` (``scratch_connection``, ``scratch_database``)."""
-    path = _TESTS_ROOT / "unit" / f"{module}.py"
+    path = _TESTS_ROOT / "unit" / "support" / f"{module}.py"
     return _local_openers(ast.parse(path.read_text(encoding="utf-8")), frozenset())
 
 
@@ -691,7 +691,7 @@ def _only_private_sqlite(tree: ast.Module) -> bool:
 
 
 def _takes_lock_explicitly(fn: ast.AST) -> bool:
-    """True when the test calls a ``tests/db_locks.py`` helper itself."""
+    """True when the test calls a ``tests/fixtures/db_locks.py`` helper itself."""
     for node in ast.walk(fn):
         if isinstance(node, ast.Call):
             name = (

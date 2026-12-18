@@ -1,7 +1,7 @@
 # mypy: disable-error-code="arg-type"
 # This suite passes structural stand-ins (a fake session, plain dicts) to signatures
 # that declare Session/Speaker. Declared once here rather than as a cast at every call
-# site — same convention as tests/unit/_session_lifetime_trackers.py.
+# site — same convention as tests/unit/support/_session_lifetime_trackers.py.
 """The speaker plane must not hold a DB transaction across OpenSearch or MinIO work.
 
 Sibling of the ``test_*_task_session_lifetime`` modules (shared stand-in in
@@ -73,8 +73,8 @@ from app.services.speakers import speaker_update as su
 from app.services.speakers import speakers_profile_workflow as spk_workflow
 from app.tasks.speakers import speaker_merge_task as smt
 from app.tasks.speakers import speaker_update_task as spt
-from tests.unit._session_lifetime_trackers import ScopeTracker
-from tests.unit._session_lifetime_trackers import leak
+from tests.unit.support._session_lifetime_trackers import ScopeTracker
+from tests.unit.support._session_lifetime_trackers import leak
 
 _SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts"
 

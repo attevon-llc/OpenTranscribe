@@ -26,7 +26,7 @@ from app.services.asr.errors import ASRRateLimitedError
 from app.services.asr.errors import http_status_of
 from app.services.asr.errors import is_rate_limit_status
 from app.services.asr.errors import retry_after_of
-from tests.unit._plan_contexts import plan_context
+from tests.unit.support._plan_contexts import plan_context
 
 
 class _FakeSDKError(Exception):

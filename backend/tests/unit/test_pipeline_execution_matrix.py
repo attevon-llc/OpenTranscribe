@@ -39,8 +39,8 @@ from app.services.diarization.types import DiarizeResult
 from app.services.diarization.types import DiarizeSegment
 from app.services.transcription.pipeline_plan import PYANNOTE_AI
 from app.services.transcription.pipeline_plan import post_stage_engine
-from tests.unit._plan_contexts import TRANSCRIPTION
-from tests.unit._plan_contexts import make_plan
+from tests.unit.support._plan_contexts import TRANSCRIPTION
+from tests.unit.support._plan_contexts import make_plan
 
 _SOURCES = ("provider", "local", "pyannote", "asr_config", "off")
 
@@ -652,7 +652,7 @@ def test_local_whisper_with_another_providers_speakers_runs_end_to_end(
     from app.tasks.diarization import rediarize_task as rdz
     from app.tasks.transcription.postprocess import finalize_transcription
     from app.utils.encryption import encrypt_api_key
-    from tests.helpers import stub_public_dns
+    from tests.fixtures.helpers import stub_public_dns
     from tests.unit.test_gladia_provider import _BASE
     from tests.unit.test_gladia_provider import _dispatch_post
     from tests.unit.test_gladia_provider import _FakeResponse

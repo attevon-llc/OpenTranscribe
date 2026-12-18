@@ -45,7 +45,7 @@ from app.models.prompt import UserSetting
 from app.models.user_llm_settings import UserLLMSettings
 from app.services.chat import conversation_queries as cvq
 from app.services.chat import message_source_queries as msq
-from tests.query_budget import count_at_two_sizes
+from tests.fixtures.query_budget import count_at_two_sizes
 
 pytestmark = pytest.mark.unit
 

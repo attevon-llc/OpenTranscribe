@@ -32,7 +32,7 @@ from app.services.llm.llm_budget import LLMBudgetExceededError
 from app.services.llm.llm_service import LLMConfig
 from app.services.llm.llm_service import LLMProvider
 from app.services.llm.llm_service import LLMService
-from tests.llm_stream_helpers import drain
+from tests.fixtures.llm_stream_helpers import drain
 
 TASK_ID = "celery-task-limit-0001"
 EXCEEDED = "llm_budget_exceeded"

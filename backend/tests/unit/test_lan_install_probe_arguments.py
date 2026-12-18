@@ -11,7 +11,7 @@ import subprocess
 
 import pytest
 
-from tests.unit._shell_extract import REPO_ROOT
+from tests.unit.support._shell_extract import REPO_ROOT
 
 pytestmark = pytest.mark.unit
 

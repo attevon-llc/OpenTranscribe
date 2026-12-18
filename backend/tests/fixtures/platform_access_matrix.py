@@ -263,7 +263,7 @@ CATEGORY_TESTS = {
     "grant-gated": f"{MATRIX_TEST}::test_every_chokepoint_demands_a_valid_grant",
     "metadata-audited": f"{MATRIX_TEST}::test_cross_tenant_filename_listings_are_audited",
     "grant-lifecycle": "tests/api/test_support_access_lifecycle.py",
-    "takedown-action": "tests/test_takedown_quarantine.py",
+    "takedown-action": "tests/api/test_takedown_quarantine.py",
     "legal-hold-action": "tests/api/test_admin_holds.py",
 }
 

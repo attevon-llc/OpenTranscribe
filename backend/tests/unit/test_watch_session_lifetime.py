@@ -6,7 +6,7 @@
 # tests/unit/test_proxy_identity_consistency.py.
 """Watch-source tasks (stitch, notification mail, scan) hold no DB transaction across remote I/O.
 
-See ``tests/unit/_session_lifetime_trackers.py`` for the depth-tracking scope stand-in
+See ``tests/unit/support/_session_lifetime_trackers.py`` for the depth-tracking scope stand-in
 and the measured incident behind this family of tests.
 """
 
@@ -20,9 +20,9 @@ from app.models.email_notification_config import EmailNotificationConfig
 from app.models.email_notification_config import WatchSourceEmail
 from app.models.watch_source import WatchSource
 from app.tasks.watch_sources import watch_source_tasks as wst
-from tests.unit._session_lifetime_trackers import ScopeTracker
-from tests.unit._session_lifetime_trackers import leak
-from tests.unit._session_lifetime_trackers import make_transcribed_file
+from tests.unit.support._session_lifetime_trackers import ScopeTracker
+from tests.unit.support._session_lifetime_trackers import leak
+from tests.unit.support._session_lifetime_trackers import make_transcribed_file
 
 
 # --------------------------------------------------------------------------- #

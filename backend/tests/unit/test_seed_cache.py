@@ -26,7 +26,7 @@ from typing import cast
 import pytest
 
 from tests.fixtures import seed_cache as sc
-from tests.unit._fake_pg_admin import CatalogDdlAdmin
+from tests.unit.support._fake_pg_admin import CatalogDdlAdmin
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import Connection

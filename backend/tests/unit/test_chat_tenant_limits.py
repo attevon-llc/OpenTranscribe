@@ -18,7 +18,7 @@ from app.services.organizations.tenant_limits import resolve_allowed_models
 from app.services.organizations.tenant_limits import resolve_chat_limits
 from app.services.organizations.tenant_limits import set_allowed_models_resolver
 from app.services.organizations.tenant_limits import set_chat_limits_resolver
-from tests.state_resets import reset_resolvers
+from tests.fixtures.state_resets import reset_resolvers
 
 
 @pytest.fixture(autouse=True)

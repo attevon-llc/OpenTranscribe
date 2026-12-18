@@ -33,9 +33,9 @@ from app.models.task import Task
 from app.services.transcription.cancelled_run_queries import CANCELLED_BY_USER
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.utils.error_classification import ErrorCategory
-from tests.unit._fake_liveness_redis import FakeRedis
-from tests.unit._fake_liveness_redis import install_fake_redis
-from tests.unit._plan_contexts import plan_context
+from tests.unit.support._fake_liveness_redis import FakeRedis
+from tests.unit.support._fake_liveness_redis import install_fake_redis
+from tests.unit.support._plan_contexts import plan_context
 
 _STAGE_MODULES = (
     "app.services.transcription.transcription_retry",

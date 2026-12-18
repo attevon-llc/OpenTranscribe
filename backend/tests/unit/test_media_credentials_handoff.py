@@ -28,7 +28,7 @@ from app.services.media_sources.protected_media_types import MediaCredentials
 from app.services.media_sources.protected_media_types import MediaRequest
 from app.tasks.media_sources import youtube_processing
 from app.tasks.media_sources.youtube_processing import process_youtube_url_task
-from tests.helpers import set_youtube_policy
+from tests.fixtures.helpers import set_youtube_policy
 
 CTX = "media-cred:1:file-a"
 SECRET = "hunter2-very-secret"

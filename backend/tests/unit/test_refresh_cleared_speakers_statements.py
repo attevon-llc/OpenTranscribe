@@ -11,7 +11,7 @@ from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.services.privacy import purge
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import count_statements
 
 
 def _speakers(db_session, owner, n: int) -> list[Speaker]:

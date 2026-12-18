@@ -23,7 +23,7 @@ _BACKEND = Path(__file__).resolve().parents[2]
 _REPO = _BACKEND.parent
 _GATE_SCRIPT = _REPO / "scripts" / "test" / "run-integration-tests.sh"
 _SHARD_CHECK = _REPO / "scripts" / "guards" / "check_shard_coverage.py"
-_LIVE_PATHS = ["tests/integration/", "tests/test_selective_reprocess.py", "tests/eval/"]
+_LIVE_PATHS = ["tests/integration/", "tests/api/test_selective_reprocess.py", "tests/eval/"]
 
 pytestmark = pytest.mark.unit
 

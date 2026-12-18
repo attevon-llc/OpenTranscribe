@@ -24,7 +24,7 @@ from app.services.organizations.tenant_limits import RedactionFloor
 from app.services.organizations.tenant_limits import resolve_redaction_floor
 from app.services.organizations.tenant_limits import set_redaction_floor_resolver
 from app.services.redaction.config import resolve_effective_config
-from tests.state_resets import reset_resolvers
+from tests.fixtures.state_resets import reset_resolvers
 
 
 @pytest.fixture(autouse=True)

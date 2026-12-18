@@ -55,7 +55,7 @@ from app.core.exceptions import DomainError
 from app.core.exceptions import ExternalIdentityLinkRefusedError
 from app.models.user import User
 from app.services.auth import email_verification
-from tests.helpers import fake_websocket
+from tests.fixtures.helpers import fake_websocket
 
 pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("l2_gb_auth_errors")]
 

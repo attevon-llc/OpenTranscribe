@@ -50,8 +50,8 @@ def test_a_bundle_transcripts_speakers_map_names_the_imported_speakers(
     import json
 
     from app.scripts.demo_seed.bundle import load_bundle
-    from tests.unit._demo_bundle import item
-    from tests.unit._demo_bundle import write_bundle
+    from tests.unit.support._demo_bundle import item
+    from tests.unit.support._demo_bundle import write_bundle
 
     write_bundle(tmp_path, [item("bls-a")])
     transcript = tmp_path / "transcripts/bls-a.json"

@@ -109,7 +109,7 @@ re-run that touches no rows needs nothing. Revisions before v453 predate the tri
 - Pair the revision with a consistency test modelled on
   `tests/unit/test_v37{7,8}_migration_consistency.py`: asserts `down_revision`, that the
   revision is head, vendor-neutrality, and — via
-  `tests/unit/_migration_detection.assert_detected_at_or_after` — that
+  `tests/unit/support/_migration_detection.assert_detected_at_or_after` — that
   `_detect_schema_version()` never stamps the live schema *earlier* than this revision.
   Do not write `== REVISION`: it goes red the day the next revision lands.
 - The advisory-lock guard (key 42) in the runner is **fixed** (dedicated connection held

@@ -39,8 +39,8 @@ from app.services.jobs.task_recovery_service import TaskRecoveryService
 from app.services.jobs.task_status import create_task_record
 from app.services.jobs.task_status import update_task_status
 from app.services.transcription import transcription_retry
-from tests.unit._fake_liveness_redis import FakeRedis
-from tests.unit._fake_liveness_redis import install_fake_redis
+from tests.unit.support._fake_liveness_redis import FakeRedis
+from tests.unit.support._fake_liveness_redis import install_fake_redis
 
 
 @pytest.fixture

@@ -1,6 +1,6 @@
 """App-opened database sessions take part in the DDL isolation lock.
 
-``db_session`` takes ``tests/db_locks.py``'s advisory lock on ITS connection, but app code
+``db_session`` takes ``tests/fixtures/db_locks.py``'s advisory lock on ITS connection, but app code
 opens its own ``SessionLocal()`` sessions (``app/db/session_utils.py``,
 ``app/services/summaries/prompt_manager.py``, the Core logins in ``app/auth/direct_auth.py``, ...). Before
 these tests those sessions held no lock at all, so a ``ddl_exclusive`` test's drain did not
@@ -20,9 +20,9 @@ import uuid
 import pytest
 from sqlalchemy import text
 
-from tests import db_locks
 from tests.conftest import engine
-from tests.db_locks import DDL_ISOLATION_LOCK_KEY
+from tests.fixtures import db_locks
+from tests.fixtures.db_locks import DDL_ISOLATION_LOCK_KEY
 
 _ADVISORY_MODES = text(
     "SELECT mode FROM pg_locks WHERE locktype = 'advisory' AND classid = :k1 AND objid = :k2 "

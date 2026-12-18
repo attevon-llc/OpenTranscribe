@@ -45,7 +45,7 @@ from app.auth.provider_registry import register_verifier
 from app.auth.provider_registry import unregister_verifier
 from app.core.config import settings
 from app.models.user import User
-from tests.helpers import fake_websocket
+from tests.fixtures.helpers import fake_websocket
 
 PROVIDER = "oidc"
 TOKEN = "an-external-token"  # an opaque test string  # nosec B105

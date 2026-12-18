@@ -27,10 +27,10 @@ from sqlalchemy.orm import Session
 
 from app.db.list_indexes import LEGAL_ACCEPTANCE_INDEXES
 from app.legal import acceptance_queries
+from tests.fixtures.query_budget import count_at_two_sizes
 from tests.fixtures.seed_cache import Seed
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user
-from tests.query_budget import count_at_two_sizes
 
 pytestmark = pytest.mark.unit
 

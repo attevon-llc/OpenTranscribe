@@ -16,7 +16,7 @@ import pytest
 
 from app.core.config import RELAXED_ENVIRONMENTS
 from app.core.config import is_relaxed_environment
-from tests.helpers import does_not_raise
+from tests.fixtures.helpers import does_not_raise
 
 # ── The gate itself ──────────────────────────────────────────────────────────────
 

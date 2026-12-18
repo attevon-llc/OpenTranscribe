@@ -31,7 +31,7 @@ from app.services.llm.llm_service import LLMService
 from app.services.llm.llm_types import LLMConfig
 from tests.fixtures.llm_provider_replay import FIXTURES
 from tests.fixtures.llm_provider_replay import ReplayServer
-from tests.llm_stream_helpers import drain
+from tests.fixtures.llm_stream_helpers import drain
 
 KEY = "replay-key-1234567890"
 #: Provider value -> the model its fixtures were built for.

@@ -19,7 +19,7 @@ from alembic.migration import MigrationContext
 from app.core.config import settings
 from app.db import migrations
 from app.db.base import engine
-from tests import state_resets
+from tests.fixtures import state_resets
 
 pytestmark = pytest.mark.asyncio
 

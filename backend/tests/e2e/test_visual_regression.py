@@ -98,7 +98,7 @@ from speaker_clusters_seed import wait_for_clustered_speakers
 from styling_screens import load_fixture
 from timeouts import APP_SHELL_READY_MS
 
-from tests.stack_preflight import is_isolated_stack
+from tests.fixtures.stack_preflight import is_isolated_stack
 
 pytestmark = pytest.mark.visual  # run-e2e.sh runs visual tests serially (quiet stack)
 

@@ -53,7 +53,7 @@ from sqlalchemy import create_engine
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-from tests.docker_ops import TEST_ARTIFACT_LABEL
+from tests.fixtures.docker_ops import TEST_ARTIFACT_LABEL
 from tests.integration.throwaway_pg import _READY_TIMEOUT
 
 pytestmark = [

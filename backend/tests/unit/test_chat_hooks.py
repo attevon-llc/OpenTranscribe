@@ -11,7 +11,7 @@ import dataclasses
 import pytest
 
 from app.services.chat import hooks
-from tests.helpers import does_not_raise
+from tests.fixtures.helpers import does_not_raise
 
 
 @pytest.fixture(autouse=True)

@@ -13,7 +13,7 @@ import pytest
 
 from app.services.chat import legs
 from app.services.search.chunk_retrieval import ChunkHit
-from tests import state_resets
+from tests.fixtures import state_resets
 
 pytestmark = pytest.mark.unit
 

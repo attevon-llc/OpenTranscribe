@@ -19,7 +19,7 @@ import pytest
 from app.models.system_settings import SystemSettings
 from app.startup import maintenance
 from app.tasks import speaker_embedding_migration as migration
-from tests.helpers import StoreBackedTaskLocks
+from tests.fixtures.helpers import StoreBackedTaskLocks
 
 FLAG = "embedding_normalization_done"
 

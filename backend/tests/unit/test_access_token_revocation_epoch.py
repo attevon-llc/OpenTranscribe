@@ -44,7 +44,7 @@ from app.core.auth_types import TOKEN_TYPE_ACCESS
 from app.core.config import settings
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
-from tests.jwt_compat import jwt
+from tests.fixtures.jwt_compat import jwt
 
 USER_UUID = "019ec90a-1b2c-7def-8000-0000000000cc"
 JTI = "epoch-test-jti"
@@ -112,7 +112,7 @@ def _request() -> Any:
 def _token(*, issued_at: int, jti: str = JTI, subject: str = USER_UUID) -> str:
     """An otherwise-valid access token with a chosen ``iat``.
 
-    Minted through ``tests/jwt_compat.py`` rather than the app's own helper because
+    Minted through ``tests/fixtures/jwt_compat.py`` rather than the app's own helper because
     ``direct_auth.create_access_token`` stamps ``iat`` itself — the claim under test has
     to be the test's choice, not the clock's.
     """

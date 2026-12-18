@@ -14,7 +14,7 @@ from typing import cast
 from sqlalchemy import Table
 from sqlalchemy import text
 
-from tests.unit._migration_detection import governance_facts_with
+from tests.unit.support._migration_detection import governance_facts_with
 
 REVISION = "v452_add_erasure_receipt"
 _PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"

@@ -107,7 +107,7 @@ def test_upgrade_is_idempotent_and_downgrade_removes_the_guards(ddl_session):
 
 
 def test_detection_arm_returns_v453_or_later_on_current_schema(db_session):
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
@@ -115,7 +115,7 @@ def test_detection_arm_returns_v453_or_later_on_current_schema(db_session):
 
 def test_detection_stamps_lower_without_the_guard_trigger(ddl_session):
     from app.db.migrations import _detect_schema_version
-    from tests.unit._migration_detection import _chain_order
+    from tests.unit.support._migration_detection import _chain_order
 
     conn = ddl_session.connection()
     try:

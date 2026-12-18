@@ -31,8 +31,8 @@ from app.services.transcription.error_categorization_service import ErrorCategor
 from app.services.transcription.error_categorization_service import UserErrorReason
 from app.utils.encryption import encrypt_api_key
 from app.utils.error_classification import ErrorCategory
-from tests.unit._asr_stubs import StubASRProvider
-from tests.unit._plan_contexts import make_plan
+from tests.unit.support._asr_stubs import StubASRProvider
+from tests.unit.support._plan_contexts import make_plan
 
 _KEY = "fixture-key-cccc-3333"
 

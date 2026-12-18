@@ -11,7 +11,7 @@ import pytest
 from app.core.config import settings
 from app.core.startup_validation import _validate_production_secrets
 from app.core.startup_validation import service_credential_settings
-from tests.helpers import does_not_raise
+from tests.fixtures.helpers import does_not_raise
 
 STRONG_JWT = "a" * 128
 STRONG_ENCRYPTION = "opentranscribe_" + "b" * 64

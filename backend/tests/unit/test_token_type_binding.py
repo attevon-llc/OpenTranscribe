@@ -62,7 +62,7 @@ def refresh_token() -> str:
     from datetime import timedelta
 
     from app.core.config import settings
-    from tests.jwt_compat import jwt
+    from tests.fixtures.jwt_compat import jwt
 
     now = datetime.now(UTC)
     return jwt.encode(
@@ -86,7 +86,7 @@ def access_token() -> str:
 
 def _decode(token: str) -> dict:
     from app.core.config import settings
-    from tests.jwt_compat import jwt
+    from tests.fixtures.jwt_compat import jwt
 
     return jwt.decode(
         token,
@@ -125,7 +125,7 @@ class TestGetCurrentUserRejectsForeignTypes:
         from datetime import timedelta
 
         from app.core.config import settings
-        from tests.jwt_compat import jwt
+        from tests.fixtures.jwt_compat import jwt
 
         now = datetime.now(UTC)
         untyped = jwt.encode(

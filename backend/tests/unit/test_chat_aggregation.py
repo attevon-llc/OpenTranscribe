@@ -35,7 +35,7 @@ from app.services.chat.aggregation_queries import _temporal_bounds
 from app.services.chat.aggregation_service import answer_aggregation
 from app.services.chat.router import TemporalHint
 from app.services.chat.router import route
-from tests.helpers import caller_access_gate
+from tests.fixtures.helpers import caller_access_gate
 
 pytestmark = pytest.mark.unit
 

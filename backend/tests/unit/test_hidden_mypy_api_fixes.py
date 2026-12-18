@@ -38,7 +38,7 @@ def test_a_verifier_written_against_request_still_works_on_a_websocket():
     from app.auth.provider_registry import register_verifier
     from app.auth.provider_registry import unregister_verifier
     from app.auth.provider_registry import verify_external_token
-    from tests.helpers import fake_websocket
+    from tests.fixtures.helpers import fake_websocket
 
     seen = []
 

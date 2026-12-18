@@ -172,7 +172,7 @@ class TestTrigger:
 
 
 def test_detection_arm_returns_v442_or_later_on_current_schema(db_session):
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
@@ -181,7 +181,7 @@ def test_detection_arm_returns_v442_or_later_on_current_schema(db_session):
 def test_detection_stamps_lower_without_the_trigger(ddl_session):
     """A column without the trigger is the state that must re-run the revision."""
     from app.db.migrations import _detect_schema_version
-    from tests.unit._migration_detection import _chain_order
+    from tests.unit.support._migration_detection import _chain_order
 
     conn = ddl_session.connection()
     try:

@@ -16,7 +16,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.api.endpoints.files.upload import validate_file_size_for_tenant
-from tests.helpers import does_not_raise
+from tests.fixtures.helpers import does_not_raise
 
 GB = 1024**3
 

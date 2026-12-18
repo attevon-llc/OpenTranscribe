@@ -22,7 +22,7 @@ from typing import Any
 from app.db.schema_detect.auth_identity import LEGACY_OIDC_CONFIG_KEYS_SQL
 from app.db.schema_detect.ladder import detect_version
 
-_VERSIONS = Path(__file__).resolve().parents[2] / "alembic" / "versions"
+_VERSIONS = Path(__file__).resolve().parents[3] / "alembic" / "versions"
 
 Marker = tuple[str, ...]
 

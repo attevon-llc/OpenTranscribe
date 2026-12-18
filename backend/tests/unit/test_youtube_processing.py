@@ -57,7 +57,7 @@ from app.tasks.media_sources.media_playlist_processing import _dispatch_playlist
 from app.tasks.media_sources.media_playlist_processing import _handle_playlist_result
 from app.tasks.media_sources.youtube_processing import _resolve_download_quality
 from app.tasks.media_sources.youtube_processing import process_youtube_url_task
-from tests.helpers import set_youtube_policy
+from tests.fixtures.helpers import set_youtube_policy
 
 
 def _make_media_file(

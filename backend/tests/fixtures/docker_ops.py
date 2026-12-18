@@ -34,7 +34,7 @@ import subprocess
 import time
 from pathlib import Path
 
-_COMPOSE_LABELS_PATH = Path(__file__).resolve().parents[2] / "scripts" / "lib" / "compose_labels.py"
+_COMPOSE_LABELS_PATH = Path(__file__).resolve().parents[3] / "scripts" / "lib" / "compose_labels.py"
 
 #: Label every throwaway container/network a test creates must carry, so a run killed before
 #: its teardown leaves something the test-artifact sweep can find and nothing else matches.

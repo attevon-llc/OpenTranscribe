@@ -10,7 +10,7 @@ from app.services.search.search_reindex_queries import titles_for_uuids
 from tests.fixtures.tag_world import make_file
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user
-from tests.unit._request_session import forbid_private_sessions
+from tests.unit.support._request_session import forbid_private_sessions
 
 
 def test_scope_wide_title_lookup_stays_inside_the_active_organization(db_session):

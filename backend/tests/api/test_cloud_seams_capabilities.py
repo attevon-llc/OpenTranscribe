@@ -40,7 +40,7 @@ from app.tasks.transcription.hooks import fire_before_dispatch
 from app.tasks.transcription.hooks import fire_transcription_complete
 from app.tasks.transcription.hooks import register_before_dispatch
 from app.tasks.transcription.hooks import register_transcription_complete
-from tests.helpers import does_not_raise
+from tests.fixtures.helpers import does_not_raise
 
 
 def _fake_request(**state: Any) -> Request:

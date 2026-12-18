@@ -21,7 +21,7 @@ from app.services.chat.pricing import estimate_cost_usd
 from app.services.chat.pricing import get_rate
 from app.services.chat.usage import EVENT_TYPE_CHAT_TOKENS
 from app.services.chat.usage import record_chat_usage
-from tests.helpers import does_not_raise
+from tests.fixtures.helpers import does_not_raise
 
 
 def _ctx(**overrides: Any) -> ChatCompletionContext:

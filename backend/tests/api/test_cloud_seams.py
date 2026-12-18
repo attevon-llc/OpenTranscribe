@@ -31,7 +31,7 @@ from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
 from app.models.usage_event import UsageEvent
 from app.models.user import User
-from tests.helpers import fake_websocket
+from tests.fixtures.helpers import fake_websocket
 
 # Provider name used by the generic-registry seam tests. The registry + JIT sync
 # are vendor-neutral and map ANY provider onto the generic external_id /

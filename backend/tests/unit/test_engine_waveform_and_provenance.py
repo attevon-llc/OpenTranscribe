@@ -13,7 +13,7 @@ from app.tasks.transcription import core
 from app.tasks.transcription import engine_save
 from app.tasks.transcription import engine_task
 from app.tasks.transcription import waveform_peaks
-from tests.unit._plan_contexts import plan_context
+from tests.unit.support._plan_contexts import plan_context
 
 pytestmark = pytest.mark.unit
 

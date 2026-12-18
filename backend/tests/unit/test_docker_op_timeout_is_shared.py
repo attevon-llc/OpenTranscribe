@@ -1,4 +1,4 @@
-"""A container-start budget must come from ``tests/docker_ops.py``, not from each caller.
+"""A container-start budget must come from ``tests/fixtures/docker_ops.py``, not from each caller.
 
 ``backend/tests/CLAUDE.md`` already says it:
 
@@ -78,7 +78,7 @@ def test_no_test_starts_a_container_on_its_own_tight_budget():
         "these start a container on a hardcoded budget of "
         f"{_TOO_TIGHT_S}s or less. On a loaded daemon that is a FIXTURE failure, which "
         "reports as an ERROR against every test in the group — 19 tests died this way on "
-        "2026-09-08. Use tests/docker_ops.run_container, which carries the measured "
+        "2026-09-08. Use tests/fixtures/docker_ops.run_container, which carries the measured "
         "budget and a retry:\n  " + "\n  ".join(offenders)
     )
 
@@ -124,7 +124,7 @@ def test_run_container_retries_before_giving_up(monkeypatch: pytest.MonkeyPatch)
     ask. Asking again a moment later is what recovers. A test that only checked the
     constant would pass against an implementation that never retried.
     """
-    from tests import docker_ops
+    from tests.fixtures import docker_ops
 
     calls: list[float] = []
 
@@ -148,7 +148,7 @@ def test_run_container_labels_every_container_it_starts(monkeypatch: pytest.Monk
     The test-artifact sweep keys on this label; a throwaway Redis started without it is
     indistinguishable from an unrelated project's container on this shared daemon.
     """
-    from tests import docker_ops
+    from tests.fixtures import docker_ops
 
     seen: list[list[str]] = []
 
@@ -172,7 +172,7 @@ def test_run_container_raises_with_every_attempt_diagnosed(monkeypatch: pytest.M
     "it timed out" without the budget or the stderr is what made the original failure cost
     a full gate run to understand.
     """
-    from tests import docker_ops
+    from tests.fixtures import docker_ops
 
     def always_timeout(cmd, **kwargs):
         raise subprocess.TimeoutExpired(cmd, kwargs.get("timeout", 0))
@@ -193,7 +193,7 @@ def test_run_container_raises_with_every_attempt_diagnosed(monkeypatch: pytest.M
 
 
 def test_the_shared_budget_is_not_below_what_was_measured():
-    from tests import docker_ops
+    from tests.fixtures import docker_ops
 
     assert docker_ops.DOCKER_OP_TIMEOUT >= 120, (
         "the shared budget dropped below the 120s that test_opentr_stop_container_scoping "

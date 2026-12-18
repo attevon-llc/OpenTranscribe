@@ -1,6 +1,6 @@
 """The super-admin audit export shares its reader and writer with the org export (#1277).
 
-``tests/test_admin_endpoints.py`` skips its export tests whenever the OpenSearch audit sink is off
+``tests/api/test_admin_endpoints.py`` skips its export tests whenever the OpenSearch audit sink is off
 (conftest forces it off), so nothing else covers what the route does with the rows. Here the
 reader is replaced, and what is pinned is the shared writer's output, the cap passed to the query,
 the truncation header and the export's own audit event.

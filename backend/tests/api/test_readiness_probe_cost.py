@@ -21,7 +21,7 @@ import pytest
 from alembic.script import ScriptDirectory
 
 from app.db.migrations import get_alembic_config
-from tests import state_resets
+from tests.fixtures import state_resets
 
 #: The issue's contract, stated independently of the constant that implements it so
 #: raising the constant past it is a visible test change, not a silent drift.

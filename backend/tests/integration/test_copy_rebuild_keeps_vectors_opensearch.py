@@ -20,7 +20,7 @@ import pytest
 from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
-from tests.unit._rebuild_run_store import MemoryRunStore
+from tests.unit.support._rebuild_run_store import MemoryRunStore
 
 _OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
 

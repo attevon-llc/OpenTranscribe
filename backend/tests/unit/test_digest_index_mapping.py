@@ -21,7 +21,7 @@ from app.services.ingest_artifacts import sizing
 from app.services.ingest_artifacts.digest import build_digest
 from app.services.search.index_schema import _INDEX_VERSION
 from app.services.search.index_schema import TRANSCRIPT_CHUNKS_INDEX_BODY
-from tests.helpers import estimate_wordpieces
+from tests.fixtures.helpers import estimate_wordpieces
 
 pytestmark = pytest.mark.usefixtures("fake_text_engine")
 

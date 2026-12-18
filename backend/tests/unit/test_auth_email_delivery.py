@@ -33,7 +33,7 @@ from app.core.constants.auth import DEFAULT_FRONTEND_URL
 from app.services.auth import email_service as mod
 from app.services.auth.email_service import EmailDeliveryError
 from app.services.auth.email_service import EmailService
-from tests.helpers import does_not_raise
+from tests.fixtures.helpers import does_not_raise
 
 RESET_URL = "https://transcribe.example.org/reset-password?token=SUPERSECRETTOKEN"
 LOCALHOST_RESET_URL = f"{DEFAULT_FRONTEND_URL}/reset-password?token=SUPERSECRETTOKEN"

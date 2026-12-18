@@ -40,8 +40,8 @@ import pytest
 import requests
 from dotenv import dotenv_values
 
-from tests.compose_project import compose_service_containers
-from tests.compose_project import default_worker_running
+from tests.fixtures.compose_project import compose_service_containers
+from tests.fixtures.compose_project import default_worker_running
 
 # ⚠️ `multi_gpu` goes on the TESTS THAT NEED THE TOPOLOGY, not on the module.
 #
@@ -176,7 +176,7 @@ def _gpu_scaled_container_running() -> bool:
 
     Scoped to the project under test -- a bare `--filter name=` would also match a
     concurrently-running `--fresh` deployment's scaled worker, so this would report
-    "--gpu-scale is up" about somebody else's stack. See `tests/compose_project.py`."""
+    "--gpu-scale is up" about somebody else's stack. See `tests/fixtures/compose_project.py`."""
     return bool(compose_service_containers("celery-worker-gpu-scaled"))
 
 

@@ -15,7 +15,7 @@ import importlib
 
 import pytest
 
-from tests.helpers import does_not_raise
+from tests.fixtures.helpers import does_not_raise
 
 ASR_PROVIDER_MODULES = [
     "deepgram_provider",

@@ -12,11 +12,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tests.unit._shell_extract import COMMON
-from tests.unit._shell_extract import MANAGER
-from tests.unit._shell_extract import extract_function
-from tests.unit._shell_extract import requires_install_scripts
-from tests.unit._shell_extract import run_shell
+from tests.unit.support._shell_extract import COMMON
+from tests.unit.support._shell_extract import MANAGER
+from tests.unit.support._shell_extract import extract_function
+from tests.unit.support._shell_extract import requires_install_scripts
+from tests.unit.support._shell_extract import run_shell
 from tests.unit.test_upgrade_backup_restore_arms import _FAKE_DOCKER
 from tests.unit.test_upgrade_backup_restore_arms import _FAKE_DUMP
 from tests.unit.test_upgrade_backup_restore_arms import _backup_restore_arm

@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
 from app.services.transcription import pipeline_timing_queries as q
-from tests.db_session_support import add_user
+from tests.fixtures.db_session_support import add_user
 from tests.fixtures.seed_cache import Seed
 
 pytestmark = pytest.mark.unit

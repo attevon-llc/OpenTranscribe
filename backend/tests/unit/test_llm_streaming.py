@@ -21,10 +21,10 @@ from app.services.llm.llm_stream import OllamaNDJSONParser
 from app.services.llm.llm_stream import OpenAISSEParser
 from app.services.llm.llm_stream import apply_stream_payload
 from app.services.llm.llm_stream import get_stream_parser
-from tests.llm_stream_helpers import drain
-from tests.llm_stream_helpers import parse_anthropic_sse
-from tests.llm_stream_helpers import parse_ollama_ndjson
-from tests.llm_stream_helpers import parse_openai_sse
+from tests.fixtures.llm_stream_helpers import drain
+from tests.fixtures.llm_stream_helpers import parse_anthropic_sse
+from tests.fixtures.llm_stream_helpers import parse_ollama_ndjson
+from tests.fixtures.llm_stream_helpers import parse_openai_sse
 
 
 class _Transport:

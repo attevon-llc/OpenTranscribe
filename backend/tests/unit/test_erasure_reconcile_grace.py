@@ -15,7 +15,7 @@ from app.services.privacy import ledger_queries
 from app.services.privacy import scheduled_erasure_service as executor
 from app.services.privacy import self_erasure_service as service
 from app.services.system.system_settings_service import set_setting
-from tests.audit_maintenance import audit_maintenance
+from tests.fixtures.audit_maintenance import audit_maintenance
 
 NOW = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
 

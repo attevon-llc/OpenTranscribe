@@ -46,7 +46,7 @@ pytest-split==0.11.0
 # pyproject.toml) and fails, not skips, under CI without it. The import-linter hook pins the same.
 import-linter==2.17
 
-# The accuracy scorers (tests/diarization_scoring.py, scripts/bench/parity/): cpWER and WER through meeteval,
+# The accuracy scorers (tests/fixtures/diarization_scoring.py, scripts/bench/parity/): cpWER and WER through meeteval,
 # the optimal speaker mapping of WSER through scipy.optimize.linear_sum_assignment (scipy docs:
 # https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.linear_sum_assignment.html),
 # and DER / JER / purity through pyannote.metrics (docs: https://pyannote.github.io/pyannote-metrics/).
@@ -60,7 +60,7 @@ import-linter==2.17
 meeteval==0.4.3
 cython==3.3.1  # via meeteval
 kaldialign==0.12.0  # via meeteval
-scipy==1.18.1  # via meeteval; imported by tests/diarization_scoring.py
+scipy==1.18.1  # via meeteval; imported by tests/fixtures/diarization_scoring.py
 pyannote-metrics==4.2.0
 pyannote-core==6.1.0  # via pyannote-metrics
 pyannote-database==6.2.0  # via pyannote-metrics

@@ -1,4 +1,4 @@
-"""``tests/helpers.does_not_raise`` must actually fail. Otherwise it is worse than nothing.
+"""``tests/fixtures/helpers.does_not_raise`` must actually fail. Otherwise it is worse than nothing.
 
 This helper replaced ~30 bare calls carrying a ``# must not raise`` comment. If it silently
 passed on an exception it would convert those into genuinely vacuous tests — the exact defect
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests.helpers import does_not_raise
+from tests.fixtures.helpers import does_not_raise
 
 
 def test_it_passes_when_the_block_completes() -> None:

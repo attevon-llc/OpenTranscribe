@@ -16,7 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from tests.conftest import engine
-from tests.db_locks import serialize_auth_config_writes
+from tests.fixtures.db_locks import serialize_auth_config_writes
 
 _INSERT = text("INSERT INTO auth_config (uuid, config_key, category) VALUES (:u, :k, 'ldap')")
 

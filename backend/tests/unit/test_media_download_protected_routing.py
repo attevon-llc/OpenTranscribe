@@ -28,7 +28,7 @@ from app.services.media_sources.protected_media_protocol import ProtectedMediaPr
 from app.services.media_sources.protected_media_types import DownloadedMedia
 from app.services.media_sources.protected_media_types import MediaCredentials
 from app.services.media_sources.protected_media_types import MediaRequest
-from tests.helpers import stub_public_dns
+from tests.fixtures.helpers import stub_public_dns
 
 URL = "https://m.example.com/view?m=vid1"
 _LOGIN = MediaCredentials(username="u", password="p")

@@ -22,8 +22,8 @@ import app.utils.url_validation as url_validation
 from app.models.media import MediaFile
 from app.services.media_sources.media_download_service import MediaDownloadService
 from app.services.media_sources.protected_media_types import MediaRequest
-from tests.helpers import media_file_count
-from tests.helpers import set_youtube_policy
+from tests.fixtures.helpers import media_file_count
+from tests.fixtures.helpers import set_youtube_policy
 
 INVALID = "Invalid URL. Please enter a valid HTTP or HTTPS URL."
 PUBLIC_IP = "93.184.216.34"

@@ -9,8 +9,8 @@ from sqlalchemy import text
 from app.core.constants.audit import AUDIT_RETENTION_FLOOR_DAYS
 from app.db.roles import reconcile_app_role
 from app.services.audit.audit_retention_queries import prune_audit_tables
-from tests.unit._audit_rows import assert_refused
-from tests.unit._audit_rows import seed_audit_rows
+from tests.unit.support._audit_rows import assert_refused
+from tests.unit.support._audit_rows import seed_audit_rows
 
 
 def _insert_audit(conn, age_days: int) -> int:

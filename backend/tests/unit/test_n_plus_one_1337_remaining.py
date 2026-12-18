@@ -23,7 +23,7 @@ from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.task import Task
 from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import count_statements
 
 pytestmark = pytest.mark.unit
 

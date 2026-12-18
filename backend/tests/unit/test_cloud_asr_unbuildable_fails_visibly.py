@@ -28,8 +28,8 @@ from app.services.transcription.error_categorization_service import CLOUD_ASR_UN
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.services.transcription.error_categorization_service import UserErrorReason
 from app.utils.error_classification import ErrorCategory
-from tests.unit._asr_stubs import StubASRProvider
-from tests.unit._plan_contexts import make_plan
+from tests.unit.support._asr_stubs import StubASRProvider
+from tests.unit.support._plan_contexts import make_plan
 
 _CORE = "app.tasks.transcription.core"
 

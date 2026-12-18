@@ -22,8 +22,8 @@ from app.services.redaction.spans import strict_word_offsets
 from app.services.transcripts.transcript_realign import realign as realign_mod
 from app.services.transcripts.transcript_realign.repository import Target
 from app.tasks.transcripts import segment_realign_task as task_mod
-from tests.unit._engine_fakes import FakeEngine
-from tests.unit._engine_fakes import serve
+from tests.unit.support._engine_fakes import FakeEngine
+from tests.unit.support._engine_fakes import serve
 
 pytestmark = pytest.mark.unit
 

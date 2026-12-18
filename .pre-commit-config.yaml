@@ -936,7 +936,7 @@ repos:
         entry: python3 scripts/guards/audit-tests.py backend/tests
         language: system
         pass_filenames: false
-        files: ^(backend/tests/.*\.py|backend/tests/audit-allowlist\.txt|scripts/guards/audit-tests\.py|scripts/guards/audit_tests/.*\.py)$
+        files: ^(backend/tests/.*\.py|backend/tests/parity/audit-allowlist\.txt|scripts/guards/audit-tests\.py|scripts/guards/audit_tests/.*\.py)$
 
   # DB session-lifetime gate (issue #440) — a session held across slow non-DB work keeps a
   # transaction open, and a plain SELECT holds ACCESS SHARE for its life. That QUEUES

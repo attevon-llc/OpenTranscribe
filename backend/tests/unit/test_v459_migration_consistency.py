@@ -15,9 +15,9 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from tests.unit._migration_scratch import load_revision
-from tests.unit._migration_scratch import revision_path
-from tests.unit._migration_scratch import scratch_database
+from tests.unit.support._migration_scratch import load_revision
+from tests.unit.support._migration_scratch import revision_path
+from tests.unit.support._migration_scratch import scratch_database
 
 REVISION = "v459_add_audit_outbox"
 _PATH = revision_path(REVISION)
@@ -73,7 +73,7 @@ def test_the_outbox_is_classified_as_an_exempt_audit_shaped_table():
 
 
 def test_detection_arm_returns_v459_or_later_on_current_schema(db_session):
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)

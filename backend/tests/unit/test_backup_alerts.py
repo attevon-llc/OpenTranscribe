@@ -15,7 +15,7 @@ import pytest
 from app.services.backup import backup_alerts
 from app.services.backup import backup_config
 from app.services.system import system_settings_service as sss
-from tests.helpers import does_not_raise
+from tests.fixtures.helpers import does_not_raise
 
 # This file, test_backup_metrics.py, and test_backup_service.py all upsert the same
 # backup.* SystemSettings keys (bs.KEY_*) with no coordination between them — under

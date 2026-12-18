@@ -16,7 +16,7 @@ from app.services.organizations.tenant_limits import RedactionFloor
 from app.services.organizations.tenant_limits import set_redaction_floor_resolver
 from app.services.redaction import config as cfgmod
 from app.services.redaction.config import resolve_effective_config
-from tests.state_resets import reset_resolvers
+from tests.fixtures.state_resets import reset_resolvers
 
 # The DB loaders are monkeypatched in every test, so the session is never used.
 _DB = cast(Session, None)

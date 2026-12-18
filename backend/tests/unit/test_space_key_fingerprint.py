@@ -14,7 +14,7 @@ from app.services.embeddings.space import identity_for
 from app.services.embeddings.space import identity_from_meta
 from app.services.embeddings.space import model_slug
 from app.services.embeddings.types import EmbeddingSpec
-from tests.unit._migration_detection import load_revision_module
+from tests.unit.support._migration_detection import load_revision_module
 
 pytestmark = pytest.mark.unit
 

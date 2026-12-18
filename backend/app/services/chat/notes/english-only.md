@@ -88,7 +88,7 @@ Known gap: the *question's* language is not detected — asking in Spanish about
 English transcript is not flagged. That needs a language detector and is part of
 the multilingual-RAG backlog, not this notice.
 
-`tests/test_chat_language_scope.py` pins all of it, and every "it fires" test is
+`tests/api/test_chat_language_scope.py` pins all of it, and every "it fires" test is
 paired with an all-English **control** asserting silence.
 
 **The client renders it** (`ChatMessage.svelte`, testid `chat-unsupported-language`),

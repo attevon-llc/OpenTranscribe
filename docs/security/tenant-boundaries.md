@@ -44,7 +44,7 @@ Shared helpers: `backend/app/services/access/tenant_sharing.py` (`owner_in_tenan
 ## Table
 
 Paths are relative to `backend/`. Test abbreviations: **XT** =
-`tests/api/test_cross_tenant_sharing.py`, **TI** = `tests/test_tenant_isolation.py`,
+`tests/api/test_cross_tenant_sharing.py`, **TI** = `tests/api/test_tenant_isolation.py`,
 **CT** = `tests/api/test_collection_tenancy.py`, **SP** = `tests/api/test_speaker_tenancy.py`,
 **OL** = `tests/api/test_owner_listing_tenancy.py`, **DS** =
 `tests/api/test_dedup_sharing_tenancy.py`.
@@ -91,8 +91,8 @@ Paths are relative to `backend/`. Test abbreviations: **XT** =
 
 | Resource | Who can see | Who can use / modify | Enforced at | Proving test |
 |---|---|---|---|---|
-| Chat conversations / projects / messages | Owner, in the conversation's tenant | Owner, in that tenant (incl. cancel) | `app/api/endpoints/chat/common.py:get_owned_conversation`, `chat/projects.py:get_owned_project`, `chat/messages.py:cancel_message` | `tests/test_chat_endpoints.py::test_another_users_conversation_is_404_not_403`; OL `::test_chat_cancel_requires_the_conversations_tenant` |
-| Chat / RAG context | Only files accessible in the conversation's tenant feed the model | n/a | `app/services/chat/context_resolver.py:_resolve_explicit_files`, `filters.py:_build_filters` | `tests/test_chat_context_resolver.py::test_another_users_collection_resolves_to_nothing`; CT `::test_chat_scope_resolves_a_colleagues_org_collection` |
+| Chat conversations / projects / messages | Owner, in the conversation's tenant | Owner, in that tenant (incl. cancel) | `app/api/endpoints/chat/common.py:get_owned_conversation`, `chat/projects.py:get_owned_project`, `chat/messages.py:cancel_message` | `tests/api/test_chat_endpoints.py::test_another_users_conversation_is_404_not_403`; OL `::test_chat_cancel_requires_the_conversations_tenant` |
+| Chat / RAG context | Only files accessible in the conversation's tenant feed the model | n/a | `app/services/chat/context_resolver.py:_resolve_explicit_files`, `filters.py:_build_filters` | `tests/api/test_chat_context_resolver.py::test_another_users_collection_resolves_to_nothing`; CT `::test_chat_scope_resolves_a_colleagues_org_collection` |
 | Search (hybrid, summaries, counts) | Documents of accessible files in the active tenant | n/a | `app/services/search/filters.py:_build_filters`, `summary_search.py:search_summaries` | TI `TestSearchFilterOrgGate`; `tests/api/endpoints/test_search.py::test_the_search_is_scoped_to_the_caller` |
 | Search index health / reindex status | Admin: instance counts; user: own documents in the active tenant | n/a | `app/api/endpoints/search/search_index_health.py:get_index_health`, `search_reindex.py:reindex_status` | OL `::test_index_health_instance_counts_are_admin_only`, `::test_reindex_status_counts_only_the_active_tenant` |
 | Summary prompts (shared) | System prompts; own; shared prompts whose owner is in the active tenant and that are not stamped for another org | Same set may be read, cloned, selected, or named on a summarize request; edit/delete owner only | `app/api/endpoints/summaries/prompts_access.py:_shared_in_tenant`, `_usable_by`, `require_usable_prompt_uuid`; worker `app/services/summaries/prompt_manager.py:_resolve_active_prompt_record` | XT `::test_shared_listing[*-summary_prompt]`, `::test_shared_use[*-summary_prompt]`, `::test_shared_worker_pointer[*-summary_prompt]`, `::test_shared_prompt_library_scoped`, `::test_explicit_prompt_on_summarize_scoped` |

@@ -17,7 +17,7 @@ from tests.unit._fake_docker_daemon import REPO
 from tests.unit._fake_docker_daemon import Host
 from tests.unit._fake_docker_daemon import merge
 from tests.unit._fake_docker_daemon import stack
-from tests.unit._shell_extract import extract_function
+from tests.unit.support._shell_extract import extract_function
 
 pytestmark = pytest.mark.unit
 

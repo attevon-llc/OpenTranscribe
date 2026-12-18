@@ -28,7 +28,7 @@ from app.db.base import SessionLocal
 from app.db.base import engine as app_engine
 from app.models.usage_event import UsageEvent
 from app.services.llm import llm_budget
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import count_statements
 
 LIMIT = 100
 

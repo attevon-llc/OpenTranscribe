@@ -34,7 +34,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit._shell_extract import script_text
+from tests.unit.support._shell_extract import script_text
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = REPO_ROOT / "scripts"
@@ -212,7 +212,7 @@ def test_the_detector_actually_fires():
 def test_no_exemption_outlives_its_subject():
     """A stale exemption is worse than none: it reads as a considered decision.
 
-    Same discipline as backend/tests/audit-allowlist.txt — the list can only shrink.
+    Same discipline as backend/tests/parity/audit-allowlist.txt — the list can only shrink.
     """
     stale = []
     for rel in HAND_BUILT_EXEMPTIONS:

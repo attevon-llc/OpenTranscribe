@@ -27,7 +27,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit._shell_extract import extract_release_verify_block
+from tests.unit.support._shell_extract import extract_release_verify_block
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MANIFEST = REPO_ROOT / "release-manifest.txt"

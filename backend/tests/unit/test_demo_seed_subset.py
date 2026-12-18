@@ -18,10 +18,10 @@ from app.scripts.demo_seed.bundle import BundleError
 from app.scripts.demo_seed.bundle import load_bundle
 from app.scripts.demo_seed.conversations import load_conversations
 from app.scripts.demo_seed.subset import write_subset
-from tests.unit._demo_bundle import VERSION
-from tests.unit._demo_bundle import item as _item
-from tests.unit._demo_bundle import media_bytes as _media
-from tests.unit._demo_bundle import write_bundle as _bundle
+from tests.unit.support._demo_bundle import VERSION
+from tests.unit.support._demo_bundle import item as _item
+from tests.unit.support._demo_bundle import media_bytes as _media
+from tests.unit.support._demo_bundle import write_bundle as _bundle
 
 
 @pytest.fixture

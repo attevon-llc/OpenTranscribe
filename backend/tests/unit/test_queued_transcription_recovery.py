@@ -32,9 +32,9 @@ from app.models.media import MediaFile
 from app.models.task import Task
 from app.services.jobs.task_detection_service import TaskDetectionService
 from app.services.jobs.task_recovery_service import TaskRecoveryService
-from tests.unit._fake_liveness_redis import BrokenRedis
-from tests.unit._fake_liveness_redis import FakeRedis
-from tests.unit._fake_liveness_redis import install_fake_redis
+from tests.unit.support._fake_liveness_redis import BrokenRedis
+from tests.unit.support._fake_liveness_redis import FakeRedis
+from tests.unit.support._fake_liveness_redis import install_fake_redis
 
 CONFIG = TaskRecoveryConfig(
     MAX_TASK_DURATIONS={"transcription": 3600, "default": 1800},

@@ -110,7 +110,7 @@ def test_detection_recognizes_a_v385_database(db_session):
     ``"v3100_…" < "v385_…"``, so a *newer* revision would read as older and the test would
     fail while the ladder was correct.
     """
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     tables = inspect(conn).get_table_names()

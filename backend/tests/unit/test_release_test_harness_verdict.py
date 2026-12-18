@@ -48,7 +48,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit._shell_extract import script_text
+from tests.unit.support._shell_extract import script_text
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _TEST_UPGRADE = _REPO_ROOT / "scripts" / "release-tests" / "test-upgrade.sh"

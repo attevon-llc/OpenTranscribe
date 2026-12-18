@@ -18,7 +18,7 @@ from app.core.capabilities import reset_capability_resolver
 from app.core.capabilities import set_capability_resolver
 from app.services.search import space_admin
 from app.services.search import space_queries
-from tests.state_resets import reset_resolvers
+from tests.fixtures.state_resets import reset_resolvers
 
 ORG_ROUTE = "/api/org-admin/search-model"
 PLATFORM_RUNS = "/api/search/space-runs"

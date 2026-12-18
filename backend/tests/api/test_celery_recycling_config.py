@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-BACKEND = Path(__file__).resolve().parents[1]
+BACKEND = Path(__file__).resolve().parents[2]
 PROBE = (
     "import json; from app.core.celery import celery_app as a; "
     "print(json.dumps([a.conf.worker_max_tasks_per_child, a.conf.worker_max_memory_per_child]))"

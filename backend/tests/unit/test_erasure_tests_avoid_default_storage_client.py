@@ -12,8 +12,8 @@ import pytest
 
 from app.models.user import User
 from app.services.privacy import gdpr_erasure_service
-from tests import test_chat_gdpr_erasure
-from tests import test_gdpr_ledger_before_destroy
+from tests.api import test_chat_gdpr_erasure
+from tests.api import test_gdpr_ledger_before_destroy
 
 _REQUIRED = {"no_receipt_measurement", "no_erasure_extras"}
 

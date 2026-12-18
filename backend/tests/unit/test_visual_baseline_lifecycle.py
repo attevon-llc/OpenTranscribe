@@ -19,10 +19,10 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit._demo_bundle import VERSION
-from tests.unit._demo_bundle import item as demo_item
-from tests.unit._demo_bundle import media_bytes
-from tests.unit._demo_bundle import write_bundle
+from tests.unit.support._demo_bundle import VERSION
+from tests.unit.support._demo_bundle import item as demo_item
+from tests.unit.support._demo_bundle import media_bytes
+from tests.unit.support._demo_bundle import write_bundle
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT_REL = "scripts/test/e2e/update-visual-baselines.sh"

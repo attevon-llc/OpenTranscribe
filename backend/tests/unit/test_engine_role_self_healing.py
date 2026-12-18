@@ -27,7 +27,7 @@ from app.models.task import Task
 from app.models.transcript_segment import TranscriptSegment
 from app.services.embeddings.types import EmbeddingProviderError
 from app.services.search.file_index_metadata import FileIndexMetadata
-from tests.unit._fake_liveness_redis import install_fake_redis
+from tests.unit.support._fake_liveness_redis import install_fake_redis
 
 pytestmark = pytest.mark.unit
 

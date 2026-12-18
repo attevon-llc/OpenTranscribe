@@ -26,14 +26,14 @@ from typing import NamedTuple
 
 import pytest
 
-from tests.unit._schema_detection_fake import FakeCatalog
-from tests.unit._schema_detection_fake import FakeSchema
-from tests.unit._schema_detection_fake import Marker
-from tests.unit._schema_detection_fake import UnknownProbeError
-from tests.unit._schema_detection_fake import col
-from tests.unit._schema_detection_fake import detect
-from tests.unit._schema_detection_fake import detect_sql
-from tests.unit._schema_detection_fake import state
+from tests.unit.support._schema_detection_fake import FakeCatalog
+from tests.unit.support._schema_detection_fake import FakeSchema
+from tests.unit.support._schema_detection_fake import Marker
+from tests.unit.support._schema_detection_fake import UnknownProbeError
+from tests.unit.support._schema_detection_fake import col
+from tests.unit.support._schema_detection_fake import detect
+from tests.unit.support._schema_detection_fake import detect_sql
+from tests.unit.support._schema_detection_fake import state
 
 _FEDRAMP = {"user_mfa"}
 _V434_SQL = detect_sql("v434_reset_unusable_pyannote_source")

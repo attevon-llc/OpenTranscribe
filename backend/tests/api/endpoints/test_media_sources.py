@@ -14,7 +14,7 @@ import pytest
 
 from app.models.user_media_source import UserMediaSource
 from app.utils.encryption import encrypt_api_key
-from tests.helpers import stub_public_dns
+from tests.fixtures.helpers import stub_public_dns
 
 
 @pytest.fixture(autouse=True)

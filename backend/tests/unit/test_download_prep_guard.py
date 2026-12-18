@@ -25,7 +25,7 @@ import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.services.files import download_events
-from tests.helpers import does_not_raise
+from tests.fixtures.helpers import does_not_raise
 
 
 class _FakeRedis:

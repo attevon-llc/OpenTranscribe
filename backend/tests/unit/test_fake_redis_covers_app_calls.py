@@ -1,6 +1,6 @@
 """The shared ``FakeRedis`` answers every command the app sends through the Redis factories.
 
-``tests/unit/_fake_liveness_redis.py`` is installed for every ``get_redis()`` and
+``tests/unit/support/_fake_liveness_redis.py`` is installed for every ``get_redis()`` and
 ``get_request_redis()`` call in the tests that use it, so a code path that starts sending a new
 command breaks those tests with an ``AttributeError`` raised from the fake, far from the change
 that caused it. That happened when ``retrieval_cache.bump_corpus_version`` started calling
@@ -23,8 +23,8 @@ from pathlib import Path
 
 import redis
 
-from tests.unit._fake_liveness_redis import FakeRedis
-from tests.unit._fake_liveness_redis import _FakePipeline
+from tests.unit.support._fake_liveness_redis import FakeRedis
+from tests.unit.support._fake_liveness_redis import _FakePipeline
 
 APP_ROOT = Path(__file__).resolve().parents[2] / "app"
 FACTORIES = frozenset({"get_redis", "get_request_redis"})
@@ -157,7 +157,7 @@ def test_every_command_the_app_sends_is_implemented_by_the_fake():
     missing = _app_commands() - implemented - set(NOT_FAKED)
     assert missing == set(), (
         f"app code sends {sorted(missing)} through get_redis()/get_request_redis(), and "
-        "tests/unit/_fake_liveness_redis.py's FakeRedis does not implement it; add the "
+        "tests/unit/support/_fake_liveness_redis.py's FakeRedis does not implement it; add the "
         "command to the fake (or to NOT_FAKED here, with the reason it cannot be faked)"
     )
 

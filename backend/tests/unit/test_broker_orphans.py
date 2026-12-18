@@ -28,8 +28,8 @@ from app.core.task_liveness import QUEUED_KEY
 from app.core.task_liveness import RunState
 from app.core.task_liveness import probe_runs
 from app.core.task_liveness import run_heartbeat
-from tests.unit._fake_liveness_redis import FakeRedis
-from tests.unit._fake_liveness_redis import install_fake_redis
+from tests.unit.support._fake_liveness_redis import FakeRedis
+from tests.unit.support._fake_liveness_redis import install_fake_redis
 
 STALE = 120
 
@@ -147,7 +147,7 @@ def test_a_retry_held_for_its_eta_is_not_an_orphan(fake_redis):
 
 
 def test_nothing_is_orphaned_when_the_lease_store_is_unreadable(monkeypatch):
-    from tests.unit._fake_liveness_redis import BrokenRedis
+    from tests.unit.support._fake_liveness_redis import BrokenRedis
 
     monkeypatch.setattr("app.core.redis.get_request_redis", lambda: BrokenRedis())
     now = time.time()

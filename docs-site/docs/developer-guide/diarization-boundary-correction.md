@@ -174,7 +174,7 @@ toggles and their effect are in the [features page](../features/boundary-correct
 
 ## Metrics module
 
-**Module:** `backend/tests/diarization_scoring.py`.
+**Module:** `backend/tests/fixtures/diarization_scoring.py`.
 
 The headline metric is **WSER (Word Speaker Error Rate)**. Because Whisper words and timings
 are held fixed across reference and hypothesis, every word has an identity, so WSER is exact,

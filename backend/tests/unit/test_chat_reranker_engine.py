@@ -1,6 +1,6 @@
 """The chat reranker scores through the engine's ``Text.Rerank`` (RF-R2), never in this process.
 
-Against an in-process engine on a real gRPC channel (``tests/unit/_engine_fakes.py``):
+Against an in-process engine on a real gRPC channel (``tests/unit/support/_engine_fakes.py``):
 
 * the pairs go in calls of at most 64 passages, each cut to 2,000 code points client-side,
   because the engine answers a longer text with INVALID_ARGUMENT instead of truncating;
@@ -25,8 +25,8 @@ from app.engine_client import text as text_mod
 from app.engine_client._gen import engine_pb2 as pb
 from app.services.chat import reranker
 from app.services.chat import reranker_probe
-from tests.unit._engine_fakes import FakeEngine
-from tests.unit._engine_fakes import serve
+from tests.unit.support._engine_fakes import FakeEngine
+from tests.unit.support._engine_fakes import serve
 
 pytestmark = pytest.mark.unit
 

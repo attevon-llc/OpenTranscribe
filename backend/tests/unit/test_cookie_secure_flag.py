@@ -24,7 +24,7 @@ no request is available), the per-request decision used by every real cookie set
 ``set_oidc_state_binding``), that ``Secure`` is genuinely present by default (not
 just absent under the override — a gap the first version of this test file left
 open), and that the warning about the override fires from the right place at
-startup (``tests/test_production_secrets_guard.py``, not here — see that file for
+startup (``tests/api/test_production_secrets_guard.py``, not here — see that file for
 why the warning was moved out of this module).
 """
 

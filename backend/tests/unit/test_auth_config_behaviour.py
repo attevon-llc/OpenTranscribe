@@ -216,7 +216,7 @@ def test_mfa_token_lifetime_reaches_the_half_token(db_session, super_admin_user)
     """The half-token's exp must move with the saved value."""
     from app.api.endpoints.auth.mfa_tokens import _create_mfa_token
     from app.core.config import settings
-    from tests.jwt_compat import jwt
+    from tests.fixtures.jwt_compat import jwt
 
     save(db_session, super_admin_user, "mfa", {"mfa_token_expire_minutes": 17})
 

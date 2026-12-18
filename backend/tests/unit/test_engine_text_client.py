@@ -21,8 +21,8 @@ from app.engine_client import errors
 from app.engine_client import text as text_mod
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.text import TextUnavailableError
-from tests.unit._engine_fakes import FakeEngine
-from tests.unit._engine_fakes import serve
+from tests.unit.support._engine_fakes import FakeEngine
+from tests.unit.support._engine_fakes import serve
 
 pytestmark = pytest.mark.unit
 

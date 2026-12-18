@@ -16,7 +16,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from tests.unit._shell_extract import extract_function
+from tests.unit.support._shell_extract import extract_function
 
 REPO = Path(__file__).resolve().parents[3]
 TESTS_DIR = REPO / "scripts" / "release-tests"

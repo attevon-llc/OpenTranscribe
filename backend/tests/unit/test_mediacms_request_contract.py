@@ -30,8 +30,8 @@ from app.services.media_sources.protected_media_types import DownloadedMedia
 from app.services.media_sources.protected_media_types import MediaCredentials
 from app.services.media_sources.protected_media_types import MediaRequest
 from app.utils import media_origin
-from tests.helpers import stub_pinned_session
-from tests.helpers import stub_public_dns
+from tests.fixtures.helpers import stub_pinned_session
+from tests.fixtures.helpers import stub_public_dns
 
 PINNED_IP = "198.51.100.7"
 BASE = "https://m.example.com:8443"

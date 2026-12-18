@@ -37,7 +37,7 @@ from app.models.erasure import ErasureLedgerEntry
 from app.services.privacy import ledger
 from app.services.privacy import ledger_journal
 from app.services.privacy import ledger_queries
-from tests.audit_maintenance import audit_maintenance
+from tests.fixtures.audit_maintenance import audit_maintenance
 
 #: The only textual columns the table is allowed to have, each backed by a CHECK.
 #: ``request_digest`` is a fixed-shape sha256 hex string (``ck_erasure_ledger_request_digest``),

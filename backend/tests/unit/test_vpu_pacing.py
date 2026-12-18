@@ -23,7 +23,7 @@ def test_pace_is_the_duty_cycle(busy, pct, pace):
 def test_a_step_is_paced_by_its_own_busy_time_and_the_runs_throttle(
     monkeypatch, db_session, normal_user
 ):
-    from tests.unit._vpu_fakes import install
+    from tests.unit.support._vpu_fakes import install
 
     world = install(monkeypatch, db_session, normal_user.id)
     run = world.run()  # throttle 25 by default
@@ -34,7 +34,7 @@ def test_a_step_is_paced_by_its_own_busy_time_and_the_runs_throttle(
 
 
 def test_a_wait_is_not_paced(monkeypatch, db_session, normal_user):
-    from tests.unit._vpu_fakes import install
+    from tests.unit.support._vpu_fakes import install
 
     world = install(monkeypatch, db_session, normal_user.id)
     run = world.run()

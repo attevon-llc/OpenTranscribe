@@ -20,9 +20,9 @@ from app.services.search.chunk_retrieval import diversity_sample
 from app.services.search.chunk_retrieval import dynamic_rrf_window
 from app.services.search.chunk_retrieval import retrieve_chunks
 from app.services.search.hybrid_search_service import HybridSearchService
+from tests.fixtures.helpers import caller_access_gate
+from tests.fixtures.helpers import does_not_raise
 from tests.fixtures.space_handles import original_space
-from tests.helpers import caller_access_gate
-from tests.helpers import does_not_raise
 
 
 def _hit(file_uuid: str, index: int, score: float = 1.0) -> ChunkHit:

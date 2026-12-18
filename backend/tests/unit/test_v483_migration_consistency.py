@@ -14,9 +14,9 @@ import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-from tests.unit._migration_detection import assert_detected_at_or_after
-from tests.unit._migration_detection import assert_follows_with_single_head
-from tests.unit._migration_detection import load_revision_module
+from tests.unit.support._migration_detection import assert_detected_at_or_after
+from tests.unit.support._migration_detection import assert_follows_with_single_head
+from tests.unit.support._migration_detection import load_revision_module
 
 REVISION = "v483_drop_speaker_count_inputs"
 DOWN_REVISION = "v482_add_media_playback_profile"
@@ -119,7 +119,7 @@ def test_detection_arm_returns_v483_or_later_on_current_schema(db_session):
 @pytest.mark.parametrize("leftover", ["file_column", "source_column", "saved_row"])
 def test_detection_stamps_v482_while_any_input_is_left(ddl_session, leftover):
     from app.db.migrations import _detect_schema_version
-    from tests.unit._migration_detection import _chain_order
+    from tests.unit.support._migration_detection import _chain_order
 
     module = load_revision_module(REVISION)
     conn = ddl_session.connection()

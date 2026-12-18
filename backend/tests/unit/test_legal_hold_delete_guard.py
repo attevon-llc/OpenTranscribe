@@ -35,7 +35,7 @@ from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.services.files import file_cleanup_service
 from app.tasks.files import cleanup
-from tests.helpers import detail_dict
+from tests.fixtures.helpers import detail_dict
 
 #: The sweep window every test in this module measures against: a file whose
 #: reference timestamp predates this is past its retention.
@@ -285,7 +285,7 @@ def test_the_sweep_keeps_a_file_whose_retention_override_cannot_be_resolved(
             db_session, {"delete_error_files": False}, cutoff, cutoff, resolve_retention_days
         )
     finally:
-        from tests.state_resets import reset_resolvers
+        from tests.fixtures.state_resets import reset_resolvers
 
         reset_resolvers()
 
@@ -300,7 +300,7 @@ def test_a_resolver_outage_logs_one_traceback_per_pass_not_one_per_file(
 
     from app.services.organizations.tenant_limits import resolve_retention_days
     from app.services.organizations.tenant_limits import set_retention_resolver
-    from tests.state_resets import reset_resolvers
+    from tests.fixtures.state_resets import reset_resolvers
 
     def _unavailable(_org_id):
         raise RuntimeError("retention resolver unavailable")

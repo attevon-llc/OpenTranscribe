@@ -332,7 +332,7 @@ run_phase "Collection determinism (two processes, same test ids)" \\
 _FIXTURE_GOOD_WRAPPED = """
     run_phase_watching_skips "Search quality harness (corpus-dependent)" \\
         "$SEARCH_QUALITY_SKIP_CEILING" \\
-        env RUN_SEARCH_QUALITY_TESTS=true "$VENV_PY" -m pytest tests/test_search_quality.py \\
+        env RUN_SEARCH_QUALITY_TESTS=true "$VENV_PY" -m pytest tests/api/test_search_quality.py \\
         -o addopts="" -q --tb=short "${SKIP_REASONS[@]}"
 """
 

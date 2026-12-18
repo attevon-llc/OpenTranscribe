@@ -20,15 +20,15 @@ from app.services.search.chunk_rebuild_run import RebuildConflictError
 from app.services.search.chunk_rebuild_run import RebuildState
 from app.services.search.tenant_move_db import SwappedMove
 from app.services.search.tenant_move_queries import FileStanding
-from tests.unit._tenant_move_world import MINILM
-from tests.unit._tenant_move_world import ORG
-from tests.unit._tenant_move_world import OTHER_ORG
-from tests.unit._tenant_move_world import SOURCE_INDEX
-from tests.unit._tenant_move_world import TARGET_INDEX
-from tests.unit._tenant_move_world import TARGET_KEY
-from tests.unit._tenant_move_world import a_run
-from tests.unit._tenant_move_world import build_world
-from tests.unit._tenant_move_world import tenant_copier
+from tests.unit.support._tenant_move_world import MINILM
+from tests.unit.support._tenant_move_world import ORG
+from tests.unit.support._tenant_move_world import OTHER_ORG
+from tests.unit.support._tenant_move_world import SOURCE_INDEX
+from tests.unit.support._tenant_move_world import TARGET_INDEX
+from tests.unit.support._tenant_move_world import TARGET_KEY
+from tests.unit.support._tenant_move_world import a_run
+from tests.unit.support._tenant_move_world import build_world
+from tests.unit.support._tenant_move_world import tenant_copier
 
 pytestmark = pytest.mark.unit
 

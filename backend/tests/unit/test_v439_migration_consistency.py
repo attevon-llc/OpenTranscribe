@@ -209,7 +209,7 @@ def test_an_unstamped_provable_row_makes_detection_stamp_v438(db_session, normal
 def test_with_nothing_left_to_stamp_detection_stamps_v439_or_later(db_session):
     """The whole table is stamped inside the savepoint (rolled back), so the result does not
     depend on what the deployment's own speakers hold."""
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     module = _revision_module()
     conn = db_session.connection()

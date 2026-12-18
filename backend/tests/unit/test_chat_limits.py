@@ -16,7 +16,7 @@ import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.services.chat import limits
-from tests.helpers import does_not_raise
+from tests.fixtures.helpers import does_not_raise
 
 
 def _redis(**behaviour) -> MagicMock:

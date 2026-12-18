@@ -13,9 +13,9 @@ from __future__ import annotations
 
 import pytest
 
-from tests.unit._vpu_fakes import drive
-from tests.unit._vpu_fakes import install
-from tests.unit._vpu_fakes import install_identity_fakes
+from tests.unit.support._vpu_fakes import drive
+from tests.unit.support._vpu_fakes import install
+from tests.unit.support._vpu_fakes import install_identity_fakes
 
 pytestmark = pytest.mark.unit
 

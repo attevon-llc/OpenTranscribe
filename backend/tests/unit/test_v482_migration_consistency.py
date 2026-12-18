@@ -12,8 +12,8 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from tests.unit._migration_detection import assert_follows_with_single_head
-from tests.unit._migration_detection import load_revision_module
+from tests.unit.support._migration_detection import assert_follows_with_single_head
+from tests.unit.support._migration_detection import load_revision_module
 
 REVISION = "v482_add_media_playback_profile"
 DOWN_REVISION = "v481_add_model_licence_acceptance"
@@ -103,7 +103,7 @@ def test_downgrade_and_upgrade_are_idempotent_and_keep_other_columns(ddl_session
 
 
 def test_detection_arm_returns_v482_or_later_on_current_schema(db_session):
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
@@ -111,7 +111,7 @@ def test_detection_arm_returns_v482_or_later_on_current_schema(db_session):
 
 def test_detection_stamps_lower_without_the_marker(ddl_session):
     from app.db.migrations import _detect_schema_version
-    from tests.unit._migration_detection import _chain_order
+    from tests.unit.support._migration_detection import _chain_order
 
     conn = ddl_session.connection()
     try:

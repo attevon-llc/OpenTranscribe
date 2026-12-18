@@ -45,7 +45,7 @@ FK's enforcement trigger, which lives there) — dropping `scim_token` also lock
 `v377`/`v381` `ALTER TABLE "user"` directly. Since nearly every other test touches a `user`
 row, that can deadlock against any worker (issue #389). `xdist_group` cannot fix it: sharing a
 worker only stops DDL tests colliding with *each other*. `@pytest.mark.ddl_exclusive` makes
-`db_session` take a Postgres advisory lock (`tests/db_locks.py`) — SHARED for every ordinary
+`db_session` take a Postgres advisory lock (`tests/fixtures/db_locks.py`) — SHARED for every ordinary
 test, EXCLUSIVE for a `ddl_exclusive` test — which is real cross-worker mutual exclusion.
 **Every EXCLUSIVE acquisition is a stop-the-world barrier**: it drains all other workers and
 queues every new one behind it. Applying the marker at module scope therefore turns each
@@ -59,7 +59,7 @@ injection payload. `CREATE TEMP TABLE` is exempt (session-private `pg_temp_*` sc
 A test that opens its **own** connection cannot be reached by the marker: DDL on a private
 database it created (`scratch_connection`, a module's `_scratch_database()`, or a helper wrapping
 one) takes no lock at all and the guard recognises it, and any other own-connection DDL must call
-`tests/db_locks.py`'s `acquire_ddl_lock_exclusive()` itself. `unit/test_uuid7_migration_guard.py`
+`tests/fixtures/db_locks.py`'s `acquire_ddl_lock_exclusive()` itself. `unit/test_uuid7_migration_guard.py`
 runs its raw v368 block on `ddl_engine`.
 **App-opened connections are covered too.** `pytest_configure` installs
 `db_locks.install_connection_lock_hook()`: class-level SQLAlchemy `ConnectionEvents` on

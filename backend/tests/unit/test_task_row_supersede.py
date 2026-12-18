@@ -42,8 +42,8 @@ from app.services.jobs.task_row_supersede_queries import superseded_active_rows
 from app.services.jobs.task_status import create_task_record
 from app.services.jobs.task_status import update_task_status
 from tests.conftest import engine
-from tests.user_owned_rows import make_media_file
-from tests.user_owned_rows import make_user
+from tests.fixtures.user_owned_rows import make_media_file
+from tests.fixtures.user_owned_rows import make_user
 
 _T0 = datetime(2026, 10, 1, tzinfo=UTC)
 

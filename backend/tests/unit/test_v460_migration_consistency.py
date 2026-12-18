@@ -127,7 +127,7 @@ def test_the_v458_index_here_is_the_one_the_runner_builds():
 
 
 def test_detection_arm_returns_v460_or_later_on_current_schema(ddl_session):
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = ddl_session.connection()
     try:
@@ -139,7 +139,7 @@ def test_detection_arm_returns_v460_or_later_on_current_schema(ddl_session):
 
 def test_detection_stamps_lower_without_the_marker_index(ddl_session):
     from app.db.migrations import _detect_schema_version
-    from tests.unit._migration_detection import _chain_order
+    from tests.unit.support._migration_detection import _chain_order
 
     conn = ddl_session.connection()
     try:

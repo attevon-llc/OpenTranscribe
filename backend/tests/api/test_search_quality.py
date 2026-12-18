@@ -1,6 +1,6 @@
 """Search quality integration tests against a self-seeded corpus.
 
-Run: RUN_SEARCH_QUALITY_TESTS=true pytest backend/tests/test_search_quality.py -v
+Run: RUN_SEARCH_QUALITY_TESTS=true pytest backend/tests/api/test_search_quality.py -v
 Requires: running OpenTranscribe dev stack (localhost:5174, or ``BACKEND_PORT`` for an
 isolated stack) with OpenSearch reachable.
 
@@ -27,14 +27,14 @@ import time
 import pytest
 import requests
 
-from tests.env_gate import gate_enabled
+from tests.fixtures.env_gate import gate_enabled
 from tests.fixtures.search_corpus import ANCHOR_PHRASES
 from tests.fixtures.search_corpus import GLOBAL_WORD
 from tests.fixtures.search_corpus import GOLD
 from tests.fixtures.search_corpus import KEYWORD_QUERIES
 from tests.fixtures.search_corpus import SEMANTIC_QUERIES
 from tests.fixtures.search_corpus import SPEAKER_FILE_COUNTS
-from tests.stack_preflight import stack_port
+from tests.fixtures.stack_preflight import stack_port
 
 pytestmark = pytest.mark.skipif(
     not gate_enabled("RUN_SEARCH_QUALITY_TESTS"),

@@ -32,8 +32,8 @@ from app.tasks.transcription.cloud_asr import _convert_asr_result_to_segments
 from app.tasks.transcription.cloud_asr import _run_cloud_asr_pipeline
 from app.tasks.transcription.cloud_asr import _run_parallel_cloud_asr_and_diarization
 from app.tasks.transcription.context import TranscriptionContext
-from tests.unit._asr_stubs import StubASRProvider
-from tests.unit._plan_contexts import make_plan
+from tests.unit.support._asr_stubs import StubASRProvider
+from tests.unit.support._plan_contexts import make_plan
 
 _CLOUD_ASR = "app.tasks.transcription.cloud_asr"
 _SESSION_SCOPE = f"{_CLOUD_ASR}.session_scope"

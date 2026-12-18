@@ -12,7 +12,7 @@ from app.services.asr.asr_provider_policy import cloud_provider_ids
 from app.services.asr.catalog import ASR_PROVIDER_CATALOG
 from app.services.asr.factory import ASRProviderFactory
 from app.services.asr.openai_compatible_provider import OpenAICompatibleProvider
-from tests.helpers import stub_public_dns
+from tests.fixtures.helpers import stub_public_dns
 
 
 def _create(**over):

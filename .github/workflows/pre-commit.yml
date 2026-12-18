@@ -558,7 +558,7 @@ jobs:
 
       # Fails on any un-allowlisted test that passes whether the code works or not.
       # Also prints the DEFERRED-WORK (BACKLOG) count from
-      # backend/tests/audit-allowlist.txt, so a green gate is never mistaken for a
+      # backend/tests/parity/audit-allowlist.txt, so a green gate is never mistaken for a
       # clean tree, and fails on a stale allowlist entry so the list can only shrink.
       - name: Audit backend test quality
         # Once per run, not once per shard: it does not depend on which tests ran.
@@ -815,7 +815,7 @@ jobs:
       # FIPS_MODE is the one real claim: app/core/config.py reads it at import, so running
       # these files a second time under it genuinely exercises different code.
       #
-      # `tests/test_admin_endpoints.py` is NOT in the list. It is not in the gate script's
+      # `tests/api/test_admin_endpoints.py` is NOT in the list. It is not in the gate script's
       # FIPS_MODE_SUITES either, and `pytest tests/` above has already run it — re-running it
       # here bought a duplicate EXECUTION and zero tests.
       # RUN_SEARCH_QUALITY_TESTS is deliberately absent as well: it IS live, but it drives a
@@ -825,10 +825,10 @@ jobs:
         env:
           FIPS_MODE: "true"
         run: >-
-          pytest tests/pki_auth tests/test_mfa_security.py
-          tests/test_llm_settings.py tests/test_fedramp_compliance.py
-          tests/test_fedramp_controls.py tests/test_fips_140_3.py
-          tests/test_auth_config_service.py tests/test_admin_security.py
+          pytest tests/pki_auth tests/api/test_mfa_security.py
+          tests/api/test_llm_settings.py tests/api/test_fedramp_compliance.py
+          tests/api/test_fedramp_controls.py tests/api/test_fips_140_3.py
+          tests/api/test_auth_config_service.py tests/api/test_admin_security.py
           -o addopts="" -n auto --dist loadgroup -q --tb=short
 
   # The frontend suite runs ONCE per PR: in the pre-push leg above, as the `frontend-build`

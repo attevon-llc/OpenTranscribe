@@ -14,7 +14,7 @@ So every test here asserts the identity that came back, not merely truthiness â€
 each rejection has a positive control that differs in exactly one thing.
 
 ``tests/unit/test_token_type_binding.py`` owns the ``type``-claim rejections and
-``tests/test_cloud_seams.py`` owns the external-verifier happy path. This suite
+``tests/api/test_cloud_seams.py`` owns the external-verifier happy path. This suite
 covers the rest: where the token is read from, expiry, the revocation gate, the
 subject claim, and the account lookup â€” against a real savepointed session and real
 ``User`` rows, with tokens minted by the real signer.

@@ -11,8 +11,8 @@ from sqlalchemy import text
 
 from app.db.audit_protection import all_protected_tables
 from app.db.audit_protection import generic_guard_tables
-from tests.unit._audit_rows import assert_refused
-from tests.unit._audit_rows import seed_audit_rows
+from tests.unit.support._audit_rows import assert_refused
+from tests.unit.support._audit_rows import seed_audit_rows
 
 GENERIC = [t.name for t in generic_guard_tables()]
 

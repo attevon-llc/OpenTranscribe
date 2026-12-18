@@ -20,7 +20,7 @@ from app.services.access import platform_access
 from app.services.access.platform_access import TenancyMode
 from app.services.access.platform_access import tenancy_mode
 from app.services.access.platform_access import warn_if_forced_single_with_orgs
-from tests.state_resets import reset_tenancy_mode_cache
+from tests.fixtures.state_resets import reset_tenancy_mode_cache
 
 
 @pytest.fixture(autouse=True)

@@ -18,12 +18,12 @@ from pathlib import Path
 import pytest
 
 from app.db.schema_detect import ladder
-from tests.unit import _schema_detection_fake as fake
-from tests.unit._schema_detection_fake import FakeCatalog
-from tests.unit._schema_detection_fake import FakeSchema
-from tests.unit._schema_detection_fake import MissingTableError
-from tests.unit._schema_detection_fake import detect
-from tests.unit._schema_detection_fake import state
+from tests.unit.support import _schema_detection_fake as fake
+from tests.unit.support._schema_detection_fake import FakeCatalog
+from tests.unit.support._schema_detection_fake import FakeSchema
+from tests.unit.support._schema_detection_fake import MissingTableError
+from tests.unit.support._schema_detection_fake import detect
+from tests.unit.support._schema_detection_fake import state
 from tests.unit.test_schema_detection_ladder import _modern_chain_states
 
 _SCHEMA_DETECT = Path(ladder.__file__).parent

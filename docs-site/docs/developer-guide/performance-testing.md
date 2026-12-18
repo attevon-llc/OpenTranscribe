@@ -9,7 +9,7 @@ touches the shared dev stack or real data.
 
 The tools live in
 `scripts/bench/perf/query-review/`, `scripts/bench/seed-query-review.sh`, `backend/app/scripts/scale_dataset/`
-and `backend/tests/query_budget.py`.
+and `backend/tests/fixtures/query_budget.py`.
 
 ## The method, in order
 
@@ -118,7 +118,7 @@ count grows with rows.
 
 ## 6. Regression checks
 
-Statement counts that must not grow with rows use `backend/tests/query_budget.py`:
+Statement counts that must not grow with rows use `backend/tests/fixtures/query_budget.py`:
 
 ```python
 from tests.query_budget import count_at_two_sizes

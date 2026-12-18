@@ -34,9 +34,9 @@ from app.services.search.fusion import NORMALIZATION
 from app.services.search.fusion import RRF
 from app.services.search.fusion import FusionConfig
 from app.services.search.fusion import search_pipeline_id
+from tests.fixtures.helpers import reset_search_infrastructure_state
 from tests.fixtures.space_handles import ServerSideProvider
 from tests.fixtures.space_handles import original_space
-from tests.helpers import reset_search_infrastructure_state
 
 pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("search_fusion_state")]
 

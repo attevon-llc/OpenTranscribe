@@ -19,8 +19,8 @@ from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.embed import EmbedItem
 from app.engine_client.embed import Priority
 from app.engine_client.embed import embed_items
-from tests.unit._engine_fakes import FakeEngine
-from tests.unit._engine_fakes import serve
+from tests.unit.support._engine_fakes import FakeEngine
+from tests.unit.support._engine_fakes import serve
 
 pytestmark = pytest.mark.unit
 

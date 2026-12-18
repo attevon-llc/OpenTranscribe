@@ -38,8 +38,8 @@ from app.services.transcription.error_categorization_service import ErrorCategor
 from app.utils.error_classification import ErrorCategory
 from app.utils.error_classification import is_transient
 from app.utils.error_classification import transient_retry_delay
-from tests.unit._fake_liveness_redis import FakeRedis
-from tests.unit._fake_liveness_redis import install_fake_redis
+from tests.unit.support._fake_liveness_redis import FakeRedis
+from tests.unit.support._fake_liveness_redis import install_fake_redis
 
 pytestmark = pytest.mark.usefixtures("engine_deployed")
 
@@ -380,7 +380,7 @@ def test_a_file_that_keeps_killing_workers_fails_once_the_infra_cap_is_spent(
 def test_recovery_concludes_nothing_when_the_lease_store_is_unreadable(
     db_session, normal_user, notifications, dispatched, monkeypatch
 ):
-    from tests.unit._fake_liveness_redis import BrokenRedis
+    from tests.unit.support._fake_liveness_redis import BrokenRedis
 
     monkeypatch.setattr("app.core.redis.get_request_redis", lambda: BrokenRedis())
     media_file, run = _stuck_dead_run(db_session, normal_user)

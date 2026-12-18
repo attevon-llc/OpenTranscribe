@@ -8,8 +8,8 @@ engine's own view of the store, with no network round trip.
 
 from urllib.parse import urlsplit
 
-from engine_store import ENGINE_STORE_ENDPOINT
-from engine_store import engine_store_presign
+from tests.fixtures.engine_store import ENGINE_STORE_ENDPOINT
+from tests.fixtures.engine_store import engine_store_presign
 
 
 def test_the_url_names_the_host_the_engine_is_allowed_to_fetch():

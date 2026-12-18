@@ -32,7 +32,7 @@ from app.models.media import MediaFile
 from app.models.task import Task
 from app.models.user import User
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
-from tests.unit._fake_liveness_redis import install_fake_redis
+from tests.unit.support._fake_liveness_redis import install_fake_redis
 
 pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("engine_deployed")]
 

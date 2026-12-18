@@ -29,7 +29,7 @@ import pytest
 from app.models.erasure import ErasureLedgerEntry
 from app.services.privacy import ledger
 from app.services.privacy import ledger_journal
-from tests.audit_maintenance import audit_maintenance
+from tests.fixtures.audit_maintenance import audit_maintenance
 
 _S3_ABSENT = os.environ.get("SKIP_S3", "True").lower() == "true"
 

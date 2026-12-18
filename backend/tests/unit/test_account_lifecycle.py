@@ -45,7 +45,7 @@ from app.core.config import settings
 from app.core.process_auth_settings import get_process_auth_settings
 from app.models.user import User
 from app.services.audit import audit_outbox
-from tests.helpers import fake_request
+from tests.fixtures.helpers import fake_request
 
 USER_UUID = "019ec90a-1b2c-7def-8000-0000000000bb"
 

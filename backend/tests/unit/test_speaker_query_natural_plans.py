@@ -60,7 +60,7 @@ from app.services.speaker_matching import match_queries as mq
 from app.services.speakers import speaker_label_queries as slab
 from app.services.speakers import speaker_list_queries as slq
 from app.services.speakers import speaker_profile_queries as spq
-from tests.query_budget import count_at_two_sizes
+from tests.fixtures.query_budget import count_at_two_sizes
 
 pytestmark = pytest.mark.unit
 

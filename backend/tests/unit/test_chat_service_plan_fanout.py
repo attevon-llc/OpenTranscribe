@@ -26,7 +26,7 @@ from app.services.chat.router import Route
 from app.services.chat.trace import Outcome
 from app.services.chat.trace import QueryStage
 from app.services.search.chunk_retrieval import ChunkHit
-from tests import state_resets
+from tests.fixtures import state_resets
 from tests.fixtures.list_trace_recorder import ListTraceRecorder
 
 pytestmark = pytest.mark.unit

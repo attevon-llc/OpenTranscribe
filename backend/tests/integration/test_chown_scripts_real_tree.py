@@ -35,9 +35,9 @@ from pathlib import Path
 
 import pytest
 
-from tests.docker_ops import TEST_ARTIFACT_LABEL
-from tests.docker_ops import no_compose_identity
 from tests.fixtures.compose_tree import compose_files
+from tests.fixtures.docker_ops import TEST_ARTIFACT_LABEL
+from tests.fixtures.docker_ops import no_compose_identity
 from tests.unit.test_chown_script_targets import EXPECTED_OWNER
 
 pytestmark = [

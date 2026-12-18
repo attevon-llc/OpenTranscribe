@@ -189,7 +189,7 @@ def test_the_speaker_filter_scope_lookup_is_bounded_by_the_names_asked_for(
 ):
     """The pre-query that asks which scopes have voiceprints off reads only speakers named in
     the filter (#1337 G6), and the filter's answer is the same as before."""
-    from tests.query_budget import count_statements
+    from tests.fixtures.query_budget import count_statements
 
     _off(db_session)
     with count_statements(db_session.connection()) as log:

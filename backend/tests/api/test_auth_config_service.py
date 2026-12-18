@@ -34,7 +34,7 @@ from app.models.auth_config import AuthConfigAudit
 from app.services.auth import auth_config_keys
 from app.services.auth.auth_config_service import AuthConfigService
 from app.utils.encryption import SecretDecryptionError
-from tests.helpers import does_not_raise
+from tests.fixtures.helpers import does_not_raise
 
 # Every test here may insert auth_config rows (migrate_from_env seeds every absent key) in an
 # uncommitted transaction; two workers doing that deadlock on auth_config_config_key_key.
@@ -717,4 +717,4 @@ class TestAuthConfigDataTypeMapping:
         assert mapping["PKI_ENABLED"] == "pki_enabled"
 
 
-# Run with: pytest tests/test_auth_config_service.py -v
+# Run with: pytest tests/api/test_auth_config_service.py -v

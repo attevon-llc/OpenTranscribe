@@ -31,7 +31,7 @@ from kombu import Queue
 from app.core.celery_metrics import queue_snapshot
 from app.services.system.stats_helpers import get_queue_depths
 from tests.fixtures.redis_accessors import route_redis_accessors
-from tests.stack_preflight import stack_port
+from tests.fixtures.stack_preflight import stack_port
 
 # ``xdist_group`` is the ONLY isolation available here, and it is required.
 #

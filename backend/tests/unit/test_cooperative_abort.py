@@ -27,7 +27,7 @@ import pytest
 from celery.exceptions import Reject
 
 from app.core import worker_shutdown as ws
-from tests.unit._plan_contexts import plan_context
+from tests.unit.support._plan_contexts import plan_context
 
 _ABORT_EXC_NAME = "TranscriptionAbortedError"
 

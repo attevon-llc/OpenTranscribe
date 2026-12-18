@@ -24,7 +24,7 @@ from fixtures.auth_read_commit import is_auth_read_commit
 
 from app.models.chat import ChatConversation
 from app.services.llm.llm_stream import LLMStreamEvent
-from tests import state_resets
+from tests.fixtures import state_resets
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -1063,7 +1063,7 @@ def test_send_releases_the_request_transaction_before_the_reply_streams(
     """
     from app.db.base import get_db
     from app.main import app
-    from tests.unit._session_lifetime_trackers import TrackedRequestSession
+    from tests.unit.support._session_lifetime_trackers import TrackedRequestSession
 
     conversation = _create(client, auth_headers)
     tracker = TrackedRequestSession(db_session)

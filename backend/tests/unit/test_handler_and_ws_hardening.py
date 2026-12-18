@@ -21,8 +21,8 @@ from typing import cast
 
 import pytest
 
-from tests.helpers import does_not_raise
-from tests.helpers import fake_websocket
+from tests.fixtures.helpers import does_not_raise
+from tests.fixtures.helpers import fake_websocket
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

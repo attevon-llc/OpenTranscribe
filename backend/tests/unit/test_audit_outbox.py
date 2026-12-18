@@ -33,7 +33,7 @@ from app.services.audit import audit_outbox
 from app.services.audit.content_audit import AuditedResource
 from app.services.audit.content_audit import stage_content_event
 from app.services.holds import content_hold_service as holds
-from tests.unit.audit_bulk_fakes import FakeBulkOpenSearch
+from tests.unit.support.audit_bulk_fakes import FakeBulkOpenSearch
 
 REASON = "Preserve for the pending matter"
 

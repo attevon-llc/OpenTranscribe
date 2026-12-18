@@ -15,8 +15,8 @@ from app.services.embeddings.types import EmbeddingSpec
 from app.services.search import chunk_rebuild_run as runs
 from app.services.search.chunk_index_topology import ChunkIndexTarget
 from app.services.search.indexing.bulk import BulkIndexMixin
-from tests.unit._fake_liveness_redis import FakeRedis
-from tests.unit._rebuild_run_store import MemoryRunStore
+from tests.unit.support._fake_liveness_redis import FakeRedis
+from tests.unit.support._rebuild_run_store import MemoryRunStore
 
 SPEC = EmbeddingSpec(
     model="sentence-transformers/all-MiniLM-L6-v2",

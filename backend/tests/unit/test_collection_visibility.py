@@ -24,7 +24,7 @@ from app.services.media_collections.collection_visibility import NO_VISIBLE_COLL
 from app.services.media_collections.collection_visibility import collections_on_files
 from app.services.media_collections.collection_visibility import resolve_collection_filter
 from app.services.media_collections.collection_visibility import visible_collection_ids
-from tests.unit._request_session import bridge_own_session
+from tests.unit.support._request_session import bridge_own_session
 
 
 def _user(db, label: str) -> User:

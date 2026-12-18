@@ -24,7 +24,7 @@ from pathlib import Path
 
 from sqlalchemy import text
 
-from tests.audit_maintenance import audit_maintenance
+from tests.fixtures.audit_maintenance import audit_maintenance
 
 REVISION = "v379_rename_keycloak_config_to_oidc"
 _REVISION_PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"
@@ -104,7 +104,7 @@ def test_detection_arm_returns_v379_or_later_on_current_schema(db_session):
     """No retired prefix remains, so detection must never stamp earlier than v379."""
     from sqlalchemy import inspect
 
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     tables = inspect(conn).get_table_names()
@@ -130,7 +130,7 @@ def test_a_legacy_config_row_makes_detection_stamp_lower(db_session):
     from sqlalchemy import inspect
 
     from app.db.migrations import _detect_schema_version
-    from tests.unit._migration_detection import _chain_order
+    from tests.unit.support._migration_detection import _chain_order
 
     conn = db_session.connection()
     conn.execute(

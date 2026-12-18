@@ -14,7 +14,7 @@ from app.models.prompt import UserSetting
 from app.models.user_asr_settings import UserASRSettings
 from app.models.user_llm_settings import UserLLMSettings
 from app.utils.encryption import encrypt_api_key
-from tests.helpers import does_not_raise
+from tests.fixtures.helpers import does_not_raise
 
 # ---------------------------------------------------------------------------
 # Helpers

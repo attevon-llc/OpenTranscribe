@@ -43,6 +43,7 @@ from sqlalchemy.orm import Session
 
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
+from tests.fixtures.stack_preflight import stack_port
 from tests.integration.deletion_residue import CENTROID_MATCH_COSINE
 from tests.integration.deletion_residue import LEGAL_SEED_IP
 from tests.integration.deletion_residue import LEGAL_SEED_UA
@@ -69,7 +70,6 @@ from tests.integration.deletion_seed import new_tag
 from tests.integration.deletion_seed import seed_citing_chat
 from tests.integration.deletion_seed import seed_complete_file
 from tests.integration.deletion_seed import seed_shared_cluster
-from tests.stack_preflight import stack_port
 
 _STACK_ABSENT = (
     os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"

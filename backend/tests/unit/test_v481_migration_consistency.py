@@ -19,9 +19,9 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models import model_licence_acceptance as model
 from app.services.local_models import licence_acceptance as service
-from tests.unit._migration_detection import assert_follows_with_single_head
-from tests.unit._migration_detection import load_revision_module
-from tests.unit._migration_detection import scratch_connection
+from tests.unit.support._migration_detection import assert_follows_with_single_head
+from tests.unit.support._migration_detection import load_revision_module
+from tests.unit.support._migration_detection import scratch_connection
 
 REVISION = "v481_add_model_licence_acceptance"
 DOWN_REVISION = "v480_add_live_sessions"
@@ -63,7 +63,7 @@ def test_the_method_vocabulary_is_the_models_and_the_revisions():
 
 
 def test_detection_arm_returns_v481_or_later_on_current_schema(db_session):
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)

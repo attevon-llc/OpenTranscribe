@@ -102,7 +102,7 @@ def test_v378_migration_is_vendor_neutral():
 
 def test_detection_arm_returns_v378_on_current_schema(db_session):
     """An untracked DB carrying v378's markers must never stamp EARLIER than v378."""
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     tables = inspect(conn).get_table_names()

@@ -32,8 +32,8 @@ from app.core.task_cancellation import TranscriptionCancelledError
 from app.core.task_liveness import INFRA_REQUEUES_KEY
 from app.models.media import MediaFile
 from app.models.task import Task
-from tests.unit._fake_liveness_redis import FakeRedis
-from tests.unit._fake_liveness_redis import install_fake_redis
+from tests.unit.support._fake_liveness_redis import FakeRedis
+from tests.unit.support._fake_liveness_redis import install_fake_redis
 
 
 @pytest.fixture
@@ -243,7 +243,7 @@ class TestTheBudgetSurvivesEverythingElse:
         self, db_session, normal_user, fake_redis
     ):
         from app.utils.task_utils import update_media_file_status
-        from tests.unit._fake_liveness_redis import BrokenRedis
+        from tests.unit.support._fake_liveness_redis import BrokenRedis
 
         media_file, _ = _requeued_run(db_session, normal_user)
 

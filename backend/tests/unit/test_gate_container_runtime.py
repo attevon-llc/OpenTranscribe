@@ -421,7 +421,7 @@ def test_every_gate_pytest_phase_goes_through_the_runtime() -> None:
 def test_only_gpu_capable_phases_receive_the_gpu_prefix() -> None:
     with_gpu = [ln for ln in _pytest_lines(_GATE) if '"${GPU_ENV[@]}"' in ln]
     assert len(with_gpu) == 2
-    assert any("tests/test_selective_reprocess.py" in ln for ln in with_gpu)
+    assert any("tests/api/test_selective_reprocess.py" in ln for ln in with_gpu)
     assert any("tests/unit/test_cuda_device_guard.py" in ln for ln in with_gpu)
 
 

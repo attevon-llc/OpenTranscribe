@@ -16,8 +16,8 @@ from app.services.embeddings.types import EmbeddingSpec
 from app.services.search import chunk_index_topology as topology
 from app.services.search import chunk_rebuild
 from app.services.search import chunk_rebuild_run as runs
-from tests.unit._fake_liveness_redis import FakeRedis
-from tests.unit._rebuild_run_store import MemoryRunStore
+from tests.unit.support._fake_liveness_redis import FakeRedis
+from tests.unit.support._rebuild_run_store import MemoryRunStore
 
 
 def stub_begin_world(

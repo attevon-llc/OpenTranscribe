@@ -21,8 +21,8 @@ from app.services.search import chunk_rebuild_disk as disk
 from app.services.search import chunk_rebuild_run as runs
 from app.services.search import chunk_rebuild_verify as verify
 from app.services.search.chunk_index_topology import ChunkIndexTarget
-from tests.unit._fake_liveness_redis import FakeRedis
-from tests.unit._rebuild_run_store import MemoryRunStore
+from tests.unit.support._fake_liveness_redis import FakeRedis
+from tests.unit.support._rebuild_run_store import MemoryRunStore
 
 LIVE = "transcript_chunks_v6_0001"
 NEW = "transcript_chunks_v6_0002"

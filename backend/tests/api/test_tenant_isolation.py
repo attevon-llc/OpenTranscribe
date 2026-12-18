@@ -30,7 +30,7 @@ from app.models.speaker import Speaker
 from app.models.user import User
 from app.services.access.permission_service import PermissionService
 from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
-from tests.helpers import caller_access_gate
+from tests.fixtures.helpers import caller_access_gate
 
 
 # --------------------------------------------------------------------------- #

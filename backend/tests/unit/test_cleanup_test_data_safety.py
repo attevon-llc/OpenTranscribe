@@ -249,7 +249,7 @@ def _registered_name_prefixes() -> set[str]:
 #: Constants matching the `..._PREFIX = "...-"` shape that are NOT a media-filename /
 #: collection / tag / watch-source / speaker-profile / conversation naming prefix, so
 #: cleanup-test-data.py correctly does not track them. Each entry needs a written
-#: reason, same convention as `backend/tests/audit-allowlist.txt`.
+#: reason, same convention as `backend/tests/parity/audit-allowlist.txt`.
 _NOT_A_DATA_PREFIX = {
     # Docker container-name / compose-project prefix for the benchmark stack
     # (./opentr.sh bench) — infrastructure naming, not a DB row this script sweeps.

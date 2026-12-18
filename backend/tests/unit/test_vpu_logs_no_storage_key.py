@@ -10,9 +10,9 @@ import pytest
 from app.engine_client.errors import engine_error_for
 from app.services.voiceprint_upgrade import embed_phase
 from app.services.voiceprint_upgrade.runner import run_one_step
-from tests.unit._vpu_fakes import drive
-from tests.unit._vpu_fakes import install
-from tests.unit._vpu_fakes import install_identity_fakes
+from tests.unit.support._vpu_fakes import drive
+from tests.unit.support._vpu_fakes import install
+from tests.unit.support._vpu_fakes import install_identity_fakes
 
 pytestmark = pytest.mark.unit
 

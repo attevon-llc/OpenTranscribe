@@ -12,11 +12,11 @@ from sqlalchemy import text
 
 from app.services.privacy import policy
 from app.services.privacy.policy import PrivacyCeiling
-from tests.unit._vpu_fakes import SOURCE
-from tests.unit._vpu_fakes import V5
-from tests.unit._vpu_fakes import drive
-from tests.unit._vpu_fakes import install
-from tests.unit._vpu_fakes import install_identity_fakes
+from tests.unit.support._vpu_fakes import SOURCE
+from tests.unit.support._vpu_fakes import V5
+from tests.unit.support._vpu_fakes import drive
+from tests.unit.support._vpu_fakes import install
+from tests.unit.support._vpu_fakes import install_identity_fakes
 
 pytestmark = pytest.mark.unit
 

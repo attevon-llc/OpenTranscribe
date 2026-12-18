@@ -1,4 +1,4 @@
-"""Self-test for ``tests/query_budget.count_statements`` (issue #1337).
+"""Self-test for ``tests/fixtures/query_budget.count_statements`` (issue #1337).
 
 Must-fire: a lazy-loading loop is an N+1, so its count grows with the rows.
 Must-stay-clean: the same read through ``selectinload`` costs the same for 1 and 5 rows.
@@ -16,7 +16,7 @@ from sqlalchemy.orm import selectinload
 
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import count_statements
 
 
 def _files_with_speakers(db_session, user, n: int) -> list[int]:

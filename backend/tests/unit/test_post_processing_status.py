@@ -39,7 +39,7 @@ from app.core.enums import PostProcessingTask
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.files import post_processing_status as pps
-from tests.unit._request_session import bridge_own_session
+from tests.unit.support._request_session import bridge_own_session
 
 _BACKEND = Path(__file__).resolve().parents[2]
 _APP = _BACKEND / "app"

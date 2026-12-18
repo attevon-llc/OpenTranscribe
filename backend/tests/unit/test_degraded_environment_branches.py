@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from tests import diarization_scoring
+from tests.fixtures import diarization_scoring
 
 
 def test_cpwer_names_the_missing_meeteval_dependency(monkeypatch):

@@ -37,9 +37,9 @@ from app.services.voiceprint_upgrade.vocab import Phase
 from app.services.voiceprint_upgrade.vocab import ReviewReason
 from app.services.voiceprint_upgrade.vocab import ReviewResolution
 from app.services.voiceprint_upgrade.vocab import RunState
-from tests.db_session_support import add_user
+from tests.fixtures.db_session_support import add_user
+from tests.fixtures.query_budget import count_statements
 from tests.fixtures.seed_cache import Seed
-from tests.query_budget import count_statements
 
 pytestmark = pytest.mark.unit
 

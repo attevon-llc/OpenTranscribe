@@ -56,8 +56,8 @@ from app.services.backup import backup_service as bs
 from app.services.backup import media_mirror_service as mm
 from app.tasks.backup import backup_tasks
 from app.utils.task_lock import TaskLockManager
-from tests.docker_ops import remove_container
-from tests.docker_ops import run_container
+from tests.fixtures.docker_ops import remove_container
+from tests.fixtures.docker_ops import run_container
 from tests.fixtures.net import free_port
 
 pytestmark = pytest.mark.xdist_group("backup_system_settings")

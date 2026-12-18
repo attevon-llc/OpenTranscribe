@@ -4,9 +4,9 @@ All HTTP is mocked: every outbound call now goes through
 ``app.utils.url_validation.resolve_pinned_target`` + ``pinned_requests_session`` (issue
 ``fix/gladia-ssrf-result-url``), so the mocking seam moved from the module-level
 ``requests.post``/``requests.get`` functions to the pinned **session** those helpers hand
-back — ``stub_pinned_session`` (``tests/helpers.py``) replaces the session factory with a
+back — ``stub_pinned_session`` (``tests/fixtures/helpers.py``) replaces the session factory with a
 ``MagicMock`` whose ``.post``/``.get`` are configured per test, exactly as
-``tests/test_mediacms_provider.py`` already does for the sibling SSRF fix (issue #444/#594).
+``tests/api/test_mediacms_provider.py`` already does for the sibling SSRF fix (issue #444/#594).
 ``stub_public_dns`` fakes DNS for ``api.gladia.io`` so the (still-real)
 ``resolve_pinned_target`` validation step needs no network access. ``time.sleep`` is patched
 so the poll-loop tests run in milliseconds instead of minutes.
@@ -83,8 +83,8 @@ from app.core.exceptions import ASRConfigurationError
 from app.services.asr.base import normalize_speaker_label
 from app.services.asr.gladia_provider import GladiaProvider
 from app.services.asr.types import ASRConfig
-from tests.helpers import stub_pinned_session
-from tests.helpers import stub_public_dns
+from tests.fixtures.helpers import stub_pinned_session
+from tests.fixtures.helpers import stub_public_dns
 
 _BASE = "https://api.gladia.io"
 _MODULE = "app.services.asr.gladia_provider"
@@ -97,7 +97,7 @@ def _gladia_host_dns(monkeypatch):
     Every outbound Gladia request is now re-validated by
     ``app.utils.url_validation.resolve_pinned_target`` immediately before it is pinned and
     sent, so any test using the real default host needs it to resolve to something public —
-    exactly the reason ``tests/test_mediacms_provider.py`` stubs its own hosts this way. The
+    exactly the reason ``tests/api/test_mediacms_provider.py`` stubs its own hosts this way. The
     session itself is still separately mocked per test via ``stub_pinned_session``; this
     fixture only covers the DNS half of validation.
     """

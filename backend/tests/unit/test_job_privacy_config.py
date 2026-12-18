@@ -20,7 +20,7 @@ from app.services.privacy.gates import job_privacy_overrides
 from app.services.transcription import config as tconfig
 from app.services.transcription.config import TranscriptionConfig
 from app.tasks.transcription import pipelines
-from tests.unit._plan_contexts import plan_context
+from tests.unit.support._plan_contexts import plan_context
 
 pytestmark = pytest.mark.xdist_group("privacy_system_settings")
 

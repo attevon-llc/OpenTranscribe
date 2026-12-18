@@ -3,7 +3,7 @@
 ``quarantine_file``/``release_file`` tag and untag every object of the file through
 ``media_revocation``. These tests run that real code against
 ``fixtures.fake_tagging_store`` (real DB via the savepoint ``db_session`` fixture, same
-pattern as ``tests/test_takedown_quarantine.py``) — the falsifiable live-MinIO round trip is
+pattern as ``tests/api/test_takedown_quarantine.py``) — the falsifiable live-MinIO round trip is
 ``tests/integration/test_presign_revocation.py``.
 """
 

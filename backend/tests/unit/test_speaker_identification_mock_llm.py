@@ -26,8 +26,8 @@ from app.services.llm.llm_service import LLMService
 from app.services.llm.llm_types import LLMConfig
 from app.services.llm.llm_types import LLMProvider
 from app.services.privacy.redact_view import canonical_speaker_label_for_row
-from tests.unit._session_lifetime_trackers import ScopeTracker
-from tests.unit._session_lifetime_trackers import make_transcribed_file
+from tests.unit.support._session_lifetime_trackers import ScopeTracker
+from tests.unit.support._session_lifetime_trackers import make_transcribed_file
 
 pytestmark = pytest.mark.unit
 

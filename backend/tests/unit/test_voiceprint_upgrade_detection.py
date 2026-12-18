@@ -20,7 +20,7 @@ from app.services.voiceprint_upgrade import detect
 from app.services.voiceprint_upgrade import repository as repo
 from app.services.voiceprint_upgrade.detect import Detection
 from app.services.voiceprint_upgrade.vocab import RunState
-from tests.unit._session_lifetime_trackers import ScopeTracker
+from tests.unit.support._session_lifetime_trackers import ScopeTracker
 
 # The run table is instance-wide state: keep these tests off the other suites that write runs.
 pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("voiceprint_upgrade_run")]

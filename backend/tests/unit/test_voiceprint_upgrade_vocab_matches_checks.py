@@ -13,7 +13,7 @@ from enum import StrEnum
 import pytest
 
 from app.services.voiceprint_upgrade import vocab
-from tests.unit._migration_detection import load_revision_module
+from tests.unit.support._migration_detection import load_revision_module
 
 _SQL = load_revision_module("v479_add_voiceprint_upgrade").UPGRADE_SQL
 

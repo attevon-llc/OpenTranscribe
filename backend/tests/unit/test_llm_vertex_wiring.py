@@ -185,7 +185,7 @@ def test_missing_credentials_are_an_unavailable_error_not_a_crash(
 def test_a_stream_without_credentials_fails_in_band_before_any_request(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from tests.llm_stream_helpers import drain
+    from tests.fixtures.llm_stream_helpers import drain
 
     def broken() -> Credentials:
         raise DefaultCredentialsError("x")

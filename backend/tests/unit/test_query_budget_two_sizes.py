@@ -1,4 +1,4 @@
-"""``tests/query_budget.count_at_two_sizes`` and the logical count, with no database.
+"""``tests/fixtures/query_budget.count_at_two_sizes`` and the logical count, with no database.
 
 An in-memory SQLite engine only drives SQLAlchemy's ``before_execute`` and
 ``before_cursor_execute`` events; the counting is engine-agnostic. The Postgres-backed
@@ -12,9 +12,9 @@ from sqlalchemy import create_engine
 from sqlalchemy import text
 from sqlalchemy.exc import StatementError
 
-from tests.query_budget import StatementBudgetError
-from tests.query_budget import count_at_two_sizes
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import StatementBudgetError
+from tests.fixtures.query_budget import count_at_two_sizes
+from tests.fixtures.query_budget import count_statements
 
 pytestmark = pytest.mark.unit
 

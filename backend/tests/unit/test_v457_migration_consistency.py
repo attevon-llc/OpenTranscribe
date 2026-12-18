@@ -23,8 +23,8 @@ from app.core.constants.privacy import GDPR_SELF_ERASURE_GRACE_DAYS_KEY
 from app.models.erasure import ErasureLedgerEntry
 from app.services.privacy import self_erasure_service as service
 from app.services.system.system_settings_service import set_setting
-from tests.unit._audit_rows import assert_refused
-from tests.unit._audit_rows import seed_audit_rows
+from tests.unit.support._audit_rows import assert_refused
+from tests.unit.support._audit_rows import seed_audit_rows
 
 REVISION = "v457_audit_guard_followups"
 _PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"
@@ -145,7 +145,7 @@ def test_upgrade_is_idempotent_and_downgrade_restores_v453(ddl_session):
 
 
 def test_detection_arm_returns_v457_or_later_on_current_schema(db_session):
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
@@ -153,7 +153,7 @@ def test_detection_arm_returns_v457_or_later_on_current_schema(db_session):
 
 def test_detection_stamps_lower_without_the_widened_guard(ddl_session):
     from app.db.migrations import _detect_schema_version
-    from tests.unit._migration_detection import _chain_order
+    from tests.unit.support._migration_detection import _chain_order
 
     m = _module()
     conn = ddl_session.connection()

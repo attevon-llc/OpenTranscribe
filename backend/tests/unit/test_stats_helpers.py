@@ -998,7 +998,7 @@ class TestTableRowCounts:
     def test_the_large_path_issues_no_count_scan(
         self, db_session, normal_user, isolated_file_tables
     ):
-        from tests.query_budget import count_statements
+        from tests.fixtures.query_budget import count_statements
 
         _make_media_file(db_session, normal_user.id)
         db_session.execute(text("ANALYZE media_file"))
@@ -1014,7 +1014,7 @@ class TestConsolidatedStatements:
     def test_task_status_counts_and_timing_come_from_one_statement(
         self, db_session, isolated_task_table
     ):
-        from tests.query_budget import count_statements
+        from tests.fixtures.query_budget import count_statements
 
         with count_statements(db_session.connection()) as log:
             get_task_and_timing_stats(db_session)
@@ -1022,7 +1022,7 @@ class TestConsolidatedStatements:
         assert log.count == 1, log.describe()
 
     def test_throughput_and_eta_come_from_one_statement(self, db_session, isolated_file_tables):
-        from tests.query_budget import count_statements
+        from tests.fixtures.query_budget import count_statements
 
         with count_statements(db_session.connection()) as log:
             get_throughput_and_eta(db_session)

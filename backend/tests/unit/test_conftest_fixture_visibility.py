@@ -109,7 +109,12 @@ def _assert_no_fixture_lookup_errors(result: subprocess.CompletedProcess) -> Non
 # subdirectory. `tests/unit` and `tests/api` each bracket the middle argument.
 #
 # The middle argument is a database-free module on purpose: this must fail for
-# the collection bug and for nothing else.
+# the collection bug and for nothing else. Since TST-8 every test file sits in a
+# folder, so the pivot is `tests/shard_manifest.py`, which stays at the top for
+# good (pytest loads it by name) and collects no test. A pivot in a SIBLING
+# folder (`tests/api/x.py` between two `tests/unit/<a>/` files) does not rebuild
+# `Dir(tests)` and loses no fixture: measured on the hazard tree below with the
+# sub-folder's tests one level deeper, so it would pin nothing.
 #
 # `tests/api/` has NO `__init__.py` while `tests/unit/` does, and both break
 # identically — half the evidence that the packaging asymmetry was never the
@@ -117,7 +122,7 @@ def _assert_no_fixture_lookup_errors(result: subprocess.CompletedProcess) -> Non
 MIXED_SELECTION = [
     "tests/api/test_user_settings.py",
     "tests/unit/test_ddl_marker_discipline.py",
-    "tests/test_error_classification.py",
+    "tests/shard_manifest.py",
     "tests/unit/test_celery_reliability.py",
     "tests/api/test_groups_tenancy.py",
 ]
@@ -331,11 +336,10 @@ def test_the_pinned_selection_really_spans_a_subdirectory_conftest():
     # ...and each subdirectory must be named both before and after the pivot,
     # which is what makes its collector get rebuilt *between* two of its own
     # files rather than merely once at the end.
-    before = {Path(a).parent for a in MIXED_SELECTION[:MIXED_PIVOT]}
-    after = {Path(a).parent for a in MIXED_SELECTION[MIXED_PIVOT + 1 :]}
-    for subdir in (Path("tests/unit"), Path("tests/api")):
+    before = {Path(a).parts[:2] for a in MIXED_SELECTION[:MIXED_PIVOT]}
+    after = {Path(a).parts[:2] for a in MIXED_SELECTION[MIXED_PIVOT + 1 :]}
+    for subdir in (("tests", "unit"), ("tests", "api")):
         assert subdir in before and subdir in after, (
-            f"{subdir} must appear both before and after the pivot in "
-            f"MIXED_SELECTION; got before={sorted(map(str, before))} "
-            f"after={sorted(map(str, after))}"
+            f"{'/'.join(subdir)} must appear both before and after the pivot in "
+            f"MIXED_SELECTION; got before={sorted(before)} after={sorted(after)}"
         )

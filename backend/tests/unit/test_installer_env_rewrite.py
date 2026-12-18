@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit._shell_extract import extract_function
+from tests.unit.support._shell_extract import extract_function
 
 pytestmark = pytest.mark.unit
 

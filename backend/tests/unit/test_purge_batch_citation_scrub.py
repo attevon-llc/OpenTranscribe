@@ -17,7 +17,7 @@ from app.models.media import MediaFile
 from app.services.chat import citation_scrub
 from app.services.files import file_cleanup_service as fcs
 from app.services.privacy import gdpr_erasure_steps
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import count_statements
 
 _SCAN = r"jsonb_array_elements"
 

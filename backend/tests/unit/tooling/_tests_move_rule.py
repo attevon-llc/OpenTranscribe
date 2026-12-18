@@ -71,11 +71,11 @@ SETUP_LAYERS = (frozenset({"core"}), frozenset({"models", "schemas"}))
 TIER_FOLDERS = frozenset({"api", "integration", "e2e", "eval"})
 #: Placed by hand: the rule has no import to read. path -> (target, reason).
 BY_HAND = {
-    "backend/tests/AUTH_TEST_SETUP.md": (
+    "backend/tests/notes/AUTH_TEST_SETUP.md": (
         "backend/tests/notes/AUTH_TEST_SETUP.md",
         "by hand: a guide for the auth suites; notes/ holds the test guides",
     ),
-    "backend/tests/audit-allowlist.txt": (
+    "backend/tests/parity/audit-allowlist.txt": (
         "backend/tests/parity/audit-allowlist.txt",
         "by hand: the allowlist of scripts/guards/audit-tests.py; parity/ holds the test-integrity "
         "records; the tool's default path moves with it",

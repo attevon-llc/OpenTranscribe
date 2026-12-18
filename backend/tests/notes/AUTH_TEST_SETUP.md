@@ -115,14 +115,14 @@ The realm, client and test users are created by hand the first time: the steps a
 source backend/venv/bin/activate
 
 # Auth config integration tests (database round-trip, LdapConfig/KeycloakConfig from_db)
-pytest backend/tests/test_auth_config_integration.py -v
+pytest backend/tests/api/test_auth_config_integration.py -v
 
 # PKI auth tests (certificate parsing, endpoint integration)
 pytest backend/tests/pki_auth -v
 
 # MFA security tests and auth config service tests (run by default; the old
 # RUN_MFA_TESTS / RUN_AUTH_CONFIG_TESTS gates are gone, see backend/tests/CLAUDE.md)
-pytest backend/tests/test_mfa_security.py backend/tests/test_auth_config_service.py -v
+pytest backend/tests/api/test_mfa_security.py backend/tests/api/test_auth_config_service.py -v
 
 # All backend tests (excludes E2E)
 pytest backend/tests/ --ignore=backend/tests/e2e -v

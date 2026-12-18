@@ -33,7 +33,7 @@ from app.schemas.summary import SummaryData
 from app.services.llm.llm_service import LLMService
 from app.services.llm.llm_types import LLMConfig
 from app.services.llm.llm_types import LLMProvider
-from tests.unit._session_lifetime_trackers import ScopeTracker
+from tests.unit.support._session_lifetime_trackers import ScopeTracker
 
 pytestmark = pytest.mark.unit
 

@@ -69,7 +69,7 @@ def _detect_untracked(engine) -> str | None:
 
 @pytest.mark.parametrize("target", [V090, V091])
 def test_an_untracked_legacy_database_is_detected_not_crashed_on(throwaway_pg, target):
-    from tests.unit._migration_detection import _chain_order
+    from tests.unit.support._migration_detection import _chain_order
 
     pg = throwaway_pg
     db, engine = _pg_harness._new_database(pg, f"legacy_{target[:4]}")

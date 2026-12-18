@@ -95,7 +95,7 @@ def test_a_low_round_hash_still_round_trips_as_bcrypt_sha256() -> None:
 
 
 def test_fips_iterations_are_not_reachable_by_the_override(monkeypatch: pytest.MonkeyPatch) -> None:
-    """PBKDF2 cost must stay real: ``tests/test_fips_140_3.py`` asserts the exact count.
+    """PBKDF2 cost must stay real: ``tests/api/test_fips_140_3.py`` asserts the exact count.
 
     The knob only touches bcrypt. If a future change routed it through
     ``_get_pbkdf2_iterations`` the FIPS suite would fail — this pins the boundary directly so

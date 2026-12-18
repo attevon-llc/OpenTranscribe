@@ -6,7 +6,7 @@ import uuid
 
 from app.models.media import MediaFile
 from app.models.topic import TopicSuggestion
-from tests.commit_counter import endpoint_commits
+from tests.api.commit_counter import endpoint_commits
 
 
 def _file(db_session, owner, *, summary: bool = False) -> MediaFile:

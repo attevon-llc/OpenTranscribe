@@ -63,7 +63,7 @@ def test_v383_revision_chain():
 
 
 def test_detection_arm_returns_v383_or_later_on_current_schema(db_session):
-    from tests.unit._migration_detection import assert_detected_at_or_after
+    from tests.unit.support._migration_detection import assert_detected_at_or_after
 
     conn = db_session.connection()
     tables = inspect(conn).get_table_names()

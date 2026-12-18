@@ -12,7 +12,7 @@ from app.core.exceptions import ConflictError
 from app.services.asr import asr_provider_policy as policy
 from app.services.asr.catalog import ASR_PROVIDER_CATALOG
 from app.services.system import system_settings_service
-from tests.helpers import detail_dict
+from tests.fixtures.helpers import detail_dict
 
 pytestmark = pytest.mark.xdist_group("asr_provider_policy_system_settings")
 

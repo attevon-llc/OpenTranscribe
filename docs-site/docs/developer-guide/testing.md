@@ -206,7 +206,7 @@ Unit tests run against the backend without requiring the full dev environment:
 pytest backend/tests/ --ignore=backend/tests/e2e/ -v
 
 # Run specific test file
-pytest backend/tests/test_auth_config_service.py -v
+pytest backend/tests/api/test_auth_config_service.py -v
 
 # Run with coverage
 pytest backend/tests/ --ignore=backend/tests/e2e/ --cov=app -v
@@ -349,7 +349,7 @@ python3 scripts/test/analyze-test-timing.py <junit.xml> [--baseline baseline.xml
 | `permissive-status` | `assert code in (200, 403)` accepts success *and* authorization failure. One real case accepted `400` — literally "could not export" — in a super-admin export test. |
 | `conditional-only` | every assertion inside an `if` with no `else` is vacuous whenever the condition is false, and nothing reports it. |
 | `conditional-skip` | `if cond: <asserts> else: pytest.skip()` *looks* honest, but a guard that can never be true is a permanent skip. The only test of `GET /tasks/{task_id}` skipped on every run for 11 months this way, while the endpoint returned a hardcoded progress value. |
-| `no-assertion` | "it did not raise" is an assertion only when written as one — use `tests/helpers.does_not_raise`, whose reason string is mandatory. |
+| `no-assertion` | "it did not raise" is an assertion only when written as one — use `tests/fixtures/helpers.does_not_raise`, whose reason string is mandatory. |
 | `failure-masking` | `except ...: pytest.skip()` turns a *failure* into a *skip*, so a genuine regression reads as "skipped" forever. |
 | `mock-heavy` / `mock-only` | asserting mock wiring instead of behaviour. A client that built a perfect request and dropped the response passed nine such tests. |
 | `fixture-named-test` | a `@pytest.fixture` named `test_*` never runs as a test but corrupts every count of tests-without-assertions. |

@@ -36,7 +36,7 @@ def nxt_module() -> ModuleType:
 def diarization_metrics() -> ModuleType:
     """``tests.diarization_scoring`` (numpy + scipy only): ``wser``, ``cpwer``, ``EXCLUDE``."""
     ensure_backend_importable()
-    import tests.diarization_scoring as dm
+    import tests.fixtures.diarization_scoring as dm
 
     return dm
 

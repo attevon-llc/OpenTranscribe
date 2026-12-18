@@ -265,7 +265,7 @@ def lease_redis(monkeypatch):
     (127.0.0.1:1) and both tests below failed with ``ConnectionError``.
     """
     from app.tasks.redaction import redaction_task
-    from tests.unit._fake_liveness_redis import FakeRedis
+    from tests.unit.support._fake_liveness_redis import FakeRedis
 
     fake = FakeRedis()
     monkeypatch.setattr(redaction_task, "get_request_redis", lambda: fake)

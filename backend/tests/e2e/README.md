@@ -304,7 +304,7 @@ Config UI and login flow for LDAP and Keycloak. Requires running containers (`--
 ```bash
 RUN_AUTH_E2E=true pytest backend/tests/e2e/test_ldap_oidc.py -v
 ```
-See `backend/tests/AUTH_TEST_SETUP.md` for container setup instructions.
+See `backend/tests/notes/AUTH_TEST_SETUP.md` for container setup instructions.
 
 ## Writing New Tests
 

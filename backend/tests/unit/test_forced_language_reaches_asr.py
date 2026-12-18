@@ -19,8 +19,8 @@ from app.services.asr.types import ASRConfig
 from app.services.asr.types import ASRResult
 from app.tasks.transcription import cloud_asr
 from app.tasks.transcription import pipelines
-from tests.unit._plan_contexts import make_plan
-from tests.unit._plan_contexts import plan_context
+from tests.unit.support._plan_contexts import make_plan
+from tests.unit.support._plan_contexts import plan_context
 
 
 @contextlib.contextmanager

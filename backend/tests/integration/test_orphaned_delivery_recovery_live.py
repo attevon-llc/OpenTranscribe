@@ -51,7 +51,7 @@ from app.core.queues import CPUPriority
 from app.models.media import MediaFile
 from app.models.task import Task
 from tests.fixtures.redis_accessors import route_redis_accessors
-from tests.stack_preflight import stack_port
+from tests.fixtures.stack_preflight import stack_port
 
 pytestmark = [
     pytest.mark.integration,

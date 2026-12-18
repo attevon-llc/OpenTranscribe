@@ -8,7 +8,7 @@ requires the owner's organization-file exclusion, which only appears when the bu
 passes ``user_ids``.
 
 The scope resolution itself (file org, privacy switch) is covered against Postgres in
-``tests/test_speaker_tenant_gating.py`` and ``test_speaker_matching_policy.py``; here it is
+``tests/api/test_speaker_tenant_gating.py`` and ``test_speaker_matching_policy.py``; here it is
 stubbed so the assertion is only about what reaches OpenSearch.
 """
 

@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit._shell_extract import extract_functions
+from tests.unit.support._shell_extract import extract_functions
 
 pytestmark = pytest.mark.unit
 

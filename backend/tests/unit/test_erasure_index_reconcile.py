@@ -250,7 +250,7 @@ def test_select_subjects_names_what_an_org_member_was_handed(db_session, monkeyp
     from app.models.organization import OrganizationMembership
     from app.services.organizations import org_content_transfer
     from app.services.privacy import ledger
-    from tests.user_owned_rows import make_user
+    from tests.fixtures.user_owned_rows import make_user
 
     monkeypatch.setattr("app.core.celery.celery_app.send_task", lambda *a, **k: None)
     org = Organization(name="Index Org", slug=f"idx-{uuid.uuid4().hex[:8]}")

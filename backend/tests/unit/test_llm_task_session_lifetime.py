@@ -6,7 +6,7 @@
 # tests/unit/test_proxy_identity_consistency.py.
 """LLM tasks (summary, speaker identification, topic extraction) hold no DB transaction across the provider call.
 
-See ``tests/unit/_session_lifetime_trackers.py`` for the depth-tracking scope stand-in
+See ``tests/unit/support/_session_lifetime_trackers.py`` for the depth-tracking scope stand-in
 and the measured incident behind this family of tests.
 """
 
@@ -23,9 +23,9 @@ from app.models.task import Task as TaskModel
 from app.models.topic import TopicSuggestion
 from app.models.transcript_segment import TranscriptSegment
 from app.tasks.speakers import speaker_identification_task as _sid_module
-from tests.unit._session_lifetime_trackers import ScopeTracker
-from tests.unit._session_lifetime_trackers import leak
-from tests.unit._session_lifetime_trackers import make_transcribed_file
+from tests.unit.support._session_lifetime_trackers import ScopeTracker
+from tests.unit.support._session_lifetime_trackers import leak
+from tests.unit.support._session_lifetime_trackers import make_transcribed_file
 
 # Captured before any fixture swaps it for a fake.
 _REAL_CREATE_LLM_SERVICE = _sid_module._create_llm_service

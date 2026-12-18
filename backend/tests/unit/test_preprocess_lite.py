@@ -16,7 +16,7 @@ import pytest
 
 from app.tasks.transcription import preprocess
 from app.tasks.transcription.engine_routing import EngineRoute
-from tests.unit._plan_contexts import plan_context
+from tests.unit.support._plan_contexts import plan_context
 
 pytestmark = pytest.mark.unit
 

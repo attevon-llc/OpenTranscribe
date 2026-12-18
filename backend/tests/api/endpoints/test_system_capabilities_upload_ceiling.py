@@ -18,7 +18,7 @@ from app.core.config import settings
 from app.services.organizations import tenant_limits
 from app.services.organizations.tenant_limits import TenantUploadLimits
 from app.services.organizations.tenant_limits import set_upload_limits_resolver
-from tests.state_resets import reset_resolvers
+from tests.fixtures.state_resets import reset_resolvers
 
 GLOBAL = 15 * 1024**3
 TENANT = 2 * 1024**3

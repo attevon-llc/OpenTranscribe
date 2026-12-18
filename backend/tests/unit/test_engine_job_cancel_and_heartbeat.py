@@ -17,10 +17,10 @@ from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.progress import ProgressThrottle
 from app.tasks.transcription import engine_task
 from app.tasks.transcription.engine_routing import EngineRoute
-from tests.unit._engine_fakes import FakeEngine
-from tests.unit._engine_fakes import result_event
-from tests.unit._engine_fakes import serve
-from tests.unit._plan_contexts import plan_context
+from tests.unit.support._engine_fakes import FakeEngine
+from tests.unit.support._engine_fakes import result_event
+from tests.unit.support._engine_fakes import serve
+from tests.unit.support._plan_contexts import plan_context
 
 pytestmark = pytest.mark.unit
 

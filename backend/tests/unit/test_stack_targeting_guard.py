@@ -31,7 +31,7 @@ EXEMPT: dict[tuple[str, str], str] = {
         "live-port-default",
     ): "Origin and Host header values the WebSocket origin gate is fed as test data; nothing connects to those ports",
     (
-        "backend/tests/test_auth_config_integration.py",
+        "backend/tests/api/test_auth_config_integration.py",
         "live-port-default",
     ): "an OIDC callback URL stored and read back as test data (the settings round trip); nothing connects to it",
     (

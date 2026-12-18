@@ -31,7 +31,7 @@ from app.auth.session import InMemoryStore
 from app.auth.token_service import TokenService
 from app.core.config import settings
 from app.core.request_scope import RequestScope
-from tests.jwt_compat import jwt
+from tests.fixtures.jwt_compat import jwt
 
 
 def _request(user_agent: str = "mutant-agent/1.0") -> Request:

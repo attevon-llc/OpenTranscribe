@@ -24,8 +24,8 @@ from app.services.asr.types import ASRSegment
 from app.services.asr.types import ASRWord
 from app.services.diarization.types import DiarizeResult
 from app.services.diarization.types import DiarizeSegment
-from tests.unit._asr_stubs import StubASRProvider
-from tests.unit._plan_contexts import make_plan
+from tests.unit.support._asr_stubs import StubASRProvider
+from tests.unit.support._plan_contexts import make_plan
 
 _CLOUD = "app.tasks.transcription.cloud_asr"
 

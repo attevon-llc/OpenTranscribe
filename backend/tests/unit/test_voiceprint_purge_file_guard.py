@@ -24,7 +24,7 @@ from app.services.privacy.purge_file_guard import guard_files_scope
 from app.tasks.privacy.privacy_purge_task import privacy_purge_task
 from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.speaker_cleanup_seams import make_file as _make_file
-from tests.unit._fake_liveness_redis import install_fake_request_redis
+from tests.unit.support._fake_liveness_redis import install_fake_request_redis
 
 
 def make_file(db, user):

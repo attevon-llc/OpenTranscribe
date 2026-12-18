@@ -61,7 +61,7 @@ from app.core.task_cancellation import request_cancel
 from app.core.task_cancellation import stand_down_if_requested
 from app.models.media import MediaFile
 from app.models.task import Task
-from tests.state_resets import current_cancellation_task_id
+from tests.fixtures.state_resets import current_cancellation_task_id
 
 _CANCELLATION = "app.tasks.transcription.cancellation"
 _GET_REDIS = "app.core.redis.get_request_redis"

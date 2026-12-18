@@ -15,9 +15,9 @@ from pathlib import Path
 from types import ModuleType
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCRIPTS_DIR = REPO_ROOT / "scripts"
-DOWNLOADER_PY = SCRIPTS_DIR / "ops" / "download-models.py"
-PACKAGE_DIR = SCRIPTS_DIR / "model_download"
+OPS_DIR = REPO_ROOT / "scripts" / "ops"
+DOWNLOADER_PY = OPS_DIR / "download-models.py"
+PACKAGE_DIR = OPS_DIR / "model_download"
 
 
 def downloader_source() -> str:
@@ -27,7 +27,7 @@ def downloader_source() -> str:
 
 
 def package_module(name: str) -> ModuleType:
-    """Import ``scripts/ops/model_download/<name>.py`` (``scripts/`` is not on the test path)."""
-    if str(SCRIPTS_DIR) not in sys.path:
-        sys.path.insert(0, str(SCRIPTS_DIR))
+    """Import ``scripts/ops/model_download/<name>.py`` (``scripts/ops/`` is not on the test path)."""
+    if str(OPS_DIR) not in sys.path:
+        sys.path.insert(0, str(OPS_DIR))
     return importlib.import_module(f"model_download.{name}")

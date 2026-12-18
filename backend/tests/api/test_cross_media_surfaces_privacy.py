@@ -237,7 +237,7 @@ def merge_events(monkeypatch) -> list[dict]:
         sent.append(data)
         return True
 
-    monkeypatch.setattr("app.utils.websocket_notify.send_ws_event_for_file", record)
+    monkeypatch.setattr("app.services.notifications.file_ws_event.send_ws_event_for_file", record)
     return sent
 
 

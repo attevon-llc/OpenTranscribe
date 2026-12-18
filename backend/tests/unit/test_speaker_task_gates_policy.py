@@ -216,7 +216,9 @@ def merge_downstream(monkeypatch) -> list[str]:
         speaker_merge_task, "session_scope", lambda: contextlib.nullcontext(object())
     )
     monkeypatch.setattr("app.utils.websocket_notify.send_ws_event", lambda *a, **k: True)
-    monkeypatch.setattr("app.utils.websocket_notify.send_ws_event_for_file", lambda *a, **k: True)
+    monkeypatch.setattr(
+        "app.services.notifications.file_ws_event.send_ws_event_for_file", lambda *a, **k: True
+    )
     return averaged
 
 

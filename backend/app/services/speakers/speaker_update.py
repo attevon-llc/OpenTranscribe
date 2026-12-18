@@ -24,6 +24,7 @@ from app.services.access import permission_queries
 from app.services.embeddings.embedding_mode_service import voiceprint_model_id
 from app.services.opensearch_service import get_speaker_embedding
 from app.services.privacy import policy as privacy_policy
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.speaker_matching.speaker_match_errors import SuggestionSyncIncompleteError
 from app.services.speaker_matching.speaker_match_notify import (
     send_bulk_update_notification as _send_bulk_update_notification,
@@ -38,7 +39,6 @@ from app.utils.speaker_identity_detail import ORIGIN_VOICE_MATCH
 from app.utils.speaker_identity_detail import voiceprint_detail
 from app.utils.speaker_identity_source import record_machine_identity
 from app.utils.speaker_identity_source import record_suggestion
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 
 logger = logging.getLogger(__name__)
 

@@ -385,29 +385,6 @@ def cleared_provenance_values() -> dict[str, None]:
     }
 
 
-def cleared_suggestion_values(where: Any = None) -> dict[str, Any]:
-    """The columns a BULK ``UPDATE ... SET`` changes to withdraw a recommendation.
-
-    ``suggested_name``, ``suggestion_source``, ``confidence`` and ``suggestion_detail`` always
-    clear together. ``where`` is an optional SQL condition: rows that satisfy it are cleared and
-    the others keep their value (the purge clears a voiceprint suggestion and keeps an LLM one).
-    ``None`` clears unconditionally.
-    """
-    from sqlalchemy import case
-
-    from app.models.speaker import Speaker
-
-    columns = {
-        "suggested_name": Speaker.suggested_name,
-        "suggestion_source": Speaker.suggestion_source,
-        "confidence": Speaker.confidence,
-        "suggestion_detail": Speaker.suggestion_detail,
-    }
-    if where is None:
-        return dict.fromkeys(columns)
-    return {name: case((where, None), else_=column) for name, column in columns.items()}
-
-
 def hides_name(identity_source: str | None, voiceprints_enabled: bool) -> bool:
     """Must the speaker's ``display_name`` be withheld under this switch?"""
     return not voiceprints_enabled and identity_source == VOICEPRINT

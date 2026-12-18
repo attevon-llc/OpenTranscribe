@@ -29,9 +29,9 @@ from types import SimpleNamespace
 import pytest
 
 from app.api.endpoints.auth import authenticators
-from app.auth.roles import ROLE_ADMIN
-from app.auth.roles import ROLE_SUPER_ADMIN
-from app.auth.roles import ROLE_USER
+from app.core.role_names import ROLE_ADMIN
+from app.core.role_names import ROLE_SUPER_ADMIN
+from app.core.role_names import ROLE_USER
 
 
 def _user(role=ROLE_USER, is_active=True):

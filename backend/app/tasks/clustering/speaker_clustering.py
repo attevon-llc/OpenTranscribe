@@ -16,10 +16,10 @@ from app.core.queues import GPUPriority
 from app.core.task_policy import DurableTask
 from app.db.session_utils import session_scope
 from app.services.files.post_processing_status import tracks_post_processing
+from app.services.notifications.file_ws_event import send_ws_event_for_file
 from app.services.privacy.policy import voiceprints_allowed_for_file
 from app.services.voiceprint_upgrade.control import upgrade_in_progress
 from app.utils.websocket_notify import send_ws_event
-from app.utils.websocket_notify import send_ws_event_for_file
 
 logger = logging.getLogger(__name__)
 

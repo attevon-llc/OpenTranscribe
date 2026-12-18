@@ -96,11 +96,11 @@ def _route_retry_policy(monkeypatch, db_session) -> tuple[list[str], list[int]]:
         lambda: _bridged_scope(db_session),
     )
     monkeypatch.setattr(
-        "app.tasks.transcription.notifications.send_error_notification",
+        "app.services.notifications.transcription_notifications.send_error_notification",
         lambda _u, _f, msg: notified.append(msg),
     )
     monkeypatch.setattr(
-        "app.tasks.transcription.notifications.send_progress_notification",
+        "app.services.notifications.transcription_notifications.send_progress_notification",
         lambda *_a, **_kw: None,
     )
 

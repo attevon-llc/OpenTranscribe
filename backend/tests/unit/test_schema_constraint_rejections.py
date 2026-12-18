@@ -24,7 +24,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.auth.roles import VALID_ROLES
+from app.core.role_names import VALID_ROLES
 from tests.fixtures.value_set_checks import value_set_check_names
 
 _SEEDED = "seeded-by-test-schema-constraint-rejections"

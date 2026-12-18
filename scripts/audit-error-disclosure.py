@@ -49,7 +49,7 @@ SANITIZERS = frozenset({'user_message_for', 'error_fields_for', 'get_error_info'
 WIRE_PREFIXES = (
     'api/',
     'services/files/formatting_service.py',
-    'tasks/transcription/notifications.py',
+    'services/notifications/transcription_notifications.py',
 )
 
 

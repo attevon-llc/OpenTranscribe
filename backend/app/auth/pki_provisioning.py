@@ -20,11 +20,11 @@ from app.auth.pki_auth import PKI_ASSERTS_EMAIL_VERIFIED
 from app.auth.pki_certificate import PKIUserData
 from app.auth.pki_certificate import extract_display_name_from_gov_dn
 from app.auth.roles import ELEVATED_ROLES
-from app.auth.roles import ROLE_ADMIN
-from app.auth.roles import ROLE_USER
 from app.auth.roles import role_implies_superuser
 from app.core.auth_types import AUTH_TYPE_PKI
 from app.core.exceptions import AuthenticationError
+from app.core.role_names import ROLE_ADMIN
+from app.core.role_names import ROLE_USER
 from app.utils.identity_email import normalize_identity_email
 
 if TYPE_CHECKING:

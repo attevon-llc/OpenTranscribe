@@ -28,6 +28,7 @@ from app.schemas.speaker import SpeakerUpdate
 from app.services.access.request_context import RequestContext
 from app.services.access.uuid_helpers import require_speaker_access
 from app.services.holds.hold_guard import DESTROY_DERIVED_REFUSAL
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.privacy.redact_view import redact_speaker_rows
 from app.services.speakers.speaker_cleanup import capture_speaker_impact
 from app.services.speakers.speaker_cleanup import raise_if_incomplete
@@ -43,8 +44,7 @@ from app.utils.speaker_identity_detail import ORIGIN_TYPED
 from app.utils.speaker_identity_source import after_name_cleared
 from app.utils.speaker_identity_source import clear_suggestion
 from app.utils.speaker_identity_source import record_human_identity
-from app.utils.speaker_labels import canonical_speaker_label_for_row
-from app.utils.speaker_labels import is_assigned_speaker_name
+from app.utils.speaker_name_rules import is_assigned_speaker_name
 
 logger = logging.getLogger(__name__)
 

@@ -212,7 +212,7 @@ def test_failure_is_recorded_on_the_file_as_a_fixed_non_retried_reason(
         lambda: _bridged_scope(db_session),
     )
     monkeypatch.setattr(
-        "app.tasks.transcription.notifications.send_error_notification",
+        "app.services.notifications.transcription_notifications.send_error_notification",
         lambda _u, _f, msg: notified.append(msg),
     )
 

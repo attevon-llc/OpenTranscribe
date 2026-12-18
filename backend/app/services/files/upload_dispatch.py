@@ -21,8 +21,8 @@ from app.core.queues import CPUPriority
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.files.file_route_queries import get_file_by_id
+from app.services.notifications.file_ws_event import send_ws_event_for_file
 from app.services.transcription.pipeline_dispatch import dispatch_transcription_pipeline
-from app.utils.websocket_notify import send_ws_event_for_file
 
 logger = logging.getLogger(__name__)
 
@@ -213,7 +213,7 @@ def _send_dispatch_failed_ws_event(
     updating instantly, unlike every other status transition in the app.
 
     Shape matches the ``file_updated`` event ``send_completion_notification``
-    (``tasks/transcription/notifications.py``) sends on the success path, so the
+    (``services/notifications/transcription_notifications.py``) sends on the success path, so the
     SPA's existing gallery handler needs no new branch — same field set, an ERROR
     status and the sanitized error fields (``error_reason``/``user_message``/
     ``error_suggestions``/``is_retryable``) in place of a completed one.

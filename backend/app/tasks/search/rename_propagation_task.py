@@ -142,7 +142,7 @@ def _current_speaker_name(speaker_id: int) -> str | None:
     Re-reading here makes execution order irrelevant: whichever task runs, it
     writes the name Postgres holds now, so both orderings converge on C.
 
-    Delegates to :func:`~app.utils.speaker_labels.canonical_speaker_label_for_row`
+    Delegates to :func:`~app.services.privacy.redact_view.canonical_speaker_label_for_row`
     — the SAME resolver the chunk-index writers (``search_indexing_task``,
     ``reindex_task``) use — so the value written here is the value a reindex
     would write. It used to run its own ``display_name or name`` copy, which
@@ -162,7 +162,7 @@ def _current_speaker_name(speaker_id: int) -> str | None:
     try:
         from app.db.session_utils import session_scope
         from app.models.speaker import Speaker
-        from app.utils.speaker_labels import canonical_speaker_label_for_row
+        from app.services.privacy.redact_view import canonical_speaker_label_for_row
 
         with session_scope() as db:
             row = (

@@ -68,10 +68,10 @@ from app.services.summaries.summary_in_flight import mark_summary_dispatch_faile
 from app.services.summaries.summary_in_flight import mark_summary_queued
 from app.services.summaries.summary_in_flight import summary_in_flight
 from app.services.summaries.summary_template_resolution import template_is_outdated
+from app.services.transcripts.transcript_segment_queries import file_has_transcript
 from app.tasks.speaker_tasks import identify_speakers_llm_task
 from app.tasks.summaries.summarization import summarize_transcript_task
 from app.utils.content_disposition import attachment_header
-from app.utils.db_helpers import file_has_transcript
 from app.utils.download_names import download_base_name
 
 logger = logging.getLogger(__name__)

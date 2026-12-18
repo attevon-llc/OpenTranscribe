@@ -15,7 +15,7 @@ exact shape observed on speaker 74070: ``name='SPEAKER_01'``, ``display_name=Non
 ``'Joe Rogan (Host)'`` by the write plane, but every repair site still computed
 ``'SPEAKER_01'``.
 
-``app/utils/speaker_labels.py::canonical_speaker_label_for_row`` is now the ONE
+``app/services/privacy/redact_view.py::canonical_speaker_label_for_row`` is now the ONE
 resolver every repair/propagation call site imports, so this suite pins it against
 the write plane directly rather than re-deriving the comparison per call site. The
 dispatch-level (API/db-backed) consequences of the fix are covered in
@@ -26,10 +26,10 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.tasks.search.reindex_task import _resolve_reindex_speaker_name
 from app.tasks.search.search_indexing_task import resolve_chunk_speaker_name
 from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABEL
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 
 
 def _speaker(**kwargs):

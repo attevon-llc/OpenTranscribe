@@ -26,6 +26,7 @@ from app.services.access import permission_queries
 from app.services.access.request_context import RequestContext
 from app.services.access.uuid_helpers import require_profile_in_scope
 from app.services.access.uuid_helpers import require_speaker_access
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.speakers import speaker_lookup_queries
 from app.services.speakers.speaker_cleanup import SpeakerCleanupIncompleteError
 from app.services.speakers.speaker_cleanup import capture_speaker_impact
@@ -41,7 +42,6 @@ from app.utils.speaker_identity_detail import ORIGIN_PROFILE_CREATED
 from app.utils.speaker_identity_source import after_unlink
 from app.utils.speaker_identity_source import clear_suggestion
 from app.utils.speaker_identity_source import record_human_identity
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 
 logger = logging.getLogger(__name__)
 
@@ -95,8 +95,8 @@ def verify_speaker_identification(
             action, speaker, speaker.id, profile_id, profile_name, current_user, db
         )
 
+        from app.services.notifications.file_ws_event import send_ws_event_for_file
         from app.utils.websocket_notify import send_ws_event
-        from app.utils.websocket_notify import send_ws_event_for_file
 
         _verify_notification_data = {
             "media_file_id": media_file_uuid,
@@ -162,8 +162,8 @@ def confirm_speaker_gender(
 
     db.commit()
 
+    from app.services.notifications.file_ws_event import send_ws_event_for_file
     from app.utils.websocket_notify import send_ws_event
-    from app.utils.websocket_notify import send_ws_event_for_file
 
     _gender_notification_data = {
         "media_file_id": media_file_uuid,

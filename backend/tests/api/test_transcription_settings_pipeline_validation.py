@@ -15,8 +15,8 @@ import pytest
 from fastapi import status
 from fixtures.api_responses import ok_json
 
+from app.core.pipeline_constants import ISSUE_MESSAGES
 from app.models import UserSetting
-from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
 
 _URL = "/api/user-settings/transcription"
 

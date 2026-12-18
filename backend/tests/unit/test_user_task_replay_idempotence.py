@@ -219,7 +219,9 @@ def test_digest_regeneration_replay_issues_the_same_index_calls(monkeypatch):
         ("app.db.session_utils", "session_scope"): scope,
         (FileIndexMetadata, "from_media_file"): lambda *_a: meta,
         ("app.services.files.file_availability", "filter_suppressed_file_uuids"): lambda f, _u: f,
-        ("app.utils.websocket_notify", "send_ws_event_for_file"): lambda *_a, **_k: None,
+        ("app.services.notifications.file_ws_event", "send_ws_event_for_file"): lambda *_a, **_k: (
+            None
+        ),
     }
     for (target, attr), stub in stubs.items():
         if isinstance(target, str):

@@ -352,7 +352,7 @@ class TaskRecoveryRetryMixin:
 
                     # Send notification to user about retry attempt
                     try:
-                        from app.tasks.transcription.notifications import (
+                        from app.services.notifications.transcription_notifications import (
                             send_notification_via_redis,
                         )
 

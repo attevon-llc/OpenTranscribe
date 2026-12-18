@@ -112,8 +112,8 @@ def test_assert_local_fallback_settable_refuses_local():
 
 
 def test_refuse_config_change_409_dict_details_and_endpoint_body(db_session):
+    from app.core.pipeline_constants import ISSUE_MESSAGES
     from app.services.asr import asr_provider_policy as policy
-    from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
 
     policy.save_policy(db_session, ["gladia"], own_keys=False)
     user = SimpleNamespace(role="user")
@@ -146,7 +146,7 @@ def test_refuse_config_change_409_dict_details_and_endpoint_body(db_session):
 
 
 def test_plan_refusal_value_is_a_409_refusal_with_dict_detail():
-    from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
+    from app.core.pipeline_constants import ISSUE_MESSAGES
     from app.utils.lite_mode import plan_refusal
 
     err = plan_refusal("local_asr_unavailable")
@@ -160,7 +160,7 @@ def test_plan_refusal_value_is_a_409_refusal_with_dict_detail():
 
 def test_refuse_on_lite_raises_only_on_lite_and_endpoint_body(monkeypatch):
     from app.core.config import settings
-    from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
+    from app.core.pipeline_constants import ISSUE_MESSAGES
     from app.utils.lite_mode import refuse_on_lite
 
     expected = {

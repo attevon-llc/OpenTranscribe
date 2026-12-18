@@ -567,9 +567,9 @@ class TestRetroactiveAutoApply:
         bespoke ``(file_uuid, old_name)`` tuple — the caller may need to batch
         heterogeneous after-values across many matched speakers in one pass.
         """
+        from app.services.privacy.redact_view import canonical_speaker_label_for_row
         from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
         from app.services.speakers.speaker_update import _apply_high_confidence_match
-        from app.utils.speaker_labels import canonical_speaker_label_for_row
 
         source_file = _make_media_file(db_session, normal_user, "auto-source")
         target_file = _make_media_file(db_session, normal_user, "auto-target")

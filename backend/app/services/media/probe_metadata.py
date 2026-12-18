@@ -13,9 +13,8 @@ from typing import Any
 
 from app.engine_client import media as engine_media
 from app.engine_client.errors import EngineError
-
-from .geo_location import parse_iso6709
-from .metadata_extractor import parse_media_date
+from app.services.media.geo_location import parse_iso6709
+from app.services.media.metadata_extractor import parse_media_date
 
 logger = logging.getLogger(__name__)
 
@@ -228,9 +227,8 @@ def technical_metadata(storage_path: str) -> dict[str, Any]:
     Args:
         storage_path: Object key of the staged media.
     """
+    from app.services.media.metadata_extractor import get_important_metadata
     from app.services.storage.minio_service import get_internal_presigned_url
-
-    from .metadata_extractor import get_important_metadata
 
     probed = probe_source(get_internal_presigned_url(storage_path, expires=3600))
     raw = metadata_from_probe(probed) if probed is not None else None

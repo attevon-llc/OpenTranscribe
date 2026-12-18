@@ -233,6 +233,7 @@ def process_speaker_update_background(
             — to step 3b here (issue #284 A2.6). Defaults to None so tasks published by
             an older API replica still unpack.
     """
+    from app.services.notifications.file_ws_event import send_ws_event_for_file
     from app.services.speaker_matching.speaker_match_errors import SuggestionSyncIncompleteError
     from app.services.speakers.speakers_profile_workflow import _clear_video_cache_for_speaker
     from app.services.speakers.speakers_profile_workflow import _handle_profile_embedding_updates
@@ -241,7 +242,6 @@ def process_speaker_update_background(
     from app.services.speakers.speakers_profile_workflow import _push_speaker_profile_info
     from app.services.speakers.speakers_profile_workflow import _update_opensearch_speaker_name
     from app.utils.websocket_notify import send_ws_event
-    from app.utils.websocket_notify import send_ws_event_for_file
 
     try:
         logger.info(

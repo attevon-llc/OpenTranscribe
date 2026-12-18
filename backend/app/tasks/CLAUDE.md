@@ -29,7 +29,7 @@ indexing → WebSocket notification.
   per file — and **capture the old name before the overwrite**: after the commit, Postgres
   cannot say what the chunks were indexed with. Three rules the follow-up round added:
   - **Key on the CANONICAL indexed label,
-    `app/utils/speaker_labels.py::canonical_speaker_label_for_row`** — the SAME resolver the
+    `app/services/privacy/redact_view.py::canonical_speaker_label_for_row`** — the SAME resolver the
     chunk-index writers (`search_indexing_task`, `reindex_task`) call. Keying on `display_name`
     alone missed a *cleared* label (a legal `{"display_name": ""}`, which reverts to the
     diarizer label) and an edit to `name` alone; keying on the older `display_name or name`
@@ -174,7 +174,7 @@ indexing → WebSocket notification.
   `core/enums.PostProcessingTask`; a new key also needs a card tier (frontend
   `POST_PROCESSING_TIERS`), pinned by `tests/unit/test_post_processing_status.py`.
 - **Any WebSocket event naming a `MediaFile` must go through
-  `app/utils/websocket_notify.py:send_ws_event_for_file`, never the raw `send_ws_event`**
+  `app/services/notifications/file_ws_event.py:send_ws_event_for_file`, never the raw `send_ws_event`**
   (issue #908). `send_ws_event` has no notion of quarantine at all — a filename, title, or
   speaker-display-name event pushed with it can disclose a taken-down file to a non-admin
   recipient even though the file already 404s on every read surface. The wrapper consults

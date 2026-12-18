@@ -1,7 +1,7 @@
 """Issue #786 (lane A) — the three places a failure notice reaches a client must never
 carry the raw exception text.
 
-1. `send_error_notification` (`tasks/transcription/notifications.py`) is the chokepoint the
+1. `send_error_notification` (`services/notifications/transcription_notifications.py`) is the chokepoint the
    plan asks for: every caller (preprocess, and both context.py failure handlers) routes
    through it, so fixing it here fixes the notifications-panel leak in one place.
 2. `_send_dispatch_failed_ws_event` (`services/files/upload_dispatch.py`) is the one path by
@@ -23,9 +23,9 @@ import pytest
 
 from app.models.media import FileStatus
 from app.models.media import MediaFile
+from app.services.notifications import transcription_notifications as transcription_notifications
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.tasks.transcription import context as transcription_context
-from app.tasks.transcription import notifications as transcription_notifications
 
 SENTINEL = "SENTINEL-/srv/internal/secret-path"
 
@@ -126,7 +126,8 @@ def test_the_outer_exception_handler_stores_no_raw_message(
     # out-of-memory failure, stored with the interrupted-and-retried sentence instead.
     raw_error = RuntimeError(f"kaput: {SENTINEL}")
     monkeypatch.setattr(
-        "app.tasks.transcription.notifications.send_error_notification", lambda *a, **kw: None
+        "app.services.notifications.transcription_notifications.send_error_notification",
+        lambda *a, **kw: None,
     )
 
     # `context.py` imports `session_scope` by name (`from ... import session_scope`), so it

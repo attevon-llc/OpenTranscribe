@@ -25,9 +25,9 @@ from app.models.organization_policy import OrganizationPolicy
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
 from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.privacy.redact_view import redact_speaker_rows
 from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 from tests.fixtures.speaker_cleanup_seams import VOICE_A
 from tests.fixtures.speaker_cleanup_seams import make_cluster
 from tests.fixtures.speaker_cleanup_seams import make_file

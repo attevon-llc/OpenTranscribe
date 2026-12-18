@@ -122,8 +122,6 @@ forbidden_modules = ["app.api"]
 allow_indirect_imports = false
 unmatched_ignore_imports_alerting = "error"
 ignore_imports = [
-  "app.tasks.speakers.speaker_update_task -> app.services.speakers.speaker_update",  # upward import, function level: removal planned (layering)
-  "app.tasks.speakers.speaker_update_task -> app.services.speakers.speakers_profile_workflow",  # upward import, function level: removal planned (layering)
 ]
 
 [[tool.importlinter.contracts]]
@@ -173,18 +171,11 @@ ignore_imports = [
   "app.core.settings.settings_cache -> app.services.system.system_settings_service",  # upward import, function level: removal planned (layering)
   "app.core.task_replay -> app.models.media",  # upward import, function level: removal planned (layering)
   "app.models.media -> app.services.takedown.media_revocation",  # TYPE_CHECKING-only annotation import (v0.6.1 revocation report): no runtime edge
-  "app.models.user_llm_settings -> app.services.llm.bedrock_settings",  # upward import, function level: removal planned (layering)
-  "app.schemas.invitation -> app.auth.roles",  # upward import, module level: removal planned (layering)
-  "app.schemas.media -> app.services.ingest_artifacts.recorded_date_service",  # upward import, function level: removal planned (layering)
   "app.schemas.user -> app.auth.password_policy",  # upward import, function level: removal planned (layering)
-  "app.services.summaries.ai_insights_companion -> app.tasks.summaries.topic_extraction",  # upward import, function level: removal planned (layering)
   "app.services.tags.auto_label_service -> app.tasks.search.search_file_field_tasks",  # deliberate late binding: Celery task lookup
   "app.services.holds.content_hold_service -> app.tasks.privacy.erasure_reconciliation",  # deliberate late binding: Celery task lookup
   "app.services.erasure_receipt.flow -> app.tasks.erasure_receipt.erasure_receipt_reverify",  # deliberate late binding: Celery task lookup
-  "app.services.access.group_file_index_service -> app.tasks.search.search_file_field_tasks",  # upward import, module level: removal planned (layering)
-  "app.services.media_sources.media_download_metadata -> app.tasks.transcription.probe_metadata",  # upward import, function level: removal planned (layering)
   "app.services.media_sources.media_download_thumbnails -> app.tasks.media.thumbnail",  # deliberate late binding: Celery task lookup
-  "app.services.notifications.notification_service -> app.tasks.transcription.notifications",  # upward import, function level: removal planned (layering)
   "app.services.privacy.label_reindex -> app.tasks.ingest_artifacts.ingest_artifacts_task",  # deliberate late binding: Celery task lookup
   "app.services.privacy.label_reindex -> app.tasks.privacy.privacy_label_resync_task",  # deliberate late binding: Celery task lookup
   "app.services.privacy.policy_admin -> app.tasks.privacy.privacy_purge_task",  # deliberate late binding: Celery task lookup
@@ -203,26 +194,15 @@ ignore_imports = [
   "app.services.jobs.task_recovery_post_transcription -> app.tasks.speaker_tasks",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_recovery_post_transcription -> app.tasks.summaries.summarization",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_recovery_post_transcription -> app.tasks.summaries.topic_extraction",  # deliberate late binding: Celery task lookup
-  "app.services.jobs.task_recovery_retry -> app.tasks.transcription.notifications",  # upward import, function level: removal planned (layering)
   "app.services.jobs.task_recovery_retry -> app.tasks.media_sources.youtube_processing",  # deliberate late binding: Celery task lookup
   "app.services.transcription.pipeline_dispatch -> app.tasks.transcription",  # deliberate late binding: the one door to the transcription chain dispatcher
-  "app.services.transcription.transcription_retry -> app.tasks.transcription.cancellation",  # upward import, function level: removal planned (layering)
-  "app.services.transcription.transcription_retry -> app.tasks.transcription.hooks",  # upward import, function level: removal planned (layering)
-  "app.services.transcription.transcription_retry -> app.tasks.transcription.notifications",  # upward import, function level: removal planned (layering)
+  "app.services.transcription.transcription_retry -> app.tasks.transcription.hooks",  # by design: tasks.transcription.hooks is the documented cloud-edition seam (CLOUD_SEAM_VERSION); the closed edition registers its quota release there (owner ruling K5)
   "app.services.watch_sources.fs_events.dispatcher -> app.tasks.watch_sources.watch_source_tasks",  # deliberate late binding: Celery task lookup
-  "app.tasks.speakers.speaker_update_task -> app.services.speakers.speaker_update",  # upward import, function level: removal planned (layering)
-  "app.tasks.speakers.speaker_update_task -> app.services.speakers.speakers_profile_workflow",  # upward import, function level: removal planned (layering)
-  "app.utils.benchmark_timing -> app.models.media",  # upward import, function level: removal planned (layering)
-  "app.utils.db_helpers -> app.models.media",  # upward import, module level: removal planned (layering)
   "app.services.jobs.file_retry -> app.tasks.search.search_file_field_tasks",  # deliberate late binding: Celery task lookup
-  "app.utils.lite_mode -> app.services.transcription.pipeline_plan",  # upward import, function level: removal planned (layering)
-  "app.utils.speaker_identity_source -> app.models.speaker",  # upward import, function level: removal planned (layering)
-  "app.utils.speaker_labels -> app.services.privacy.redact_view",  # upward import, function level: removal planned (layering)
   "app.services.jobs.task_cancel -> app.tasks.transcription.cancellation",  # deliberate late binding: Celery task lookup
   "app.utils.task_utils -> app.models.media",  # upward import, module level: removal planned (layering)
   "app.utils.task_utils -> app.services.takedown.takedown_service",  # upward import, function level: removal planned (layering)
   "app.utils.task_utils -> app.services.jobs.task_row_supersede",  # upward import, module level: removal planned (layering)
-  "app.utils.websocket_notify -> app.services.files.file_availability",  # upward import, function level: removal planned (layering)
 ]
 
 [[tool.importlinter.contracts]]
@@ -234,7 +214,6 @@ allow_indirect_imports = false
 unmatched_ignore_imports_alerting = "error"
 ignore_imports = [
   "app.models.media -> app.services.takedown.media_revocation",  # TYPE_CHECKING-only annotation import (v0.6.1 revocation report): no runtime edge
-  "app.models.user_llm_settings -> app.services.llm.bedrock_settings",  # upward import, function level: removal planned (layering)
 ]
 
 [[tool.importlinter.contracts]]
@@ -246,12 +225,9 @@ allow_indirect_imports = true
 unmatched_ignore_imports_alerting = "error"
 ignore_imports = [
   "app.services.jobs.file_retry -> app.tasks.search.search_file_field_tasks",  # deliberate late binding: Celery task lookup
-  "app.utils.lite_mode -> app.services.transcription.pipeline_plan",  # upward import, function level: removal planned (layering)
-  "app.utils.speaker_labels -> app.services.privacy.redact_view",  # upward import, function level: removal planned (layering)
   "app.services.jobs.task_cancel -> app.tasks.transcription.cancellation",  # deliberate late binding: Celery task lookup
   "app.utils.task_utils -> app.services.takedown.takedown_service",  # upward import, function level: removal planned (layering)
   "app.utils.task_utils -> app.services.jobs.task_row_supersede",  # upward import, module level: removal planned (layering)
-  "app.utils.websocket_notify -> app.services.files.file_availability",  # upward import, function level: removal planned (layering)
 ]
 
 [tool.pytest.ini_options]

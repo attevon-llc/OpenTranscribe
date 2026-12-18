@@ -6,7 +6,7 @@ used inline (``_reindex_group_shared_files``), so a directory-driven membership 
 does, instead of duplicating the query three times.
 
 **Why this must run after the membership commit, never before or mid-transaction:**
-:func:`~app.tasks.search_file_field_tasks.update_file_access_index` reads
+:func:`~app.tasks.search.search_file_field_tasks.update_file_access_index` reads
 ``UserGroupMember`` rows to recompute ``accessible_user_ids`` on the affected OpenSearch
 documents. If it were dispatched before the triggering commit, the Celery worker could
 run before the new membership rows are visible and would rewrite the index from the
@@ -20,9 +20,13 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
+from app.core.celery import celery_app
+from app.core.queues import UtilityPriority
 from app.models.collection import CollectionMember
 from app.models.sharing import CollectionShare
-from app.tasks.search.search_file_field_tasks import update_file_access_index
+
+#: Registered name of ``tasks.search.search_file_field_tasks.update_file_access_index``.
+UPDATE_FILE_ACCESS_INDEX_TASK = "update_file_access_index"
 
 
 def get_group_shared_file_ids(db: Session, group_id: int) -> list[int]:
@@ -52,4 +56,6 @@ def reindex_group_shared_files(db: Session, group_id: int) -> None:
     """
     file_ids = get_group_shared_file_ids(db, group_id)
     if file_ids:
-        update_file_access_index.delay(file_ids)
+        celery_app.send_task(
+            UPDATE_FILE_ACCESS_INDEX_TASK, args=[file_ids], priority=UtilityPriority.ROUTINE
+        )

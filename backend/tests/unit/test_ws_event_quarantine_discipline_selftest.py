@@ -84,7 +84,7 @@ _ALIASED_IMPORT_CALL = """
 """
 
 _ALIASED_IMPORT_CLEAN = """
-    from app.utils.websocket_notify import send_ws_event_for_file as _push
+    from app.services.notifications.file_ws_event import send_ws_event_for_file as _push
 
     def notify(user_id, data):
         _push(user_id, "file_updated", data, file_id=1)

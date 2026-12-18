@@ -18,8 +18,8 @@ from sqlalchemy import func
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.auth.roles import ROLE_SUPER_ADMIN
 from app.core.auth_types import AUTH_TYPE_SERVICE
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.db.keyset import Keyset
 from app.db.keyset import split_page
 from app.models.organization import OrganizationMembership

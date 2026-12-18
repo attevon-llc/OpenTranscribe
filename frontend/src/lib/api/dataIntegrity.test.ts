@@ -28,6 +28,8 @@ describe('getSearchOrphanCounts', () => {
         transcripts: { total_docs: 10, orphaned_docs: 2, refused: null },
         speakers: { total_docs: 5, orphaned_docs: 0, refused: 'ratio_guard' },
         summary: { total_orphans_found: 2, refused_indices: { speakers: 'ratio_guard' } },
+        removable_docs: 2,
+        held_docs: 0,
       },
     });
 
@@ -37,6 +39,7 @@ describe('getSearchOrphanCounts', () => {
     expect(report.indices.map((i) => i.name)).toEqual(['transcripts', 'speakers']);
     expect(defined(report.indices[0]).orphaned_docs).toBe(2);
     expect(report.summary?.total_orphans_found).toBe(2);
+    expect([report.removable_docs, report.held_docs]).toEqual([2, 0]);
     expect(report.unavailable).toBe(false);
   });
 

@@ -582,6 +582,9 @@ export interface paths {
         /**
          * Get Data Integrity Counts
          * @description Quick dry-run scan to count orphaned documents without deleting.
+         *
+         *     Besides the per-index stats it carries ``removable_docs`` and ``held_docs``, the
+         *     totals the admin panel shows and confirms, so the panel does not re-derive them.
          */
         get: operations["get_data_integrity_counts_api_admin_data_integrity_counts_get"];
         put?: never;

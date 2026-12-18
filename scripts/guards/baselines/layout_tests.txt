@@ -227,7 +227,6 @@ backend/tests/unit/test_backup_service.py	1	a loose test file that TST-8 moves i
 backend/tests/unit/test_backup_tasks.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_banner_acknowledgment.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_banner_requirement_read_failure.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
-backend/tests/unit/test_baseline_export.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_batch_accept_withheld_suggestion.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_batch_matching_script_embedding_key.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_batch_matching_script_frozen_files.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty

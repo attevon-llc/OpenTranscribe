@@ -163,7 +163,6 @@ celery_app = DemoAwareCelery(
         "app.tasks.watch_sources.watch_source_tasks",
         "app.tasks.auth.auth_mail_tasks",
         "app.tasks.speaker_embedding_migration",
-        "app.tasks.baseline_export",
         "app.tasks.diarization.rediarize_task",
         "app.tasks.clustering.speaker_clustering",
         "app.tasks.tags.auto_labeling",

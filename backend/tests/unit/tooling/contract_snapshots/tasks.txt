@@ -29,7 +29,6 @@ cleanup.orphan_upload_sweeper	utility
 cleanup.run_periodic_cleanup	utility
 cleanup.scratch_janitor	cpu
 cleanup_expired_files	utility
-compare_transcript_baseline	utility
 detect_speaker_attributes	cpu
 detect_speaker_attributes_batch	gpu
 directory.sync_check_schedule	cpu
@@ -40,7 +39,6 @@ download.prepare_bulk_subtitles	download
 download.prepare_media	download
 download.prepare_transcript_document	download
 erasure.receipt_reverify	utility
-export_transcript_baseline	utility
 extract_speaker_embeddings	cpu
 files.purge_trash	utility
 files.purge_trash_now	utility

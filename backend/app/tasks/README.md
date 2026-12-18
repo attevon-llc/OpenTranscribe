@@ -55,10 +55,10 @@ tasks/
 │   ├── erasure_reconciliation.py, account_lifecycle.py, session_cap.py, chat_retention.py
 │   └── directory_sync_task.py
 ├── Operations
+│   ├── analytics.py, utility.py
 │   ├── cleanup.py                           # Stuck-file recovery, retention, scratch janitor, upload sweeper
 │   ├── recovery.py, recovery_tasks.py       # Reclaim lost runs; storage re-ingestion
 │   ├── storage_orphan_sweep_task.py, backup_tasks.py, watch_source_tasks.py
-│   ├── analytics.py, baseline_export.py, utility.py
 ```
 
 ## Transcription Pipeline (`transcription/`)

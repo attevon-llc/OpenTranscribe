@@ -219,8 +219,6 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/privacy/privacy_export_task.py::privacy_export_build_task",
             "tasks/redaction/redaction_media_task.py::render_masked_media_task",
             "tasks/transcript_document/transcript_document.py::prepare_transcript_document_task",
-            "tasks/baseline_export.py::export_baseline_task",
-            "tasks/baseline_export.py::compare_baseline_task",
         ),
         _T_EXPORT,
     ),

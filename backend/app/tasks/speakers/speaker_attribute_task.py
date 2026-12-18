@@ -30,6 +30,7 @@ from app.core.config import settings
 from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.core.queues import CPUPriority
+from app.core.task_policy import TransientTask
 from app.db.session_utils import session_scope
 from app.engine_client.embed import Priority
 from app.engine_client.errors import EngineBusyError
@@ -264,6 +265,7 @@ def _store_gender_results(speakers: Sequence[Speaker], verdicts: dict[int, Gende
 @celery_app.task(
     bind=True,
     name="detect_speaker_attributes",
+    base=TransientTask,
     priority=CPUPriority.USER_TRIGGERED,
     soft_time_limit=600,
     time_limit=660,

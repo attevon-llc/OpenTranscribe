@@ -15,6 +15,7 @@ from typing import Any
 
 from app.core.celery import celery_app
 from app.core.queues import GPUPriority
+from app.core.task_policy import TransientTask
 from app.db.session_utils import session_scope
 from app.engine_client.embed import Priority
 from app.engine_client.errors import EngineError
@@ -41,7 +42,10 @@ _ENGINE_RETRY_OUTCOMES = frozenset({Outcome.RETRY_LATER, Outcome.REQUEUE_INFRA, 
 
 
 @celery_app.task(
-    bind=True, name="update_speaker_embedding_on_reassignment", priority=GPUPriority.INTERACTIVE
+    bind=True,
+    name="update_speaker_embedding_on_reassignment",
+    base=TransientTask,
+    priority=GPUPriority.INTERACTIVE,
 )
 def update_speaker_embedding_on_reassignment(
     self: Any,

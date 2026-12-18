@@ -17,6 +17,7 @@ from typing import Any
 
 from app.core.celery import celery_app
 from app.core.queues import GPUPriority
+from app.core.task_policy import TransientTask
 from app.db.session_utils import session_scope
 from app.engine_client.errors import EngineError
 from app.models.media import TranscriptSegment
@@ -331,6 +332,7 @@ _INDEX_RETRY_COUNTDOWN_S = 30
 @celery_app.task(
     bind=True,
     name="extract_speaker_embeddings",
+    base=TransientTask,
     priority=GPUPriority.NEAR_REALTIME,
     max_retries=3,
 )

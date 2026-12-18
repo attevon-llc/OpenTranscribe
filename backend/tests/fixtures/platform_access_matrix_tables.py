@@ -92,7 +92,6 @@ CONTENT_GUARDS: dict[str, str] = {
     "GET /api/voiceprint-upgrade/banner": "caller",
     "GET /api/prompts": "caller",
     "GET /api/prompts/active/current": "caller",
-    "GET /api/prompts/by-content-type/{content_type}": "caller",
     "GET /api/prompts/shared/library": "caller",
     "GET /api/prompts/{prompt_uuid}": "caller",
     "GET /api/speaker-clusters": "caller",

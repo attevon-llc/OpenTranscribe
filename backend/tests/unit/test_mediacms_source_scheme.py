@@ -18,8 +18,6 @@ import pytest
 from pydantic import ValidationError
 
 from app.core.exceptions import InvalidInputError
-from app.schemas.admin import MediaSource
-from app.schemas.admin import MediaSourceCreate
 from app.schemas.media_source import UserMediaSourceCreate
 from app.services.media_sources.protected_media_plugins import mediacms
 from app.services.media_sources.protected_media_plugins.mediacms import MediacmsProvider
@@ -144,7 +142,6 @@ def test_the_stored_address_names_its_scheme(monkeypatch, given, stored):
     stub_public_dns(monkeypatch)
 
     assert UserMediaSourceCreate(hostname=given).hostname == stored
-    assert MediaSourceCreate(hostname=given).hostname == stored
 
 
 def test_saving_an_http_source_is_logged(monkeypatch, caplog):
@@ -171,9 +168,3 @@ def test_unusable_addresses_are_refused(monkeypatch, given):
 
     with pytest.raises(ValidationError):
         UserMediaSourceCreate(hostname=given)
-
-
-def test_a_legacy_system_source_reads_back_as_https():
-    legacy = MediaSource(id="a1", hostname="media.example.com", provider_type="mediacms")
-
-    assert legacy.hostname == "https://media.example.com"

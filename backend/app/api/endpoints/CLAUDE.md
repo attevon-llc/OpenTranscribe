@@ -42,7 +42,6 @@ noted. Admin (`get_current_admin_user`) unless stated.
 
 | Route | Notes |
 |---|---|
-| `POST /admin/imohash-recompute/start` · `GET .../status` | Dispatches Celery `recompute_all`; `already_running` guard, progress in Redis |
 | `POST /admin/profile-embeddings/repair` | **Synchronous in-request** over every `SpeakerProfile` deployment-wide, and no `already_running` guard — unlike its Celery-dispatching siblings, concurrent calls stack |
 | `POST /search/repair-indices` | Probes 4 indices, repairs only on failure. The speakers branch **recreates the index from Postgres**, so OpenSearch-only docs are lost |
 | `POST /files/management/cleanup-orphaned` · `GET /files/management/stuck` | Stuck-file recovery, **not** orphan cleanup — see Gotchas |
@@ -51,12 +50,10 @@ noted. Admin (`get_current_admin_user`) unless stated.
 | `POST /admin/media-duration-backfill` | super_admin; dispatches `recovery.media_duration_backfill` (issue #969), `dry_run=true` default |
 | `DELETE /speaker-attributes/migration/progress` | super_admin; clears stale Redis progress, refuses while running |
 | `GET /embeddings/migration/mode` | super_admin; pure config read (declares an unused `db` dependency) |
-| `POST /tasks/system/fix-file/{uuid}` | Per-file version of the stuck-file fix; admin sees any file |
 | `GET /tags/unused` · `DELETE /tags/cleanup` | `/cleanup` is caller-scoped by default; `scope=all_users` needs `confirm=true` and, in a multi-tenant deployment, a super_admin (`ctx.bypass.deployment_scope_writable`). See Gotchas |
 | `POST /files/waveforms/generate` · `GET /files/waveforms/status` | Bulk waveform backfill + coverage. Admin via an **inline** `is_admin` check, not a dependency |
 | `POST /files/{uuid}/waveform/generate` · `POST /files/{uuid}/analytics/refresh` | Per-file recompute |
 | `DELETE /files/{uuid}/force` · `POST /files/{uuid}/{retry,recover,cancel}` | Recovery verbs on `files/management.py`; see the `get_current_user` gotcha |
-| `GET/POST /admin/settings/media-sources` · `PUT/DELETE .../{source_id}` | Deployment-wide protected-media credentials. Superseded for the SPA by the per-user `/user-settings/media-sources` |
 
 `/admin/hf-token` (GET/PUT/DELETE, `POST /test`) is the one place the platform Hugging Face token is
 set: super_admin (`get_current_active_superuser`) under the `engine.settings` capability, write-only
@@ -126,8 +123,7 @@ Scrape targets for a homelab dashboard or an operator shell. All read-only.
 `/admin/timing/{task_id}` (merges live Redis with the persisted row), `/admin/timing-summary/recent` ·
 `GET /admin/engine-settings/metrics`
 (per-worker queue depth; **super_admin**, unlike its admin-gated `/admin/*` siblings — a plain
-admin gets 403 here and 200 on `/admin/stats`) · `GET /admin/auth-config/status` (super_admin,
-per-method enabled flags) · `GET /speaker-clusters/stats` (`get_current_active_user`, self-scoped
+admin gets 403 here and 200 on `/admin/stats`) · `GET /speaker-clusters/stats` (`get_current_active_user`, self-scoped
 counts + coverage) · `GET /files/{uuid}/subtitles/validate` (timing-issue report).
 
 For live per-stage transcription progress use `GET /tasks/progress/active` (Redis); `GET
@@ -145,7 +141,6 @@ Shaped for a script or agent rather than a screen.
 | `GET /files/supported-formats` | Static `{"subtitle_formats": [...]}`. **No auth dependency at all** — the only ungated route in that router |
 | `GET /files/{uuid}/subtitles` | Renders srt/webvtt/txt as an attachment with redaction applied. The player's track is the sibling `GET /files/{uuid}/captions` (inline WebVTT, transcript-READ gating, `files/captions.py`); both cut cues with `services/captions`. **409 while the file's redaction scan is incomplete** — see Gotchas |
 | `GET /usage/me` · `GET /usage/me/daily` | Per-user LLM token/cost reporting. **Core, not a cloud seam** — `usage.py`'s docstring is explicit that a self-hoster paying an OpenAI bill is the intended reader. Reporting only; quotas and billing are the part that was carved out. The only usage UI in this repo is the `isCloudEdition`-gated managed-edition stub, so the self-host panel these promise does not exist yet |
-| `GET /prompts/by-content-type/{type}` | System + user prompts for one of 6 content types |
 | `GET /search/facets` | File counts per facet (speakers, tags, languages, file types, collections, months) for the current query and selections; multi-select; same scope as results; degrades to empty lists when the index is absent |
 | `GET /asr-settings/local-models` | The catalog models the engine serves now (`loaded_models`) |
 | `GET /custom-vocabulary/export` · `DELETE /custom-vocabulary/all` | JSON export (attachment) and bulk delete. The **listing** is `GET /custom-vocabulary`, not `/all` |
@@ -161,7 +156,7 @@ plain admin in a multi-tenant deployment, any admin in a single-tenant one, `sup
 never conferred by a support grant): `POST /search/{reindex,reindex/stop,repair-indices,
 reembed-degraded}`, `POST /search/models/neural/{model}/{register,deploy,undeploy}`, `POST /admin/{data-integrity,data-integrity/storage,
 profile-embeddings/repair,
-imohash-recompute/start,settings/cache-config/clear,settings/retention-config/run}`. The matrix
+settings/cache-config/clear,settings/retention-config/run}`. The matrix
 category is `deployment-scope`; `tests/api/test_deployment_ops_gating.py` is the per-route proof
 (add a new such route to its `OPS` table). Read-only status/count routes stay plain-admin.
 

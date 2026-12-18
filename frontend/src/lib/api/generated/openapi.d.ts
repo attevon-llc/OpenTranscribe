@@ -240,31 +240,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/auth-config/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Auth Status
-         * @description Get the enabled/disabled status of each authentication method.
-         *
-         *     Returns a summary of which authentication methods are currently enabled.
-         *
-         *     Returns:
-         *         Status object with boolean flags for each auth method
-         */
-        get: operations["get_auth_status_api_admin_auth_config_status_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/auth-config/{category}": {
         parameters: {
             query?: never;
@@ -1339,53 +1314,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/imohash-recompute/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start Imohash Recompute
-         * @description Manually (re)trigger the imohash fingerprint recompute (admin only).
-         *
-         *     Clears the completion flag and dispatches the batched recompute task. Safe
-         *     to run any time; it overwrites every ``media_file.imohash`` via fast ranged
-         *     reads. No-op guard if a recompute is already running.
-         */
-        post: operations["start_imohash_recompute_api_admin_imohash_recompute_start_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/imohash-recompute/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Imohash Recompute Status
-         * @description Status of the one-time imohash fingerprint recompute (admin only).
-         *
-         *     Cross-pipeline dedup (watch sources, re-upload detection) is unreliable
-         *     until this completes, so surface it in the admin Data Integrity panel.
-         */
-        get: operations["get_imohash_recompute_status_api_admin_imohash_recompute_status_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/legal-processing-gate": {
         parameters: {
             query?: never;
@@ -2348,54 +2276,6 @@ export interface paths {
         put: operations["update_garbage_cleanup_configuration_api_admin_settings_garbage_cleanup_put"];
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/settings/media-sources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Media Sources
-         * @description Get all configured protected media sources (admin only).
-         */
-        get: operations["get_media_sources_api_admin_settings_media_sources_get"];
-        put?: never;
-        /**
-         * Add Media Source
-         * @description Add a new protected media source (admin only).
-         */
-        post: operations["add_media_source_api_admin_settings_media_sources_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/settings/media-sources/{source_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Update Media Source
-         * @description Update an existing protected media source (admin only).
-         */
-        put: operations["update_media_source_api_admin_settings_media_sources__source_id__put"];
-        post?: never;
-        /**
-         * Delete Media Source
-         * @description Delete a protected media source (admin only).
-         */
-        delete: operations["delete_media_source_api_admin_settings_media_sources__source_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3636,26 +3516,6 @@ export interface paths {
          *     Whisper: 409 ``local_asr_unavailable`` (#1228).
          */
         post: operations["set_active_local_model_api_asr_settings_local_model_set_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/asr-settings/local-models": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Local Models
-         * @description Return the local models the engine serves now that this deployment offers.
-         */
-        get: operations["get_local_models_api_asr_settings_local_models_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9739,41 +9599,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/prompts/by-content-type/{content_type}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Prompts By Content Type
-         * @description Get prompts organized by content type with active prompt indication.
-         *
-         *     This endpoint provides a structured view of prompts for a specific content type,
-         *     separating system prompts from user-created prompts, and indicating which
-         *     prompt is currently active for the user.
-         *
-         *     Args:
-         *         content_type: The content type to filter by ('meeting', 'interview', etc.)
-         *         db: Database session dependency
-         *         current_user: Current authenticated user
-         *
-         *     Returns:
-         *         ContentTypePromptsResponse: Organized prompts with active prompt ID
-         *
-         *     Raises:
-         *         HTTPException: If content_type is invalid or database query fails
-         */
-        get: operations["get_prompts_by_content_type_api_prompts_by_content_type__content_type__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/prompts/shared/library": {
         parameters: {
             query?: never;
@@ -12280,26 +12105,6 @@ export interface paths {
          *     test-mode branch.
          */
         post: operations["retry_file_processing_api_tasks_retry__file_uuid__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tasks/system/fix-file/{file_uuid}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Fix Inconsistent File
-         * @description Attempt to fix a media file with inconsistent state
-         */
-        post: operations["fix_inconsistent_file_api_tasks_system_fix_file__file_uuid__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14901,47 +14706,6 @@ export interface components {
             uuid: string;
         };
         /**
-         * AuthConfigStatusResponse
-         * @description Response schema for overall auth configuration status.
-         */
-        AuthConfigStatusResponse: {
-            /**
-             * Ldap Enabled
-             * @default false
-             */
-            ldap_enabled: boolean;
-            /**
-             * Login Banner Enabled
-             * @default false
-             */
-            login_banner_enabled: boolean;
-            /**
-             * Mfa Enabled
-             * @default false
-             */
-            mfa_enabled: boolean;
-            /**
-             * Oidc Enabled
-             * @default false
-             */
-            oidc_enabled: boolean;
-            /**
-             * Password Policy Enabled
-             * @default true
-             */
-            password_policy_enabled: boolean;
-            /**
-             * Pki Enabled
-             * @default false
-             */
-            pki_enabled: boolean;
-            /**
-             * Proxy Enabled
-             * @default false
-             */
-            proxy_enabled: boolean;
-        };
-        /**
          * AuthField
          * @description One input of a provider's login form.
          */
@@ -16608,25 +16372,6 @@ export interface components {
         ContentAccessAuditUpdate: {
             /** Enabled */
             enabled: boolean;
-        };
-        /**
-         * ContentTypePromptsResponse
-         * @description Schema for getting prompts by content type
-         */
-        ContentTypePromptsResponse: {
-            /** Active Prompt Id */
-            active_prompt_id?: string | null;
-            /** Content Type */
-            content_type: string;
-            /**
-             * Shared Prompts
-             * @default []
-             */
-            shared_prompts: components["schemas"]["SummaryPrompt"][];
-            /** System Prompts */
-            system_prompts: components["schemas"]["SummaryPrompt"][];
-            /** User Prompts */
-            user_prompts: components["schemas"]["SummaryPrompt"][];
         };
         /**
          * ContextEstimate
@@ -20511,111 +20256,6 @@ export interface components {
              * @enum {string}
              */
             role: "original" | "thumbnail" | "playback" | "derived" | "bulk_export";
-        };
-        /**
-         * MediaSource
-         * @description A protected media source as the API returns it: the password is write-only.
-         */
-        MediaSource: {
-            /**
-             * Has Password
-             * @description Whether a password is stored (it is never returned)
-             * @default false
-             */
-            has_password: boolean;
-            /**
-             * Hostname
-             * @description Address: host[:port], or http(s)://host[:port] (default https)
-             */
-            hostname: string;
-            /**
-             * Id
-             * @description Unique identifier for this source
-             */
-            id: string;
-            /**
-             * Label
-             * @description Optional display label
-             * @default
-             */
-            label: string;
-            /**
-             * Provider Type
-             * @description Provider plugin type (mediacms, etc.)
-             * @default mediacms
-             */
-            provider_type: string;
-            /**
-             * Username
-             * @description Default username for this source
-             * @default
-             */
-            username: string;
-            /**
-             * Verify Ssl
-             * @description Verify SSL certificates
-             * @default true
-             */
-            verify_ssl: boolean;
-        };
-        /**
-         * MediaSourceCreate
-         * @description Schema for creating a new media source.
-         */
-        MediaSourceCreate: {
-            /** Hostname */
-            hostname: string;
-            /**
-             * Label
-             * @default
-             */
-            label: string;
-            /**
-             * Password
-             * @default
-             */
-            password: string;
-            /**
-             * Provider Type
-             * @default mediacms
-             */
-            provider_type: string;
-            /**
-             * Username
-             * @default
-             */
-            username: string;
-            /**
-             * Verify Ssl
-             * @default true
-             */
-            verify_ssl: boolean;
-        };
-        /**
-         * MediaSourceUpdate
-         * @description Schema for updating a media source.
-         */
-        MediaSourceUpdate: {
-            /** Hostname */
-            hostname?: string | null;
-            /** Label */
-            label?: string | null;
-            /** Password */
-            password?: string | null;
-            /** Provider Type */
-            provider_type?: string | null;
-            /** Username */
-            username?: string | null;
-            /** Verify Ssl */
-            verify_ssl?: boolean | null;
-        };
-        /**
-         * MediaSourcesList
-         * @description Response schema for the list of media sources.
-         */
-        MediaSourcesList: {
-            /** Sources */
-            sources: components["schemas"]["MediaSource"][];
         };
         /** MessageCreate */
         MessageCreate: {
@@ -29011,26 +28651,6 @@ export interface operations {
             };
         };
     };
-    get_auth_status_api_admin_auth_config_status_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthConfigStatusResponse"];
-                };
-            };
-        };
-    };
     get_config_by_category_api_admin_auth_config__category__get: {
         parameters: {
             query?: never;
@@ -30515,50 +30135,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    start_imohash_recompute_api_admin_imohash_recompute_start_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    get_imohash_recompute_status_api_admin_imohash_recompute_status_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
         };
@@ -32207,127 +31783,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GarbageCleanupConfig"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_media_sources_api_admin_settings_media_sources_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MediaSourcesList"];
-                };
-            };
-        };
-    };
-    add_media_source_api_admin_settings_media_sources_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MediaSourceCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MediaSource"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_media_source_api_admin_settings_media_sources__source_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MediaSourceUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MediaSource"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_media_source_api_admin_settings_media_sources__source_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
             /** @description Validation Error */
@@ -34081,26 +33536,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_local_models_api_asr_settings_local_models_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
         };
@@ -42905,37 +42340,6 @@ export interface operations {
             };
         };
     };
-    get_prompts_by_content_type_api_prompts_by_content_type__content_type__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                content_type: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContentTypePromptsResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_shared_prompt_library_api_prompts_shared_library_get: {
         parameters: {
             query?: {
@@ -46609,39 +46013,6 @@ export interface operations {
         };
     };
     retry_file_processing_api_tasks_retry__file_uuid__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    fix_inconsistent_file_api_tasks_system_fix_file__file_uuid__post: {
         parameters: {
             query?: never;
             header?: never;

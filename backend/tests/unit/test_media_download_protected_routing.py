@@ -25,7 +25,6 @@ from app.services.media_sources import media_download_ytdlp as ytdlp
 from app.services.media_sources.media_download_formats import DownloadOptions
 from app.services.media_sources.media_download_service import MediaDownloadService
 from app.services.media_sources.protected_media_protocol import ProtectedMediaProvider
-from app.services.media_sources.protected_media_providers import ProviderRegistry
 from app.services.media_sources.protected_media_types import DownloadedMedia
 from app.services.media_sources.protected_media_types import MediaCredentials
 from app.services.media_sources.protected_media_types import MediaRequest
@@ -107,18 +106,6 @@ def test_the_first_claiming_provider_wins_and_a_raising_one_is_skipped(monkeypat
 def test_no_claiming_provider_means_none(monkeypatch, providers):
     _registry(monkeypatch, providers)
     assert mds.registry.provider_for(MediaRequest(URL)) is None
-
-
-def test_the_service_sees_a_registry_reload(monkeypatch):
-    first, second = _Provider(), _Provider()
-    loads = iter([[first], [second]])
-    monkeypatch.setattr(mds, "registry", ProviderRegistry(lambda: next(loads)))
-    request = MediaRequest(URL)
-
-    assert mds.registry.provider_for(request) is first
-    assert mds.registry.provider_for(request) is first
-    mds.registry.reload()
-    assert mds.registry.provider_for(request) is second
 
 
 # ---------------------------------------------------------------- extract / download delegation

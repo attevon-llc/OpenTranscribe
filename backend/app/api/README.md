@@ -170,7 +170,7 @@ PUT    /transcripts/segments/{segment_uuid}/speaker   # Reassign a segment's spe
 GET    /tasks;  GET /tasks/{task_id}        # List / task status (reads the task table)
 GET    /tasks/progress/active               # Live per-stage progress (Redis)
 POST   /tasks/retry/{file_uuid}
-POST   /tasks/system/fix-file/{file_uuid}, /recover-task/{task_id}, /recover-all-user-files, /startup-recovery
+POST   /recover-task/{task_id}, /recover-all-user-files, /startup-recovery
 GET    /tasks/system/health
 ```
 

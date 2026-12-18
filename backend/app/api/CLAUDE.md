@@ -303,8 +303,7 @@ See `backend/CLAUDE.md`, `backend/app/auth/CLAUDE.md`, `backend/app/services/CLA
   Note `files/management.py` also enforces admin via an **inline** `is_admin` check on two
   handlers, so a dependency-based authz audit still will not see those.
 - **`POST /files/management/cleanup-orphaned` does not clean up orphaned anything.** It runs
-  `check_for_stuck_files` + `recover_stuck_file` — it is the bulk sibling of
-  `POST /tasks/system/fix-file/{uuid}`. Real orphan cleanup is `POST /admin/data-integrity`.
+  `check_for_stuck_files` + `recover_stuck_file` — the bulk recovery of stuck files. Real orphan cleanup is `POST /admin/data-integrity`.
   The **path stays** (runbooks and cron jobs call it); the docstring, the OpenAPI summary and the
   403 detail now say "recover stuck files", and the dead `"marked_orphaned"` counter — initialized,
   never incremented, so it reported `0` in every deployment ever — is **gone** from the response,

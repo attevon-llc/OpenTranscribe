@@ -5,12 +5,10 @@ Sibling modules: tenant/sharing gates (``prompts_access``), the active prompt
 (``prompts_active``) and the shared library (``prompts_sharing``).
 """
 
-import contextlib
 import logging
 from datetime import UTC
 from datetime import datetime
 from typing import Any
-from typing import cast
 
 from fastapi import APIRouter
 from fastapi import Depends
@@ -32,22 +30,17 @@ from app.api.endpoints.summaries import prompts_sharing
 from app.api.endpoints.summaries.prompts_access import _assert_under_prompt_limit
 from app.api.endpoints.summaries.prompts_access import _is_usable
 from app.api.endpoints.summaries.prompts_access import _shared_in_tenant
-from app.api.endpoints.summaries.prompts_access import _usable_by
 from app.auth.audit import audit_logger
 from app.auth.audit import request_org_id
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from app.core.prompt_content_types import SELECTABLE_CONTENT_TYPES
 from app.db.base import get_db
 from app.middleware.audit import get_request_context
 from app.services.access.request_context import RequestContext
 from app.services.access.uuid_helpers import get_prompt_by_uuid
 from app.services.summaries.summary_prompt_queries import clear_active_prompt_settings
-from app.services.summaries.summary_prompt_queries import get_active_prompt_setting
 from app.services.summaries.summary_prompt_queries import linked_collection_rows
 from app.services.summaries.summary_prompt_queries import list_prompts_page
-from app.services.summaries.summary_prompt_queries import prompt_by_id_matching
-from app.services.summaries.summary_prompt_queries import prompts_for_content_type
 from app.services.summaries.summary_prompt_queries import users_by_id
 
 router = APIRouter()
@@ -172,72 +165,6 @@ def get_prompts(
         limit=limit,
         next_cursor=next_cursor,
         has_next=next_cursor is not None,
-    )
-
-
-@router.get("/by-content-type/{content_type}", response_model=schemas.ContentTypePromptsResponse)
-def get_prompts_by_content_type(
-    content_type: str,
-    db: Session = Depends(get_db),
-    ctx: RequestContext = Depends(get_current_context),
-) -> Any:
-    """
-    Get prompts organized by content type with active prompt indication.
-
-    This endpoint provides a structured view of prompts for a specific content type,
-    separating system prompts from user-created prompts, and indicating which
-    prompt is currently active for the user.
-
-    Args:
-        content_type: The content type to filter by ('meeting', 'interview', etc.)
-        db: Database session dependency
-        current_user: Current authenticated user
-
-    Returns:
-        ContentTypePromptsResponse: Organized prompts with active prompt ID
-
-    Raises:
-        HTTPException: If content_type is invalid or database query fails
-    """
-    current_user = ctx.user
-    # SELECTABLE_CONTENT_TYPES leaves out "speaker_identification": a system prompt for an
-    # internal pipeline step, not a summarization style a user picks per file.
-    if content_type not in SELECTABLE_CONTENT_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid content type. Must be one of: {sorted(SELECTABLE_CONTENT_TYPES)}",
-        )
-
-    system_prompts = prompts_for_content_type(
-        db, content_type, models.SummaryPrompt.is_system_default
-    )
-    user_prompts = prompts_for_content_type(
-        db,
-        content_type,
-        and_(
-            models.SummaryPrompt.user_id == current_user.id,
-            not_(models.SummaryPrompt.is_system_default),
-        ),
-    )
-
-    active_prompt_setting = get_active_prompt_setting(db, current_user.id)
-
-    active_prompt_uuid = None
-    if active_prompt_setting and active_prompt_setting.setting_value:
-        with contextlib.suppress(ValueError, TypeError):
-            active_prompt_id = int(active_prompt_setting.setting_value)
-            active_prompt = prompt_by_id_matching(db, active_prompt_id, _usable_by(ctx))
-            if active_prompt:
-                active_prompt_uuid = str(active_prompt.uuid)
-
-    shared_prompts = prompts_for_content_type(db, content_type, _shared_in_tenant(ctx))
-
-    return schemas.ContentTypePromptsResponse(
-        content_type=content_type,
-        system_prompts=cast(list[schemas.SummaryPrompt], system_prompts),
-        user_prompts=cast(list[schemas.SummaryPrompt], user_prompts),
-        shared_prompts=cast(list[schemas.SummaryPrompt], shared_prompts),
-        active_prompt_id=active_prompt_uuid,
     )
 
 

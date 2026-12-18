@@ -162,7 +162,7 @@ def test_grant_gated_platform_routes_take_the_request_bypass(derived):
 
     sources = matrix.handler_sources(app)
     gated = [r.key for r in derived if r.gate.endswith(":grant-gated")]
-    assert set(gated) >= {"POST /api/tasks/system/fix-file/{file_uuid}"}, gated
+    assert gated, "no route is grant-gated"
     # in CODE: a docstring that says "bypasses the schedule" must not make a route grant-gated
     assert all(matrix.uses_bypass(sources[k]) for k in gated), gated
     assert not any("is_admin" in sources[k] for k in gated), "a gated route reads the flag itself"

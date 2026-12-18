@@ -272,9 +272,9 @@ if __name__ == "__main__":
 
 
 class TestProviderRegistryCaching:
-    """The registry discovers lazily, once, and again only after a reload."""
+    """The registry discovers lazily, and once."""
 
-    def test_discovery_runs_once_until_reload(self):
+    def test_discovery_runs_once(self):
         found = iter([[object()], [object(), object()]])
         calls: list[int] = []
 
@@ -287,7 +287,3 @@ class TestProviderRegistryCaching:
         assert len(registry.providers()) == 1
         assert len(registry.providers()) == 1
         assert len(calls) == 1
-
-        registry.reload()
-        assert len(registry.providers()) == 2
-        assert len(calls) == 2

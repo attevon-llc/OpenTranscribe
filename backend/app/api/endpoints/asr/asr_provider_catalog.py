@@ -94,18 +94,6 @@ def get_providers(
     return {"providers": providers}
 
 
-@router.get("/local-models")
-def get_local_models(
-    current_user: models.User = Depends(get_current_active_user),
-    db: Session = Depends(get_db),
-) -> Any:
-    """Return the local models the engine serves now that this deployment offers."""
-    from app.services.asr.model_discovery import served_local_models
-
-    offered = {m.id for m in catalog_profile.offered_models(db)}
-    return {"models": [m for m in served_local_models() if m["short_name"] in offered]}
-
-
 @router.get("/status")
 def get_asr_status(
     db: Session = Depends(get_db),

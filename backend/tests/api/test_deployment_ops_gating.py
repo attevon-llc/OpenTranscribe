@@ -133,11 +133,6 @@ OPS = (
     ),
     Op(
         "POST",
-        "/api/admin/imohash-recompute/start",
-        "app.tasks.imohash_recompute.recompute_progress.is_running",
-    ),
-    Op(
-        "POST",
         "/api/admin/settings/cache-config/clear",
         "app.services.system.cache_management_service.clear_derived_cache",
     ),

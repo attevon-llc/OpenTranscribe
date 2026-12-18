@@ -662,7 +662,6 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "search_spaces.py::cancel_space_run",
             "admin_settings.py::clear_cache_now",
             "admin_maintenance.py::repair_profile_embeddings",
-            "admin_maintenance.py::start_imohash_recompute",
             "speaker_clusters.py::trigger_recluster",
             "speaker_clusters.py::analyze_outliers",
         )
@@ -701,7 +700,6 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
         for k in (
             "files/management.py::cancel_file_processing",
             "files/management.py::recover_stuck_files_bulk",
-            "tasks_file_repair.py::fix_inconsistent_file",
             "tasks_file_repair.py::fix_all_inconsistent_files",
             "tasks_recovery.py::recover_all_stuck_tasks",
             "tasks_recovery.py::trigger_startup_recovery",

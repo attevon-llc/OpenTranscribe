@@ -112,14 +112,3 @@ def test_llm_reads_never_echo_the_key(client, user_token_headers, verb):
     assert resp.status_code == status.HTTP_200_OK
     assert _KEY not in resp.text
     assert created["has_api_key"] is True
-
-
-def test_admin_media_source_responses_flag_the_password_never_return_it():
-    from app.schemas.admin import MediaSource
-
-    source = MediaSource(id="a1", hostname="media.example.com", password="hunter2")
-    dumped = source.model_dump()
-    assert "password" not in dumped
-    assert dumped["has_password"] is True
-    assert "hunter2" not in source.model_dump_json()
-    assert MediaSource(id="a2", hostname="media.example.com").has_password is False

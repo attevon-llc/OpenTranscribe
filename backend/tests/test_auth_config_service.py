@@ -635,25 +635,6 @@ class TestAuthConfigServiceCategories:
         assert "banner" in categories
         assert "lockout" in categories
 
-    def test_get_config_status(self, mock_db):
-        """Test getting auth method enabled status."""
-        # Mock get_effective_config to return values
-        with patch.object(AuthConfigService, "get_effective_config") as mock_get_effective:
-            mock_get_effective.side_effect = lambda db, key: {
-                "ldap_enabled": True,
-                "oidc_enabled": False,
-                "pki_enabled": False,
-                "mfa_enabled": True,
-                "password_policy_enabled": True,
-                "login_banner_enabled": False,
-            }.get(key, False)
-
-            result = AuthConfigService.get_config_status(mock_db)
-
-            assert result["ldap_enabled"] is True
-            assert result["oidc_enabled"] is False
-            assert result["mfa_enabled"] is True
-
 
 class TestAuthConfigServiceMigration:
     """Test AuthConfigService environment migration."""

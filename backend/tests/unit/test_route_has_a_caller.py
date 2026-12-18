@@ -218,8 +218,6 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     "/api/users/me/support-access/{grant_uuid}/deny": _SUPPORT_ACCESS_REASON,
     # --- admin maintenance / migration / repair triggers ---
     "/api/admin/engine-settings/metrics": _MAINTENANCE_OPS_REASON,
-    "/api/admin/imohash-recompute/start": _MAINTENANCE_OPS_REASON,
-    "/api/admin/imohash-recompute/status": _MAINTENANCE_OPS_REASON,
     "/api/admin/media-duration-backfill": _MAINTENANCE_OPS_REASON,
     "/api/admin/profile-embeddings/repair": _MAINTENANCE_OPS_REASON,
     "/api/admin/timing": _MAINTENANCE_OPS_REASON,
@@ -238,9 +236,7 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     "/api/files/management/cleanup-orphaned": _MAINTENANCE_OPS_REASON,
     "/api/tags/cleanup": _MAINTENANCE_OPS_REASON,
     "/api/tags/unused": _MAINTENANCE_OPS_REASON,
-    "/api/tasks/system/fix-file/{file_uuid}": _MAINTENANCE_OPS_REASON,
     # --- exists, no admin UI panel over it yet (documented pattern) ---
-    "/api/admin/auth-config/status": _NO_ADMIN_PANEL_REASON,
     "/api/admin/gdpr/erase-user/{user_uuid}": _NO_ADMIN_PANEL_REASON,
     "/api/org-admin/gdpr/erase-organization": _NO_ADMIN_PANEL_REASON,
     "/api/org-admin/gdpr/erase-user/{user_uuid}": _NO_ADMIN_PANEL_REASON,
@@ -262,15 +258,12 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     # so these three xfail entries were removed — leaving them would make the test
     # XPASS(strict) and fail every commit in the worktree.
     # --- investigation found the SPA calling a different route for this feature ---
-    "/api/admin/settings/media-sources": _SUPERSEDED_OR_DUPLICATE_REASON,
-    "/api/admin/settings/media-sources/{source_id}": _SUPERSEDED_OR_DUPLICATE_REASON,
     "/api/files/{file_uuid}/retry": _SUPERSEDED_OR_DUPLICATE_REASON,
     "/api/files/{file_uuid}/thumbnail": _SUPERSEDED_OR_DUPLICATE_REASON,
     # --- unverified: no call site found, no specific alternate explanation ---
     "/api/admin/stats": _UNVERIFIED_REASON,
     "/api/tasks/{task_id}": _UNVERIFIED_REASON,
     "/api/admin/users/{user_uuid}": _UNVERIFIED_REASON,
-    "/api/asr-settings/local-models": _UNVERIFIED_REASON,
     "/api/custom-vocabulary/all": _UNVERIFIED_REASON,
     "/api/custom-vocabulary/export": _UNVERIFIED_REASON,
     "/api/files/batch-extract": _UNVERIFIED_REASON,
@@ -291,7 +284,6 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     "/api/files/{file_uuid}/subtitles/validate": _UNVERIFIED_REASON,
     "/api/files/{file_uuid}/waveform/generate": _UNVERIFIED_REASON,
     "/api/files/{file_uuid}/waveform/peaks": _UNVERIFIED_REASON,
-    "/api/prompts/by-content-type/{content_type}": _UNVERIFIED_REASON,
     "/api/speaker-clusters/stats": _UNVERIFIED_REASON,
     "/api/speaker-profiles/collections": _UNVERIFIED_REASON,
     "/api/speaker-profiles/profiles/{profile_uuid}/occurrences": _UNVERIFIED_REASON,

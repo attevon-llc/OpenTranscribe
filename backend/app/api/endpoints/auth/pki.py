@@ -50,6 +50,7 @@ def pki_login(request: Request, response: Response, db: Session = Depends(get_db
     Args:
         request: FastAPI request object (required by the rate limiter)
         db: Database session
+        response: The outgoing response, for headers and cookies.
 
     Returns:
         JSONResponse with access/refresh tokens, plus httpOnly auth cookies

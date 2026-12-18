@@ -1,3 +1,5 @@
+"""Reprocess a file: reset it and rerun the whole pipeline or selected stages."""
+
 import logging
 import uuid as uuid_pkg
 from collections.abc import Sequence
@@ -203,6 +205,7 @@ def process_file_reprocess(
         source_language: Language forced for the transcription run (``None`` = saved setting).
         organization_id: Active org id, None for personal, or UNSCOPED (legacy).
         bypass: The request's platform bypass (``ctx.bypass``), decided on the file's tenant.
+        audio_stream_index: Index of the audio track to transcribe, or None for the default track.
 
     Returns:
         Updated MediaFile object

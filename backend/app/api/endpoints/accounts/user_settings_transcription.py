@@ -198,6 +198,9 @@ def update_transcription_settings(
         settings_data: TranscriptionSettingsUpdate with optional fields:
             garbage_cleanup_enabled, garbage_cleanup_threshold,
             source_language, translate_to_english, llm_output_language
+        current_user: The authenticated user.
+        db: Database session.
+        request: The incoming request.
 
     Returns:
         Updated TranscriptionSettings with all current values

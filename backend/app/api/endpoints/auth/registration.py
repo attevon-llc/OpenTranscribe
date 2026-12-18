@@ -46,10 +46,14 @@ _RESET_REJECTED_DETAIL = "Invalid or expired reset token"
 
 # Pydantic request bodies for password reset endpoints
 class PasswordResetRequestBody(PydanticBaseModel):
+    """Request body that asks for a password-reset email."""
+
     email: str = ""
 
 
 class PasswordResetConfirmBody(PydanticBaseModel):
+    """Request body that completes a password reset with the emailed token."""
+
     token: str = ""
     new_password: str = ""
 

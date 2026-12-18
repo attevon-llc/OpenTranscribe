@@ -1,3 +1,5 @@
+"""Upload processing: validation, storage and the media-file record."""
+
 import contextlib
 import logging
 import uuid
@@ -36,10 +38,12 @@ class UploadedFileInfo(Protocol):
     """What ``create_media_file_record`` reads: ``UploadFile`` and ``FileMetadata`` both satisfy it."""
 
     @property
-    def filename(self) -> str | None: ...
+    def filename(self) -> str | None:
+        """Original file name, if the client sent one."""
 
     @property
-    def content_type(self) -> str | None: ...
+    def content_type(self) -> str | None:
+        """MIME type, if the client sent one."""
 
 
 def validate_file_type(file: UploadFile) -> None:
@@ -405,7 +409,9 @@ async def process_file_upload(
     organization_id: int | None = None,
 ) -> MediaFile:
     """Complete file upload processing pipeline with chunked upload support for large files.
-    Includes file hash calculation for duplicate detection and thumbnail generation for video files.
+
+    Includes file hash calculation for duplicate detection and thumbnail generation for video
+    files.
 
     Args:
         file: Uploaded file
@@ -416,6 +422,7 @@ async def process_file_upload(
         whisper_model: Optional Whisper model override for this transcription
         organization_id: Active organization id (cloud org-scoped upload) or
             None for personal scope. Threaded onto the created MediaFile.
+        skip_summary: Skip generating the AI summary for this upload.
 
     Returns:
         Created MediaFile object with storage path updated

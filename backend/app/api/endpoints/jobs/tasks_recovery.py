@@ -34,7 +34,7 @@ def recover_all_stuck_tasks(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),  # Only admins can recover tasks
 ) -> Any:
-    """Attempt to recover all stuck tasks
+    """Attempt to recover all stuck tasks.
 
     This endpoint will identify and recover all stuck tasks in the system.
 
@@ -244,7 +244,7 @@ def recover_task(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),  # Only admins can recover tasks
 ) -> Any:
-    """Attempt to recover a stuck task
+    """Attempt to recover a stuck task.
 
     This endpoint will mark a stuck task as failed and retry it if appropriate.
 

@@ -35,6 +35,7 @@ def start_reprocessing_task(
         source_language: Language forced for this run (``None`` = the user's setting)
         user_id: Unused (kept for backward compatibility)
         db: Unused (kept for backward compatibility)
+        disable_diarization: Skip speaker diarization for this run when true.
     """
     if not env_bool("SKIP_CELERY"):
         # Dispatch 3-stage pipeline chain: CPU preprocess → GPU transcribe → CPU postprocess

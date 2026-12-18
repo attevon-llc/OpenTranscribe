@@ -82,6 +82,8 @@ def update_recording_settings(
     Args:
         settings_data: Dict with optional keys: max_recording_duration,
                       recording_quality, auto_stop_enabled
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         Updated settings dict with all current values
@@ -143,7 +145,7 @@ def reset_recording_settings(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """Reset user's recording settings to defaults (delete from database)"""
+    """Reset user's recording settings to defaults (delete from database)."""
     deleted_count = delete_user_settings(db, current_user.id, _RECORDING_DB_KEYS)
 
     db.commit()

@@ -367,8 +367,9 @@ def get_llm_outbound_rate_limit() -> str:
 
 
 def get_directory_rate_limit() -> str:
-    """Rate limit string for ``GET /users/search`` (the sharing / group-member-add
-    autocomplete, issue #904).
+    """Rate limit string for ``GET /users/search`` (issue #904).
+
+    The sharing / group-member-add autocomplete.
 
     See the ``RATE_LIMIT_DIRECTORY_PER_MINUTE`` docstring in ``core/config.py`` for the
     derivation. This is a volume/noise bound, not an enumeration proof — the query
@@ -382,8 +383,7 @@ def get_directory_rate_limit() -> str:
 
 
 def get_search_rate_limit() -> str:
-    """Rate limit string for ``GET /search`` (the hybrid transcript+summary
-    search, issue #904).
+    """Rate limit string for ``GET /search`` (the hybrid transcript+summary search, issue #904).
 
     Not :func:`get_api_rate_limit` (100/minute, meant for cheap CRUD reads) —
     this route can burn ~2s of Presidio snippet masking per call, the same
@@ -495,11 +495,12 @@ def _retry_after_from_window_stats(request: Request, exc: RateLimitExceeded) -> 
 
 
 def _extract_retry_seconds(limit_detail: str) -> int:
-    """Fallback ONLY — see ``_retry_after_from_window_stats``, which is preferred
-    whenever slowapi's per-request state is available. This returns the
-    configured window LENGTH parsed out of the limit description string, not
-    time until this specific bucket resets, and is wrong for any request that
-    doesn't land at the very start of a fresh window.
+    """Fallback ONLY: the window length parsed from the limit string.
+
+    See ``_retry_after_from_window_stats``, which is preferred whenever slowapi's per-request
+    state is available. This returns the configured window LENGTH parsed out of the limit
+    description string, not time until this specific bucket resets, and is wrong for any
+    request that doesn't land at the very start of a fresh window.
 
     Args:
         limit_detail: Rate limit detail string (e.g., "10 per 1 minute").

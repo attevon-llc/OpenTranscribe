@@ -374,6 +374,7 @@ class RedactionNotEnabledError(HTTPException):
     """The viewer's redaction policy masks nothing, so a scan could change nothing visible."""
 
     def __init__(self) -> None:
+        """Create the 409 refusal with its fixed detail."""
         super().__init__(
             status_code=status.HTTP_409_CONFLICT,
             detail="Redaction is not enabled. Turn it on and choose at least one "

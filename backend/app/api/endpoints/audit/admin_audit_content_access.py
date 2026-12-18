@@ -55,6 +55,8 @@ class ContentAccessAuditStatus(BaseModel):
 
 
 class ContentAccessAuditUpdate(BaseModel):
+    """Request body that turns content-access auditing on or off."""
+
     enabled: bool
 
 

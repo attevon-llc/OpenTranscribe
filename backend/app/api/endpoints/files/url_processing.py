@@ -214,6 +214,8 @@ def process_media_url(
         request_data: URLProcessingRequest containing the media URL
         db: Database session
         current_user: Authenticated user
+        ctx: Request context (user, tenant and role).
+        http_request: The incoming HTTP request.
 
     Returns:
         Union[MediaFileSchema, PlaylistProcessingResponse]:

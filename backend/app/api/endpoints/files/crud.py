@@ -1,3 +1,5 @@
+"""File lookup, update and delete helpers shared by the file routes."""
+
 import logging
 from typing import Any
 

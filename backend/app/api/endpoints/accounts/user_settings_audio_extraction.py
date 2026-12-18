@@ -92,6 +92,8 @@ def update_audio_extraction_settings(
     Args:
         settings_data: Dict with optional keys: auto_extract_enabled,
                       extraction_threshold_mb, remember_choice, show_modal
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         Updated settings dict with all current values

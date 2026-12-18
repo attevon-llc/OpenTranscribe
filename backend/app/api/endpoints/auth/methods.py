@@ -113,8 +113,8 @@ def get_auth_methods(request: Request, response: Response, db: Session = Depends
 @router.get("/banner", response_model=LoginBannerResponse)
 def get_login_banner(db: Session = Depends(get_db)) -> Any:
     """PUBLIC endpoint - returns banner text without authentication.
-    Called before login to display classification banner.
-    FedRAMP AC-8 compliance.
+
+    Called before login to display classification banner. FedRAMP AC-8 compliance.
 
     Reads the DB-backed settings, not the environment: this is the endpoint the
     SPA actually calls for the banner, and it ignored every value a super_admin

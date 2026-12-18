@@ -78,6 +78,9 @@ def trigger_reindex(
             accounts own them. ``None`` = every owner's whole corpus.
         pending_only: If True, only reindex files that have no chunks in
             OpenSearch — surveyed across every owner, not just the caller's.
+        ctx: Request context (user, tenant and role).
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         Dict with the caller's ``task_id`` (the run the settings panel's progress

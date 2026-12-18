@@ -508,6 +508,7 @@ def login_for_access_token(
         request: FastAPI request object (for rate limiting)
         form_data: OAuth2 form data with username and password
         db: Database session
+        response: The outgoing response, for headers and cookies.
 
     Returns:
         Access token and token type

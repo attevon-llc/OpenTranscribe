@@ -268,6 +268,8 @@ def recover_stuck_files_bulk(
 
     Args:
         dry_run: Count the stuck files and change nothing.
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         ``stuck_files_found``, how many were ``recovered``, per-file ``errors``,

@@ -39,7 +39,7 @@ async def get_ollama_models(
     response: Response,
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """Get available models from an Ollama instance
+    """Get available models from an Ollama instance.
 
     Rate-limited (issue #676): fetches a caller-supplied ``base_url`` server-side —
     see ``get_llm_outbound_rate_limit``.
@@ -78,22 +78,22 @@ async def get_ollama_models(
         ):
             if http_response.status == 200:
                 data = await http_response.json()
-                models = []
+                models: list[dict[str, Any]] = []
 
                 if "models" in data:
-                    for model in data["models"]:
-                        models.append(
-                            {
-                                "name": model.get("name", ""),
-                                "size": model.get("size", 0),
-                                "modified_at": model.get("modified_at", ""),
-                                "digest": model.get("digest", ""),
-                                "details": model.get("details", {}),
-                                "display_name": model.get("name", "").split(":")[
-                                    0
-                                ],  # Remove tag for display
-                            }
-                        )
+                    models.extend(
+                        {
+                            "name": model.get("name", ""),
+                            "size": model.get("size", 0),
+                            "modified_at": model.get("modified_at", ""),
+                            "digest": model.get("digest", ""),
+                            "details": model.get("details", {}),
+                            "display_name": model.get("name", "").split(":")[
+                                0
+                            ],  # Remove tag for display
+                        }
+                        for model in data["models"]
+                    )
 
                 return {
                     "success": True,
@@ -432,6 +432,7 @@ async def get_anthropic_models(
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
     """Get available models from Anthropic API.
+
     If config_id is provided and no api_key, will use the stored API key from that config.
     """
     import aiohttp

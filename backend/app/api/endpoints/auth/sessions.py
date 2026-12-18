@@ -105,6 +105,7 @@ def refresh_access_token(
         request: FastAPI request object (for rate limiting)
         body: Request body containing refresh_token
         db: Database session
+        response: The outgoing response, for headers and cookies.
 
     Returns:
         New access token, token type, and new rotated refresh token

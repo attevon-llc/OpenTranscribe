@@ -107,8 +107,10 @@ def restore_removed_member(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> RemovedMember:
-    """Cancel the pending erasure and reactivate the account (403 for a super_admin's account or
-    removal unless the caller is one, 409 once the grace is over).
+    """Cancel the pending erasure and reactivate the account.
+
+    403 for a super_admin's account or removal unless the caller is one, 409 once the grace
+    is over.
     """
     entry = removal.find_removal(db, ledger_uuid)
     if entry is None:

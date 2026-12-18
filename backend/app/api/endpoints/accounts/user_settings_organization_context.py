@@ -109,6 +109,8 @@ def update_organization_context(
 
     Args:
         settings_data: OrganizationContextUpdate with optional fields
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         Updated OrganizationContextSettings with all current values

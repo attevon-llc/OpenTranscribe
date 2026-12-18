@@ -1,4 +1,3 @@
-fmt::backend/app/api/endpoints/privacy/privacy_rights.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::backend/app/core/local_asr_catalog.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::backend/app/scripts/scale_dataset/build.py	4	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::backend/app/scripts/scale_dataset/cli.py	7	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
@@ -114,8 +113,6 @@ fmt::scripts/bench/vendor_sim/timeline.py	2	suppression-reasons: sites that pred
 fmt::scripts/bench/wn_oracle/oracle_real_faster_whisper.py	4	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 hadolint-ignore::backend/Dockerfile.test	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/alembic/versions/v377_harden_user_auth_invariants.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-nosec::backend/app/api/endpoints/auth/lifecycle_gates.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-nosec::backend/app/api/endpoints/auth/mfa_tokens.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/app/auth/audit_events.py	12	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/app/auth/pki_ocsp.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/app/auth/proxy/assertion.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3

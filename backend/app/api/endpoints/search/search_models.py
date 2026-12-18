@@ -132,6 +132,8 @@ def register_neural_model(
 
     Args:
         model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.
+        ctx: Request context (user, tenant and role).
+        current_user: The authenticated user.
 
     Returns:
         Dict with registration status and model_id.
@@ -192,6 +194,8 @@ def deploy_neural_model(
 
     Args:
         model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.
+        ctx: Request context (user, tenant and role).
+        current_user: The authenticated user.
 
     Returns:
         Dict with deployment status.
@@ -246,6 +250,8 @@ def undeploy_neural_model(
 
     Args:
         model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.
+        ctx: Request context (user, tenant and role).
+        current_user: The authenticated user.
 
     Returns:
         Dict with undeploy status.

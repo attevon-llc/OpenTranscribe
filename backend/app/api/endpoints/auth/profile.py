@@ -22,7 +22,7 @@ router = APIRouter()
 
 @router.get("/me", response_model=UserSchema, summary="Get current user")
 def read_users_me(current_user: User = Depends(get_current_user)) -> Any:
-    """Get current user using the current_user dependency"""
+    """Get current user using the current_user dependency."""
     return current_user
 
 

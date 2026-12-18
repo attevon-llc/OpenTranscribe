@@ -63,7 +63,7 @@ def create_speaker(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Speaker:
-    """Create a new speaker for a specific media file"""
+    """Create a new speaker for a specific media file."""
     from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 
     # Get media file by UUID and verify permission (tenant-gated via ctx.org_id)
@@ -163,7 +163,7 @@ def get_speaker(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Speaker:
-    """Get details of a specific speaker with computed status"""
+    """Get details of a specific speaker with computed status."""
     # Tenant, quarantine and file-level access (own or shared via collection).
     speaker = require_speaker_access(
         db, speaker_uuid, current_user, organization_id=ctx.org_id, bypass=ctx.bypass

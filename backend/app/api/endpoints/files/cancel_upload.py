@@ -1,3 +1,5 @@
+"""Cancel a prepared upload and discard its placeholder record."""
+
 import logging
 
 from fastapi import APIRouter

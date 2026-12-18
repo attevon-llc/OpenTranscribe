@@ -156,6 +156,8 @@ export interface paths {
          *         category: Configuration category to filter by
          *         limit: Maximum number of entries to return (default 100)
          *         cursor: ``next_cursor`` of the previous page
+         *         current_user: The authenticated user.
+         *         db: Database session.
          *
          *     Returns:
          *         One page of audit log entries and the cursor after it
@@ -198,6 +200,8 @@ export interface paths {
          *     Args:
          *         request: Used for the audited source IP / user agent.
          *         body: ``config_uuid`` of an existing, enabled config; empty clears it.
+         *         current_user: The authenticated user.
+         *         db: Database session.
          *
          *     Returns:
          *         The resulting designation.
@@ -278,6 +282,8 @@ export interface paths {
          *
          *     Args:
          *         category: Configuration category (ldap, oidc, pki, etc.)
+         *         current_user: The authenticated user.
+         *         db: Database session.
          *
          *     Returns:
          *         Dictionary of configuration key-value pairs for the category
@@ -302,6 +308,8 @@ export interface paths {
          *         category: Configuration category to update
          *         config: Dictionary of key-value pairs to update
          *         request: FastAPI request object for audit logging
+         *         current_user: The authenticated user.
+         *         db: Database session.
          *
          *     Returns:
          *         Success message and update count
@@ -340,6 +348,7 @@ export interface paths {
          *         category: Configuration category (ldap or oidc)
          *         config: Configuration values to test
          *         db: Database session, read for the saved LDAP bind password
+         *         current_user: The authenticated user.
          *
          *     Returns:
          *         Test result with success status and message
@@ -1028,9 +1037,10 @@ export interface paths {
         put?: never;
         /**
          * Complete First Run Wizard
-         * @description Mark the wizard complete. Idempotent — re-running it (from Settings, for
-         *     someone who skipped the first time) and completing it again just re-stamps
-         *     the timestamp rather than erroring.
+         * @description Mark the wizard complete.
+         *
+         *     Idempotent — re-running it (from Settings, for someone who skipped the first time) and
+         *     completing it again just re-stamps the timestamp rather than erroring.
          */
         post: operations["complete_first_run_wizard_api_admin_first_run_wizard_complete_post"];
         delete?: never;
@@ -1131,8 +1141,10 @@ export interface paths {
         get: operations["read_ignored_indices_api_admin_gdpr_erasure_receipt_ignored_indices_get"];
         /**
          * Write Ignored Indices
-         * @description Replace the allow-list. Names only; without an entry an unclassified index keeps every
-         *     erasure receipt ``unverified``. Audited with the count, not the names.
+         * @description Replace the allow-list.
+         *
+         *     Names only; without an entry an unclassified index keeps every erasure receipt
+         *     ``unverified``. Audited with the count, not the names.
          */
         put: operations["write_ignored_indices_api_admin_gdpr_erasure_receipt_ignored_indices_put"];
         post?: never;
@@ -1169,7 +1181,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Receipts */
+        /**
+         * Read Receipts
+         * @description Return the caller's erasure receipts.
+         */
         get: operations["read_receipts_api_admin_gdpr_erasures__ledger_uuid__receipts_get"];
         put?: never;
         post?: never;
@@ -1986,8 +2001,10 @@ export interface paths {
         put?: never;
         /**
          * Restore Removed Member
-         * @description Cancel the pending erasure and reactivate the account (403 for a super_admin's account or
-         *     removal unless the caller is one, 409 once the grace is over).
+         * @description Cancel the pending erasure and reactivate the account.
+         *
+         *     403 for a super_admin's account or removal unless the caller is one, 409 once the grace
+         *     is over.
          */
         post: operations["restore_removed_member_api_admin_removed_members__ledger_uuid__restore_post"];
         delete?: never;
@@ -2276,6 +2293,8 @@ export interface paths {
          *
          *     Args:
          *         config: New configuration values (only provided values are updated)
+         *         current_user: The authenticated user.
+         *         db: Database session.
          *
          *     Returns:
          *         Updated garbage cleanup configuration
@@ -2392,6 +2411,8 @@ export interface paths {
          *
          *     Args:
          *         config: New configuration values (only provided values are updated)
+         *         current_user: The authenticated user.
+         *         db: Database session.
          *
          *     Returns:
          *         Updated retention configuration
@@ -2496,6 +2517,8 @@ export interface paths {
          *
          *     Args:
          *         config: New configuration values (only provided values are updated)
+         *         current_user: The authenticated user.
+         *         db: Database session.
          *
          *     Returns:
          *         Updated retry configuration
@@ -2853,7 +2876,7 @@ export interface paths {
         put?: never;
         /**
          * Create Admin User
-         * @description Create a new user (admin only)
+         * @description Create a new user (admin only).
          */
         post: operations["create_admin_user_api_admin_users_post"];
         delete?: never;
@@ -2914,6 +2937,7 @@ export interface paths {
          *         user_uuid: UUID of the user to delete
          *         db: Database session
          *         current_user: Current admin user
+         *         request: The incoming request.
          *
          *     Returns:
          *         ``{"message": str, "storage_objects_failed": int}`` — the count is 0 when
@@ -3659,8 +3683,8 @@ export interface paths {
         /**
          * Get Login Banner
          * @description PUBLIC endpoint - returns banner text without authentication.
-         *     Called before login to display classification banner.
-         *     FedRAMP AC-8 compliance.
+         *
+         *     Called before login to display classification banner. FedRAMP AC-8 compliance.
          *
          *     Reads the DB-backed settings, not the environment: this is the endpoint the
          *     SPA actually calls for the banner, and it ignored every value a super_admin
@@ -3713,9 +3737,10 @@ export interface paths {
         };
         /**
          * Get Demo Info
-         * @description Reset time and last-upgrade time for the banner and login page. Public: the login
-         *     page needs it before a session exists. Reports ``enabled: false`` and nothing else
-         *     anywhere but a demo deployment.
+         * @description Reset time and last-upgrade time for the banner and login page.
+         *
+         *     Public: the login page needs it before a session exists. Reports ``enabled: false`` and
+         *     nothing else anywhere but a demo deployment.
          */
         get: operations["get_demo_info_api_auth_demo_get"];
         put?: never;
@@ -3735,8 +3760,9 @@ export interface paths {
         };
         /**
          * Get Demo Attributions
-         * @description Licence and credit for every seeded file the caller owns (CC BY terms require it to
-         *     be shown wherever the file is viewed).
+         * @description Licence and credit for every seeded file the caller owns.
+         *
+         *     CC BY terms require it to be shown wherever the file is viewed.
          */
         get: operations["get_demo_attributions_api_auth_demo_attributions_get"];
         put?: never;
@@ -3932,6 +3958,7 @@ export interface paths {
          *         request: FastAPI request object (for rate limiting)
          *         form_data: OAuth2 form data with username and password
          *         db: Database session
+         *         response: The outgoing response, for headers and cookies.
          *
          *     Returns:
          *         Access token and token type
@@ -4043,7 +4070,7 @@ export interface paths {
         };
         /**
          * Get current user
-         * @description Get current user using the current_user dependency
+         * @description Get current user using the current_user dependency.
          */
         get: operations["read_users_me_api_auth_me_get"];
         put?: never;
@@ -4421,6 +4448,7 @@ export interface paths {
          *     Args:
          *         request: FastAPI request object (required by the rate limiter)
          *         db: Database session
+         *         response: The outgoing response, for headers and cookies.
          *
          *     Returns:
          *         JSONResponse with access/refresh tokens, plus httpOnly auth cookies
@@ -4722,6 +4750,7 @@ export interface paths {
          *         request: FastAPI request object (for rate limiting)
          *         form_data: OAuth2 form data with username and password
          *         db: Database session
+         *         response: The outgoing response, for headers and cookies.
          *
          *     Returns:
          *         Access token and token type
@@ -4763,6 +4792,7 @@ export interface paths {
          *         request: FastAPI request object (for rate limiting)
          *         body: Request body containing refresh_token
          *         db: Database session
+         *         response: The outgoing response, for headers and cookies.
          *
          *     Returns:
          *         New access token, token type, and new rotated refresh token
@@ -5647,7 +5677,7 @@ export interface paths {
         put?: never;
         /**
          * Upload Media File
-         * @description Upload a media file for transcription
+         * @description Upload a media file for transcription.
          */
         post: operations["upload_media_file_api_files_post"];
         delete?: never;
@@ -5667,13 +5697,14 @@ export interface paths {
         put?: never;
         /**
          * Batch Extract Topics
-         * @description Extract AI suggestions for multiple files in batch
+         * @description Extract AI suggestions for multiple files in batch.
          *
          *     Args:
          *         file_uuids: List of file UUIDs to process
          *         force_regenerate: Force re-extraction for all files
          *         db: Database session
          *         current_user: Authenticated user
+         *         ctx: Request context (user, tenant and role).
          *
          *     Returns:
          *         Acknowledgment that batch processing has been triggered
@@ -5818,6 +5849,8 @@ export interface paths {
          *
          *     Args:
          *         dry_run: Count the stuck files and change nothing.
+         *         current_user: The authenticated user.
+         *         db: Database session.
          *
          *     Returns:
          *         ``stuck_files_found``, how many were ``recovered``, per-file ``errors``,
@@ -5905,8 +5938,9 @@ export interface paths {
         };
         /**
          * List File Owners
-         * @description List the owners of files visible to the caller, for the gallery's
-         *     ownership filter (issue #966).
+         * @description List the owners of files visible to the caller (issue #966).
+         *
+         *     Feeds the gallery's ownership filter.
          *
          *     **Closed enumeration, not a directory search.** This deliberately takes
          *     no free-text query parameter — the caller receives the (capped) list of
@@ -5953,6 +5987,7 @@ export interface paths {
         /**
          * Prepare Upload
          * @description Prepare for a file upload by creating a MediaFile record and returning the file ID.
+         *
          *     This allows the frontend to track the file ID before the actual upload begins.
          *
          *     If a file hash is provided, check if a duplicate file already exists. When
@@ -5996,6 +6031,8 @@ export interface paths {
          *         request_data: URLProcessingRequest containing the media URL
          *         db: Database session
          *         current_user: Authenticated user
+         *         ctx: Request context (user, tenant and role).
+         *         http_request: The incoming HTTP request.
          *
          *     Returns:
          *         Union[MediaFileSchema, PlaylistProcessingResponse]:
@@ -6128,7 +6165,7 @@ export interface paths {
         get: operations["get_media_file_api_files__file_uuid__get"];
         /**
          * Update Media File Endpoint
-         * @description Update a media file's metadata
+         * @description Update a media file's metadata.
          */
         put: operations["update_media_file_endpoint_api_files__file_uuid__put"];
         post?: never;
@@ -6183,7 +6220,7 @@ export interface paths {
         post?: never;
         /**
          * Clear Video Cache
-         * @description Clear cached processed videos for a file (e.g., after speaker name updates)
+         * @description Clear cached processed videos for a file (e.g., after speaker name updates).
          */
         delete: operations["clear_video_cache_api_files__file_uuid__cache_delete"];
         options?: never;
@@ -6571,7 +6608,7 @@ export interface paths {
         put?: never;
         /**
          * Reprocess Media File
-         * @description Reprocess a media file for transcription with optional settings
+         * @description Reprocess a media file for transcription with optional settings.
          */
         post: operations["reprocess_media_file_api_files__file_uuid__reprocess_post"];
         delete?: never;
@@ -6611,7 +6648,7 @@ export interface paths {
         put?: never;
         /**
          * Retry Summary
-         * @description Retry failed summary generation for a file
+         * @description Retry failed summary generation for a file.
          */
         post: operations["retry_summary_api_files__file_uuid__retry_summary_post"];
         delete?: never;
@@ -6715,6 +6752,11 @@ export interface paths {
          *     Args:
          *         file_uuid: UUID of the media file
          *         media_type: Type of media to stream - "video", "thumbnail", or "audio"
+         *         ctx: Request context (user, tenant and role).
+         *         current_user: The authenticated user.
+         *         db: Database session.
+         *         redact: Redaction mode requested by the caller.
+         *         request: The incoming request.
          *
          *     Returns:
          *         url: Presigned URL for direct MinIO access, or an HLS playlist URL when no browser
@@ -6754,7 +6796,7 @@ export interface paths {
         };
         /**
          * Get Topic Suggestions
-         * @description Get AI tag and collection suggestions for a media file
+         * @description Get AI tag and collection suggestions for a media file.
          *
          *     Answers 204 (no body) when the file has no suggestions yet, so the file page's routine
          *     probe is not a failed request; 404 is reserved for a file that does not exist.
@@ -6763,6 +6805,7 @@ export interface paths {
          *         file_uuid: Media file UUID
          *         db: Database session
          *         current_user: Authenticated user
+         *         ctx: Request context (user, tenant and role).
          *
          *     Returns:
          *         Tag and collection suggestions from AI
@@ -6787,7 +6830,7 @@ export interface paths {
         put?: never;
         /**
          * Trigger Summarization
-         * @description Trigger AI-powered summarization for a transcript
+         * @description Trigger AI-powered summarization for a transcript.
          *
          *     This endpoint starts a background task to generate a comprehensive BLUF-format
          *     summary using your configured LLM provider (vLLM, OpenAI, Ollama, etc.).
@@ -6826,7 +6869,7 @@ export interface paths {
         };
         /**
          * Get File Summary
-         * @description Retrieve the latest AI-generated summary for a file
+         * @description Retrieve the latest AI-generated summary for a file.
          *
          *     Returns the most recent structured summary with BLUF format,
          *     including speaker analysis, action items, decisions, and more.
@@ -6845,7 +6888,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Summary
-         * @description Delete a file's summary
+         * @description Delete a file's summary.
          *
          *     Clears ``summary_data`` — the summary itself — and, on a deployment upgraded
          *     across #67, the vestigial ``summary_opensearch_id`` pointer into the retired
@@ -6868,7 +6911,7 @@ export interface paths {
         };
         /**
          * Get Summary Status
-         * @description Get the summary status for a file and LLM availability
+         * @description Get the summary status for a file and LLM availability.
          *
          *     Returns:
          *         - summary_status: 'pending', 'processing', 'completed', 'failed'
@@ -6968,7 +7011,7 @@ export interface paths {
         get?: never;
         /**
          * Update Transcript Segment
-         * @description Update a specific transcript segment
+         * @description Update a specific transcript segment.
          */
         put: operations["update_transcript_segment_api_files__file_uuid__transcript_segments__segment_uuid__put"];
         post?: never;
@@ -7350,13 +7393,13 @@ export interface paths {
         };
         /**
          * Get User Configurations
-         * @description Get all user's LLM configurations, plus those shared within the caller's tenant
+         * @description Get all user's LLM configurations, plus those shared within the caller's tenant.
          */
         get: operations["get_user_configurations_api_llm_settings_get"];
         put?: never;
         /**
          * Create User Llm Configuration
-         * @description Create a new LLM configuration for the current user
+         * @description Create a new LLM configuration for the current user.
          */
         post: operations["create_user_llm_configuration_api_llm_settings_post"];
         delete?: never;
@@ -7377,7 +7420,7 @@ export interface paths {
         post?: never;
         /**
          * Delete All User Configurations
-         * @description Delete all user's LLM configurations (revert to system defaults)
+         * @description Delete all user's LLM configurations (revert to system defaults).
          */
         delete: operations["delete_all_user_configurations_api_llm_settings_all_delete"];
         options?: never;
@@ -7395,6 +7438,7 @@ export interface paths {
         /**
          * Get Anthropic Models
          * @description Get available models from Anthropic API.
+         *
          *     If config_id is provided and no api_key, will use the stored API key from that config.
          */
         get: operations["get_anthropic_models_api_llm_settings_anthropic_models_get"];
@@ -7435,18 +7479,18 @@ export interface paths {
         };
         /**
          * Get User Configuration
-         * @description Get a specific user's LLM configuration
+         * @description Get a specific user's LLM configuration.
          */
         get: operations["get_user_configuration_api_llm_settings_config__config_uuid__get"];
         /**
          * Update User Llm Configuration
-         * @description Update a specific LLM configuration
+         * @description Update a specific LLM configuration.
          */
         put: operations["update_user_llm_configuration_api_llm_settings_config__config_uuid__put"];
         post?: never;
         /**
          * Delete User Llm Configuration
-         * @description Delete a specific LLM configuration
+         * @description Delete a specific LLM configuration.
          */
         delete: operations["delete_user_llm_configuration_api_llm_settings_config__config_uuid__delete"];
         options?: never;
@@ -7575,7 +7619,7 @@ export interface paths {
         };
         /**
          * Test Encryption Endpoint
-         * @description Test the encryption system (for debugging)
+         * @description Test the encryption system (for debugging).
          */
         get: operations["test_encryption_endpoint_api_llm_settings_encryption_test_get"];
         put?: never;
@@ -7620,7 +7664,7 @@ export interface paths {
         };
         /**
          * Get Ollama Models
-         * @description Get available models from an Ollama instance
+         * @description Get available models from an Ollama instance.
          *
          *     Rate-limited (issue #676): fetches a caller-supplied ``base_url`` server-side —
          *     see ``get_llm_outbound_rate_limit``.
@@ -7775,11 +7819,12 @@ export interface paths {
         /**
          * Test Llm Connection
          * @description Test connection to LLM provider without saving settings.
-         *     If config_id is provided and no api_key, will use the stored API key from that config.
-         *     Only the caller's OWN config lends its key here: this request carries a
-         *     caller-chosen ``base_url``, so a shared config's key would go wherever the caller
-         *     pointed it. Users of a shared config test it with ``/test-config/{uuid}``, which
-         *     dials the endpoint stored on the config.
+         *
+         *     If config_id is provided and no api_key, will use the stored API key from that config. Only
+         *     the caller's OWN config lends its key here: this request carries a caller-chosen
+         *     ``base_url``, so a shared config's key would go wherever the caller pointed it. Users of a
+         *     shared config test it with ``/test-config/{uuid}``, which dials the endpoint stored on the
+         *     config.
          *
          *     Rate-limited (issue #676): this handler makes a server-side outbound request to a
          *     caller-supplied ``base_url`` and sits behind ``get_current_active_user``, not an
@@ -7803,7 +7848,7 @@ export interface paths {
         put?: never;
         /**
          * Test Specific Configuration
-         * @description Test connection for a specific LLM configuration
+         * @description Test connection for a specific LLM configuration.
          */
         post: operations["test_specific_configuration_api_llm_settings_test_config__config_uuid__post"];
         delete?: never;
@@ -7823,7 +7868,7 @@ export interface paths {
         put?: never;
         /**
          * Test Active Configuration
-         * @description Test connection using current user's active LLM configuration
+         * @description Test connection using current user's active LLM configuration.
          */
         post: operations["test_active_configuration_api_llm_settings_test_current_post"];
         delete?: never;
@@ -7841,7 +7886,7 @@ export interface paths {
         };
         /**
          * Get Llm Status
-         * @description Check if LLM services are available for the current user
+         * @description Check if LLM services are available for the current user.
          *
          *     Returns:
          *         Dictionary containing LLM availability status and details
@@ -7866,7 +7911,7 @@ export interface paths {
         put?: never;
         /**
          * Test Llm Connection
-         * @description Test connection to the configured LLM service
+         * @description Test connection to the configured LLM service.
          *
          *     Returns:
          *         Dictionary containing connection test results
@@ -7890,8 +7935,9 @@ export interface paths {
         /**
          * Request User Recovery
          * @description Request recovery for all of the current user's problem files.
-         *     This triggers the same recovery process that admins can run, limited to the
-         *     caller's files in the ACTIVE tenant.
+         *
+         *     This triggers the same recovery process that admins can run, limited to the caller's files
+         *     in the ACTIVE tenant.
          */
         post: operations["request_user_recovery_api_my_files_request_recovery_post"];
         delete?: never;
@@ -7935,6 +7981,7 @@ export interface paths {
         /**
          * Retry File Processing
          * @description Retry processing for a file that failed or is stuck.
+         *
          *     Available to all users for their own files.
          */
         post: operations["retry_file_processing_api_my_files__file_uuid__retry_post"];
@@ -8221,7 +8268,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Org Receipts */
+        /**
+         * Read Org Receipts
+         * @description Return the organization's erasure receipts (org admin).
+         */
         get: operations["read_org_receipts_api_org_admin_gdpr_erasures__ledger_uuid__receipts_get"];
         put?: never;
         post?: never;
@@ -8558,7 +8608,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Org Grants */
+        /**
+         * List Org Grants
+         * @description List the support-access grants requested against the caller's organization.
+         */
         get: operations["list_org_grants_api_org_admin_support_access_get"];
         put?: never;
         post?: never;
@@ -8577,7 +8630,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve Org Grant */
+        /**
+         * Approve Org Grant
+         * @description Approve a pending support-access grant as an organization admin.
+         */
         post: operations["approve_org_grant_api_org_admin_support_access__grant_uuid__approve_post"];
         delete?: never;
         options?: never;
@@ -8594,7 +8650,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Deny Org Grant */
+        /**
+         * Deny Org Grant
+         * @description Deny a pending support-access grant as an organization admin.
+         */
         post: operations["deny_org_grant_api_org_admin_support_access__grant_uuid__deny_post"];
         delete?: never;
         options?: never;
@@ -8609,7 +8668,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Org Grant Uses */
+        /**
+         * List Org Grant Uses
+         * @description List the recorded uses of one of the organization's support-access grants.
+         */
         get: operations["list_org_grant_uses_api_org_admin_support_access__grant_uuid__uses_get"];
         put?: never;
         post?: never;
@@ -8961,6 +9023,8 @@ export interface paths {
          *                      ``SELECTABLE_CONTENT_TYPES`` or ``speaker_identification``)
          *         include_system: Whether to include system-provided default prompts
          *         include_user: Whether to include user's custom prompts
+         *         ctx: Request context (user, tenant and role).
+         *         include_shared: Include shared prompts from other users.
          *
          *     Returns:
          *         SummaryPromptList: One keyset page of prompts and the cursor after it
@@ -9004,7 +9068,7 @@ export interface paths {
         };
         /**
          * Get Active Prompt
-         * @description Get the user's currently active summary prompt
+         * @description Get the user's currently active summary prompt.
          */
         get: operations["get_active_prompt_api_prompts_active_current_get"];
         put?: never;
@@ -9026,7 +9090,7 @@ export interface paths {
         put?: never;
         /**
          * Set Active Prompt
-         * @description Set the user's active summary prompt
+         * @description Set the user's active summary prompt.
          */
         post: operations["set_active_prompt_api_prompts_active_set_post"];
         delete?: never;
@@ -9091,18 +9155,18 @@ export interface paths {
         };
         /**
          * Get Prompt
-         * @description Get a specific prompt by UUID
+         * @description Get a specific prompt by UUID.
          */
         get: operations["get_prompt_api_prompts__prompt_uuid__get"];
         /**
          * Update Prompt
-         * @description Update a custom summary prompt (user's own prompts only)
+         * @description Update a custom summary prompt (user's own prompts only).
          */
         put: operations["update_prompt_api_prompts__prompt_uuid__put"];
         post?: never;
         /**
          * Delete Prompt
-         * @description Delete a custom summary prompt (user's own prompts only)
+         * @description Delete a custom summary prompt (user's own prompts only).
          */
         delete: operations["delete_prompt_api_prompts__prompt_uuid__delete"];
         options?: never;
@@ -9158,6 +9222,14 @@ export interface paths {
          *         date_to: Optional end date filter.
          *         sort_by: Sort field - relevance, upload_time, completed_at, filename, duration, file_size.
          *         sort_order: Sort direction - asc or desc.
+         *         ctx: Request context (user, tenant and role).
+         *         db: Database session.
+         *         filters: Shared search filter parameters.
+         *         request: The incoming request.
+         *         response: The outgoing response, for headers and cookies.
+         *         result_type: Deprecated; superseded by ``sources`` (issue #760).
+         *         search_mode: Search mode: hybrid or keyword.
+         *         sources: Which result sources to search; wins over ``result_type`` when both are supplied.
          *
          *     Returns:
          *         Search results grouped by file with highlighted snippets.
@@ -9319,6 +9391,8 @@ export interface paths {
          *
          *     Args:
          *         q: The query that found few or no results.
+         *         ctx: Request context (user, tenant and role).
+         *         db: Database session.
          *
          *     Returns:
          *         ``{"suggestion": {"text", "highlighted"} | null}``.
@@ -9471,6 +9545,8 @@ export interface paths {
          *
          *     Args:
          *         model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.
+         *         ctx: Request context (user, tenant and role).
+         *         current_user: The authenticated user.
          *
          *     Returns:
          *         Dict with deployment status.
@@ -9500,6 +9576,8 @@ export interface paths {
          *
          *     Args:
          *         model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.
+         *         ctx: Request context (user, tenant and role).
+         *         current_user: The authenticated user.
          *
          *     Returns:
          *         Dict with registration status and model_id.
@@ -9528,6 +9606,8 @@ export interface paths {
          *
          *     Args:
          *         model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.
+         *         ctx: Request context (user, tenant and role).
+         *         current_user: The authenticated user.
          *
          *     Returns:
          *         Dict with undeploy status.
@@ -9734,6 +9814,9 @@ export interface paths {
          *             accounts own them. ``None`` = every owner's whole corpus.
          *         pending_only: If True, only reindex files that have no chunks in
          *             OpenSearch — surveyed across every owner, not just the caller's.
+         *         ctx: Request context (user, tenant and role).
+         *         current_user: The authenticated user.
+         *         db: Database session.
          *
          *     Returns:
          *         Dict with the caller's ``task_id`` (the run the settings panel's progress
@@ -9954,6 +10037,8 @@ export interface paths {
          *     Args:
          *         q: Search prefix text.
          *         limit: Maximum number of suggestions.
+         *         ctx: Request context (user, tenant and role).
+         *         db: Database session.
          *
          *     Returns:
          *         List of suggestion items with type and text.
@@ -10014,6 +10099,8 @@ export interface paths {
          *
          *     Args:
          *         force: If True, reset all speaker attributes and reprocess all files.
+         *         current_user: The authenticated user.
+         *         db: Database session.
          */
         post: operations["start_attribute_migration_api_speaker_attributes_migration_start_post"];
         delete?: never;
@@ -10521,6 +10608,15 @@ export interface paths {
          *             server-side type-to-search (substring, case-insensitive), page size, profile
          *             scoping, and whether to also offer unlabeled diarization labels (#743).
          *             Ignored otherwise.
+         *         ctx: Request context (user, tenant and role).
+         *         current_user: The authenticated user.
+         *         cursor: Opaque page cursor: the previous page's X-Next-Cursor response header.
+         *         db: Database session.
+         *         include_unnamed: Include speakers that have no display name yet.
+         *         is_profile: for_filter only: restrict to profile-linked (true) or unlinked (false) speakers.
+         *         limit: Page size.
+         *         profile_id: for_filter only: profile UUID.
+         *         q: for_filter only: substring search on display name.
          *
          *     Returns:
          *         List[dict]: Speaker objects with embedded suggestion data and profile information.
@@ -10529,7 +10625,7 @@ export interface paths {
         put?: never;
         /**
          * Create Speaker
-         * @description Create a new speaker for a specific media file
+         * @description Create a new speaker for a specific media file.
          */
         post: operations["create_speaker_api_speakers_post"];
         delete?: never;
@@ -10547,7 +10643,7 @@ export interface paths {
         };
         /**
          * Get Speaker
-         * @description Get details of a specific speaker with computed status
+         * @description Get details of a specific speaker with computed status.
          */
         get: operations["get_speaker_api_speakers__speaker_uuid__get"];
         /**
@@ -10694,7 +10790,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Grant */
+        /**
+         * Get Grant
+         * @description Return one support-access grant.
+         */
         get: operations["get_grant_api_support_access_grants__grant_uuid__get"];
         put?: never;
         post?: never;
@@ -10733,7 +10832,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Grant Uses */
+        /**
+         * Get Grant Uses
+         * @description List the recorded uses of one support-access grant.
+         */
         get: operations["get_grant_uses_api_support_access_grants__grant_uuid__uses_get"];
         put?: never;
         post?: never;
@@ -10828,8 +10930,9 @@ export interface paths {
         };
         /**
          * Get System Stats
-         * @description Get system statistics accessible to all authenticated users, where the
-         *     ``system.hardware_stats`` capability is enabled.
+         * @description Get system statistics accessible to all authenticated users.
+         *
+         *     Where the ``system.hardware_stats`` capability is enabled.
          *
          *     Returns system health metrics (CPU, memory, disk, GPU) and aggregate
          *     statistics about files, tasks, and models. Self-host/community
@@ -11222,7 +11325,7 @@ export interface paths {
         put?: never;
         /**
          * Fix All Inconsistent Files
-         * @description Attempt to fix all media files with inconsistent state
+         * @description Attempt to fix all media files with inconsistent state.
          */
         post: operations["fix_all_inconsistent_files_api_tasks_fix_inconsistent_files_post"];
         delete?: never;
@@ -11267,7 +11370,7 @@ export interface paths {
         put?: never;
         /**
          * Recover All Stuck Tasks
-         * @description Attempt to recover all stuck tasks
+         * @description Attempt to recover all stuck tasks.
          *
          *     This endpoint will identify and recover all stuck tasks in the system.
          *
@@ -11295,7 +11398,7 @@ export interface paths {
         put?: never;
         /**
          * Retry File Processing
-         * @description Retry processing for a file that failed or got stuck
+         * @description Retry processing for a file that failed or got stuck.
          *
          *     Dispatches inline rather than via ``background_tasks.add_task`` — a response built
          *     before the background task runs can never reflect its outcome (issue #906). Mirrors
@@ -11318,7 +11421,7 @@ export interface paths {
         };
         /**
          * Task System Health
-         * @description Get health information about the task system
+         * @description Get health information about the task system.
          *
          *     Returns information about stuck tasks and inconsistent media files
          */
@@ -11364,7 +11467,7 @@ export interface paths {
         put?: never;
         /**
          * Recover Task
-         * @description Attempt to recover a stuck task
+         * @description Attempt to recover a stuck task.
          *
          *     This endpoint will mark a stuck task as failed and retry it if appropriate.
          *
@@ -11469,6 +11572,8 @@ export interface paths {
          *         update: SegmentSpeakerUpdate containing the new speaker UUID (or null)
          *         db: Database session
          *         current_user: Currently authenticated user
+         *         ctx: Request context (user, tenant and role).
+         *         request: The incoming request.
          *
          *     Returns:
          *         Updated TranscriptSegment with speaker information
@@ -11569,6 +11674,8 @@ export interface paths {
          *
          *     Args:
          *         enabled: Whether to auto-generate summaries after transcription.
+         *         current_user: The authenticated user.
+         *         db: Database session.
          *
          *     Returns:
          *         Updated setting and confirmation message.
@@ -11590,7 +11697,7 @@ export interface paths {
         };
         /**
          * Get All User Settings
-         * @description Get all user settings (for debugging/admin purposes)
+         * @description Get all user settings (for debugging/admin purposes).
          */
         get: operations["get_all_user_settings_api_user_settings_all_get"];
         put?: never;
@@ -11628,6 +11735,8 @@ export interface paths {
          *     Args:
          *         settings_data: Dict with optional keys: auto_extract_enabled,
          *                       extraction_threshold_mb, remember_choice, show_modal
+         *         current_user: The authenticated user.
+         *         db: Database session.
          *
          *     Returns:
          *         Updated settings dict with all current values
@@ -11869,6 +11978,8 @@ export interface paths {
          *
          *     Args:
          *         settings_data: OrganizationContextUpdate with optional fields
+         *         current_user: The authenticated user.
+         *         db: Database session.
          *
          *     Returns:
          *         Updated OrganizationContextSettings with all current values
@@ -11978,6 +12089,8 @@ export interface paths {
          *     Args:
          *         settings_data: Dict with optional keys: max_recording_duration,
          *                       recording_quality, auto_stop_enabled
+         *         current_user: The authenticated user.
+         *         db: Database session.
          *
          *     Returns:
          *         Updated settings dict with all current values
@@ -11989,7 +12102,7 @@ export interface paths {
         post?: never;
         /**
          * Reset Recording Settings
-         * @description Reset user's recording settings to defaults (delete from database)
+         * @description Reset user's recording settings to defaults (delete from database).
          */
         delete: operations["reset_recording_settings_api_user_settings_recording_delete"];
         options?: never;
@@ -12109,6 +12222,9 @@ export interface paths {
          *         settings_data: TranscriptionSettingsUpdate with optional fields:
          *             garbage_cleanup_enabled, garbage_cleanup_threshold,
          *             source_language, translate_to_english, llm_output_language
+         *         current_user: The authenticated user.
+         *         db: Database session.
+         *         request: The incoming request.
          *
          *     Returns:
          *         Updated TranscriptionSettings with all current values
@@ -12257,7 +12373,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List My Workspace Grants */
+        /**
+         * List My Workspace Grants
+         * @description List the support-access grants requested against the caller's own workspace.
+         */
         get: operations["list_my_workspace_grants_api_users_me_support_access_get"];
         put?: never;
         post?: never;
@@ -12276,7 +12395,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve My Workspace Grant */
+        /**
+         * Approve My Workspace Grant
+         * @description Approve a pending support-access grant on the caller's own workspace.
+         */
         post: operations["approve_my_workspace_grant_api_users_me_support_access__grant_uuid__approve_post"];
         delete?: never;
         options?: never;
@@ -12293,7 +12415,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Deny My Workspace Grant */
+        /**
+         * Deny My Workspace Grant
+         * @description Deny a pending support-access grant on the caller's own workspace.
+         */
         post: operations["deny_my_workspace_grant_api_users_me_support_access__grant_uuid__deny_post"];
         delete?: never;
         options?: never;
@@ -12308,7 +12433,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List My Workspace Grant Uses */
+        /**
+         * List My Workspace Grant Uses
+         * @description List the recorded uses of one grant on the caller's own workspace.
+         */
         get: operations["list_my_workspace_grant_uses_api_users_me_support_access__grant_uuid__uses_get"];
         put?: never;
         post?: never;
@@ -12376,7 +12504,7 @@ export interface paths {
         };
         /**
          * Get User
-         * @description Get user by UUID (admin only)
+         * @description Get user by UUID (admin only).
          */
         get: operations["get_user_api_users__user_uuid__get"];
         /**
@@ -12405,7 +12533,7 @@ export interface paths {
         post?: never;
         /**
          * Delete User
-         * @description Delete user by UUID (admin only)
+         * @description Delete user by UUID (admin only).
          */
         delete: operations["delete_user_api_users__user_uuid__delete"];
         options?: never;
@@ -14315,7 +14443,10 @@ export interface components {
              */
             tags_enabled: boolean;
         };
-        /** BackupFile */
+        /**
+         * BackupFile
+         * @description One stored backup file.
+         */
         BackupFile: {
             /** Created At */
             created_at: string;
@@ -14326,14 +14457,20 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
         };
-        /** BackupListResponse */
+        /**
+         * BackupListResponse
+         * @description The stored backup files.
+         */
         BackupListResponse: {
             /** Backups */
             backups: components["schemas"]["BackupFile"][];
             destination_status: components["schemas"]["DestinationStatus"];
             s3_status?: components["schemas"]["S3Status"] | null;
         };
-        /** BackupResultModel */
+        /**
+         * BackupResultModel
+         * @description Outcome of one backup run.
+         */
         BackupResultModel: {
             /** Duration S */
             duration_s?: number | null;
@@ -14360,7 +14497,10 @@ export interface components {
             /** Status */
             status: string;
         };
-        /** BackupRunResponse */
+        /**
+         * BackupRunResponse
+         * @description Acknowledgement of a manually triggered backup run.
+         */
         BackupRunResponse: {
             /** Message */
             message: string;
@@ -14369,7 +14509,10 @@ export interface components {
             /** Task Id */
             task_id: string;
         };
-        /** BackupSettings */
+        /**
+         * BackupSettings
+         * @description Backup settings as stored.
+         */
         BackupSettings: {
             /** Destination */
             destination: string;
@@ -14409,7 +14552,10 @@ export interface components {
             /** Schedule */
             schedule: string;
         };
-        /** BackupSettingsUpdate */
+        /**
+         * BackupSettingsUpdate
+         * @description Partial update of the backup settings.
+         */
         BackupSettingsUpdate: {
             /** Destination */
             destination?: string | null;
@@ -14444,7 +14590,10 @@ export interface components {
             /** Schedule */
             schedule?: string | null;
         };
-        /** BackupStatus */
+        /**
+         * BackupStatus
+         * @description Backup settings and the state of their last run.
+         */
         BackupStatus: {
             destination_status: components["schemas"]["DestinationStatus"];
             /** Destination Type */
@@ -15782,7 +15931,10 @@ export interface components {
             /** Event Bytes Estimate */
             event_bytes_estimate: number;
         };
-        /** ContentAccessAuditUpdate */
+        /**
+         * ContentAccessAuditUpdate
+         * @description Request body that turns content-access auditing on or off.
+         */
         ContentAccessAuditUpdate: {
             /** Enabled */
             enabled: boolean;
@@ -16241,7 +16393,10 @@ export interface components {
             /** Source */
             source: string;
         };
-        /** DestinationStatus */
+        /**
+         * DestinationStatus
+         * @description Status of one backup destination.
+         */
         DestinationStatus: {
             /** Destination */
             destination: string;
@@ -16315,7 +16470,10 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
-        /** DirectorySyncRunResponse */
+        /**
+         * DirectorySyncRunResponse
+         * @description Acknowledgement of a manually triggered directory-sync run.
+         */
         DirectorySyncRunResponse: {
             /** Message */
             message: string;
@@ -16324,7 +16482,10 @@ export interface components {
             /** Task Id */
             task_id: string;
         };
-        /** DirectorySyncSettings */
+        /**
+         * DirectorySyncSettings
+         * @description Directory-sync settings as stored, with the last run.
+         */
         DirectorySyncSettings: {
             /** Dry Run */
             dry_run: boolean;
@@ -16338,7 +16499,10 @@ export interface components {
             /** Schedule */
             schedule: string;
         };
-        /** DirectorySyncSettingsUpdate */
+        /**
+         * DirectorySyncSettingsUpdate
+         * @description Partial update of the directory-sync settings.
+         */
         DirectorySyncSettingsUpdate: {
             /** Dry Run */
             dry_run?: boolean | null;
@@ -16349,7 +16513,10 @@ export interface components {
             /** Schedule */
             schedule?: string | null;
         };
-        /** DirectorySyncStatus */
+        /**
+         * DirectorySyncStatus
+         * @description Directory-sync settings plus whether a run is due.
+         */
         DirectorySyncStatus: {
             /** Dry Run */
             dry_run: boolean;
@@ -19520,7 +19687,10 @@ export interface components {
             /** Title */
             title?: string | null;
         };
-        /** MediaMirrorSettings */
+        /**
+         * MediaMirrorSettings
+         * @description Media-mirror settings as stored.
+         */
         MediaMirrorSettings: {
             /** Destination */
             destination: string;
@@ -19555,7 +19725,10 @@ export interface components {
             /** Throttle Ms */
             throttle_ms: number;
         };
-        /** MediaMirrorSettingsUpdate */
+        /**
+         * MediaMirrorSettingsUpdate
+         * @description Partial update of the media-mirror settings.
+         */
         MediaMirrorSettingsUpdate: {
             /** Destination */
             destination?: string | null;
@@ -19654,7 +19827,10 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
-        /** MirrorDestinationStatus */
+        /**
+         * MirrorDestinationStatus
+         * @description Status of one media-mirror destination.
+         */
         MirrorDestinationStatus: {
             /** Destination */
             destination: string;
@@ -19695,7 +19871,10 @@ export interface components {
             /** Status */
             status: string;
         };
-        /** MirrorRunResponse */
+        /**
+         * MirrorRunResponse
+         * @description Acknowledgement of a manually triggered media-mirror run.
+         */
         MirrorRunResponse: {
             /** Message */
             message: string;
@@ -19704,7 +19883,10 @@ export interface components {
             /** Task Id */
             task_id: string;
         };
-        /** MirrorS3Status */
+        /**
+         * MirrorS3Status
+         * @description Status of the S3 media-mirror destination.
+         */
         MirrorS3Status: {
             /** Bucket */
             bucket: string;
@@ -19717,7 +19899,10 @@ export interface components {
             /** Reachable */
             reachable: boolean;
         };
-        /** MirrorS3TestResponse */
+        /**
+         * MirrorS3TestResponse
+         * @description Result of testing the S3 media-mirror connection.
+         */
         MirrorS3TestResponse: {
             /** Bucket */
             bucket?: string | null;
@@ -20326,7 +20511,10 @@ export interface components {
             /** Status */
             status: string;
         };
-        /** OwnershipReceipt */
+        /**
+         * OwnershipReceipt
+         * @description Receipt of a completed ownership transfer.
+         */
         OwnershipReceipt: {
             /**
              * Owner User Uuid
@@ -20334,7 +20522,10 @@ export interface components {
              */
             owner_user_uuid: string;
         };
-        /** OwnershipTransfer */
+        /**
+         * OwnershipTransfer
+         * @description Request body that transfers organization ownership.
+         */
         OwnershipTransfer: {
             /**
              * To User Uuid
@@ -20403,7 +20594,10 @@ export interface components {
              */
             upload_id: string;
         };
-        /** PasswordResetConfirmBody */
+        /**
+         * PasswordResetConfirmBody
+         * @description Request body that completes a password reset with the emailed token.
+         */
         PasswordResetConfirmBody: {
             /**
              * New Password
@@ -20416,7 +20610,10 @@ export interface components {
              */
             token: string;
         };
-        /** PasswordResetRequestBody */
+        /**
+         * PasswordResetRequestBody
+         * @description Request body that asks for a password-reset email.
+         */
         PasswordResetRequestBody: {
             /**
              * Email
@@ -22774,7 +22971,10 @@ export interface components {
          * @enum {string}
          */
         ReviewResolution: "kept" | "accepted" | "unlinked" | "gone";
-        /** S3ConnectionTestResponse */
+        /**
+         * S3ConnectionTestResponse
+         * @description Result of testing the S3 backup connection.
+         */
         S3ConnectionTestResponse: {
             /** Bucket */
             bucket?: string | null;
@@ -22783,7 +22983,10 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
-        /** S3Status */
+        /**
+         * S3Status
+         * @description Status of the S3 backup destination.
+         */
         S3Status: {
             /** Bucket */
             bucket: string;
@@ -24317,7 +24520,10 @@ export interface components {
             /** Total Objects */
             total_objects: number;
         };
-        /** StorageSweepLastRun */
+        /**
+         * StorageSweepLastRun
+         * @description Summary of the last storage-integrity sweep.
+         */
         StorageSweepLastRun: {
             /** Duration Seconds */
             duration_seconds: number;
@@ -24325,7 +24531,10 @@ export interface components {
             /** Timestamp */
             timestamp: number;
         };
-        /** StorageSweepStarted */
+        /**
+         * StorageSweepStarted
+         * @description Acknowledgement of a started storage-integrity sweep.
+         */
         StorageSweepStarted: {
             /**
              * Force
@@ -24337,7 +24546,10 @@ export interface components {
             /** Task Id */
             task_id?: string | null;
         };
-        /** StorageSweepStatus */
+        /**
+         * StorageSweepStatus
+         * @description Current state of the storage-integrity sweep.
+         */
         StorageSweepStatus: {
             last_run?: components["schemas"]["StorageSweepLastRun"] | null;
             /** Running */
@@ -27042,7 +27254,10 @@ export interface components {
              */
             uuid: string;
         };
-        /** UserSpendReport */
+        /**
+         * UserSpendReport
+         * @description One user's LLM spend against their budget.
+         */
         UserSpendReport: {
             /** Rates Verified On */
             rates_verified_on: string;

@@ -337,6 +337,7 @@ def retry_file_processing(
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, Any]:
     """Retry processing for a file that failed or is stuck.
+
     Available to all users for their own files.
     """
     try:
@@ -464,8 +465,9 @@ def request_user_recovery(
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, Any]:
     """Request recovery for all of the current user's problem files.
-    This triggers the same recovery process that admins can run, limited to the
-    caller's files in the ACTIVE tenant.
+
+    This triggers the same recovery process that admins can run, limited to the caller's files
+    in the ACTIVE tenant.
     """
     current_user = ctx.user
     org_id = ctx.org_id

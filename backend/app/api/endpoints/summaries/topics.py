@@ -1,4 +1,4 @@
-"""API endpoints for AI tag and collection suggestions
+"""API endpoints for AI tag and collection suggestions.
 
 Simplified endpoints for:
 - Getting AI suggestions for a media file
@@ -64,13 +64,14 @@ def batch_extract_topics(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, str | int | list[str] | None]:
-    """Extract AI suggestions for multiple files in batch
+    """Extract AI suggestions for multiple files in batch.
 
     Args:
         file_uuids: List of file UUIDs to process
         force_regenerate: Force re-extraction for all files
         db: Database session
         current_user: Authenticated user
+        ctx: Request context (user, tenant and role).
 
     Returns:
         Acknowledgment that batch processing has been triggered
@@ -249,7 +250,7 @@ def get_topic_suggestions(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> TopicSuggestionResponse | Response:
-    """Get AI tag and collection suggestions for a media file
+    """Get AI tag and collection suggestions for a media file.
 
     Answers 204 (no body) when the file has no suggestions yet, so the file page's routine
     probe is not a failed request; 404 is reserved for a file that does not exist.
@@ -258,6 +259,7 @@ def get_topic_suggestions(
         file_uuid: Media file UUID
         db: Database session
         current_user: Authenticated user
+        ctx: Request context (user, tenant and role).
 
     Returns:
         Tag and collection suggestions from AI

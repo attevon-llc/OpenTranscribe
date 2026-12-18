@@ -292,7 +292,7 @@ def delete_user(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> None:
-    """Delete user by UUID (admin only)"""
+    """Delete user by UUID (admin only)."""
     client_ip, user_agent = _get_client_info(request)
     # Uses helper that validates UUID format and returns 400 for invalid UUIDs
     user = get_user_by_uuid(db, user_uuid)

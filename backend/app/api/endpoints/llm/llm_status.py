@@ -1,4 +1,4 @@
-"""LLM Status API endpoints"""
+"""LLM Status API endpoints."""
 
 import logging
 from typing import Any
@@ -28,7 +28,7 @@ router = APIRouter()
 async def get_llm_status(
     current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)
 ) -> dict[str, Any]:
-    """Check if LLM services are available for the current user
+    """Check if LLM services are available for the current user.
 
     Returns:
         Dictionary containing LLM availability status and details
@@ -120,7 +120,7 @@ async def get_llm_status(
 def test_llm_connection(
     current_user: User = Depends(get_current_active_user),
 ) -> dict[str, Any]:
-    """Test connection to the configured LLM service
+    """Test connection to the configured LLM service.
 
     Returns:
         Dictionary containing connection test results

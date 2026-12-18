@@ -56,6 +56,7 @@ async def test_auth_connection(
         category: Configuration category (ldap or oidc)
         config: Configuration values to test
         db: Database session, read for the saved LDAP bind password
+        current_user: The authenticated user.
 
     Returns:
         Test result with success status and message

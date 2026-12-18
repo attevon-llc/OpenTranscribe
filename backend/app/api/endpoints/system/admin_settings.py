@@ -77,6 +77,8 @@ def update_retry_configuration(
 
     Args:
         config: New configuration values (only provided values are updated)
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         Updated retry configuration
@@ -119,6 +121,8 @@ def update_garbage_cleanup_configuration(
 
     Args:
         config: New configuration values (only provided values are updated)
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         Updated garbage cleanup configuration
@@ -175,6 +179,8 @@ def update_retention_configuration(
 
     Args:
         config: New configuration values (only provided values are updated)
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         Updated retention configuration

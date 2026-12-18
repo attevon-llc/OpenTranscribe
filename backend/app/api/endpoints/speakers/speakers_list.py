@@ -355,6 +355,15 @@ def list_speakers(
             server-side type-to-search (substring, case-insensitive), page size, profile
             scoping, and whether to also offer unlabeled diarization labels (#743).
             Ignored otherwise.
+        ctx: Request context (user, tenant and role).
+        current_user: The authenticated user.
+        cursor: Opaque page cursor: the previous page's X-Next-Cursor response header.
+        db: Database session.
+        include_unnamed: Include speakers that have no display name yet.
+        is_profile: for_filter only: restrict to profile-linked (true) or unlinked (false) speakers.
+        limit: Page size.
+        profile_id: for_filter only: profile UUID.
+        q: for_filter only: substring search on display name.
 
     Returns:
         List[dict]: Speaker objects with embedded suggestion data and profile information.

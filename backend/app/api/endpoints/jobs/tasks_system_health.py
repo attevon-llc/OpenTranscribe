@@ -34,7 +34,7 @@ def task_system_health(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),  # Only admins can access this endpoint
 ) -> Any:
-    """Get health information about the task system
+    """Get health information about the task system.
 
     Returns information about stuck tasks and inconsistent media files
     """
@@ -66,37 +66,35 @@ def task_system_health(
         }
 
         # Format stuck tasks for response
-        stuck_task_data = []
-        for task in stuck_tasks:
-            stuck_task_data.append(
-                {
-                    "id": task.id,
-                    "task_type": task.task_type,
-                    "status": task.status,
-                    "media_file_id": str(task.media_file.uuid) if task.media_file else None,
-                    "created_at": task.created_at,
-                    "updated_at": task.updated_at,
-                    "age_seconds": age_seconds(task.created_at),
-                }
-            )
+        stuck_task_data = [
+            {
+                "id": task.id,
+                "task_type": task.task_type,
+                "status": task.status,
+                "media_file_id": str(task.media_file.uuid) if task.media_file else None,
+                "created_at": task.created_at,
+                "updated_at": task.updated_at,
+                "age_seconds": age_seconds(task.created_at),
+            }
+            for task in stuck_tasks
+        ]
 
         # Format inconsistent files for response
-        inconsistent_file_data = []
-        for file in inconsistent_files:
-            inconsistent_file_data.append(
-                {
-                    "uuid": str(file.uuid),
-                    "filename": file.filename,
-                    # `MediaFile.status` is nullable with a Python-side default, so a row
-                    # written by raw SQL or an explicit UPDATE holds NULL; guarded like the
-                    # sibling read in endpoints/speakers.py rather than raising
-                    # AttributeError and 500-ing the whole health report.
-                    "status": file.status.value if file.status else None,
-                    "user_id": str(file.user.uuid) if file.user else None,
-                    "upload_time": file.upload_time,
-                    "age_seconds": age_seconds(file.upload_time),
-                }
-            )
+        inconsistent_file_data = [
+            {
+                "uuid": str(file.uuid),
+                "filename": file.filename,
+                # `MediaFile.status` is nullable with a Python-side default, so a row
+                # written by raw SQL or an explicit UPDATE holds NULL; guarded like the
+                # sibling read in endpoints/speakers.py rather than raising
+                # AttributeError and 500-ing the whole health report.
+                "status": file.status.value if file.status else None,
+                "user_id": str(file.user.uuid) if file.user else None,
+                "upload_time": file.upload_time,
+                "age_seconds": age_seconds(file.upload_time),
+            }
+            for file in inconsistent_files
+        ]
 
         return {
             "task_counts": task_counts,

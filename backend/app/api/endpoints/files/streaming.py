@@ -1,3 +1,5 @@
+"""Thumbnail streaming responses and file-existence checks."""
+
 import hashlib
 import io
 import logging

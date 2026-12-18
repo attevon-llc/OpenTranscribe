@@ -129,6 +129,10 @@ def _get_unique_speakers_for_filter(
         include_unnamed: Also offer speakers **no human has named** — see the
             note below. Off by default, so every existing caller (the chat
             file-scope picker included) keeps a people-only roster.
+        bypass: Whether the caller may see across tenant scope.
+        current_user: The authenticated user.
+        db: Database session.
+        organization_id: Tenant the request is scoped to.
 
     Returns:
         List of dicts with uuid, name, display_name, media_count, is_unnamed,

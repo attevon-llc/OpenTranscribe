@@ -96,6 +96,7 @@ def _get_new_speaker_id(
         current_user: Currently authenticated user
         organization_id: Active org id, None for personal, or UNSCOPED (legacy) —
             tenant-gates the shared-editor permission resolution.
+        bypass: Whether the caller may see across tenant scope.
 
     Returns:
         The speaker ID if valid, None if unassigning
@@ -262,6 +263,8 @@ def update_segment_speaker(
         update: SegmentSpeakerUpdate containing the new speaker UUID (or null)
         db: Database session
         current_user: Currently authenticated user
+        ctx: Request context (user, tenant and role).
+        request: The incoming request.
 
     Returns:
         Updated TranscriptSegment with speaker information

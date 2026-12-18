@@ -1,9 +1,9 @@
 #!/bin/bash
 # Sourced by scripts/security/security-scan.sh: when an earlier scan verdict may be reused instead of
 # re-scanning, and the fingerprint of the scan policy that decides it. Needs SCRIPT_DIR set to
-# scripts/, OUTPUT_DIR, SEVERITY_THRESHOLD, FAIL_ON_CRITICAL and the print_* helpers.
+# scripts/, OUTPUT_DIR, SEVERITY_THRESHOLD, FAIL_ON_FIXABLE_HIGH and the print_* helpers.
 #
-# Before this, reuse compared only the image digest, SEVERITY_THRESHOLD and FAIL_ON_CRITICAL.
+# Before this, reuse compared only the image digest, SEVERITY_THRESHOLD and FAIL_ON_FIXABLE_HIGH.
 # Changing a dockle --ignore, a VEX document or the hadolint config left digest-identical legs
 # on their old verdict: the v0.7.0 scan reused a lite-arm64 dockle FATAL that the new ignore
 # had already cleared on every re-scanned leg.
@@ -53,7 +53,7 @@ scan_policy_sha() {
 #                                   Metadata.ImageID is the digest to compare
 #   ${label}-scan-verdict.json  -- written by scan_component() below; carries the
 #                                   VERDICT (exit code) and the POLICY that produced it:
-#                                   severity threshold, fail-on-critical and policy_sha
+#                                   severity threshold, fail-on-fixable-high and policy_sha
 #                                   (scan_policy_sha above: dockle/grype args, VEX, hadolint)
 #
 # Echoes the verdict's exit code and returns 0 when reuse is valid. Returns 1 (nothing
@@ -87,10 +87,10 @@ scan_try_reuse_report() {
         return 1
     fi
 
-    local report_digest verdict_severity verdict_fail_crit verdict_exit
+    local report_digest verdict_severity verdict_fail_high verdict_exit
     report_digest=$(jq -r '.Metadata.ImageID // empty' "${trivy_json}" 2>/dev/null) || report_digest=""
     verdict_severity=$(jq -r '.severity_threshold // empty' "${verdict_json}" 2>/dev/null) || verdict_severity=""
-    verdict_fail_crit=$(jq -r '.fail_on_critical // empty' "${verdict_json}" 2>/dev/null) || verdict_fail_crit=""
+    verdict_fail_high=$(jq -r '.fail_on_fixable_high // empty' "${verdict_json}" 2>/dev/null) || verdict_fail_high=""
     verdict_exit=$(jq -r '.exit_code // empty' "${verdict_json}" 2>/dev/null) || verdict_exit=""
 
     if [ -z "${report_digest}" ]; then
@@ -105,8 +105,8 @@ scan_try_reuse_report() {
         print_warning "${label}: image digest changed since the last scan (${report_digest} -> ${local_digest}) -- the build was NOT reproducible between stages -- scanning" >&2
         return 1
     fi
-    if [ "${verdict_severity}" != "${SEVERITY_THRESHOLD}" ] || [ "${verdict_fail_crit}" != "${FAIL_ON_CRITICAL}" ]; then
-        print_warning "${label}: scan policy changed since the last scan (severity ${verdict_severity} -> ${SEVERITY_THRESHOLD}, fail-on-critical ${verdict_fail_crit} -> ${FAIL_ON_CRITICAL}) -- scanning" >&2
+    if [ "${verdict_severity}" != "${SEVERITY_THRESHOLD}" ] || [ "${verdict_fail_high}" != "${FAIL_ON_FIXABLE_HIGH}" ]; then
+        print_warning "${label}: scan policy changed since the last scan (severity ${verdict_severity} -> ${SEVERITY_THRESHOLD}, fail-on-fixable-high ${verdict_fail_high} -> ${FAIL_ON_FIXABLE_HIGH}) -- scanning" >&2
         return 1
     fi
     local policy_sha verdict_policy

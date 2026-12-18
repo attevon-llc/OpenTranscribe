@@ -42,7 +42,7 @@ published here**:
 | `*-sbom.txt` | Software Bill of Materials |
 | `*-hadolint.txt` | Dockerfile lint |
 | `*-dockle.json` | Dockle security best-practices audit (small, and has no text form) |
-| `*-scan-verdict.json` | The scan's exit code and the policy (`severity_threshold`, `fail_on_critical`) it ran under; `security-scan.sh` reads it to decide whether an unchanged image can reuse its existing report |
+| `*-scan-verdict.json` | The scan's exit code and the policy (`severity_threshold`, `fail_on_fixable_high`) it ran under; `security-scan.sh` reads it to decide whether an unchanged image can reuse its existing report |
 
 So `backend-amd64-trivy.txt` is the human-readable Trivy result for the CUDA backend on x86-64.
 
@@ -162,7 +162,7 @@ SCAN_PLATFORM=linux/arm64 ./scripts/security/security-scan.sh frontend   # one a
 ```
 
 Other knobs: `OUTPUT_DIR` (default `./security/reports`), `SEVERITY_THRESHOLD` (default
-`MEDIUM`), `FAIL_ON_CRITICAL` (default `true`). Exit codes: `0` clean, `1` scanned and found
+`MEDIUM`), `FAIL_ON_FIXABLE_HIGH` (default `true`). Exit codes: `0` clean, `1` scanned and found
 something, `2` could not scan (never a pass). Run `./scripts/security/security-scan.sh help` for the rest.
 Docker is required; the script tries to install any missing scanner (`install` does only that).
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sourced by scripts/security/security-scan.sh: the grype leg of a scan, with the OpenVEX documents it
-# applies. Needs print_header/print_info/print_success/print_error, OUTPUT_DIR and FAIL_ON_CRITICAL
+# applies. Needs print_header/print_info/print_success/print_error, OUTPUT_DIR and FAIL_ON_FIXABLE_HIGH
 # from the caller, EXIT_COULD_NOT_SCAN and scan_report_count (lib/scan-verdict.sh), and SCRIPT_DIR set to scripts/.
 
 # OpenVEX documents grype applies with `--vex` (every *.openvex.json here). Each one records a
@@ -70,7 +70,7 @@ scan_grype() {
 
     print_info "Found ${total_count} High/Critical vulnerabilities, ${gate_count} of them with a published fix"
 
-    if [ "${FAIL_ON_CRITICAL}" = "true" ] && [ "${gate_count}" -gt 0 ]; then
+    if [ "${FAIL_ON_FIXABLE_HIGH}" = "true" ] && [ "${gate_count}" -gt 0 ]; then
         print_error "High/Critical vulnerabilities with a published fix found - scan failed"
         return 1
     fi

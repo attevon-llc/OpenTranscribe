@@ -190,7 +190,7 @@ jobs:
           OUTPUT_DIR: ${{ runner.temp }}/scan-reports
           SCAN_SOURCE: local
           SCAN_PLATFORM: linux/amd64
-          FAIL_ON_CRITICAL: "true"
+          FAIL_ON_FIXABLE_HIGH: "true"
         run: |
           ./scripts/security/security-scan.sh pin-dbs
           rc=0

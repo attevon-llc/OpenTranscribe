@@ -30,7 +30,7 @@ SCRIPT_DIR="{ROOT / "scripts"}"
 . "{LIB}/scan-verdict.sh"
 . "{LIB}/scan-trivy.sh"
 . "{LIB}/scan-grype.sh"
-FAIL_ON_CRITICAL=true; SEVERITY_THRESHOLD=MEDIUM
+FAIL_ON_FIXABLE_HIGH=true; SEVERITY_THRESHOLD=MEDIUM
 """
 
 

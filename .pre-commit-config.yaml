@@ -1182,17 +1182,19 @@ repos:
     hooks:
       - id: shfmt
         args: [--write, --indent, '4', --case-indent]
-        # NOT formatted, on purpose (28 scripts; formatting them was tried and measured):
-        #   - 25 are read as text by unit tests (backend/tests/unit/test_opentr_*, test_release_*,
-        #     test_test_matrix_*, test_run_integration_tests_*, ...) that regex their layout: the
-        #     6-space `case` arms of opentr.sh, indentation-anchored function bodies, line patterns
-        #     in the release-tests scenarios. Reformatting breaks them (78 failures measured).
-        #   - 3 would grow past their scripts/guards/baselines/file_size.txt entry, which may
-        #     only shrink: run-mutation-tests.sh, update-visual-baselines.sh,
-        #     fetch-rag-eval-data.sh (which also has unquoted array keys shfmt cannot parse).
-        # To bring one in: update the tests that parse it, split it under its size baseline, then
-        # delete it from this list.
-        exclude: ^(opentr\.sh|opentranscribe\.sh|scripts/lib/common\.sh|scripts/test/e2e/update\-visual\-baselines\.sh|scripts/bench/fetch\-rag\-eval\-data\.sh|scripts/lib/bench\-rag\.sh|scripts/lib/bench\-stack\.sh|scripts/lib/dev\-test\-overlays\.sh|scripts/lib/embeddings\-overlay\.sh|scripts/lib/engine\-overlay\.sh|scripts/lib/fresh\-prod\.sh|scripts/lib/lite\-demo\-overlay\.sh|scripts/lib/prod\-images\.sh|scripts/bench/perf/load/run\.sh|scripts/release\-tests/lib/assertions\.sh|scripts/release\-tests/lib/feature\-checks\.sh|scripts/release\-tests/lib/guardrails\.sh|scripts/release\-tests/lib/scenario\-targeting\.sh|scripts/release\-tests/lib/versions\.sh|scripts/release\-tests/test\-fresh\-install\.sh|scripts/release\-tests/test\-lite\-mode\.sh|scripts/release\-tests/test\-upgrade\.sh|scripts/release/65\-rehearse\.sh|scripts/test/run\-dev\-tests\.sh|scripts/test/run\-integration\-tests\.sh|scripts/test/run\-mutation\-tests\.sh|scripts/test/test\-matrix\.sh|setup\-opentranscribe\.sh)$
+        # NOT formatted, on purpose (5 scripts):
+        #   - opentranscribe.sh, setup-opentranscribe.sh, scripts/lib/engine-overlay.sh and
+        #     scripts/lib/stale-env-values.sh: another lane (ENV-3) is editing them. Format them once
+        #     it has merged.
+        #   - scripts/bench/fetch-rag-eval-data.sh: formatted it is 1011 lines, past the 1000-line cap
+        #     of check_file_size.py. Splitting its dataset tables into a sourced lib file adds a
+        #     `shellcheck disable=SC2034` and the suppression-count baseline (83) only falls, so the
+        #     split needs a phase-review allowlist entry first. Its array keys are already quoted.
+        # Delete the list, and the `exclude:` below, when they are all formatted.
+        # Keys of an associative-array literal that contain `-` or `.` must be quoted
+        # (`["mock-llm"]=x`): shfmt parses an unquoted `[mock-llm]` subscript as arithmetic and
+        # rewrites it to `[mock - llm]`, a different key.
+        exclude: ^(opentranscribe\.sh|setup\-opentranscribe\.sh|scripts/lib/engine\-overlay\.sh|scripts/lib/stale\-env\-values\.sh|scripts/bench/fetch\-rag\-eval\-data\.sh)$
 
   # Schema-validate the GitHub config files that otherwise only fail on the server after a push.
   # check-jsonschema documents these hook ids at https://check-jsonschema.readthedocs.io/en/stable/precommit_usage.html

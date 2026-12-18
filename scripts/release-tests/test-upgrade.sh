@@ -189,16 +189,16 @@ ROLLBACK_INJECT_FAULT="${ROLLBACK_INJECT_FAULT:-}"
 # `export`ed below, so every child inherits them regardless).
 ORIGINAL_ARGS=("$@")
 
-while (( $# > 0 )); do
+while (($# > 0)); do
     case "$1" in
         --cleanup) DO_CLEANUP=1 ;;
-        --force)   DO_FORCE=1 ;;
-        --yes)     export OT_RELEASE_TEST_YES=1 ;;
-        --no-rollback)   ROLLBACK_REHEARSAL=0 ;;
-        --no-variants)   UPGRADE_VARIANTS=0 ;;
+        --force) DO_FORCE=1 ;;
+        --yes) export OT_RELEASE_TEST_YES=1 ;;
+        --no-rollback) ROLLBACK_REHEARSAL=0 ;;
+        --no-variants) UPGRADE_VARIANTS=0 ;;
         --only-rollback) ONLY_ROLLBACK=1 ;;
-        --list-sources)  LIST_SOURCES=1 ;;
-        --help|-h)
+        --list-sources) LIST_SOURCES=1 ;;
+        --help | -h)
             cat <<EOF
 Usage: $0 [--cleanup] [--force] [--yes] [--no-rollback|--only-rollback] [--no-variants] [--list-sources]
 
@@ -244,13 +244,16 @@ Env:
                          upgrade sources and exit; starts nothing (no docker,
                          no containers -- only Docker Hub manifest lookups)
 EOF
-            exit 0 ;;
-        *) echo "unknown arg: $1" >&2; exit 2 ;;
+            exit 0
+            ;;
+        *)
+            echo "unknown arg: $1" >&2; exit 2
+            ;;
     esac
     shift
 done
 
-if (( ONLY_ROLLBACK == 1 )); then
+if ((ONLY_ROLLBACK == 1)); then
     ROLLBACK_REHEARSAL=1
     if [[ ! -f "$TEST_ROOT/.phase/11.done" ]]; then
         echo "--only-rollback requires a TEST_ROOT that already completed phase 11." >&2
@@ -263,8 +266,8 @@ export ROLLBACK_REHEARSAL ROLLBACK_INJECT_FAULT
 
 export TEST_SCENARIO TEST_PROJECT_NAME TEST_ROOT TEST_LABEL
 export TEST_FRONTEND_PORT TEST_BACKEND_PORT TEST_FLOWER_PORT TEST_POSTGRES_PORT \
-       TEST_REDIS_PORT TEST_MINIO_PORT TEST_MINIO_CONSOLE_PORT TEST_OPENSEARCH_PORT \
-       TEST_PORTS
+    TEST_REDIS_PORT TEST_MINIO_PORT TEST_MINIO_CONSOLE_PORT TEST_OPENSEARCH_PORT \
+    TEST_PORTS
 
 # shellcheck source=lib/guardrails.sh
 source "$LIB_DIR/guardrails.sh"
@@ -293,7 +296,7 @@ source "$LIB_DIR/feature-checks.sh"
 # shellcheck source=lib/upgrade-variants.sh
 source "$LIB_DIR/upgrade-variants.sh"
 
-if (( DO_CLEANUP == 1 )); then
+if ((DO_CLEANUP == 1)); then
     gr_log "cleanup requested"
     gr_cleanup "$TEST_ROOT_DEFAULTED"
     exit 0
@@ -315,7 +318,7 @@ LOCAL_IMAGE_TAG="$(ver_normalize "$LOCAL_IMAGE_TAG")"
 TO_VERSION="$LOCAL_IMAGE_TAG"
 export TO_VERSION
 
-if (( LIST_SOURCES == 1 )); then
+if ((LIST_SOURCES == 1)); then
     ver_upgrade_source_plan
     exit $?
 fi
@@ -329,10 +332,10 @@ if [[ -z "$FROM_VERSION" ]]; then
     else
         gr_log "deriving upgrade sources (OT_UPGRADE_SOURCE_MINORS=${OT_UPGRADE_SOURCE_MINORS})"
     fi
-    ver_load_upgrade_plan  # exits 3 under set -e when fewer hops than required (lib/versions.sh)
+    ver_load_upgrade_plan # exits 3 under set -e when fewer hops than required (lib/versions.sh)
     declare -a _ot_sources=(${UPGRADE_SOURCES[@]+"${UPGRADE_SOURCES[@]}"})
 
-    if (( ${#_ot_sources[@]} == 0 )); then
+    if ((${#_ot_sources[@]} == 0)); then
         # A derive-command subshell failure reads as EOF here, same hazard
         # backend/tests/unit/tooling/test_release_derive_loops_fail_closed.py guards for
         # scripts/release/*.sh's list-repos/list-platforms loops. Falling through
@@ -342,7 +345,7 @@ if [[ -z "$FROM_VERSION" ]]; then
         # as "verified nothing" -- it reads as "let the existing, already-gated
         # single-source path decide".
         gr_warn "ver_upgrade_sources derived zero candidates -- falling back to single-source resolution"
-    elif (( ${#_ot_sources[@]} > 1 )); then
+    elif ((${#_ot_sources[@]} > 1)); then
         _ot_dispatch_multi_hop_upgrade "$TEST_ROOT" "${_ot_sources[@]}"
         # _ot_dispatch_multi_hop_upgrade always exits; unreachable.
     fi
@@ -369,7 +372,7 @@ if [[ -z "$FROM_VERSION" ]]; then
             echo "| Status | Assertion | Detail |"
             echo "|---|---|---|"
             echo "| SKIP | upgrade path | no published release below $TO_VERSION |"
-        } > "$TEST_ROOT/REPORT.md"
+        } >"$TEST_ROOT/REPORT.md"
         exit 0
     fi
 fi
@@ -398,7 +401,7 @@ PHASE_DIR="$TEST_ROOT/.phase"
 mkdir -p "$PHASE_DIR"
 TEST_ASSERT_LEDGER="$PHASE_DIR/assertions.ledger"
 export TEST_ASSERT_LEDGER
-(( DO_FORCE == 0 )) || rm -f "$TEST_ASSERT_LEDGER"
+((DO_FORCE == 0)) || rm -f "$TEST_ASSERT_LEDGER"
 # phase, phase_done, phase_check and ensure_secrets_file are the scenarios' shared ones. The FROM
 # releases of this scenario (v0.6.x and older) load the gated PyAnnote pipeline, so the secrets
 # file must carry a Hugging Face token here.
@@ -435,7 +438,7 @@ phase_18_summary() {
     {
         echo ""
         echo "Finished: $(date -Iseconds)"
-    } >> "$TEST_REPORT_FILE"
+    } >>"$TEST_REPORT_FILE"
 }
 
 # ─── Driver ─────────────────────────────────────────────────────────────────
@@ -447,10 +450,11 @@ echo "Started: $(date -Iseconds)"
 echo "Repo:    $REPO_ROOT (commit $(git -C "$REPO_ROOT" rev-parse --short HEAD))"
 echo
 
-gr_register_exit_check _ut_drop_worktrees  # pass, fail, SIGTERM/INT/HUP alike
+gr_register_exit_check _ut_drop_worktrees # pass, fail, SIGTERM/INT/HUP alike
 phase 00 phase_00_preflight
 phase 01 phase_01_build_local_images
-phase 01b phase_01b_build_docs_image; gr_assert_release_images_are_the_code_under_test "$LOCAL_IMAGE_TAG" backend frontend docs engine
+phase 01b phase_01b_build_docs_image
+gr_assert_release_images_are_the_code_under_test "$LOCAL_IMAGE_TAG" backend frontend docs engine
 phase 02 phase_02_verify_from_version
 ut_ensure_from_worktree
 phase 03 phase_03_prepare_v033_compose

@@ -60,7 +60,9 @@ DOC="docs-site/docs/developer-guide/full-test-matrix.md"
 # The commit-stage hooks CI skips because a push-stage hook supersedes them, read from the workflow
 # so leg 1.1 cannot drift from it (see the 1.1 entry in LEGS).
 OT_SUPERSEDED_COMMIT_HOOKS="$(sed -n 's/^  SUPERSEDED_COMMIT_HOOKS: //p' .github/workflows/pre-commit.yml)"
-[[ -n "$OT_SUPERSEDED_COMMIT_HOOKS" ]] || { echo "test-matrix: SUPERSEDED_COMMIT_HOOKS not found in .github/workflows/pre-commit.yml" >&2; exit 1; }
+[[ -n "$OT_SUPERSEDED_COMMIT_HOOKS" ]] || {
+    echo "test-matrix: SUPERSEDED_COMMIT_HOOKS not found in .github/workflows/pre-commit.yml" >&2; exit 1
+}
 export OT_SUPERSEDED_COMMIT_HOOKS
 
 # shellcheck source=scripts/lib/log.sh
@@ -208,18 +210,40 @@ EOF
 POSITIONAL=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --list) MODE_LIST=true; shift ;;
-        --dry-run) MODE_DRY_RUN=true; shift ;;
-        --json) JSON_OUT=true; shift ;;
-        --yes) ASSUME_YES=true; shift ;;
-        --auto-stop-stack) AUTO_STOP_STACK=true; shift ;;
-        --only) ONLY="$2"; shift 2 ;;
+        --list)
+            MODE_LIST=true; shift
+            ;;
+        --dry-run)
+            MODE_DRY_RUN=true; shift
+            ;;
+        --json)
+            JSON_OUT=true; shift
+            ;;
+        --yes)
+            ASSUME_YES=true; shift
+            ;;
+        --auto-stop-stack)
+            AUTO_STOP_STACK=true; shift
+            ;;
+        --only)
+            ONLY="$2"; shift 2
+            ;;
         --expect-head)
-            [[ $# -ge 2 ]] || { log_error "--expect-head needs a commit id"; exit $EXIT_MISUSE; }
-            EXPECT_HEAD="$2"; shift 2 ;;
-        -h|--help) usage; exit 0 ;;
-        -*) log_error "unknown option: $1"; usage; exit $EXIT_MISUSE ;;
-        *) POSITIONAL+=("$1"); shift ;;
+            [[ $# -ge 2 ]] || {
+                log_error "--expect-head needs a commit id"; exit $EXIT_MISUSE
+            }
+            EXPECT_HEAD="$2"; shift 2
+            ;;
+        -h | --help)
+            usage; exit 0
+            ;;
+        -*)
+            log_error "unknown option: $1"
+            usage; exit $EXIT_MISUSE
+            ;;
+        *)
+            POSITIONAL+=("$1"); shift
+            ;;
     esac
 done
 [[ ${#POSITIONAL[@]} -ge 1 ]] && STAGE_ARG="${POSITIONAL[0]}"
@@ -279,7 +303,7 @@ check_doc_sync() {
 # -------------------------------------------------------------------- list
 list_legs() {
     for entry in "${LEGS[@]}"; do
-        IFS='|' read -r id stage desc cmd contract <<< "$entry"
+        IFS='|' read -r id stage desc cmd contract <<<"$entry"
         contract="${contract:-standard}"
         if [[ "$JSON_OUT" == "true" ]]; then
             printf '{"leg":"%s","stage":%s,"description":"%s","command":"%s","exit_contract":"%s"}\n' \
@@ -293,7 +317,9 @@ list_legs() {
 # --------------------------------------------------------- stage 2/3/4 preconditions
 service_reachable() {
     local host="$1" port="$2"
-    (exec 3<>"/dev/tcp/${host}/${port}") >/dev/null 2>&1 && { exec 3>&- 3<&-; return 0; }
+    (exec 3<>"/dev/tcp/${host}/${port}") >/dev/null 2>&1 && {
+        exec 3>&- 3<&-; return 0
+    }
     return 1
 }
 
@@ -386,8 +412,8 @@ check_stage3_precondition() {
             _clean_log="$LEDGER_DIR/release-test-cleanup.log"
             for _scenario in test-fresh-install test-upgrade test-lite-mode; do
                 if ! OT_RELEASE_TEST_RESET_VOLUMES=1 \
-                        "./scripts/release-tests/${_scenario}.sh" --cleanup --yes \
-                        >"$_clean_log" 2>&1; then
+                    "./scripts/release-tests/${_scenario}.sh" --cleanup --yes \
+                    >"$_clean_log" 2>&1; then
                     log_note "  ${YELLOW}warn${NC}: ${_scenario} --cleanup did not complete:"
                     sed 's/^/    /' "$_clean_log" >&2
                 fi
@@ -410,8 +436,8 @@ check_stage4_tooling() {
     local missing=()
     command -v trivy >/dev/null 2>&1 || missing+=(trivy)
     command -v grype >/dev/null 2>&1 || missing+=(grype)
-    command -v syft  >/dev/null 2>&1 || missing+=(syft)
-    if (( ${#missing[@]} > 0 )); then
+    command -v syft >/dev/null 2>&1 || missing+=(syft)
+    if ((${#missing[@]} > 0)); then
         log_note "  ${YELLOW}warn${NC}: not on PATH — scan coverage reduced: ${missing[*]}"
     fi
     return 0
@@ -458,12 +484,16 @@ run_leg_inner() {
     local id="$1"
     local entry desc cmd stage contract
     for entry in "${LEGS[@]}"; do
-        [[ "${entry%%|*}" == "$id" ]] && { IFS='|' read -r _ stage desc cmd contract <<< "$entry"; break; }
+        [[ "${entry%%|*}" == "$id" ]] && {
+            IFS='|' read -r _ stage desc cmd contract <<<"$entry"; break
+        }
     done
     if [[ -z "${cmd:-}" ]]; then
         local removed
         for removed in "${REMOVED_LEGS[@]}"; do
-            [[ "${removed%%|*}" == "$id" ]] && { log_error "leg $id was removed: its check runs in ${removed#*|}"; return $EXIT_MISUSE; }
+            [[ "${removed%%|*}" == "$id" ]] && {
+                log_error "leg $id was removed: its check runs in ${removed#*|}"; return $EXIT_MISUSE
+            }
         done
         log_error "unknown leg: $id"; return $EXIT_MISUSE
     fi
@@ -476,13 +506,17 @@ run_leg_inner() {
 
     case "$stage" in
         1) ;;
-        2|pre) check_stage2_precondition || return $? ;;
+        2 | pre) check_stage2_precondition || return $? ;;
         3)
-            [[ "$ASSUME_YES" == "true" ]] || { log_error "Stage 3 leg $id needs --yes (it rebuilds images and rehearses real deployments for hours)"; return $EXIT_ABORT; }
+            [[ "$ASSUME_YES" == "true" ]] || {
+                log_error "Stage 3 leg $id needs --yes (it rebuilds images and rehearses real deployments for hours)"; return $EXIT_ABORT
+            }
             check_stage3_precondition "$id" || return $?
             ;;
         4) check_stage4_tooling ;;
-        *) log_error "leg $id has an unknown stage: $stage"; return $EXIT_MISUSE ;;
+        *)
+            log_error "leg $id has an unknown stage: $stage"; return $EXIT_MISUSE
+            ;;
     esac
 
     mkdir -p "$LEDGER_DIR"
@@ -491,13 +525,13 @@ run_leg_inner() {
 
     log_note "→ $id: $desc"
     started=$(date +%s)
-    bash -c "$cmd" > "$log_file" 2>&1 || leg_rc=$?
-    elapsed=$(( $(date +%s) - started ))
+    bash -c "$cmd" >"$log_file" 2>&1 || leg_rc=$?
+    elapsed=$(($(date +%s) - started))
     LEG_SECONDS=$elapsed
 
     if [[ $leg_rc -eq 0 ]]; then
         LEG_VERDICT=PASS
-        echo "PASS  $id  $desc  (${elapsed}s)" >> "$REPORT_FILE"
+        echo "PASS  $id  $desc  (${elapsed}s)" >>"$REPORT_FILE"
         log_note "  ${GREEN}PASS${NC} (${elapsed}s)"
         return 0
     fi
@@ -507,13 +541,13 @@ run_leg_inner() {
     # declared contract rather than guessing.
     if [[ "$contract" == "standard" && $leg_rc -eq 4 ]]; then
         LEG_VERDICT=ABORT
-        echo "ABORT  $id  $desc  (operator abort, ${elapsed}s — see $log_file)" >> "$REPORT_FILE"
+        echo "ABORT  $id  $desc  (operator abort, ${elapsed}s — see $log_file)" >>"$REPORT_FILE"
         log_note "  ${YELLOW}ABORT${NC} — the leg reported an operator abort, not a failure"
         return $EXIT_ABORT
     fi
     if [[ "$contract" == "standard" && $leg_rc -eq 3 ]]; then
         LEG_VERDICT=BLOCKED
-        echo "BLOCKED  $id  $desc  (precondition unmet, ${elapsed}s — see $log_file)" >> "$REPORT_FILE"
+        echo "BLOCKED  $id  $desc  (precondition unmet, ${elapsed}s — see $log_file)" >>"$REPORT_FILE"
         log_note "  ${YELLOW}BLOCKED${NC} — precondition unmet inside the leg; see $log_file"
         return $EXIT_PRECONDITION
     fi
@@ -525,7 +559,7 @@ run_leg_inner() {
         local std_reason
         std_reason="$(not_measured_reason "$log_file")"
         LEG_VERDICT=SKIP
-        echo "SKIP  $id  $desc  — NOT MEASURED: $std_reason  (see $log_file)" >> "$REPORT_FILE"
+        echo "SKIP  $id  $desc  — NOT MEASURED: $std_reason  (see $log_file)" >>"$REPORT_FILE"
         log_note "  ${YELLOW}SKIP${NC} — NOT MEASURED: $std_reason"
         SKIP_COUNT=$((SKIP_COUNT + 1))
         SKIPPED_LEGS+=("$id: $std_reason")
@@ -535,7 +569,7 @@ run_leg_inner() {
         local reason
         reason="$(not_measured_reason "$log_file")"
         LEG_VERDICT=SKIP
-        echo "SKIP  $id  $desc  — NOT MEASURED: $reason  (see $log_file)" >> "$REPORT_FILE"
+        echo "SKIP  $id  $desc  — NOT MEASURED: $reason  (see $log_file)" >>"$REPORT_FILE"
         log_note "  ${YELLOW}SKIP${NC} — NOT MEASURED: $reason"
         SKIP_COUNT=$((SKIP_COUNT + 1))
         SKIPPED_LEGS+=("$id: $reason")
@@ -543,7 +577,7 @@ run_leg_inner() {
     fi
 
     LEG_VERDICT=FAIL
-    echo "FAIL  $id  $desc  (exit $leg_rc, ${elapsed}s — see $log_file)" >> "$REPORT_FILE"
+    echo "FAIL  $id  $desc  (exit $leg_rc, ${elapsed}s — see $log_file)" >>"$REPORT_FILE"
     log_note "  ${RED}FAIL${NC} exit $leg_rc (${elapsed}s) — see $log_file"
     return $EXIT_GATE
 }
@@ -566,14 +600,14 @@ run_leg() {
             *) LEG_VERDICT=FAIL ;;
         esac
     fi
-    printf '%s\t%s\t%s\t%s\n' "$1" "$LEG_VERDICT" "$PINNED_COMMIT" "$LEG_SECONDS" >> "$STATUS_FILE"
+    printf '%s\t%s\t%s\t%s\n' "$1" "$LEG_VERDICT" "$PINNED_COMMIT" "$LEG_SECONDS" >>"$STATUS_FILE"
     return $rc
 }
 
 run_stage() {
     local stage="$1" rc=0
     for entry in "${LEGS[@]}"; do
-        IFS='|' read -r id s _ _ <<< "$entry"
+        IFS='|' read -r id s _ _ <<<"$entry"
         [[ "$s" == "$stage" ]] || continue
         run_leg "$id" || rc=$?
     done
@@ -605,7 +639,9 @@ if [[ "$MODE_DRY_RUN" == "true" && -z "$STAGE_ARG" && -z "$ONLY" ]]; then
     STAGE_ARG="all"
 fi
 
-[[ -n "$STAGE_ARG" || -n "$ONLY" ]] || { usage; exit $EXIT_MISUSE; }
+[[ -n "$STAGE_ARG" || -n "$ONLY" ]] || {
+    usage; exit $EXIT_MISUSE
+}
 
 # One pinned commit: with --expect-head, nothing runs unless the tree is clean and HEAD is the
 # commit the round was planned against. Resolved through git so an abbreviated id works; a name
@@ -629,7 +665,7 @@ REPORT_FILE="$LEDGER_DIR/REPORT.md"
 STATUS_FILE="$LEDGER_DIR/status.tsv"
 if [[ "$MODE_DRY_RUN" != "true" ]]; then
     mkdir -p "$LEDGER_DIR"
-    : > "$STATUS_FILE"
+    : >"$STATUS_FILE"
     {
         echo "# Test matrix run — $TIMESTAMP"
         echo
@@ -637,7 +673,7 @@ if [[ "$MODE_DRY_RUN" != "true" ]]; then
         echo
         echo "| Status | Leg | Description |"
         echo "|---|---|---|"
-    } > "$REPORT_FILE"
+    } >"$REPORT_FILE"
 fi
 
 RC=0
@@ -645,24 +681,26 @@ if [[ -n "$ONLY" ]]; then
     run_leg "$ONLY" || RC=$?
 else
     case "$STAGE_ARG" in
-        1|2|3|4) run_stage "$STAGE_ARG" || RC=$? ;;
+        1 | 2 | 3 | 4) run_stage "$STAGE_ARG" || RC=$? ;;
         all) for s in 1 2 3 4; do run_stage "$s" || RC=$?; done ;;
         pre-release) run_pre_release || RC=$? ;;
-        *) log_error "unknown stage: $STAGE_ARG (expected 1, 2, 3, 4, all, or pre-release)"; exit $EXIT_MISUSE ;;
+        *)
+            log_error "unknown stage: $STAGE_ARG (expected 1, 2, 3, 4, all, or pre-release)"; exit $EXIT_MISUSE
+            ;;
     esac
 fi
 
 if [[ "$MODE_DRY_RUN" != "true" ]]; then
     # A run with skipped legs is NOT a fully measured matrix, and must not read like one.
     # Same discipline as scripts/guards/audit-tests.py's DEFERRED count.
-    if (( SKIP_COUNT > 0 )); then
+    if ((SKIP_COUNT > 0)); then
         log_note ""
         log_note "${YELLOW}${SKIP_COUNT} leg(s) reported NOT MEASURED — this run did not cover them:${NC}"
         for s in "${SKIPPED_LEGS[@]}"; do log_note "  ⊘ $s"; done
         log_note "${YELLOW}A green matrix with skips is not a fully measured one.${NC}"
         # ...and neither is a green EXIT CODE. Only upgrade a pass: a real failure
         # (gate/precondition/abort) is the more important verdict and keeps its code.
-        if (( RC == 0 )); then
+        if ((RC == 0)); then
             log_note "${YELLOW}Exiting ${EXIT_NOT_MEASURED} (NOT MEASURED), not 0.${NC}"
             RC=$EXIT_NOT_MEASURED
         fi

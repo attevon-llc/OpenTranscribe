@@ -29,13 +29,20 @@ if [[ -t 1 ]]; then
     GR_BOLD='\033[1m'
     GR_NC='\033[0m'
 else
-    GR_RED=''; GR_YELLOW=''; GR_GREEN=''; GR_BLUE=''; GR_BOLD=''; GR_NC=''
+    GR_RED=''
+    GR_YELLOW=''
+    GR_GREEN=''
+    GR_BLUE=''
+    GR_BOLD=''
+    GR_NC=''
 fi
 
-gr_log()  { echo -e "${GR_BLUE}[guardrails]${GR_NC} $*"; }
-gr_ok()   { echo -e "${GR_GREEN}[guardrails] ✓${GR_NC} $*"; }
+gr_log() { echo -e "${GR_BLUE}[guardrails]${GR_NC} $*"; }
+gr_ok() { echo -e "${GR_GREEN}[guardrails] ✓${GR_NC} $*"; }
 gr_warn() { echo -e "${GR_YELLOW}[guardrails] ⚠${GR_NC} $*" >&2; }
-gr_die()  { echo -e "${GR_RED}${GR_BOLD}[guardrails] ✗ FATAL:${GR_NC} $*" >&2; exit 1; }
+gr_die() {
+    echo -e "${GR_RED}${GR_BOLD}[guardrails] ✗ FATAL:${GR_NC} $*" >&2; exit 1
+}
 
 # Existing containers whose NAME is one this scenario will create (issue #899).
 #
@@ -69,10 +76,10 @@ gr_colliding_container_names() {
     # compose file whose container_names were all project-interpolated would kill the whole
     # scenario at a routine safety check. Same shape as #617/#618. Measured before the fix.
     local wanted existing
-    wanted="$(sed -n 's/^[[:space:]]*container_name:[[:space:]]*//p' "$compose" \
-              | sed 's/[[:space:]]*$//' \
-              | sed 's/\${[A-Za-z_][A-Za-z0-9_]*:-\([^}]*\)}/\1/g' \
-              | grep -v '\${' | sort -u || true)"
+    wanted="$(sed -n 's/^[[:space:]]*container_name:[[:space:]]*//p' "$compose" |
+        sed 's/[[:space:]]*$//' |
+        sed 's/\${[A-Za-z_][A-Za-z0-9_]*:-\([^}]*\)}/\1/g' |
+        grep -v '\${' | sort -u || true)"
     [[ -n "$wanted" ]] || return 0
 
     # Captured, never piped into a short-circuiting reader — `grep -q`/`head` under
@@ -91,7 +98,9 @@ gr_colliding_container_names() {
 # failed, 2 misuse, 3 precondition unmet, 4 OPERATOR ABORT. The confirmation gate used to
 # gr_die (exit 1), so declining the `I UNDERSTAND` prompt was reported all the way up as a
 # failed rehearsal — a matrix leg 3 FAIL that nothing had actually tested.
-gr_abort() { echo -e "${GR_YELLOW}${GR_BOLD}[guardrails] aborted:${GR_NC} $*" >&2; exit 4; }
+gr_abort() {
+    echo -e "${GR_YELLOW}${GR_BOLD}[guardrails] aborted:${GR_NC} $*" >&2; exit 4
+}
 
 # ─── Protected paths (NEVER touch) ──────────────────────────────────────────
 # These are resolved with realpath before comparison so symlinks cannot be
@@ -171,7 +180,7 @@ gr_require_vars() {
             missing+=("$v")
         fi
     done
-    if (( ${#missing[@]} > 0 )); then
+    if ((${#missing[@]} > 0)); then
         gr_die "guardrails.sh sourced without required vars: ${missing[*]}"
     fi
 }
@@ -276,7 +285,7 @@ gr_check_container_names() {
         # stock project label, so it is not the operator's dev stack.
         local _name_only
         _name_only="$(comm -23 <(printf '%s\n' "$running_named" | sed '/^$/d' | sort -u) \
-                               <(printf '%s\n%s' "$running" "$running_alt" | sed '/^$/d' | sort -u))"
+            <(printf '%s\n%s' "$running" "$running_alt" | sed '/^$/d' | sort -u))"
         local _remedy="Stop them first with: ./opentr.sh stop  (preserves all data)"
         if [[ -n "$_name_only" ]]; then
             _remedy="These carry stock container names but belong to NO stock compose project —
@@ -336,7 +345,7 @@ gr_check_ports_free() {
             occupied+=("$port")
         fi
     done
-    if (( ${#occupied[@]} > 0 )); then
+    if ((${#occupied[@]} > 0)); then
         gr_die "required ports already in use: ${occupied[*]}"
     fi
     gr_ok "ports free: ${TEST_PORTS:-<none>}"
@@ -370,13 +379,13 @@ gr_wait_for_stock_containers_gone() {
             gr_ok "stock opentranscribe-* containers gone"
             return 0
         fi
-        if (( waited >= timeout_s )); then
+        if ((waited >= timeout_s)); then
             gr_warn "stock opentranscribe-* containers did not go away within ${timeout_s}s:"
             echo "$names" >&2
             return 3
         fi
         sleep 2
-        waited=$(( waited + 2 ))
+        waited=$((waited + 2))
     done
 }
 
@@ -388,10 +397,10 @@ gr_check_disk_space() {
     avail_root_gb=$(df -BG --output=avail "$TEST_ROOT" 2>/dev/null | tail -1 | tr -d 'G ')
     docker_root=$(docker info -f '{{.DockerRootDir}}' 2>/dev/null || echo /var/lib/docker)
     avail_docker_gb=$(df -BG --output=avail "$docker_root" 2>/dev/null | tail -1 | tr -d 'G ')
-    if (( avail_root_gb < need_root_gb )); then
+    if ((avail_root_gb < need_root_gb)); then
         gr_die "not enough free space on TEST_ROOT (need ${need_root_gb} GB, have ${avail_root_gb} GB)"
     fi
-    if (( avail_docker_gb < need_docker_gb )); then
+    if ((avail_docker_gb < need_docker_gb)); then
         gr_die "not enough free space on docker root $docker_root (need ${need_docker_gb} GB, have ${avail_docker_gb} GB)"
     fi
     gr_ok "disk space OK (TEST_ROOT=${avail_root_gb}G, docker=${avail_docker_gb}G)"
@@ -498,7 +507,7 @@ gr_cleanup() {
             # `password authentication failed for user "postgres"` — exactly the failure
             # gr_check_stale_stock_volumes warns about, one scenario over (2026-09-07).
             case "$vol" in
-                "${TEST_PROJECT_NAME}"*|"${TEST_PROJECT_NAME//-/_}"*|ot_reltest_*|ot-reltest-*)
+                "${TEST_PROJECT_NAME}"* | "${TEST_PROJECT_NAME//-/_}"* | ot_reltest_* | ot-reltest-*)
                     gr_log "removing volume $vol"
                     docker volume rm "$vol" >/dev/null 2>&1 || true
                     ;;
@@ -550,10 +559,11 @@ gr_cleanup() {
             gr_die "cleanup refused: TEST_ROOT '$resolved' resolves under protected path '$protected'"
         fi
         case "$resolved" in
-            "$OT_TEST_RUNS_DIR"/*|/tmp/ot-reltest-*)
-                ok=1 ;;
+            "$OT_TEST_RUNS_DIR"/* | /tmp/ot-reltest-*)
+                ok=1
+                ;;
         esac
-        if (( ok == 0 )) && [[ -z "${OT_RELEASE_TEST_ALLOW_PATH:-}" ]]; then
+        if ((ok == 0)) && [[ -z "${OT_RELEASE_TEST_ALLOW_PATH:-}" ]]; then
             gr_die "cleanup refused: TEST_ROOT '$resolved' is outside the allowed test areas"
         fi
         # test-upgrade.sh's phase 03 registers a `git worktree` under TEST_ROOT; deleting the
@@ -773,8 +783,8 @@ GR_REPO_BACKUPS_FINGERPRINT=""
 
 gr_fingerprint_repo_backups() {
     if [[ -d "$GR_REPO_BACKUPS_DIR" ]]; then
-        GR_REPO_BACKUPS_FINGERPRINT="$(find "$GR_REPO_BACKUPS_DIR" -type f -printf '%P %s\n' 2>/dev/null \
-            | LC_ALL=C sort | sha256sum | awk '{print $1}')"
+        GR_REPO_BACKUPS_FINGERPRINT="$(find "$GR_REPO_BACKUPS_DIR" -type f -printf '%P %s\n' 2>/dev/null |
+            LC_ALL=C sort | sha256sum | awk '{print $1}')"
         gr_ok "fingerprinted repo ./backups (must be unchanged at exit)"
     else
         GR_REPO_BACKUPS_FINGERPRINT="absent"
@@ -789,8 +799,8 @@ gr_assert_repo_backups_untouched() {
 
     local now
     if [[ -d "$GR_REPO_BACKUPS_DIR" ]]; then
-        now="$(find "$GR_REPO_BACKUPS_DIR" -type f -printf '%P %s\n' 2>/dev/null \
-            | LC_ALL=C sort | sha256sum | awk '{print $1}')"
+        now="$(find "$GR_REPO_BACKUPS_DIR" -type f -printf '%P %s\n' 2>/dev/null |
+            LC_ALL=C sort | sha256sum | awk '{print $1}')"
     else
         now="absent"
     fi

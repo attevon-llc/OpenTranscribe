@@ -6,15 +6,15 @@ preceding whitespace. `ENVIRONMENT=production  # prod box` is the dotenv-standar
 comment a line, and yielded `production#prodbox`, silently breaking every prod-hardening
 string comparison built on that read (`case "$env_name" in development|dev|...)`).
 
-`scripts/common.sh`'s `read_env_value()` is the fix: a `#` only starts a comment when
+`scripts/lib/common.sh`'s `read_env_value()` is the fix: a `#` only starts a comment when
 preceded by whitespace, matching the dotenv inline-comment convention. `opentranscribe.sh`
 also carries a byte-identical fallback definition (guarded by
-`declare -F read_env_value`) for installs whose `scripts/common.sh` predates this fix — see
+`declare -F read_env_value`) for installs whose `scripts/lib/common.sh` predates this fix — see
 `test_opentr_minio_kms_first_run.py` for the established fallback-definition test pattern
 this reuses.
 
 Three tiers:
-1. Behavioural — the real function, sourced from the real `scripts/common.sh`, run against a
+1. Behavioural — the real function, sourced from the real `scripts/lib/common.sh`, run against a
    scratch env file (never named `.env` — that literal path is denied to this environment's
    own tooling, by design).
 2. Static drift guard — no remaining `KEY=$(grep ... .env` assignment for the converted
@@ -23,7 +23,7 @@ Three tiers:
    legitimately contain a `#`, even ` #`, so routing them through the comment-stripping
    helper would silently truncate a real secret).
 3. Standalone guard — `opentranscribe.sh` defines its own fallback so it keeps working on an
-   install whose `scripts/common.sh` is missing or predates this fix.
+   install whose `scripts/lib/common.sh` is missing or predates this fix.
 """
 
 from __future__ import annotations
@@ -39,11 +39,11 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR_SH = REPO_ROOT / "opentr.sh"
 MANAGER = REPO_ROOT / "opentranscribe.sh"
-COMMON = REPO_ROOT / "scripts" / "common.sh"
+COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 
 pytestmark = pytest.mark.skipif(
     not OPENTR_SH.exists() or not COMMON.exists() or not MANAGER.exists(),
-    reason="opentr.sh / scripts/common.sh / opentranscribe.sh not present in this checkout",
+    reason="opentr.sh / scripts/lib/common.sh / opentranscribe.sh not present in this checkout",
 )
 
 # The 12 keys converted to read_env_value() in opentranscribe.sh (issue #590 slice).
@@ -225,7 +225,7 @@ def test_reader_agrees_with_docker_compose_config(tmp_path):
 
 
 def test_the_manager_fallback_is_identical_to_common_sh():
-    """opentranscribe.sh may be run without scripts/common.sh, so it keeps one copy; the two must not drift."""
+    """opentranscribe.sh may be run without scripts/lib/common.sh, so it keeps one copy; the two must not drift."""
     canonical = _function_body(COMMON.read_text(encoding="utf-8"), "")
     fallback = _function_body(MANAGER.read_text(encoding="utf-8"), "    ")
     assert canonical == fallback
@@ -242,7 +242,7 @@ def _function_body(text: str, indent: str) -> str:
 )
 def test_the_shipped_scripts_carry_no_copy_of_the_reader(script):
     """One implementation: these scripts source common.sh (shipped with them) instead of redefining it."""
-    text = (REPO_ROOT / "scripts" / script).read_text(encoding="utf-8")
+    text = (REPO_ROOT / "scripts" / "ops" / script).read_text(encoding="utf-8")
     assert "read_env_value() {" not in text
 
 
@@ -281,14 +281,14 @@ def test_secret_keys_still_use_raw_cut_not_read_env_value(key):
 
 
 def test_opentranscribe_sh_defines_a_standalone_fallback():
-    """opentranscribe.sh ships to end users independent of scripts/common.sh (sourced
+    """opentranscribe.sh ships to end users independent of scripts/lib/common.sh (sourced
     conditionally). It must define its own read_env_value so every command keeps working
     on an install whose common.sh predates this fix.
     """
     source = MANAGER.read_text(encoding="utf-8")
     assert "declare -F read_env_value" in source, (
         "opentranscribe.sh has no standalone fallback for read_env_value — an install "
-        "without scripts/common.sh (or one that predates this fix) would abort with "
+        "without scripts/lib/common.sh (or one that predates this fix) would abort with "
         "'command not found' on the first converted call site"
     )
 

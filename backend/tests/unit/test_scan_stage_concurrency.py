@@ -28,12 +28,15 @@ def _run(
 ) -> tuple[subprocess.CompletedProcess[str], float, dict]:
     repo = tmp_path / "repo"
     (repo / "scripts" / "release").mkdir(parents=True)
+    (repo / "scripts" / "build").mkdir()
     for name in ("50-scan.sh", "criteria-lib.sh", "release-criteria.yaml"):
         shutil.copy(REPO_ROOT / "scripts" / "release" / name, repo / "scripts" / "release" / name)
     s = repo / "scripts"
+    (s / "security").mkdir()
+    (s / "guards").mkdir()
     cases = "".join(f"{c}) rc={rc} ;; " for c, rc in rc_for.items())
     _exe(
-        s / "security-scan.sh",
+        s / "security" / "security-scan.sh",
         'if [[ "$1" == list-repos ]]; then printf "a\\tt/a\\nb\\tt/b\\nc\\tt/c\\n"; exit 0; fi\n'
         'if [[ "$1" == pin-dbs ]]; then echo "pinned" >> "$PIN_LOG"; exit 0; fi\n'
         'sleep 1; rc=0; case "$1" in ' + cases + "esac\n"
@@ -41,10 +44,10 @@ def _run(
         'echo "scan-output-$1"; exit $rc\n',
     )
     _exe(
-        s / "docker-build-push.sh",
+        s / "build" / "docker-build-push.sh",
         "printf 'a\\tcuda\\tlinux/amd64\\nb\\tcuda\\tlinux/amd64\\nc\\tcuda\\tlinux/amd64\\n'\n",
     )
-    _exe(s / "check-image-hygiene.sh", "exit 0\n")
+    _exe(s / "guards" / "check-image-hygiene.sh", "exit 0\n")
     bindir = tmp_path / "bin"
     bindir.mkdir()
     _exe(bindir / "docker", "exit 0\n")

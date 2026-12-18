@@ -51,7 +51,7 @@ ALLOWED_LICENSES = frozenset(
 ATTRIBUTION_REQUIRED = frozenset({"CC-BY-4.0", "CC-BY-SA-4.0"})
 
 #: The named collections a seeded file may land in (id -> the name the visitor sees). The
-#: catalogue (``demo/seed-catalog.json``) uses the same ids; a new one is added here first.
+#: catalogue (``deploy/demo/seed-catalog.json``) uses the same ids; a new one is added here first.
 COLLECTIONS: dict[str, str] = {
     "news": "News",
     "government-meetings": "Government meetings & public talks",

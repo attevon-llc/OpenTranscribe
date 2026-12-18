@@ -1,7 +1,7 @@
 """The local ASR catalog is the single source for every surface that lists models (#1246).
 
 The settings list, the provider catalog, the per-file validator, the ``/local-model/set``
-allow-list and ``scripts/download-models.py`` all read ``core/local_asr_catalog``. These tests
+allow-list and ``scripts/ops/download-models.py`` all read ``core/local_asr_catalog``. These tests
 pin that they agree with it and that the catalog agrees with faster-whisper 1.2.1's model table
 (recorded below: the backend does not install faster-whisper).
 """

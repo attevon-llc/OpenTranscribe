@@ -26,8 +26,8 @@ npx skills add tt-a1i/archify -g
 Then, from the repo root:
 
 ```bash
-scripts/generate-architecture-diagrams.sh                  # all specs
-scripts/generate-architecture-diagrams.sh search-indexing   # just one
+scripts/build/generate-architecture-diagrams.sh                  # all specs
+scripts/build/generate-architecture-diagrams.sh search-indexing   # just one
 ```
 
 The script validates each spec at `showcase` quality before delivering — a spec that fails
@@ -37,7 +37,7 @@ Rendering is deterministic: re-running it on an unchanged spec changes nothing b
 
 ## Drift check (issue #1230)
 
-`scripts/check-architecture-diagram-drift.py` (stdlib only) fails when a spec's hash differs from
+`scripts/guards/check-architecture-diagram-drift.py` (stdlib only) fails when a spec's hash differs from
 its HTML's stamp, a spec has no HTML, or an HTML has no spec. It runs as the
 `architecture-diagram-drift` pre-commit hook (so in CI's pre-commit job, which has no Archify)
 and as `backend/tests/unit/test_architecture_diagram_drift.py`. `--selftest` runs its must-fire

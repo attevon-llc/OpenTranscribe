@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "docker-build-push.sh"
+SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "build" / "docker-build-push.sh"
 
 _DRIVER = """
 set -e
@@ -32,7 +32,7 @@ def _run(fn: str) -> subprocess.CompletedProcess:
     return subprocess.run(  # fixed argv  # nosec B603 B607
         ["bash", "-c", _DRIVER.format(script=SCRIPT, fn=fn)],
         capture_output=True,
-        cwd=SCRIPT.parents[1],
+        cwd=SCRIPT.parents[2],
         text=True,
         timeout=60,
         check=False,

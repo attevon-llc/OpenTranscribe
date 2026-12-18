@@ -5,14 +5,14 @@ Before this change there was no test of `95-finish.sh` at all. The stage used to
 release assets with a bare existence glob:
 
     for f in dist/opentranscribe-offline-*.tar.gz dist/opentranscribe-windows-*.zip \\
-             security-reports/*-sbom.json; do
+             security/reports/*-sbom.json; do
         [[ -f "$f" ]] && assets+=("$f")
     done
 
 Two defects, and they compounded rather than cancelled (issue #781): ABSENCE was silent (a
 failed scan, a skipped stage, or a relocated OT_SCAN_DIR just meant nothing was appended, and
 `gh release create` shipped a release with zero SBOMs and no error), and PRESENCE was not
-evidence either — `security-reports/` is git-tracked and held three stale, non-arch-qualified
+evidence either — `security/reports/` is git-tracked and held three stale, non-arch-qualified
 pre-#667 SBOMs that the glob would have attached to every future release regardless of which
 version they actually described. Same shape this repo already fixed twice: a gate that
 reports success when it could not do its job (#413 fail-open scan, #681 unscannable
@@ -93,7 +93,7 @@ def _sbom_json(name: str, version: str) -> str:
 
 
 def _write_platform_stub(repo_root: Path) -> None:
-    stub = repo_root / "scripts" / "docker-build-push.sh"
+    stub = repo_root / "scripts" / "build" / "docker-build-push.sh"
     stub.parent.mkdir(parents=True, exist_ok=True)
     stub.write_text(
         "#!/bin/bash\n"

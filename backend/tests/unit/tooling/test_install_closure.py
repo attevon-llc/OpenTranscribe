@@ -5,7 +5,7 @@ Three closures, each read from the scripts' text (nothing is run, no Docker):
 1. Every file the installed manager sources or runs, followed through ``source``/``.`` lines and
    script paths from ``opentranscribe.sh``, is a row of ``release-manifest.txt``.
 2. Every file the offline installer and the offline manager source or run is copied into the
-   package by ``scripts/build-offline-package.sh``, and every package path the installer reads is
+   package by ``scripts/build/build-offline-package.sh``, and every package path the installer reads is
    one the builder writes.
 3. Every image a shipped script runs by name (``docker run <image>``) is one the install already
    has (an image of the base compose file) or carries a digest: an air-gapped install pulls
@@ -15,6 +15,7 @@ Three closures, each read from the scripts' text (nothing is run, no Docker):
 
 from __future__ import annotations
 
+import os
 import re
 import shlex
 from pathlib import Path
@@ -24,8 +25,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[4]
 
 MANAGER = "opentranscribe.sh"
-OFFLINE_SCRIPTS = ("scripts/install-offline-package.sh", "scripts/opentr-offline.sh")
-OFFLINE_BUILDER = "scripts/build-offline-package.sh"
+OFFLINE_SCRIPTS = ("scripts/ops/install-offline-package.sh", "scripts/ops/opentr-offline.sh")
+OFFLINE_BUILDER = "scripts/build/build-offline-package.sh"
 
 # image -> owner. CTR-3 pins each image by digest in phase 4 and deletes its row.
 IMAGE_EXEMPTIONS = {
@@ -112,7 +113,8 @@ def referenced_files(relative: str) -> set[str]:
             candidates += _DIR_VAR_TOKEN.findall(line)
         for candidate in candidates:
             for option in (Path(candidate), base / candidate):
-                resolved = Path(*option.parts) if option.parts else option
+                # normpath: a script in scripts/ops names its library as ../lib/common.sh.
+                resolved = Path(os.path.normpath(option))
                 if (ROOT / resolved).is_file():
                     found.add(resolved.as_posix())
                     break
@@ -142,7 +144,7 @@ def test_every_file_the_installed_manager_runs_is_in_the_manifest():
 
 def test_the_closure_follows_a_sourced_file_to_what_that_file_sources():
     reached = follow(MANAGER)
-    assert "scripts/common.sh" in reached
+    assert "scripts/lib/common.sh" in reached
     assert "scripts/lib/release-verify.sh" in reached
 
 
@@ -163,11 +165,11 @@ def _builder_destinations() -> set[str]:
         if m:
             source, dest = m.groups()
             written.add(dest + Path(source).name if dest.endswith("/") or not dest else dest)
-    helper = "\n".join(_code_lines("scripts/offline-common.sh"))
+    helper = "\n".join(_code_lines("scripts/lib/offline-common.sh"))
     # A path the builder names only to chmod, list or measure is not one it writes.
     named = [
         line
-        for line in _code_lines(OFFLINE_BUILDER) + _code_lines("scripts/offline-common.sh")
+        for line in _code_lines(OFFLINE_BUILDER) + _code_lines("scripts/lib/offline-common.sh")
         if not line.lstrip().startswith(("chmod", "ls ", "du ", "rm "))
     ]
     for rel in re.findall(r"\$\{PACKAGE_DIR\}/([\w.-]+(?:/[\w.-]+)*)", "\n".join(named)):
@@ -192,7 +194,7 @@ def _builder_sources() -> set[str]:
 def test_the_offline_installer_reads_only_package_paths_the_builder_writes():
     written = _builder_destinations()
     wanted: set[str] = set()
-    for line in _lines("scripts/install-offline-package.sh"):
+    for line in _lines("scripts/ops/install-offline-package.sh"):
         if _is_hint(line):
             continue
         for rel in re.findall(r'"\$SCRIPT_DIR/([\w.-]+(?:/[\w.-]+)*)"', line):
@@ -225,7 +227,7 @@ def test_every_script_the_offline_installer_tells_the_user_to_run_is_in_the_pack
     written = _builder_destinations()
     named = {
         rel
-        for line in _lines("scripts/install-offline-package.sh")
+        for line in _lines("scripts/ops/install-offline-package.sh")
         for rel in re.findall(r"\$\{?INSTALL_DIR\}?/(scripts/[\w./-]+\.(?:sh|py))", line)
     }
     assert named, (

@@ -1,6 +1,6 @@
 # Summary-merge quality baselines
 
-Metrics-only results of `scripts/run-summary-eval.sh` (design:
+Metrics-only results of `scripts/bench/run-summary-eval.sh` (design:
 the "Summary-merge quality gate" section of `backend/tests/eval/CLAUDE.md`). One subdirectory per run, named
 `<date>-<git short sha>`, holding exactly:
 

@@ -2,7 +2,7 @@
 
 Each call is captured as it runs, then EXPLAINed with ``enable_seqscan = off``
 (``tests/app_plan.py``): a plan that still reads one of the large tables sequentially has no
-usable index for that query. Run with ``scripts/run-backend-tests.sh --throwaway-db``.
+usable index for that query. Run with ``scripts/test/run-backend-tests.sh --throwaway-db``.
 """
 
 from __future__ import annotations

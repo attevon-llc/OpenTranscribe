@@ -1,6 +1,6 @@
 //! Parity with diart at its pinned commit (checks P4 and P5).
 //!
-//! The goldens are written by `scripts/live_goldens/gen_diart.py`, which imports the
+//! The goldens are written by `scripts/bench/live_goldens/gen_diart.py`, which imports the
 //! unmodified reference (`OnlineSpeakerClustering.identify`, `DelayedAggregation`, `Binarize`)
 //! under CPU torch in a throwaway container, and sit in
 //! `engine/crates/ot-engine-live/tests/fixtures/diart/{clustering,clustering_many,aggregation}.json`. The model
@@ -101,10 +101,11 @@ fn load(name: &str) -> Value {
 
 /// The golden was made from exactly what the repository pins.
 fn check_manifest(golden: &Value, name: &str) {
-    let refs: toml::Table = std::fs::read_to_string(repo().join("scripts/live_goldens/refs.toml"))
-        .unwrap()
-        .parse()
-        .unwrap();
+    let refs: toml::Table =
+        std::fs::read_to_string(repo().join("scripts/bench/live_goldens/refs.toml"))
+            .unwrap()
+            .parse()
+            .unwrap();
     let pinned = &refs["ref"]["diart"];
     let recorded = &golden["references"]["diart"];
     assert_eq!(
@@ -185,7 +186,7 @@ fn pairs(v: &Value) -> Vec<(usize, usize)> {
 }
 
 #[test]
-#[ignore = "needs the diart goldens from scripts/live_goldens/gen_diart.py"]
+#[ignore = "needs the diart goldens from scripts/bench/live_goldens/gen_diart.py"]
 fn clustering_matches_diart() {
     let cases = ["clustering.json", "clustering_many.json"].map(load);
     for case in cases.iter().flat_map(|g| g["cases"].as_array().unwrap()) {
@@ -274,7 +275,7 @@ fn check_clustering_case(case: &Value, max_speakers: Option<usize>) {
 }
 
 #[test]
-#[ignore = "needs the diart goldens from scripts/live_goldens/gen_diart.py"]
+#[ignore = "needs the diart goldens from scripts/bench/live_goldens/gen_diart.py"]
 fn aggregation_and_binarise_match_diart() {
     let golden = load("aggregation.json");
     let (window_s, step_s) = (f(&golden["window_s"]), f(&golden["step_s"]));

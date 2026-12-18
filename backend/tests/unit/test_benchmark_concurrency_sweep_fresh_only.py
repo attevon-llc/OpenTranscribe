@@ -11,7 +11,9 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "benchmark_concurrency_sweep.sh"
+SCRIPT = (
+    Path(__file__).resolve().parents[3] / "scripts" / "bench" / "benchmark_concurrency_sweep.sh"
+)
 
 
 def test_refuses_without_fresh_and_touches_nothing(tmp_path: Path) -> None:

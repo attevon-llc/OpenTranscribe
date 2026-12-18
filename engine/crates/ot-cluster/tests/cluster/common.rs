@@ -6,7 +6,7 @@ use ot_cluster::linkage::complete;
 use ot_cluster::normalise::Normalised;
 
 /// Renumbers `labels` by first appearance, the numbering of `cluster_complete` over id-sorted
-/// rows and of `scripts/speaker_bank/cluster_oracle.py`.
+/// rows and of `scripts/bench/speaker_bank/cluster_oracle.py`.
 pub(crate) fn first_appearance(labels: &[u32]) -> Vec<u32> {
     let mut seen: Vec<u32> = Vec::new();
     labels

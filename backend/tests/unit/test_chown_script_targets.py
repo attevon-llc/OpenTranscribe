@@ -1,6 +1,6 @@
 """Static shape checks for the two chown scripts (issue #602).
 
-These read ``scripts/fix-model-permissions.sh`` and ``scripts/fix-shared-volume-perms.sh``
+These read ``scripts/ops/fix-model-permissions.sh`` and ``scripts/ops/fix-shared-volume-perms.sh``
 as text — they never execute a script or touch Docker — so they run in milliseconds and
 belong in the fast unit suite. The real-tree execution tests (throwaway directories, a real
 build image, and a deliberately-empty compose project) live in
@@ -34,8 +34,8 @@ from pathlib import Path
 from tests.fixtures.compose_tree import compose_files
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_MODEL_SH = _REPO_ROOT / "scripts" / "fix-model-permissions.sh"
-_VOLUME_SH = _REPO_ROOT / "scripts" / "fix-shared-volume-perms.sh"
+_MODEL_SH = _REPO_ROOT / "scripts" / "ops" / "fix-model-permissions.sh"
+_VOLUME_SH = _REPO_ROOT / "scripts" / "ops" / "fix-shared-volume-perms.sh"
 _DOCKERFILE = _REPO_ROOT / "backend" / "Dockerfile.prod"
 
 #: The container user's actual ownership (appuser: `useradd -u 1000` but `groupadd -r`, which
@@ -202,14 +202,14 @@ def test_dotenv_parse_is_anchored() -> None:
     dev/CI-only helper never shipped to a standalone install (it is absent from
     release-manifest.txt and setup-opentranscribe.sh's curl list), so a real end-user
     install called a file that does not exist on disk -- issue #590/#581. Re-closed via
-    scripts/common.sh's read_env_value(), which IS shipped (release-manifest.txt) and is
+    scripts/lib/common.sh's read_env_value(), which IS shipped (release-manifest.txt) and is
     the same helper opentranscribe.sh's shipped backup/restore arm already uses. It still
     matches the exact key via `^KEY=` anchoring (can never match `EXTRA_MODEL_CACHE_DIR`)
     and never truncates a value containing '=' (`cut -d= -f2-`, not `-f2`)."""
     text = _MODEL_SH.read_text(encoding="utf-8")
     assert re.search(r"read_env_value\s+MODEL_CACHE_DIR\s+\"\$PROJECT_ROOT/\.env\"", text), (
         "fix-model-permissions.sh must read MODEL_CACHE_DIR via "
-        "scripts/common.sh's read_env_value() (shipped), not scripts/lib/env_reader.py "
+        "scripts/lib/common.sh's read_env_value() (shipped), not scripts/lib/env_reader.py "
         "(dev/CI-only, not in release-manifest.txt)"
     )
     assert not re.search(r"python3[^\n]*env_reader\.py", text), (

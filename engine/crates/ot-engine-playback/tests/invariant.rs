@@ -15,7 +15,7 @@
 //!
 //! Every job and probe runs through [`ChildBackend`], the pinned ffmpeg in `ot-engine-audio`'s
 //! sandbox, as the engine runs it; only the fixtures and the final decode check run ffmpeg directly. The binary is the pinned build's `test` profile
-//! (`scripts/engine-test-ffmpeg.sh`; the image's own ffmpeg has no `lavfi` to make the fixtures
+//! (`scripts/engine/engine-test-ffmpeg.sh`; the image's own ffmpeg has no `lavfi` to make the fixtures
 //! with), named by `OT_ENGINE_TEST_FFMPEG` as in `ot-engine-audio`'s tests; a missing binary
 //! fails the test rather than skipping it.
 //!
@@ -65,7 +65,7 @@ fn ffmpeg() -> PathBuf {
     );
     assert!(
         path.is_file(),
-        "the pinned test ffmpeg is required at {}: set OT_ENGINE_TEST_FFMPEG to `scripts/engine-test-ffmpeg.sh`'s output",
+        "the pinned test ffmpeg is required at {}: set OT_ENGINE_TEST_FFMPEG to `scripts/engine/engine-test-ffmpeg.sh`'s output",
         path.display()
     );
     path

@@ -1,7 +1,7 @@
 """`40-build.sh`'s baked-version check must cover the engine, which has no `APP_VERSION`.
 
 The check read `APP_VERSION` from the image env and only for backend-derived components, so the
-engine (a shipped image, built from `engine/docker/Dockerfile`, with no such build arg) was never
+engine (a shipped image, built from `engine/Dockerfile.prod`, with no such build arg) was never
 checked: an engine image that stated no version, or the wrong one, passed the build stage. Every
 leg `build_one_leg` builds carries `org.opencontainers.image.version`, so the engine is read from
 that label. The real `baked_version_of` is extracted from the real script and run against a fake

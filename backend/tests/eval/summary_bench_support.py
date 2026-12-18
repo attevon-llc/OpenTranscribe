@@ -1,4 +1,4 @@
-"""Import the ``scripts/summary_bench`` package (it lives outside ``backend``) for tests."""
+"""Import the ``scripts/bench/summary_bench`` package (it lives outside ``backend``) for tests."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 
 
 def load_bench() -> SimpleNamespace:

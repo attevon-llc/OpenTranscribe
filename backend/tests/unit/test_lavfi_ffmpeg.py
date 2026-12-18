@@ -21,7 +21,7 @@ from tests.fixtures.lavfi_ffmpeg import lavfi_ffmpeg
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SHIM = REPO_ROOT / "scripts" / "gate-container-python.sh"
+SHIM = REPO_ROOT / "scripts" / "test" / "gate-container-python.sh"
 
 
 def _script(path: Path, body: str) -> Path:

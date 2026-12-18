@@ -57,5 +57,5 @@ app runs), so no env change and no restart. They are refused on the chat surface
 | 4 fusion at file level | `--fusion rrf --rank-constant 60`; `--fusion normalization --normalization-technique z_score --combination-technique arithmetic_mean`; `--fusion normalization --normalization-technique min_max --combination-technique arithmetic_mean --combination-weights 0.7,0.3` |
 
 Compare an arm with the control, per mode, with a paired bootstrap per corpus and class:
-`python3 scripts/benchmark_rag.py --compare-only <control dir> <arm dir>` (needs no stack). Run
+`python3 scripts/bench/benchmark_rag.py --compare-only <control dir> <arm dir>` (needs no stack). Run
 the arms one after another on one stack, never in parallel.

@@ -17,7 +17,7 @@ Every call site that enqueues from a request already treats a publish error as "
 (``claim_and_dispatch_redaction_scan`` withdraws its claim, the GPU stats read degrades to
 "unavailable"), which is the behaviour the demo wants.
 
-Seeding and resets run with ``DEMO_MODE=false`` (``scripts/demo/demo-reset.sh``), with the
+Seeding and resets run with ``DEMO_MODE=false`` (``scripts/ops/demo/demo-reset.sh``), with the
 public port closed.
 """
 

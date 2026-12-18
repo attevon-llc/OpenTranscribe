@@ -28,7 +28,7 @@ pytestmark = pytest.mark.unit
 REPO_ROOT = Path(__file__).resolve().parents[3]
 COMPOSE_NGINX = REPO_ROOT / "deploy/compose/docker-compose.nginx.yml"
 TEMPLATE = REPO_ROOT / "nginx" / "site.conf.template"
-CERT_SCRIPT = REPO_ROOT / "scripts" / "generate-ssl-cert.sh"
+CERT_SCRIPT = REPO_ROOT / "scripts" / "ops" / "generate-ssl-cert.sh"
 
 needs_envsubst = pytest.mark.skipif(
     shutil.which("envsubst") is None, reason="envsubst (gettext) not installed"
@@ -159,8 +159,8 @@ def _san(cert: Path) -> str:
 
 def _cert_script_copy(tmp_path: Path) -> Path:
     """The script resolves its output dir from its own location: run a copy, never the real one."""
-    scripts = tmp_path / "scripts"
-    scripts.mkdir()
+    scripts = tmp_path / "scripts" / "ops"
+    scripts.mkdir(parents=True)
     copy = scripts / "generate-ssl-cert.sh"
     shutil.copy(CERT_SCRIPT, copy)
     return copy
@@ -301,7 +301,7 @@ def _x509_text(cert: Path) -> str:
 
 def _generate(tmp_path: Path, *args: str) -> Path:
     script = (
-        tmp_path / "scripts" / "generate-ssl-cert.sh"
+        tmp_path / "scripts" / "ops" / "generate-ssl-cert.sh"
         if (tmp_path / "scripts").exists()
         else _cert_script_copy(tmp_path)
     )

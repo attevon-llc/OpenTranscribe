@@ -1,6 +1,6 @@
 """Real speaker vectors from the pinned speaker bank, for index-parity tests.
 
-The bank (``scripts/speaker_bank``, key ``reference`` / kind ``speaker``) holds 256-d unit
+The bank (``scripts/bench/speaker_bank``, key ``reference`` / kind ``speaker``) holds 256-d unit
 voiceprints of the AMI and ICSI participants, pinned by a committed sha256 manifest. Every read
 goes through ``speaker_bank.consume`` so a changed or missing file is refused, never read.
 The bank lives in the main checkout's git-ignored ``benchmark/`` (or ``$OT_SPEAKER_BANK_ROOT``);
@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 #: ``reference`` producer, kind ``speaker`` (docs/results/benchmark-corpus/speaker_bank_keys.json).
 REFERENCE_SPEAKER_KEY = "5d5e9edd98fa7e30"
 EMBEDDING_DIMENSION = 256

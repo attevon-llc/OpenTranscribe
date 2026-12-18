@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 
 _SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
-_GATE = _SCRIPTS / "parity_gate.py"
+_GATE = _SCRIPTS / "bench" / "parity_gate.py"
 _THRESHOLDS = _SCRIPTS.parent / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
 FRAME_US = 40_000
 FRAME_SAMPLES = 640
@@ -26,7 +26,7 @@ FRAME_SAMPLES = 640
 
 def _scorer():
     spec = importlib.util.spec_from_file_location(
-        "score_live_latency", _SCRIPTS / "score_live_latency.py"
+        "score_live_latency", _SCRIPTS / "bench" / "score_live_latency.py"
     )
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)

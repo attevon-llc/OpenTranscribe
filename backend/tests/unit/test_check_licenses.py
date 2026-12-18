@@ -1,4 +1,4 @@
-"""scripts/check-licenses.py and scripts/lib/license_gate.py.
+"""scripts/security/check-licenses.py and scripts/lib/license_gate.py.
 
 Fixtures are built in ``tmp_path``: npm lockfiles (v3), pip ``--report`` JSON, an allowlist and
 a stand-in report/VERSION pair. The CLI's ``main`` is run for the end-to-end cases so the exit
@@ -28,7 +28,7 @@ TAB = "\t"
 
 def _load_cli() -> ModuleType:
     spec = importlib.util.spec_from_file_location(
-        "check_licenses_under_test", ROOT / "scripts" / "check-licenses.py"
+        "check_licenses_under_test", ROOT / "scripts" / "security" / "check-licenses.py"
     )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -559,7 +559,7 @@ def test_duplicate_allowlist_lines_are_unusable(tmp_path: Path) -> None:
 
 
 def test_the_committed_allowlist_parses_and_every_line_has_a_reason() -> None:
-    entries = gate.load_allowlist(ROOT / "scripts" / "licenses-allowlist.txt")
+    entries = gate.load_allowlist(ROOT / "scripts" / "security" / "licenses-allowlist.txt")
     assert ("pip", "mutagen", "GPL-2.0-or-later") in entries
     assert "permissive-only policy exception" in entries[("pip", "mutagen", "GPL-2.0-or-later")]
 
@@ -622,7 +622,7 @@ def test_verify_report_version_alone_does_not_need_lockfiles(tmp_path: Path) -> 
 def test_the_gate_does_not_carry_its_own_policy_tables() -> None:
     import ast
 
-    for name in ("scripts/lib/license_gate.py", "scripts/check-licenses.py"):
+    for name in ("scripts/lib/license_gate.py", "scripts/security/check-licenses.py"):
         tree = ast.parse((ROOT / name).read_text(encoding="utf-8"))
         defined = {
             t.id

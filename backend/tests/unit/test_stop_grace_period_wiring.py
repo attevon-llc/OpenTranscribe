@@ -2,11 +2,11 @@
 carries the default value must agree with the others (issue #782).
 
 **Five files DECLARE the number, and nothing else may spell it.** The declarations are
-`docker-compose.yml`'s `${OT_STOP_GRACE_GPU:-Ns}` compose default, `scripts/common.sh`'s
+`docker-compose.yml`'s `${OT_STOP_GRACE_GPU:-Ns}` compose default, `scripts/lib/common.sh`'s
 `OT_STOP_GRACE_GPU="${OT_STOP_GRACE_GPU:-N}"`, `opentr.sh`'s `: "${OT_STOP_GRACE_GPU:=N}"`
 prologue default (required so `set -u` survives a checkout with no `.env` — see
 `test_shell_env_var_guards.py`), and the standalone fallback copies in `opentranscribe.sh`
-and `scripts/uninstall-offline-package.sh`, neither of which can rely on `common.sh` being
+and `scripts/ops/uninstall-offline-package.sh`, neither of which can rely on `common.sh` being
 present. Every *use* site is a bare `"$OT_STOP_GRACE_GPU"` backed by one of those five —
 one defaulting mechanism, not two.
 
@@ -53,7 +53,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[3]
 COMPOSE_YML = REPO_ROOT / "docker-compose.yml"
 OPENTR_SH = REPO_ROOT / "opentr.sh"
-COMMON_SH = REPO_ROOT / "scripts" / "common.sh"
+COMMON_SH = REPO_ROOT / "scripts" / "lib" / "common.sh"
 
 #: The four CUDA-holding services declared in base docker-compose.yml (issue #782 B3).
 #: celery-worker (GPU transcription+diarization), celery-cpu-worker (no CUDA context: the
@@ -212,7 +212,7 @@ def _common_sh_default() -> int:
     match = re.search(
         r'OT_STOP_GRACE_GPU="\$\{OT_STOP_GRACE_GPU:-(\d+)\}"', COMMON_SH.read_text(encoding="utf-8")
     )
-    assert match, "scripts/common.sh does not assign OT_STOP_GRACE_GPU in the expected shape"
+    assert match, "scripts/lib/common.sh does not assign OT_STOP_GRACE_GPU in the expected shape"
     return int(match.group(1))
 
 
@@ -232,8 +232,8 @@ def _standalone_fallback_defaults() -> dict[str, int]:
     """The integer in each standalone script's own fallback copy of the default.
 
     `opentranscribe.sh` (the shipped production front end) and
-    `scripts/uninstall-offline-package.sh` both carry their OWN copy, because neither can
-    rely on `scripts/common.sh` being present -- a curl install predating the manifest
+    `scripts/ops/uninstall-offline-package.sh` both carry their OWN copy, because neither can
+    rely on `scripts/lib/common.sh` being present -- a curl install predating the manifest
     entry, and a standalone uninstaller respectively. That makes them real drift surfaces,
     and they were missed by the first version of this guard: the measured value was applied
     to three sources and these two silently kept the placeholder, which is exactly the
@@ -247,7 +247,7 @@ def _standalone_fallback_defaults() -> dict[str, int]:
     else.
     """
     found: dict[str, int] = {}
-    for rel in ("opentranscribe.sh", "scripts/uninstall-offline-package.sh"):
+    for rel in ("opentranscribe.sh", "scripts/ops/uninstall-offline-package.sh"):
         path = REPO_ROOT / rel
         code = "\n".join(
             line.split("#", 1)[0] for line in path.read_text(encoding="utf-8").splitlines()
@@ -266,8 +266,8 @@ def _standalone_fallback_defaults() -> dict[str, int]:
 SHELL_FILES_USING_THE_KNOB = (
     "opentr.sh",
     "opentranscribe.sh",
-    "scripts/common.sh",
-    "scripts/uninstall-offline-package.sh",
+    "scripts/lib/common.sh",
+    "scripts/ops/uninstall-offline-package.sh",
 )
 
 
@@ -300,7 +300,7 @@ def _every_shell_literal() -> dict[str, set[int]]:
 def test_every_default_source_agrees():
     sources = {
         "docker-compose.yml": _compose_default(),
-        "scripts/common.sh": _common_sh_default(),
+        "scripts/lib/common.sh": _common_sh_default(),
         "opentr.sh": _opentr_sh_prologue_default(),
         **_standalone_fallback_defaults(),
     }

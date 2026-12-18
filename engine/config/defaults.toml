@@ -309,7 +309,7 @@ dir = "/models/engine/whisper-native/whisper-large-v3-turbo/41f01f3fe87f28c78e2f
 device = "cuda"
 # "f16" (every tensor FP16) or "i8" (the encoder's linear layers INT8 W8A8, CUDA only: with
 # device = "cpu" set "f16"), checked against the export at load. The one switch for the shipped
-# default: provisioning (`models export-whisper` without `--dtype`, scripts/download-models.sh)
+# default: provisioning (`models export-whisper` without `--dtype`, scripts/ops/download-models.sh)
 # also writes the INT8 export when this default is "i8", and the default `dir` then serves it.
 # "f16" until INT8's accuracy rows pass (pinned by ot-engine-config's tests/validate.rs
 # `the_whisper_model_selects_the_native_runtime_by_default`).
@@ -339,7 +339,7 @@ width = 5
 # job names it and evicted like any idle lazy model, so it takes VRAM only while it is used. Each
 # directory is `models export-whisper --model <id>`'s FP16 export at the revision
 # engine/models/manifest.toml pins in set <id>-native (install it with OT_ENGINE_OPTIONAL_SETS,
-# scripts/download-models.sh); a missing export is skipped and /healthz names it. The slot's own
+# scripts/ops/download-models.sh); a missing export is skipped and /healthz names it. The slot's own
 # model is skipped. Every Whisper model the catalog offers is listed (ot-engine-server's
 # tests/on_demand_whisper.rs keeps the list and the revisions equal to the descriptors and the
 # manifest); an operator file can point an entry at another directory.
@@ -544,7 +544,7 @@ in_flight_per_job = 2
 max_in_flight = 4
 
 # Parakeet TDT-CTC 110M, the light English Parakeet model. Its model set is optional (its licence is
-# accepted first: OT_ENGINE_OPTIONAL_SETS=parakeet-tdt-ctc-110m with scripts/download-models.sh, or
+# accepted first: OT_ENGINE_OPTIONAL_SETS=parakeet-tdt-ctc-110m with scripts/ops/download-models.sh, or
 # accepted in the model settings, then the script); until it is provisioned the model is skipped
 # with the reason logged and the other models serve as before. Measured 2026-12-08 (AMI dev, 18
 # meetings): pooled WER 28.34 %, words start 0.106 s late (the catalog's timing offset). The

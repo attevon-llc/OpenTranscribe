@@ -2,7 +2,7 @@
 
 One model for both directions (the v0.10.0 design notes): the exporter
 builds it (``services/transcript_export_json``), the published JSON Schema is generated from it
-(``scripts/generate-transcript-schema.py`` writes
+(``scripts/build/generate-transcript-schema.py`` writes
 ``docs-site/static/schemas/opentranscribe-transcript-v2.json``), and the importer reads it back.
 
 It widens the v1 export additively. ``filename``, ``duration``, ``segments[].start_time /

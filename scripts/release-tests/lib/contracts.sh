@@ -28,7 +28,7 @@ ct_assert_surfaces() {
     local label="$1" dir="$2" setup="${3:-${OT_REHEARSE_INSTALLER:-$REPO_ROOT/setup-opentranscribe.sh}}"
     local surface snapshot name missing
     surface="$(mktemp "${TMPDIR:-/tmp}/ot-contract-surface.XXXXXX")"
-    if ! python3 "$CT_EXTRACTOR" --manager "$dir/opentranscribe.sh" --common "$dir/scripts/common.sh" \
+    if ! python3 "$CT_EXTRACTOR" --manager "$dir/opentranscribe.sh" --common "$dir/scripts/lib/common.sh" \
         --setup "$setup" --compose "$dir/docker-compose.yml" >"$surface"; then
         as_record FAIL "${label}: contract surface (C2, C3, C4, C10) read from the install" \
             "$CT_EXTRACTOR could not read $dir"

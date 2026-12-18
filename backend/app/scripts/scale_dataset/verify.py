@@ -1,7 +1,7 @@
 """``verify``: the dataset is complete, consistent and isolated (plan 7.5 items 1 to 5).
 
 Item 6, the fidelity A/B, is a pair of load runs and lives in
-``scripts/perf/load/tools/fidelity_ab.py``; this module only reports where to run it.
+``scripts/bench/perf/load/tools/fidelity_ab.py``; this module only reports where to run it.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ SPOT_BOTS = 20
 HEAD_FRACTION = 0.01
 PAGE = 1000
 FIDELITY_HINT = (
-    "run scripts/perf/load/tools/fidelity_ab.py REAL_RUN_DIR FAST_RUN_DIR "
+    "run scripts/bench/perf/load/tools/fidelity_ab.py REAL_RUN_DIR FAST_RUN_DIR "
     "(two load runs, one per path)"
 )
 

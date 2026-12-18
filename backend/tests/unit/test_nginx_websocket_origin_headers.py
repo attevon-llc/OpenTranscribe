@@ -80,7 +80,7 @@ def _host_header_value(body: str) -> str | None:
 WS_CONFIGS = (
     ("frontend/nginx.conf", 1),
     ("frontend/nginx-pki.conf", 2),
-    ("scripts/pki/nginx-pki-dev.conf", 1),
+    ("scripts/ops/pki/nginx-pki-dev.conf", 1),
     ("nginx/site.conf.template", 1),
 )
 

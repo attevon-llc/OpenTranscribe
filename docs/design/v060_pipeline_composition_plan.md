@@ -559,7 +559,7 @@ def rediarize_task(self, file_uuid, min_speakers=None, max_speakers=None, num_sp
   top of the task (defence in depth behind the plan and the API).
 - Session lifetime: read phase (plain data incl. decrypted key resolved into the provider object
   only, never an ORM row), HTTP/model work with **no session open**, short write phase.
-  `scripts/audit-session-lifetime.py` must stay clean.
+  `scripts/guards/audit-session-lifetime.py` must stay clean.
 - Failure semantics: a missing key/config fails the file with the fixed sentence (reuse
   `DiarizationNotConfiguredError`; add `DiarizerConfigUnusableError` registered in
   `ErrorCategorizationService` with retry category `CONFIGURATION_REQUIRED`). A vendor-side
@@ -904,7 +904,7 @@ this server when the provider returns text only"), `source.local` -> "This serve
 
 Rules for every WP: worktree under `.claude/worktrees/<name>`, one writer per worktree; red-first
 (watch each new test fail on a `git archive HEAD` tree, root `CLAUDE.md`); `scripts/safe-
-precommit.sh run --all-files` + `--hook-stage pre-push`; `python3 scripts/audit-tests.py
+precommit.sh run --all-files` + `--hook-stage pre-push`; `python3 scripts/guards/audit-tests.py
 backend/tests` at 0 open findings; `cd frontend && npm run check:i18n` for locale edits; frontend
 changes opened in a browser (light, dark, `ar`) before reporting done.
 
@@ -1001,7 +1001,7 @@ Depends on WP2. Files:
 - `services/diarization/factory.py`: `create_for_engine`; delete `create_for_source`,
   `create_for_user`, duplicate constants; `local_provider.py` becomes live.
 - `services/error_categorization_service.py`: register `DiarizerConfigUnusableError`'s sentence
-  (and keep `scripts/audit-error-disclosure.py` green).
+  (and keep `scripts/guards/audit-error-disclosure.py` green).
 - `api/endpoints/user_settings.py`: generalised plan-based 409 (E2); delete WP1's refusal.
 - Alembic data migration (D).
 - Locales: revert WP1's key, update `source.pyannoteDesc`, `source.localDesc`, `credential.local`.
@@ -1271,7 +1271,7 @@ Runs after WP1-WP7 are merged so it documents the shipped flow, not the plan.
 #### WP8 added scope (owner, 2026-10-11): deployment variants page
 The docs site must explain each variant and its options clearly: Full (GPU), CPU-only (full image, no GPU,
 `--cpu`/`FORCE_CPU_MODE`) and Lite (cloud-only image), with image names/tags/architectures taken from
-`./scripts/docker-build-push.sh list-platforms` (never hand-copied), which providers return speakers and their
+`./scripts/build/docker-build-push.sh list-platforms` (never hand-copied), which providers return speakers and their
 timing granularity, the billing/privacy note when audio leaves the machine, where voiceprints run, and the
 validity matrix generated from or checked against `pipeline_plan.py` so it cannot drift. Linked from install,
 configuration and speaker-detection pages and covered by WP8's drift check.
@@ -1284,12 +1284,12 @@ configuration and speaker-detection pages and covered by WP8's drift check.
   source), `celery-queues.architecture.json` (post stage on `cloud-asr`/`gpu`; lite consumers),
   `system-overview.architecture.json` (lite cloud-only boundary). Every node cites real code
   (as the README requires), re-verified on the merged tree.
-- Regenerate with `scripts/generate-architecture-diagrams.sh` (requires the Archify skill:
+- Regenerate with `scripts/build/generate-architecture-diagrams.sh` (requires the Archify skill:
   `npx skills add tt-a1i/archify -g`); commit `docs-site/static/architecture/*.html`. Never
   hand-edit the HTML.
 - **Drift check (none exists today**: no hit for `architecture` in `.pre-commit-config.yaml` or
   `.github/workflows/*.yml`). Add: the generator appends `<!-- spec-sha256: <hash> -->` to each
-  rendered HTML; new `scripts/check-architecture-diagram-drift.py` (stdlib only, so CI can run it
+  rendered HTML; new `scripts/guards/check-architecture-diagram-drift.py` (stdlib only, so CI can run it
   without Archify) fails when a spec's hash differs from its HTML's comment or a spec has no
   HTML; wire it as a pre-commit hook (`files: ^docs-site/(architecture-diagrams/specs|static/architecture)/`)
   and it then runs in CI's existing pre-commit job. Self-test: a must-fire case (edited spec) and
@@ -1416,7 +1416,7 @@ Folded into packages instead of filed: the lite docs line and A7 hazard (WP6),
 - [ ] On a lite stack (`./opentr.sh start dev --lite --fresh <name>`): no local option visible
       anywhere, every E10 endpoint 409s, a cloud ASR + pyannote.ai (or `--with-mock-asr` adapter)
       file completes with speakers and voiceprints.
-- [ ] `./scripts/run-dev-tests.sh --full` green on each WP branch with the stack up via
+- [ ] `./scripts/test/run-dev-tests.sh --full` green on each WP branch with the stack up via
       `./opentr.sh start dev` (or `--fresh` when other agents are active).
 - [ ] One real file per new combination on the dev stack (local GPU + pyannote.ai only with an
       owner-provided key); its file details and file-status modal show the provenance of every

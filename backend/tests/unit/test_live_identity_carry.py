@@ -1,6 +1,6 @@
 """What a person confirmed on a live draft survives the batch result, by audio (issue #69).
 
-Real Postgres (``scripts/run-backend-tests.sh --throwaway-db``). The draft is made by the real
+Real Postgres (``scripts/test/run-backend-tests.sh --throwaway-db``). The draft is made by the real
 ``finalise_session`` and the batch result is saved by the real ``save_transcript_segments``, so the
 rows the carry reads and writes are the ones the pipeline produces.
 """

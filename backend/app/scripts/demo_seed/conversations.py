@@ -2,7 +2,7 @@
 
 The demo never calls a live LLM (owner decision 2026-10-01): chat writes are refused, and
 the demo user instead finds a few finished conversations in the sidebar. Their text is real
-model output, produced once by ``scripts/demo/generate_demo_conversations.py`` driving the
+model output, produced once by ``scripts/ops/demo/generate_demo_conversations.py`` driving the
 app's own chat pipeline over the seeded content, never written by hand and never by the mock
 LLM.
 

@@ -10,7 +10,7 @@ import pytest
 
 pytestmark = [pytest.mark.unit]
 
-SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 BASELINES = Path(__file__).resolve().parent / "baselines"
 
 

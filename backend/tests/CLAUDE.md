@@ -5,18 +5,18 @@
 A phase that declines to be counted prints `NOT MEASURED` and `run-integration-tests.sh` exits 4 (`run-dev-tests.sh` exits 5, `60-test.sh` records `not-measured`); it is never a pass. The exit codes, the `RUN_*` read-by-a-test rule (there is no `GATED_FILES` list any more) and the measurements behind them: `backend/tests/notes/gate-exit-codes.md`.
 ## Purpose
 
-`./scripts/run-integration-tests.sh` is **THE pre-merge gate**: Unit/API suite → the security
+`./scripts/test/run-integration-tests.sh` is **THE pre-merge gate**: Unit/API suite → the security
 suites under `FIPS_MODE=true` (**one** pass — see above; there is no FIPS-off phase and no
 `RUN_*`-gated phase any more) → `-m integration` → `-m gpu` → model-vs-schema drift. Needs the
 live stack
 (`./opentr.sh start dev`). **Every pytest phase runs INSIDE the stack's backend image** (the
-`gate` target of `Dockerfile.test`, via `scripts/gate-container-python.sh`: `--network host`,
+`gate` target of `Dockerfile.test`, via `scripts/test/gate-container-python.sh`: `--network host`,
 same-path mounts, worker model caches, GPU only on GPU phases, never GPU 0), so the gate
 exercises the Python, packages and ffmpeg that ship. `--host-venv` runs them on `backend/venv`
 instead, a quick loop that is not evidence. Wiring, mounts, what stays on the host:
 `scripts/notes/dev-test-gate.md`; guard: `unit/test_gate_container_runtime.py`. GitHub Actions `backend-tests` is a safety net
 only — fresh Postgres, `backend/requirements.txt` plus `backend/requirements-test.txt` (**never
-`requirements-dev` in CI**), `SKIP_S3`/`SKIP_OPENSEARCH` forced `True`. E2E is local-only: `./scripts/e2e/run-e2e.sh`
+`requirements-dev` in CI**), `SKIP_S3`/`SKIP_OPENSEARCH` forced `True`. E2E is local-only: `./scripts/test/e2e/run-e2e.sh`
 (3 xdist workers `--dist loadfile`, then `-m visual` serially) and `run-e2e-smoke.sh`.
 Per-suite prose lives in `README.md`, `AUTH_TEST_SETUP.md`, `e2e/README.md`.
 
@@ -195,9 +195,9 @@ what it appears to. A green one from the wrong schema is worse.
   `localhost:5180` (or whatever `MINIO_PORT` / `OPENSEARCH_PORT` you exported), then points the clients at those host ports; an explicit shell value wins.
   Stack down → those suites **skip silently**, so a green local run proves less than it looks.
 
-## Test-quality gate — `scripts/audit-tests.py` + `audit-allowlist.txt`
+## Test-quality gate — `scripts/guards/audit-tests.py` + `audit-allowlist.txt`
 
-`audit-tests.py` is only the entry point; the detectors, allowlist, selftest cases and CLI live in the `scripts/audit_tests/` package.
+`audit-tests.py` is only the entry point; the detectors, allowlist, selftest cases and CLI live in the `scripts/guards/audit_tests/` package.
 
 **Runs on every commit** (`.pre-commit-config.yaml`: `audit-tests-selftest` then `audit-tests`)
 and in the `backend-tests` CI job. Before this it was in neither — `rg audit-tests` found only
@@ -233,7 +233,7 @@ What matters when you are writing a test here:
   every run, so a green gate is never read as a clean tree. A **stale** entry — one whose
   finding is gone — **fails the run**: fix a test, delete its line. Never widen an assertion to
   clear a finding.
-- **Run `python3 scripts/audit-tests.py --selftest` after touching a detector**, and give any
+- **Run `python3 scripts/guards/audit-tests.py --selftest` after touching a detector**, and give any
   new one a must-fire *and* a must-stay-clean fixture. `unit/test_audit_tests_selftest.py` runs
   the `--selftest` cases under pytest (the count is printed by `--selftest`) for the same reason: a detector that matches nothing reports zero
   findings, which is indistinguishable from a clean suite.
@@ -255,7 +255,7 @@ what `fixtures/platform_access_matrix.py` derives from the live route table and 
 a no-grant leak sweep over every parameterless GET, an org-grant list-scope test, the metadata
 audit test) on the `support_world` fixture. A new platform route, `.allows(` site or bypass
 construction fails the unit test until the TSV is regenerated
-(`scripts/generate-platform-access-matrix.py --write`) and its diff read. The leak sweep is only
+(`scripts/build/generate-platform-access-matrix.py --write`) and its diff read. The leak sweep is only
 as strong as what it seeds: when you add a tenant-content table a platform route could list, seed
 a canary row for it in `_seed_tenant`.
 
@@ -334,13 +334,13 @@ A flapping backend and similar stack faults mimic a flaky test (the runner only 
   diarizer in v0.8.0. Their replacement is one script:
 
   ```bash
-  ./scripts/run-diarization-gpu-tests.sh [--gpu N] [--smoke] [--parity RUN_DIR DB_CONTAINER]
+  ./scripts/test/run-diarization-gpu-tests.sh [--gpu N] [--smoke] [--parity RUN_DIR DB_CONTAINER]
   ```
 
   It runs the engine's `#[ignore]`d `real_device` (ot-engine-gpu) and `models_cuda` / `models_cpu`
   (ot-engine-diar) tests with `--include-ignored` on one idle card (never GPU 0), and refuses
   (exit 3) rather than pass when the speakrs models or `nvidia-smi` are missing. `--smoke` adds
-  `scripts/engine-smoke.sh` against the running stack; `--parity` adds the AMI DER/JER gate for a
+  `scripts/engine/engine-smoke.sh` against the running stack; `--parity` adds the AMI DER/JER gate for a
   finished benchmark run. No test image, no compose project, no pytest.
 - **`tests/integration/test_scheduled_backup_restore_roundtrip.py` needs the backend image
   built** (`./opentr.sh build` or `./opentr.sh start dev --build`) — its Tier-1 "trustworthy
@@ -372,7 +372,7 @@ A flapping backend and similar stack faults mimic a flaky test (the runner only 
 
 ## Mutation testing (opt-in, never in the gate or CI)
 
-`./scripts/run-mutation-tests.sh --module <name>`; a surviving mutant is a finding (add the assertion or delete the dead line, never loosen a test). Harness traps, scoping and results: `backend/tests/notes/mutation-testing.md`.
+`./scripts/test/run-mutation-tests.sh --module <name>`; a surviving mutant is a finding (add the assertion or delete the dead line, never loosen a test). Harness traps, scoping and results: `backend/tests/notes/mutation-testing.md`.
 ## Running DB-backed tests without the dev stack
 
 See `backend/tests/notes/db-tests-without-stack.md`.
@@ -383,6 +383,6 @@ Harness layout, corpora, qrels, metrics and `runinfo.json`: `backend/tests/eval/
 
 Chat suites (issue #52), the mock LLM provider (`--with-mock-llm`, scenario models `mock-gpt`/`mock-echo`/`mock-empty`/`mock-error`/`mock-slow`/`mock-reasoning`, plus the JSON-shaped `mock-summary-json`/`mock-topics-json`/`mock-speakers-json`), the mock cloud ASR provider (`--with-mock-asr`) and the document export fixtures (#1278): `backend/tests/fixtures/CLAUDE.md`.
 
-**Dev-loop speed aids (never evidence):** `run-backend-tests.sh --affected` (testmon), `scripts/rerun-failed.sh`, `-n0`; never in a gate (refused, `-p no:testmon`): `backend/tests/notes/dev-loop-speed.md`.
+**Dev-loop speed aids (never evidence):** `run-backend-tests.sh --affected` (testmon), `scripts/test/rerun-failed.sh`, `-n0`; never in a gate (refused, `-p no:testmon`): `backend/tests/notes/dev-loop-speed.md`.
 
 **DB test tiers:** commit/dev tier = `run-backend-tests.sh --affected` (testmon), full tier = the gate; no other runner. The collection is ordered heaviest file first from `backend/.test_durations` (`tests/fixtures/heaviest_first.py`), and the `--throwaway-db` server runs fsync-off speed settings (throwaway only): `backend/tests/notes/db-tests-without-stack.md`.

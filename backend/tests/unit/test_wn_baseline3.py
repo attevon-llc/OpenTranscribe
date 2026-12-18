@@ -1,4 +1,4 @@
-"""Baseline-3, the native Whisper dev loop (scripts/wn_oracle/run-baseline3.sh, baseline3.py).
+"""Baseline-3, the native Whisper dev loop (scripts/bench/wn_oracle/run-baseline3.sh, baseline3.py).
 
 The three files are named once (docs/results/benchmark-corpus/parity_baseline3.json) and must resolve
 to entries of the corpus manifests that describe them. The script must refuse GPU 0 before it
@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
-_DIR = _REPO / "scripts" / "wn_oracle"
+_DIR = _REPO / "scripts" / "bench" / "wn_oracle"
 _CORPUS = _REPO / "docs" / "results" / "benchmark-corpus"
 _MANIFEST = _CORPUS / "parity_baseline3.json"
 _SCRIPT = _DIR / "run-baseline3.sh"

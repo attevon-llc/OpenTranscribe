@@ -1,6 +1,6 @@
 """The scale seed gives every load-test persona the data its tasks read and edit.
 
-``scripts/perf/load/routes.py`` lists, per persona, what its tasks need (``SEED_NEEDS``: files
+``scripts/bench/perf/load/routes.py`` lists, per persona, what its tasks need (``SEED_NEEDS``: files
 with segments, comments, personal tags, collections, cached waveforms, chat history, holds, an
 organization admin...). This seeds a small shape with the flags the runbook passes and checks
 each need for the persona's own block of identities, so a seed change that starves a persona

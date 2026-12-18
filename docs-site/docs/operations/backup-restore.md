@@ -527,7 +527,7 @@ The `.env` file contains database passwords, API keys, and encryption keys. Stor
 
 ## Model Cache
 
-The model cache (`${MODEL_CACHE_DIR:-./models}/`) contains downloaded AI model weights (several GB). The engine does not download them on first use: after a restore without them, run `./opentranscribe.sh download-models` (or `scripts/download-models.sh`) before the engine is ready. Backing them up is only necessary for **offline/air-gapped deployments**.
+The model cache (`${MODEL_CACHE_DIR:-./models}/`) contains downloaded AI model weights (several GB). The engine does not download them on first use: after a restore without them, run `./opentranscribe.sh download-models` (or `scripts/ops/download-models.sh`) before the engine is ready. Backing them up is only necessary for **offline/air-gapped deployments**.
 
 ```bash
 # Only needed for offline deployments

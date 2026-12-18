@@ -21,7 +21,7 @@ and deletions on either side (QMSum drops ``{disfmarker}`` markers; NXT emits
 punctuation and vocal-sound elements as separate nodes) fall out of the diff.
 
 **XML trust (bandit B405/B314).** The stdlib parser is used deliberately. These
-files are not user input: they arrive only from ``scripts/fetch-rag-eval-data.sh``,
+files are not user input: they arrive only from ``scripts/bench/fetch-rag-eval-data.sh``,
 which verifies a pinned SHA-256 for every archive, they are read by a developer
 CLI rather than any request path, and ``defusedxml`` is not a pinned dependency
 of this project (it is present only transitively, so importing it would work on a

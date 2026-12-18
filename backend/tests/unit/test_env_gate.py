@@ -7,7 +7,7 @@ summary line for a gate that never opened), and a typo (``RUN_FIPS_TESTS=ture``)
 silently forever instead of erroring.
 
 Each test below pairs a must-fire case with a must-stay-clean control, so this file cannot
-pass vacuously (the same discipline ``scripts/audit-tests.py`` enforces on the rest of the
+pass vacuously (the same discipline ``scripts/guards/audit-tests.py`` enforces on the rest of the
 suite).
 """
 

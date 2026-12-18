@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Refuse scan targets that are this machine's live OpenTranscribe stack.
 
-Shared by ``scripts/public-smoke.sh`` and ``scripts/zap-baseline.sh`` through
+Shared by ``scripts/security/public-smoke.sh`` and ``scripts/security/zap-baseline.sh`` through
 ``scripts/lib/refuse_live_stack.sh``. A target is refused when its port is one the
 stack publishes AND any address its host resolves to is loopback, unspecified,
 link-local or one of this machine's own interface addresses. Looking at the resolved

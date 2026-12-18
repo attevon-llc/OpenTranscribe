@@ -1,4 +1,4 @@
-"""Speech regions from the diarization segmentation (scripts/vad_source/, plan section 3).
+"""Speech regions from the diarization segmentation (scripts/bench/vad_source/, plan section 3).
 
 CPU only and model-free: the activity tensors are built by hand, so no audio is read. The
 tests that ran faster-whisper's own ``get_speech_timestamps`` over them were removed with the
@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
-_SCRIPTS = _REPO / "scripts"
+_SCRIPTS = _REPO / "scripts" / "bench"
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 

@@ -1,6 +1,6 @@
 """opentranscribe.sh keeps standalone copies of two helpers; they must not drift from common.sh.
 
-The script is sometimes run without ``scripts/common.sh`` (see the sourcing note at the top of
+The script is sometimes run without ``scripts/lib/common.sh`` (see the sourcing note at the top of
 ``opentranscribe.sh``), so ``host_architecture`` and ``effective_deployment_mode`` are defined in
 both places. The bodies are compared with leading whitespace removed.
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-COMMON_SH = REPO_ROOT / "scripts" / "common.sh"
+COMMON_SH = REPO_ROOT / "scripts" / "lib" / "common.sh"
 OPENTRANSCRIBE = REPO_ROOT / "opentranscribe.sh"
 
 

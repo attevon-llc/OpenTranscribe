@@ -90,13 +90,13 @@ CPU-only engine, where it is the only precision.
 
 ## Provision it from the setup script
 
-`scripts/download-models.sh` writes only the FP16 copies by default. To also write the INT8 copy
+`scripts/ops/download-models.sh` writes only the FP16 copies by default. To also write the INT8 copy
 of chosen models after their FP16 sets verify:
 
 ```bash
-OT_ENGINE_INT8_MODELS=whisper-large-v3-turbo ./scripts/download-models.sh
+OT_ENGINE_INT8_MODELS=whisper-large-v3-turbo ./scripts/ops/download-models.sh
 # or
-./scripts/download-models.sh --int8 whisper-large-v3-turbo
+./scripts/ops/download-models.sh --int8 whisper-large-v3-turbo
 ```
 
 The value is a comma-separated list of engine model ids, or `all` for every installed Whisper

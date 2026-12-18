@@ -7,7 +7,7 @@ holds it, never reaches Alembic, and still acquires normally once the holder let
 
 Advisory locks are per database and take no table lock, so this uses the suite database
 without DDL, each test under a private key (the runner reads ``MIGRATION_LOCK_KEY`` at call
-time). Run with ``./scripts/run-backend-tests.sh --throwaway-db`` or the dev stack.
+time). Run with ``./scripts/test/run-backend-tests.sh --throwaway-db`` or the dev stack.
 """
 
 from __future__ import annotations

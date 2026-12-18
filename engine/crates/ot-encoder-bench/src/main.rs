@@ -75,7 +75,7 @@ enum Command {
         /// Token ids, as for `reference` (the oracle's inputs.json)
         #[arg(long)]
         ids: PathBuf,
-        /// The Python oracle's outputs.safetensors (scripts/encoder_oracle/real_refs.py)
+        /// The Python oracle's outputs.safetensors (scripts/bench/encoder_oracle/real_refs.py)
         #[arg(long)]
         oracle: Option<PathBuf>,
         /// Which implementation of the device pass runs

@@ -525,7 +525,7 @@ must report 0 findings.
   stack. It asserts no nav rows and no banner, and a `page.on('request')` recorder over a gallery
   + file visit sees zero `x-support-access-grant` headers.
 - **Marker `support_access`** covers everything else. Register it in `tests/e2e/pytest.ini` and
-  deselect it in both `scripts/e2e/run-e2e.sh` phase expressions
+  deselect it in both `scripts/test/e2e/run-e2e.sh` phase expressions
   (`... and not support_access`): deselect, never skip. A module preflight **fails** if
   `tenancy_mode != "multi"`. Run it on an isolated stack (needs A12):
   `TENANCY_MODE=multi ./opentr.sh start dev --fresh support --port-offset 200`, export the
@@ -534,7 +534,7 @@ must report 0 findings.
   one small upload by that user (prefix `support-e2e-`; the assertions need only the file
   detail page, not a finished transcript, so no GPU). A finalizer revokes every grant created,
   deletes the file (falling back to `/force`) and deletes the user. Add `support-e2e-` to
-  `scripts/cleanup-test-users.py` `ORPHAN_PATTERNS` and `scripts/cleanup-test-data.py` in the
+  `scripts/dev/cleanup-test-users.py` `ORPHAN_PATTERNS` and `scripts/dev/cleanup-test-data.py` in the
   same commit.
 - **Flows:**
   1. Request → deny (the subject uses a second browser context, with a note). Admin's row shows
@@ -600,7 +600,7 @@ must report 0 findings.
 | `src/routes/+layout.svelte` | edit | +15 (banner mount, offset var, `restore()`) |
 | `src/lib/i18n/locales/*.json` ×12 | edit | ≈110 keys each |
 | `components/settings/CLAUDE.md`, `lib/api/CLAUDE.md`, `stores/CLAUDE.md` | edit | 1 bullet each |
-| `backend/tests/e2e/test_support_access.py`, `tests/e2e/pytest.ini`, `scripts/e2e/run-e2e.sh`, cleanup scripts | new/edit | 300 / +1 / +2 / +2 |
+| `backend/tests/e2e/test_support_access.py`, `tests/e2e/pytest.ini`, `scripts/test/e2e/run-e2e.sh`, cleanup scripts | new/edit | 300 / +1 / +2 / +2 |
 
 `SettingsModal.svelte` is already 1,786 lines. Add only the rows and render blocks there. All
 logic lives in the two panels.
@@ -608,7 +608,7 @@ logic lives in the two panels.
 **Sequencing.** This is backend plan §9's worktree B. One worktree,
 `feat/1122-support-access-frontend`, branched from the backend worktree's Phase 3 commit and
 rebased onto the merged backend before its PR. One PR into the active upstream, and one commit
-per phase. Each commit passes `scripts/safe-precommit.sh run --all-files`
+per phase. Each commit passes `scripts/dev/safe-precommit.sh run --all-files`
 (both tiers before push), `npm run check`, `npm run build`, `npm run test`, `npm run test:audit`
 and `npm run check:i18n`, and carries its own 12-locale strings.
 1. **F0, plumbing:** api client, headers, errors, `supportSession`, capabilities, axios,

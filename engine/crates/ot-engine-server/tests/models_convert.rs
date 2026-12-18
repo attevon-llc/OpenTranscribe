@@ -1,6 +1,6 @@
 //! `ot-engine models convert`: a pulled PyTorch pickle written as the manifest's pinned
 //! safetensors, from candle's pickle reader. The oracle is `safetensors.torch.save_file` over a
-//! `torch.load(weights_only=True)` state dict (`scripts/model_parity/make_pickle_fixtures.py`):
+//! `torch.load(weights_only=True)` state dict (`scripts/bench/model_parity/make_pickle_fixtures.py`):
 //! the Rust bytes must equal it. No GPU, no stack, no network.
 
 #![expect(

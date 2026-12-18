@@ -10,7 +10,7 @@ or 24+ GB card.
 `paper_tonight_icsi4` sets, 12 recordings, 7.88 h). They are licensed data that may be published.
 Never put local podcast or dev-clip names in anything committed here.
 
-It is the paper pipeline with generated systems, not a second pipeline: `scripts/paper_bench/`
+It is the paper pipeline with generated systems, not a second pipeline: `scripts/bench/paper_bench/`
 (`ladder_models.py` reads the manifest and `engine/config/models.gen.json`, `ladder_systems.py` makes one
 system per model, precision and diarization mode, `ladder_run.py` runs each as an accuracy leg,
 `ladder_report.py` writes the report through `parity/run_render.py`). Results are the same
@@ -81,7 +81,7 @@ worktree, so the freeze tag must contain this overlay and flag**: cut it after t
 
 1. The `paper-v080` worktree at the freeze tag is created by the first run (`--freeze-tag <tag>`).
 2. Provision every model, FP16 and INT8, once, from the main checkout (this is the only writer of the
-   shared cache): `OT_ENGINE_OPTIONAL_SETS=all ./scripts/download-models.sh --int8 all`. The models under their own
+   shared cache): `OT_ENGINE_OPTIONAL_SETS=all ./scripts/ops/download-models.sh --int8 all`. The models under their own
    licence (CrisperWhisper, Parakeet TDT-CTC 110M) ask for acceptance; accept them in the model
    settings first, or those legs fail at the engine.
 3. AMI and ICSI audio and references on the NAS (`/mnt/nas/datasets/speech`); the run verifies the
@@ -97,18 +97,18 @@ stack first; the preflight refuses a busy host), under the shared host lock:
 export CUDA_DEVICE_ORDER=PCI_BUS_ID
 PY=backend/venv/bin/python
 # 1. what would run, how long (no stack, no GPU)
-$PY scripts/paper_benchmark.py ladder plan
+$PY scripts/bench/paper_benchmark.py ladder plan
 # 2. exactly which commands the first leg runs (nothing executes)
-$PY scripts/paper_benchmark.py ladder run --dry-run --limit 1 --freeze-tag <tag>
+$PY scripts/bench/paper_benchmark.py ladder run --dry-run --limit 1 --freeze-tag <tag>
 # 3. a pilot: the default model at both precisions, then read its speed out of the plan
 flock -o "$HOST_COORD_DIR/heavy.lock" nice -n 19 \
-  $PY scripts/paper_benchmark.py ladder run --freeze-tag <tag> --models large-v3-turbo
+  $PY scripts/bench/paper_benchmark.py ladder run --freeze-tag <tag> --models large-v3-turbo
 # 4. everything else; resumable: a leg with its three score files and a run file is skipped,
 #    so after a stop run the same command again
 flock -o "$HOST_COORD_DIR/heavy.lock" nice -n 19 \
-  $PY scripts/paper_benchmark.py ladder run --freeze-tag <tag>
+  $PY scripts/bench/paper_benchmark.py ladder run --freeze-tag <tag>
 # 5. rankings, card-size view and charts (CPU only)
-$PY scripts/paper_benchmark.py ladder report      # docs/results/benchmarks/v080/ladder/report/
+$PY scripts/bench/paper_benchmark.py ladder report      # docs/results/benchmarks/v080/ladder/report/
 ```
 
 `ladder plan --models tiny --precisions int8` (and the same flags on `run`) narrow the legs;

@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-_SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 

@@ -32,7 +32,7 @@ which does a real ``docker ps`` scoped to the LIVE compose project — so ``mock
 ``opentranscribe-mock-llm``, was appended to ``OVERLAYS_STARTED_BY_US``, and the
 ``trap teardown_overlays EXIT`` the library installs at source time then ran
 ``docker stop opentranscribe-mock-llm`` when the test's ``bash -c`` exited.
-``scripts/mock-llm-server.py`` is PID 1 and ignores SIGTERM, so that was a 10 s grace followed
+``scripts/test/mock-llm-server.py`` is PID 1 and ignores SIGTERM, so that was a 10 s grace followed
 by SIGKILL. Measured on a decoy container carrying the live project's
 ``com.docker.compose.{project,service}`` labels: the first test took **11.58 s** and the
 container ended ``exited exit=137``. In the gate the three tests run on different xdist workers,

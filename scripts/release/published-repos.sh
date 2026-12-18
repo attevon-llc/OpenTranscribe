@@ -23,7 +23,7 @@
 #
 release_published_repos() {
     local repo_root="${REPO_ROOT:-.}"
-    "${repo_root}/scripts/security-scan.sh" list-repos 2>/dev/null |
+    "${repo_root}/scripts/security/security-scan.sh" list-repos 2>/dev/null |
         awk -F'\t' 'NF == 2'
 }
 

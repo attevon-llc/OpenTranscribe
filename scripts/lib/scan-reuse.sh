@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sourced by scripts/security-scan.sh: when an earlier scan verdict may be reused instead of
+# Sourced by scripts/security/security-scan.sh: when an earlier scan verdict may be reused instead of
 # re-scanning, and the fingerprint of the scan policy that decides it. Needs SCRIPT_DIR set to
 # scripts/, OUTPUT_DIR, SEVERITY_THRESHOLD, FAIL_ON_CRITICAL and the print_* helpers.
 #
@@ -13,7 +13,7 @@
 scan_policy_files() {
     local root="${SCRIPT_DIR}/.."
     local f
-    for f in "${SCRIPT_DIR}/security-scan.sh" "${SCRIPT_DIR}"/lib/scan-*.sh \
+    for f in "${SCRIPT_DIR}/security/security-scan.sh" "${SCRIPT_DIR}"/lib/scan-*.sh \
         "${root}"/security/vex/*.openvex.json "${root}/.hadolint.yaml"; do
         [ -f "${f}" ] && printf '%s\n' "${f}"
     done

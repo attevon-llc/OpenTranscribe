@@ -1,4 +1,4 @@
-"""An arm's decode run against the A0 run (scripts/vad_source/compare.py) and the sx2.* gate rows.
+"""An arm's decode run against the A0 run (scripts/bench/vad_source/compare.py) and the sx2.* gate rows.
 
 CPU only: the runs are tiny ``run-baseline3.sh`` directories built here from the real scorer, and
 the gate is ``parity_gate.py`` over the committed ``parity_thresholds.json``.
@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
-_SCRIPTS = _REPO / "scripts"
+_SCRIPTS = _REPO / "scripts" / "bench"
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 

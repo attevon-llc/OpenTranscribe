@@ -216,7 +216,7 @@ def test_the_packages_that_actually_drifted_are_pinned(package: str) -> None:
 #: Every one is present and exactly pinned in both files, so a bump in one file that
 #: skips the other fails here without needing the network. CI installs requirements.txt
 #: itself (tooling/test_requirements_consumers.py), so it has no copy to drift. The resolved-set version of
-#: this check (every shared package, not just these) is scripts/check-requirements-resolve.py.
+#: this check (every shared package, not just these) is scripts/guards/check-requirements-resolve.py.
 MUST_MATCH_ACROSS_FILES = (
     "starlette",
     "anyio",

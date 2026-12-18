@@ -252,7 +252,7 @@ def export_conversation(
     Runs in three phases — **gather, close, mask** — because citation masking runs
     live detectors and a Presidio pass inside an open transaction holds ACCESS SHARE
     for its duration, queuing every ``ALTER TABLE`` behind a download
-    (``services/chat/CLAUDE.md``; ``scripts/audit-session-lifetime.py`` exists for
+    (``services/chat/CLAUDE.md``; ``scripts/guards/audit-session-lifetime.py`` exists for
     exactly this shape).
     """
     conversation_row = get_owned_conversation(db, ctx, conversation_uuid)

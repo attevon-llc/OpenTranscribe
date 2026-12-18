@@ -61,7 +61,7 @@ def _prepare(
     every test here needs, so a test that wants a NON-default route or a
     scope_digest_hits that must not be called (`test_a_lookup_turn_never_
     runs_the_map`) still reads as one call, not a body full of `patch()`s of
-    its own (the `mock-heavy` finding `scripts/audit-tests.py` flags a test
+    its own (the `mock-heavy` finding `scripts/guards/audit-tests.py` flags a test
     for accumulating directly)."""
     monkeypatch.setattr("app.db.session_utils.session_scope", _null_session)
     monkeypatch.setattr(context_prep, "_drop_quarantined_hits", lambda _db, hits: hits)

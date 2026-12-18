@@ -40,7 +40,7 @@ class _RecordingClient:
 
     ``sessions_live_at_search`` is what pins the session-lifetime rule: the date
     filter's Postgres statements must have finished and released their
-    transaction before this search runs. See ``scripts/audit-session-lifetime.py``.
+    transaction before this search runs. See ``scripts/guards/audit-session-lifetime.py``.
     """
 
     def __init__(self, response: dict[str, Any] | None = None, ledger: list[int] | None = None):
@@ -321,7 +321,7 @@ def test_the_whole_shape_reports_which_source_dated_the_files_it_counted(db_sess
 def test_the_date_filters_transaction_is_released_before_opensearch_is_called(db_session, owner):
     """The Postgres phase must not still be open when the aggregation search runs.
 
-    This is the shape ``scripts/audit-session-lifetime.py`` gates: ``_files_in_period``
+    This is the shape ``scripts/guards/audit-session-lifetime.py`` gates: ``_files_in_period``
     runs two statements, and if its transaction were still open across the ``size: 0``
     search the turn would sit ``idle in transaction`` for an OpenSearch round trip —
     holding ``ACCESS SHARE`` and queueing every ``ALTER TABLE`` behind a chat message.

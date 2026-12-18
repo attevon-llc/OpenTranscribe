@@ -24,8 +24,8 @@ pytestmark = pytest.mark.unit
 
 ROOT = Path(__file__).resolve().parents[3]
 FFMPEG_SH = ROOT / "backend" / "docker" / "ffmpeg.sh"
-DOCKERFILE = ROOT / "engine" / "docker" / "Dockerfile"
-HOOK = ROOT / "scripts" / "engine-cargo-hook.sh"
+DOCKERFILE = ROOT / "engine" / "Dockerfile.prod"
+HOOK = ROOT / "scripts" / "engine" / "engine-cargo-hook.sh"
 ENGINE_WORKFLOW = ROOT / ".github" / "workflows" / "engine.yml"
 TEST_SOURCES = tuple(sorted((ROOT / "engine" / "crates").glob("*/tests/**/*.rs")))
 
@@ -138,7 +138,7 @@ def test_the_image_ships_the_engine_profile_never_the_test_one() -> None:
 def test_the_test_hook_and_ci_provide_the_pinned_test_ffmpeg() -> None:
     hook = HOOK.read_text(encoding="utf-8")
     run_test = hook[hook.index("run_test() {") : hook.index("doc_leg()")]
-    assert "scripts/engine-test-ffmpeg.sh" in run_test
+    assert "scripts/engine/engine-test-ffmpeg.sh" in run_test
     assert "export OT_ENGINE_TEST_FFMPEG" in run_test
     steps = yaml.safe_load(ENGINE_WORKFLOW.read_text(encoding="utf-8"))["jobs"]["gates"]["steps"]
     names = [step.get("name", "") for step in steps]
@@ -147,7 +147,7 @@ def test_the_test_hook_and_ci_provide_the_pinned_test_ffmpeg() -> None:
     )
     test = next(i for i, n in enumerate(names) if n.startswith("test"))
     assert build < test, "the pinned test ffmpeg must be built before the test step"
-    assert "scripts/engine-test-ffmpeg.sh" in steps[build]["run"]
+    assert "scripts/engine/engine-test-ffmpeg.sh" in steps[build]["run"]
     caches = [s for s in steps if "test ffmpeg" in s.get("name", "").lower() and "uses" in s]
     assert caches, "CI does not cache the built test ffmpeg"
     assert "hashFiles('backend/docker/ffmpeg.sh')" in caches[0]["with"]["key"]

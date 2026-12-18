@@ -6,7 +6,7 @@ GNU `sed -i` preserves whatever mode it found — so the nine secrets
 `setup-opentranscribe.sh`'s `_create_initial_env()` writes into a freshly-copied `.env`
 landed world-readable, and stayed that way, on a normal install.
 
-The pre-existing `chmod 600` lived **only** inside `scripts/common.sh`'s
+The pre-existing `chmod 600` lived **only** inside `scripts/lib/common.sh`'s
 `ensure_minio_kms_secret()`, gated on `case "$current" in *CHANGE_ME*)` — and
 `_create_initial_env` replaces the `MINIO_KMS_SECRET_KEY` placeholder with a real value
 *before* that function ever runs, so on the normal install path the case never matches and
@@ -17,8 +17,8 @@ rather than just describing it.
 
 The fix is one shared implementation, `ensure_env_permissions()`, called unconditionally
 (not gated on any placeholder) from every path that creates or writes a live `.env`:
-`scripts/common.sh` (canonical), a fallback of the same name in `setup-opentranscribe.sh`
-(the bootstrap script, which cannot `source scripts/common.sh` — it may run before
+`scripts/lib/common.sh` (canonical), a fallback of the same name in `setup-opentranscribe.sh`
+(the bootstrap script, which cannot `source scripts/lib/common.sh` — it may run before
 `scripts/` exists locally), and call sites in `opentr.sh` / `opentranscribe.sh` beside
 their existing `ensure_minio_kms_secret` calls.
 
@@ -37,12 +37,12 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 MANAGER = REPO_ROOT / "opentranscribe.sh"
-COMMON = REPO_ROOT / "scripts" / "common.sh"
+COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 SETUP = REPO_ROOT / "setup-opentranscribe.sh"
 
 pytestmark = pytest.mark.skipif(
     not all(p.exists() for p in (OPENTR, MANAGER, COMMON, SETUP)),
-    reason="opentr.sh / opentranscribe.sh / scripts/common.sh / setup-opentranscribe.sh "
+    reason="opentr.sh / opentranscribe.sh / scripts/lib/common.sh / setup-opentranscribe.sh "
     "not present in this checkout",
 )
 
@@ -87,7 +87,7 @@ def test_the_string_alone_would_have_passed_throughout():
     # `.env`-creating call sites, not mere presence in the file.
 
 
-# ─── scripts/common.sh — the canonical implementation ───────────────────────────────
+# ─── scripts/lib/common.sh — the canonical implementation ───────────────────────────────
 
 
 def test_common_sh_defines_ensure_env_permissions():
@@ -109,7 +109,7 @@ def test_ensure_minio_kms_secret_delegates_to_the_shared_helper():
 
 
 def test_setup_opentranscribe_defines_a_fallback():
-    """This script is the BOOTSTRAP — it cannot `source scripts/common.sh` (may run
+    """This script is the BOOTSTRAP — it cannot `source scripts/lib/common.sh` (may run
     before `scripts/` exists locally on a fresh `curl | bash`), so it needs its own copy,
     guarded so common.sh's wins when present (matches the existing
     read_env_value/ot_drain_gpu_workers fallback convention in opentranscribe.sh)."""
@@ -194,6 +194,6 @@ def test_opentranscribe_sh_start_arm_guards_a_missing_function():
 
     body = _start_command_body()
     assert "declare -F ensure_env_permissions" in body, (
-        "the call must be guarded — an install whose scripts/common.sh predates this "
+        "the call must be guarded — an install whose scripts/lib/common.sh predates this "
         "fix must still be able to `start`, just without the auto-fix"
     )

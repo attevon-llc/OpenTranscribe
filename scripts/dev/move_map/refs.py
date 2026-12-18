@@ -152,6 +152,7 @@ class Moves:
         self.folders = frozenset(
             path[:cut] for path in self.known for cut in range(len(path)) if path[cut] == '/'
         )
+        self._folders_moved: dict[str, str] = {}
 
     def _add_alias(self, old: str, new: str) -> None:
         before, after = self.alias_form(old), self.alias_form(new)
@@ -190,8 +191,38 @@ class Moves:
         return None
 
     def target(self, path: str) -> str:
-        """Where a path of the old tree is after the moves."""
-        return self.paths.get(path, path)
+        """Where a path of the old tree is after the moves.
+
+        A folder whose every file moved to one new folder is that folder; any other folder
+        (one that keeps a file, or whose files went to different places) stays where it is.
+        """
+        new = self.paths.get(path)
+        if new is not None:
+            return new
+        return self._folder_target(path) if path in self.folders else path
+
+    def _folder_target(self, folder: str) -> str:
+        cached = self._folders_moved.get(folder)
+        if cached is not None:
+            return cached
+        below = folder + '/'
+        inside = [old for old in self.paths if old.startswith(below)]
+        stays = any(path.startswith(below) and path not in self.paths for path in self.known)
+        found = {
+            self.paths[old][: len(self.paths[old]) - len(old) + len(folder)]
+            for old in inside
+            if self.paths[old].endswith(old[len(folder) :])
+        }
+        whole = (
+            bool(inside)
+            and not stays
+            and len(found) == 1
+            and len(inside)
+            == len([old for old in inside if self.paths[old].endswith(old[len(folder) :])])
+        )
+        target = found.pop() if whole else folder
+        self._folders_moved[folder] = target
+        return target
 
 
 def _split_lead(token: str, moves: Moves) -> tuple[str, str]:
@@ -289,9 +320,31 @@ def rewrite_token(
     # A bare link target of a page is a path from the page's folder before it is anything else.
     linked = from_folder and not lead and holder.endswith(BARE_RELATIVE)
     new = _relative(rest, holder, moves) if linked else None
-    new = new or moves.paths.get(rest)
+    new = new or moves.paths.get(rest) or _module_path(rest, moves.paths, moves)
     if new is None and not lead:
         new = moves.backend.get(rest) or moves.alias.get(rest) or _dotted(rest, moves)
+        new = new or _module_path(rest, moves.backend, moves, 'backend/')
         if new is None and holder.startswith(FRONTEND):
             new = moves.frontend.get(rest)
     return token if new is None else lead + new + tail
+
+
+_ATTRIBUTES = re.compile(r'(?:\.[A-Za-z_][A-Za-z0-9_]*)*')
+
+
+def _module_path(path: str, table: dict[str, str], moves: Moves, root: str = '') -> str | None:
+    """A Python module written as a slash path without ``.py``, an attribute or two after it.
+
+    ``backend/app/services/backup_service.run_pg_dump`` names ``backup_service.py``. A path
+    that is itself a file or a folder of the tree is that file or folder, never the module.
+    """
+    if '/' not in path or root + path in moves.known or root + path in moves.folders:
+        return None
+    folder, _, leaf = path.rpartition('/')
+    name, dot, attributes = leaf.partition('.')
+    if not _ATTRIBUTES.fullmatch(dot + attributes):
+        return None
+    new = table.get(f'{folder}/{name}.py')
+    if new is None or not new.endswith('.py'):
+        return None
+    return new[: -len('.py')] + dot + attributes

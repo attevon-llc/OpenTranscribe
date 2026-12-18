@@ -143,7 +143,7 @@ def talks_about_docker_run():
 @pytest.mark.unit
 def test_the_scanner_fires_on_a_function_scoped_fixture_that_starts_a_container() -> None:
     """Must-fire control. A scanner that matches nothing reports a clean tree, which is
-    indistinguishable from a suite with no problem (``scripts/audit-tests.py --selftest``).
+    indistinguishable from a suite with no problem (``scripts/guards/audit-tests.py --selftest``).
     """
     assert _container_fixture_scopes(_MUST_FIRE_SOURCE) == {"per_test_container": "function"}
 

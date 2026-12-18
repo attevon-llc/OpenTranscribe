@@ -255,7 +255,7 @@ def _mask_inline(text: str, cfg: EffectiveRedactionConfig) -> str:
 
     **Runs with no database session open** (#83) — an engine call waits up to its
     deadline, and waiting inside a transaction is the defect
-    ``scripts/audit-session-lifetime.py`` exists to catch.
+    ``scripts/guards/audit-session-lifetime.py`` exists to catch.
 
     **The ``failures`` sink is what makes the fail-closed promise true.**
     ``detect_segment_spans`` *swallows* a PII-detector exception and returns

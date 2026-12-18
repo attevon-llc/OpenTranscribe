@@ -63,7 +63,7 @@ MEMO_PLUGIN = "fixtures.dir_collector_memo"
 def _child_env(**extra: str) -> dict[str, str]:
     """Environment for a nested pytest, scrubbed of the parent run's state.
 
-    ``PYTEST_ADDOPTS`` (set by ``scripts/run-backend-tests.sh``), the xdist
+    ``PYTEST_ADDOPTS`` (set by ``scripts/test/run-backend-tests.sh``), the xdist
     worker id and pytest-cov's subprocess hooks would all leak into the child
     and change what it collects, which is the one thing these tests measure.
     """

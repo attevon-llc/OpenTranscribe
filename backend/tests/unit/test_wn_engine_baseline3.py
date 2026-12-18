@@ -1,4 +1,4 @@
-"""Baseline-3 through the Rust engine (scripts/wn_oracle/run-baseline3-engine.sh, engine_baseline3.py).
+"""Baseline-3 through the Rust engine (scripts/bench/wn_oracle/run-baseline3-engine.sh, engine_baseline3.py).
 
 The runner must refuse GPU 0 before it starts an engine, and the comparison with v0.7.0 must
 count only words both transcripts contain, at the two start tolerances it reports.
@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
-_DIR = _REPO / "scripts" / "wn_oracle"
+_DIR = _REPO / "scripts" / "bench" / "wn_oracle"
 _SCRIPT = _DIR / "run-baseline3-engine.sh"
 if str(_DIR) not in sys.path:
     sys.path.insert(0, str(_DIR))

@@ -1,6 +1,6 @@
 # backend/tests — mutation testing (opt-in, never in the gate or CI)
 
-Moved intact from `backend/tests/CLAUDE.md`. Driver: `scripts/run-mutation-tests.sh`.
+Moved intact from `backend/tests/CLAUDE.md`. Driver: `scripts/test/run-mutation-tests.sh`.
 
 ## Mutation testing (opt-in, never in the gate or CI)
 
@@ -29,16 +29,16 @@ privilege gates — an inverted role comparison is privilege escalation), `auth/
 is hours and is not the point.
 
 ```bash
-./scripts/run-mutation-tests.sh --check            # preconditions, mutates nothing
-./scripts/run-mutation-tests.sh --fresh NAME --check   # same, against the otfresh-NAME stack (any mode takes --fresh)
-./scripts/run-mutation-tests.sh --list             # targets + the tests each one runs
-./scripts/run-mutation-tests.sh --module spans     # START HERE (~1-3 min)
-./scripts/run-mutation-tests.sh --module spans --dry-run
-./scripts/run-mutation-tests.sh --results          # re-report, no re-run
-./scripts/run-mutation-tests.sh --show <id>        # the diff for one survivor
-./scripts/run-mutation-tests.sh --verify <id>      # does that survivor really survive?
-./scripts/run-mutation-tests.sh --check-baseline   # the RATCHET (also gate phase 7)
-python3 scripts/triage-mutants.py <log> <module>   # observable vs unobservable
+./scripts/test/run-mutation-tests.sh --check            # preconditions, mutates nothing
+./scripts/test/run-mutation-tests.sh --fresh NAME --check   # same, against the otfresh-NAME stack (any mode takes --fresh)
+./scripts/test/run-mutation-tests.sh --list             # targets + the tests each one runs
+./scripts/test/run-mutation-tests.sh --module spans     # START HERE (~1-3 min)
+./scripts/test/run-mutation-tests.sh --module spans --dry-run
+./scripts/test/run-mutation-tests.sh --results          # re-report, no re-run
+./scripts/test/run-mutation-tests.sh --show <id>        # the diff for one survivor
+./scripts/test/run-mutation-tests.sh --verify <id>      # does that survivor really survive?
+./scripts/test/run-mutation-tests.sh --check-baseline   # the RATCHET (also gate phase 7)
+python3 scripts/test/triage-mutants.py <log> <module>   # observable vs unobservable
 ```
 
 **mutmut's progress counter counts every module in `backend/mutants/`**, not just the run's glob,
@@ -53,7 +53,7 @@ is refused. Logs written before this carry no such field: re-measure them.
 A clean run of `lockout` reports 149 survivors of which **77 edit a log message and 12 flip a
 condition guarding only a log call** — unobservable by the repo's own rule, and asserting on log
 text produces tests that break on every reword. So the gate is a **ratchet**:
-`scripts/mutation-baselines.tsv` records each module's measured count and
+`scripts/test/mutation-baselines.tsv` records each module's measured count and
 `--check-baseline` fails when one RISES. Down is progress; up means a predicate lost its test.
 Lower the baseline when you add tests; **never raise it to make a run pass**.
 

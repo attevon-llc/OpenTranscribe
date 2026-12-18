@@ -4,7 +4,7 @@
 # WHY THIS EXISTS
 #
 # A leg that silently asserts nothing looks exactly like a leg that passes —
-# the same failure class `scripts/audit-tests.py --selftest` exists to catch
+# the same failure class `scripts/guards/audit-tests.py --selftest` exists to catch
 # for the Python suite. test-upgrade.sh's phases 13-17 make a real claim
 # ("this restore reproduced the pre-upgrade state exactly"), and the only way
 # to trust that claim is to prove the check can ALSO fail: deliberately break

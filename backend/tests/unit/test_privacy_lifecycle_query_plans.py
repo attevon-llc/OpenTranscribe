@@ -2,7 +2,7 @@
 
 The same method as ``test_privacy_rights_query_plans.py``: each call is captured, then EXPLAINed
 with ``enable_seqscan = off``; a plan that still reads a large table sequentially has no usable
-index. Run with ``scripts/run-backend-tests.sh --throwaway-db``.
+index. Run with ``scripts/test/run-backend-tests.sh --throwaway-db``.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from app.services.erasure_receipt.types import ErasureScope
 from app.services.privacy import export_queries as export
 from app.services.privacy import profile_privacy_queries as profiles
 from app.services.privacy.purge import PurgeScope
-from app.services.privacy.purge_voiceprints import matches_touching
+from app.services.privacy.purge_voiceprints_queries import matches_touching
 from tests.fixtures.tag_world import make_file
 from tests.fixtures.tag_world import make_user
 

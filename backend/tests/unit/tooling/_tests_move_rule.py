@@ -74,7 +74,7 @@ BY_HAND = {
     ),
     "backend/tests/audit-allowlist.txt": (
         "backend/tests/parity/audit-allowlist.txt",
-        "by hand: the allowlist of scripts/audit-tests.py; parity/ holds the test-integrity "
+        "by hand: the allowlist of scripts/guards/audit-tests.py; parity/ holds the test-integrity "
         "records; the tool's default path moves with it",
     ),
 }

@@ -444,7 +444,7 @@ services:
       # network, so this published port only serves tools on this machine. A
       # wildcard binding let LAN clients skip the proxy and its trusted-proxy
       # allowlist; `--with-pki` already had to force loopback for that reason
-      # (issue #620, scripts/pki/generate-test-env.sh). Set BACKEND_BIND_HOST=0.0.0.0
+      # (issue #620, scripts/ops/pki/generate-test-env.sh). Set BACKEND_BIND_HOST=0.0.0.0
       # only to call the API directly from another machine. Set via env, never a
       # second `ports:` entry in an overlay — compose APPENDS port lists, so an
       # overlay would publish the wildcard binding as well (issue #343).
@@ -1236,7 +1236,7 @@ services:
   # that host:port; a forged URL still cannot reach any other private address, and link-local
   # (the cloud metadata address) stays refused whatever this says.
   #
-  # Models: `${MODEL_CACHE_DIR:-./models}/engine` at /models/engine. `./scripts/download-models.sh`
+  # Models: `${MODEL_CACHE_DIR:-./models}/engine` at /models/engine. `./scripts/ops/download-models.sh`
   # (or `./opentr.sh engine models pull --set <s>`, a one-shot container) puts the pinned sets
   # there; the serving container downloads only a set a super admin installs from the model library
   # (AdminService.InstallModelSet, the same pinned files and hashes). Read-write: the engine writes
@@ -1246,14 +1246,14 @@ services:
     # Built by `./opentr.sh build` / `start` in dev and `start prod --build`; prod pulls
     # davidamacey/opentranscribe-engine (deploy/compose/docker-compose.prod.yml).
     # The build applies the upstream patches committed under engine/upstream/patches itself; a
-    # local clone replaces them only through scripts/engine-image-build.sh (ENGINE_PATCH_<CRATE>).
+    # local clone replaces them only through scripts/engine/engine-image-build.sh (ENGINE_PATCH_<CRATE>).
     build:
       context: .
-      dockerfile: engine/docker/Dockerfile
+      dockerfile: engine/Dockerfile.prod
       args:
         # Caps the build's rustc jobs on a shared host; empty = every core.
         ENGINE_BUILD_JOBS: ${ENGINE_BUILD_JOBS:-}
-        # The cargo target cache is per source tree (engine/docker/Dockerfile): a worktree must
+        # The cargo target cache is per source tree (engine/Dockerfile.prod): a worktree must
         # not build on another tree's artifacts. opentr.sh runs compose from the repo root.
         ENGINE_TARGET_CACHE_ID: ${ENGINE_TARGET_CACHE_ID:-engine-target-${PWD}}
     # The image's own USER is 1000:999, the backend's identity, so the shared scratch volume and
@@ -1377,7 +1377,7 @@ services:
     # answering its own healthcheck's `inspect stats` broadcast proves threads
     # workers DO respond to broadcasts. --inspect_timeout below only widens the
     # window for a request that explicitly asks Flower to re-broadcast (see
-    # scripts/gpu-scale-smoke.sh and scripts/bulk-processing-cheatsheet.sh,
+    # scripts/test/gpu-scale-smoke.sh and scripts/dev/bulk-processing-cheatsheet.sh,
     # both of which now call /api/workers?refresh=1) — it does not make the
     # one-shot cache itself refresh. --queues=... and --broker=... used to be
     # listed here and did NOTHING: flower.command.is_flower_option() silently

@@ -57,7 +57,7 @@ def owned_profile(api_session: requests.Session, backend_url: str) -> Iterator[s
     """
     # `name`/`description` are bare function params on the handler, so FastAPI treats
     # them as QUERY parameters — a JSON body is silently ignored here. The prefix is one the
-    # orphan sweep knows (scripts/cleanup_test_data/shapes.py), for a run killed mid-test.
+    # orphan sweep knows (scripts/dev/cleanup_test_data/shapes.py), for a run killed mid-test.
     resp = api_session.post(
         f"{backend_url}/api/speaker-profiles/profiles",
         params={"name": f"e2e-gender-{uuid.uuid4().hex[:8]}"},

@@ -53,7 +53,7 @@ empty set and got **every snippet on every page verbatim**. Four things about th
     (concurrency audit L8), and `_redact_snippets` resolves the policy per request.
 - **The config session closes BEFORE any detector runs.** A ~1 s Presidio pass inside an open
   transaction holds `ACCESS SHARE` for its duration and queues every `ALTER TABLE` behind it —
-  exactly what `scripts/audit-session-lifetime.py` exists to catch, and what hangs an Alembic
+  exactly what `scripts/guards/audit-session-lifetime.py` exists to catch, and what hangs an Alembic
   upgrade mid-release.
 - **Fail-closed uses `redaction.config.blocking_detector_failures`, not a second rule.** A
   detector failure withholds the page's snippet text only when it feeds a category *this* user

@@ -36,7 +36,7 @@ CONSUMERS: dict[str, tuple[tuple[str, str], ...]] = {
     ),
     "backend/requirements-dev.txt": (
         ("backend/Dockerfile.test", "COPY --chown=appuser:appuser requirements-dev.txt"),
-        ("scripts/check-venv-drift.py", "'requirements-dev.txt'"),
+        ("scripts/guards/check-venv-drift.py", "'requirements-dev.txt'"),
     ),
     # Installed by hand into a host venv, never by an image or a workflow (licence boundary).
     "backend/requirements-eval.txt": (
@@ -53,16 +53,16 @@ CONSUMERS: dict[str, tuple[tuple[str, str], ...]] = {
 #: Requirements files of standalone host tools: each is installed into its own venv by the
 #: command in the named file, and holds no pin of the backend.
 STANDALONE: dict[str, tuple[str, str]] = {
-    "scripts/perf/load/requirements.txt": (
-        "scripts/perf/load/requirements.txt",
-        "pip install -r scripts/perf/load/requirements.txt",
+    "scripts/bench/perf/load/requirements.txt": (
+        "scripts/bench/perf/load/requirements.txt",
+        "pip install -r scripts/bench/perf/load/requirements.txt",
     ),
-    "scripts/live_goldens/requirements-goldens.txt": (
-        "scripts/live_goldens/requirements-goldens.txt",
+    "scripts/bench/live_goldens/requirements-goldens.txt": (
+        "scripts/bench/live_goldens/requirements-goldens.txt",
         "requirements-goldens.txt",
     ),
-    "scripts/model_parity/requirements-datasets.txt": (
-        "scripts/model_parity/requirements-datasets.txt",
+    "scripts/bench/model_parity/requirements-datasets.txt": (
+        "scripts/bench/model_parity/requirements-datasets.txt",
         "requirements-datasets.txt",
     ),
 }
@@ -82,11 +82,11 @@ DEV_PIN_CONSUMERS: dict[str, tuple[str, str]] = {
     "sqlfluff": ("scripts/guards/check_sql_lint.py", "sqlfluff"),
     "libcst": ("scripts/dev/move_map/python_refs.py", "libcst"),
     "shellcheck-py": ("scripts/guards/check_shell_dead_code.py", "shellcheck"),
-    "grpcio-tools": ("scripts/gen-engine-proto.sh", "grpcio-tools=="),
+    "grpcio-tools": ("scripts/build/gen-engine-proto.sh", "grpcio-tools=="),
     "mutmut": ("backend/pyproject.toml", "[tool.mutmut]"),
-    "pytest-playwright": ("scripts/e2e/run-e2e.sh", "playwright"),
+    "pytest-playwright": ("scripts/test/e2e/run-e2e.sh", "playwright"),
     "axe-playwright-python": ("backend/tests/e2e/a11y_lib.py", "axe_playwright_python"),
-    "pre-commit": ("scripts/safe-precommit.sh", "pre-commit"),
+    "pre-commit": ("scripts/dev/safe-precommit.sh", "pre-commit"),
     "nodeenv": ("via", "pre-commit"),
     "identify": ("backend/tests/unit/test_precommit_i18n_locale_hook.py", "identify"),
     "types-passlib": (".pre-commit-config.yaml", "types-passlib=="),
@@ -96,8 +96,8 @@ DEV_PIN_CONSUMERS: dict[str, tuple[str, str]] = {
     "pillow": ("scripts/lib/visual_baseline_report.py", "PIL"),
     "playwright": ("scripts/release/warm_frontend.py", "playwright"),
     "python-slugify": ("backend/tests/e2e/trace_capture.py", "slugify"),
-    "nvidia-ml-py": ("scripts/bench_parallel/gpu_telemetry.py", "pynvml"),
-    "pytest-testmon": ("scripts/run-backend-tests.sh", "testmon"),
+    "nvidia-ml-py": ("scripts/bench/bench_parallel/gpu_telemetry.py", "pynvml"),
+    "pytest-testmon": ("scripts/test/run-backend-tests.sh", "testmon"),
 }
 
 _PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?==", re.MULTILINE)

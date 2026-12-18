@@ -1,7 +1,7 @@
 """The dev and e2e stack's engine has a playback slot for every parallel e2e worker.
 
 DEFECT THIS CATCHES: the engine runs at most ``playback.max_sessions`` transcode jobs across every
-viewer (default 2, sized for a small server). ``scripts/e2e/run-e2e.sh`` runs ``E2E_WORKERS`` (3)
+viewer (default 2, sized for a small server). ``scripts/test/e2e/run-e2e.sh`` runs ``E2E_WORKERS`` (3)
 pytest-xdist workers at once, each able to hold a playback session of its own, so with the default
 a third concurrent viewer got ``playback_busy`` and the playback tests failed for want of a slot,
 not for a defect. The dev override (loaded for every dev and ``--fresh`` stack, never for
@@ -22,7 +22,7 @@ pytestmark = pytest.mark.unit
 
 ROOT = Path(__file__).resolve().parents[3]
 OVERRIDE = ROOT / "deploy/compose/dev/docker-compose.dev.yml"
-RUN_E2E = ROOT / "scripts" / "e2e" / "run-e2e.sh"
+RUN_E2E = ROOT / "scripts" / "test" / "e2e" / "run-e2e.sh"
 ENGINE_DEFAULTS = ROOT / "engine" / "config" / "defaults.toml"
 VARIABLE = "OT_ENGINE__PLAYBACK__MAX_SESSIONS"
 

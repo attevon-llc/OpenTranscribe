@@ -121,13 +121,13 @@ fresh_stack_up() {
     fresh_stack_step "seed library and first run" fresh_stack_seed_library
 }
 
-# fresh_stack_seed_library: the same small corpus on every run (scripts/seed-fresh-deployment.sh
+# fresh_stack_seed_library: the same small corpus on every run (scripts/dev/seed-fresh-deployment.sh
 # picks the SEED_MAX_FILES smallest files; idempotent per file). Without it the library is empty
 # and tests that need a completed file skip or fail. Non-fatal by that script's own contract.
 fresh_stack_seed_library() {
     local repo="${REPO_ROOT:-.}"
-    [[ -f "$repo/scripts/seed-fresh-deployment.sh" ]] || return 0
-    BACKEND_URL="http://localhost:${BACKEND_PORT:?unset: fresh_stack_up exports the offset ports; no guessing the live 5174}" bash "$repo/scripts/seed-fresh-deployment.sh" >&2 || true
+    [[ -f "$repo/scripts/dev/seed-fresh-deployment.sh" ]] || return 0
+    BACKEND_URL="http://localhost:${BACKEND_PORT:?unset: fresh_stack_up exports the offset ports; no guessing the live 5174}" bash "$repo/scripts/dev/seed-fresh-deployment.sh" >&2 || true
     # The caller that runs the first-run wizard e2e (60-test.sh, issue #1366) needs the wizard
     # still pending, and completes it itself once that test has run.
     [[ "${FRESH_STACK_DEFER_FIRST_RUN:-0}" == "1" ]] || fresh_stack_step "first-run completion" fresh_stack_complete_first_run

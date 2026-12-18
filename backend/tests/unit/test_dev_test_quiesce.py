@@ -11,7 +11,7 @@ Direct evidence the stack was still draining when e2e started, from the 01:31 lo
     AssertionError: the chunk index stayed unavailable across 4 attempts
                     (TransportError(503, 'search_phase_execution_exception'))
 
-``scripts/run-dev-tests.sh`` ran a 48-worker ~25-minute backend suite and then immediately
+``scripts/test/run-dev-tests.sh`` ran a 48-worker ~25-minute backend suite and then immediately
 started Playwright, while the Celery reindex work that suite dispatched was still running.
 These tests pin the bounded quiesce that now sits between them — that it exists, that it runs
 BEFORE the e2e dispatch, that it is bounded and non-fatal, and that each of its three legs
@@ -28,7 +28,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DEV_TESTS = REPO_ROOT / "scripts" / "run-dev-tests.sh"
+DEV_TESTS = REPO_ROOT / "scripts" / "test" / "run-dev-tests.sh"
 QUIESCE = REPO_ROOT / "scripts" / "lib" / "dev-test-quiesce.sh"
 E2E_CONFTEST = REPO_ROOT / "backend" / "tests" / "e2e" / "conftest.py"
 
@@ -56,7 +56,7 @@ def test_the_quiesce_runs_before_the_e2e_phase_is_dispatched():
     """After the fact is not a wait — it has to be between the two phases."""
     source = _source()
     call_at = source.index("\n    await_stack_quiesce\n")
-    dispatch_at = source.index('scripts/e2e/run-e2e.sh"')
+    dispatch_at = source.index('scripts/test/e2e/run-e2e.sh"')
     backend_at = source.index("run-integration-tests.sh" + '"')
     assert backend_at < call_at < dispatch_at, (
         "the quiesce must sit between the backend phase and the e2e phase; it is currently "

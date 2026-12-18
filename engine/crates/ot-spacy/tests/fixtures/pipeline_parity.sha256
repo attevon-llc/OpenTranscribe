@@ -1,4 +1,4 @@
-# Whole-pipeline oracle dumps (scripts/spacy_oracle/dump_pipeline.py --inputs <set>.jsonl,
+# Whole-pipeline oracle dumps (scripts/bench/spacy_oracle/dump_pipeline.py --inputs <set>.jsonl,
 # spaCy 3.8.18, en_core_web_sm 3.8.0, Python 3.12.3). Inputs are the token oracle's e21.jsonl / b3.jsonl
 # (s1_oracle.sha256) and the committed tok_adv.jsonl. Earnings-21 is CC BY-SA 4.0, so none of
 # these are committed: they live in <main checkout>/.claude/work/model-parity/spacy/

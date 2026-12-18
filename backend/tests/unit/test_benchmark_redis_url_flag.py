@@ -16,7 +16,7 @@ from types import SimpleNamespace
 
 import pytest
 
-_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 _PACKAGES = ("bench_common", "e2e_bench", "bench_parallel", "benchmark_concurrent_uploads")
 
 

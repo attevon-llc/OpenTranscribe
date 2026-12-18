@@ -3661,10 +3661,13 @@ backend/tests/unit/tooling/test_apply_move_map.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_apply_move_map_forms.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_apply_move_map_frontend.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_apply_move_map_gaps.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_apply_move_map_leftovers.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_apply_move_map_shift_scope.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_apply_move_map_review.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_bandit_exclude_dirs.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_catalog_text_canonical.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_compose_config_golden.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_dockerfile_rules.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_compose_floor.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_contract_snapshots.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_docs_folder_layout.py	keep	keep	-	-	-	keep	-

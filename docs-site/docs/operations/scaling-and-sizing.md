@@ -15,7 +15,7 @@ write or chat, so no figure from another host transfers to yours.
 
 ## 1. Measure
 
-Use the concurrent-user load test (`scripts/perf/load/`, a [Locust](https://docs.locust.io/en/stable/)
+Use the concurrent-user load test (`scripts/bench/perf/load/`, a [Locust](https://docs.locust.io/en/stable/)
 scenario). It runs only against an isolated `--fresh` stack, never against your live data, and needs
 a git checkout. The full runbook, the user roles it simulates and its pass/fail limits are in
 [Scale and query performance testing](../developer-guide/performance-testing.md#concurrent-users).

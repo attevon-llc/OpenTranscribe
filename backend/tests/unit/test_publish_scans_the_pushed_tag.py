@@ -32,7 +32,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-BUILD_PUSH = REPO_ROOT / "scripts" / "docker-build-push.sh"
+BUILD_PUSH = REPO_ROOT / "scripts" / "build" / "docker-build-push.sh"
 PUBLISH_STAGE = REPO_ROOT / "scripts" / "release" / "80-publish.sh"
 
 #: The guard that decides the scan target. Must admit push mode, not only local.

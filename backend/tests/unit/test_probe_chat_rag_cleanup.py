@@ -1,4 +1,4 @@
-"""``scripts/probe_chat_rag.py`` puts back what it changes, even when the run dies (#1195).
+"""``scripts/bench/probe_chat_rag.py`` puts back what it changes, even when the run dies (#1195).
 
 The probe used to leave every conversation it created (``probe: <label>``, a title nothing
 could sweep), the admin chat flags it flipped, and the user's active LLM switched to its own
@@ -16,11 +16,11 @@ from typing import Any
 
 import pytest
 
-_SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 
 
 def _load() -> SimpleNamespace:
-    """Gather the ``scripts/chat_probe`` package's modules under one name."""
+    """Gather the ``scripts/bench/chat_probe`` package's modules under one name."""
     sys.path.insert(0, str(_SCRIPTS_DIR))
     try:
         from chat_probe import cli

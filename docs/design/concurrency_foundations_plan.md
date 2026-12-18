@@ -190,9 +190,9 @@ reached on every page load or reconnect. See R4.
 
 ### 2.3 Sessions held across slow I/O
 
-Ran `scripts/audit-session-lifetime.py backend/app`: **0 open, 2 backlog**, both already
+Ran `scripts/guards/audit-session-lifetime.py backend/app`: **0 open, 2 backlog**, both already
 allowlisted with written reasons (`services/opensearch_service/speaker_metadata.py::sync_speaker_profiles_to_opensearch`,
-`services/watch_sources/processing.py::_finalize_media_ingest`, `scripts/session-lifetime-allowlist.txt`).
+`services/watch_sources/processing.py::_finalize_media_ingest`, `scripts/guards/allowlists/session-lifetime-allowlist.txt`).
 The tool covers Celery `session_scope()` bodies and functions that take a `Session` and call a
 recognised slow API by name. Request handlers are covered behaviourally by
 `backend/tests/unit/test_endpoint_session_lifetime.py`. Neither saw the following.
@@ -331,7 +331,7 @@ Searched for process-wide locks, advisory locks and row locks on shared rows.
 
 Red = the new test run against a `git archive HEAD` tree (`mktemp -d -t ot-redcheck.XXXXXX`) with
 only the test files copied in; green = the same test on the fixed tree. Runs used
-`scripts/run-backend-tests.sh --throwaway-db ... -m "integration or not integration"`.
+`scripts/test/run-backend-tests.sh --throwaway-db ... -m "integration or not integration"`.
 
 | Commit | Test | Red (old code) | Green |
 |---|---|---|---|
@@ -347,16 +347,16 @@ Neighbouring suites re-run green with the fixes: the chat endpoint suite, the LL
 summary-status API suites, the WebSocket revocation suites, `test_handler_blocking_io.py`,
 `test_handler_and_ws_hardening.py`, `test_llm_settings_unavailable.py` (its handler doubles now
 offer `close()`), `test_celery_reliability.py` (its string check for `dispose()` was replaced by
-the real fork test). `scripts/audit-tests.py tests`: 0 open findings.
+the real fork test). `scripts/guards/audit-tests.py tests`: 0 open findings.
 
 ---
 
 ## 4. The concurrent-user load test
 
-Files: `scripts/perf/load/locustfile.py`, `scripts/perf/load/scenario.py` (target guard and
+Files: `scripts/bench/perf/load/locustfile.py`, `scripts/bench/perf/load/scenario.py` (target guard and
 identities, no Locust import), `routes.py` (route table, coverage map, seed needs), the persona
-modules, `profiles.py`, `sampler.py`, `summarize.py`, `thresholds.toml`, `run.sh`, `scripts/perf/load/requirements.txt` (Locust 2.47.0 and its dependencies,
-exact pins, own venv), `scripts/perf/load/README.md` (the runbook), the "Concurrent users" section
+modules, `profiles.py`, `sampler.py`, `summarize.py`, `thresholds.toml`, `run.sh`, `scripts/bench/perf/load/requirements.txt` (Locust 2.47.0 and its dependencies,
+exact pins, own venv), `scripts/bench/perf/load/README.md` (the runbook), the "Concurrent users" section
 of `docs-site/docs/developer-guide/performance-testing.md`, and the smoke test
 `backend/tests/unit/test_load_scenario_routes.py`.
 
@@ -367,7 +367,7 @@ Locust docs: "Writing a locustfile" (https://docs.locust.io/en/stable/writing-a-
 format" (`--csv`, `--csv-full-history`).
 
 - **Isolation.** `--fresh NAME` is required; the port comes from `.fresh/NAME.offset` (as
-  `scripts/seed-query-review.sh` resolves it), offset 0 and the dev stack's ports (5174-5180)
+  `scripts/bench/seed-query-review.sh` resolves it), offset 0 and the dev stack's ports (5174-5180)
   are refused, and a `--host` that is not that stack's backend is refused. No override, no
   remote mode.
 - **Identities.** The scale seed (`backend/app/scripts/scale_dataset`, `perf-N@loadtest.invalid`,
@@ -390,7 +390,7 @@ format" (`--csv`, `--csv-full-history`).
   `no response`) so a rate limiter or a lost session is never read as slowness.
 - **What the smoke test does not prove.** It imports the locustfile against a stand-in for
   `locust` (the real package must not load in the backend test process). The real import was
-  checked by hand: `locust -f scripts/perf/load/locustfile.py --list` lists the eight personas
+  checked by hand: `locust -f scripts/bench/perf/load/locustfile.py --list` lists the eight personas
   with the pinned Locust 2.47.0, `--fresh nope` exits 2, and an unknown `--load-profile` is
   refused by the argument parser. (`--profile` is Locust's own option, hence `--load-profile`.)
 - **Not run.** The lead runs it on the `perf1337` stack after the other #1337 lanes merge. The

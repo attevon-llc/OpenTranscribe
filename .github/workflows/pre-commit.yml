@@ -228,14 +228,14 @@ jobs:
       # backend/tests/unit/test_precommit_mypy_env_parity.py checks the config statically.
       - name: Prove the mypy hook still rejects mistyped code
         if: matrix.stage == 'pre-commit'
-        run: scripts/mypy-hook-negative-control.sh
+        run: scripts/guards/mypy-hook-negative-control.sh
 
       # Alerting rules (issue #791): `promtool check config|rules`, `promtool test rules`
       # and `amtool check-config`, run from the same digest-pinned images the monitoring
       # overlay deploys. Always-run, like the mypy negative control above.
       - name: Check Prometheus alerting rules and Alertmanager config
         if: matrix.stage == 'pre-commit'
-        run: scripts/check-prometheus-rules.sh
+        run: scripts/guards/check-prometheus-rules.sh
 
       - name: Generate pre-commit summary
         if: always()
@@ -324,7 +324,7 @@ jobs:
               # must include everything they can be triggered by or defined in.
               - '.pre-commit-config.yaml'
               - 'scripts/guards/**'
-              - 'scripts/frontend-check.sh'
+              - 'scripts/dev/frontend-check.sh'
 
   # Resolves every backend requirements file with `pip install --dry-run` (nothing is
   # installed, no torch download beyond metadata) and fails on ResolutionImpossible. No
@@ -333,7 +333,7 @@ jobs:
   # `huggingface-hub==1.17.0` (which caps typer<0.26) so the prod file could not be
   # installed. It also fails when requirements-lite/-dev resolve a different version of any
   # package requirements.txt resolves (lite shipping starlette 1.10 while prod ships 1.9).
-  # Same script runs locally: python3 scripts/check-requirements-resolve.py
+  # Same script runs locally: python3 scripts/guards/check-requirements-resolve.py
   requirements-resolve:
     name: Requirements resolve
     needs: changes
@@ -355,13 +355,13 @@ jobs:
       - name: Resolve every requirements file and compare lite/dev to prod
         run: |
           python -m pip install --upgrade pip
-          python scripts/check-requirements-resolve.py
+          python scripts/guards/check-requirements-resolve.py
 
   backend-test-shard:
     # Best-effort safety net: runs the unit/API suite (the FIPS_MODE re-run is the sibling backend-fips-tests job)
     # against a fresh Postgres with the shipped pins (requirements.txt plus requirements-test.txt — no
     # Docker app images, no GPU wheels). The COMPLETE suite (S3/OpenSearch/
-    # integration/E2E) runs locally via scripts/run-integration-tests.sh,
+    # integration/E2E) runs locally via scripts/test/run-integration-tests.sh,
     # which remains the pre-merge source of truth.
     #
     # SHARDED (issue #1099): the suite is split by recorded durations into 8 contiguous groups
@@ -489,7 +489,7 @@ jobs:
       - name: OpenAPI snapshot is current
         # Once per run, not once per shard: it does not depend on which tests ran.
         if: matrix.group == 1
-        run: python3 scripts/generate-openapi.py --check
+        run: python3 scripts/build/generate-openapi.py --check
         env:
           TESTING: 'True'
 
@@ -500,7 +500,7 @@ jobs:
       - name: Pipeline docs tables are current
         # Once per run, not once per shard: it does not depend on which tests ran.
         if: matrix.group == 1
-        run: python3 scripts/generate-pipeline-docs.py --check
+        run: python3 scripts/build/generate-pipeline-docs.py --check
         env:
           TESTING: 'True'
 
@@ -543,7 +543,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-      # Same order as scripts/frontend-check.sh: self-test the auditor, THEN run it.
+      # Same order as scripts/dev/frontend-check.sh: self-test the auditor, THEN run it.
       # Duplicated with the pre-commit hooks on purpose — this is where the verdict
       # belongs in the log, right next to the suite whose quality it is judging, and
       # the auditor is stdlib-only so it costs ~10 s and needs no extra install.
@@ -553,7 +553,7 @@ jobs:
       - name: Self-test the test auditor
         # Once per run, not once per shard: it does not depend on which tests ran.
         if: matrix.group == 1
-        run: python3 scripts/audit-tests.py --selftest
+        run: python3 scripts/guards/audit-tests.py --selftest
 
       # Fails on any un-allowlisted test that passes whether the code works or not.
       # Also prints the DEFERRED-WORK (BACKLOG) count from
@@ -562,7 +562,7 @@ jobs:
       - name: Audit backend test quality
         # Once per run, not once per shard: it does not depend on which tests ran.
         if: matrix.group == 1
-        run: python3 scripts/audit-tests.py backend/tests
+        run: python3 scripts/guards/audit-tests.py backend/tests
 
   # The proof that sharding is lossless (issue #1099): collects the WHOLE suite once, unsplit,
   # in parallel with the shards, and backend-tests compares its list with the union of the
@@ -831,7 +831,7 @@ jobs:
           -o addopts="" -n auto --dist loadgroup -q --tb=short
 
   # The frontend suite runs ONCE per PR: in the pre-push leg above, as the `frontend-build`
-  # hook (scripts/frontend-check.sh: i18n, svelte-check, vitest WITH the coverage floors, both
+  # hook (scripts/dev/frontend-check.sh: i18n, svelte-check, vitest WITH the coverage floors, both
   # test auditors, the vite build, then the FFmpeg.wasm smoke on that build). This job used to
   # run eslint, check:i18n, test:coverage and both auditors a second time on another runner.
   # It stays only because "Frontend Unit Tests (Vitest)" is a REQUIRED status check (branch

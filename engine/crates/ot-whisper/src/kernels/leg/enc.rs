@@ -76,7 +76,7 @@ fn read_table(path: &Path) -> Result<Vec<u16>, LegError> {
     };
     let bytes = std::fs::read(path).map_err(|error| {
         oracle(format!(
-            "{error}; write it on a GPU with scripts/wn_oracle/oracle_gelu_table.py --out {}",
+            "{error}; write it on a GPU with scripts/bench/wn_oracle/oracle_gelu_table.py --out {}",
             path.parent()
                 .map_or_else(String::new, |dir| dir.display().to_string())
         ))

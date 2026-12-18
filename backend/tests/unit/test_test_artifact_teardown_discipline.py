@@ -18,7 +18,7 @@ The rule, per creation call, within the function that makes it:
 A helper that creates and RETURNS the artifact passes the obligation to its callers: calls to
 it are treated as creations of the same kind, so the rule lands on whoever owns the lifetime.
 A removal reached through a local helper (``_drop_real_bucket``) counts. What a SIGKILL leaves
-behind is the sweep's job (``scripts/cleanup-test-data.py``); this guard is about failures.
+behind is the sweep's job (``scripts/dev/cleanup-test-data.py``); this guard is about failures.
 
 ``_ALLOWED`` needs a written reason per entry and a stale entry fails. Guard-the-guard tests
 at the bottom prove each detector fires and that the accepted shapes stay clean, so the scan

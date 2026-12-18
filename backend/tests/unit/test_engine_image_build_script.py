@@ -1,4 +1,4 @@
-"""``scripts/engine-image-build.sh`` hands patched upstream crates to the image as build contexts.
+"""``scripts/engine/engine-image-build.sh`` hands patched upstream crates to the image as build contexts.
 
 The script only prints its command under ``--dry-run``, so these tests need no Docker. By
 default the image applies the patches committed under ``engine/upstream/patches`` to the crates.io
@@ -16,8 +16,8 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = REPO_ROOT / "scripts" / "engine-image-build.sh"
-DOCKERFILE = REPO_ROOT / "engine" / "docker" / "Dockerfile"
+SCRIPT = REPO_ROOT / "scripts" / "engine" / "engine-image-build.sh"
+DOCKERFILE = REPO_ROOT / "engine" / "Dockerfile.prod"
 
 
 def _git(repo: Path, *args: str) -> str:

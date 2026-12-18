@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_SCRIPTS_DIR = _REPO_ROOT / "scripts"
+_SCRIPTS_DIR = _REPO_ROOT / "scripts" / "bench"
 _ROWS = Path(__file__).resolve().parents[1] / "fixtures" / "speaker_bank" / "py_written.rows.jsonl"
 
 if str(_SCRIPTS_DIR) not in sys.path:

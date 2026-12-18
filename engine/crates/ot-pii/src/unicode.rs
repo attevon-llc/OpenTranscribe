@@ -3,7 +3,7 @@
 //! Python's `re`, the `regex` module, `unicodedata` and Rust's `char` methods each follow their
 //! own Unicode version and definitions (`\w` differs between all three), so every predicate the
 //! ported code calls is read from `data/python_unicode.json`, which
-//! `scripts/pii_oracle/gen_data.py` records from the oracle interpreter.
+//! `scripts/bench/pii_oracle/gen_data.py` records from the oracle interpreter.
 
 use serde::Deserialize;
 

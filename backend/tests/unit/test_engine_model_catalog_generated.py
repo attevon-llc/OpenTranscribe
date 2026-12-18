@@ -18,7 +18,7 @@ import pytest
 from app.core import local_asr_catalog as catalog
 
 REPO = Path(__file__).resolve().parents[3]
-SCRIPT = REPO / "scripts" / "generate-engine-model-catalog.py"
+SCRIPT = REPO / "scripts" / "build" / "generate-engine-model-catalog.py"
 
 
 @pytest.fixture(scope="module")

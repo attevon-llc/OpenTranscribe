@@ -1,4 +1,4 @@
-"""`scripts/test-matrix.sh`'s stage-3 legs must ALL run within one invocation.
+"""`scripts/test/test-matrix.sh`'s stage-3 legs must ALL run within one invocation.
 
 `scripts/release/65-rehearse.sh` (leg `3`) runs Scenario B (`test-upgrade.sh`) last, and
 that scenario deliberately leaves its stack running afterward on `TEST_BACKEND_PORT=5174`
@@ -11,7 +11,7 @@ so once leg `3` passed and left its stack up, its sibling legs (`3-pki`, and `3-
 that leg still existed) were permanently
 BLOCKED on the very next check within the SAME `test-matrix.sh all`/`3` invocation — they
 never got a chance to even start, let alone reach their own preflight/teardown logic
-(`scripts/pki/run-pki-e2e-leg.sh` already has a teardown preamble for exactly this
+(`scripts/ops/pki/run-pki-e2e-leg.sh` already has a teardown preamble for exactly this
 collision; `test-lite-mode.sh` has none of its own).
 
 Fixed by making `check_stage3_precondition(id)` leg-aware: for leg `3` itself, a reachable
@@ -43,10 +43,10 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-TEST_MATRIX = REPO_ROOT / "scripts" / "test-matrix.sh"
+TEST_MATRIX = REPO_ROOT / "scripts" / "test" / "test-matrix.sh"
 
 pytestmark = pytest.mark.skipif(
-    not TEST_MATRIX.exists(), reason="scripts/test-matrix.sh not present in this checkout"
+    not TEST_MATRIX.exists(), reason="scripts/test/test-matrix.sh not present in this checkout"
 )
 
 
@@ -121,9 +121,9 @@ def _stage3_fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
         f'touch "{marker_dir}/leg3lite.ran"\nexit 0\n',
     )
 
-    # Leg "3-pki": scripts/pki/run-pki-e2e-leg.sh --yes
+    # Leg "3-pki": scripts/ops/pki/run-pki-e2e-leg.sh --yes
     _write_stub(
-        fake_repo / "scripts" / "pki" / "run-pki-e2e-leg.sh",
+        fake_repo / "scripts" / "ops" / "pki" / "run-pki-e2e-leg.sh",
         f'touch "{marker_dir}/leg3pki.ran"\nexit 0\n',
     )
 

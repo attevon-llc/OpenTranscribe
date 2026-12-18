@@ -1,5 +1,5 @@
 {
- "note": "written by scripts/model_parity/oracle_tokenizer.py; do not edit",
+ "note": "written by scripts/bench/model_parity/oracle_tokenizer.py; do not edit",
  "pad_token": "[PAD]",
  "single": {
   "max_length": 16,

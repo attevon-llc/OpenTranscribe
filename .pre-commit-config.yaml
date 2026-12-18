@@ -1275,6 +1275,33 @@ repos:
         language: system
         files: ^engine/
         pass_filenames: false
+      # Shipped builds (no test targets) are clippy-clean: test-only code can no longer hide dead
+      # code behind `pub` (RS-5). Different cfg than engine-clippy, so not a duplicate build.
+      - id: engine-check
+        name: engine cargo clippy shipped builds -D warnings
+        entry: scripts/engine-cargo-hook.sh check
+        language: system
+        files: ^engine/
+        pass_filenames: false
+        stages: [pre-push]
+      # Feature legs that need the patched crates (parakeet, int8-whisper, stream-priority); no other
+      # leg builds them.
+      - id: engine-patched
+        name: engine cargo clippy patched feature legs
+        entry: scripts/engine-cargo-hook.sh patched
+        language: system
+        files: ^engine/
+        pass_filenames: false
+        stages: [pre-push]
+      # Every `pub` engine item is used outside its crate or recorded with a reason (baseline empty).
+      - id: guard-rust-unused-pub
+        name: engine pub items nothing outside the crate uses
+        entry: python scripts/guards/check_unused_pub.py --empty
+        language: python
+        additional_dependencies: ['grpcio-tools==1.85.3', 'protobuf==7.36.2']
+        pass_filenames: false
+        files: ^engine/.*\.rs$
+        stages: [pre-push]
       - id: engine-test
         name: engine cargo test --locked
         entry: scripts/engine-cargo-hook.sh test

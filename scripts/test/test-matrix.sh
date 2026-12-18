@@ -136,6 +136,8 @@ LEGS=(
     "1.9|1|dependency advisory audit|python3 scripts/security/dependency-audit.py|standard"
     # Needs no stack: --throwaway-db migrates a disposable Postgres with this tree's own alembic.
     "1.10|1|migration gate (throwaway DB)|scripts/test/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration|standard"
+    # Step 1 of the chart test leg, from pinned images; no cluster. The two installs are Scenario H of leg 3.
+    "1.11|1|helm chart static checks|deploy/helm/tests/static.sh|standard"
     "2a|2|Cycle 2A — integration gate + full e2e + frontend + auth e2e (real vLLM leg excluded, see doc)|scripts/test/run-dev-tests.sh --full --all-overlays --search-quality && scripts/test/run-auth-e2e.sh --cleanup --skip-pki|standard"
     # ─── `pre-release` selector (R8): the legs `release.sh` does NOT run ───────────────────────
     # Stage "pre" keeps them out of stages 1-4 and `all` (leg 2a already runs the whole of this
@@ -238,10 +240,10 @@ check_doc_sync() {
     # Stage 1: doc has a "| N | \`cmd\`" row for each numbered leg (1b is leg 1.1b).
     local stage1_rows
     stage1_rows="$(grep -cE '^\| [0-9]+b? \| ' "$DOC" || true)"
-    for n in 1 1b 2 6 8 9 10; do
+    for n in 1 1b 2 6 8 9 10 11; do
         grep -qE "^\| $n \| " "$DOC" || missing_in_doc+=("1.$n")
     done
-    [[ "$stage1_rows" -ge 7 ]] || missing_in_doc+=("stage1-table-incomplete(${stage1_rows}/7)")
+    [[ "$stage1_rows" -ge 8 ]] || missing_in_doc+=("stage1-table-incomplete(${stage1_rows}/8)")
 
     # Stage 2/3/4: doc has the matching header/anchor text.
     grep -q "Cycle 2A" "$DOC" || missing_in_doc+=("2a")
@@ -256,7 +258,7 @@ check_doc_sync() {
     grep -q '`2a-auth`' "$DOC" || missing_in_doc+=("2a-auth")
 
     # Reverse direction: every doc leg id has a LEGS entry.
-    local doc_leg_ids=(1.1 1.1b 1.2 1.6 1.8 1.9 1.10 2a 2a-overlays 2a-auth 2b 2c 2d 3 3-pki 4)
+    local doc_leg_ids=(1.1 1.1b 1.2 1.6 1.8 1.9 1.10 1.11 2a 2a-overlays 2a-auth 2b 2c 2d 3 3-pki 4)
     for id in "${doc_leg_ids[@]}"; do
         local found=false
         for entry in "${LEGS[@]}"; do

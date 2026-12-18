@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # the cleanup function is installed with `trap` and ShellCheck 0.12 reports a trap handler as never invoked when the script also calls `exit` (inventory/shell.md F6)
 # test-cold-model-download.sh — Scenario D: model provisioning, from an EMPTY cache, on CPU, with
 # the images being released.
 #

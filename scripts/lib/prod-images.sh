@@ -50,7 +50,8 @@ build_prod_images() {
       --build-arg "APP_VERSION=${APP_VERSION}" \
       --build-arg "GIT_SHA=${GIT_SHA}" \
       --build-arg "BUILD_TIME=${build_time}" \
-      -t "davidamacey/opentranscribe-backend-lite:${tag}" -f backend/Dockerfile.lite backend \
+      --build-arg REQUIREMENTS=requirements-lite.txt \
+      -t "davidamacey/opentranscribe-backend-lite:${tag}" -f backend/Dockerfile.prod --target lite backend \
       >"$logdir/backend-lite.log" 2>&1 &
     pids+=("$!")
   fi

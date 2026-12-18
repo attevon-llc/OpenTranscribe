@@ -34697,16 +34697,22 @@
             }
           },
           {
-            "description": "Offset for pagination",
+            "description": "Opaque token from the previous page's `next_cursor`; omit for the first page",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "description": "Offset for pagination",
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque token from the previous page's `next_cursor`; omit for the first page",
+              "title": "Cursor"
             }
           }
         ],
@@ -53707,16 +53713,22 @@
             }
           },
           {
-            "description": "Offset for pagination",
+            "description": "Opaque token from the previous page's `next_cursor`; omit for the first page",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "description": "Offset for pagination",
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque token from the previous page's `next_cursor`; omit for the first page",
+              "title": "Cursor"
             }
           }
         ],

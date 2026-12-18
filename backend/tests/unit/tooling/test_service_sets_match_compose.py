@@ -31,8 +31,6 @@ ROOT = Path(__file__).resolve().parents[4]
 
 #: finding id -> lane that fixes it (F12 and F13 of inventory/cross-language.md).
 KNOWN_DRIFT: dict[str, str] = {
-    "omits:scripts/lib/common.sh:internal-rpc": "SH-1",
-    "omits:scripts/ops/opentr-offline.sh:internal-rpc": "SH-1",
     "omits:docs-site/docs/operations/backup-restore.md:internal-rpc": "DOC-1a",
     "prometheus:unscraped-engine:ot-engine": "FP-2",
     "prometheus:unscraped-engine:ot-engine-b": "FP-2",
@@ -53,7 +51,7 @@ ALWAYS_OMITTED = {
     "flower": "a monitoring UI that holds no data and no GPU",
 }
 LIST_SOURCES = (
-    "scripts/lib/common.sh",
+    "scripts/lib/backup.sh",
     "scripts/ops/opentr-offline.sh",
     "scripts/release-tests/test-upgrade.sh",
     "docs-site/docs/operations/backup-restore.md",
@@ -247,10 +245,10 @@ def test_a_docker_exec_on_an_unknown_container_is_reported(tree: Path) -> None:
             "restart_backend_services",
         ),
         (
-            "scripts/lib/common.sh",
+            "scripts/lib/backup.sh",
             "celery-embedding-worker celery-beat; then",
             "celery-embedding-worker; then",
-            "omits:scripts/lib/common.sh:celery-beat",
+            "omits:scripts/lib/backup.sh:celery-beat",
         ),
         (
             "scripts/lib/engine-scale.sh",

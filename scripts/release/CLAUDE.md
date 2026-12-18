@@ -230,7 +230,12 @@ preflight → bump → verify → build → test → scan → rehearse
 - `rehearse` runs **four** scenarios: **D** model provisioning from an empty cache, CPU-only,
   with the built images (the only gate that runs `download-models.sh`; v0.6.0 shipped a pyannote
   group that failed for every user while A-C passed, `scripts/CLAUDE.md`), then fresh install,
-  upgrade, lite. It **requires the live
+  upgrade, lite. Scenario A runs three times, once per footprint (`standard` with no flag, then
+  `--footprint tiny` and `--footprint small`), each against its own criterion `footprint-<name>`: the
+  scenario's exit code, then a record for THIS commit in `.release/<version>/footprints.tsv`
+  (`release-tests/lib/footprint-row.sh`; a missing record fails, it is never a pass). The final round
+  copies that file to `docs-site/docs/operations/_generated/footprints.tsv` and regenerates the page
+  (`scripts/build/generate-footprints-page.py`). It **requires the live
   stack stopped**: without approval it refuses (exit 3) and prints the command; with `--yes` or
   `RELEASE_AUTO_STOP_STACK=true` it runs `./opentr.sh stop`, rehearses, and restarts dev from a
   trap. By default it installs from origin and needs the branch pushed there and equal to HEAD;

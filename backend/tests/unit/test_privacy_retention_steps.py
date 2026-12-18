@@ -150,7 +150,7 @@ def test_expired_consent_records_are_deleted_in_one_bounded_batch(monkeypatch, w
 
 
 def test_an_export_row_is_expired_only_after_its_archive_is_verifiably_gone(monkeypatch, world):
-    import app.services.storage.minio_service as minio
+    import app.services.storage.objects as objects_minio_service
 
     removed: list[str] = []
     marked: list[int] = []
@@ -160,7 +160,7 @@ def test_an_export_row_is_expired_only_after_its_archive_is_verifiably_gone(monk
         if key == "exports/u/b.zip":
             raise StorageError("Error deleting file: some object versions remain")
 
-    monkeypatch.setattr(minio, "delete_file", delete_file)
+    monkeypatch.setattr(objects_minio_service, "delete_file", delete_file)
     monkeypatch.setattr(
         steps.export_queries,
         "due_expiry_batch",

@@ -13,13 +13,13 @@ from typing import Any
 import pytest
 from fastapi import status
 
+import app.services.storage.objects as objects_minio_service
 from app.core.exceptions import StorageError
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.services.live import voiceprint_events
 from app.services.speakers import speaker_cleanup
 from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
-from app.services.storage import minio_service
 from app.tasks.privacy.privacy_purge_task import privacy_purge_task
 from tests.fixtures.speaker_cleanup_seams import make_speaker
 
@@ -35,7 +35,9 @@ def world(gov, monkeypatch):
     monkeypatch.setattr(voiceprint_events, "publish_scope_changed", lambda **kw: True)
     monkeypatch.setattr(speaker_cleanup, "reconcile_speaker_impact", lambda db, impact: [])
     monkeypatch.setattr(SpeakerRenameTracker, "flush", lambda self, db: None)
-    monkeypatch.setattr(minio_service, "delete_prefix", lambda prefix: removed.append(prefix))
+    monkeypatch.setattr(
+        objects_minio_service, "delete_prefix", lambda prefix: removed.append(prefix)
+    )
 
     profile_uuid = uuid.uuid4()
     profile = SpeakerProfile(
@@ -61,7 +63,7 @@ def test_an_avatar_that_cannot_be_deleted_is_a_503_and_changes_nothing(
     def refuse(prefix: str) -> None:
         raise StorageError("Error deleting files: some object versions remain")
 
-    monkeypatch.setattr(minio_service, "delete_prefix", refuse)
+    monkeypatch.setattr(objects_minio_service, "delete_prefix", refuse)
 
     with gov.acting_as(gov.alice):
         response = client.delete(f"/api/speaker-profiles/profiles/{world.profile.uuid}")

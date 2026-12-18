@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 import pytest
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.tasks.transcription.speaker_processor import create_or_get_speaker

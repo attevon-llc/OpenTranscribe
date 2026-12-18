@@ -21,10 +21,10 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import Session
 
-from app.models.media import Comment
+from app.models.comment import Comment
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.services.files.file_availability import exclude_unavailable
 from app.services.redaction.export_policy import export_masking_is_pending

@@ -20,9 +20,9 @@ from datetime import datetime
 
 import pytest
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.services.jobs.task_recovery_service import TaskRecoveryService
 
 

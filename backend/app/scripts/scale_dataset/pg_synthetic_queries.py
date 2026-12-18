@@ -31,12 +31,12 @@ from sqlalchemy.sql.expression import ColumnClause
 from sqlalchemy.sql.expression import FromClause
 
 from app.models.media import MediaFile
-from app.models.media import Task
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.tag import FileTag
 from app.models.tag import Tag
+from app.models.task import Task
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 
 SEED_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")

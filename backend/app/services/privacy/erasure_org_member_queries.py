@@ -17,9 +17,9 @@ from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.media import Comment
+from app.models.comment import Comment
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 
 
 def owned_since(model: Any, ts_name: str) -> ColumnElement[Any]:

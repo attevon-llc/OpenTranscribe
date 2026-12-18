@@ -284,9 +284,9 @@ def current_run(db_session, normal_user, monkeypatch):
     import uuid as uuid_mod
     from contextlib import contextmanager
 
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
-    from app.models.media import Task
+    from app.models.task import Task
     from app.tasks.transcription import run_ownership
 
     @contextmanager

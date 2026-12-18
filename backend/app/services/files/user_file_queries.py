@@ -15,10 +15,10 @@ from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import defer
 
+from app.core.enums import FileStatus
 from app.core.tenancy import OrgScope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task as TaskModel
+from app.models.task import Task as TaskModel
 from app.services.files.file_availability import exclude_unavailable
 from app.services.files.hidden_media_service import exclude_hidden_for
 from app.utils.db_helpers import owned_in_tenant

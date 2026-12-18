@@ -13,7 +13,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.task_liveness import TRANSCRIPTION_TASK_TYPE
-from app.models.media import Task
+from app.models.task import Task
 from app.utils.task_utils import TASK_STATUS_IN_PROGRESS
 from app.utils.task_utils import TASK_STATUS_PENDING
 

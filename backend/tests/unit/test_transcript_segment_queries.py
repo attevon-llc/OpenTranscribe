@@ -5,8 +5,8 @@ from __future__ import annotations
 import uuid
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.services.transcripts.transcript_segment_queries import count_speaker_segments
 from app.services.transcripts.transcript_segment_queries import get_segment_media_file

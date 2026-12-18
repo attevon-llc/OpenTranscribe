@@ -23,8 +23,8 @@ from sqlalchemy import select
 from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert
 
-from app.models.media import Task
 from app.models.privacy_purge_pending import PrivacyPurgePending
+from app.models.task import Task
 from app.services.privacy.purge_queries import rowcount
 
 if TYPE_CHECKING:

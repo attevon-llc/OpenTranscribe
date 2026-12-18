@@ -12,9 +12,9 @@ from contextlib import contextmanager
 import pytest
 
 from app.models.media import MediaFile
-from app.models.media import Task
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.task import Task
+from app.models.transcript_segment import TranscriptSegment
 from app.services.speakers.speaker_gender import GenderVerdict
 from app.tasks.speakers import speaker_attribute_task as sat
 

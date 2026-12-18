@@ -119,7 +119,7 @@ def test_cleanup_expired_files_purges_each_file_in_its_own_session(
     """One transaction per file, not one across the whole retention pass."""
     import datetime as dt
 
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.services.files import file_cleanup_service as fcs
     from app.services.system import system_settings_service as sss
     from app.tasks.files import cleanup as cl
@@ -195,7 +195,7 @@ def test_cleanup_expired_files_purges_each_file_in_its_own_session(
 def test_cleanup_expired_selection_returns_plain_data(db_session, normal_user, monkeypatch):
     import datetime as dt
 
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.tasks.files import cleanup as cl
 
     media_file, _ = make_transcribed_file(db_session, normal_user, speakers=1)

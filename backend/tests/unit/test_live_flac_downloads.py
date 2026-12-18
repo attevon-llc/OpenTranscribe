@@ -82,7 +82,7 @@ def test_a_recording_written_as_wav_passes_through_as_wav():
 
 
 def test_the_original_download_is_named_for_its_format(monkeypatch):
-    from app.services.storage import minio_service
+    import app.services.storage.presigned as presigned_minio_service
 
     seen: dict[str, Any] = {}
 
@@ -90,7 +90,7 @@ def test_the_original_download_is_named_for_its_format(monkeypatch):
         seen.update(path=path, name=download_filename, content_type=content_type)
         return "https://store/x"
 
-    monkeypatch.setattr(minio_service, "get_presigned_download_url", _presign)
+    monkeypatch.setattr(presigned_minio_service, "get_presigned_download_url", _presign)
 
     ready = media_delivery._resolve_ready_download(_recording(), "audio_original")
 
@@ -103,10 +103,10 @@ def test_the_original_download_is_named_for_its_format(monkeypatch):
 
 
 def test_an_uploaded_original_keeps_its_own_name(monkeypatch):
-    from app.services.storage import minio_service
+    import app.services.storage.presigned as presigned_minio_service
 
     monkeypatch.setattr(
-        minio_service,
+        presigned_minio_service,
         "get_presigned_download_url",
         lambda path, download_filename, content_type: "u",
     )

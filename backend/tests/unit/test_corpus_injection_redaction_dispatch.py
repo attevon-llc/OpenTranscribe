@@ -115,7 +115,7 @@ def test_a_freshly_injected_transcript_is_withheld_by_the_read_gate(
     """
     from app.api.endpoints.files.redaction_gate import _redaction_pending
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
     from app.services.redaction.config import resolve_effective_config
 
     record = _inject(db_session, redacting_user)

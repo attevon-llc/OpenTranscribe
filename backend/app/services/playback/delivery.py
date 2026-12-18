@@ -28,8 +28,8 @@ from app.services.playback.decision import effective_route
 from app.services.playback.probe import probe_original
 from app.services.playback.settings import PlaybackSettings
 from app.services.playback.settings import get_settings
-from app.services.storage.minio_service import get_file_url
-from app.services.storage.minio_service import get_internal_presigned_url
+from app.services.storage.presigned import get_file_url
+from app.services.storage.presigned import get_internal_presigned_url
 from app.utils.media_types import normalize_media_content_type
 
 logger = logging.getLogger(__name__)

@@ -32,7 +32,7 @@ from sqlalchemy import func
 from sqlalchemy import select
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.scripts.corpus_injection.adapters.synthetic import SyntheticAdapter
 from app.scripts.corpus_injection.injector import dispatch_indexing
 from app.scripts.corpus_injection.injector import inject_meeting

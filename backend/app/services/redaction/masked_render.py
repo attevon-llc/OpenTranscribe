@@ -34,7 +34,7 @@ from app.services.redaction.masked_media import download_filename
 from app.services.redaction.masked_media import is_maskable_media
 from app.services.redaction.masked_media import plan_masked_media
 from app.services.storage.minio_bucket_admin import MinIOService
-from app.services.storage.minio_service import get_internal_presigned_url
+from app.services.storage.presigned import get_internal_presigned_url
 from app.utils.audio_stream import effective_audio_index
 
 logger = logging.getLogger(__name__)

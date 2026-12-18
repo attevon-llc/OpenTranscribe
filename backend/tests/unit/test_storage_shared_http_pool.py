@@ -15,8 +15,8 @@ import pytest
 from minio import Minio
 from urllib3 import Retry
 
+import app.services.storage.client as client_minio_service
 from app.core.threadpool import api_threadpool_size
-from app.services.storage import minio_service
 
 pytestmark = pytest.mark.unit
 
@@ -25,11 +25,11 @@ def _shared_client() -> Minio:
     """A client built exactly as minio_service builds the module-level shared one."""
     from app.services.storage import storage_backend
 
-    return storage_backend.build_storage_client(http_client=minio_service.shared_http_pool())
+    return storage_backend.build_storage_client(http_client=client_minio_service.shared_http_pool())
 
 
 def test_module_level_shared_client_uses_the_sized_pool():
-    kw = minio_service.minio_client._http.connection_pool_kw
+    kw = client_minio_service.minio_client._http.connection_pool_kw
     assert kw["maxsize"] == max(10, api_threadpool_size())
     assert kw["retries"].status_forcelist == [500, 502, 503, 504]
 
@@ -78,7 +78,10 @@ def test_an_explicit_http_client_is_still_honoured():
 
 def test_probe_and_takedown_clients_share_the_ca_rule(monkeypatch):
     monkeypatch.setenv("SSL_CERT_FILE", "/etc/ssl/custom-ca.pem")
-    for factory in (minio_service.get_probe_client, minio_service.get_takedown_client):
+    for factory in (
+        client_minio_service.get_probe_client,
+        client_minio_service.get_takedown_client,
+    ):
         factory.cache_clear()
         try:
             pool_kw = factory()._http.connection_pool_kw

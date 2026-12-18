@@ -25,12 +25,12 @@ import app.core.constants.privacy as privacy_constants
 from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.organization import Organization
 from app.models.organization_policy import OrganizationPolicy
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
 from app.models.system_settings import SystemSettings
+from app.models.transcript_segment import TranscriptSegment
 from app.services.embeddings import migration_admin_notify
 from app.services.files import post_processing_status
 from app.services.speakers.speaker_attribute_settings import resolve_speaker_attribute_flags

@@ -16,9 +16,9 @@ from unittest.mock import patch
 
 import pytest
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 
 pytestmark = pytest.mark.unit
 

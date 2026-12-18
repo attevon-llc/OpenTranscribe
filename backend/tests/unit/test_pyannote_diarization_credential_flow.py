@@ -19,10 +19,10 @@ from unittest.mock import patch
 
 import pytest
 
+from app.core.enums import FileStatus
 from app.models import UserSetting
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.models.user_diarization_settings import UserDiarizationSettings
 from app.services.diarization.factory import DiarizationNotConfiguredError
 from app.services.diarization.factory import DiarizationProviderFactory

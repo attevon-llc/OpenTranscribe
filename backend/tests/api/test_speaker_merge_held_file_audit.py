@@ -18,8 +18,8 @@ from sqlalchemy import text
 from app.api import hold_refusal
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.services.holds.hold_guard import LEGAL_HOLD_ERROR_CODE
 from app.services.holds.hold_guard import HoldState
 from tests.fixtures.speaker_cleanup_seams import make_pair

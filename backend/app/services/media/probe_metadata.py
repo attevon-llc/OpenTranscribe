@@ -228,7 +228,7 @@ def technical_metadata(storage_path: str) -> dict[str, Any]:
         storage_path: Object key of the staged media.
     """
     from app.services.media.metadata_extractor import get_important_metadata
-    from app.services.storage.minio_service import get_internal_presigned_url
+    from app.services.storage.presigned import get_internal_presigned_url
 
     probed = probe_source(get_internal_presigned_url(storage_path, expires=3600))
     raw = metadata_from_probe(probed) if probed is not None else None

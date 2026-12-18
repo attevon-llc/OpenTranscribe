@@ -198,7 +198,7 @@ def sample_media_file_with_thumbnail(db_session, sample_user):
     try:
         if s3_live:
             from app.core.config import settings
-            from app.services.storage.minio_service import minio_client
+            from app.services.storage.client import minio_client
 
             thumb_bytes = b"RIFF\x1a\x00\x00\x00WEBPVP8 "  # minimal WebP-flavoured payload
             minio_client.put_object(

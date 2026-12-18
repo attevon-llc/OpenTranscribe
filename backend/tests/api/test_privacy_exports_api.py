@@ -198,9 +198,9 @@ def test_download_hands_out_a_presigned_link_to_a_ready_archive_and_audits_it(
         calls.append({"key": key, **kw})
         return "https://storage.example/exports/x.zip?sig=1"
 
-    from app.services.storage import minio_service
+    import app.services.storage.presigned as presigned_minio_service
 
-    monkeypatch.setattr(minio_service, "get_presigned_download_url", presign)
+    monkeypatch.setattr(presigned_minio_service, "get_presigned_download_url", presign)
 
     response = client.post(f"{ME}/{export.uuid}/download", headers=user_token_headers)
 

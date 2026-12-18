@@ -15,13 +15,13 @@ from typing import TYPE_CHECKING
 
 from minio.error import S3Error
 
+import app.services.storage.client as client_minio_service
 from app.core.config import settings
-from app.services.storage import minio_service
 from app.services.storage import storage_presign_identity
-from app.services.storage.minio_service import STORAGE_CLIENT_ERRORS
-from app.services.storage.minio_service import STORAGE_UNAVAILABLE_ERRORS
-from app.services.storage.minio_service import refuse_no_media_key
-from app.services.storage.minio_service import storage_failure
+from app.services.storage.errors import STORAGE_CLIENT_ERRORS
+from app.services.storage.errors import STORAGE_UNAVAILABLE_ERRORS
+from app.services.storage.errors import refuse_no_media_key
+from app.services.storage.errors import storage_failure
 from app.services.storage.storage_backend import clamp_presigned_expiry
 from app.services.storage.storage_backend import rewrite_public_host
 
@@ -41,7 +41,7 @@ class MinIOService:
     """
 
     def __init__(self) -> None:
-        self.client = minio_service.minio_client
+        self.client = client_minio_service.minio_client
 
     def upload_file(
         self,

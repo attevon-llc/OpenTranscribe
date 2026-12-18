@@ -640,7 +640,7 @@ def _cleanup_temp(file_uuid: str | None) -> None:
     if not file_uuid:
         return
     try:
-        from app.services.storage.minio_service import cleanup_temp_audio
+        from app.services.storage.temp_audio import cleanup_temp_audio
 
         cleanup_temp_audio(file_uuid)
     except OSError:

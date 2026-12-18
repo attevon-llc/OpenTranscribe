@@ -10,9 +10,9 @@ import urllib3
 from minio.error import S3Error
 
 from app.core.config import settings
-from app.services.storage.minio_service import _temp_audio_object_name
-from app.services.storage.minio_service import minio_client
+from app.services.storage.client import minio_client
 from app.services.storage.storage_absence import is_absent_error
+from app.services.storage.temp_audio import temp_audio_object_name
 
 
 class TempAudioUnavailableError(Exception):
@@ -31,7 +31,7 @@ def temp_audio_exists(file_uuid: str) -> bool:
     if scratch_volume.scratch_audio_path(file_uuid).exists():
         return True
     try:
-        minio_client.stat_object(settings.MEDIA_BUCKET_NAME, _temp_audio_object_name(file_uuid))
+        minio_client.stat_object(settings.MEDIA_BUCKET_NAME, temp_audio_object_name(file_uuid))
         return True
     except (S3Error, urllib3.exceptions.HTTPError, OSError) as exc:
         if is_absent_error(exc):

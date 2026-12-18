@@ -27,11 +27,11 @@ import logging
 from dataclasses import dataclass
 from enum import StrEnum
 
+import app.services.storage.objects as objects_minio_service
 from app.engine_client.embed import Priority
 from app.engine_client.errors import EngineError
 from app.services.speakers.speaker_cleanup import SpeakerImpact
 from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
-from app.services.storage import minio_service
 from app.services.voiceprint_upgrade import _db
 from app.services.voiceprint_upgrade import fingerprint as fp_check
 from app.services.voiceprint_upgrade import repository as repo
@@ -125,7 +125,10 @@ def reembed_speaker(speaker_uuid: str, review_uuid: str) -> ReembedResult:
     if not isinstance(gate, _Gate):
         return gate
     file, speaker = gate.file, gate.speaker
-    if not file.storage_path or minio_service.object_exists_and_size(file.storage_path) is None:
+    if (
+        not file.storage_path
+        or objects_minio_service.object_exists_and_size(file.storage_path) is None
+    ):
         return ReembedResult.MEDIA_MISSING
     plan = plan_file(FileInput(file, (speaker,), gate.segments))
     if not plan.items:

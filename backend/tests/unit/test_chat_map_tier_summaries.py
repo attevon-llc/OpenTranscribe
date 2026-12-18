@@ -30,8 +30,8 @@ from unittest.mock import patch
 
 import pytest
 
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.services.chat.citations import KIND_DIGEST
 from app.services.chat.citations import KIND_SUMMARY
 from app.services.chat.citations import build_overview_citations

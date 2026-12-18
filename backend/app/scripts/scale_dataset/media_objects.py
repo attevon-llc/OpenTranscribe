@@ -36,19 +36,22 @@ def materialize(mode: str, records: list[dict[str, Any]]) -> int:
         return 0
     from minio.commonconfig import CopySource
 
+    import app.services.storage.client as client_minio_service
+    import app.services.storage.objects as objects_minio_service
     from app.core.config import settings
-    from app.services.storage import minio_service
 
     wav = stub_wav()
     bucket = settings.MEDIA_BUCKET_NAME
 
     def one(rec: dict[str, Any]) -> None:
         if mode == "stub":
-            minio_service.upload_file(io.BytesIO(wav), len(wav), rec["storage_path"], "audio/wav")
+            objects_minio_service.upload_file(
+                io.BytesIO(wav), len(wav), rec["storage_path"], "audio/wav"
+            )
         else:
             if not rec.get("seed_storage_path"):
                 raise ValueError("copy mode needs a seed bundle exported with storage paths")
-            minio_service.minio_client.copy_object(
+            client_minio_service.minio_client.copy_object(
                 bucket, rec["storage_path"], CopySource(bucket, rec["seed_storage_path"])
             )
 

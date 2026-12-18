@@ -75,7 +75,7 @@ def test_detect_and_store_caches_v070s_spans_for_the_pii300_goldens(
 ):
     from app.core.enums import FileStatus
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
     from app.services.redaction.service import RedactionService
 
     by_text = {entry["text"]: entry["results"] for entry in golden}

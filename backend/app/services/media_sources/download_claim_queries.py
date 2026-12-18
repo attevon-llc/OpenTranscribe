@@ -20,7 +20,7 @@ from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.services.media_sources.media_download_playlist import DOWNLOAD_DISPATCHED_KEY
 from app.services.media_sources.media_download_playlist import DOWNLOAD_DUE_AT_KEY

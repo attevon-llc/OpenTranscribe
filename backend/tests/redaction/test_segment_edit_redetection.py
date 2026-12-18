@@ -119,7 +119,7 @@ def _seed_scanned_file(db_session, user):
     """A completed file whose redaction scan already finished cleanly."""
     from app.core.enums import FileStatus
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     media = MediaFile(
         uuid=uuid_pkg.uuid4(),
@@ -408,7 +408,7 @@ def test_editing_again_while_a_rescan_is_pending_does_not_queue_a_second_one(
     Each scan re-detects the WHOLE file, so a per-edit dispatch would multiply
     CPU work on the redaction worker for no additional coverage.
     """
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     install_no_engine(monkeypatch)
     media, segment = _seed_scanned_file(db_session, pii_masking_user)

@@ -22,7 +22,7 @@ from app.engine_client import playback as engine_playback
 from app.services.playback import queries
 from app.services.playback import tokens
 from app.services.playback.decision import PlaybackRoute
-from app.services.storage.minio_service import get_internal_presigned_url
+from app.services.storage.presigned import get_internal_presigned_url
 
 #: How long the engine has to fetch the original after a registration.
 _SOURCE_URL_TTL_SECONDS = 3600

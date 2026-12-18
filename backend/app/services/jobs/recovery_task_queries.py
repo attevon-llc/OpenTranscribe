@@ -7,7 +7,7 @@ from collections.abc import Collection
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.media import Task
+from app.models.task import Task
 
 
 def tasks_by_ids(db: Session, task_ids: Collection[str]) -> list[Task]:

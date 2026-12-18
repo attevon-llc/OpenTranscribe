@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.core.config import settings
-from app.models.media import Comment
+from app.models.comment import Comment
 from app.services.audit import audit_outbox
 from app.services.audit.content_audit import AuditedResource
 from app.services.audit.content_audit import stage_content_event

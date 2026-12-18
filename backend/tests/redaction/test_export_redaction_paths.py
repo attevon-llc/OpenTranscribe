@@ -28,8 +28,8 @@ from unittest.mock import patch
 import pytest
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.prompt import UserSetting
+from app.models.transcript_segment import TranscriptSegment
 from app.services.captions.subtitle_service import SubtitleService
 from app.services.redaction.config import resolve_effective_config
 from app.services.redaction.export_policy import ExportRedactionNotReadyError
@@ -283,7 +283,7 @@ class TestBulkExportWorker:
             "app.services.files.download_events.publish_bulk_event", lambda *a, **kw: None
         )
         monkeypatch.setattr(
-            "app.services.storage.minio_service.get_presigned_download_url",
+            "app.services.storage.presigned.get_presigned_download_url",
             lambda *a, **kw: "http://minio.invalid/x.zip",
         )
         monkeypatch.setattr("app.core.redis.get_redis", lambda: _NoopRedis())

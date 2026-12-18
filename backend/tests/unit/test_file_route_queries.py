@@ -11,12 +11,12 @@ from typing import Any
 
 import pytest
 
-from app.models.media import Analytics
-from app.models.media import Comment
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
+from app.models.analytics import Analytics
+from app.models.comment import Comment
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.models.upload_batch import UploadBatch
 from app.models.user import User
 from app.services.files import file_route_queries as q

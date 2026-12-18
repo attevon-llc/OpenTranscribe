@@ -11,7 +11,7 @@ from datetime import timedelta
 import pytest
 from app_plan import capture
 
-from app.models.media import Task
+from app.models.task import Task
 from app.services.transcription import pipeline_timing_queries as tq
 from app.services.transcription import transcription_task_queries as taskq
 from tests.fixtures.tag_world import make_file

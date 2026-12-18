@@ -8,9 +8,9 @@ from typing import Any
 import yt_dlp
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.exceptions import DomainError
 from app.core.exceptions import InvalidInputError
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.media_sources.media_download_formats import YOUTUBE_EXTRACTOR_ARGS

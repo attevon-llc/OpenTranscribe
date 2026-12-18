@@ -29,10 +29,10 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.redaction_config import EffectiveRedactionConfig
+from app.models.comment import Comment
 from app.models.data_subject_request import DataSubjectRequest
-from app.models.media import Comment
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.speaker import SpeakerProfile
 from app.models.user import User

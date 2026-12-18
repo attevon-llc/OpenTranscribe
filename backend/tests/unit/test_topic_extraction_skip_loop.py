@@ -30,10 +30,10 @@ from datetime import datetime
 import pytest
 
 from app.core.config import settings
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
 from app.models.prompt import UserSetting
+from app.models.task import Task
 from app.models.user_llm_settings import UserLLMSettings
 from app.services.jobs.task_detection_service import TaskDetectionService
 from app.services.jobs.task_recovery_service import TaskRecoveryService

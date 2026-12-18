@@ -11,7 +11,7 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.models.topic import TopicSuggestion
 from app.models.upload_batch import UploadBatch
 

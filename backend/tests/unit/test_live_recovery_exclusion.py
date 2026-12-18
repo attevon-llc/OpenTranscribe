@@ -20,8 +20,8 @@ from app_plan import explain_last
 from sqlalchemy import select
 from sqlalchemy import text
 
+from app.core.enums import FileStatus
 from app.models.live_session import STATES
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import exclude_open_live_files
 from app.services.jobs.stuck_file_recovery import check_for_stuck_files

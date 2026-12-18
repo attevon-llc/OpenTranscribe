@@ -115,7 +115,7 @@ def _latest_index_status() -> Any:
     file (EXPLAIN: 20,000 + 10,108 loops on a 30,000-file library). A file with no row has a
     NULL ``status`` after the outer join. Ordering is the old ``ORDER BY ... LIMIT 1``'s.
     """
-    from app.models.media import Task
+    from app.models.task import Task
 
     return (
         select(Task.media_file_id, Task.status)
@@ -132,9 +132,9 @@ def _latest_index_status() -> Any:
 
 def _completed_with_transcript(db: Session, latest: Any, *columns: Any) -> Any:
     """Completed files with a transcript, outer-joined to their latest indexing row."""
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     has_segments = exists(
         select(TranscriptSegment.id).where(TranscriptSegment.media_file_id == MediaFile.id)

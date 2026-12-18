@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from app.core.enums import RecordedDateSource
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 
 from .date_sources import OPENING_SEGMENTS
 from .date_sources import from_container

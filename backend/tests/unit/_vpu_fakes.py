@@ -272,7 +272,7 @@ def install(monkeypatch, db_session, user_id: int) -> World:
         tracker.observe("minio.stat")
         return 1 if path in world.media_present else None
 
-    monkeypatch.setattr(embed_phase.minio_service, "object_exists_and_size", object_exists)
+    monkeypatch.setattr(embed_phase.objects_minio_service, "object_exists_and_size", object_exists)
     monkeypatch.setattr(
         fingerprint,
         "_v5_meta",

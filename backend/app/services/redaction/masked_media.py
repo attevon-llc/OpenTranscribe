@@ -33,7 +33,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from app.core.redaction_config import EffectiveRedactionConfig
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.services.redaction.audio_mask import AudioMaskError
 from app.services.redaction.audio_mask import Interval
 from app.services.redaction.audio_mask import SpanSegment

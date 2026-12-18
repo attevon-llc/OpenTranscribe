@@ -80,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = _parse_args(argv)
 
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     with session_scope() as db:
         try:

@@ -131,7 +131,7 @@ class _MinioRangeReader:
         return self._pos
 
     def read(self, n: int = -1) -> bytes:
-        from app.services.storage.minio_service import range_read
+        from app.services.storage.objects import range_read
 
         remaining = self._size - self._pos
         if n is None or n < 0:
@@ -173,7 +173,7 @@ def compute_from_minio(object_name: str, size: int | None = None) -> str | None:
     from minio.error import S3Error
 
     try:
-        from app.services.storage.minio_service import object_exists_and_size
+        from app.services.storage.objects import object_exists_and_size
 
         if size is None:
             size = object_exists_and_size(object_name)

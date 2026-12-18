@@ -98,10 +98,12 @@ def test_rediarize_logs_that_storage_was_unreachable_and_still_falls_back(
     def _decode_original(_url, _path, **_kwargs):
         raise _FallbackReachedError
 
-    from app.services.storage import minio_service
+    import app.services.storage.presigned as presigned_minio_service
     from app.tasks.transcription import audio_processor
 
-    monkeypatch.setattr(minio_service, "get_internal_presigned_url", lambda *_a, **_k: "url")
+    monkeypatch.setattr(
+        presigned_minio_service, "get_internal_presigned_url", lambda *_a, **_k: "url"
+    )
     monkeypatch.setattr(audio_processor, "write_wav", _decode_original)
 
     with caplog.at_level(logging.WARNING, logger=rediarize_task.logger.name):

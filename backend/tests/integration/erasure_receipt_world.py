@@ -43,7 +43,7 @@ def _db():
 
 
 def _put(bucket: str, key: str, world: World) -> None:
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     if not minio_client.bucket_exists(bucket):
         minio_client.make_bucket(bucket)
@@ -84,7 +84,7 @@ def build_world(
     from app.core.config import settings
     from app.core.security import get_password_hash
     from app.models.chat import ChatConversation
-    from app.models.media import Comment
+    from app.models.comment import Comment
     from app.models.media import MediaFile
     from app.models.speaker import Speaker
     from app.models.speaker import SpeakerProfile
@@ -204,7 +204,7 @@ def cleanup(world: World) -> None:
     """Remove whatever the erasure left (best effort, every store). Never raises."""
     from app.core.config import settings
     from app.services.opensearch_service import get_opensearch_client
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     opensearch_client = get_opensearch_client()
     with contextlib.suppress(Exception):

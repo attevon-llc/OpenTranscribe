@@ -66,9 +66,9 @@ from sqlalchemy.exc import OperationalError
 
 from app.core.queues import CeleryQueues
 from app.models.media import MediaFile
-from app.models.media import Task
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.task import Task
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.services.system.stats_helpers import eta_from_counts
 from app.services.system.stats_helpers import format_bytes

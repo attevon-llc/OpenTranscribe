@@ -1,6 +1,6 @@
 /**
  * Pins the realtime reconnect policy. Close codes are a contract with
- * `backend/app/api/websockets.py`: 4004 means the user's sessions were revoked
+ * `backend/app/api/websockets/connection_manager.py`: 4004 means the user's sessions were revoked
  * (logout-all, password reset, admin termination), so the client must re-check the
  * session before reconnecting instead of retrying with a refused cookie. 4003 (bad or
  * expired token at the handshake) currently takes the ordinary backoff path; pinned so a

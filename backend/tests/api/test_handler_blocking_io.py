@@ -89,7 +89,8 @@ import app.api.endpoints.tags.discovery as tags_discovery
 import app.api.endpoints.tags.operations as tags_operations
 import app.api.endpoints.tags.sharing as tags_sharing
 import app.api.endpoints.takedown.admin_quarantine as admin_quarantine
-import app.api.websockets as websockets
+import app.api.websockets.connection_manager as ws_connection_manager
+import app.api.websockets.redis_bridge as ws_redis_bridge
 import app.services.files.file_hash as file_hash
 import app.services.search.neural_bootstrap as neural_bootstrap
 import app.startup.maintenance as startup_maintenance
@@ -322,9 +323,9 @@ BLOCKING_HELPERS = [
     # ensure_neural_search_bootstrap.
     (neural_bootstrap, "_adopt_registered_model"),
     # Builds a lazily-connecting async pool and schedules a task; nothing to await.
-    (websockets, "setup_redis"),
+    (ws_redis_bridge, "setup_redis"),
     # In-memory bookkeeping only, mirroring ConnectionManager.disconnect.
-    (websockets, "ConnectionManager.connect"),
+    (ws_connection_manager, "ConnectionManager.connect"),
     # Blocking SQLAlchemy (+ object-storage deletes) on the upload request path.
     (file_hash, "check_duplicate_by_fingerprint"),
     (file_hash, "cleanup_failed_duplicates"),

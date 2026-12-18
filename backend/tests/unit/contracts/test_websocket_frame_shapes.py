@@ -15,22 +15,28 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api import websockets as ws_module
+import app.api.websockets.connection_manager as connection_manager_websockets
+import app.api.websockets.endpoint as endpoint_websockets
+import app.api.websockets.handshake as handshake_websockets
+import app.api.websockets.redis_bridge as redis_bridge_websockets
+from app.services.notifications import ws_admission
 
 
 def _sent(socket: AsyncMock) -> list[dict]:
     return [json.loads(call.args[0]) for call in socket.send_text.call_args_list]
 
 
-async def _publish(manager: ws_module.ConnectionManager, event: dict) -> None:
-    await ws_module._dispatch_notification({"type": "message", "data": json.dumps(event)})
+async def _publish(manager: connection_manager_websockets.ConnectionManager, event: dict) -> None:
+    await redis_bridge_websockets._dispatch_notification(
+        {"type": "message", "data": json.dumps(event)}
+    )
     await manager.flush()
 
 
 @pytest.fixture
-def manager(monkeypatch: pytest.MonkeyPatch) -> ws_module.ConnectionManager:
-    fresh = ws_module.ConnectionManager()
-    monkeypatch.setattr(ws_module, "manager", fresh)
+def manager(monkeypatch: pytest.MonkeyPatch) -> connection_manager_websockets.ConnectionManager:
+    fresh = connection_manager_websockets.ConnectionManager()
+    monkeypatch.setattr(connection_manager_websockets, "manager", fresh)
     return fresh
 
 
@@ -76,11 +82,11 @@ def test_the_socket_greets_then_echoes_and_ignores_authenticate(monkeypatch, man
     async def _authenticated(_websocket):
         return user, None
 
-    monkeypatch.setattr(ws_module, "_authenticate_handshake", _authenticated)
-    monkeypatch.setattr(ws_module, "setup_redis", lambda: None)
-    monkeypatch.setattr(ws_module.ws_admission, "handshake_allowed", AsyncMock(return_value=True))
+    monkeypatch.setattr(handshake_websockets, "authenticate_handshake", _authenticated)
+    monkeypatch.setattr(redis_bridge_websockets, "setup_redis", lambda: None)
+    monkeypatch.setattr(ws_admission, "handshake_allowed", AsyncMock(return_value=True))
     app = FastAPI()
-    app.add_api_websocket_route("/ws", ws_module.websocket_endpoint)
+    app.add_api_websocket_route("/ws", endpoint_websockets.websocket_endpoint)
 
     with TestClient(app) as client, client.websocket_connect("/ws") as socket:
         assert json.loads(socket.receive_text()) == {

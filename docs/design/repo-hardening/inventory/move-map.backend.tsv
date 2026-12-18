@@ -300,7 +300,7 @@ backend/app/api/router.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, on
 backend/app/api/saml_request.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/service_scopes.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/validation_errors.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/api/websockets.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/api/websockets.py	DELETE	DELETE	BE-4	-	-	applied	api/websockets.py split by concern into the api/websockets package	BE-4b-api: checked against the tree
 backend/app/auth/CLAUDE.md	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/auth/account_linking.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/auth/approval.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1759,3 +1759,8 @@ backend/app/services/transcription/cancelled_run.py	keep	keep	-	-	-	keep	added a
 backend/app/services/transcription/cancelled_run_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
 backend/app/services/transcription/pipeline_dispatch.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
 backend/app/services/transcription/stage_dispatch.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/api/websockets/__init__.py	keep	keep	-	-	-	keep	added by BE-4: api/websockets.py split by concern into the api/websockets package	BE-4b-api: checked against the tree
+backend/app/api/websockets/connection_manager.py	keep	keep	-	-	-	keep	added by BE-4: api/websockets.py split by concern into the api/websockets package	BE-4b-api: checked against the tree
+backend/app/api/websockets/redis_bridge.py	keep	keep	-	-	-	keep	added by BE-4: api/websockets.py split by concern into the api/websockets package	BE-4b-api: checked against the tree
+backend/app/api/websockets/handshake.py	keep	keep	-	-	-	keep	added by BE-4: api/websockets.py split by concern into the api/websockets package	BE-4b-api: checked against the tree
+backend/app/api/websockets/endpoint.py	keep	keep	-	-	-	keep	added by BE-4: api/websockets.py split by concern into the api/websockets package	BE-4b-api: checked against the tree

@@ -3,7 +3,6 @@ from enum import Enum
 
 from fastapi import APIRouter
 
-from . import websockets
 from .endpoints import auth
 from .endpoints import chat
 from .endpoints import tags
@@ -105,6 +104,7 @@ from .endpoints.transcripts import transcript_segments
 from .endpoints.voiceprint_upgrade import speaker_reviews
 from .endpoints.voiceprint_upgrade import voiceprint_upgrade
 from .endpoints.watch_sources import watch_sources
+from .websockets import endpoint as websocket_endpoint
 
 logger = logging.getLogger(__name__)
 
@@ -666,4 +666,4 @@ include_router_with_consistency(
 )
 
 # Include WebSocket router without prefix since it handles its own paths
-api_router.include_router(websockets.router, tags=["websockets"])
+api_router.include_router(websocket_endpoint.router, tags=["websockets"])

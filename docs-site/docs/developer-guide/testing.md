@@ -409,7 +409,7 @@ Both cost a debugging cycle, and both make an auditor over-report by a third:
 ### The shell scripts are tested too
 
 `backend/tests/unit/test_shell_expansion_guards.py` asserts that every `$VAR` expansion in
-`opentr.sh` and `scripts/common.sh` is **defaulted** — `${VAR:-x}`, or `: "${VAR:=}"` in the
+`opentr.sh` and `scripts/lib/common.sh` is **defaulted** — `${VAR:-x}`, or `: "${VAR:=}"` in the
 `opentr.sh` prologue. Both scripts run under `set -uo pipefail`, so an unguarded optional
 `.env` variable is not a style nit: it is a hard abort. `common.sh` read a bare
 `[ -n "$GPU_DEVICE_ID" ]` while `opentr.sh` defaulted five *other* optional variables and not

@@ -40,7 +40,7 @@ REPO="attevon-llc/OpenTranscribe"
 
 # The oldest release `--version vX.Y.Z` is supported for, and WHY it is not simply "all".
 #
-# v0.1.0-v0.2.1 shipped before nginx/site.conf.template and scripts/generate-ssl-cert.sh
+# v0.1.0-v0.2.1 shipped before nginx/site.conf.template and scripts/ops/generate-ssl-cert.sh
 # existed, and both are non-optional in release-manifest.txt because the nginx/HTTPS
 # deployment genuinely cannot run without them. The alternative -- marking them optional
 # so old tags pass -- would stop the gate noticing if a CURRENT release lost them, which

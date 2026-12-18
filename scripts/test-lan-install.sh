@@ -175,7 +175,7 @@ sans="$(openssl s_client -connect "${HOST}:${HTTPS_PORT}" -servername "$HOST" </
 if san_covers_host "$HOST" "$sans"; then
     ok "2 certificate covers ${HOST}"
 else
-    bad "2 certificate covers ${HOST}" "subjectAltName was: ${sans:-unreadable}. Re-run scripts/generate-ssl-cert.sh with this name/IP (--auto-ip)."
+    bad "2 certificate covers ${HOST}" "subjectAltName was: ${sans:-unreadable}. Re-run scripts/ops/generate-ssl-cert.sh with this name/IP (--auto-ip)."
 fi
 
 # 4: plain HTTP only redirects.

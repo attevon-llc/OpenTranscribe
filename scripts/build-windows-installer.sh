@@ -13,8 +13,8 @@ set -e
 
 # Source shared functions (colors, print helpers, model selection)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=scripts/offline-common.sh
-source "${SCRIPT_DIR}/offline-common.sh"
+# shellcheck source=scripts/lib/offline-common.sh
+source "${SCRIPT_DIR}/lib/offline-common.sh"
 
 # Parse command line arguments
 # shellcheck disable=SC2034 # used by sourced offline-common.sh
@@ -230,14 +230,14 @@ setup_directories() {
 download_models() {
     print_header "Provisioning AI Models"
 
-    # One provisioning path for every install: scripts/download-models.sh pulls, converts, exports
+    # One provisioning path for every install: scripts/ops/download-models.sh pulls, converts, exports
     # and verifies the engine's pinned model sets (`ot-engine models ...`, in the engine image)
     # and fetches the NLTK corpora. It runs against the build machine's own model cache and is
     # idempotent, so a cache provisioned earlier is only re-verified. No Hugging Face token is
     # needed: every set is ungated.
     local model_cache="${MODEL_CACHE_DIR:-./models}"
     print_info "Provisioning the engine's models into ${model_cache} (several GB on a first run)..."
-    if ! bash "$(pwd)/scripts/download-models.sh" "${model_cache}"; then
+    if ! bash "$(pwd)/scripts/ops/download-models.sh" "${model_cache}"; then
         print_error "Model provisioning failed; an offline package without verified engine models never becomes ready"
         exit 1
     fi

@@ -47,7 +47,7 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
   per-family file allow-list, size, VRAM hint, language set, tasks, timestamp grid, timing offset,
   licence facts and the engine's `engine_id`. Stdlib only. `local.models` in the provider catalog,
   `schemas/processing_request.VALID_LOCAL_ASR_MODELS`, the model library, the engine install and
-  `scripts/download-models.py` all read it (`test_catalog_drives_every_list.py`). Existing ids are
+  `scripts/ops/download-models.py` all read it (`test_catalog_drives_every_list.py`). Existing ids are
   stored in `asr.local_model` and `media_file.requested_whisper_model` and never change.
   The model library installs a model THROUGH THE ENGINE (`services/local_models/engine_install.py`:
   `AdminService.InstallModelSet` on the model's manifest set, `<engine id>-native` for a Whisper

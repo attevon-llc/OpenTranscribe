@@ -8,12 +8,12 @@
 #
 # Usage:
 #   1. Set NGINX_SERVER_NAME in .env (e.g., transcribe.local or your domain)
-#   2. Generate SSL certificates (see scripts/generate-ssl-cert.sh)
+#   2. Generate SSL certificates (see scripts/ops/generate-ssl-cert.sh)
 #   3. Run: ./opentranscribe.sh start (installed deployment) or ./opentr.sh start prod.
 #      This overlay is loaded in production only; ./opentr.sh start dev skips it.
 #
 # For homelab (local CA + server certificate):
-#   ./scripts/generate-ssl-cert.sh transcribe.local
+#   ./scripts/ops/generate-ssl-cert.sh transcribe.local
 #
 # For production with Let's Encrypt:
 #   See docs-site/docs/configuration/nginx-setup.md for Certbot instructions

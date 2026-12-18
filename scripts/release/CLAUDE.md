@@ -154,7 +154,7 @@ operator steps: releasing.md, "Signing the published images" and "Release signin
   verify). A missing cosign or key is `not-measured` (blocking), never a pass. `publish` reads each index
   digest ONCE after assembling and checks and signs that `repo@digest`; `promote` resolves `:vX.Y.Z` once,
   verifies and copies that digest, then verifies `:latest`.
-- **Pinned cosign.** `scripts/lib/cosign.pin` + `scripts/install-cosign.sh`; `imgsign_*` refuse any other
+- **Pinned cosign.** `scripts/lib/cosign.pin` + `scripts/ops/install-cosign.sh`; `imgsign_*` refuse any other
   `GitVersion`. v3 flags differ from v2 and from the main-branch docs (`--no-signing-config` does not
   exist in v3.1.6), so check a bump against `cosign <cmd> --help` of the new binary.
 - Tests: `backend/tests/unit/test_image_signing.py` (fake `cosign`, `tests/unit/_fake_cosign_bin.py`, accepts only the

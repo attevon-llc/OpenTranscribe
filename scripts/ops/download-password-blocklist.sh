@@ -5,7 +5,7 @@
 # hashes only) from Have I Been Pwned "Pwned Passwords" and writes it to
 # <model_cache_dir>/password-blocklist/, which the backend container reads.
 #
-# Usage: ./scripts/download-password-blocklist.sh [model_cache_dir]
+# Usage: ./scripts/ops/download-password-blocklist.sh [model_cache_dir]
 #        ./opentranscribe.sh download-models password-blocklist
 #
 # Takes a few hours (1,048,576 small requests to the official k-anonymity range API,
@@ -19,15 +19,15 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-# read_env_value comes from scripts/common.sh, the one reader that follows Compose's .env grammar.
-if [ ! -f "$SCRIPT_DIR/common.sh" ]; then
-    echo "scripts/common.sh is missing next to $(basename "${BASH_SOURCE[0]}"); it is part of every release (release-manifest.txt)." >&2
+# read_env_value comes from scripts/lib/common.sh, the one reader that follows Compose's .env grammar.
+if [ ! -f "$SCRIPT_DIR/../lib/common.sh" ]; then
+    echo "scripts/lib/common.sh is missing next to $(basename "${BASH_SOURCE[0]}"); it is part of every release (release-manifest.txt)." >&2
     exit 1
 fi
-# shellcheck source=scripts/common.sh
-. "$SCRIPT_DIR/common.sh"
+# shellcheck source=scripts/lib/common.sh
+. "$SCRIPT_DIR/../lib/common.sh"
 
 MODEL_CACHE_DIR="${1:-}"
 if [ -z "$MODEL_CACHE_DIR" ]; then

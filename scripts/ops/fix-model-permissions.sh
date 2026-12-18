@@ -6,11 +6,11 @@
 # user implementation in OpenTranscribe backend containers.
 #
 # USAGE:
-#   ./scripts/fix-model-permissions.sh
+#   ./scripts/ops/fix-model-permissions.sh
 #
 # WHAT IT DOES:
 #   - Changes ownership of model cache directories to the container user
-#     (UID:GID 1000:999 — appuser; see CONTAINER_UID_GID in scripts/common.sh)
+#     (UID:GID 1000:999 — appuser; see CONTAINER_UID_GID in scripts/lib/common.sh)
 #   - Ensures proper permissions (755 for directories, 644 for files)
 #   - Works with both host-mounted volumes and Docker volumes
 #
@@ -25,7 +25,7 @@ set -e # Exit on error
 # Container user ownership. appuser in the backend image is `useradd -u 1000` (UID pinned)
 # but `groupadd -r appuser` (system group, no GID pin) — it lands at gid 999, so a chown to
 # 1000:1000 sets a group that does not exist in the image (issue #580). Kept in sync with
-# CONTAINER_UID_GID in scripts/common.sh; this script is standalone, so it defines its own.
+# CONTAINER_UID_GID in scripts/lib/common.sh; this script is standalone, so it defines its own.
 CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"
 
 # Colors for output
@@ -36,17 +36,17 @@ NC='\033[0m' # No Color
 
 # Get the script directory and project root
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-# read_env_value comes from scripts/common.sh, the one reader that follows Compose's .env grammar.
+# read_env_value comes from scripts/lib/common.sh, the one reader that follows Compose's .env grammar.
 # env_reader.py is a dev/CI-only helper that never reaches a standalone install (issue #590/#581);
 # common.sh is in release-manifest.txt, so it is always beside this script.
-if [ ! -f "$SCRIPT_DIR/common.sh" ]; then
-    echo "scripts/common.sh is missing next to $(basename "${BASH_SOURCE[0]}"); it is part of every release (release-manifest.txt)." >&2
+if [ ! -f "$SCRIPT_DIR/../lib/common.sh" ]; then
+    echo "scripts/lib/common.sh is missing next to $(basename "${BASH_SOURCE[0]}"); it is part of every release (release-manifest.txt)." >&2
     exit 1
 fi
-# shellcheck source=scripts/common.sh
-. "$SCRIPT_DIR/common.sh"
+# shellcheck source=scripts/lib/common.sh
+. "$SCRIPT_DIR/../lib/common.sh"
 
 echo -e "${GREEN}OpenTranscribe Model Cache Permission Fixer${NC}"
 echo "=============================================="

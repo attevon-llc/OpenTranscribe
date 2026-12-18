@@ -39,11 +39,11 @@ EXEMPT: dict[tuple[str, str], str] = {
         "live-port-default",
     ): "source text fed to the audit-tests detectors as must-fire cases; it is never executed",
     (
-        "scripts/install-offline-package.sh",
+        "scripts/ops/install-offline-package.sh",
         "live-port-default",
     ): "ships inside the offline install package to end users: the stock URL it prints is the installer's documented layout, not a developer stack guess",
     (
-        "scripts/opentr-offline.sh",
+        "scripts/ops/opentr-offline.sh",
         "live-port-default",
     ): "ships inside the offline install package to end users: the stock URL it prints is the installer's documented layout, not a developer stack guess",
     (
@@ -81,7 +81,7 @@ EXEMPT: dict[tuple[str, str], str] = {
 }
 
 # Files whose compose invocations are the stack owners (they derive the project themselves).
-D4_OWNERS = ("opentr.sh", "opentranscribe.sh", "scripts/common.sh")
+D4_OWNERS = ("opentr.sh", "opentranscribe.sh", "scripts/lib/common.sh")
 
 
 # ----------------------------------------------------------------------------- text extraction

@@ -10,8 +10,8 @@
 set -uo pipefail
 
 # Source common functions
-# shellcheck source=scripts/common.sh
-source ./scripts/common.sh
+# shellcheck source=scripts/lib/common.sh
+source ./scripts/lib/common.sh
 # shellcheck source=scripts/opentr-targets.sh
 source ./scripts/opentr-targets.sh
 # shellcheck source=scripts/opentr-info.sh
@@ -119,7 +119,7 @@ require_env_file_or_die() {
 }
 
 # Default the optional .env-sourced variables this script reads — directly or
-# through scripts/common.sh — so `set -u` doesn't abort when they're absent from
+# through scripts/lib/common.sh — so `set -u` doesn't abort when they're absent from
 # .env. These are all genuinely optional (storage paths, nginx server name, GPU
 # device id, ports).
 #
@@ -143,7 +143,7 @@ require_env_file_or_die() {
 : "${PKI_HTTP_PORT:=}"
 : "${OT_PORT_PROBE:=}"  # fresh_port_in_use test hook (#1367)
 # Grace period (seconds) for CUDA-holding services on stop/down/restart (issue #782).
-# scripts/common.sh (sourced above) already assigns this with `${OT_STOP_GRACE_GPU:-30}`,
+# scripts/lib/common.sh (sourced above) already assigns this with `${OT_STOP_GRACE_GPU:-30}`,
 # which satisfies `set -u` on its own — this entry exists for the drift-guard contract
 # test_stop_grace_period_wiring.py enforces (opentr.sh's defaults block, common.sh's
 # assignment, and the compose `${OT_STOP_GRACE_GPU:-Ns}` default must all agree on 30).
@@ -331,7 +331,7 @@ show_help() {
   echo "  bench collate                            - Aggregate per-level metrics into the master tables"
   echo ""
   echo "HTTPS/SSL Setup (for microphone recording from other devices):"
-  echo "  1. Generate certificates: ./scripts/generate-ssl-cert.sh opentranscribe.local --auto-ip"
+  echo "  1. Generate certificates: ./scripts/ops/generate-ssl-cert.sh opentranscribe.local --auto-ip"
   echo "  2. Add to .env: NGINX_SERVER_NAME=opentranscribe.local"
   echo "  3. Start production (nginx is skipped in dev): ./opentr.sh start prod"
   echo "  See https://docs.opentranscribe.app/docs/installation/small-business-lan"
@@ -673,7 +673,7 @@ add_nginx_overlay() {
         echo "   Expected: $CERT_FILE and $KEY_FILE"
         echo ""
         echo "   Generate certificates with:"
-        echo "   ./scripts/generate-ssl-cert.sh $NGINX_SERVER_NAME --auto-ip"
+        echo "   ./scripts/ops/generate-ssl-cert.sh $NGINX_SERVER_NAME --auto-ip"
         echo ""
         echo "   Or disable NGINX by commenting out NGINX_SERVER_NAME in .env"
         exit 1
@@ -2299,7 +2299,7 @@ start_app() {
       WATCH_HOST_PATH="${WATCH_HOST_PATH:-./watch}"
       [ -n "$DRY_RUN_FLAG" ] || mkdir -p "$WATCH_HOST_PATH"
       # Match the non-root container user so imports can read/write. appuser is
-      # uid 1000 / gid 999 (see CONTAINER_UID_GID in scripts/common.sh) — the owner
+      # uid 1000 / gid 999 (see CONTAINER_UID_GID in scripts/lib/common.sh) — the owner
       # bit is what the import path needs, but keep the GID honest.
       [ -n "$DRY_RUN_FLAG" ] || chown_watch_folder "$WATCH_HOST_PATH"
       export WATCH_HOST_PATH
@@ -2699,7 +2699,7 @@ reset_and_init() {
       WATCH_HOST_PATH="${WATCH_HOST_PATH:-./watch}"
       [ -n "$DRY_RUN_FLAG" ] || mkdir -p "$WATCH_HOST_PATH"
       # Match the non-root container user so imports can read/write. appuser is
-      # uid 1000 / gid 999 (see CONTAINER_UID_GID in scripts/common.sh) — the owner
+      # uid 1000 / gid 999 (see CONTAINER_UID_GID in scripts/lib/common.sh) — the owner
       # bit is what the import path needs, but keep the GID honest.
       [ -n "$DRY_RUN_FLAG" ] || chown_watch_folder "$WATCH_HOST_PATH"
       export WATCH_HOST_PATH
@@ -2812,7 +2812,7 @@ reset_and_init() {
   print_access_info
 }
 
-# backup_database / restore_database moved to scripts/common.sh (issue #613),
+# backup_database / restore_database moved to scripts/lib/common.sh (issue #613),
 # parameterized by a leading compose-files chain and front-end name so opentr.sh and
 # opentranscribe.sh share exactly one implementation of the DROP DATABASE restore path.
 # common.sh is sourced at the top of this file, so both functions are already in scope.
@@ -2922,7 +2922,7 @@ restart_all() {
 }
 
 # Helper: stop all containers from both dev and prod compose chains, plus stragglers
-# Drain (b): container-driven counterpart to ot_drain_gpu_workers() (scripts/common.sh),
+# Drain (b): container-driven counterpart to ot_drain_gpu_workers() (scripts/lib/common.sh),
 # for stop_all_containers() specifically -- it runs BOTH a dev and a prod compose chain
 # below, so no single chain is guaranteed to be the one that actually started a given
 # service (e.g. after an overlay changed between the run that created a container and

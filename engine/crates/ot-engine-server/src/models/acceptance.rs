@@ -108,7 +108,7 @@ impl ModelSet {
 pub enum Method {
     /// Typed in `setup-opentranscribe.sh`.
     SetupScript,
-    /// Typed in `scripts/download-models.sh` (or `ot-engine models pull` on a terminal).
+    /// Typed in `scripts/ops/download-models.sh` (or `ot-engine models pull` on a terminal).
     DownloadScript,
     /// The `--accept-licence` flag of an unattended install.
     Flag,

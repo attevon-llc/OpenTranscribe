@@ -52,7 +52,7 @@ def fake_repo(tmp_path: Path) -> Path:
         'FRESH_PORT_VARS=(\n  "BACKEND_PORT=5174"  # backend\n  "FRONTEND_PORT=5173"\n)\n'
         "exit 0\n",
     )
-    _write(root / "scripts" / "generate-ssl-cert.sh", f'#!/bin/bash\necho ssl >> "{log}"\n')
+    _write(root / "scripts" / "ops" / "generate-ssl-cert.sh", f'#!/bin/bash\necho ssl >> "{log}"\n')
     _write(
         root / "scripts" / "ops" / "pki" / "setup-test-pki.sh",
         f'#!/bin/bash\necho pki >> "{log}"\nmkdir -p scripts/ops/pki/test-certs\n'

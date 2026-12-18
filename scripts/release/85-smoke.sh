@@ -220,7 +220,7 @@ att_checked=0
 att_bad=()
 if ! imgsign_verify_ready; then
     record published-signatures-verify not-measured "${IMGSIGN_PROBLEMS[*]}" \
-        "scripts/install-cosign.sh; commit a public key in security/keys/"
+        "scripts/ops/install-cosign.sh; commit a public key in security/keys/"
     record sbom-attestations-verify not-measured "${IMGSIGN_PROBLEMS[*]}"
     fail=1
 else

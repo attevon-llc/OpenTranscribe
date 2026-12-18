@@ -121,7 +121,7 @@ Line numbers are against `46bce654c`.
 | Console on :9001 behind `/minio/` | `docker-compose.yml:74, 87`, nginx `location ^~ /minio/` | cosmetic |
 | `mc` **inside the MinIO container** (ETag snapshot that proves no object mutation across an upgrade) | `scripts/release-tests/test-upgrade.sh:1058-1062, 1084-1090` | Silo ships `mcli` with an `mc` alias (claimed). Fails soft to `[]` otherwise |
 | `mc` in operator docs | `docs-site/docs/operations/backup-restore.md:314-333, 454-488`, `production-deployment.md:338-339` | docs only. `quay.io/minio/mc` in docs is now unpullable too |
-| Image pin references | `docker-compose.yml:62`, `scripts/uninstall-offline-package.sh:269, 291`, `README-OFFLINE.md:598`, `docs-site/docs/installation/offline-installation.md:60, 70`, `backend/tests/unit/test_minio_image_registry.py` | must move together |
+| Image pin references | `docker-compose.yml:62`, `scripts/ops/uninstall-offline-package.sh:269, 291`, `README-OFFLINE.md:598`, `docs-site/docs/installation/offline-installation.md:60, 70`, `backend/tests/unit/test_minio_image_registry.py` | must move together |
 
 Settings surface (`backend/app/core/config.py`): `MINIO_ROOT_USER/PASSWORD/HOST/PORT/SECURE` at
 `:522-526`, `STORAGE_BACKEND` (`minio|s3`) at `:551`, `S3_*` at `:554-578`,

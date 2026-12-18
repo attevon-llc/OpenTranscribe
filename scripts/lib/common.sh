@@ -3,7 +3,7 @@
 # Common functions for OpenTranscribe shell scripts
 # These functions are used by opentr.sh to provide common functionality
 #
-# Usage: source ./scripts/common.sh
+# Usage: source ./scripts/lib/common.sh
 #
 # NOTE: opentr.sh runs under `set -uo pipefail`, and this file is sourced INTO
 # that shell — so every expansion here of a variable this file does not itself
@@ -27,7 +27,7 @@ CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"
 
 # Grace period (seconds) given to CUDA-holding services on `docker stop`/`down`/`restart`
 # before the daemon SIGKILLs them (issue #782). Ships to end users
-# (the `scripts/common.sh` row of release-manifest.txt), so this is the ONE source both front ends read; opentr.sh's
+# (the `scripts/lib/common.sh` row of release-manifest.txt), so this is the ONE source both front ends read; opentr.sh's
 # own defaults block ALSO carries a `: "${OT_STOP_GRACE_GPU:=30}"` (required by
 # backend/tests/unit/test_shell_env_var_guards.py's contract, and it is what makes this
 # name visible to opentranscribe.sh in the drift-guard scan even though that script does
@@ -383,7 +383,7 @@ fix_model_cache_permissions() {
 
     # If both methods fail, show warning
     echo "⚠️  Warning: Could not automatically fix model cache permissions"
-    echo "   If you encounter permission errors, run: ./scripts/fix-model-permissions.sh"
+    echo "   If you encounter permission errors, run: ./scripts/ops/fix-model-permissions.sh"
     return 1
   fi
 
@@ -1031,7 +1031,7 @@ ot_remove_finished_oneshots() {
 # test passes "docker exec -i <throwaway-opensearch>", and the tests drive the exact code
 # the CLI ships rather than a re-implementation.
 #
-# The work itself is done by scripts/voiceprint-backup.py, piped into the OpenSearch
+# The work itself is done by scripts/ops/voiceprint-backup.py, piped into the OpenSearch
 # container's own python3 (`python3 -c "$(cat …)"`). Running it THERE rather than on the
 # host is deliberate: it needs no host tooling, so a `curl | bash` production install is
 # covered identically to a git checkout, and it talks to 127.0.0.1:9200 inside the
@@ -1056,7 +1056,7 @@ voiceprint_artifact_path() {
 voiceprint_helper_path() {
   local here
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  echo "$here/voiceprint-backup.py"
+  echo "$here/../ops/voiceprint-backup.py"
 }
 
 # Shared runner for the three modes below. Fails loudly (never silently degrades) when the
@@ -1081,7 +1081,7 @@ _voiceprint_run() {
     # the explanation destroyed. Observed 2026-09-07: a rehearsal upgrade hop failed here
     # and the cause (this very message) was unrecoverable from the logs.
     echo "❌ voiceprint $mode: helper not found at $helper" >&2
-    echo "   Re-download it (release-manifest.txt lists scripts/voiceprint-backup.py) —" >&2
+    echo "   Re-download it (release-manifest.txt lists scripts/ops/voiceprint-backup.py) —" >&2
     echo "   without it, speaker voiceprints are NOT covered by this backup." >&2
     return 1
   fi
@@ -1202,8 +1202,8 @@ report_voiceprint_consistency() {
 #
 # Moved here from opentr.sh so both front ends — opentr.sh (a git checkout) and
 # opentranscribe.sh (the shipped production entry point, the `opentranscribe.sh` row of release-manifest.txt) — share
-# exactly one implementation of the DROP DATABASE restore path. scripts/common.sh already
-# ships to every production install (the `scripts/common.sh` row of release-manifest.txt, exec) and already holds the
+# exactly one implementation of the DROP DATABASE restore path. scripts/lib/common.sh already
+# ships to every production install (the `scripts/lib/common.sh` row of release-manifest.txt, exec) and already holds the
 # whole #599/#600/#610 restore-safety core these two functions call into.
 #
 # Every function below takes two new LEADING parameters, on top of the primitives' existing
@@ -1787,7 +1787,7 @@ restore_database() {
 
   # Decide whether it is safe to bring the app back up automatically (issue #610). The
   # decision is made by the shared, independently-tested pg_restore_restart_decision
-  # (scripts/common.sh) — never reimplemented here — so both front ends and their test
+  # (scripts/lib/common.sh) — never reimplemented here — so both front ends and their test
   # suites share exactly one definition of "safe to restart".
   local restart_decision
   restart_decision="$(pg_restore_restart_decision "$expected_head" "$current_head" "$migrate_forward" "$no_restart")"

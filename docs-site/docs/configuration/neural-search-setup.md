@@ -31,7 +31,7 @@ Semantic-only results are filtered: those in the lowest 20% of the semantic scor
 
 Nothing to set up on a default install. Search embeddings are computed by the engine
 (`SEARCH_EMBEDDING_PROVIDER=remote`, the default, with `SEARCH_EMBEDDING_REMOTE_URLS` blank): it
-serves `all-MiniLM-L6-v2` from the pinned `embed-minilm-l6` set that `./scripts/download-models.sh`
+serves `all-MiniLM-L6-v2` from the pinned `embed-minilm-l6` set that `./scripts/ops/download-models.sh`
 installs with the engine's other models (on the engine's card, or its CPU on a host without one). OpenSearch stores the vectors and runs the
 nearest-neighbour search; it does not run a model, download one, or need extra heap for one.
 
@@ -366,12 +366,12 @@ administration endpoints (under `/api/search`) are in
 
 ## Offline & Airgapped Setup
 
-Search embeddings come from the engine (`SEARCH_EMBEDDING_PROVIDER=remote`, the default), which loads its pinned models from the model cache. The installer and `scripts/download-models.sh` no longer download an OpenSearch neural model, and OpenSearch has no `/ml-models` mount or `file://` model registration.
+Search embeddings come from the engine (`SEARCH_EMBEDDING_PROVIDER=remote`, the default), which loads its pinned models from the model cache. The installer and `scripts/ops/download-models.sh` no longer download an OpenSearch neural model, and OpenSearch has no `/ml-models` mount or `file://` model registration.
 
 1. On an internet-connected machine, run the model downloader from a repository checkout:
 
    ```bash
-   ./scripts/download-models.sh ./models
+   ./scripts/ops/download-models.sh ./models
    ```
 
 2. Copy the whole `models/` directory to the offline machine (or use `scripts/build-offline-package.sh`, which does this for you) and set `MODEL_CACHE_DIR` to it.

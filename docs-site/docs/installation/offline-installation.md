@@ -9,7 +9,7 @@ In offline mode, OpenTranscribe operates without any internet connectivity:
 - ✅ Speaker diarization and embeddings work offline — **only if the engine models were included
   in the package you built**. The engine cannot fetch its models air-gapped. See
   [Including the engine](#including-the-engine) below.
-- ✅ All AI models cached locally — **when fetched with `scripts/download-models.sh`**.
+- ✅ All AI models cached locally — **when fetched with `scripts/ops/download-models.sh`**.
   Assembling the cache by hand omits the NLTK corpora; see the warning below.
 - ✅ No external API calls
 - Not supported: YouTube downloads (requires internet)
@@ -23,16 +23,16 @@ The maintained route is the packaged one. On an internet-connected checkout of t
 ./scripts/build-offline-package.sh            # add --local to package locally built images
 ```
 
-It pulls the images, provisions the models with `scripts/download-models.sh`, and writes `offline-package-build/linux/opentranscribe-offline-v<version>.tar.xz` with a `.sha256` file (the package is tens of GB). On the air-gapped machine, extract it and run `sudo ./install.sh`; the installer loads the images, installs to `/opt/opentranscribe/` and copies the models. Then edit `/opt/opentranscribe/.env` and manage the stack with `sudo ./opentr.sh start` from `/opt/opentranscribe/` (that file is `scripts/opentr-offline.sh`, which builds the base plus offline compose chain for you). The repository's `README-OFFLINE.md` documents the package build, install, usage and maintenance in full.
+It pulls the images, provisions the models with `scripts/ops/download-models.sh`, and writes `offline-package-build/linux/opentranscribe-offline-v<version>.tar.xz` with a `.sha256` file (the package is tens of GB). On the air-gapped machine, extract it and run `sudo ./install.sh`; the installer loads the images, installs to `/opt/opentranscribe/` and copies the models. Then edit `/opt/opentranscribe/.env` and manage the stack with `sudo ./opentr.sh start` from `/opt/opentranscribe/` (that file is `scripts/ops/opentr-offline.sh`, which builds the base plus offline compose chain for you). The repository's `README-OFFLINE.md` documents the package build, install, usage and maintenance in full.
 
 ## What the package contains
 
 - The Docker images the stack needs. The list comes from your compose files, so it never goes stale: on the build machine run `docker compose -f docker-compose.yml config --images` (the object-store image is a digest-pinned Silo image; see [Object Storage](../operations/object-storage.md)).
-- The AI models, fetched with `./scripts/download-models.sh ./models`: the engine's pinned sets (transcription, speaker detection, embeddings, reranking, redaction; no Hugging Face token needed) and the NLTK corpora. Search embeddings come from the engine's pinned model set, so no OpenSearch neural model is downloaded.
+- The AI models, fetched with `./scripts/ops/download-models.sh ./models`: the engine's pinned sets (transcription, speaker detection, embeddings, reranking, redaction; no Hugging Face token needed) and the NLTK corpora. Search embeddings come from the engine's pinned model set, so no OpenSearch neural model is downloaded.
 - The compose files, `.env.example`, helper scripts and `deploy/compose/docker-compose.offline.yml`.
 
 :::warning[Do not assemble the model cache by hand]
-Fetching only the engine's weights yourself **omits `punkt_tab`**, the sentence-boundary data the engine's sentence splitter loads at runtime. Without it transcripts are chunked by a regex fallback. Run `./scripts/download-models.sh` instead: it does both.
+Fetching only the engine's weights yourself **omits `punkt_tab`**, the sentence-boundary data the engine's sentence splitter loads at runtime. Without it transcripts are chunked by a regex fallback. Run `./scripts/ops/download-models.sh` instead: it does both.
 :::
 
 ### Including the engine
@@ -42,7 +42,7 @@ engine. It needs its images and its pinned models on the machine:
 
 - The offline compose file names the image `davidamacey/opentranscribe-engine:latest` with
   `pull_policy: never`, so the package must carry that image like the other images.
-- The models live in `models/engine` (mounted at `/models/engine`). `./scripts/download-models.sh`
+- The models live in `models/engine` (mounted at `/models/engine`). `./scripts/ops/download-models.sh`
   pulls, exports and verifies every set on the build machine, and writes `engine-provision.json`;
   copy the directory into the package. Without it the engine never becomes ready and jobs fail
   visibly. Check on the target with `./opentr.sh engine healthcheck --ready`.
@@ -107,7 +107,7 @@ Then upload a test file through the web UI.
 - Cannot use cloud LLM providers or cloud ASR providers
 - Cannot auto-update models
 - Cannot provision (or re-provision) the engine models on the air-gapped machine: build the
-  package with `./scripts/download-models.sh` so `models/engine/` ships already verified (see above)
+  package with `./scripts/ops/download-models.sh` so `models/engine/` ships already verified (see above)
 
 ## Next Steps
 

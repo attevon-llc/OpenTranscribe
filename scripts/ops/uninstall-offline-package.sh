@@ -22,7 +22,7 @@ BACKUP_DIR="$INSTALL_DIR/backups"
 # Grace period (seconds) for CUDA-holding services on stop/down (issue #782). This script
 # ships standalone inside the offline package and sources nothing else, so it carries its
 # own copy of the default -- same value as docker-compose.yml's `${OT_STOP_GRACE_GPU:-30}s`
-# and scripts/common.sh's OT_STOP_GRACE_GPU, checked by
+# and scripts/lib/common.sh's OT_STOP_GRACE_GPU, checked by
 # backend/tests/unit/test_stop_grace_period_wiring.py.
 OT_STOP_GRACE_GPU="${OT_STOP_GRACE_GPU:-30}"
 

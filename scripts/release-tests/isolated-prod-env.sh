@@ -14,7 +14,7 @@
 # uncommitted tracked changes refuse with exit 3, `.env` is `.env.example` plus
 # generated secrets and the production credentials from
 # scripts/release-tests/lib/env-template.sh `et_service_credentials` (the same helper
-# test-upgrade.sh embeds), nginx certs come from scripts/generate-ssl-cert.sh and the PKI
+# test-upgrade.sh embeds), nginx certs come from scripts/ops/generate-ssl-cert.sh and the PKI
 # certs from scripts/ops/pki/setup-test-pki.sh. The stack starts as `--fresh NAME` (own
 # otfresh-NAME project, own volumes; the live data is unreachable), is asserted with
 # scripts/lib/stack_target.py via stack-target.sh, and is stopped with ./opentr.sh stop.
@@ -188,7 +188,7 @@ prepare_tree() {
     cache="$(resolve_model_cache_dir "$REPO_ROOT")"
     set_env "$env" MODEL_CACHE_DIR "$cache"
     [[ "$MODE" != demo ]] || demo_install_env "$env"
-    (cd "$tree" && ./scripts/generate-ssl-cert.sh localhost >/dev/null 2>&1) ||
+    (cd "$tree" && ./scripts/ops/generate-ssl-cert.sh localhost >/dev/null 2>&1) ||
         {
             err "generate-ssl-cert.sh failed"; return 1
         }

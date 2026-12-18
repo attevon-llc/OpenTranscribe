@@ -81,7 +81,7 @@ worktree, so the freeze tag must contain this overlay and flag**: cut it after t
 
 1. The `paper-v080` worktree at the freeze tag is created by the first run (`--freeze-tag <tag>`).
 2. Provision every model, FP16 and INT8, once, from the main checkout (this is the only writer of the
-   shared cache): `OT_ENGINE_OPTIONAL_SETS=all ./scripts/download-models.sh --int8 all`. The models under their own
+   shared cache): `OT_ENGINE_OPTIONAL_SETS=all ./scripts/ops/download-models.sh --int8 all`. The models under their own
    licence (CrisperWhisper, Parakeet TDT-CTC 110M) ask for acceptance; accept them in the model
    settings first, or those legs fail at the engine.
 3. AMI and ICSI audio and references on the NAS (`/mnt/nas/datasets/speech`); the run verifies the

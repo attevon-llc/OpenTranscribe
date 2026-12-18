@@ -197,7 +197,7 @@ list (otherwise a multi-hour, resumable API-driven step).
    - `davidamacey/opentranscribe-backend`, `-frontend` and `-docs` at `${OT_IMAGE_TAG:-latest}`
    - the infrastructure images read from `docker-compose.yml` (postgres, redis, minio, opensearch;
      the pinned versions live there, not here)
-3. **Provisions** the AI models with `scripts/download-models.sh` against the build machine's model
+3. **Provisions** the AI models with `scripts/ops/download-models.sh` against the build machine's model
    cache (the engine's pinned sets via `ot-engine models`, and the NLTK corpora), copies them into
    the package, and builds the password blocklist
 4. **Packages** configuration (`docker-compose.yml`, the offline/gpu-scale/engine-gpu overlays,
@@ -402,7 +402,7 @@ A re-run resumes: files already on disk with the pinned hash are kept.
 **Typically run automatically by `build-offline-package.sh` and by the installer.**
 
 ```bash
-./scripts/download-models.sh [model_cache_dir]          # default ./models
+./scripts/ops/download-models.sh [model_cache_dir]          # default ./models
 ```
 
 | Variable | Meaning |
@@ -447,7 +447,7 @@ One of the following:
 
 ```bash
 # From project root
-./scripts/fix-model-permissions.sh
+./scripts/ops/fix-model-permissions.sh
 
 # The script will:
 # 1. Read MODEL_CACHE_DIR from .env (or use default ./models)

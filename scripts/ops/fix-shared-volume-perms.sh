@@ -9,11 +9,11 @@
 #
 # Idempotent and safe to run on a live stack — it only touches ownership.
 #
-#   ./scripts/fix-shared-volume-perms.sh              # default project name
-#   COMPOSE_PROJECT_NAME=myproj ./scripts/fix-shared-volume-perms.sh
+#   ./scripts/ops/fix-shared-volume-perms.sh              # default project name
+#   COMPOSE_PROJECT_NAME=myproj ./scripts/ops/fix-shared-volume-perms.sh
 set -euo pipefail
 
-PROJECT="${COMPOSE_PROJECT_NAME:-$(basename "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)")}"
+PROJECT="${COMPOSE_PROJECT_NAME:-$(basename "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)")}"
 # appuser is `useradd -u 1000` (explicit) but `groupadd -r appuser` (a system group with
 # no explicit GID pin) — it lands at 999, not 1000, verified live via `id appuser` in the
 # built image. A volume the Dockerfile chowns at build time is 1000:999; this script's

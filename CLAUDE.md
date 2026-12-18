@@ -245,9 +245,9 @@ System tool at `~/bin/browser-tools/browse.js` — opens URL, runs actions (`fil
 
 ## Model Caching
 
-Configured via `MODEL_CACHE_DIR` in `.env` (default `./models`). Volumes mount each cache (`huggingface`, `torch`, `nltk_data`, `sentence-transformers`) into the container's `~/.cache/...`. The engine's models live in `${MODEL_CACHE_DIR}/engine` (mounted at `/models/engine`); provision them with `./scripts/download-models.sh`, check with `./opentr.sh engine healthcheck --ready`. Search embeddings come from the engine; there is no OpenSearch model cache.
+Configured via `MODEL_CACHE_DIR` in `.env` (default `./models`). Volumes mount each cache (`huggingface`, `torch`, `nltk_data`, `sentence-transformers`) into the container's `~/.cache/...`. The engine's models live in `${MODEL_CACHE_DIR}/engine` (mounted at `/models/engine`); provision them with `./scripts/ops/download-models.sh`, check with `./opentr.sh engine healthcheck --ready`. Search embeddings come from the engine; there is no OpenSearch model cache.
 
-Models persist across rebuilds (~2.5 GB total). Permissions auto-fixed by `./opentr.sh` startup; manual fix: `./scripts/fix-model-permissions.sh` (chowns to `$CONTAINER_UID_GID`, default **1000:999** — the non-root `appuser`, whose GID is 999 because the Dockerfile uses `groupadd -r`; issue #580).
+Models persist across rebuilds (~2.5 GB total). Permissions auto-fixed by `./opentr.sh` startup; manual fix: `./scripts/ops/fix-model-permissions.sh` (chowns to `$CONTAINER_UID_GID`, default **1000:999** — the non-root `appuser`, whose GID is 999 because the Dockerfile uses `groupadd -r`; issue #580).
 
 ## Where subsystem detail lives
 

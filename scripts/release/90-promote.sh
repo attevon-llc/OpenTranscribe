@@ -254,7 +254,7 @@ if [[ "$IS_BACKPORT" == "true" ]]; then
         "${VERSION} is a backport — :latest was not touched, so there is nothing to verify" "" waived
 elif [[ "$sig_ready" != "true" ]]; then
     record latest-signature-verifies not-measured "cannot verify: ${IMGSIGN_PROBLEMS[*]}" \
-        "scripts/install-cosign.sh; commit a public key in security/keys/"
+        "scripts/ops/install-cosign.sh; commit a public key in security/keys/"
 elif ((${#unsigned[@]} + ${#sig_unverified[@]})); then
     record latest-signature-verifies fail "does not verify against security/keys/*.pub: ${unsigned[*]} ${sig_unverified[*]}" \
         "re-run publish to (re)sign the index digest; never re-tag after signing"

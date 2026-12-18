@@ -83,7 +83,7 @@ record remote-builder-available pass "$BUILDER"
 # nothing, not publish unsigned images and then fail (fail closed). See scripts/lib/image-signing.sh.
 if ! imgsign_preflight; then
     record image-signing-ready fail "${IMGSIGN_PROBLEMS[*]}" \
-        "scripts/install-cosign.sh; export COSIGN_KEY=<path to cosign.key> COSIGN_PASSWORD=...; see releasing.md, Release signing key"
+        "scripts/ops/install-cosign.sh; export COSIGN_KEY=<path to cosign.key> COSIGN_PASSWORD=...; see releasing.md, Release signing key"
     echo -e "${RED}cannot sign the images -- refusing to publish: ${IMGSIGN_PROBLEMS[*]}${NC}" >&2
     publish_fail_out 3 '"export COSIGN_KEY and COSIGN_PASSWORD (releasing.md, Release signing key)"'
 fi

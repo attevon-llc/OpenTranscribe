@@ -30,7 +30,7 @@ fine:
   that it was serving speaker embeddings. It could never once report success — it warned "has
   not yet logged the sidecar-served message" whether or not the sidecar was working, so a real
   regression would have arrived as familiar noise.
-* ``scripts/install-offline-package.sh`` asked ``dpkg -l`` (**measured 447 KB, ~7x**) whether
+* ``scripts/ops/install-offline-package.sh`` asked ``dpkg -l`` (**measured 447 KB, ~7x**) whether
   the NVIDIA Container Toolkit was installed. Installed toolkit -> reported missing -> the
   offline installer configured ``use_gpu=false`` / ``cpu`` / ``int8`` on a working GPU host,
   with no error printed anywhere.

@@ -329,12 +329,12 @@ frontend crash-looping on a Flower upstream scaled to 0. A run that wrote no ver
 
 ### Scenario D: model provisioning from an empty cache
 
-v0.6.0 shipped a `scripts/download-models.py` whose `pyannote` group exits 1 from an empty cache
+v0.6.0 shipped a `scripts/ops/download-models.py` whose `pyannote` group exits 1 from an empty cache
 on every host, CPU and GPU alike. A, B and C all passed, for two independent reasons. They install
 with `OPENTRANSCRIBE_UNATTENDED=1`, and `setup-opentranscribe.sh`'s `download_ai_models` returns at
 its first line under that flag; and each then seeds its model cache from a warm shared copy. The
 one command an interactive installer runs straight after install had never executed under any
-gate. Provisioning is engine-only in v0.7.0 (`scripts/download-models.sh` runs `ot-engine models
+gate. Provisioning is engine-only in v0.7.0 (`scripts/ops/download-models.sh` runs `ot-engine models
 pull | convert | export-whisper | verify` for every set of `engine/models/manifest.toml` a default
 install provisions (not the `optional` or licensed ones unless `OT_ENGINE_OPTIONAL_SETS` names
 them), then fetches the NLTK corpora), and the same hole would reopen if nothing ran it from an
@@ -675,7 +675,7 @@ How it fits the stages:
    --certificate-identity keyless@projectsigstore.iam.gserviceaccount.com
    --certificate-oidc-issuer https://accounts.google.com` must print `Verified OK`.
 3. Update the version and four SHA-256 values in `scripts/lib/cosign.pin`, re-run
-   `scripts/install-cosign.sh`, and run a signing rehearsal against a scratch registry before the
+   `scripts/ops/install-cosign.sh`, and run a signing rehearsal against a scratch registry before the
    next release. Flags changed between cosign majors (v3 made a signing config the default), so a
    bump is a reviewed change; the flag list in `backend/tests/unit/_cosign_v3_1_6_flags.json` is
    regenerated from `cosign <command> --help` of the new version.
@@ -684,7 +684,7 @@ How it fits the stages:
 
 **One cosign key pair signs everything.** Every release signs the container images (and their SBOM
 attestations) and the update file list with the same key, through the same pinned cosign
-(`scripts/lib/cosign.pin`, installed by `scripts/install-cosign.sh`) and the same default signing
+(`scripts/lib/cosign.pin`, installed by `scripts/ops/install-cosign.sh`) and the same default signing
 config, so both signatures are also recorded in the public Rekor log. The private key is held by the
 release operator, never stored in the repository, and supplied as **one variable pair**:
 
@@ -709,7 +709,7 @@ choice: `docs/design/update_signing_plan.md`.
 **One-time setup (release operator):**
 
 ```bash
-scripts/install-cosign.sh                       # the pinned cosign (checksum-verified)
+scripts/ops/install-cosign.sh                       # the pinned cosign (checksum-verified)
 cd ~/secure-dir && cosign generate-key-pair     # writes cosign.key (encrypted) and cosign.pub
 cd <checkout> && ./scripts/release/signing-keys.sh add-public ~/secure-dir/cosign.pub   # security/keys/cosign.pub + sync
 ./scripts/release/signing-keys.sh check

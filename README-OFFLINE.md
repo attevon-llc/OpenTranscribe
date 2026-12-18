@@ -79,7 +79,7 @@ System where OpenTranscribe will be installed:
    The script will:
    - Validate system requirements
    - Pull all required Docker images from DockerHub
-   - Download and verify the engine's model sets with `scripts/download-models.sh` (ungated; no account or token)
+   - Download and verify the engine's model sets with `scripts/ops/download-models.sh` (ungated; no account or token)
    - Package configuration files and scripts
    - **Prompt for compression** (optional - see below)
    - Create integrity checksums

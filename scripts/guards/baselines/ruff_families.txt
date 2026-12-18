@@ -245,7 +245,7 @@ scripts/model_parity/oracle_tokenizer.py::S106	4	ruff families PERF, DTZ, ERA, P
 scripts/model_parity/oracle_vad.py::ERA001	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/model_parity/parity_common.py::S311	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/model_parity/parity_manifest.py::PERF401	3	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
-scripts/models-backup.py::PERF401	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
+scripts/ops/models-backup.py::PERF401	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/orphan_check.py::PTH115	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/overview_content_oracle.py::S608	4	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/paper_bench/results.py::S608	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
@@ -294,7 +294,7 @@ scripts/vendor_sim/assign.py::PERF401	1	ruff families PERF, DTZ, ERA, PTH and S 
 scripts/vendor_sim/cues.py::PERF401	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/vendor_sim/recipes.py::S311	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/verify-embedding-models.py::S310	4	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
-scripts/voiceprint-backup.py::PERF401	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
+scripts/ops/voiceprint-backup.py::PERF401	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/voiceprint_upgrade_rehearsal/seeding.py::S311	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/wn_oracle/baseline3.py::PERF401	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/wn_oracle/engine_baseline3.py::S106	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file

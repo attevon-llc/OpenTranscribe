@@ -329,7 +329,7 @@ def check_asset(stack: Stack, name: str) -> None:
                 for p in (root / 'nginx/ssl/server.crt', root / 'nginx/ssl/server.key')
                 if p.is_file()
             ],
-            'scripts/generate-ssl-cert.sh',
+            'scripts/ops/generate-ssl-cert.sh',
         ),
         'pki-test-certs': (
             sorted((root / 'scripts/ops/pki/test-certs').glob('*')),

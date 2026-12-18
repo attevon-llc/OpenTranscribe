@@ -10,7 +10,7 @@ sole copy of the deployment's biometric data. ``./opentr.sh backup`` was a bare
 Voiceprints are not "derived data": re-deriving one needs the source media (which
 may be gone) plus a GPU re-embed run.
 
-This module is the artifact half of the fix. ``scripts/common.sh`` drives it —
+This module is the artifact half of the fix. ``scripts/lib/common.sh`` drives it —
 ``os_export_speaker_indices`` / ``os_import_speaker_indices`` /
 ``os_verify_speaker_restore`` — and both front ends (``opentr.sh`` and
 ``opentranscribe.sh``) reach it through those.
@@ -28,7 +28,7 @@ placement is deliberate and load-bearing:
 ⚠️ It authenticates with nothing. The shipped OpenSearch runs with
 ``DISABLE_SECURITY_PLUGIN=true`` in both dev and prod (``docker-compose.yml``,
 ``deploy/compose/docker-compose.prod.yml``'s ``OPENSEARCH_DISABLE_SECURITY`` default), the same
-assumption ``scripts/speaker-profiles-backup.sh`` already makes. On a deployment
+assumption ``scripts/ops/speaker-profiles-backup.sh`` already makes. On a deployment
 that turned the security plugin on, a 401/403 is reported as a hard failure naming
 the cause — it never degrades to an empty artifact, because an empty artifact is
 indistinguishable from "this deployment has no voiceprints".

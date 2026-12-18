@@ -333,9 +333,9 @@ bulk-storage() {
 # =============================================================================
 
 # Backup speaker profiles before data reset
-alias speaker-backup='./scripts/speaker-profiles-backup.sh backup'
-alias speaker-restore='./scripts/speaker-profiles-backup.sh restore'
-alias speaker-list='./scripts/speaker-profiles-backup.sh list'
+alias speaker-backup='./scripts/ops/speaker-profiles-backup.sh backup'
+alias speaker-restore='./scripts/ops/speaker-profiles-backup.sh restore'
+alias speaker-list='./scripts/ops/speaker-profiles-backup.sh list'
 
 # =============================================================================
 # FULL DASHBOARD (combine key metrics)

@@ -59,7 +59,7 @@ release, so `master` must receive the verifying installer only after a SIGNED re
 before that, every new `curl | bash` install fails closed (v0.6.1 publishes no signature).
 
 **Owner, once (before `verify` can pass):**
-1. `scripts/install-cosign.sh` installs the pinned, checksum-verified cosign (v3 or later).
+1. `scripts/ops/install-cosign.sh` installs the pinned, checksum-verified cosign (v3 or later).
 2. `cd ~/secure-dir && cosign generate-key-pair` writes `cosign.key` (encrypted) and `cosign.pub`.
    The key stays outside every checkout, mode 0600. Store the key and its password in different places.
 3. `scripts/release/signing-keys.sh add-public ~/secure-dir/cosign.pub`, then `signing-keys.sh check`.

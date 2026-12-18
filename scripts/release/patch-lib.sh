@@ -137,7 +137,7 @@ declare -a PATCH_REHEARSAL_TRIGGERS=(
     # days; nothing else in this trigger set would have caught that class of
     # regression.
     'release-manifest.txt'
-    # scripts/download-models.{py,sh}: shipped through the manifest and run by
+    # scripts/ops/download-models.{py,sh}: shipped through the manifest and run by
     # the installer, NOT baked into the image, so a downloader-only patch has
     # no Dockerfile or requirements diff. Rehearsal Scenario D is the only
     # thing that executes it from an empty cache.

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Install the cosign release pinned in scripts/lib/cosign.pin, verifying its SHA-256.
 #
-# Usage: scripts/install-cosign.sh [--dest DIR]     (default DIR: ~/.local/bin)
+# Usage: scripts/ops/install-cosign.sh [--dest DIR]     (default DIR: ~/.local/bin)
 #
 # The binary is downloaded from the sigstore/cosign GitHub release, compared with the checksum
 # committed in scripts/lib/cosign.pin, and installed only when they match; on a mismatch the
@@ -13,7 +13,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PIN_FILE="${OT_COSIGN_PIN_FILE:-$SCRIPT_DIR/lib/cosign.pin}"
+PIN_FILE="${OT_COSIGN_PIN_FILE:-$SCRIPT_DIR/../lib/cosign.pin}"
 DEST="${HOME}/.local/bin"
 
 while [[ $# -gt 0 ]]; do

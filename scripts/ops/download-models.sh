@@ -4,9 +4,9 @@
 
 # OpenTranscribe model provisioning
 #
-# Usage: ./scripts/download-models.sh [-h|--help] [model_cache_dir]
-#        ./scripts/download-models.sh --int8 <models> [model_cache_dir]
-#        ./scripts/download-models.sh --describe-int8 <model>
+# Usage: ./scripts/ops/download-models.sh [-h|--help] [model_cache_dir]
+#        ./scripts/ops/download-models.sh --int8 <models> [model_cache_dir]
+#        ./scripts/ops/download-models.sh --describe-int8 <model>
 #
 # Options:
 #   --int8 <models>          also write the INT8 copy of these Whisper models (engine ids, comma
@@ -26,7 +26,7 @@
 #      `models verify`, which writes the provisioning marker the engine reads at start. Every set is
 #      ungated and pinned by sha256; a re-run skips what is already on disk and verified.
 #   2. The NLTK corpora the backend's sentence splitting and keyphrase extraction read (the
-#      backend image runs scripts/download-models.py). An air-gapped install cannot fetch them at
+#      backend image runs scripts/ops/download-models.py). An air-gapped install cannot fetch them at
 #      runtime.
 #
 # Environment Variables:
@@ -40,8 +40,8 @@
 #   OT_ENGINE_INT8_MODELS - Whisper models whose INT8 copy is also written (see --int8; default none)
 #
 # Examples:
-#   ./scripts/download-models.sh
-#   ./scripts/download-models.sh /data/opentranscribe-models
+#   ./scripts/ops/download-models.sh
+#   ./scripts/ops/download-models.sh /data/opentranscribe-models
 #
 # Search embeddings come from the engine (SEARCH_EMBEDDING_PROVIDER=remote); no OpenSearch
 # neural model is downloaded.
@@ -82,17 +82,17 @@ done
 # Configuration
 MODEL_CACHE_DIR="${1:-./models}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-# read_env_value comes from scripts/common.sh, the one reader that follows Compose's .env grammar.
+# read_env_value comes from scripts/lib/common.sh, the one reader that follows Compose's .env grammar.
 # env_reader.py is a dev/CI-only helper that never reaches a standalone install (issue #590/#581);
 # common.sh is in release-manifest.txt, so it is always beside this script.
-if [ ! -f "$SCRIPT_DIR/common.sh" ]; then
-    echo "scripts/common.sh is missing next to $(basename "${BASH_SOURCE[0]}"); it is part of every release (release-manifest.txt)." >&2
+if [ ! -f "$SCRIPT_DIR/../lib/common.sh" ]; then
+    echo "scripts/lib/common.sh is missing next to $(basename "${BASH_SOURCE[0]}"); it is part of every release (release-manifest.txt)." >&2
     exit 1
 fi
-# shellcheck source=scripts/common.sh
-. "$SCRIPT_DIR/common.sh"
+# shellcheck source=scripts/lib/common.sh
+. "$SCRIPT_DIR/../lib/common.sh"
 
 # The image that does the downloading MUST be the version this deployment runs.
 #
@@ -386,7 +386,7 @@ tune_engine_diar() {
     return 0
 }
 
-# The NLTK corpora (punkt_tab, stopwords, ...), fetched by scripts/download-models.py in a
+# The NLTK corpora (punkt_tab, stopwords, ...), fetched by scripts/ops/download-models.py in a
 # one-shot container of the backend image: needs no GPU and no token (NLTK's own CDN).
 download_nltk_corpora() {
     if nltk_data_present; then

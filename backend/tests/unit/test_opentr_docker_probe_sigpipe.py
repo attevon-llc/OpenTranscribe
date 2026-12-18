@@ -310,7 +310,7 @@ _OWNED_SCRIPTS = (
     REPO_ROOT / "scripts" / "build-all.sh",
     REPO_ROOT / "scripts" / "check-dependency-parity.sh",
     REPO_ROOT / "scripts" / "gpu-scale-smoke.sh",
-    REPO_ROOT / "scripts" / "install-offline-package.sh",
+    REPO_ROOT / "scripts" / "ops" / "install-offline-package.sh",
     REPO_ROOT / "scripts" / "lite-smoke.sh",
     REPO_ROOT / "scripts" / "run-auth-e2e.sh",
     REPO_ROOT / "scripts" / "test-watch-e2e.sh",

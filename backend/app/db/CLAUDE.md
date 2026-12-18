@@ -302,12 +302,12 @@ storage is set and reset. `tests/unit/test_idle_in_transaction_backstop.py` asse
   image over a database that was just restored to an OLDER dump silently rolls the
   backup forward — before an operator ever gets to see it in its original restored form
   (issue #610; the officially documented rollback recipe reproduced this verbatim).
-  `restore_database` (scripts/common.sh, shared by `opentr.sh restore` and
+  `restore_database` (scripts/lib/common.sh, shared by `opentr.sh restore` and
   `opentranscribe.sh restore` — issue #613) now reads the live database's alembic head before touching
   anything and holds the app services **stopped** on a head mismatch, printing the two
   supported next moves (`./opentranscribe.sh update --rollback`, or `--migrate-forward`
   if the forward migration is genuinely wanted). The decision is a pure function,
-  `pg_restore_restart_decision` in `scripts/common.sh`, tested independently of
+  `pg_restore_restart_decision` in `scripts/lib/common.sh`, tested independently of
   Docker/Postgres in `backend/tests/unit/test_restore_restart_decision.py`. This does
   **not** touch `run_migrations()` itself — normal `./opentranscribe.sh update` still
   auto-migrates exactly as before; the fix is entirely in the host-side restore/rollback
@@ -359,7 +359,7 @@ storage is set and reset. `tests/unit/test_idle_in_transaction_backstop.py` asse
   `DB_STARTUP_WAIT_S`. It lives in `app/startup/` (not here) because it also seeds via
   `app.initial_data`, which `app.db` may not import (import-linter layers contract).
 - **Paths that skip `depends_on`** (`compose start`, `up --no-deps`) do not run the
-  migrate service. `scripts/common.sh:compose_run_migrate` runs it explicitly (restore
+  migrate service. `scripts/lib/common.sh:compose_run_migrate` runs it explicitly (restore
   calls it before restarting the app); `opentranscribe.sh:perform_phased_restart` checks its
   `up` and prints the migrate log on failure.
 - `_repair_skipped_v230()` runs after every successful migration — a permanent post-hook that re-runs v230's idempotent `upgrade()` (via `ScriptDirectory` + `Operations.context`) for DBs upgraded through the pre-linearisation v250→v270 branch. Don't remove it; `alembic.versions` is not importable.

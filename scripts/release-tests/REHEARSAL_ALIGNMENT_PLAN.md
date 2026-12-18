@@ -47,7 +47,7 @@ The rehearsal instead hardcoded `-f docker-compose.yml -f deploy/compose/docker-
 1000:999 …` instead of letting the shipped `fix_model_cache_permissions()` (called by
 `opentranscribe.sh start`) do it. A regression in the shipped one was invisible.
 
-Note the prior write-up said that function "calls `scripts/fix-model-permissions.sh`".
+Note the prior write-up said that function "calls `scripts/ops/fix-model-permissions.sh`".
 It does not — it inlines the busybox chown and only *mentions* that script in a
 failure hint. The fix is the same either way: call the shipped path.
 

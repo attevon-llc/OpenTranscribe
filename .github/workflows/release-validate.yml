@@ -43,7 +43,7 @@ on:
       # is LITERALLY a test of opentr.sh and the common.sh it sources, and neither was in
       # this filter, so a PR changing overlay assembly ran the deployment matrix zero times.
       - 'opentr.sh'
-      - 'scripts/common.sh'
+      - 'scripts/lib/common.sh'
       # scripts/release.sh is the orchestrator FILE; 'scripts/release/**' above only covers
       # the stage DIRECTORY. Same for the rehearsal harness the release stages invoke.
       - 'scripts/release.sh'

@@ -21,18 +21,18 @@ pytestmark = pytest.mark.unit
 
 ROOT = Path(__file__).resolve().parents[3]
 
-SHELL_LAUNCHERS = ("opentranscribe.sh", "scripts/opentr-offline.sh")
+SHELL_LAUNCHERS = ("opentranscribe.sh", "scripts/ops/opentr-offline.sh")
 SECRET_CREATORS = (
     "opentranscribe.sh",
     "setup-opentranscribe.sh",
-    "scripts/opentr-offline.sh",
-    "scripts/install-offline-package.sh",
+    "scripts/ops/opentr-offline.sh",
+    "scripts/ops/install-offline-package.sh",
     "deploy/windows-installer/run_opentranscribe.bat",
 )
 SIDECAR_FREE = (
     *SECRET_CREATORS,
     "scripts/build-offline-package.sh",
-    "scripts/offline-common.sh",
+    "scripts/lib/offline-common.sh",
     "scripts/build-windows-installer.sh",
     "release-manifest.txt",
     "deploy/windows-installer/INSTALL-WINDOWS.md",
@@ -169,7 +169,7 @@ def test_offline_package_tag_sync_loop_covers_the_engine_repo() -> None:
 
 
 def test_offline_manager_loads_the_engine_gpu_overlay() -> None:
-    assert "deploy/compose/docker-compose.engine-gpu.yml" in _read("scripts/opentr-offline.sh")
+    assert "deploy/compose/docker-compose.engine-gpu.yml" in _read("scripts/ops/opentr-offline.sh")
 
 
 def test_setup_has_no_opensearch_model_menu() -> None:

@@ -11,8 +11,8 @@ set -e
 
 # Source shared functions (colors, print helpers, model selection)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=scripts/offline-common.sh
-source "${SCRIPT_DIR}/offline-common.sh"
+# shellcheck source=scripts/lib/offline-common.sh
+source "${SCRIPT_DIR}/lib/offline-common.sh"
 
 # Parse command line arguments
 # shellcheck disable=SC2034 # used by sourced offline-common.sh
@@ -177,7 +177,7 @@ setup_directories() {
     # The search synonyms rule file's directory (#1076 SQ-L): the backend writes it, OpenSearch
     # reads it. Created here so dockerd never makes it root-owned on first start.
     mkdir -p "${PACKAGE_DIR}/models/opensearch-synonyms"
-    # The engine's verified model sets (`ot-engine models pull/verify`, scripts/download-models.sh
+    # The engine's verified model sets (`ot-engine models pull/verify`, scripts/ops/download-models.sh
     # download_engine_models). Copied in download_models() from the build machine's cache.
     mkdir -p "${PACKAGE_DIR}/models/engine"
     # Breached-password list (SHA-1 hashes, built from Have I Been Pwned). The backend reads
@@ -199,14 +199,14 @@ setup_directories() {
 download_models() {
     print_header "Provisioning AI Models"
 
-    # One provisioning path for every install: scripts/download-models.sh pulls, converts, exports
+    # One provisioning path for every install: scripts/ops/download-models.sh pulls, converts, exports
     # and verifies the engine's pinned model sets (`ot-engine models ...`, in the engine image)
     # and fetches the NLTK corpora. It runs against the build machine's own model cache and is
     # idempotent, so a cache provisioned earlier is only re-verified. No Hugging Face token is
     # needed: every set is ungated.
     local model_cache="${MODEL_CACHE_DIR:-./models}"
     print_info "Provisioning the engine's models into ${model_cache} (several GB on a first run)..."
-    if ! bash "$(pwd)/scripts/download-models.sh" "${model_cache}"; then
+    if ! bash "$(pwd)/scripts/ops/download-models.sh" "${model_cache}"; then
         print_error "Model provisioning failed; an offline package without verified engine models never becomes ready"
         exit 1
     fi
@@ -335,9 +335,12 @@ copy_configuration() {
 
     # Copy common scripts
     print_info "Copying utility scripts..."
-    cp scripts/common.sh "${PACKAGE_DIR}/scripts/"
+    # The package keeps the repo's layout under scripts/: fix-model-permissions.sh sources
+    # ../lib/common.sh from its own folder, and the installer copies scripts/ as is.
+    mkdir -p "${PACKAGE_DIR}/scripts/lib" "${PACKAGE_DIR}/scripts/ops"
+    cp scripts/lib/common.sh "${PACKAGE_DIR}/scripts/lib/"
     # The installer tells the operator to run this when it cannot chown the models folder.
-    cp scripts/fix-model-permissions.sh "${PACKAGE_DIR}/scripts/"
+    cp scripts/ops/fix-model-permissions.sh "${PACKAGE_DIR}/scripts/ops/"
     write_layout_migration "${PACKAGE_DIR}/scripts/layout-migration.sh"
 
     print_success "Configuration files copied"
@@ -362,17 +365,17 @@ copy_installation_scripts() {
 
     # Copy installation script
     print_info "Copying install.sh..."
-    cp scripts/install-offline-package.sh "${PACKAGE_DIR}/install.sh"
+    cp scripts/ops/install-offline-package.sh "${PACKAGE_DIR}/install.sh"
     chmod +x "${PACKAGE_DIR}/install.sh"
 
     # Copy uninstall script
     print_info "Copying uninstall.sh..."
-    cp scripts/uninstall-offline-package.sh "${PACKAGE_DIR}/uninstall.sh"
+    cp scripts/ops/uninstall-offline-package.sh "${PACKAGE_DIR}/uninstall.sh"
     chmod +x "${PACKAGE_DIR}/uninstall.sh"
 
     # Copy management wrapper
     print_info "Copying opentr-offline.sh..."
-    cp scripts/opentr-offline.sh "${PACKAGE_DIR}/opentr-offline.sh"
+    cp scripts/ops/opentr-offline.sh "${PACKAGE_DIR}/opentr-offline.sh"
     chmod +x "${PACKAGE_DIR}/opentr-offline.sh"
 
     print_success "Installation scripts copied"

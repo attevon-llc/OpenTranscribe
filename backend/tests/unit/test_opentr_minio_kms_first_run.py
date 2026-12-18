@@ -14,9 +14,9 @@ the container (`unhealthy`, `FATAL Failed to connect to KMS...`), and a generate
 `opentranscribe-key:$(openssl rand -base64 32)` boots it `healthy` immediately with no
 KMS-related log line at all.
 
-`scripts/install-offline-package.sh` and `deploy/windows-installer/generate-secrets.ps1` already
+`scripts/ops/install-offline-package.sh` and `deploy/windows-installer/generate-secrets.ps1` already
 generate a value in this exact format for THEIR OWN first-run paths — this fix adds the same
-generation to `scripts/common.sh` (`ensure_minio_kms_secret`) and wires it into `opentr.sh`'s
+generation to `scripts/lib/common.sh` (`ensure_minio_kms_secret`) and wires it into `opentr.sh`'s
 `start_app()` and `reset_and_init()`, the one first-run path neither of those covered.
 
 Three tiers, matching the pattern in `test_opentr_reset_flag_parity.py` /
@@ -24,7 +24,7 @@ Three tiers, matching the pattern in `test_opentr_reset_flag_parity.py` /
 
 1. Static — the function exists and both call sites use it (a `start_app`-only wiring would
    silently skip generation on `./opentr.sh reset dev`, which also brings MinIO up fresh).
-2. Behavioural — the real function, sourced from the real `scripts/common.sh`, run against a
+2. Behavioural — the real function, sourced from the real `scripts/lib/common.sh`, run against a
    scratch env file. This is deliberately NOT run against a file literally named `.env`:
    `.env` (bare, not `.env.example`) is a hard-denied path in this environment's own tooling
    permissions, by design, so every scratch file below uses a different name.
@@ -46,12 +46,12 @@ from tests.unit._shell_extract import extract_function
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 MANAGER = REPO_ROOT / "opentranscribe.sh"
-COMMON = REPO_ROOT / "scripts" / "common.sh"
+COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 ENV_EXAMPLE = REPO_ROOT / ".env.example"
 
 pytestmark = pytest.mark.skipif(
     not OPENTR.exists() or not COMMON.exists() or not ENV_EXAMPLE.exists(),
-    reason="opentr.sh / scripts/common.sh / .env.example not present in this checkout",
+    reason="opentr.sh / scripts/lib/common.sh / .env.example not present in this checkout",
 )
 
 PLACEHOLDER = "CHANGE_ME_auto_generated_on_install"
@@ -134,7 +134,7 @@ def test_opentranscribe_sh_start_arm_calls_ensure_minio_kms_secret():
 
 
 def test_opentranscribe_sh_start_arm_guards_a_missing_function():
-    """The call must be guarded, not unconditional: an install whose scripts/common.sh
+    """The call must be guarded, not unconditional: an install whose scripts/lib/common.sh
     predates this fix (or is somehow missing — see require_db_helpers' own remedy
     message for the same scenario) must still be able to `start`, just without the
     auto-fix, rather than crashing on "unknown function" mid-startup.
@@ -142,7 +142,7 @@ def test_opentranscribe_sh_start_arm_guards_a_missing_function():
     body = _start_command_body()
     assert "declare -F ensure_minio_kms_secret" in body, (
         "the start) arm calls ensure_minio_kms_secret unconditionally — an install "
-        "whose scripts/common.sh predates this fix would crash on `start` instead of "
+        "whose scripts/lib/common.sh predates this fix would crash on `start` instead of "
         "just missing the auto-fix"
     )
 

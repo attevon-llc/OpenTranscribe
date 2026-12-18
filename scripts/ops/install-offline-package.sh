@@ -479,7 +479,7 @@ install_models() {
     chown -R 1000:999 "$INSTALL_DIR/models" 2>/dev/null || {
         print_warning "Could not set ownership to UID 1000 - you may need to run:"
         echo "  sudo chown -R 1000:999 $INSTALL_DIR/models"
-        echo "  Or use: $INSTALL_DIR/scripts/fix-model-permissions.sh"
+        echo "  Or use: $INSTALL_DIR/scripts/ops/fix-model-permissions.sh"
     }
     chmod -R 755 "$INSTALL_DIR/models"
 

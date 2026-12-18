@@ -175,13 +175,13 @@ engine_warn_unprovisioned() {
     echo "   ($shared, read-only) and found no verified set there (no engine-provision.json with a set)."
     echo "   It will not become ready (/readyz) and every transcription job will fail until you provision"
     echo "   the main cache once (every stack shares it):"
-    echo "     ./scripts/download-models.sh            (pulls, exports and verifies every engine set)"
+    echo "     ./scripts/ops/download-models.sh            (pulls, exports and verifies every engine set)"
     echo "   then re-run ./opentr.sh start ... --fresh $FRESH_NAME to pick the verification up."
     return 0
   fi
   echo "⚠️  The engine has no verified models in $dir (no engine-provision.json with a set):"
   echo "   it will not become ready (/readyz) and every transcription job will fail until you run"
-  echo "     ./scripts/download-models.sh            (pulls, exports and verifies every engine set)"
+  echo "     ./scripts/ops/download-models.sh            (pulls, exports and verifies every engine set)"
   echo "   or ./opentr.sh engine${FRESH_NAME:+ --fresh $FRESH_NAME} models pull --set <set>  then  models verify --set <set>"
 }
 

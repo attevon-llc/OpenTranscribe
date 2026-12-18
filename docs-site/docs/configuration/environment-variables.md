@@ -576,7 +576,7 @@ OT_ENGINE_MAX_INFLIGHT=2         # also the default GPU_SCALE_WORKERS
 #OT_FORBIDDEN_GPUS=0
 ```
 
-The engine models are provisioned once with `./scripts/download-models.sh` (or
+The engine models are provisioned once with `./scripts/ops/download-models.sh` (or
 `./opentr.sh engine models pull --set <s>` then `models verify --set <s>`), and
 `./opentr.sh engine healthcheck --ready` reports whether they are loaded. The internal secret is a
 file (32 random bytes as hex, mode 0600), never an environment value.

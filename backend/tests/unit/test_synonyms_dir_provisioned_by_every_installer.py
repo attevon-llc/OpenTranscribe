@@ -24,7 +24,7 @@ from tests.unit._shell_extract import REPO_ROOT
 # Every script that creates the deployment's model-cache layout (installers, the managers'
 # permission repair, the offline and Windows packages).
 PROVISIONING_SCRIPTS = (
-    "scripts/common.sh",
+    "scripts/lib/common.sh",
     "opentranscribe.sh",
     "setup-opentranscribe.sh",
     "scripts/build-offline-package.sh",

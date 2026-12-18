@@ -1037,7 +1037,7 @@ main() {
         IMGSIGN_DRY_RUN="${DRY_RUN}"
         if ! imgsign_preflight; then
             print_error "Cannot sign the images, refusing to push: ${IMGSIGN_PROBLEMS[*]}"
-            print_info "Install the pinned cosign: scripts/install-cosign.sh; export COSIGN_KEY=<path> COSIGN_PASSWORD=..."
+            print_info "Install the pinned cosign: scripts/ops/install-cosign.sh; export COSIGN_KEY=<path> COSIGN_PASSWORD=..."
             exit 1
         fi
     fi

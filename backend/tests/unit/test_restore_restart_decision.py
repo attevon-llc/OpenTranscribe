@@ -13,7 +13,7 @@ The fix does not refuse the restore (that would break the common "restore last n
 backup, stay on the current version" DR case) — it refuses the unattended RESTART when
 the backup's alembic head does not match the live database's head read just before the
 restore. That decision is extracted into a pure function,
-``pg_restore_restart_decision`` (``scripts/common.sh``), so it is testable directly in a
+``pg_restore_restart_decision`` (``scripts/lib/common.sh``), so it is testable directly in a
 bash subprocess with no Docker, no Postgres, and no application code involved.
 
 This is the file that makes the truth table real evidence rather than a design-doc
@@ -28,7 +28,7 @@ from pathlib import Path
 import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_COMMON_SH = _REPO_ROOT / "scripts" / "common.sh"
+_COMMON_SH = _REPO_ROOT / "scripts" / "lib" / "common.sh"
 
 
 def _decide(
@@ -207,7 +207,7 @@ def test_the_harness_can_actually_fail() -> None:
 
 @pytest.mark.unit
 def test_function_is_sourceable_standalone() -> None:
-    """Sanity: scripts/common.sh sources cleanly under set -uo pipefail with no arguments.
+    """Sanity: scripts/lib/common.sh sources cleanly under set -uo pipefail with no arguments.
 
     Guards against the function (or anything above it in the file) referencing an
     unguarded `$VAR` that only common.sh's caller (opentr.sh) would default — the same

@@ -48,7 +48,7 @@ DELEGATING_SCRIPTS = {
     "release-tests/test-upgrade.sh": "opentranscribe.sh",
     # An offline install's front end is opentr-offline.sh, installed as opentr.sh; the installer
     # stops a previous install through it before the layout migration moves anything.
-    "install-offline-package.sh": "opentr.sh",
+    "ops/install-offline-package.sh": "opentr.sh",
 }
 
 # Scripts that legitimately still name a compose file inline, each with a written reason. A
@@ -128,6 +128,11 @@ def _script(rel: str) -> Path:
     return SCRIPTS / rel
 
 
+def _case_id(rel: str) -> str:
+    """The id a case had before scripts/ got its group folders: the test-parity check compares ids."""
+    return rel.removeprefix("ops/")
+
+
 def _code_lines(path: Path) -> list[str]:
     """Source lines with comments dropped — prose about a command is not a command."""
     return [
@@ -148,7 +153,7 @@ def _all_scripts() -> list[Path]:
     return sorted(p for p in SCRIPTS.rglob("*.sh") if p.is_file())
 
 
-@pytest.mark.parametrize("rel", sorted(DELEGATING_SCRIPTS), ids=lambda r: r)
+@pytest.mark.parametrize("rel", sorted(DELEGATING_SCRIPTS), ids=_case_id)
 def test_bringup_scripts_do_not_name_compose_files(rel: str):
     """The regression guard. Fails the moment a script grows its own `-f` chain again."""
     path = _script(rel)
@@ -163,7 +168,7 @@ def test_bringup_scripts_do_not_name_compose_files(rel: str):
     )
 
 
-@pytest.mark.parametrize("rel", sorted(DELEGATING_SCRIPTS), ids=lambda r: r)
+@pytest.mark.parametrize("rel", sorted(DELEGATING_SCRIPTS), ids=_case_id)
 def test_bringup_scripts_invoke_their_front_end(rel: str):
     """Not naming compose files is necessary but not sufficient — it must actually delegate.
 

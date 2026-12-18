@@ -285,7 +285,7 @@ if imgsign_preflight; then
     record image-signing-ready pass
 else
     record image-signing-ready fail "${IMGSIGN_PROBLEMS[*]}" \
-        "scripts/install-cosign.sh; export COSIGN_KEY=<path to cosign.key> COSIGN_PASSWORD=...  (releasing.md, Release signing key)"
+        "scripts/ops/install-cosign.sh; export COSIGN_KEY=<path to cosign.key> COSIGN_PASSWORD=...  (releasing.md, Release signing key)"
 fi
 
 # ── Release-test secrets ───────────────────────────────────────────────────

@@ -1040,7 +1040,7 @@ gr_assert_target_is_test_database() {
 
 # ─── The repo's own ./backups/ is never a test artifact ─────────────────────
 #
-# `backup`/`restore` (scripts/common.sh's shared implementation, invoked here through
+# `backup`/`restore` (scripts/lib/common.sh's shared implementation, invoked here through
 # the staged `opentranscribe.sh` — issue #613; `opentr.sh` uses the identical
 # relative-CWD write but a bare `docker compose` with no `-f` chain of its own)
 # write ./backups relative to CWD. A staging mistake that ran the staged

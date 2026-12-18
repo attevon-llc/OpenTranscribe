@@ -1236,7 +1236,7 @@ services:
   # that host:port; a forged URL still cannot reach any other private address, and link-local
   # (the cloud metadata address) stays refused whatever this says.
   #
-  # Models: `${MODEL_CACHE_DIR:-./models}/engine` at /models/engine. `./scripts/download-models.sh`
+  # Models: `${MODEL_CACHE_DIR:-./models}/engine` at /models/engine. `./scripts/ops/download-models.sh`
   # (or `./opentr.sh engine models pull --set <s>`, a one-shot container) puts the pinned sets
   # there; the serving container downloads only a set a super admin installs from the model library
   # (AdminService.InstallModelSet, the same pinned files and hashes). Read-write: the engine writes

@@ -17,9 +17,9 @@ walked. ``licences/`` (acceptance records name a user and host) and the CUDA/tun
 are not model sets and are skipped.
 
 Examples:
-    scripts/models-backup.py --dest /mnt/nas/ai/models/opentranscribe --dry-run
-    scripts/models-backup.py --dest /mnt/nas/ai/models/opentranscribe
-    scripts/models-backup.py --dest DIR --sets whisper-tiny-native,parakeet-tdt-0_6b-v2
+    scripts/ops/models-backup.py --dest /mnt/nas/ai/models/opentranscribe --dry-run
+    scripts/ops/models-backup.py --dest /mnt/nas/ai/models/opentranscribe
+    scripts/ops/models-backup.py --dest DIR --sets whisper-tiny-native,parakeet-tdt-0_6b-v2
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
+REPO = Path(__file__).resolve().parent.parent.parent
 SECRET_PATTERNS = (
     'token',
     'stored_tokens',
@@ -377,7 +377,7 @@ def render_readme(summaries: list[dict]) -> str:
         'are added by re-running the same command; it is incremental and never deletes anything here:',
         '',
         '```',
-        'cd /mnt/nvm/repos/transcribe-app && scripts/models-backup.py --dest /mnt/nas/ai/models/opentranscribe',
+        'cd /mnt/nvm/repos/transcribe-app && scripts/ops/models-backup.py --dest /mnt/nas/ai/models/opentranscribe',
         '```',
         '',
     ]

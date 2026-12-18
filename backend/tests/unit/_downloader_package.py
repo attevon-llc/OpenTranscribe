@@ -1,4 +1,4 @@
-"""Helpers for tests of ``scripts/download-models.py`` and its ``scripts/ops/model_download`` package.
+"""Helpers for tests of ``scripts/ops/download-models.py`` and its ``scripts/ops/model_download`` package.
 
 The downloader fetches the NLTK corpora; its logic lives in ``scripts/ops/model_download/*.py`` and
 the hyphenated entry script keeps only ``main()``. Tests that exercise a function import the
@@ -16,7 +16,7 @@ from types import ModuleType
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
-DOWNLOADER_PY = SCRIPTS_DIR / "download-models.py"
+DOWNLOADER_PY = SCRIPTS_DIR / "ops" / "download-models.py"
 PACKAGE_DIR = SCRIPTS_DIR / "model_download"
 
 

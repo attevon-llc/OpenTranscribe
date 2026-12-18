@@ -102,7 +102,7 @@ export WHISPER_MODEL="large-v3-turbo"  # or large-v3, large-v2, medium, small, b
 ```
 
 No Hugging Face token is needed: the build provisions the engine's model sets with
-`scripts/download-models.sh`, and every set is ungated.
+`scripts/ops/download-models.sh`, and every set is ungated.
 
 ### Step 2: Run Build Script
 

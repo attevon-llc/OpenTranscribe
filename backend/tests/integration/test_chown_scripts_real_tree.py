@@ -2,8 +2,8 @@
 
 ``backend/tests/unit/test_chown_script_targets.py`` is entirely static — it reads the
 scripts as text and never runs them. This file is the other half: it actually executes
-``scripts/fix-model-permissions.sh`` against a throwaway directory tree and
-``scripts/fix-shared-volume-perms.sh`` against a deliberately empty compose project, plus
+``scripts/ops/fix-model-permissions.sh`` against a throwaway directory tree and
+``scripts/ops/fix-shared-volume-perms.sh`` against a deliberately empty compose project, plus
 one test that checks the assumption every one of these scripts is built on — that the
 built image's ``appuser`` really is ``1000:999`` — against the real image rather than
 trusting the constant.
@@ -46,9 +46,9 @@ pytestmark = [
 ]
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_MODEL_SH = _REPO_ROOT / "scripts" / "fix-model-permissions.sh"
-_VOLUME_SH = _REPO_ROOT / "scripts" / "fix-shared-volume-perms.sh"
-_COMMON_SH = _REPO_ROOT / "scripts" / "common.sh"
+_MODEL_SH = _REPO_ROOT / "scripts" / "ops" / "fix-model-permissions.sh"
+_VOLUME_SH = _REPO_ROOT / "scripts" / "ops" / "fix-shared-volume-perms.sh"
+_COMMON_SH = _REPO_ROOT / "scripts" / "lib" / "common.sh"
 
 _EXPECTED_UID, _EXPECTED_GID = (int(part) for part in EXPECTED_OWNER.split(":"))
 
@@ -117,18 +117,18 @@ def test_the_built_image_still_agrees_with_the_scripts_default_owner() -> None:
 
     assert actual == EXPECTED_OWNER, (
         f"the built image's appuser is now {actual}, not {EXPECTED_OWNER} -- the base image "
-        "moved appuser's GID; update CONTAINER_UID_GID in scripts/common.sh, "
+        "moved appuser's GID; update CONTAINER_UID_GID in scripts/lib/common.sh, "
         "opentranscribe.sh, fix-model-permissions.sh and SHARED_VOLUME_OWNER in "
         "fix-shared-volume-perms.sh."
     )
 
 
 def _make_fake_model_script_root(root: Path, *, model_cache_dir_value: str) -> None:
-    """Lay out a throwaway ``<root>/scripts/fix-model-permissions.sh`` + ``<root>/.env``
+    """Lay out a throwaway ``<root>/scripts/ops/fix-model-permissions.sh`` + ``<root>/.env``
     project, so the script's own ``PROJECT_ROOT`` (derived from its own path) is ``root``
     regardless of the caller's CWD.
 
-    ``scripts/common.sh`` goes beside it, as in every release (``release-manifest.txt``):
+    ``scripts/lib/common.sh`` goes beside it, as in every release (``release-manifest.txt``):
     the script reads ``.env`` through common.sh's ``read_env_value`` and refuses to run
     without it (a7aaa04cb).
     """
@@ -204,7 +204,8 @@ def test_model_permission_script_chowns_a_throwaway_tree_and_nothing_else(tmp_pa
     somewhere_else.mkdir()
 
     result = _run(
-        ["bash", str(project_root / "scripts" / "fix-model-permissions.sh")], cwd=somewhere_else
+        ["bash", str(project_root / "scripts" / "ops" / "fix-model-permissions.sh")],
+        cwd=somewhere_else,
     )
     assert result.returncode == 0, (
         f"fix-model-permissions.sh exited {result.returncode}\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}"
@@ -247,7 +248,9 @@ def test_model_permission_script_does_not_chown_a_cwd_relative_directory(tmp_pat
     _seed_tree(decoy_target)
     decoy_before = (decoy_target / "a.bin").stat()
 
-    result = _run(["bash", str(project_root / "scripts" / "fix-model-permissions.sh")], cwd=cwd)
+    result = _run(
+        ["bash", str(project_root / "scripts" / "ops" / "fix-model-permissions.sh")], cwd=cwd
+    )
     assert result.returncode == 0, (
         f"fix-model-permissions.sh exited {result.returncode}\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     )

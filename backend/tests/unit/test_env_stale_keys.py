@@ -23,7 +23,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MANAGER = REPO_ROOT / "opentranscribe.sh"
-COMMON = REPO_ROOT / "scripts" / "common.sh"
+COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 STALE_LIB = REPO_ROOT / "scripts" / "lib" / "stale-env-values.sh"
 
 pytestmark = pytest.mark.skipif(

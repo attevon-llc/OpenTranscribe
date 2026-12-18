@@ -59,13 +59,13 @@ _imgsign_cosign_is_pinned() {
     local want got out
     want="$(imgsign_pinned_version)"
     if ! command -v cosign >/dev/null 2>&1; then
-        IMGSIGN_PROBLEMS+=("cosign is not installed (run scripts/install-cosign.sh)")
+        IMGSIGN_PROBLEMS+=("cosign is not installed (run scripts/ops/install-cosign.sh)")
         return 1
     fi
     out="$(cosign version 2>/dev/null)" || out=""
     got="$(sed -n 's/^GitVersion:[[:space:]]*//p' <<<"$out" | head -n 1)"
     if [[ -z "$want" || "$got" != "$want" ]]; then
-        IMGSIGN_PROBLEMS+=("cosign is '${got:-unknown}', the pinned release is '${want:-unknown}' (run scripts/install-cosign.sh)")
+        IMGSIGN_PROBLEMS+=("cosign is '${got:-unknown}', the pinned release is '${want:-unknown}' (run scripts/ops/install-cosign.sh)")
         return 1
     fi
     return 0

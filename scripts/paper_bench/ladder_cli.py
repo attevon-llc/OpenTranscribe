@@ -107,7 +107,7 @@ def _cmd_run(args: argparse.Namespace, options: Callable[[argparse.Namespace], r
         print(
             f'ladder run: no INT8 export of {", ".join(gone)} under '
             f'{ladder_run.models_root(args.models_dir)}; make them once, before the ladder, with '
-            f'`OT_ENGINE_INT8_MODELS=all ./scripts/download-models.sh --int8 all` '
+            f'`OT_ENGINE_INT8_MODELS=all ./scripts/ops/download-models.sh --int8 all` '
             '(a stack reads that tree read-only and cannot write them)',
             file=sys.stderr,
         )
@@ -153,7 +153,7 @@ def _cmd_set_precision(args: argparse.Namespace) -> int:
     print(f'{args.model}: precision {args.precision} requested, {status}')
     if status == 'exporting':
         print(
-            'the INT8 copy is not on disk yet; run scripts/download-models.sh --int8',
+            'the INT8 copy is not on disk yet; run scripts/ops/download-models.sh --int8',
             file=sys.stderr,
         )
         return EXIT_PRECISION

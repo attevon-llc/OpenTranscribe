@@ -59,7 +59,7 @@ Any NVIDIA GPU with CUDA support; 8GB of VRAM runs the whole pipeline at full sp
 
 ### Do I need a HuggingFace account or token?
 
-No. Every model the engine uses, including the speaker detection models, is ungated and pinned by sha256, so there is no token to create and no agreement to accept. `./scripts/download-models.sh` (run for you by the installer) fetches and verifies them. The speaker model files are CC-BY-4.0; attribution is in `NOTICE`.
+No. Every model the engine uses, including the speaker detection models, is ungated and pinned by sha256, so there is no token to create and no agreement to accept. `./scripts/ops/download-models.sh` (run for you by the installer) fetches and verifies them. The speaker model files are CC-BY-4.0; attribution is in `NOTICE`.
 
 `HUGGINGFACE_TOKEN` is read only by two optional operator overlays: `deploy/compose/dev/docker-compose.llm-test.yml` (gated vLLM models) and `deploy/compose/services/docker-compose.embeddings.yml` (the TEI embedding servers).
 
@@ -314,7 +314,7 @@ See [Troubleshooting Guide](./installation/troubleshooting.md).
 
 ### "Permission denied" error for model cache
 
-Run `./scripts/fix-model-permissions.sh` (or `sudo chown -R 1000:999 ./models`).
+Run `./scripts/ops/fix-model-permissions.sh` (or `sudo chown -R 1000:999 ./models`).
 
 Docker creates the directories as root, but containers run as a non-root user (UID 1000, GID 999).
 
@@ -325,9 +325,9 @@ See [GPU Setup](./installation/gpu-setup.md#out-of-memory-or-refused-jobs): free
 ### Speaker diarization not working
 
 1. **Check your choice** under **Settings → Speaker Identification → Speaker Detection** (it may be **Off**), and check whether the file shows a refusal message (for example a model with no timestamps, or pyannote.ai chosen without a key)
-2. For detection on your server: **check the engine is ready** (`./opentranscribe.sh status`) and its models are present: run `./scripts/download-models.sh` if they are not
+2. For detection on your server: **check the engine is ready** (`./opentranscribe.sh status`) and its models are present: run `./scripts/ops/download-models.sh` if they are not
 3. **Check logs**: `./opentranscribe.sh logs ot-engine`
-4. **Re-download models** if corrupted (`./scripts/download-models.sh` verifies each set against its pinned sha256)
+4. **Re-download models** if corrupted (`./scripts/ops/download-models.sh` verifies each set against its pinned sha256)
 
 On a lite deployment there is no speaker detection on the server; choose a cloud model that returns speakers or pyannote.ai.
 

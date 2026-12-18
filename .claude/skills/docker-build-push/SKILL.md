@@ -73,7 +73,7 @@ Other knobs: `PUSH_LATEST=false` (the release flow's default — `:latest` moves
 
 Push mode signs the pushed digests with cosign and refuses to start without `COSIGN_KEY` (path to
 the encrypted private key) and `COSIGN_PASSWORD`; `DRY_RUN=true`, `BUILD_MODE=local` and `dev-<sha>`
-tags need neither. Install the pinned cosign with `scripts/install-cosign.sh`. Never sign by tag;
+tags need neither. Install the pinned cosign with `scripts/ops/install-cosign.sh`. Never sign by tag;
 `scripts/lib/image-signing.sh` refuses it. Owner steps: `docs-site/docs/developer-guide/releasing.md`
 ("Release signing key").
 

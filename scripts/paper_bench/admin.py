@@ -53,7 +53,7 @@ def set_model_precision(model_id: str, precision: str) -> str:
 
     ``POST /api/admin/local-models/precision`` (the model library's own route). ``exporting`` means
     the INT8 copy was not on disk and is being written: provision it first
-    (``scripts/download-models.sh --int8``), the ladder never waits for an export.
+    (``scripts/ops/download-models.sh --int8``), the ladder never waits for an export.
     """
     resp = _call(
         'POST', '/api/admin/local-models/precision', {'model_id': model_id, 'precision': precision}

@@ -32,7 +32,7 @@ from tests.unit._shell_extract import requires_install_scripts
 pytestmark = requires_install_scripts
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-OFFLINE_INSTALLER = REPO_ROOT / "scripts" / "install-offline-package.sh"
+OFFLINE_INSTALLER = REPO_ROOT / "scripts" / "ops" / "install-offline-package.sh"
 OFFLINE_BUILDER = REPO_ROOT / "scripts" / "build-offline-package.sh"
 MANIFEST = REPO_ROOT / "release-manifest.txt"
 

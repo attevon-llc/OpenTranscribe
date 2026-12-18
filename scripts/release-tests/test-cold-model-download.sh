@@ -4,7 +4,7 @@
 #
 # WHY THIS EXISTS
 #
-# v0.6.0 shipped a scripts/download-models.py whose `pyannote` group exits 1 on every host from a
+# v0.6.0 shipped a scripts/ops/download-models.py whose `pyannote` group exits 1 on every host from a
 # cold cache, CPU and GPU alike. No release gate ran it:
 #
 #   * the rehearsal installs with OPENTRANSCRIBE_UNATTENDED=1, and setup-opentranscribe.sh's
@@ -13,7 +13,7 @@
 #
 # So the one command an interactive `curl | bash` user runs right after install was the one
 # command no rehearsal had ever executed. The same holds for v0.8.0's provisioning, which is
-# engine-only: `scripts/download-models.sh` runs `ot-engine models pull | convert | export-whisper
+# engine-only: `scripts/ops/download-models.sh` runs `ot-engine models pull | convert | export-whisper
 # | verify` for every set of engine/models/manifest.toml in the engine image (the GLiNER-PII
 # pickle is converted to the pinned safetensors there, in Rust), then fetches the NLTK corpora in
 # the backend image.
@@ -23,7 +23,7 @@
 #   1. Resolves the images under test (davidamacey/opentranscribe-backend:<VERSION> and
 #      davidamacey/opentranscribe-engine:<VERSION>), and proves each is the code under test
 #      exactly as Scenario A does (gr_assert_image_is_the_code_under_test).
-#   2. Runs THIS CHECKOUT'S scripts/download-models.sh once, against one empty cache — the exact
+#   2. Runs THIS CHECKOUT'S scripts/ops/download-models.sh once, against one empty cache — the exact
 #      pairing an installed user gets. Every `docker run` it makes is labelled and named by a
 #      shim `docker` on PATH, so a deadline can stop the containers it started (docker stop,
 #      never a kill) and nothing else.
@@ -76,7 +76,7 @@ TEST_LABEL="com.opentranscribe.release-test=${TEST_SCENARIO}"
 LOCAL_IMAGE_TAG="${LOCAL_IMAGE_TAG:-}"
 SCRIPT_OVERRIDDEN=0
 [[ -n "${DOWNLOADER_SH:-}" ]] && SCRIPT_OVERRIDDEN=1
-DOWNLOADER_SH="${DOWNLOADER_SH:-$REPO_ROOT/scripts/download-models.sh}"
+DOWNLOADER_SH="${DOWNLOADER_SH:-$REPO_ROOT/scripts/ops/download-models.sh}"
 ORACLE="$LIB_DIR/cold-model-download.py"
 MANIFEST="$REPO_ROOT/engine/models/manifest.toml"
 
@@ -194,7 +194,7 @@ if ((IMAGE_OVERRIDDEN || SCRIPT_OVERRIDDEN)) || [[ -n "${OT_RELEASE_TEST_ALLOW_S
     echo "UNVERIFIED (image or DOWNLOADER_SH override or OT_RELEASE_TEST_ALLOW_STALE_IMAGE): $DOWNLOADER_IMAGE $ENGINE_IMAGE" \
         >"$TEST_ROOT/provenance.txt"
     gr_warn "image provenance UNVERIFIED — this run can report a failure but never a pass"
-elif ! git -C "$REPO_ROOT" diff --quiet HEAD -- scripts/download-models.sh scripts/download-models.py scripts/ops/model_download engine/models/manifest.toml 2>/dev/null; then
+elif ! git -C "$REPO_ROOT" diff --quiet HEAD -- scripts/ops/download-models.sh scripts/ops/download-models.py scripts/ops/model_download engine/models/manifest.toml 2>/dev/null; then
     # The working-tree copy is what runs, so an uncommitted edit would be rehearsed and recorded
     # as this commit's downloader.
     echo "UNVERIFIED (the downloader or the engine manifest differs from HEAD): $DOWNLOADER_IMAGE $ENGINE_IMAGE" \
@@ -304,7 +304,7 @@ weights_v="$(python3 "$ORACLE" outcome --root "$TEST_ROOT" --criterion weights)"
     echo "# Scenario D — cold-cache model provisioning"
     echo
     echo "- images: \`$DOWNLOADER_IMAGE\`, \`$ENGINE_IMAGE\` ($(head -1 "$TEST_ROOT/provenance.txt"))"
-    echo "- provisioner: \`scripts/download-models.sh\` at $(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo '?')"
+    echo "- provisioner: \`scripts/ops/download-models.sh\` at $(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo '?')"
     echo "- CPU-only (nothing here requests a GPU)"
     echo
     echo "| criterion | outcome | detail |"

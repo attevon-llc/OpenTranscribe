@@ -111,7 +111,7 @@ the stage, before any push where possible.
 
 ## Pinned cosign install
 
-`scripts/install-cosign.sh [--dest DIR]` downloads
+`scripts/ops/install-cosign.sh [--dest DIR]` downloads
 `github.com/sigstore/cosign/releases/download/<pinned>/cosign-<os>-<arch>`, compares its SHA-256 to
 `scripts/lib/cosign.pin`, refuses on mismatch (removing the download) and installs it. The pins are
 copied from the release's `cosign_checksums.txt`. Bumping the pin: read the new checksums, run

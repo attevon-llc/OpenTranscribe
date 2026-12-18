@@ -311,7 +311,7 @@ All backend containers run as `appuser` (UID 1000, GID 999 — the Dockerfile us
 If you encounter permission issues with model cache directories:
 
 ```bash
-./scripts/fix-model-permissions.sh
+./scripts/ops/fix-model-permissions.sh
 ```
 
 ### Image Security

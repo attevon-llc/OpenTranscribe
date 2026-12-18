@@ -148,7 +148,7 @@ git tag -a $FT -m "paper system C freeze" <green merge commit>
   another commit is refused. A v0.7.0 worktree gets its own `.env`: a copy of the main checkout's
   `.env` (never printed, mode 0600, refused unless git ignores it) with only the variables of section 2
   set. `--env-source FILE` names another file to copy. Nothing from it is staged.
-- Engine models for the `ppc` stack: `./scripts/download-models.sh` from `paper-v080` (pull, convert,
+- Engine models for the `ppc` stack: `./scripts/ops/download-models.sh` from `paper-v080` (pull, convert,
   export-whisper, verify), then `./opentr.sh engine --fresh ppc models verify` once the stack exists.
 - Rust tools for W3, W4, W13 (CPU only, outside any window; a per-build `CARGO_TARGET_DIR`): from
   `paper-v080/engine`, `cargo build --release -p ot-engine-bench -p ot-whisper-bench`; from

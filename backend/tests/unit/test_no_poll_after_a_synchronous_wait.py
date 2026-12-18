@@ -35,7 +35,7 @@ def test_reset_checks_the_stack_once_after_up_wait() -> None:
     body = _function("opentr.sh", "reset_and_init")
     assert "up -d --wait" in body
     assert 'verify_stack_health "$COMPOSE_FILES"' in body
-    assert "wait_for_backend_health" not in _live("opentr.sh") + _live("scripts/common.sh")
+    assert "wait_for_backend_health" not in _live("opentr.sh") + _live("scripts/lib/common.sh")
 
 
 def test_matrix_does_not_poll_ports_after_a_synchronous_stop() -> None:

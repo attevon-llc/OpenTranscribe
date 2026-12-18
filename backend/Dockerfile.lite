@@ -230,7 +230,7 @@ RUN mkdir -p /scratch/opentranscribe/engine && \
 # installs got root-owned volumes and the non-root appuser failed with EACCES. See
 # Dockerfile.prod; tests/unit/test_backend_named_volume_ownership.py derives the list. This reaches
 # NEW volumes only: ones an older image already created are repaired by
-# fix_state_volume_permissions (scripts/common.sh) on `./opentr.sh` start and by
+# fix_state_volume_permissions (scripts/lib/common.sh) on `./opentr.sh` start and by
 # preflight_fix_state_volume_permissions in `./opentranscribe.sh update`.
 RUN mkdir -p /app/data /var/log/opentranscribe && \
     chown appuser:appuser /app/data /var/log/opentranscribe

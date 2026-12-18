@@ -138,7 +138,7 @@ updates:
       # that is group-writable or not owned by the running user. On such a tree punkt is
       # reported missing and sentence splitting silently degrades (2 backend tests fail on a
       # umask-002 host). Take it together with a startup step that tightens the nltk_data
-      # permissions, next to ensure_nltk_data_unlinked in scripts/common.sh.
+      # permissions, next to ensure_nltk_data_unlinked in scripts/lib/common.sh.
       - dependency-name: "nltk"
         versions: [">=3.10.4"]
       # multidict 7 is a major; 6.9.1 is the release that fixes GHSA-54p9-h82j-f925.

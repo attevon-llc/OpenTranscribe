@@ -7,17 +7,17 @@
 # - Homelab and small business deployments
 #
 # Usage:
-#   ./scripts/generate-ssl-cert.sh [hostname] [--ip IP_ADDRESS]...
+#   ./scripts/ops/generate-ssl-cert.sh [hostname] [--ip IP_ADDRESS]...
 #
 # Examples:
 #   # Simple hostname only
-#   ./scripts/generate-ssl-cert.sh opentranscribe.local
+#   ./scripts/ops/generate-ssl-cert.sh opentranscribe.local
 #
 #   # Hostname + IP addresses (recommended for homelab)
-#   ./scripts/generate-ssl-cert.sh opentranscribe.local --ip 192.168.1.100 --ip 10.0.0.50
+#   ./scripts/ops/generate-ssl-cert.sh opentranscribe.local --ip 192.168.1.100 --ip 10.0.0.50
 #
 #   # Auto-detect local IP addresses
-#   ./scripts/generate-ssl-cert.sh opentranscribe.local --auto-ip
+#   ./scripts/ops/generate-ssl-cert.sh opentranscribe.local --auto-ip
 #
 # A local certificate authority (nginx/ssl/ca.crt + ca.key) is created once and reused on
 # every later run. The server certificate (server.crt) is issued from it, so each device
@@ -38,7 +38,7 @@ NC='\033[0m' # No Color
 
 # Default values
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 SSL_DIR="$PROJECT_ROOT/nginx/ssl"
 CA_DAYS=3650 # the CA is installed on devices by hand, so it is long-lived
 # Apple (iOS/macOS) rejects TLS server certificates valid for more than 825 days.

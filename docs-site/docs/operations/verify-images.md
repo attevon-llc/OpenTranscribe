@@ -33,7 +33,7 @@ with each push, so verify them and pull by the digest you verified, as below.
 
    ```bash
    git clone https://github.com/attevon-llc/OpenTranscribe.git && cd OpenTranscribe
-   scripts/install-cosign.sh --dest ~/.local/bin
+   scripts/ops/install-cosign.sh --dest ~/.local/bin
    ```
 
    Or install a v3 release from the

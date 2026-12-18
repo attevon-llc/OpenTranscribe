@@ -100,7 +100,7 @@ Main environment variables for AI processing (`.env.example` is the authoritativ
 #### Model Caching
 OpenTranscribe automatically caches AI models for persistence across container restarts:
 
-- **Engine models** (Whisper, alignment, diarization weights): provisioned and sha256-verified by `scripts/download-models.sh` (`engine/models/manifest.toml`)
+- **Engine models** (Whisper, alignment, diarization weights): provisioned and sha256-verified by `scripts/ops/download-models.sh` (`engine/models/manifest.toml`)
 - **Sentence Transformers**: For neural search (~80MB)
 - **OpenSearch ML Models**: `all-MiniLM-L6-v2` for hybrid search (~80MB)
 - **Total Storage**: ~2.5GB for complete model cache
@@ -108,7 +108,7 @@ OpenTranscribe automatically caches AI models for persistence across container r
 Models are downloaded once on first use and automatically reused. Set `MODEL_CACHE_DIR` in your `.env` to specify the host directory for model storage.
 
 #### HuggingFace
-No HuggingFace account or token is needed: every model the engine provisions is ungated (`scripts/download-models.sh` fetches and verifies them).
+No HuggingFace account or token is needed: every model the engine provisions is ungated (`scripts/ops/download-models.sh` fetches and verifies them).
 
 #### Troubleshooting AI Processing
 - **High GPU Memory Usage**: the engine sizes its batches from the card's profile (`engine/config/profiles/`); pick a smaller Whisper model in the admin UI
@@ -446,7 +446,7 @@ OpenTranscribe backend follows Docker security best practices:
 **Migration for Existing Deployments:**
 ```bash
 # Fix permissions for existing model cache
-./scripts/fix-model-permissions.sh
+./scripts/ops/fix-model-permissions.sh
 
 # Restart the backend and workers
 ./opentr.sh restart-backend

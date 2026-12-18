@@ -245,7 +245,7 @@ ENV APP_VERSION=${APP_VERSION}
 # Reserve the pipeline's shared-volume mount point. A named volume inherits the image
 # directory's ownership at creation, so without this it lands root-owned and the non-root
 # worker cannot write the stage-to-stage WAV handoff. Existing deployments predate this and
-# need scripts/fix-shared-volume-perms.sh once.
+# need scripts/ops/fix-shared-volume-perms.sh once.
 #
 # Issue #661 E2: this used to be THREE separate mount points/volumes
 # (pipeline_scratch, transcription-temp and a sidecar scratch volume) — consolidated onto one
@@ -266,7 +266,7 @@ RUN mkdir -p /scratch/opentranscribe && \
 #   an already-appuser-owned parent, so it lands appuser too. This is NOT issue #580 (that was a
 #   runtime mkdir of a MOUNT POINT Docker had already made root-owned) — a subdir of an appuser-owned parent is different,
 #   UNLESS the parent itself is root-owned, which is exactly what
-#   scripts/fix-shared-volume-perms.sh (2.7) exists to repair on an upgrading install.
+#   scripts/ops/fix-shared-volume-perms.sh (2.7) exists to repair on an upgrading install.
 RUN mkdir -p /scratch/opentranscribe/engine && \
     chown appuser:appuser /scratch/opentranscribe/engine
 

@@ -55,7 +55,7 @@ The hostname may contain letters, digits, dots and hyphens only.
 
 For an unattended install, set `NGINX_SERVER_NAME` in the environment. The installer writes it to
 `.env`, but it does not create certificates unattended: run
-`./scripts/generate-ssl-cert.sh <hostname> --auto-ip` yourself before starting.
+`./scripts/ops/generate-ssl-cert.sh <hostname> --auto-ip` yourself before starting.
 
 ## Step 2: start and check
 

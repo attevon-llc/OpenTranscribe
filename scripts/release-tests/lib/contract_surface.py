@@ -5,7 +5,7 @@ The surface is what an existing install can rely on across an upgrade (plan 04, 
 C2, C3, C4 and C10):
 
     c2.subcommand <name>   a subcommand of opentranscribe.sh (an arm of its main dispatcher)
-    c2.flag <flag>         a flag opentranscribe.sh or scripts/common.sh parses or documents
+    c2.flag <flag>         a flag opentranscribe.sh or scripts/lib/common.sh parses or documents
     c3.flag <flag>         a flag setup-opentranscribe.sh parses
     c3.env <NAME>          an OPENTRANSCRIBE_* name setup-opentranscribe.sh reads
     c4.base-file <name>    the compose file the user chain starts with
@@ -157,14 +157,17 @@ def main(argv: list[str] | None = None) -> int:
 
     names = {
         'manager': 'opentranscribe.sh',
-        'common': 'scripts/common.sh',
+        'common': 'scripts/lib/common.sh',
         'setup': 'setup-opentranscribe.sh',
         'compose': 'docker-compose.yml',
     }
+    old_common = 'scripts/common.sh'  # move-map: keep (where a release before 0.7.0 has it)
     if args.git_ref:
         text = {k: _git_show(args.repo, args.git_ref, v) for k, v in names.items()}
+        text['common'] = text['common'] or _git_show(args.repo, args.git_ref, old_common)
     elif args.tree:
         text = {k: _read(args.tree / v) for k, v in names.items()}
+        text['common'] = text['common'] or _read(args.tree / old_common)
     else:
         text = {k: _read(getattr(args, k)) if getattr(args, k) else '' for k in names}
     if not text['manager'] and not text['setup'] and not text['compose']:

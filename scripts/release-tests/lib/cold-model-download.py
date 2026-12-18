@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Oracle for the cold-cache model-provisioning rehearsal (Scenario D).
 
-v0.6.0 shipped a `scripts/download-models.py` whose `pyannote` group exited 1 on EVERY host,
+v0.6.0 shipped a `scripts/ops/download-models.py` whose `pyannote` group exited 1 on EVERY host,
 CPU and GPU alike, from an empty cache. No gate saw it, for two independent reasons: the
 rehearsal installs with OPENTRANSCRIBE_UNATTENDED=1, which makes setup-opentranscribe.sh skip the
 download outright, and every scenario then seeded its model cache from a warm shared copy. The
 command a real `curl | bash` user runs had never executed under any release gate.
 
-Provisioning is engine-only now (`scripts/download-models.sh`: `ot-engine models pull | convert |
+Provisioning is engine-only now (`scripts/ops/download-models.sh`: `ot-engine models pull | convert |
 export-whisper | verify` for every set of engine/models/manifest.toml, plus the punkt_tab data), and
 the scenario runs that script from an empty cache. This file is the part that has to be RIGHT
 rather than merely run, so it is plain Python with unit tests
@@ -24,7 +24,7 @@ Subcommands:
                                 65-rehearse.sh's `record`. A missing TSV is `not-measured`,
                                 never a pass.
 
-Which sets: exactly the ones a default install provisions. `scripts/download-models.sh` pulls what
+Which sets: exactly the ones a default install provisions. `scripts/ops/download-models.sh` pulls what
 `ot-engine models list` names (every set that is not `optional` and has no `[acceptance]` table),
 and the optional and licensed sets only when OT_ENGINE_OPTIONAL_SETS names them (comma list, or
 `all`). `--optional-sets` carries that variable's value, and the rule below is the manifest's own

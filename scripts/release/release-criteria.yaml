@@ -344,7 +344,7 @@ stages:
         severity: blocking
 
       # ─── Scenario D: model provisioning from an EMPTY cache ──────────────
-      # v0.6.0 shipped a scripts/download-models.py whose `pyannote` group
+      # v0.6.0 shipped a scripts/ops/download-models.py whose `pyannote` group
       # exits 1 from a cold cache on EVERY host, CPU and GPU alike. A, B and C
       # all passed: they install with OPENTRANSCRIBE_UNATTENDED=1, which skips
       # the download outright, then seed a warm shared cache. So the command an
@@ -358,7 +358,7 @@ stages:
       # through scripts/release-tests/lib/cold-model-download.py.
       - id: cold-cache-model-download
         description: >-
-          scripts/download-models.sh exits 0 and logs no [ERROR] line, from one
+          scripts/ops/download-models.sh exits 0 and logs no [ERROR] line, from one
           empty cache, CPU-only, with the backend and engine images under test.
           An image not shown to be the code under test is not-measured, never a
           pass.

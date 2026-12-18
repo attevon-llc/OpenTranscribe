@@ -185,7 +185,7 @@ fn the_vad_set_pins_the_file_the_vad_checks_where_the_config_reads_it() {
 }
 
 /// `models list` names every set of the manifest that needs no licence acceptance, one per line,
-/// so provisioning (scripts/download-models.sh) pulls and verifies each without keeping its own
+/// so provisioning (scripts/ops/download-models.sh) pulls and verifies each without keeping its own
 /// list; `models list --gated` names the others (the streaming sets), each with its acceptance
 /// token, and a default install never pulls them.
 #[test]

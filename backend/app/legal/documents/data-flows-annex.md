@@ -78,13 +78,13 @@ receives at most GitHub's and Docker Hub's aggregate download statistics.
 
 | What | Destination | Content | Where in code | How to stop it |
 | --- | --- | --- | --- | --- |
-| Model downloads (engine models: speech, speaker, PII, toxicity, rerank, embedding) | Hugging Face Hub (`huggingface.co`, or the host in `HF_ENDPOINT`) | File requests at a pinned commit (IP address, HTTP client user-agent). An `HF_TOKEN` is sent only for a set marked gated; no set in the manifest is | `engine/models/manifest.toml`; `engine/crates/ot-engine-server/src/models/pull.rs`; `scripts/download-models.sh` (run by setup) | Offline mode, pre-load the models directory, or point `HF_ENDPOINT` at a mirror; `OT_ENGINE_MODELS=false` skips the engine sets |
+| Model downloads (engine models: speech, speaker, PII, toxicity, rerank, embedding) | Hugging Face Hub (`huggingface.co`, or the host in `HF_ENDPOINT`) | File requests at a pinned commit (IP address, HTTP client user-agent). An `HF_TOKEN` is sent only for a set marked gated; no set in the manifest is | `engine/models/manifest.toml`; `engine/crates/ot-engine-server/src/models/pull.rs`; `scripts/ops/download-models.sh` (run by setup) | Offline mode, pre-load the models directory, or point `HF_ENDPOINT` at a mirror; `OT_ENGINE_MODELS=false` skips the engine sets |
 | Model files hosted on GitHub | `raw.githubusercontent.com` and `github.com` release assets (Silero VAD file at `SYSTRAN/faster-whisper`, the spaCy `en_core_web_sm` wheel at `explosion/spacy-models`, the NLTK Punkt sentence data at `nltk/nltk_data`) | File requests at a pinned commit or release; every file is checked against a pinned SHA-256 | `engine/models/manifest.toml` (`source = "url"` sets); `scripts/ops/model_download/nltk.py` | Offline mode or pre-load the models directory |
 | Optional model sets under their own licence (the manifest supports them; none is listed in the current manifest) | The set's host | Licence file first, then the set, only after the operator accepts the licence | `engine/models/manifest.toml` (`[sets.<name>.acceptance]`) | Do not accept; they are never pulled by default |
 | Base images | Docker Hub (postgres, redis, opensearch, the bundled S3-compatible store) | Image pulls | `docker-compose.yml` | Private registry mirror |
 
 The engine downloads models only when an operator runs the model-provisioning step
-(`scripts/download-models.sh`, `ot-engine models pull`) in a separate one-shot container, never
+(`scripts/ops/download-models.sh`, `ot-engine models pull`) in a separate one-shot container, never
 from the serving container. Search embeddings are computed by the engine
 (`SEARCH_EMBEDDING_PROVIDER=remote`, the default, pointing at the engine); the application no
 longer downloads or registers an OpenSearch ML model

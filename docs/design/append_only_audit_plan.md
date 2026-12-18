@@ -55,7 +55,7 @@ Recommendation: **ship both layers, each for a different job.**
 - No runtime DDL exists outside `app/db` and Alembic (searched for `ALTER TABLE`, `CREATE INDEX`,
   `CREATE TABLE`, `TRUNCATE`, `VACUUM`). The app role therefore needs DML only.
 - The backup task runs `pg_dump --no-owner --no-acl` from a worker (`services/backup_service.py:
-  run_pg_dump`). Restores run `psql`/`pg_restore` as `POSTGRES_USER` (`scripts/common.sh`). A
+  run_pg_dump`). Restores run `psql`/`pg_restore` as `POSTGRES_USER` (`scripts/lib/common.sh`). A
   restored database therefore has **no grants** for the app role until something re-applies them.
 
 ### 1.2 Where audit data actually lives (derived from code)
@@ -309,7 +309,7 @@ because a worker started with an old `.env` would otherwise silently keep runnin
 - `--fresh` isolation: the overlay declares no `container_name` or ports. Add it to the written
   exemption table of `backend/tests/unit/test_opentr_fresh_aux_isolation.py` only if that test
   enumerates auto-loaded overlays. Read the test first.
-- `scripts/common.sh:restore_database`: after a successful restore, print "the backend
+- `scripts/lib/common.sh:restore_database`: after a successful restore, print "the backend
   re-applies app-role grants on its next start". No code change is needed, because reconcile runs
   in `run_migrations()`.
 

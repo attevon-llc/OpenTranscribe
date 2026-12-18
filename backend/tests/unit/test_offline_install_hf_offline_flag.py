@@ -23,7 +23,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[3]
 ENV_EXAMPLE = REPO_ROOT / ".env.example"
 SCRIPTS = [
-    REPO_ROOT / "scripts" / "install-offline-package.sh",
+    REPO_ROOT / "scripts" / "ops" / "install-offline-package.sh",
     REPO_ROOT / "scripts" / "build-windows-installer.sh",
 ]
 SED_RE = re.compile(r'sed -i "(s\|[^"\n]*HF_HUB_OFFLINE[^"\n]*)"')
@@ -44,10 +44,10 @@ def test_installer_sed_flips_the_shipped_env_example(script: Path, tmp_path: Pat
 
 
 def test_installer_banner_does_not_demand_a_token() -> None:
-    text = (REPO_ROOT / "scripts" / "install-offline-package.sh").read_text()
+    text = (REPO_ROOT / "scripts" / "ops" / "install-offline-package.sh").read_text()
     assert "REQUIRED: Set your HUGGINGFACE_TOKEN" not in text
 
 
 def test_offline_wrapper_does_not_warn_about_a_missing_token() -> None:
-    text = (REPO_ROOT / "scripts" / "opentr-offline.sh").read_text()
+    text = (REPO_ROOT / "scripts" / "ops" / "opentr-offline.sh").read_text()
     assert 'print_warning "HUGGINGFACE_TOKEN is not set' not in text

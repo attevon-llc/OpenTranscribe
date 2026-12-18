@@ -26,7 +26,7 @@ pytestmark = requires_install_scripts
 # bare `docker compose` calls only work in a repo clone — see test_release_manifest.py's
 # test_opentr_sh_is_not_shipped_and_the_shipped_script_covers_it), and opentranscribe.sh had
 # no backup)/restore) dispatch arms. The fix promotes backup_database/restore_database out
-# of opentr.sh into scripts/common.sh (parameterized by a leading compose-files chain and a
+# of opentr.sh into scripts/lib/common.sh (parameterized by a leading compose-files chain and a
 # front-end name) and wires them into both front ends.
 # --------------------------------------------------------------------------- #
 
@@ -70,13 +70,15 @@ def test_manager_sources_common_sh_before_its_own_fix_model_cache_permissions():
     """
     lines = MANAGER.read_text().splitlines()
     source_idx = next(
-        i for i, line in enumerate(lines) if line.strip() == "if [ -f ./scripts/common.sh ]; then"
+        i
+        for i, line in enumerate(lines)
+        if line.strip() == "if [ -f ./scripts/lib/common.sh ]; then"
     )
     fn_idx = next(
         i for i, line in enumerate(lines) if line.startswith("fix_model_cache_permissions() {")
     )
     assert source_idx < fn_idx, (
-        f"scripts/common.sh is sourced at line {source_idx + 1}, but "
+        f"scripts/lib/common.sh is sourced at line {source_idx + 1}, but "
         f"fix_model_cache_permissions() is defined at line {fn_idx + 1} — sourcing must come "
         "FIRST so the local definition wins (bash: last definition wins)"
     )
@@ -86,12 +88,12 @@ def test_sourcing_order_detector_fires_when_reversed():
     """Must-fire control: a synthetic file with the order reversed."""
     reversed_source = (
         "fix_model_cache_permissions() {\n  echo local\n}\n"
-        "if [ -f ./scripts/common.sh ]; then\n  . ./scripts/common.sh\nfi\n"
+        "if [ -f ./scripts/lib/common.sh ]; then\n  . ./scripts/lib/common.sh\nfi\n"
     ).splitlines()
     source_idx = next(
         i
         for i, line in enumerate(reversed_source)
-        if line.strip() == "if [ -f ./scripts/common.sh ]; then"
+        if line.strip() == "if [ -f ./scripts/lib/common.sh ]; then"
     )
     fn_idx = next(
         i
@@ -108,8 +110,8 @@ def test_local_fix_model_cache_permissions_still_wins(tmp_path: Path):
     (common.sh's sibling loops over every subdirectory and calls the equivalent variable
     `owner`, not `current_owner`).
     """
-    (tmp_path / "scripts").mkdir()
-    (tmp_path / "scripts" / "common.sh").write_text(COMMON.read_text())
+    (tmp_path / "scripts" / "lib").mkdir(parents=True)
+    (tmp_path / "scripts" / "lib" / "common.sh").write_text(COMMON.read_text())
     # Sourcing the whole manager also runs its trailing `case "${1:-help}" in ... esac` with
     # no args, which just prints help text — harmless, and proves nothing in the dispatch
     # itself interferes with the sourcing order under test.
@@ -121,14 +123,14 @@ def test_local_fix_model_cache_permissions_still_wins(tmp_path: Path):
 
 
 def test_backup_and_restore_fail_with_a_remedy_without_common_sh(tmp_path: Path):
-    """A checkout whose scripts/common.sh predates issue #613 (or is missing) must fail
+    """A checkout whose scripts/lib/common.sh predates issue #613 (or is missing) must fail
     closed with a remedy, not crash on "command not found: backup_database".
     """
     (tmp_path / ".env").write_text("")
     (tmp_path / "docker-compose.yml").write_text("")
     assert not (tmp_path / "scripts").exists()
     out = run_shell(f"cd {tmp_path} && bash {MANAGER} backup 2>&1")
-    assert "scripts/common.sh is missing or too old" in out, out
+    assert "scripts/lib/common.sh is missing or too old" in out, out
     assert "update-full" in out, "expected the remedy to name update-full"
 
 
@@ -136,10 +138,10 @@ def test_backup_and_restore_succeed_with_common_sh_present_no_remedy_message(tmp
     """Must-stay-clean companion: with common.sh present, the remedy must NOT appear."""
     (tmp_path / ".env").write_text("")
     (tmp_path / "docker-compose.yml").write_text("")
-    (tmp_path / "scripts").mkdir()
-    (tmp_path / "scripts" / "common.sh").write_text(COMMON.read_text())
+    (tmp_path / "scripts" / "lib").mkdir(parents=True)
+    (tmp_path / "scripts" / "lib" / "common.sh").write_text(COMMON.read_text())
     out = run_shell(f"cd {tmp_path} && bash {MANAGER} backup --bogus-flag 2>&1")
-    assert "scripts/common.sh is missing or too old" not in out, out
+    assert "scripts/lib/common.sh is missing or too old" not in out, out
 
 
 def test_manager_has_no_dangling_opentr_sh_instructions():
@@ -301,7 +303,7 @@ def test_restore_arm_control_a_dropped_shift_leaks_the_command_word(tmp_path: Pa
 def test_restore_arm_survives_set_e(tmp_path: Path):
     """The single most important control in this plan (issue #613).
 
-    scripts/common.sh's restore_database is written for opentr.sh's execution semantics,
+    scripts/lib/common.sh's restore_database is written for opentr.sh's execution semantics,
     which deliberately omit `set -e` — it has bare, unchecked `docker compose ...`
     statements (e.g. the post-restore `"${{restart_services[@]}}"` call below, whose exit
     status nothing reads) on the assumption that a failure there is non-fatal and the

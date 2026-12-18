@@ -6,24 +6,24 @@
 # identification capabilities.
 #
 # Usage:
-#   ./scripts/speaker-profiles-backup.sh backup [output_dir]
-#   ./scripts/speaker-profiles-backup.sh restore [backup_dir]
-#   ./scripts/speaker-profiles-backup.sh list
+#   ./scripts/ops/speaker-profiles-backup.sh backup [output_dir]
+#   ./scripts/ops/speaker-profiles-backup.sh restore [backup_dir]
+#   ./scripts/ops/speaker-profiles-backup.sh list
 #
 # Default backup directory: ./backups/speaker-profiles/
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 # Resolve the stack by compose labels and observed ports; credentials come from env_reader
 # (python-dotenv), never `source .env`.
 # shellcheck source=scripts/lib/stack-target.sh
-source "$SCRIPT_DIR/lib/stack-target.sh"
+source "$SCRIPT_DIR/../lib/stack-target.sh"
 st_target || exit $?
 _env_value() {
-    python3 "$SCRIPT_DIR/lib/env_reader.py" "$PROJECT_DIR/.env" "$1" --default "${2:-}"
+    python3 "$SCRIPT_DIR/../lib/env_reader.py" "$PROJECT_DIR/.env" "$1" --default "${2:-}"
 }
 OPENSEARCH_URL="http://localhost:${OPENSEARCH_PORT}"
 PG_CONTAINER="$(st_container postgres)"

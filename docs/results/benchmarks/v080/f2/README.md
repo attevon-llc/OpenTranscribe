@@ -184,7 +184,7 @@ Silero is still worth building: scriptrs has no CUDA Silero to reuse.
 
 `native.weights` in `engine/config/defaults.toml` is the switch, still `"f16"`. `native.dir` names
 the FP16 export; with `"i8"` the engine serves the INT8 export beside it (`<revision>-i8`), and
-`ot-engine models export-whisper` without `--dtype` (what `scripts/download-models.sh` runs) also
+`ot-engine models export-whisper` without `--dtype` (what `scripts/ops/download-models.sh` runs) also
 writes the INT8 export when the built-in default is `"i8"`. The `cpu` profile keeps `"f16"` (INT8 is
 CUDA only). Flipping is that line plus the pin in `ot-engine-config`'s `tests/validate.rs`
 (`the_whisper_model_selects_the_native_runtime_by_default`); with both changed, the config tests and

@@ -116,7 +116,7 @@ With NGINX active everything is served from one HTTPS port.
 
 ```bash
 # Generate certificates
-./scripts/generate-ssl-cert.sh opentranscribe.local --auto-ip
+./scripts/ops/generate-ssl-cert.sh opentranscribe.local --auto-ip
 ```
 
 ### Browser Shows Security Warning

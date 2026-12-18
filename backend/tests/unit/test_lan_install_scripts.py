@@ -27,10 +27,10 @@ from tests.unit._shell_extract import extract_functions
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-COMMON = REPO_ROOT / "scripts" / "common.sh"
+COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 MANAGER = REPO_ROOT / "opentranscribe.sh"
 SETUP = REPO_ROOT / "setup-opentranscribe.sh"
-CERT_SCRIPT = REPO_ROOT / "scripts" / "generate-ssl-cert.sh"
+CERT_SCRIPT = REPO_ROOT / "scripts" / "ops" / "generate-ssl-cert.sh"
 
 HELPERS = ("ot_is_valid_hostname", "ot_detect_lan_ip")
 
@@ -291,8 +291,8 @@ def _setup_ssl_command() -> str:
 
 
 def _run_setup_ssl(tmp_path: Path, stdin: str) -> subprocess.CompletedProcess[str]:
-    (tmp_path / "scripts").mkdir()
-    shutil.copy(CERT_SCRIPT, tmp_path / "scripts" / "generate-ssl-cert.sh")
+    (tmp_path / "scripts" / "ops").mkdir(parents=True)
+    shutil.copy(CERT_SCRIPT, tmp_path / "scripts" / "ops" / "generate-ssl-cert.sh")
     (tmp_path / "deploy/compose/docker-compose.nginx.yml").parent.mkdir(parents=True, exist_ok=True)
     (tmp_path / "deploy/compose/docker-compose.nginx.yml").write_text(
         "services: {}\n", encoding="utf-8"

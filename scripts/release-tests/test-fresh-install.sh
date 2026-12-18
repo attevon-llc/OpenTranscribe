@@ -428,7 +428,7 @@ phase_03_pin_local_image() {
         fi
         gr_log "hub mode: model cache is empty — models will download from HuggingFace on first start (fresh-user path)"
     elif [[ -n "${OT_COLD_CACHE_SEED:-}" ]] && mc_cold_seed_usable "$OT_COLD_CACHE_SEED"; then
-        # Set by 65-rehearse.sh when Scenario D's cold run of scripts/download-models.sh passed
+        # Set by 65-rehearse.sh when Scenario D's cold run of scripts/ops/download-models.sh passed
         # every criterion. Seeding from it means this install transcribes on weights the
         # SHIPPED downloader fetched from an empty cache — the cache a real user who runs the
         # downloader gets — rather than on whatever the dev stack accumulated over months.

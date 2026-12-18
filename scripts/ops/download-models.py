@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Download NLTK's punkt_tab parameters the engine reads, into ``$NLTK_DATA``.
 
-``scripts/download-models.sh`` runs this in a one-shot container of the backend image, beside the
+``scripts/ops/download-models.sh`` runs this in a one-shot container of the backend image, beside the
 engine's own provisioning (``ot-engine models pull | convert | export-whisper | verify``, which
 fetches every speech and text model and runs in the engine image). Nothing here downloads a
 model: ``punkt_tab`` is plain data the engine's Punkt port reads for sentence splitting, chunking

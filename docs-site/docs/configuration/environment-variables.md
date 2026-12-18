@@ -1341,7 +1341,7 @@ Set these at install. The installer writes them.
 | `ENCRYPTION_KEY` | `this_should_be_changed_in_production_for_api_key_encryption` | backend, scripts |
 | `ENGINE_BUILD_JOBS` |  | compose |
 | `ENGINE_GPU_B_OPERATOR_FILE` | `./engine/config/slots/ot-engine-b.toml` | compose |
-| `ENGINE_GPU_DEVICE_ID` | `${GPU_DEVICE_ID:-1` | backend, compose, scripts |
+| `ENGINE_GPU_DEVICE_ID` | `${GPU_DEVICE_ID:-0` | backend, compose, scripts |
 | `ENGINE_GPU_DEVICE_IDS` |  | scripts |
 | `ENGINE_MODELS_DIR` | `${MODEL_CACHE_DIR:-./models` | compose, scripts |
 | `ENGINE_RESERVED_EXTERNAL_MB` |  | scripts |

@@ -273,6 +273,7 @@ def publish_checks(checks: Sequence[SpaceCheck]) -> None:
 
 def mismatched_spaces() -> dict[str, str]:
     """``space_key -> reason`` of every space whose last check failed (the admin banner, and
-    the readers that must fall back to BM25 for that space)."""
+    the readers that must fall back to BM25 for that space).
+    """
     with _mismatch_lock:
         return dict(_mismatched)

@@ -71,8 +71,7 @@ def send_notification_via_redis(
     duration_seconds: float | None = None,
     stage: TranscriptionStage | None = None,
 ) -> bool:
-    """
-    Send notification via Redis pub/sub from synchronous context (like Celery worker).
+    """Send notification via Redis pub/sub from synchronous context (like Celery worker).
 
     Args:
         user_id: User ID
@@ -147,8 +146,7 @@ def send_notification_with_retry(
     duration_seconds: float | None = None,
     stage: TranscriptionStage | None = None,
 ) -> bool:
-    """
-    Send notification with retry logic.
+    """Send notification with retry logic.
 
     Args:
         user_id: User ID

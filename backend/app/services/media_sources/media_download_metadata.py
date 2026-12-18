@@ -10,8 +10,7 @@ class MediaMetadataMixin:
     """File metadata helpers for MediaDownloadService."""
 
     def _extract_technical_metadata(self, storage_path: str) -> dict[str, Any]:
-        """
-        Probe the staged object in the engine and map it onto the MediaFile technical fields.
+        """Probe the staged object in the engine and map it onto the MediaFile technical fields.
 
         The engine reads the object through a presigned URL, so the worker never downloads it
         again. Metadata is optional: a probe the engine cannot answer leaves the fields empty.
@@ -27,8 +26,7 @@ class MediaMetadataMixin:
         return technical_metadata(storage_path)
 
     def _prepare_media_metadata(self, url: str, media_info: dict[str, Any]) -> dict[str, Any]:
-        """
-        Prepare media-specific metadata for storage.
+        """Prepare media-specific metadata for storage.
 
         Args:
             url: Original media URL

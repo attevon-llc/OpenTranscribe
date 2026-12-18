@@ -1,5 +1,4 @@
-"""
-LLM Service for OpenTranscribe
+"""LLM Service for OpenTranscribe
 
 Provides unified interface for multiple LLM providers using synchronous HTTP requests.
 Designed specifically for Celery tasks - no asyncio conflicts.
@@ -105,9 +104,7 @@ class LLMService(
     LLMJsonExtractMixin,
     LLMHealthMixin,
 ):
-    """
-    Synchronous LLM service for Celery tasks - no asyncio conflicts
-    """
+    """Synchronous LLM service for Celery tasks - no asyncio conflicts"""
 
     def __init__(self, config: LLMConfig):
         self.config = config
@@ -309,8 +306,7 @@ class LLMService(
         )
 
     def close(self) -> None:
-        """
-        Close the session and clean up resources.
+        """Close the session and clean up resources.
 
         Properly closes the HTTP session and releases any held connections.
         Should be called when the LLMService instance is no longer needed.

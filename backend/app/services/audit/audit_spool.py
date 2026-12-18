@@ -71,7 +71,8 @@ def spool_engine_kwargs() -> dict[str, Any]:
 
 def spool_engine() -> Engine:
     """The spool's engine, built on first use. No connection is opened here; the pool connects
-    on first checkout. A forked child starts without it (:func:`reset_after_fork`)."""
+    on first checkout. A forked child starts without it (:func:`reset_after_fork`).
+    """
     global _engine
     with _engine_lock:
         if _engine is None:
@@ -99,7 +100,8 @@ def reset_after_fork() -> None:
 
 def spool_session() -> Session:
     """A session on the spool's pool: what the drainer's relay passes use, so draining never
-    competes with requests for the request pool."""
+    competes with requests for the request pool.
+    """
     return sessionmaker(autocommit=False, autoflush=False, bind=spool_engine())()
 
 

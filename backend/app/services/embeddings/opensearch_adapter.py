@@ -39,7 +39,8 @@ class OpenSearchEmbeddingProvider:
     @property
     def spec(self) -> EmbeddingSpec:
         """Resolved on first use: it reads the DB-backed model choice, which the hot paths
-        (bulk writes, every search) never need when they only ask ``server_side``."""
+        (bulk writes, every search) never need when they only ask ``server_side``.
+        """
         if self._spec is None:
             from .factory import active_catalog_model
             from .factory import spec_for

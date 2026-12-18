@@ -1,5 +1,4 @@
-"""
-Subtitle files (SRT / WebVTT / TXT) and the bulk subtitle archive.
+"""Subtitle files (SRT / WebVTT / TXT) and the bulk subtitle archive.
 
 SRT and WebVTT cues come from ``app.services.captions``; this module loads the file,
 applies the export gates and serializes. TXT is a timestamped reading transcript, not

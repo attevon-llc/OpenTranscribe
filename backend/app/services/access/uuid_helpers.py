@@ -1,5 +1,4 @@
-"""
-UUID Helper Utilities for Hybrid ID System
+"""UUID Helper Utilities for Hybrid ID System
 
 This module provides utilities for the hybrid ID approach:
 - Internal: Fast integer IDs for database operations
@@ -50,8 +49,7 @@ def get_by_uuid[T: UuidKeyed](
     uuid: UUID | str,
     error_message: str | None = None,
 ) -> T:
-    """
-    Get a database record by UUID.
+    """Get a database record by UUID.
 
     Args:
         db: Database session
@@ -88,8 +86,7 @@ def get_by_uuid_optional[T: UuidKeyed](
     model: type[T],
     uuid: UUID | str | None,
 ) -> T | None:
-    """
-    Get a database record by UUID, returning None if not found.
+    """Get a database record by UUID, returning None if not found.
 
     Args:
         db: Database session
@@ -113,8 +110,7 @@ def get_by_uuid_optional[T: UuidKeyed](
 
 
 def validate_uuids(uuids: list[str]) -> list[UUID]:
-    """
-    Validate and convert list of UUID strings.
+    """Validate and convert list of UUID strings.
 
     Args:
         uuids: List of UUID strings
@@ -245,8 +241,7 @@ def get_file_by_uuid_with_permission(
     min_permission: str = "viewer",
     conceal_inaccessible: bool = True,
 ) -> MediaFile:
-    """
-    Get media file by UUID with permission check.
+    """Get media file by UUID with permission check.
 
     Loads the row, then lets the platform bypass decide against the ROW'S tenant
     (single-tenant mode only, or a support-access grant), then applies the takedown
@@ -366,8 +361,7 @@ def get_collection_by_uuid_with_permission(
     bypass: PlatformBypass = PlatformBypass.none(),
     organization_id: OrgScope = UNSCOPED,
 ) -> Collection:
-    """
-    Get collection by UUID with permission check.
+    """Get collection by UUID with permission check.
 
     The platform bypass is decided against the loaded collection's own tenant, then
     direct ownership, then shared access via PermissionService (direct shares and
@@ -429,8 +423,7 @@ def get_collection_by_uuid_with_sharing(
     bypass: PlatformBypass = PlatformBypass.none(),
     organization_id: OrgScope = UNSCOPED,
 ) -> tuple[Collection, str]:
-    """
-    Get collection by UUID with permission-aware access checking.
+    """Get collection by UUID with permission-aware access checking.
 
     Returns (collection, effective_permission) tuple. A platform bypass that allows
     WRITE on the collection's tenant receives 'owner'; one that allows only READ

@@ -23,8 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 def apply_search_filter(query: Query, search: str | None) -> Query:
-    """
-    Apply search filter for filename and title.
+    """Apply search filter for filename and title.
 
     Args:
         query: Base query
@@ -40,8 +39,7 @@ def apply_search_filter(query: Query, search: str | None) -> Query:
 
 
 def apply_tag_filter(query: Query, tag: list[str] | None) -> Query:
-    """
-    Apply tag filter — finds files that have ALL specified tags (AND logic).
+    """Apply tag filter — finds files that have ALL specified tags (AND logic).
 
     Uses a single subquery with HAVING COUNT instead of chaining one join per
     tag, which avoids Cartesian-product blowup when multiple tags are selected.
@@ -100,8 +98,7 @@ def hidden_speaker_name_clause(
 def apply_speaker_filter(
     query: Query, speaker: list[str] | None, name_hidden: sa.ColumnElement[bool] | None = None
 ) -> Query:
-    """
-    Apply speaker filter using display name or original name.
+    """Apply speaker filter using display name or original name.
 
     ``name_hidden`` (from :func:`hidden_speaker_name_clause`) makes a display name that is
     withheld for the speaker's file unmatchable: the filter then agrees with the chips the
@@ -136,8 +133,7 @@ def apply_speaker_filter(
 
 
 def apply_date_filters(query: Query, from_date: datetime | None, to_date: datetime | None) -> Query:
-    """
-    Apply date range filters.
+    """Apply date range filters.
 
     Args:
         query: Base query
@@ -159,8 +155,7 @@ def apply_date_filters(query: Query, from_date: datetime | None, to_date: dateti
 def apply_duration_filters(
     query: Query, min_duration: float | None, max_duration: float | None
 ) -> Query:
-    """
-    Apply duration range filters.
+    """Apply duration range filters.
 
     Args:
         query: Base query
@@ -182,8 +177,7 @@ def apply_duration_filters(
 def apply_file_size_filters(
     query: Query, min_file_size: int | None, max_file_size: int | None
 ) -> Query:
-    """
-    Apply file size range filters (MB to bytes conversion).
+    """Apply file size range filters (MB to bytes conversion).
 
     Args:
         query: Base query
@@ -203,8 +197,7 @@ def apply_file_size_filters(
 
 
 def apply_file_type_filter(query: Query, file_type: list[str] | None) -> Query:
-    """
-    Apply file type filter (audio/video).
+    """Apply file type filter (audio/video).
 
     Args:
         query: Base query
@@ -239,8 +232,7 @@ def apply_file_type_filter(query: Query, file_type: list[str] | None) -> Query:
 
 
 def apply_status_filter(query: Query, status: list[str] | None) -> Query:
-    """
-    Apply status filter.
+    """Apply status filter.
 
     Args:
         query: Base query
@@ -267,8 +259,7 @@ def apply_transcript_search_filter(
     organization_id: int | None,
     include_quarantined: bool = False,
 ) -> Query:
-    """
-    Apply transcript content search filter using OpenSearch.
+    """Apply transcript content search filter using OpenSearch.
 
     Delegates to the OpenSearch transcript index instead of scanning the
     transcript_segment table with ILIKE.  OpenSearch provides BM25 keyword
@@ -422,8 +413,7 @@ def apply_imported_filter(query: Query, imported: bool | None) -> Query:
 
 
 def apply_all_filters(query: Query, filters: dict) -> Query:
-    """
-    Apply all filters to the query.
+    """Apply all filters to the query.
 
     Filter order is optimized: cheap, high-selectivity filters (status,
     date range) are applied first to reduce the working set before more

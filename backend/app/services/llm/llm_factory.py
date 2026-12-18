@@ -72,8 +72,7 @@ class LLMFactoryMixin:
         raise_on_unusable: bool = False,
         task: LLMTask | None = None,
     ) -> "LLMService | None":
-        """
-        Create LLMService from user-specific settings only
+        """Create LLMService from user-specific settings only
 
         Args:
             user_id: If provided, attempts to load user-specific settings
@@ -440,8 +439,7 @@ class LLMFactoryMixin:
     def _get_provider_config(
         provider: LLMProvider,
     ) -> tuple[str, str | None, str | None] | None:
-        """
-        Get provider-specific configuration (model, api_key, base_url) with validation.
+        """Get provider-specific configuration (model, api_key, base_url) with validation.
 
         Returns:
             Tuple of (model, api_key, base_url) if valid, None if validation fails.

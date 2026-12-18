@@ -88,8 +88,7 @@ def _parse_quicktime_format(date_str: str) -> datetime.datetime | None:
 
 
 def parse_media_date(date_str: str) -> datetime.datetime | None:
-    """
-    Parse various date formats commonly found in media file metadata.
+    """Parse various date formats commonly found in media file metadata.
 
     Args:
         date_str: Date string from metadata (can also be an integer for YYYYMMDD format)
@@ -158,8 +157,7 @@ _IMPORTANT_FIELDS: dict[str, tuple[str, ...]] = {
 
 
 def get_important_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
-    """
-    Extract important metadata fields from the full metadata.
+    """Extract important metadata fields from the full metadata.
 
     Args:
         metadata: Dictionary of all metadata (``metadata_from_probe``)
@@ -266,8 +264,7 @@ def _set_content_info(media_file: MediaFile, important_metadata: dict[str, Any])
 def update_media_file_metadata(
     media_file: MediaFile, extracted_metadata: dict[str, Any], content_type: str
 ) -> None:
-    """
-    Update a MediaFile object with extracted metadata.
+    """Update a MediaFile object with extracted metadata.
 
     Args:
         media_file: SQLAlchemy MediaFile object

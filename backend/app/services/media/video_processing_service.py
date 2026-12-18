@@ -1,5 +1,4 @@
-"""
-Video processing service for embedding subtitles into video files.
+"""Video processing service for embedding subtitles into video files.
 
 **Session-lifetime note** (``app/tasks/CLAUDE.md``): the ffmpeg/MinIO entry
 points here — ``process_video_with_subtitles``, ``embed_subtitles_in_video`` and

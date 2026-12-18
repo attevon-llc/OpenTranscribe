@@ -1,5 +1,4 @@
-"""
-YouTube download rate limiter and playlist staggering service.
+"""YouTube download rate limiter and playlist staggering service.
 
 Provides anti-bot detection measures for YouTube downloads:
 - Playlist staggering: Progressive delays when dispatching videos

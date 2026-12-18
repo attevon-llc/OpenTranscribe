@@ -82,7 +82,8 @@ class Resolution:
         """``None`` rather than ``[]`` when nothing was found — an empty list in JSONB
         reads as "we looked and stored the empty result", which is true here, but the
         column is also NULL on unresolved rows and two spellings of the same state is one
-        more thing for a reader to get wrong."""
+        more thing for a reader to get wrong.
+        """
         return [c.as_dict() for c in self.candidates] or None
 
 

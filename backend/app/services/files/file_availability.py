@@ -211,7 +211,8 @@ def _index_value(deleted_at: Any, quarantined: bool) -> str:
 
 def index_availability(file: MediaFile) -> str:
     """The ``availability`` value a document of ``file`` must carry: trashed, quarantined or
-    available, in that precedence."""
+    available, in that precedence.
+    """
     return _index_value(
         getattr(file, "deleted_at", None), bool(getattr(file, "is_quarantined", False))
     )

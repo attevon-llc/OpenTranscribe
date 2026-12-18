@@ -38,8 +38,7 @@ def start_transcription_task(
     task_id: str | None = None,
     reuse_requested_options: bool = False,
 ) -> str | None:
-    """
-    Start the background transcription and waveform generation tasks in parallel.
+    """Start the background transcription and waveform generation tasks in parallel.
 
     The transcription pipeline auto-resolves the correct queue based on the user's
     active ASR provider (cloud-asr for cloud providers, gpu for local).

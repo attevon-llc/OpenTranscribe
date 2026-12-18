@@ -117,7 +117,8 @@ def clear_hooks() -> None:
 def fire_before_message(ctx: ChatDispatchContext) -> None:
     """Run pre-send hooks. ChatQuotaExceededError propagates (blocks the message);
     any other hook failure is contained so a broken cloud layer can never stop
-    community chat."""
+    community chat.
+    """
     for hook in _before_message_hooks:
         try:
             hook(ctx)
@@ -129,7 +130,8 @@ def fire_before_message(ctx: ChatDispatchContext) -> None:
 
 def fire_message_complete(ctx: ChatCompletionContext) -> None:
     """Run completion hooks. Failures are contained — a metering problem must
-    never turn a delivered answer into an error."""
+    never turn a delivered answer into an error.
+    """
     for hook in _message_complete_hooks:
         try:
             hook(ctx)

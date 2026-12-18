@@ -1,5 +1,4 @@
-"""
-Speaker Clustering Service for pre-clustering unnamed speakers across files.
+"""Speaker Clustering Service for pre-clustering unnamed speakers across files.
 
 Uses a hybrid approach:
 - Real-time: kNN against cluster centroids in OpenSearch + threshold assignment

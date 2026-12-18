@@ -90,7 +90,8 @@ def _adopt_target_profile(
     user_id: int,
 ) -> None:
     """Merging into a promoted cluster says the moved speakers are that person:
-    they take its profile, unless already linked to some third profile."""
+    they take its profile, unless already linked to some third profile.
+    """
     for speaker in moved:
         if speaker.profile_id is None or speaker.profile_id == source_profile_id:
             touched = join_cluster_identity(

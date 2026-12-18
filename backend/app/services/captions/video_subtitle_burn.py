@@ -215,8 +215,7 @@ class VideoSubtitleBurnMixin(VideoProcessingHost):
         masked_audio: MaskedCopyJob | None,
         audio_reader_id: int,
     ) -> str:
-        """
-        Embed subtitles into a video file through the engine.
+        """Embed subtitles into a video file through the engine.
 
         Takes no ``Session``: the engine call below is minutes long and must not share a
         transaction with anything. The two reads it needs open their own short sessions (see
@@ -288,8 +287,7 @@ class VideoSubtitleBurnMixin(VideoProcessingHost):
         *,
         redaction_user_id: int,
     ) -> str:
-        """
-        Complete workflow to process a video with embedded subtitles.
+        """Complete workflow to process a video with embedded subtitles.
 
         Takes no ``Session``. The filename lookup below happens in its own short
         session which closes **before** the engine call.

@@ -83,7 +83,8 @@ def evict_cannot_linked(
     emb_cache: dict[int, list[float]],
 ) -> None:
     """Post-AHC constraint enforcement: remove speakers that violate cannot-link constraints
-    from their assigned groups (in place)."""
+    from their assigned groups (in place).
+    """
     if not cannot_link_set:
         return
     for label_key in list(groups.keys()):
@@ -231,7 +232,8 @@ class _Geometry(NamedTuple):
 
 def _centroid_and_confidence(member_ids: list[int], emb_cache: dict[int, list[float]]) -> _Geometry:
     """Compute centroid and per-member confidence from cached embeddings before adding
-    members to the cluster."""
+    members to the cluster.
+    """
     member_embs = [emb_cache[sid] for sid in member_ids if sid in emb_cache]
     per_member_conf: dict[int, float] = {}
     arr = centroid = None

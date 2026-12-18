@@ -91,7 +91,8 @@ STORES: list[ErasureStore] = [
 
 def register_erasure_store(store: ErasureStore) -> None:
     """Add a store an edition owns. A duplicate key is refused: two counters for one store
-    would let a receipt be satisfied by whichever reads zero."""
+    would let a receipt be satisfied by whichever reads zero.
+    """
     if any(existing.key == store.key for existing in STORES):
         raise ValueError(f"erasure store {store.key!r} is already registered")
     STORES.append(store)

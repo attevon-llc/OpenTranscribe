@@ -130,7 +130,8 @@ def persist_receipt(
     db: Session, entry: ErasureLedgerEntry, data: ReceiptData, phase: str
 ) -> ErasureReceipt | None:
     """Insert one receipt row and append a numeric line to the journal. Never raises: the
-    erasure already happened, and a receipt that cannot be stored must not undo that."""
+    erasure already happened, and a receipt that cannot be stored must not undo that.
+    """
     from app.models.erasure import ErasureReceipt
     from app.services.privacy import ledger_journal
 

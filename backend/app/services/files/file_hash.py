@@ -1,5 +1,4 @@
-"""
-Utility module for file duplicate detection
+"""Utility module for file duplicate detection
 
 This module provides functions for checking whether a file with the same content
 fingerprint already exists in the database.
@@ -120,8 +119,7 @@ def check_duplicate_by_fingerprint(
     *,
     organization_id: OrgScope = UNSCOPED,
 ) -> str | None:
-    """
-    Check whether a file with this content fingerprint already exists.
+    """Check whether a file with this content fingerprint already exists.
 
     Matches ``file_hash`` (client-declared) **or** ``imohash`` (server-computed);
     see the module docstring for why both are needed. Callers pass the value the
@@ -237,8 +235,7 @@ def check_duplicate_by_imohash(
 def cleanup_failed_duplicates(
     db_session: Session, fingerprint: str, user_id: int, *, organization_id: OrgScope = UNSCOPED
 ) -> int:
-    """
-    Clean up any failed or incomplete files with the same content fingerprint.
+    """Clean up any failed or incomplete files with the same content fingerprint.
     This includes:
     - ERROR, CANCELLED, ORPHANED status files
     - PENDING files that have no storage_path (incomplete uploads)

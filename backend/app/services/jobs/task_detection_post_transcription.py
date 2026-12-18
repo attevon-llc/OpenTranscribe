@@ -45,8 +45,7 @@ class TaskDetectionPostTranscriptionMixin:
     def identify_incomplete_post_transcription_files(
         self, db: Session, batch_size: int = 10
     ) -> list[IncompletePostTranscriptionFile]:
-        """
-        Identify COMPLETED files missing post-transcription results.
+        """Identify COMPLETED files missing post-transcription results.
 
         Checks for missing summaries, topics, speaker identifications, and
         analytics on files that completed transcription at least 30 minutes ago.
@@ -217,8 +216,7 @@ class TaskDetectionPostTranscriptionMixin:
         return results
 
     def identify_stuck_llm_tasks(self, db: Session) -> list[Task]:
-        """
-        Identify LLM tasks stuck in_progress for an unreasonably long time.
+        """Identify LLM tasks stuck in_progress for an unreasonably long time.
 
         Tasks stuck for > 6 hours are considered abandoned (worker crash, network timeout).
         Normal LLM tasks complete in minutes to 1-2 hours for very long transcripts.
@@ -239,8 +237,7 @@ class TaskDetectionPostTranscriptionMixin:
         return stuck_tasks
 
     def identify_false_positive_failed_tasks(self, db: Session) -> list[Task]:
-        """
-        Identify tasks marked failed by overly aggressive recovery.
+        """Identify tasks marked failed by overly aggressive recovery.
 
         These tasks have error message "Task recovered after being stuck in processing"
         but likely completed successfully. Only consider recent tasks (< 3 days old)

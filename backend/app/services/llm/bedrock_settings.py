@@ -159,7 +159,8 @@ def public_view_of_row(provider: str, encrypted: str | None) -> tuple[str | None
 
 def env_region() -> str:
     """The deployment region. ``Settings`` has already folded AWS_REGION and
-    AWS_DEFAULT_REGION into ``BEDROCK_REGION`` when the latter is blank (core/config.py)."""
+    AWS_DEFAULT_REGION into ``BEDROCK_REGION`` when the latter is blank (core/config.py).
+    """
     return str(settings.BEDROCK_REGION or "").strip()
 
 

@@ -69,7 +69,7 @@ def _matches(doc: dict, clauses: list[dict]) -> bool:
 
 
 def test_a_rewritten_organization_cluster_is_found_by_its_tenant_and_not_as_personal(os_client):
-    from app.services.opensearch_service.client import _speaker_org_filter_clauses
+    from app.services.opensearch_service.speaker_tenancy import _speaker_org_filter_clauses
 
     body = _stored(os_client, {"user_id": 7, "organization_id": 42})
 

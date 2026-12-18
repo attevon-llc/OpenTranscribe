@@ -157,13 +157,13 @@ ALLOWLIST: dict[str, str] = {
         "W: auto-label reads the tenant's collection names only to REFUSE an LLM suggestion "
         "that matches one the file owner cannot use; the result is a boolean that is never shown"
     ),
-    "services/privacy/gdpr_erasure_steps.py::_delete_owner_scoped_rows": (
-        "W: Art. 17 erasure deletes the subject's collections"
+    "services/privacy/gdpr_erasure_queries.py::deattribute_user_org_collections": (
+        "W: Art. 17 erasure de-attributes the subject's organization collections"
     ),
-    "services/privacy/gdpr_erasure_service.py::erase_org_member_data": (
+    "services/privacy/gdpr_erasure_queries.py::deattribute_member_collections": (
         "W: Art. 17 erasure of one member's organization rows"
     ),
-    "services/privacy/gdpr_erasure_service.py::erase_organization": (
+    "services/privacy/gdpr_erasure_queries.py::organization_collections": (
         "W: Art. 17 erasure of an organization deletes its collections"
     ),
     "services/holds/content_hold_records.py::collection_by_uuid": (

@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from app.auth.account_linking import emails_agree
+from app.auth.account_queries import find_user_by_column
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
 from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.oidc.claims import OIDCUserData
@@ -138,7 +139,7 @@ def _create_oidc_user(db: Session, oidc_data: OIDCUserData, *, is_admin: bool) -
     except IntegrityError:
         db.rollback()
         logger.info(f"User {subject} was created by concurrent request, fetching existing user")
-        existing = db.query(User).filter(User.oidc_subject == subject).first()
+        existing = find_user_by_column(db, "oidc_subject", subject)
         if not existing:
             existing = find_user_by_identity_email(db, email)
         if not existing:
@@ -250,7 +251,6 @@ def sync_oidc_user_to_db(
     from app.auth.oidc.config import OIDCConfig
     from app.core.auth_types import AUTH_TYPE_LOCAL
     from app.models.group import MAPPING_SOURCE_OIDC
-    from app.models.user import User
     from app.services.auth.idp_group_mapping_service import reconcile_user
     from app.services.auth.idp_group_mapping_service import resolve_grants
 
@@ -262,7 +262,7 @@ def sync_oidc_user_to_db(
     email = oidc_data["email"]
     roles = oidc_data.get("roles") or []
 
-    user = db.query(User).filter(User.oidc_subject == subject).first()
+    user = find_user_by_column(db, "oidc_subject", subject)
     if user:
         # A stored oidc_subject is not necessarily a deliberate admin link — JIT
         # provisioning stamps it on ordinary first logins too, so a replayed or

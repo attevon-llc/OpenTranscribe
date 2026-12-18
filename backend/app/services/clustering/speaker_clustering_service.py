@@ -16,10 +16,8 @@ from sqlalchemy.orm import Session
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.core.tenancy import _Unscoped
-from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
-from app.services.access.permission_service import org_scope_pred
 from app.services.clustering import admin_ops
 from app.services.clustering import assignment
 from app.services.clustering import centroids
@@ -29,6 +27,8 @@ from app.services.clustering import queries
 from app.services.clustering import recluster
 from app.services.clustering import similarity
 from app.services.clustering import verification
+from app.services.clustering.speaker_cluster_queries import scoped_cluster_query
+from app.services.clustering.speaker_cluster_queries import tenants_with_clusters_or_speakers
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import organizations_with_voiceprints_off
 from app.services.speakers.speaker_cleanup import SpeakerImpact
@@ -111,11 +111,7 @@ class SpeakerClusteringService:
         ``organization_id``: int = that org, None = personal clusters only,
         ``UNSCOPED`` = no tenant gate (background/legacy callers).
         """
-        query = self.db.query(SpeakerCluster).filter(
-            SpeakerCluster.uuid == cluster_uuid, SpeakerCluster.user_id == user_id
-        )
-        pred = org_scope_pred(SpeakerCluster.organization_id, organization_id)
-        return query.filter(pred) if pred is not None else query
+        return scoped_cluster_query(self.db, cluster_uuid, user_id, organization_id)
 
     # ------------------------------------------------------------------
     # Privacy policy (#1280)
@@ -139,23 +135,7 @@ class SpeakerClusteringService:
         one a re-cluster would otherwise group for the first time.
         """
         if isinstance(organization_id, _Unscoped):
-            cluster_scopes = (
-                self.db.query(SpeakerCluster.organization_id)
-                .filter(SpeakerCluster.user_id == user_id)
-                .distinct()
-                .all()
-            )
-            speaker_scopes = (
-                self.db.query(MediaFile.organization_id)
-                .join(Speaker, Speaker.media_file_id == MediaFile.id)
-                .filter(Speaker.user_id == user_id)
-                .distinct()
-                .all()
-            )
-            candidates: set[int | None] = {
-                (int(r[0]) if r[0] is not None else None)
-                for r in (*cluster_scopes, *speaker_scopes)
-            }
+            candidates = tenants_with_clusters_or_speakers(self.db, user_id)
         else:
             candidates = {organization_id}
         return organizations_with_voiceprints_off(self.db, user_id, candidates)

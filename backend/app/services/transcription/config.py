@@ -102,12 +102,10 @@ class TranscriptionConfig:
 
         try:
             from app.db.session_utils import session_scope
-            from app.models.system_settings import SystemSettings
+            from app.services.system.system_setting_queries import find_system_setting
 
             with session_scope() as db:
-                setting = (
-                    db.query(SystemSettings).filter(SystemSettings.key == "asr.local_model").first()
-                )
+                setting = find_system_setting(db, "asr.local_model")
                 if setting and setting.value:
                     raw = str(setting.value)
         except SQLAlchemyError:

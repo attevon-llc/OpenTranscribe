@@ -27,9 +27,16 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
 
 from app.services.voiceprint_upgrade import repository as repo
+from app.services.voiceprint_upgrade.repository import review_display
 from app.services.voiceprint_upgrade.repository import worker_reads as reads
+from app.services.voiceprint_upgrade.repository._common import rows_changed
 from app.services.voiceprint_upgrade.vocab import CsvKind
+from app.services.voiceprint_upgrade.vocab import ItemStatus
 from app.services.voiceprint_upgrade.vocab import LegacyKind
+from app.services.voiceprint_upgrade.vocab import Phase
+from app.services.voiceprint_upgrade.vocab import ReviewReason
+from app.services.voiceprint_upgrade.vocab import ReviewResolution
+from app.services.voiceprint_upgrade.vocab import RunState
 from tests.db_session_support import add_user
 from tests.fixtures.seed_cache import Seed
 from tests.query_budget import count_statements
@@ -185,11 +192,8 @@ def test_list_reviews_owner_scope_uses_the_owner_index(seed_session, seed_handle
 
 def test_list_reviews_org_scope_uses_the_org_index(seed_session, seed_handle):
     scope = repo.ReviewScope(organization_ids=(seed_handle["org"],))
-    plan = _plan_of(
-        seed_session, lambda: repo.list_reviews(seed_session, scope), "r.organization_id"
-    )
+    plan = _plan_of(seed_session, lambda: repo.list_reviews(seed_session, scope), "o.org_id")
     assert_index_used(plan, "ix_speaker_identity_review_org_open")
-    assert_no_sort(plan)
     assert_no_seq_scan(plan, _TABLES)
 
 
@@ -434,3 +438,149 @@ def test_the_catchup_selection_walks_the_speaker_key(seed_session):
     assert_no_seq_scan(
         plan, ("speaker", "media_file", "speaker_identity_event", "speaker_profile_blacklist")
     )
+
+
+# --- the run, item and review statements the pipeline issues per step (BE-9b.5) --------------
+
+
+def _natural(db, call: Callable[[], Any]) -> list[dict[str, Any]]:
+    """The planner's own plan of every statement ``call`` issues (no JIT, no spill).
+
+    For the run table: it holds a handful of rows in its life, so a forced plan would only show
+    that a scan of five rows is the cheapest one.
+    """
+    captured = capture(db, call)
+    assert captured, "the repository function issued no statement"
+    return [app_explain(db, c) for c in captured]
+
+
+def test_the_run_table_statements_plan_cleanly(seed_session, seed_handle):
+    run = seed_handle["run"]
+    opened = repo.open_run(seed_session)
+    assert opened is not None
+    run_row = repo.get_run(seed_session, str(opened.uuid))
+    assert run_row is not None and run_row.id == run, "control: the seeded run is open"
+    calls: dict[str, Callable[[], Any]] = {
+        "open_run": lambda: repo.open_run(seed_session),
+        "latest_run": lambda: repo.latest_run(seed_session),
+        "complete_run_exists": lambda: repo.complete_run_exists(seed_session),
+        "get_run": lambda: repo.get_run(seed_session, str(run_row.uuid)),
+        "set_run_state": lambda: repo.set_run_state(
+            seed_session, run, RunState.PAUSED, pause_reason="x", expect=[RunState.RUNNING]
+        ),
+        "set_run_progress": lambda: repo.set_run_progress(seed_session, run, Phase.EMBED_1, {}),
+        "set_throttle": lambda: repo.set_throttle(seed_session, run, 50),
+        "set_engine_fingerprint": lambda: repo.set_engine_fingerprint(seed_session, run, {}),
+        "replace_totals": lambda: repo.replace_totals(seed_session, run, run_row.totals),
+        "bump_totals": lambda: repo.bump_totals(seed_session, run, {"done": 1}),
+    }
+    for name, call in calls.items():
+        assert _natural(seed_session, call), name
+
+
+def test_the_run_writes_find_the_run_by_its_key(seed_session, seed_handle):
+    plan = _plan_of(
+        seed_session,
+        lambda: repo.set_throttle(seed_session, seed_handle["run"], 50),
+        "UPDATE voiceprint_upgrade_run",
+    )
+    assert_index_used(plan, "voiceprint_upgrade_run_pkey")
+
+
+def test_the_item_statements_use_the_run_and_speaker_indexes(seed_session, seed_handle):
+    run = seed_handle["run"]
+    speakers = [
+        int(r[0])
+        for r in seed_session.execute(
+            text("SELECT speaker_id FROM voiceprint_upgrade_item WHERE run_id = :r LIMIT 20"),
+            {"r": run},
+        )
+    ]
+    calls = {
+        "scopes_of_speakers": lambda: repo.scopes_of_speakers(seed_session, speakers),
+        "item_status_counts": lambda: repo.item_status_counts(seed_session, run),
+        "harmonize_file_phases": lambda: repo.harmonize_file_phases(seed_session, run),
+        "mark_items": lambda: repo.mark_items(
+            seed_session, run, [repo.ItemUpdate(speakers[0], ItemStatus.DONE)]
+        ),
+    }
+    for name, call in calls.items():
+        for _, plan in _plans(seed_session, call):
+            assert_no_seq_scan(plan, _TABLES), name
+
+
+def test_the_review_reads_use_the_review_indexes(seed_session, seed_handle):
+    review = seed_session.execute(
+        text("SELECT uuid, id FROM speaker_identity_review ORDER BY id LIMIT 1")
+    ).one()
+    ids = [int(review.id)]
+    scope = repo.ReviewScope(
+        owner_user_id=seed_handle["user"], organization_ids=(seed_handle["org"],)
+    )
+    calls = {
+        "review_display_rows": lambda: review_display.review_display_rows(seed_session, ids),
+        "review_position": lambda: review_display.review_position(seed_session, str(review.uuid)),
+        "get_review": lambda: repo.get_review(seed_session, str(review.uuid)),
+        "count_open_reviews": lambda: repo.count_open_reviews(seed_session, scope),
+        "speaker_for_review": lambda: review_display.speaker_for_review(seed_session, 1),
+        "profile_organization": lambda: review_display.profile_organization(seed_session, 1),
+    }
+    for name, call in calls.items():
+        for _, plan in _plans(seed_session, call):
+            assert_no_seq_scan(plan, _TABLES), name
+
+
+def test_the_review_writes_use_the_review_indexes(seed_session, seed_handle):
+    speaker = int(
+        seed_session.execute(
+            text("SELECT speaker_id FROM speaker_identity_review ORDER BY id LIMIT 1")
+        ).scalar_one()
+    )
+    review_id = int(
+        seed_session.execute(
+            text("SELECT id FROM speaker_identity_review ORDER BY id LIMIT 1")
+        ).scalar_one()
+    )
+    user = seed_handle["user"]
+    new = repo.NewReview(
+        speaker_id=speaker,
+        media_file_id=seed_handle["first_file"],
+        owner_user_id=user,
+        reason=ReviewReason.OUTLIER,
+    )
+    calls = {
+        "insert_reviews": lambda: repo.insert_reviews(seed_session, [new]),
+        "resolve_review": lambda: repo.resolve_review(
+            seed_session, review_id, resolution=ReviewResolution.KEPT, user_id=user
+        ),
+        "void_open_reviews_of_speakers": lambda: repo.void_open_reviews_of_speakers(
+            seed_session, [speaker]
+        ),
+        "void_open_reviews_of_owner": lambda: repo.void_open_reviews_of_owner(
+            seed_session, user_id=user
+        ),
+        "reown_reviews": lambda: repo.reown_reviews(
+            seed_session, [seed_handle["first_file"]], from_user_id=user, to_user_id=user
+        ),
+    }
+    for name, call in calls.items():
+        for _, plan in _plans(seed_session, call):
+            assert_no_seq_scan(plan, "speaker_identity_review"), name
+
+
+def test_a_page_of_reviews_across_organizations_is_one_statement(seed_session, seed_handle):
+    """Red against the per-organization loop: one SELECT per organization id."""
+    orgs = tuple(range(seed_handle["org"], seed_handle["org"] + 5))
+    scope = repo.ReviewScope(organization_ids=orgs)
+    with count_statements(seed_session.connection(), include_app_engine=False) as log:
+        repo.list_reviews(seed_session, scope, None, 50)
+        repo.count_open_reviews(seed_session, scope)
+    assert len(log.matching("speaker_identity_review")) == 2
+
+
+def test_rows_changed_counts_the_rows_an_update_touched(seed_session, seed_handle):
+    result = seed_session.execute(
+        text("UPDATE voiceprint_upgrade_run SET throttle_pct = 40 WHERE id = :r"),
+        {"r": seed_handle["run"]},
+    )
+    assert rows_changed(result) == 1

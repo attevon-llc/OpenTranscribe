@@ -14,7 +14,7 @@ the edge case:
   (``tasks/transcription/enrich.py``), onto a separate CPU queue. Nothing
   orders them, so the LLM tasks routinely reach a transcript whose
   ``TranscriptSegment.redactions`` are still NULL — and
-  ``RedactionService.mask_segment`` with an empty span list masks nothing and
+  ``read_mask.mask_segment`` with an empty span list masks nothing and
   returns the text unchanged. The call looks masked and isn't.
 * **Masking raised.** Returning the input on an exception hands the provider
   exactly the content the policy exists to withhold.

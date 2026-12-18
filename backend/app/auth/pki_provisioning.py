@@ -14,6 +14,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from app.auth.account_linking import emails_agree
+from app.auth.account_queries import find_user_by_column
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
 from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.pki_auth import PKI_ASSERTS_EMAIL_VERIFIED
@@ -122,7 +123,7 @@ def _create_pki_user(db: Session, pki_data: PKIUserData) -> User:
         # Only a concurrent login of THIS certificate identity may be returned. Adopting
         # whichever account holds the colliding email bypassed every link guard (an
         # account takeover), so any other collision refuses the login.
-        existing = db.query(User).filter(User.pki_subject_dn == subject_dn).first()
+        existing = find_user_by_column(db, "pki_subject_dn", subject_dn)
         if existing is None or not _same_issuer(existing, pki_data):
             logger.warning(
                 f"SECURITY: PKI account creation for {subject_dn} collided with an account "
@@ -306,13 +307,12 @@ def sync_pki_user_to_db(db: Session, pki_data: PKIUserData) -> User:
     from app.auth.account_linking import assert_email_link_permitted
     from app.auth.account_linking import assert_provider_id_link_permitted
     from app.core.auth_types import AUTH_TYPE_LOCAL
-    from app.models.user import User
 
     subject_dn = pki_data["subject_dn"]
     email = pki_data["email"]
 
     # Check if user exists by pki_subject_dn first (most specific)
-    user = db.query(User).filter(User.pki_subject_dn == subject_dn).first()
+    user = find_user_by_column(db, "pki_subject_dn", subject_dn)
     if user:
         # A stored pki_subject_dn is not necessarily a deliberate admin link — JIT
         # provisioning stamps it on ordinary first logins too, so a reissued/

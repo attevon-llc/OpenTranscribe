@@ -29,8 +29,7 @@ from sqlalchemy.orm import Session
 from app.core.redis import get_request_redis
 from app.db.savepoint import isolated
 from app.models.erasure import ErasureLedgerEntry
-from app.models.organization import OrganizationMembership
-from app.models.user import User
+from app.services.privacy import erasure_notification_queries as queries
 
 logger = logging.getLogger(__name__)
 
@@ -94,19 +93,12 @@ def resolve_recipients(db: Session, entry: ErasureLedgerEntry) -> list[tuple[int
         return _removal_recipients(db, entry)
     ids: set[int] = set()
     if entry.subject_organization_id is not None:
-        ids.update(
-            int(r[0])
-            for r in db.query(OrganizationMembership.user_id).filter(
-                OrganizationMembership.organization_id == entry.subject_organization_id,
-                OrganizationMembership.role == "org:admin",
-            )
-        )
+        ids.update(queries.organization_admin_ids(db, entry.subject_organization_id))
     if entry.subject_type == "org_member" and entry.subject_user_id is not None:
         ids.add(int(entry.subject_user_id))
     if not ids:
         return []
-    rows = db.query(User.id, User.email).filter(User.id.in_(ids), User.is_active.is_(True)).all()
-    return [(int(r.id), r.email) for r in rows]
+    return queries.active_recipients(db, ids)
 
 
 def _removal_recipients(db: Session, entry: ErasureLedgerEntry) -> list[tuple[int, str | None]]:
@@ -117,21 +109,11 @@ def _removal_recipients(db: Session, entry: ErasureLedgerEntry) -> list[tuple[in
     if entry.actor_user_id is not None:
         ids.add(int(entry.actor_user_id))
     if entry.subject_user_id is not None:
-        member_orgs = db.query(OrganizationMembership.organization_id).filter(
-            OrganizationMembership.user_id == entry.subject_user_id
-        )
-        ids.update(
-            int(r[0])
-            for r in db.query(OrganizationMembership.user_id).filter(
-                OrganizationMembership.organization_id.in_(member_orgs),
-                OrganizationMembership.role == "org:admin",
-            )
-        )
+        ids.update(queries.admin_ids_of_member_organizations(db, entry.subject_user_id))
         ids.discard(int(entry.subject_user_id))
     if not ids:
         return []
-    rows = db.query(User.id, User.email).filter(User.id.in_(ids), User.is_active.is_(True)).all()
-    return [(int(r.id), r.email) for r in rows]
+    return queries.active_recipients(db, ids)
 
 
 def resolve_recipients_or_none(
@@ -209,17 +191,8 @@ def send_due_reminders(db: Session, *, now: datetime | None = None) -> int:
     already is one. The Redis ``SET NX`` makes the hourly tick send each reminder once.
     """
     current = now or datetime.now(UTC)
-    entries = (
-        db.query(ErasureLedgerEntry)
-        .filter(
-            ErasureLedgerEntry.subject_type.in_(_NOTIFIED_SUBJECT_TYPES),
-            ErasureLedgerEntry.actor_kind != "data_subject",
-            ErasureLedgerEntry.status == "deferred",
-            ErasureLedgerEntry.deferred_reason == "grace_period",
-            ErasureLedgerEntry.scheduled_for > current,
-            ErasureLedgerEntry.scheduled_for <= current + REMINDER_LEAD,
-        )
-        .all()
+    entries = queries.reminder_candidates(
+        db, _NOTIFIED_SUBJECT_TYPES, current, current + REMINDER_LEAD
     )
     sent = 0
     for entry in entries:

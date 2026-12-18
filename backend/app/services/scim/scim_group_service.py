@@ -23,6 +23,7 @@ from app.models.group import MEMBERSHIP_SOURCE_SCIM
 from app.models.group import UserGroup
 from app.models.group import UserGroupMember
 from app.services.access.group_file_index_service import reindex_group_shared_files
+from app.services.scim import scim_queries
 from app.services.scim.scim_service import SCIMConflictError
 from app.services.scim.scim_service import _audit
 
@@ -67,7 +68,7 @@ def set_group_members(db: Session, group: UserGroup, user_ids: set[int], *, acto
     the same ownership rule ``idp_group_mapping_service`` applies in the other
     direction, so the two systems can manage the same group without fighting.
     """
-    existing = db.query(UserGroupMember).filter(UserGroupMember.group_id == group.id).all()
+    existing = scim_queries.list_group_memberships(db, int(group.id))
     scim_rows = {int(m.user_id): m for m in existing if str(m.source) == MEMBERSHIP_SOURCE_SCIM}
     already = {int(m.user_id) for m in existing}
 
@@ -102,10 +103,7 @@ def set_group_members(db: Session, group: UserGroup, user_ids: set[int], *, acto
 
 def add_group_members(db: Session, group: UserGroup, user_ids: set[int], *, actor: str) -> None:
     """Add SCIM-owned memberships, leaving every existing row untouched."""
-    present = {
-        int(m.user_id)
-        for m in db.query(UserGroupMember).filter(UserGroupMember.group_id == group.id).all()
-    }
+    present = {int(m.user_id) for m in scim_queries.list_group_memberships(db, int(group.id))}
     added = sorted(user_ids - present)
     for user_id in added:
         db.add(
@@ -138,15 +136,7 @@ def remove_group_members(db: Session, group: UserGroup, user_ids: set[int], *, a
     """
     if not user_ids:
         return
-    removed = (
-        db.query(UserGroupMember)
-        .filter(
-            UserGroupMember.group_id == group.id,
-            UserGroupMember.user_id.in_(user_ids),
-            UserGroupMember.source == MEMBERSHIP_SOURCE_SCIM,
-        )
-        .delete(synchronize_session=False)
-    )
+    removed = scim_queries.delete_scim_memberships(db, int(group.id), user_ids)
     db.commit()
     if removed:
         # After the commit: see the ordering note in set_group_members above.

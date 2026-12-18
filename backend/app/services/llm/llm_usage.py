@@ -230,16 +230,9 @@ def current_run_owner() -> int | None:
 def _resolve_owner(db: Any, file_id: int | None) -> tuple[int | None, int | None]:
     if file_id is None:
         return None, None
-    from app.models.media import MediaFile
+    from app.services.llm.usage_event_queries import file_owner
 
-    row = (
-        db.query(MediaFile.user_id, MediaFile.organization_id)
-        .filter(MediaFile.id == file_id)
-        .first()
-    )
-    if row is None:
-        return None, None
-    return row[0], row[1]
+    return file_owner(db, file_id)
 
 
 def _flush(run: LLMUsageRun) -> None:

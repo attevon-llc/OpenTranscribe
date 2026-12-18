@@ -272,6 +272,7 @@ def _mask_inline(text: str, cfg: EffectiveRedactionConfig) -> str:
     answering rather than lose every excerpt to a category it never asked for.
     """
     try:
+        from app.services.redaction import read_mask
         from app.services.redaction.config import blocking_detector_failures
         from app.services.redaction.config import detection_config_for_all
         from app.services.redaction.service import RedactionService
@@ -283,9 +284,7 @@ def _mask_inline(text: str, cfg: EffectiveRedactionConfig) -> str:
         blocking = blocking_detector_failures(failures, cfg.enabled_categories)
         if blocking:
             raise RuntimeError(f"detectors unavailable for enabled categories: {sorted(blocking)}")
-        masked, _applied = RedactionService.mask_segment(
-            text, spans, None, egress_style(cfg), set()
-        )
+        masked, _applied = read_mask.mask_segment(text, spans, None, egress_style(cfg), set())
         return masked
     except Exception:  # per-chunk fail-closed boundary: detectors raise arbitrary library errors
         logger.exception("Inline chunk masking failed; dropping chunk content")
@@ -295,14 +294,14 @@ def _mask_inline(text: str, cfg: EffectiveRedactionConfig) -> str:
 
 def _mask_from_spans(segments: list[_SegmentSpans], cfg: EffectiveRedactionConfig) -> str:
     """Apply cached spans to gathered segment text. Pure — no I/O, no detectors."""
-    from app.services.redaction.service import RedactionService
+    from app.services.redaction import read_mask
 
     parts = []
     egress_cfg = egress_style(cfg)
     for segment in segments:
         if not segment.text:
             continue
-        masked, _applied = RedactionService.mask_segment(
+        masked, _applied = read_mask.mask_segment(
             segment.text, segment.redactions, segment.words, egress_cfg, set()
         )
         parts.append(masked)

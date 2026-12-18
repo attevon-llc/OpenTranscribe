@@ -26,9 +26,19 @@ from sqlalchemy.orm import Session
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCannotLink
 from app.models.speaker import SpeakerCluster
-from app.models.speaker import SpeakerClusterMember
-from app.models.speaker import SpeakerProfile
 from app.models.speaker import SpeakerProfileBlacklist
+from app.services.speakers.speaker_identity_rule_queries import any_in_cluster
+from app.services.speakers.speaker_identity_rule_queries import any_linked_to_profile
+from app.services.speakers.speaker_identity_rule_queries import blacklist_pairs
+from app.services.speakers.speaker_identity_rule_queries import cannot_link_pairs
+from app.services.speakers.speaker_identity_rule_queries import cannot_link_pairs_within
+from app.services.speakers.speaker_identity_rule_queries import delete_blacklist_row
+from app.services.speakers.speaker_identity_rule_queries import delete_cannot_links_between
+from app.services.speakers.speaker_identity_rule_queries import linked_profile_ids
+from app.services.speakers.speaker_identity_rule_queries import other_members_of_profile
+from app.services.speakers.speaker_identity_rule_queries import profile_names
+from app.services.speakers.speaker_identity_rule_queries import speaker_profile_id
+from app.services.speakers.speaker_lookup_queries import profile_name
 
 #: ``reason`` written on the constraint rows a user's unassignment records.
 REASON_UNASSIGNED = "unassigned_by_user"
@@ -45,13 +55,8 @@ def blacklisted_profile_ids(db: Session, speaker_ids: Iterable[int]) -> dict[int
     out: dict[int, set[int]] = {i: set() for i in ids}
     if not ids:
         return out
-    rows = (
-        db.query(SpeakerProfileBlacklist.speaker_id, SpeakerProfileBlacklist.profile_id)
-        .filter(SpeakerProfileBlacklist.speaker_id.in_(ids))
-        .all()
-    )
-    for speaker_id, profile_id in rows:
-        out[int(speaker_id)].add(int(profile_id))
+    for speaker_id, profile_id in blacklist_pairs(db, ids):
+        out[speaker_id].add(profile_id)
     return out
 
 
@@ -61,27 +66,15 @@ def cannot_link_partners(db: Session, speaker_ids: Iterable[int]) -> dict[int, s
     Symmetric whichever direction a row was written in: unassign writes both, but a
     one-directional row (older data, a hand edit) must still keep the pair apart.
     """
-    from sqlalchemy import or_
-
     ids = sorted({int(i) for i in speaker_ids})
     out: dict[int, set[int]] = {i: set() for i in ids}
     if not ids:
         return out
-    rows = (
-        db.query(SpeakerCannotLink.speaker_id, SpeakerCannotLink.cannot_link_speaker_id)
-        .filter(
-            or_(
-                SpeakerCannotLink.speaker_id.in_(ids),
-                SpeakerCannotLink.cannot_link_speaker_id.in_(ids),
-            )
-        )
-        .all()
-    )
-    for a, b in rows:
-        if int(a) in out:
-            out[int(a)].add(int(b))
-        if int(b) in out:
-            out[int(b)].add(int(a))
+    for a, b in cannot_link_pairs(db, ids):
+        if a in out:
+            out[a].add(b)
+        if b in out:
+            out[b].add(a)
     return out
 
 
@@ -101,22 +94,11 @@ def blocked_profile_names(db: Session, speaker_ids: Iterable[int]) -> dict[int, 
     partner_ids = sorted(set().union(*partners.values()))
     partner_profile: dict[int, int] = {}
     if partner_ids:
-        partner_profile = {
-            int(sid): int(pid)
-            for sid, pid in db.query(Speaker.id, Speaker.profile_id)
-            .filter(Speaker.id.in_(partner_ids), Speaker.profile_id.isnot(None))
-            .all()
-            if pid is not None
-        }
+        partner_profile = linked_profile_ids(db, partner_ids)
     wanted = set().union(*blocked.values()) | set(partner_profile.values())
     names: dict[int, str] = {}
     if wanted:
-        names = {
-            int(pid): str(name)
-            for pid, name in db.query(SpeakerProfile.id, SpeakerProfile.name)
-            .filter(SpeakerProfile.id.in_(sorted(wanted)))
-            .all()
-        }
+        names = profile_names(db, wanted)
     for sid in ids:
         profile_ids = blocked[sid] | {
             partner_profile[p] for p in partners[sid] if p in partner_profile
@@ -141,12 +123,7 @@ def speaker_blocked_from_profile(db: Session, speaker_id: int, profile_id: int |
     partners = cannot_link_partners(db, [sid])[sid]
     if not partners:
         return False
-    linked = (
-        db.query(Speaker.id)
-        .filter(Speaker.id.in_(sorted(partners)), Speaker.profile_id == int(profile_id))
-        .first()
-    )
-    return linked is not None
+    return any_linked_to_profile(db, partners, int(profile_id))
 
 
 def speaker_blocked_from_cluster(db: Session, speaker_id: int, cluster: SpeakerCluster) -> bool:
@@ -157,8 +134,6 @@ def speaker_blocked_from_cluster(db: Session, speaker_id: int, cluster: SpeakerC
     Queries the rows rather than ``cluster.members``, which a caller that has just
     flushed new members may hold stale.
     """
-    from sqlalchemy import or_
-
     if cluster.promoted_to_profile_id is not None and speaker_blocked_from_profile(
         db, speaker_id, int(cluster.promoted_to_profile_id)
     ):
@@ -166,20 +141,7 @@ def speaker_blocked_from_cluster(db: Session, speaker_id: int, cluster: SpeakerC
     partners = cannot_link_partners(db, [int(speaker_id)])[int(speaker_id)]
     if not partners:
         return False
-    member_of = (
-        db.query(SpeakerClusterMember.speaker_id)
-        .filter(SpeakerClusterMember.cluster_id == cluster.id)
-        .scalar_subquery()
-    )
-    conflict = (
-        db.query(Speaker.id)
-        .filter(
-            Speaker.id.in_(sorted(partners)),
-            or_(Speaker.id.in_(member_of), Speaker.cluster_id == cluster.id),
-        )
-        .first()
-    )
-    return conflict is not None
+    return any_in_cluster(db, partners, int(cluster.id))
 
 
 def has_other_identity(db: Session, speaker: Speaker, profile_id: int) -> bool:
@@ -195,7 +157,7 @@ def has_other_identity(db: Session, speaker: Speaker, profile_id: int) -> bool:
         return int(speaker.profile_id) != int(profile_id)
     if not is_assigned_speaker_name(speaker.display_name):
         return False
-    name = db.query(SpeakerProfile.name).filter(SpeakerProfile.id == int(profile_id)).scalar()
+    name = profile_name(db, int(profile_id))
     return name is None or str(speaker.display_name).strip().casefold() != str(name).casefold()
 
 
@@ -215,22 +177,12 @@ def blocking_profile_ids_named(db: Session, speaker_id: int, name: str) -> set[i
     candidates = set(blacklisted_profile_ids(db, [sid])[sid])
     partners = cannot_link_partners(db, [sid])[sid]
     if partners:
-        candidates |= {
-            int(pid)
-            for (pid,) in db.query(Speaker.profile_id)
-            .filter(Speaker.id.in_(sorted(partners)), Speaker.profile_id.isnot(None))
-            .all()
-            if pid is not None
-        }
+        candidates |= set(linked_profile_ids(db, partners).values())
     if not candidates:
         return set()
     wanted = name.strip().casefold()
     return {
-        int(pid)
-        for pid, pname in db.query(SpeakerProfile.id, SpeakerProfile.name)
-        .filter(SpeakerProfile.id.in_(sorted(candidates)))
-        .all()
-        if str(pname).casefold() == wanted
+        pid for pid, pname in profile_names(db, candidates).items() if pname.casefold() == wanted
     }
 
 
@@ -253,15 +205,7 @@ def record_unassignment(
     if not removed:
         return
     if others:
-        existing = set(
-            db.query(SpeakerCannotLink.speaker_id, SpeakerCannotLink.cannot_link_speaker_id)
-            .filter(
-                SpeakerCannotLink.speaker_id.in_(removed + others),
-                SpeakerCannotLink.cannot_link_speaker_id.in_(removed + others),
-            )
-            .all()
-        )
-        pairs = {(int(a), int(b)) for a, b in existing}
+        pairs = cannot_link_pairs_within(db, removed + others)
         for s in removed:
             for o in others:
                 for a, b in ((s, o), (o, s)):
@@ -286,30 +230,11 @@ def lift_profile_blacklist(db: Session, speaker_id: int, profile_id: int) -> Non
     name, assigning or accepting that profile for that speaker); every automatic and
     bulk path honours the blacklist instead. Adds to the session; the caller commits.
     """
-    from sqlalchemy import and_
-    from sqlalchemy import or_
-
     sid, pid = int(speaker_id), int(profile_id)
-    db.query(SpeakerProfileBlacklist).filter(
-        SpeakerProfileBlacklist.speaker_id == sid, SpeakerProfileBlacklist.profile_id == pid
-    ).delete(synchronize_session=False)
-    members = [
-        int(r[0])
-        for r in db.query(Speaker.id).filter(Speaker.profile_id == pid, Speaker.id != sid).all()
-    ]
+    delete_blacklist_row(db, sid, pid)
+    members = other_members_of_profile(db, pid, sid)
     if members:
-        db.query(SpeakerCannotLink).filter(
-            or_(
-                and_(
-                    SpeakerCannotLink.speaker_id == sid,
-                    SpeakerCannotLink.cannot_link_speaker_id.in_(members),
-                ),
-                and_(
-                    SpeakerCannotLink.speaker_id.in_(members),
-                    SpeakerCannotLink.cannot_link_speaker_id == sid,
-                ),
-            )
-        ).delete(synchronize_session=False)
+        delete_cannot_links_between(db, sid, members)
     db.flush()
 
 
@@ -321,7 +246,7 @@ def carry_blacklist(db: Session, source_id: int, target_id: int) -> None:
     is not copied: the user merged into it, which is the explicit statement.
     """
     src, tgt = int(source_id), int(target_id)
-    target_profile = db.query(Speaker.profile_id).filter(Speaker.id == tgt).scalar()
+    target_profile = speaker_profile_id(db, tgt)
     for profile_id in sorted(blacklisted_profile_ids(db, [src])[src]):
         if target_profile is None or int(target_profile) != profile_id:
             record_unassignment(

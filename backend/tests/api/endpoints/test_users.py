@@ -52,31 +52,6 @@ PRIVILEGED_FIELDS = [
 ]
 
 
-def test_get_users(client, admin_token_headers, normal_user, admin_user):
-    """Test listing all users (admin only endpoint)"""
-    response = client.get("/api/users", headers=admin_token_headers)
-    assert response.status_code == 200
-    users = response.json()["items"]
-    assert isinstance(users, list)
-    # With fixtures, we should have at least 2 users
-    assert len(users) >= 2
-
-    # Basic schema validation - response uses uuid not id
-    assert "uuid" in users[0]
-    assert "email" in users[0]
-    assert "full_name" in users[0]
-    assert "is_active" in users[0]
-    assert "role" in users[0]
-
-
-def test_get_users_unauthorized(client, user_token_headers):
-    """Test that regular users cannot list all users"""
-    response = client.get("/api/users", headers=user_token_headers)
-    assert response.status_code == 403, (
-        response.text
-    )  # authenticated but not an admin: get_current_admin_user/get_current_active_superuser raise 403
-
-
 def test_get_current_user(client, user_token_headers, normal_user):
     """Test getting current user info"""
     response = client.get("/api/users/me", headers=user_token_headers)

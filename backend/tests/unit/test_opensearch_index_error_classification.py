@@ -18,7 +18,7 @@ from opensearchpy.connection import Connection
 from opensearchpy.exceptions import NotFoundError
 from opensearchpy.exceptions import TransportError
 
-from app.services.opensearch_service import client as os_client
+from app.services.opensearch_service import knn_health
 from app.services.opensearch_service import repair
 from app.services.opensearch_service import speaker_read
 
@@ -28,7 +28,7 @@ def test_a_missing_document_is_never_index_corruption():
         404, '{"_id":"3063d708-d503-4f1c-9b1e-0a1b2c3d4e5f","found":false}', {"found": False}
     )
 
-    assert os_client._is_index_corruption_error(error) is False
+    assert knn_health._is_index_corruption_error(error) is False
 
 
 @pytest.mark.parametrize(
@@ -41,7 +41,7 @@ def test_a_missing_document_is_never_index_corruption():
     ],
 )
 def test_a_closed_index_or_bare_503_is_unavailability_not_corruption(error):
-    assert os_client._is_index_corruption_error(error) is False
+    assert knn_health._is_index_corruption_error(error) is False
 
 
 def test_a_shard_that_reports_it_is_already_closed_is_corruption():
@@ -52,7 +52,7 @@ def test_a_shard_that_reports_it_is_already_closed_is_corruption():
         }
     }
 
-    assert os_client._is_index_corruption_error(TransportError(503, "x", body)) is True
+    assert knn_health._is_index_corruption_error(TransportError(503, "x", body)) is True
 
 
 class _Indices:
@@ -156,6 +156,6 @@ def test_reopen_index_gives_the_transport_a_numeric_socket_timeout(monkeypatch):
     real = OpenSearch(hosts=[{"host": "localhost", "port": 9200}], connection_class=_StubConnection)
     monkeypatch.setattr(repair._client, "opensearch_client", real)
     monkeypatch.setattr(repair, "_verify_index_queryable", lambda index: True)
-    monkeypatch.setattr(repair._client, "reset_knn_health_cache", lambda: None)
+    monkeypatch.setattr(repair.knn_health, "reset_knn_health_cache", lambda: None)
 
     assert repair.reopen_index("speakers") is True

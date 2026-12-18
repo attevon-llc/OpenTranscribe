@@ -270,6 +270,7 @@ def _mask_leaf(
     if not text.strip():
         return text
 
+    from app.services.redaction import read_mask
     from app.services.redaction.config import detection_config_for_all
     from app.services.redaction.detectors import wordlist
     from app.services.redaction.service import RedactionService
@@ -289,5 +290,5 @@ def _mask_leaf(
             for span in wordlist.find_custom_spans(text, cfg.custom_words, None, cfg.allowlist)
         ]
 
-    masked, _applied = RedactionService.mask_segment(text, spans, None, cfg, set())
+    masked, _applied = read_mask.mask_segment(text, spans, None, cfg, set())
     return masked

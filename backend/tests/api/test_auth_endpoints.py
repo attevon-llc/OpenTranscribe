@@ -179,6 +179,10 @@ class TestWeakPasswordBody:
     The policy check runs while the body is parsed, so the error is pydantic's
     model-level ``value_error`` at ``loc == ["body"]``. Moving the check (it left
     ``app.schemas`` for the auth layer) must not change one key of this body.
+
+    FastAPI's default body would echo the whole request in ``input``, password
+    included; ``app/api/validation_errors.py`` drops it, so the password must
+    appear nowhere in the response.
     """
 
     _WEAK_PW = "short1A!"
@@ -197,7 +201,6 @@ class TestWeakPasswordBody:
                     "type": "value_error",
                     "loc": ["body"],
                     "msg": f"Value error, Password does not meet policy requirements: {message}",
-                    "input": body,
                     "ctx": {"error": {}},
                 }
             ]
@@ -217,6 +220,7 @@ class TestWeakPasswordBody:
         resp = client.post("/api/auth/register", json=body)
         assert resp.status_code == 422
         assert resp.json() == self._expected(body)
+        assert self._WEAK_PW not in resp.text
 
     def test_admin_create_user(self, client, admin_token_headers):
         body = self._body()
@@ -224,6 +228,7 @@ class TestWeakPasswordBody:
         resp = client.post("/api/admin/users", headers=headers, json=body)
         assert resp.status_code == 422
         assert resp.json() == self._expected(body)
+        assert self._WEAK_PW not in resp.text
 
 
 # --------------------------------------------------------------------------- #

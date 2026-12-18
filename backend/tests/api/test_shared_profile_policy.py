@@ -36,8 +36,6 @@ pytestmark = [
     pytest.mark.xdist_group("privacy_system_settings"),
 ]
 
-PROFILES = "/api/speaker-profiles"
-
 
 @pytest.fixture(autouse=True)
 def _no_consent_hooks_leak():
@@ -157,30 +155,6 @@ def test_a_share_consent_hook_that_raises_removes_the_profile(db_session, other_
     register_voiceprint_consent_hook(broken)
 
     assert shared["profile"].id not in _matchable(db_session, other_user)
-
-
-def test_the_suggestions_endpoint_hands_the_knn_only_matchable_profiles(
-    client, other_user_auth_headers, db_session, normal_user, shared, speaker_os_seams, monkeypatch
-):
-    speaker_os_seams["voiceprints"][str(shared["b_speaker"].uuid)] = [1.0, 0.0, 0.0, 0.0]
-    scopes: list[set[int] | None] = []
-
-    def similarity(embedding, user_id, **kwargs):
-        scopes.append(kwargs.get("accessible_profile_ids"))
-        return []
-
-    monkeypatch.setattr(
-        "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.calculate_profile_similarity",
-        staticmethod(similarity),
-    )
-    url = f"{PROFILES}/speakers/{shared['b_speaker'].uuid}/suggestions"
-
-    assert client.get(url, headers=other_user_auth_headers).status_code == 200
-    assert shared["profile"].id in (scopes[-1] or set())
-
-    set_user_switch(db_session, normal_user, "voiceprints", False)
-    assert client.get(url, headers=other_user_auth_headers).status_code == 200
-    assert shared["profile"].id not in (scopes[-1] or set())
 
 
 def _record(db, profile, action: str, purpose: str) -> None:

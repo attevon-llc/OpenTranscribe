@@ -20,12 +20,17 @@ from sqlalchemy.orm import Session
 from app.core.enums import TakedownLinkStatus
 from app.core.enums import TakedownNoticeType
 from app.models.media import MediaFile
-from app.models.organization import Organization
 from app.models.takedown import TakedownNotice
 from app.models.takedown import TakedownNoticeFile
-from app.models.user import User
+from app.services.organizations.organization_queries import user_uuid_by_id
+from app.services.takedown.takedown_record_queries import link_of_notice_and_file
+from app.services.takedown.takedown_record_queries import links_in_force_of_file
+from app.services.takedown.takedown_record_queries import lock_file_row
+from app.services.takedown.takedown_record_queries import notice_by_uuid
+from app.services.takedown.takedown_record_queries import organization_uuid_by_id
 
 if TYPE_CHECKING:
+    from app.models.user import User
     from app.services.takedown.takedown_authority import TakedownActor
 
 logger = logging.getLogger(__name__)
@@ -94,7 +99,7 @@ def create_notice(
 
 def find_notice(db: Session, notice_uuid: object) -> TakedownNotice:
     """Load a notice by its external uuid, or raise a 404 :class:`TakedownNoticeError`."""
-    notice = db.query(TakedownNotice).filter(TakedownNotice.uuid == notice_uuid).first()
+    notice = notice_by_uuid(db, notice_uuid)
     if notice is None:
         raise TakedownNoticeError(CODE_NOTICE_NOT_FOUND, 404, "Takedown notice not found")
     return notice
@@ -134,13 +139,7 @@ def record_quarantine(
             requester_reference=None,
             basis=str(operator_action_reason),
         )
-    existing = (
-        db.query(TakedownNoticeFile)
-        .filter(
-            TakedownNoticeFile.notice_id == notice.id, TakedownNoticeFile.file_uuid == file.uuid
-        )
-        .first()
-    )
+    existing = link_of_notice_and_file(db, notice.id, file.uuid)
     if existing is not None:
         if existing.status == TakedownLinkStatus.RELEASED.value:
             raise TakedownNoticeError(
@@ -152,12 +151,8 @@ def record_quarantine(
 
     # A missing owner would break the file's own NOT NULL foreign key first; a None here
     # fails the NOT NULL on the snapshot column rather than being papered over.
-    owner_uuid = db.query(User.uuid).filter(User.id == file.user_id).scalar()
-    org_uuid = (
-        db.query(Organization.uuid).filter(Organization.id == file.organization_id).scalar()
-        if file.organization_id
-        else None
-    )
+    owner_uuid = user_uuid_by_id(db, file.user_id)
+    org_uuid = organization_uuid_by_id(db, file.organization_id) if file.organization_id else None
     link = TakedownNoticeFile(
         notice_id=notice.id,
         file_id=file.id,
@@ -182,14 +177,7 @@ def close_links_on_release(
 
     A file may carry several (two complainants); a release restores it for all of them.
     """
-    links = (
-        db.query(TakedownNoticeFile)
-        .filter(
-            TakedownNoticeFile.file_id == file.id,
-            TakedownNoticeFile.status != TakedownLinkStatus.RELEASED.value,
-        )
-        .all()
-    )
+    links = links_in_force_of_file(db, file.id)
     for link in links:
         link.status = TakedownLinkStatus.RELEASED.value
         link.outcome_at = when
@@ -217,15 +205,7 @@ def transition_link(
     # Lock the file row (the row ``release_file`` locks first), then re-read the link. A
     # release that committed after this request loaded them would otherwise be overwritten
     # by a status saying the file is still taken down while it is in fact restored.
-    file = (
-        db.query(MediaFile)
-        .filter(MediaFile.id == link.file_id)
-        .populate_existing()
-        .with_for_update()
-        .first()
-        if link.file_id is not None
-        else None
-    )
+    file = lock_file_row(db, link.file_id) if link.file_id is not None else None
     db.refresh(link)
     current = TakedownLinkStatus(link.status)
     if current is TakedownLinkStatus.RELEASED:

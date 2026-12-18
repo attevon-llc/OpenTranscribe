@@ -8,15 +8,12 @@ Postgres: run with ``scripts/run-backend-tests.sh --throwaway-db``.
 
 from __future__ import annotations
 
-import inspect
 import uuid
 from collections.abc import Callable
 from typing import Any
 
+import app_plan
 import pytest
-from app_plan import app_explain
-from app_plan import assert_no_seq_scan
-from app_plan import capture
 from sqlalchemy import select
 
 from app.models.speaker import Speaker
@@ -27,6 +24,8 @@ from tests.fixtures.speaker_cleanup_seams import make_cluster
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_speaker
 from tests.fixtures.tag_world import make_user
+from tests.unit.privacy.erasure_plan_support import assert_no_seq_scans
+from tests.unit.privacy.erasure_plan_support import public_functions
 
 pytestmark = pytest.mark.unit
 
@@ -124,11 +123,7 @@ def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
 
 
 def _public_functions() -> set[str]:
-    return {
-        name
-        for name, fn in inspect.getmembers(q, inspect.isfunction)
-        if not name.startswith("_") and fn.__module__ == q.__name__
-    }
+    return public_functions(q)
 
 
 def test_every_public_function_has_a_plan_case(db_session, world):
@@ -137,9 +132,5 @@ def test_every_public_function_has_a_plan_case(db_session, world):
 
 @pytest.mark.parametrize("name", sorted(_public_functions()))
 def test_no_sequential_scan(db_session, world, name):
-    statements = capture(db_session, _calls(db_session, world)[name])
-    assert statements, f"{name} issued no statement"
-    for statement in statements:
-        if statement.statement.lstrip().upper().startswith(("INSERT", "SAVEPOINT")):
-            continue
-        assert_no_seq_scan(app_explain(db_session, statement, forced=True), _TABLES)
+    call = _calls(db_session, world)[name]
+    assert_no_seq_scans(app_plan, db_session, call, _TABLES)

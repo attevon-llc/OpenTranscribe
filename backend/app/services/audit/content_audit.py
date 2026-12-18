@@ -46,6 +46,7 @@ from app.core.constants.audit import AUDIT_CONTENT_ACCESS_DEFAULT
 from app.core.constants.audit import AUDIT_CONTENT_ACCESS_SETTING_KEY
 from app.core.constants.audit import CONTENT_AUDIT_DEDUP_SECONDS
 from app.services.audit import audit_outbox
+from app.services.audit.content_audit_queries import file_by_uuid
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -300,9 +301,7 @@ def record_file_event(
             return False
         row = file
         if not hasattr(file, "organization_id"):
-            from app.models.media import MediaFile
-
-            row = db.query(MediaFile).filter(MediaFile.uuid == str(file)).first()
+            row = file_by_uuid(db, str(file))
             if row is None:
                 return False
         return record_content_event(

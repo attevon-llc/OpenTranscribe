@@ -264,7 +264,7 @@ def _off_scope_exclusion(off_scopes: list[tuple[int, int | None]]) -> list[dict[
     One clause per organization (with that organization's off users in a ``terms``), so the
     clause count stays small however many users switched off.
     """
-    from app.services.opensearch_service.client import _speaker_org_filter_clauses
+    from app.services.opensearch_service.speaker_tenancy import _speaker_org_filter_clauses
 
     users_by_org: dict[int | None, list[int]] = {}
     for uid, org in off_scopes:

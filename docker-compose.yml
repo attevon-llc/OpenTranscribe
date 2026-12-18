@@ -427,7 +427,7 @@ services:
       # Shared scratch for cross-worker preprocessed-WAV handoff
       - pipeline_scratch:/scratch/opentranscribe
       # DATA_DIR (issue #870): the GDPR erasure journal
-      # (gdpr/erasure-journal.jsonl, app/services/privacy/erasure_ledger_service.py) is
+      # (gdpr/erasure-journal.jsonl, app/services/privacy/ledger_journal.py) is
       # append-only and lives here. Before this, NO overlay mounted DATA_DIR at all —
       # only dev was durable, by the accident of deploy/compose/dev/docker-compose.dev.yml's
       # ./backend:/app bind covering this subpath too. prod/lite/nginx/offline had

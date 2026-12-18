@@ -23,6 +23,7 @@ import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 from tests.unit.tooling._drift import drift
 
@@ -178,8 +179,7 @@ def findings(root: Path) -> dict[str, str]:
     if vite != scale:
         out["LIVE_ENGINE_HOSTS"] = f"vite names {sorted(vite)}, the slots are {sorted(scale)}"
 
-    prom = drift.read(root, "deploy/monitoring/prometheus/prometheus.yml")
-    targets = set(re.findall(r"^\s+- ([a-z][a-z0-9-]+):\d+\s*$", prom, re.MULTILINE))
+    targets = _prometheus_hosts(root)
     for name in sorted(targets - every):
         out[f"prometheus:unknown-target:{name}"] = f"{name} is no compose service"
     for name in SERVES_METRICS:
@@ -188,6 +188,18 @@ def findings(root: Path) -> dict[str, str]:
                 f"{name} serves /metrics and is not a target"
             )
     return out
+
+
+def _prometheus_hosts(root: Path) -> set[str]:
+    """Every host Prometheus scrapes: a static target's host and every DNS-discovered name."""
+    cfg = yaml.safe_load(drift.read(root, "deploy/monitoring/prometheus/prometheus.yml"))
+    hosts: set[str] = set()
+    for job in cfg["scrape_configs"]:
+        for static in job.get("static_configs", []):
+            hosts.update(target.rsplit(":", 1)[0] for target in static["targets"])
+        for dns in job.get("dns_sd_configs", []):
+            hosts.update(dns["names"])
+    return hosts
 
 
 @pytest.fixture
@@ -254,8 +266,8 @@ def test_a_docker_exec_on_an_unknown_container_is_reported(tree: Path) -> None:
         ),
         (
             "deploy/monitoring/prometheus/prometheus.yml",
-            "- celery-redaction:9808",
-            "- celery-redactor:9808",
+            "- celery-redaction\n        type: A",
+            "- celery-redactor\n        type: A",
             "prometheus:unknown-target:celery-redactor",
         ),
     ],

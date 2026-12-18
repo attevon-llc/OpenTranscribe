@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
+from app.services.clustering.speaker_cluster_queries import clusters_of_user_by_uuids
 from app.services.clustering.thresholds import CLUSTER_ASSIGNMENT_THRESHOLD
 from app.services.clustering.thresholds import GENDER_CROSS_THRESHOLD
 from app.services.opensearch_service.client import OpenSearchUnavailableError
@@ -84,6 +85,9 @@ def find_or_create_cluster(
 
         if matches:
             # Iterate through matches to find first non-blocked cluster
+            candidates = clusters_of_user_by_uuids(
+                self.db, [m["cluster_uuid"] for m in matches], user_id
+            )
             for i, candidate in enumerate(matches):
                 margin = (
                     candidate["similarity"] - matches[i + 1]["similarity"]
@@ -91,14 +95,7 @@ def find_or_create_cluster(
                     else 1.0
                 )
                 cluster_uuid = candidate["cluster_uuid"]
-                cluster = (
-                    self.db.query(SpeakerCluster)
-                    .filter(
-                        SpeakerCluster.uuid == cluster_uuid,
-                        SpeakerCluster.user_id == user_id,
-                    )
-                    .first()
-                )
+                cluster = candidates.get(str(cluster_uuid))
                 if not cluster:
                     continue
 

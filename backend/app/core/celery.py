@@ -109,9 +109,6 @@ celery_app = DemoAwareCelery(
         "app.tasks.media_sources.media_playlist_processing",
         "app.tasks.files.media_download",
         "app.tasks.transcript_document.transcript_document",
-        # Re-export shim for legacy imports; task names are explicit strings, so it
-        # does not affect routing or registration.
-        "app.tasks.speaker_tasks",
         "app.tasks.speakers.speaker_embedding_reassignment_task",
         "app.tasks.speakers.speaker_identification_task",
         "app.tasks.speakers.speaker_update_task",
@@ -128,7 +125,6 @@ celery_app = DemoAwareCelery(
         "app.tasks.search.search_maintenance_task",
         "app.tasks.speakers.speaker_profile_sync_task",
         "app.tasks.search.opensearch_integrity_task",
-        "app.tasks.tenant_backfill_task",
         "app.tasks.storage.storage_orphan_sweep_task",
         "app.tasks.search.search_indexing_task",
         "app.tasks.search.search_file_field_tasks",
@@ -163,7 +159,6 @@ celery_app = DemoAwareCelery(
         "app.tasks.watch_sources.watch_source_tasks",
         "app.tasks.auth.auth_mail_tasks",
         "app.tasks.speaker_embedding_migration",
-        "app.tasks.baseline_export",
         "app.tasks.diarization.rediarize_task",
         "app.tasks.clustering.speaker_clustering",
         "app.tasks.tags.auto_labeling",

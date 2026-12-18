@@ -1,8 +1,5 @@
 backend/.test_durations	1	a flat task module JOB-3 deletes (its DELETE row in move-map.tasks.tsv), or the durations file whose keys TST-8 rewrites; BE-6 moved every module it has a row for
-backend/app/tasks/baseline_export.py	1	a flat task module JOB-3 deletes (its DELETE row in move-map.tasks.tsv), or the durations file whose keys TST-8 rewrites; BE-6 moved every module it has a row for
 backend/app/tasks/embedding_migration_v4_finalize.py	1	a flat task module JOB-3 deletes (its DELETE row in move-map.tasks.tsv), or the durations file whose keys TST-8 rewrites; BE-6 moved every module it has a row for
 backend/app/tasks/embedding_migration_v4_scope.py	1	a flat task module JOB-3 deletes (its DELETE row in move-map.tasks.tsv), or the durations file whose keys TST-8 rewrites; BE-6 moved every module it has a row for
 backend/app/tasks/imohash_recompute.py	1	a flat task module JOB-3 deletes (its DELETE row in move-map.tasks.tsv), or the durations file whose keys TST-8 rewrites; BE-6 moved every module it has a row for
 backend/app/tasks/speaker_embedding_migration.py	1	a flat task module JOB-3 deletes (its DELETE row in move-map.tasks.tsv), or the durations file whose keys TST-8 rewrites; BE-6 moved every module it has a row for
-backend/app/tasks/speaker_tasks.py	1	a flat task module JOB-3 deletes (its DELETE row in move-map.tasks.tsv), or the durations file whose keys TST-8 rewrites; BE-6 moved every module it has a row for
-backend/app/tasks/tenant_backfill_task.py	1	a flat task module JOB-3 deletes (its DELETE row in move-map.tasks.tsv), or the durations file whose keys TST-8 rewrites; BE-6 moved every module it has a row for

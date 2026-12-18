@@ -19,7 +19,7 @@ import pytest
 from app.models.erasure import ErasureLedgerEntry
 from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
-from app.services.privacy import erasure_ledger_service as ledger
+from app.services.privacy import ledger
 
 ERASE_ORG = "/api/org-admin/gdpr/erase-organization?confirm=true"
 LIST = "/api/org-admin/gdpr/erasures"

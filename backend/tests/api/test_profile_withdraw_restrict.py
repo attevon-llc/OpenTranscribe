@@ -195,10 +195,10 @@ def test_the_withdrawal_records_the_voiceprint_purge_it_requested(
     """The purge a withdrawal queues is on the audit trail from the request on: one
     AuditEventType.PRIVACY_VOICEPRINT_PURGE, phase ``requested``, org-stamped, by the owner."""
     from app.auth.audit_events import AuditEventType
-    from app.services.privacy import purge
+    from app.services.privacy import purge_report
 
     logged: list[dict[str, Any]] = []
-    monkeypatch.setattr(purge.audit_logger, "log", lambda **kw: logged.append(kw))
+    monkeypatch.setattr(purge_report.audit_logger, "log", lambda **kw: logged.append(kw))
     with gov.acting_as(gov.alice):
         response = client.post(
             f"/api/privacy/profiles/{profile.uuid}/withdraw-consent", json=WITHDRAW

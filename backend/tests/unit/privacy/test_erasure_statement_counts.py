@@ -15,8 +15,8 @@ from app_plan import capture
 
 from app.core.config import settings
 from app.services.privacy import erasure_index_reconcile as reconcile
-from app.services.privacy import erasure_ledger_service as ledger
 from app.services.privacy import erasure_org_member_rerun as rerun
+from app.services.privacy import ledger
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user
 

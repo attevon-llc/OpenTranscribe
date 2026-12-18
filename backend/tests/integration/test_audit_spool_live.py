@@ -54,12 +54,12 @@ def writer(monkeypatch) -> Iterator[AuditLogger]:
     index = f"test_audit_spool_{uuid_pkg.uuid4().hex[:12]}"
     client = OpenSearch(**opensearch_connection_kwargs(timeout=60))
     logger = AuditLogger()
-    logger._ensure_index(client, index)  # the production mapping, not a copy
+    logger.sink._ensure_index(client, index)  # the production mapping, not a copy
     monkeypatch.setattr(settings, "AUDIT_LOG_ENABLED", True)
     monkeypatch.setattr(settings, "AUDIT_LOG_TO_OPENSEARCH", True)
     monkeypatch.setattr(settings, "AUDIT_LOG_ASYNC_INDEXING", True)
-    monkeypatch.setattr("app.auth.audit._audit_index_name", lambda at=None: index)
-    monkeypatch.setattr(logger, "_get_drain_client", lambda: client)
+    monkeypatch.setattr("app.auth.audit_sink.audit_index_name", lambda at=None: index)
+    monkeypatch.setattr(logger.sink, "_get_drain_client", lambda: client)
     # The relay delivers through the module singleton it imported, not through this fixture's
     # writer: without this the writer's client (and the test's Down() stand-in) is never reached.
     monkeypatch.setattr(audit_outbox, "audit_logger", logger)
@@ -100,7 +100,7 @@ def _log(writer: AuditLogger) -> None:
 
 
 def test_log_returns_with_a_committed_row_and_no_request_side_index_write(writer):
-    client = writer._get_drain_client()
+    client = writer.sink._get_drain_client()
 
     _log(writer)
 
@@ -115,14 +115,14 @@ def test_a_down_opensearch_loses_nothing_and_the_relay_indexes_it_once(writer, m
         def __getattr__(self, name):
             raise ConnectionError("opensearch is down")
 
-    real_client = writer._get_drain_client()
-    monkeypatch.setattr(writer, "_get_drain_client", lambda: Down())
+    real_client = writer.sink._get_drain_client()
+    monkeypatch.setattr(writer.sink, "_get_drain_client", lambda: Down())
     _log(writer)
     mine = _mine()
     outcome = audit_outbox.relay(only=mine, session_factory=audit_spool.spool_session)
     assert outcome.retrying >= 1 and [r.status for r in _rows()] == ["pending"]
 
-    monkeypatch.setattr(writer, "_get_drain_client", lambda: real_client)
+    monkeypatch.setattr(writer.sink, "_get_drain_client", lambda: real_client)
     with audit_spool.spool_engine().begin() as conn:
         conn.execute(
             text("UPDATE audit_outbox SET next_attempt_at = now() WHERE payload->>'username' = :m"),

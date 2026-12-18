@@ -66,7 +66,7 @@ def grace_days(db: Session) -> int:
 def get_last_blocked_request(db: Session, user_id: int) -> ErasureLedgerEntry | None:
     """The caller's most recent self-service request, if the system closed it without erasing.
 
-    A blocked request (``erasure_ledger_service.block_request``) is ``cancelled`` with no
+    A blocked request (``ledger.block_request``) is ``cancelled`` with no
     ``cancelled_at``; the subject's own cancellation stamps it. The reason cannot be stored on
     the row (``deferred_reason`` is CHECK-limited and widening that needs a migration), and
     ``block_request`` is called for exactly one reason today, the last super administrator.

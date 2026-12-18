@@ -32,8 +32,6 @@ in — see its docstring for the one case it exists for and the trade it makes.
 from __future__ import annotations
 
 import logging
-from datetime import UTC
-from datetime import datetime
 from typing import TYPE_CHECKING
 
 from app.core.celery import celery_app
@@ -42,11 +40,9 @@ from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
 from app.services.transcription.cancelled_run import finalize_cancelled_run
 from app.services.transcription.cancelled_run import owns_the_file
-from app.services.transcription.cancelled_run_queries import CANCELLED_BY_USER
-from app.utils.task_utils import TASK_STATUS_FAILED
+from app.services.transcription.cancelled_run_queries import mark_open_task_cancelled
 from app.utils.task_utils import update_media_file_status
 
 if TYPE_CHECKING:
@@ -189,12 +185,7 @@ def reconcile_cancellation(file_id: int, task_id: str) -> dict:
             task_id,
         )
 
-        task = db.query(Task).filter(Task.id == task_id).first()
-        if task is not None and task.completed_at is None:
-            task.status = TASK_STATUS_FAILED
-            task.error_message = CANCELLED_BY_USER
-            task.completed_at = datetime.now(UTC)
-            task.updated_at = datetime.now(UTC)
+        mark_open_task_cancelled(db, task_id)
 
         media_file.active_task_id = None
         media_file.task_started_at = None

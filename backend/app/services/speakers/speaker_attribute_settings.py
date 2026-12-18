@@ -28,6 +28,8 @@ from app.core.env import parse_bool
 from app.services.privacy.policy import Decision
 from app.services.privacy.policy import gender_decision
 from app.services.privacy.policy import gender_decision_for_file
+from app.services.speakers.speaker_lookup_queries import file_owner_and_organization
+from app.services.speakers.speaker_lookup_queries import user_setting_values
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +76,6 @@ def resolve_speaker_attribute_flags(
         inference for the scope, whatever the user chose; ``gender_locked_by`` says which
         layer. A policy that cannot be read denies (fail closed).
     """
-    from app.models.prompt import UserSetting
     from app.services.system.system_settings_service import get_settings_map
 
     env_enabled = env_bool("SPEAKER_ATTRIBUTE_DETECTION_ENABLED", True)
@@ -85,15 +86,7 @@ def resolve_speaker_attribute_flags(
     }
 
     system = get_settings_map(db, [f"speaker_attribute.{name}" for name in names])
-    user_rows = (
-        db.query(UserSetting.setting_key, UserSetting.setting_value)
-        .filter(
-            UserSetting.user_id == user_id,
-            UserSetting.setting_key.in_([key for key, _ in names.values()]),
-        )
-        .all()
-    )
-    user = {row[0]: row[1] for row in user_rows}
+    user = user_setting_values(db, user_id, [key for key, _ in names.values()])
 
     resolved: dict[str, bool] = {}
     for name, (user_key, default) in names.items():
@@ -123,23 +116,15 @@ def resolve_speaker_attribute_flags_for_file(
         media_file_id: The file being processed.
         user_id: Whose toggles apply; defaults to the file's owner.
     """
-    from app.models.media import MediaFile
-
-    row = (
-        db.query(MediaFile.user_id, MediaFile.organization_id)
-        .filter(MediaFile.id == media_file_id)
-        .first()
-    )
+    row = file_owner_and_organization(db, media_file_id)
     if row is None:
         logger.warning("speaker attributes: file %s not found; denying gender", media_file_id)
         flags = resolve_speaker_attribute_flags(db, user_id or 0)
         return replace(flags, gender_detection_enabled=False, gender_locked_by="instance")
 
-    owner = int(row[0])
+    owner, file_org = row
     flags = resolve_speaker_attribute_flags(
-        db,
-        owner if user_id is None else user_id,
-        organization_id=int(row[1]) if row[1] is not None else None,
+        db, owner if user_id is None else user_id, organization_id=file_org
     )
     owner_decision = gender_decision_for_file(db, media_file_id)
     if flags.gender_detection_enabled and not owner_decision.enabled:

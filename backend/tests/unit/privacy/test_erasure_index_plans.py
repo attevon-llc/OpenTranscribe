@@ -15,7 +15,7 @@ import pytest
 
 from app.core.config import settings
 from app.services.privacy import erasure_index_queries as q
-from app.services.privacy import erasure_ledger_service as ledger
+from app.services.privacy import ledger
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user
 from tests.unit.privacy.erasure_plan_support import assert_no_seq_scans

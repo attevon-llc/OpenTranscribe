@@ -151,9 +151,9 @@ def start_opt_out_purge(
     voiceprints while the purge runs, and the purge's second pass catches a write that raced it.
     """
     from app.services.privacy import policy_admin
-    from app.services.privacy.purge import OPT_OUT
-    from app.services.privacy.purge import VOICEPRINTS
-    from app.services.privacy.purge import PurgeScope
+    from app.services.privacy.purge_scope import OPT_OUT
+    from app.services.privacy.purge_scope import VOICEPRINTS
+    from app.services.privacy.purge_scope import PurgeScope
 
     return policy_admin.start_purge(
         db,

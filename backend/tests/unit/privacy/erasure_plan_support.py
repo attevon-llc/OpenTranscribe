@@ -14,7 +14,7 @@ from typing import Any
 from app.models.erasure import ErasureLedgerEntry
 from app.models.organization import Organization
 from app.models.user import User
-from app.services.privacy import erasure_ledger_service as ledger
+from app.services.privacy import ledger
 
 _WRITES = ("INSERT", "SAVEPOINT", "RELEASE", "ROLLBACK")
 

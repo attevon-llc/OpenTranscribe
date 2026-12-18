@@ -8,13 +8,16 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
-from app.models.media import MediaFile
 from app.models.speaker import Speaker
-from app.models.speaker import SpeakerClusterMember
 from app.models.speaker import SpeakerProfile
 from app.services.access.permission_service import file_ids_in_scope
+from app.services.clustering.speaker_cluster_queries import cluster_member_rows
+from app.services.clustering.speaker_cluster_queries import cluster_member_speaker_ids
+from app.services.clustering.speaker_cluster_queries import organization_ids_of_files
+from app.services.clustering.speaker_cluster_queries import speakers_of_user_by_uuids
 from app.services.holds.hold_guard import hold_states
 from app.services.privacy.redact_view import canonical_speaker_label_for_row
+from app.services.speakers import speaker_lookup_queries as lookup
 from app.services.speakers.speaker_cleanup import SpeakerImpact
 from app.services.speakers.speaker_cleanup import raise_if_incomplete
 from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
@@ -65,11 +68,7 @@ def promote_cluster_to_profile(
             return None
 
         if cluster.promoted_to_profile_id:
-            existing = (
-                self.db.query(SpeakerProfile)
-                .filter(SpeakerProfile.id == cluster.promoted_to_profile_id)
-                .first()
-            )
+            existing = lookup.profile_by_id(self.db, cluster.promoted_to_profile_id)
             if existing:
                 logger.info(
                     "Cluster %s already promoted to profile %s", cluster_uuid, existing.uuid
@@ -78,30 +77,13 @@ def promote_cluster_to_profile(
 
         # Fetch members first so the new profile can inherit their tenant
         # scope (batch-fetch speakers to avoid per-member queries).
-        members = (
-            self.db.query(SpeakerClusterMember)
-            .filter(SpeakerClusterMember.cluster_id == cluster.id)
-            .all()
-        )
-        speaker_ids = [int(m.speaker_id) for m in members]
-        speakers_by_id = {
-            int(s.id): s for s in self.db.query(Speaker).filter(Speaker.id.in_(speaker_ids)).all()
-        }
+        members = cluster_member_rows(self.db, cluster.id)
+        speakers_by_id = lookup.speakers_by_id(self.db, [int(m.speaker_id) for m in members])
 
         # Tenant scope: the promoted profile is of the cluster's tenant, and
         # every member's file must be of that same tenant.
         member_file_ids = {int(s.media_file_id) for s in speakers_by_id.values()}
-        member_orgs: set[int | None] = (
-            {
-                int(r[0]) if r[0] is not None else None
-                for r in self.db.query(MediaFile.organization_id)
-                .filter(MediaFile.id.in_(member_file_ids))
-                .distinct()
-                .all()
-            }
-            if member_file_ids
-            else set()
-        )
+        member_orgs = organization_ids_of_files(self.db, member_file_ids)
         if member_orgs - {cluster.organization_id}:
             logger.warning(
                 "Refusing to promote cluster %s: members span tenants %s",
@@ -221,26 +203,14 @@ def unassign_speakers(
         raise ValueError("Cluster not found")
 
     # Find speaker IDs (of the cluster's tenant only)
-    speakers_to_remove = (
-        self.db.query(Speaker)
-        .filter(
-            Speaker.uuid.in_(speaker_uuids),
-            Speaker.user_id == user_id,
-            Speaker.media_file_id.in_(file_ids_in_scope(cluster.organization_id)),
-        )
-        .all()
+    speakers_to_remove = speakers_of_user_by_uuids(
+        self.db, speaker_uuids, user_id, file_ids_in_scope(cluster.organization_id)
     )
     # Only this cluster's members: a speaker merely linked to its profile, or in another
     # cluster, is not unlinked, renamed or blacklisted from here.
-    member_row_ids = {
-        int(r[0])
-        for r in self.db.query(SpeakerClusterMember.speaker_id)
-        .filter(
-            SpeakerClusterMember.cluster_id == cluster.id,
-            SpeakerClusterMember.speaker_id.in_([int(s.id) for s in speakers_to_remove]),
-        )
-        .all()
-    }
+    member_row_ids = cluster_member_speaker_ids(
+        self.db, cluster.id, [int(s.id) for s in speakers_to_remove]
+    )
     speakers_to_remove = cluster_members_only(int(cluster.id), speakers_to_remove, member_row_ids)
     # A speaker on a held file keeps its cluster, profile and name (legal-hold freeze).
     held_files = hold_states(self.db, {int(s.media_file_id) for s in speakers_to_remove})

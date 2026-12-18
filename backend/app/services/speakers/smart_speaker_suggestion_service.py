@@ -25,10 +25,10 @@ from sqlalchemy.orm import Session
 
 from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_MEDIUM
 from app.core.embedding_models import get_speaker_index
-from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
 from app.services.opensearch_service.client import OpenSearchUnavailableError
+from app.services.speakers.speaker_lookup_queries import file_organization_ids
 
 logger = logging.getLogger(__name__)
 
@@ -53,12 +53,7 @@ def _media_file_org_ids(db: Session, media_file_ids: set[int]) -> dict[int, int 
     """
     if not media_file_ids:
         return {}
-    rows = (
-        db.query(MediaFile.id, MediaFile.organization_id)
-        .filter(MediaFile.id.in_(media_file_ids))
-        .all()
-    )
-    return {int(fid): (int(org) if org is not None else None) for fid, org in rows}
+    return file_organization_ids(db, media_file_ids)
 
 
 def _determine_confidence_level(confidence: float, embedding_count: int = 1) -> tuple[str, bool]:

@@ -17,7 +17,7 @@ from fixtures.fake_tagging_store import FakeTaggingStore
 from fixtures.fake_tagging_store import install
 from fixtures.fake_tagging_store import s3_error
 
-from app.auth.audit import AuditOutcome
+from app.auth.audit_events import AuditOutcome
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User

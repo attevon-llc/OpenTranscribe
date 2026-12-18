@@ -29,291 +29,46 @@ the table no free-text column at all, and this module is the matching half:
 The database enforces both halves independently — ``ck_erasure_ledger_counters_numeric``
 rejects a non-numeric ``counters`` value even if this module were changed to send one.
 
-The journal, and why the ledger cannot only be a table
-------------------------------------------------------
-``erasure_ledger`` lives in Postgres, so **restoring a dump taken before an erasure
-destroys the record of that erasure along with the erasure itself**. A ledger that a
-restore can roll back cannot be the thing that detects a restore rolling data back —
-it would have to survive its own failure mode.
-
-So every entry is also appended to a line-delimited journal on the data volume
-(:func:`journal_path`), which is outside the database and therefore outside the dump.
-:func:`restore_from_journal` re-creates any journalled entry the database no longer
-has, as ``pending``, and the reconciliation sweep then re-runs the idempotent erasure.
-That is the path that makes "the restore consults the ledger" true.
-
-Its limits, stated rather than implied: the journal is one file on one volume. Losing
-that volume, or restoring it from the same point in time as the database, loses the
-same information. Replicating it off-host is deployment configuration, not code — the
-audit stream (stdout / OpenSearch) is the second copy that already leaves the host.
-
-``ERASURE_JOURNAL_BACKEND=object_storage`` writes the journal to the media bucket
-instead (one object per entry under ``ERASURE_JOURNAL_OBJECT_PREFIX``), for deployments
-whose containers have no durable writable volume. Object storage has no append, so each
-entry is its own object, named by the entry's uuid; :func:`restore_from_journal` lists
-the prefix and fetches only entries the database does not already know. The records
-are the same surrogate-key-only dicts in both backends.
+Every entry is also appended to the journal outside the database
+(:mod:`app.services.privacy.ledger_journal`), which a restore of an older dump cannot roll
+back; :func:`restore_from_journal` re-creates any journalled entry the database no longer has.
+The read queries the sweeps and the permission layer use are
+:mod:`app.services.privacy.ledger_queries`.
 """
 
 from __future__ import annotations
 
-import io
-import json
 import logging
 import uuid as uuid_pkg
-from collections.abc import Iterator
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
-from pathlib import Path
 from typing import Any
 
-from minio.error import MinioException
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
-from urllib3.exceptions import HTTPError as Urllib3HTTPError
 
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.models.erasure import ErasureLedgerEntry
-from app.services.privacy import erasure_ledger_queries as queries
-from app.services.privacy.erasure_ledger_queries import ADMIN_ACTOR_KINDS as ADMIN_ACTOR_KINDS
-from app.services.privacy.erasure_ledger_queries import completed_entries as completed_entries
-from app.services.privacy.erasure_ledger_queries import due_grace_entries as due_grace_entries
-from app.services.privacy.erasure_ledger_queries import index_check_entries as index_check_entries
-from app.services.privacy.erasure_ledger_queries import open_entries as open_entries
-from app.services.privacy.erasure_ledger_queries import overdue_entries as overdue_entries
-from app.services.privacy.erasure_ledger_queries import (
-    owners_pending_removal as owners_pending_removal,
-)
+from app.services.privacy import erasure_ledger_queries
+from app.services.privacy import ledger_journal
 
 logger = logging.getLogger(__name__)
 
-#: What the journal's two backends raise: a filesystem (``OSError``) or the MinIO client
-#: (``MinioException`` for S3 error responses, urllib3's ``HTTPError`` for a connection that
-#: never got a response).
-_JOURNAL_IO_ERRORS = (OSError, MinioException, Urllib3HTTPError)
 
 #: GDPR Art. 12(3): erasure must complete within one month of the request. Lives here
 #: rather than in ``gdpr_erasure_service`` so the value that stamps ``sla_due_at`` and
 #: the value reported to the caller cannot drift apart.
 ERASURE_SLA_DAYS = 30
 
-#: Journal filename under ``DATA_DIR``. Append-only, one JSON object per line.
-JOURNAL_RELATIVE_PATH = Path("gdpr") / "erasure-journal.jsonl"
-
-
-def journal_path() -> Path:
-    """Absolute path of the out-of-database erasure journal.
-
-    Resolved through ``settings`` on every call rather than at import, so a test can
-    point ``DATA_DIR`` somewhere disposable without the module having already frozen it.
-    """
-    from app.core.config import settings
-
-    return Path(settings.DATA_DIR) / JOURNAL_RELATIVE_PATH
-
-
-def _journal_record(entry: ErasureLedgerEntry) -> dict[str, Any]:
-    """The journal line for an entry — surrogate keys and numbers only.
-
-    Same rule as the table: no email, no filename, no error text. What is here is
-    exactly what :func:`restore_from_journal` needs to re-open the entry, and nothing
-    that would make the journal a copy of the data the erasure destroyed.
-    """
-    return {
-        "uuid": str(entry.uuid),
-        "subject_type": entry.subject_type,
-        "subject_user_id": entry.subject_user_id,
-        "subject_user_uuid": str(entry.subject_user_uuid) if entry.subject_user_uuid else None,
-        "subject_organization_id": entry.subject_organization_id,
-        "subject_organization_uuid": (
-            str(entry.subject_organization_uuid) if entry.subject_organization_uuid else None
-        ),
-        "subject_file_uuid": str(entry.subject_file_uuid) if entry.subject_file_uuid else None,
-        "status": entry.status,
-        "actor_kind": entry.actor_kind,
-        "requested_at": entry.requested_at.isoformat() if entry.requested_at else None,
-        "sla_due_at": entry.sla_due_at.isoformat() if entry.sla_due_at else None,
-        # A self-service request's grace semantics, so a restore re-opens it as a request
-        # (or as cancelled) and never as an immediate erasure. Null for every other entry.
-        "deferred_reason": entry.deferred_reason,
-        "scheduled_for": entry.scheduled_for.isoformat() if entry.scheduled_for else None,
-        "cancelled_at": entry.cancelled_at.isoformat() if entry.cancelled_at else None,
-        "request_digest": entry.request_digest,
-    }
-
-
-#: Receipt lines go beside the entries in the file journal (``kind: "receipt"``) and under this
-#: sub-prefix in object storage, where the entry listing skips them.
-RECEIPT_JOURNAL_DIR = "receipts/"
-
-
-def _journal_backend() -> str:
-    from app.core.config import settings
-
-    return str(settings.ERASURE_JOURNAL_BACKEND)
-
-
-def journal_object_name(entry_uuid: str) -> str:
-    """Object key of one journal entry when the journal is in object storage."""
-    from app.core.config import settings
-
-    return f"{settings.ERASURE_JOURNAL_OBJECT_PREFIX.rstrip('/')}/{entry_uuid}.json"
-
-
-def _journal_storage() -> tuple[Any, str]:
-    """The object-storage client and bucket the journal uses (the media bucket)."""
-    from app.core.config import settings
-    from app.services.storage.minio_service import minio_client
-
-    return minio_client, settings.MEDIA_BUCKET_NAME
-
-
-def _append_journal(entry: ErasureLedgerEntry) -> None:
-    """Append one entry to the journal. Never raises.
-
-    An unwritable journal must not abort an erasure — the deletion is the legally
-    binding act — but it is logged at ERROR, because an erasure with no journal line is
-    one a backup restore can silently undo.
-    """
-    record = _journal_record(entry)
-    try:
-        if _journal_backend() == "object_storage":
-            client, bucket = _journal_storage()
-            body = json.dumps(record, separators=(",", ":")).encode("utf-8")
-            client.put_object(
-                bucket_name=bucket,
-                object_name=journal_object_name(record["uuid"]),
-                data=io.BytesIO(body),
-                length=len(body),
-                content_type="application/json",
-            )
-            return
-        path = journal_path()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(record, separators=(",", ":")) + "\n")
-    except (*_JOURNAL_IO_ERRORS, TypeError, ValueError) as e:
-        logger.exception(
-            "Erasure journal append FAILED for entry %s: %s — a restore of an older "
-            "database would silently undo this erasure",
-            entry.uuid,
-            e,
-        )
-
-
-def _file_journal_records() -> Iterator[dict[str, Any]] | None:
-    """Parsed lines of the on-disk journal; None when it cannot be read at all."""
-    path = journal_path()
-    if not path.exists():
-        return iter(())
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except (OSError, ValueError) as e:
-        logger.exception("Erasure journal unreadable at %s: %s", path, e)
-        return None
-
-    def _parse() -> Iterator[dict[str, Any]]:
-        for line in lines:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                yield json.loads(line)
-            except ValueError:
-                logger.warning("Skipping unparseable erasure journal line")
-
-    return _parse()
-
-
-def _object_journal_records(known: set[str]) -> Iterator[dict[str, Any]] | None:
-    """Journal entries in object storage that the database does not already know.
-
-    The object key carries the entry's uuid, so an entry the database still has costs a
-    LIST line and no GET — this runs on every reconciliation tick.
-    """
-    from app.core.config import settings
-
-    client, bucket = _journal_storage()
-    prefix = settings.ERASURE_JOURNAL_OBJECT_PREFIX.rstrip("/") + "/"
-    try:
-        names = [
-            str(obj.object_name)
-            for obj in client.list_objects(bucket, prefix=prefix, recursive=True)
-            if obj.object_name
-            and str(obj.object_name).endswith(".json")
-            and not str(obj.object_name).startswith(prefix + RECEIPT_JOURNAL_DIR)
-        ]
-    except _JOURNAL_IO_ERRORS as e:
-        logger.exception("Erasure journal unreadable at %s/%s: %s", bucket, prefix, e)
-        return None
-
-    def _fetch() -> Iterator[dict[str, Any]]:
-        for name in names:
-            if name[len(prefix) : -len(".json")] in known:
-                continue
-            response = None
-            try:
-                response = client.get_object(bucket, name)
-                yield json.loads(response.read().decode("utf-8"))
-            except (*_JOURNAL_IO_ERRORS, ValueError) as e:  # one bad object must not stop the rest
-                logger.warning(
-                    "Skipping unreadable erasure journal object %s: %s", name, e, exc_info=True
-                )
-            finally:
-                if response is not None:
-                    response.close()
-                    response.release_conn()
-
-    return _fetch()
-
-
-def append_receipt_line(entry: ErasureLedgerEntry, receipt: Any) -> None:
-    """Journal a receipt: ids, the outcome and the digest, nothing a restore would act on.
-
-    ``restore_from_journal`` skips these lines (``kind == "receipt"``). Never raises.
-    """
-    record = {
-        "kind": "receipt",
-        "uuid": str(entry.uuid),
-        "receipt_uuid": str(receipt.uuid),
-        "phase": receipt.phase,
-        "outcome": receipt.outcome,
-        "digest": receipt.digest,
-        "inventory_version": receipt.inventory_version,
-    }
-    try:
-        body = json.dumps(record, separators=(",", ":"))
-        if _journal_backend() == "object_storage":
-            from app.core.config import settings
-
-            client, bucket = _journal_storage()
-            data = body.encode("utf-8")
-            name = (
-                f"{settings.ERASURE_JOURNAL_OBJECT_PREFIX.rstrip('/')}/{RECEIPT_JOURNAL_DIR}"
-                f"{receipt.uuid}.json"
-            )
-            client.put_object(
-                bucket_name=bucket,
-                object_name=name,
-                data=io.BytesIO(data),
-                length=len(data),
-                content_type="application/json",
-            )
-            return
-        path = journal_path()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as fh:
-            fh.write(body + "\n")
-    except (*_JOURNAL_IO_ERRORS, TypeError, ValueError) as e:
-        logger.exception("Erasure receipt journal append FAILED for %s: %s", entry.uuid, e)
-
 
 def reopen_entry(db: Session, entry: ErasureLedgerEntry) -> None:
     """Re-open a completed entry whose delayed receipt found a leftover, so the sweep retries.
-    Never raises."""
+
+    Never raises.
+    """
     try:
         entry.status = "deferred"
         entry.deferred_reason = "error"
@@ -367,12 +122,16 @@ def restore_from_journal(db: Session) -> int:
     the Art. 12(3) clock. Existing rows are never touched, so this is idempotent and
     safe to run on every tick.
     """
-    object_backend = _journal_backend() == "object_storage"
-    if not object_backend and not journal_path().exists():
+    object_backend = ledger_journal.journal_backend() == "object_storage"
+    if not object_backend and not ledger_journal.journal_path().exists():
         return 0
 
-    known = set(queries.journalled_uuids(db))
-    records = _object_journal_records(known) if object_backend else _file_journal_records()
+    known = set(erasure_ledger_queries.journalled_uuids(db))
+    records = (
+        ledger_journal.object_journal_records(known)
+        if object_backend
+        else ledger_journal.file_journal_records()
+    )
     if records is None:
         return 0
 
@@ -491,19 +250,25 @@ def record_request(
     because the resulting erasure is one nothing will ever reconcile.
 
     Args:
+        db: Session. Commits.
         subject_type: One of ``models.erasure.SUBJECT_TYPES``.
-        subject_user_id / subject_user_uuid: The data subject's surrogate keys. Both,
-            because a restored dump resets the id sequence and a later account can be
-            issued an id this subject once held.
-        subject_organization_id / subject_organization_uuid: The tenant's, for the org
-            and org-member scopes.
+        subject_user_id: The data subject's id. Stored with ``subject_user_uuid``, because a
+            restored dump resets the id sequence and a later account can be issued an id
+            this subject once held.
+        subject_user_uuid: The data subject's uuid (see ``subject_user_id``).
+        subject_organization_id: The tenant's id, for the org and org-member scopes.
+        subject_organization_uuid: The tenant's uuid, for the same scopes.
+        subject_file_uuid: The file's uuid, for a file erasure.
         actor_kind: One of ``models.erasure.ACTOR_KINDS`` — a category, so the entry
             stays meaningful after the actor's own account is deleted.
         actor_user_id: The acting staff member, when there is one.
-        status / deferred_reason / scheduled_for / request_digest / requested_at / entry_uuid:
-            Only a self-service request sets these (``deferred`` / ``grace_period`` and its
-            schedule; the uuid is chosen up front so the digest can cover it). The defaults are
-            the operator path, unchanged.
+        status: Only a self-service request sets this (``deferred``); the default is the
+            operator path, unchanged.
+        deferred_reason: Only a self-service request sets this (``grace_period``).
+        scheduled_for: When a self-service request's grace period ends.
+        request_digest: A self-service request's sha256 digest.
+        requested_at: A self-service request's own request time; default now.
+        entry_uuid: Chosen up front by a self-service request so the digest can cover it.
 
     Returns:
         The committed entry, or ``None`` if it could not be written.
@@ -543,7 +308,7 @@ def record_request(
         )
         return None
 
-    _append_journal(entry)
+    ledger_journal.append_journal(entry)
     _audit(entry, action="gdpr_erasure_requested", outcome=AuditOutcome.SUCCESS)
     return entry
 
@@ -669,7 +434,7 @@ def cancel_request(
     entry.deferred_reason = None
     db.commit()
     db.refresh(entry)
-    _append_journal(entry)
+    ledger_journal.append_journal(entry)
     _audit(entry, action="gdpr_self_erasure_cancelled", outcome=AuditOutcome.SUCCESS)
     return entry
 
@@ -688,7 +453,7 @@ def block_request(db: Session, entry: ErasureLedgerEntry, *, reason: str) -> Era
     entry.deferred_reason = None
     db.commit()
     db.refresh(entry)
-    _append_journal(entry)
+    ledger_journal.append_journal(entry)
     _audit(
         entry,
         action="gdpr_self_erasure_blocked",

@@ -457,7 +457,7 @@ class TestAuditFallbackOnOpenSearchFailureAU9:
             )
             mock_client.indices.exists.return_value = True
 
-            with patch.object(logger, "_get_opensearch_client", return_value=mock_client):
+            with patch.object(logger.sink, "_get_opensearch_client", return_value=mock_client):
                 # Attempt to log an event
                 logger.log(
                     event_type=AuditEventType.AUTH_LOGIN_SUCCESS,
@@ -502,7 +502,7 @@ class TestAuditFallbackOnOpenSearchFailureAU9:
             )
             mock_client.indices.exists.return_value = True
 
-            with patch.object(logger, "_get_opensearch_client", return_value=mock_client):
+            with patch.object(logger.sink, "_get_opensearch_client", return_value=mock_client):
                 # Write multiple log entries
                 for i in range(3):
                     logger.log(
@@ -543,7 +543,7 @@ class TestAuditFallbackOnOpenSearchFailureAU9:
             }
 
             with patch.object(settings, "AUDIT_LOG_FALLBACK_PATH", nested_path):
-                logger._write_fallback_log(event)
+                logger.sink._write_fallback_log(event)
 
             # Verify directory was created and file written
             assert os.path.exists(nested_path)
@@ -570,7 +570,7 @@ class TestAuditFallbackOnOpenSearchFailureAU9:
             patch.object(settings, "AUDIT_LOG_ENABLED", True),
         ):
             # Return None client (simulates OpenSearch completely unavailable)
-            with patch.object(logger, "_get_opensearch_client", return_value=None):
+            with patch.object(logger.sink, "_get_opensearch_client", return_value=None):
                 logger.log(
                     event_type=AuditEventType.AUTH_LOGOUT,
                     outcome=AuditOutcome.SUCCESS,
@@ -608,7 +608,7 @@ class TestAuditFallbackOnOpenSearchFailureAU9:
             )
             mock_client.indices.exists.return_value = True
 
-            with patch.object(logger, "_get_opensearch_client", return_value=mock_client):
+            with patch.object(logger.sink, "_get_opensearch_client", return_value=mock_client):
                 logger.log(
                     event_type=AuditEventType.AUTH_LOGIN_SUCCESS,
                     outcome=AuditOutcome.SUCCESS,
@@ -806,7 +806,7 @@ class TestAuditLoggerFallbackBehavior:
             # This should not raise an exception
             event = {"test": "event"}
             try:
-                logger._write_fallback_log(event)
+                logger.sink._write_fallback_log(event)
             except Exception:
                 pytest.fail("Fallback should handle write errors gracefully")
 
@@ -828,7 +828,7 @@ class TestAuditLoggerFallbackBehavior:
             patch.object(settings, "AUDIT_LOG_TO_OPENSEARCH", True),
             patch.object(settings, "AUDIT_LOG_ENABLED", True),
         ):
-            with patch.object(logger, "_get_opensearch_client", return_value=None):
+            with patch.object(logger.sink, "_get_opensearch_client", return_value=None):
                 logger.log(
                     event_type=AuditEventType.AUTH_LOGIN_SUCCESS,
                     outcome=AuditOutcome.SUCCESS,

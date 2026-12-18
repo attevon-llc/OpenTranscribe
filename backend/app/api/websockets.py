@@ -32,9 +32,9 @@ from app.services.notifications import ws_admission
 from app.utils.client_ip import resolve_client_ip
 from app.utils.websocket_notify import SESSION_REVOKED_EVENT
 
+from ..auth.token_verify import verify_token
 from ..core.config import settings
 from ..core.exceptions import AuthenticationError
-from ..core.security import verify_token
 from ..models.user import User
 
 # Set up logging

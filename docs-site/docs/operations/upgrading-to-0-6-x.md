@@ -333,21 +333,18 @@ A community install has no organization layer: that route answers 404 there.
 **Check this if** you created organizations and rely on administrators reaching every user's
 files: set `TENANCY_MODE=single` in `.env` and restart to keep the previous behaviour.
 
-**Check this if** you use organizations at all: run two one-off commands in the backend
-container after the upgrade, so that search documents and speaker data written before 0.6.0
-carry their organization.
+**Check this if** you use organizations at all: run one one-off command in the backend
+container after the upgrade, so that speaker data written before 0.6.0 carries its organization.
 
 ```bash
 ./opentranscribe.sh shell backend
-python -m app.tasks.tenant_backfill_task
 python -m app.scripts.backfill_tenant_stamps --sync-voiceprints
 ```
 
-The first stamps older search and voiceprint documents with their file's organization (it is also
-a Celery task, `tenant_backfill_organization_id`, and is safe to repeat). The
-second copies the organization that migration `v430` filled in onto speaker-profile
+It copies the organization that migration `v430` filled in onto speaker-profile
 voiceprints, and lists the few rows whose organization was ambiguous so an administrator can
-decide. An install without organizations has nothing to stamp and can skip both.
+decide. An install without organizations has nothing to stamp and can skip it. Search documents
+written before 0.6.0 pick up their organization when the file is next reindexed.
 
 ### Smaller things you may notice
 

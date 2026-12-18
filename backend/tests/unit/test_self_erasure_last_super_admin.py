@@ -19,7 +19,7 @@ from app.core.constants.privacy import GDPR_SELF_ERASURE_GRACE_DAYS_KEY
 from app.core.security import get_password_hash
 from app.models.erasure import ErasureLedgerEntry
 from app.models.user import User
-from app.services.privacy import erasure_ledger_service as ledger
+from app.services.privacy import ledger_queries
 from app.services.privacy import scheduled_erasure_service as executor
 from app.services.privacy import self_erasure_service as service
 from app.services.system.system_settings_service import set_setting
@@ -75,7 +75,7 @@ def erased(monkeypatch) -> list[int]:
 def audit_actions(monkeypatch) -> list[str]:
     actions: list[str] = []
     monkeypatch.setattr(
-        "app.services.privacy.erasure_ledger_service.audit_logger.log",
+        "app.services.privacy.ledger.audit_logger.log",
         lambda **kw: (
             actions.append(kw["details"]["action"])
             if kw["details"]["action"] == "gdpr_self_erasure_blocked"
@@ -170,7 +170,7 @@ def test_a_blocked_request_is_not_picked_up_again(db_session, super_admin_user, 
     db_session.commit()
     executor._execute_one(db_session, int(entry.id), DUE)
 
-    assert ledger.due_grace_entries(db_session, limit=10, now=DUE) == []
+    assert ledger_queries.due_grace_entries(db_session, limit=10, now=DUE) == []
     assert executor._execute_one(db_session, int(entry.id), DUE) is False
     assert erased == []
 

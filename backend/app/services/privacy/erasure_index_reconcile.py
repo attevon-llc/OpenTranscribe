@@ -37,7 +37,8 @@ from sqlalchemy.orm import Session
 
 from app.models.erasure import ErasureLedgerEntry
 from app.services.privacy import erasure_index_queries as queries
-from app.services.privacy import erasure_ledger_service as ledger
+from app.services.privacy import ledger
+from app.services.privacy import ledger_queries
 from app.services.privacy.erasure_org_member_rerun import AcquiredAfter
 from app.services.privacy.erasure_org_member_rerun import acquired_after
 
@@ -240,7 +241,7 @@ def select_subjects(
     """
     subjects: list[IndexSubject] = []
     ambiguous: list[int] = []
-    entries = ledger.index_check_entries(db, limit=limit)
+    entries = ledger_queries.index_check_entries(db, limit=limit)
     alive_users = queries.existing_user_ids(
         db,
         {

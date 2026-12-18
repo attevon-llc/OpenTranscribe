@@ -17,13 +17,14 @@ shape.
 
 from __future__ import annotations
 
-import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
 import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
+
+from tests.unit.support._migration_scratch import load_revision
 
 #: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
 #: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
@@ -32,15 +33,6 @@ from sqlalchemy import text
 
 REVISION = "v377_harden_user_auth_invariants"
 _REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
-
-
-def _revision_module():
-    """Load the revision file by path (``alembic/`` is not importable — see v374)."""
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def test_v377_revision_chain():
@@ -135,7 +127,7 @@ def test_existing_accounts_are_grandfathered_verified(ddl_session):
     conn.execute(text('ALTER TABLE "user" DROP COLUMN IF EXISTS email_verified'))
     conn.execute(text('ALTER TABLE "user" DROP COLUMN IF EXISTS email_verified_at'))
 
-    conn.execute(text(_revision_module().EMAIL_VERIFIED_COLUMNS_SQL))
+    conn.execute(text(load_revision(REVISION).EMAIL_VERIFIED_COLUMNS_SQL))
 
     verified = conn.execute(
         text('SELECT email_verified FROM "user" WHERE email = :e'), {"e": email}
@@ -231,7 +223,7 @@ def test_session_lifetime_columns_are_nullable(db_session):
 def test_retired_pki_config_keys_are_deleted(db_session):
     """``pki_support_cac`` / ``pki_support_piv`` gated parsing that is unconditional."""
     conn = db_session.connection()
-    conn.execute(text(_revision_module().RETIRED_AUTH_CONFIG_KEYS_SQL))
+    conn.execute(text(load_revision(REVISION).RETIRED_AUTH_CONFIG_KEYS_SQL))
     remaining = conn.execute(
         text(
             "SELECT count(*) FROM auth_config "
@@ -280,7 +272,7 @@ def test_backfill_repairs_null_role_and_unknown_auth_type(ddl_session):
     assert before.role is None
     assert before.is_superuser is True
 
-    conn.execute(text(_revision_module().BACKFILL_SQL))
+    conn.execute(text(load_revision(REVISION).BACKFILL_SQL))
 
     after = conn.execute(
         text('SELECT role, is_superuser, auth_type FROM "user" WHERE email=:e'), {"e": email}

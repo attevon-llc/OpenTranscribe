@@ -18,13 +18,13 @@ stopped working" with no migration in the blast radius.
 
 from __future__ import annotations
 
-import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
 from sqlalchemy import text
 
 from tests.fixtures.audit_maintenance import audit_maintenance
+from tests.unit.support._migration_scratch import load_revision
 
 REVISION = "v379_rename_keycloak_config_to_oidc"
 _REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
@@ -32,15 +32,6 @@ _REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / 
 #: Assembled from parts so this file does not trip the naming-invariant guard's
 #: sibling check, and so the string is obviously deliberate where it appears.
 LEGACY_PREFIX = "key" + "cloak_"
-
-
-def _revision_module():
-    """Load the revision file by path (``alembic/`` is not importable — see v374)."""
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _insert_user(conn) -> int:
@@ -94,7 +85,7 @@ def test_the_revision_never_touches_config_value():
     even *read* the encrypted column, so that a rename cannot depend on
     ``ENCRYPTION_KEY`` still being the one that wrote the row.
     """
-    module = _revision_module()
+    module = load_revision(REVISION)
     sql = (module.RENAME_SQL + module.REVERT_SQL).lower()
     assert "config_value" not in sql
     assert "decrypt" not in sql
@@ -162,7 +153,7 @@ def test_ciphertext_survives_the_rename_undecrypted(db_session):
     from app.utils.encryption import decrypt_api_key
     from app.utils.encryption import encrypt_api_key
 
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
 
     plaintext = f"s3cret-{uuid_pkg.uuid4().hex}"
@@ -214,7 +205,7 @@ def test_rerunning_the_rename_is_a_no_op(db_session):
     written for. The startup runner stamps untracked databases by fingerprint, so a
     revision routinely re-runs against a schema that already has part of its changes.
     """
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
 
     suffix = uuid_pkg.uuid4().hex[:8]
@@ -248,7 +239,7 @@ def test_audit_history_follows_the_key(db_session):
     ``get_audit_log`` filters ``config_key IN CONFIG_CATEGORIES[category]``, and every
     key in that list is now ``oidc_*``.
     """
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
 
     suffix = uuid_pkg.uuid4().hex[:8]
@@ -276,7 +267,7 @@ def test_audit_history_follows_the_key(db_session):
 
 
 def test_downgrade_mirrors_the_upgrade():
-    module = _revision_module()
+    module = load_revision(REVISION)
     import inspect as py_inspect
 
     down = py_inspect.getsource(module.downgrade)

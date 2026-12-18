@@ -18,19 +18,12 @@ from pathlib import Path
 from sqlalchemy import inspect
 from sqlalchemy import text
 
+from tests.unit.support._migration_scratch import load_revision
+
 REVISION = "v433_add_requested_transcription_options"
-_REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
 _COLUMNS = {"requested_disable_diarization": "boolean"}
 _V483 = "v483_drop_speaker_count_inputs"
 _V483_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{_V483}.py"
-
-
-def _revision_module():
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _restore_speaker_count_columns(conn) -> None:
@@ -118,7 +111,7 @@ def test_the_orm_mirrors_the_columns(db_session):
 
 
 def test_the_old_default_pair_becomes_null_and_a_chosen_range_is_kept(ddl_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         _restore_speaker_count_columns(conn)
@@ -140,7 +133,7 @@ def test_the_old_default_pair_becomes_null_and_a_chosen_range_is_kept(ddl_sessio
 
 
 def test_the_downgrade_removes_the_columns_and_the_upgrade_restores_them(ddl_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         _restore_speaker_count_columns(conn)

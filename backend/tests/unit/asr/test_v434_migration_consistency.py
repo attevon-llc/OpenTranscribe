@@ -12,7 +12,6 @@ even inside the rolled-back savepoint it never rewrites another account's row.
 
 from __future__ import annotations
 
-import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
@@ -20,17 +19,11 @@ import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
+from tests.unit.support._migration_scratch import load_revision
+
 REVISION = "v434_reset_unusable_pyannote_source"
 _REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
 _SOURCE_KEY = "transcription_diarization_source"
-
-
-def _revision_module():
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 @pytest.fixture
@@ -132,7 +125,7 @@ def test_the_revision_is_vendor_neutral():
 
 
 def test_only_unusable_pyannote_choices_are_reset(db_session, local_env):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
     try:
         no_key_env_local = _user(conn, "pyannote")
@@ -170,7 +163,7 @@ def test_a_cloud_env_default_keeps_the_choice(db_session, monkeypatch):
     """A user with no active config transcribes with a usable cloud ``ASR_PROVIDER``."""
     monkeypatch.setenv("ASR_PROVIDER", "deepgram")
     monkeypatch.setenv("DEEPGRAM_API_KEY", "fixture-not-a-key")
-    module = _revision_module()
+    module = load_revision(REVISION)
     assert module.env_asr_is_local() is False
     conn = db_session.connection()
     try:
@@ -206,7 +199,7 @@ def test_env_fallback_matches_the_runtime_rule(monkeypatch, provider, key, local
     monkeypatch.setattr("app.core.config.settings.ASR_PROVIDER", provider or "local")
     monkeypatch.setattr("app.core.config.settings.DEEPGRAM_API_KEY", key or "")
 
-    assert _revision_module().env_asr_is_local() is local
+    assert load_revision(REVISION).env_asr_is_local() is local
     assert (ASRProviderFactory.resolve_config(None)[0] == "local") is local
 
 
@@ -217,7 +210,7 @@ def test_the_downgrade_is_a_no_op():
     import inspect as pyinspect
     import textwrap
 
-    module = _revision_module()
+    module = load_revision(REVISION)
     tree = ast.parse(textwrap.dedent(pyinspect.getsource(module.downgrade)))
     func = tree.body[0]
     assert isinstance(func, ast.FunctionDef)
@@ -245,7 +238,7 @@ def test_with_no_unusable_choice_left_detection_stamps_v434_or_later(db_session,
     depend on what the deployment's own users stored."""
     from tests.unit.support._migration_detection import assert_detected_at_or_after
 
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
     try:
         conn.execute(text(module.RESET_SQL), {"env_local": module.env_asr_is_local()})

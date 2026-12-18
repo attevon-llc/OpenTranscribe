@@ -12,14 +12,12 @@ table.
 
 from __future__ import annotations
 
-import importlib.util
 import logging
 import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from types import ModuleType
 from typing import Any
 
 from app_plan import assert_index_used
@@ -37,6 +35,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from tests.fixtures.db_session_support import add_user
 from tests.fixtures.seed_cache import Seed
+from tests.unit.support._migration_scratch import load_revision
 
 REVISION = "v458_speaker_machine_identity_index"
 INDEX = "ix_speaker_machine_identity_media_file"
@@ -47,14 +46,6 @@ MINIMAL_SPEAKER = (
     "CREATE TABLE speaker (id SERIAL PRIMARY KEY, media_file_id INTEGER NOT NULL, "
     "identity_source VARCHAR(16))"
 )
-
-
-def _revision_module() -> ModuleType:
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
 
 
 @contextmanager
@@ -265,7 +256,7 @@ def test_the_downgrade_drops_the_index_and_is_repeatable():
     from alembic.migration import MigrationContext
     from alembic.operations import Operations
 
-    module = _revision_module()
+    module = load_revision(REVISION)
     with _scratch_database(MINIMAL_SPEAKER) as (scratch, _url):
         assert _build(scratch) == {INDEX: "built"}
         for _ in range(2):

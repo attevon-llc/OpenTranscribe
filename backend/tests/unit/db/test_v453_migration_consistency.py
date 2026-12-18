@@ -8,16 +8,10 @@ from pathlib import Path
 from sqlalchemy import inspect
 from sqlalchemy import text
 
+from tests.unit.support._migration_scratch import load_revision
+
 REVISION = "v453_audit_row_immutability"
 _PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
-
-
-def _module():
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
 
 
 def _guard_triggers(conn) -> set[str]:
@@ -27,7 +21,7 @@ def _guard_triggers(conn) -> set[str]:
             text("SELECT tgname FROM pg_trigger WHERE tgname LIKE 'trg\\_audit\\_guard\\_%'")
         ).scalars()
     )
-    tables = [t for t, _, _ in _module().GUARDED]
+    tables = [t for t, _, _ in load_revision(REVISION).GUARDED]
     own = {f"trg_audit_guard_{t}" for t in tables} | {
         f"trg_audit_guard_truncate_{t}" for t in tables
     }
@@ -51,12 +45,12 @@ def test_v453_revision_chain():
 def test_frozen_floor_matches_the_constant():
     from app.core.constants.audit import AUDIT_RETENTION_FLOOR_DAYS
 
-    assert _module().RETENTION_FLOOR_DAYS == AUDIT_RETENTION_FLOOR_DAYS == 365
+    assert load_revision(REVISION).RETENTION_FLOOR_DAYS == AUDIT_RETENTION_FLOOR_DAYS == 365
 
 
 def test_live_schema_has_the_guards(db_session):
     conn = db_session.connection()
-    m = _module()
+    m = load_revision(REVISION)
     triggers = _guard_triggers(conn)
     for table, _, _ in m.GUARDED:
         assert f"trg_audit_guard_{table}" in triggers
@@ -73,7 +67,7 @@ def test_live_schema_has_the_guards(db_session):
 
 
 def test_upgrade_is_idempotent_and_downgrade_removes_the_guards(ddl_session):
-    m = _module()
+    m = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(m.UPGRADE_SQL))

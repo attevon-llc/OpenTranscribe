@@ -7,7 +7,6 @@ it is never executed here.
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 from typing import cast
 
@@ -15,17 +14,10 @@ from sqlalchemy import Table
 from sqlalchemy import text
 
 from tests.unit.support._migration_detection import governance_facts_with
+from tests.unit.support._migration_scratch import load_revision
 
 REVISION = "v452_add_erasure_receipt"
 _PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
-
-
-def _module():
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def test_revision_chain_has_one_head_and_chains_after_v451():
@@ -43,7 +35,7 @@ def test_revision_chain_has_one_head_and_chains_after_v451():
 
 
 def test_the_downgrade_says_it_destroys_evidence():
-    assert "compliance evidence" in (_module().__doc__ or "")
+    assert "compliance evidence" in (load_revision(REVISION).__doc__ or "")
 
 
 def test_the_revision_is_vendor_neutral():
@@ -71,8 +63,8 @@ def test_the_upgrade_is_idempotent(ddl_session):
     before = conn.execute(
         text("SELECT count(*) FROM pg_constraint WHERE conrelid = 'erasure_receipt'::regclass")
     ).scalar_one()
-    conn.execute(text(_module().UPGRADE_SQL))
-    conn.execute(text(_module().UPGRADE_SQL))
+    conn.execute(text(load_revision(REVISION).UPGRADE_SQL))
+    conn.execute(text(load_revision(REVISION).UPGRADE_SQL))
     after = conn.execute(
         text("SELECT count(*) FROM pg_constraint WHERE conrelid = 'erasure_receipt'::regclass")
     ).scalar_one()
@@ -80,7 +72,7 @@ def test_the_upgrade_is_idempotent(ddl_session):
 
 
 def test_detection_arm_keys_on_the_last_check_created():
-    module = _module()
+    module = load_revision(REVISION)
     last = module._CHECKS[-1][0]
     assert last == "ck_erasure_receipt_digest"
     from app.db.schema_detect import governance

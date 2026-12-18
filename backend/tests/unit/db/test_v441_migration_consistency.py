@@ -2,22 +2,14 @@
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 from sqlalchemy import inspect
 from sqlalchemy import text
 
+from tests.unit.support._migration_scratch import load_revision
+
 REVISION = "v441_add_legal_acceptance"
-_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
-
-
-def _module():
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
 
 
 def test_v441_revision_chain():
@@ -54,7 +46,7 @@ def test_table_shape(db_session):
 
 
 def test_upgrade_is_idempotent_and_downgrade_drops_the_table(ddl_session):
-    module = _module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(module.UPGRADE_SQL))

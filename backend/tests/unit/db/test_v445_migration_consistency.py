@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import re
 import uuid as uuid_pkg
 from pathlib import Path
@@ -12,17 +11,10 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from tests.unit.support._migration_scratch import load_revision
+
 REVISION = "v445_add_organization_policy"
-_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
 _LAST_CHECK = "ck_organization_policy_floor_custom_words_array"
-
-
-def _module():
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
 
 
 def test_v445_revision_chain():
@@ -156,13 +148,13 @@ def test_upgrade_is_idempotent(ddl_session):
     conn = ddl_session.connection()
     names = "SELECT count(*) FROM pg_constraint WHERE conrelid = 'organization_policy'::regclass"
     before = conn.execute(text(names)).scalar()
-    conn.execute(text(_module().UPGRADE_SQL))
-    conn.execute(text(_module().UPGRADE_SQL))
+    conn.execute(text(load_revision(REVISION).UPGRADE_SQL))
+    conn.execute(text(load_revision(REVISION).UPGRADE_SQL))
     assert conn.execute(text(names)).scalar() == before
 
 
 def test_downgrade_drops_only_this_revisions_table():
-    assert re.findall(r"DROP TABLE IF EXISTS (\w+)", _module().DOWNGRADE_SQL) == [
+    assert re.findall(r"DROP TABLE IF EXISTS (\w+)", load_revision(REVISION).DOWNGRADE_SQL) == [
         "organization_policy"
     ]
 
@@ -176,9 +168,9 @@ def test_downgrade_then_upgrade_restores_the_same_shape(ddl_session):
     )
     before = tuple(conn.execute(text(shape)).one())
 
-    conn.execute(text(_module().DOWNGRADE_SQL))
+    conn.execute(text(load_revision(REVISION).DOWNGRADE_SQL))
     assert "organization_policy" not in inspect(conn).get_table_names()
-    conn.execute(text(_module().UPGRADE_SQL))
+    conn.execute(text(load_revision(REVISION).UPGRADE_SQL))
 
     assert tuple(conn.execute(text(shape)).one()) == before
 

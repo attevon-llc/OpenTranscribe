@@ -17,12 +17,13 @@ be got wrong silently in either direction.
 
 from __future__ import annotations
 
-import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
 from sqlalchemy import inspect
 from sqlalchemy import text
+
+from tests.unit.support._migration_scratch import load_revision
 
 #: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
 #: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
@@ -31,15 +32,6 @@ from sqlalchemy import text
 
 REVISION = "v388_add_user_group_organization_id"
 _REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
-
-
-def _revision_module():
-    """Load the revision by path — ``alembic/`` is not an importable package (see v374)."""
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _new_user(conn, email_prefix: str = "v388") -> int:
@@ -235,7 +227,7 @@ def test_detection_stamps_lower_without_the_column(ddl_session):
 
 def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
     """The invariant the startup runner depends on, executed rather than asserted about."""
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(module.UPGRADE_SQL))
@@ -273,7 +265,7 @@ def test_the_downgrade_removes_all_three_objects_and_the_upgrade_restores_them(d
     Before issue #431 no downgrade in this chain had ever been run by a test, so
     "``downgrade()`` mirrors ``upgrade()``" was a claim about source text.
     """
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(module.DOWNGRADE_SQL))
@@ -304,7 +296,7 @@ def test_the_backfill_stamps_a_group_whose_owner_is_in_exactly_one_org(db_sessio
         _join(conn, org, owner)
         group = _new_group(conn, owner, organization_id=None)
 
-        conn.execute(text(_revision_module().BACKFILL_SQL))
+        conn.execute(text(load_revision(REVISION).BACKFILL_SQL))
 
         stamped = conn.execute(
             text("SELECT organization_id FROM user_group WHERE id = :g"), {"g": group}
@@ -327,7 +319,7 @@ def test_the_backfill_leaves_a_multi_org_owners_group_alone(db_session):
         _join(conn, _new_org(conn), owner)
         group = _new_group(conn, owner, organization_id=None)
 
-        conn.execute(text(_revision_module().BACKFILL_SQL))
+        conn.execute(text(load_revision(REVISION).BACKFILL_SQL))
 
         assert (
             conn.execute(
@@ -345,7 +337,7 @@ def test_the_backfill_leaves_a_community_owners_group_alone(db_session):
     try:
         group = _new_group(conn, _new_user(conn), organization_id=None)
 
-        conn.execute(text(_revision_module().BACKFILL_SQL))
+        conn.execute(text(load_revision(REVISION).BACKFILL_SQL))
 
         assert (
             conn.execute(
@@ -370,7 +362,7 @@ def test_the_backfill_never_overwrites_an_existing_stamp(db_session):
         _join(conn, other, owner)  # the backfill would derive `other`
         group = _new_group(conn, owner, organization_id=already)
 
-        conn.execute(text(_revision_module().BACKFILL_SQL))
+        conn.execute(text(load_revision(REVISION).BACKFILL_SQL))
 
         assert (
             conn.execute(

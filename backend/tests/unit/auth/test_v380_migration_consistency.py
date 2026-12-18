@@ -16,7 +16,6 @@ the UPDATE are one transaction.
 
 from __future__ import annotations
 
-import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
@@ -25,6 +24,7 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 
 from tests.fixtures.value_set_checks import value_set_check_names
+from tests.unit.support._migration_scratch import load_revision
 
 #: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
 #: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
@@ -36,15 +36,6 @@ _REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / 
 
 #: Assembled from parts — this is the value the revision migrates *away* from.
 LEGACY_AUTH_TYPE = "key" + "cloak"
-
-
-def _revision_module():
-    """Load the revision file by path (``alembic/`` is not importable — see v374)."""
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _insert_user(conn) -> int:
@@ -200,7 +191,7 @@ def test_auth_type_has_exactly_one_check_constraint(db_session):
         f"expected exactly one auth_type CHECK, found {names}"
     )
 
-    module = _revision_module()
+    module = load_revision(REVISION)
     for legacy in module.LEGACY_AUTH_TYPE_CONSTRAINTS:
         assert legacy not in names
 
@@ -286,7 +277,7 @@ def test_the_cloud_seam_version_was_bumped():
 
 
 def test_downgrade_mirrors_the_upgrade():
-    module = _revision_module()
+    module = load_revision(REVISION)
     import inspect as py_inspect
 
     down = py_inspect.getsource(module.downgrade)

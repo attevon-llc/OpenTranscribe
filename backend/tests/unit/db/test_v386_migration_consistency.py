@@ -16,7 +16,6 @@ Two tests here are not in any other per-revision suite:
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
@@ -24,6 +23,8 @@ import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
+
+from tests.unit.support._migration_scratch import load_revision
 
 #: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
 #: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
@@ -40,15 +41,6 @@ _INDEXES = (
     "_tag_share_user_uc",
     "_tag_share_group_uc",
 )
-
-
-def _revision_module():
-    """Load the revision file by path (``alembic/`` is not importable — see v374)."""
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 @contextlib.contextmanager
@@ -365,7 +357,7 @@ def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
     and the backend does not start. Replaying the real SQL twice is the only assertion that
     would have caught it — the source-text checks the other suites use all passed.
     """
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
 
     conn.execute(text(module.UPGRADE_SQL))
@@ -394,7 +386,7 @@ def test_the_downgrade_really_runs_and_the_upgrade_restores_it(ddl_session):
     into this test rather than given its own, because each ``ddl_exclusive`` test drains
     every other xdist worker and one drain covers both claims.
     """
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
 
     with _alembic_operations(conn):

@@ -14,7 +14,6 @@ that the backfilled data satisfies the new uniqueness. Everything rolls back.
 
 from __future__ import annotations
 
-import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
@@ -22,17 +21,10 @@ import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
+from tests.unit.support._migration_scratch import load_revision
+
 REVISION = "v422_add_collection_tenancy"
 _REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
-
-
-def _revision_module():
-    """Load the revision by path — ``alembic/`` is not an importable package."""
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 # --------------------------------------------------------------------------- #
@@ -237,7 +229,7 @@ def test_detection_stamps_lower_without_the_marker(ddl_session):
 
 def test_backfill_moves_a_collection_whose_files_are_all_in_one_org(ddl_session):
     """Row id, shares and description survive the move."""
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         _drop_new_uniques(conn)
@@ -264,7 +256,7 @@ def test_backfill_moves_a_collection_whose_files_are_all_in_one_org(ddl_session)
 
 def test_backfill_splits_a_collection_holding_files_of_several_tenants(ddl_session):
     """Personal members keep the original row; each org gets its own copy, unshared."""
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         _drop_new_uniques(conn)
@@ -303,7 +295,7 @@ def test_backfill_splits_a_collection_holding_files_of_several_tenants(ddl_sessi
 
 def test_backfill_merges_members_same_named_collections_within_an_org(ddl_session):
     """Alice's and Bob's "Board" in one org collapse onto one row with both files once."""
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         _drop_new_uniques(conn)
@@ -344,7 +336,7 @@ def test_backfill_merges_members_same_named_collections_within_an_org(ddl_sessio
 
 def test_backfill_split_folds_into_an_existing_org_collection(ddl_session):
     """A split copy is not minted when the org already holds that name."""
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         _drop_new_uniques(conn)
@@ -374,7 +366,7 @@ def test_backfill_split_folds_into_an_existing_org_collection(ddl_session):
 
 
 def test_backfill_leaves_empty_and_personal_only_collections_personal(db_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
     try:
         owner = _user(conn)
@@ -396,7 +388,7 @@ def test_backfill_leaves_empty_and_personal_only_collections_personal(db_session
 
 
 def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         before = conn.execute(text("SELECT count(*) FROM collection")).scalar()
@@ -409,7 +401,7 @@ def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
 
 
 def test_the_downgrade_restores_the_old_shape_and_the_upgrade_reapplies(ddl_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         # Unattributed org rows / cross-tenant name reuse cannot be represented in

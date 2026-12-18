@@ -2,23 +2,15 @@
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
+from tests.unit.support._migration_scratch import load_revision
+
 REVISION = "v454_add_media_file_voiceprint_consent"
-_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
-
-
-def _module():
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
 
 
 def test_v454_revision_chain():
@@ -42,7 +34,7 @@ def test_states_match_the_model_the_check_and_the_schema():
     from app.models.media import VOICEPRINT_CONSENT_STATES
     from app.schemas.file_consent import ConsentState
 
-    assert _module().STATES == VOICEPRINT_CONSENT_STATES
+    assert load_revision(REVISION).STATES == VOICEPRINT_CONSENT_STATES
     assert set(get_args(ConsentState)) == set(VOICEPRINT_CONSENT_STATES)
 
 
@@ -88,7 +80,7 @@ def test_upgrade_is_idempotent_and_existing_rows_default_to_unspecified(
 ):
     from tests.fixtures.speaker_cleanup_seams import make_file
 
-    module = _module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         row = make_file(ddl_session, ddl_normal_user)
@@ -108,7 +100,7 @@ def test_downgrade_refuses_while_a_file_is_declined(ddl_session, ddl_normal_user
 
     from tests.fixtures.speaker_cleanup_seams import make_file
 
-    module = _module()
+    module = load_revision(REVISION)
     monkeypatch.delenv("OT_ALLOW_CONSENT_DOWNGRADE", raising=False)
     conn = ddl_session.connection()
     try:
@@ -129,7 +121,7 @@ def test_downgrade_refuses_while_a_file_is_declined(ddl_session, ddl_normal_user
 def test_downgrade_runs_without_declined_files_or_with_the_override(
     ddl_session, ddl_normal_user, monkeypatch
 ):
-    module = _module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(module.DOWNGRADE_SQL))

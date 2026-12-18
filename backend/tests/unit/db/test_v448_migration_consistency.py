@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import re
 import time
 import uuid
@@ -16,18 +15,11 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from tests.unit.support._migration_scratch import load_revision
+
 REVISION = "v448_task_one_active_row_per_file_step"
-_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
 _INDEX = "uq_task_active_per_file_type"
 _T0 = datetime(2026, 10, 1, tzinfo=UTC)
-
-
-def _module():
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
 
 
 def test_v448_revision_chain():
@@ -173,7 +165,7 @@ def test_upgrade_resolves_existing_duplicates_and_builds_the_index(
     nul = _task(conn, uid, ddl_files[6], "analytics", "in_progress", None)
     stamped = _task(conn, uid, ddl_files[6], "analytics", "in_progress", 0)
 
-    conn.execute(text(_module().UPGRADE_SQL))
+    conn.execute(text(load_revision(REVISION).UPGRADE_SQL))
 
     for old, by in [
         (a_old, a_done),
@@ -204,7 +196,7 @@ def test_upgrade_is_idempotent(ddl_session, ddl_normal_user, ddl_files):
     conn = ddl_session.connection()
     conn.execute(text(f"DROP INDEX {_INDEX}"))  # a database that is still at v447
     _task(conn, ddl_normal_user.id, ddl_files[0], "summarization", "in_progress", 0)
-    sql = _module().UPGRADE_SQL
+    sql = load_revision(REVISION).UPGRADE_SQL
 
     conn.execute(text(sql))
     snapshot = conn.execute(text("SELECT id, status, error_message FROM task ORDER BY id")).all()
@@ -223,8 +215,10 @@ def test_upgrade_is_idempotent(ddl_session, ddl_normal_user, ddl_files):
 
 
 def test_downgrade_drops_only_this_revisions_index():
-    assert re.findall(r"DROP INDEX IF EXISTS (\w+)", _module().DOWNGRADE_SQL) == [_INDEX]
-    assert "DROP TABLE" not in _module().DOWNGRADE_SQL.upper()
+    assert re.findall(r"DROP INDEX IF EXISTS (\w+)", load_revision(REVISION).DOWNGRADE_SQL) == [
+        _INDEX
+    ]
+    assert "DROP TABLE" not in load_revision(REVISION).DOWNGRADE_SQL.upper()
 
 
 def test_downgrade_then_upgrade_restores_the_same_shape(ddl_session, ddl_normal_user, ddl_files):
@@ -234,12 +228,12 @@ def test_downgrade_then_upgrade_restores_the_same_shape(ddl_session, ddl_normal_
     before = conn.execute(shape, {"n": _INDEX}).scalar()
     assert before is not None
 
-    conn.execute(text(_module().DOWNGRADE_SQL))
+    conn.execute(text(load_revision(REVISION).DOWNGRADE_SQL))
     assert conn.execute(shape, {"n": _INDEX}).scalar() is None
     # without the guard two active rows coexist, which is exactly what the upgrade must resolve
     older = _task(conn, uid, ddl_files[0], "analytics", "in_progress", 0)
     newer = _task(conn, uid, ddl_files[0], "analytics", "in_progress", 1)
-    conn.execute(text(_module().UPGRADE_SQL))
+    conn.execute(text(load_revision(REVISION).UPGRADE_SQL))
 
     assert conn.execute(shape, {"n": _INDEX}).scalar() == before
     assert _row(conn, older)[:2] == ("failed", f"superseded by {newer}")
@@ -273,18 +267,18 @@ def test_detection_stamps_lower_without_the_index(ddl_session):
 
 
 def test_the_lock_is_taken_under_a_lock_timeout_and_the_callers_value_is_restored():
-    sql = _module().UPGRADE_SQL
+    sql = load_revision(REVISION).UPGRADE_SQL
     lock = sql.index("LOCK TABLE task IN SHARE ROW EXCLUSIVE MODE")
     assert sql.index("set_config('lock_timeout', '30s', true)") < lock
     assert sql.index("set_config('lock_timeout', previous, true)") > lock
-    assert _module().LOCK_TIMEOUT == "30s"
+    assert load_revision(REVISION).LOCK_TIMEOUT == "30s"
 
 
 def test_the_upgrade_does_not_change_the_sessions_lock_timeout(ddl_session):
     conn = ddl_session.connection()
     conn.execute(text("SET LOCAL lock_timeout = '7s'"))
 
-    conn.execute(text(_module().UPGRADE_SQL))
+    conn.execute(text(load_revision(REVISION).UPGRADE_SQL))
 
     assert conn.execute(text("SHOW lock_timeout")).scalar() == "7s"
 
@@ -309,7 +303,7 @@ def test_a_conflicting_lock_fails_the_upgrade_fast_with_a_message_naming_the_cau
 
         with pytest.raises(DBAPIError) as err:
             with conn.begin_nested():
-                conn.execute(text(_module().build_upgrade_sql("300ms")))
+                conn.execute(text(load_revision(REVISION).build_upgrade_sql("300ms")))
 
         assert time.monotonic() - started < 10
         message = str(err.value.orig)
@@ -323,7 +317,7 @@ def test_a_conflicting_lock_fails_the_upgrade_fast_with_a_message_naming_the_cau
 def test_the_same_upgrade_succeeds_when_nothing_holds_the_table(ddl_session):
     """Control for the failure above: only the competing lock differs."""
     conn = ddl_session.connection()
-    conn.execute(text(_module().build_upgrade_sql("300ms")))
+    conn.execute(text(load_revision(REVISION).build_upgrade_sql("300ms")))
     assert conn.execute(
         text("SELECT 1 FROM pg_indexes WHERE indexname = :n"), {"n": _INDEX}
     ).scalar()

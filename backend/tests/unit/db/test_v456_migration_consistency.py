@@ -8,7 +8,6 @@ leave their index unbuilt and reported.
 
 from __future__ import annotations
 
-import importlib.util
 import logging
 import uuid as uuid_pkg
 from collections.abc import Iterator
@@ -24,20 +23,13 @@ from app.db import object_key_indexes as oki
 from app.models.media import MediaFile
 from tests.unit.support._migration_detection import assert_detected_at_or_after
 from tests.unit.support._migration_detection import governance_facts_with
+from tests.unit.support._migration_scratch import load_revision
 
 REVISION = "v456_unique_object_keys"
 _PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
 
 #: The tests on the ``bare`` fixture (which drops the indexes) replay DDL, so they run in this
 #: module's clone (``ddl_session``) and carry no ``ddl_exclusive``; the rest read the shared database.
-
-
-def _module():
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def test_revision_parent_resolves_and_the_graph_has_one_head():
@@ -112,12 +104,12 @@ def _rows(db_session, owner, n: int, **fields) -> list[MediaFile]:
 
 def _run_upgrade(conn) -> None:
     with Operations.context(MigrationContext.configure(conn)):
-        _module().upgrade()
+        load_revision(REVISION).upgrade()
 
 
 def _run_downgrade(conn) -> None:
     with Operations.context(MigrationContext.configure(conn)):
-        _module().downgrade()
+        load_revision(REVISION).downgrade()
 
 
 def test_a_clean_table_gets_all_three_indexes(ddl_session, ddl_normal_user, bare):

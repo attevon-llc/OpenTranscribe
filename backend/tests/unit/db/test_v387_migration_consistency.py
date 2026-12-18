@@ -22,7 +22,6 @@ and the backend then does not start.
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
@@ -32,6 +31,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from tests.fixtures.value_set_checks import value_set_check_names
+from tests.unit.support._migration_scratch import load_revision
 
 #: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
 #: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
@@ -54,15 +54,6 @@ _ACTOR_FKS = (
 
 SET_NULL = "n"
 NO_ACTION = "a"
-
-
-def _revision_module():
-    """Load the revision file by path (``alembic/`` is not importable — see v374)."""
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 @contextlib.contextmanager
@@ -145,7 +136,7 @@ def test_the_revision_and_this_suite_agree_on_the_five_fks():
     still passes while saying nothing about it — the shape that makes a test look like
     coverage it is not.
     """
-    sql = _revision_module().ACTOR_FK_SQL
+    sql = load_revision(REVISION).ACTOR_FK_SQL
     for table, column, constraint in _ACTOR_FKS:
         assert f"'{table}'" in sql, f"{table} missing from the revision's VALUES list"
         assert f"'{column}'" in sql
@@ -421,7 +412,7 @@ def test_the_duplicate_role_check_is_gone(db_session):
     reaches one of them and the other keeps refusing — which does not fail at migration
     time, it fails at every login of the new kind.
     """
-    module = _revision_module()
+    module = load_revision(REVISION)
     names = value_set_check_names(db_session.connection(), "user", "role")
 
     assert names == ["ck_user_role_valid"], f"expected one role CHECK, found {names}"
@@ -438,7 +429,7 @@ def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
     the real SQL twice is the only assertion that catches a non-idempotent statement;
     v386 shipped one (``op.create_table``) past every source-text check in this directory.
     """
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
 
     conn.execute(text(module.UPGRADE_SQL))
@@ -476,7 +467,7 @@ def test_the_upgrade_repairs_a_reverted_schema(ddl_session):
     five FKs are back to ``NO ACTION`` and the duplicate CHECK is back, so the second
     ``upgrade()`` has to take the repair branch it skipped in the test above.
     """
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
 
     with _alembic_operations(conn):

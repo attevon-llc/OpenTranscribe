@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import re
 import uuid
 from pathlib import Path
@@ -12,18 +11,11 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from tests.unit.support._migration_scratch import load_revision
+
 REVISION = "v447_add_content_hold"
-_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
 _LAST_CHECK = "ck_content_hold_collection_scope"
 _REASON = "A reason that is long enough"
-
-
-def _module():
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
 
 
 def test_v447_revision_chain():
@@ -168,13 +160,13 @@ def test_upgrade_is_idempotent(ddl_session):
         "('content_hold'::regclass, 'content_hold_file'::regclass)"
     )
     before = conn.execute(text(count)).scalar()
-    conn.execute(text(_module().UPGRADE_SQL))
-    conn.execute(text(_module().UPGRADE_SQL))
+    conn.execute(text(load_revision(REVISION).UPGRADE_SQL))
+    conn.execute(text(load_revision(REVISION).UPGRADE_SQL))
     assert conn.execute(text(count)).scalar() == before
 
 
 def test_downgrade_drops_only_this_revisions_tables():
-    sql = _module().DOWNGRADE_SQL
+    sql = load_revision(REVISION).DOWNGRADE_SQL
     assert re.findall(r"DROP TABLE IF EXISTS (\w+)", sql) == ["content_hold_file", "content_hold"]
 
 

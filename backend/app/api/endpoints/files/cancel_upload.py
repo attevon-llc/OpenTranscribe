@@ -27,8 +27,7 @@ def cancel_upload(
     ctx: MediaDeleteContext,
     db: Session = Depends(get_db),
 ) -> None:
-    """
-    Cancel an unfinished upload, or move any other file to the trash.
+    """Cancel an unfinished upload, or move any other file to the trash.
 
     Only a genuinely unfinished upload is destroyed at once: a PENDING file owned by the
     caller whose bytes never landed in object storage (a prepared row or an in-progress

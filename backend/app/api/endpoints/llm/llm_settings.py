@@ -63,9 +63,7 @@ def get_user_configurations(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
-    """
-    Get all user's LLM configurations, plus those shared within the caller's tenant
-    """
+    """Get all user's LLM configurations, plus those shared within the caller's tenant"""
     current_user = ctx.user
     # Get all user configurations
     configurations = list_own_llm_configs(db, current_user.id)
@@ -133,9 +131,7 @@ def get_user_configuration(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
-    """
-    Get a specific user's LLM configuration
-    """
+    """Get a specific user's LLM configuration"""
     user_config = _get_accessible_config(db, config_uuid, ctx)
 
     # Public schema (excludes the API key), with its egress, health, tasks and usage.
@@ -149,9 +145,7 @@ def create_user_llm_configuration(
     settings_in: schemas.UserLLMSettingsCreate,
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """
-    Create a new LLM configuration for the current user
-    """
+    """Create a new LLM configuration for the current user"""
     # Refuse an unsafe base_url at the point of persistence, not only on the
     # "Test connection" button (issue #820) — otherwise a config saved without
     # ever being tested, or one written directly against this API, bypasses the
@@ -221,9 +215,7 @@ def update_user_llm_configuration(
     settings_in: schemas.UserLLMSettingsUpdate,
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """
-    Update a specific LLM configuration
-    """
+    """Update a specific LLM configuration"""
     user_config = get_llm_config_by_uuid(db, config_uuid)
 
     require_resource_owner(
@@ -329,8 +321,7 @@ def set_active_configuration(
     request: schemas.SetActiveConfigRequest,
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
-    """
-    Set the active LLM configuration for the user.
+    """Set the active LLM configuration for the user.
 
     ``configuration_id`` may name a config owned by someone else, so long as it is
     shared (the `is_shared` check below) -- selecting it here only changes what THIS
@@ -357,9 +348,7 @@ def delete_user_llm_configuration(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """
-    Delete a specific LLM configuration
-    """
+    """Delete a specific LLM configuration"""
     user_config = get_llm_config_by_uuid(db, config_uuid)
 
     require_resource_owner(
@@ -413,9 +402,7 @@ def delete_all_user_configurations(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """
-    Delete all user's LLM configurations (revert to system defaults)
-    """
+    """Delete all user's LLM configurations (revert to system defaults)"""
     # Delete all configurations
     deleted_count = delete_all_own_llm_configs(db, current_user.id)
 
@@ -436,9 +423,7 @@ def delete_all_user_configurations(
 def test_encryption_endpoint(
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """
-    Test the encryption system (for debugging)
-    """
+    """Test the encryption system (for debugging)"""
     if not test_encryption():
         raise HTTPException(status_code=500, detail="Encryption system is not working properly")
 

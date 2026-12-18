@@ -43,8 +43,7 @@ class UploadedFileInfo(Protocol):
 
 
 def validate_file_type(file: UploadFile) -> None:
-    """
-    Validate that the uploaded file is an audio or video format.
+    """Validate that the uploaded file is an audio or video format.
 
     Args:
         file: The uploaded file
@@ -115,8 +114,7 @@ def create_media_file_record(
     file_size: int,
     organization_id: int | None = None,
 ) -> MediaFile:
-    """
-    Create a MediaFile database record.
+    """Create a MediaFile database record.
 
     Args:
         db: Database session
@@ -189,8 +187,7 @@ def create_media_file_record(
 def upload_file_to_storage(
     file_content: BinaryIO, file_size: int, storage_path: str, content_type: str
 ) -> None:
-    """
-    Upload file content to MinIO storage.
+    """Upload file content to MinIO storage.
 
     Args:
         file_content: Seekable binary stream positioned at 0 (a spooled temp file).
@@ -218,8 +215,7 @@ def _get_or_create_file_record(
     existing_file_uuid: str | None,
     organization_id: int | None = None,
 ) -> MediaFile:
-    """
-    Get an existing file record or create a new one.
+    """Get an existing file record or create a new one.
 
     Args:
         db: Database session
@@ -290,8 +286,7 @@ async def _uploaded_bytes(file: UploadFile) -> tuple[BinaryIO, int]:
 
 
 def _update_file_hash(db_file: MediaFile, client_file_hash: str | None, filename: str) -> None:
-    """
-    Record the client-declared content fingerprint on the database record.
+    """Record the client-declared content fingerprint on the database record.
 
     Client-declared and therefore untrusted: the authoritative fingerprint is
     ``MediaFile.imohash``, recomputed server-side from the stored object. This
@@ -409,8 +404,7 @@ async def process_file_upload(
     whisper_model: str | None = None,
     organization_id: int | None = None,
 ) -> MediaFile:
-    """
-    Complete file upload processing pipeline with chunked upload support for large files.
+    """Complete file upload processing pipeline with chunked upload support for large files.
     Includes file hash calculation for duplicate detection and thumbnail generation for video files.
 
     Args:

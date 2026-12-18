@@ -66,8 +66,7 @@ def _refuse_registered_email() -> NoReturn:
 def register(
     request: Request, response: Response, user_in: UserCreate, db: Session = Depends(get_db)
 ) -> Any:
-    """
-    Register a new user.
+    """Register a new user.
 
     Password must meet the configured password policy requirements (FedRAMP IA-5):
     - Minimum length (default: 12 characters)
@@ -189,8 +188,7 @@ def register(
 
 @router.get("/password-policy")
 def get_password_policy() -> dict[str, Any]:
-    """
-    Get the current password policy requirements.
+    """Get the current password policy requirements.
 
     Returns the configured password policy settings so the frontend can
     display requirements to users during registration and password changes.

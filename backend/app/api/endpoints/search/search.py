@@ -92,8 +92,7 @@ def search_transcripts(
     ctx: RequestContext = Depends(get_current_context),
     _active: User = Depends(get_current_active_user),  # preserve the is_active gate
 ) -> dict[str, Any]:
-    """
-    Google-style hybrid search across all transcripts.
+    """Google-style hybrid search across all transcripts.
 
     Returns results grouped by file with timestamped occurrences.
     Uses BM25 + vector search with Reciprocal Rank Fusion (RRF).
@@ -413,8 +412,7 @@ def search_suggestions(
     ctx: RequestContext = Depends(get_current_context),
     _active: User = Depends(get_current_active_user),  # preserve the is_active gate
 ) -> list[dict[str, Any]]:
-    """
-    Auto-complete suggestions as user types.
+    """Auto-complete suggestions as user types.
 
     Returns ranked suggestions from title prefix matches,
     speaker name matches, and frequent content terms.

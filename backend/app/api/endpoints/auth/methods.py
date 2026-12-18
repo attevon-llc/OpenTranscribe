@@ -31,8 +31,7 @@ router = APIRouter()
 @router.get("/methods", response_model=AuthMethodsResponse)
 @limiter.limit(get_auth_methods_rate_limit())
 def get_auth_methods(request: Request, response: Response, db: Session = Depends(get_db)) -> Any:
-    """
-    Get available authentication methods.
+    """Get available authentication methods.
 
     Returns a list of enabled authentication methods that the frontend
     can use to display appropriate login options. Checks database settings
@@ -113,8 +112,7 @@ def get_auth_methods(request: Request, response: Response, db: Session = Depends
 
 @router.get("/banner", response_model=LoginBannerResponse)
 def get_login_banner(db: Session = Depends(get_db)) -> Any:
-    """
-    PUBLIC endpoint - returns banner text without authentication.
+    """PUBLIC endpoint - returns banner text without authentication.
     Called before login to display classification banner.
     FedRAMP AC-8 compliance.
 
@@ -147,8 +145,7 @@ def acknowledge_banner(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ) -> dict[str, bool]:
-    """
-    Record banner acknowledgment for the current user.
+    """Record banner acknowledgment for the current user.
 
     Must be called after login before granting full access — and since v377 that
     is enforced rather than merely documented: ``get_current_active_user`` refuses

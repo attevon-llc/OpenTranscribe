@@ -34,8 +34,7 @@ def task_system_health(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),  # Only admins can access this endpoint
 ) -> Any:
-    """
-    Get health information about the task system
+    """Get health information about the task system
 
     Returns information about stuck tasks and inconsistent media files
     """

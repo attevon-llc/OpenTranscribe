@@ -1,6 +1,4 @@
-"""
-Summary status endpoint for checking AI summary availability and status
-"""
+"""Summary status endpoint for checking AI summary availability and status"""
 
 import logging
 from typing import Any
@@ -38,8 +36,7 @@ async def get_summary_status(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, Any]:
-    """
-    Get the summary status for a file and LLM availability
+    """Get the summary status for a file and LLM availability
 
     Returns:
         - summary_status: 'pending', 'processing', 'completed', 'failed'
@@ -180,9 +177,7 @@ async def retry_summary(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, Any]:
-    """
-    Retry failed summary generation for a file
-    """
+    """Retry failed summary generation for a file"""
     # The checks and the reset run through run_in_threadpool; the request transaction
     # is released before the provider health check, the only work awaited on the loop.
     user_id = int(current_user.id)

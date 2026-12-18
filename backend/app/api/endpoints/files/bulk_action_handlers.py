@@ -232,7 +232,6 @@ def _handle_summarize_action(
     ``bulk`` (more than one file in the request) queues it behind single requests
     (``services/dispatch_priority.py``).
     """
-
     unavailable = _llm_unavailable(file_uuid, user_id, LLMTask.SUMMARY)
     if unavailable is not None:
         return unavailable
@@ -275,7 +274,6 @@ def _handle_identify_speakers_action(
     does — the async ``is_llm_available`` helper the single-file endpoint uses cannot be
     awaited from this synchronous dispatch.
     """
-
     from app.tasks.speakers.speaker_identification_task import identify_speakers_llm_task
 
     unavailable = _llm_unavailable(file_uuid, user_id, LLMTask.SPEAKER_SUGGESTIONS)
@@ -323,7 +321,6 @@ def _handle_redact_action(db: Session, file_uuid: str, file_id: int) -> BulkActi
     healthy file a way to withhold its transcript permanently whenever the broker was
     momentarily unreachable — see that helper for why nothing else recovers the row.
     """
-
     from app.api.endpoints.files.redaction_gate import claim_and_dispatch_redaction_scan
 
     db_file = get_file_by_id(db, file_id)

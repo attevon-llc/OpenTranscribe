@@ -37,8 +37,7 @@ def get_recording_settings(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """
-    Get user's recording settings.
+    """Get user's recording settings.
 
     Returns settings with defaults for any values not customized by the user.
     Maps database keys to frontend-friendly keys.
@@ -75,8 +74,7 @@ def update_recording_settings(
     settings_data: dict[str, Any],
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """
-    Update user's recording settings.
+    """Update user's recording settings.
 
     Validates input data and updates only the provided settings.
     Creates new settings if they don't exist, updates existing ones otherwise.
@@ -145,9 +143,7 @@ def reset_recording_settings(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """
-    Reset user's recording settings to defaults (delete from database)
-    """
+    """Reset user's recording settings to defaults (delete from database)"""
     deleted_count = delete_user_settings(db, current_user.id, _RECORDING_DB_KEYS)
 
     db.commit()

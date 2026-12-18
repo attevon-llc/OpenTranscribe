@@ -1,5 +1,4 @@
-"""
-User-level file management endpoints.
+"""User-level file management endpoints.
 
 This module provides endpoints for regular users to manage their files,
 check status, and request retries without requiring admin privileges.
@@ -86,8 +85,7 @@ def _status_fields(file_status: FileStatus | None) -> dict[str, Any]:
 def get_user_file_status(
     db: Session = Depends(get_db), ctx: RequestContext = Depends(get_current_context)
 ) -> dict[str, Any]:
-    """
-    Get status summary of current user's files including any problems.
+    """Get status summary of current user's files including any problems.
 
     Returns counts of files by status and identifies files that may need attention.
     Covers the caller's own files in the ACTIVE tenant only.
@@ -215,9 +213,7 @@ def get_file_detailed_status(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, Any]:
-    """
-    Get detailed status for a specific file including task information.
-    """
+    """Get detailed status for a specific file including task information."""
     try:
         # Get the file (ensure user owns it, tenant-gated via ctx.org_id)
         media_file = get_file_by_uuid_with_permission(
@@ -340,8 +336,7 @@ def retry_file_processing(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, Any]:
-    """
-    Retry processing for a file that failed or is stuck.
+    """Retry processing for a file that failed or is stuck.
     Available to all users for their own files.
     """
     try:
@@ -468,8 +463,7 @@ def request_user_recovery(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, Any]:
-    """
-    Request recovery for all of the current user's problem files.
+    """Request recovery for all of the current user's problem files.
     This triggers the same recovery process that admins can run, limited to the
     caller's files in the ACTIVE tenant.
     """

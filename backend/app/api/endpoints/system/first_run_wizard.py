@@ -99,7 +99,8 @@ def complete_first_run_wizard(
 ) -> dict[str, str | None]:
     """Mark the wizard complete. Idempotent — re-running it (from Settings, for
     someone who skipped the first time) and completing it again just re-stamps
-    the timestamp rather than erroring."""
+    the timestamp rather than erroring.
+    """
     from datetime import UTC
     from datetime import datetime
 

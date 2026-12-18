@@ -187,8 +187,7 @@ async def prepare_upload(
     ctx: MediaSubmitContext,
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """
-    Prepare for a file upload by creating a MediaFile record and returning the file ID.
+    """Prepare for a file upload by creating a MediaFile record and returning the file ID.
     This allows the frontend to track the file ID before the actual upload begins.
 
     If a file hash is provided, check if a duplicate file already exists. When

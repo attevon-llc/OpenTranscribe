@@ -59,7 +59,8 @@ def _require_demo_mode() -> None:
 def get_demo_info(request: Request, response: Response) -> DemoInfoResponse:
     """Reset time and last-upgrade time for the banner and login page. Public: the login
     page needs it before a session exists. Reports ``enabled: false`` and nothing else
-    anywhere but a demo deployment."""
+    anywhere but a demo deployment.
+    """
     if not settings.DEMO_MODE:
         return DemoInfoResponse(enabled=False)
     return DemoInfoResponse(
@@ -135,7 +136,8 @@ def get_demo_attributions(
     current_user: User = Depends(get_current_active_user),
 ) -> DemoAttributionsResponse:
     """Licence and credit for every seeded file the caller owns (CC BY terms require it to
-    be shown wherever the file is viewed)."""
+    be shown wherever the file is viewed).
+    """
     _require_demo_mode()
     items = [DemoAttribution(**row) for row in list_demo_attributions(db, current_user.id)]
     return DemoAttributionsResponse(items=items)

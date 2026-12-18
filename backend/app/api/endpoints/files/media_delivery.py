@@ -555,8 +555,7 @@ def get_thumbnail(
     db: Session = Depends(get_db),
     current_user: User | None = Depends(get_optional_current_user),
 ) -> StreamingResponse:
-    """
-    Get the thumbnail image for a media file.
+    """Get the thumbnail image for a media file.
 
     Security: an abuse/DMCA takedown outranks every other rule here; after that,
     requires authentication OR the file must be public. Authenticated org users

@@ -248,7 +248,8 @@ def write_ignored_indices(
     current_user: User = Depends(get_current_active_superuser),
 ) -> IgnoredIndices:
     """Replace the allow-list. Names only; without an entry an unclassified index keeps every
-    erasure receipt ``unverified``. Audited with the count, not the names."""
+    erasure receipt ``unverified``. Audited with the count, not the names.
+    """
     from app.services.system.system_settings_service import set_setting
 
     names = sorted({n.strip() for n in body.names if n.strip()})

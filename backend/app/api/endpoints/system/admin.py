@@ -71,8 +71,7 @@ def get_admin_users(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> UserPage:
-    """
-    Get users for the admin panel, by name, one keyset page at a time.
+    """Get users for the admin panel, by name, one keyset page at a time.
 
     Pass ``next_cursor`` back as ``cursor`` until it is ``null``. ``q`` searches the whole
     directory on the server, so a search is never limited to the pages already loaded.
@@ -105,9 +104,7 @@ def create_admin_user(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> User:
-    """
-    Create a new user (admin only)
-    """
+    """Create a new user (admin only)"""
     logger.info(f"Admin creating new user with email: {user_data.email}")
 
     # Privilege gate: only a super_admin may mint admin/super_admin accounts.

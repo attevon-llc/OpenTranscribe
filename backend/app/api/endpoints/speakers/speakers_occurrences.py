@@ -42,9 +42,7 @@ def get_speaker_cross_media_occurrences(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> list[dict[str, Any]]:
-    """
-    Get all media files of the active tenant where this speaker (or their profile) appears.
-    """
+    """Get all media files of the active tenant where this speaker (or their profile) appears."""
     try:
         # Tenant, quarantine (hidden from its own owner too) and file-access gate.
         speaker = require_speaker_access(

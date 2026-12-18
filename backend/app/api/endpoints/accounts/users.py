@@ -205,9 +205,7 @@ def get_user(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> Any:
-    """
-    Get user by UUID (admin only)
-    """
+    """Get user by UUID (admin only)"""
     # Uses helper that validates UUID format and returns 400 for invalid UUIDs
     return get_user_by_uuid(db, user_uuid)
 

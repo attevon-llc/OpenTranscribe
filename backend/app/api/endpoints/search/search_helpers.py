@@ -1,5 +1,6 @@
 """Shared helpers for the search query endpoints (response shaping, source counts,
-quarantine post-filter, summary-plane payload)."""
+quarantine post-filter, summary-plane payload).
+"""
 
 import copy
 import logging

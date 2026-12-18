@@ -171,7 +171,6 @@ def list_collections_on_files(
     Registered before ``/{collection_uuid}`` so the literal path is not
     swallowed.
     """
-
     file_ids = []
     for file_uuid in file_uuids:
         media_file = get_by_uuid(db, MediaFile, file_uuid, error_message="File not found")

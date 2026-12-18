@@ -1,5 +1,4 @@
-"""
-Files API module - refactored for modularity.
+"""Files API module - refactored for modularity.
 
 This module contains the refactored files endpoint split into modular components:
 - upload.py: File upload functionality

@@ -1,5 +1,4 @@
-"""
-Rate limiting for authentication endpoints.
+"""Rate limiting for authentication endpoints.
 
 Uses slowapi with Redis backend for distributed rate limiting.
 Falls back to in-memory storage if Redis is unavailable.
@@ -80,8 +79,7 @@ def log_redis_reachability() -> bool:
 
 
 def _get_key_func() -> Callable[[Request], str]:
-    """
-    Get the key function for rate limiting.
+    """Get the key function for rate limiting.
 
     Uses the client's IP address as the rate limit key.
     Only trusts X-Forwarded-For header from configured trusted proxies.
@@ -220,8 +218,7 @@ def _new_limiter(storage_uri: str | None) -> Limiter:
 
 
 def _create_limiter() -> Limiter:
-    """
-    Create and configure the rate limiter instance.
+    """Create and configure the rate limiter instance.
 
     The limiter is **always** pointed at Redis, and slowapi's own in-memory fallback
     is enabled so a Redis outage degrades to per-process counting and then recovers.
@@ -313,8 +310,7 @@ def hit_keyed_limit(namespace: str, key: str, per_minute: int) -> int | None:
 
 
 def get_auth_rate_limit() -> str:
-    """
-    Get the rate limit string for authentication endpoints.
+    """Get the rate limit string for authentication endpoints.
 
     Returns:
         Rate limit string in slowapi format (e.g., "10/minute").
@@ -349,8 +345,7 @@ def get_auth_methods_rate_limit() -> str:
 
 
 def get_api_rate_limit() -> str:
-    """
-    Get the rate limit string for general API endpoints.
+    """Get the rate limit string for general API endpoints.
 
     Returns:
         Rate limit string in slowapi format (e.g., "100/minute").
@@ -405,8 +400,7 @@ def get_search_rate_limit() -> str:
 
 
 def rate_limit_exceeded_handler(request: Request, exc: Exception) -> Response:
-    """
-    Exception handler for rate limit exceeded errors.
+    """Exception handler for rate limit exceeded errors.
 
     Logs the rate-limited request and returns a 429 Too Many Requests response.
 
@@ -501,8 +495,7 @@ def _retry_after_from_window_stats(request: Request, exc: RateLimitExceeded) -> 
 
 
 def _extract_retry_seconds(limit_detail: str) -> int:
-    """
-    Fallback ONLY — see ``_retry_after_from_window_stats``, which is preferred
+    """Fallback ONLY — see ``_retry_after_from_window_stats``, which is preferred
     whenever slowapi's per-request state is available. This returns the
     configured window LENGTH parsed out of the limit description string, not
     time until this specific bucket resets, and is wrong for any request that

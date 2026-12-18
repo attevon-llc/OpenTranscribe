@@ -67,8 +67,7 @@ def switch_model(model_name: str, triggered_by: int) -> dict[str, Any]:
 def get_neural_models(
     current_user: User = Depends(get_current_active_user),
 ) -> dict[str, Any]:
-    """
-    Get available OpenSearch neural search models with deployment status.
+    """Get available OpenSearch neural search models with deployment status.
 
     Returns both the model registry and current deployment state.
 
@@ -126,8 +125,7 @@ def register_neural_model(
     ctx: RequestContext = Depends(get_current_context),
     current_user: User = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
-    """
-    Register a neural model in OpenSearch.
+    """Register a neural model in OpenSearch.
 
     Downloads and registers the model from HuggingFace. This may take
     several minutes depending on model size.
@@ -187,8 +185,7 @@ def deploy_neural_model(
     ctx: RequestContext = Depends(get_current_context),
     current_user: User = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
-    """
-    Deploy a registered neural model for inference.
+    """Deploy a registered neural model for inference.
 
     The model must be registered first. Deployment loads the model into
     memory for fast inference.
@@ -243,8 +240,7 @@ def undeploy_neural_model(
     ctx: RequestContext = Depends(get_current_context),
     current_user: User = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
-    """
-    Undeploy a neural model to free memory.
+    """Undeploy a neural model to free memory.
 
     The model remains registered and can be redeployed later.
 
@@ -291,8 +287,7 @@ def undeploy_neural_model(
 def get_neural_search_status(
     current_user: User = Depends(get_current_active_user),
 ) -> dict[str, Any]:
-    """
-    Get the current neural search status.
+    """Get the current neural search status.
 
     Returns:
         Dict with neural search enabled flag, active model, pipeline status, and

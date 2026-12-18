@@ -1,5 +1,4 @@
-"""
-API endpoints for bulk speaker attribute detection migration.
+"""API endpoints for bulk speaker attribute detection migration.
 
 Allows admins to trigger bulk processing of existing files for
 speaker gender/age detection.

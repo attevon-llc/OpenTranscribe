@@ -1,5 +1,4 @@
-"""
-API endpoints for transcript summarization and related functionality
+"""API endpoints for transcript summarization and related functionality
 
 Provides REST API access to AI-powered summarization features including
 summary generation and speaker identification suggestions.
@@ -72,8 +71,7 @@ async def trigger_summarization(
     ctx: RequestContext = Depends(get_current_context),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """
-    Trigger AI-powered summarization for a transcript
+    """Trigger AI-powered summarization for a transcript
 
     This endpoint starts a background task to generate a comprehensive BLUF-format
     summary using your configured LLM provider (vLLM, OpenAI, Ollama, etc.).

@@ -34,8 +34,7 @@ def recover_all_stuck_tasks(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),  # Only admins can recover tasks
 ) -> Any:
-    """
-    Attempt to recover all stuck tasks
+    """Attempt to recover all stuck tasks
 
     This endpoint will identify and recover all stuck tasks in the system.
 
@@ -123,8 +122,7 @@ def trigger_startup_recovery(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> Any:
-    """
-    Manually trigger startup recovery for files interrupted by system crashes.
+    """Manually trigger startup recovery for files interrupted by system crashes.
 
     This endpoint allows admins to manually run the startup recovery process
     that would normally run automatically when the system starts.
@@ -165,8 +163,7 @@ def trigger_all_user_file_recovery(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> Any:
-    """
-    Manually trigger file recovery for all users.
+    """Manually trigger file recovery for all users.
 
     This is useful for system-wide recovery after major issues.
     """
@@ -204,8 +201,7 @@ def trigger_user_file_recovery(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> Any:
-    """
-    Manually trigger file recovery for a specific user.
+    """Manually trigger file recovery for a specific user.
 
     This is useful when a user reports stuck or missing files.
     """
@@ -248,8 +244,7 @@ def recover_task(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),  # Only admins can recover tasks
 ) -> Any:
-    """
-    Attempt to recover a stuck task
+    """Attempt to recover a stuck task
 
     This endpoint will mark a stuck task as failed and retry it if appropriate.
 

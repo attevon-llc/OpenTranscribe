@@ -417,15 +417,13 @@ def reindex_status(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, Any]:
-    """
-    Check re-indexing status and index health.
+    """Check re-indexing status and index health.
 
     File counts cover the caller's own files in the ACTIVE tenant.
 
     Returns:
         Dict with total_files, indexed_files, pending info, current model.
     """
-
     from app.services.search.settings_service import get_search_embedding_settings
 
     current_user = ctx.user

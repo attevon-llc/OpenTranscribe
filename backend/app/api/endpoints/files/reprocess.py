@@ -190,8 +190,7 @@ def process_file_reprocess(
     organization_id: OrgScope = UNSCOPED,
     bypass: PlatformBypass = PlatformBypass.none(),
 ) -> MediaFile:
-    """
-    Process file reprocessing request with enhanced error handling.
+    """Process file reprocessing request with enhanced error handling.
 
     Args:
         file_uuid: UUID of the file to reprocess

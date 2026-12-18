@@ -22,9 +22,7 @@ router = APIRouter()
 
 @router.get("/me", response_model=UserSchema, summary="Get current user")
 def read_users_me(current_user: User = Depends(get_current_user)) -> Any:
-    """
-    Get current user using the current_user dependency
-    """
+    """Get current user using the current_user dependency"""
     return current_user
 
 
@@ -68,8 +66,7 @@ def get_user_certificate_info(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ) -> dict[str, Any]:
-    """
-    Get certificate information for the current user.
+    """Get certificate information for the current user.
 
     Returns certificate metadata for users who authenticated via PKI (X.509)
     or via an OIDC provider brokering X.509 certificate authentication.

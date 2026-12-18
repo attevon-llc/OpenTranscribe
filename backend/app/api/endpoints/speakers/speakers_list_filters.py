@@ -96,8 +96,7 @@ def _get_unique_speakers_for_filter(
     include_unnamed: bool = False,
     bypass: PlatformBypass = PlatformBypass.none(),
 ) -> list[dict[str, Any]]:
-    """
-    Get unique speakers by display name for filter use with media file counts.
+    """Get unique speakers by display name for filter use with media file counts.
 
     Includes speakers from both owned and shared files so that shared-collection
     speakers appear in the filter sidebar. ``organization_id`` tenant-gates the

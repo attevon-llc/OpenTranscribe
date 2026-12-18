@@ -150,8 +150,7 @@ def get_media_file_stream_url(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, Any] | JSONResponse:
-    """
-    Generate a short-lived presigned URL for secure media streaming.
+    """Generate a short-lived presigned URL for secure media streaming.
 
     This follows AWS/GCS best practices for secure content delivery:
     - Bounded expiration (``MEDIA_URL_EXPIRE_SECONDS``, 6 hours by default, for video and audio;

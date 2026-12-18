@@ -23,8 +23,7 @@ def start_reprocessing_task(
     disable_diarization: bool | None = None,
     source_language: str | None = None,
 ) -> None:
-    """
-    Start the background reprocessing task.
+    """Start the background reprocessing task.
 
     The transcription pipeline auto-resolves the correct queue based on the user's
     active ASR provider (cloud-asr for cloud providers, gpu for local).
@@ -37,7 +36,6 @@ def start_reprocessing_task(
         user_id: Unused (kept for backward compatibility)
         db: Unused (kept for backward compatibility)
     """
-
     if not env_bool("SKIP_CELERY"):
         # Dispatch 3-stage pipeline chain: CPU preprocess → GPU transcribe → CPU postprocess
         # Queue routing is auto-resolved inside dispatch_transcription_pipeline
@@ -123,7 +121,6 @@ def dispatch_selective_tasks(
         owner_id: The file owner, whose speaker-detection choice a re-diarize runs with.
         db: The caller's (the request's) session.
     """
-
     if env_bool("SKIP_CELERY"):
         logger.info("Skipping Celery tasks in test environment")
         return

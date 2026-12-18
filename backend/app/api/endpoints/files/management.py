@@ -1,6 +1,4 @@
-"""
-Enhanced file management endpoints for error handling and recovery.
-"""
+"""Enhanced file management endpoints for error handling and recovery."""
 
 import logging
 

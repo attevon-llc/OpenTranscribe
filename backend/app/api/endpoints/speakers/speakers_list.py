@@ -1,7 +1,8 @@
 """Speaker list endpoint (``GET /speakers``) and its response-shaping helpers.
 
 The handler is registered on the package router in ``speakers.py``: FastAPI refuses to
-include a sub-router carrying an empty path with an empty prefix."""
+include a sub-router carrying an empty path with an empty prefix.
+"""
 
 import logging
 from typing import Any
@@ -335,8 +336,7 @@ def list_speakers(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> JSONResponse | list[dict[str, Any]]:
-    """
-    List all speakers for the current user with intelligent suggestions.
+    """List all speakers for the current user with intelligent suggestions.
 
     This endpoint provides comprehensive speaker data including:
     - Basic speaker information and verification status

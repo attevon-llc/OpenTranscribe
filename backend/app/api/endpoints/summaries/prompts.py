@@ -1,5 +1,4 @@
-"""
-API endpoints for AI summarization prompt management
+"""API endpoints for AI summarization prompt management
 
 Sibling modules: tenant/sharing gates (``prompts_access``), the active prompt
 (``prompts_active``) and the shared library (``prompts_sharing``).
@@ -105,8 +104,7 @@ def get_prompts(
     include_user: bool = Query(True, description="Include user's custom prompts"),
     include_shared: bool = Query(True, description="Include shared prompts from other users"),
 ) -> Any:
-    """
-    Retrieve summary prompts with filtering and pagination.
+    """Retrieve summary prompts with filtering and pagination.
 
     This endpoint allows users to fetch both system-provided prompts and their own
     custom prompts for AI summarization. Results can be filtered by content type
@@ -175,8 +173,7 @@ def create_prompt(
     prompt_in: schemas.SummaryPromptCreate,
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """
-    Create a new custom summary prompt for the current user.
+    """Create a new custom summary prompt for the current user.
 
     Allows users to create personalized prompts for AI summarization. Each user
     is limited to a maximum of 50 custom prompts to prevent abuse.
@@ -222,9 +219,7 @@ def get_prompt(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
-    """
-    Get a specific prompt by UUID
-    """
+    """Get a specific prompt by UUID"""
     prompt = get_prompt_by_uuid(db, prompt_uuid)
 
     # Check access: system prompts are public, shared within the caller's tenant are
@@ -243,9 +238,7 @@ def update_prompt(
     prompt_in: schemas.SummaryPromptUpdate,
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """
-    Update a custom summary prompt (user's own prompts only)
-    """
+    """Update a custom summary prompt (user's own prompts only)"""
     prompt = get_prompt_by_uuid(db, prompt_uuid)
 
     # Only allow users to update their own custom prompts
@@ -271,9 +264,7 @@ def delete_prompt(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """
-    Delete a custom summary prompt (user's own prompts only)
-    """
+    """Delete a custom summary prompt (user's own prompts only)"""
     prompt = get_prompt_by_uuid(db, prompt_uuid)
     prompt_id = prompt.id
 

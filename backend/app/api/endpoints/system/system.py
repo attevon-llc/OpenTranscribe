@@ -150,8 +150,7 @@ def get_system_stats(
     current_user: User = Depends(get_current_active_user),
     _capability: None = Depends(require_capability("system.hardware_stats")),
 ) -> Any:
-    """
-    Get system statistics accessible to all authenticated users, where the
+    """Get system statistics accessible to all authenticated users, where the
     ``system.hardware_stats`` capability is enabled.
 
     Returns system health metrics (CPU, memory, disk, GPU) and aggregate

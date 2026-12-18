@@ -45,7 +45,6 @@ noted. Admin (`get_current_admin_user`) unless stated.
 | `POST /admin/imohash-recompute/start` · `GET .../status` | Dispatches Celery `recompute_all`; `already_running` guard, progress in Redis |
 | `POST /admin/profile-embeddings/repair` | **Synchronous in-request** over every `SpeakerProfile` deployment-wide, and no `already_running` guard — unlike its Celery-dispatching siblings, concurrent calls stack |
 | `POST /search/repair-indices` | Probes 4 indices, repairs only on failure. The speakers branch **recreates the index from Postgres**, so OpenSearch-only docs are lost |
-| `POST /speakers/cleanup-orphaned-embeddings` | `get_current_active_user` — self-scoped by `user_id`, the only unprivileged search-index mutation here |
 | `POST /files/management/cleanup-orphaned` · `GET /files/management/stuck` | Stuck-file recovery, **not** orphan cleanup — see Gotchas |
 | `GET /admin/data-integrity/counts` | `run_orphan_cleanup(dry_run=True)` inline; read-only; the SPA's Data Integrity panel calls it |
 | `GET /admin/data-integrity/storage/{counts,status}` · `POST /admin/data-integrity/storage?confirm=true[&force=true]` | Storage-object orphan sweep (#1212; `admin_storage_integrity.py` + `tasks/storage_orphan_sweep_task.py`). Dry run first; the POST refuses without `confirm=true`, dispatches Celery `storage_orphan_sweep` and audits `admin.data_integrity.storage_purge` (request, then completion with counters only). Guards mirror the index sweep: empty Postgres refused (force cannot override), 10%-of-objects ratio guard (`force`), per-file Postgres re-check, 1 h grace period |
@@ -178,16 +177,6 @@ index to another model", which the move supersedes (`model_switch.apply_embeddin
 stays, it is what `POST /search/rebuild` runs). Detail: `backend/app/services/search/CLAUDE.md`.
 User administration: `GET /users` and `DELETE /admin/users/{uuid}` (creation is
 `POST /admin/users`; role/lock/reset live on their own sub-paths).
-
-### Debug
-
-`GET /speakers/debug/cross-media-{data,by-name}` — replay the cross-media speaker-matching
-decision for an operator diagnosing a bad match. **Keep them; they are correctly
-`get_current_admin_user`-gated.** Two asymmetries worth knowing: `cross-media-data` is *also*
-self-scoped to `current_user.id` (so an admin cannot inspect another user's data with it), while
-`cross-media-by-name` relies on the admin gate alone and returns every user's speakers. The
-latter also carries three `if not current_user.is_admin:` branches that are unreachable under an
-admin-only dependency.
 
 ### UI-only, no caller found
 

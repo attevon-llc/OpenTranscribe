@@ -145,9 +145,6 @@ GET	/api/search/models/neural/status	get_neural_search_status
 GET	/api/search/occurrences	list_file_matches
 POST	/api/speakers	create_speaker
 GET	/api/speakers	list_speakers
-POST	/api/speakers/cleanup-orphaned-embeddings	cleanup_orphaned_embeddings
-GET	/api/speakers/debug/cross-media-data	debug_cross_media_data
-GET	/api/speakers/debug/cross-media-by-name	debug_cross_media_by_name
 GET	/api/speakers/{speaker_uuid}/cross-media	get_speaker_cross_media_occurrences
 POST	/api/speakers/{speaker_uuid}/verify	verify_speaker_identification
 POST	/api/speakers/{speaker_uuid}/confirm-gender	confirm_speaker_gender

@@ -22,8 +22,6 @@ scope                                                        slow work formerly 
                                                              storage client + object
                                                              deletes on the caller's
                                                              session
-``speakers_debug.debug_cross_media_data``                    2 index searches on the
-                                                             REQUEST session
 ``speaker_update._apply_high_confidence_match``              index write per match
 ``speaker_update._sync_suggestion_speakers_to_opensearch``   index write per suggestion
 ``speaker_update.trigger_retroactive_matching``              1 voiceprint READ per
@@ -67,7 +65,6 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.api.endpoints.speakers import speaker_update as su
-from app.api.endpoints.speakers import speakers_debug as spk_debug
 from app.api.endpoints.speakers import speakers_merge as spk_merge
 from app.api.endpoints.speakers import speakers_profile_workflow as spk_workflow
 from app.models.media import MediaFile
@@ -752,43 +749,6 @@ def test_profile_rename_read_returns_plain_data(db_session, normal_user):
     for row in rows:
         for field in row:
             assert isinstance(field, str)
-
-
-# --------------------------------------------------------------------------- #
-# 6. debug_cross_media_data — a REQUEST session held across two index searches
-# --------------------------------------------------------------------------- #
-def test_debug_cross_media_reads_the_index_after_committing(db_session, normal_user, monkeypatch):
-    """The diagnostic endpoint ends its read transaction before the index hop.
-
-    Its ``db`` comes from ``Depends(get_db)`` and lives for the whole REQUEST, so
-    there is no scope to close — the fix is to finish the Postgres reads, commit,
-    and only then talk to the cluster. The response shape is unchanged.
-    """
-    tracker = _CommitTracker(db_session)
-    media_file = _make_file(db_session, normal_user)
-    _make_speaker(db_session, normal_user, media_file, display_name="Ada")
-    db_session.flush()
-
-    monkeypatch.setattr(db_session, "commit", tracker.commit)
-
-    def _collect(user_id):
-        tracker.observe("index_read")
-        return {
-            "opensearch_speakers": [{"opensearch_id": "s1", "user_id": user_id}],
-            "opensearch_profiles": [],
-        }
-
-    monkeypatch.setattr(spk_debug, "_collect_index_debug_documents", _collect)
-
-    report = spk_debug.debug_cross_media_data(db=db_session, current_user=normal_user)
-
-    assert tracker.at("index_read") == [1], _held(tracker, "index_read")
-
-    # The Postgres half still ran — otherwise "committed first" is trivially true.
-    assert report["analysis"]["total_speakers"] >= 1
-    assert report["analysis"]["total_media_files"] >= 1
-    assert report["opensearch_speakers"] == [{"opensearch_id": "s1", "user_id": normal_user.id}]
-    assert report["analysis"]["opensearch_speaker_count"] == 1
 
 
 # --------------------------------------------------------------------------- #

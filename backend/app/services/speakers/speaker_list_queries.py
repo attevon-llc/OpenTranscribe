@@ -19,10 +19,8 @@ from sqlalchemy import cast
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import text
-from sqlalchemy.orm import QueryableAttribute
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import joinedload
-from sqlalchemy.orm import load_only
 from sqlalchemy.orm import selectinload
 
 from app.core.tenancy import OrgScope
@@ -286,78 +284,6 @@ def _scoped_speakers(
     return rows
 
 
-def _first_per_group(
-    db: Session, scoped: Any, group: QueryableAttribute[Any], per_group: int
-) -> list[Speaker]:
-    """The first ``per_group`` speakers of each ``group`` value among ``scoped``, by id.
-
-    ``ROW_NUMBER() OVER (PARTITION BY group ORDER BY id)`` bounds every group in one statement
-    (PostgreSQL 17, "Window Functions"), so reading the speakers of N profiles or names is one
-    query whose size is N * ``per_group`` at most, never one query per group.
-    """
-    ranked = scoped.with_entities(
-        Speaker.id,
-        func.row_number().over(partition_by=group, order_by=Speaker.id).label("rank"),
-    ).subquery()
-    rows: list[Speaker] = (
-        db.query(Speaker)
-        .join(ranked, ranked.c.id == Speaker.id)
-        .options(selectinload(Speaker.media_file))
-        .filter(ranked.c.rank <= per_group)
-        .order_by(Speaker.id)
-        .all()
-    )
-    return rows
-
-
-def speakers_linked_to_profiles(
-    db: Session,
-    profile_ids: Collection[int],
-    *,
-    per_profile: int,
-    owner_user_id: int | None,
-    tenant_pred: ColumnExpressionArgument[bool] | None,
-    include_quarantined: bool | None,
-) -> list[Speaker]:
-    """The speakers of several profiles at once, at most ``per_profile`` of each, by id.
-
-    Scoped exactly like :func:`speakers_linked_to_profile`; group the result by ``profile_id``.
-    """
-    if not profile_ids:
-        return []
-    scoped = _scope_filters(
-        db.query(Speaker).join(MediaFile).filter(Speaker.profile_id.in_(profile_ids)),
-        owner_user_id=owner_user_id,
-        tenant_pred=tenant_pred,
-        include_quarantined=include_quarantined,
-    )
-    return _first_per_group(db, scoped, Speaker.profile_id, per_profile)
-
-
-def speakers_named_among(
-    db: Session,
-    display_names: Collection[str],
-    *,
-    per_name: int,
-    owner_user_id: int | None,
-    tenant_pred: ColumnExpressionArgument[bool] | None,
-    include_quarantined: bool | None,
-) -> list[Speaker]:
-    """The speakers holding any of several display names at once, at most ``per_name`` of each.
-
-    Scoped exactly like :func:`speakers_named`; group the result by ``display_name``.
-    """
-    if not display_names:
-        return []
-    scoped = _scope_filters(
-        db.query(Speaker).join(MediaFile).filter(Speaker.display_name.in_(display_names)),
-        owner_user_id=owner_user_id,
-        tenant_pred=tenant_pred,
-        include_quarantined=include_quarantined,
-    )
-    return _first_per_group(db, scoped, Speaker.display_name, per_name)
-
-
 def speakers_linked_to_profile(
     db: Session,
     profile_id: int,
@@ -400,66 +326,6 @@ def speakers_named(
         tenant_pred=tenant_pred,
         include_quarantined=include_quarantined,
     )
-
-
-def user_media_file_summaries(db: Session, user_id: int, *, limit: int) -> list[Any]:
-    """``(id, filename, title, status)`` of the user's first ``limit`` files by id (diagnostics)."""
-    return (
-        db.query(MediaFile.id, MediaFile.filename, MediaFile.title, MediaFile.status)
-        .filter(MediaFile.user_id == user_id)
-        .order_by(MediaFile.id)
-        .limit(limit)
-        .all()
-    )
-
-
-def user_speakers_for_diagnostics(db: Session, user_id: int, *, limit: int) -> list[Speaker]:
-    """The user's first ``limit`` speakers, diagnostic columns only, in file then id order."""
-    return (
-        db.query(Speaker)
-        .options(
-            load_only(
-                Speaker.id,
-                Speaker.name,
-                Speaker.display_name,
-                Speaker.profile_id,
-                Speaker.media_file_id,
-                Speaker.verified,
-                Speaker.confidence,
-                Speaker.identity_source,
-            )
-        )
-        .filter(Speaker.user_id == user_id)
-        .order_by(Speaker.media_file_id, Speaker.id)
-        .limit(limit)
-        .all()
-    )
-
-
-def user_profiles(db: Session, user_id: int, *, limit: int) -> list[SpeakerProfile]:
-    """The user's first ``limit`` speaker profiles by id."""
-    return (
-        db.query(SpeakerProfile)
-        .filter(SpeakerProfile.user_id == user_id)
-        .order_by(SpeakerProfile.id)
-        .limit(limit)
-        .all()
-    )
-
-
-def speakers_with_display_name(
-    db: Session,
-    display_name: str,
-    *,
-    owner_user_id: int | None,
-    tenant_pred: ColumnExpressionArgument[bool],
-    limit: int,
-) -> list[Speaker]:
-    """The first ``limit`` speakers (by id) with this display name that satisfy ``tenant_pred``."""
-    query = db.query(Speaker).filter(Speaker.display_name == display_name)
-    if owner_user_id is not None:
-        query = query.filter(Speaker.user_id == owner_user_id)
-    return query.filter(tenant_pred).order_by(Speaker.id).limit(limit).all()
 
 
 def accessible_file_scope(db: Session, user_id: int, organization_id: OrgScope) -> Any:

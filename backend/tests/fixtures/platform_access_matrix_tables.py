@@ -394,9 +394,6 @@ SCOPE_WIDENER_SITES: dict[str, str] = {
     "api/endpoints/speakers_list_filters.py::_resolve_profile_filter_id": (
         "widens a list to every user's rows; a profile uuid resolves only inside the active tenant"
     ),
-    "api/endpoints/speakers_debug.py::debug_cross_media_by_name": (
-        "widens a list to every user's rows; the admin diagnostic stays inside the active tenant and widens the owner filter only under the bypass"
-    ),
     "api/endpoints/speakers_list.py::list_speakers": (
         "widens a list to every user's rows; every speaker of files in the active scope; the owner filter is the only thing dropped"
     ),
@@ -476,7 +473,6 @@ TENANT_MARKERS: dict[str, tuple[str, ...]] = {
         "org_scope_pred",
     ),
     "api/endpoints/speakers_list_filters.py::_resolve_profile_filter_id": ("org_scope_pred",),
-    "api/endpoints/speakers_debug.py::debug_cross_media_by_name": ("file_ids_in_scope",),
     "api/endpoints/speakers_list.py::list_speakers": ("file_ids_in_scope",),
     "services/task_endpoint_queries.py::find_task_row": (),
     "services/task_endpoint_queries.py::visible_in_tenant": ("org_scope_pred",),

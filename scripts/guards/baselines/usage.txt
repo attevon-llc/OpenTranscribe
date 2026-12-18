@@ -14,8 +14,6 @@ endpoint-no-caller::GET /api/files/{file_uuid}/subtitles/validate	1	endpoint or 
 endpoint-no-caller::GET /api/files/{file_uuid}/waveform/peaks	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/llm-settings/status	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/speaker-profiles/collections	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
-endpoint-no-caller::GET /api/speakers/debug/cross-media-by-name	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
-endpoint-no-caller::GET /api/speakers/debug/cross-media-data	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/tags/unused	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/users	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::POST /api/admin/imohash-recompute/start	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
@@ -39,7 +37,6 @@ endpoint-no-caller::POST /api/search/rebuild/finish	1	endpoint or task that no c
 endpoint-no-caller::POST /api/search/rebuild/rollback	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::POST /api/speaker-profiles/collections	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::POST /api/speaker-profiles/speakers/{speaker_uuid}/assign-profile	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
-endpoint-no-caller::POST /api/speakers/cleanup-orphaned-embeddings	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::POST /api/speakers/{speaker_uuid}/verify	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-test::DELETE /api/admin/settings/media-sources/{source_id}	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-test::DELETE /api/files/{file_uuid}/cache	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
@@ -61,7 +58,6 @@ endpoint-no-test::POST /api/search/rebuild	1	endpoint or task that no caller or 
 endpoint-no-test::POST /api/search/rebuild/cancel	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-test::POST /api/search/rebuild/finish	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-test::POST /api/search/rebuild/rollback	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
-endpoint-no-test::POST /api/speakers/cleanup-orphaned-embeddings	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-test::POST /api/tasks/fix-inconsistent-files	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-test::PUT /api/privacy/profiles/{profile_uuid}/restriction	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 task-no-caller::backfill_speaker_id_fields	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks

@@ -663,7 +663,6 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "admin_settings.py::clear_cache_now",
             "admin_maintenance.py::repair_profile_embeddings",
             "admin_maintenance.py::start_imohash_recompute",
-            "speakers_debug.py::cleanup_orphaned_embeddings",
             "speaker_clusters.py::trigger_recluster",
             "speaker_clusters.py::analyze_outliers",
         )

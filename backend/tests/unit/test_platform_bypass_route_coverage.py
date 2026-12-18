@@ -27,12 +27,6 @@ EXACT: dict[str, str] = {
         "admin-gated bulk stuck-file recovery (plan 3.3, class P); no per-file content returned"
     ),
     "GET /api/files/retroactive-auto-label/status": "the caller's own job status; no content",
-    "POST /api/speakers/cleanup-orphaned-embeddings": (
-        "self-scoped by user_id: repairs the caller's own search-index rows"
-    ),
-    "GET /api/speakers/debug/cross-media-data": (
-        "self-scoped to current_user.id even for an admin; reads only the caller's own speakers"
-    ),
     "GET /api/custom-vocabulary/domains": "static vocabulary domain list, no tenant content",
     "GET /api/privacy/notices": (
         "the consent texts in force, identical for every user; no tenant content (#1132)"

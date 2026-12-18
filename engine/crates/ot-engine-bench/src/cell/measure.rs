@@ -4,7 +4,7 @@
 //! Throughput is the load generator's: audio seconds of the jobs that finished inside the window,
 //! over the window. The live p95s are the engine's own, from its histograms: the scrape at the
 //! end minus the scrape at the start, so a warm-up before the run never counts. The gate keys are
-//! those of `docs/benchmark-corpus/parity_thresholds.json`; the metrics are those of plan
+//! those of `docs/results/benchmark-corpus/parity_thresholds.json`; the metrics are those of plan
 //! section 6.1.
 
 use std::collections::BTreeMap;

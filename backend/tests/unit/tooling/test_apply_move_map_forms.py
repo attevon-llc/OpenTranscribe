@@ -148,8 +148,8 @@ TEXT_FORMS = [
         SCRIPT,
         ".pre-commit-config.yaml",
         "  entry: scripts/foo.sh\n  files: ^scripts/foo\\.sh$\n",
-        "  entry: scripts/dev/foo.sh\n  files: ^scripts/foo\\.sh$\n",
-        id="yaml entry is rewritten; a regular expression is not a path and is left (--check cannot see it)",
+        "  entry: scripts/dev/foo.sh\n  files: ^scripts/dev/foo\\.sh$\n",
+        id="yaml entry, and the same path written as a regular expression",
     ),
     pytest.param(
         SCRIPT,
@@ -192,19 +192,19 @@ FRONTEND_FORMS = [
     pytest.param(
         "frontend/src/lib/stores/files.ts",
         "import api from '../axios';\n",
-        "import api from '../api/axios';\n",
-        id="relative import (../axios)",
+        "import api from '$lib/api/axios';\n",
+        id="relative import (../axios): rewritten with the alias, ../ is refused by eslint",
     ),
     pytest.param(
         "frontend/src/lib/stores/files.test.ts",
         "vi.mock('../axios', () => ({}));\n",
-        "vi.mock('../api/axios', () => ({}));\n",
+        "vi.mock('$lib/api/axios', () => ({}));\n",
         id="vi.mock string",
     ),
     pytest.param(
         "frontend/src/lib/stores/files.ts",
         "const api = await import('../axios');\n",
-        "const api = await import('../api/axios');\n",
+        "const api = await import('$lib/api/axios');\n",
         id="dynamic import()",
     ),
     pytest.param(
@@ -222,7 +222,7 @@ FRONTEND_FORMS = [
     pytest.param(
         "frontend/src/lib/axios.ts",
         "import { base } from './config';\nimport type { T } from '../types';\n",
-        "import { base } from '../config';\nimport type { T } from '../../types';\n",
+        "import { base } from '$lib/config';\nimport type { T } from '../../types';\n",
         id="the moved file's own relative imports are re-anchored",
     ),
 ]

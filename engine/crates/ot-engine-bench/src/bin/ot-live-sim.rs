@@ -34,8 +34,11 @@ enum Command {
 
 #[derive(Debug, Args)]
 struct PlanArgs {
-    /// Corpus manifest (`docs/benchmark-corpus/parity_ami_test16.json`).
-    #[arg(long, default_value = "docs/benchmark-corpus/parity_ami_test16.json")]
+    /// Corpus manifest (`docs/results/benchmark-corpus/parity_ami_test16.json`).
+    #[arg(
+        long,
+        default_value = "docs/results/benchmark-corpus/parity_ami_test16.json"
+    )]
     corpus: PathBuf,
     /// Directory the manifest's `filename`s are under (`/mnt/nas/datasets/speech`).
     #[arg(long, default_value = "/mnt/nas/datasets/speech")]

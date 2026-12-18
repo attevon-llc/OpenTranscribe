@@ -22,7 +22,7 @@ from speaker_bank.errors import BankError
 
 from gender_head.model import Fingerprint
 
-# The reference producer's keys of policy version 1 (docs/benchmark-corpus/speaker_bank_keys.json).
+# The reference producer's keys of policy version 1 (docs/results/benchmark-corpus/speaker_bank_keys.json).
 REFERENCE_TURN_KEY = 'd9afb5fdf1d8df9b'
 REFERENCE_SPEAKER_KEY = '5d5e9edd98fa7e30'
 

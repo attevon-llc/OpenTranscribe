@@ -1,9 +1,10 @@
 """Rewrite the references in Python source that only the syntax tree shows.
 
-``refs.rewrite_text`` already handles a dotted module wherever it is written out whole
-(``from app.services.foo import X``, ``import app.services.foo as f``, ``patch("app.services.foo.X")``).
-This pass handles the forms a text search cannot see:
+``refs.rewrite_text`` handles a dotted module written out whole outside an import
+(``patch("app.services.foo.X")``, ``app.services.foo.X`` in code). This pass owns every import
+statement of a file it reads, and the text pass then skips them, so nothing is rewritten twice:
 
+- ``from app.services.foo import X`` and ``import app.services.foo as f``;
 - the parent form, ``from app.services import foo``, where the moved module is an imported NAME;
 - a relative import, ``from ..services import foo`` or ``from .foo import X``, whose dots depend
   on where the importing file and the imported module both are;
@@ -36,15 +37,19 @@ import libcst as cst
 from libcst.helpers import get_full_name_for_node
 
 from move_map.refs import Moves, dotted_names
-from move_map.tree import replace_all, walk
+from move_map.self_paths import depth, folder_above
+from move_map.spans import KEEP
+from move_map.tree import Names, replace_all, swap, walk
 
 _QUOTED = re.compile(r'[\'"]([^\'"/\s]+)[\'"]')
 _FROM = re.compile(r'^[ \t]*from[ \t]+([.\w]+)[ \t]+import[ \t]+(\([^)]*\)|[^\n]*)', re.M)
+_IMPORT = re.compile(r'^[ \t]*import[ \t]+([^\n]+)', re.M)
+_DOTTED = re.compile(r'[\w.]+')
 _WORD = re.compile(r'\w+')
 JOIN_CALLS = frozenset({'join', 'joinpath', 'Path', 'PurePath', 'PurePosixPath'})
 MIN_PARTS = 2
 #: More path rewrites than any real file holds; a guard against a rewrite that never settles.
-MAX_PATH_REWRITES = 500
+MAX_PATH_REWRITES = 50
 
 
 def _package_of(path: str) -> list[str]:
@@ -52,16 +57,6 @@ def _package_of(path: str) -> list[str]:
     names = dotted_names(path)
     parts = names[0].split('.') if names else []
     return parts if path.endswith('/__init__.py') else parts[:-1]
-
-
-def _moved_module(module: str, moves: Moves) -> str:
-    """A dotted module after the moves: itself, or a module inside a moved package."""
-    parts = module.split('.')
-    for length in range(len(parts), 0, -1):
-        new = moves.dotted.get('.'.join(parts[:length]))
-        if new is not None:
-            return '.'.join([new, *parts[length:]])
-    return module
 
 
 def _plain_string(node: cst.BaseExpression) -> str | None:
@@ -99,17 +94,22 @@ class _Imports:
             shared += 1
         if not relative or shared == 0:
             return (), module
-        return [cst.Dot()] * (len(home) - shared + 1), '.'.join(target[shared:])
+        dots = [cst.Dot() for _ in range(len(home) - shared + 1)]
+        return dots, '.'.join(target[shared:])
 
     def from_import(self, node: cst.ImportFrom) -> list[cst.ImportFrom]:
         """``from x import a, b`` as one import per module its names now come from (usually one)."""
         old_module = self._absolute(node)
         if old_module is None:
             return [node]
-        new_module = _moved_module(old_module, self.moves)
+        new_module = self.moves.moved_dotted(old_module)
         groups: dict[str, list[cst.ImportAlias]] = {new_module: []}
         for alias in () if isinstance(node.names, cst.ImportStar) else node.names:
             name = get_full_name_for_node(alias.name) or ''
+            if f'{old_module}.{name}' in self.moves.new_dotted:
+                # Already the new name of a moved module: it stays under the module as written.
+                groups.setdefault(old_module, []).append(alias)
+                continue
             moved = self.moves.dotted.get(f'{old_module}.{name}')
             if moved is None:
                 groups[new_module].append(alias)
@@ -139,7 +139,7 @@ class _Imports:
         names = []
         for alias in node.names:
             name = get_full_name_for_node(alias.name) or ''
-            new = _moved_module(name, self.moves)
+            new = self.moves.moved_dotted(name)
             names.append(
                 alias if new == name else alias.with_changes(name=cst.parse_expression(new))
             )
@@ -149,6 +149,8 @@ class _Imports:
     def line(self, line: cst.SimpleStatementLine) -> list[cst.SimpleStatementLine]:
         """One source line as the lines that replace it: itself, rewritten, or split in place."""
         parts: list[cst.BaseSmallStatement] = []
+        if _kept(line):
+            return [line]
         for statement in line.body:
             if isinstance(statement, cst.ImportFrom):
                 parts += self.from_import(statement)
@@ -173,27 +175,82 @@ class _Imports:
             *(cst.SimpleStatementLine(body=[part]) for part in parts[1:]),
         ]
 
-    def block(self, block: cst.Module | cst.IndentedBlock) -> cst.CSTNode | None:
-        """A block with its import lines rewritten, or None when none changes."""
+    def block(self, original: cst.CSTNode, updated: cst.CSTNode) -> cst.CSTNode:
+        """A block with its import lines rewritten; any other node as it is.
+
+        An import line is rewritten from the node as parsed. Every other statement is taken
+        from ``updated``, which holds the blocks below this one already rewritten.
+        """
+        if not isinstance(original, cst.Module | cst.IndentedBlock):
+            return updated
+        after = cst.ensure_type(updated, type(original)).body
         body: list[cst.BaseStatement] = []
-        for statement in block.body:
-            body += (
+        changed = False
+        for statement, kept in zip(original.body, after, strict=True):
+            lines = (
                 self.line(statement)
                 if isinstance(statement, cst.SimpleStatementLine)
                 else [statement]
             )
-        if len(body) == len(block.body) and all(
-            new is old for new, old in zip(body, block.body, strict=True)
-        ):
-            return None
-        return block.with_changes(body=body)
+            if len(lines) == 1 and lines[0] is statement:
+                body.append(kept)
+            else:
+                body += lines
+                changed = True
+        return updated.with_changes(body=body) if changed else updated
+
+
+def _kept(node: cst.CSTNode) -> bool:
+    """A statement whose line ends in a ``move-map: keep`` comment: nothing in it is rewritten."""
+    if not isinstance(node, cst.SimpleStatementLine):
+        return False
+    comment = node.trailing_whitespace.comment
+    return comment is not None and KEEP.search(comment.value) is not None
+
+
+class _Folders:
+    """The folder of the repository an expression names, when the file itself says which.
+
+    ``Path(__file__).resolve().parents[2]``, a name assigned such an expression, and either of
+    them joined to plain strings with ``/``. Anything else (a parameter, an imported name) is
+    unknown, and a path joined to it is matched the way a bare path is.
+    """
+
+    def __init__(self, module: cst.Module, holder: str, moves: Moves) -> None:
+        self.names = Names(module)
+        self.old_holder = holder
+        self.new_holder = moves.moving.get(holder, holder)
+
+    def of(self, node: cst.CSTNode, left: int = 20) -> tuple[str, str] | None:
+        """(the folder a joined path is read from, the folder its rewrite is written from).
+
+        They differ only for the own folder of a file this run moves: the path was written
+        for the old folder and the rewritten one is read from the new. A folder further up
+        was already shifted by ``self_paths`` and is the same folder from both places.
+        """
+        if isinstance(node, cst.BinaryOperation) and isinstance(node.operator, cst.Divide):
+            base, part = self.of(node.left, left), _plain_string(node.right)
+            if base is None or part is None:
+                return None
+            old, new = (posixpath.normpath(posixpath.join(folder, part)) for folder in base)
+            return None if old.startswith('..') or new.startswith('..') else (old, new)
+        levels = depth(node, self.names)
+        if levels is not None:
+            new_folder = folder_above(self.new_holder, levels)
+            old_folder = folder_above(self.old_holder, levels) if levels == 1 else new_folder
+            return None if new_folder is None or old_folder is None else (old_folder, new_folder)
+        if isinstance(node, cst.Name) and left:
+            value = self.names.value(node)
+            return None if value is None else self.of(value, left - 1)
+        return None
 
 
 class _JoinedPaths:
     """Paths written as a run of string parts: ``a / "scripts" / "foo.sh"``, ``join(a, "scripts", "foo.sh")``."""
 
-    def __init__(self, moves: Moves) -> None:
+    def __init__(self, moves: Moves, folders: _Folders) -> None:
         self.moves = moves
+        self.folders = folders
 
     def _new_parts(self, parts: list[str]) -> list[str] | None:
         """A run of parts that names a moved file, as the parts of its new path."""
@@ -205,13 +262,38 @@ class _JoinedPaths:
             return None
         return new.split('/') if all('/' not in part for part in parts) else [new]
 
+    def _under(self, base: tuple[str, str], parts: list[str]) -> list[str] | None:
+        """A run of parts read from a known folder, as the parts of the moved file's new path.
+
+        None when the file did not move, or moved out of the folder the rewrite is written
+        from: a path that needs ``..`` is left for a person.
+        """
+        read_from, written_from = base
+        new = self.moves.paths.get(posixpath.normpath(posixpath.join(read_from, *parts)))
+        if new is None or (written_from and not new.startswith(written_from + '/')):
+            return None
+        below = new[len(written_from) + 1 :] if written_from else new
+        after = below.split('/') if all('/' not in part for part in parts) else [below]
+        return None if after == parts else after
+
     def _rewrite_run(self, values: list[cst.BaseExpression]) -> list[cst.BaseExpression] | None:
-        """``values`` with the first run of two or more string literals that names a moved file replaced."""
+        """``values`` with the first run of string literals that names a moved file replaced.
+
+        A run starts where the strings start (``"backend"`` before ``"scripts"`` makes it
+        another file), and is read from the folder the expression before it names when the
+        file says which folder that is; then one string is enough.
+        """
         texts = [_plain_string(value) for value in values]
         for start in range(len(values)):
-            for end in range(len(values), start + MIN_PARTS - 1, -1):
+            if start and texts[start - 1] is not None:
+                continue
+            base = self.folders.of(values[0]) if start == 1 else None
+            least = 1 if base else MIN_PARTS
+            for end in range(len(values), start + least - 1, -1):
                 run = [text for text in texts[start:end] if text is not None]
-                new = self._new_parts(run) if len(run) == end - start else None
+                if len(run) != end - start:
+                    continue
+                new = self._under(base, run) if base else self._new_parts(run)
                 if new is None:
                     continue
                 quote = cst.ensure_type(values[start], cst.SimpleString).value[0]
@@ -258,39 +340,51 @@ class _JoinedPaths:
         return None
 
 
-def rewrite_python(source: str, holder: str, moves: Moves) -> str:
-    """Python source of ``holder`` (its path before this run) with the tree-only forms rewritten.
+def rewrite_python(source: str, holder: str, moves: Moves) -> str | None:
+    """Python source of ``holder`` (its path before this run) with the tree forms rewritten.
 
-    Source that does not parse is returned unchanged: the text pass still runs on it.
+    None for source that does not parse: the text pass then runs on all of it, imports too.
     """
     try:
         module = cst.parse_module(source)
     except cst.ParserSyntaxError:
-        return source
+        return None
     # Imports: every block is rewritten from the original tree, in one pass.
     imports = _Imports(holder, moves)
-    blocks = [node for node in walk(module) if isinstance(node, cst.Module | cst.IndentedBlock)]
-    pairs = [(block, new) for block in blocks if (new := imports.block(block)) is not None]
-    module = replace_all(module, pairs)
-    # Joined paths: one at a time, outermost first, until none is left. A rewritten path is not
-    # a moved path (the ledger refuses a target that is another row's old path), so this ends.
-    paths = _JoinedPaths(moves)
+    module = swap(module, imports.block)
+    # Joined paths: every outermost one in a pass, until a pass finds none (one inside
+    # another is found by the next). A rewritten path is not a moved path (the ledger refuses
+    # a target that is another row's old path), so this ends.
     for _ in range(MAX_PATH_REWRITES):
-        found = next(
-            ((node, new) for node in walk(module) if (new := paths.rewritten(node)) is not None),
-            None,
-        )
-        if found is None:
+        paths = _JoinedPaths(moves, _Folders(module, holder, moves))
+        found: dict[cst.CSTNode, cst.CSTNode] = {}
+
+        def stop(node: cst.CSTNode, paths: _JoinedPaths = paths, found: dict = found) -> bool:
+            new = None if _kept(node) else paths.rewritten(node)
+            if new is not None:
+                found[node] = new
+            return new is not None or _kept(node)
+
+        for _node in walk(module, stop_below=stop):
+            pass
+        if not found:
             break
-        module = replace_all(module, [found])
+        module = replace_all(module, found)
     return module.code
+
+
+def _names_moved(module: str, moves: Moves) -> bool:
+    """True when a dotted module, or a package it is inside, is a moved module."""
+    parts = module.split('.')
+    return any('.'.join(parts[:length]) in moves.dotted for length in range(1, len(parts) + 1))
 
 
 def needs_tree(source: str, holder: str, moves: Moves) -> bool:
     """A cheap filter, because parsing every file is slow: can ``rewrite_python`` change this one?
 
-    Yes when an import statement could name a moved module in a form the text pass misses, or
-    when the last two parts of a moved path are both quoted strings in the file.
+    Yes when an import statement could name a moved module (the text pass leaves the imports
+    of a file this pass has read to this pass), or when the last two parts of a moved path are
+    both quoted strings in the file.
     """
     for module, names in _FROM.findall(source):
         if module.startswith('.'):
@@ -300,7 +394,10 @@ def needs_tree(source: str, holder: str, moves: Moves) -> bool:
                 return True
         elif (
             module in moves.parents and not moves.modules.isdisjoint(_WORD.findall(names))
-        ) or module in moves.dotted:
+        ) or _names_moved(module, moves):
+            return True
+    for names in _IMPORT.findall(source):
+        if any(_names_moved(name, moves) for name in _DOTTED.findall(names)):
             return True
     quoted = set(_QUOTED.findall(source))
     return any(

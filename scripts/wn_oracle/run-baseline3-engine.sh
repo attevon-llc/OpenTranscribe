@@ -1,6 +1,6 @@
 #!/bin/bash
 # Baseline-3 through the Rust engine (LN-D): the three whole files of
-# docs/benchmark-corpus/parity_baseline3.json as the app's own transcribe+diarize job against a
+# docs/results/benchmark-corpus/parity_baseline3.json as the app's own transcribe+diarize job against a
 # running `ot-engine serve` (native Whisper large-v3-turbo + speakrs on one card), each file alone
 # and then all three at once, scored with the parity scorers and set beside the v0.7.0 app
 # baseline. See scripts/wn_oracle/engine_baseline3.py for what each step writes.
@@ -119,7 +119,7 @@ if unknown:
 if only:
     doc["files"] = [f for f in doc["files"] if f["recording_id"] in only]
 json.dump(doc, open(sys.argv[3], "w"), indent=1)
-' "$LEG_REPO/docs/benchmark-corpus/parity_baseline3.json" "$only" "$files" || leg_die "bad --only"
+' "$LEG_REPO/docs/results/benchmark-corpus/parity_baseline3.json" "$only" "$files" || leg_die "bad --only"
 
 audio_root() {
     case "$1" in
@@ -132,7 +132,7 @@ audio_root() {
 audio_args=()
 while IFS=$'\t' read -r rid manifest root; do
     file="$(python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); print(next(f["filename"] for f in m["files"] if f["recording_id"]==sys.argv[2]))' \
-        "$LEG_REPO/docs/benchmark-corpus/$manifest" "$rid")"
+        "$LEG_REPO/docs/results/benchmark-corpus/$manifest" "$rid")"
     [[ "$root" == karpathy ]] && file="$(basename "$file")"
     audio_args+=(--audio "$rid=$(audio_root "$root")/$file")
 done < <(python3 -c 'import json,sys; [print(f["recording_id"], f["manifest"], f["audio_root"], sep="\t") for f in json.load(open(sys.argv[1]))["files"]]' \

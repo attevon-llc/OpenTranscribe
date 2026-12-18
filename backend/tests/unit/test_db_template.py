@@ -40,8 +40,16 @@ class FakeAdmin(CatalogDdlAdmin):
         self.sql: list[str] = []
         self.lock_held = False
 
-    def add(self, name: str, *, template: bool, allowconn: bool, note: str | None = None) -> None:
-        self.dbs[name] = {"template": template, "allowconn": allowconn, "note": note}
+    def add(
+        self,
+        name: str,
+        *,
+        template: bool,
+        allowconn: bool,
+        note: str | None = None,
+        size: int = 0,
+    ) -> None:
+        self.dbs[name] = {"template": template, "allowconn": allowconn, "note": note, "size": size}
 
     def execute(self, sql: str, params: Mapping[str, Any] | None = None) -> list[tuple[Any, ...]]:
         self.sql.append(sql)
@@ -56,6 +64,8 @@ class FakeAdmin(CatalogDdlAdmin):
             return [(db["template"],)] if db else []
         if sql.startswith("SELECT datname, shobj_description"):
             return [(n, d["note"]) for n, d in self.dbs.items()]
+        if sql.startswith("SELECT pg_database_size"):
+            return [(self.dbs[p["n"]]["size"],)]
         if sql == tpl._LOCK_SQL:
             assert not self.lock_held
             self.lock_held = True
@@ -274,6 +284,22 @@ def test_a_clone_is_a_wal_log_copy_dropped_even_when_the_body_fails() -> None:
     create = next(s for s in admin.sql if s.startswith("CREATE DATABASE"))
     assert create == f'CREATE DATABASE "{name}" TEMPLATE "{_NAME}" STRATEGY WAL_LOG'
     assert any(s.startswith(f'DROP DATABASE IF EXISTS "{name}"') for s in admin.sql)
+
+
+@pytest.mark.parametrize(
+    ("size", "strategy"),
+    [(tpl.FILE_COPY_OVER_BYTES, "WAL_LOG"), (tpl.FILE_COPY_OVER_BYTES + 1, "FILE_COPY")],
+)
+def test_a_large_template_is_copied_at_file_level(size: int, strategy: str) -> None:
+    # Wave W0 run 5: 192 plan tests timed out (>300 s) in a WAL_LOG copy of the 392 MB library world.
+    admin = FakeAdmin()
+    admin.add(_NAME, template=True, allowconn=False, size=size)
+
+    with tpl.clone(admin, _NAME, worker="gw3", now=_NOW) as name:
+        pass
+
+    create = next(s for s in admin.sql if s.startswith("CREATE DATABASE"))
+    assert create == f'CREATE DATABASE "{name}" TEMPLATE "{_NAME}" STRATEGY {strategy}'
 
 
 def test_the_sweep_recognises_a_clone_and_reads_its_creation_time() -> None:

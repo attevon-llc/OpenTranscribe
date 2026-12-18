@@ -116,7 +116,7 @@ impl Plan {
     }
 }
 
-/// The meetings of a corpus manifest (`docs/benchmark-corpus/parity_ami_test16.json`), audio under
+/// The meetings of a corpus manifest (`docs/results/benchmark-corpus/parity_ami_test16.json`), audio under
 /// `audio_root`.
 ///
 /// # Errors
@@ -210,7 +210,7 @@ mod tests {
     #[test]
     fn the_shipped_corpus_manifest_loads_sixteen_meetings() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../docs/benchmark-corpus/parity_ami_test16.json");
+            .join("../../../docs/results/benchmark-corpus/parity_ami_test16.json");
         let meetings = load_meetings(&path, Path::new("/audio")).unwrap();
         assert_eq!(meetings.len(), 16);
         assert!(meetings[0].audio.starts_with("/audio/ami/audio"));

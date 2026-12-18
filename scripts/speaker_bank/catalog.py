@@ -1,9 +1,9 @@
 """The recordings the bank covers: ids, audio, sha256 and reference RTTM, from the existing inventories.
 
 No new inventory: AMI and ICSI come from ``/mnt/nas/datasets/speech/MANIFEST.tsv`` (audio sha256,
-duration, split, reference RTTM), the Karpathy fixture from ``docs/benchmark-corpus/parity_karpathy.json``
+duration, split, reference RTTM), the Karpathy fixture from ``docs/results/benchmark-corpus/parity_karpathy.json``
 and its directory. Named sets (``small``, ``ami-test16``, ``all`` ...) are selector lists in
-``docs/benchmark-corpus/speaker_bank_sets.json``.
+``docs/results/benchmark-corpus/speaker_bank_sets.json``.
 """
 
 from __future__ import annotations

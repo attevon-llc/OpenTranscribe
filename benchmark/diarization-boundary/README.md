@@ -102,7 +102,7 @@ docker compose exec -T celery-worker bash -lc \
 # then docker compose cp them back into this folder to re-persist.
 ```
 
-Results table + per-provider notes: `docs/diarization-boundary-results/cloud-comparison.md`.
+Results table + per-provider notes: `docs/results/diarization-boundary/cloud-comparison.md`.
 If you ingest the Karpathy clip into a deployment to hand-label it, **do not reprocess that file
 afterwards**: the DB row holds the hand labels. (The maintainers' labeled copy is `media_file` uuid
 `b1c6e10a…`; it exists only on their deployment.)

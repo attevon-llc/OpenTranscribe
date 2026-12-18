@@ -8,12 +8,12 @@
 #   "onnxruntime==1.32.0",
 # ]
 # ///
-"""Build ``docs/benchmark-corpus/wn_oracle_windows.json``: the O20 and O200 window sets (WN 3.1).
+"""Build ``docs/results/benchmark-corpus/wn_oracle_windows.json``: the O20 and O200 window sets (WN 3.1).
 
     uv run scripts/wn_oracle/make_windows_manifest.py \\
         --datasets /mnt/nas/datasets/speech \\
         --karpathy <main checkout>/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU \\
-        --out docs/benchmark-corpus/wn_oracle_windows.json [--lid-clips DIR]
+        --out docs/results/benchmark-corpus/wn_oracle_windows.json [--lid-clips DIR]
 
 CPU only (Silero VAD through onnxruntime). The datasets and the Karpathy files are read, never
 copied or committed; the manifest holds sample ranges and sha256 values only. Composition:

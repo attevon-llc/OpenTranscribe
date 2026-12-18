@@ -25,10 +25,10 @@ from the table is refused by the driver (`expect_env`) and by the diarization pr
 
 | Set | Manifest | Rule | n |
 |---|---|---|---|
-| AMI-8 | `docs/benchmark-corpus/paper_tonight_ami8.json` | `parity_ami_test16.json` sorted by id, every other from index 0 | 8 meetings, 4.23 h |
-| ICSI-4 | `docs/benchmark-corpus/paper_tonight_icsi4.json` | `parity_icsi_s8.json` sorted by id, every other from index 0 | 4 meetings, 3.65 h |
-| Karpathy | `docs/benchmark-corpus/parity_karpathy.json` | acceptance row, never pooled, never tuned on | 1 recording, 1.11 h |
-| T3 (timing) | `docs/benchmark-corpus/paper_timing_t3.json` | session a of IS1009 and ES2004 plus the shortest ICSI-4 recording | 3 recordings, 1.15 h |
+| AMI-8 | `docs/results/benchmark-corpus/paper_tonight_ami8.json` | `parity_ami_test16.json` sorted by id, every other from index 0 | 8 meetings, 4.23 h |
+| ICSI-4 | `docs/results/benchmark-corpus/paper_tonight_icsi4.json` | `parity_icsi_s8.json` sorted by id, every other from index 0 | 4 meetings, 3.65 h |
+| Karpathy | `docs/results/benchmark-corpus/parity_karpathy.json` | acceptance row, never pooled, never tuned on | 1 recording, 1.11 h |
+| T3 (timing) | `docs/results/benchmark-corpus/paper_timing_t3.json` | session a of IS1009 and ES2004 plus the shortest ICSI-4 recording | 3 recordings, 1.15 h |
 
 B-fp16 is scored on AMI-8 and Karpathy only. The sets are fixed here; nothing is dropped after
 scoring. A failed recording is a reported failure.
@@ -47,7 +47,7 @@ per-recording rates. The unit of independence is the recording.
 | H7 | per-stage time is reported, no bar | descriptive with CIs | none |
 
 H2 margins (absolute differences C minus B on pooled rates), keys from
-`docs/benchmark-corpus/parity_thresholds.json` where a row exists:
+`docs/results/benchmark-corpus/parity_thresholds.json` where a row exists:
 
 | Metric | Margin | Source |
 |---|---|---|
@@ -90,7 +90,7 @@ the host (a failed preflight, a wrong system), recorded as such with its reason.
 Amendments are dated and numbered. Each replaces the named part of the text above for every run
 after its date; the text above is left as first written so the change stays visible. All three below
 are made **before T-1**: on 2026-12-08 (UTC) no timing window or accuracy leg had run (no
-`docs/benchmark-results/v080/paper/` in any branch, no `benchmark/results/v080/paper/` in the main
+`docs/results/benchmarks/v080/paper/` in any branch, no `benchmark/results/v080/paper/` in the main
 checkout, no `paper/v080-sut-*` tag), so no result informed them.
 
 ### A-1 (2026-12-08): evaluation sets, the H2 family and the Karpathy recording
@@ -110,9 +110,9 @@ downloaded from YouTube, whose Terms forbid the download and non-personal use; n
 
 | Set | Manifest | Rule | n |
 |---|---|---|---|
-| AMI test | `docs/benchmark-corpus/parity_ami_test16.json` | AMI Full-corpus-ASR test split, Mix-Headset | 16 meetings, 9.06 h |
-| ICSI s8 | `docs/benchmark-corpus/parity_icsi_s8.json` | sorted by meeting id, every 9th | 8 meetings, 8.03 h |
-| T3 (timing) | `docs/benchmark-corpus/paper_timing_t3.json` | IS1009a, ES2004a (AMI test) and Bro011 (ICSI s8); unchanged, every file is in the new sets | 3 recordings, 1.15 h |
+| AMI test | `docs/results/benchmark-corpus/parity_ami_test16.json` | AMI Full-corpus-ASR test split, Mix-Headset | 16 meetings, 9.06 h |
+| ICSI s8 | `docs/results/benchmark-corpus/parity_icsi_s8.json` | sorted by meeting id, every 9th | 8 meetings, 8.03 h |
+| T3 (timing) | `docs/results/benchmark-corpus/paper_timing_t3.json` | IS1009a, ES2004a (AMI test) and Bro011 (ICSI s8); unchanged, every file is in the new sets | 3 recordings, 1.15 h |
 
 *Consequences, all fixed here:*
 

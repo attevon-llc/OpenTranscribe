@@ -36,7 +36,7 @@ class Backbone(torch.nn.Module):
 Export input: `torch.randn(2, 200, 80)` on GPU. Output: `(2, 256)` embeddings. Fbank extraction happens separately in plain batched PyTorch (no vmap) before calling the ONNX session.
 
 **v2 spike result** (`scripts/spike-onnx-export-v2.py`):
-```
+```text
 [PASS] wespeaker/export: embedding_backbone.onnx (25908 KiB)
 [PASS] wespeaker/parity: max_abs_diff=1.571e-05, mean_cos_sim=0.99999994
 ```
@@ -47,7 +47,7 @@ Parity beats the 1e-4 bar by a factor of 10. Matches discussion #1929's reported
 
 The drift is stable and comes from an ORT-vs-PyTorch kernel difference on the LSTM + InstanceNorm path. But pyannote binarizes segmentation logits through `softmax → argmax → frame class`. Measured in `scripts/spike-onnx-seg-der-impact.py`:
 
-```
+```text
 Trial 0: logit_abs=5.876e-03 prob_abs=1.457e-04 frame_class_mismatch=0.0000% of 2356 frames
 Trial 1: logit_abs=1.254e-02 prob_abs=2.554e-04 frame_class_mismatch=0.0000% of 2356 frames
 Trial 2: logit_abs=9.441e-03 prob_abs=1.757e-04 frame_class_mismatch=0.0000% of 2356 frames

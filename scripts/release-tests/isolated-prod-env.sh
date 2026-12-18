@@ -270,7 +270,7 @@ st_require code=image healthy isolated || {
 # A --with-pki start generates PKI_TRUSTED_PROXIES from the project's docker network
 # (scripts/pki/generate-test-env.sh), but on a fresh project that network only exists once `up`
 # has run, so the first start falls back to 172.16.0.0/12 and the backend then refuses every
-# header-sourced cert ("no configured trusted proxy can vouch"). docs/PKI_SETUP.md's remedy is
+# header-sourced cert ("no configured trusted proxy can vouch"). docs-site/docs/authentication/pki.md's remedy is
 # "start once more so the network exists": do exactly that, only when the value differs.
 settle_pki_trust() {
     local want have

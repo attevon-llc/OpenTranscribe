@@ -22,7 +22,7 @@ except the default (section 8.3), which the measurement decides and the report s
 | A4 | First model set: **English only**, `facebook/wav2vec2-base-960h` @ `22aad52d435eb6dbaf354bdad9b0da84ce7d6156` (Apache-2.0, safetensors from the publisher; the same fairseq checkpoint as torchaudio's `WAV2VEC2_ASR_BASE_960H`, WhisperX's English default). Other languages are follow-ups (§4.2). | §4 |
 | A5 | The model runs on `ot-encoder`'s existing wav2vec2 paths (FP32 host reference, FP16 CUDA path, both already proven on the gender model) with a new **CTC head** (`lm_head`, a per-frame linear layer). No new kernels. | §5 |
 | A6 | Setting: DB-backed `SystemSettings` key `engine.forced_alignment_languages` (CSV of ISO 639-1 codes, default empty = off), admin Engine panel, 12 locales; it travels in the frozen config snapshot to `AsrOptions.align_languages` (proto field 14, feature `jobs.align`). The engine aligns when the transcript's language is listed **and** it serves a verified alignment set for it; otherwise Whisper's times stand, and `Provenance.word_timing` says which ran. | §7 |
-| A7 | Measurement: baseline-3 through the engine (`scripts/wn_oracle/run-baseline3-engine.sh`) on GPU 1, alignment off vs on, scored by `scripts/parity/asr_metrics.py` (word-start median/p90 abs error, % within 20/50/100/200 ms), plus the `align` stage seconds and peak VRAM. Results in `docs/benchmark-results/v080/rf-al/README.md`. | §8 |
+| A7 | Measurement: baseline-3 through the engine (`scripts/wn_oracle/run-baseline3-engine.sh`) on GPU 1, alignment off vs on, scored by `scripts/parity/asr_metrics.py` (word-start median/p90 abs error, % within 20/50/100/200 ms), plus the `align` stage seconds and peak VRAM. Results in `docs/results/benchmarks/v080/rf-al/README.md`. | §8 |
 
 ## 1. Read first (with intent)
 
@@ -220,7 +220,7 @@ is a manifest set plus a config line once the encoder runs its architecture.
 
 ### 8.1 Protocol
 
-Baseline-3 (`docs/benchmark-corpus/parity_baseline3.json`: `karpathy_full`, AMI `ES2004a`,
+Baseline-3 (`docs/results/benchmark-corpus/parity_baseline3.json`: `karpathy_full`, AMI `ES2004a`,
 `IS1009a`; references `<main checkout>/benchmark/parity_refs`, word times), each file solo, run
 by `scripts/wn_oracle/run-baseline3-engine.sh` on GPU 1 (`CUDA_DEVICE_ORDER=PCI_BUS_ID`), same
 engine binary, two legs: `off` (no `align_languages`) and `on` (`--align-languages en`, a new

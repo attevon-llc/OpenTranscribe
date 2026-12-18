@@ -35,7 +35,7 @@ use crate::transfer::TransferKind;
 pub use crate::metric_labels::*;
 
 /// A histogram constructor with a fixed bucket set (a `fn` pointer, so families stay `Clone`).
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub struct Buckets(fn() -> Histogram);
 
 impl MetricConstructor<Histogram> for Buckets {

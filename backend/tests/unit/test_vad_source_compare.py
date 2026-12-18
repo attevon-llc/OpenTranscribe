@@ -27,7 +27,7 @@ from vendor_sim.transcript import OurTurn
 
 SR = 16000
 
-_THRESHOLDS = _REPO / "docs" / "benchmark-corpus" / "parity_thresholds.json"
+_THRESHOLDS = _REPO / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
 # 180 reference words, 0.5 s apart, with no speech from 21 s to 31 s.
 _REF_WORDS = [(f"w{i}", 1.0 + 0.5 * i, 1.0 + 0.5 * i + 0.3) for i in range(200) if not 40 <= i < 60]
 _DURATION = 120.0

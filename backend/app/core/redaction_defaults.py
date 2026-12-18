@@ -25,7 +25,7 @@ REDACTION_ENGINE_TIMEOUT_BULK_S = 120.0
 # upgrade (the admin re-index targets files whose redaction_model_version differs).
 #
 # "v2": the detectors moved from Python (v0.7.0 stamped "v1") to the engine. Parity with
-# v0.7.0 per detector (docs/benchmark-corpus/parity_thresholds.json, the ot-pii and
+# v0.7.0 per detector (docs/results/benchmark-corpus/parity_thresholds.json, the ot-pii and
 # ot-engine-text tests):
 #   - Presidio patterns and spaCy NER: spans identical (golden_patterns.rs, the PII-300 goldens,
 #     tests/redaction/test_pii_engine_parity.py).

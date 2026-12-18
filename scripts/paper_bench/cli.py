@@ -351,17 +351,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=_cmd_manifest)
     p = sub.add_parser('stats', help='ot-paper-stats/v1 from the committed score and run files')
     p.add_argument(
-        '--docs-root', type=Path, default=REPO / 'docs' / 'benchmark-results' / 'v080' / 'paper'
+        '--docs-root',
+        type=Path,
+        default=REPO / 'docs' / 'results' / 'benchmarks' / 'v080' / 'paper',
     )
     p.add_argument(
         '--thresholds',
         type=Path,
-        default=REPO / 'docs' / 'benchmark-corpus' / 'parity_thresholds.json',
+        default=REPO / 'docs' / 'results' / 'benchmark-corpus' / 'parity_thresholds.json',
     )
     p.add_argument(
         '--out',
         type=Path,
-        default=REPO / 'docs' / 'benchmark-results' / 'v080' / 'paper' / 'stats.json',
+        default=REPO / 'docs' / 'results' / 'benchmarks' / 'v080' / 'paper' / 'stats.json',
     )
     p.add_argument('--resamples', type=int, default=10_000)
     p.add_argument('--seed', type=int, default=schedule.DEFAULT_SEED)
@@ -375,7 +377,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         '--results-root',
         type=Path,
-        default=REPO / 'docs' / 'benchmark-results' / 'v080' / 'paper',
+        default=REPO / 'docs' / 'results' / 'benchmarks' / 'v080' / 'paper',
         help='score files under it must all be AMI/ICSI',
     )
     p.add_argument('--out-dir', type=Path, default=REPO / 'docs' / 'whitepaper' / 'tables')

@@ -213,6 +213,11 @@ scripts/dev/move_map/python_refs.py	keep	keep	-	-	-	keep	the move tool and its p
 scripts/dev/move_map/refs.py	keep	keep	-	-	-	keep	the move tool and its package (ROOT-2 step 2); written at its final path (D4: scripts/dev holds developer tools)	added with the tool; old path tracked, once in the ledger
 scripts/dev/move_map/self_paths.py	keep	keep	-	-	-	keep	the move tool and its package (ROOT-2 step 2); written at its final path (D4: scripts/dev holds developer tools)	added with the tool; old path tracked, once in the ledger
 scripts/dev/move_map/tree.py	keep	keep	-	-	-	keep	the move tool and its package (ROOT-2 step 2); written at its final path (D4: scripts/dev holds developer tools)	added with the tool; old path tracked, once in the ledger
+scripts/dev/move_map/spans.py	keep	keep	-	-	-	keep	the move tool and its package (ROOT-2 step 2); written at its final path (D4: scripts/dev holds developer tools)	added with the tool; old path tracked, once in the ledger
+scripts/dev/move_map/rehearse.py	keep	keep	-	-	-	keep	the move tool and its package (ROOT-2 step 2); written at its final path (D4: scripts/dev holds developer tools)	added with the tool; old path tracked, once in the ledger
+scripts/dev/move_map/script_refs.py	keep	keep	-	-	-	keep	the move tool and its package (ROOT-2 step 2); written at its final path (D4: scripts/dev holds developer tools)	added with the tool; old path tracked, once in the ledger
+scripts/dev/move_map/shell_refs.py	keep	keep	-	-	-	keep	the move tool and its package (ROOT-2 step 2); written at its final path (D4: scripts/dev holds developer tools)	added with the tool; old path tracked, once in the ledger
+scripts/dev/move_map/text.py	keep	keep	-	-	-	keep	the move tool and its package (ROOT-2 step 2); written at its final path (D4: scripts/dev holds developer tools)	added with the tool; old path tracked, once in the ledger
 scripts/diagnose-file-integrity.sh	DELETE	DELETE	ROOT-3	-	y	proposed	-	confirmed (git grep -lF basename and stem over all tracked files: only scripts/README.md, scripts/CLAUDE.md, guard baselines, dated plans, .gitleaksignore)
 scripts/docker-build-push.sh	scripts/build/docker-build-push.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/docs-build.sh	scripts/build/docs-build.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -453,6 +458,7 @@ scripts/lib/junit_failed.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, 
 scripts/lib/ldap-test-overlay.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/librispeech_manifest.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/license_gate.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/lib/license_pins.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/license_policy.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/lite-demo-overlay.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/live_keys.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)

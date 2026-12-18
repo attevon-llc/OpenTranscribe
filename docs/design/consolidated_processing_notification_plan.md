@@ -17,7 +17,7 @@ enrichment events were folded into the transcription row as green "done" chips w
 |---|---|---|---|---|---|
 | `youtube_processing_status` | `tasks/youtube_processing.py` | yes | pending, processing, completed, error | 0-100 | no |
 | `transcription_status` | `tasks/transcription/notifications.py` | yes | pending, processing, completed, error | 0-100 | on completion |
-| `transcript_ready` | same | yes | (none) | - | - | silent, data plane only |
+| `transcript_ready` | same | yes | (none) | - | - (silent, data plane only) |
 | `post_processing_status` | `services/post_processing_status.py` (only sender) | yes | per task: queued, started, done, failed, skipped | - | `started_at`/`at` per task |
 | `redaction_status` | `tasks/redaction_task.py` | yes | done, failed, skipped, (pending) | - | no |
 | `summarization_status` | `tasks/summarization.py`, `downstream.py` | yes | processing, completed, failed, disabled | 10/30/50/100 | on completion |
@@ -48,7 +48,7 @@ The store keeps **one record per event type per file** exactly as before: the fi
 `UserFileStatus.svelte` all dispatch on `notification.type` and must keep working unchanged.
 Consolidation happens in a pure view model, and every panel/badge surface reads only that:
 
-```
+```text
 WS frame -> websocket.ts (records + run timing via lib/notifications/runTiming.ts;
                           post_processing_status via lib/notifications/postProcessing.ts)
          -> notifications[]  -- pages read raw records (unchanged)

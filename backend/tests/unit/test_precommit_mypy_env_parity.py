@@ -22,7 +22,7 @@ This module pins the contract instead of a list of names, and derives everything
 ``EXEMPT`` is the named gap: those modules are checked by ``backend/venv`` mypy only. It is
 short and every entry says why. A module that is not installed where this test runs cannot be
 proven untyped, so it fails closed instead of passing silently, except under ``CI`` (see
-``_PARTIAL_INSTALL``), where the narrower ``requirements-ci.txt`` install is expected.
+``_PARTIAL_INSTALL``), where the narrower CI install (``requirements.txt`` plus ``requirements-test.txt``) is expected.
 
 Failures raise ``AssertionError`` directly rather than calling ``pytest.fail``, the same
 convention as ``test_precommit_stage_ci_parity.py``: ``pytest`` is itself a hook dependency now,
@@ -73,7 +73,7 @@ EXEMPT: dict[str, str] = {
 #: the top-level name says nothing about which one an import needs. Keyed by two components.
 _NAMESPACE_TOPLEVELS = {"google", "azure"}
 
-#: GitHub Actions' ``backend-tests`` job installs ``requirements-ci.txt`` (CPU-only, no eval,
+#: GitHub Actions' ``backend-tests`` job installs ``requirements.txt`` and ``requirements-test.txt`` (no eval,
 #: e2e or Playwright extras), so a module imported only by those suites is genuinely absent
 #: there and cannot be shown untyped. Locally the venv is the full install, where an absent
 #: module is a real gap and fails closed. ``CI`` is set by GitHub Actions. The gate's backend
@@ -313,7 +313,7 @@ def check_typed_imports(
                 continue
             problems.append(
                 f"{module}: not installed here, so it cannot be shown untyped. Install "
-                "backend/requirements-ci.txt, add it to the hook, or add it to EXEMPT with a reason"
+                "backend/requirements.txt, add it to the hook, or add it to EXEMPT with a reason"
             )
             continue
         if any(_normalize(d) in hook_deps for d in dists):

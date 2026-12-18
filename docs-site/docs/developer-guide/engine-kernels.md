@@ -25,9 +25,9 @@ still to run (the whitepaper's F3 slots). Recordings are AMI meetings (CC BY 4.0
 
 | What | Before | After | Source |
 |---|---|---|---|
-| Whole pipeline, same card, same two AMI meetings, Whisper large-v3-turbo, upload to finished transcript | Python pipeline (faster-whisper in INT8, then speaker detection): 25.6 s and 20.1 s, 41x and 42x real time | Engine (native Whisper in FP16, speakrs): 9.9 s and 9.5 s, 106x and 88x; WER 28.00 % and 27.49 % against 28.31 % and 27.39 % | `docs/benchmark-results/v080/same-card-baseline.md` |
+| Whole pipeline, same card, same two AMI meetings, Whisper large-v3-turbo, upload to finished transcript | Python pipeline (faster-whisper in INT8, then speaker detection): 25.6 s and 20.1 s, 41x and 42x real time | Engine (native Whisper in FP16, speakrs): 9.9 s and 9.5 s, 106x and 88x; WER 28.00 % and 27.49 % against 28.31 % and 27.39 % | `docs/results/benchmarks/v080/same-card-baseline.md` |
 | Speech recognition stage alone, same runs | GPU transcription task 20.9 s and 16.7 s | ASR stage 3.1 s and 3.0 s (decoding and the CPU voice-activity scan add 3.7 s and 1.5 s) | as above |
-| Decoder search kernels (`wsearch`): loads kept in flight, top-k merged per warp | `wsearch_logsoftmax_topk` 284.8 us per launch | 137.9 us; whole file 4.5 to 8 % faster; every word and token unchanged | `docs/benchmark-results/v080/f2/README.md` (b) |
+| Decoder search kernels (`wsearch`): loads kept in flight, top-k merged per warp | `wsearch_logsoftmax_topk` 284.8 us per launch | 137.9 us; whole file 4.5 to 8 % faster; every word and token unchanged | `docs/results/benchmarks/v080/f2/README.md` (b) |
 | INT8 encoder kernels (`wenc_q8_*`, opt-in) against FP16 | kernel time 2310 ms (IS1009a) | 1946 ms (-16 %); a whole engine job 12 % faster and about 450 MiB less GPU memory, at +0.18 points of WER on AMI dev | F2 (a); [Model precision](../features/model-precision.md) |
 | Live voiceprint match (`topk` plus cuBLASLt) against the host search, one query, synthetic 256-dim rows | 2.7 ms at 10,000 profiles, 27.8 ms at 100,000 (median) | 0.070 ms and 0.131 ms: 39 and 213 times faster (31 to 213 times over batches of 1 to 128 queries, from 10,000 profiles up) | M-1 T10 run, 2026-12-08; `[live.voiceprint] device_index_above_profiles` in `engine/config/defaults.toml` |
 
@@ -39,8 +39,8 @@ with and without it.
 
 Not measured yet: a kernels-only comparison on identical inputs (native Whisper against
 faster-whisper's CTranslate2 kernels, the `wn.sweep.*` rows of
-`docs/benchmark-corpus/parity_thresholds.json`), and the run time of the kernels after the move to
-cuda-oxide v0.5.0 (registers and spills are in `docs/benchmark-results/v080/oxide-v0.5.0-kernels.md`;
+`docs/results/benchmark-corpus/parity_thresholds.json`), and the run time of the kernels after the move to
+cuda-oxide v0.5.0 (registers and spills are in `docs/results/benchmarks/v080/oxide-v0.5.0-kernels.md`;
 no kernel spills on either toolchain).
 
 ## Layout
@@ -207,7 +207,7 @@ change to drop it is a kernel change with its own parity run. Upstream reference
   `oxide-tile-export` and their serde dependencies to the kernel crates' `Cargo.lock`, so run
   `scripts/kernel-builder.sh fetch` once after the move. Every area built with no source change;
   registers and spills old against new are in
-  `docs/benchmark-results/v080/oxide-v0.5.0-kernels.md`.
+  `docs/results/benchmarks/v080/oxide-v0.5.0-kernels.md`.
 
 ### Found by OpenProcessor
 

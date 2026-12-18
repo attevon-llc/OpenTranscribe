@@ -33,7 +33,7 @@ from app.db.base import Base
 class FilePipelineTiming(Base):
     """One row per completed transcription task_id.
 
-    See ``docs/PIPELINE_TIMING.md`` for the canonical marker reference and
+    See ``docs-site/docs/developer-guide/performance-testing.md`` for the canonical marker reference and
     interpretation notes. All ``*_ms`` columns are milliseconds since the
     Unix epoch so consumers can compute durations with simple subtraction.
 

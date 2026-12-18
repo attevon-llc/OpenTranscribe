@@ -6,7 +6,7 @@ Network-free: no real Speechmatics call is ever made. ``requests.get`` is monkey
 client. Response objects are built with ``SimpleNamespace`` (``_build_segments`` only ever
 does ``getattr()`` on them — real duck typing, not an isinstance check), but their *shape*
 is verified against the installed ``speechmatics-batch==0.4.8`` SDK
-(``speechmatics/batch/_models.py``, pinned in ``requirements.txt``/``requirements-ci.txt``):
+(``speechmatics/batch/_models.py``, pinned in ``requirements.txt``):
 ``RecognitionResult.type`` is a plain string field taking values including ``"word"`` and
 ``"punctuation"``, and each result carries ``alternatives[0].speaker`` / ``.content``. Notably
 the SDK's OWN ``Transcript.transcript_text`` property does NOT filter results by ``type`` — it

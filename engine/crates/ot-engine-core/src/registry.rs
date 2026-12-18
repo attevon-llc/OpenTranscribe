@@ -70,6 +70,14 @@ pub struct RegistryDeps {
     pub forgetters: Vec<Arc<dyn Forgettable>>,
 }
 
+impl std::fmt::Debug for RegistryDeps {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RegistryDeps")
+            .field("forgetters", &self.forgetters.len())
+            .finish_non_exhaustive()
+    }
+}
+
 /// How a job ended. Cheap to clone.
 #[derive(Debug)]
 pub enum Terminal<R> {
@@ -405,6 +413,14 @@ pub struct Subscription<R> {
     state: SubState<R>,
 }
 
+impl<R> std::fmt::Debug for Subscription<R> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Subscription")
+            .field("accepted", &self.accepted)
+            .finish_non_exhaustive()
+    }
+}
+
 enum SubState<R> {
     Live {
         phase: watch::Receiver<Phase<R>>,
@@ -492,6 +508,12 @@ impl<R> Subscription<R> {
 /// The job registry over one pipeline. Cheap to clone.
 pub struct JobRegistry<In, R> {
     inner: Arc<Inner<In, R>>,
+}
+
+impl<In, R> std::fmt::Debug for JobRegistry<In, R> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("JobRegistry").finish_non_exhaustive()
+    }
 }
 
 impl<In, R> Clone for JobRegistry<In, R> {

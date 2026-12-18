@@ -10,7 +10,7 @@ step. Your job is the two things a script cannot do — writing the CHANGELOG pr
 and the blog post — plus reading gate output and deciding what to do about it.
 
 This replaced three competing markdown checklists that disagreed with each other
-(`.claude/commands/release.md`, `docs/RELEASE_PROCESS.md`, and
+(`.claude/commands/release.md`, a release-process guide under `docs/`, and
 `scripts/release-tests/README.md`). The most recent release proved why: the
 `expected-schemas.tsv` step was documented in one of them, enforced by nothing,
 and silently skipped.
@@ -244,4 +244,3 @@ TEST_ROOT. Never `--force-rehearse` past it: it is the bug a fresh install hits 
 
 - `scripts/release-tests/README.md` — harness mechanics and the safety firewall
 - `.claude/skills/docker-build-push/SKILL.md` — image build details
-- `docs/RELEASE_PROCESS.md` — background and rationale

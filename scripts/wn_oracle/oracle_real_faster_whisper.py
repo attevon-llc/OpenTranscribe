@@ -17,7 +17,7 @@ Three steps; ``dump`` is CPU, the others are GPU legs (CUDA_VISIBLE_DEVICES, nev
 
     # 1. the VAD windows and decoded audio of every source in the manifest
     uv run scripts/wn_oracle/oracle_real_faster_whisper.py dump \\
-        --manifest docs/benchmark-corpus/wn_oracle_windows.json --datasets D --karpathy K \\
+        --manifest docs/results/benchmark-corpus/wn_oracle_windows.json --datasets D --karpathy K \\
         [--lid-clips L] --out DUMPS_DIR
 
     # 2. per-window tokens, average log-probability and no-speech probability of one oracle set

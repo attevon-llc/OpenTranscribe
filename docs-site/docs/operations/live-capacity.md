@@ -45,11 +45,11 @@ cargo build --release -p ot-engine-server -p ot-engine-bench
     --profile rtx3080ti-12g \
     --engine-bin ./target/release/ot-engine \
     --operator-file my-engine.toml \
-    --mix ../docs/benchmark-corpus/load_mix_g5.json \
+    --mix ../docs/results/benchmark-corpus/load_mix_g5.json \
     --vram nvml:1 \
     --cell-arg=--key --cell-arg=/path/to/live-token-key.pem \
     --engines parakeet,whisper --lag-bound partial=1500 \
-    --thresholds ../docs/benchmark-corpus/parity_thresholds.json \
+    --thresholds ../docs/results/benchmark-corpus/parity_thresholds.json \
     --out runs/live-capacity \
     --write-tune live-capacity.toml
 ```
@@ -58,7 +58,7 @@ cargo build --release -p ot-engine-server -p ot-engine-bench
 |---|---|
 | `--profile` | The shipped profile your card runs (the engine log names it at start). |
 | `--operator-file` | Your operator file: where the models are, the secret file and the binds. |
-| `--mix` | The `ot-load-mix/v1` file: the batch background and the recordings the live sessions replay. `docs/benchmark-corpus/load_mix_g5.json` is the project's; use recordings you are allowed to use. |
+| `--mix` | The `ot-load-mix/v1` file: the batch background and the recordings the live sessions replay. `docs/results/benchmark-corpus/load_mix_g5.json` is the project's; use recordings you are allowed to use. |
 | `--cell-arg` | An argument passed to every run of the cell runner; repeatable. The live token flags go here (see below). |
 | `--vram` | The card whose memory is sampled: `nvml:<index>`, the same index the engine opens. |
 | `--engines` | Which live engines to measure (`nvidia_streaming`, `parakeet`, `whisper`; default all). The streaming engine is measured only when its model set is installed. |

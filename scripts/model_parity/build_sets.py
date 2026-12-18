@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the model parity inputs of docs/benchmark-corpus/model_parity_sets.json (plan section 5.2).
+"""Build the model parity inputs of docs/results/benchmark-corpus/model_parity_sets.json (plan section 5.2).
 
     python3 scripts/model_parity/build_sets.py [--set ID ...] [--update-manifest | --check]
 
@@ -297,7 +297,7 @@ def build_nemo(out: Path) -> None:
 def build_clu(out: Path) -> None:
     """The recordings whose speakers the coordinator embeds once: B3 plus the AMI test split."""
     test16 = load_json(
-        Path(__file__).resolve().parents[2] / 'docs/benchmark-corpus/parity_ami_test16.json'
+        Path(__file__).resolve().parents[2] / 'docs/results/benchmark-corpus/parity_ami_test16.json'
     )
     meetings = [
         {

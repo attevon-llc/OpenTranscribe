@@ -89,7 +89,7 @@ def _validate_fips_cryptographic_configuration() -> None:
     defaults to false, so an ordinary dev/CI boot returns immediately, but a deployment
     that has explicitly claimed the FIPS profile must satisfy it whatever its ENVIRONMENT
     says. Both settings below were documented as compliance controls in
-    ``docs/FIPS_140_3_COMPLIANCE.md``, ``docs/ENV_VARIABLES_FIPS_140_3.md`` and the
+    the FIPS guides (now ``docs-site/docs/operations/fips-mode.md``) and the
     operations security-hardening guide while being read by nothing outside a test that
     asserted a constant equals its own default. This is what makes that documentation true.
 
@@ -198,7 +198,7 @@ def _validate_production_secrets() -> None:
         logger.warning(
             "DEPRECATED: %s still use the pre-rename environment-variable names. "
             "They continue to work and take precedence, but the canonical spelling is "
-            "OIDC_* (see docs/OIDC_SETUP.md).",
+            "OIDC_* (see docs-site/docs/authentication/oidc.md).",
             ", ".join(deprecated_env),
         )
 

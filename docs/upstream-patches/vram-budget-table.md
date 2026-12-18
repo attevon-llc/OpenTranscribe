@@ -45,7 +45,7 @@ Cumulative peak is monotonic within a single pipeline call. "Delta" is the stage
 
 Given the 1.05 GB ceiling (1 GB invariant + 5 % tolerance):
 
-```
+```text
 1050 MB  (ceiling)
 - 844 MB  (current peak, dominated by embedding stage)
 = 206 MB  headroom (headline)

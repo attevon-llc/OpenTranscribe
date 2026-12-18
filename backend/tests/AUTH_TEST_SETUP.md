@@ -102,7 +102,8 @@ backend/venv/bin/python backend/tests/e2e/ldap_fixture_users.py \
 ./opentr.sh start dev --with-keycloak-test   # pre-built image, ~25 s to healthy
 ```
 
-The realm, client and test users are described in `docs/KEYCLOAK_SETUP.md`.
+The realm, client and test users are created by hand the first time: the steps are in
+`docs-site/docs/authentication/oidc.md` ("Local development against Keycloak").
 
 ---
 

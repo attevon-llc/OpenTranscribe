@@ -78,7 +78,7 @@ Everything below is expressed so it can be implemented as one CloudFormation or 
 checked into the repo (`infra/telemetry-receiver/` — new directory, does not exist yet), version
 controlled like any other infra.
 
-```
+```text
 OpenTranscribe instance (backend container, Celery beat task)
   │
   │  HTTPS POST https://telemetry.opentranscribe.io/v1/ping

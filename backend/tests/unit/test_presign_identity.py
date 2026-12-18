@@ -189,7 +189,7 @@ class TestExpectedFallbacksAreNotErrors:
 
 
 def _documented_s3_policy(bucket: str) -> str:
-    """The bucket policy ``docs/abuse-and-takedown.md`` tells an S3 operator to attach."""
+    """The bucket policy ``docs/security/abuse-and-takedown.md`` tells an S3 operator to attach."""
     return json.dumps(
         {
             "Version": "2012-10-17",
@@ -317,7 +317,7 @@ class TestNativeS3RevocationPosture:
         assert len(warnings) == 1
         message = warnings[0].getMessage()
         assert "MEDIA_URL_EXPIRE_SECONDS=1800s" in message
-        assert "docs/abuse-and-takedown.md" in message
+        assert "docs/security/abuse-and-takedown.md" in message
         assert "MinIO" not in message
         assert not any(r.levelno >= 40 for r in caplog.records)
 

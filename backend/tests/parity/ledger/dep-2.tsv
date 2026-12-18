@@ -1,0 +1,3 @@
+# DEP-2: requirements-ci.txt is deleted; CI installs requirements.txt itself, so there is no CI copy to compare.
+backend/tests/unit/test_requirements_pinned.py::test_ci_and_prod_do_not_pin_different_upstream_versions	backend/tests/unit/tooling/test_requirements_consumers.py::test_workflows_install_only_the_shipped_pins_and_the_test_tooling
+backend/tests/unit/test_requirements_pinned.py::test_shared_packages_cannot_drift_across_prod_lite_and_ci	backend/tests/unit/test_requirements_pinned.py::test_shared_packages_cannot_drift_across_prod_and_lite

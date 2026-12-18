@@ -170,7 +170,7 @@ def test_windows_six_and_thirteen_list_through_the_cli(capsys):
     assert out.count("cold-start") >= 10 and "run-pipeline-leg.sh" in out and "SKIP" not in out
 
 
-_CORPUS = Path(__file__).resolve().parents[3] / "docs" / "benchmark-corpus"
+_CORPUS = Path(__file__).resolve().parents[3] / "docs" / "results" / "benchmark-corpus"
 _CLEARED_DATASETS = frozenset({"ami", "icsi"})
 
 

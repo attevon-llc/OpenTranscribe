@@ -24,7 +24,6 @@ STEPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ('requirements.txt', ()),
     ('requirements-dev.txt', ()),
     ('requirements-lite.txt', ()),
-    ('requirements-ci.txt', ()),
 )
 
 

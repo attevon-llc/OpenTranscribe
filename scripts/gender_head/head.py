@@ -8,7 +8,7 @@
 Vectors come only from the speaker bank's verified exports (never recomputed). When a recording
 has no vectors yet the command exits 3 and names the ``run-bank.sh`` leg the coordinator runs.
 RUN_DIR lives under ``benchmark/results/v080/sx1/<date>/`` (git-ignored); aggregates go to
-``docs/benchmark-results/v080/sx1/<date>.{json,md}``. AMI and ICSI are CC BY 4.0
+``docs/results/benchmarks/v080/sx1/<date>.{json,md}``. AMI and ICSI are CC BY 4.0
 (``/mnt/nas/datasets/speech/README.md``).
 """
 

@@ -15,7 +15,7 @@ It is the paper pipeline with generated systems, not a second pipeline: `scripts
 system per model, precision and diarization mode, `ladder_run.py` runs each as an accuracy leg,
 `ladder_report.py` writes the report through `parity/run_render.py`). Results are the same
 `ot-paper-run/v1` run files and `ot-parity-score/v1` score files, under
-`docs/benchmark-results/v080/ladder/<leg id>/`.
+`docs/results/benchmarks/v080/ladder/<leg id>/`.
 
 ## What a leg is
 
@@ -108,7 +108,7 @@ flock -o "$HOST_COORD_DIR/heavy.lock" nice -n 19 \
 flock -o "$HOST_COORD_DIR/heavy.lock" nice -n 19 \
   $PY scripts/paper_benchmark.py ladder run --freeze-tag <tag>
 # 5. rankings, card-size view and charts (CPU only)
-$PY scripts/paper_benchmark.py ladder report      # docs/benchmark-results/v080/ladder/report/
+$PY scripts/paper_benchmark.py ladder report      # docs/results/benchmarks/v080/ladder/report/
 ```
 
 `ladder plan --models tiny --precisions int8` (and the same flags on `run`) narrow the legs;

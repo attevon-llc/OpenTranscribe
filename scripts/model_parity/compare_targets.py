@@ -5,7 +5,7 @@
 
 One entry per thing a parity gate can name. The tolerances are the provisional ones of plan 3.1; a
 first leg records the measured agreement, and a limit is only ever loosened with a written reason in
-``docs/benchmark-corpus/parity_thresholds.json`` (the gate's single home), never here: the numbers
+``docs/results/benchmark-corpus/parity_thresholds.json`` (the gate's single home), never here: the numbers
 below decide what ``compare.py`` calls a failure, the thresholds file decides what the gate calls a
 regression, and ``test_model_parity_harness.py`` holds the two equal.
 

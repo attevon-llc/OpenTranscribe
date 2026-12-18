@@ -63,7 +63,7 @@ def test_probe(base_url):
 def _make_probe_pytester(pytester: pytest.Pytester) -> None:
     """Wire up a pytester sandbox with the REAL pytest.ini plus the fixture stand-in."""
     # `--browser`, `--tracing` and `--screenshot` are pytest-playwright's flags, and neither CI
-    # (requirements-ci.txt) nor the gate's test image installs playwright, so the sandbox pytest
+    # (requirements.txt plus requirements-test.txt) nor the gate's test image installs playwright, so the sandbox pytest
     # would die with "unrecognized arguments" and print no summary. Nothing in this probe launches
     # a browser; every other line of the real ini is kept.
     lines = _E2E_PYTEST_INI.read_text().splitlines()

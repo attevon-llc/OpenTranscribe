@@ -15,8 +15,8 @@ same-path mounts, worker model caches, GPU only on GPU phases, never GPU 0), so 
 exercises the Python, packages and ffmpeg that ship. `--host-venv` runs them on `backend/venv`
 instead, a quick loop that is not evidence. Wiring, mounts, what stays on the host:
 `scripts/notes/dev-test-gate.md`; guard: `unit/test_gate_container_runtime.py`. GitHub Actions `backend-tests` is a safety net
-only — fresh Postgres, CPU-only `backend/requirements-ci.txt` (**never `requirements-dev` in
-CI**), `SKIP_S3`/`SKIP_OPENSEARCH` forced `True`. E2E is local-only: `./scripts/e2e/run-e2e.sh`
+only — fresh Postgres, `backend/requirements.txt` plus `backend/requirements-test.txt` (**never
+`requirements-dev` in CI**), `SKIP_S3`/`SKIP_OPENSEARCH` forced `True`. E2E is local-only: `./scripts/e2e/run-e2e.sh`
 (3 xdist workers `--dist loadfile`, then `-m visual` serially) and `run-e2e-smoke.sh`.
 Per-suite prose lives in `README.md`, `AUTH_TEST_SETUP.md`, `e2e/README.md`.
 

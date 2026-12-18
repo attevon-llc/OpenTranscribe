@@ -45,6 +45,16 @@ pub struct GemvCase {
     pub bias: Vec<f32>,
 }
 
+impl std::fmt::Debug for GemvCase {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GemvCase")
+            .field("outputs", &self.outputs)
+            .field("inputs", &self.inputs)
+            .field("has_bias", &self.has_bias)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The inputs of the case with `rows` rows.
 #[must_use]
 pub fn case(rows: usize, seed: u32) -> GemvCase {

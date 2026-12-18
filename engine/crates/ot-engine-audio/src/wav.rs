@@ -23,6 +23,14 @@ pub struct WavHandoff<R> {
     samples: u64,
 }
 
+impl<R> std::fmt::Debug for WavHandoff<R> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WavHandoff")
+            .field("samples", &self.samples)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<R: Read + Seek> WavHandoff<R> {
     /// Parses the header. `Ok(None)` when the file is a valid WAV in another format.
     ///

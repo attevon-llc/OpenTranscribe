@@ -464,7 +464,7 @@ def test_main_cluster_writes_a_sweep_score_document(bank, tmp_path):
 
 # -- the gate rows ----------------------------------------------------------------------------
 
-_THRESHOLDS = _SCRIPTS.parent / "docs" / "benchmark-corpus" / "parity_thresholds.json"
+_THRESHOLDS = _SCRIPTS.parent / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
 
 
 def _gate(scores_dir, prefix, **metrics):

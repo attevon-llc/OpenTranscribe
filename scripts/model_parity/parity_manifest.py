@@ -1,4 +1,4 @@
-"""Validation of docs/benchmark-corpus/model_parity_sets.json (the sets and the model verdicts).
+"""Validation of docs/results/benchmark-corpus/model_parity_sets.json (the sets and the model verdicts).
 
 ``validate`` returns a list of problems (empty when the manifest is sound); the unit test and
 ``build_sets.py --check`` both call it, so a rule lives once. Standard library only.

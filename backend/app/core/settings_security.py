@@ -177,7 +177,7 @@ class SecuritySettings(BaseSettings):
     # Contact address surfaced in the UI/API for abuse reports and DMCA takedown
     # notices. Empty = not configured (self-host operators set their own). The
     # enforcement mechanism is the admin quarantine/takedown on MediaFile; this
-    # is purely the published intake address. See docs/abuse-and-takedown.md.
+    # is purely the published intake address. See docs/security/abuse-and-takedown.md.
     ABUSE_CONTACT_EMAIL: str = os.getenv("ABUSE_CONTACT_EMAIL", "")
 
     # Encryption settings for sensitive data (API keys, etc.)

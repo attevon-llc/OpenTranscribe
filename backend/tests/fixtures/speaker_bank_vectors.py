@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 _SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
-#: ``reference`` producer, kind ``speaker`` (docs/benchmark-corpus/speaker_bank_keys.json).
+#: ``reference`` producer, kind ``speaker`` (docs/results/benchmark-corpus/speaker_bank_keys.json).
 REFERENCE_SPEAKER_KEY = "5d5e9edd98fa7e30"
 EMBEDDING_DIMENSION = 256
 _UNIT_TOLERANCE = 1e-3

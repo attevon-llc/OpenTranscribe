@@ -483,7 +483,7 @@ def main() -> int:
     ap.add_argument(
         '--docs',
         type=Path,
-        default=REPO / 'docs/benchmark-results',
+        default=REPO / 'docs/results/benchmarks',
         help='benchmark docs searched for measured rows',
     )
     return run(ap.parse_args())

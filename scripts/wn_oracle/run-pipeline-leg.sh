@@ -8,7 +8,7 @@
 # Usage: scripts/wn_oracle/run-pipeline-leg.sh --gpu N --out DIR [options]
 #
 #   --gpu N            card to measure on: an idle one, never GPU 0 (required)
-#   --out DIR          committed results, e.g. docs/benchmark-results/v080/wn/P-2 (required): only
+#   --out DIR          committed results, e.g. docs/results/benchmarks/v080/wn/P-2 (required): only
 #                      the small score, gate and determinism files
 #   --work-dir DIR     hypotheses and raw run data, large and git-ignored (default
 #                      <main checkout>/benchmark/results/v080/wn/<basename of --out>)
@@ -36,7 +36,7 @@
 #   <out>/<model>/{fw,native}/scores-<set>-<mode>.json   their scores
 #   <out>/<model>/gate-<set>-<mode>.md   parity_gate.py --family whisper --key-prefix wn.<set>.<mode>.
 # plus <out>/<model>/determinism.json, and <out>/sweep.json with --with-sweep. The faster-whisper scores are also copied to
-# docs/benchmark-results/v080/wn/fw/scores_<set>_<mode>.json, where the gate rules read their baseline.
+# docs/results/benchmarks/v080/wn/fw/scores_<set>_<mode>.json, where the gate rules read their baseline.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -118,7 +118,7 @@ fi
 # The scorers import the backend's diarization metrics (scipy, meeteval): the backend venv has them.
 py="${WN_PYTHON:-$main_checkout/backend/venv/bin/python}"
 
-corpus="$LEG_REPO/docs/benchmark-corpus"
+corpus="$LEG_REPO/docs/results/benchmark-corpus"
 datasets="/mnt/nas/datasets/speech"
 karpathy="$main_checkout/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU"
 ladder="$main_checkout/benchmark/test_audio"
@@ -141,7 +141,7 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$LEG_REPO/.claude/tmp/cargo-target/
 export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$gpu"
 bench=(cargo run --release --locked --manifest-path "$LEG_REPO/engine/Cargo.toml" -p ot-whisper-bench --)
 fw=("$here/oracle_real_faster_whisper.py")
-baseline_dir="$LEG_REPO/docs/benchmark-results/v080/wn/fw"
+baseline_dir="$LEG_REPO/docs/results/benchmarks/v080/wn/fw"
 
 cd "$LEG_REPO"
 IFS=, read -r -a model_list <<<"$models"

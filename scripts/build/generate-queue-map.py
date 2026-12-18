@@ -3,13 +3,14 @@
 
 The page ``docs-site/docs/developer-guide/queue-map.md`` says, for every Celery queue: the tasks
 routed to it, which worker service consumes it in each compose layout (base, ``--gpu-scale``,
-lite), that worker's pool and concurrency, and the task with the longest time limit. Plans 05 and
+lite, and the home layout of the tiny and small footprints), that worker's pool and concurrency, and the task with the longest time limit. Plans 05 and
 14 read the worker split from it.
 
 Sources, all read from the code and never typed here: ``TASK_ROUTES`` and the registered tasks
 (``app.core.celery``), ``CeleryQueues`` and the ``-Q`` argument of every worker ``command`` in
-``docker-compose.yml`` with the overlays ``deploy/compose/docker-compose.gpu-scale.yml`` and
-``deploy/compose/docker-compose.lite.yml``.
+``docker-compose.yml`` with the overlays ``deploy/compose/docker-compose.gpu-scale.yml``,
+``deploy/compose/docker-compose.lite.yml`` and ``deploy/compose/docker-compose.home.yml`` (whose
+written defaults are the ``small`` row of ``deploy/footprints.tsv``).
 
 Usage:
     backend/venv/bin/python scripts/build/generate-queue-map.py           # rewrite the page
@@ -39,6 +40,7 @@ OVERLAYS = {
     'base': None,
     '--gpu-scale': REPO / 'deploy/compose/docker-compose.gpu-scale.yml',
     'lite': REPO / 'deploy/compose/docker-compose.lite.yml',
+    'home': REPO / 'deploy/compose/docker-compose.home.yml',
 }
 #: A queue a layout may leave without a consumer, and why. Lite runs no GPU worker: the tasks
 #: that prefer a GPU are rerouted to ``cpu`` by ``gpu_preferred_queue`` (issue #865).
@@ -155,25 +157,30 @@ def render() -> str:
         'Every Celery queue, the tasks routed to it, and the worker service that consumes it in each',
         'compose layout. Each queue has exactly one consumer service per layout. Generated from',
         '`TASK_ROUTES`, `CeleryQueues` and the `-Q` of each worker in `docker-compose.yml` and its',
-        'overlays; the `queue-map-current` hook fails when this page is stale.',
+        'overlays; the `queue-map-current` hook fails when this page is stale. The home layout is',
+        'the one the `tiny` and `small` footprints run (`deploy/footprints.tsv`); its concurrency is',
+        'the `small` row, the default written in its overlay.',
         '',
-        '| Queue | Tasks | Consumer (base) | Pool, concurrency | Consumer (`--gpu-scale`) | Consumer (lite) | Longest own time limit |',
-        '|---|---|---|---|---|---|---|',
+        '| Queue | Tasks | Consumer (base) | Pool, concurrency | Consumer (`--gpu-scale`) | Consumer (lite) | Consumer (home) | Pool, concurrency (home) | Longest own time limit |',
+        '|---|---|---|---|---|---|---|---|---|',
     ]
     for queue in names:
         rows = by_queue[queue]
         timed = [(t, s) for t, s in rows if s]
         longest = max(timed, key=lambda r: r[1]) if timed else None
         base_row = (layouts['base'].get(queue) or [{}])[0]
+        home_row = (layouts['home'].get(queue) or [{}])[0]
 
         def who(layout: str, queue: str = queue) -> str:
             got = layouts[layout].get(queue)
             return f'`{got[0]["service"]}`' if got else 'none'
 
         pool = f'{base_row["pool"]}, {base_row["concurrency"]}' if base_row else '-'
+        home_pool = f'{home_row["pool"]}, {home_row["concurrency"]}' if home_row else '-'
         lines.append(
             f'| `{queue}` | {len(rows)} | {who("base")} | {pool} | {who("--gpu-scale")} | '
-            f'{who("lite")} | {f"`{longest[0]}` {longest[1]} s" if longest else "none of its own"} |'
+            f'{who("lite")} | {who("home")} | {home_pool} | '
+            f'{f"`{longest[0]}` {longest[1]} s" if longest else "none of its own"} |'
         )
     lines += ['', f'{sum(len(v) for v in by_queue.values())} routed tasks.', '']
     for queue in names:

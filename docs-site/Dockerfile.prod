@@ -13,7 +13,7 @@
 # lockstepped with frontend/Dockerfile.prod's runtime image and this one is not.
 # `docs-site/.nvmrc` and `frontend/.nvmrc` must both read the same major as this line —
 # backend/tests/unit/test_node_version_consistency.py enforces it.
-FROM node:26-alpine AS build
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 # npm's update-notifier phones registry.npmjs.org for a newer npm on every run; off.
 ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 WORKDIR /app
@@ -55,7 +55,7 @@ RUN npm run build
 # Two images serving static files behind nginx have no reason to be on different
 # bases; when they diverge, only one of them gets looked at. Bump them together,
 # along with the HTTPS proxy's pin in deploy/compose/docker-compose.nginx.yml.
-FROM nginx:1.31.10-alpine3.24
+FROM nginx:1.31.10-alpine3.24@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae AS runtime
 
 # OCI annotations for container metadata and compliance.
 #

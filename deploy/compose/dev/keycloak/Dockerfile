@@ -22,7 +22,7 @@
 # `KC_*` values below — `KC_DB` and `KC_HEALTH_ENABLED` in particular. Runtime-only settings
 # (hostname, admin credentials) stay in the compose file where they can vary per deployment.
 
-FROM quay.io/keycloak/keycloak:26.7.3 AS builder
+FROM quay.io/keycloak/keycloak:26.7.3@sha256:29be7252db0a106f1cd2ac17b9a56ff2668073da645638a38b9fc67deeb2d6c4 AS builder
 
 # Health endpoints move to the management port (9000) and are only served when this is set —
 # the compose healthcheck probes 9000, so without it nothing listens and `up --wait` fails on
@@ -34,9 +34,12 @@ ENV KC_DB=dev-file
 
 RUN /opt/keycloak/bin/kc.sh build
 
-FROM quay.io/keycloak/keycloak:26.7.3
+FROM quay.io/keycloak/keycloak:26.7.3@sha256:29be7252db0a106f1cd2ac17b9a56ff2668073da645638a38b9fc67deeb2d6c4 AS runtime
 
 # The augmented distribution, including the pre-built Quarkus application index.
 COPY --from=builder /opt/keycloak/ /opt/keycloak/
+
+# The upstream image already runs as uid 1000 (its Config.User); stated so the image says it.
+USER 1000
 
 ENTRYPOINT ["/opt/keycloak/bin/kc.sh"]

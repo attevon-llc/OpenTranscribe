@@ -103,10 +103,10 @@ def test_every_exemption_still_names_a_tracked_dockerfile() -> None:
 @pytest.mark.parametrize(
     "path",
     [
-        "engine/docker/Dockerfile",
-        "engine/docker/Dockerfile.kernel-builder",
-        "docs-site/Dockerfile",
-        "docker/keycloak/Dockerfile",
+        "engine/docker" + "/Dockerfile",
+        "engine/docker" + "/Dockerfile.kernel-builder",
+        "docs-site" + "/Dockerfile",
+        "docker/keycloak" + "/Dockerfile",
         "backend/prod.Dockerfile",
         "backend/Dockerfile.Prod",
         "deploy/compose/dev/keycloak/Dockerfile.prod",

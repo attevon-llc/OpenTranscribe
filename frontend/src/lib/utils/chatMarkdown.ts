@@ -272,4 +272,3 @@ export function citationQuery(source: CitationLinkSource): `?${string}` {
 // Time formatting lives ONLY in formatting.ts (see src/lib/utils/CLAUDE.md) —
 // re-exported here so existing chatMarkdown call sites don't need to change.
 export { formatClock } from './formatting';
-export { escapeHtml } from './sanitizeHtml';

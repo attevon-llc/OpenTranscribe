@@ -40,22 +40,6 @@ export function sanitizeHighlightHtml(html: string | null | undefined): string {
 }
 
 /**
- * Sanitize to plain text — strips all HTML tags but keeps the text content.
- * Use when you want to guarantee no HTML is rendered, but still want the
- * safety of going through DOMPurify.
- * @param html - The HTML string to sanitize
- * @returns Plain text with all tags removed
- */
-export function sanitizeToPlainText(html: string | null | undefined): string {
-  if (!html) return '';
-  return DOMPurify.sanitize(html, {
-    ALLOWED_TAGS: [],
-    ALLOWED_ATTR: [],
-    KEEP_CONTENT: true,
-  }) as unknown as string;
-}
-
-/**
  * Escape HTML-significant characters for safe literal rendering inside a
  * `@html` string (e.g. wrapping matched text in a `<mark>`/`<span>` before
  * handing the whole string to `sanitizeHighlightHtml`).

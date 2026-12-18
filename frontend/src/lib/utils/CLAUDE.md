@@ -9,7 +9,7 @@ and domain formatting belong in the backend (thin-frontend rule).
 ## Key files
 
 - `formatting.ts` — **the single home for display formatting** (dates, sizes, durations, relative time, subtitle timestamps). See the rule below.
-- `apiError.ts` — standard error handling: `getErrorMessage`, `handleApiError`, `withAsync`.
+- `apiError.ts` — standard error handling: `getErrorMessage`, `handleApiError`.
 - `summarySections.ts` — `orderedSections(summary)`: how a summary reads top to bottom (six envelope keys first, then the rest in emitted order; empty values and `metadata`/`content_type_detected` skipped). The TypeScript twin of `backend/app/services/summaries/summary_envelope.ordered_sections`; both are held to `backend/tests/fixtures/summary_shapes/*.json`, so change the rule in both and the fixtures.
 - `clipboard.ts` — `copyToClipboard(text, onSuccess?, onError?)` with non-secure-context fallback.
 - `debounce.ts` — `createDebouncedHandler` (used by search inputs).
@@ -47,8 +47,6 @@ and domain formatting belong in the backend (thin-frontend rule).
     timer one width); `formatClock(s)` → unpadded (`1:05`, `1:01:01`);
     `formatCompactDuration(s)` → `2m 5s`; `formatEta(s)` → compact or `''` when none;
     `formatElapsed(s)` → `1h 0m 5s`.
-  - `formatTimeWithMillis(s)` → live player time; `formatSrtTimestamp(s)` /
-    `formatVttTimestamp(s)` → subtitle cues (always full `HH`).
   - `getInitials(name, email)` for avatars.
     Time helpers clamp NaN/negative to zero. Behavior is locked by `formatting.test.ts`.
 - A component that genuinely needs a different shape names its function for what it does

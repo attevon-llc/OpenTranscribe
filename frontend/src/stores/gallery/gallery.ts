@@ -63,55 +63,6 @@ export interface GalleryState {
   filterSortOrder: 'asc' | 'desc';
 }
 
-export interface GalleryActions {
-  setViewMode: (mode: ViewMode) => void;
-  toggleSelection: () => void;
-  setSelecting: (selecting: boolean) => void;
-  toggleFileSelection: (fileId: string) => void; // UUID
-  handleMultiSelect: (fileId: string, shiftKey: boolean) => void;
-  selectAllFiles: () => void;
-  clearSelection: () => void;
-  setFiles: (files: MediaFile[]) => void;
-  toggleFilters: () => void;
-  triggerUpload: () => void;
-  triggerCollections: () => void;
-  /** Open the tag surface; the gallery picks manage-vs-apply by selection. */
-  triggerTags: () => void;
-  triggerRemoveTags(): void;
-  triggerAddTags: () => void;
-  triggerDeleteSelected: () => void;
-  triggerAddToCollection: () => void;
-  triggerReprocess: () => void;
-  triggerSummarize: () => void;
-  triggerRedact: () => void;
-  triggerRetryFailed: () => void;
-  triggerExport: (format: string) => void;
-  triggerSpeakerId: () => void;
-  triggerCancelProcessing: () => void;
-  /**
-   * Admin-only takedown (issue #576). Every status is quarantinable, deliberately
-   * — do not filter to `completed` the way the chat/summarize entries do.
-   */
-  triggerQuarantine: () => void;
-  /** Some files were hidden or unhidden for the caller (issue #1102): reload the list. */
-  notifyHiddenChanged: () => void;
-  /** Which of the caller's hidden files the gallery lists (issue #1102); reloads the list. */
-  setHiddenMode: (mode: HiddenMode) => void;
-  /** Admin-only: place a legal hold on the selection (legal-hold design notes). */
-  triggerPlaceHold: () => void;
-  /**
-   * Show only held files (the computed "Legal hold" tag and collection), or stop. The held set
-   * is itself a collection, so turning it on clears a selected collection. `notify: false`
-   * when the caller reloads the list itself.
-   */
-  setHeldFilter: (held: boolean, notify?: boolean) => void;
-  appendFiles: (newFiles: MediaFile[], metadata: PaginationMetadata) => void;
-  /** Record new counts after a single file arrived or left; the loaded list is untouched. */
-  setTotals: (metadata: PaginationMetadata) => void;
-  resetPagination: () => void;
-  setLoadingMore: (loading: boolean) => void;
-}
-
 /** The filter fields at rest: nothing selected, newest upload first. Fresh values per call. */
 function defaultFilters() {
   return {

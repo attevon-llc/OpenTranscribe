@@ -262,60 +262,6 @@ export function clearMediaUrlCache(fileId?: string): void {
 }
 
 /**
- * Batch fetch presigned URLs for multiple files.
- *
- * Optimized for gallery views where many thumbnails need to be loaded.
- * - Checks cache first to avoid redundant API calls
- * - Fetches uncached URLs in parallel
- * - Handles individual failures gracefully (doesn't fail entire batch)
- * @param fileIds - Array of file UUIDs
- * @param mediaType - Type of media (default: 'thumbnail' for gallery use)
- * @returns Map of fileId -> presigned URL
- */
-export async function getMediaStreamUrlsBatch(
-  fileIds: string[],
-  mediaType: MediaType = 'thumbnail'
-): Promise<Map<string, string>> {
-  const results = new Map<string, string>();
-  const uncached: string[] = [];
-  const now = Date.now();
-
-  // Check cache first
-  for (const fileId of fileIds) {
-    const cacheKey = getCacheKey(fileId, mediaType);
-    const cached = urlCache.get(cacheKey);
-    if (cached && cached.expiresAt > now + EXPIRY_BUFFER_MS) {
-      results.set(fileId, cached.url);
-    } else {
-      uncached.push(fileId);
-    }
-  }
-
-  // Fetch uncached URLs in parallel
-  if (uncached.length > 0) {
-    const fetchPromises = uncached.map(async (fileId) => {
-      try {
-        const url = await getMediaStreamUrl(fileId, mediaType);
-        return { fileId, url, success: true };
-      } catch (error) {
-        console.warn(`Failed to get ${mediaType} URL for ${fileId}:`, error);
-        return { fileId, url: '', success: false };
-      }
-    });
-
-    const fetchResults = await Promise.all(fetchPromises);
-
-    for (const result of fetchResults) {
-      if (result.success && result.url) {
-        results.set(result.fileId, result.url);
-      }
-    }
-  }
-
-  return results;
-}
-
-/**
  * Create a URL refresher for long video playback.
  *
  * For videos longer than the URL expiration time, this creates a function

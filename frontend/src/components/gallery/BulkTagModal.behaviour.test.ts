@@ -12,13 +12,15 @@ import * as tagsModule from '$lib/api/tags';
 import { looseApiMock } from '$testMocks/apiModuleMocks';
 
 const tagsApi = looseApiMock(tagsModule);
-import type { BulkTagActionResult, BulkTagOutcome, TagOnSelection } from '$lib/types/tag';
+import type { BulkTagActionResult, TagOnSelection } from '$lib/types/tag';
 import { defined } from '$testMocks/defined';
 
 const M = 'gallery.bulk.tagModal';
 const selection = ['file-a', 'file-b'];
 
-function outcomes(...kinds: (BulkTagOutcome | 'refused')[]): BulkTagActionResult[] {
+function outcomes(
+  ...kinds: (NonNullable<BulkTagActionResult['outcome']> | 'refused')[]
+): BulkTagActionResult[] {
   return kinds.map((kind, index) => ({
     file_uuid: `file-${index}`,
     success: kind !== 'refused',

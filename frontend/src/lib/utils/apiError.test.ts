@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, vi, beforeEach } from 'vitest';
 import { initI18n } from '$lib/i18n';
-import { getErrorMessage, withAsync } from './apiError';
+import { getErrorMessage } from './apiError';
 
 const toastWarning = vi.fn();
 const toastError = vi.fn();
@@ -281,33 +281,6 @@ describe('handleApiError — 429 wait hint (issue #788)', () => {
 
     expect(toastWarning).not.toHaveBeenCalled();
     expect(toastError).not.toHaveBeenCalled();
-  });
-});
-
-describe('withAsync', () => {
-  it('returns the result on success', async () => {
-    const r = await withAsync(async () => 42, { errorMsg: 'fail' });
-    expect(r).toBe(42);
-  });
-  it('returns undefined and swallows on failure', async () => {
-    const r = await withAsync(
-      async () => {
-        throw new Error('nope');
-      },
-      { errorMsg: 'fail', silent: true }
-    );
-    expect(r).toBeUndefined();
-  });
-  it('runs onFinally on both paths', async () => {
-    let calls = 0;
-    await withAsync(async () => 1, { errorMsg: 'x', onFinally: () => calls++ });
-    await withAsync(
-      async () => {
-        throw new Error('e');
-      },
-      { errorMsg: 'x', silent: true, onFinally: () => calls++ }
-    );
-    expect(calls).toBe(2);
   });
 });
 

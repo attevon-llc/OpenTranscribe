@@ -12,14 +12,17 @@ import * as tagsModule from '$lib/api/tags';
 import { looseApiMock } from '$testMocks/apiModuleMocks';
 
 const api = looseApiMock(tagsModule);
-import type { BulkTagActionResult, BulkTagOutcome } from '$lib/types/tag';
+import type { BulkTagActionResult } from '$lib/types/tag';
 import { defined } from '$testMocks/defined';
 
 const T = 'gallery.bulk.tagModal';
 
 const files = ['f1', 'f2', 'f3'];
 
-const outcomeRow = (outcome: BulkTagOutcome, index: number): BulkTagActionResult => {
+const outcomeRow = (
+  outcome: NonNullable<BulkTagActionResult['outcome']>,
+  index: number
+): BulkTagActionResult => {
   const failed = outcome === 'failed';
   return {
     file_uuid: `f${index + 1}`,
@@ -30,7 +33,8 @@ const outcomeRow = (outcome: BulkTagOutcome, index: number): BulkTagActionResult
   };
 };
 
-const results = (outcomes: BulkTagOutcome[]) => outcomes.map(outcomeRow);
+const results = (outcomes: NonNullable<BulkTagActionResult['outcome']>[]) =>
+  outcomes.map(outcomeRow);
 
 function deferred<V>() {
   let resolve!: (value: V) => void;

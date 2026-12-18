@@ -246,38 +246,6 @@ export function formatAuditTimestamp(
 }
 
 /**
- * Live player time with decimal milliseconds (padded minutes).
- * e.g. 3.25 -> "00:03.250", 3661.5 -> "01:01:01.500". Invalid input -> "00:00.000".
- */
-export function formatTimeWithMillis(totalSeconds: number): string {
-  const { hours, minutes, seconds, millis } = splitTime(totalSeconds);
-  const body = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(
-    millis
-  ).padStart(3, '0')}`;
-  return hours > 0 ? `${String(hours).padStart(2, '0')}:${body}` : body;
-}
-
-/**
- * SRT cue timestamp: "HH:MM:SS,mmm" (comma separator). Always emits full padded
- * hours, which SRT requires even under one hour. Invalid input -> "00:00:00,000".
- */
-export function formatSrtTimestamp(totalSeconds: number): string {
-  const { hours, minutes, seconds, millis } = splitTime(totalSeconds);
-  return (
-    `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:` +
-    `${String(seconds).padStart(2, '0')},${String(millis).padStart(3, '0')}`
-  );
-}
-
-/**
- * WebVTT cue timestamp: "HH:MM:SS.mmm" (dot separator). Always emits full padded
- * hours, which VTT requires. Invalid input -> "00:00:00.000".
- */
-export function formatVttTimestamp(totalSeconds: number): string {
-  return formatSrtTimestamp(totalSeconds).replace(',', '.');
-}
-
-/**
  * Task progress (a backend `float` in 0..1) as an integer percentage 0-100.
  *
  * Guards three real failure modes in `TasksGrid.svelte` / `FileDetailModal.svelte`,

@@ -19,7 +19,7 @@ use crate::thinc_bytes::Node;
 
 /// One layer-norm layer.
 #[derive(Clone, Debug)]
-pub struct LayerNorm {
+pub(crate) struct LayerNorm {
     g: Array1<f32>,
     b: Array1<f32>,
 }
@@ -29,7 +29,7 @@ impl LayerNorm {
     ///
     /// # Errors
     /// [`crate::Error::Structure`] when `G` or `b` is missing or misshapen.
-    pub fn from_node(node: &Node) -> Result<Self> {
+    pub(crate) fn from_node(node: &Node) -> Result<Self> {
         let n = node.dim("nI")?;
         Ok(Self {
             g: Array1::from_vec(node.param("G", &[n])?.data.clone()),
@@ -39,7 +39,7 @@ impl LayerNorm {
 
     /// Normalises every row.
     #[must_use]
-    pub fn forward(&self, x: ArrayView2<'_, f32>) -> Array2<f32> {
+    pub(crate) fn forward(&self, x: ArrayView2<'_, f32>) -> Array2<f32> {
         let mut out = x.to_owned();
         for mut row in out.rows_mut() {
             let count = row.len() as f64;

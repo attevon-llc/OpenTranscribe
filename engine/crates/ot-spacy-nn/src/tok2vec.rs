@@ -1,7 +1,7 @@
 //! spaCy's `Tok2Vec.v2` = `MultiHashEmbed.v2` >> `MaxoutWindowEncoder.v2`
 //! (`spacy/ml/models/tok2vec.py`), as `en_core_web_sm` 3.8.0 configures it.
 //!
-//! * Embed: one [`HashEmbed`] per attribute column, concatenated, then
+//! * Embed: one `HashEmbed` per attribute column, concatenated, then
 //!   `Maxout(nP=3) >> LayerNorm` (dropout is off at inference).
 //! * Encode: `depth` residual blocks `expand_window(1) >> Maxout(nP=3) >> LayerNorm`, run
 //!   through `with_array(pad=receptive_field)`: thinc's `ops.flatten(Xs, pad)` puts `pad` zero
@@ -56,7 +56,7 @@ impl Tok2Vec {
     ///
     /// # Errors
     /// [`Error::Structure`] when the tree holds no chain of the supported shape, or more than one.
-    pub fn from_model(model: &ThincModel) -> Result<Self> {
+    pub(crate) fn from_model(model: &ThincModel) -> Result<Self> {
         let columns = columns(model)?;
         let embeds = model
             .named("hashembed")
@@ -123,7 +123,7 @@ impl Tok2Vec {
 
     /// Output width.
     #[must_use]
-    pub fn width(&self) -> usize {
+    pub(crate) fn width(&self) -> usize {
         self.mix.maxout.n_out()
     }
 

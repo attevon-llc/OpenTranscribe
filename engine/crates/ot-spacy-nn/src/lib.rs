@@ -57,7 +57,7 @@ pub enum Error {
 }
 
 /// The crate's result type.
-pub type Result<T> = std::result::Result<T, Error>;
+pub(crate) type Result<T> = std::result::Result<T, Error>;
 
 /// One token's attributes, as `Doc.to_array` gives them to thinc's `FeatureExtractor`: the
 /// 64-bit `StringStore` hashes of NORM, PREFIX, SUFFIX and SHAPE, and the SPACY and IS_SPACE
@@ -80,7 +80,7 @@ pub struct TokenFeatures {
 
 /// The attribute columns a `MultiHashEmbed` may read, by spaCy attribute name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Attr {
+pub(crate) enum Attr {
     /// `NORM`.
     Norm,
     /// `PREFIX`.
@@ -100,7 +100,7 @@ impl Attr {
     ///
     /// # Errors
     /// [`Error::Structure`] for an attribute this crate does not supply.
-    pub fn from_name(name: &str) -> Result<Self> {
+    pub(crate) fn from_name(name: &str) -> Result<Self> {
         Ok(match name {
             "NORM" => Self::Norm,
             "PREFIX" => Self::Prefix,
@@ -118,7 +118,7 @@ impl Attr {
 
     /// The value `Doc.to_array` gives this column for a token.
     #[must_use]
-    pub fn of(self, token: &TokenFeatures) -> u64 {
+    pub(crate) fn of(self, token: &TokenFeatures) -> u64 {
         match self {
             Self::Norm => token.norm,
             Self::Prefix => token.prefix,

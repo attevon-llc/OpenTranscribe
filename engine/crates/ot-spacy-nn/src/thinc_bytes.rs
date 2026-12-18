@@ -50,7 +50,7 @@ impl Node {
     ///
     /// # Errors
     /// [`Error::Structure`] when the dimension is missing, unset or negative.
-    pub fn dim(&self, name: &str) -> Result<usize> {
+    pub(crate) fn dim(&self, name: &str) -> Result<usize> {
         self.dims
             .get(name)
             .copied()
@@ -63,7 +63,7 @@ impl Node {
     ///
     /// # Errors
     /// [`Error::Structure`] when it is missing or has another shape.
-    pub fn param(&self, name: &str, shape: &[usize]) -> Result<&Param> {
+    pub(crate) fn param(&self, name: &str, shape: &[usize]) -> Result<&Param> {
         let param = self
             .params
             .get(name)
@@ -82,7 +82,7 @@ impl Node {
     ///
     /// # Errors
     /// [`Error::Structure`] when it is missing or not an integer.
-    pub fn int_attr(&self, name: &str) -> Result<i64> {
+    pub(crate) fn int_attr(&self, name: &str) -> Result<i64> {
         self.attrs
             .get(name)
             .and_then(Value::as_i64)
@@ -127,7 +127,7 @@ impl ThincModel {
     }
 
     /// The nodes with this exact name, in walk order.
-    pub fn named<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a Node> + 'a {
+    pub(crate) fn named<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a Node> + 'a {
         self.nodes.iter().filter(move |n| n.name == name)
     }
 }

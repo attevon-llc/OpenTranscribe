@@ -45,7 +45,7 @@ impl ParserModel {
     ///
     /// # Errors
     /// [`Error::Structure`] when the tree is not a `TransitionBasedParser.v2` with an upper layer.
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
+    pub(crate) fn from_bytes(bytes: &[u8]) -> Result<Self> {
         let model = ThincModel::from_bytes(bytes)?;
         let root = model
             .nodes
@@ -105,15 +105,9 @@ impl ParserModel {
         self.tok2vec.as_ref()
     }
 
-    /// Feature slots per state.
-    #[must_use]
-    pub fn n_features(&self) -> usize {
-        self.n_f
-    }
-
     /// Number of move classes scored.
     #[must_use]
-    pub fn n_classes(&self) -> usize {
+    pub(crate) fn n_classes(&self) -> usize {
         self.upper.n_out()
     }
 

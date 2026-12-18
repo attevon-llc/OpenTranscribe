@@ -14,24 +14,19 @@ from datetime import timedelta
 from typing import Any
 
 from redis.exceptions import RedisError
-from sqlalchemy import extract
-from sqlalchemy import func
-from sqlalchemy import select
-from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
-from sqlalchemy.sql.elements import Label
 
 from app.core.llm_providers import env_model_name
-from app.models.media import MediaFile
 from app.models.speaker import Speaker
-from app.models.task import Task
 from app.models.transcript_segment import TranscriptSegment
-from app.models.user import User
-from app.utils.task_utils import TASK_STATUS_COMPLETED
-from app.utils.task_utils import TASK_STATUS_FAILED
-from app.utils.task_utils import TASK_STATUS_IN_PROGRESS
-from app.utils.task_utils import TASK_STATUS_PENDING
+from app.services.system.stats_queries import completion_counts
+from app.services.system.stats_queries import exact_row_counts
+from app.services.system.stats_queries import file_counts
+from app.services.system.stats_queries import planner_row_estimates
+from app.services.system.stats_queries import recent_tasks
+from app.services.system.stats_queries import task_aggregate_row
+from app.services.system.stats_queries import user_counts
 
 logger = logging.getLogger(__name__)
 
@@ -77,14 +72,7 @@ def table_row_counts(
         ``(count, is_estimate)`` per model, in argument order.
     """
     names = [m.__tablename__ for m in models]
-    rows = db.execute(
-        text(
-            "SELECT n, (SELECT reltuples::bigint FROM pg_class WHERE oid = to_regclass(n)) "
-            "FROM unnest(CAST(:names AS text[])) AS n"
-        ),
-        {"names": names},
-    ).all()
-    by_name: dict[str, int | None] = {row[0]: row[1] for row in rows}
+    by_name = planner_row_estimates(db, names)
     estimates = [by_name.get(n) for n in names]
     result: list[tuple[int, bool]] = [(0, False)] * len(models)
     exact: list[int] = []
@@ -95,7 +83,7 @@ def table_row_counts(
             exact.append(i)
     if exact:
         # Scalar subqueries, not bare counts: two FROM tables in one SELECT would cross-join.
-        row = db.query(*(select(func.count(models[i].id)).scalar_subquery() for i in exact)).one()
+        row = exact_row_counts(db, [models[i] for i in exact])
         for i, n in zip(exact, row, strict=True):
             result[i] = (int(n or 0), False)
     return result
@@ -113,13 +101,8 @@ def get_user_stats(db: Session, *, include_breakdown: bool = False) -> dict[str,
     """
     seven_days_ago = datetime.now(UTC) - timedelta(days=7)
 
+    row = user_counts(db, seven_days_ago, include_breakdown=include_breakdown)
     if include_breakdown:
-        row = db.query(
-            func.count().label("total"),
-            func.count().filter(User.is_active.is_(True)).label("active"),
-            func.count().filter(User.is_superuser.is_(True)).label("superuser"),
-            func.count().filter(User.created_at >= seven_days_ago).label("new"),
-        ).first()
         if not row:
             return {"total": 0, "active": 0, "inactive": 0, "superusers": 0, "new": 0}
 
@@ -130,14 +113,10 @@ def get_user_stats(db: Session, *, include_breakdown: bool = False) -> dict[str,
             "superusers": row.superuser,
             "new": row.new,
         }
-    new_row = db.query(
-        func.count().label("total"),
-        func.count().filter(User.created_at >= seven_days_ago).label("new"),
-    ).first()
-    if not new_row:
+    if not row:
         return {"total": 0, "new": 0}
 
-    return {"total": new_row.total, "new": new_row.new}
+    return {"total": row.total, "new": row.new}
 
 
 def get_file_stats(db: Session, *, include_status_breakdown: bool = False) -> dict[str, Any]:
@@ -153,34 +132,9 @@ def get_file_stats(db: Session, *, include_status_breakdown: bool = False) -> di
     Returns:
         Dictionary with file statistics
     """
-    from app.services.files.file_availability import unavailable_pred
-
     seven_days_ago = datetime.now(UTC) - timedelta(days=7)
 
-    columns: list[Label[Any]] = [
-        func.count().label("total"),
-        func.count().filter(MediaFile.upload_time >= seven_days_ago).label("new"),
-        func.coalesce(func.sum(MediaFile.duration), 0).label("total_duration"),
-        func.coalesce(func.sum(MediaFile.file_size), 0).label("total_size"),
-        # Trashed files (issue #1101) still hold storage until their purge, so the totals keep
-        # them and these say how much of it is waiting in the trash.
-        func.count().filter(unavailable_pred(include_quarantined=True)).label("trashed_files"),
-        func.coalesce(
-            func.sum(MediaFile.file_size).filter(unavailable_pred(include_quarantined=True)), 0
-        ).label("trashed_bytes"),
-    ]
-
-    if include_status_breakdown:
-        columns.extend(
-            [
-                func.count().filter(MediaFile.status == "pending").label("pending"),
-                func.count().filter(MediaFile.status == "processing").label("processing"),
-                func.count().filter(MediaFile.status == "completed").label("completed"),
-                func.count().filter(MediaFile.status == "error").label("error"),
-            ]
-        )
-
-    row = db.query(*columns).first()
+    row = file_counts(db, seven_days_ago, include_status_breakdown=include_status_breakdown)
 
     # Segment and speaker tables reach millions of rows: an exact count is a ~700 ms scan per
     # poll (#1337 A1), so large tables report the planner's estimate and say so.
@@ -212,35 +166,6 @@ def get_file_stats(db: Session, *, include_status_breakdown: bool = False) -> di
     return result
 
 
-def _task_aggregate_row(db: Session) -> Any:
-    """One statement over ``task`` for both the status counts and the transcription timing."""
-    transcribed = (
-        Task.task_type == "transcription",
-        Task.status == TASK_STATUS_COMPLETED,
-        Task.completed_at.isnot(None),
-        Task.created_at.isnot(None),
-    )
-    elapsed = extract("epoch", Task.completed_at - Task.created_at)
-    return db.query(
-        func.count().label("total"),
-        func.count().filter(Task.status == TASK_STATUS_PENDING).label("pending"),
-        func.count().filter(Task.status == TASK_STATUS_IN_PROGRESS).label("running"),
-        func.count().filter(Task.status == TASK_STATUS_COMPLETED).label("completed"),
-        func.count().filter(Task.status == TASK_STATUS_FAILED).label("failed"),
-        func.avg(elapsed)
-        .filter(
-            Task.status == TASK_STATUS_COMPLETED,
-            Task.completed_at.isnot(None),
-            Task.created_at.isnot(None),
-        )
-        .label("avg_processing_time"),
-        func.count().filter(*transcribed).label("timing_files"),
-        func.avg(elapsed).filter(*transcribed).label("avg_secs"),
-        func.min(elapsed).filter(*transcribed).label("min_secs"),
-        func.max(elapsed).filter(*transcribed).label("max_secs"),
-    ).first()
-
-
 def get_task_and_timing_stats(db: Session) -> tuple[dict[str, Any], dict[str, Any]]:
     """Task status counts and per-file timing from a single scan of ``task``.
 
@@ -249,7 +174,7 @@ def get_task_and_timing_stats(db: Session) -> tuple[dict[str, Any], dict[str, An
     Returns:
         ``(task_stats, file_timing_stats)``.
     """
-    row = _task_aggregate_row(db)
+    row = task_aggregate_row(db)
 
     task_stats: dict[str, Any]
     if not row or row.total == 0:
@@ -297,27 +222,11 @@ def get_recent_tasks(db: Session, limit: int = 10) -> list[dict[str, Any]]:
     Returns:
         List of task dictionaries
     """
-    from sqlalchemy.orm import load_only
-
-    recent_tasks = (
-        db.query(Task)
-        .options(
-            load_only(
-                Task.id,
-                Task.task_type,
-                Task.status,
-                Task.created_at,
-                Task.completed_at,
-            )
-        )
-        .order_by(Task.created_at.desc(), Task.id.desc())
-        .limit(limit)
-        .all()
-    )
+    recent = recent_tasks(db, limit)
 
     now = datetime.now(UTC)
     result = []
-    for task in recent_tasks:
+    for task in recent:
         if task.completed_at and task.created_at:
             elapsed = (task.completed_at - task.created_at).total_seconds()
         elif task.created_at:
@@ -370,16 +279,7 @@ def get_throughput_and_eta(db: Session) -> tuple[dict[str, Any], dict[str, Any]]
     now = datetime.now(UTC)
     one_hour_ago = now - timedelta(hours=1)
     three_hours_ago = now - timedelta(hours=3)
-    done = (MediaFile.status == "completed", MediaFile.completed_at.isnot(None))
-
-    row = db.query(
-        func.count().filter(*done).label("total_completed"),
-        func.count().filter(*done, MediaFile.completed_at > one_hour_ago).label("last_1h"),
-        func.count().filter(*done, MediaFile.completed_at > three_hours_ago).label("last_3h"),
-        func.count()
-        .filter(MediaFile.file_size > 0, MediaFile.status.in_(["pending", "processing"]))
-        .label("remaining"),
-    ).first()
+    row = completion_counts(db, one_hour_ago, three_hours_ago)
 
     if not row:
         throughput = {"total_completed": 0, "last_1h": 0, "last_3h": 0, "rate_1h": 0, "rate_3h": 0}

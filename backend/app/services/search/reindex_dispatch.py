@@ -211,24 +211,16 @@ def _file_identity(*, file_id: int | None, file_uuid: str | None) -> tuple[int, 
     from sqlalchemy.exc import SQLAlchemyError
 
     from app.db.session_utils import session_scope
-    from app.models.media import MediaFile
+    from app.services.search.reindex_queries import file_identity
 
     if file_id is None and not file_uuid:
         return None
     try:
         with session_scope() as db:
-            query = db.query(MediaFile.id, MediaFile.uuid, MediaFile.user_id)
-            if file_id is not None:
-                query = query.filter(MediaFile.id == file_id)
-            else:
-                query = query.filter(MediaFile.uuid == file_uuid)
-            row = query.first()
+            return file_identity(db, file_id=file_id, file_uuid=file_uuid)
     except SQLAlchemyError:
         logger.exception(f"Could not look up file {file_id or file_uuid} to queue its rebuild")
         return None
-    if row is None:
-        return None
-    return int(row[0]), str(row[1]), int(row[2])
 
 
 def dispatch_transcript_reindex(

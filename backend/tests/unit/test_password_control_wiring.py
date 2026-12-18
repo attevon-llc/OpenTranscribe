@@ -446,7 +446,7 @@ class TestBootstrapAdminPassword:
 
         Two things are stubbed, neither of them under test: the credential resolver
         (so the row cannot collide with the dev stack's real admin) and
-        ``_admin_exists`` (the live database already has a super_admin, which would
+        ``admin_exists`` (the live database already has a super_admin, which would
         make the function correctly skip creation and test nothing).
         """
         import uuid
@@ -460,7 +460,7 @@ class TestBootstrapAdminPassword:
                 "_resolve_bootstrap_admin",
                 lambda: (email, password, generated),
             )
-            monkeypatch.setattr(initial_data_module, "_admin_exists", lambda _db: False)
+            monkeypatch.setattr(initial_data_module, "admin_exists", lambda _db: False)
             initial_data_module._ensure_admin_user(db_session)
             user = db_session.query(User).filter(User.email == email).first()
             assert user is not None, "the bootstrap admin was not created"

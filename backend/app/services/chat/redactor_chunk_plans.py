@@ -180,8 +180,8 @@ def _gather_chunk_segments(
     of what this path needs. Exceptions propagate to the caller's fail-closed
     handler instead.
     """
-    from app.models.media import MediaFile
-    from app.models.transcript_segment import TranscriptSegment
+    from app.services.chat.chat_evidence_queries import scan_row
+    from app.services.chat.chat_evidence_queries import segments_in_window
     from app.services.redaction.coverage import uncovered_detectors
 
     # Six columns rather than the ORM row: `uncovered_detectors` reads
@@ -191,18 +191,7 @@ def _gather_chunk_segments(
     # `user_id`/`organization_id` are read the same way, for the owner side of
     # the strictest-wins union (#988 threads the latter into that resolve) —
     # never a second query for either.
-    scan = (
-        db.query(
-            MediaFile.id,
-            MediaFile.redaction_status,
-            MediaFile.redaction_coverage,
-            MediaFile.language,
-            MediaFile.user_id,
-            MediaFile.organization_id,
-        )
-        .filter(MediaFile.id == chunk.file_id)
-        .first()
-    )
+    scan = scan_row(db, chunk.file_id)
     effective = _effective_cfg_for_owner(
         db,
         getattr(scan, "user_id", None),
@@ -236,20 +225,7 @@ def _gather_chunk_segments(
         return None, effective
 
     end_time = chunk.end_time if chunk.end_time is not None else chunk.start_time
-    segments = (
-        db.query(TranscriptSegment)
-        .filter(
-            TranscriptSegment.media_file_id == chunk.file_id,
-            TranscriptSegment.end_time >= chunk.start_time,
-            TranscriptSegment.start_time <= end_time,
-        )
-        .order_by(
-            TranscriptSegment.start_time,
-            TranscriptSegment.end_time,
-            TranscriptSegment.id,
-        )
-        .all()
-    )
+    segments = segments_in_window(db, chunk.file_id, chunk.start_time, end_time)
     if not segments:
         return None, effective
     return [_segment_spans(segment) for segment in segments], effective

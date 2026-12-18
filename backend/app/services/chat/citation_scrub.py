@@ -7,8 +7,10 @@ file, so no cascade reaches it. :func:`scrub_chat_citations` runs inside a file 
 recovery pass of ``chat.retention_sweep``.
 """
 
-from sqlalchemy import exists
 from sqlalchemy.orm import Session
+
+from app.services.chat.citation_scrub_queries import rewrite_orphaned_citations
+from app.services.chat.citation_scrub_queries import scrub_citation_chunk
 
 
 def scrub_chat_citations(db: Session, file_uuids: list[str]) -> int:
@@ -41,54 +43,17 @@ def scrub_chat_citations(db: Session, file_uuids: list[str]) -> int:
     """
     if not file_uuids:
         return 0
-    from sqlalchemy import or_
-    from sqlalchemy import select
-
-    from app.models.chat import ChatMessage
-
-    # Probe first, through the GIN index (JSONB ``@>`` via ``.contains``): the UPDATE's EXISTS
-    # scanned every message and matched nothing on 54 of 54 profiled calls (#1337). One OR arm
-    # per file, so a big batch is chunked rather than building an unbounded statement.
+    # One OR arm per file in the probe, so a big batch is chunked rather than building an
+    # unbounded statement.
     rewritten = 0
     for start in range(0, len(file_uuids), _CITATION_PROBE_CHUNK):
         chunk = [str(u) for u in file_uuids[start : start + _CITATION_PROBE_CHUNK]]
-        probe = select(
-            exists().where(
-                or_(*(ChatMessage.citations.contains([{"file_uuid": u}]) for u in chunk))
-            )
-        )
-        if db.scalar(probe):
-            rewritten += _rewrite_citations(db, chunk)
+        rewritten += scrub_citation_chunk(db, chunk)
     return rewritten
 
 
 #: File uuids per probe statement.
 _CITATION_PROBE_CHUNK = 200
-
-
-def _rewrite_citations(db: Session, file_uuids: list[str]) -> int:
-    """The set-based UPDATE behind :func:`scrub_chat_citations`; only called once a probe hit."""
-    from sqlalchemy import text
-
-    result = db.execute(
-        text(
-            """
-            UPDATE chat_message SET citations = (
-                SELECT COALESCE(jsonb_agg(c.value ORDER BY c.ordinality), '[]'::jsonb)
-                FROM jsonb_array_elements(chat_message.citations) WITH ORDINALITY AS c
-                WHERE (c.value ->> 'file_uuid') IS NULL
-                   OR NOT ((c.value ->> 'file_uuid') = ANY(:uuids))
-            )
-            WHERE jsonb_typeof(citations) = 'array'
-              AND EXISTS (
-                SELECT 1 FROM jsonb_array_elements(chat_message.citations) AS e
-                WHERE (e.value ->> 'file_uuid') = ANY(:uuids)
-              )
-            """
-        ),
-        {"uuids": [str(u) for u in file_uuids]},
-    )
-    return int(getattr(result, "rowcount", 0) or 0)
 
 
 def scrub_orphaned_citations(db: Session) -> int:
@@ -103,29 +68,7 @@ def scrub_orphaned_citations(db: Session) -> int:
     Returns:
         Number of chat messages rewritten.
     """
-    from sqlalchemy import text
-
-    # A malformed file_uuid casts to NULL and is left alone: only a well-formed UUID with no
-    # media_file row is an orphan.
-    result = db.execute(
-        text(
-            """
-            UPDATE chat_message SET citations = (
-                SELECT COALESCE(jsonb_agg(c.value ORDER BY c.ordinality), '[]'::jsonb)
-                FROM jsonb_array_elements(chat_message.citations) WITH ORDINALITY AS c
-                WHERE CASE WHEN (c.value ->> 'file_uuid') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN (c.value ->> 'file_uuid')::uuid END IS NULL
-                   OR EXISTS (SELECT 1 FROM media_file m WHERE m.uuid = CASE WHEN (c.value ->> 'file_uuid') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN (c.value ->> 'file_uuid')::uuid END)
-            )
-            WHERE jsonb_typeof(citations) = 'array'
-              AND EXISTS (
-                SELECT 1 FROM jsonb_array_elements(chat_message.citations) AS e
-                WHERE CASE WHEN (e.value ->> 'file_uuid') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN (e.value ->> 'file_uuid')::uuid END IS NOT NULL
-                  AND NOT EXISTS (SELECT 1 FROM media_file m WHERE m.uuid = CASE WHEN (e.value ->> 'file_uuid') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN (e.value ->> 'file_uuid')::uuid END)
-              )
-            """
-        )
-    )
-    return int(getattr(result, "rowcount", 0) or 0)
+    return rewrite_orphaned_citations(db)
 
 
 def scrub_deferred_citations(file_uuids: list[str]) -> int:

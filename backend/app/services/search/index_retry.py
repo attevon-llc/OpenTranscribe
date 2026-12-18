@@ -19,18 +19,12 @@ import secrets
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
-from typing import Any
 
-from sqlalchemy import and_
-from sqlalchemy import exists
-from sqlalchemy import func
-from sqlalchemy import or_
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-
-SEARCH_INDEXING_TASK_TYPE = "search_indexing"
+from app.services.search.index_retry_queries import count_awaiting_index
+from app.services.search.index_retry_queries import files_awaiting_reindex
 
 #: Beyond this exponent the cap has long since won; it only guards ``2 ** n`` overflow.
 _MAX_EXPONENT = 30
@@ -106,64 +100,9 @@ def record_retry() -> None:
     search_indexing_retries_total.inc()
 
 
-def _latest_index_status() -> Any:
-    """Subquery ``(media_file_id, status)`` of each file's most recently updated indexing row.
-
-    One ``DISTINCT ON (media_file_id)`` pass over the ``search_indexing`` rows, outer-joined by
-    the callers (``_completed_with_transcript``). It used to be a scalar subquery correlated to
-    ``media_file`` and referenced twice per query, which PostgreSQL ran as two SubPlans per
-    file (EXPLAIN: 20,000 + 10,108 loops on a 30,000-file library). A file with no row has a
-    NULL ``status`` after the outer join. Ordering is the old ``ORDER BY ... LIMIT 1``'s.
-    """
-    from app.models.task import Task
-
-    return (
-        select(Task.media_file_id, Task.status)
-        .where(Task.task_type == SEARCH_INDEXING_TASK_TYPE, Task.media_file_id.is_not(None))
-        .distinct(Task.media_file_id)
-        .order_by(
-            Task.media_file_id,
-            func.coalesce(Task.updated_at, Task.created_at).desc(),
-            Task.created_at.desc(),
-        )
-        .subquery("latest_index")
-    )
-
-
-def _completed_with_transcript(db: Session, latest: Any, *columns: Any) -> Any:
-    """Completed files with a transcript, outer-joined to their latest indexing row."""
-    from app.core.enums import FileStatus
-    from app.models.media import MediaFile
-    from app.models.transcript_segment import TranscriptSegment
-
-    has_segments = exists(
-        select(TranscriptSegment.id).where(TranscriptSegment.media_file_id == MediaFile.id)
-    )
-    return (
-        db.query(*columns)
-        .select_from(MediaFile)
-        .outerjoin(latest, latest.c.media_file_id == MediaFile.id)
-        .filter(MediaFile.status == FileStatus.COMPLETED, has_segments)
-    )
-
-
 def _lookback_cutoff() -> datetime:
     return datetime.now(UTC) - timedelta(
         hours=max(1, int(settings.SEARCH_INDEX_SWEEP_LOOKBACK_HOURS))
-    )
-
-
-def _never_attempted(latest: Any) -> Any:
-    """Completed recently enough, with no indexing row at all.
-
-    Bounded by the lookback so enabling the sweep on an existing library does not re-index
-    every file that predates the task rows; ``search_index_maintenance`` covers those.
-    """
-    from app.models.media import MediaFile
-
-    return and_(
-        latest.is_(None),
-        func.coalesce(MediaFile.completed_at, MediaFile.upload_time) >= _lookback_cutoff(),
     )
 
 
@@ -177,17 +116,7 @@ def find_files_awaiting_reindex(db: Session, *, limit: int) -> list[tuple[int, s
     Returns:
         ``(file_id, file_uuid, user_id)`` tuples, oldest file first, at most ``limit``.
     """
-    from app.models.media import MediaFile
-
-    latest = _latest_index_status()
-    rows = (
-        _completed_with_transcript(db, latest, MediaFile.id, MediaFile.uuid, MediaFile.user_id)
-        .filter(or_(latest.c.status == "failed", _never_attempted(latest.c.status)))
-        .order_by(MediaFile.id)
-        .limit(limit)
-        .all()
-    )
-    return [(int(r[0]), str(r[1]), int(r[2])) for r in rows]
+    return files_awaiting_reindex(db, limit=limit, never_attempted_since=_lookback_cutoff())
 
 
 def count_files_awaiting_index(db: Session) -> int:
@@ -195,17 +124,4 @@ def count_files_awaiting_index(db: Session) -> int:
 
     Failed, retrying, waiting for the embedder, or never indexed.
     """
-    from app.models.media import MediaFile
-
-    latest = _latest_index_status()
-    return (
-        _completed_with_transcript(db, latest, func.count(MediaFile.id))
-        .filter(
-            or_(
-                latest.c.status.in_(("failed", "pending", "in_progress", "waiting")),
-                _never_attempted(latest.c.status),
-            )
-        )
-        .scalar()
-        or 0
-    )
+    return count_awaiting_index(db, never_attempted_since=_lookback_cutoff())

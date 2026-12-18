@@ -19,6 +19,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core import redaction_defaults
+from app.services.chat import chat_evidence_queries as evidence_queries
 from app.services.chat.redactor_chunk_plans import _effective_cfg_for_owner
 from app.services.chat.redactor_chunk_plans import _segment_spans
 from app.services.chat.redactor_chunk_plans import _SegmentSpans
@@ -72,16 +73,9 @@ def _load_digest_rows(db: Session, file_ids: list[int]) -> dict[int, Any]:
         callers already treat an absent/empty digest as "fall through to the
         inline masker", the same contract the per-hit helper had.
     """
-    from app.models.file_facts import FileFacts
-
     if not file_ids:
         return {}
-    rows = (
-        db.query(FileFacts.media_file_id, FileFacts.digest)
-        .filter(FileFacts.media_file_id.in_(set(file_ids)))
-        .all()
-    )
-    return {int(file_id): digest for file_id, digest in rows}
+    return evidence_queries.digests_by_file(db, file_ids)
 
 
 def _filter_sentences_by_speaker(sentences: list[dict], speaker_filter: str) -> list[dict]:
@@ -159,7 +153,6 @@ def _gather_sentence_segments(db: Session, sentence: dict) -> list[_SegmentSpans
     a bug, and guessing at it would send unmasked text. An empty list withholds
     the sentence.
     """
-    from app.models.transcript_segment import TranscriptSegment
     from app.services.ingest_artifacts.provenance import KIND_SEGMENT_IDS
 
     provenance = sentence.get("provenance") or {}
@@ -169,12 +162,7 @@ def _gather_sentence_segments(db: Session, sentence: dict) -> list[_SegmentSpans
     if not segment_ids:
         return []
 
-    rows = (
-        db.query(TranscriptSegment)
-        .filter(TranscriptSegment.id.in_(segment_ids))
-        .order_by(TranscriptSegment.start_time, TranscriptSegment.end_time, TranscriptSegment.id)
-        .all()
-    )
+    rows = evidence_queries.segments_by_ids(db, segment_ids)
     return [_segment_spans(row) for row in rows]
 
 
@@ -185,7 +173,6 @@ def _gather_digest_plans(
     requester_cfg: EffectiveRedactionConfig,
 ) -> list[_DigestPlan]:
     """Phase A for :func:`mask_digests`. Fails closed per SENTENCE, not per section."""
-    from app.models.media import MediaFile
     from app.services.redaction.coverage import uncovered_detectors
 
     owner_cache: dict[Any, Any] = {}
@@ -198,26 +185,21 @@ def _gather_digest_plans(
     # point instead of N independent ones.
     try:
         digest_rows = _load_digest_rows(db, [d.file_id for d in digests])
+        scans = (
+            evidence_queries.scan_rows_by_file(db, [d.file_id for d in digests]) if digests else {}
+        )
     except Exception:
         logger.exception("Batched digest read failed; every hit falls through to unresolvable")
         digest_rows = {}
+        scans = {}
 
     plans: list[_DigestPlan] = []
     for digest in digests:
         sentences = None
         try:
-            scan = (
-                db.query(
-                    MediaFile.id,
-                    MediaFile.redaction_status,
-                    MediaFile.redaction_coverage,
-                    MediaFile.language,
-                    MediaFile.user_id,
-                    MediaFile.organization_id,
-                )
-                .filter(MediaFile.id == digest.file_id)
-                .first()
-            )
+            # No row (the batched read failed, or the file is gone) leaves ``scan`` None, which
+            # resolves nothing: the hit is withheld.
+            scan = (scans or {}).get(digest.file_id)
             effective = _effective_cfg_for_owner(
                 db,
                 getattr(scan, "user_id", None),

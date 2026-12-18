@@ -36,19 +36,18 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete
-from sqlalchemy import insert
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
-from app.models.transcript_segment import TranscriptSegment
 from app.services.ingest_artifacts.date_sources import from_filename
 from app.services.ingest_artifacts.recorded_date import DateCandidate
 from app.services.ingest_artifacts.recorded_date import resolve as resolve_recorded_date
 from app.services.ingest_artifacts.recorded_date_service import apply_resolution
+from app.services.transcript_import.import_queries import media_file_by_uuid
+from app.services.transcript_import.import_queries import replace_segments
+from app.services.transcript_import.import_queries import speakers_by_label
 from app.utils.speaker_identity_detail import ORIGIN_CREATED
 from app.utils.speaker_identity_source import record_human_identity
 
@@ -114,7 +113,7 @@ def upsert_media_file(
     Returns:
         ``(media_file, "created" | "updated")``.
     """
-    existing = db.execute(select(MediaFile).where(MediaFile.uuid == file_uuid)).scalar_one_or_none()
+    existing = media_file_by_uuid(db, file_uuid)
     action = "updated" if existing else "created"
 
     media_file = existing or MediaFile(
@@ -174,14 +173,10 @@ def get_or_create_speakers(
         Label -> ``speaker.id``.
     """
     mapping: dict[str, int] = {}
+    labels = list(dict.fromkeys(labels))
+    existing = speakers_by_label(db, user_id, media_file.id, labels)
     for label in labels:
-        speaker = db.execute(
-            select(Speaker).where(
-                Speaker.user_id == user_id,
-                Speaker.media_file_id == media_file.id,
-                Speaker.name == label,
-            )
-        ).scalar_one_or_none()
+        speaker = existing.get(label)
         if speaker is None:
             speaker = Speaker(
                 uuid=uuid_for(label),
@@ -203,7 +198,5 @@ def get_or_create_speakers(
 
 def write_segments(db: Session, media_file_id: int, segment_rows: list[dict[str, Any]]) -> None:
     """Replace a file's segments (delete, then bulk insert: ``tasks/transcription/storage.py``)."""
-    db.execute(delete(TranscriptSegment).where(TranscriptSegment.media_file_id == media_file_id))
-    if segment_rows:
-        db.execute(insert(TranscriptSegment), segment_rows)
+    replace_segments(db, media_file_id, segment_rows)
     db.flush()

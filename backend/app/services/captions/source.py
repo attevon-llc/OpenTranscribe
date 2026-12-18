@@ -24,9 +24,10 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import Session
 
-from app.models.speaker import Speaker
 from app.models.transcript_segment import TranscriptSegment
+from app.services.captions.caption_queries import speaker_label_rows
 from app.services.captions.model import CaptionSegment
+from app.services.files.file_route_queries import list_ordered_segments
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import canonical_speaker_label_for_row
 
@@ -55,21 +56,7 @@ def speaker_labels_for(
     """``{speaker_id: canonical display label}`` for ``speaker_ids``."""
     if not speaker_ids:
         return {}
-    rows = (
-        db.query(
-            Speaker.id,
-            Speaker.name,
-            Speaker.display_name,
-            Speaker.suggested_name,
-            Speaker.confidence,
-            Speaker.suggestion_source,
-            Speaker.verified,
-            Speaker.identity_source,
-            Speaker.media_file_id,
-        )
-        .filter(Speaker.id.in_(speaker_ids))
-        .all()
-    )
+    rows = speaker_label_rows(db, speaker_ids)
     privacy = PrivacyView(db)
     return {
         int(row.id): render_speaker_label(
@@ -175,12 +162,7 @@ def load_caption_segments(
     Raises:
         ValueError: The file has no transcript segments.
     """
-    segments = (
-        db.query(TranscriptSegment)
-        .filter(TranscriptSegment.media_file_id == media_file_id)
-        .order_by(TranscriptSegment.start_time, TranscriptSegment.end_time, TranscriptSegment.id)
-        .all()
-    )
+    segments = list_ordered_segments(db, media_file_id)
     if not segments:
         raise ValueError("No transcript segments found for this media file")
     labels = (

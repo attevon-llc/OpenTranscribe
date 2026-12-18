@@ -41,8 +41,6 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 import httpx
-from sqlalchemy import func
-from sqlalchemy import select
 
 import app.core.constants.system as system_constants
 from app.core.config import settings
@@ -51,12 +49,12 @@ from app.core.env import env_is_set
 from app.core.env import env_str
 from app.core.env import parse_bool
 from app.core.version import APP_VERSION
-from app.models.media import MediaFile
-from app.models.system_settings import SystemSettings
 from app.schemas.telemetry import TelemetryOffReason
 from app.services.system.system_settings_service import get_settings_map
 from app.services.system.system_settings_service import insert_setting_if_absent
 from app.services.system.system_settings_service import set_setting
+from app.services.system.telemetry_queries import delete_settings
+from app.services.system.telemetry_queries import files_uploaded_since
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -175,10 +173,7 @@ def files_bucket(count: int) -> str:
 
 def _files_last_7d(db: Session, now: datetime) -> int:
     since = now - timedelta(days=7)
-    count = db.execute(
-        select(func.count(MediaFile.id)).where(MediaFile.upload_time >= since)
-    ).scalar_one()
-    return int(count or 0)
+    return files_uploaded_since(db, since)
 
 
 def build_payload(db: Session, install_id: str, now: datetime | None = None) -> dict[str, Any]:
@@ -237,7 +232,7 @@ def read_state(db: Session) -> dict[str, Any]:
 def _delete_keys(db: Session, keys: list[str]) -> None:
     from app.core.settings import settings_cache
 
-    db.query(SystemSettings).filter(SystemSettings.key.in_(keys)).delete(synchronize_session=False)
+    delete_settings(db, keys)
     db.commit()
     for key in keys:
         settings_cache.invalidate(key)

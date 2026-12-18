@@ -45,19 +45,13 @@ def read_index_inputs(
     shows up as moved (one extra rebuild) instead of being missed. ``voiceprint_names`` is the
     file's decision when the caller already asked the policy (``None``: asked here).
     """
-    from app.models.tag import FileTag
-    from app.models.tag import Tag
     from app.services.privacy.label_reindex import expected_speaker_labels
+    from app.services.search.reindex_queries import tag_names_of_file
 
     decided = None if voiceprint_names is None else {file_id: voiceprint_names}
     labels = expected_speaker_labels(db, [file_id], decided=decided).get(file_id, set())
-    tags = (
-        db.query(Tag.name)
-        .join(FileTag, FileTag.tag_id == Tag.id)
-        .filter(FileTag.media_file_id == file_id)
-        .all()
-    )
-    return IndexInputs(frozenset(labels), tuple(sorted(str(name) for (name,) in tags)))
+    tags = tag_names_of_file(db, file_id)
+    return IndexInputs(frozenset(labels), tuple(sorted(tags)))
 
 
 def requeue_if_inputs_moved(

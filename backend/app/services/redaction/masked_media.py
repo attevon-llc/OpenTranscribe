@@ -28,18 +28,15 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from typing import Protocol
 
-import sqlalchemy as sa
-from sqlalchemy.dialects.postgresql import JSONB
-
 from app.core.redaction_config import EffectiveRedactionConfig
 from app.models.media import MediaFile
-from app.models.transcript_segment import TranscriptSegment
 from app.services.redaction.audio_mask import AudioMaskError
 from app.services.redaction.audio_mask import Interval
 from app.services.redaction.audio_mask import SpanSegment
 from app.services.redaction.audio_mask import audio_mask_fingerprint
 from app.services.redaction.audio_mask import intervals_for
 from app.services.redaction.export_policy import export_masking_is_pending
+from app.services.redaction.redaction_queries import span_segment_rows
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -139,22 +136,7 @@ def is_maskable_media(media_file: MediaFile) -> bool:
 
 def load_span_segments(db: Session, file_id: int) -> list[SpanSegment]:
     """The file's segments that carry cached spans (one query; the others cannot matter)."""
-    rows = (
-        db.query(
-            TranscriptSegment.start_time,
-            TranscriptSegment.end_time,
-            TranscriptSegment.text,
-            TranscriptSegment.words,
-            TranscriptSegment.redactions,
-        )
-        .filter(
-            TranscriptSegment.media_file_id == file_id,
-            TranscriptSegment.redactions.isnot(None),
-            TranscriptSegment.redactions != sa.cast(sa.literal("[]"), JSONB),
-        )
-        .order_by(TranscriptSegment.start_time, TranscriptSegment.end_time, TranscriptSegment.id)
-        .all()
-    )
+    rows = span_segment_rows(db, file_id)
     return [SpanSegment(*row) for row in rows]
 
 

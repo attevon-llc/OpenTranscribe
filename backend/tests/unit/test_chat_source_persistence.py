@@ -67,17 +67,8 @@ class _FakeSession:
         self.added: list = []
         self.conversation = SimpleNamespace(id=5, title="t", last_message_at=None)
 
-    def query(self, _model):
-        conversation = self.conversation
-
-        class _Q:
-            def filter(self, *_a):
-                return self
-
-            def first(self):
-                return conversation
-
-        return _Q()
+    def get(self, _model, _id):
+        return self.conversation
 
     def add(self, row) -> None:
         self.added.append(row)

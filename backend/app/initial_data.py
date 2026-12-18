@@ -28,6 +28,10 @@ from app.db.base import get_db
 from app.models.prompt import SummaryPrompt
 from app.models.tag import Tag
 from app.models.user import User
+from app.services.system.initial_data_queries import admin_exists
+from app.services.system.initial_data_queries import legacy_superusers
+from app.services.system.initial_data_queries import system_prompts_by_content_type
+from app.services.system.initial_data_queries import system_tags_by_name
 from app.services.tags.tag_service import normalize_tag_name
 from app.utils.identity_email import normalize_identity_email
 
@@ -89,7 +93,7 @@ def _ensure_admin_user(db: Session) -> None:
 
     # In a hardened environment, never resurrect the dev credential — and don't create
     # a second bootstrap admin if the operator already has one under another address.
-    if not user and _admin_exists(db):
+    if not user and admin_exists(db):
         logger.debug("An admin already exists; skipping bootstrap admin creation")
         return
 
@@ -174,13 +178,11 @@ def _heal_superuser_mirror(db: Session) -> None:
     the privilege those deployments actually granted. Idempotent, and never creates
     an account — only the derived mirror is repaired.
     """
-    legacy_superusers = (
-        db.query(User).filter(User.is_superuser.is_(True), User.role != ROLE_SUPER_ADMIN).all()
-    )
-    if not legacy_superusers:
+    legacy = legacy_superusers(db)
+    if not legacy:
         return
 
-    for user in legacy_superusers:
+    for user in legacy:
         logger.info(
             "Promoting legacy superuser %s (role=%s) to %s",
             user.email,
@@ -190,14 +192,6 @@ def _heal_superuser_mirror(db: Session) -> None:
         user.role = ROLE_SUPER_ADMIN
         user.is_superuser = role_implies_superuser(ROLE_SUPER_ADMIN)
     db.commit()
-
-
-def _admin_exists(db: Session) -> bool:
-    """Whether any super_admin account already exists."""
-    return (
-        db.query(User).filter(User.role == ROLE_SUPER_ADMIN).first() is not None
-        or db.query(User).filter(User.is_superuser.is_(True)).first() is not None
-    )
 
 
 def _ensure_default_tags(db: Session) -> None:
@@ -217,12 +211,9 @@ def _ensure_default_tags(db: Session) -> None:
     """
     default_tags = ["Important", "Meeting", "Interview", "Personal"]
 
+    existing_tags = system_tags_by_name(db, default_tags)
     for tag_name in default_tags:
-        tag = (
-            db.query(Tag)
-            .filter(Tag.name == tag_name, Tag.user_id.is_(None), Tag.organization_id.is_(None))
-            .first()
-        )
+        tag = existing_tags.get(tag_name)
         if not tag:
             try:
                 tag = Tag(
@@ -253,15 +244,11 @@ def _ensure_system_prompts(db: Session) -> None:
     """
     from app.core.prompt_seeds import SYSTEM_PROMPT_SEEDS
 
+    existing_prompts = system_prompts_by_content_type(
+        db, [seed.content_type for seed in SYSTEM_PROMPT_SEEDS]
+    )
     for seed in SYSTEM_PROMPT_SEEDS:
-        existing = (
-            db.query(SummaryPrompt)
-            .filter(
-                SummaryPrompt.is_system_default.is_(True),
-                SummaryPrompt.content_type == seed.content_type,
-            )
-            .first()
-        )
+        existing = existing_prompts.get(seed.content_type)
         if existing:
             if existing.envelope_version is None and seed.envelope_version is not None:
                 existing.envelope_version = seed.envelope_version

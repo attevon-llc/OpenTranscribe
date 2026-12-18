@@ -18,8 +18,12 @@ if TYPE_CHECKING:
 
 from sqlalchemy.orm import Session
 
-from app.models.media import MediaFile
 from app.models.transcript_segment import TranscriptSegment
+from app.services.captions.caption_queries import available_file_ids
+from app.services.captions.caption_queries import get_media_file
+from app.services.captions.caption_queries import media_file_exists
+from app.services.captions.caption_queries import redaction_status_by_id
+from app.services.files.file_route_queries import list_ordered_segments
 from app.utils.time_format import format_timestamp_simple
 
 logger = logging.getLogger(__name__)
@@ -147,7 +151,7 @@ class SubtitleService:
         from app.services.captions import build_caption_track
         from app.services.captions.source import load_caption_segments
 
-        if db.query(MediaFile.id).filter(MediaFile.id == media_file_id).first() is None:
+        if not media_file_exists(db, media_file_id):
             raise ValueError(f"Media file with ID {media_file_id} not found")
         return build_caption_track(
             load_caption_segments(
@@ -214,21 +218,12 @@ class SubtitleService:
           Bob (00:02:16 - 00:02:20): I completely disagree!
         """
         # Get media file and transcript segments
-        media_file = db.query(MediaFile).filter(MediaFile.id == media_file_id).first()
+        media_file = get_media_file(db, media_file_id)
         if not media_file:
             raise ValueError(f"Media file with ID {media_file_id} not found")
 
         # Get all transcript segments ordered by start time
-        segments = (
-            db.query(TranscriptSegment)
-            .filter(TranscriptSegment.media_file_id == media_file_id)
-            .order_by(
-                TranscriptSegment.start_time,
-                TranscriptSegment.end_time,
-                TranscriptSegment.id,
-            )
-            .all()
-        )
+        segments = list_ordered_segments(db, media_file_id)
 
         if not segments:
             raise ValueError("No transcript segments found for this media file")
@@ -431,12 +426,7 @@ class SubtitleService:
 
         if not redaction_cfg.enabled or not file_ids:
             return set()
-        rows = (
-            db.query(MediaFile.id, MediaFile.redaction_status)
-            .filter(MediaFile.id.in_(file_ids))
-            .all()
-        )
-        known = {int(fid): status for fid, status in rows}
+        known = redaction_status_by_id(db, file_ids)
         # A file id with no row at all is left to the generator, which raises and
         # counts it as skipped like any other unusable entry.
         return {
@@ -459,14 +449,7 @@ class SubtitleService:
         land AFTER dispatch and before the worker runs — the whole reason quarantine is a
         run-time predicate, not a dispatch-time one.
         """
-        from app.services.files.file_availability import exclude_unavailable
-
         if include_quarantined or not file_ids:
             return set()
-        visible = {
-            int(row[0])
-            for row in exclude_unavailable(
-                db.query(MediaFile.id).filter(MediaFile.id.in_(file_ids))
-            ).all()
-        }
+        visible = available_file_ids(db, file_ids, include_quarantined=False)
         return {fid for fid in file_ids if fid not in visible}

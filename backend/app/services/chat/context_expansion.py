@@ -51,6 +51,7 @@ from typing import Protocol
 
 from sqlalchemy.orm import Session
 
+from app.services.chat import chat_evidence_queries as evidence_queries
 from app.services.search.chunk_retrieval import ChunkHit
 from app.services.search.sentence_splitter import count_words
 
@@ -203,23 +204,10 @@ def expand_one(db: Session, chunk: ChunkHit) -> ChunkHit:
     Never raises — a failed expansion degrades to the original short chunk,
     which is always a legal (if impoverished) answer, never a broken turn.
     """
-    from app.models.transcript_segment import TranscriptSegment
-
     window_start, window_end = expansion_window(chunk)
     try:
-        candidates = (
-            db.query(TranscriptSegment)
-            .filter(
-                TranscriptSegment.media_file_id == chunk.file_id,
-                TranscriptSegment.end_time >= window_start,
-                TranscriptSegment.start_time <= window_end,
-            )
-            .order_by(
-                TranscriptSegment.start_time,
-                TranscriptSegment.end_time,
-                TranscriptSegment.id,
-            )
-            .all()
+        candidates = evidence_queries.segments_in_window(
+            db, chunk.file_id, window_start, window_end
         )
     except Exception:  # an enhancement, never a dependency
         logger.exception(

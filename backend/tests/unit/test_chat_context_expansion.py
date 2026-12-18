@@ -201,12 +201,12 @@ class _FakeDB:
     def __init__(self, rows):
         self._rows = rows
 
-    def query(self, *args, **kwargs):
+    def scalars(self, *args, **kwargs):
         return _FakeQuery(self._rows)
 
 
 class _RaisingDB:
-    def query(self, *args, **kwargs):
+    def scalars(self, *args, **kwargs):
         raise RuntimeError("boom")
 
 
@@ -271,7 +271,7 @@ def test_expand_chunks_skips_digests_without_querying():
     time-range concept for one that this module can widen."""
 
     class _ExplodingDB:
-        def query(self, *a, **k):
+        def scalars(self, *a, **k):
             raise AssertionError("expand_chunks queried a digest hit")
 
     digest = _chunk("Y", digest_section=0)

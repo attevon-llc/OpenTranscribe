@@ -22,16 +22,16 @@ from typing import TYPE_CHECKING
 from sqlalchemy.orm import Session
 
 from app.models.comment import Comment
-from app.models.media import MediaFile
-from app.models.speaker import Speaker
-from app.models.transcript_segment import TranscriptSegment
-from app.models.user import User
-from app.services.files.file_availability import exclude_unavailable
+from app.services.accounts.user_queries import get_user_by_id
+from app.services.files.file_route_queries import list_comments_by_time
+from app.services.files.file_route_queries import list_file_speakers
+from app.services.files.file_route_queries import list_ordered_segments
 from app.services.redaction.export_policy import export_masking_is_pending
 from app.services.redaction.export_policy import resolve_export_reveal
 from app.services.redaction.reveal_audit import audit_unredacted_reveal
 from app.services.takedown.takedown_service import is_review_admin
 from app.services.transcript_document.blocks import build_blocks
+from app.services.transcript_document.document_queries import available_media_file
 from app.services.transcript_document.model import Block
 from app.services.transcript_document.model import DocumentLabels
 from app.services.transcript_document.model import DocumentMeta
@@ -112,11 +112,8 @@ def prepare_document(
         logger.error("Document export has no requesting user; refusing to build it")
         raise DocumentExportRefusedError("unavailable")
 
-    media_file = exclude_unavailable(
-        db.query(MediaFile).filter(MediaFile.id == file_id),
-        include_quarantined=is_review_admin(db, user_id),
-    ).first()
-    user = db.query(User).filter(User.id == int(user_id)).first()
+    media_file = available_media_file(db, file_id, include_quarantined=is_review_admin(db, user_id))
+    user = get_user_by_id(db, int(user_id))
     if media_file is None or user is None:
         # A quarantined file is deliberately indistinguishable from a deleted one.
         raise DocumentExportRefusedError("failed")
@@ -137,25 +134,15 @@ def prepare_document(
     )
     audit_unredacted_reveal(media_file, user, reveal, surface=AUDIT_SURFACE)
 
-    segments = (
-        db.query(TranscriptSegment)
-        .filter(TranscriptSegment.media_file_id == file_id)
-        .order_by(TranscriptSegment.start_time, TranscriptSegment.end_time, TranscriptSegment.id)
-        .all()
-    )
+    segments = list_ordered_segments(db, file_id)
     if not segments:
         raise DocumentExportRefusedError("failed")
-    speakers = db.query(Speaker).filter(Speaker.media_file_id == file_id).all()
+    speakers = list_file_speakers(db, file_id)
     options = _options_of(request)
     labels = _labels_of(request)
     comments: list[Comment] = []
     if options.include_comments:
-        comments = (
-            db.query(Comment)
-            .filter(Comment.media_file_id == file_id)
-            .order_by(Comment.timestamp)
-            .all()
-        )
+        comments = list_comments_by_time(db, file_id)
 
     # ``masked_segments`` expunges each segment before masking it, so the masked text can never
     # be flushed over the stored transcript when the worker's session commits on exit.

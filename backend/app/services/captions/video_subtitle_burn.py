@@ -85,14 +85,10 @@ class VideoSubtitleBurnMixin(VideoProcessingHost):
             ExportRedactionNotReadyError: The policy masks this file but its detection
                 scan has produced no spans yet.
         """
-        from app.models.media import MediaFile
+        from app.services.captions.caption_queries import redaction_state_of_file
 
         with session_scope() as db:
-            row = (
-                db.query(MediaFile.redaction_status, MediaFile.organization_id)
-                .filter(MediaFile.id == file_id)
-                .first()
-            )
+            row = redaction_state_of_file(db, file_id)
             status = row.redaction_status if row else None
             organization_id = row.organization_id if row else None
             cfg = resolve_effective_config(db, redaction_user_id, organization_id=organization_id)
@@ -176,13 +172,11 @@ class VideoSubtitleBurnMixin(VideoProcessingHost):
         Raises:
             ExportRedactionNotReadyError: The policy masks audio and the scan has not finished.
         """
-        from app.models.media import MediaFile
+        from app.services.captions.caption_queries import organization_id_of_file
         from app.services.redaction.masked_render import masked_copy_job
 
         with session_scope() as db:
-            organization_id = (
-                db.query(MediaFile.organization_id).filter(MediaFile.id == file_id).scalar()
-            )
+            organization_id = organization_id_of_file(db, file_id)
         return masked_copy_job(file_id, redaction_user_id, organization_id, [])
 
     def _source_url(

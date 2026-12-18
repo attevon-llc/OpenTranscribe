@@ -152,20 +152,13 @@ def dispatch_reindex_for_every_owner(
     Raises:
         ReindexDispatchError: no reindex could be queued.
     """
-    from app.core.enums import FileStatus
-    from app.models.media import MediaFile
+    from app.services.search.reindex_queries import completed_owner_ids
     from app.tasks.search.reindex_task import reindex_transcripts_task
 
     payloads: dict[int, list[str] | None]
     if file_uuids_by_owner is None:
         with session_or_own(db) as db_session:
-            owner_ids = [
-                int(row[0])
-                for row in db_session.query(MediaFile.user_id)
-                .filter(MediaFile.status == FileStatus.COMPLETED)
-                .distinct()
-                .all()
-            ]
+            owner_ids = completed_owner_ids(db_session)
             end_read_transaction(db_session)
         # The caller is dispatched first and unconditionally: the settings UI keys
         # its progress stream on the requesting user, so an admin who owns no files

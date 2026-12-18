@@ -99,7 +99,7 @@ def test_local_provider_skips_masking_when_the_policy_would_otherwise_apply():
 
     `db` is never queried — `_gather` returns before `_gather_chunk_plans` runs,
     because `applies` is already False by the time the DB phase would start. A
-    bare MagicMock proves that: any unexpected `.query()` call would return
+    bare MagicMock proves that: any unexpected `.execute()` call would return
     another MagicMock rather than raising, so if this test passed only because
     a query silently no-opped, `masked[0].content` would not equal the ORIGINAL
     unmasked chunk content — but it does, which pins the true code path.
@@ -113,7 +113,8 @@ def test_local_provider_skips_masking_when_the_policy_would_otherwise_apply():
 
     assert masked[0].content == "my number is 555-1234"
     assert masked[0].was_masked is False
-    db.query.assert_not_called()
+    db.execute.assert_not_called()
+    db.scalars.assert_not_called()
 
 
 def test_unmask_for_local_defaults_to_false_and_still_masks():
@@ -200,18 +201,14 @@ def _db_with(status, segments, coverage=None, language="en", user_id=1):
     (all masking as ``user_id=1``) unions to a no-op, unaffected by #40.
     """
     db = MagicMock()
-    scan_q = MagicMock()
-    scan_q.filter.return_value.scalar.return_value = status
-    scan_q.filter.return_value.first.return_value = SimpleNamespace(
+    db.execute.return_value.first.return_value = SimpleNamespace(
         id=1,
         redaction_status=status,
         redaction_coverage=coverage,
         language=language,
         user_id=user_id,
     )
-    seg_q = MagicMock()
-    seg_q.filter.return_value.order_by.return_value.all.return_value = segments
-    db.query.side_effect = [scan_q, seg_q]
+    db.scalars.return_value.all.return_value = segments
     return db
 
 
@@ -236,7 +233,8 @@ def test_mask_digests_also_skips_for_a_local_provider():
 
     assert masked[0].content == "We agreed the budget."
     assert masked[0].was_masked is False
-    db.query.assert_not_called()
+    db.execute.assert_not_called()
+    db.scalars.assert_not_called()
 
 
 def test_mask_digests_respects_the_force_floor_too():
@@ -264,19 +262,18 @@ def test_mask_digests_respects_the_force_floor_too():
     )
 
     db = MagicMock()
-    scan_q = MagicMock()
-    scan_q.filter.return_value.first.return_value = SimpleNamespace(
+    scan = SimpleNamespace(
         id=6, redaction_status="done", redaction_coverage=None, language="en", user_id=1
     )
-    facts_q = MagicMock()
-    # `_load_digest_rows` reads every hit's digest in ONE batched `IN (...)` query, and
-    # it runs BEFORE the per-hit scan probe. Answering in the old per-hit order sent the
-    # hit down the unresolvable branch, where the inline masker's real Presidio happened
-    # to produce the expected text, so this test passed without reaching provenance.
-    facts_q.filter.return_value.all.return_value = [(6, digest_row.digest)]
-    seg_q = MagicMock()
-    seg_q.filter.return_value.order_by.return_value.all.return_value = [segment_row]
-    db.query.side_effect = [facts_q, scan_q, seg_q]
+    # `_load_digest_rows` reads every hit's digest in ONE batched `IN (...)` statement and the
+    # scan rows follow in ONE more, both before any sentence is gathered. Answering in another
+    # order sent the hit down the unresolvable branch, where the inline masker's real Presidio
+    # happened to produce the expected text, so this test passed without reaching provenance.
+    db.execute.side_effect = [
+        MagicMock(**{"all.return_value": [(6, digest_row.digest)]}),
+        MagicMock(**{"all.return_value": [scan]}),
+    ]
+    db.scalars.return_value.all.return_value = [segment_row]
 
     with (
         patch(
@@ -293,7 +290,7 @@ def test_mask_digests_respects_the_force_floor_too():
     assert masked[0].content == "[REDACTED BUDGET SENTENCE]"
     assert masked[0].was_masked is True
     # The cached provenance path ran: the sentence's segments were read.
-    seg_q.filter.assert_called_once()
+    db.scalars.assert_called_once()
 
 
 # --------------------------------------------------------------------------- #
@@ -316,7 +313,7 @@ def _null_session():
     real ``None`` stayed safely unused. Strictest-wins changed that — even a
     fully-disabled REQUESTER policy must still look up the file's OWNER before
     deciding not to mask, so the masking phase now always issues at least one
-    ``db.query(...)`` on this session. A ``MagicMock`` answers that safely (every
+    ``db.execute(...)`` on this session. A ``MagicMock`` answers that safely (every
     attribute/call auto-vivifies to another mock rather than raising), and
     ``resolve_effective_config`` stays patched below to the same canned config
     for every user id it's called with, so the union is a no-op either way —
@@ -657,17 +654,17 @@ def _db_digest_no_cached_provenance(status="pending", *, user_id=1):
     """Forces `_gather_digest_plans`'s ``sentences is None`` branch (the digest
 
     inline path) by failing the ``redaction_status == done`` gate: the batched
-    ``file_facts`` read happens first, then one scan lookup per hit, and no
+    ``file_facts`` read happens first, then one scan read for every hit, and no
     further query runs once the status check fails the gate.
     """
     db = MagicMock()
-    facts_q = MagicMock()
-    facts_q.filter.return_value.all.return_value = []
-    scan_q = MagicMock()
-    scan_q.filter.return_value.first.return_value = SimpleNamespace(
+    scan = SimpleNamespace(
         id=6, redaction_status=status, redaction_coverage=None, language="en", user_id=user_id
     )
-    db.query.side_effect = [facts_q, scan_q]
+    db.execute.side_effect = [
+        MagicMock(**{"all.return_value": []}),
+        MagicMock(**{"all.return_value": [scan]}),
+    ]
     return db
 
 

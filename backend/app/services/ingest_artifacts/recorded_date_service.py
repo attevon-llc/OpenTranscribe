@@ -27,7 +27,8 @@ from sqlalchemy.orm import Session
 
 from app.core.enums import RecordedDateSource
 from app.models.media import MediaFile
-from app.models.transcript_segment import TranscriptSegment
+from app.services.ingest_artifacts.ingest_queries import get_media_file
+from app.services.ingest_artifacts.ingest_queries import opening_segment_texts
 
 from .date_sources import OPENING_SEGMENTS
 from .date_sources import from_container
@@ -51,18 +52,8 @@ def _opening_segments(db: Session, file_id: int) -> list[dict[str, Any]]:
     package uses. ``start_time`` alone is not one, and "the opening turns" is a statement
     about adjacency, so a partial order would make the answer depend on physical row order.
     """
-    rows = (
-        db.query(TranscriptSegment.text)
-        .filter(TranscriptSegment.media_file_id == file_id)
-        .order_by(
-            TranscriptSegment.start_time,
-            TranscriptSegment.end_time,
-            TranscriptSegment.id,
-        )
-        .limit(OPENING_SEGMENTS)
-        .all()
-    )
-    return [{"text": row[0]} for row in rows]
+    rows = opening_segment_texts(db, file_id, OPENING_SEGMENTS)
+    return [{"text": text} for text in rows]
 
 
 def resolve_for_file(db: Session, file_id: int, *, force: bool = False) -> Resolution | None:
@@ -82,7 +73,7 @@ def resolve_for_file(db: Session, file_id: int, *, force: bool = False) -> Resol
     Returns:
         The :class:`~.recorded_date.Resolution` written, or ``None`` when the file is gone.
     """
-    media_file = db.query(MediaFile).filter(MediaFile.id == file_id).one_or_none()
+    media_file = get_media_file(db, file_id)
     if media_file is None:
         logger.debug("recorded_date: file %s no longer exists", file_id)
         return None

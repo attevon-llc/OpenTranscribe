@@ -11,6 +11,7 @@ from opensearchpy.exceptions import OpenSearchException
 
 from app.core.embedding_models import get_speaker_index
 from app.services.opensearch_service import client as _client
+from app.services.opensearch_service.search_sync_queries import speaker_profile_page
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -168,10 +169,6 @@ def sync_speaker_profiles_to_opensearch(db: Session, *, chunk_size: int | None =
     """
     from opensearchpy import helpers
     from opensearchpy.exceptions import OpenSearchException
-    from sqlalchemy import or_
-
-    from app.models.speaker import Speaker
-    from app.models.speaker import SpeakerProfile
 
     client = _client.opensearch_client
     if not client:
@@ -184,24 +181,7 @@ def sync_speaker_profiles_to_opensearch(db: Session, *, chunk_size: int | None =
     last_id = 0
 
     while True:
-        rows = (
-            db.query(
-                Speaker.id,
-                Speaker.uuid,
-                Speaker.profile_id,
-                Speaker.display_name,
-                Speaker.verified,
-                SpeakerProfile.uuid.label("profile_uuid"),
-            )
-            .outerjoin(SpeakerProfile, SpeakerProfile.id == Speaker.profile_id)
-            .filter(
-                Speaker.id > last_id,
-                or_(Speaker.profile_id.isnot(None), Speaker.display_name.isnot(None)),
-            )
-            .order_by(Speaker.id)
-            .limit(size)
-            .all()
-        )
+        rows = speaker_profile_page(db, last_id, size)
         # The rows are plain tuples: end the read transaction before touching the network.
         db.commit()
         if not rows:

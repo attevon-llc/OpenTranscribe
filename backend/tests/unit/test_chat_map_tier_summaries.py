@@ -50,15 +50,9 @@ pytestmark = pytest.mark.unit
 
 
 def _scope_db(rows):
-    """A session whose file_facts (outer) join returns ``rows``.
-
-    Two chained ``.filter()`` calls, matching the real query
-    (``uuid.in_(...)`` then ``is_quarantined.is_(False)``) exactly as
-    ``test_chat_mapreduce.py``'s own helper does.
-    """
+    """A session whose scope-map read (``chat_evidence_queries.scope_map_rows``) returns ``rows``."""
     db = MagicMock()
-    query = db.query.return_value.outerjoin.return_value.filter.return_value
-    query.filter.return_value.all.return_value = rows
+    db.execute.return_value.all.return_value = rows
     return db
 
 
@@ -153,7 +147,7 @@ def test_an_empty_scope_still_short_circuits_with_the_flag_on():
     db = MagicMock()
     hits = scope_digest_hits(db, [], use_summaries=True)
     assert list(hits) == []
-    assert db.query.called is False
+    assert db.execute.called is False
 
 
 # ------------------------------------------------------------------ tiering
@@ -459,26 +453,24 @@ def _facts_db_for_summary_hit(sections_count: int, *, status: str = "completed")
         ]
     }
 
-    def _query(*targets):
-        key = " ".join(str(t) for t in targets)
+    def _execute(statement):
+        key = str(statement)
         result = MagicMock()
         if "redaction_status" in key:
-            result.filter.return_value.first.return_value = SimpleNamespace(
-                id=1, redaction_status=resolved_status, redaction_coverage=None, language="en"
-            )
-        elif "digest" in key:
-            result.filter.return_value.first.return_value = (digest_payload,)
-            # See the matching comment in test_chat_digest_masking.py: the
-            # digest read is now one batched `file_id IN (...)` query per
-            # masking call, not one per hit. Every hit built
-            # by `_summary_hit()` in this module uses `file_id=1`.
-            result.filter.return_value.all.return_value = [(1, digest_payload)]
+            result.all.return_value = [
+                SimpleNamespace(
+                    id=1, redaction_status=resolved_status, redaction_coverage=None, language="en"
+                )
+            ]
         else:
-            result.filter.return_value.order_by.return_value.all.return_value = []
+            # The digest read is one batched `file_id IN (...)` statement per masking call, not
+            # one per hit. Every hit built by `_summary_hit()` in this module uses `file_id=1`.
+            result.all.return_value = [(1, digest_payload)]
         return result
 
     db = MagicMock()
-    db.query.side_effect = _query
+    db.execute.side_effect = _execute
+    db.scalars.return_value.all.return_value = []
     return db
 
 

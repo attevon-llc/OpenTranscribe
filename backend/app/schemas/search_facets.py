@@ -12,6 +12,8 @@ class FacetBucket(BaseModel):
 
 
 class CollectionFacetBucket(BaseModel):
+    """One collection with the number of matching results."""
+
     uuid: str = Field(..., description="Collection public UUID, what `collection_uuid` takes")
     name: str
     count: int = Field(..., ge=0, description="Distinct matching files")

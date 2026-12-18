@@ -326,6 +326,7 @@ def update_file_tags_index(self: Any, file_ids: list[int]) -> dict[str, Any]:
     whole array is overwritten, so a re-run converges and a retry is safe.
 
     Args:
+        self: The bound Celery task instance.
         file_ids: Integer ids of the media files whose tag set changed.
 
     Returns:

@@ -1,3 +1,5 @@
+"""The Celery application: configuration, queues, signal receivers and worker lifecycle wiring."""
+
 # Telemetry opt-outs must be in os.environ before anything can import huggingface_hub (it reads
 # them at import). Keep this the first import.
 from app.core import privacy_env  # noqa: F401  # isort: skip
@@ -6,7 +8,9 @@ from app.core import privacy_env  # noqa: F401  # isort: skip
 
 import logging
 import socket
+from collections.abc import MutableMapping
 
+from celery import Task
 from celery.signals import before_task_publish
 from celery.signals import setup_logging
 from celery.signals import task_postrun
@@ -286,7 +290,7 @@ celery_app.conf.update(
     #             6=admin  8=maintenance
     # NLP queue:  3=user-triggered  5=auto-pipeline  7=admin-batch  9=background
     # Download:   3=single-url  6=playlist
-    # Embedding:  2=pipeline-critical
+    # Embedding queue: 2=pipeline-critical
     # Utility:    1=emergency  3=operational  5=routine  7=background  9=dev-tools
     task_queues=CELERY_QUEUES,
     task_create_missing_queues=False,  # Catch queue name typos at dispatch time
@@ -368,7 +372,7 @@ celery_app.set_default()
 # opt-in. That misreading is very likely why the fork path went unexamined for the
 # whole of issue #631 — see `init_worker_process` below, which DOES fire, on those five.
 @setup_logging.connect
-def configure_celery_logging(**kwargs):
+def configure_celery_logging(**kwargs: object) -> None:
     """Configure structured/text logging for Celery workers and the beat."""
     from app.core.logging_config import configure_logging
 
@@ -386,7 +390,11 @@ def configure_celery_logging(**kwargs):
 # It also counts the publish for the inertness checker (issue #898, app/core/inert.py),
 # first, so a failure in the header work cannot hide a publish from the count.
 @before_task_publish.connect
-def inject_request_id_header(sender=None, headers=None, **kwargs):
+def inject_request_id_header(
+    sender: str | None = None,
+    headers: MutableMapping[str, object] | None = None,
+    **kwargs: object,
+) -> None:
     """Count the publish, then stamp the request_id (if any) and publish time onto headers."""
     from app.core.inert import record_task_published
     from app.core.queue_wait import stamp_published_at
@@ -400,7 +408,13 @@ def inject_request_id_header(sender=None, headers=None, **kwargs):
 
 
 @task_prerun.connect
-def record_replayable_task(task=None, task_id=None, args=None, kwargs=None, **_):
+def record_replayable_task(
+    task: Task | None = None,
+    task_id: str | None = None,
+    args: tuple[object, ...] | None = None,
+    kwargs: dict[str, object] | None = None,
+    **_: object,
+) -> None:
     """Record an idempotent task so it can be replayed if its worker dies (issue #1067)."""
     if task is None or task_id is None:
         return
@@ -410,7 +424,9 @@ def record_replayable_task(task=None, task_id=None, args=None, kwargs=None, **_)
 
 
 @task_postrun.connect
-def clear_replayable_task(task=None, task_id=None, **_):
+def clear_replayable_task(
+    task: Task | None = None, task_id: str | None = None, **_: object
+) -> None:
     """The run ended, whatever its outcome, so it no longer needs replaying."""
     if task is None or task_id is None:
         return
@@ -420,7 +436,7 @@ def clear_replayable_task(task=None, task_id=None, **_):
 
 
 @task_prerun.connect
-def adopt_request_id(task=None, **kwargs):
+def adopt_request_id(task: Task | None = None, **kwargs: object) -> None:
     """Adopt the inbound request_id header into the task's ContextVar."""
     from app.middleware.audit import set_request_id
 
@@ -431,7 +447,7 @@ def adopt_request_id(task=None, **kwargs):
 
 
 @worker_ready.connect
-def warn_inert_max_tasks_per_child(**kwargs):
+def warn_inert_max_tasks_per_child(**kwargs: object) -> None:
     """Warn when --max-tasks-per-child is configured but cannot take effect.
 
     ``--max-tasks-per-child`` is a PREFORK-pool feature: it recycles the child process
@@ -489,7 +505,7 @@ celery_worker_lifecycle.connect_signals()
 
 
 @worker_ready.connect
-def validate_task_routes_on_ready(**kwargs):
+def validate_task_routes_on_ready(**kwargs: object) -> None:
     """Validate that all registered tasks have explicit queue routes, once preload is done."""
     _validate_task_routes()
 
@@ -516,7 +532,7 @@ def unrouted_task_names() -> list[str]:
     )
 
 
-def _validate_task_routes():
+def _validate_task_routes() -> None:
     """Log a warning per registered task missing from task_routes (worker startup).
 
     The enforcing version of this check is ``tests/unit/test_task_routes_complete.py``;
@@ -535,7 +551,7 @@ def _validate_task_routes():
 
 
 @task_postrun.connect
-def close_session_after_task(**kwargs):
+def close_session_after_task(**kwargs: object) -> None:
     """Clear the per-task request_id correlation.
 
     Deliberately does NOT call ``engine.dispose()`` (issue #284 A1.6). Disposing on
@@ -557,7 +573,7 @@ def close_session_after_task(**kwargs):
 # Cooperative stand-down on shutdown (issues #782, #809). Logic lives in
 # app.core.worker_shutdown so it stays unit-testable without importing celery.
 @worker_shutting_down.connect
-def arm_worker_shutdown_flag(**kwargs):
+def arm_worker_shutdown_flag(**kwargs: object) -> None:
     """Mark that a shutdown signal has arrived.
 
     ⚠️ Fires INSIDE celery's signal handler, in the MainProcess, BEFORE the task pool has

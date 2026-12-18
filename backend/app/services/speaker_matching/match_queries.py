@@ -29,9 +29,9 @@ def match_speaker_to_known_speakers(
     accessible_profile_ids: set[int] | None = None,
     organization_id: OrgScope = UNSCOPED,
 ) -> dict[str, Any] | None:
-    """
-    Match a speaker embedding to known speakers, prioritizing profile embeddings
-    for better cross-file recognition accuracy.
+    """Match a speaker embedding to known speakers.
+
+    Prioritizing profile embeddings for better cross-file recognition accuracy.
 
     Args:
         embedding: Speaker embedding vector
@@ -43,6 +43,7 @@ def match_speaker_to_known_speakers(
             speaker kNN so cross-org voiceprints never match. Required in
             effect: this call names no speaker to derive the scope from, so
             leaving it out is refused rather than read as personal.
+        self: The service the method is bound to.
 
     Returns:
         Dictionary with speaker info and confidence, or None
@@ -112,8 +113,8 @@ def match_speaker_to_profiles(
     accessible_profile_ids: set[int] | None = None,
     organization_id: OrgScope = UNSCOPED,
 ) -> dict[str, Any] | None:
-    """
-    Match a speaker embedding against consolidated profile embeddings.
+    """Match a speaker embedding against consolidated profile embeddings.
+
     This provides better accuracy than individual speaker matching.
 
     Args:
@@ -125,6 +126,7 @@ def match_speaker_to_profiles(
             personal). Profile docs mirror ``SpeakerProfile.organization_id``
             so only same-org (or, for None, personal) profiles can match. Leaving it
             out is refused: there is no speaker here to derive the scope from.
+        self: The service the method is bound to.
 
     Returns:
         Dictionary with profile match info and confidence, or None

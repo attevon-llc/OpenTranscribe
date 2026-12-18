@@ -117,6 +117,7 @@ def _process_inner_hits(
             non-empty query, whose every hit matched the text query by
             construction — the split path (#1064) fetches highlights for the
             displayed page only, so the rest of the groups arrive without them.
+        sources: Match sources enabled for this search (``None`` means all).
 
     Returns:
         Tuple of (occurrences, title_highlighted, match_sources,
@@ -285,6 +286,7 @@ def _process_collapsed_results(
             (issue #698). Confidence is only labelled when this is True —
             everywhere else `semantic_confidence` stays "".
         assume_keyword_match: Passed to `_process_inner_hits`; see there.
+        sources: Match sources enabled for this search (``None`` means all).
 
     Returns:
         Tuple of (list of SearchHit, estimated total_files).

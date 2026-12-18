@@ -271,8 +271,9 @@ def list_file_owners(
     ctx: RequestContext = Depends(get_current_context),
     _active: User = Depends(get_current_active_user),  # preserve the is_active gate
 ) -> Any:
-    """List the owners of files visible to the caller, for the gallery's
-    ownership filter (issue #966).
+    """List the owners of files visible to the caller (issue #966).
+
+    Feeds the gallery's ownership filter.
 
     **Closed enumeration, not a directory search.** This deliberately takes
     no free-text query parameter — the caller receives the (capped) list of

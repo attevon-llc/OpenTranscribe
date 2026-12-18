@@ -1,5 +1,4 @@
-"""
-AI Suggestion Service for Tags and Collections
+"""AI Suggestion Service for Tags and Collections.
 
 This service uses LLM to analyze transcripts and suggest relevant tags and
 collections to help users organize their media library. It follows prompt
@@ -73,8 +72,7 @@ class TopicExtractionResult:
 
 
 class TopicExtractionService:
-    """
-    Service for extracting tag and collection suggestions from transcripts using LLM
+    """Service for extracting tag and collection suggestions from transcripts using LLM.
 
     **Three phases, and the split is load-bearing** (see :meth:`extract_topics`):
     a short read session, the provider round trip with **no session open**, then a
@@ -181,6 +179,7 @@ IMPORTANT GUIDELINES:
 """
 
     def __init__(self, db: Session | None = None):
+        """Use ``db`` for DB-only helpers; phases that open their own sessions need none."""
         self.db = db
 
     def _session(self, db: Session | None) -> Session:
@@ -194,8 +193,7 @@ IMPORTANT GUIDELINES:
         return resolved
 
     def _get_user_llm_output_language(self, user_id: int, *, db: Session | None = None) -> str:
-        """
-        Retrieve user's LLM output language setting from the database.
+        """Retrieve user's LLM output language setting from the database.
 
         Args:
             user_id: ID of the user
@@ -219,8 +217,7 @@ IMPORTANT GUIDELINES:
     def create_from_settings(
         user_id: int, db: Session | None = None
     ) -> Optional["TopicExtractionService"]:
-        """
-        Create AI suggestion service if LLM is configured for the user.
+        """Create AI suggestion service if LLM is configured for the user.
 
         Args:
             user_id: User ID for LLM configuration
@@ -341,8 +338,7 @@ IMPORTANT GUIDELINES:
         redaction_cfg: EffectiveRedactionConfig | None = None,
         llm_egress: str | None = None,
     ) -> TopicExtractionResult | None:
-        """
-        Extract tag and collection suggestions from a transcript using LLM
+        """Extract tag and collection suggestions from a transcript using LLM.
 
         **Three phases, and the split is load-bearing.** A short read session
         (transcript + settings), then the provider round trip with **no session
@@ -483,8 +479,7 @@ IMPORTANT GUIDELINES:
         duration: float,
         output_language: str = "en",
     ) -> LLMSuggestionResponse | None:
-        """
-        Call LLM to extract suggestions from transcript with provider-specific optimizations
+        """Call LLM to extract suggestions from transcript with provider-specific optimizations.
 
         Args:
             llm_service: LLM service instance
@@ -572,8 +567,7 @@ IMPORTANT GUIDELINES:
     def _parse_llm_response(
         self, response_text: str, provider: LLMProvider
     ) -> LLMSuggestionResponse | None:
-        """
-        Parse LLM response and extract JSON with provider-specific handling
+        """Parse LLM response and extract JSON with provider-specific handling.
 
         Args:
             response_text: Raw LLM response
@@ -582,7 +576,6 @@ IMPORTANT GUIDELINES:
         Returns:
             Parsed response or None
         """
-
         try:
             json_str = None
 
@@ -638,8 +631,7 @@ IMPORTANT GUIDELINES:
         *,
         db: Session | None = None,
     ) -> TopicSuggestion | None:
-        """
-        Store suggestion in PostgreSQL
+        """Store suggestion in PostgreSQL.
 
         Args:
             media_file: Media file instance

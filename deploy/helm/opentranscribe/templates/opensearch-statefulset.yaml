@@ -1,0 +1,113 @@
+{{- if .Values.opensearch.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "opentranscribe.fullname" . }}-opensearch
+  labels:
+    {{- include "opentranscribe.labels" (dict "root" . "component" "opensearch") | nindent 4 }}
+spec:
+  replicas: 1
+  serviceName: opensearch
+  {{- include "opentranscribe.retention" . | nindent 2 }}
+  selector:
+    matchLabels:
+      {{- include "opentranscribe.selectorLabels" (dict "root" . "component" "opensearch") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "opentranscribe.labels" (dict "root" . "component" "opensearch") | nindent 8 }}
+      {{- include "opentranscribe.podAnnotations" . | nindent 6 }}
+    spec:
+      {{- include "opentranscribe.podCommon" (dict "root" . "placement" true) | nindent 6 }}
+      securityContext:
+        {{- include "opentranscribe.podSecurity" (dict "user" 1000 "group" 1000 "fsGroup" 1000) | nindent 8 }}
+      {{- if .Values.opensearch.sysctlInit.enabled }}
+      initContainers:
+        - name: sysctl
+          image: {{ .Values.image.opensearch | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["sysctl", "-w", "vm.max_map_count=262144"]
+          securityContext:
+            privileged: true
+            runAsUser: 0
+            runAsNonRoot: false
+      {{- end }}
+      containers:
+        - name: opensearch
+          image: {{ .Values.image.opensearch | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 9200
+            - name: metrics
+              containerPort: 9600
+          env:
+            - name: discovery.type
+              value: single-node
+            - name: bootstrap.memory_lock
+              value: {{ .Values.opensearch.memoryLock | quote }}
+            - name: OPENSEARCH_JAVA_OPTS
+              value: {{ .Values.opensearch.javaOpts | quote }}
+            - name: DISABLE_SECURITY_PLUGIN
+              value: {{ .Values.env.OPENSEARCH_DISABLE_SECURITY | default "true" | quote }}
+            - name: cluster.routing.allocation.disk.watermark.low
+              value: 30gb
+            - name: cluster.routing.allocation.disk.watermark.high
+              value: 20gb
+            - name: cluster.routing.allocation.disk.watermark.flood_stage
+              value: 10gb
+            - name: plugins.ml_commons.only_run_on_ml_node
+              value: "false"
+            - name: plugins.ml_commons.native_memory_threshold
+              value: "99"
+            - name: plugins.ml_commons.model_access_control_enabled
+              value: "false"
+            {{- include "opentranscribe.secretEnv" (dict "root" . "name" "OPENSEARCH_INITIAL_ADMIN_PASSWORD" "key" "OPENSEARCH_ADMIN_PASSWORD") | nindent 12 }}
+            - name: plugins.security.ssl.transport.pemcert_filepath
+              value: certs/esnode.pem
+            - name: plugins.security.ssl.transport.pemkey_filepath
+              value: certs/esnode-key.pem
+            - name: plugins.security.ssl.transport.pemtrustedcas_filepath
+              value: certs/root-ca.pem
+            - name: plugins.security.ssl.http.enabled
+              value: {{ .Values.env.OPENSEARCH_USE_TLS | default "false" | quote }}
+            - name: plugins.security.ssl.http.pemcert_filepath
+              value: certs/esnode.pem
+            - name: plugins.security.ssl.http.pemkey_filepath
+              value: certs/esnode-key.pem
+            - name: plugins.security.ssl.http.pemtrustedcas_filepath
+              value: certs/root-ca.pem
+            - name: plugins.security.allow_default_init_securityindex
+              value: "true"
+          {{- include "opentranscribe.probes" (dict "start" 60 "period" 5 "timeout" 10 "retries" 20 "handler" (dict "exec" (dict "command" (list "sh" "-c" "curl -fsS http://localhost:9200 || exit 1")))) | nindent 10 }}
+          securityContext:
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+          {{- with index .Values.resources "opensearch" }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /usr/share/opensearch/data
+            - name: models
+              mountPath: /usr/share/opensearch/config/analysis
+              subPath: opensearch-synonyms
+              readOnly: true
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: {{ include "opentranscribe.claimName" (dict "root" . "volume" "models") }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          {{- include "opentranscribe.selectorLabels" (dict "root" . "component" "opensearch") | nindent 10 }}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.opensearch.persistence.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.opensearch.persistence.size }}
+{{- end }}

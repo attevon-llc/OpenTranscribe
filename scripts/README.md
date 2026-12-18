@@ -189,7 +189,7 @@ fails when it is stale.
 | `scripts/guards/check_raw_env.py` | Ratchet guard: raw process-environment reads in ``backend/app``. |
 | `scripts/guards/check_readme_budget.py` | Pre-commit guard: a README stays short and points to the docs site. |
 | `scripts/guards/check_ruff_ratchet.py` | Guard: per-function complexity, per-file broad-except counts and rule-family counts may not grow. |
-| `scripts/guards/check_scripts_mypy.py` | Ratchet guard: mypy over the tooling packages under ``scripts/`` may not gain errors. |
+| `scripts/guards/check_scripts_mypy.py` | Ratchet guard: mypy over every Python file under ``scripts/`` may not gain errors. |
 | `scripts/guards/check_shard_coverage.py` | Fail unless the CI test shards together run every test exactly once. |
 | `scripts/guards/check_shell_dead_code.py` | Ratchet guard: shell dead code (ShellCheck SC2329, SC2317) may not grow. |
 | `scripts/guards/check_shell_helpers.py` | Ratchet guard: logging and exit helpers defined in shell files outside ``scripts/lib/``. |

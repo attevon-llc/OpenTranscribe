@@ -1,5 +1,4 @@
-"""
-Smart Speaker Suggestion Service.
+"""Smart Speaker Suggestion Service.
 
 This service implements intelligent speaker identification suggestions that:
 - Prioritize verified speaker profiles
@@ -57,8 +56,7 @@ def _media_file_org_ids(db: Session, media_file_ids: set[int]) -> dict[int, int 
 
 
 def _determine_confidence_level(confidence: float, embedding_count: int = 1) -> tuple[str, bool]:
-    """
-    Determine the reason string and auto_accept flag based on confidence level.
+    """Determine the reason string and auto_accept flag based on confidence level.
 
     Args:
         confidence: Confidence score (0.0 to 1.0)
@@ -93,8 +91,7 @@ def _check_opensearch_profiles_exist(
     user_id: int,
     accessible_profile_ids: set[int] | None = None,
 ) -> bool:
-    """
-    Check if any profile documents exist for the user/scope in OpenSearch.
+    """Check if any profile documents exist for the user/scope in OpenSearch.
 
     Returns False if index doesn't exist or no profiles found, True otherwise.
     """
@@ -140,8 +137,7 @@ def _check_opensearch_profiles_exist(
 def _convert_profile_match_to_suggestion(
     match: dict[str, Any],
 ) -> Optional["ConsolidatedSuggestion"]:
-    """
-    Convert a profile match dictionary to a ConsolidatedSuggestion.
+    """Convert a profile match dictionary to a ConsolidatedSuggestion.
 
     Returns None if required fields are missing.
     """
@@ -168,8 +164,7 @@ def _convert_profile_match_to_suggestion(
 
 @dataclass
 class ConsolidatedSuggestion:
-    """
-    Represents a consolidated speaker suggestion with metadata.
+    """Represents a consolidated speaker suggestion with metadata.
 
     This dataclass encapsulates all information needed by the frontend
     to display speaker suggestions without additional processing.
@@ -214,8 +209,7 @@ def _dedupe_rank_and_limit(
 
 
 class SmartSpeakerSuggestionService:
-    """
-    Advanced speaker suggestion service with intelligent filtering and consolidation.
+    """Advanced speaker suggestion service with intelligent filtering and consolidation.
 
     This service implements all business logic for speaker suggestions including:
     - Profile-based voice matching using consolidated embeddings
@@ -260,6 +254,8 @@ class SmartSpeakerSuggestionService:
                 switched off (``PrivacyView.voiceprints_off_file_ids``). Their speakers get
                 no embedding read and no kNN, only the LLM suggestion. Required, with no
                 default, so a caller cannot forget the policy and fail open.
+            confidence_threshold: Lowest confidence a suggestion needs to be kept.
+            max_suggestions: Most suggestions to keep per speaker.
 
         Returns dict mapping speaker.id (int) -> list[ConsolidatedSuggestion].
         """
@@ -367,7 +363,7 @@ class SmartSpeakerSuggestionService:
 
     @staticmethod
     def format_for_api(suggestions: list[ConsolidatedSuggestion]) -> list[dict[str, Any]]:
-        """Format consolidated suggestions for API response with clear type labels"""
+        """Format consolidated suggestions for API response with clear type labels."""
         formatted = []
 
         for suggestion in suggestions:

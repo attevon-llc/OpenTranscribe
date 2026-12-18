@@ -75,6 +75,7 @@ class RemovalResult:
 
     @property
     def scheduled(self) -> bool:
+        """Whether an erasure was scheduled (there is a ledger entry)."""
         return self.entry is not None
 
 
@@ -140,8 +141,10 @@ def restore_account(
     now: datetime | None = None,
     client: dict[str, Any] | None = None,
 ) -> ErasureLedgerEntry:
-    """Cancel the erasure and reactivate the account if it was active when removed, in the
-    cancellation's commit. Organization content already handed over stays with the organization.
+    """Cancel the erasure and reactivate the account if it was active when removed.
+
+    The reactivation is in the cancellation's commit. Organization content already handed over
+    stays with the organization.
 
     Raises:
         scheduled_erasure_service.ScheduledErasureError: ``already_executing`` once the grace is

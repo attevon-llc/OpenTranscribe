@@ -42,7 +42,7 @@ protocol, ``PM``/``ID``/``UI``/``ME``), falling back to ``"Participant <channel>
 from __future__ import annotations
 
 import re
-import xml.etree.ElementTree as ET  # see nxt.py's XML trust note  # nosec B405
+import xml.etree.ElementTree as ET  # nosec B405 - see nxt.py's XML trust note
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -94,7 +94,7 @@ def _read_words_by_id(path: Path) -> dict[int, _TimedElement]:
     resolving an ``nite:id`` range — the position of an id in that filtered list no longer
     matches its numeric suffix once anything upstream was skipped or merged.
     """
-    root = ET.parse(path).getroot()  # noqa: S314 - see module note on XML trust  # nosec B314
+    root = ET.parse(path).getroot()  # noqa: S314 - see module note on XML trust  # nosec B314 - see module note on XML trust
     out: dict[int, _TimedElement] = {}
     for el in root:
         raw_id = el.get(_NITE_ID_ATTR)
@@ -160,7 +160,7 @@ def _read_channel_turns(segments_path: Path, words_path: Path, speaker: str) -> 
     non-verbal-only and correctly contribute nothing to the index.
     """
     words_by_id = _read_words_by_id(words_path)
-    root = ET.parse(segments_path).getroot()  # noqa: S314 - see module note  # nosec B314
+    root = ET.parse(segments_path).getroot()  # noqa: S314 - see module note  # nosec B314 - see module note
     turns: list[Turn] = []
     for segment in root:
         if segment.tag.rsplit("}", 1)[-1] != "segment":
@@ -212,6 +212,7 @@ class AMIDistractorAdapter(CorpusAdapter):
     key = "ami"
 
     def __init__(self, root: Path, qmsum_root: Path) -> None:
+        """Read the AMI corpus under ``root`` with the QMSum corpus at ``qmsum_root``."""
         super().__init__(root)
         self.qmsum_root = Path(qmsum_root)
 
@@ -261,6 +262,7 @@ class AMIDistractorAdapter(CorpusAdapter):
         raise FileNotFoundError(f"No QMSum data/Product/all/ tree found under {self.qmsum_root}")
 
     def describe(self) -> CorpusInfo:
+        """Identify this copy of the AMI corpus."""
         return CorpusInfo(
             key=self.key,
             name="AMI Meeting Corpus (distractor haystack)",
@@ -274,7 +276,8 @@ class AMIDistractorAdapter(CorpusAdapter):
         )
 
     def meeting_ids(self) -> list[str]:
-        root = ET.parse(self._meetings_xml).getroot()  # noqa: S314 - see nxt.py  # nosec B314
+        """The ids of the meetings in the corpus."""
+        root = ET.parse(self._meetings_xml).getroot()  # noqa: S314 - see nxt.py  # nosec B314 - see nxt.py
         all_ids = {m.get("observation") for m in root if m.get("observation")}
         distractors = all_ids - self._qmsum_product_ids
         return sorted(m for m in distractors if m)
@@ -302,6 +305,7 @@ class AMIDistractorAdapter(CorpusAdapter):
         return AMI_ROLE_TO_QMSUM.get(role, f"Participant {channel}")
 
     def load(self, meeting_id: str) -> MeetingDoc:
+        """Load one meeting as a document."""
         segments_dir = self._extracted / "segments"
         words_dir = self._extracted / "words"
         merged: list[Turn] = []

@@ -46,9 +46,11 @@ def differing_settings(recorded: dict[str, Any], current: dict[str, Any]) -> lis
     differing: list[str] = []
     if recorded.get("splitter") != current.get("splitter"):
         differing.append("splitter")
-    for key in _PARAMS:
-        if (recorded.get(key) or {}).get("value") != (current.get(key) or {}).get("value"):
-            differing.append(key)
+    differing.extend(
+        key
+        for key in _PARAMS
+        if (recorded.get(key) or {}).get("value") != (current.get(key) or {}).get("value")
+    )
     return differing
 
 

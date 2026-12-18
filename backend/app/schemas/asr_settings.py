@@ -16,6 +16,8 @@ from app.schemas.pipeline import ASRSwitchResult
 
 
 class ASRProvider(StrEnum):
+    """The ASR providers a configuration can name."""
+
     LOCAL = "local"
     DEEPGRAM = "deepgram"
     ASSEMBLYAI = "assemblyai"
@@ -154,6 +156,8 @@ class ASRModelCapabilities(BaseModel):
 
 
 class ASRModelInfo(BaseModel):
+    """One model a provider offers."""
+
     id: str
     display_name: str
     description: str
@@ -185,6 +189,8 @@ class ASRModelInfo(BaseModel):
 
 
 class ASRProviderInfo(BaseModel):
+    """One ASR provider with the capabilities and requirements the client needs."""
+
     id: str
     display_name: str
     requires_api_key: bool
@@ -205,10 +211,14 @@ class ASRProviderInfo(BaseModel):
 
 
 class ASRProviderCatalog(BaseModel):
+    """The catalogue of ASR providers."""
+
     providers: list[ASRProviderInfo]
 
 
 class UserASRSettingsBase(BaseModel):
+    """The fields shared by every user ASR configuration."""
+
     name: str
     provider: ASRProvider
     model_name: str
@@ -221,6 +231,7 @@ class UserASRSettingsBase(BaseModel):
     @field_validator("access_key_id")
     @classmethod
     def validate_access_key_id(cls, v: str | None) -> str | None:
+        """Reject an access key id longer than 200 characters."""
         if v and len(v.strip()) > 200:
             raise ValueError("access_key_id must not exceed 200 characters")
         return v.strip() if v else v
@@ -228,6 +239,7 @@ class UserASRSettingsBase(BaseModel):
     @field_validator("name")
     @classmethod
     def validate_name(cls, v: str) -> str:
+        """Strip the name and reject an empty one."""
         v = v.strip()
         if not v:
             raise ValueError("Name cannot be empty")
@@ -238,25 +250,32 @@ class UserASRSettingsBase(BaseModel):
     @field_validator("base_url")
     @classmethod
     def validate_base_url(cls, v: str | None) -> str | None:
+        """Validate the provider base URL."""
         return _validate_base_url_value(v)
 
 
 class UserASRSettingsCreate(UserASRSettingsBase):
+    """The request body that creates a user ASR configuration."""
+
     api_key: str | None = None
 
     @field_validator("api_key")
     @classmethod
     def validate_api_key(cls, v: str | None) -> str | None:
+        """Reject an API key outside the allowed length."""
         return _validate_api_key_length_value(v)
 
     @model_validator(mode="after")
     def validate_region_for_provider(self) -> "UserASRSettingsCreate":
+        """Reject a region the provider does not offer."""
         _validate_region_for_provider(self.provider.value, self.region)
         _require_base_url_for_provider(self.provider.value, self.base_url)
         return self
 
 
 class UserASRSettingsUpdate(BaseModel):
+    """The request body that changes a user ASR configuration; ``None`` fields stay unchanged."""
+
     name: str | None = None
     provider: ASRProvider | None = None
     model_name: str | None = None
@@ -278,15 +297,19 @@ class UserASRSettingsUpdate(BaseModel):
     @field_validator("api_key")
     @classmethod
     def validate_api_key(cls, v: str | None) -> str | None:
+        """Reject an API key outside the allowed length."""
         return _validate_api_key_length_value(v)
 
     @field_validator("base_url")
     @classmethod
     def validate_base_url(cls, v: str | None) -> str | None:
+        """Validate the provider base URL."""
         return _validate_base_url_value(v)
 
 
 class UserASRSettingsResponse(UserASRSettingsBase):
+    """A user ASR configuration as returned to the client, without its secrets."""
+
     uuid: UUID
     has_api_key: bool
     has_access_key_id: bool = False
@@ -305,12 +328,16 @@ class UserASRSettingsResponse(UserASRSettingsBase):
 
 
 class ASRSettingsList(BaseModel):
+    """The user's ASR configurations."""
+
     configs: list[UserASRSettingsResponse]
     shared_configs: list[UserASRSettingsResponse] = []
     active_config_uuid: UUID | None = None
 
 
 class ASRConnectionTestRequest(BaseModel):
+    """The request body that tests an ASR connection."""
+
     provider: ASRProvider
     api_key: str | None = None
     access_key_id: str | None = None  # AWS access key ID (Secret arrives via api_key)
@@ -321,21 +348,26 @@ class ASRConnectionTestRequest(BaseModel):
     @field_validator("api_key")
     @classmethod
     def validate_api_key(cls, v: str | None) -> str | None:
+        """Reject an API key outside the allowed length."""
         return _validate_api_key_length_value(v)
 
     @field_validator("base_url")
     @classmethod
     def validate_base_url(cls, v: str | None) -> str | None:
+        """Validate the provider base URL."""
         return _validate_base_url_value(v)
 
     @model_validator(mode="after")
     def validate_region_for_provider(self) -> "ASRConnectionTestRequest":
+        """Reject a region the provider does not offer."""
         _validate_region_for_provider(self.provider.value, self.region)
         _require_base_url_for_provider(self.provider.value, self.base_url)
         return self
 
 
 class SetActiveASRConfigRequest(BaseModel):
+    """The request body that makes one ASR configuration the active one."""
+
     # Both fields are optional so callers can send either name.
     # At least one must be provided; endpoint validation enforces this.
     config_uuid: UUID | None = None  # canonical field name
@@ -347,6 +379,8 @@ class SetActiveASRConfigRequest(BaseModel):
 
 
 class ASRStatusResponse(BaseModel):
+    """Whether the user has ASR settings and which one is active."""
+
     has_settings: bool
     active_config: UserASRSettingsResponse | None = None
     using_local_default: bool

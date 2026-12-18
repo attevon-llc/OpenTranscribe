@@ -147,15 +147,14 @@ def write_audio(file_uuid: str, src_path: str) -> Path | None:
     """
     if not is_scratch_available():
         return None
-    if not src_path or not os.path.exists(src_path):
+    if not src_path or not Path(src_path).exists():
         return None
 
     dest_dir = scratch_dir_for(file_uuid)
     dest = scratch_audio_path(file_uuid)
     try:
         dest_dir.mkdir(parents=True, exist_ok=True)
-        if os.path.exists(dest):
-            os.unlink(dest)
+        dest.unlink(missing_ok=True)
         # Try a hard link first (same inode, zero copy) — never removes the source.
         try:
             os.link(src_path, dest)
@@ -182,11 +181,10 @@ def read_audio(file_uuid: str, dest_path: str) -> bool:
     if not src.exists():
         return False
     try:
-        os.makedirs(os.path.dirname(dest_path) or ".", exist_ok=True)
+        Path(dest_path).parent.mkdir(parents=True, exist_ok=True)
         # Try a hard link first — same inode, zero copy.
         try:
-            if os.path.exists(dest_path):
-                os.unlink(dest_path)
+            Path(dest_path).unlink(missing_ok=True)
             os.link(src, dest_path)
         except OSError:
             shutil.copy2(src, dest_path)

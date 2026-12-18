@@ -14,6 +14,8 @@ PipelineStepName = Literal["transcription", "diarization", "speaker_id", "llm"]
 
 
 class PipelineIssueOut(BaseModel):
+    """One issue found in a pipeline step."""
+
     code: str = Field(description="Stable code; i18n key settings.pipeline.issue.<code>")
     severity: Literal["error", "warning", "info"]
     step: PipelineStepName
@@ -21,6 +23,8 @@ class PipelineIssueOut(BaseModel):
 
 
 class PipelineStepOut(BaseModel):
+    """The state of one pipeline step."""
+
     step: PipelineStepName
     enabled: bool
     where: Literal["server", "cloud"] | None = Field(
@@ -54,6 +58,8 @@ class PipelineStepOut(BaseModel):
 
 
 class PipelineView(BaseModel):
+    """The processing pipeline as the client shows it."""
+
     steps: list[PipelineStepOut] = Field(description="Always four, in processing order")
     issues: list[PipelineIssueOut]
     deployment_mode: Literal["full", "lite"]
@@ -61,8 +67,7 @@ class PipelineView(BaseModel):
 
 
 class ASRSwitchResult(BaseModel):
-    """Response of the ASR-side switches (``set-active``, ``clear-active``, issue #1225) and of
-    deleting a config (``DELETE /asr-settings/config/{uuid}``, issue #1236).
+    """Response of the ASR-side switches (``set-active``, ``clear-active``, issue #1225) and of deleting a config (``DELETE /asr-settings/config/{uuid}``, issue #1236).
 
     ``pipeline_issues`` is the caller's pipeline AFTER the change: warnings, and errors the
     change did not introduce (a switch that would introduce a diarization-step error, or on

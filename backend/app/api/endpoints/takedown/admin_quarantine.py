@@ -71,7 +71,6 @@ def list_quarantined_files(
     an admin who deliberately kept a hold on a released file had no way to find
     it again through the API a review-queue client would use.
     """
-
     from app.services.takedown.takedown_authority import origin_value
     from app.services.takedown.takedown_notice_queries import live_notice_refs
 

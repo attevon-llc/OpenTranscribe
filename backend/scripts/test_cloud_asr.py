@@ -14,6 +14,7 @@ import argparse
 
 
 def main() -> None:
+    """Run one cloud ASR request against a sample file."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--config-id", type=int, required=True)
     ap.add_argument("--audio", required=True)

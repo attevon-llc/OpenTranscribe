@@ -112,8 +112,10 @@ def _export_message(row: ChatMessage, *, hidden_by_takedown: bool) -> _ExportMes
 
 
 def _safe_filename(title: str | None, extension: str) -> str:
-    """Build a tidy download filename from a conversation title (header-safe via
-    ``attachment_header``)."""
+    """Build a tidy download filename from a conversation title.
+
+    Header-safe via ``attachment_header``.
+    """
     base = (title or "conversation").strip() or "conversation"
     cleaned = "".join(ch if ch.isalnum() or ch in " -_" else "-" for ch in base)[:60]
     cleaned = cleaned.strip() or "conversation"

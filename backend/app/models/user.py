@@ -1,3 +1,5 @@
+"""The user account model."""
+
 import uuid as uuid_pkg
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -48,6 +50,8 @@ if TYPE_CHECKING:
 
 
 class User(Base):
+    """A user account."""
+
     __tablename__ = "user"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)

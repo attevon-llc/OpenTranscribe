@@ -1253,7 +1253,7 @@ SKIP_SECURITY_SCAN=true ./scripts/build/docker-build-push.sh
 Other variables (see `./scripts/build/docker-build-push.sh help` for the authoritative list):
 `BUILD_MODE=local` (host-arch only, `--load`, pushes nothing), `PUSH_LATEST=false`,
 `BUILD_CACHE_REGISTRY`, `DRY_RUN=true` (print the buildx invocations and exit),
-`REMOTE_BUILDER_NAME`, `FAIL_ON_SECURITY_ISSUES`, `FAIL_ON_CRITICAL`, `PUSH_SECURITY_REPORTS=true`
+`REMOTE_BUILDER_NAME`, `FAIL_ON_SECURITY_ISSUES`, `FAIL_ON_FIXABLE_HIGH`, `PUSH_SECURITY_REPORTS=true`
 (git-commits and pushes `security/reports/` to the current branch).
 
 ### Image Tagging Strategy

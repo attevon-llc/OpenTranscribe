@@ -60,8 +60,7 @@ _OPTIONAL_TOP_LEVEL_FIELDS = (
 
 
 class AuditLogger:
-    """
-    Structured audit logging service.
+    """Structured audit logging service.
 
     Provides JSON-formatted audit logs compliant with FedRAMP AU-2/AU-3 requirements.
     """
@@ -129,8 +128,7 @@ class AuditLogger:
         outcome: AuditOutcome,
         **fields: Unpack[AuditEventFields],
     ) -> None:
-        """
-        Log an audit event.
+        """Log an audit event.
 
         ``user_id`` is the ACTOR — who performed the action. ``target_user_id``
         is who it was performed ON. For a self-service action they are the same
@@ -331,6 +329,11 @@ class AuditLogger:
         """Log a successful login.
 
         Args:
+            user_id: The authenticated user's id.
+            username: The login name used.
+            source_ip: The client address the login came from.
+            user_agent: The client's user agent.
+            auth_method: How the user authenticated (``password``, ``oidc``, ...).
             details: Extra method-specific diagnostics merged alongside
                 ``auth_method`` — e.g. OIDC's ``claim_keys`` (P1.2), so an admin
                 can see what an IdP actually sent without this becoming a second
@@ -352,8 +355,11 @@ class AuditLogger:
         auth_method: str,
         details: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """The :meth:`log` arguments of a successful login, for :meth:`log_login_success`
-        and for a caller that stages the event in the outbox (``services/audit_outbox``)."""
+        """The :meth:`log` arguments of a successful login.
+
+        Serves :meth:`log_login_success` and a caller that stages the event in the outbox
+        (``services/audit_outbox``).
+        """
         return {
             "event_type": AuditEventType.AUTH_LOGIN_SUCCESS,
             "outcome": AuditOutcome.SUCCESS,

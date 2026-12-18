@@ -79,6 +79,8 @@ def update_ai_summary_setting(
 
     Args:
         enabled: Whether to auto-generate summaries after transcription.
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         Updated setting and confirmation message.

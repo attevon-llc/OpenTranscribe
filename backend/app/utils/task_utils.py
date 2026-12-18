@@ -1,3 +1,5 @@
+"""Task helpers: media file status updates and task bookkeeping."""
+
 import logging
 from datetime import UTC
 from datetime import datetime

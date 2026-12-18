@@ -28,6 +28,7 @@ import sys
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the identity source re-verification command; return the exit code."""
     parser = argparse.ArgumentParser(prog="reverify_identity_sources", description=__doc__)
     parser.add_argument("--apply", action="store_true", help="Clear stamps (default: dry run).")
     parser.add_argument(

@@ -56,8 +56,7 @@ def get_mfa_status(
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ) -> Any:
-    """
-    Get MFA status for the current user.
+    """Get MFA status for the current user.
 
     Returns whether MFA is enabled/configured for the user and
     whether the system requires MFA.
@@ -87,8 +86,7 @@ def setup_mfa(
     enrollment: EnrollmentContext = Depends(get_user_for_enrollment),
     db: Session = Depends(get_db),
 ) -> Any:
-    """
-    Initiate MFA setup for the current user.
+    """Initiate MFA setup for the current user.
 
     Returns the TOTP secret, provisioning URI, and QR code for authenticator app setup.
     The user must verify with a valid TOTP code to complete setup.
@@ -190,8 +188,7 @@ def verify_mfa_setup(
     enrollment: EnrollmentContext = Depends(get_user_for_enrollment),
     db: Session = Depends(get_db),
 ) -> Any:
-    """
-    Verify MFA setup with the initial TOTP code.
+    """Verify MFA setup with the initial TOTP code.
 
     This completes the MFA setup process and generates backup codes.
     Backup codes are returned only once - the user must save them securely.
@@ -320,8 +317,7 @@ def verify_mfa(
     request_body: MFAVerifyRequest,
     db: Session = Depends(get_db),
 ) -> Any:
-    """
-    Verify MFA code during login.
+    """Verify MFA code during login.
 
     This endpoint is called after successful password authentication when
     the user has MFA enabled. It accepts either a TOTP code or a backup code.
@@ -403,8 +399,7 @@ def disable_mfa(
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
-    """
-    Disable MFA for the current user.
+    """Disable MFA for the current user.
 
     Requires a valid TOTP code or backup code to confirm the action.
 

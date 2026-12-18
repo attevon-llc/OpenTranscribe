@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The scan setting `FAIL_ON_CRITICAL` is now `FAIL_ON_FIXABLE_HIGH`, which says what it gates on
+  (HIGH and CRITICAL findings with a published fix). The old name is no longer read.
+
 ## [0.7.0] - 2026-12-08
 
 This release combines what was planned as three releases. Speech and media processing moves into

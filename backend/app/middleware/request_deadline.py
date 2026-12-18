@@ -97,9 +97,11 @@ class RequestDeadlineMiddleware:
     """Give every non-exempt HTTP request ``REQUEST_DEADLINE_SECONDS`` of statements."""
 
     def __init__(self, app: ASGIApp) -> None:
+        """Wrap the ASGI application ``app``."""
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Run the request under the configured deadline unless the route is exempt."""
         seconds = float(settings.REQUEST_DEADLINE_SECONDS)
         if scope["type"] != "http" or seconds <= 0 or is_exempt(scope["method"], scope["path"]):
             await self.app(scope, receive, send)

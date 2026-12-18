@@ -41,7 +41,7 @@ def db_returning(rows: list[Any]) -> MagicMock:
     """A ``Session`` whose statements yield ``rows``.
 
     Both styles a ``*_queries`` module uses answer: the legacy ``query(...).filter(...)``
-    chain and ``execute(select(...))`` give ``rows``; ``scalars(select(...))`` gives each
+    chain and ``execute(select(...))`` give ``rows``; ``scalar(select(...))`` gives the first row; ``scalars(select(...))`` gives each
     row's first column.
     """
     db = MagicMock(spec=Session)
@@ -50,6 +50,9 @@ def db_returning(rows: list[Any]) -> MagicMock:
     query.distinct.return_value = query
     query.all.return_value = rows
     query.first.return_value = rows[0] if rows else None
+    db.scalar.return_value = (
+        (rows[0][0] if isinstance(rows[0], tuple) else rows[0]) if rows else None
+    )
     db.execute.return_value.all.return_value = rows
     db.execute.return_value.first.return_value = rows[0] if rows else None
     db.scalars.side_effect = lambda *_a, **_k: iter(

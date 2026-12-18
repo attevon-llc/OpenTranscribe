@@ -164,6 +164,11 @@ def stale_mypy_entries(
         if isinstance(mypy.get("mypy_path"), list)
         else [(Path(base) / mypy.get("mypy_path", ".")).as_posix().removeprefix("./")]
     )
+    # With explicit_package_bases, top-level packages are also based in the current directory,
+    # which is the config's directory: the hooks run mypy from the repo root on the root config.
+    # mypy docs, "The mypy command line" > --explicit-package-bases.
+    if mypy.get("explicit_package_bases"):
+        roots.append(base)
     roots = [r if r != "." else "" for r in roots]
     declared = _requirement_names(requirements)
     stale = []
@@ -393,6 +398,22 @@ def test_mypy_planted_overrides_are_flagged(tmp_path: Path) -> None:
     )
     stale = stale_mypy_entries(cfg, _TRACKED, tmp_path, ["celery==5.0"])
     assert sorted(s.rsplit("::", 1)[1] for s in stale) == ["app.gone.*", "ghostlib.*"]
+
+
+@pytest.mark.parametrize(
+    ("explicit", "expected"), [(True, ["scripts.gone"]), (False, ["scripts.gone", "scripts.tool"])]
+)
+def test_mypy_override_resolves_from_the_config_dir_only_with_explicit_bases(
+    tmp_path: Path, explicit: bool, expected: list[str]
+) -> None:
+    cfg = _write(
+        tmp_path,
+        "pyproject.toml",
+        f'[tool.mypy]\nmypy_path = "backend"\nexplicit_package_bases = {str(explicit).lower()}\n'
+        '[[tool.mypy.overrides]]\nmodule = ["scripts.tool", "scripts.gone"]\nignore_errors = true\n',
+    )
+    stale = stale_mypy_entries(cfg, [*_TRACKED, "scripts/tool.py"], tmp_path, [])
+    assert sorted(s.rsplit("::", 1)[1] for s in stale) == expected
 
 
 def test_precommit_planted_prefix_is_flagged(tmp_path: Path) -> None:

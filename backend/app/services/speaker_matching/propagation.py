@@ -26,11 +26,11 @@ logger = logging.getLogger(__name__)
 def get_speaker_embedding_for_propagation(
     self: "SpeakerMatchingService", matched_speaker_id: int
 ) -> tuple[list[float] | None, str | None]:
-    """
-    Get speaker embedding for profile propagation.
+    """Get speaker embedding for profile propagation.
 
     Args:
         matched_speaker_id: ID of the speaker to get embedding for
+        self: The service the method is bound to.
 
     Returns:
         Tuple of (embedding, speaker_uuid) or (None, None) if not found
@@ -58,11 +58,11 @@ def get_speaker_embedding_for_propagation(
 
 
 def should_propagate_to_speaker(self: "SpeakerMatchingService", speaker: Speaker) -> bool:
-    """
-    Check if a speaker should receive profile propagation.
+    """Check if a speaker should receive profile propagation.
 
     Args:
         speaker: Speaker to check
+        self: The service the method is bound to.
 
     Returns:
         True if speaker should be updated with profile
@@ -77,12 +77,12 @@ def should_propagate_to_speaker(self: "SpeakerMatchingService", speaker: Speaker
 def update_speakers_in_opensearch(
     self: "SpeakerMatchingService", updated_speakers: list[Speaker], profile_id: int
 ) -> None:
-    """
-    Update speakers in OpenSearch after profile propagation.
+    """Update speakers in OpenSearch after profile propagation.
 
     Args:
         updated_speakers: List of speakers to update
         profile_id: Profile ID assigned to speakers
+        self: The service the method is bound to.
     """
     from app.services.opensearch_service import update_speaker_profile
 
@@ -104,14 +104,16 @@ def update_speakers_in_opensearch(
 def propagate_profile_assignment(
     self: "SpeakerMatchingService", matched_speaker_id: int, profile_id: int, user_id: int
 ) -> None:
-    """
-    When a speaker is assigned to a profile, find and update other similar speakers
-    with the same profile assignment.
+    """Propagate a profile assignment to other similar speakers.
+
+    When a speaker is assigned to a profile, find and update other similar speakers with the same
+    profile assignment.
 
     Args:
         matched_speaker_id: ID of the speaker that was just assigned to a profile
         profile_id: ID of the profile assigned
         user_id: User ID for scoping
+        self: The service the method is bound to.
     """
     try:
         embedding, _ = self._get_speaker_embedding_for_propagation(matched_speaker_id)

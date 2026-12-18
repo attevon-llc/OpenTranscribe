@@ -1,5 +1,4 @@
-"""
-Database migration utilities.
+"""Database migration utilities.
 
 Runs Alembic migrations automatically on application startup.
 Alembic is the sole authority for database schema creation and upgrades.
@@ -420,7 +419,6 @@ def run_migrations() -> None:
     Raises:
         MigrationLockTimeoutError: Another session held the lock past the bound.
     """
-
     logger.info("Checking database migrations...")
 
     _await_database_available()

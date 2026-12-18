@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import difflib
 import re
-import xml.etree.ElementTree as ET  # see module note on XML trust  # nosec B405
+import xml.etree.ElementTree as ET  # nosec B405 - see module note on XML trust
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -53,6 +53,8 @@ _TOKEN_CLEAN_RE = re.compile(r"[^a-z0-9']")
 
 @dataclass(slots=True)
 class TimedToken:
+    """One timed token of an NXT transcript, with its start, end and surface form."""
+
     token: str
     start: float
     end: float
@@ -83,7 +85,7 @@ def parse_nxt(path: Path) -> ET.Element:
     The only place in the corpus tooling that touches the stdlib XML parser, so the
     trust note in the module docstring covers every reader (gold summaries included).
     """
-    return ET.parse(path).getroot()  # noqa: S314 - see module note on XML trust  # nosec B314
+    return ET.parse(path).getroot()  # noqa: S314 - see module note on XML trust  # nosec B314 - see module note on XML trust
 
 
 def read_meeting_channels(meetings_xml: Path) -> dict[str, dict[str, dict[str, str]]]:

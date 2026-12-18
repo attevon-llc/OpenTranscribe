@@ -121,6 +121,7 @@ def privacy_purge_task(
     """Purge ``targets`` ("voiceprints", "inferred_gender") for ``scope``. Both passes.
 
     Args:
+        self: The bound Celery task instance.
         scope: ``PurgeScope.to_payload()``. Built by the route from the request context, so it
             can never name a tenant the caller does not administer.
         targets: Subset of ``purge_scope.PURGE_TARGETS``.

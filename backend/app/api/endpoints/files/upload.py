@@ -1,3 +1,5 @@
+"""Upload processing: validation, storage and the media-file record."""
+
 import contextlib
 import logging
 import uuid
@@ -37,15 +39,16 @@ class UploadedFileInfo(Protocol):
     """What ``create_media_file_record`` reads: ``UploadFile`` and ``FileMetadata`` both satisfy it."""
 
     @property
-    def filename(self) -> str | None: ...
+    def filename(self) -> str | None:
+        """Original file name, if the client sent one."""
 
     @property
-    def content_type(self) -> str | None: ...
+    def content_type(self) -> str | None:
+        """MIME type, if the client sent one."""
 
 
 def validate_file_type(file: UploadFile) -> None:
-    """
-    Validate that the uploaded file is an audio or video format.
+    """Validate that the uploaded file is an audio or video format.
 
     Args:
         file: The uploaded file
@@ -106,7 +109,7 @@ def validate_file_size_for_tenant(file_size: int, organization_id: int | None) -
         if ceiling.from_tier
         else f"File exceeds the maximum upload size of {gigabytes:.1f} GB."
     )
-    raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=detail)
+    raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=detail)
 
 
 def create_media_file_record(
@@ -116,8 +119,7 @@ def create_media_file_record(
     file_size: int,
     organization_id: int | None = None,
 ) -> MediaFile:
-    """
-    Create a MediaFile database record.
+    """Create a MediaFile database record.
 
     Args:
         db: Database session
@@ -190,8 +192,7 @@ def create_media_file_record(
 def upload_file_to_storage(
     file_content: BinaryIO, file_size: int, storage_path: str, content_type: str
 ) -> None:
-    """
-    Upload file content to MinIO storage.
+    """Upload file content to MinIO storage.
 
     Args:
         file_content: Seekable binary stream positioned at 0 (a spooled temp file).
@@ -219,8 +220,7 @@ def _get_or_create_file_record(
     existing_file_uuid: str | None,
     organization_id: int | None = None,
 ) -> MediaFile:
-    """
-    Get an existing file record or create a new one.
+    """Get an existing file record or create a new one.
 
     Args:
         db: Database session
@@ -291,8 +291,7 @@ async def _uploaded_bytes(file: UploadFile) -> tuple[BinaryIO, int]:
 
 
 def _update_file_hash(db_file: MediaFile, client_file_hash: str | None, filename: str) -> None:
-    """
-    Record the client-declared content fingerprint on the database record.
+    """Record the client-declared content fingerprint on the database record.
 
     Client-declared and therefore untrusted: the authoritative fingerprint is
     ``MediaFile.imohash``, recomputed server-side from the stored object. This
@@ -410,9 +409,10 @@ async def process_file_upload(
     whisper_model: str | None = None,
     organization_id: int | None = None,
 ) -> MediaFile:
-    """
-    Complete file upload processing pipeline with chunked upload support for large files.
-    Includes file hash calculation for duplicate detection and thumbnail generation for video files.
+    """Complete file upload processing pipeline with chunked upload support for large files.
+
+    Includes file hash calculation for duplicate detection and thumbnail generation for video
+    files.
 
     Args:
         file: Uploaded file
@@ -423,6 +423,7 @@ async def process_file_upload(
         whisper_model: Optional Whisper model override for this transcription
         organization_id: Active organization id (cloud org-scoped upload) or
             None for personal scope. Threaded onto the created MediaFile.
+        skip_summary: Skip generating the AI summary for this upload.
 
     Returns:
         Created MediaFile object with storage path updated

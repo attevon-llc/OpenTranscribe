@@ -127,6 +127,10 @@ def _resolve_export_redaction(
             threaded into ``resolve_effective_config`` so a registered per-org
             redaction floor (issue #982/#987) is actually consulted (#988).
         bypass: The request's platform bypass; decides whether a non-owner admin may reveal.
+        current_user: The authenticated user.
+        db: Database session.
+        media_file: The media file row.
+        redact: Redaction mode requested by the caller.
 
     Raises:
         HTTPException: 503 when the redaction policy cannot be resolved.

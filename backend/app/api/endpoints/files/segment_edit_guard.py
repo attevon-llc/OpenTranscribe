@@ -43,7 +43,7 @@ def refuse_masked_text_write(
     echoed = echoed_mask_fragments(stored, new_text, applied, str(cfg.style))
     if echoed:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=(
                 "The edit contains redaction placeholders, which would overwrite the original "
                 "text. Reveal the segment before editing it."

@@ -173,6 +173,7 @@ def resolve_use_context(conversation: ChatConversation, user_defaults: dict) -> 
 
 
 def to_summary(conversation: ChatConversation, message_count: int = 0) -> ConversationSummary:
+    """Build the list-view summary of a conversation."""
     return ConversationSummary(
         uuid=str(conversation.uuid),
         title=conversation.title,

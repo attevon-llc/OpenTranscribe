@@ -1,4 +1,4 @@
-"""Has an erased organization member's data come back? (issue #1355, work package M)
+"""Has an erased organization member's data come back? (issue #1355, work package M).
 
 An ``org_member`` erasure never deletes the ``user`` row, so "does the subject exist" cannot
 detect a restore. The signal here is the rows themselves, bounded by time: an org-stamped row the
@@ -70,6 +70,8 @@ ORG_MEMBER_RERUN_UNTIMED: dict[str, str] = {}
 
 @dataclass(frozen=True)
 class RerunState:
+    """How many rows a re-run would erase and how many it must leave alone."""
+
     #: Rows created at or before the cutoff: what a re-run would erase.
     old_rows: int
     #: Rows whose timestamp is NULL: left alone and reported.

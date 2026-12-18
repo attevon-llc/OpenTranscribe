@@ -241,6 +241,7 @@ class PurgeStillEnabledError(Exception):
     """A purge was asked for while a target's switch is still on at the purging layer."""
 
     def __init__(self, targets: list[str]) -> None:
+        """Name the purge ``targets`` that are still enabled."""
         super().__init__(f"still enabled: {targets}")
         self.targets = targets
 

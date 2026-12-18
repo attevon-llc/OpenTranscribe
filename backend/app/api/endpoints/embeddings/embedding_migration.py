@@ -1,5 +1,4 @@
-"""
-API endpoints for speaker embedding migration status (v3 to v4).
+"""API endpoints for speaker embedding migration status (v3 to v4).
 
 Status, progress, stop, finalize and mode. Extraction itself is not started here: the v5
 voiceprint upgrade re-embeds through ``ot-engine`` (``/admin/voiceprint-upgrade``).
@@ -79,8 +78,7 @@ def get_migration_status(
     current_user: User = Depends(get_current_active_superuser),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """
-    Get the current speaker embedding migration status.
+    """Get the current speaker embedding migration status.
 
     Returns information about:
     - Current embedding mode (v3 or v4)

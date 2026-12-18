@@ -30,9 +30,7 @@ def get_active_prompt(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
-    """
-    Get the user's currently active summary prompt
-    """
+    """Get the user's currently active summary prompt."""
     current_user = ctx.user
     active_setting = get_active_prompt_setting(db, current_user.id)
 
@@ -66,9 +64,7 @@ def set_active_prompt(
     prompt_selection: schemas.ActivePromptSelection,
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
-    """
-    Set the user's active summary prompt
-    """
+    """Set the user's active summary prompt."""
     current_user = ctx.user
     # Convert UUID to string for query
     prompt_uuid_str = str(prompt_selection.prompt_id)

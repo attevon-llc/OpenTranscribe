@@ -57,9 +57,11 @@ def _error_types_and_reasons(error: Exception) -> tuple[set[str], list[str]]:
             types.add(str(current["type"]))
         if current.get("reason"):
             reasons.append(str(current["reason"]).lower())
-        for child in (*current.get("root_cause", []), current.get("caused_by")):
-            if isinstance(child, dict):
-                pending.append(child)
+        pending.extend(
+            child
+            for child in (*current.get("root_cause", []), current.get("caused_by"))
+            if isinstance(child, dict)
+        )
     return types, reasons
 
 

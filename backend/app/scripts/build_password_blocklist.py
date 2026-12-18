@@ -77,11 +77,12 @@ def select_top(entries: Iterable[tuple[str, int]], top: int) -> list[tuple[str, 
 
 
 async def fetch_range(client: httpx.AsyncClient, prefix: str, base_url: str) -> str:
+    """Fetch the range for ``prefix`` from the API, retrying on failure."""
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
             response = await client.get(f"{base_url}/{prefix}", headers={"Add-Padding": "false"})
         except httpx.HTTPError as exc:
-            delay = min(60.0, 2.0**attempt) + random.random()  # noqa: S311 - jitter / test randomness, not crypto  # nosec B311
+            delay = min(60.0, 2.0**attempt) + random.random()  # noqa: S311 - jitter / test randomness, not crypto  # nosec B311 - jitter / test randomness, not crypto
             logger.warning(
                 "range %s attempt %d failed (%s); retry in %.0fs", prefix, attempt, exc, delay
             )
@@ -93,7 +94,7 @@ async def fetch_range(client: httpx.AsyncClient, prefix: str, base_url: str) -> 
             retry_after = response.headers.get("Retry-After", "")
             delay = float(retry_after) if retry_after.isdigit() else min(60.0, 2.0**attempt)
             logger.warning("range %s HTTP %d; retry in %.0fs", prefix, response.status_code, delay)
-            await asyncio.sleep(delay + random.random())  # noqa: S311 - jitter / test randomness, not crypto  # nosec B311
+            await asyncio.sleep(delay + random.random())  # noqa: S311 - jitter / test randomness, not crypto  # nosec B311 - jitter / test randomness, not crypto
             continue
         response.raise_for_status()
     raise RuntimeError(f"range {prefix}: gave up after {MAX_ATTEMPTS} attempts")
@@ -102,6 +103,7 @@ async def fetch_range(client: httpx.AsyncClient, prefix: str, base_url: str) -> 
 async def fetch_shard(
     client: httpx.AsyncClient, shard: str, cache_dir: Path, base_url: str, min_count: int
 ) -> None:
+    """Download one shard into ``cache_dir`` unless it is cached."""
     target = cache_dir / f"{shard}.txt"
     if target.exists():
         return
@@ -112,10 +114,11 @@ async def fetch_shard(
         lines.extend(f"{h}:{c}" for h, c in parse_range_body(prefix, body, min_count))
     tmp = target.with_suffix(".tmp")
     tmp.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="ascii")
-    os.replace(tmp, target)  # atomic: a shard file is either complete or absent
+    tmp.replace(target)  # atomic: a shard file is either complete or absent
 
 
 def all_shards(limit: int | None = None) -> list[str]:
+    """The shard prefixes, limited to ``limit`` when given."""
     shards = [format(i, f"0{SHARD_HEX_LEN}X") for i in range(16**SHARD_HEX_LEN)]
     return shards[:limit] if limit else shards
 
@@ -129,6 +132,7 @@ async def download(
     shard_limit: int | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> None:
+    """Download every shard into ``cache_dir`` concurrently."""
     cache_dir.mkdir(parents=True, exist_ok=True)
     shards = all_shards(shard_limit)
     pending = [s for s in shards if not (cache_dir / f"{s}.txt").exists()]
@@ -155,6 +159,7 @@ async def download(
 
 
 def read_cache(cache_dir: Path, shard_limit: int | None = None) -> list[tuple[str, int]]:
+    """Read the cached shards as ``(hash, count)`` pairs."""
     entries: list[tuple[str, int]] = []
     for shard in all_shards(shard_limit):
         path = cache_dir / f"{shard}.txt"
@@ -167,17 +172,20 @@ def read_cache(cache_dir: Path, shard_limit: int | None = None) -> list[tuple[st
 
 
 def write_blocklist(selected: list[tuple[str, int]], out: Path) -> None:
+    """Write the selected hashes to ``out`` atomically."""
     tmp = out.with_name(out.name + ".tmp")
     tmp.write_text("".join(f"{digest}\n" for digest, _ in selected), encoding="ascii")
-    os.replace(tmp, out)  # a reader never sees a half-written list
+    tmp.replace(out)  # a reader never sees a half-written list
 
 
 def default_out() -> Path:
+    """The default output path under the models directory."""
     models_dir = os.environ.get("MODELS_DIR", "/app/models")
     return Path(models_dir) / "password-blocklist" / "pwned-passwords-top100k-sha1.txt"
 
 
 def write_metadata(selected: list[tuple[str, int]], out: Path, min_count: int) -> None:
+    """Write the metadata file that describes the blocklist."""
     meta = {
         "source": "Have I Been Pwned - Pwned Passwords (range API)",
         "url": "https://haveibeenpwned.com/Passwords",
@@ -193,6 +201,7 @@ def write_metadata(selected: list[tuple[str, int]], out: Path, min_count: int) -
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the blocklist build command; return the exit code."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )

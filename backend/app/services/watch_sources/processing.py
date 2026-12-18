@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import contextlib
 import logging
-import os
 import uuid as uuid_pkg
 from datetime import UTC
 from datetime import datetime
@@ -160,7 +159,7 @@ def ingest_prepared_file(
     data only, so no transaction is open across it; a failed upload deletes the row again.
     """
     # The bytes on disk, never the listing's number: a share can list less than it delivers.
-    file_size = os.path.getsize(local_path)
+    file_size = Path(local_path).stat().st_size
 
     # 0. The owner must still belong to the tenant this source imports into.
     if disable_if_owner_left_org(db, source):
@@ -185,7 +184,7 @@ def ingest_prepared_file(
         _mark_skipped(db, row, "invalid_type")
         db.commit()
         return row
-    with open(local_path, "rb") as fp:
+    with Path(local_path).open("rb") as fp:
         is_valid, detected = validate_uploaded_file(fp, declared_mime, filename)
     if not is_valid:
         logger.info("Watch import rejected %s: %s", filename, detected)
@@ -255,8 +254,9 @@ def _finalize_media_ingest(
     file_size: int,
     content_type: str,
 ) -> WatchSourceFile:
-    """Steps 4-8: create the ``MediaFile`` row, upload to MinIO, apply
-    collections/tags, finalize the tracking row, then notify and dispatch the
+    """Run steps 4-8 of an import.
+
+    Create the ``MediaFile`` row, upload to MinIO, apply collections/tags, finalize the tracking row, then notify and dispatch the
     transcription pipeline.
 
     A separate function, not an inline tail, because "did dedup let this import
@@ -355,7 +355,7 @@ def _store_ingest_object(
     """Upload the imported file to object storage. Plain data only: it may run for minutes."""
     from app.services.storage.objects import upload_file_tuned
 
-    with open(local_path, "rb") as fp:
+    with Path(local_path).open("rb") as fp:
         upload_file_tuned(
             file_content=fp,
             file_size=file_size,
@@ -440,7 +440,7 @@ def import_single_file(
             ext = Path(file_info.name).suffix
             temp_path = str(temp_dir / f"watch_{source_id}_{uuid_pkg.uuid4().hex}{ext}")
             written = client.download_file(file_info.path, temp_path, max_bytes=max_bytes)
-            if written <= 0 or not os.path.exists(temp_path):
+            if written <= 0 or not Path(temp_path).exists():
                 raise RuntimeError("download produced no bytes")
             local_path = temp_path
 
@@ -475,9 +475,9 @@ def import_single_file(
         _record_error(source_id, file_info.path, str(e))
         return "error"
     finally:
-        if temp_path and os.path.exists(temp_path):
+        if temp_path and Path(temp_path).exists():
             with contextlib.suppress(OSError):
-                os.remove(temp_path)
+                Path(temp_path).unlink()
 
 
 def _add_tags(db: Session, file_id: int, tag_names: list[str], user_id: int) -> None:
@@ -488,9 +488,11 @@ def _add_tags(db: Session, file_id: int, tag_names: list[str], user_id: int) -> 
 
 
 def _dispatch_pipeline(media_file: MediaFile, user_id: int, source: WatchSource) -> str | None:
-    """Fire the shared upload tail. Returns None on success, or failure text to persist —
-    the import is already committed by the time this runs, so a swallowed failure here
-    is invisible (issue #906)."""
+    """Fire the shared upload tail.
+
+    Returns None on success, or failure text to persist — the import is already committed by the
+    time this runs, so a swallowed failure here is invisible (issue #906).
+    """
     try:
         from app.services.files.upload_dispatch import dispatch_upload_pipeline
 

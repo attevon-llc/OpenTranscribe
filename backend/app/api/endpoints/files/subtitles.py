@@ -1,5 +1,4 @@
-"""
-API endpoints for subtitle generation.
+"""API endpoints for subtitle generation.
 
 **An export is a transcript read surface, and it is gated like one.**
 ``SubtitleService`` masks with the segment's *cached* spans, so on a file whose

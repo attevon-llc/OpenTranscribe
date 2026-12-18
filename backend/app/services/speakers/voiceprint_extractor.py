@@ -1,5 +1,6 @@
-"""The voiceprint stage's one interface: a stored recording + speaker turns in, one vector per
-speaker out.
+"""The voiceprint stage's one interface.
+
+A stored recording + speaker turns in, one vector per speaker out.
 
 Voiceprints are always computed on THIS server, whichever detector produced the speaker
 turns (local engine, a transcription vendor, pyannote.ai; issue #1225, plan C6). Every

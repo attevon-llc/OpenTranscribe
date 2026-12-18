@@ -1,5 +1,4 @@
-"""
-Default system prompt templates for AI summarization and speaker identification.
+"""Default system prompt templates for AI summarization and speaker identification.
 
 These prompts are seeded into the database on first startup via initial_data.py.
 They serve as the system default prompts that users can customize or override.

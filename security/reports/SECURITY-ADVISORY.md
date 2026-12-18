@@ -194,7 +194,7 @@ Trivy: **0 Critical** on both `amd64` and `arm64`. 11 High on `amd64`, 0 on `arm
 OpenTranscribe is scanned with the following tools on every release:
 
 - **Trivy** — comprehensive vulnerability scanner with CVE database (authoritative for the
-  CRITICAL gate — `FAIL_ON_CRITICAL` reads Trivy's count, not Grype's)
+  HIGH and CRITICAL gate — `FAIL_ON_FIXABLE_HIGH` reads Trivy's count, not Grype's)
 - **Grype** — secondary scanner with EPSS risk scoring for corroboration
 - **Syft** — software bill of materials (SBOM) generation (SPDX + CycloneDX)
 - **Dockle** — Docker best-practices and image hardening linter

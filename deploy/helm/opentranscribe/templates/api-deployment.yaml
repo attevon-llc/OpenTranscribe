@@ -1,0 +1,97 @@
+{{- $mounts := list "hf" "synonyms" "blocklist" "licences" "scratch" "appData" "auditLogs" -}}
+{{- $image := include "opentranscribe.image" (dict "root" . "repo" .Values.image.backend) -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "opentranscribe.fullname" . }}-api
+  labels:
+    {{- include "opentranscribe.labels" (dict "root" . "component" "api") | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas.api | int }}
+  selector:
+    matchLabels:
+      {{- include "opentranscribe.selectorLabels" (dict "root" . "component" "api") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "opentranscribe.labels" (dict "root" . "component" "api") | nindent 8 }}
+      {{- include "opentranscribe.podAnnotations" . | nindent 6 }}
+    spec:
+      {{- include "opentranscribe.podCommon" (dict "root" . "placement" true) | nindent 6 }}
+      securityContext:
+        {{- include "opentranscribe.podSecurity" (dict "user" 1000 "group" 999 "fsGroup" 999) | nindent 8 }}
+      initContainers:
+        - name: migrate
+          image: {{ $image }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python", "-m", "app.startup.migrate"]
+          envFrom:
+            {{- include "opentranscribe.backendEnvFrom" . | nindent 12 }}
+          {{- with (include "opentranscribe.extraSecretEnv" . | trim) }}
+          env:
+            {{- . | nindent 12 }}
+          {{- end }}
+          securityContext:
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+      containers:
+        - name: api
+          image: {{ $image }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            {{- include "opentranscribe.backendEnvFrom" . | nindent 12 }}
+          env:
+            - name: OT_LIVE_TOKEN_KEY_FILE
+              value: /run/secrets/ot_live_token_key
+            - name: UVICORN_LIMIT_CONCURRENCY
+              value: {{ .Values.env.UVICORN_LIMIT_CONCURRENCY | default "512" | quote }}
+            - name: UVICORN_WORKERS
+              value: {{ .Values.env.UVICORN_WORKERS | default "2" | quote }}
+            - name: UVICORN_TIMEOUT_WORKER_HEALTHCHECK
+              value: {{ .Values.env.UVICORN_TIMEOUT_WORKER_HEALTHCHECK | default "30" | quote }}
+            - name: UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN
+              value: {{ .Values.env.UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN | default "30" | quote }}
+            - name: DB_POOL_SIZE
+              value: {{ .Values.env.DB_POOL_SIZE | default "15" | quote }}
+            - name: DB_MAX_OVERFLOW
+              value: {{ .Values.env.DB_MAX_OVERFLOW | default "15" | quote }}
+            - name: DB_APPLICATION_NAME
+              value: opentranscribe-api
+            - name: DB_STATEMENT_TIMEOUT_MS
+              value: {{ .Values.env.DB_STATEMENT_TIMEOUT_MS | default "30000" | quote }}
+            {{- include "opentranscribe.extraSecretEnv" . | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 4
+            failureThreshold: 120
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 4
+            failureThreshold: 5
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 4
+            failureThreshold: 5
+          securityContext:
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+          {{- with index .Values.resources "api" }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            {{- include "opentranscribe.mountsFor" $mounts | nindent 12 }}
+            {{- include "opentranscribe.secretFilesMount" . | nindent 12 }}
+      volumes:
+        {{- include "opentranscribe.volumesFor" (dict "root" . "keys" $mounts) | nindent 8 }}
+        {{- include "opentranscribe.secretFilesVolume" (dict "root" . "live" true) | nindent 8 }}

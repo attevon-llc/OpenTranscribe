@@ -80,9 +80,11 @@ class DemoReadOnlyMiddleware:
     """Pure ASGI guard; a pass-through unless ``settings.DEMO_MODE`` is on."""
 
     def __init__(self, app: ASGIApp) -> None:
+        """Wrap the ASGI application ``app``."""
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Refuse every request that is not read-only while the demo mode is on."""
         if not settings.DEMO_MODE or scope["type"] == "lifespan":
             await self.app(scope, receive, send)
             return

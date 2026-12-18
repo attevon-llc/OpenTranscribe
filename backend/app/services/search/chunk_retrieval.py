@@ -153,6 +153,7 @@ class ChunkHit:
 
     @property
     def is_digest(self) -> bool:
+        """True for a digest hit rather than a chunk hit."""
         return self.digest_section is not None
 
     def to_cache_dict(self) -> dict[str, Any]:
@@ -173,6 +174,7 @@ class ChunkHit:
 
     @classmethod
     def from_cache_dict(cls, raw: dict[str, Any]) -> ChunkHit:
+        """Rebuild a hit from :meth:`to_cache_dict`'s output."""
         section = raw.get("digest_section")
         return cls(
             file_uuid=str(raw.get("file_uuid", "")),
@@ -298,6 +300,14 @@ def _build_body(
             unboosted field list — so an ordinary caller's query body is
             unchanged. A non-``None`` value (see :func:`resolve_text_field_preset`)
             overrides it entirely; it is never merged with the default.
+        filters: OpenSearch filter clauses applied to the query.
+        model_id: Deployed neural model id, or ``None`` when none is configured.
+        query: The user's search query.
+        search_mode: Retrieval mode: ``hybrid``, ``semantic`` or ``keyword``.
+        service: The search service the query runs on.
+        size: Number of results wanted.
+        space: The embedding space (index family) the search targets.
+        use_neural: Whether the neural (vector) leg runs.
     """
     text_query = service._build_text_query(query, text_fields or list(_DEFAULT_TEXT_FIELDS))
     source_fields = [

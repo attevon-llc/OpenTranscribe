@@ -1,3 +1,5 @@
+"""Shared error-handling helpers for the API layer."""
+
 import logging
 
 from fastapi import HTTPException

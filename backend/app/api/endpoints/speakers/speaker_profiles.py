@@ -1,3 +1,5 @@
+"""Speaker profile routes: list, create, edit, share and delete profiles."""
+
 import logging
 import uuid
 from typing import Any

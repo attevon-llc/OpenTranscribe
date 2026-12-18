@@ -47,6 +47,7 @@ class RequestIdFilter(logging.Filter):
     """Attach the current request id (or ``"-"``) to every log record."""
 
     def filter(self, record: logging.LogRecord) -> bool:
+        """Stamp the record with the current request id (``-`` outside a request)."""
         record.request_id = get_request_id() or "-"
         return True
 
@@ -61,6 +62,7 @@ class ServiceTokenRedactionFilter(logging.Filter):
     _TOKEN = re.compile(r"otst_([0-9a-f]{32})_[A-Za-z0-9_-]+")
 
     def filter(self, record: logging.LogRecord) -> bool:
+        """Rewrite the record's message through the redaction filter."""
         message = record.getMessage()
         if "otst_" in message:
             masked = self._TOKEN.sub(r"otst_\1_[redacted]", message)

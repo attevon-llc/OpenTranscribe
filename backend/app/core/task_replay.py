@@ -119,6 +119,7 @@ _NEVER_REPLAY_PREFIXES = ("transcription.",)
 
 
 def is_replayable(task_name: str | None) -> bool:
+    """Whether ``task_name`` names a task that is safe to replay after its worker dies."""
     return (
         bool(task_name)
         and task_name in REPLAYABLE_TASKS

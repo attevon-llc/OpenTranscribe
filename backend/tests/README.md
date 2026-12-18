@@ -35,7 +35,7 @@ own `pytest.ini` and is run through `scripts/e2e/` (see [e2e/README.md](e2e/READ
 | `./scripts/run-dev-tests.sh --full` | Quick branch check: backend gate, then e2e, then the frontend check, with one consolidated report. `--fast`, `--backend-only`, `--e2e-only`, `--frontend-only` select phases. |
 | `./scripts/run-diarization-gpu-tests.sh` | The engine's real-GPU diarization tests (cargo `--include-ignored` on one idle card, never GPU 0). |
 | `./scripts/e2e/run-e2e.sh`, `./scripts/e2e/run-e2e-smoke.sh` | Playwright suite and a smoke subset. |
-| GitHub Actions `backend-tests` | A safety net only: fresh Postgres, CPU-only `requirements-ci.txt`, `SKIP_S3`/`SKIP_OPENSEARCH` forced on. |
+| GitHub Actions `backend-tests` | A safety net only: fresh Postgres, `requirements.txt` plus `requirements-test.txt`, `SKIP_S3`/`SKIP_OPENSEARCH` forced on. |
 
 `scripts/test-matrix.sh` is the separate, exhaustive deployment-mode rehearsal run before a
 release, not a development loop.

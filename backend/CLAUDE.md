@@ -109,11 +109,10 @@ One file per environment, all fully pinned:
 
 | File | Installed by |
 |---|---|
-| `requirements.txt` | `Dockerfile.prod`, the dev venv |
+| `requirements.txt` | `Dockerfile.prod`, the dev venv, GitHub Actions |
 | `requirements-lite.txt` | `Dockerfile.lite` (CPU-only image) |
-| `requirements-ci.txt` | GitHub Actions (CPU-only) |
-| `requirements-test.txt` | `Dockerfile.test` (GPU test image) **and** `requirements-dev.txt` |
-| `requirements-dev.txt` | the venv — `requirements-test.txt` plus linters, pre-commit; the gate image (`Dockerfile.test --target gate`) installs only its `pytest-cov`, `import-linter`, `identify` pins |
+| `requirements-test.txt` | `Dockerfile.test` (GPU test image), GitHub Actions (on top of `requirements.txt`) **and** `requirements-dev.txt` |
+| `requirements-dev.txt` | the venv — `requirements-test.txt` plus linters, pre-commit; the gate image (`Dockerfile.test --target gate`) installs only its `identify`, `ruff`, `mypy`, `mypy-extensions`, `vulture`, `grpcio-tools`, `python-slugify` pins (the list in `Dockerfile.test`, which fails the build if one is missing) |
 
 `requirements.txt` is also a lock: it pins transitive packages on purpose (issue #492), so
 "declared but never imported" is expected for many lines. `guard-deptry` (push stage; config

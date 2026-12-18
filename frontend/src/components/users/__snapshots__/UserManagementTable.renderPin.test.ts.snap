@@ -1,0 +1,1703 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`render pin > rows, badges, action buttons and the invitations list 1`] = `
+"<div class="user-management">
+<div class="table-controls">
+<div class="search-container">
+<input type="text" placeholder="userManagement.searchPlaceholder" title="userManagement.searchTitle">
+</div>
+<div class="table-actions">
+<button type="button" class="btn btn-primary" title="userManagement.inviteUserTitle">userManagement.inviteUser</button>
+<button type="button" class="btn btn-secondary" title="userManagement.createNewUser">userManagement.addUser</button>
+</div>
+</div>
+<div class="table-scroll-wrapper">
+<table class="users-table user-management-table">
+<thead>
+<tr>
+<th>userManagement.name</th>
+<th>userManagement.email</th>
+<th>userManagement.role</th>
+<th>userManagement.created</th>
+<th>common.actions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Alice Example </td>
+<td>alice@example.com </td>
+<td>
+<select title="userManagement.changeRoleFor">
+<option value="user">userManagement.roleUser</option>
+<option value="admin">userManagement.roleAdmin</option>
+<option value="super_admin">userManagement.roleSuperAdmin</option>
+</select>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<button class="icon-button fallback-toggle-button" title="userManagement.enableLocalFallback">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4">
+</path>
+<polyline points="10 17 15 12 10 7">
+</polyline>
+<line x1="15" y1="12" x2="3" y2="12">
+</line>
+</svg>
+</button>
+<button class="icon-button reset-password-button" title="userManagement.resetPasswordFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+</svg>
+</button>
+<button class="icon-button lock-button" title="userManagement.lockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+<line x1="12" x2="12" y1="15" y2="18">
+</line>
+</svg>
+</button>
+<button class="icon-button unlock-button" title="userManagement.unlockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 9.9-1">
+</path>
+</svg>
+</button>
+<button class="icon-button force-logout-button" title="userManagement.forceLogoutFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4">
+</path>
+<polyline points="16 17 21 12 16 7">
+</polyline>
+<line x1="21" y1="12" x2="9" y2="12">
+</line>
+</svg>
+</button>
+<button class="icon-button mfa-reset-button" title="userManagement.resetMfaFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6l8-3 8 3Z">
+</path>
+<line x1="9.5" y1="9.5" x2="14.5" y2="14.5">
+</line>
+<line x1="14.5" y1="9.5" x2="9.5" y2="14.5">
+</line>
+</svg>
+</button>
+<button class="icon-button link-identity-button" title="userManagement.linkIdentityFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71">
+</path>
+<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71">
+</path>
+</svg>
+</button>
+<button class="icon-button expiration-button" title="userManagement.setExpirationFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="18" x="3" y="4" rx="2" ry="2">
+</rect>
+<line x1="16" x2="16" y1="2" y2="6">
+</line>
+<line x1="8" x2="8" y1="2" y2="6">
+</line>
+<line x1="3" x2="21" y1="10" y2="10">
+</line>
+</svg>
+</button>
+<button class="icon-button recover-button" title="userManagement.recoverFilesFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8">
+</path>
+<path d="M3 3v5h5">
+</path>
+<path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16">
+</path>
+<path d="M16 16h5v5">
+</path>
+</svg>
+</button>
+<button class="icon-button delete-button" title="userManagement.deleteAccount">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 6h18">
+</path>
+<path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+</path>
+<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+</path>
+<line x1="10" x2="10" y1="11" y2="17">
+</line>
+<line x1="14" x2="14" y1="11" y2="17">
+</line>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+<tr>
+<td>Bob Held <span class="badge badge-error size-sm status-badge">userManagement.inactiveBadge</span>
+<span class="badge badge-info size-sm status-badge">userManagement.pendingBadge</span>
+</td>
+<td>bob@example.com <span class="badge badge-warning size-sm status-badge">userManagement.unverifiedBadge</span>
+</td>
+<td>
+<select title="userManagement.changeRoleFor">
+<option value="user">userManagement.roleUser</option>
+<option value="admin">userManagement.roleAdmin</option>
+<option value="super_admin">userManagement.roleSuperAdmin</option>
+</select>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<button class="icon-button fallback-toggle-button active" title="userManagement.disableLocalFallback">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4">
+</path>
+<polyline points="10 17 15 12 10 7">
+</polyline>
+<line x1="15" y1="12" x2="3" y2="12">
+</line>
+</svg>
+</button>
+<button class="icon-button reset-password-button" title="userManagement.resetPasswordFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+</svg>
+</button>
+<button class="icon-button lock-button" title="userManagement.lockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+<line x1="12" x2="12" y1="15" y2="18">
+</line>
+</svg>
+</button>
+<button class="icon-button unlock-button" title="userManagement.unlockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 9.9-1">
+</path>
+</svg>
+</button>
+<button class="icon-button force-logout-button" title="userManagement.forceLogoutFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4">
+</path>
+<polyline points="16 17 21 12 16 7">
+</polyline>
+<line x1="21" y1="12" x2="9" y2="12">
+</line>
+</svg>
+</button>
+<button class="icon-button mfa-reset-button" title="userManagement.resetMfaFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6l8-3 8 3Z">
+</path>
+<line x1="9.5" y1="9.5" x2="14.5" y2="14.5">
+</line>
+<line x1="14.5" y1="9.5" x2="9.5" y2="14.5">
+</line>
+</svg>
+</button>
+<button class="icon-button link-identity-button" title="userManagement.linkIdentityFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71">
+</path>
+<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71">
+</path>
+</svg>
+</button>
+<button class="icon-button expiration-button active" title="userManagement.editExpirationFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="18" x="3" y="4" rx="2" ry="2">
+</rect>
+<line x1="16" x2="16" y1="2" y2="6">
+</line>
+<line x1="8" x2="8" y1="2" y2="6">
+</line>
+<line x1="3" x2="21" y1="10" y2="10">
+</line>
+</svg>
+</button>
+<button class="icon-button recover-button" title="userManagement.recoverFilesFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8">
+</path>
+<path d="M3 3v5h5">
+</path>
+<path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16">
+</path>
+<path d="M16 16h5v5">
+</path>
+</svg>
+</button>
+<button class="icon-button delete-button" title="userManagement.deleteAccount">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 6h18">
+</path>
+<path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+</path>
+<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+</path>
+<line x1="10" x2="10" y1="11" y2="17">
+</line>
+<line x1="14" x2="14" y1="11" y2="17">
+</line>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+<tr>
+<td>Svc Account <span class="badge badge-info size-sm status-badge">userManagement.serviceAccountBadge</span>
+<span class="badge badge-error size-sm status-badge">userManagement.rejectedBadge</span>
+</td>
+<td>alice@example.com </td>
+<td>
+<span class="current-role">userManagement.roleUser</span>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<button class="icon-button unlock-button" title="userManagement.unlockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 9.9-1">
+</path>
+</svg>
+</button>
+<button class="icon-button recover-button" title="userManagement.recoverFilesFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8">
+</path>
+<path d="M3 3v5h5">
+</path>
+<path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16">
+</path>
+<path d="M16 16h5v5">
+</path>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+<tr>
+<td>Me Myself </td>
+<td>alice@example.com </td>
+<td>
+<select title="userManagement.changeRoleFor">
+<option value="user">userManagement.roleUser</option>
+<option value="admin">userManagement.roleAdmin</option>
+<option value="super_admin">userManagement.roleSuperAdmin</option>
+</select>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<span class="self-user">userManagement.currentUser</span>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<section class="invitations-section">
+<h4>userManagement.pendingInvitations</h4>
+<div class="table-scroll-wrapper">
+<table class="users-table">
+<thead>
+<tr>
+<th>userManagement.email</th>
+<th>userManagement.role</th>
+<th>userManagement.authType</th>
+<th>userManagement.invitationStatus</th>
+<th>userManagement.inviteExpires</th>
+<th>common.actions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>new@example.com <span class="invite-name">New Person</span>
+</td>
+<td>userManagement.roleAdmin</td>
+<td>userManagement.authTypeLdap</td>
+<td>
+<span class="badge badge-warning size-sm status-badge">userManagement.invitationStatusPending</span>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<button class="icon-button delete-button" title="userManagement.revokeInvitationFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="10">
+</circle>
+<line x1="4.9" y1="4.9" x2="19.1" y2="19.1">
+</line>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div> "
+`;
+
+exports[`render pin > the add-user form, local and external > external 1`] = `
+"<div class="user-management">
+<div class="table-controls">
+<div class="search-container">
+<input type="text" placeholder="userManagement.searchPlaceholder" title="userManagement.searchTitle">
+</div>
+<div class="table-actions">
+<button type="button" class="btn btn-primary" title="userManagement.inviteUserTitle">userManagement.inviteUser</button>
+<button type="button" class="btn btn-secondary" title="userManagement.cancelAddUser">common.cancel</button>
+</div>
+</div>
+<div class="add-user-form">
+<h4>userManagement.addNewUser</h4>
+<div class="form-group">
+<label for="username">userManagement.fullName</label>
+<input type="text" id="username" required="" placeholder="userManagement.fullName">
+</div>
+<div class="form-group">
+<label for="email">userManagement.email</label>
+<input type="email" id="email" required="" placeholder="userManagement.email">
+</div>
+<div class="form-group">
+<label for="auth-type">userManagement.authType</label>
+<select id="auth-type">
+<option value="local">userManagement.authTypeLocal</option>
+<option value="ldap">userManagement.authTypeLdap</option>
+<option value="oidc">userManagement.authTypeOidc</option>
+<option value="pki">userManagement.authTypePki</option>
+</select>
+<span class="form-hint">userManagement.authTypeHint</span>
+</div>
+<p class="form-hint external-note">userManagement.externalAccountNote</p>
+<div class="form-group">
+<label for="role">userManagement.role</label>
+<select id="role">
+<option value="user">userManagement.roleUser</option>
+<option value="admin">userManagement.roleAdmin</option>
+<option value="super_admin">userManagement.roleSuperAdmin</option>
+</select>
+</div>
+<button class="create-button" title="userManagement.createUserTitle">userManagement.createUser</button>
+</div>
+<div class="table-scroll-wrapper">
+<table class="users-table user-management-table">
+<thead>
+<tr>
+<th>userManagement.name</th>
+<th>userManagement.email</th>
+<th>userManagement.role</th>
+<th>userManagement.created</th>
+<th>common.actions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Alice Example </td>
+<td>alice@example.com </td>
+<td>
+<select title="userManagement.changeRoleFor">
+<option value="user">userManagement.roleUser</option>
+<option value="admin">userManagement.roleAdmin</option>
+<option value="super_admin">userManagement.roleSuperAdmin</option>
+</select>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<button class="icon-button fallback-toggle-button" title="userManagement.enableLocalFallback">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4">
+</path>
+<polyline points="10 17 15 12 10 7">
+</polyline>
+<line x1="15" y1="12" x2="3" y2="12">
+</line>
+</svg>
+</button>
+<button class="icon-button reset-password-button" title="userManagement.resetPasswordFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+</svg>
+</button>
+<button class="icon-button lock-button" title="userManagement.lockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+<line x1="12" x2="12" y1="15" y2="18">
+</line>
+</svg>
+</button>
+<button class="icon-button unlock-button" title="userManagement.unlockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 9.9-1">
+</path>
+</svg>
+</button>
+<button class="icon-button force-logout-button" title="userManagement.forceLogoutFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4">
+</path>
+<polyline points="16 17 21 12 16 7">
+</polyline>
+<line x1="21" y1="12" x2="9" y2="12">
+</line>
+</svg>
+</button>
+<button class="icon-button mfa-reset-button" title="userManagement.resetMfaFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6l8-3 8 3Z">
+</path>
+<line x1="9.5" y1="9.5" x2="14.5" y2="14.5">
+</line>
+<line x1="14.5" y1="9.5" x2="9.5" y2="14.5">
+</line>
+</svg>
+</button>
+<button class="icon-button link-identity-button" title="userManagement.linkIdentityFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71">
+</path>
+<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71">
+</path>
+</svg>
+</button>
+<button class="icon-button expiration-button" title="userManagement.setExpirationFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="18" x="3" y="4" rx="2" ry="2">
+</rect>
+<line x1="16" x2="16" y1="2" y2="6">
+</line>
+<line x1="8" x2="8" y1="2" y2="6">
+</line>
+<line x1="3" x2="21" y1="10" y2="10">
+</line>
+</svg>
+</button>
+<button class="icon-button recover-button" title="userManagement.recoverFilesFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8">
+</path>
+<path d="M3 3v5h5">
+</path>
+<path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16">
+</path>
+<path d="M16 16h5v5">
+</path>
+</svg>
+</button>
+<button class="icon-button delete-button" title="userManagement.deleteAccount">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 6h18">
+</path>
+<path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+</path>
+<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+</path>
+<line x1="10" x2="10" y1="11" y2="17">
+</line>
+<line x1="14" x2="14" y1="11" y2="17">
+</line>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+<tr>
+<td>Bob Held <span class="badge badge-error size-sm status-badge">userManagement.inactiveBadge</span>
+<span class="badge badge-info size-sm status-badge">userManagement.pendingBadge</span>
+</td>
+<td>bob@example.com <span class="badge badge-warning size-sm status-badge">userManagement.unverifiedBadge</span>
+</td>
+<td>
+<select title="userManagement.changeRoleFor">
+<option value="user">userManagement.roleUser</option>
+<option value="admin">userManagement.roleAdmin</option>
+<option value="super_admin">userManagement.roleSuperAdmin</option>
+</select>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<button class="icon-button fallback-toggle-button active" title="userManagement.disableLocalFallback">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4">
+</path>
+<polyline points="10 17 15 12 10 7">
+</polyline>
+<line x1="15" y1="12" x2="3" y2="12">
+</line>
+</svg>
+</button>
+<button class="icon-button reset-password-button" title="userManagement.resetPasswordFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+</svg>
+</button>
+<button class="icon-button lock-button" title="userManagement.lockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+<line x1="12" x2="12" y1="15" y2="18">
+</line>
+</svg>
+</button>
+<button class="icon-button unlock-button" title="userManagement.unlockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 9.9-1">
+</path>
+</svg>
+</button>
+<button class="icon-button force-logout-button" title="userManagement.forceLogoutFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4">
+</path>
+<polyline points="16 17 21 12 16 7">
+</polyline>
+<line x1="21" y1="12" x2="9" y2="12">
+</line>
+</svg>
+</button>
+<button class="icon-button mfa-reset-button" title="userManagement.resetMfaFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6l8-3 8 3Z">
+</path>
+<line x1="9.5" y1="9.5" x2="14.5" y2="14.5">
+</line>
+<line x1="14.5" y1="9.5" x2="9.5" y2="14.5">
+</line>
+</svg>
+</button>
+<button class="icon-button link-identity-button" title="userManagement.linkIdentityFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71">
+</path>
+<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71">
+</path>
+</svg>
+</button>
+<button class="icon-button expiration-button active" title="userManagement.editExpirationFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="18" x="3" y="4" rx="2" ry="2">
+</rect>
+<line x1="16" x2="16" y1="2" y2="6">
+</line>
+<line x1="8" x2="8" y1="2" y2="6">
+</line>
+<line x1="3" x2="21" y1="10" y2="10">
+</line>
+</svg>
+</button>
+<button class="icon-button recover-button" title="userManagement.recoverFilesFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8">
+</path>
+<path d="M3 3v5h5">
+</path>
+<path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16">
+</path>
+<path d="M16 16h5v5">
+</path>
+</svg>
+</button>
+<button class="icon-button delete-button" title="userManagement.deleteAccount">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 6h18">
+</path>
+<path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+</path>
+<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+</path>
+<line x1="10" x2="10" y1="11" y2="17">
+</line>
+<line x1="14" x2="14" y1="11" y2="17">
+</line>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+<tr>
+<td>Svc Account <span class="badge badge-info size-sm status-badge">userManagement.serviceAccountBadge</span>
+<span class="badge badge-error size-sm status-badge">userManagement.rejectedBadge</span>
+</td>
+<td>alice@example.com </td>
+<td>
+<span class="current-role">userManagement.roleUser</span>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<button class="icon-button unlock-button" title="userManagement.unlockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 9.9-1">
+</path>
+</svg>
+</button>
+<button class="icon-button recover-button" title="userManagement.recoverFilesFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8">
+</path>
+<path d="M3 3v5h5">
+</path>
+<path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16">
+</path>
+<path d="M16 16h5v5">
+</path>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+<tr>
+<td>Me Myself </td>
+<td>alice@example.com </td>
+<td>
+<select title="userManagement.changeRoleFor">
+<option value="user">userManagement.roleUser</option>
+<option value="admin">userManagement.roleAdmin</option>
+<option value="super_admin">userManagement.roleSuperAdmin</option>
+</select>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<span class="self-user">userManagement.currentUser</span>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<section class="invitations-section">
+<h4>userManagement.pendingInvitations</h4>
+<div class="table-scroll-wrapper">
+<table class="users-table">
+<thead>
+<tr>
+<th>userManagement.email</th>
+<th>userManagement.role</th>
+<th>userManagement.authType</th>
+<th>userManagement.invitationStatus</th>
+<th>userManagement.inviteExpires</th>
+<th>common.actions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>new@example.com <span class="invite-name">New Person</span>
+</td>
+<td>userManagement.roleAdmin</td>
+<td>userManagement.authTypeLdap</td>
+<td>
+<span class="badge badge-warning size-sm status-badge">userManagement.invitationStatusPending</span>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<button class="icon-button delete-button" title="userManagement.revokeInvitationFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="10">
+</circle>
+<line x1="4.9" y1="4.9" x2="19.1" y2="19.1">
+</line>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div> "
+`;
+
+exports[`render pin > the add-user form, local and external > local 1`] = `
+"<div class="user-management">
+<div class="table-controls">
+<div class="search-container">
+<input type="text" placeholder="userManagement.searchPlaceholder" title="userManagement.searchTitle">
+</div>
+<div class="table-actions">
+<button type="button" class="btn btn-primary" title="userManagement.inviteUserTitle">userManagement.inviteUser</button>
+<button type="button" class="btn btn-secondary" title="userManagement.cancelAddUser">common.cancel</button>
+</div>
+</div>
+<div class="add-user-form">
+<h4>userManagement.addNewUser</h4>
+<div class="form-group">
+<label for="username">userManagement.fullName</label>
+<input type="text" id="username" required="" placeholder="userManagement.fullName">
+</div>
+<div class="form-group">
+<label for="email">userManagement.email</label>
+<input type="email" id="email" required="" placeholder="userManagement.email">
+</div>
+<div class="form-group">
+<label for="auth-type">userManagement.authType</label>
+<select id="auth-type">
+<option value="local">userManagement.authTypeLocal</option>
+<option value="ldap">userManagement.authTypeLdap</option>
+<option value="oidc">userManagement.authTypeOidc</option>
+<option value="pki">userManagement.authTypePki</option>
+</select>
+<span class="form-hint">userManagement.authTypeHint</span>
+</div>
+<div class="form-group">
+<label for="password">common.password</label>
+<input type="password" id="password" required="" placeholder="common.password" minlength="14">
+<span class="form-hint">userManagement.minimumCharacters</span>
+</div>
+<div class="form-group">
+<label for="role">userManagement.role</label>
+<select id="role">
+<option value="user">userManagement.roleUser</option>
+<option value="admin">userManagement.roleAdmin</option>
+<option value="super_admin">userManagement.roleSuperAdmin</option>
+</select>
+</div>
+<button class="create-button" title="userManagement.createUserTitle">userManagement.createUser</button>
+</div>
+<div class="table-scroll-wrapper">
+<table class="users-table user-management-table">
+<thead>
+<tr>
+<th>userManagement.name</th>
+<th>userManagement.email</th>
+<th>userManagement.role</th>
+<th>userManagement.created</th>
+<th>common.actions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Alice Example </td>
+<td>alice@example.com </td>
+<td>
+<select title="userManagement.changeRoleFor">
+<option value="user">userManagement.roleUser</option>
+<option value="admin">userManagement.roleAdmin</option>
+<option value="super_admin">userManagement.roleSuperAdmin</option>
+</select>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<button class="icon-button fallback-toggle-button" title="userManagement.enableLocalFallback">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4">
+</path>
+<polyline points="10 17 15 12 10 7">
+</polyline>
+<line x1="15" y1="12" x2="3" y2="12">
+</line>
+</svg>
+</button>
+<button class="icon-button reset-password-button" title="userManagement.resetPasswordFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+</svg>
+</button>
+<button class="icon-button lock-button" title="userManagement.lockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+<line x1="12" x2="12" y1="15" y2="18">
+</line>
+</svg>
+</button>
+<button class="icon-button unlock-button" title="userManagement.unlockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 9.9-1">
+</path>
+</svg>
+</button>
+<button class="icon-button force-logout-button" title="userManagement.forceLogoutFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4">
+</path>
+<polyline points="16 17 21 12 16 7">
+</polyline>
+<line x1="21" y1="12" x2="9" y2="12">
+</line>
+</svg>
+</button>
+<button class="icon-button mfa-reset-button" title="userManagement.resetMfaFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6l8-3 8 3Z">
+</path>
+<line x1="9.5" y1="9.5" x2="14.5" y2="14.5">
+</line>
+<line x1="14.5" y1="9.5" x2="9.5" y2="14.5">
+</line>
+</svg>
+</button>
+<button class="icon-button link-identity-button" title="userManagement.linkIdentityFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71">
+</path>
+<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71">
+</path>
+</svg>
+</button>
+<button class="icon-button expiration-button" title="userManagement.setExpirationFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="18" x="3" y="4" rx="2" ry="2">
+</rect>
+<line x1="16" x2="16" y1="2" y2="6">
+</line>
+<line x1="8" x2="8" y1="2" y2="6">
+</line>
+<line x1="3" x2="21" y1="10" y2="10">
+</line>
+</svg>
+</button>
+<button class="icon-button recover-button" title="userManagement.recoverFilesFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8">
+</path>
+<path d="M3 3v5h5">
+</path>
+<path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16">
+</path>
+<path d="M16 16h5v5">
+</path>
+</svg>
+</button>
+<button class="icon-button delete-button" title="userManagement.deleteAccount">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 6h18">
+</path>
+<path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+</path>
+<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+</path>
+<line x1="10" x2="10" y1="11" y2="17">
+</line>
+<line x1="14" x2="14" y1="11" y2="17">
+</line>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+<tr>
+<td>Bob Held <span class="badge badge-error size-sm status-badge">userManagement.inactiveBadge</span>
+<span class="badge badge-info size-sm status-badge">userManagement.pendingBadge</span>
+</td>
+<td>bob@example.com <span class="badge badge-warning size-sm status-badge">userManagement.unverifiedBadge</span>
+</td>
+<td>
+<select title="userManagement.changeRoleFor">
+<option value="user">userManagement.roleUser</option>
+<option value="admin">userManagement.roleAdmin</option>
+<option value="super_admin">userManagement.roleSuperAdmin</option>
+</select>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<button class="icon-button fallback-toggle-button active" title="userManagement.disableLocalFallback">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4">
+</path>
+<polyline points="10 17 15 12 10 7">
+</polyline>
+<line x1="15" y1="12" x2="3" y2="12">
+</line>
+</svg>
+</button>
+<button class="icon-button reset-password-button" title="userManagement.resetPasswordFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+</svg>
+</button>
+<button class="icon-button lock-button" title="userManagement.lockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+<line x1="12" x2="12" y1="15" y2="18">
+</line>
+</svg>
+</button>
+<button class="icon-button unlock-button" title="userManagement.unlockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 9.9-1">
+</path>
+</svg>
+</button>
+<button class="icon-button force-logout-button" title="userManagement.forceLogoutFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4">
+</path>
+<polyline points="16 17 21 12 16 7">
+</polyline>
+<line x1="21" y1="12" x2="9" y2="12">
+</line>
+</svg>
+</button>
+<button class="icon-button mfa-reset-button" title="userManagement.resetMfaFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6l8-3 8 3Z">
+</path>
+<line x1="9.5" y1="9.5" x2="14.5" y2="14.5">
+</line>
+<line x1="14.5" y1="9.5" x2="9.5" y2="14.5">
+</line>
+</svg>
+</button>
+<button class="icon-button link-identity-button" title="userManagement.linkIdentityFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71">
+</path>
+<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71">
+</path>
+</svg>
+</button>
+<button class="icon-button expiration-button active" title="userManagement.editExpirationFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="18" x="3" y="4" rx="2" ry="2">
+</rect>
+<line x1="16" x2="16" y1="2" y2="6">
+</line>
+<line x1="8" x2="8" y1="2" y2="6">
+</line>
+<line x1="3" x2="21" y1="10" y2="10">
+</line>
+</svg>
+</button>
+<button class="icon-button recover-button" title="userManagement.recoverFilesFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8">
+</path>
+<path d="M3 3v5h5">
+</path>
+<path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16">
+</path>
+<path d="M16 16h5v5">
+</path>
+</svg>
+</button>
+<button class="icon-button delete-button" title="userManagement.deleteAccount">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 6h18">
+</path>
+<path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+</path>
+<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+</path>
+<line x1="10" x2="10" y1="11" y2="17">
+</line>
+<line x1="14" x2="14" y1="11" y2="17">
+</line>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+<tr>
+<td>Svc Account <span class="badge badge-info size-sm status-badge">userManagement.serviceAccountBadge</span>
+<span class="badge badge-error size-sm status-badge">userManagement.rejectedBadge</span>
+</td>
+<td>alice@example.com </td>
+<td>
+<span class="current-role">userManagement.roleUser</span>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<button class="icon-button unlock-button" title="userManagement.unlockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 9.9-1">
+</path>
+</svg>
+</button>
+<button class="icon-button recover-button" title="userManagement.recoverFilesFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8">
+</path>
+<path d="M3 3v5h5">
+</path>
+<path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16">
+</path>
+<path d="M16 16h5v5">
+</path>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+<tr>
+<td>Me Myself </td>
+<td>alice@example.com </td>
+<td>
+<select title="userManagement.changeRoleFor">
+<option value="user">userManagement.roleUser</option>
+<option value="admin">userManagement.roleAdmin</option>
+<option value="super_admin">userManagement.roleSuperAdmin</option>
+</select>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<span class="self-user">userManagement.currentUser</span>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<section class="invitations-section">
+<h4>userManagement.pendingInvitations</h4>
+<div class="table-scroll-wrapper">
+<table class="users-table">
+<thead>
+<tr>
+<th>userManagement.email</th>
+<th>userManagement.role</th>
+<th>userManagement.authType</th>
+<th>userManagement.invitationStatus</th>
+<th>userManagement.inviteExpires</th>
+<th>common.actions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>new@example.com <span class="invite-name">New Person</span>
+</td>
+<td>userManagement.roleAdmin</td>
+<td>userManagement.authTypeLdap</td>
+<td>
+<span class="badge badge-warning size-sm status-badge">userManagement.invitationStatusPending</span>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<button class="icon-button delete-button" title="userManagement.revokeInvitationFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="10">
+</circle>
+<line x1="4.9" y1="4.9" x2="19.1" y2="19.1">
+</line>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div> "
+`;
+
+exports[`render pin > the invite form 1`] = `
+"<div class="user-management">
+<div class="table-controls">
+<div class="search-container">
+<input type="text" placeholder="userManagement.searchPlaceholder" title="userManagement.searchTitle">
+</div>
+<div class="table-actions">
+<button type="button" class="btn btn-secondary" title="userManagement.cancelInvite">common.cancel</button>
+<button type="button" class="btn btn-secondary" title="userManagement.createNewUser">userManagement.addUser</button>
+</div>
+</div>
+<div class="add-user-form">
+<h4>userManagement.inviteUser</h4>
+<p class="form-hint">userManagement.inviteDescription</p>
+<div class="form-group">
+<label for="invite-email">userManagement.email</label>
+<input type="email" id="invite-email" required="" placeholder="userManagement.email">
+</div>
+<div class="form-group">
+<label for="invite-full-name">userManagement.fullName</label>
+<input type="text" id="invite-full-name" placeholder="userManagement.fullName">
+</div>
+<div class="form-group">
+<label for="invite-role">userManagement.role</label>
+<select id="invite-role">
+<option value="user">userManagement.roleUser</option>
+<option value="admin">userManagement.roleAdmin</option>
+<option value="super_admin">userManagement.roleSuperAdmin</option>
+</select>
+</div>
+<div class="form-group">
+<label for="invite-auth-type">userManagement.authType</label>
+<select id="invite-auth-type">
+<option value="local">userManagement.authTypeLocal</option>
+<option value="ldap">userManagement.authTypeLdap</option>
+<option value="oidc">userManagement.authTypeOidc</option>
+<option value="pki">userManagement.authTypePki</option>
+</select>
+<span class="form-hint">userManagement.authTypeHint</span>
+</div>
+<div class="form-group">
+<label for="invite-expiry">userManagement.inviteExpiry</label>
+<input type="number" id="invite-expiry" min="1" max="336">
+<span class="form-hint">userManagement.inviteExpiryHint</span>
+</div>
+<button class="create-button" title="userManagement.inviteUserTitle">userManagement.sendInvite</button>
+</div>
+<div class="table-scroll-wrapper">
+<table class="users-table user-management-table">
+<thead>
+<tr>
+<th>userManagement.name</th>
+<th>userManagement.email</th>
+<th>userManagement.role</th>
+<th>userManagement.created</th>
+<th>common.actions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Alice Example </td>
+<td>alice@example.com </td>
+<td>
+<select title="userManagement.changeRoleFor">
+<option value="user">userManagement.roleUser</option>
+<option value="admin">userManagement.roleAdmin</option>
+<option value="super_admin">userManagement.roleSuperAdmin</option>
+</select>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<button class="icon-button fallback-toggle-button" title="userManagement.enableLocalFallback">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4">
+</path>
+<polyline points="10 17 15 12 10 7">
+</polyline>
+<line x1="15" y1="12" x2="3" y2="12">
+</line>
+</svg>
+</button>
+<button class="icon-button reset-password-button" title="userManagement.resetPasswordFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+</svg>
+</button>
+<button class="icon-button lock-button" title="userManagement.lockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+<line x1="12" x2="12" y1="15" y2="18">
+</line>
+</svg>
+</button>
+<button class="icon-button unlock-button" title="userManagement.unlockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 9.9-1">
+</path>
+</svg>
+</button>
+<button class="icon-button force-logout-button" title="userManagement.forceLogoutFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4">
+</path>
+<polyline points="16 17 21 12 16 7">
+</polyline>
+<line x1="21" y1="12" x2="9" y2="12">
+</line>
+</svg>
+</button>
+<button class="icon-button mfa-reset-button" title="userManagement.resetMfaFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6l8-3 8 3Z">
+</path>
+<line x1="9.5" y1="9.5" x2="14.5" y2="14.5">
+</line>
+<line x1="14.5" y1="9.5" x2="9.5" y2="14.5">
+</line>
+</svg>
+</button>
+<button class="icon-button link-identity-button" title="userManagement.linkIdentityFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71">
+</path>
+<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71">
+</path>
+</svg>
+</button>
+<button class="icon-button expiration-button" title="userManagement.setExpirationFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="18" x="3" y="4" rx="2" ry="2">
+</rect>
+<line x1="16" x2="16" y1="2" y2="6">
+</line>
+<line x1="8" x2="8" y1="2" y2="6">
+</line>
+<line x1="3" x2="21" y1="10" y2="10">
+</line>
+</svg>
+</button>
+<button class="icon-button recover-button" title="userManagement.recoverFilesFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8">
+</path>
+<path d="M3 3v5h5">
+</path>
+<path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16">
+</path>
+<path d="M16 16h5v5">
+</path>
+</svg>
+</button>
+<button class="icon-button delete-button" title="userManagement.deleteAccount">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 6h18">
+</path>
+<path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+</path>
+<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+</path>
+<line x1="10" x2="10" y1="11" y2="17">
+</line>
+<line x1="14" x2="14" y1="11" y2="17">
+</line>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+<tr>
+<td>Bob Held <span class="badge badge-error size-sm status-badge">userManagement.inactiveBadge</span>
+<span class="badge badge-info size-sm status-badge">userManagement.pendingBadge</span>
+</td>
+<td>bob@example.com <span class="badge badge-warning size-sm status-badge">userManagement.unverifiedBadge</span>
+</td>
+<td>
+<select title="userManagement.changeRoleFor">
+<option value="user">userManagement.roleUser</option>
+<option value="admin">userManagement.roleAdmin</option>
+<option value="super_admin">userManagement.roleSuperAdmin</option>
+</select>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<button class="icon-button fallback-toggle-button active" title="userManagement.disableLocalFallback">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4">
+</path>
+<polyline points="10 17 15 12 10 7">
+</polyline>
+<line x1="15" y1="12" x2="3" y2="12">
+</line>
+</svg>
+</button>
+<button class="icon-button reset-password-button" title="userManagement.resetPasswordFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+</svg>
+</button>
+<button class="icon-button lock-button" title="userManagement.lockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+<line x1="12" x2="12" y1="15" y2="18">
+</line>
+</svg>
+</button>
+<button class="icon-button unlock-button" title="userManagement.unlockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 9.9-1">
+</path>
+</svg>
+</button>
+<button class="icon-button force-logout-button" title="userManagement.forceLogoutFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4">
+</path>
+<polyline points="16 17 21 12 16 7">
+</polyline>
+<line x1="21" y1="12" x2="9" y2="12">
+</line>
+</svg>
+</button>
+<button class="icon-button mfa-reset-button" title="userManagement.resetMfaFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6l8-3 8 3Z">
+</path>
+<line x1="9.5" y1="9.5" x2="14.5" y2="14.5">
+</line>
+<line x1="14.5" y1="9.5" x2="9.5" y2="14.5">
+</line>
+</svg>
+</button>
+<button class="icon-button link-identity-button" title="userManagement.linkIdentityFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71">
+</path>
+<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71">
+</path>
+</svg>
+</button>
+<button class="icon-button expiration-button active" title="userManagement.editExpirationFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="18" x="3" y="4" rx="2" ry="2">
+</rect>
+<line x1="16" x2="16" y1="2" y2="6">
+</line>
+<line x1="8" x2="8" y1="2" y2="6">
+</line>
+<line x1="3" x2="21" y1="10" y2="10">
+</line>
+</svg>
+</button>
+<button class="icon-button recover-button" title="userManagement.recoverFilesFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8">
+</path>
+<path d="M3 3v5h5">
+</path>
+<path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16">
+</path>
+<path d="M16 16h5v5">
+</path>
+</svg>
+</button>
+<button class="icon-button delete-button" title="userManagement.deleteAccount">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 6h18">
+</path>
+<path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6">
+</path>
+<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2">
+</path>
+<line x1="10" x2="10" y1="11" y2="17">
+</line>
+<line x1="14" x2="14" y1="11" y2="17">
+</line>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+<tr>
+<td>Svc Account <span class="badge badge-info size-sm status-badge">userManagement.serviceAccountBadge</span>
+<span class="badge badge-error size-sm status-badge">userManagement.rejectedBadge</span>
+</td>
+<td>alice@example.com </td>
+<td>
+<span class="current-role">userManagement.roleUser</span>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<button class="icon-button unlock-button" title="userManagement.unlockAccountFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 9.9-1">
+</path>
+</svg>
+</button>
+<button class="icon-button recover-button" title="userManagement.recoverFilesFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8">
+</path>
+<path d="M3 3v5h5">
+</path>
+<path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16">
+</path>
+<path d="M16 16h5v5">
+</path>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+<tr>
+<td>Me Myself </td>
+<td>alice@example.com </td>
+<td>
+<select title="userManagement.changeRoleFor">
+<option value="user">userManagement.roleUser</option>
+<option value="admin">userManagement.roleAdmin</option>
+<option value="super_admin">userManagement.roleSuperAdmin</option>
+</select>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<span class="self-user">userManagement.currentUser</span>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<section class="invitations-section">
+<h4>userManagement.pendingInvitations</h4>
+<div class="table-scroll-wrapper">
+<table class="users-table">
+<thead>
+<tr>
+<th>userManagement.email</th>
+<th>userManagement.role</th>
+<th>userManagement.authType</th>
+<th>userManagement.invitationStatus</th>
+<th>userManagement.inviteExpires</th>
+<th>common.actions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>new@example.com <span class="invite-name">New Person</span>
+</td>
+<td>userManagement.roleAdmin</td>
+<td>userManagement.authTypeLdap</td>
+<td>
+<span class="badge badge-warning size-sm status-badge">userManagement.invitationStatusPending</span>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<button class="icon-button delete-button" title="userManagement.revokeInvitationFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="10">
+</circle>
+<line x1="4.9" y1="4.9" x2="19.1" y2="19.1">
+</line>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div> "
+`;
+
+exports[`render pin > the loading and empty states > empty 1`] = `
+"<div class="user-management">
+<div class="table-controls">
+<div class="search-container">
+<input type="text" placeholder="userManagement.searchPlaceholder" title="userManagement.searchTitle">
+</div>
+<div class="table-actions">
+<button type="button" class="btn btn-primary" title="userManagement.inviteUserTitle">userManagement.inviteUser</button>
+<button type="button" class="btn btn-secondary" title="userManagement.createNewUser">userManagement.addUser</button>
+</div>
+</div>
+<div class="empty-state" style="padding: 2rem;">
+<h3 class="empty-title empty-title-body">userManagement.noUsersFound</h3>
+</div>
+<section class="invitations-section">
+<h4>userManagement.pendingInvitations</h4>
+<div class="table-scroll-wrapper">
+<table class="users-table">
+<thead>
+<tr>
+<th>userManagement.email</th>
+<th>userManagement.role</th>
+<th>userManagement.authType</th>
+<th>userManagement.invitationStatus</th>
+<th>userManagement.inviteExpires</th>
+<th>common.actions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>new@example.com <span class="invite-name">New Person</span>
+</td>
+<td>userManagement.roleAdmin</td>
+<td>userManagement.authTypeLdap</td>
+<td>
+<span class="badge badge-warning size-sm status-badge">userManagement.invitationStatusPending</span>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<button class="icon-button delete-button" title="userManagement.revokeInvitationFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="10">
+</circle>
+<line x1="4.9" y1="4.9" x2="19.1" y2="19.1">
+</line>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div> "
+`;
+
+exports[`render pin > the loading and empty states > loading 1`] = `
+"<div class="user-management">
+<div class="table-controls">
+<div class="search-container">
+<input type="text" placeholder="userManagement.searchPlaceholder" title="userManagement.searchTitle">
+</div>
+<div class="table-actions">
+<button type="button" class="btn btn-primary" title="userManagement.inviteUserTitle">userManagement.inviteUser</button>
+<button type="button" class="btn btn-secondary" title="userManagement.createNewUser">userManagement.addUser</button>
+</div>
+</div>
+<div class="loading-state">
+<p>userManagement.loadingUsers</p>
+</div>
+<section class="invitations-section">
+<h4>userManagement.pendingInvitations</h4>
+<div class="table-scroll-wrapper">
+<table class="users-table">
+<thead>
+<tr>
+<th>userManagement.email</th>
+<th>userManagement.role</th>
+<th>userManagement.authType</th>
+<th>userManagement.invitationStatus</th>
+<th>userManagement.inviteExpires</th>
+<th>common.actions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>new@example.com <span class="invite-name">New Person</span>
+</td>
+<td>userManagement.roleAdmin</td>
+<td>userManagement.authTypeLdap</td>
+<td>
+<span class="badge badge-warning size-sm status-badge">userManagement.invitationStatusPending</span>
+</td>
+<td>
+<date>
+</td>
+<td>
+<div class="table-actions">
+<button class="icon-button delete-button" title="userManagement.revokeInvitationFor">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="10">
+</circle>
+<line x1="4.9" y1="4.9" x2="19.1" y2="19.1">
+</line>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div> "
+`;

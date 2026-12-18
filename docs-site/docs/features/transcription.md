@@ -265,7 +265,7 @@ Improve transcription accuracy for domain-specific terminology by adding custom 
 
 ## Export and API
 
-Exports are covered in [Document export](./document-export.md) and
+Exports are covered in [Document export](../user-guide/uploading-files.md#document-export-word-and-pdf) and
 [Uploading Files: Export Options](../user-guide/uploading-files.md#export-options). Everything in the
 interface is also available through the REST API.
 

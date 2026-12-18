@@ -108,6 +108,11 @@ const movedPages: Array<[string, string]> = [
   ['getting-started/screenshots', 'getting-started/first-transcription'],
   ['features/pipeline-optimization', 'developer-guide/architecture'],
   ['configuration/embedding-migration', 'operations/upgrading-to-0-7-0'],
+  ['features/authentication', 'authentication/overview'],
+  ['features/watch-sources', 'user-guide/watch-sources'],
+  ['features/document-export', 'user-guide/uploading-files'],
+  ['developer-guide/telemetry-receiver', 'operations/telemetry'],
+  ['developer-guide/neural-search-internals', 'configuration/neural-search-setup'],
 ];
 
 const config: Config = {

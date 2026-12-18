@@ -4,7 +4,7 @@ description: How Word and PDF transcript export is built, the audit events it wr
 ---
 
 Reference for developers and operators. For what Word and PDF export gives users, see
-[Document export](../features/document-export.md).
+[Document export](../user-guide/uploading-files.md#document-export-word-and-pdf).
 
 ## How it works
 

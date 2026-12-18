@@ -25,6 +25,7 @@ const api = vi.hoisted(() => ({
 vi.mock('$lib/api/privacy', () => ({ PrivacyApi: api }));
 
 import SpeakerEditorPanel from './SpeakerEditorPanel.svelte';
+import { defined } from '$testMocks/defined';
 
 function chipFor(source: string) {
   const speaker = {
@@ -56,7 +57,9 @@ describe('SpeakerEditorPanel suggestion source', () => {
     // Rendering cannot catch this: an unreachable branch falls through to the generic one.
     const src = fs.readFileSync(path.join(__dirname, 'SpeakerEditorPanel.svelte'), 'utf8');
     const WRITTEN = new Set(['llm_analysis', 'voice_match', 'profile_match']);
-    const tested = [...src.matchAll(/suggestion_source\s*===\s*'([a-z_]+)'/g)].map((m) => m[1]);
+    const tested = [...src.matchAll(/suggestion_source\s*===\s*'([a-z_]+)'/g)].map((m) =>
+      defined(m[1])
+    );
     expect(tested.length).toBeGreaterThan(0);
     expect(tested.filter((s) => !WRITTEN.has(s))).toEqual([]);
   });

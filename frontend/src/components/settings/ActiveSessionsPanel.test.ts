@@ -17,6 +17,7 @@ import axiosInstance from '$lib/axios';
 import { logout } from '$stores/auth/auth';
 import { toastStore } from '$stores/toast';
 import ActiveSessionsPanel from './ActiveSessionsPanel.svelte';
+import { defined } from '$testMocks/defined';
 
 const get = vi.mocked(axiosInstance.get);
 const post = vi.mocked(axiosInstance.post);
@@ -114,7 +115,7 @@ describe('ActiveSessionsPanel', () => {
     const confirmButtons = screen.getAllByRole('button', {
       name: 'settings.sessions.signOutEverywhere',
     });
-    await fireEvent.click(confirmButtons[confirmButtons.length - 1]);
+    await fireEvent.click(defined(confirmButtons[confirmButtons.length - 1]));
 
     await waitFor(() => expect(post).toHaveBeenCalledWith('/auth/logout/all'));
     // POST /auth/logout/all also clears this browser's cookies, so the client

@@ -18,6 +18,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'fs';
 import { join, resolve } from 'path';
+import { defined } from '$testMocks/defined';
 
 const svelteSources = import.meta.glob('/src/**/*.svelte', {
   query: '?raw',
@@ -48,13 +49,15 @@ interface Rule {
 function rules(css: string): Rule[] {
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
   return [...clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
-    selector: m[1].trim().replace(/\s+/g, ' '),
-    body: m[2],
+    selector: defined(m[1]).trim().replace(/\s+/g, ' '),
+    body: defined(m[2]),
   }));
 }
 
 function styleBlocks(svelte: string): string {
-  return [...svelte.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+  return [...svelte.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)]
+    .map((m) => defined(m[1]))
+    .join('\n');
 }
 
 const INTERACTION = /:(hover|active|focus|focus-visible|focus-within)\b/;
@@ -158,7 +161,7 @@ describe('menu hover geometry convention: the tree', () => {
     expect(Object.keys(globalCss)).toEqual(
       expect.arrayContaining(['form-elements.css', 'theme.css'])
     );
-    expect(rules(globalCss['form-elements.css']).length).toBeGreaterThan(50);
+    expect(rules(defined(globalCss['form-elements.css'])).length).toBeGreaterThan(50);
     const found = Object.entries(globalCss).flatMap(([path, css]) =>
       globalButtonTransformFindings(css).map((s) => `${path}: ${s}`)
     );
@@ -194,7 +197,7 @@ describe('menu hover geometry convention: the tree', () => {
 
   it('keeps rows inside anchored panels flat (no inherited global button shadow)', () => {
     expect(anchoredPanelSource).toMatch(/setAttribute\(\s*'data-floating-panel'/);
-    const formCss = globalCss['form-elements.css'];
+    const formCss = defined(globalCss['form-elements.css']);
     const flat = rules(formCss).find(
       (r) => r.selector.includes('[data-floating-panel]') && /^\S*:where\(/.test(r.selector)
     );

@@ -13,6 +13,7 @@ import { looseApiMock } from '$testMocks/apiModuleMocks';
 
 const tagsApi = looseApiMock(tagsModule);
 import type { BulkTagActionResult, BulkTagOutcome, TagOnSelection } from '$lib/types/tag';
+import { defined } from '$testMocks/defined';
 
 const M = 'gallery.bulk.tagModal';
 const selection = ['file-a', 'file-b'];
@@ -146,7 +147,7 @@ describe('the add / remove switch', () => {
     await waitFor(() => expect(applied).toHaveBeenCalledTimes(1));
     expect(tagsApi.createTag).not.toHaveBeenCalled();
     expect(tagsApi.bulkTagFiles).toHaveBeenCalledWith(selection, 'remove_tag', 'roadmap');
-    expect(applied.mock.calls[0][0]).toEqual({
+    expect(defined(applied.mock.calls[0])[0]).toEqual({
       action: 'remove_tag',
       name: 'roadmap',
       changed: 1,
@@ -231,7 +232,7 @@ describe('outcome counting', () => {
     await fireEvent.click(submitButton());
 
     const status = await screen.findByRole('status');
-    expect(applied.mock.calls[0][0]).toEqual({
+    expect(defined(applied.mock.calls[0])[0]).toEqual({
       action: 'add_tag',
       name: 'legal',
       changed: 1,
@@ -281,7 +282,7 @@ describe('removing a chip of a single file', () => {
       await screen.findByRole('button', { name: `${M}.removeChip {"name":"legal"}` })
     );
     await waitFor(() => expect(applied).toHaveBeenCalledTimes(1));
-    expect(applied.mock.calls[0][0]).toEqual({
+    expect(defined(applied.mock.calls[0])[0]).toEqual({
       action: 'remove_tag',
       name: 'legal',
       changed: 0,

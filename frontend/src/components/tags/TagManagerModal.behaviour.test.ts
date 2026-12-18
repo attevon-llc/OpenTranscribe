@@ -31,6 +31,7 @@ import { toastStore } from '$stores/toast';
 const tagsApi = looseApiMock(tagsModule);
 const notify = vi.mocked(toastStore);
 import { capabilities } from '$stores/capabilities';
+import { defined } from '$testMocks/defined';
 
 const K1 = 'a1000000-0000-4000-8000-0000000000a1';
 const K2 = 'a2000000-0000-4000-8000-0000000000a2';
@@ -125,7 +126,7 @@ describe('create reports an existing tag as resolved', () => {
     );
     expect(tagsApi.listTags.mock.calls[0]).toEqual([]);
     expect(tagsApi.listTags.mock.invocationCallOrder[0]).toBeLessThan(
-      tagsApi.createTag.mock.invocationCallOrder[0]
+      defined(tagsApi.createTag.mock.invocationCallOrder[0])
     );
   });
 
@@ -177,7 +178,9 @@ describe('a search that matches nothing', () => {
     expect(screen.getByText('tags.manager.empty.noMatchTitle {"query":"zzz"}')).toBeInTheDocument();
     expect(screen.queryByText('tags.manager.empty.allTitle')).toBeNull();
     expect(listRows()).toHaveLength(0);
-    expect(screen.getAllByRole('tab')[0].querySelector('.tab-badge')?.textContent).toBe('0');
+    expect(defined(screen.getAllByRole('tab')[0]).querySelector('.tab-badge')?.textContent).toBe(
+      '0'
+    );
 
     await fireEvent.click(screen.getByTitle('tags.manager.clearSearch'));
     expect(listRows()).toHaveLength(3);
@@ -233,26 +236,28 @@ describe('the collisions view', () => {
 
   it('counts clusters, not members, on the active tab', async () => {
     await collisions();
-    expect(screen.getAllByRole('tab')[2].querySelector('.tab-badge')?.textContent).toBe('2');
+    expect(defined(screen.getAllByRole('tab')[2]).querySelector('.tab-badge')?.textContent).toBe(
+      '2'
+    );
   });
 
   it('carries ownership and can_write of a member into the detail pane', async () => {
     await collisions();
-    await fireEvent.click(listRows()[2]);
+    await fireEvent.click(defined(listRows()[2]));
     expect(screen.getByRole('heading', { level: 2, name: 'Stand-up' })).toBeInTheDocument();
     expect(screen.getByText('tags.manager.detail.sharedWithMeHint')).toBeInTheDocument();
     expect(button('tags.manager.detail.rename')).toBeNull();
     expect(button('tags.manager.action.delete')).toBeNull();
     expect(button('tags.manager.share.button')).toBeNull();
 
-    await fireEvent.click(listRows()[1]);
+    await fireEvent.click(defined(listRows()[1]));
     expect(button('tags.manager.detail.rename')).not.toBeNull();
     expect(button('tags.manager.share.button')).not.toBeNull();
   });
 
   it('hides merge and delete for a whole cluster that holds a read-only member', async () => {
     await collisions();
-    await fireEvent.click(listRows()[0]);
+    await fireEvent.click(defined(listRows()[0]));
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('"count":2');
     expect(button('tags.manager.action.merge')).toBeNull();
     expect(button('tags.manager.action.delete')).toBeNull();
@@ -260,18 +265,18 @@ describe('the collisions view', () => {
 
   it('removes only that cluster when its fully selected header is clicked again', async () => {
     await collisions();
-    await fireEvent.click(listRows()[3]);
-    await fireEvent.click(listRows()[1], { ctrlKey: true });
+    await fireEvent.click(defined(listRows()[3]));
+    await fireEvent.click(defined(listRows()[1]), { ctrlKey: true });
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('"count":3');
 
-    await fireEvent.click(listRows()[3]);
+    await fireEvent.click(defined(listRows()[3]));
     expect(screen.getByRole('heading', { level: 2, name: 'standup' })).toBeInTheDocument();
   });
 
   it('adds the missing members when a partly selected header is clicked', async () => {
     await collisions();
-    await fireEvent.click(listRows()[4]);
-    await fireEvent.click(listRows()[3]);
+    await fireEvent.click(defined(listRows()[4]));
+    await fireEvent.click(defined(listRows()[3]));
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('"count":2');
     expect((screen.getAllByRole('radio') as HTMLInputElement[]).find((r) => r.checked)?.value).toBe(
       K3
@@ -283,7 +288,7 @@ describe('promote follows the deployment scope', () => {
   it('is offered to an admin of a single-tenant deployment on a mine tag', async () => {
     caller.role = 'admin';
     await mounted();
-    await fireEvent.click(listRows()[0]);
+    await fireEvent.click(defined(listRows()[0]));
     expect(button('tags.manager.action.promote')).not.toBeNull();
   });
 
@@ -293,7 +298,7 @@ describe('promote follows the deployment scope', () => {
       caller.role = 'admin';
       setTenancy(mode);
       await mounted();
-      await fireEvent.click(listRows()[0]);
+      await fireEvent.click(defined(listRows()[0]));
       expect(button('tags.manager.detail.rename')).not.toBeNull();
       expect(button('tags.manager.action.promote')).toBeNull();
     }
@@ -303,8 +308,8 @@ describe('promote follows the deployment scope', () => {
     caller.role = 'super_admin';
     setTenancy('multi');
     await mounted();
-    await fireEvent.click(listRows()[0]);
-    await fireEvent.click(listRows()[2], { shiftKey: true });
+    await fireEvent.click(defined(listRows()[0]));
+    await fireEvent.click(defined(listRows()[2]), { shiftKey: true });
     await fireEvent.click(button('tags.manager.action.promote')!);
     await waitFor(() => expect(tagsApi.promoteTags).toHaveBeenCalledWith([K1, K2, K3]));
     await waitFor(() => expect(notify.success).toHaveBeenCalledWith('tags.manager.promote.done'));
@@ -315,7 +320,7 @@ describe('mutation failures', () => {
   it('falls back to the action-failed key and keeps the selection', async () => {
     tagsApi.deleteTags.mockRejectedValue({ response: { status: 500, data: {} } });
     await mounted();
-    await fireEvent.click(listRows()[1]);
+    await fireEvent.click(defined(listRows()[1]));
     await fireEvent.click(button('tags.manager.action.delete')!);
     await waitFor(() =>
       expect(document.querySelector('[data-testid="confirm-dialog-confirm"]')).not.toBeNull()
@@ -335,7 +340,7 @@ describe('mutation failures', () => {
 describe('the share dialog', () => {
   it('closes from its own close button without reloading the list', async () => {
     await mounted();
-    await fireEvent.click(listRows()[0]);
+    await fireEvent.click(defined(listRows()[0]));
     await fireEvent.click(button('tags.manager.share.button')!);
     await waitFor(() => expect(document.querySelector('.tag-share')).not.toBeNull());
 
@@ -346,8 +351,8 @@ describe('the share dialog', () => {
 
   it('is not offered from the multi-selection summary', async () => {
     await mounted();
-    await fireEvent.click(listRows()[0]);
-    await fireEvent.click(listRows()[1], { ctrlKey: true });
+    await fireEvent.click(defined(listRows()[0]));
+    await fireEvent.click(defined(listRows()[1]), { ctrlKey: true });
     expect(button('tags.manager.share.button')).toBeNull();
   });
 });

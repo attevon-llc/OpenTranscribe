@@ -10,6 +10,7 @@ import {
   type DocumentExportRequest,
 } from './requestDocumentExport';
 import { ExportJobError } from './exportJobStream';
+import { defined } from '$testMocks/defined';
 
 class FakeSource {
   static CLOSED = 2;
@@ -76,9 +77,9 @@ describe('requestDocumentExport (issue #1278)', () => {
 
   it('omits reveal_original unless the reader is viewing the original', async () => {
     await startDocumentExport(REQUEST, factory);
-    expect('reveal_original' in (post.mock.calls[0][1] as object)).toBe(false);
+    expect('reveal_original' in (defined(post.mock.calls[0])[1] as object)).toBe(false);
     await startDocumentExport({ ...REQUEST, showOriginal: true }, factory);
-    expect((post.mock.calls[1][1] as Record<string, unknown>).reveal_original).toBe(true);
+    expect((defined(post.mock.calls[1])[1] as Record<string, unknown>).reveal_original).toBe(true);
   });
 
   it('listens on the stream for the job id the server issued', async () => {

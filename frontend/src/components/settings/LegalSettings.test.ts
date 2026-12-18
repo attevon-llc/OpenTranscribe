@@ -11,6 +11,7 @@ vi.mock('$stores/toast');
 
 import LegalSettings from './LegalSettings.svelte';
 import type { LegalDocumentSummary } from '$lib/api/legal';
+import { defined } from '$testMocks/defined';
 
 const docs: LegalDocumentSummary[] = [
   {
@@ -71,14 +72,14 @@ beforeEach(() => {
               items: [
                 {
                   user_email: 'op@example.com',
-                  key: docs[0].key,
+                  key: defined(docs[0]).key,
                   version: '1.0',
                   sha256: 'a'.repeat(64),
                   accepted_at: '2026-10-01T00:00:00Z',
                 },
                 {
                   user_email: null,
-                  key: docs[1].key,
+                  key: defined(docs[1]).key,
                   version: '1.0',
                   sha256: 'b'.repeat(64),
                   accepted_at: '2026-09-01T00:00:00Z',
@@ -159,7 +160,7 @@ describe('LegalSettings', () => {
       'opentranscribe-terms-of-use',
       'opentranscribe-privacy-notice',
     ]);
-    await fireEvent.click(boxes[0]);
+    await fireEvent.click(defined(boxes[0]));
     await fireEvent.click(screen.getByLabelText('legal.processingGate.scopeUser'));
     expect(save.disabled).toBe(false);
     await fireEvent.click(save);
@@ -192,7 +193,7 @@ describe('LegalSettings', () => {
 
     const buttons = await screen.findAllByTestId('legal-org-accept-btn');
     expect(buttons).toHaveLength(1); // the operator acknowledgment is not org-scoped
-    await fireEvent.click(buttons[0]);
+    await fireEvent.click(defined(buttons[0]));
 
     expect(mockAxios.post).toHaveBeenCalledWith('/legal/acknowledgments', {
       key: 'opentranscribe-terms-of-use',
@@ -206,8 +207,8 @@ describe('LegalSettings', () => {
   });
 
   it('shows the accepted state and the refusal message', async () => {
-    docs[1].organization_acknowledged = true;
-    docs[1].organization_acknowledged_at = '2026-10-02T00:00:00Z';
+    defined(docs[1]).organization_acknowledged = true;
+    defined(docs[1]).organization_acknowledged_at = '2026-10-02T00:00:00Z';
     try {
       render(LegalSettings, { isOrgAdmin: true });
       expect((await screen.findByTestId('legal-org-accepted')).textContent).toContain(
@@ -215,8 +216,8 @@ describe('LegalSettings', () => {
       );
       expect(screen.queryByTestId('legal-org-accept-btn')).toBeNull();
     } finally {
-      docs[1].organization_acknowledged = false;
-      docs[1].organization_acknowledged_at = null;
+      defined(docs[1]).organization_acknowledged = false;
+      defined(docs[1]).organization_acknowledged_at = null;
     }
   });
 
@@ -226,7 +227,7 @@ describe('LegalSettings', () => {
     });
     render(LegalSettings, { isOrgAdmin: true });
 
-    await fireEvent.click((await screen.findAllByTestId('legal-org-accept-btn'))[0]);
+    await fireEvent.click(defined((await screen.findAllByTestId('legal-org-accept-btn'))[0]));
     expect((await screen.findByRole('alert')).textContent).toBe(
       'legal.errors.orgAcceptanceForbidden'
     );

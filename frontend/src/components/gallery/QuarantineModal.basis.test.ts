@@ -25,6 +25,7 @@ vi.mock('$stores/toast', () => toast);
 
 import QuarantineModal from './QuarantineModal.svelte';
 import type { MediaFile } from '$lib/types/media';
+import { defined } from '$testMocks/defined';
 
 const file = (uuid: string) =>
   ({
@@ -151,7 +152,7 @@ describe('QuarantineModal basis', () => {
 
     await waitFor(() => expect(api.AdminApi.quarantineFile).toHaveBeenCalledTimes(2));
     expect(notices.TakedownNoticesApi.create).toHaveBeenCalledTimes(1);
-    expect(notices.TakedownNoticesApi.create.mock.calls[0][0]).toMatchObject({
+    expect(defined(notices.TakedownNoticesApi.create.mock.calls[0])[0]).toMatchObject({
       notice_type: 'dmca',
       requester_reference: 'CASE-1',
       basis: 'complete notice',
@@ -185,7 +186,7 @@ describe('QuarantineModal basis', () => {
     await m.reason();
     await fireEvent.change(m.container.querySelector('select')!, { target: { value: 'n-open' } });
     const boxes = m.container.querySelectorAll('input[type="checkbox"]');
-    await fireEvent.click(boxes[boxes.length - 1]);
+    await fireEvent.click(defined(boxes[boxes.length - 1]));
     await fireEvent.click(m.submit());
 
     await waitFor(() => expect(notices.TakedownNoticesApi.notify).toHaveBeenCalled());

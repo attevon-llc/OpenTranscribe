@@ -32,6 +32,7 @@ vi.mock('$lib/player/videojsHandle', async () => {
 
 import MiniPlayer from './MiniPlayer.svelte';
 import { fakePlayers } from '$lib/player/fakePlayer';
+import { defined } from '$testMocks/defined';
 
 /**
  * A couple of microtask turns — enough for the synchronous portion of an
@@ -99,7 +100,7 @@ async function mountMini(props: Record<string, unknown>) {
   } as never);
   await flushMicrotasks();
   const media = container.querySelector('audio, video') as HTMLMediaElement;
-  return { media, events, player: fakePlayers[0], component, container, rerender };
+  return { media, events, player: defined(fakePlayers[0]), component, container, rerender };
 }
 
 describe('the mini player over the player seam (#1327)', () => {

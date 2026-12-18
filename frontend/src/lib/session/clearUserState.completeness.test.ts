@@ -23,6 +23,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, statSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import { defined } from '$testMocks/defined';
 
 const SRC = resolve(__dirname, '../..');
 const CLEAR_USER_STATE = join(SRC, 'lib/session/clearUserState.ts');
@@ -266,13 +267,13 @@ function detect(source: string): string[] {
   //    resettable state.
   const exportedResets = [
     ...source.matchAll(/export\s+(?:async\s+)?function\s+((?:clear|reset)[A-Za-z0-9_]*)/g),
-  ].map((m) => m[1]);
+  ].map((m) => defined(m[1]));
   if (exportedResets.length) signals.push(`exported-fn:${[...new Set(exportedResets)].join(',')}`);
 
   // 2. A store-API surface member named clear*/reset* (object-literal method or
   //    shorthand). This is how every `create*Store()` factory exposes teardown.
   const apiMembers = [...source.matchAll(/^\s{2,6}((?:reset|clear)[A-Za-z0-9_]*)\s*[(:,]/gm)].map(
-    (m) => m[1]
+    (m) => defined(m[1])
   );
   if (apiMembers.length) signals.push(`store-api:${[...new Set(apiMembers)].join(',')}`);
 
@@ -282,11 +283,11 @@ function detect(source: string): string[] {
     ...source.matchAll(
       /^(?:const|let)\s+([a-z][A-Za-z0-9_$]*)(?::[^=]+)?\s*=\s*new\s+(?:Map|Set|WeakMap)/gm
     ),
-  ].map((m) => m[1]);
+  ].map((m) => defined(m[1]));
   if (caches.length) signals.push(`module-cache:${[...new Set(caches)].join(',')}`);
 
   // 4. Module-level `let` — mutable state that outlives every component.
-  const lets = [...source.matchAll(/^let\s+([A-Za-z0-9_$]+)/gm)].map((m) => m[1]);
+  const lets = [...source.matchAll(/^let\s+([A-Za-z0-9_$]+)/gm)].map((m) => defined(m[1]));
   if (lets.length) signals.push(`module-let:${[...new Set(lets)].join(',')}`);
 
   return signals;
@@ -305,7 +306,7 @@ function enumerateCandidates(): Candidate[] {
 /** Module ids that `clearUserState.ts` dynamically imports. */
 function registeredModules(): Set<string> {
   const source = readFileSync(CLEAR_USER_STATE, 'utf8');
-  const specs = [...source.matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1]);
+  const specs = [...source.matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => defined(m[1]));
   return new Set(specs.map((s) => s.replace(/^\$stores\//, 'stores/').replace(/^\$lib\//, 'lib/')));
 }
 
@@ -370,7 +371,7 @@ describe('clearUserState completeness', () => {
     // The other half of the contract: over-clearing is a bug too. Theme, locale
     // and view-mode survive logout by design (documented in the module header).
     const source = readFileSync(CLEAR_USER_STATE, 'utf8');
-    const removed = [...source.matchAll(/^\s*'([^']+)', \/\//gm)].map((m) => m[1]);
+    const removed = [...source.matchAll(/^\s*'([^']+)', \/\//gm)].map((m) => defined(m[1]));
     expect(removed).not.toContain('theme');
     expect(removed).not.toContain('locale');
     expect(removed).not.toContain('galleryViewMode');

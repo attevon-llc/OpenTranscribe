@@ -24,6 +24,7 @@ vi.mock('svelte/transition', async (importOriginal) => ({
 import SearchResultsBody, { DEFAULT_OPEN_RESULTS } from './SearchResultsBody.svelte';
 import { searchHit } from './searchTestFixtures';
 import type { SummaryHit } from '$stores/search/search';
+import { defined } from '$testMocks/defined';
 
 const hits = [
   searchHit({ file_uuid: 'a', title: 'Alpha meeting', speakers: ['Ann'] }),
@@ -110,7 +111,7 @@ describe('SearchResultsBody — info panel', () => {
     expect(within(aside(container)!).getByText('Ann')).toBeInTheDocument();
 
     const cards = container.querySelectorAll('.results-list > .result-card');
-    await fireEvent.mouseEnter(cards[1]);
+    await fireEvent.mouseEnter(defined(cards[1]));
 
     expect(within(aside(container)!).getByText('Ben')).toBeInTheDocument();
     expect(within(aside(container)!).queryByText('Ann')).toBeNull();
@@ -119,16 +120,16 @@ describe('SearchResultsBody — info panel', () => {
   it('a pinned result stays in the panel while another is hovered, until unpinned', async () => {
     const { container } = render(SearchResultsBody, { props: props() });
     const cards = container.querySelectorAll<HTMLElement>('.results-list > .result-card');
-    const pinA = within(cards[0]).getByRole('button', { name: 'Pin details' });
+    const pinA = within(defined(cards[0])).getByRole('button', { name: 'Pin details' });
 
     await fireEvent.click(pinA);
     expect(pinA).toHaveAttribute('aria-pressed', 'true');
-    await fireEvent.mouseEnter(cards[1]);
+    await fireEvent.mouseEnter(defined(cards[1]));
     expect(within(aside(container)!).getByText('Ann')).toBeInTheDocument();
 
     await fireEvent.click(pinA);
     expect(pinA).toHaveAttribute('aria-pressed', 'false');
-    await fireEvent.mouseEnter(cards[1]);
+    await fireEvent.mouseEnter(defined(cards[1]));
     expect(within(aside(container)!).getByText('Ben')).toBeInTheDocument();
   });
 
@@ -165,14 +166,14 @@ describe('SearchResultsBody — pinning is visible', () => {
   it("the panel's Unpin releases the pin: the card unpresses and hover drives the panel again", async () => {
     const { container } = render(SearchResultsBody, { props: props() });
     const cards = container.querySelectorAll<HTMLElement>('.results-list > .result-card');
-    const pinA = within(cards[0]).getByRole('button', { name: 'Pin details' });
+    const pinA = within(defined(cards[0])).getByRole('button', { name: 'Pin details' });
     await fireEvent.click(pinA);
 
     await fireEvent.click(within(aside(container)!).getByRole('button', { name: 'Unpin details' }));
 
     expect(pinA).toHaveAttribute('aria-pressed', 'false');
     expect(within(aside(container)!).queryByText('Pinned')).toBeNull();
-    await fireEvent.mouseEnter(cards[1]);
+    await fireEvent.mouseEnter(defined(cards[1]));
     expect(within(aside(container)!).getByText('Ben')).toBeInTheDocument();
   });
 });
@@ -204,9 +205,12 @@ describe('SearchResultsBody — collapsible match lists', () => {
     expect(all[0]).toHaveAttribute('aria-expanded', 'false');
     expect(all[6]).toHaveAttribute('aria-expanded', 'true');
 
-    await fireEvent.click(all[1]);
+    await fireEvent.click(defined(all[1]));
 
-    expect(setMatchListsOpen.mock.calls[0][0].detail).toEqual({ fileUuids: ['h1'], open: false });
+    expect(defined(setMatchListsOpen.mock.calls[0])[0].detail).toEqual({
+      fileUuids: ['h1'],
+      open: false,
+    });
   });
 
   it('Collapse all / Expand all sits outside .results-list and sets every card on the page', async () => {
@@ -220,7 +224,7 @@ describe('SearchResultsBody — collapsible match lists', () => {
     expect(container.querySelectorAll('.results-list > *')).toHaveLength(many.length);
 
     await fireEvent.click(collapseAll);
-    expect(setMatchListsOpen.mock.calls[0][0].detail).toEqual({
+    expect(defined(setMatchListsOpen.mock.calls[0])[0].detail).toEqual({
       fileUuids: many.map((h) => h.file_uuid),
       open: false,
     });
@@ -228,7 +232,7 @@ describe('SearchResultsBody — collapsible match lists', () => {
     const allClosed = Object.fromEntries(many.map((h) => [h.file_uuid, false]));
     await rerender(props({ results: many, matchListOpen: allClosed }));
     await fireEvent.click(getByRole('button', { name: 'Expand all' }));
-    expect(setMatchListsOpen.mock.calls[1][0].detail.open).toBe(true);
+    expect(defined(setMatchListsOpen.mock.calls[1])[0].detail.open).toBe(true);
   });
 
   it('a single result has no collapse-all control', () => {
@@ -252,7 +256,7 @@ describe('SearchResultsBody — chip filters reach the page', () => {
     await fireEvent.click(panel.getByRole('link', { name: 'planning' }));
     await fireEvent.click(panel.getByRole('link', { name: 'Q4 board' }));
 
-    expect(filterTag.mock.calls[0][0].detail).toBe('planning');
-    expect(filterCollection.mock.calls[0][0].detail).toBe('coll-1');
+    expect(defined(filterTag.mock.calls[0])[0].detail).toBe('planning');
+    expect(defined(filterCollection.mock.calls[0])[0].detail).toBe('coll-1');
   });
 });

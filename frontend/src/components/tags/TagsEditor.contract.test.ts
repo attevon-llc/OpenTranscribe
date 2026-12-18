@@ -13,6 +13,7 @@ import TagsEditor from './TagsEditor.svelte';
 import * as tagsModule from '$lib/api/tags';
 import { looseApiMock } from '$testMocks/apiModuleMocks';
 import { toastStore } from '$stores/toast';
+import { defined } from '$testMocks/defined';
 
 const api = looseApiMock(tagsModule);
 const toast = vi.mocked(toastStore);
@@ -59,7 +60,7 @@ async function mounted(
 const input = () => document.querySelector('.tag-input') as HTMLInputElement;
 const typeIn = (value: string) => fireEvent.input(input(), { target: { value } });
 const addButton = () => document.querySelector('.tag-add-button') as HTMLButtonElement | null;
-const firstArg = (fn: ReturnType<typeof vi.fn>, call = 0) => fn.mock.calls[call][0];
+const firstArg = (fn: ReturnType<typeof vi.fn>, call = 0) => defined(fn.mock.calls[call])[0];
 
 async function submit(value: string) {
   await typeIn(value);
@@ -103,8 +104,11 @@ describe('what is shown', () => {
     const chips = Array.from(document.querySelectorAll('.tags-list .tag'));
     expect(chips).toHaveLength(2);
     expect(chips.map((c) => c.classList.contains('ai-tag'))).toEqual([false, true]);
-    expect(chips[0].querySelector('.ai-icon')).toBeNull();
-    expect(chips[1].querySelector('.ai-icon')).toHaveAttribute('title', 'autoLabel.autoAppliedTag');
+    expect(defined(chips[0]).querySelector('.ai-icon')).toBeNull();
+    expect(defined(chips[1]).querySelector('.ai-icon')).toHaveAttribute(
+      'title',
+      'autoLabel.autoAppliedTag'
+    );
     expect(document.querySelectorAll('.tag-remove')).toHaveLength(2);
     expect(chips[0]).toHaveTextContent('manual-one');
   });
@@ -322,7 +326,7 @@ describe('removing a tag', () => {
   it('detaches by name, drops the chip and emits the remaining list', async () => {
     const tagsUpdated = vi.fn();
     await mounted({ tags: [row('a', 'alpha'), row('b', 'bravo')] }, { ontagsupdated: tagsUpdated });
-    await fireEvent.click(document.querySelectorAll('.tag-remove')[0]);
+    await fireEvent.click(defined(document.querySelectorAll('.tag-remove')[0]));
     await waitFor(() => expect(api.removeTagFromFile).toHaveBeenCalledWith('file-1', 'alpha'));
     await waitFor(() => expect(tagsUpdated).toHaveBeenCalledTimes(1));
     expect(firstArg(tagsUpdated).map((t: Row) => t.name)).toEqual(['bravo']);
@@ -467,7 +471,7 @@ describe('library suggestions', () => {
     ]);
     expect(options.map((o) => o.querySelector('.option-count')?.textContent)).toEqual(['9', '3']);
 
-    await fireEvent.click(options[1].querySelector('input') as HTMLInputElement);
+    await fireEvent.click(defined(options[1]).querySelector('input') as HTMLInputElement);
     await waitFor(() => expect(api.addTagToFile).toHaveBeenCalledWith('file-1', 'budget'));
     await waitFor(() => expect(tagsUpdated).toHaveBeenCalledTimes(1));
   });

@@ -19,6 +19,7 @@ vi.mock('$stores/toast');
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import MediaSourcesSettings from './MediaSourcesSettings.svelte';
+import { defined } from '$testMocks/defined';
 
 function source(uuid: string, hostname: string, isOwn: boolean) {
   return {
@@ -82,7 +83,7 @@ describe('plain-http media sources', () => {
     const { container, getAllByText } = render(MediaSourcesSettings);
     await waitFor(() => expect(container.querySelectorAll('.source-card').length).toBe(3));
 
-    await fireEvent.click(getAllByText('common.edit')[0]);
+    await fireEvent.click(defined(getAllByText('common.edit')[0]));
     await tick();
 
     expect(container.querySelector('#edit-hostname')).not.toBeNull();
@@ -122,7 +123,7 @@ describe('Verify SSL certificates toggle', () => {
     await fireEvent.input(input, { target: { value: 'http://x.example.com' } });
     await fireEvent.submit(input.closest('form')!);
     await waitFor(() => expect(mockAddMediaSource).toHaveBeenCalled());
-    expect(mockAddMediaSource.mock.calls[0][0]).toMatchObject({
+    expect(defined(mockAddMediaSource.mock.calls[0])[0]).toMatchObject({
       hostname: 'http://x.example.com',
       verify_ssl: true,
     });
@@ -136,13 +137,13 @@ describe('Verify SSL certificates toggle', () => {
     await fireEvent.input(input, { target: { value: 'x.example.com' } });
     await fireEvent.submit(input.closest('form')!);
     await waitFor(() => expect(mockAddMediaSource).toHaveBeenCalled());
-    expect(mockAddMediaSource.mock.calls[0][0]).toMatchObject({ verify_ssl: false });
+    expect(defined(mockAddMediaSource.mock.calls[0])[0]).toMatchObject({ verify_ssl: false });
   });
 
   it('is hidden in the edit form of an http:// source', async () => {
     const { container, getAllByText } = render(MediaSourcesSettings);
     await waitFor(() => expect(container.querySelectorAll('.source-card').length).toBe(3));
-    await fireEvent.click(getAllByText('common.edit')[0]);
+    await fireEvent.click(defined(getAllByText('common.edit')[0]));
     await tick();
     expect(verifyToggle(container)).toBeUndefined();
   });

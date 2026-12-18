@@ -17,6 +17,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative, resolve } from 'path';
+import { defined } from '$testMocks/defined';
 
 const SRC = resolve(__dirname, '..');
 
@@ -63,14 +64,14 @@ export function floatingPanelRules(source: string): string[] {
   const markup = source.replace(/<style[^>]*>[\s\S]*<\/style>/, '');
   const roleClasses = new Set<string>();
   for (const tag of markup.matchAll(/<[a-z][^>]*role="(?:menu|listbox)"[^>]*>/g)) {
-    for (const cls of /class="([^"]*)"/.exec(tag[0])?.[1].split(/\s+/) ?? []) {
+    for (const cls of /class="([^"]*)"/.exec(tag[0])?.[1]?.split(/\s+/) ?? []) {
       if (cls) roleClasses.add(cls);
     }
   }
   const hits: string[] = [];
   for (const rule of style.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const selector = rule[1].trim().split('\n').pop()!.trim();
-    if (!/position:\s*(absolute|fixed)/.test(rule[2])) continue;
+    const selector = defined(rule[1]).trim().split('\n').pop()!.trim();
+    if (!/position:\s*(absolute|fixed)/.test(defined(rule[2]))) continue;
     const named = PANEL_NAME.test(selector);
     const onRole = [...roleClasses].some((c) => selector.includes(`.${c}`));
     if (named || onRole) hits.push(selector);

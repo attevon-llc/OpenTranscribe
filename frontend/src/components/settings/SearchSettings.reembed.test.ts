@@ -12,6 +12,7 @@ vi.mock('$stores/locale', async () =>
 import axiosInstance from '$lib/axios';
 import { toastStore } from '$stores/toast';
 import SearchSettings from './SearchSettings.svelte';
+import { defined } from '$testMocks/defined';
 
 const get = vi.mocked(axiosInstance.get);
 const post = vi.mocked(axiosInstance.post);
@@ -132,7 +133,7 @@ describe('SearchSettings — degraded-file re-embed preview+confirm (#626)', () 
     await fireEvent.click(screen.getByRole('button', { name: 'settings.search.reembedButton' }));
 
     const confirmButtons = screen.getAllByRole('button', { name: 'settings.search.reembedButton' });
-    await fireEvent.click(confirmButtons[confirmButtons.length - 1]);
+    await fireEvent.click(defined(confirmButtons[confirmButtons.length - 1]));
 
     await waitFor(() => expect(post).toHaveBeenCalledWith('/search/reembed-degraded'));
     await waitFor(() =>
@@ -168,7 +169,7 @@ describe('SearchSettings — degraded-file re-embed preview+confirm (#626)', () 
     );
     await fireEvent.click(screen.getByRole('button', { name: 'settings.search.reembedButton' }));
     const confirmButtons = screen.getAllByRole('button', { name: 'settings.search.reembedButton' });
-    await fireEvent.click(confirmButtons[confirmButtons.length - 1]);
+    await fireEvent.click(defined(confirmButtons[confirmButtons.length - 1]));
 
     await waitFor(() =>
       expect(toastStore.info).toHaveBeenCalledWith('settings.search.reembedAlreadyRunning')

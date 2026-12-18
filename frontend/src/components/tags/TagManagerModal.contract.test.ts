@@ -31,6 +31,7 @@ import { toastStore } from '$stores/toast';
 const api = looseApiMock(tagsModule);
 const toast = vi.mocked(toastStore);
 import { capabilities } from '$stores/capabilities';
+import { defined } from '$testMocks/defined';
 
 /** The deployment's tenancy, as `GET /system/capabilities` reported it. */
 function setTenancy(mode: 'single' | 'multi' | undefined) {
@@ -230,7 +231,7 @@ describe('loading', () => {
     api.listTags.mockResolvedValue([]);
     api.listTagCollisions.mockResolvedValue([]);
     render(TagManagerModal);
-    expect(await screen.findByText(emptyViews.all.title)).toBeInTheDocument();
+    expect(await screen.findByText(defined(emptyViews.all).title)).toBeInTheDocument();
 
     if (tab) await fireEvent.click(screen.getByRole('tab', { name: tab }));
     expect(await screen.findByText(title)).toBeInTheDocument();
@@ -802,7 +803,9 @@ describe('bulk delete, merge, promote', () => {
     await waitFor(() => expect(api.getTagImpact).toHaveBeenCalledWith([B]));
     expect(api.mergeTags).not.toHaveBeenCalled();
 
-    await fireEvent.click(screen.getAllByRole('button', { name: 'tags.manager.action.merge' })[1]);
+    await fireEvent.click(
+      defined(screen.getAllByRole('button', { name: 'tags.manager.action.merge' })[1])
+    );
     await waitFor(() => expect(api.mergeTags).toHaveBeenCalledWith(A, [B]));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('tags.manager.toast.merged'));
     await waitFor(() => expect(document.querySelector('.select-prompt')).not.toBeNull());

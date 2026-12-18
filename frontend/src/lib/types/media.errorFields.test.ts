@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { defined } from '$testMocks/defined';
 
 const BACKEND_SCHEMA_PATH = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -55,7 +56,7 @@ function readBackendErrorGroupFields(): string[] {
     const match = line.match(/^\s{4}([a-z_]+):/);
     if (match) {
       sawField = true;
-      fields.push(match[1]);
+      fields.push(defined(match[1]));
       continue;
     }
     if (sawField) break; // the block ends at the first non-field line after fields began
@@ -79,7 +80,7 @@ function readInterfaceFieldNames(source: string, interfaceName: string): string[
   expect(closeIndex, `closing brace for interface ${interfaceName} not found`).toBeGreaterThan(-1);
 
   const body = source.slice(bodyStart, closeIndex);
-  return [...body.matchAll(/^\s*([a-zA-Z_][a-zA-Z0-9_]*)\??:/gm)].map((m) => m[1]);
+  return [...body.matchAll(/^\s*([a-zA-Z_][a-zA-Z0-9_]*)\??:/gm)].map((m) => defined(m[1]));
 }
 
 function readTsErrorGroupState(): { present: Set<string>; strayErrorLike: string[] } {

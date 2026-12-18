@@ -1,0 +1,2 @@
+# FE-8: noUncheckedIndexedAccess moved into frontend/tsconfig.json, so the shared ratchet config holds two flags, not three.
+backend/tests/unit/test_guard_nuia_ratchet.py::test_shared_tsconfig_is_the_union_of_the_three_flags	backend/tests/unit/test_guard_nuia_ratchet.py::test_shared_tsconfig_adds_the_unused_flags_to_a_main_config_that_checks_index_access

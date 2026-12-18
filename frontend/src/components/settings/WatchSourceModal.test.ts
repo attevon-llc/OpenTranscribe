@@ -26,6 +26,7 @@ vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).k
 
 import WatchSourceModal from './WatchSourceModal.svelte';
 import type { Capabilities } from '$lib/api/watchSourcesApi';
+import { defined } from '$testMocks/defined';
 
 const CAPABILITIES: Capabilities = {
   watch_source_enabled: true,
@@ -61,7 +62,7 @@ async function openForEdit(editingSource: Record<string, unknown>) {
   });
   // Edits may jump to any step; the file-type fields are on the "processing" step.
   await waitFor(() => expect(document.querySelectorAll('.step-item').length).toBe(4));
-  await fireEvent.click(document.querySelectorAll('.step-item')[1]);
+  await fireEvent.click(defined(document.querySelectorAll('.step-item')[1]));
   await waitFor(() => expect(document.querySelector('#ws-ext')).not.toBeNull());
 }
 
@@ -71,7 +72,7 @@ async function save() {
   ) as HTMLButtonElement;
   await fireEvent.click(button);
   await waitFor(() => expect(api.updateWatchSource).toHaveBeenCalled());
-  return api.updateWatchSource.mock.calls[0][1] as Record<string, unknown>;
+  return defined(api.updateWatchSource.mock.calls[0])[1] as Record<string, unknown>;
 }
 
 beforeEach(() => {
@@ -121,7 +122,7 @@ describe('WatchSourceModal new source', () => {
     });
     await fireEvent.click(saveButton);
     await waitFor(() => expect(api.createWatchSource).toHaveBeenCalled());
-    const payload = api.createWatchSource.mock.calls[0][0] as Record<string, unknown>;
+    const payload = defined(api.createWatchSource.mock.calls[0])[0] as Record<string, unknown>;
     expect(payload).toHaveProperty('auto_transcribe', true);
     expect(Object.keys(payload).filter((k) => /speakers/i.test(k))).toEqual([]);
   });

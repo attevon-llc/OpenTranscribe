@@ -15,6 +15,7 @@ vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).k
 
 import UploadStepCollections from './UploadStepCollections.svelte';
 import UploadStepTags from './UploadStepTags.svelte';
+import { defined } from '$testMocks/defined';
 
 const collections = [
   { uuid: 'u1', name: 'Interviews' },
@@ -86,8 +87,8 @@ describe('Create collection reuses the gallery modal', () => {
     await fireEvent.submit(dialog.querySelector('form') as HTMLElement);
 
     await waitFor(() => expect(mockAxios.post).toHaveBeenCalled());
-    expect(mockAxios.post.mock.calls[0][0]).toBe('/collections');
-    expect(mockAxios.post.mock.calls[0][1].name).toBe('Fresh');
+    expect(defined(mockAxios.post.mock.calls[0])[0]).toBe('/collections');
+    expect(defined(mockAxios.post.mock.calls[0])[1].name).toBe('Fresh');
     await waitFor(() =>
       expect(container.querySelector('.selected-chips .chip')?.textContent).toContain('Fresh')
     );

@@ -13,6 +13,7 @@ import { looseApiMock } from '$testMocks/apiModuleMocks';
 
 const api = looseApiMock(tagsModule);
 import type { BulkTagActionResult, BulkTagOutcome } from '$lib/types/tag';
+import { defined } from '$testMocks/defined';
 
 const T = 'gallery.bulk.tagModal';
 
@@ -291,7 +292,11 @@ describe('adding', () => {
     expect(summary).toHaveTextContent(`${T}.failedCount {"count":2}`);
     expect(summary).toHaveTextContent(`${T}.addedCount {"count":1,"name":"roadmap"}`);
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(applied.mock.calls[0][0]).toMatchObject({ changed: 1, unchanged: 0, failed: 2 });
+    expect(defined(applied.mock.calls[0])[0]).toMatchObject({
+      changed: 1,
+      unchanged: 0,
+      failed: 2,
+    });
   });
 
   it('shows the server detail and applies nothing when resolving the name fails', async () => {
@@ -368,7 +373,7 @@ describe('removing', () => {
     expect(summary).toHaveTextContent(`${T}.removedCount {"count":1,"name":"roadmap"}`);
     expect(summary).toHaveTextContent(`${T}.notPresentCount {"count":2}`);
     expect(summary).not.toHaveTextContent('alreadyPresentCount');
-    expect(applied.mock.calls[0][0]).toEqual({
+    expect(defined(applied.mock.calls[0])[0]).toEqual({
       action: 'remove_tag',
       name: 'roadmap',
       changed: 1,
@@ -452,7 +457,7 @@ describe('current tags of the selection', () => {
     );
     await waitFor(() => expect(api.listTagsOnFiles).toHaveBeenCalledWith(['solo']));
     await waitFor(() => expect(applied).toHaveBeenCalledTimes(1));
-    expect(applied.mock.calls[0][0]).toEqual({
+    expect(defined(applied.mock.calls[0])[0]).toEqual({
       action: 'remove_tag',
       name: 'carried 00',
       changed: 1,

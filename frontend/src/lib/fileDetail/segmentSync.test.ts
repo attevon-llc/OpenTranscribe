@@ -6,6 +6,7 @@ import {
   renameSpeakersInFile,
   type SegmentBearingFile,
 } from './segmentSync';
+import { defined } from '$testMocks/defined';
 
 /**
  * Build a file payload shaped like the real one: `grouped_segments` holds only uuid
@@ -349,8 +350,8 @@ describe('appendSegmentPage', () => {
     });
 
     expect(next.grouped_segments).toHaveLength(1);
-    expect(next.grouped_segments?.[0].segment_uuids).toEqual(['s1', 's2', 's3', 's4']);
-    expect(next.grouped_segments?.[0].end_time).toBe(4);
+    expect(defined(next.grouped_segments?.[0]).segment_uuids).toEqual(['s1', 's2', 's3', 's4']);
+    expect(defined(next.grouped_segments?.[0]).end_time).toBe(4);
   });
 
   it('does not merge adjacent groups from different overlap runs', () => {

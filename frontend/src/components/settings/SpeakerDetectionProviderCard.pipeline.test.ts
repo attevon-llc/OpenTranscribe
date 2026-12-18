@@ -14,6 +14,7 @@ vi.mock('$lib/api/pyannoteCredential', () => key);
 import Host from './SpeakerDetectionProviderCardTestHost.svelte';
 import { fullLocalView, liteCloudView, twoVendorView } from '$lib/settings/pipelineViewFixtures';
 import type { DiarizerChoice } from '$lib/settings/asrCapabilities';
+import { defined } from '$testMocks/defined';
 
 const CHOICES: DiarizerChoice[] = [
   {
@@ -61,7 +62,7 @@ const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim(
 /** A full-image view whose transcription model returns text only, with the given timing. */
 function textOnlyView(timing: 'word' | 'segment' | 'none', mode: 'full' | 'lite' = 'full') {
   const view = mode === 'full' ? fullLocalView() : liteCloudView();
-  view.steps[0] = { ...view.steps[0], returns_speakers: false, timing };
+  view.steps[0] = { ...defined(view.steps[0]), returns_speakers: false, timing };
   return view;
 }
 
@@ -93,7 +94,7 @@ describe('lite deployment', () => {
     const local = Array.from(select(container).options).find((o) => o.value === 'local')!;
     expect(local.disabled).toBe(true);
     expect(codes(container)).toEqual(['local_diarization_unavailable']);
-    expect(notices(container)[0].dataset.severity).toBe('error');
+    expect(defined(notices(container)[0]).dataset.severity).toBe('error');
     expect(text(where(container))).toBe('');
   });
 });
@@ -111,7 +112,7 @@ describe('Automatic with a text-only transcription model (#1219)', () => {
       props: { pipeline: textOnlyView('none'), onNavigate },
     });
     expect(codes(container)).toEqual(['asr_no_timing_for_speakers']);
-    expect(notices(container)[0].dataset.severity).toBe('error');
+    expect(defined(notices(container)[0]).dataset.severity).toBe('error');
     const link = container.querySelector('[data-testid="selection-notice-link"]') as HTMLElement;
     expect(link.dataset.section).toBe('asr-provider');
     await fireEvent.click(link);
@@ -230,8 +231,8 @@ describe('before the pipeline view has loaded', () => {
 });
 
 const SAVED = [
-  { ...CHOICES[0], transcribing: false },
-  { ...CHOICES[1], transcribing: false },
+  { ...defined(CHOICES[0]), transcribing: false },
+  { ...defined(CHOICES[1]), transcribing: false },
   {
     uuid: 'ng',
     name: 'OpenAI plain',
@@ -275,11 +276,13 @@ describe('which saved providers qualify, and what each returns (#1243)', () => {
       speakers: row.querySelector('[data-testid="badge-speakers"]')?.getAttribute('data-value'),
       timing: row.querySelector('[data-testid="badge-timing"]')?.getAttribute('data-value'),
     });
-    expect(flags(rows[0])).toEqual({ speakers: 'included', timing: 'word' });
-    expect(flags(rows[1])).toEqual({ speakers: 'included', timing: 'segment' });
-    expect(flags(rows[2])).toEqual({ speakers: 'text-only', timing: 'none' });
+    expect(flags(defined(rows[0]))).toEqual({ speakers: 'included', timing: 'word' });
+    expect(flags(defined(rows[1]))).toEqual({ speakers: 'included', timing: 'segment' });
+    expect(flags(defined(rows[2]))).toEqual({ speakers: 'text-only', timing: 'none' });
     // The provider that transcribes is Automatic's job, so it is named but not offered.
-    expect(text(rows[3])).toContain('settings.speakerIdentification.source.asrConfigTranscribing');
+    expect(text(defined(rows[3]))).toContain(
+      'settings.speakerIdentification.source.asrConfigTranscribing'
+    );
     const picker = container.querySelector('#diarization-asr-config') as HTMLSelectElement;
     expect(Array.from(picker.options).map((o) => o.value)).toEqual(['dg', 'oa']);
   });
@@ -294,7 +297,7 @@ describe('which saved providers qualify, and what each returns (#1243)', () => {
       },
     });
     const picker = container.querySelector('#diarization-asr-config') as HTMLSelectElement;
-    const first = picker.options[0].textContent;
+    const first = defined(picker.options[0]).textContent;
     expect(first).toContain('settings.asrProvider.speakersIncluded');
     expect(first).toContain('settings.asrProvider.timing.word');
   });
@@ -319,7 +322,7 @@ describe('which saved providers qualify, and what each returns (#1243)', () => {
     const { container } = render(Host, {
       props: {
         pipeline: view,
-        choices: [CHOICES[0]],
+        choices: [defined(CHOICES[0])],
         saved: SAVED,
         diarizationSource: 'asr_config',
       },

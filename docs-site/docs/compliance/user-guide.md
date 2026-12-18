@@ -12,12 +12,16 @@ decides which parts you see. The hosted EU offer (EU region, EU representative, 
 mechanisms) is out of scope of the open-source core.
 :::
 
+{/*shot: privacy-my-data*/}
+
 ## My consent
 
 A summary of the voice identification consents on your recordings and speaker profiles: how many
 are granted, declined, withdrawn or not yet decided, with the profiles listed and their state.
 Voice identification can also be switched off for your account in your privacy settings; that
 stops new voiceprints without deleting the old ones.
+
+{/*shot: privacy-my-exports*/}
 
 ## My exports
 
@@ -45,6 +49,8 @@ rectification, restriction or objection, with a message of up to 2000 characters
 - Every request shows its status, its deadline and, when closed, how it was answered.
 - **Cancel** withdraws a request that is still open.
 
+{/*shot: privacy-speaker-profile-consent*/}
+
 ## Speaker profiles
 
 A speaker profile is a named person recognised across recordings, using a voiceprint. From the
@@ -71,8 +77,4 @@ a recording deletes its voiceprints.
 
 ## Deleting my account
 
-The account erasure card in "My data" starts an erasure when your administrator allows it. It
-removes your recordings, profiles, voiceprints, chats and settings and produces a receipt showing
-that nothing is left in each store. Some records stay on purpose, such as the audit trail and
-the erasure ledger; the receipt says which and why. See
-[GDPR erasure and receipts](../operations/gdpr-erasure.md).
+Use the account erasure card in "My data" (when your administrator allows it); how it works is in [Erase my account](../user-guide/erase-my-account.md) and [GDPR erasure and receipts](../operations/gdpr-erasure.md).

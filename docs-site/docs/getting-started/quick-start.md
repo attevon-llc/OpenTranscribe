@@ -31,13 +31,7 @@ Every model the engine uses, including the speaker detection models, is ungated,
 
 ## Installation Steps
 
-### Step 1: Run the Installer
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | bash
-```
-
-### Step 2: Follow the Prompts
+### Follow the prompts
 
 The installer will ask for:
 
@@ -48,20 +42,16 @@ The installer will ask for:
    - `small` - The installer's pick on Apple Silicon and GPUs under 4GB VRAM
    - `base` - Fast (recommended on CPU-only systems)
 
-   The installer also offers `tiny` and `large-v2`.
+      The installer also offers `tiny` and `large-v2`. You can change the model later in `.env` (`WHISPER_MODEL`).
 
-:::note[CPU-only installs and speaker detection]
-On a host with no GPU (or with `--cpu`), speaker detection is not switched off for you: each user's setting in **Settings → Speaker Identification** decides, and on a CPU-only install speaker detection on this server runs on the CPU. To skip it, choose Off there or skip speaker detection for a file. See [Environment Variables](../configuration/environment-variables.md#whether-speakers-are-detected-a-user-setting-not-enable_diarization).
-:::
-
-### Step 3: Start OpenTranscribe
+### Start OpenTranscribe
 
 ```bash
 cd opentranscribe
 ./opentranscribe.sh start
 ```
 
-### Step 4: Access the Application
+### Open the application
 
 Open your browser and navigate to:
 
@@ -72,6 +62,8 @@ Open your browser and navigate to:
 ## First Transcription
 
 ### 1. Sign In as the Bootstrap Administrator
+
+{/*shot: auth-login*/}
 
 On first start the backend creates one `super_admin` account, `admin@example.com` (or the
 address in `INITIAL_ADMIN_EMAIL`). What its password is depends on the deployment:
@@ -91,6 +83,8 @@ The bootstrap `super_admin` also sees a one-time guided setup wizard (change pas
 
 ### 2. Upload a Media File
 
+{/*shot: gallery-empty-first-login*/}
+
 Click **Add Media** in the gallery, drop a file (up to 15 GB by default, `MAX_UPLOAD_BYTES`) and finish the wizard. Progress shows in the floating upload manager and a notification appears when the transcript is ready; click the file to open it. The full walkthrough is in [Your First Transcription](./first-transcription.md).
 
 ## What's Next?
@@ -101,30 +95,10 @@ Click **Add Media** in the gallery, drop a file (up to 15 GB by default, `MAX_UP
 - [Collections](../user-guide/collections.md)
 - [Search & Filters](../user-guide/search-and-filters.md)
 
-## Common Commands
+## Common commands
 
-```bash
-./opentranscribe.sh start     # start
-./opentranscribe.sh stop      # stop
-./opentranscribe.sh logs      # view logs
-./opentranscribe.sh status    # service status
-./opentranscribe.sh update    # update containers
-```
+`./opentranscribe.sh` with no arguments lists every command (`start`, `stop`, `logs`, `status`, `update`, `backup`). Updates: [Upgrading](../operations/upgrading.md). Problems: [Troubleshooting](../installation/troubleshooting.md).
 
-All commands, including updates, backups and `update-full`, are in the [Docker Compose Installation](../installation/docker-compose.md) guide. If something fails, see [Troubleshooting](../installation/troubleshooting.md).
+## Getting help
 
-## Getting Help
-
-If you encounter issues:
-
-1. Check the [FAQ](../faq.md)
-2. Search [GitHub Issues](https://github.com/attevon-llc/OpenTranscribe/issues)
-3. Ask in [GitHub Discussions](https://github.com/attevon-llc/OpenTranscribe/discussions)
-
-## Next Steps
-
-- **User Guide**: Learn about [all features](../user-guide/uploading-files.md)
-- **Configuration**: Customize [environment variables](../configuration/environment-variables.md)
-- **Development**: Learn to [contribute](../developer-guide/contributing.md)
-
-Welcome to OpenTranscribe!
+[FAQ](../faq.md), [GitHub Issues](https://github.com/attevon-llc/OpenTranscribe/issues), [GitHub Discussions](https://github.com/attevon-llc/OpenTranscribe/discussions). Next: the [User Guide](../user-guide/uploading-files.md).

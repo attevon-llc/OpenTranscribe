@@ -6,6 +6,8 @@ description: Follow a file through processing in the notifications panel, and ch
 Two small pieces of the top navigation bar answer "what is happening to my file?" and "which
 version is this?".
 
+{/*shot: notifications-panel*/}
+
 ## The notifications panel
 
 The **bell** at the right of the navigation bar opens the notifications panel. A number on the bell

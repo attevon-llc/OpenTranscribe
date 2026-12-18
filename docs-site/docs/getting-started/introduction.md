@@ -29,21 +29,7 @@ Meeting and interview transcripts, podcast show notes, lecture and research anal
 
 ## Architecture overview
 
-```text
-┌─────────────┐     ┌──────────────┐     ┌─────────────┐
-│  Frontend   │────▶│   Backend    │────▶│   Workers   │
-│   (Svelte)  │     │  (FastAPI)   │     │  (Celery)   │
-└─────────────┘     └──────────────┘     └─────────────┘
-                            │                    │
-                            ▼                    ▼
-                    ┌──────────────┐     ┌─────────────┐
-                    │  PostgreSQL  │     │  ot-engine  │
-                    │ Object store │     │ (Whisper,   │
-                    │ OpenSearch   │     │ speakers)   │
-                    └──────────────┘     └─────────────┘
-```
-
-Hardware needs depend on the variant; see [Hardware Requirements](../installation/hardware-requirements.md).
+A Svelte frontend talks to a FastAPI backend; Celery workers hand media to the Rust engine (`ot-engine`), and PostgreSQL, object storage and OpenSearch hold the data. See the [architecture guide](../developer-guide/architecture.md) and [Hardware Requirements](../installation/hardware-requirements.md).
 
 ## Next steps
 

@@ -14,6 +14,8 @@ Everyone you record should know they are being recorded and transcribed. The set
 before you start.
 :::
 
+{/*shot: live-start*/}
+
 ## Start a session
 
 1. Open **Live transcription** in the navigation (or choose **Transcribe live instead** in the
@@ -43,6 +45,8 @@ A language one engine does not cover goes to the next one under **Automatic**.
 
 If live text is not available for your language, speakers are still tracked and the transcript is
 ready after you stop.
+
+{/*shot: live-session*/}
 
 ## While you speak
 

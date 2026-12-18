@@ -22,21 +22,10 @@ The installer sets up the **full** image by default (local transcription and spe
 
 ### Required Software
 
-**Docker Engine**
-```bash
-# Check Docker version
-docker --version
-
-```
-
-**Docker Compose** (v2.0+)
-```bash
-# Check Docker Compose version
-docker compose version
-```
+**Docker Engine** and **Docker Compose v2** (`docker --version`, `docker compose version`).
 
 :::warning[Important]
-Use `docker compose` (with space), not `docker-compose` (with hyphen). OpenTranscribe requires Docker Compose V2.
+Use `docker compose` (with space), not `docker-compose`. Compose V2 is required.
 :::
 
 **Installing Docker:**
@@ -59,18 +48,9 @@ For GPU acceleration with the full image (recommended; the lite image never uses
 
 If you prefer manual installation or need more control:
 
-### Step 1: Clone Repository (Development)
+### Step 1: Source checkout (development only)
 
-For **development from source**:
-
-```bash
-# Clone the repository
-git clone https://github.com/attevon-llc/OpenTranscribe.git
-cd OpenTranscribe
-
-# Make utility script executable
-chmod +x opentr.sh
-```
+Developing from source? Follow [Contributing](../developer-guide/contributing.md) and start with `./opentr.sh start dev`. Everything below is for an installed deployment.
 
 ### Step 2: Download Production Files (Deployment)
 
@@ -126,9 +106,8 @@ POSTGRES_PASSWORD=strong-password-here
 MINIO_ROOT_USER=minioadmin
 MINIO_ROOT_PASSWORD=strong-minio-password
 
-# GPU Settings (auto-detected by installer)
-USE_GPU=true                  # not in .env.example (default: auto); false for CPU-only
-WHISPER_MODEL=large-v3-turbo  # large-v3-turbo, large-v3, medium, base
+# GPU Settings (auto-detected by the installer; FORCE_CPU_MODE=true forces CPU)
+WHISPER_MODEL=large-v3-turbo  # see .env.example for the supported values
 
 # Model Cache (where AI models are stored)
 MODEL_CACHE_DIR=./models
@@ -136,15 +115,7 @@ MODEL_CACHE_DIR=./models
 
 See [Environment Variables](../configuration/environment-variables.md) for all options.
 
-**Optional: Configure Authentication**
-
-OpenTranscribe supports multiple authentication methods. For enterprise deployments, you may want to configure:
-
-- **LDAP/Active Directory** - `LDAP_ENABLED=true`
-- **OpenID Connect** - `OIDC_ENABLED=true` (any conforming provider; `KEYCLOAK_*` names still work)
-- **PKI/X.509** - `PKI_ENABLED=true`
-
-See [Authentication Overview](../authentication/overview.md) for setup guides.
+**Optional:** LDAP, OIDC and PKI sign-in are configured in `.env`; see [Authentication Overview](../authentication/overview.md).
 
 ### Step 4: Download AI Models (Optional but Recommended)
 
@@ -185,16 +156,7 @@ Check that all services are running:
 
 Every container should show `Up`, and those with a health check should report `(healthy)`: `opentranscribe-postgres`, `-redis`, `-minio`, `-opensearch`, `-backend`, `-celery-worker` and the other `-celery-*` workers, `-flower`, `-frontend` and `-docs`. Every deployment also runs an `ot-engine` container; check it with `./opentr.sh engine healthcheck --ready` (the engine models come from `./scripts/ops/download-models.sh`).
 
-Check logs for any errors:
-
-```bash
-# View all logs
-./opentranscribe.sh logs
-
-# View specific service logs
-./opentranscribe.sh logs backend
-./opentranscribe.sh logs celery-worker
-```
+Check logs with `./opentranscribe.sh logs [service]`.
 
 ### Step 7: Access the Application
 
@@ -212,150 +174,19 @@ To sign in the first time, use the bootstrap administrator: `admin@example.com` 
 
 Docker Compose Structure: see [Compose files and deployment overlays](../configuration/compose-overlays.md).
 
-## Management Commands
+## Day-to-day operation
 
-### Starting and Stopping
+`./opentranscribe.sh` with no arguments lists every command (`start`, `stop`, `restart`, `status`, `health`, `logs`, `shell`, `backup`, `restore`, `update`, `update-full`, `setup-ssl`, `compose-files`). The source-checkout script `./opentr.sh` has the same verbs plus `footprint` and `doctor`.
 
-```bash
-# Start all services
-./opentranscribe.sh start
-
-# Stop all services
-./opentranscribe.sh stop
-
-# Restart all services
-./opentranscribe.sh restart
-
-# Stop and remove volumes (deletes data!)
-./opentranscribe.sh clean
-```
-
-### Viewing Logs
-
-```bash
-# View logs for all services, or one service
-./opentranscribe.sh logs
-./opentranscribe.sh logs backend
-./opentranscribe.sh logs celery-worker
-```
-
-### Accessing Containers
-
-```bash
-# Open a shell in a container (backend by default)
-./opentranscribe.sh shell
-./opentranscribe.sh shell postgres
-
-# Access the database (inside the postgres shell)
-psql -U postgres -d opentranscribe
-
-# Check worker status (inside the celery-worker shell)
-celery -A app.core.celery inspect active
-```
-
-### Updating
-
-```bash
-# Back up the database first
-./opentranscribe.sh backup
-
-# Pull the latest images and restart (production deployment)
-./opentranscribe.sh update
-
-# Rebuild images from source (development)
-./opentr.sh build
-```
-
-## Advanced Configuration
-
-The Custom Ports reference is on [Ports, services and proxy routes](../configuration/ports-and-services.md#custom-ports).
-
-### Resource Limits
-
-```yaml
-services:
-  celery-worker:
-    deploy:
-      resources:
-        limits:
-          cpus: '4'
-          memory: 16G
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-```
-
-### Persistent Data
-
-Data is persisted in Docker volumes (`postgres_data`, `minio_data`, `redis_data`, `opensearch_data`, `flower_data` and others, prefixed with the compose project name, normally `opentranscribe_`):
-
-```bash
-# List volumes
-docker volume ls | grep opentranscribe
-
-# Back up the database (a logical dump, not a volume copy)
-./opentranscribe.sh backup
-./opentranscribe.sh backup --encrypt   # GPG AES-256, no plaintext on disk
-
-# Restore it (replaces the current database)
-./opentranscribe.sh restore --yes ./backups/<backup-file>
-```
-
-Copying a live PostgreSQL volume with `tar` can capture an inconsistent state, so use `backup` and `restore` for the database. Media lives in the `minio_data` volume and the search index in `opensearch_data`.
+- **Update, roll back, versions:** [Upgrading](../operations/upgrading.md). Run `./opentranscribe.sh backup` first.
+- **Backups, restore, volumes:** [Backup and restore](../operations/backup-restore.md).
+- **HTTPS:** browser microphone recording needs HTTPS from another device. `./opentranscribe.sh setup-ssl` then `./opentranscribe.sh restart`; see [NGINX Setup](../configuration/nginx-setup.md) and [Small Business LAN](./small-business-lan.md).
+- **Ports and custom ports:** [Ports, services and proxy routes](../configuration/ports-and-services.md#custom-ports).
 
 ## Troubleshooting
 
-Port conflicts, out-of-memory errors, GPU detection and permission problems are covered in [Troubleshooting](./troubleshooting.md) and [GPU Setup](./gpu-setup.md). Start with `./opentranscribe.sh logs`.
-
-## HTTPS/SSL Setup
-
-Browser microphone recording needs HTTPS when you reach the server from another device. Run `./opentranscribe.sh setup-ssl` (it asks for a hostname, generates a certificate and configures NGINX), then `./opentranscribe.sh restart`. For an office network with a local CA, follow [Small Business LAN](./small-business-lan.md); for Let's Encrypt and other options see [NGINX Setup](../configuration/nginx-setup.md).
-
-## Updating OpenTranscribe
-
-### Check for Updates
-
-`./opentranscribe.sh version` shows the current version and checks GitHub for newer releases.
-
-### Update Containers Only
-
-```bash
-./opentranscribe.sh update
-```
-
-Pulls latest Docker images and restarts services. Fast update when only containers changed.
-
-Run `./opentranscribe.sh backup` first. To move to a specific release, or return to the previous one, use `./opentranscribe.sh update --version vX.Y.Z` or `./opentranscribe.sh update --rollback`. The database migration chain is one-way: rolling the images back does not revert the database, so restore a pre-upgrade backup if the older release cannot read the newer schema.
-
-### Full Update (Recommended)
-
-```bash
-./opentranscribe.sh update-full
-```
-
-Updates everything:
-- Docker container images
-- Docker Compose configuration files
-- NGINX configuration
-- Management and helper scripts
-
-**Preserved during updates:**
-- `.env` configuration
-- SSL certificates
-- Database and transcriptions
-- Model cache
+Port conflicts, out-of-memory errors, GPU detection and permission problems: [Troubleshooting](./troubleshooting.md) and [GPU Setup](./gpu-setup.md). Start with `./opentranscribe.sh logs`.
 
 ## Next Steps
 
-- **[Hardware Requirements](./hardware-requirements.md)** - Optimize for your hardware
-- **[GPU Setup](./gpu-setup.md)** - Enable GPU acceleration
-- **[Configuration](../configuration/environment-variables.md)** - Customize settings
-- **[Troubleshooting](./troubleshooting.md)** - Resolve common issues
-
-## Getting Help
-
-- **[FAQ](../faq.md)** - Common questions
-- **[GitHub Issues](https://github.com/attevon-llc/OpenTranscribe/issues)** - Report bugs
-- **[GitHub Discussions](https://github.com/attevon-llc/OpenTranscribe/discussions)** - Ask questions
+[Hardware Requirements](./hardware-requirements.md), [GPU Setup](./gpu-setup.md), [Configuration](../configuration/environment-variables.md), [FAQ](../faq.md).

@@ -9,6 +9,8 @@ another server, you can add it to your library without any audio or video. Choos
 transcript** beside Upload. The result is a normal library file you can search, read, summarize, chat
 about, tag and export.
 
+{/*shot: import-transcript-dialog*/}
+
 ## Formats
 
 | Format | Extension | How speakers are named |

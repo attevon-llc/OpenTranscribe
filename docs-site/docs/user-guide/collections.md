@@ -16,9 +16,15 @@ Organize related media files into collections for better project management.
 
 You can also assign files to collections during upload -- see [Organizing During Upload](./uploading-files.md#organizing-during-upload).
 
+{/*shot: transcript-collections-panel*/}
+
 ## Files under a legal hold
 
-Held files are gathered automatically under a locked **Legal hold** entry in the collections list. It is not a real collection and cannot be edited, shared or deleted. A held file cannot be added to or removed from a collection, and a collection that contains a held file cannot be deleted, until the hold is released. See [Legal holds](./legal-holds.md).
+Held files appear under a locked **Legal hold** entry that cannot be edited, shared or deleted, and held files cannot be added to or removed from collections. See [Legal holds](./legal-holds.md).
+
+{/*shot: collections-add-files*/}
+
+{/*shot: collections-manage*/}
 
 ## Managing Collections
 
@@ -78,6 +84,8 @@ Create groups to organize team members for easier sharing:
 2. Click **Create Group**
 3. Name the group and add members
 4. Assign roles (member or admin)
+
+{/*shot: collections-share-dialog*/}
 
 ### Sharing a Collection
 

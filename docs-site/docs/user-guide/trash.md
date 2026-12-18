@@ -71,11 +71,8 @@ file's time ends. People a file is shared with cannot delete, restore or delete 
 ## How long files stay
 
 30 days by default. An administrator sets it from 1 to 90 days in
-**Settings → Data & Storage → File Retention** (the **Trash** block). A new length applies to
-files deleted from then on; a file already in the trash keeps the date it was given.
-
-Retention expiry (automatic deletion of old files, configured on the same tab) does **not** use
-the trash: a file that reaches the retention age is deleted permanently, as configured. See
+**Settings → Data & Storage → File Retention** (the **Trash** block). A new length applies only to
+files deleted from then on. Automatic retention expiry does not use the trash; see
 [File Retention](./admin-search-and-data.md#file-retention).
 
 Erasing your account, or an erasure request, deletes files in the trash at once, without

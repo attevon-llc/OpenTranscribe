@@ -3,7 +3,7 @@
 This guide covers common issues and their solutions when installing and running OpenTranscribe.
 
 :::note[Which script?]
-Commands use `./opentranscribe.sh` (an installer-based install): `start`, `stop`, `restart`, `status`, `logs [service]`, `shell [service]`, `health`, `backup`, `restore`, `update` and `compose-files`. In a source checkout use `./opentr.sh` instead (it also has `restart-backend`, `restart-all` and `reset dev`).
+Commands use `./opentranscribe.sh` (an installer-based install): `start`, `stop`, `restart`, `status`, `logs [service]`, `shell [service]`, `health`, `backup`, `restore`, `update`, `download-models`, `compose-files`, `footprint` (disk use) and `doctor` (environment checks). In a source checkout use `./opentr.sh` instead (it also has `restart-backend`, `restart-frontend`, `reset dev`, `footprint` and `doctor`).
 :::
 
 ## Installation Issues
@@ -18,35 +18,7 @@ Commands use `./opentranscribe.sh` (an installer-based install): `start`, `stop`
 
 **Cause**: Docker creates model cache directories with root ownership, but containers run as a non-root user (UID 1000, GID 999).
 
-**Solution**:
-```bash
-# Option 1: Automated fix (recommended)
-cd opentranscribe
-./scripts/ops/fix-model-permissions.sh
-
-# Option 2: Manual fix using Docker
-docker run --rm -v ./models:/models busybox chown -R 1000:999 /models
-
-# Option 3: Manual fix using sudo
-sudo chown -R 1000:999 ./models
-sudo chmod -R 755 ./models
-```
-
-**Verification**:
-```bash
-# Check directory ownership (should show UID 1000, GID 999)
-ls -la models/
-
-# Test write permissions
-touch models/huggingface/test.txt && rm models/huggingface/test.txt
-```
-
-:::tip[Prevention]
-The latest setup script automatically creates directories with correct permissions. For new installations, use the one-line installer:
-```bash
-curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | bash
-```
-:::
+**Solution**: `./scripts/ops/fix-model-permissions.sh` (or `sudo chown -R 1000:999 ./models`). Check with `ls -la models/`.
 
 ### Docker Not Found
 
@@ -74,21 +46,11 @@ docker compose version
 
 **Solution**:
 ```bash
-# Find process using port 5173 (example)
-sudo lsof -i :5173
+sudo lsof -i :5173   # example port
 
 # Stop that service normally, or change the port in .env
 FRONTEND_PORT=5274  # Different port (see the *_PORT variables in .env.example)
 ```
-
-### `docker pull quay.io/minio/minio` Fails
-
-This is expected. MinIO removed its Docker Hub images and now refuses anonymous pulls on
-`quay.io` too. From 0.6.0 the `minio` service runs Silo (`docker.io/pgsty/silo`, pinned by
-digest), which pulls anonymously. Update your compose file (`./opentranscribe.sh update`) rather
-than pulling the old image by hand. If a pull of the new image fails, check that the host can
-reach Docker Hub. For air-gapped hosts see
-[Offline Installation](./offline-installation.md). Background: [Object storage](../operations/object-storage.md).
 
 ## GPU Issues
 
@@ -116,108 +78,22 @@ bash scripts/ops/download-models.sh         # source checkout
 
 See [Offline Installation](./offline-installation.md) for hosts with no internet access.
 
-### Speaker Diarization Not Working
-
-**Symptoms**:
-- All speakers shown as "Speaker 1"
-- No speaker separation
-- Diarization skipped
-
-**Checklist**:
-- [ ] The engine is ready and its models are present (`./opentranscribe.sh download-models`)
-- [ ] Speaker detection in Settings > Speaker Identification is not Off
-- [ ] Audio has multiple speakers
-
-If a file shows a refusal such as `local_diarization_unavailable` or `asr_no_timing_for_speakers`, see [Deployment Variants](./deployment-variants.md#which-combinations-are-valid).
-
-**Solutions**:
-```bash
-# 1. Check the engine's models are downloaded and verified
-./opentranscribe.sh download-models
-
-# 2. Check logs
-./opentranscribe.sh logs celery-worker | grep -i diarization
-```
-
 ## Database Issues
 
 ### Database Connection Failed
 
-**Symptoms**:
-- `could not connect to server`
-- Backend fails to start
-- 500 errors in web UI
+**Symptoms**: `could not connect to server`, backend fails to start, 500 errors in the web UI.
 
-**Solutions**:
+**Solutions**: Check `./opentranscribe.sh status` and `./opentranscribe.sh logs postgres`; confirm the credentials with `grep POSTGRES_ .env`; test with `./opentranscribe.sh shell postgres` then `psql -U postgres -l`. Last resort, source checkout only (WARNING: deletes all data): `./opentr.sh reset dev`.
 
-**1. Check database status**:
-```bash
-./opentranscribe.sh status
-```
-
-**2. Check database logs**:
-```bash
-./opentranscribe.sh logs postgres
-```
-
-**3. Verify credentials in `.env`**:
-```bash
-grep POSTGRES_ .env
-```
-
-**4. Test connection**:
+**Postgres rejects the password, data must be kept**:Use this when the logs contain `FATAL:  password authentication failed for user "postgres"`. The usual cause is a `POSTGRES_PASSWORD` in `.env` edited after the database volume already existed: Postgres keeps the password it was first initialised with and ignores later changes. Set the role's password to the value in `.env`. Connections over the local socket inside the container need no password:
 ```bash
 ./opentranscribe.sh shell postgres
-psql -U postgres -l
+psql -U postgres -d postgres           # or your POSTGRES_USER
 ```
+At the `postgres=#` prompt run `\password postgres` and enter the `POSTGRES_PASSWORD` value from `.env` twice (this keeps it out of your shell and psql history). Quit with `\q` and `exit`, then `./opentranscribe.sh restart`.
 
-**5. Reset database** (source checkout only; WARNING: deletes all data):
-```bash
-./opentr.sh reset dev
-```
-
-**6. Reset the Postgres password and keep the data** (the alternative to step 5 when the
-database contents matter):
-
-Use this when the Postgres or backend logs contain:
-```text
-FATAL:  password authentication failed for user "postgres"
-```
-The usual cause is a `POSTGRES_PASSWORD` in `.env` that was edited after the database volume
-already existed. Postgres keeps the password it was first initialised with and ignores later
-changes to the variable, so the backend presents a password the database rejects. The remedy is
-to set the database role's password to the value that `.env` holds.
-
-Connections over the local socket inside the container need no password (the
-`postgres:17.12-alpine` image trusts them by default), so nothing has to be reconfigured first:
-```bash
-./opentranscribe.sh shell postgres     # development checkout: ./opentranscribe.sh shell postgres
-psql -U postgres -d postgres           # or your POSTGRES_USER, if you changed it
-```
-Then, at the `postgres=#` prompt, run:
-```text
-\password postgres
-```
-Enter the `POSTGRES_PASSWORD` value from `.env` twice when prompted. `\password` keeps it out of
-your shell and psql history, whereas `ALTER USER postgres WITH PASSWORD '...';` also works but
-writes the password to the history file.
-
-With a separate application role (`POSTGRES_APP_USER` / `POSTGRES_APP_PASSWORD`, see
-[Audit record integrity](../operations/audit-integrity.md)), the backend sets that role's
-password from `.env` at every start, as soon as it can log in as the owner again. You only have
-to set it by hand when `POSTGRES_APP_ROLE_PROVISION=false`, in the same way
-(`\password <POSTGRES_APP_USER>`).
-
-Quit psql with `\q` and the container shell with `exit`, then restart and verify:
-```bash
-./opentranscribe.sh restart
-./opentranscribe.sh logs postgres
-./opentranscribe.sh status
-```
-
-**Only if the local socket asks for a password** (a customised `pg_hba.conf`): temporarily set the `local` rule in `/var/lib/postgresql/data/pg_hba.conf` to `trust`, restart, set the password as above, then restore the original method and restart. While a rule says `trust`, Postgres accepts any password from anyone who can reach it, so revert straight away.
-
-Never paste the password into logs, issues or chat.
+With a separate application role (`POSTGRES_APP_USER` / `POSTGRES_APP_PASSWORD`, see [Audit record integrity](../operations/audit-integrity.md)), the backend sets that role's password from `.env` at every start; set it by hand with `\password <POSTGRES_APP_USER>` only when `POSTGRES_APP_ROLE_PROVISION=false`. If the local socket asks for a password (a customised `pg_hba.conf`), temporarily set the `local` rule to `trust`, restart, set the password, then restore the rule: `trust` accepts any password. Never paste the password into logs, issues or chat.
 
 ### Database Schema Errors
 
@@ -241,107 +117,17 @@ If the `migrate` service fails, read its output with `./opentranscribe.sh logs m
 
 ## Network/Upload Issues
 
-### YouTube Download Fails
+### YouTube download fails
 
-**Symptoms**:
-- YouTube downloads timeout
-- "Video unavailable" errors
-- Stuck at "Downloading..."
+Symptoms: timeouts, "Video unavailable", stuck at "Downloading...". Check that the host reaches YouTube (`curl -I https://youtube.com`), that the video is public or unlisted and not geo-restricted, any firewall or proxy, and the worker log (`./opentranscribe.sh logs celery-worker | grep yt-dlp`; yt-dlp updates itself).
 
-**Solutions**:
+### Upload fails
 
-**1. Check network connectivity**:
-```bash
-curl -I https://youtube.com
-```
+Symptoms: progress stuck at 0%, network errors. Check the file size against the limit (default 15 GB, `MAX_UPLOAD_BYTES`), free space in storage (`./opentranscribe.sh logs minio`), backend reachability (`curl http://localhost:5174/health`), then clear the browser cache and retry.
 
-**2. Update yt-dlp** (auto-updated, but verify):
-```bash
-./opentranscribe.sh logs celery-worker | grep yt-dlp
-```
+## Performance and memory
 
-**3. Check YouTube URL is accessible**:
-- Try URL in browser
-- Check if video is public/unlisted (not private)
-- Verify no geographic restrictions
-
-**4. Check firewall/proxy settings**
-
-### Upload Fails
-
-**Symptoms**:
-- Files don't upload
-- Upload progress stuck at 0%
-- Network errors
-
-**Solutions**:
-
-**1. Check file size** (the default limit is 15 GB, `MAX_UPLOAD_BYTES`):
-```bash
-ls -lh your-file.mp4
-```
-
-**2. Check MinIO storage**:
-```bash
-./opentranscribe.sh logs minio
-./opentranscribe.sh shell minio
-# then, inside the container: df -h
-```
-
-**3. Check network**:
-```bash
-# Test backend connectivity
-curl http://localhost:5174/health
-```
-
-**4. Clear browser cache and retry**
-
-## Performance Issues
-
-### Slow Transcription (CPU Mode)
-
-**Expected**: roughly realtime or slower on a CPU, against tens of times realtime on a GPU
-
-**Solutions**:
-1. Enable GPU: See [GPU Setup](./gpu-setup.md)
-2. Use a cloud provider for the files that cannot wait (the smaller local Whisper models are not
-   offered yet; `WHISPER_MODEL=small` is read as `large-v3-turbo`)
-4. Close other applications
-
-### High Memory Usage
-
-**Symptoms**:
-- System becomes unresponsive
-- Out of memory errors
-- Containers killed
-
-**Solutions**:
-
-**1. Reduce resource usage**:
-```bash
-# Edit .env
-GPU_SCALE_WORKERS=1  # fewer transcriptions at once
-```
-
-**2. Increase system swap**:
-```bash
-# Check current swap
-free -h
-
-# Add swap file (8GB example)
-sudo fallocate -l 8G /swapfile
-sudo chmod 600 /swapfile
-sudo mkswap /swapfile
-sudo swapon /swapfile
-```
-
-**3. Limit Docker memory**:
-```bash
-# Add to docker-compose.yml
-services:
-  celery-worker:
-    mem_limit: 8g
-```
+Slow transcription and memory pressure: see [Hardware Requirements](./hardware-requirements.md) and [GPU Setup](./gpu-setup.md#troubleshooting). On a CPU, transcription runs near real time at best; use a GPU or a cloud provider for files that cannot wait. To lower concurrent GPU work set `GPU_SCALE_WORKERS=1` in `.env`.
 
 ## Service-Specific Issues
 
@@ -360,134 +146,25 @@ echo "vm.max_map_count=262144" | sudo tee -a /etc/sysctl.conf
 sudo sysctl -p
 ```
 
-### Celery Worker Not Processing Tasks
+### Celery worker not processing tasks
 
-**Symptoms**:
-- Tasks queued but not processed
-- Flower shows no active workers
+Symptoms: tasks queued but not processed, Flower shows no workers. Read `./opentranscribe.sh logs celery-worker`, run `./opentranscribe.sh restart`, and check Redis: `./opentranscribe.sh shell redis`, then `redis-cli -a <REDIS_PASSWORD from .env> ping` should return `PONG`.
 
-**Solutions**:
+### Frontend not loading
 
-**1. Check worker status**:
-```bash
-./opentranscribe.sh logs celery-worker
-```
+Symptoms: blank page, 404, connection refused. Check `./opentranscribe.sh status` and `./opentranscribe.sh logs frontend`, test `curl http://localhost:5173`, clear the browser cache, then `./opentranscribe.sh restart`.
 
-**2. Restart worker**:
-```bash
-./opentranscribe.sh restart
-```
-
-**3. Check Redis connection**:
-```bash
-./opentranscribe.sh shell redis
-# then, inside the container: redis-cli -a <REDIS_PASSWORD from .env> ping
-# Should return: PONG
-```
-
-### Frontend Not Loading
-
-**Symptoms**:
-- Blank page
-- 404 errors
-- Connection refused
-
-**Solutions**:
-
-**1. Check frontend container**:
-```bash
-./opentranscribe.sh status
-./opentranscribe.sh logs frontend
-```
-
-**2. Verify port**:
-```bash
-curl http://localhost:5173
-```
-
-**3. Clear browser cache**
-
-**4. Restart frontend**:
-```bash
-./opentranscribe.sh restart
-```
-
-## Diagnostic Commands
-
-### Health Check
+## Diagnostics and getting help
 
 ```bash
-# Check all services
-./opentranscribe.sh status
-
-# Check specific service logs
-./opentranscribe.sh logs [backend|frontend|celery-worker|postgres|redis|minio|opensearch]
-
-# Test backend API
-curl http://localhost:5174/health
-
-# Test database connection (opens an interactive shell; run the query once inside)
-./opentranscribe.sh shell postgres
-# then: psql -U postgres -c "SELECT 1"
-
-# Test GPU
-nvidia-smi
-docker run --rm --gpus all nvidia/cuda:12.8.0-base-ubuntu24.04 nvidia-smi
+./opentranscribe.sh status                  # all services
+./opentranscribe.sh doctor                  # automated environment checks
+./opentranscribe.sh logs celery-worker      # or backend, frontend, postgres, redis, minio, opensearch
+curl http://localhost:5174/health           # backend API
+nvidia-smi                                  # GPU
 ```
 
-### Resource Monitoring
-
-```bash
-# Docker container stats
-docker stats
-
-# GPU monitoring
-watch -n 1 nvidia-smi
-
-# Disk usage
-df -h
-
-# Memory usage
-free -h
-
-# Check model cache size
-du -sh models/
-```
-
-## Getting Help
-
-Still having issues?
-
-- **Documentation**: Review all docs in this site
-- **GitHub Issues**: [Report bugs](https://github.com/attevon-llc/OpenTranscribe/issues)
-- **Discussions**: [Ask questions](https://github.com/attevon-llc/OpenTranscribe/discussions)
-- **Flower Dashboard**: http://localhost:5175/flower for task debugging
-- **Logs**: Include relevant logs when asking for help
-
-### Collecting Debug Information
-
-When reporting issues, include:
-
-```bash
-# System information
-uname -a
-docker --version
-docker compose version
-nvidia-smi
-
-# OpenTranscribe version
-./opentranscribe.sh version     # installer-based install
-git log -1 --format="%H %s"     # source checkout
-
-# Container status
-./opentranscribe.sh status
-
-# Relevant logs (last 100 lines)
-./opentranscribe.sh logs celery-worker | tail -100
-
-# Environment (redact secrets!)
-grep -v -E 'PASSWORD|SECRET|TOKEN|KEY' .env
-```
+Report bugs on [GitHub Issues](https://github.com/attevon-llc/OpenTranscribe/issues) or ask in [Discussions](https://github.com/attevon-llc/OpenTranscribe/discussions). Include the output of `./opentranscribe.sh version` (a source checkout: `git log -1 --format="%H %s"`), `docker compose version`, `./opentranscribe.sh status`, the last 100 lines of the relevant logs, and your `.env` with secrets removed (`grep -v -E 'PASSWORD|SECRET|TOKEN|KEY' .env`). The Flower task dashboard is at http://localhost:5175/flower.
 
 ## Next Steps
 

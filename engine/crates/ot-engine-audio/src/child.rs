@@ -105,6 +105,7 @@ impl Supervisor for OsSupervisor {
 }
 
 /// A started child and its pidfd.
+#[derive(Debug)]
 pub struct Spawned {
     /// The process, with piped stdin, stdout and stderr.
     pub child: Child,

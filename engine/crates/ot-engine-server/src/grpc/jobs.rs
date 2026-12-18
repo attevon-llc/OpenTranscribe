@@ -23,7 +23,7 @@ pub type GetEvents = Pin<Box<dyn Stream<Item = Result<pb::GetResponse, Status>> 
 pub const MAX_HOLDINGS_REFS: usize = 1000;
 
 /// The `JobsService`.
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct JobsService {
     shared: Arc<Shared>,
 }

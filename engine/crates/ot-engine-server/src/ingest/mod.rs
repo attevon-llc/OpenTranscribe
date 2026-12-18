@@ -60,6 +60,12 @@ pub struct Ingested {
     pub waveform: BTreeMap<String, pb::WaveformResolution>,
 }
 
+impl std::fmt::Debug for Ingested {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Ingested").finish_non_exhaustive()
+    }
+}
+
 /// Fetches and decodes a source to host PCM.
 pub trait Ingest: Send + Sync + 'static {
     /// Whether `want_waveform` is honoured (the feature `result.waveform`).

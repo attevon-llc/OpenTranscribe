@@ -136,3 +136,13 @@ pub struct Shared {
     pub live_slots:
         Option<ot_engine_live::slots::SlotTable<ot_engine_live::protocol::LiveEngineKind>>,
 }
+
+impl std::fmt::Debug for Shared {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Shared")
+            .field("result_chunk_bytes", &self.result_chunk_bytes)
+            .field("loaded_models", &self.loaded_models)
+            .field("not_ready", &self.not_ready)
+            .finish_non_exhaustive()
+    }
+}

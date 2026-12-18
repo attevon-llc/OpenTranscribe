@@ -40,6 +40,12 @@ pub struct RouteCtx<'a> {
     pub vad_threads: &'a crate::cpu::VadThreads,
 }
 
+impl std::fmt::Debug for RouteCtx<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RouteCtx").finish_non_exhaustive()
+    }
+}
+
 /// What the registrations contribute.
 #[derive(Default)]
 pub struct Components {
@@ -99,6 +105,16 @@ pub struct Components {
     /// The storage each native Whisper model was started at, noted by its loader, for the
     /// installer's precision status.
     pub served_precision: crate::models::precision::StartedAt,
+}
+
+impl std::fmt::Debug for Components {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Components")
+            .field("features", &self.features)
+            .field("loaded_models", &self.loaded_models)
+            .field("not_ready", &self.not_ready)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The engine's registrations, each only when `server.roles` serves its part: the media child

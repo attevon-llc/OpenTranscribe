@@ -24,6 +24,14 @@ pub struct ScratchFileSource {
     read: Arc<ByteCounter>,
 }
 
+impl std::fmt::Debug for ScratchFileSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ScratchFileSource")
+            .field("size", &self.size)
+            .finish_non_exhaustive()
+    }
+}
+
 impl ScratchFileSource {
     /// The open file, for readers that need `Read + Seek` (the WAV handoff).
     pub fn file(&self) -> &File {

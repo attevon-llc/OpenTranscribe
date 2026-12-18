@@ -7,6 +7,8 @@
 
 use serde::Deserialize;
 
+pub(crate) use ot_spacy::unicode::in_ranges;
+
 use crate::Error;
 use crate::pyregex::Folds;
 
@@ -111,22 +113,6 @@ impl Unicode {
     pub(crate) fn is_invalid_punctuation(&self, c: char) -> bool {
         in_ranges(&self.invalid_punctuation, c)
     }
-}
-
-/// Whether `c` lies in one of the sorted, disjoint inclusive `ranges`.
-pub(crate) fn in_ranges(ranges: &[(u32, u32)], c: char) -> bool {
-    let cp = u32::from(c);
-    ranges
-        .binary_search_by(|&(lo, hi)| {
-            if hi < cp {
-                std::cmp::Ordering::Less
-            } else if lo > cp {
-                std::cmp::Ordering::Greater
-            } else {
-                std::cmp::Ordering::Equal
-            }
-        })
-        .is_ok()
 }
 
 fn value_of(runs: &[(u32, u32, u32)], c: char) -> Option<u32> {

@@ -531,6 +531,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^(frontend/package(-lock)?\.json|docs-site/docs/legal/third-party-licenses\.md|scripts/(check-licenses\.py|licenses-allowlist\.txt|lib/license_.*\.py))$
+      - id: acknowledgements-current
+        name: acknowledgements page and NOTICE match credits.json and its licence proofs
+        entry: python3 scripts/build/generate-acknowledgements.py --check
+        language: system
+        pass_filenames: false
+        files: ^(frontend/src/lib/data/credits\.json|scripts/build/generate-acknowledgements\.py|NOTICE|docs-site/docs/legal/acknowledgements\.md|engine/(THIRD_PARTY_LICENSES\.md|models/manifest\.toml)|security-reports/license-compliance/pinned-requirements-licenses\.csv|docker-compose\.yml)$
       - id: license-gate-pip
         name: Python dependency licences stay within the permissive-only policy
         entry: python3 scripts/check-licenses.py --pins-only

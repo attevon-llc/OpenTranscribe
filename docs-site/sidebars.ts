@@ -143,6 +143,7 @@ const sidebars: SidebarsConfig = {
         'configuration/legal-processing-gate',
         'legal/legal-documents',
         'legal/third-party-licenses',
+        'legal/acknowledgements',
       ],
     },
     {

@@ -46,14 +46,16 @@ function overlayRules(source: string): string[] {
   const style = /<style[^>]*>([\s\S]*)<\/style>/.exec(source)?.[1] ?? '';
   const hits: string[] = [];
   for (const rule of style.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const selector = rule[1].trim().split('\n').pop()!.trim();
-    const body = rule[2];
+    const [, selectors = '', body = ''] = rule;
+    const selector = (selectors.trim().split('\n').pop() ?? '').trim();
     if (!/position:\s*fixed/.test(body)) continue;
+    const bothSides = /\binset-inline:\s*0\b/.test(body);
+    const startSide = /\b(left|inset-inline-start):\s*0\b/.test(body);
+    const endSide = /\b(right|inset-inline-end):\s*0\b/.test(body);
     const full =
       /inset:\s*0\b/.test(body) ||
       (/\btop:\s*0\b/.test(body) &&
-        /\bleft:\s*0\b/.test(body) &&
-        (/\bright:\s*0\b/.test(body) || /width:\s*100(%|vw)/.test(body)));
+        (bothSides || (startSide && (endSide || /width:\s*100(%|vw)/.test(body)))));
     const dim =
       /background(-color)?:\s*(rgba\(\s*0\s*,\s*0\s*,\s*0|var\(--modal-backdrop|var\(--overlay)/.test(
         body
@@ -78,6 +80,14 @@ describe('overlayRules (the detector itself)', () => {
   it('fires on the inset shorthand and on the shared backdrop token', () => {
     const src = `<style>.a { position: fixed; inset: 0; background-color: var(--modal-backdrop); }</style>`;
     expect(overlayRules(src)).toEqual(['.a']);
+  });
+
+  it('fires on an overlay written with logical properties', () => {
+    const src = `<style>
+      .a { position: fixed; top: 0; inset-inline-start: 0; width: 100%; background: var(--modal-backdrop); }
+      .b { position: fixed; top: 0; inset-inline: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); }
+    </style>`;
+    expect(overlayRules(src)).toEqual(['.a', '.b']);
   });
 
   it('stays quiet for a fixed toolbar, a non-dimmed layer and a plain class', () => {

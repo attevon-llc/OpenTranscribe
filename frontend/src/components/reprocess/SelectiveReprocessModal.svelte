@@ -349,7 +349,10 @@
 
           <!-- ASR provider banner -->
           {#if isCloudASR && selectedStages.has('transcription')}
-            <div class="warning-banner warning-info" style="margin-top: 0; margin-bottom: 0.75rem;">
+            <div
+              class="warning-banner warning-info"
+              style="margin-top: 0; margin-bottom: var(--space-3);"
+            >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 width="16"
@@ -436,13 +439,13 @@
           {#if selectedStages.has('transcription') && !modelChoiceEnabled}
             <p
               class="model-hint-text"
-              style="margin-bottom: 1rem;"
+              style="margin-bottom: var(--space-4);"
               data-testid="reprocess-model-managed"
             >
               {$t('uploader.modelManaged')}
             </p>
           {:else if selectedStages.has('transcription')}
-            <div class="setting-field" style="margin-bottom: 1rem;">
+            <div class="setting-field" style="margin-bottom: var(--space-4);">
               <label for="reprocess-model-select">
                 {$t('uploader.whisperModel')}
               </label>
@@ -588,7 +591,7 @@
 </BaseModal>
 
 {#snippet infoBanner(text: string)}
-  <div class="warning-banner warning-info" style="margin-top: 0; margin-bottom: 0.75rem;">
+  <div class="warning-banner warning-info" style="margin-top: 0; margin-bottom: var(--space-3);">
     <InfoIcon />
     <span>{text}</span>
   </div>

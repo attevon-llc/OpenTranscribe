@@ -202,7 +202,7 @@
   .modal-backdrop {
     position: fixed;
     top: 0;
-    left: 0;
+    inset-inline-start: 0;
     width: 100%;
     height: 100%;
     background-color: var(--modal-backdrop);
@@ -366,7 +366,7 @@
      (never render below the navbar) still holds. */
   @media (max-width: 1200px) {
     .modal-backdrop {
-      z-index: max(var(--z-modal), var(--modal-instance-z-index, var(--z-modal))) !important;
+      z-index: max(var(--z-modal), var(--modal-instance-z-index)) !important;
     }
   }
 

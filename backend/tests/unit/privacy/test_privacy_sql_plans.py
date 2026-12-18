@@ -27,11 +27,15 @@ from app.services.privacy import export_collect_queries
 from app.services.privacy import export_queries
 from app.services.privacy import label_reindex_queries
 from app.services.privacy import migration_scope_queries
+from app.services.privacy import policy_admin_queries
 from app.services.privacy import policy_queries
+from app.services.privacy import profile_consent_gate
+from app.services.privacy import profile_consent_queries
 from app.services.privacy import profile_privacy_queries
 from app.services.privacy import redact_view_queries
 from app.services.privacy import settings_queries
 from app.services.privacy.label_reindex import ResyncScope
+from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.tag_world import make_user
 
@@ -63,13 +67,41 @@ def world(db_session) -> dict[str, Any]:
     db_session.add(profile)
     db_session.commit()
     media = make_file(db_session, user)
+    org = make_org(db_session)
     db_session.commit()
-    return {"user": user.id, "profile": profile.id, "file": media.id}
+    return {"user": user.id, "profile": profile.id, "file": media.id, "org": org.id}
 
 
 def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
     uid, fid = w["user"], w["file"]
+    oid, pid = w["org"], w["profile"]
     return {
+        "policy_admin_queries.organization_public_uuid": lambda: (
+            policy_admin_queries.organization_public_uuid(db, oid)
+        ),
+        "policy_admin_queries.user_setting_value": lambda: policy_admin_queries.user_setting_value(
+            db, uid, "privacy.user_a"
+        ),
+        "policy_admin_queries.user_setting_row": lambda: policy_admin_queries.user_setting_row(
+            db, uid, "privacy.user_a"
+        ),
+        "policy_admin_queries.organization_policy_row": lambda: (
+            policy_admin_queries.organization_policy_row(db, oid)
+        ),
+        "policy_admin_queries.lock_organization_policy_row": lambda: (
+            policy_admin_queries.lock_organization_policy_row(db, oid)
+        ),
+        "profile_consent_queries.passing_profile_ids": lambda: (
+            profile_consent_queries.passing_profile_ids(
+                db, [pid], profile_consent_gate.profile_consent_clause(True)
+            )
+        ),
+        "profile_consent_queries.profile_state": lambda: profile_consent_queries.profile_state(
+            db, pid
+        ),
+        "profile_consent_queries.sharing_granted_profile_ids": lambda: (
+            profile_consent_queries.sharing_granted_profile_ids(db, [pid])
+        ),
         "label_reindex_queries.files_labelled_by_voiceprints": lambda: (
             label_reindex_queries.files_labelled_by_voiceprints(
                 db, ResyncScope("user", user_id=uid), after_id=0, limit=500
@@ -147,7 +179,9 @@ def test_every_public_function_has_a_plan_case(db_session, world):
     assert _public_functions() <= set(_calls(db_session, world))
 
 
-@pytest.mark.parametrize("name", sorted(_calls(None, {"user": 0, "profile": 0, "file": 0})))
+@pytest.mark.parametrize(
+    "name", sorted(_calls(None, {"user": 0, "profile": 0, "file": 0, "org": 0}))
+)
 def test_no_sequential_scan(db_session, world, name):
     statements = capture(db_session, _calls(db_session, world)[name])
     assert statements, f"{name} issued no statement"

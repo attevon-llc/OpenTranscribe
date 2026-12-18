@@ -28,6 +28,7 @@ import yaml
 
 from tests.fixtures.compose_tree import copy_compose_files
 from tests.unit._opentr_stubbed import make_port_probe
+from tests.unit.tooling._opentr_source import opentr_text
 
 pytestmark = pytest.mark.unit
 
@@ -195,7 +196,7 @@ def test_the_gap_check_would_notice_a_missing_engine_and_a_sidecar() -> None:
 def test_no_compose_file_or_flag_can_bring_the_sidecar_back() -> None:
     assert not list(ROOT.glob("docker-compose.diar*.yml"))
     assert not (ROOT / "docker-compose.engine.yml").exists(), "the engine lives in the base file"
-    text = (ROOT / "opentr.sh").read_text(encoding="utf-8")
+    text = opentr_text()
     for flag in ("--with-engine)", "--no-engine)"):
         assert flag not in text, flag
     assert not re.search(r"--(with|no)-diar", text), "a sidecar flag came back"

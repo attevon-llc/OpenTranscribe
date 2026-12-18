@@ -37,6 +37,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
@@ -140,7 +142,7 @@ def _unguarded_expansions(text: str) -> dict[str, list[tuple[int, str]]]:
 
 def _defaults_block_names() -> set[str]:
     """Names opentr.sh pre-seeds with `: "${FOO:=...}"` before anything reads them."""
-    return set(re.findall(r'^\s*:\s*"\$\{([A-Za-z_][A-Za-z0-9_]*):=', OPENTR.read_text(), re.M))
+    return set(re.findall(r'^\s*:\s*"\$\{([A-Za-z_][A-Za-z0-9_]*):=', opentr_text(), re.M))
 
 
 def test_no_unguarded_expansion_is_missing_from_the_defaults_block():

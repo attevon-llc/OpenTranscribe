@@ -41,6 +41,11 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 _SCRIPTS = (
     "opentr.sh",
+    # opentr.sh's command groups (CLI-1): the restart, stop and fresh paths live here now.
+    *sorted(
+        p.relative_to(REPO_ROOT).as_posix()
+        for p in (REPO_ROOT / "scripts" / "cli").glob("opentr-*.sh")
+    ),
     "opentranscribe.sh",
     "scripts/lib/common.sh",
     "scripts/ops/uninstall-offline-package.sh",
@@ -73,9 +78,13 @@ _PATTERN_D = re.compile(r"\bdocker\s+stop\b")
 # number, so the entry naturally goes stale (and fails) the moment the line changes.
 # ---------------------------------------------------------------------------------------
 _ALLOWLIST: dict[str, str] = {
-    "opentr.sh::restart_compose restart frontend || rc=$?": (
+    "scripts/cli/opentr-lifecycle.sh::restart_compose restart frontend || rc=$?": (
         "the frontend service holds no CUDA context -- restart_frontend() is "
         "deliberately unchanged (issue #782 plan, B4 call-site table)"
+    ),
+    "scripts/cli/opentr-targets.sh::restart_compose restart postgres || rc=$?": (
+        "restart-db restarts postgres alone, which holds no CUDA context; the module was not "
+        "scanned until CLI-1 put every opentr.sh module in scope"
     ),
 }
 
@@ -396,6 +405,8 @@ def test_the_real_scripts_contain_a_meaningful_number_of_call_sites():
 def test_all_four_scripts_are_syntactically_valid_bash():
     """Sanity check the corpus this scanner reads is real, parseable bash -- a corrupted
     file would produce nonsense call sites."""
+    # The four front-end scripts plus opentr.sh's command-group modules (CLI-1).
+    assert len(_SCRIPTS) > 10, _SCRIPTS
     for relative_path in _SCRIPTS:
         path = REPO_ROOT / relative_path
         if not path.exists():

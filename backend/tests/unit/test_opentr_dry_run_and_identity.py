@@ -22,6 +22,7 @@ from tests.fixtures.compose_tree import copy_compose_files
 from tests.unit._opentr_stubbed import make_port_probe
 from tests.unit._shell_extract import REPO_ROOT
 from tests.unit._shell_extract import extract_function
+from tests.unit.tooling._opentr_source import opentr_text
 
 pytestmark = pytest.mark.unit
 
@@ -188,7 +189,7 @@ def test_stop_scopes_to_this_checkouts_project_not_a_hardcoded_name(tmp_path: Pa
 
 
 def test_bench_volume_prefix_comes_from_the_compose_project():
-    text = OPENTR.read_text()
+    text = opentr_text()
     assert 'BENCH_VOLUME_PREFIX="transcribe-app"' not in text
     assert 'BENCH_VOLUME_PREFIX="$(ot_compose_project)"' in text
 

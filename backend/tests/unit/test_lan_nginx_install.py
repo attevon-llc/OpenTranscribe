@@ -23,6 +23,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -278,7 +280,7 @@ def test_the_old_nginx_guide_is_a_pointer_not_a_second_copy():
 
 def test_opentr_help_does_not_send_https_users_to_dev():
     """The help text's HTTPS recipe is the one place ``opentr.sh`` itself tells people how."""
-    text = (REPO_ROOT / "opentr.sh").read_text(encoding="utf-8")
+    text = opentr_text()
     start = text.index("HTTPS/SSL Setup (for microphone recording")
     block = text[start : text.index('echo "Examples:"', start)]
     assert "NGINX_SERVER_NAME" in block, "the HTTPS help block moved; update this test"

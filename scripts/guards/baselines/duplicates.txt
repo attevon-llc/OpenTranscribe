@@ -231,7 +231,6 @@ engine/xtask/tests/upstream_check.rs	2	Rust clone present when the guard started
 frontend/Dockerfile.prod	1	Dockerfile clone present when the guard started reading Dockerfiles, merged by CTR-3
 frontend/ffmpeg-wasm-build/Dockerfile	1	Dockerfile clone present when the guard started reading Dockerfiles, merged by CTR-3
 frontend/src/components/settings/PromptSettings.svelte	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-opentr.sh	2	shell clone present when the guard started reading shell, merged into scripts/lib by SH-1
 opentranscribe.sh	5	standalone-launcher fallback copies (read_env_value, ot_is_valid_hostname/ot_detect_lan_ip, Compose>=2.24 check, embedded release-verify): the curl|bash installer and the manager cannot source scripts/lib; each copy is pinned identical by test_env_value_reader / test_lan_install_scripts / test_release_signing_verify
 scripts/lib/common.sh	2	standalone-launcher fallback copies (read_env_value, ot_is_valid_hostname/ot_detect_lan_ip, Compose>=2.24 check, embedded release-verify): the curl|bash installer and the manager cannot source scripts/lib; each copy is pinned identical by test_env_value_reader / test_lan_install_scripts / test_release_signing_verify
 scripts/lib/release-verify.sh	1	shell clone present when the guard started reading shell, merged into scripts/lib by SH-1

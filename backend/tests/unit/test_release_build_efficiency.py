@@ -13,6 +13,10 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import dispatch_arm
+from tests.unit.tooling._opentr_source import opentr_module_for
+from tests.unit.tooling._opentr_source import opentr_text
+
 ROOT = Path(__file__).resolve().parents[3]
 OPENTR = ROOT / "opentr.sh"
 PROD_IMAGES = ROOT / "scripts" / "lib" / "prod-images.sh"
@@ -134,7 +138,7 @@ def test_prod_builds_are_concurrent():
 def test_anonymous_volume_removal_only_on_down(sub, expect_call, tmp_path):
     calls = tmp_path / "calls"
     proc = _bash(
-        _fn(OPENTR, "ot_rm_anonymous_volumes")
+        _fn(opentr_module_for("ot_rm_anonymous_volumes"), "ot_rm_anonymous_volumes")
         + f'\ndocker() {{ echo "$*" >> "{calls}"; }}\n'
         + f"ot_rm_anonymous_volumes {sub} -f a.yml -f b.yml\n"
     )
@@ -148,24 +152,24 @@ def test_anonymous_volume_removal_only_on_down(sub, expect_call, tmp_path):
 @pytest.mark.unit
 def test_stop_paths_never_delete_named_volumes():
     for name in ("stop_all_containers", "fresh_stop"):
-        body = _fn(OPENTR, name)
+        body = _fn(opentr_module_for(name), name)
         assert "ot_rm_anonymous_volumes" in body, name
         assert not re.search(r"docker compose[^\n]*\bdown\b[^\n]*(\s-v\b|--volumes)", body), name
-    helper = _fn(OPENTR, "ot_rm_anonymous_volumes")
+    helper = _fn(opentr_module_for("ot_rm_anonymous_volumes"), "ot_rm_anonymous_volumes")
     assert "rm -fsv" in helper
     assert "down" not in helper.replace('"$sub" = "down"', "")
     # the plain `stop` command passes `down` alone, never `down -v`
-    stop_branch = OPENTR.read_text().split("\n  stop)\n", 1)[1].split(";;", 1)[0]
+    stop_branch = dispatch_arm("stop")
     assert "stop_all_containers down\n" in stop_branch
     assert "down -v" not in stop_branch
 
 
 @pytest.mark.unit
 def test_dev_only_attestation_opt_out():
-    assert "export BUILDX_NO_DEFAULT_ATTESTATIONS=1" in OPENTR.read_text()
+    assert "export BUILDX_NO_DEFAULT_ATTESTATIONS=1" in opentr_text()
     block = re.search(
         r'if \[ "\$ENVIRONMENT" = "dev" \]; then\n\s+export BUILDX_NO_DEFAULT_ATTESTATIONS=1',
-        OPENTR.read_text(),
+        opentr_text(),
     )
     assert block, "must be guarded by ENVIRONMENT=dev"
     for path in (BUILD_PUSH, BUILD_STAGE, BUILDER_LIB):

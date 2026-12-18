@@ -15,6 +15,9 @@ import subprocess
 import textwrap
 from pathlib import Path
 
+from tests.unit.tooling._opentr_source import dispatch_arm
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR_SH = REPO_ROOT / "opentr.sh"
 
@@ -27,7 +30,7 @@ exit 0
 
 
 def _block(pattern: str) -> str:
-    match = re.search(pattern, OPENTR_SH.read_text(encoding="utf-8"), re.MULTILINE | re.DOTALL)
+    match = re.search(pattern, opentr_text(), re.MULTILINE | re.DOTALL)
     assert match, f"no match for {pattern!r} in opentr.sh"
     return match.group(0) if pattern.startswith("^fresh_destroy") else match.group(1)
 
@@ -49,7 +52,7 @@ def _destroy(tmp_path: Path, *args: str) -> tuple[subprocess.CompletedProcess[st
         source "{REPO_ROOT}/scripts/lib/fresh-images.sh"
         {_block(r"^fresh_destroy\(\) \{.*?^\}\n")}
         set -- fresh-destroy {" ".join(args)}
-        {_block(r"^  fresh-destroy\)\n(.*?)^    ;;\n")}
+        {dispatch_arm("fresh-destroy")}
     """)
     proc = subprocess.run(
         ["bash", "-c", script],

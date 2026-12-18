@@ -67,12 +67,29 @@ def parse_shell_case(text: str, var_re: str = r'\$\{?(?:1|COMMAND)\b') -> dict:
     return found
 
 
+def _cli_text(root: Path, script: str) -> tuple[str, str]:
+    """(text to scan for flags, text whose column-0 ``case "$1"`` is the command table).
+
+    ``opentr.sh`` sources its command groups from ``scripts/cli/opentr-*.sh``; its table is the
+    ``case`` inside ``opentr_dispatch``, read here with the function's indent removed.
+    """
+    p = root / script
+    text = p.read_text('utf-8') if p.is_file() else ''
+    if script != 'opentr.sh':
+        return text, text
+    modules = sorted((root / 'scripts' / 'cli').glob('opentr-*.sh'))
+    flags = '\n'.join([text, *(m.read_text('utf-8') for m in modules)])
+    dispatch = root / 'scripts' / 'cli' / 'opentr-dispatch.sh'
+    table = dispatch.read_text('utf-8') if dispatch.is_file() else ''
+    table = '\n'.join(ln[4:] if ln.startswith('    ') else ln for ln in table.splitlines())
+    return flags, table
+
+
 def cli_sections(root: Path) -> dict:
     out: dict = {}
     for script, label in (('opentr.sh', 'cli.opentr'), ('opentranscribe.sh', 'cli.opentranscribe')):
-        p = root / script
-        text = p.read_text('utf-8') if p.is_file() else ''
-        entries = {f'cmd:{c}': True for c in parse_shell_case(text)}
+        text, table = _cli_text(root, script)
+        entries = {f'cmd:{c}': True for c in parse_shell_case(table)}
         entries.update(
             {f'flag:{f}': True for f in set(re.findall(r'(?<![\w-])(--[a-z][a-z0-9-]+)', text))}
         )

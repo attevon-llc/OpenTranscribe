@@ -16,16 +16,23 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO = Path(__file__).resolve().parents[3]
 
 
+def _text(path: str) -> str:
+    """A script's text; ``opentr.sh`` comes with the ``scripts/cli`` modules it sources."""
+    return opentr_text() if path == "opentr.sh" else (REPO / path).read_text(encoding="utf-8")
+
+
 def _live(path: str) -> str:
-    text = (REPO / path).read_text(encoding="utf-8")
+    text = _text(path)
     return "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
 
 
 def _function(path: str, name: str) -> str:
-    text = (REPO / path).read_text(encoding="utf-8")
+    text = _text(path)
     match = re.search(rf"^{name}\(\) \{{.*?^\}}\n", text, re.M | re.S)
     assert match, f"{name} not found in {path}"
     return match.group(0)

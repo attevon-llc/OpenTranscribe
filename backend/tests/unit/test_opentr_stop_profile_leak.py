@@ -21,12 +21,14 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR_SH = REPO_ROOT / "opentr.sh"
 
 
 def _stop_all_containers_body() -> str:
-    source = OPENTR_SH.read_text(encoding="utf-8")
+    source = opentr_text()
     match = re.search(
         r"^stop_all_containers\(\)\s*\{(.*?)^\}\s*$",
         source,

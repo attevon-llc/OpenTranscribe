@@ -3,7 +3,8 @@
   "diagram_type": "sequence",
   "meta": {
     "title": "OpenTranscribe — RAG Chat Retrieval",
-    "viewBox": [900, 610],
+    "output": "rag-chat.html",
+    "viewBox": [900, 643],
     "quality_profile": "showcase",
     "views": [
       { "id": "retrieve", "label": "Plan + retrieve", "focus": ["user", "router", "retrieval", "opensearch"], "note": "The router resolves scope, then retrieval pulls transcript chunks/digests." },

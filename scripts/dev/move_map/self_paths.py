@@ -87,14 +87,17 @@ def _depth(node: cst.CSTNode, names: Names | None, through: int | None, left: in
         func = node.func
         called = func.attr.value if isinstance(func, cst.Attribute) else ''
         called = func.value if isinstance(func, cst.Name) else called
-        if not node.args and isinstance(func, cst.Attribute) and called in _SAME_PATH_METHODS:
+        if isinstance(func, cst.Attribute) and called in _SAME_PATH_METHODS:
             return _depth(func.value, names, through, left)
         if node.args and called == 'dirname':
             below = _depth(node.args[0].value, names, through, left)
             return None if below is None else below + 1
         if node.args and called in _SAME_PATH_CALLS:
             return _depth(node.args[0].value, names, through, left)
-    return 0 if _mentions_file(node) else None
+    # Only the bare name is the file. A path joined onto it (``Path(__file__).parent / "x"``) is
+    # another place, and ``other.__file__`` is another module's file: counting from either
+    # shifted a line that the move does not change.
+    return 0 if isinstance(node, cst.Name) and node.value == '__file__' else None
 
 
 def folder_above(path: str, levels: int) -> str | None:
@@ -103,10 +106,6 @@ def folder_above(path: str, levels: int) -> str | None:
     if levels < 1 or levels - 1 > len(folders):
         return None
     return '/'.join(folders[: len(folders) - (levels - 1)])
-
-
-def _mentions_file(node: cst.CSTNode) -> bool:
-    return '__file__' in cst.Module(body=[]).code_for_node(node)
 
 
 def _parent_chain(node: cst.CSTNode) -> tuple[int, cst.BaseExpression] | None:

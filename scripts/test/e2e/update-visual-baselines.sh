@@ -142,7 +142,7 @@ PORT_OFFSET="${OT_VISUAL_PORT_OFFSET:-100}"
 #: taken. `--fresh` refuses to start on a bound port and tells you to pick
 #: another offset; doing that by hand is the step people skip.
 MAX_OFFSET_RETRIES=3
-GPU_DEVICE=""          # empty = inherit the project's card from .env (never GPU 0)
+GPU_DEVICE="" # empty = inherit the project's card from .env (never GPU 0)
 REASON=""
 CHECK_ONLY=false
 ASSUME_YES=false
@@ -208,8 +208,10 @@ one that does not is refused with the remedy named.
 EOF
 }
 
-log()  { echo -e "$*" >&2; }
-die()  { log "${RED}❌ $1${NC}"; exit "${2:-$EXIT_FAIL}"; }
+log() { echo -e "$*" >&2; }
+die() {
+    log "${RED}❌ $1${NC}"; exit "${2:-$EXIT_FAIL}"
+}
 
 # ---------------------------------------------------------------------------
 # Values DERIVED from the code that owns them, never transcribed.
@@ -235,7 +237,7 @@ Refusing to guess the surface names." "$EXIT_PRECONDITION"
     line="${line%%]*}"
     line="${line//\"/}"
     line="${line//,/ }"
-    read -r -a ALL_SURFACES <<< "$line"
+    read -r -a ALL_SURFACES <<<"$line"
     [[ ${#ALL_SURFACES[@]} -gt 0 ]] || die "SURFACES parsed empty from $TEST_MODULE" \
         "$EXIT_PRECONDITION"
 }
@@ -273,7 +275,7 @@ derive_base_ports() {
     BASE_OPENSEARCH_PORT="$(opentr_default_port OPENSEARCH_PORT)"
     local var
     for var in BASE_FRONTEND_PORT BASE_BACKEND_PORT BASE_MOCK_LLM_PORT \
-               BASE_POSTGRES_PORT BASE_MINIO_PORT BASE_OPENSEARCH_PORT; do
+        BASE_POSTGRES_PORT BASE_MINIO_PORT BASE_OPENSEARCH_PORT; do
         [[ -n "${!var}" ]] || die "could not derive ${var#BASE_} from $OPENTR's \
 FRESH_*_PORT_VARS tables — refusing to fall back to a hardcoded port" "$EXIT_PRECONDITION"
     done
@@ -376,19 +378,46 @@ assert_gpu_device_allowed() {
 parse_args() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --check)       CHECK_ONLY=true; shift ;;
-            --reason)      REASON="${2:-}"; shift 2 ;;
-            --surface)     SELECTED_SURFACES+=("${2:-}"); shift 2 ;;
-            --name)        FRESH_NAME="${2:-}"; shift 2 ;;
-            --port-offset) PORT_OFFSET="${2:-}"; shift 2 ;;
-            --gpu-device)  GPU_DEVICE="${2:-}"; shift 2 ;;
-            --yes|-y)      ASSUME_YES=true; shift ;;
-            --keep)        KEEP_STACK=true; shift ;;
-            --destroy)     DESTROY_STACK=true; shift ;;
-            --rebuild)     REBUILD_STACK=true; shift ;;
-            --dry-run)     DRY_RUN=true; shift ;;
-            -h|--help)     usage; exit 0 ;;
-            *)             usage >&2; die "unknown argument: $1" "$EXIT_MISUSE" ;;
+            --check)
+                CHECK_ONLY=true; shift
+                ;;
+            --reason)
+                REASON="${2:-}"; shift 2
+                ;;
+            --surface)
+                SELECTED_SURFACES+=("${2:-}"); shift 2
+                ;;
+            --name)
+                FRESH_NAME="${2:-}"; shift 2
+                ;;
+            --port-offset)
+                PORT_OFFSET="${2:-}"; shift 2
+                ;;
+            --gpu-device)
+                GPU_DEVICE="${2:-}"; shift 2
+                ;;
+            --yes | -y)
+                ASSUME_YES=true; shift
+                ;;
+            --keep)
+                KEEP_STACK=true; shift
+                ;;
+            --destroy)
+                DESTROY_STACK=true; shift
+                ;;
+            --rebuild)
+                REBUILD_STACK=true; shift
+                ;;
+            --dry-run)
+                DRY_RUN=true; shift
+                ;;
+            -h | --help)
+                usage; exit 0
+                ;;
+            *)
+                usage >&2
+                die "unknown argument: $1" "$EXIT_MISUSE"
+                ;;
         esac
     done
 }
@@ -459,7 +488,7 @@ start_capture_stack() {
         assert_project_is_not_live "$FRESH_PROJECT" || exit "$EXIT_MISUSE"
 
         start_args=(start dev --fresh "$FRESH_NAME" --port-offset "$PORT_OFFSET"
-                    --with-mock-llm)
+            --with-mock-llm)
         [[ -n "$GPU_DEVICE" ]] && start_args+=(--gpu-device "$GPU_DEVICE")
 
         log "${BLUE}▶ ${OPENTR} ${start_args[*]}${NC}"
@@ -531,15 +560,15 @@ ${OPENTR} stop --fresh ${FRESH_NAME}${NC}"
 destroy_capture_project() {
     local project="otfresh-${FRESH_NAME}" listing="" name left=""
     log "${BLUE}▶ ${OPENTR} fresh-destroy ${FRESH_NAME} --yes${NC}"
-    "$OPENTR" fresh-destroy "$FRESH_NAME" --yes \
-        || log "${YELLOW}⚠ fresh-destroy reported an error${NC}"
+    "$OPENTR" fresh-destroy "$FRESH_NAME" --yes ||
+        log "${YELLOW}⚠ fresh-destroy reported an error${NC}"
     if ! listing="$(docker volume ls --format '{{.Name}}' 2>/dev/null)"; then
         log "${RED}❌ Could not list docker volumes, so the destroy cannot be verified.${NC}"
         return 1
     fi
     while IFS= read -r name; do
         [[ "$name" == "${project}_"* ]] && left="${left} ${name}"
-    done <<< "$listing"
+    done <<<"$listing"
     if [[ -n "$left" ]]; then
         log "${RED}❌ fresh-destroy did not remove the volumes of ${project}:${left}${NC}"
         log "   Inspect with: ${OPENTR} fresh-list"
@@ -659,10 +688,10 @@ capture() {
     # service ports or you hit the shared one — applied to the one tool whose entire purpose
     # is to run against an isolated stack.
     MOCK_LLM_PORT="$MOCK_LLM_PORT" \
-    POSTGRES_PORT="$POSTGRES_PORT" \
-    MINIO_PORT="$MINIO_PORT" \
-    OPENSEARCH_PORT="$OPENSEARCH_PORT" \
-    UPDATE_SCREENSHOTS=1 \
+        POSTGRES_PORT="$POSTGRES_PORT" \
+        MINIO_PORT="$MINIO_PORT" \
+        OPENSEARCH_PORT="$OPENSEARCH_PORT" \
+        UPDATE_SCREENSHOTS=1 \
         "$VENV_PY" -m pytest "$TEST_MODULE" -v -rs \
         -k "$k_expr" \
         --base-url="http://localhost:${FRONTEND_PORT}" \
@@ -680,8 +709,8 @@ report_changes() {
     [[ -n "$REPORT_PY" ]] || die "no python interpreter available for the change report \
 (neither backend/venv nor python3 on PATH)" "$EXIT_PRECONDITION"
     OT_BEFORE_DIR="$BEFORE_DIR" OT_AFTER_DIR="$SCREENSHOT_DIR" OT_OUT_DIR="$WORKDIR" \
-    OT_E2E_DIR="$REPO_ROOT/backend/tests/e2e" OT_SURFACES="${SELECTED_SURFACES[*]}" \
-    "$REPORT_PY" "$REPO_ROOT/scripts/lib/visual_baseline_report.py"
+        OT_E2E_DIR="$REPO_ROOT/backend/tests/e2e" OT_SURFACES="${SELECTED_SURFACES[*]}" \
+        "$REPORT_PY" "$REPO_ROOT/scripts/lib/visual_baseline_report.py"
 }
 
 # --check's verdict, read from the table report_changes just wrote. CHANGED, NEW and
@@ -763,7 +792,7 @@ otfresh-${FRESH_NAME}).${NC}"
         log "  Not evaluated, because they are OBSERVATIONS of a running stack:"
         log "    · which compose project owns ports ${FRONTEND_PORT}/${BACKEND_PORT}"
         log "    · whether that stack serves local source or a baked image"
-        ACCEPTED=true   # nothing was overwritten, so nothing needs restoring
+        ACCEPTED=true # nothing was overwritten, so nothing needs restoring
         exit 0
     fi
 

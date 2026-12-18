@@ -8,8 +8,6 @@ database	1	a root entry that D1 moves or deletes in phase 2 (ROOT-2, ROOT-3); th
 demo	1	a root entry that D1 moves or deletes in phase 2 (ROOT-2, ROOT-3); the baseline ends empty
 docker	1	a root entry that D1 moves or deletes in phase 2 (ROOT-2, ROOT-3); the baseline ends empty
 monitoring	1	a root entry that D1 moves or deletes in phase 2 (ROOT-2, ROOT-3); the baseline ends empty
-package-lock.json	1	a root entry that D1 moves or deletes in phase 2 (ROOT-2, ROOT-3); the baseline ends empty
-package.json	1	a root entry that D1 moves or deletes in phase 2 (ROOT-2, ROOT-3); the baseline ends empty
 security-reports	1	a root entry that D1 moves or deletes in phase 2 (ROOT-2, ROOT-3); the baseline ends empty
 tools	1	a root entry that D1 moves or deletes in phase 2 (ROOT-2, ROOT-3); the baseline ends empty
 windows-installer	1	a root entry that D1 moves or deletes in phase 2 (ROOT-2, ROOT-3); the baseline ends empty

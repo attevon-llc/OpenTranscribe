@@ -308,23 +308,6 @@ updates:
   # package-lock.json, Cargo.lock, Dockerfile* or requirements*.txt has no entry for its directory.
   # Every entry carries both `applies-to` groups for the reason in the header.
 
-  # Repo-root npm lockfile (the one runtime dependency of the release tooling).
-  - package-ecosystem: "npm"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-    cooldown:
-      default-days: 7
-    groups:
-      root-npm:
-        applies-to: version-updates
-        patterns:
-          - "*"
-      root-npm-security:
-        applies-to: security-updates
-        patterns:
-          - "*"
-
   # Rust workspaces. engine/ is the shipped engine; the kernel crates, the fuzz workspace and the
   # spikes each have their own Cargo.lock, so each is its own directory.
 

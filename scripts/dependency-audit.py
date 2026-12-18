@@ -8,7 +8,7 @@ alerts are raised against.
 
 Audits (all read lockfiles / pins; nothing is installed and no stack is needed):
 
-* npm: ``npm audit --package-lock-only`` for ``frontend``, ``docs-site`` and the repo root.
+* npm: ``npm audit --package-lock-only`` for ``frontend`` and ``docs-site``.
   Blocks at ``--threshold`` (default ``high``). Only advisories that name the vulnerable
   package itself count; npm's "depends on a vulnerable X" cascade entries are skipped because
   the advisory they inherit is already reported, and an allowlisted root cause must not be
@@ -53,7 +53,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ALLOWLIST = REPO_ROOT / 'security' / 'dependency-audit-allowlist.yaml'
 
-NPM_DIRS = ('frontend', 'docs-site', '.')
+NPM_DIRS = ('frontend', 'docs-site')
 PIP_FILES = (
     'backend/requirements.txt',
     'backend/requirements-lite.txt',

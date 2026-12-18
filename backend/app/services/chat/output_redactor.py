@@ -23,7 +23,7 @@ detector call per sentence (~8.5 ms) plus however long the model takes to finish
 the sentence.
 
 **The gate is DISPLAY, not egress.** This runs on ``cfg.enabled`` and
-``cfg.enabled_categories`` — the same gate ``RedactionService.mask_segment``
+``cfg.enabled_categories`` — the same gate ``read_mask.mask_segment``
 self-applies at every other display surface — and deliberately *not* on
 ``cfg.redact_before_llm``. A user with redaction on and ``redact_before_llm``
 off has a masked transcript view; rendering an unmasked SSN into the chat answer
@@ -206,6 +206,7 @@ class OutputRedactor:
         skips it: it is the expensive detector and loading it mid-answer would
         blow the latency budget. PII and profanity are what this guards.
         """
+        from app.services.redaction import read_mask
         from app.services.redaction.config import detection_config_for_all
         from app.services.redaction.service import RedactionService
 
@@ -216,7 +217,7 @@ class OutputRedactor:
         blocking = self._blocking_failures(failures)
         if blocking:
             raise RuntimeError(f"detectors unavailable for enabled categories: {sorted(blocking)}")
-        masked, _applied = RedactionService.mask_segment(span, spans, None, self._cfg, set())
+        masked, _applied = read_mask.mask_segment(span, spans, None, self._cfg, set())
         return masked
 
     def _blocking_failures(self, failures: list[str]) -> set[str]:

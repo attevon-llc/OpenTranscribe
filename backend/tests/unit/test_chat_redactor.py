@@ -154,7 +154,7 @@ def test_policy_on_rebuilds_text_from_cached_segment_spans():
             return_value=_cfg(enabled=True, redact_before_llm=True),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             return_value=("my number is [PHONE]", []),
         ) as mask_segment,
     ):
@@ -188,7 +188,7 @@ def test_uncached_spans_do_not_pass_as_masked():
             return_value=([], None),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             return_value=("my number is [PHONE]", []),
         ),
     ):
@@ -214,7 +214,7 @@ def test_incomplete_detection_status_forces_the_inline_path():
                 return_value=([], None),
             ) as detect,
             patch(
-                "app.services.redaction.service.RedactionService.mask_segment",
+                "app.services.redaction.read_mask.mask_segment",
                 return_value=("[MASKED]", []),
             ),
         ):
@@ -235,7 +235,7 @@ def test_masking_error_on_the_cached_path_fails_closed():
             return_value=_cfg(enabled=True, redact_before_llm=True),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=RuntimeError("masker exploded"),
         ),
     ):
@@ -259,7 +259,7 @@ def test_falls_back_to_inline_masking_when_segments_are_missing():
             return_value=([], None),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             return_value=("my number is [PHONE]", []),
         ),
     ):
@@ -312,7 +312,7 @@ def test_a_swallowed_detector_failure_withholds_the_chunk():
         ),
         # No spans → the real masker returns the input unchanged. That IS the leak.
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=lambda text, *_a, **_k: (text, []),
         ),
     ):
@@ -343,7 +343,7 @@ def test_the_withheld_chunk_reaches_no_prompt():
             side_effect=_detector_that_swallows("pii"),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=lambda text, *_a, **_k: (text, []),
         ),
     ):
@@ -375,7 +375,7 @@ def test_a_detector_failure_outside_the_users_categories_still_answers():
             side_effect=_detector_that_swallows("pii"),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             return_value=("profanity-masked text", []),
         ),
     ):
@@ -405,7 +405,7 @@ def test_a_profanity_failure_withholds_when_custom_words_are_masked():
             side_effect=_detector_that_swallows("profanity"),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=lambda text, *_a, **_k: (text, []),
         ),
     ):
@@ -652,7 +652,7 @@ def test_the_inline_detector_runs_with_no_db_session_open():
             side_effect=_detect,
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             return_value=("my number is [PHONE]", []),
         ),
     ):
@@ -687,7 +687,7 @@ def test_masking_still_opens_a_session_to_read_cached_spans():
             return_value=_cfg(enabled=True, redact_before_llm=True),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             return_value=("my number is [PHONE]", []),
         ) as mask_segment,
         patch(
@@ -723,7 +723,7 @@ def test_every_chunk_is_gathered_in_one_session():
             return_value=([], None),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             return_value=("[MASKED]", []),
         ),
     ):

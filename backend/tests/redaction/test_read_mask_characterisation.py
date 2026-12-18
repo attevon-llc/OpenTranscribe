@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 from app.core.redaction_config import EffectiveRedactionConfig
-from app.services.redaction.service import RedactionService
+from app.services.redaction import read_mask
 
 TEXT = "call Bob at 555-1234 now darn"
 PHONE = {"category": "pii", "entity_type": "PHONE_NUMBER", "char_start": 12, "char_end": 20}
@@ -33,7 +33,7 @@ def _cfg(**overrides: Any) -> EffectiveRedactionConfig:
 
 
 def test_masks_every_wanted_pii_span():
-    masked, applied = RedactionService.mask_segment(TEXT, [PHONE, PERSON], None, _cfg())
+    masked, applied = read_mask.mask_segment(TEXT, [PHONE, PERSON], None, _cfg())
     assert "Bob" not in masked
     assert "555-1234" not in masked
     assert masked.startswith("call ")
@@ -42,15 +42,15 @@ def test_masks_every_wanted_pii_span():
 
 
 def test_master_switch_off_returns_the_text_untouched():
-    assert RedactionService.mask_segment(TEXT, [PHONE], None, _cfg(enabled=False)) == (TEXT, [])
+    assert read_mask.mask_segment(TEXT, [PHONE], None, _cfg(enabled=False)) == (TEXT, [])
 
 
 def test_empty_text_returns_untouched():
-    assert RedactionService.mask_segment("", [PHONE], None, _cfg()) == ("", [])
+    assert read_mask.mask_segment("", [PHONE], None, _cfg()) == ("", [])
 
 
 def test_pii_entity_not_wanted_is_left_clear():
-    masked, applied = RedactionService.mask_segment(
+    masked, applied = read_mask.mask_segment(
         TEXT, [PHONE, PERSON], None, _cfg(pii_entities={"PHONE_NUMBER"})
     )
     assert "Bob" in masked
@@ -59,15 +59,13 @@ def test_pii_entity_not_wanted_is_left_clear():
 
 
 def test_allowlisted_word_is_never_masked():
-    masked, applied = RedactionService.mask_segment(
-        TEXT, [PHONE, PERSON], None, _cfg(allowlist=[" BOB "])
-    )
+    masked, applied = read_mask.mask_segment(TEXT, [PHONE, PERSON], None, _cfg(allowlist=[" BOB "]))
     assert "Bob" in masked
     assert [s["entity_type"] for s in applied] == ["PHONE_NUMBER"]
 
 
 def test_custom_words_are_matched_at_read_time():
-    masked, applied = RedactionService.mask_segment(
+    masked, applied = read_mask.mask_segment(
         TEXT, [], None, _cfg(enabled_categories={"custom"}, custom_words=["darn"])
     )
     assert "darn" not in masked
@@ -75,14 +73,14 @@ def test_custom_words_are_matched_at_read_time():
 
 
 def test_custom_words_need_the_custom_category():
-    masked, applied = RedactionService.mask_segment(
+    masked, applied = read_mask.mask_segment(
         TEXT, [], None, _cfg(enabled_categories={"pii"}, custom_words=["darn"])
     )
     assert (masked, applied) == (TEXT, [])
 
 
 def test_revealed_category_stays_clear():
-    masked, applied = RedactionService.mask_segment(TEXT, [PHONE, PERSON], None, _cfg(), {"pii"})
+    masked, applied = read_mask.mask_segment(TEXT, [PHONE, PERSON], None, _cfg(), {"pii"})
     assert (masked, applied) == (TEXT, [])
 
 
@@ -99,4 +97,4 @@ def test_revealed_category_stays_clear():
 )
 def test_is_segment_toxic_reads_the_threshold(toxicity, categories, expected):
     cfg = _cfg(enabled_categories=categories, toxicity_threshold=0.7)
-    assert RedactionService.is_segment_toxic(toxicity, cfg) is expected
+    assert read_mask.is_segment_toxic(toxicity, cfg) is expected

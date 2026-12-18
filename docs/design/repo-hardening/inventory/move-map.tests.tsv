@@ -3719,3 +3719,6 @@ backend/tests/unit/transcripts/test_time_format_tenths.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/watch_sources/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/watch_sources/test_address_pinning.py	keep	keep	-	-	-	keep	-
 backend/tests/user_owned_rows.py	backend/tests/fixtures/user_owned_rows.py	move	TST-8	-	no	proposed	rule: helper of 8 folders across tiers (18 users)
+backend/tests/redaction/test_read_mask_characterisation.py	keep	keep	-	-	no	keep	added after the move map was written: BE-5b characterisation test
+backend/tests/unit/speakers/__init__.py	keep	keep	-	-	no	keep	added after the move map was written: BE-5b characterisation test
+backend/tests/unit/speakers/test_profile_similarity_characterisation.py	keep	keep	-	-	no	keep	added after the move map was written: BE-5b characterisation test

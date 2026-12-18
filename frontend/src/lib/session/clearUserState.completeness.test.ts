@@ -111,6 +111,11 @@ const EXEMPT: Record<string, string> = {
     'component, so no previous user’s data can survive here. The detector matched ' +
     'on the `reset()` method name, not on real module state. It also holds only ' +
     'node keys and reveal timings, never trace content.',
+  'lib/settings/recordingForm':
+    'Per-modal factory: the form values and flags are a store created by createRecordingForm() ' +
+    'in each SettingsModal mount and discarded with it; the modal reloads from the server on open. ' +
+    'The detector matched the reset() method, a server call that restores the defaults, not ' +
+    'module-level state.',
   'lib/users/accountSessionActions':
     'Pure factory: the only state (`pendingUuid`, the row with an action in flight) is a ' +
     'store created per createAccountActions() call and handed in. UserManagementTable makes ' +

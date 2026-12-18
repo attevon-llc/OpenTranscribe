@@ -37,7 +37,7 @@ const ALLOWED: Record<string, string> = {
     'hover-only informational legend popup revealed by CSS :hover, not an interactive menu',
   'components/transcript/SpeakerCrossVideoMatches.svelte':
     'hover-only match preview popup revealed by CSS :hover, not an interactive menu',
-  'components/settings/PromptSettings.svelte':
+  'components/settings/prompts/PromptCardList.svelte':
     'info-tooltip pseudo-element (::after) revealed on hover, not a panel',
   'components/fileDetail/SpeakerTimeline.svelte':
     'hover-only turn tooltip that follows the pointer along the canvas (pointer-events: none, never focused or clicked); anchoredPanel anchors to a trigger element, not a pointer position',

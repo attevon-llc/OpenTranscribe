@@ -20,12 +20,12 @@ from typing import Any
 
 import pytest
 
-_GUARDS = Path(__file__).resolve().parents[4] / "scripts" / "guards"
+GUARDS_DIR = Path(__file__).resolve().parents[4] / "scripts" / "guards"
 
 
 def load_guard(script: str) -> ModuleType:
     """Import ``scripts/guards/<script>`` as a module under a private name."""
-    spec = importlib.util.spec_from_file_location(f"_{script[:-3]}_under_test", _GUARDS / script)
+    spec = importlib.util.spec_from_file_location(f"_{script[:-3]}_under_test", GUARDS_DIR / script)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
@@ -41,6 +41,17 @@ def git_tree(root: Path, files: dict[str, str]) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
     subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, capture_output=True)
+    return root
+
+
+def target_tree(root: Path, targets: Any, files: dict[str, str] | None = None) -> Path:
+    """Create each ``targets`` directory under ``root``, then write ``files`` (path -> text)."""
+    for target in targets:
+        (root / target).mkdir(parents=True, exist_ok=True)
+    for rel, body in (files or {}).items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
     return root
 
 

@@ -77,8 +77,6 @@ backend/tests/unit/llm/test_container_error_echo_sanitization.py	2	pre-existing 
 backend/tests/unit/tooling/test_env_file_permissions.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/tooling/test_file_availability_single_source.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/asr/test_gladia_provider.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/tooling/test_guard_ruff_ratchet.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/tooling/test_guard_vulture.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/auth/test_handler_and_ws_hardening.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/tooling/test_hold_guard_single_source.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/auth/test_lockout_atomicity.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced

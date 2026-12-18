@@ -740,9 +740,8 @@ def test_propagation_records_the_link_and_the_profile_it_came_from(
 # --------------------------------------------------------------------------- #
 
 
-def test_an_llm_suggestion_records_its_provider_and_model_and_is_never_applied(
-    db_session, normal_user, monkeypatch
-):
+def _one_speaker_for_the_llm_task(db_session, normal_user, monkeypatch):
+    """One file with one speaker, and the speaker-identification task bound to the test session."""
     from app.tasks import speaker_identification_task as sit
 
     media_file = make_file(db_session, normal_user)
@@ -758,6 +757,13 @@ def test_an_llm_suggestion_records_its_provider_and_model_and_is_never_applied(
         "app.services.speakers.speaker_rename_tracker.SpeakerRenameTracker.flush",
         lambda self, db: None,
     )
+    return sit, media_file, speaker
+
+
+def test_an_llm_suggestion_records_its_provider_and_model_and_is_never_applied(
+    db_session, normal_user, monkeypatch
+):
+    sit, media_file, speaker = _one_speaker_for_the_llm_task(db_session, normal_user, monkeypatch)
 
     sit._store_speaker_predictions(
         int(media_file.id),
@@ -790,21 +796,7 @@ def test_an_llm_suggestion_records_its_provider_and_model_and_is_never_applied(
 def test_a_prediction_without_provenance_still_records_that_an_llm_made_it(
     db_session, normal_user, monkeypatch
 ):
-    from app.tasks import speaker_identification_task as sit
-
-    media_file = make_file(db_session, normal_user)
-    speaker = make_speaker(db_session, normal_user, media_file, "SPEAKER_00")
-    db_session.commit()
-
-    @contextmanager
-    def same_session():
-        yield db_session
-
-    monkeypatch.setattr(sit, "session_scope", same_session)
-    monkeypatch.setattr(
-        "app.services.speakers.speaker_rename_tracker.SpeakerRenameTracker.flush",
-        lambda self, db: None,
-    )
+    sit, media_file, speaker = _one_speaker_for_the_llm_task(db_session, normal_user, monkeypatch)
 
     sit._store_speaker_predictions(
         int(media_file.id),

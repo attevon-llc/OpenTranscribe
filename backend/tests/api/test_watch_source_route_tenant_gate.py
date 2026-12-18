@@ -15,8 +15,7 @@ rather than a request body the route would have rejected anyway.
 from __future__ import annotations
 
 import uuid as uuid_pkg
-from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -25,6 +24,7 @@ from fixtures.tenant_rows import make_watch_source
 
 from app.models.organization import Organization
 from app.models.user import User
+from tests.fixtures.tag_world import acting_as
 
 PREFIX = "/api/watch-sources/{source_uuid}"
 GATE_404 = "Watch source not found"
@@ -73,22 +73,8 @@ OWNER_OUTCOME: dict[tuple[str, str], tuple[int, str | None]] = {
 }
 
 
-@contextmanager
-def _acting_as(user: User, org_id: int | None) -> Iterator[None]:
-    from app.api.deps_context import get_current_context
-    from app.api.endpoints.auth import get_current_active_user
-    from app.main import app
-    from app.services.access.request_context import RequestContext
-
-    app.dependency_overrides[get_current_active_user] = lambda: user
-    app.dependency_overrides[get_current_context] = lambda: RequestContext(
-        user=user, org_id=org_id, org_role="org:member" if org_id is not None else None
-    )
-    try:
-        yield
-    finally:
-        app.dependency_overrides.pop(get_current_active_user, None)
-        app.dependency_overrides.pop(get_current_context, None)
+def _acting_as(user: User, org_id: int | None) -> AbstractContextManager[None]:
+    return acting_as(user, org_id, "org:member")
 
 
 def _mk_org(db) -> Organization:

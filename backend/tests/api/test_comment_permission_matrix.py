@@ -17,8 +17,6 @@ cell names.
 from __future__ import annotations
 
 import uuid as uuid_pkg
-from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass
 
 import pytest
@@ -30,6 +28,7 @@ from app.models.media import MediaFile
 from app.models.organization import Organization
 from app.models.sharing import CollectionShare
 from app.models.user import User
+from tests.fixtures.tag_world import acting_as
 from tests.fixtures.tag_world import join
 
 COMMENTS = "/api/comments"
@@ -110,24 +109,6 @@ def _share(db, coll: Collection, by: User, to: User, permission: str) -> None:
     db.commit()
 
 
-@contextmanager
-def _acting_as(user: User, org_id: int | None, org_role: str | None = None) -> Iterator[None]:
-    from app.api.deps_context import get_current_context
-    from app.api.endpoints.auth import get_current_active_user
-    from app.main import app
-    from app.services.access.request_context import RequestContext
-
-    app.dependency_overrides[get_current_active_user] = lambda: user
-    app.dependency_overrides[get_current_context] = lambda: RequestContext(
-        user=user, org_id=org_id, org_role=org_role if org_id is not None else None
-    )
-    try:
-        yield
-    finally:
-        app.dependency_overrides.pop(get_current_active_user, None)
-        app.dependency_overrides.pop(get_current_context, None)
-
-
 @dataclass
 class Cell:
     actor: User
@@ -206,7 +187,7 @@ class TestCommentMatrix:
     def test_detail_page_is_readable(self, client, db_session, cell_name):
         """Control: the cell can open the file detail page, so commenting must work too."""
         cell = _cell(db_session, cell_name)
-        with _acting_as(cell.actor, cell.org_id, cell.org_role):
+        with acting_as(cell.actor, cell.org_id, cell.org_role):
             response = client.get(f"/api/files/{cell.media_file.uuid}/info")
         assert response.status_code == 200, response.text
 
@@ -214,7 +195,7 @@ class TestCommentMatrix:
         """The exact calls ``CommentSection.svelte`` makes."""
         cell = _cell(db_session, cell_name)
         base = f"{COMMENTS}/files/{cell.media_file.uuid}/comments"
-        with _acting_as(cell.actor, cell.org_id, cell.org_role):
+        with acting_as(cell.actor, cell.org_id, cell.org_role):
             created = client.post(
                 base,
                 json={
@@ -256,14 +237,14 @@ class TestCommentMatrix:
         """A general comment (no timestamp) is a valid comment: the column is nullable."""
         cell = _cell(db_session, cell_name)
         base = f"{COMMENTS}/files/{cell.media_file.uuid}/comments"
-        with _acting_as(cell.actor, cell.org_id, cell.org_role):
+        with acting_as(cell.actor, cell.org_id, cell.org_role):
             created = client.post(base, json={"text": "general", "timestamp": None})
         assert created.status_code == 200, created.text
         assert created.json()["timestamp"] is None
 
     def test_add_and_list_via_standalone_route(self, client, db_session, cell_name):
         cell = _cell(db_session, cell_name)
-        with _acting_as(cell.actor, cell.org_id, cell.org_role):
+        with acting_as(cell.actor, cell.org_id, cell.org_role):
             created = client.post(
                 COMMENTS,
                 json={
@@ -294,7 +275,7 @@ def test_each_comment_write_commits_exactly_once_per_request(client, db_session)
 
     event.listen(Session, "after_commit", count)
     try:
-        with _acting_as(cell.actor, cell.org_id, cell.org_role):
+        with acting_as(cell.actor, cell.org_id, cell.org_role):
             commits.clear()
             created = client.post(base, json={"text": "once", "timestamp": 1.0})
             after_create = len(commits)

@@ -95,7 +95,6 @@ celery_app = DemoAwareCelery(
         "app.tasks.transcription.cancellation",
         "app.tasks.transcription.engine_task",
         "app.tasks.transcription.engine_save",
-        "app.tasks.media.waveform",
         "app.tasks.media.waveform_generation",
         "app.tasks.playback.playback_purge",
         "app.tasks.playback.playback_migration",

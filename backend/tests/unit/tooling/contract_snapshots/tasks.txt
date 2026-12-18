@@ -52,7 +52,6 @@ live.sweep_orphan_archives	utility
 live.sweep_sessions	utility
 media.backfill_playback_profiles	cpu
 media.backfill_pre_render_playback	cpu
-media.generate_waveform	cpu
 media.generate_waveform_data	cpu
 media.pre_render_playback	cpu
 media.purge_playback_cache	cpu

@@ -165,7 +165,6 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/media/thumbnail.py::generate_thumbnail_task",
             "tasks/media/thumbnail_migration.py::migrate_thumbnails_to_webp",
             "tasks/media/thumbnail_migration.py::backfill_missing_thumbnails",
-            "tasks/media/waveform.py::generate_waveform_task",
             "tasks/media/waveform_generation.py::generate_waveform_data_task",
         ),
         _T_DERIVED,

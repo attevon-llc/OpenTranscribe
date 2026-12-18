@@ -13,7 +13,7 @@ from app.core.celery import celery_app
 from app.core.queues import CPUPriority
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
-from app.models.media import MediaFile
+from app.services.media import media_task_queries as media_queries
 from app.services.media.thumbnail import generate_thumbnail_from_url
 from app.services.storage.minio_bucket_admin import MinIOService
 from app.services.storage.minio_service import STORAGE_UNAVAILABLE_ERRORS
@@ -71,7 +71,7 @@ def generate_thumbnail_task(self: Any, file_id: int, user_id: int, storage_path:
         # Generate thumbnail using ffmpeg with range request support
         try:
             with session_scope() as db:
-                duration = db.query(MediaFile.duration).filter(MediaFile.id == file_id).scalar()
+                duration = media_queries.file_duration(db, file_id)
             thumbnail_bytes = generate_thumbnail_from_url(
                 presigned_url=presigned_url,
                 duration=duration,
@@ -96,10 +96,9 @@ def generate_thumbnail_task(self: Any, file_id: int, user_id: int, storage_path:
 
             # Update MediaFile with thumbnail path
             with session_scope() as db:
-                media_file = db.query(MediaFile).filter(MediaFile.id == file_id).first()
-                if media_file:
-                    media_file.thumbnail_path = thumbnail_storage_path
-                    db.commit()
+                found = media_queries.set_thumbnail_path(db, file_id, thumbnail_storage_path)
+                db.commit()
+                if found:
                     logger.info(f"Updated MediaFile {file_id} with thumbnail path")
                 else:
                     logger.warning(f"MediaFile {file_id} not found for thumbnail update")

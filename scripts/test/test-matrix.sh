@@ -56,6 +56,8 @@ EXIT_ABORT=4
 EXIT_NOT_MEASURED=5
 
 DOC="docs-site/docs/developer-guide/full-test-matrix.md"
+# Stage 3 (prod deployment mode) has its own page, split out of $DOC.
+DOC_PROD="docs-site/docs/developer-guide/test-matrix-prod.md"
 
 # The commit-stage hooks CI skips because a push-stage hook supersedes them, read from the workflow
 # so leg 1.1 cannot drift from it (see the 1.1 entry in LEGS).
@@ -230,10 +232,13 @@ done
 # in LEGS. Stage 1 legs are matched against the doc's 8-row table by row
 # number; stage 2/3/4 legs are matched against their header anchors.
 check_doc_sync() {
-    [[ -f "$DOC" ]] || {
-        log_error "doc missing at $DOC — anti-staleness check cannot run"
-        return $EXIT_GATE
-    }
+    local page
+    for page in "$DOC" "$DOC_PROD"; do
+        [[ -f "$page" ]] || {
+            log_error "doc missing at $page — anti-staleness check cannot run"
+            return $EXIT_GATE
+        }
+    done
 
     local missing_in_doc=() missing_in_script=()
 
@@ -250,8 +255,8 @@ check_doc_sync() {
     grep -q "Cycle 2B" "$DOC" || missing_in_doc+=("2b")
     grep -q "Cycle 2C" "$DOC" || missing_in_doc+=("2c")
     grep -q "Cycle 2D" "$DOC" || missing_in_doc+=("2d")
-    grep -q "## Stage 3" "$DOC" || missing_in_doc+=("3")
-    grep -qi "PKI/mTLS is prod" "$DOC" || missing_in_doc+=("3-pki")
+    grep -q "## Stage 3" "$DOC_PROD" || missing_in_doc+=("3")
+    grep -qi "PKI/mTLS is prod" "$DOC_PROD" || missing_in_doc+=("3-pki")
     grep -q "## Stage 4" "$DOC" || missing_in_doc+=("4")
     grep -q "test-matrix.sh pre-release" "$DOC" || missing_in_doc+=("pre-release")
     grep -q '`2a-overlays`' "$DOC" || missing_in_doc+=("2a-overlays")

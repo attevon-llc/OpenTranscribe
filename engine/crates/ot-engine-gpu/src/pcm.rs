@@ -125,9 +125,6 @@ pub struct PcmView<'a, D: DeviceBackend> {
 }
 
 impl<D: DeviceBackend> DevicePcm<D> {
-    /// Samples per page, as the type's constant.
-    pub const PAGE_SAMPLES: usize = PAGE_SAMPLES;
-
     /// An empty PCM in `arena` read by `consumers`, its copies reported to `sink`.
     pub fn new(
         dev: Arc<D>,
@@ -145,11 +142,6 @@ impl<D: DeviceBackend> DevicePcm<D> {
             watermarks: consumers.iter().map(|c| (*c, 0)).collect(),
             freed_below: 0,
         }
-    }
-
-    /// Samples appended so far.
-    pub fn samples(&self) -> u64 {
-        self.samples
     }
 
     /// Stage `block` in pinned memory and queue its upload, page by page. Waits while the arena

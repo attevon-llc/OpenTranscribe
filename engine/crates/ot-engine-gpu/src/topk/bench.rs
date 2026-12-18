@@ -76,7 +76,7 @@ impl TransferSink for CountingSink {
 }
 
 /// Nearest-rank p50 and p95 of `samples` (sorted here); zeros for no samples.
-pub fn summarize(mut samples: Vec<f64>) -> Summary {
+pub(crate) fn summarize(mut samples: Vec<f64>) -> Summary {
     if samples.is_empty() {
         return Summary {
             p50_ms: 0.0,

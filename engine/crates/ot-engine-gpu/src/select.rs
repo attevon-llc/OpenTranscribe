@@ -91,7 +91,7 @@ pub struct SelectedDevice {
 
 impl SelectedDevice {
     /// The CUDA ordinal inside this process.
-    pub fn ordinal(&self) -> u32 {
+    pub(crate) fn ordinal(&self) -> u32 {
         self.ordinal
     }
 

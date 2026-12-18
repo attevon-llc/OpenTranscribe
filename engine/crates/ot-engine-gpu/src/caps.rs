@@ -6,7 +6,7 @@
 //! Halving is the smallest rule that converges in log2(max_batch) steps. Triton has no equivalent
 //! (its `max_batch_size` is static).
 //!
-//! It grows back: after [`REGROW_AFTER`] successful units in a row at the capped size the cap
+//! It grows back: after `REGROW_AFTER` successful units in a row at the capped size the cap
 //! doubles (review plan GS-R R3), so one tight moment (an idle model that has since gone, another
 //! process's peak) does not cut the model's batch for the rest of the process. A cap that was
 //! too high is found again by the next refusal, at the cost of one retried unit.
@@ -15,7 +15,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 /// Successful units in a row at the capped size before the cap doubles.
-pub const REGROW_AFTER: u32 = 32;
+pub(crate) const REGROW_AFTER: u32 = 32;
 
 #[derive(Debug)]
 struct Inner {
@@ -55,7 +55,7 @@ impl ClassCap {
 
     /// A unit of `size` items succeeded. The [`REGROW_AFTER`]th success of a unit exactly at the
     /// cap since it last moved doubles it.
-    pub fn note_success(&self, size: u32) {
+    pub(crate) fn note_success(&self, size: u32) {
         let cap = self.get();
         if cap == u32::MAX || size != cap {
             return;

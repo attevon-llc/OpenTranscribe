@@ -45,7 +45,7 @@ impl EvictingGovernor {
     }
 
     /// The live reserve, bytes.
-    pub fn live_reserve(&self) -> u64 {
+    pub(crate) fn live_reserve(&self) -> u64 {
         self.live_reserve.load(Ordering::Relaxed)
     }
 
@@ -109,11 +109,6 @@ impl LiveClaim {
     pub(super) fn new(claimed: Arc<AtomicU64>, bytes: u64) -> Self {
         claimed.fetch_add(bytes, Ordering::Relaxed);
         Self { claimed, bytes }
-    }
-
-    /// Bytes claimed.
-    pub fn bytes(&self) -> u64 {
-        self.bytes
     }
 }
 

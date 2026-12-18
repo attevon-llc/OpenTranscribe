@@ -27,9 +27,9 @@ use crate::GpuError;
 /// The kernel entry points of the `topk` area that the host looks up by name.
 pub mod device_entries {
     /// Pass 1: each chunk's `k` best keys.
-    pub const CHUNKS: &str = "topk_chunks";
+    pub(crate) const CHUNKS: &str = "topk_chunks";
     /// Pass 2: each row's final `k`.
-    pub const MERGE: &str = "topk_merge";
+    pub(crate) const MERGE: &str = "topk_merge";
 }
 
 /// The id of a padding slot.

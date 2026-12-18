@@ -120,7 +120,7 @@ impl<D: DeviceBackend, M: Mode> PinnedPool<D, M> {
     }
 
     /// Bytes per block.
-    pub fn block_bytes(&self) -> usize {
+    pub(crate) fn block_bytes(&self) -> usize {
         self.block_bytes
     }
 
@@ -192,21 +192,6 @@ impl<D: DeviceBackend, M: Mode> Drop for PinnedBlock<'_, D, M> {
 }
 
 impl<D: DeviceBackend, M: Mode> PinnedBlock<'_, D, M> {
-    /// Bytes the block holds.
-    pub fn capacity(&self) -> usize {
-        self.pool.block_bytes
-    }
-
-    /// Bytes of data in the block: what the last fill or download put there.
-    pub fn len(&self) -> usize {
-        self.filled
-    }
-
-    /// Whether the block holds no data.
-    pub fn is_empty(&self) -> bool {
-        self.filled == 0
-    }
-
     fn parts(&mut self) -> Result<(&D, &mut D::Pinned), GpuError> {
         let pinned = self.pinned.as_mut().ok_or(GpuError::PoolClosed)?;
         Ok((&self.pool.dev, pinned))

@@ -360,7 +360,7 @@ pub struct Room {
 
 impl Room {
     /// Whether it fits now, fits after eviction, or not even then.
-    pub fn pressure(&self) -> Pressure {
+    pub(crate) fn pressure(&self) -> Pressure {
         let shortfall = self
             .leased_bytes
             .saturating_add(self.live_reserved_bytes)
@@ -448,7 +448,7 @@ pub enum EvictReason {
 impl EvictReason {
     /// The label value.
     #[must_use]
-    pub const fn as_str(self) -> &'static str {
+    pub(crate) const fn as_str(self) -> &'static str {
         match self {
             Self::Room => "room",
             Self::Idle => "idle",
@@ -459,7 +459,7 @@ impl EvictReason {
 
 /// Records nothing: the governor and registry of tests and of a server without metrics.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct NoEvents;
+pub(crate) struct NoEvents;
 
 impl ModelEvents for NoEvents {
     fn vram_overrun(&self, _model: &ModelId) {}
@@ -609,7 +609,7 @@ impl EvictingGovernor {
     /// Gives memory the process holds but no allocation uses back to the device
     /// ([`VramProbe::release_unused`]); the registry calls it after every unload. A failure is
     /// logged, never returned: the unload itself succeeded.
-    pub fn release_unused(&self) -> u64 {
+    pub(crate) fn release_unused(&self) -> u64 {
         match self.probe.release_unused() {
             Ok(bytes) => bytes,
             Err(e) => {
@@ -620,7 +620,7 @@ impl EvictingGovernor {
     }
 
     /// Where model events go; the registry reports loads here too.
-    pub fn events(&self) -> &Arc<dyn ModelEvents> {
+    pub(crate) fn events(&self) -> &Arc<dyn ModelEvents> {
         &self.events
     }
 

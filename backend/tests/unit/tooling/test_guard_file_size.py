@@ -68,8 +68,8 @@ def _baseline(tmp_path: Path, *rows: tuple[str, int]) -> Path:
         ("backend/tests/unit/test_a.py", 1501),
         ("backend/tests/conftest.py", 1501),
         ("frontend/src/lib/a.test.ts", 1501),
-        ("scripts/sub/CLAUDE.md", 401),
-        ("CLAUDE.md", 401),
+        ("scripts/sub/CLAUDE.md", 201),
+        ("CLAUDE.md", 201),
     ],
 )
 def test_over_cap_file_fails(tmp_path: Path, rel: str, over: int) -> None:
@@ -85,7 +85,7 @@ def test_over_cap_file_fails(tmp_path: Path, rel: str, over: int) -> None:
         ("frontend/src/lib/a.svelte", 2000),
         ("backend/tests/unit/test_a.py", 1500),
         ("frontend/src/lib/a.test.ts", 1500),
-        ("scripts/sub/CLAUDE.md", 400),
+        ("scripts/sub/CLAUDE.md", 200),
         ("backend/app/long.svelte", 2000),
     ],
 )
@@ -128,12 +128,27 @@ def test_svelte_script_at_cap_with_long_markup_passes(tmp_path: Path) -> None:
 def test_soft_target_is_reported_and_never_fails(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    root = _make_repo(tmp_path, {"backend/app/a.py": 650, "scripts/CLAUDE.md": 370})
+    root = _make_repo(tmp_path, {"backend/app/a.py": 650, "scripts/CLAUDE.md": 170})
     assert _run(root, _baseline(tmp_path)) == 0
     err = capsys.readouterr().err
     assert "above the soft size target" in err
     assert "backend/app/a.py: 650" in err
-    assert "scripts/CLAUDE.md: 370" in err
+    assert "scripts/CLAUDE.md: 170" in err
+
+
+@pytest.mark.unit
+def test_total_claude_md_lines_over_cap_fails_and_at_cap_passes(tmp_path: Path) -> None:
+    per_file = 150
+    count = guard.CLAUDE_MD_TOTAL_MAX // per_file
+    rows = {f"backend/app/m{i}/CLAUDE.md": per_file for i in range(count)}
+    (tmp_path / "ok").mkdir()
+    (tmp_path / "over").mkdir()
+    at_cap = _make_repo(tmp_path / "ok", rows)
+    assert _run(at_cap, _baseline(tmp_path)) == 0
+    over = _make_repo(tmp_path / "over", {**rows, "scripts/CLAUDE.md": 1})
+    assert _run(over, _baseline(tmp_path)) == 1
+    violations, _ = guard.scan(over)
+    assert violations == {guard.CLAUDE_MD_TOTAL_KEY: guard.CLAUDE_MD_TOTAL_MAX + 1}
 
 
 @pytest.mark.unit

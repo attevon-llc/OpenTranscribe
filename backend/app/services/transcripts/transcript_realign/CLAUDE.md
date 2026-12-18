@@ -1,6 +1,6 @@
-# services/transcript_realign — word timings of an edited segment (E-2)
+# services/transcripts/transcript_realign — word timings of an edited segment (E-2)
 
-A segment text edit clears `words` (they describe the old text). `files/crud.publish_text_edit_followups` then queues
+A segment text edit clears `words` (they describe the old text). `api/endpoints/files/crud.py::publish_text_edit_followups` then queues
 `realign_edited_segment` (`app/tasks/transcripts/segment_realign_task.py`, **cpu** queue), which asks the engine's `MediaService.Align`
 (feature `media.align`, `engine_client/align.py`) to force-align the new text over the segment's span.
 

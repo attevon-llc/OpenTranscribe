@@ -13,6 +13,7 @@ import logging
 import re
 from dataclasses import dataclass
 from dataclasses import field
+from pathlib import Path
 
 from app.engine_client import media as engine_media
 from app.services.watch_sources.base import RemoteFileInfo
@@ -137,7 +138,7 @@ def stitch_files(scratch_parts: list[str], output_path: str, *, extension: str) 
     if not scratch_parts:
         raise ValueError("no parts to stitch")
     container = extension.lstrip(".").lower()
-    with open(output_path, "wb") as out:
+    with Path(output_path).open("wb") as out:
         written = engine_media.stitch(
             scratch_parts, out, extension=container, timeout_s=_STITCH_TIMEOUT_S
         )

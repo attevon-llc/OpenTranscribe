@@ -101,11 +101,11 @@ def _write_atomically(target: Path, text: str) -> None:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
                 handle.write(text)
-            os.chmod(tmp_name, 0o644)
-            os.replace(tmp_name, target)
+            Path(tmp_name).chmod(0o644)
+            Path(tmp_name).replace(target)
         except BaseException:
             with contextlib.suppress(OSError):
-                os.unlink(tmp_name)
+                Path(tmp_name).unlink()
             raise
     except OSError as exc:
         raise SynonymsUnavailableError(KEY_FILE_UNAVAILABLE, str(exc)) from exc

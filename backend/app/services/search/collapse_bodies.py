@@ -173,7 +173,7 @@ def _build_collapsed_search_body(
             # (`score-ranker-processor`) silently returns a WRONG,
             # QUERY-INDEPENDENT ranking whenever one of the two hybrid
             # legs matches nothing — measured directly: two unrelated
-            # queries ("space exploration", "artificial intelligence"),
+            # queries (space exploration versus artificial intelligence),
             # both with zero keyword hits, produced byte-identical
             # collapsed scores and file ordering, dominated by a file with
             # no topical relevance to either. The bug is specific to

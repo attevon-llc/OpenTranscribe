@@ -129,11 +129,13 @@ def _versions(client: Any, bucket: str, names: set[str] | None, prefix: str | No
     found: list[Any] = []
     listings = [prefix] if names is None else sorted(names)
     for listing in listings:
-        for obj in client.list_objects(
-            bucket, prefix=listing, recursive=True, include_version=True
-        ):
-            if _matches(obj.object_name or "", names, prefix):
-                found.append(obj)
+        found.extend(
+            obj
+            for obj in client.list_objects(
+                bucket, prefix=listing, recursive=True, include_version=True
+            )
+            if _matches(obj.object_name or "", names, prefix)
+        )
     return found
 
 

@@ -9,8 +9,8 @@ from __future__ import annotations
 import datetime
 import io
 import logging
-import os
 from collections.abc import Iterator
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from minio.error import S3Error
@@ -53,8 +53,8 @@ class MinIOService:
     ) -> None:
         """Upload a file to MinIO bucket."""
         # A local read error (missing path, permissions) propagates as itself: it is not storage.
-        with open(file_path, "rb") as file_data:
-            file_size = os.path.getsize(file_path)
+        with Path(file_path).open("rb") as file_data:
+            file_size = Path(file_path).stat().st_size
             # Use default content type if not provided
             effective_content_type = (
                 content_type if content_type is not None else "application/octet-stream"

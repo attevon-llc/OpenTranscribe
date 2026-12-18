@@ -183,7 +183,7 @@ def _get_alias_target(alias_name: str) -> str | None:
         return None
     try:
         result = opensearch_client.indices.get_alias(name=alias_name)
-        # result is {concrete_index_name: {aliases: {alias_name: {}}}}
+        # The result maps each concrete index name to its aliases dict, keyed by alias name.
         indices = list(result.keys())
         return indices[0] if indices else None
     except NotFoundError:

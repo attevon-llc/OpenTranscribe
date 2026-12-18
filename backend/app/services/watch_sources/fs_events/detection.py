@@ -120,7 +120,7 @@ def filesystem_type(path: str | os.PathLike[str]) -> str | None:
     the caller then relies on the live probe alone.
     """
     try:
-        with open(MOUNTINFO_PATH, encoding="utf-8") as fh:
+        with Path(MOUNTINFO_PATH).open(encoding="utf-8") as fh:
             mounts = parse_mountinfo(fh.read())
     except OSError as e:
         logger.debug("Cannot read %s: %s", MOUNTINFO_PATH, e)

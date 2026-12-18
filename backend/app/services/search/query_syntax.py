@@ -244,8 +244,9 @@ def _classify(
         if phrase:
             stream.append(("neg" if negative else "pos", Item(phrase, phrase=True)))
         return
-    for word in body.replace('"', " ").split():
-        stream.append(("neg" if negative else "pos", Item(word)))
+    stream.extend(
+        ("neg" if negative else "pos", Item(word)) for word in body.replace('"', " ").split()
+    )
 
 
 def _resolve_or_markers(

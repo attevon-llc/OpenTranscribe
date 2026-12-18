@@ -293,7 +293,7 @@ TRANSCRIPT_CHUNKS_INDEX_BODY: dict[str, Any] = {
                 "type": "text",
                 "fields": {"keyword": {"type": "keyword"}},
             },
-            # Metadata (filterable)
+            # Metadata fields that can be filtered on.
             "speaker": {"type": "keyword", "eager_global_ordinals": True},
             "speakers": {"type": "keyword"},
             "tags": {"type": "keyword", "eager_global_ordinals": True},

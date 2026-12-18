@@ -213,28 +213,28 @@ class MetadataSpeakerExtractor:
 
     # Title patterns for extracting speaker names
     _TITLE_PATTERNS = [
-        # "Interview with {Name}"
+        # Titles shaped like: Interview with {Name}.
         re.compile(
             r"(?:interview|conversation|chat|talk)\s+with\s+(.+?)(?:\s*[-\u2013\u2014|:]|\s+on\s+|\s+about\s+|$)",
             re.IGNORECASE,
         ),
-        # "Guest: {Name}" or "Host: {Name}"
+        # Titles shaped like: Guest: {Name} or Host: {Name}.
         re.compile(
             r"(?:guest|host|speaker|featuring|feat\.?|ft\.?)\s*[:]\s*(.+?)(?:\s*[-\u2013\u2014|,]|$)",
             re.IGNORECASE,
         ),
-        # "Featuring {Name}"
+        # Titles shaped like: Featuring {Name}.
         re.compile(
             r"(?:featuring|feat\.?|ft\.?)\s+(.+?)(?:\s*[-\u2013\u2014|,]|\s+on\s+|\s+and\s+|$)",
             re.IGNORECASE,
         ),
         # "{Name} on {Topic}" (only if Name looks like a proper name)
         re.compile(r"^([A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)\s+on\s+", re.MULTILINE),
-        # "Ep. 123: {Guest} - {Topic}" or "Episode 123: {Guest} |"
+        # Titles shaped like: Ep. 123: {Guest} - {Topic} or Episode 123: {Guest} |.
         re.compile(
             r"(?:ep\.?|episode)\s*\d+\s*[:]\s*(.+?)(?:\s*[-\u2013\u2014|]|$)", re.IGNORECASE
         ),
-        # "{Host} & {Guest} talk about" or "{Host} and {Guest}"
+        # Titles shaped like: {Host} & {Guest} talk about, or {Host} and {Guest}.
         re.compile(
             r"^(.+?)\s+(?:&|and)\s+(.+?)\s+(?:talk|discuss|chat|debate|explore)", re.IGNORECASE
         ),
@@ -249,19 +249,19 @@ class MetadataSpeakerExtractor:
             r"^(?:guest|host|speaker|panelist|moderator|presenter)\s*[:]\s*(.+?)$",
             re.IGNORECASE | re.MULTILINE,
         ),
-        # "Today's guest is {Name}"
+        # Descriptions shaped like: Today's guest is {Name}.
         re.compile(
             r"(?:today'?s?\s+guest|our\s+guest|special\s+guest|joined\s+by)\s+(?:is|was)?\s*(.+?)(?:[,.]|\s+(?:who|from|a\s+))",
             re.IGNORECASE,
         ),
-        # "Guests: {Name1}, {Name2}, and {Name3}"
+        # Descriptions shaped like: Guests: {Name1}, {Name2}, and {Name3}.
         re.compile(r"guests?\s*[:]\s*(.+?)(?:\.|$)", re.IGNORECASE | re.MULTILINE),
         # Timestamp-name: "00:00 - {Name} introduces..."
         re.compile(
             r"\d{1,2}:\d{2}(?::\d{2})?\s*[-\u2013\u2014]\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)\s+(?:introduces|discusses|talks|explains|shares|presents|asks|answers|responds)",
             re.MULTILINE,
         ),
-        # "Hosted by {Name}" or "Presented by {Name}"
+        # Descriptions shaped like: Hosted by {Name} or Presented by {Name}.
         re.compile(
             r"(?:hosted|presented|moderated|anchored)\s+by\s+(.+?)(?:[,.\n]|$)", re.IGNORECASE
         ),

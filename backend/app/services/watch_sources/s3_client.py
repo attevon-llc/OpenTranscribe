@@ -8,8 +8,8 @@ copies them to a local temp path for import, and can write stitched output back.
 from __future__ import annotations
 
 import logging
-import os
 from datetime import datetime
+from pathlib import Path
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -168,10 +168,10 @@ class S3WatchClient(BaseWatchSourceClient):
         # states before the transfer and the size on disk after it.
         budget = TransferBudget(max_bytes)
         budget.check_declared(expected)
-        if expected and os.path.exists(local_path) and os.path.getsize(local_path) == expected:
+        if expected and Path(local_path).exists() and Path(local_path).stat().st_size == expected:
             return expected
         client.download_file(self._bucket, remote_path, local_path)
-        size = os.path.getsize(local_path)
+        size = Path(local_path).stat().st_size
         budget.check_declared(size)
         if expected and size != expected:
             raise RuntimeError(f"S3 download size mismatch ({size} != {expected})")

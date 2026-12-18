@@ -8,9 +8,9 @@ local temp for import, and can write stitched output back.
 from __future__ import annotations
 
 import logging
-import os
 from datetime import UTC
 from datetime import datetime
+from pathlib import Path
 
 from app.services.watch_sources.base import BaseWatchSourceClient
 from app.services.watch_sources.base import RemoteFileInfo
@@ -142,7 +142,7 @@ class SMBWatchClient(BaseWatchSourceClient):
         walker = smbclient.walk(base) if recursive else [(base, [], smbclient.listdir(base))]
         for dirpath, _dirnames, filenames in walker:
             for fname in filenames:
-                if extensions and os.path.splitext(fname)[1].lower() not in extensions:
+                if extensions and Path(fname).suffix.lower() not in extensions:
                     continue
                 full = dirpath.rstrip("\\") + "\\" + fname
                 try:
@@ -170,7 +170,7 @@ class SMBWatchClient(BaseWatchSourceClient):
         self._register()
         remote_path = self._to_wire(remote_path)
         budget = TransferBudget(max_bytes)
-        with smbclient.open_file(remote_path, mode="rb") as src, open(local_path, "wb") as dst:
+        with smbclient.open_file(remote_path, mode="rb") as src, Path(local_path).open("wb") as dst:
             written = copy_bounded(src, dst, budget, chunk_size=_CHUNK)
         # Size verify against the remote stat. The try covers ONLY the stat call —
         # a mismatch must propagate, not be swallowed by the skip handler that
@@ -195,7 +195,7 @@ class SMBWatchClient(BaseWatchSourceClient):
 
         self._register()
         remote_path = self._to_wire(remote_path)
-        with open(local_path, "rb") as src, smbclient.open_file(remote_path, mode="wb") as dst:
+        with Path(local_path).open("rb") as src, smbclient.open_file(remote_path, mode="wb") as dst:
             while True:
                 chunk = src.read(_CHUNK)
                 if not chunk:

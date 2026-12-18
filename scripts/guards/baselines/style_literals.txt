@@ -1,66 +1,66 @@
-colour::frontend/src/components/fileDetail/FileDetailSkeleton.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-colour::frontend/src/components/settings/SettingsModalShell.svelte	3	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-colour::frontend/src/components/supportAccess/StatusChip.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-colour::frontend/src/components/ui/CardGridSkeleton.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-colour::frontend/src/components/ui/SkeletonLoader.svelte	3	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-colour::frontend/src/components/ui/skeleton-shimmer.css	6	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-colour::frontend/src/components/upload/MediaUrlPanel.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-duration::frontend/src/styles/animations.css	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-fallback::frontend/src/components/settings/PromptSettings.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-fallback::frontend/src/components/ui/Tabs.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/collections/CollectionsPanel.svelte	3	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/fileDetail/FileHeader.svelte	3	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/navbar/Navbar.svelte	3	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/summary/SummaryModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/chat/ChatComposer.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/chat/ChatControlsPanel.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/chat/ChatMarkdown.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/fileDetail/DocumentExportOptionsModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/fileDetail/ExportOptionsModal.svelte	2	styling layer: pre-migration literal, moved with the shared export modal shell, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/fileDetail/SpeakerProfileConfirmModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/legal/LegalProse.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/navbar/UserDropdown.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/settings/EmailConfigModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/settings/SettingsModalFrame.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/settings/WatchSourceModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/transcript/SpeakerEditorPanel.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/ui/BaseModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/ui/EmptyState.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/upload/MediaFilePanel.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/routes/+error.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/routes/files/[id]/+page.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/routes/login/+page.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/styles/form-elements.css	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-weight::frontend/src/components/auth/LoginBanner.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-weight::frontend/src/components/auth/ClassificationBanner.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-physical::frontend/src/components/settings/PromptSettings.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-physical::frontend/src/components/settings/RetentionSettings.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-physical::frontend/src/components/ui/Spinner.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-shadow::frontend/src/components/navbar/Navbar.svelte	3	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-shadow::frontend/src/components/transcript/SegmentSpeakerDropdown.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-shadow::frontend/src/components/gallery/GalleryHeader.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-shadow::frontend/src/components/gallery/VirtualGrid.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-shadow::frontend/src/components/search/SearchResultInfoCard.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-shadow::frontend/src/components/search/SearchResultsBody.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-shadow::frontend/src/components/settings/PasswordPolicySettings.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-shadow::frontend/src/components/settings/SettingsSearch.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-shadow::frontend/src/components/ui/Stepper.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-shadow::frontend/src/components/ui/Tabs.svelte	3	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-shadow::frontend/src/styles/form-elements.css	4	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-shadow::frontend/src/styles/search.css	4	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-spacing::frontend/src/components/collections/CollectionsPanel.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-spacing::frontend/src/components/fileDetail/FileHeader.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-spacing::frontend/src/components/fileDetail/ProvenanceField.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-spacing::frontend/src/components/summary/SummaryDisplay.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-spacing::frontend/src/components/chat/ChatSources.svelte	5	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-spacing::frontend/src/components/chat/ChatTraceNode.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-spacing::frontend/src/components/chat/ChatTracePanel.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-spacing::frontend/src/components/gallery/GalleryViewToggle.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-spacing::frontend/src/components/groups/GroupsOverview.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-spacing::frontend/src/components/search/SearchResultCard.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-spacing::frontend/src/components/search/SearchResultInfoCard.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-spacing::frontend/src/components/settings/PipelineOverview.svelte	3	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-spacing::frontend/src/components/ui/DateRangePicker.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-spacing::frontend/src/routes/+layout.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-spacing::frontend/src/routes/login/+page.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-spacing::frontend/src/styles/form-elements.css	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
+colour::frontend/src/components/fileDetail/FileDetailSkeleton.svelte	2	waits on #125 (UX audit): no colour token of equal value in both themes
+colour::frontend/src/components/settings/SettingsModalShell.svelte	3	waits on #125 (UX audit): no colour token of equal value in both themes
+colour::frontend/src/components/supportAccess/StatusChip.svelte	1	waits on #125 (UX audit): no colour token of equal value in both themes
+colour::frontend/src/components/ui/CardGridSkeleton.svelte	2	waits on #125 (UX audit): no colour token of equal value in both themes
+colour::frontend/src/components/ui/SkeletonLoader.svelte	3	waits on #125 (UX audit): no colour token of equal value in both themes
+colour::frontend/src/components/ui/skeleton-shimmer.css	6	waits on #125 (UX audit): no colour token of equal value in both themes
+colour::frontend/src/components/upload/MediaUrlPanel.svelte	1	waits on #125 (UX audit): no colour token of equal value in both themes
+duration::frontend/src/styles/animations.css	1	waits on #125 (UX audit): the reduced-motion override 0.001ms is deliberate; it needs a reasoned exemption in the guard, not a token
+fallback::frontend/src/components/settings/PromptSettings.svelte	2	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands
+fallback::frontend/src/components/ui/Tabs.svelte	1	waits on #125 (UX audit): --tabs-sticky-inset is published only by a host; dropping the fallback needs a new :root declaration (a new token)
+font-size::frontend/src/components/collections/CollectionsPanel.svelte	3	waits on #125 (UX audit): no --font-size-* token of equal value
+font-size::frontend/src/components/fileDetail/FileHeader.svelte	3	waits on #125 (UX audit): no --font-size-* token of equal value
+font-size::frontend/src/components/navbar/Navbar.svelte	3	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands
+font-size::frontend/src/components/summary/SummaryModal.svelte	1	waits on #125 (UX audit): no --font-size-* token of equal value
+font-size::frontend/src/components/chat/ChatComposer.svelte	1	waits on #125 (UX audit): no --font-size-* token of equal value
+font-size::frontend/src/components/chat/ChatControlsPanel.svelte	2	waits on #125 (UX audit): no --font-size-* token of equal value
+font-size::frontend/src/components/chat/ChatMarkdown.svelte	2	waits on #125 (UX audit): no --font-size-* token of equal value
+font-size::frontend/src/components/fileDetail/DocumentExportOptionsModal.svelte	1	waits on #125 (UX audit): no --font-size-* token of equal value
+font-size::frontend/src/components/fileDetail/ExportOptionsModal.svelte	2	waits on #125 (UX audit): no --font-size-* token of equal value
+font-size::frontend/src/components/fileDetail/SpeakerProfileConfirmModal.svelte	1	waits on #125 (UX audit): no --font-size-* token of equal value
+font-size::frontend/src/components/legal/LegalProse.svelte	1	waits on #125 (UX audit): no --font-size-* token of equal value
+font-size::frontend/src/components/navbar/UserDropdown.svelte	2	waits on #125 (UX audit): no --font-size-* token of equal value
+font-size::frontend/src/components/settings/EmailConfigModal.svelte	1	waits on #125 (UX audit): no --font-size-* token of equal value
+font-size::frontend/src/components/settings/SettingsModalFrame.svelte	1	waits on #125 (UX audit): no --font-size-* token of equal value
+font-size::frontend/src/components/settings/WatchSourceModal.svelte	1	waits on #125 (UX audit): no --font-size-* token of equal value
+font-size::frontend/src/components/transcript/SpeakerEditorPanel.svelte	1	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands
+font-size::frontend/src/components/ui/BaseModal.svelte	1	waits on #125 (UX audit): no --font-size-* token of equal value
+font-size::frontend/src/components/ui/EmptyState.svelte	1	waits on #125 (UX audit): no --font-size-* token of equal value
+font-size::frontend/src/components/upload/MediaFilePanel.svelte	2	waits on #125 (UX audit): no --font-size-* token of equal value
+font-size::frontend/src/routes/+error.svelte	1	waits on #125 (UX audit): no --font-size-* token of equal value
+font-size::frontend/src/routes/files/[id]/+page.svelte	1	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands
+font-size::frontend/src/routes/login/+page.svelte	2	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands
+font-size::frontend/src/styles/form-elements.css	2	waits on #125 (UX audit): no --font-size-* token of equal value
+font-weight::frontend/src/components/auth/LoginBanner.svelte	2	waits on #125 (UX audit): the weight scale stops at 600 on purpose; 700/bold has no token
+font-weight::frontend/src/components/auth/ClassificationBanner.svelte	1	waits on #125 (UX audit): the weight scale stops at 600 on purpose; 700/bold has no token
+physical::frontend/src/components/settings/PromptSettings.svelte	1	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands
+physical::frontend/src/components/settings/RetentionSettings.svelte	1	waits on #125 (UX audit): the check mark is placed with left: 3px; a logical property would move it in RTL
+physical::frontend/src/components/ui/Spinner.svelte	1	waits on #125 (UX audit): border-right-color of a rotating ring; a logical property would change the ring in RTL
+shadow::frontend/src/components/navbar/Navbar.svelte	3	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands
+shadow::frontend/src/components/transcript/SegmentSpeakerDropdown.svelte	2	waits on #125 (UX audit): no --shadow-* token of equal value (rings and tinted glows)
+shadow::frontend/src/components/gallery/GalleryHeader.svelte	1	waits on #125 (UX audit): no --shadow-* token of equal value (rings and tinted glows)
+shadow::frontend/src/components/gallery/VirtualGrid.svelte	2	waits on #125 (UX audit): no --shadow-* token of equal value (rings and tinted glows)
+shadow::frontend/src/components/search/SearchResultInfoCard.svelte	1	waits on #125 (UX audit): no --shadow-* token of equal value (rings and tinted glows)
+shadow::frontend/src/components/search/SearchResultsBody.svelte	2	waits on #125 (UX audit): no --shadow-* token of equal value (rings and tinted glows)
+shadow::frontend/src/components/settings/PasswordPolicySettings.svelte	1	waits on #125 (UX audit): no --shadow-* token of equal value (rings and tinted glows)
+shadow::frontend/src/components/settings/SettingsSearch.svelte	1	waits on #125 (UX audit): no --shadow-* token of equal value (rings and tinted glows)
+shadow::frontend/src/components/ui/Stepper.svelte	1	waits on #125 (UX audit): no --shadow-* token of equal value (rings and tinted glows)
+shadow::frontend/src/components/ui/Tabs.svelte	3	waits on #125 (UX audit): no --shadow-* token of equal value (rings and tinted glows)
+shadow::frontend/src/styles/form-elements.css	4	waits on #125 (UX audit): no --shadow-* token of equal value (rings and tinted glows)
+shadow::frontend/src/styles/search.css	4	waits on #125 (UX audit): no --shadow-* token of equal value (rings and tinted glows)
+spacing::frontend/src/components/collections/CollectionsPanel.svelte	1	waits on #125 (UX audit): no --space-* token of equal value
+spacing::frontend/src/components/fileDetail/FileHeader.svelte	1	waits on #125 (UX audit): no --space-* token of equal value
+spacing::frontend/src/components/fileDetail/ProvenanceField.svelte	1	waits on #125 (UX audit): no --space-* token of equal value
+spacing::frontend/src/components/summary/SummaryDisplay.svelte	1	waits on #125 (UX audit): no --space-* token of equal value
+spacing::frontend/src/components/chat/ChatSources.svelte	5	waits on #125 (UX audit): two 0.75rem equal --space-3, but 0.6rem, 1.6rem and 0.05rem have no token, and a var() beside the calc() hides the rest from the guard
+spacing::frontend/src/components/chat/ChatTraceNode.svelte	1	waits on #125 (UX audit): no --space-* token of equal value
+spacing::frontend/src/components/chat/ChatTracePanel.svelte	2	waits on #125 (UX audit): no --space-* token of equal value
+spacing::frontend/src/components/gallery/GalleryViewToggle.svelte	2	waits on #125 (UX audit): no --space-* token of equal value
+spacing::frontend/src/components/groups/GroupsOverview.svelte	1	waits on #125 (UX audit): no --space-* token of equal value
+spacing::frontend/src/components/search/SearchResultCard.svelte	2	waits on #125 (UX audit): 0.625rem equals --space-2-5, but 28px has no token, and a var() in the calc() hides it from the guard
+spacing::frontend/src/components/search/SearchResultInfoCard.svelte	1	waits on #125 (UX audit): no --space-* token of equal value
+spacing::frontend/src/components/settings/PipelineOverview.svelte	3	waits on #125 (UX audit): 1.25rem and 0.75rem equal --space-5 and --space-3, but 12px has no token, and a var() in the calc() hides it from the guard
+spacing::frontend/src/components/ui/DateRangePicker.svelte	1	waits on #125 (UX audit): no --space-* token of equal value
+spacing::frontend/src/routes/+layout.svelte	1	waits on #125 (UX audit): no --space-* token of equal value
+spacing::frontend/src/routes/login/+page.svelte	1	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands
+spacing::frontend/src/styles/form-elements.css	1	waits on #125 (UX audit): no --space-* token of equal value

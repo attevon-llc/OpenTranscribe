@@ -293,5 +293,5 @@ def verify_and_update_password(
 
 
 def get_password_hash(password: str) -> str:
-    """Hash a password for storing"""
+    """Hash a password for storing."""
     return pwd_context.hash(normalize_password(password))

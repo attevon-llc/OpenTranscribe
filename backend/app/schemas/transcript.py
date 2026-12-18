@@ -51,7 +51,7 @@ class TranscriptSegmentUpdate(BaseModel):
 
 
 class TranscriptSegment(TranscriptSegmentBase, UUIDBaseSchema):
-    """Transcript segment with UUID as public identifier"""
+    """Transcript segment with UUID as public identifier."""
 
     media_file_id: UUID
     speaker: Speaker | None = None

@@ -1,4 +1,4 @@
-"""Does the database admit a registry-based provider's ``auth_type``? (issue #866)
+"""Does the database admit a registry-based provider's ``auth_type``? (issue #866).
 
 ``external_sync`` writes ``identity.provider`` straight into ``user.auth_type``, which
 ``ck_user_auth_type_valid`` constrains to ``constants.DB_ADMITTED_AUTH_TYPES``. A provider

@@ -1,4 +1,4 @@
-"""Pydantic schemas for AI summarization functionality
+"""Pydantic schemas for AI summarization functionality.
 
 Updated to support flexible summary structures from custom AI prompts.
 No hard-coded field requirements - accepts any valid JSON structure.

@@ -168,8 +168,10 @@ class PasswordPolicy:
 
     @property
     def is_preset(self) -> bool:
-        """True under the ``basic`` and ``standard`` presets: fixed rules, no composition,
-        no expiry, history or minimum age, whatever the individual settings say.
+        """True under the ``basic`` and ``standard`` presets.
+
+        Fixed rules, no composition, no expiry, history or minimum age, whatever the individual
+        settings say.
         """
         return self.profile in (PROFILE_BASIC, PROFILE_STANDARD)
 
@@ -298,6 +300,7 @@ class PasswordPolicy:
 
         Args:
             password: The plaintext password to validate
+            mfa_protected: Whether the account has MFA, which selects the minimum length that applies
 
         Returns:
             List of error messages for failed requirements (empty if all pass)

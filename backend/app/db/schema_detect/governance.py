@@ -1,5 +1,7 @@
-"""Schema detection, v434-v462: data-only resets, provenance, takedowns, policy, holds, legal
-acceptance, erasure receipts, audit-row guards, voiceprint consent and unique object keys.
+"""Schema detection, v434-v462.
+
+data-only resets, provenance, takedowns, policy, holds, legal acceptance, erasure receipts,
+audit-row guards, voiceprint consent and unique object keys.
 
 The data-only revisions (v434, v436, v439) key on the ABSENCE of the rows they rewrite, read
 through each revision's own ``DETECT_SQL`` so detection and rewrite cannot drift apart. Then

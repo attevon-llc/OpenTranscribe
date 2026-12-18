@@ -139,7 +139,7 @@ class MediaFileUpdate(BaseModel):
 
 
 class MediaFile(MediaFileBase, UUIDBaseSchema):
-    """Media file with UUID as public identifier"""
+    """Media file with UUID as public identifier."""
 
     user_id: UUID
     storage_path: str
@@ -431,7 +431,7 @@ class CommentUpdate(BaseModel):
 
 
 class CommentUser(BaseModel):
-    """Nested user info for comments"""
+    """Nested user info for comments."""
 
     uuid: UUID
     email: str | None = None
@@ -441,7 +441,7 @@ class CommentUser(BaseModel):
 
 
 class Comment(CommentBase, UUIDBaseSchema):
-    """Comment with UUID as public identifier"""
+    """Comment with UUID as public identifier."""
 
     media_file_id: UUID
     user_id: UUID
@@ -450,7 +450,7 @@ class Comment(CommentBase, UUIDBaseSchema):
 
 
 class MediaFileInfo(BaseModel):
-    """Schema for simplified media file information that gets included in tasks"""
+    """Schema for simplified media file information that gets included in tasks."""
 
     uuid: UUID  # Public UUID identifier
     filename: str
@@ -471,7 +471,7 @@ class TaskBase(BaseModel):
 
 
 class Task(TaskBase):
-    """Task schema - uses Celery task ID (string), not UUID"""
+    """Task schema - uses Celery task ID (string), not UUID."""
 
     id: str  # Celery task ID
     user_id: UUID
@@ -569,7 +569,7 @@ class AnalyticsBase(BaseModel):
 
 
 class Analytics(AnalyticsBase, UUIDBaseSchema):
-    """Analytics with UUID as public identifier"""
+    """Analytics with UUID as public identifier."""
 
     media_file_id: UUID
     computed_at: datetime | None = None

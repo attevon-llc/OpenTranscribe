@@ -1,4 +1,4 @@
-"""Pydantic schemas for AI summarization prompt management"""
+"""Pydantic schemas for AI summarization prompt management."""
 
 from datetime import datetime
 from uuid import UUID
@@ -13,7 +13,7 @@ from app.schemas.base import UUIDBaseSchema
 
 
 class SummaryPromptBase(BaseModel):
-    """Base schema for summary prompts"""
+    """Base schema for summary prompts."""
 
     name: str = Field(..., max_length=255, description="User-friendly name for the prompt")
     description: str | None = Field(
@@ -52,11 +52,11 @@ class SummaryPromptBase(BaseModel):
 
 
 class SummaryPromptCreate(SummaryPromptBase):
-    """Schema for creating a new summary prompt"""
+    """Schema for creating a new summary prompt."""
 
 
 class SummaryPromptUpdate(BaseModel):
-    """Schema for updating an existing summary prompt"""
+    """Schema for updating an existing summary prompt."""
 
     name: str | None = Field(None, max_length=255)
     description: str | None = None
@@ -91,7 +91,7 @@ class SummaryPromptUpdate(BaseModel):
 
 
 class SummaryPrompt(SummaryPromptBase, UUIDBaseSchema):
-    """Schema for summary prompt responses with UUID as public identifier"""
+    """Schema for summary prompt responses with UUID as public identifier."""
 
     user_id: UUID | None = Field(
         None, description="User ID for custom prompts, null for system prompts"
@@ -111,14 +111,14 @@ class SummaryPrompt(SummaryPromptBase, UUIDBaseSchema):
 
 
 class LinkedCollection(BaseModel):
-    """Minimal collection info for display in prompt listings"""
+    """Minimal collection info for display in prompt listings."""
 
     uuid: UUID
     name: str
 
 
 class SummaryPromptWithCollections(SummaryPrompt):
-    """Summary prompt with linked collection information"""
+    """Summary prompt with linked collection information."""
 
     linked_collections: list[LinkedCollection] = []
 
@@ -134,14 +134,14 @@ class SummaryPromptList(BaseModel):
 
 # User Settings Schemas
 class UserSettingBase(BaseModel):
-    """Base schema for user settings"""
+    """Base schema for user settings."""
 
     setting_key: str = Field(..., max_length=100, description="Setting key")
     setting_value: str | None = Field(None, description="Setting value (JSON or simple value)")
 
 
 class UserSetting(UserSettingBase, UUIDBaseSchema):
-    """Schema for user setting responses with UUID as public identifier"""
+    """Schema for user setting responses with UUID as public identifier."""
 
     user_id: UUID
     created_at: datetime
@@ -150,20 +150,20 @@ class UserSetting(UserSettingBase, UUIDBaseSchema):
 
 # Summary prompt selection schemas
 class ActivePromptSelection(BaseModel):
-    """Schema for selecting an active summary prompt"""
+    """Schema for selecting an active summary prompt."""
 
     prompt_id: UUID = Field(..., description="UUID of the summary prompt to use")
 
 
 class ActivePromptResponse(BaseModel):
-    """Schema for active prompt response"""
+    """Schema for active prompt response."""
 
     active_prompt_id: UUID | None = Field(None, description="Currently active prompt UUID")
     active_prompt: SummaryPrompt | None = Field(None, description="Currently active prompt details")
 
 
 class SummaryPromptShare(BaseModel):
-    """Schema for toggling prompt sharing"""
+    """Schema for toggling prompt sharing."""
 
     is_shared: bool
 
@@ -180,7 +180,7 @@ class SharedPromptLibrary(BaseModel):
 
 # Content type specific prompt schemas
 class ContentTypePromptsResponse(BaseModel):
-    """Schema for getting prompts by content type"""
+    """Schema for getting prompts by content type."""
 
     content_type: str
     system_prompts: list[SummaryPrompt]

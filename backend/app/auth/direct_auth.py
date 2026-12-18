@@ -1,5 +1,7 @@
-"""Direct database authentication: the local-password check on a Core connection.
-This bypasses the SQLAlchemy ORM relationships to ensure login works.
+"""Direct database authentication.
+
+the local-password check on a Core connection. This bypasses the SQLAlchemy ORM relationships to
+ensure login works.
 """
 
 from __future__ import annotations
@@ -46,7 +48,7 @@ def get_db_connection() -> Connection:
 
 
 def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
-    """Create a JWT access token. **This is the issuer every login path uses.**
+    """Create a JWT access token. **This is the issuer every login path uses**.
 
     Local, PKI, OIDC, SAML, proxy and MFA-enrolment logins all import this function
     (``api/endpoints/auth/{login,pki,oidc,saml,proxy,sessions,mfa_enrollment}.py``),

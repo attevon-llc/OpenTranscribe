@@ -1,5 +1,7 @@
-"""Security-control settings: FIPS, password policy, rate limits, tokens, lockout,
-audit, banner, account expiry, session limits, SMTP and abuse intake.
+"""Security-control settings.
+
+FIPS, password policy, rate limits, tokens, lockout, audit, banner, account expiry, session
+limits, SMTP and abuse intake.
 
 See ``settings_proxy_auth`` for why these are mixins of ``Settings``.
 """

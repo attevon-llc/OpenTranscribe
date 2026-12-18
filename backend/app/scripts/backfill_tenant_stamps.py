@@ -1,5 +1,6 @@
-"""Report / re-apply tenant stamps on legacy speaker profiles, speaker collections and
-custom-vocabulary terms (issue #1110). The rules and the report are described in
+"""Report / re-apply tenant stamps on legacy speaker profiles, speaker collections and custom-vocabulary terms (issue #1110).
+
+The rules and the report are described in
 :mod:`app.services.organizations.tenant_stamp_backfill`.
 
 Usage (inside a backend container, so it reaches the configured Postgres + OpenSearch)::

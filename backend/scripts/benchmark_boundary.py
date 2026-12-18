@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Diarization-boundary smoothing benchmark harness (issue #193).
+r"""Diarization-boundary smoothing benchmark harness (issue #193).
 
 Runs IN the backend container over CACHED raw inference results (``*.rawinfer.json``, one
 per file/model). The in-process GPU stage that used to capture them is gone (the engine is

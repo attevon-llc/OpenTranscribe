@@ -74,6 +74,7 @@ class UUIDBaseSchema(BaseModel):
     @classmethod
     def prepare_uuid_response(cls, data: Any) -> Any:
         """Prepare model data for API response, ensuring uuid is properly exposed.
+
         Also maps foreign key UUIDs (user_id, media_file_id, etc.) from related models.
 
         This runs before Pydantic validation, allowing us to transform

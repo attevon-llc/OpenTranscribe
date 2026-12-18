@@ -164,8 +164,10 @@ class ConversationUpdate(BaseModel):
 
 
 class Citation(BaseModel):
-    """One retrieved excerpt the answer may reference as ``[n]`` — the FULL union
-    across every citation kind the RAG pipeline can produce (issue #464 amendment a).
+    """One retrieved excerpt the answer may reference as ``[n]``.
+
+    The FULL union across every citation kind the RAG pipeline can produce (issue #464 amendment
+    a).
 
     ⚠️ **Widened deliberately, ALL AT ONCE, rather than kind by kind.** Pydantic
     v2 silently DROPS a dict key that is not a declared field on validation (no

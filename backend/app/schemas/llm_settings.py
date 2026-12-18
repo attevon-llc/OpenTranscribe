@@ -1,4 +1,4 @@
-"""Pydantic schemas for user LLM settings"""
+"""Pydantic schemas for user LLM settings."""
 
 import re
 from datetime import datetime
@@ -30,7 +30,7 @@ from app.schemas.base import UUIDBaseSchema
 
 
 class ConnectionStatus(StrEnum):
-    """Connection test status"""
+    """Connection test status."""
 
     SUCCESS = "success"
     FAILED = "failed"
@@ -119,7 +119,7 @@ class BedrockCredentialFields(BaseModel):
 
 
 class UserLLMSettingsBase(BaseModel):
-    """Base schema for user LLM settings"""
+    """Base schema for user LLM settings."""
 
     name: str
     provider: LLMProvider
@@ -160,7 +160,7 @@ class UserLLMSettingsBase(BaseModel):
 
 
 class UserLLMSettingsCreate(UserLLMSettingsBase, BedrockCredentialFields):
-    """Schema for creating user LLM settings"""
+    """Schema for creating user LLM settings."""
 
     api_key: str | None = None
 
@@ -176,7 +176,7 @@ class UserLLMSettingsCreate(UserLLMSettingsBase, BedrockCredentialFields):
 
 
 class UserLLMSettingsUpdate(BedrockCredentialFields):
-    """Schema for updating user LLM settings"""
+    """Schema for updating user LLM settings."""
 
     #: Drop the configuration's own AWS credentials so it uses the server's credential chain.
     clear_aws_credentials: bool = False
@@ -242,7 +242,7 @@ class ConnectionUsage30d(BaseModel):
 
 
 class UserLLMSettingsPublic(UUIDBaseSchema):
-    """Public schema that excludes sensitive information"""
+    """Public schema that excludes sensitive information."""
 
     user_id: UUID
     name: str
@@ -329,7 +329,7 @@ class ContextWindowCapability(BaseModel):
 
 
 class ConnectionTestRequest(BedrockCredentialFields):
-    """Schema for connection test requests"""
+    """Schema for connection test requests."""
 
     provider: LLMProvider
     model_name: str
@@ -348,7 +348,7 @@ class ConnectionTestRequest(BedrockCredentialFields):
 
 
 class ConnectionTestResponse(BaseModel):
-    """Schema for connection test results"""
+    """Schema for connection test results."""
 
     success: bool
     status: ConnectionStatus
@@ -383,7 +383,7 @@ class ProviderOption(BaseModel):
 
 
 class ProviderDefaults(BaseModel):
-    """Default configuration for a provider"""
+    """Default configuration for a provider."""
 
     provider: LLMProvider
     default_model: str
@@ -414,7 +414,7 @@ class ProviderDefaults(BaseModel):
 
 
 class SupportedProvidersResponse(BaseModel):
-    """Response containing all supported providers with their defaults"""
+    """Response containing all supported providers with their defaults."""
 
     providers: list[ProviderDefaults]
 
@@ -450,7 +450,7 @@ class LocalEndpointsResponse(BaseModel):
 
 
 class UserLLMConfigurationsList(BaseModel):
-    """Response containing all user's LLM configurations"""
+    """Response containing all user's LLM configurations."""
 
     configurations: list[UserLLMSettingsPublic]
     shared_configurations: list[UserLLMSettingsPublic] = []
@@ -467,7 +467,7 @@ class UserLLMConfigurationsList(BaseModel):
 
 
 class SetActiveConfigRequest(BaseModel):
-    """Request to set active LLM configuration"""
+    """Request to set active LLM configuration."""
 
     configuration_id: UUID
 

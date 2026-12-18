@@ -489,6 +489,7 @@ class TokenService(RefreshTokenOps):
                 degraded check fails **closed**.
             user_uuid: Subject of the token. Lets the fallback answer for
                 *access* tokens, which have no ``refresh_token`` row of their own.
+            issued_at: The token's ``iat`` (epoch seconds), for the fallback's revoke-after check.
 
         Returns:
             True if revoked (or if revocation cannot be verified), False if valid

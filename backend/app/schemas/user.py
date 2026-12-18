@@ -135,7 +135,7 @@ class UserUpdate(BaseModel):
 
 
 class UserInDB(UserBase, UUIDBaseSchema):
-    """User schema with UUID as public identifier"""
+    """User schema with UUID as public identifier."""
 
     #: Overrides UserBase's EmailStr. Federated JIT provisioning (LDAP, OIDC, SAML,
     #: PKI — see each auth/*/provisioning.py) synthesizes a placeholder address for

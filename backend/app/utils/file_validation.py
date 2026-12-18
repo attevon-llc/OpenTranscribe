@@ -211,8 +211,7 @@ def get_magic_bytes(file_content: bytes | BinaryIO, size: int = HEADER_READ_SIZE
 def validate_magic_bytes(
     header: bytes, declared_mime_type: str, filename: str | None = None
 ) -> tuple[bool, str]:
-    """Validate that the file header names a known audio/video container that agrees
-    with both the declared MIME type and (when it is a known media one) the extension.
+    """Validate that the file header names a known audio/video container that agrees with both the declared MIME type and (when it is a known media one) the extension.
 
     Args:
         header: First bytes of the file (HEADER_READ_SIZE for transport streams)

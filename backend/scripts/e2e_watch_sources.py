@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repeatable end-to-end test runner for Watch Sources (issue #26).
+r"""Repeatable end-to-end test runner for Watch Sources (issue #26).
 
 Runs INSIDE the backend container against the live stack (Postgres, MinIO,
 Redis/Celery, ffmpeg, and the GPU worker) — the host pytest harness can't do
@@ -49,8 +49,10 @@ _results: list[tuple[str, bool, str]] = []
 
 
 def _settle(path: Path) -> None:
-    """Backdate mtime past the file-stability window so the scan treats the file
-    as fully written (otherwise a just-created file is skipped as 'still writing').
+    """Backdate mtime past the file-stability window.
+
+    The scan then treats the file as fully written; otherwise a just-created file is skipped as
+    'still writing'.
     """
     import os
 

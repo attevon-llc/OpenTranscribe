@@ -1,4 +1,4 @@
-"""Pydantic schemas for admin settings"""
+"""Pydantic schemas for admin settings."""
 
 import re
 import uuid as uuid_pkg
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 
 class RetryConfig(BaseModel):
-    """Response schema for retry configuration"""
+    """Response schema for retry configuration."""
 
     max_retries: int
     retry_limit_enabled: bool
@@ -28,7 +28,7 @@ class RetryConfig(BaseModel):
 
 
 class RetryConfigUpdate(BaseModel):
-    """Schema for updating retry configuration"""
+    """Schema for updating retry configuration."""
 
     max_retries: int | None = None
     retry_limit_enabled: bool | None = None
@@ -50,14 +50,14 @@ class RetryConfigUpdate(BaseModel):
 
 
 class GarbageCleanupConfig(BaseModel):
-    """Response schema for garbage cleanup configuration"""
+    """Response schema for garbage cleanup configuration."""
 
     garbage_cleanup_enabled: bool
     max_word_length: int
 
 
 class GarbageCleanupConfigUpdate(BaseModel):
-    """Schema for updating garbage cleanup configuration"""
+    """Schema for updating garbage cleanup configuration."""
 
     garbage_cleanup_enabled: bool | None = None
     max_word_length: int | None = None
@@ -71,7 +71,7 @@ class GarbageCleanupConfigUpdate(BaseModel):
 
 
 class RetentionConfig(BaseModel):
-    """Response schema for file retention configuration"""
+    """Response schema for file retention configuration."""
 
     retention_enabled: bool
     retention_days: int
@@ -86,7 +86,7 @@ class RetentionConfig(BaseModel):
 
 
 class RetentionConfigUpdate(BaseModel):
-    """Schema for updating file retention configuration"""
+    """Schema for updating file retention configuration."""
 
     retention_enabled: bool | None = None
     retention_days: int | None = Field(None, ge=1, le=3650)
@@ -120,7 +120,7 @@ class RetentionConfigUpdate(BaseModel):
 
 
 class RetentionPreviewFile(BaseModel):
-    """A single file entry in the retention preview response"""
+    """A single file entry in the retention preview response."""
 
     uuid: str
     title: str
@@ -132,7 +132,7 @@ class RetentionPreviewFile(BaseModel):
 
 
 class RetentionPreviewResponse(BaseModel):
-    """Response schema for retention preview (dry-run)"""
+    """Response schema for retention preview (dry-run)."""
 
     file_count: int
     total_size_bytes: int
@@ -140,7 +140,7 @@ class RetentionPreviewResponse(BaseModel):
 
 
 class RetentionRunResponse(BaseModel):
-    """Response schema for a manual retention run trigger"""
+    """Response schema for a manual retention run trigger."""
 
     task_id: str
     status: str

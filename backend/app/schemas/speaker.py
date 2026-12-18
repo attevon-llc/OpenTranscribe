@@ -140,7 +140,7 @@ class SpeakerSuggestion(BaseModel):
 
 
 class Speaker(SpeakerBase, UUIDBaseSchema):
-    """Speaker with UUID as public identifier"""
+    """Speaker with UUID as public identifier."""
 
     user_id: UUID
     media_file_id: UUID

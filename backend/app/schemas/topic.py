@@ -1,4 +1,4 @@
-"""Pydantic schemas for AI tag and collection suggestions
+"""Pydantic schemas for AI tag and collection suggestions.
 
 Simplified schemas for LLM-powered tag and collection suggestions (Issue #79).
 """
@@ -17,7 +17,7 @@ from app.schemas.base import UUIDBaseSchema
 
 
 class SuggestedTag(BaseModel):
-    """AI-suggested tag for media file
+    """AI-suggested tag for media file.
 
     Attributes:
         name: Suggested tag name
@@ -31,7 +31,7 @@ class SuggestedTag(BaseModel):
 
 
 class SuggestedCollection(BaseModel):
-    """AI-suggested collection for organizing media
+    """AI-suggested collection for organizing media.
 
     Attributes:
         name: Suggested collection name
@@ -50,7 +50,7 @@ class SuggestedCollection(BaseModel):
 
 
 class TopicSuggestionResponse(UUIDBaseSchema):
-    """AI suggestions response for tags and collections
+    """AI suggestions response for tags and collections.
 
     Attributes:
         uuid: Public identifier
@@ -93,7 +93,7 @@ class TopicSuggestionResponse(UUIDBaseSchema):
 
 
 class ExtractTopicsRequest(BaseModel):
-    """Request to extract AI suggestions from transcript
+    """Request to extract AI suggestions from transcript.
 
     Attributes:
         force_regenerate: Force re-extraction even if suggestions exist
@@ -108,7 +108,7 @@ class ExtractTopicsRequest(BaseModel):
 
 
 class LLMSuggestionResponse(BaseModel):
-    """Expected response structure from LLM suggestion extraction
+    """Expected response structure from LLM suggestion extraction.
 
     This matches the JSON structure defined in the extraction prompt.
     Used for parsing and validation of LLM responses.

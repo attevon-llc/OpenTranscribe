@@ -1,3 +1,5 @@
+"""Celery task that computes and stores the analytics of a transcript."""
+
 import logging
 from typing import Any
 
@@ -21,8 +23,9 @@ logger = logging.getLogger(__name__)
 )
 @tracks_post_processing(PostProcessingTask.ANALYTICS, file_param="file_uuid")
 def analyze_transcript_task(self: Any, file_uuid: str) -> dict[str, Any]:
-    """
-    Analyze a transcript to extract comprehensive analytics:
+    """Analyze a transcript to extract comprehensive analytics.
+
+    Covers:
     - Speaker talk time and statistics
     - Turn-taking analysis
     - Interruption detection
@@ -30,6 +33,7 @@ def analyze_transcript_task(self: Any, file_uuid: str) -> dict[str, Any]:
     - Overall metrics
 
     Args:
+        self: The bound Celery task instance.
         file_uuid: UUID of the MediaFile to analyze
     """
     from app.services.access.uuid_helpers import get_file_by_uuid

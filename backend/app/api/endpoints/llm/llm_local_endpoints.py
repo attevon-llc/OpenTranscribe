@@ -139,7 +139,7 @@ async def _probe_local_endpoint(spec: _LocalEndpointSpec) -> dict[str, Any]:
     from app.utils.url_validation import resolve_pinned_target
 
     probe_url = spec.base_url.rstrip("/") + spec.probe_path
-    target, _reason = resolve_pinned_target(probe_url, allow_private=True)
+    target, _reason = await asyncio.to_thread(resolve_pinned_target, probe_url, allow_private=True)
     if target is None:
         return _unreachable_local_endpoint(spec)
 

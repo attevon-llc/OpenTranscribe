@@ -1,5 +1,4 @@
-"""
-Speaker embedding extraction task.
+"""Speaker embedding extraction task.
 
 Handles voice embedding extraction after transcription completes (routed to
 the CPU queue: the vectors come from ``ot-engine`` ``Embed``, which reads the stored
@@ -137,7 +136,9 @@ def _load_speaker_embedding_inputs(file_uuid: str, task_id: str) -> dict:
 
 
 def _extract_aggregated_embeddings(inputs: dict) -> dict:
-    """Phase 2 — the voiceprint extractor (``ot-engine`` ``Embed``). **No DB session is open.**
+    """Phase 2 — the voiceprint extractor (``ot-engine`` ``Embed``).
+
+    **No DB session is open.**
 
     Goes through the voiceprint stage's one interface (``services/voiceprint_extractor``): the
     file's object key plus speaker turns in, one L2-normalised vector per speaker out. The
@@ -272,8 +273,10 @@ def _skip_stage(
     closes_pipeline: bool,
     reason: str = "voiceprints_disabled_by_policy",
 ) -> dict:
-    """Finish the voiceprint stage without storing anything (policy forbids it, or the
-    vectors came from another model than ``speakers_v5`` holds).
+    """Finish the voiceprint stage without storing anything.
+
+    Used when policy forbids it, or the vectors came from another model than ``speakers_v5``
+    holds.
 
     Does what the normal tail does that is not about voiceprints: completes this task row,
     completes and meters the parent run when this stage is its terminus, tells the user, and
@@ -335,6 +338,7 @@ def extract_speaker_embeddings_task(
     with **no** session held, (3) a short write session for matching and task completion.
 
     Args:
+        self: The bound Celery task instance.
         file_uuid: UUID of the MediaFile.
         pipeline_task_id: The transcription run this stage belongs to (timing markers, and
             the task it closes when ``closes_pipeline``).

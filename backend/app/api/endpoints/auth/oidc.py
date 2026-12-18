@@ -66,8 +66,7 @@ _OIDC_STATE_EXPIRY_SECONDS = 600
 async def oidc_login(
     request: Request, response: Response, db: Session = Depends(get_db)
 ) -> JSONResponse:
-    """
-    Initiate the OIDC login flow.
+    """Initiate the OIDC login flow.
 
     Returns an authorization URL that the frontend should redirect to.
     Supports PKCE (RFC 7636) for OAuth 2.1 compliance when enabled.
@@ -185,8 +184,7 @@ async def oidc_callback(
     state: str = Query(..., description="State parameter for CSRF protection"),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
-    """
-    Handle the OIDC callback.
+    """Handle the OIDC callback.
 
     Exchanges the authorization code for tokens, validates the ID token, and
     creates/updates the user in the database.

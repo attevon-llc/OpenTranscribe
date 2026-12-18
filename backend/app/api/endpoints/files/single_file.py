@@ -1,5 +1,7 @@
-"""Single-file routes: ``GET``/``PUT /{file_uuid}``, ``/{file_uuid}/info`` and
-``/{file_uuid}/stream-url`` (the presigned playback / thumbnail URL).
+"""Single-file routes.
+
+``GET``/``PUT /{file_uuid}``, ``/{file_uuid}/info`` and ``/{file_uuid}/stream-url`` (the
+presigned playback / thumbnail URL).
 """
 
 import logging
@@ -120,7 +122,7 @@ def update_media_file_endpoint(
     ctx: RequestContext = Depends(get_current_context),
     _active: User = Depends(get_current_active_user),  # preserve the is_active gate
 ) -> Any:
-    """Update a media file's metadata"""
+    """Update a media file's metadata."""
     return update_media_file(
         db,
         str(file_uuid),
@@ -150,8 +152,7 @@ def get_media_file_stream_url(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, Any] | JSONResponse:
-    """
-    Generate a short-lived presigned URL for secure media streaming.
+    """Generate a short-lived presigned URL for secure media streaming.
 
     This follows AWS/GCS best practices for secure content delivery:
     - Bounded expiration (``MEDIA_URL_EXPIRE_SECONDS``, 6 hours by default, for video and audio;
@@ -163,6 +164,11 @@ def get_media_file_stream_url(
     Args:
         file_uuid: UUID of the media file
         media_type: Type of media to stream - "video", "thumbnail", or "audio"
+        ctx: Request context (user, tenant and role).
+        current_user: The authenticated user.
+        db: Database session.
+        redact: Redaction mode requested by the caller.
+        request: The incoming request.
 
     Returns:
         url: Presigned URL for direct MinIO access, or an HLS playlist URL when no browser

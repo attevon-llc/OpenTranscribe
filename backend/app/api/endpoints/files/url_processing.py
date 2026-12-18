@@ -1,5 +1,4 @@
-"""
-URL processing endpoints for handling media URLs from various platforms.
+"""URL processing endpoints for handling media URLs from various platforms.
 
 This module provides API endpoints for processing external URLs from YouTube, Vimeo,
 Twitter/X, TikTok, and 1800+ other platforms supported by yt-dlp.
@@ -197,8 +196,7 @@ def process_media_url(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> URLProcessingResponse:
-    """
-    Process a media URL by dispatching background tasks.
+    """Process a media URL by dispatching background tasks.
 
     Supports YouTube, Vimeo, Twitter/X, TikTok, and 1800+ other platforms via yt-dlp.
     YouTube playlists are also supported.
@@ -216,6 +214,8 @@ def process_media_url(
         request_data: URLProcessingRequest containing the media URL
         db: Database session
         current_user: Authenticated user
+        ctx: Request context (user, tenant and role).
+        http_request: The incoming HTTP request.
 
     Returns:
         Union[MediaFileSchema, PlaylistProcessingResponse]:

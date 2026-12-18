@@ -46,6 +46,7 @@
         "type": "object"
       },
       "ASRConnectionTestRequest": {
+        "description": "The request body that tests an ASR connection.",
         "properties": {
           "access_key_id": {
             "anyOf": [
@@ -168,6 +169,7 @@
         "type": "object"
       },
       "ASRModelInfo": {
+        "description": "One model a provider offers.",
         "properties": {
           "approx_bytes": {
             "anyOf": [
@@ -405,6 +407,7 @@
         "type": "object"
       },
       "ASRProvider": {
+        "description": "The ASR providers a configuration can name.",
         "enum": [
           "local",
           "deepgram",
@@ -422,6 +425,7 @@
         "type": "string"
       },
       "ASRProviderCatalog": {
+        "description": "The catalogue of ASR providers.",
         "properties": {
           "providers": {
             "items": {
@@ -438,6 +442,7 @@
         "type": "object"
       },
       "ASRProviderInfo": {
+        "description": "One ASR provider with the capabilities and requirements the client needs.",
         "properties": {
           "allowed_for_users": {
             "anyOf": [
@@ -540,6 +545,7 @@
         "type": "object"
       },
       "ASRSettingsList": {
+        "description": "The user's ASR configurations.",
         "properties": {
           "active_config_uuid": {
             "anyOf": [
@@ -576,6 +582,7 @@
         "type": "object"
       },
       "ASRStatusResponse": {
+        "description": "Whether the user has ASR settings and which one is active.",
         "properties": {
           "active_config": {
             "anyOf": [
@@ -669,7 +676,7 @@
         "type": "object"
       },
       "ASRSwitchResult": {
-        "description": "Response of the ASR-side switches (``set-active``, ``clear-active``, issue #1225) and of\ndeleting a config (``DELETE /asr-settings/config/{uuid}``, issue #1236).\n\n``pipeline_issues`` is the caller's pipeline AFTER the change: warnings, and errors the\nchange did not introduce (a switch that would introduce a diarization-step error, or on\nlite any switch onto local transcription, #1228, is refused with 409 ``{code, message}``\ninstead). ``config_uuid`` is the config active afterwards (``null``: none).",
+        "description": "Response of the ASR-side switches (``set-active``, ``clear-active``, issue #1225) and of deleting a config (``DELETE /asr-settings/config/{uuid}``, issue #1236).\n\n``pipeline_issues`` is the caller's pipeline AFTER the change: warnings, and errors the\nchange did not introduce (a switch that would introduce a diarization-step error, or on\nlite any switch onto local transcription, #1228, is refused with 409 ``{code, message}``\ninstead). ``config_uuid`` is the config active afterwards (``null``: none).",
         "properties": {
           "config_uuid": {
             "anyOf": [
@@ -702,7 +709,7 @@
         "type": "object"
       },
       "ActivePromptResponse": {
-        "description": "Schema for active prompt response",
+        "description": "Schema for active prompt response.",
         "properties": {
           "active_prompt": {
             "anyOf": [
@@ -733,7 +740,7 @@
         "type": "object"
       },
       "ActivePromptSelection": {
-        "description": "Schema for selecting an active summary prompt",
+        "description": "Schema for selecting an active summary prompt.",
         "properties": {
           "prompt_id": {
             "description": "UUID of the summary prompt to use",
@@ -1268,7 +1275,7 @@
         "type": "object"
       },
       "Analytics": {
-        "description": "Analytics with UUID as public identifier",
+        "description": "Analytics with UUID as public identifier.",
         "properties": {
           "computed_at": {
             "anyOf": [
@@ -2089,6 +2096,7 @@
         "type": "object"
       },
       "BackupFile": {
+        "description": "One stored backup file.",
         "properties": {
           "created_at": {
             "title": "Created At",
@@ -2117,6 +2125,7 @@
         "type": "object"
       },
       "BackupListResponse": {
+        "description": "The stored backup files.",
         "properties": {
           "backups": {
             "items": {
@@ -2147,6 +2156,7 @@
         "type": "object"
       },
       "BackupResultModel": {
+        "description": "Outcome of one backup run.",
         "properties": {
           "duration_s": {
             "anyOf": [
@@ -2287,6 +2297,7 @@
         "type": "object"
       },
       "BackupRunResponse": {
+        "description": "Acknowledgement of a manually triggered backup run.",
         "properties": {
           "message": {
             "title": "Message",
@@ -2310,6 +2321,7 @@
         "type": "object"
       },
       "BackupSettings": {
+        "description": "Backup settings as stored.",
         "properties": {
           "destination": {
             "title": "Destination",
@@ -2433,6 +2445,7 @@
         "type": "object"
       },
       "BackupSettingsUpdate": {
+        "description": "Partial update of the backup settings.",
         "properties": {
           "destination": {
             "anyOf": [
@@ -2621,6 +2634,7 @@
         "type": "object"
       },
       "BackupStatus": {
+        "description": "Backup settings and the state of their last run.",
         "properties": {
           "destination_status": {
             "$ref": "#/components/schemas/DestinationStatus"
@@ -3577,6 +3591,7 @@
         "type": "object"
       },
       "ChatAdminSettingsUpdate": {
+        "description": "A change to the deployment's chat settings; ``None`` fields stay unchanged.",
         "properties": {
           "cache_ttl_seconds": {
             "anyOf": [
@@ -3902,6 +3917,7 @@
         "type": "object"
       },
       "ChatMessageOut": {
+        "description": "A chat message as returned to the client.",
         "properties": {
           "citations": {
             "anyOf": [
@@ -4161,6 +4177,7 @@
         "type": "object"
       },
       "ChatUserSettingsUpdate": {
+        "description": "A change to the user's chat settings; ``None`` fields stay unchanged.",
         "properties": {
           "default_search_mode": {
             "anyOf": [
@@ -4230,7 +4247,7 @@
         "type": "object"
       },
       "Citation": {
-        "description": "One retrieved excerpt the answer may reference as ``[n]`` — the FULL union\nacross every citation kind the RAG pipeline can produce (issue #464 amendment a).\n\n⚠️ **Widened deliberately, ALL AT ONCE, rather than kind by kind.** Pydantic\nv2 silently DROPS a dict key that is not a declared field on validation (no\n``extra=\"forbid\"`` here, by the repo's own no-aliases-anywhere convention) —\nand ``ChatMessageOut.citations`` validates straight from the persisted\n``chat_message.citations`` JSONB column (``models/chat.py``,\n``Mapped[list | None]``) every time a conversation is reloaded. Before this\nwidening, ``chat/citations.py.build_citation`` already put ``kind`` and\n``digest_section`` into that dict at STREAM time (`KIND_CHUNK` /\n`KIND_DIGEST`, ``chunk.source.digest_section``) and both survived the SSE\nframe — but neither field existed here, so both were silently gone the\nmoment the SAME message was read back after a reload: a digest citation the\nuser saw correctly labelled mid-stream rendered as an ordinary quote after\na refresh, with no error anywhere. Any later citation kind should reuse\nthis union rather than re-triggering the same silent-drop bug and\nre-migrating every already-persisted message a second time.\n\n``kind`` values in play: ``\"chunk\"`` (a transcript speech turn — the\ndefault, matching every citation minted before this field existed),\n``\"digest\"`` (extractive prose spanning several turns — never a quote),\n``\"summary\"`` (issue #464 — LLM-generated prose about the recording; a\nLABELLED INTERPRETATION, never a quote, and never attributed to a\nspeaker).\n\n``snippet`` is stored/returned post-masking, matching what was sent to the LLM.",
+        "description": "One retrieved excerpt the answer may reference as ``[n]``.\n\nThe FULL union across every citation kind the RAG pipeline can produce (issue #464 amendment\na).\n\n⚠️ **Widened deliberately, ALL AT ONCE, rather than kind by kind.** Pydantic\nv2 silently DROPS a dict key that is not a declared field on validation (no\n``extra=\"forbid\"`` here, by the repo's own no-aliases-anywhere convention) —\nand ``ChatMessageOut.citations`` validates straight from the persisted\n``chat_message.citations`` JSONB column (``models/chat.py``,\n``Mapped[list | None]``) every time a conversation is reloaded. Before this\nwidening, ``chat/citations.py.build_citation`` already put ``kind`` and\n``digest_section`` into that dict at STREAM time (`KIND_CHUNK` /\n`KIND_DIGEST`, ``chunk.source.digest_section``) and both survived the SSE\nframe — but neither field existed here, so both were silently gone the\nmoment the SAME message was read back after a reload: a digest citation the\nuser saw correctly labelled mid-stream rendered as an ordinary quote after\na refresh, with no error anywhere. Any later citation kind should reuse\nthis union rather than re-triggering the same silent-drop bug and\nre-migrating every already-persisted message a second time.\n\n``kind`` values in play: ``\"chunk\"`` (a transcript speech turn — the\ndefault, matching every citation minted before this field existed),\n``\"digest\"`` (extractive prose spanning several turns — never a quote),\n``\"summary\"`` (issue #464 — LLM-generated prose about the recording; a\nLABELLED INTERPRETATION, never a quote, and never attributed to a\nspeaker).\n\n``snippet`` is stored/returned post-masking, matching what was sent to the LLM.",
         "properties": {
           "chunk_index": {
             "default": 0,
@@ -4514,6 +4531,7 @@
         "type": "object"
       },
       "CollectionCreate": {
+        "description": "The request body that creates a collection.",
         "properties": {
           "default_prompt_id": {
             "anyOf": [
@@ -4565,6 +4583,7 @@
         "type": "object"
       },
       "CollectionFacetBucket": {
+        "description": "One collection with the number of matching results.",
         "properties": {
           "count": {
             "description": "Distinct matching files",
@@ -4591,6 +4610,7 @@
         "type": "object"
       },
       "CollectionMemberAdd": {
+        "description": "The request body that adds files to a collection.",
         "properties": {
           "media_file_ids": {
             "items": {
@@ -4608,6 +4628,7 @@
         "type": "object"
       },
       "CollectionMemberRemove": {
+        "description": "The request body that removes files from a collection.",
         "properties": {
           "media_file_ids": {
             "items": {
@@ -4689,6 +4710,7 @@
         "type": "object"
       },
       "CollectionUpdate": {
+        "description": "A change to a collection; ``None`` fields stay unchanged.",
         "properties": {
           "default_prompt_id": {
             "anyOf": [
@@ -4758,6 +4780,7 @@
         "type": "object"
       },
       "CollectionWithCount": {
+        "description": "A collection with the number of files it holds.",
         "properties": {
           "can_change_visibility": {
             "default": false,
@@ -4898,7 +4921,7 @@
         "type": "object"
       },
       "Comment": {
-        "description": "Comment with UUID as public identifier",
+        "description": "Comment with UUID as public identifier.",
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -4957,6 +4980,7 @@
         "type": "object"
       },
       "CommentCreate": {
+        "description": "The request body that adds a comment.",
         "properties": {
           "text": {
             "title": "Text",
@@ -5012,6 +5036,7 @@
         "type": "object"
       },
       "CommentUpdate": {
+        "description": "A change to a comment.",
         "properties": {
           "text": {
             "anyOf": [
@@ -5040,7 +5065,7 @@
         "type": "object"
       },
       "CommentUser": {
-        "description": "Nested user info for comments",
+        "description": "Nested user info for comments.",
         "properties": {
           "email": {
             "anyOf": [
@@ -5303,7 +5328,7 @@
         "type": "object"
       },
       "ConnectionStatus": {
-        "description": "Connection test status",
+        "description": "Connection test status.",
         "enum": [
           "success",
           "failed",
@@ -5314,7 +5339,7 @@
         "type": "string"
       },
       "ConnectionTestRequest": {
-        "description": "Schema for connection test requests",
+        "description": "Schema for connection test requests.",
         "properties": {
           "api_key": {
             "anyOf": [
@@ -5650,6 +5675,7 @@
         "type": "object"
       },
       "ContentAccessAuditUpdate": {
+        "description": "Request body that turns content-access auditing on or off.",
         "properties": {
           "enabled": {
             "title": "Enabled",
@@ -5820,6 +5846,7 @@
         "type": "string"
       },
       "ConversationCreate": {
+        "description": "The request body that starts a conversation.",
         "properties": {
           "llm_config_uuid": {
             "anyOf": [
@@ -5873,6 +5900,7 @@
         "type": "object"
       },
       "ConversationDetail": {
+        "description": "A conversation with its scope and settings.",
         "properties": {
           "created_at": {
             "anyOf": [
@@ -6773,6 +6801,7 @@
         "type": "object"
       },
       "DestinationStatus": {
+        "description": "Status of one backup destination.",
         "properties": {
           "destination": {
             "title": "Destination",
@@ -6991,6 +7020,7 @@
         "type": "object"
       },
       "DirectorySyncRunResponse": {
+        "description": "Acknowledgement of a manually triggered directory-sync run.",
         "properties": {
           "message": {
             "title": "Message",
@@ -7014,6 +7044,7 @@
         "type": "object"
       },
       "DirectorySyncSettings": {
+        "description": "Directory-sync settings as stored, with the last run.",
         "properties": {
           "dry_run": {
             "title": "Dry Run",
@@ -7063,6 +7094,7 @@
         "type": "object"
       },
       "DirectorySyncSettingsUpdate": {
+        "description": "Partial update of the directory-sync settings.",
         "properties": {
           "dry_run": {
             "anyOf": [
@@ -7115,6 +7147,7 @@
         "type": "object"
       },
       "DirectorySyncStatus": {
+        "description": "Directory-sync settings plus whether a run is due.",
         "properties": {
           "dry_run": {
             "title": "Dry Run",
@@ -8810,6 +8843,7 @@
         "type": "object"
       },
       "ErasureLedgerItem": {
+        "description": "One entry of the erasure ledger.",
         "properties": {
           "actor_kind": {
             "title": "Actor Kind",
@@ -8914,6 +8948,7 @@
         "type": "object"
       },
       "ErasureReceiptResponse": {
+        "description": "An erasure receipt as returned to the client.",
         "properties": {
           "attempt": {
             "title": "Attempt",
@@ -9548,7 +9583,7 @@
         "type": "object"
       },
       "GarbageCleanupConfig": {
-        "description": "Response schema for garbage cleanup configuration",
+        "description": "Response schema for garbage cleanup configuration.",
         "properties": {
           "garbage_cleanup_enabled": {
             "title": "Garbage Cleanup Enabled",
@@ -9567,7 +9602,7 @@
         "type": "object"
       },
       "GarbageCleanupConfigUpdate": {
-        "description": "Schema for updating garbage cleanup configuration",
+        "description": "Schema for updating garbage cleanup configuration.",
         "properties": {
           "garbage_cleanup_enabled": {
             "anyOf": [
@@ -9686,6 +9721,7 @@
         "type": "object"
       },
       "GroupCreate": {
+        "description": "The request body that creates a group.",
         "properties": {
           "description": {
             "anyOf": [
@@ -9865,6 +9901,7 @@
         "type": "object"
       },
       "GroupMappingCreate": {
+        "description": "The request body that creates an identity-provider group mapping.",
         "properties": {
           "claim_value": {
             "maxLength": 1024,
@@ -9922,7 +9959,7 @@
         "type": "object"
       },
       "GroupMappingUpdate": {
-        "description": "All-optional patch. ``group_uuid``/``grants_role`` can only be cleared to\n``None`` while the other half remains set — the service re-checks the pair.",
+        "description": "All-optional patch.\n\n``group_uuid``/``grants_role`` can only be cleared to ``None`` while the other half remains\nset — the service re-checks the pair.",
         "properties": {
           "claim_value": {
             "anyOf": [
@@ -10026,6 +10063,7 @@
         "type": "object"
       },
       "GroupMemberAdd": {
+        "description": "The request body that adds a user to a group.",
         "properties": {
           "role": {
             "default": "member",
@@ -10046,6 +10084,7 @@
         "type": "object"
       },
       "GroupMemberUpdate": {
+        "description": "The request body that changes a group member's role.",
         "properties": {
           "role": {
             "pattern": "^(admin|member)$",
@@ -10060,6 +10099,7 @@
         "type": "object"
       },
       "GroupUpdate": {
+        "description": "A change to a group; ``None`` fields stay unchanged.",
         "properties": {
           "description": {
             "anyOf": [
@@ -10154,6 +10194,7 @@
         "type": "object"
       },
       "HeldFile": {
+        "description": "A file under a content hold.",
         "properties": {
           "filename": {
             "anyOf": [
@@ -10434,6 +10475,7 @@
         "type": "object"
       },
       "HoldRelease": {
+        "description": "The request body that releases a content hold, with the reason.",
         "properties": {
           "reason": {
             "description": "Why the hold is being released. Kept on the hold record.",
@@ -10518,6 +10560,7 @@
         "type": "object"
       },
       "InterruptionStats": {
+        "description": "Interruption counts per speaker.",
         "properties": {
           "by_speaker": {
             "additionalProperties": {
@@ -10910,7 +10953,7 @@
         "type": "string"
       },
       "LLMProvider": {
-        "description": "Supported LLM providers",
+        "description": "Supported LLM providers.",
         "enum": [
           "openai",
           "vllm",
@@ -11062,6 +11105,7 @@
         "type": "string"
       },
       "LanguageCount": {
+        "description": "The number of files in one language.",
         "properties": {
           "files": {
             "title": "Files",
@@ -11594,7 +11638,7 @@
         "type": "object"
       },
       "LinkedCollection": {
-        "description": "Minimal collection info for display in prompt listings",
+        "description": "Minimal collection info for display in prompt listings.",
         "properties": {
           "name": {
             "title": "Name",
@@ -13089,7 +13133,7 @@
         "type": "object"
       },
       "MediaFile": {
-        "description": "Media file with UUID as public identifier",
+        "description": "Media file with UUID as public identifier.",
         "properties": {
           "aspect_ratio": {
             "anyOf": [
@@ -13775,6 +13819,7 @@
         "type": "object"
       },
       "MediaFileDetail": {
+        "description": "A media file with its detail-page fields.",
         "properties": {
           "analytics": {
             "anyOf": [
@@ -14687,7 +14732,7 @@
         "type": "object"
       },
       "MediaFileInfo": {
-        "description": "Schema for simplified media file information that gets included in tasks",
+        "description": "Schema for simplified media file information that gets included in tasks.",
         "properties": {
           "codec": {
             "anyOf": [
@@ -14796,6 +14841,7 @@
         "type": "object"
       },
       "MediaFileUpdate": {
+        "description": "A change to a media file; ``None`` fields stay unchanged.",
         "properties": {
           "duration": {
             "anyOf": [
@@ -14902,6 +14948,7 @@
         "type": "object"
       },
       "MediaMirrorSettings": {
+        "description": "Media-mirror settings as stored.",
         "properties": {
           "destination": {
             "title": "Destination",
@@ -15005,6 +15052,7 @@
         "type": "object"
       },
       "MediaMirrorSettingsUpdate": {
+        "description": "Partial update of the media-mirror settings.",
         "properties": {
           "destination": {
             "anyOf": [
@@ -15264,6 +15312,7 @@
         "type": "object"
       },
       "MessageCreate": {
+        "description": "The request body that sends one user message.",
         "properties": {
           "content": {
             "maxLength": 8000,
@@ -15345,6 +15394,7 @@
         "type": "object"
       },
       "MirrorDestinationStatus": {
+        "description": "Status of one media-mirror destination.",
         "properties": {
           "destination": {
             "title": "Destination",
@@ -15505,6 +15555,7 @@
         "type": "object"
       },
       "MirrorRunResponse": {
+        "description": "Acknowledgement of a manually triggered media-mirror run.",
         "properties": {
           "message": {
             "title": "Message",
@@ -15528,6 +15579,7 @@
         "type": "object"
       },
       "MirrorS3Status": {
+        "description": "Status of the S3 media-mirror destination.",
         "properties": {
           "bucket": {
             "title": "Bucket",
@@ -15567,6 +15619,7 @@
         "type": "object"
       },
       "MirrorS3TestResponse": {
+        "description": "Result of testing the S3 media-mirror connection.",
         "properties": {
           "bucket": {
             "anyOf": [
@@ -15631,6 +15684,7 @@
         "type": "object"
       },
       "MoveAccepted": {
+        "description": "The answer to a move request that was queued.",
         "properties": {
           "status": {
             "const": "queued",
@@ -15650,6 +15704,7 @@
         "type": "object"
       },
       "MoveActionAccepted": {
+        "description": "The answer to a move action that was queued or cancelled.",
         "properties": {
           "run_uuid": {
             "format": "uuid",
@@ -15686,6 +15741,7 @@
         "type": "object"
       },
       "MoveRefusalDetail": {
+        "description": "The reason of a refused move and its fixed message.",
         "properties": {
           "message": {
             "title": "Message",
@@ -16584,6 +16640,7 @@
         "type": "object"
       },
       "OrgTargetOut": {
+        "description": "An organisation a support grant can target.",
         "properties": {
           "name": {
             "title": "Name",
@@ -16729,6 +16786,7 @@
         "type": "object"
       },
       "OverallAnalytics": {
+        "description": "Whole-recording analytics: word count and speaking totals.",
         "properties": {
           "duration_seconds": {
             "default": 0.0,
@@ -16917,6 +16975,7 @@
         "type": "object"
       },
       "OwnershipReceipt": {
+        "description": "Receipt of a completed ownership transfer.",
         "properties": {
           "owner_user_uuid": {
             "format": "uuid",
@@ -16931,6 +16990,7 @@
         "type": "object"
       },
       "OwnershipTransfer": {
+        "description": "Request body that transfers organization ownership.",
         "properties": {
           "to_user_uuid": {
             "format": "uuid",
@@ -17070,6 +17130,7 @@
         "type": "object"
       },
       "PasswordResetConfirmBody": {
+        "description": "Request body that completes a password reset with the emailed token.",
         "properties": {
           "new_password": {
             "default": "",
@@ -17086,6 +17147,7 @@
         "type": "object"
       },
       "PasswordResetRequestBody": {
+        "description": "Request body that asks for a password-reset email.",
         "properties": {
           "email": {
             "default": "",
@@ -17310,6 +17372,7 @@
         "type": "object"
       },
       "PipelineIssueOut": {
+        "description": "One issue found in a pipeline step.",
         "properties": {
           "code": {
             "description": "Stable code; i18n key settings.pipeline.issue.<code>",
@@ -17351,6 +17414,7 @@
         "type": "object"
       },
       "PipelineStepOut": {
+        "description": "The state of one pipeline step.",
         "properties": {
           "adapter_billing": {
             "default": false,
@@ -17492,6 +17556,7 @@
         "type": "object"
       },
       "PipelineView": {
+        "description": "The processing pipeline as the client shows it.",
         "properties": {
           "deployment_mode": {
             "enum": [
@@ -19594,6 +19659,7 @@
         "type": "object"
       },
       "ProjectDetail": {
+        "description": "A chat project with its system prompt.",
         "properties": {
           "conversation_count": {
             "default": 0,
@@ -19693,6 +19759,7 @@
         "type": "object"
       },
       "ProjectList": {
+        "description": "The user's chat projects.",
         "properties": {
           "projects": {
             "items": {
@@ -19896,7 +19963,7 @@
         "type": "object"
       },
       "ProviderDefaults": {
-        "description": "Default configuration for a provider",
+        "description": "Default configuration for a provider.",
         "properties": {
           "base_url_hint": {
             "$ref": "#/components/schemas/LLMBaseUrlHint"
@@ -20056,6 +20123,7 @@
         "type": "object"
       },
       "ProviderPolicyEntry": {
+        "description": "One cloud ASR provider with whether users may use it.",
         "properties": {
           "allowed_for_users": {
             "title": "Allowed For Users",
@@ -20086,6 +20154,7 @@
         "type": "object"
       },
       "ProviderPolicyResponse": {
+        "description": "The cloud ASR provider policy of the deployment.",
         "properties": {
           "providers": {
             "items": {
@@ -20107,6 +20176,7 @@
         "type": "object"
       },
       "ProviderPolicyUpdate": {
+        "description": "A change to the provider policy; ``None`` fields are left as they are.",
         "properties": {
           "allowed_for_users": {
             "anyOf": [
@@ -20837,6 +20907,7 @@
         "type": "object"
       },
       "QuestionStats": {
+        "description": "Question counts per speaker.",
         "properties": {
           "by_speaker": {
             "additionalProperties": {
@@ -22037,7 +22108,7 @@
         "type": "object"
       },
       "RetentionConfig": {
-        "description": "Response schema for file retention configuration",
+        "description": "Response schema for file retention configuration.",
         "properties": {
           "delete_error_files": {
             "title": "Delete Error Files",
@@ -22092,7 +22163,7 @@
         "type": "object"
       },
       "RetentionConfigUpdate": {
-        "description": "Schema for updating file retention configuration",
+        "description": "Schema for updating file retention configuration.",
         "properties": {
           "delete_error_files": {
             "anyOf": [
@@ -22169,7 +22240,7 @@
         "type": "object"
       },
       "RetentionPreviewFile": {
-        "description": "A single file entry in the retention preview response",
+        "description": "A single file entry in the retention preview response.",
         "properties": {
           "age_days": {
             "title": "Age Days",
@@ -22220,7 +22291,7 @@
         "type": "object"
       },
       "RetentionPreviewResponse": {
-        "description": "Response schema for retention preview (dry-run)",
+        "description": "Response schema for retention preview (dry-run).",
         "properties": {
           "file_count": {
             "title": "File Count",
@@ -22247,7 +22318,7 @@
         "type": "object"
       },
       "RetentionRunResponse": {
-        "description": "Response schema for a manual retention run trigger",
+        "description": "Response schema for a manual retention run trigger.",
         "properties": {
           "message": {
             "title": "Message",
@@ -22294,7 +22365,7 @@
         "type": "object"
       },
       "RetryConfig": {
-        "description": "Response schema for retry configuration",
+        "description": "Response schema for retry configuration.",
         "properties": {
           "fair_share_threshold": {
             "title": "Fair Share Threshold",
@@ -22318,7 +22389,7 @@
         "type": "object"
       },
       "RetryConfigUpdate": {
-        "description": "Schema for updating retry configuration",
+        "description": "Schema for updating retry configuration.",
         "properties": {
           "fair_share_threshold": {
             "anyOf": [
@@ -22402,6 +22473,7 @@
         "type": "string"
       },
       "S3ConnectionTestResponse": {
+        "description": "Result of testing the S3 backup connection.",
         "properties": {
           "bucket": {
             "anyOf": [
@@ -22437,6 +22509,7 @@
         "type": "object"
       },
       "S3Status": {
+        "description": "Status of the S3 backup destination.",
         "properties": {
           "bucket": {
             "title": "Bucket",
@@ -23383,6 +23456,7 @@
         "type": "object"
       },
       "SearchSynonymsLimits": {
+        "description": "The limits on synonym rules.",
         "properties": {
           "max_rule_chars": {
             "title": "Max Rule Chars",
@@ -23406,6 +23480,7 @@
         "type": "object"
       },
       "SearchSynonymsResponse": {
+        "description": "The synonym rules with their limits.",
         "properties": {
           "enabled": {
             "title": "Enabled",
@@ -23479,6 +23554,7 @@
         "type": "object"
       },
       "SelfErasureCreate": {
+        "description": "The request body that starts self-erasure; it must carry the confirmation word.",
         "properties": {
           "confirm": {
             "const": "ERASE",
@@ -23623,6 +23699,7 @@
         "type": "object"
       },
       "SelfErasureSettings": {
+        "description": "The deployment's self-erasure settings.",
         "properties": {
           "enabled": {
             "title": "Enabled",
@@ -23679,6 +23756,7 @@
         "type": "object"
       },
       "SelfErasureSettingsUpdate": {
+        "description": "A change to the self-erasure settings; ``None`` fields stay unchanged.",
         "properties": {
           "enabled": {
             "anyOf": [
@@ -23748,6 +23826,7 @@
         "type": "object"
       },
       "SelfErasureStatus": {
+        "description": "Whether self-erasure is offered to the user and its state.",
         "properties": {
           "can_reauthenticate": {
             "title": "Can Reauthenticate",
@@ -24293,6 +24372,7 @@
         "type": "object"
       },
       "SetActiveASRConfigRequest": {
+        "description": "The request body that makes one ASR configuration the active one.",
         "properties": {
           "config_uuid": {
             "anyOf": [
@@ -24323,7 +24403,7 @@
         "type": "object"
       },
       "SetActiveConfigRequest": {
-        "description": "Request to set active LLM configuration",
+        "description": "Request to set active LLM configuration.",
         "properties": {
           "configuration_id": {
             "format": "uuid",
@@ -24464,6 +24544,7 @@
         "type": "object"
       },
       "ShareCreate": {
+        "description": "The request body that shares a file with a user or a group.",
         "properties": {
           "permission": {
             "default": "viewer",
@@ -24524,6 +24605,7 @@
         "type": "object"
       },
       "ShareUpdate": {
+        "description": "A change to the permission of a share.",
         "properties": {
           "permission": {
             "pattern": "^(viewer|editor)$",
@@ -24910,6 +24992,7 @@
         "type": "object"
       },
       "SpaceRunPage": {
+        "description": "A page of search-space runs.",
         "properties": {
           "next_cursor": {
             "anyOf": [
@@ -24986,7 +25069,7 @@
         "type": "object"
       },
       "Speaker": {
-        "description": "Speaker with UUID as public identifier",
+        "description": "Speaker with UUID as public identifier.",
         "properties": {
           "attribute_confidence": {
             "anyOf": [
@@ -25951,6 +26034,7 @@
         "type": "object"
       },
       "SpeakerUpdate": {
+        "description": "A change to a speaker; ``None`` fields stay unchanged.",
         "properties": {
           "display_name": {
             "anyOf": [
@@ -26296,6 +26380,7 @@
         "type": "object"
       },
       "StorageSweepLastRun": {
+        "description": "Summary of the last storage-integrity sweep.",
         "properties": {
           "duration_seconds": {
             "title": "Duration Seconds",
@@ -26318,6 +26403,7 @@
         "type": "object"
       },
       "StorageSweepStarted": {
+        "description": "Acknowledgement of a started storage-integrity sweep.",
         "properties": {
           "force": {
             "default": false,
@@ -26347,6 +26433,7 @@
         "type": "object"
       },
       "StorageSweepStatus": {
+        "description": "Current state of the storage-integrity sweep.",
         "properties": {
           "last_run": {
             "anyOf": [
@@ -26471,7 +26558,7 @@
         "type": "object"
       },
       "SuggestedCollection": {
-        "description": "AI-suggested collection for organizing media\n\nAttributes:\n    name: Suggested collection name\n    confidence: LLM confidence score (0.0-1.0)\n    rationale: Brief reasoning for this suggestion (optional)",
+        "description": "AI-suggested collection for organizing media.\n\nAttributes:\n    name: Suggested collection name\n    confidence: LLM confidence score (0.0-1.0)\n    rationale: Brief reasoning for this suggestion (optional)",
         "properties": {
           "confidence": {
             "description": "Confidence score (0.0-1.0)",
@@ -26506,7 +26593,7 @@
         "type": "object"
       },
       "SuggestedTag": {
-        "description": "AI-suggested tag for media file\n\nAttributes:\n    name: Suggested tag name\n    confidence: LLM confidence score (0.0-1.0)\n    rationale: Brief reasoning for this suggestion (optional)",
+        "description": "AI-suggested tag for media file.\n\nAttributes:\n    name: Suggested tag name\n    confidence: LLM confidence score (0.0-1.0)\n    rationale: Brief reasoning for this suggestion (optional)",
         "properties": {
           "confidence": {
             "description": "Confidence score (0.0-1.0)",
@@ -26541,7 +26628,7 @@
         "type": "object"
       },
       "SummaryPrompt": {
-        "description": "Schema for summary prompt responses with UUID as public identifier",
+        "description": "Schema for summary prompt responses with UUID as public identifier.",
         "properties": {
           "author_name": {
             "anyOf": [
@@ -26710,7 +26797,7 @@
         "type": "object"
       },
       "SummaryPromptCreate": {
-        "description": "Schema for creating a new summary prompt",
+        "description": "Schema for creating a new summary prompt.",
         "properties": {
           "content_type": {
             "anyOf": [
@@ -26814,7 +26901,7 @@
         "type": "object"
       },
       "SummaryPromptShare": {
-        "description": "Schema for toggling prompt sharing",
+        "description": "Schema for toggling prompt sharing.",
         "properties": {
           "is_shared": {
             "title": "Is Shared",
@@ -26828,7 +26915,7 @@
         "type": "object"
       },
       "SummaryPromptUpdate": {
-        "description": "Schema for updating an existing summary prompt",
+        "description": "Schema for updating an existing summary prompt.",
         "properties": {
           "content_type": {
             "anyOf": [
@@ -26905,7 +26992,7 @@
         "type": "object"
       },
       "SummaryPromptWithCollections": {
-        "description": "Summary prompt with linked collection information",
+        "description": "Summary prompt with linked collection information.",
         "properties": {
           "author_name": {
             "anyOf": [
@@ -27138,6 +27225,7 @@
         "type": "object"
       },
       "SummaryTaskRequest": {
+        "description": "The request body that asks for a summary.",
         "properties": {
           "force_regenerate": {
             "default": false,
@@ -27160,6 +27248,7 @@
         "type": "object"
       },
       "SupportGrantOut": {
+        "description": "A support-access grant as returned to the client.",
         "properties": {
           "access_level": {
             "enum": [
@@ -27350,6 +27439,7 @@
         "type": "object"
       },
       "SupportGrantUseOut": {
+        "description": "One use of a support-access grant.",
         "properties": {
           "method": {
             "title": "Method",
@@ -27411,7 +27501,7 @@
         "type": "object"
       },
       "SupportedProvidersResponse": {
-        "description": "Response containing all supported providers with their defaults",
+        "description": "Response containing all supported providers with their defaults.",
         "properties": {
           "providers": {
             "items": {
@@ -28380,7 +28470,7 @@
         "type": "string"
       },
       "Task": {
-        "description": "Task schema - uses Celery task ID (string), not UUID",
+        "description": "Task schema - uses Celery task ID (string), not UUID.",
         "properties": {
           "age_category": {
             "anyOf": [
@@ -28587,6 +28677,7 @@
         "type": "object"
       },
       "TelemetryUpdate": {
+        "description": "The request body that turns telemetry on or off.",
         "properties": {
           "enabled": {
             "title": "Enabled",
@@ -28655,6 +28746,7 @@
         "type": "object"
       },
       "Token": {
+        "description": "An access and refresh token pair.",
         "properties": {
           "access_token": {
             "title": "Access Token",
@@ -28713,7 +28805,7 @@
         "type": "object"
       },
       "TopicSuggestionResponse": {
-        "description": "AI suggestions response for tags and collections\n\nAttributes:\n    uuid: Public identifier\n    media_file_id: Reference to media file (UUID)\n    user_id: Reference to user (UUID)\n    suggested_collections: AI-suggested collections\n    suggested_tags: AI-suggested tags\n    status: Suggestion status (pending, reviewed, accepted, rejected)\n    created_at: When suggestion was created",
+        "description": "AI suggestions response for tags and collections.\n\nAttributes:\n    uuid: Public identifier\n    media_file_id: Reference to media file (UUID)\n    user_id: Reference to user (UUID)\n    suggested_collections: AI-suggested collections\n    suggested_tags: AI-suggested tags\n    status: Suggestion status (pending, reviewed, accepted, rejected)\n    created_at: When suggestion was created",
         "properties": {
           "auto_applied_collections": {
             "description": "Auto-applied collection names",
@@ -28996,7 +29088,7 @@
         "type": "object"
       },
       "TranscriptSegment": {
-        "description": "Transcript segment with UUID as public identifier",
+        "description": "Transcript segment with UUID as public identifier.",
         "properties": {
           "confidence": {
             "anyOf": [
@@ -30127,6 +30219,7 @@
         "type": "object"
       },
       "TurnTakingStats": {
+        "description": "Turn-taking counts per speaker.",
         "properties": {
           "by_speaker": {
             "additionalProperties": {
@@ -30397,6 +30490,7 @@
         "type": "object"
       },
       "User": {
+        "description": "A user as returned to the client.",
         "properties": {
           "account_expires_at": {
             "anyOf": [
@@ -30572,6 +30666,7 @@
         "type": "object"
       },
       "UserASRSettingsCreate": {
+        "description": "The request body that creates a user ASR configuration.",
         "properties": {
           "access_key_id": {
             "anyOf": [
@@ -30648,6 +30743,7 @@
         "type": "object"
       },
       "UserASRSettingsResponse": {
+        "description": "A user ASR configuration as returned to the client, without its secrets.",
         "properties": {
           "access_key_id": {
             "anyOf": [
@@ -30826,6 +30922,7 @@
         "type": "object"
       },
       "UserASRSettingsUpdate": {
+        "description": "The request body that changes a user ASR configuration; ``None`` fields stay unchanged.",
         "properties": {
           "access_key_id": {
             "anyOf": [
@@ -31067,7 +31164,7 @@
         "type": "string"
       },
       "UserLLMConfigurationsList": {
-        "description": "Response containing all user's LLM configurations",
+        "description": "Response containing all user's LLM configurations.",
         "properties": {
           "active_configuration_id": {
             "anyOf": [
@@ -31117,7 +31214,7 @@
         "type": "object"
       },
       "UserLLMSettingsCreate": {
-        "description": "Schema for creating user LLM settings",
+        "description": "Schema for creating user LLM settings.",
         "properties": {
           "api_key": {
             "anyOf": [
@@ -31240,7 +31337,7 @@
         "type": "object"
       },
       "UserLLMSettingsPublic": {
-        "description": "Public schema that excludes sensitive information",
+        "description": "Public schema that excludes sensitive information.",
         "properties": {
           "aws_region": {
             "anyOf": [
@@ -31473,7 +31570,7 @@
         "type": "object"
       },
       "UserLLMSettingsUpdate": {
-        "description": "Schema for updating user LLM settings",
+        "description": "Schema for updating user LLM settings.",
         "properties": {
           "api_key": {
             "anyOf": [
@@ -32059,6 +32156,7 @@
         "type": "object"
       },
       "UserSpendReport": {
+        "description": "One user's LLM spend against their budget.",
         "properties": {
           "rates_verified_on": {
             "title": "Rates Verified On",
@@ -32139,6 +32237,7 @@
         "type": "object"
       },
       "UserUpdate": {
+        "description": "A change to a user; ``None`` fields stay unchanged.",
         "properties": {
           "account_expires_at": {
             "anyOf": [
@@ -34286,7 +34385,7 @@
         "type": "object"
       },
       "app__schemas__llm_settings__ConnectionTestResponse": {
-        "description": "Schema for connection test results",
+        "description": "Schema for connection test results.",
         "properties": {
           "message": {
             "title": "Message",
@@ -34841,7 +34940,7 @@
     },
     "/api/admin/auth-config/audit/{category}": {
       "get": {
-        "description": "Get audit log for configuration changes.\n\nReturns a keyset page of audit log entries for the specified category, ordered by\nmost recent first.\n\nArgs:\n    category: Configuration category to filter by\n    limit: Maximum number of entries to return (default 100)\n    cursor: ``next_cursor`` of the previous page\n\nReturns:\n    One page of audit log entries and the cursor after it\n\nRaises:\n    HTTPException: 400 if the category is not valid. This route had no\n        category check at all, and ``get_audit_log`` skipped its filter for an\n        unrecognised category — so ``/audit/anything`` returned the ENTIRE\n        audit log, every category, unfiltered.",
+        "description": "Get audit log for configuration changes.\n\nReturns a keyset page of audit log entries for the specified category, ordered by\nmost recent first.\n\nArgs:\n    category: Configuration category to filter by\n    limit: Maximum number of entries to return (default 100)\n    cursor: ``next_cursor`` of the previous page\n    current_user: The authenticated user.\n    db: Database session.\n\nReturns:\n    One page of audit log entries and the cursor after it\n\nRaises:\n    HTTPException: 400 if the category is not valid. This route had no\n        category check at all, and ``get_audit_log`` skipped its filter for an\n        unrecognised category — so ``/audit/anything`` returned the ENTIRE\n        audit log, every category, unfiltered.",
         "operationId": "get_audit_log_api_admin_auth_config_audit__category__get",
         "parameters": [
           {
@@ -34944,7 +35043,7 @@
         ]
       },
       "put": {
-        "description": "Designate — or clear — the config that carries auth mail.\n\nArgs:\n    request: Used for the audited source IP / user agent.\n    body: ``config_uuid`` of an existing, enabled config; empty clears it.\n\nReturns:\n    The resulting designation.\n\nRaises:\n    HTTPException: 400 when the UUID is malformed, names no config, or names\n        a disabled one. The read path degrades to env SMTP quietly enough\n        that a broken designation would otherwise only show up as\n        undelivered password resets.",
+        "description": "Designate — or clear — the config that carries auth mail.\n\nArgs:\n    request: Used for the audited source IP / user agent.\n    body: ``config_uuid`` of an existing, enabled config; empty clears it.\n    current_user: The authenticated user.\n    db: Database session.\n\nReturns:\n    The resulting designation.\n\nRaises:\n    HTTPException: 400 when the UUID is malformed, names no config, or names\n        a disabled one. The read path degrades to env SMTP quietly enough\n        that a broken designation would otherwise only show up as\n        undelivered password resets.",
         "operationId": "update_auth_mail_designation_api_admin_auth_config_email_designation_put",
         "requestBody": {
           "content": {
@@ -35047,7 +35146,7 @@
     },
     "/api/admin/auth-config/{category}": {
       "get": {
-        "description": "Get configuration for a specific category.\n\nArgs:\n    category: Configuration category (ldap, oidc, pki, etc.)\n\nReturns:\n    Dictionary of configuration key-value pairs for the category\n\nRaises:\n    HTTPException: If category is not valid",
+        "description": "Get configuration for a specific category.\n\nArgs:\n    category: Configuration category (ldap, oidc, pki, etc.)\n    current_user: The authenticated user.\n    db: Database session.\n\nReturns:\n    Dictionary of configuration key-value pairs for the category\n\nRaises:\n    HTTPException: If category is not valid",
         "operationId": "get_config_by_category_api_admin_auth_config__category__get",
         "parameters": [
           {
@@ -35095,7 +35194,7 @@
         ]
       },
       "put": {
-        "description": "Update configuration for a category.\n\nUpdates multiple configuration values for the specified category.\nAll changes are logged to the audit table.\n\nThe body stays an open dict because each category has its own key set; it is\nvalidated against that category's schema in ``bulk_update_category`` (unknown\nkeys, unparseable values, out-of-range numbers and rejected combinations all\nbecome a 400). Nothing is written unless the whole payload validates.\n\nArgs:\n    category: Configuration category to update\n    config: Dictionary of key-value pairs to update\n    request: FastAPI request object for audit logging\n\nReturns:\n    Success message and update count\n\nRaises:\n    HTTPException: 400 if the category or payload is invalid, 500 if the\n        update itself fails",
+        "description": "Update configuration for a category.\n\nUpdates multiple configuration values for the specified category.\nAll changes are logged to the audit table.\n\nThe body stays an open dict because each category has its own key set; it is\nvalidated against that category's schema in ``bulk_update_category`` (unknown\nkeys, unparseable values, out-of-range numbers and rejected combinations all\nbecome a 400). Nothing is written unless the whole payload validates.\n\nArgs:\n    category: Configuration category to update\n    config: Dictionary of key-value pairs to update\n    request: FastAPI request object for audit logging\n    current_user: The authenticated user.\n    db: Database session.\n\nReturns:\n    Success message and update count\n\nRaises:\n    HTTPException: 400 if the category or payload is invalid, 500 if the\n        update itself fails",
         "operationId": "update_config_category_api_admin_auth_config__category__put",
         "parameters": [
           {
@@ -35157,7 +35256,7 @@
     },
     "/api/admin/auth-config/{category}/test": {
       "post": {
-        "description": "Test connection for LDAP or OIDC.\n\nTests the provided configuration without saving it. Useful for\nvalidating settings before applying them. A secret the panel cannot show\n(the saved LDAP bind password) is taken from the saved configuration when\nthe form leaves it blank; see ``_test_ldap_connection``.\n\nArgs:\n    category: Configuration category (ldap or oidc)\n    config: Configuration values to test\n    db: Database session, read for the saved LDAP bind password\n\nReturns:\n    Test result with success status and message\n\nRaises:\n    HTTPException: If test is not supported for the category",
+        "description": "Test connection for LDAP or OIDC.\n\nTests the provided configuration without saving it. Useful for\nvalidating settings before applying them. A secret the panel cannot show\n(the saved LDAP bind password) is taken from the saved configuration when\nthe form leaves it blank; see ``_test_ldap_connection``.\n\nArgs:\n    category: Configuration category (ldap or oidc)\n    config: Configuration values to test\n    db: Database session, read for the saved LDAP bind password\n    current_user: The authenticated user.\n\nReturns:\n    Test result with success status and message\n\nRaises:\n    HTTPException: If test is not supported for the category",
         "operationId": "test_auth_connection_api_admin_auth_config__category__test_post",
         "parameters": [
           {
@@ -36430,7 +36529,7 @@
     },
     "/api/admin/first-run-wizard/complete": {
       "post": {
-        "description": "Mark the wizard complete. Idempotent — re-running it (from Settings, for\nsomeone who skipped the first time) and completing it again just re-stamps\nthe timestamp rather than erroring.",
+        "description": "Mark the wizard complete.\n\nIdempotent — re-running it (from Settings, for someone who skipped the first time) and\ncompleting it again just re-stamps the timestamp rather than erroring.",
         "operationId": "complete_first_run_wizard_api_admin_first_run_wizard_complete_post",
         "responses": {
           "200": {
@@ -36638,7 +36737,7 @@
         ]
       },
       "put": {
-        "description": "Replace the allow-list. Names only; without an entry an unclassified index keeps every\nerasure receipt ``unverified``. Audited with the count, not the names.",
+        "description": "Replace the allow-list.\n\nNames only; without an entry an unclassified index keeps every erasure receipt\n``unverified``. Audited with the count, not the names.",
         "operationId": "write_ignored_indices_api_admin_gdpr_erasure_receipt_ignored_indices_put",
         "requestBody": {
           "content": {
@@ -36770,6 +36869,7 @@
     },
     "/api/admin/gdpr/erasures/{ledger_uuid}/receipts": {
       "get": {
+        "description": "Return the caller's erasure receipts.",
         "operationId": "read_receipts_api_admin_gdpr_erasures__ledger_uuid__receipts_get",
         "parameters": [
           {
@@ -39035,7 +39135,7 @@
     },
     "/api/admin/removed-members/{ledger_uuid}/restore": {
       "post": {
-        "description": "Cancel the pending erasure and reactivate the account (403 for a super_admin's account or\nremoval unless the caller is one, 409 once the grace is over).",
+        "description": "Cancel the pending erasure and reactivate the account.\n\n403 for a super_admin's account or removal unless the caller is one, 409 once the grace\nis over.",
         "operationId": "restore_removed_member_api_admin_removed_members__ledger_uuid__restore_post",
         "parameters": [
           {
@@ -39874,7 +39974,7 @@
         ]
       },
       "put": {
-        "description": "Update garbage cleanup configuration settings (admin only).\n\nArgs:\n    config: New configuration values (only provided values are updated)\n\nReturns:\n    Updated garbage cleanup configuration",
+        "description": "Update garbage cleanup configuration settings (admin only).\n\nArgs:\n    config: New configuration values (only provided values are updated)\n    current_user: The authenticated user.\n    db: Database session.\n\nReturns:\n    Updated garbage cleanup configuration",
         "operationId": "update_garbage_cleanup_configuration_api_admin_settings_garbage_cleanup_put",
         "requestBody": {
           "content": {
@@ -40149,7 +40249,7 @@
         ]
       },
       "put": {
-        "description": "Update file retention configuration settings (admin only).\n\nArgs:\n    config: New configuration values (only provided values are updated)\n\nReturns:\n    Updated retention configuration",
+        "description": "Update file retention configuration settings (admin only).\n\nArgs:\n    config: New configuration values (only provided values are updated)\n    current_user: The authenticated user.\n    db: Database session.\n\nReturns:\n    Updated retention configuration",
         "operationId": "update_retention_configuration_api_admin_settings_retention_config_put",
         "requestBody": {
           "content": {
@@ -40339,7 +40439,7 @@
         ]
       },
       "put": {
-        "description": "Update retry configuration settings (admin only).\n\nArgs:\n    config: New configuration values (only provided values are updated)\n\nReturns:\n    Updated retry configuration",
+        "description": "Update retry configuration settings (admin only).\n\nArgs:\n    config: New configuration values (only provided values are updated)\n    current_user: The authenticated user.\n    db: Database session.\n\nReturns:\n    Updated retry configuration",
         "operationId": "update_retry_configuration_api_admin_settings_retry_config_put",
         "requestBody": {
           "content": {
@@ -41558,7 +41658,7 @@
         ]
       },
       "post": {
-        "description": "Create a new user (admin only)",
+        "description": "Create a new user (admin only).",
         "operationId": "create_admin_user_api_admin_users_post",
         "requestBody": {
           "content": {
@@ -41749,7 +41849,7 @@
     },
     "/api/admin/users/{user_uuid}": {
       "delete": {
-        "description": "Delete a user and all their data (admin only).\n\n**Phase boundary (issue #695).** The three cascade helpers that\n``user_deletion_service.delete_user_account`` runs delete\n``media_file`` (and every table hanging off it) via **bulk** SQL — one statement,\nno instances loaded, no cascade — which never reaches ``file_cleanup_service``'s\nobject-storage/OpenSearch destroy. Left alone, every deleted account's recordings\nstayed in MinIO forever. The fix keeps that bulk delete (it is why\n``_delete_user_media_files`` exists — see its docstring) but reads the storage plan\nwith ``load_account_purge_plans`` **before** the savepoint, and destroys those\nexternal copies with ``purge_account_external_copies`` **after** ``db.commit()`` —\nwith no transaction open, matching ``purge_media_file``'s own phase split. Doing\nthat I/O on a live session previously wedged the DB for up to 1h26m\n(``idle in transaction``); doing it inside the savepoint would have meant a slow\nMinIO/OpenSearch round trip holds a lock for the whole cascade.\n\nArgs:\n    user_uuid: UUID of the user to delete\n    db: Database session\n    current_user: Current admin user\n\nReturns:\n    ``{\"message\": str, \"storage_objects_failed\": int}`` — the count is 0 when\n    every external object was confirmed gone.\n\nRaises:\n    HTTPException: If user not found or deletion not allowed",
+        "description": "Delete a user and all their data (admin only).\n\n**Phase boundary (issue #695).** The three cascade helpers that\n``user_deletion_service.delete_user_account`` runs delete\n``media_file`` (and every table hanging off it) via **bulk** SQL — one statement,\nno instances loaded, no cascade — which never reaches ``file_cleanup_service``'s\nobject-storage/OpenSearch destroy. Left alone, every deleted account's recordings\nstayed in MinIO forever. The fix keeps that bulk delete (it is why\n``_delete_user_media_files`` exists — see its docstring) but reads the storage plan\nwith ``load_account_purge_plans`` **before** the savepoint, and destroys those\nexternal copies with ``purge_account_external_copies`` **after** ``db.commit()`` —\nwith no transaction open, matching ``purge_media_file``'s own phase split. Doing\nthat I/O on a live session previously wedged the DB for up to 1h26m\n(``idle in transaction``); doing it inside the savepoint would have meant a slow\nMinIO/OpenSearch round trip holds a lock for the whole cascade.\n\nArgs:\n    user_uuid: UUID of the user to delete\n    db: Database session\n    current_user: Current admin user\n    request: The incoming request.\n\nReturns:\n    ``{\"message\": str, \"storage_objects_failed\": int}`` — the count is 0 when\n    every external object was confirmed gone.\n\nRaises:\n    HTTPException: If user not found or deletion not allowed",
         "operationId": "delete_admin_user_api_admin_users__user_uuid__delete",
         "parameters": [
           {
@@ -43179,7 +43279,7 @@
     },
     "/api/auth/banner": {
       "get": {
-        "description": "PUBLIC endpoint - returns banner text without authentication.\nCalled before login to display classification banner.\nFedRAMP AC-8 compliance.\n\nReads the DB-backed settings, not the environment: this is the endpoint the\nSPA actually calls for the banner, and it ignored every value a super_admin\nset in the admin UI.",
+        "description": "PUBLIC endpoint - returns banner text without authentication.\n\nCalled before login to display classification banner. FedRAMP AC-8 compliance.\n\nReads the DB-backed settings, not the environment: this is the endpoint the\nSPA actually calls for the banner, and it ignored every value a super_admin\nset in the admin UI.",
         "operationId": "get_login_banner_api_auth_banner_get",
         "responses": {
           "200": {
@@ -43232,7 +43332,7 @@
     },
     "/api/auth/demo": {
       "get": {
-        "description": "Reset time and last-upgrade time for the banner and login page. Public: the login\npage needs it before a session exists. Reports ``enabled: false`` and nothing else\nanywhere but a demo deployment.",
+        "description": "Reset time and last-upgrade time for the banner and login page.\n\nPublic: the login page needs it before a session exists. Reports ``enabled: false`` and\nnothing else anywhere but a demo deployment.",
         "operationId": "get_demo_info_api_auth_demo_get",
         "responses": {
           "200": {
@@ -43254,7 +43354,7 @@
     },
     "/api/auth/demo/attributions": {
       "get": {
-        "description": "Licence and credit for every seeded file the caller owns (CC BY terms require it to\nbe shown wherever the file is viewed).",
+        "description": "Licence and credit for every seeded file the caller owns.\n\nCC BY terms require it to be shown wherever the file is viewed.",
         "operationId": "get_demo_attributions_api_auth_demo_attributions_get",
         "responses": {
           "200": {
@@ -43551,7 +43651,7 @@
     },
     "/api/auth/login": {
       "post": {
-        "description": "OAuth2 compatible token login, get an access token for future requests.\n\nRate limited to prevent brute force attacks.\nAccount lockout enforced after repeated failed attempts.\n\nUses atomic check-and-record for lockout to prevent race conditions where\nmultiple concurrent requests could bypass lockout by checking before\nthe failed attempt is recorded.\n\nArgs:\n    request: FastAPI request object (for rate limiting)\n    form_data: OAuth2 form data with username and password\n    db: Database session\n\nReturns:\n    Access token and token type\n\nRaises:\n    HTTPException: If authentication fails, account locked, or rate limit exceeded",
+        "description": "OAuth2 compatible token login, get an access token for future requests.\n\nRate limited to prevent brute force attacks.\nAccount lockout enforced after repeated failed attempts.\n\nUses atomic check-and-record for lockout to prevent race conditions where\nmultiple concurrent requests could bypass lockout by checking before\nthe failed attempt is recorded.\n\nArgs:\n    request: FastAPI request object (for rate limiting)\n    form_data: OAuth2 form data with username and password\n    db: Database session\n    response: The outgoing response, for headers and cookies.\n\nReturns:\n    Access token and token type\n\nRaises:\n    HTTPException: If authentication fails, account locked, or rate limit exceeded",
         "operationId": "login_for_access_token_api_auth_login_post",
         "requestBody": {
           "content": {
@@ -43649,7 +43749,7 @@
     },
     "/api/auth/me": {
       "get": {
-        "description": "Get current user using the current_user dependency",
+        "description": "Get current user using the current_user dependency.",
         "operationId": "read_users_me_api_auth_me_get",
         "responses": {
           "200": {
@@ -44105,7 +44205,7 @@
     },
     "/api/auth/pki/authenticate": {
       "post": {
-        "description": "Authenticate via X.509 client certificate.\n\nThe reverse proxy (Nginx) must be configured to pass the client\ncertificate information via headers (X-Client-Cert or X-Client-Cert-DN).\n\nRate limited and lockout-tracked like every other auth route: this mints access and\nrefresh tokens, so leaving it unthrottled made it the cheapest brute-force surface in\nthe app (an attacker who can reach the backend directly can retry DN guesses forever).\n\nArgs:\n    request: FastAPI request object (required by the rate limiter)\n    db: Database session\n\nReturns:\n    JSONResponse with access/refresh tokens, plus httpOnly auth cookies\n\nRaises:\n    HTTPException: 400 if PKI is disabled or the user is inactive, 401 if the\n        certificate is invalid/missing or the identity is locked out",
+        "description": "Authenticate via X.509 client certificate.\n\nThe reverse proxy (Nginx) must be configured to pass the client\ncertificate information via headers (X-Client-Cert or X-Client-Cert-DN).\n\nRate limited and lockout-tracked like every other auth route: this mints access and\nrefresh tokens, so leaving it unthrottled made it the cheapest brute-force surface in\nthe app (an attacker who can reach the backend directly can retry DN guesses forever).\n\nArgs:\n    request: FastAPI request object (required by the rate limiter)\n    db: Database session\n    response: The outgoing response, for headers and cookies.\n\nReturns:\n    JSONResponse with access/refresh tokens, plus httpOnly auth cookies\n\nRaises:\n    HTTPException: 400 if PKI is disabled or the user is inactive, 401 if the\n        certificate is invalid/missing or the identity is locked out",
         "operationId": "pki_login_api_auth_pki_authenticate_post",
         "responses": {
           "200": {
@@ -44347,7 +44447,7 @@
     },
     "/api/auth/token": {
       "post": {
-        "description": "OAuth2 compatible token login, get an access token for future requests.\n\nRate limited to prevent brute force attacks.\nAccount lockout enforced after repeated failed attempts.\n\nUses atomic check-and-record for lockout to prevent race conditions where\nmultiple concurrent requests could bypass lockout by checking before\nthe failed attempt is recorded.\n\nArgs:\n    request: FastAPI request object (for rate limiting)\n    form_data: OAuth2 form data with username and password\n    db: Database session\n\nReturns:\n    Access token and token type\n\nRaises:\n    HTTPException: If authentication fails, account locked, or rate limit exceeded",
+        "description": "OAuth2 compatible token login, get an access token for future requests.\n\nRate limited to prevent brute force attacks.\nAccount lockout enforced after repeated failed attempts.\n\nUses atomic check-and-record for lockout to prevent race conditions where\nmultiple concurrent requests could bypass lockout by checking before\nthe failed attempt is recorded.\n\nArgs:\n    request: FastAPI request object (for rate limiting)\n    form_data: OAuth2 form data with username and password\n    db: Database session\n    response: The outgoing response, for headers and cookies.\n\nReturns:\n    Access token and token type\n\nRaises:\n    HTTPException: If authentication fails, account locked, or rate limit exceeded",
         "operationId": "login_for_access_token_api_auth_token_post",
         "requestBody": {
           "content": {
@@ -44389,7 +44489,7 @@
     },
     "/api/auth/token/refresh": {
       "post": {
-        "description": "Exchange a refresh token for new access and refresh tokens.\n\nThis endpoint allows clients to obtain a new access token without\nrequiring the user to re-authenticate with credentials.\n\nSecurity (FedRAMP AC-12, OAuth 2.1):\n- Validates refresh token signature and expiration\n- Checks token is not revoked (Redis blacklist)\n- Rate limited to prevent abuse\n- Implements refresh token rotation (revokes old, issues new)\n- Limits impact of stolen refresh tokens\n\nArgs:\n    request: FastAPI request object (for rate limiting)\n    body: Request body containing refresh_token\n    db: Database session\n\nReturns:\n    New access token, token type, and new rotated refresh token\n\nRaises:\n    HTTPException: If refresh token is invalid, expired, or revoked",
+        "description": "Exchange a refresh token for new access and refresh tokens.\n\nThis endpoint allows clients to obtain a new access token without\nrequiring the user to re-authenticate with credentials.\n\nSecurity (FedRAMP AC-12, OAuth 2.1):\n- Validates refresh token signature and expiration\n- Checks token is not revoked (Redis blacklist)\n- Rate limited to prevent abuse\n- Implements refresh token rotation (revokes old, issues new)\n- Limits impact of stolen refresh tokens\n\nArgs:\n    request: FastAPI request object (for rate limiting)\n    body: Request body containing refresh_token\n    db: Database session\n    response: The outgoing response, for headers and cookies.\n\nReturns:\n    New access token, token type, and new rotated refresh token\n\nRaises:\n    HTTPException: If refresh token is invalid, expired, or revoked",
         "operationId": "refresh_access_token_api_auth_token_refresh_post",
         "requestBody": {
           "content": {
@@ -47860,7 +47960,7 @@
         ]
       },
       "post": {
-        "description": "Upload a media file for transcription",
+        "description": "Upload a media file for transcription.",
         "operationId": "upload_media_file_api_files_post",
         "requestBody": {
           "content": {
@@ -47909,7 +48009,7 @@
     },
     "/api/files/batch-extract": {
       "post": {
-        "description": "Extract AI suggestions for multiple files in batch\n\nArgs:\n    file_uuids: List of file UUIDs to process\n    force_regenerate: Force re-extraction for all files\n    db: Database session\n    current_user: Authenticated user\n\nReturns:\n    Acknowledgment that batch processing has been triggered",
+        "description": "Extract AI suggestions for multiple files in batch.\n\nArgs:\n    file_uuids: List of file UUIDs to process\n    force_regenerate: Force re-extraction for all files\n    db: Database session\n    current_user: Authenticated user\n    ctx: Request context (user, tenant and role).\n\nReturns:\n    Acknowledgment that batch processing has been triggered",
         "operationId": "batch_extract_topics_api_files_batch_extract_post",
         "requestBody": {
           "content": {
@@ -48178,7 +48278,7 @@
     },
     "/api/files/management/cleanup-orphaned": {
       "post": {
-        "description": "Recover every file stuck mid-processing, deployment-wide (admin only).\n\n**The path is a misnomer and the behaviour is the contract.** This runs\n``check_for_stuck_files`` (6 h threshold) and then ``recover_stuck_file`` over\nthe result — it is the bulk sibling of ``POST /tasks/system/fix-file/{uuid}``\nand it has never touched an orphan. Real orphan cleanup (rows whose storage\nobject is gone, and the reverse) is ``POST /admin/data-integrity``. The path\nstays as it is because operator runbooks and cron jobs already call it;\nrenaming it would break them to fix a spelling.\n\nThe response used to carry a ``marked_orphaned`` counter that was initialized\nand never incremented, so it reported ``0`` on every call in every deployment\n— an operator reading it concluded there was nothing to clean up. It is gone\nrather than wired up: nothing in this handler marks anything orphaned.\n\nArgs:\n    dry_run: Count the stuck files and change nothing.\n\nReturns:\n    ``stuck_files_found``, how many were ``recovered``, per-file ``errors``,\n    and the ``dry_run`` flag that was applied. A dry run always reports\n    ``recovered: 0``.\n\nRaises:\n    HTTPException: 403 for a non-admin caller, 500 if the sweep itself fails.",
+        "description": "Recover every file stuck mid-processing, deployment-wide (admin only).\n\n**The path is a misnomer and the behaviour is the contract.** This runs\n``check_for_stuck_files`` (6 h threshold) and then ``recover_stuck_file`` over\nthe result — it is the bulk sibling of ``POST /tasks/system/fix-file/{uuid}``\nand it has never touched an orphan. Real orphan cleanup (rows whose storage\nobject is gone, and the reverse) is ``POST /admin/data-integrity``. The path\nstays as it is because operator runbooks and cron jobs already call it;\nrenaming it would break them to fix a spelling.\n\nThe response used to carry a ``marked_orphaned`` counter that was initialized\nand never incremented, so it reported ``0`` on every call in every deployment\n— an operator reading it concluded there was nothing to clean up. It is gone\nrather than wired up: nothing in this handler marks anything orphaned.\n\nArgs:\n    dry_run: Count the stuck files and change nothing.\n    current_user: The authenticated user.\n    db: Database session.\n\nReturns:\n    ``stuck_files_found``, how many were ``recovered``, per-file ``errors``,\n    and the ``dry_run`` flag that was applied. A dry run always reports\n    ``recovered: 0``.\n\nRaises:\n    HTTPException: 403 for a non-admin caller, 500 if the sweep itself fails.",
         "operationId": "recover_stuck_files_bulk_api_files_management_cleanup_orphaned_post",
         "parameters": [
           {
@@ -48413,7 +48513,7 @@
     },
     "/api/files/owners": {
       "get": {
-        "description": "List the owners of files visible to the caller, for the gallery's\nownership filter (issue #966).\n\n**Closed enumeration, not a directory search.** This deliberately takes\nno free-text query parameter — the caller receives the (capped) list of\nowners of files they can already see and narrows it client-side, the same\nshape ``SearchableMultiSelect`` already uses for tags and collections. A\nfree-text parameter would turn an authorized list into an\naccount-probing oracle, which is exactly what this route must not be.\n\n**Scope is `get_accessible_owners`**, which joins ``User`` against the\nIDENTICAL predicate ``GET /files`` uses to decide what this caller can\nsee (``PermissionService.get_accessible_file_ids_subquery``, or the same\norg-tenant predicate for an admin) — never the tenant-wide scope\n``GET /users/search`` uses for the sharing picker. A user who shares\nnothing with anyone else, and with whom nothing is shared, sees only\nthemselves here.\n\n**Rate-limited** the same way as ``GET /users/search``\n(``RATE_LIMIT_DIRECTORY_PER_MINUTE``), as a volume/noise bound — the\nauthorization boundary is the join predicate above, not this limit.\n\n**Payload-minimized**: reuses ``UserSearchResult`` — the exact wire shape\nthe sharing picker already exposes (``uuid``, ``full_name``,\n``masked_email``) — so this route exposes no more per-owner information\nthan the app already shows elsewhere.",
+        "description": "List the owners of files visible to the caller (issue #966).\n\nFeeds the gallery's ownership filter.\n\n**Closed enumeration, not a directory search.** This deliberately takes\nno free-text query parameter — the caller receives the (capped) list of\nowners of files they can already see and narrows it client-side, the same\nshape ``SearchableMultiSelect`` already uses for tags and collections. A\nfree-text parameter would turn an authorized list into an\naccount-probing oracle, which is exactly what this route must not be.\n\n**Scope is `get_accessible_owners`**, which joins ``User`` against the\nIDENTICAL predicate ``GET /files`` uses to decide what this caller can\nsee (``PermissionService.get_accessible_file_ids_subquery``, or the same\norg-tenant predicate for an admin) — never the tenant-wide scope\n``GET /users/search`` uses for the sharing picker. A user who shares\nnothing with anyone else, and with whom nothing is shared, sees only\nthemselves here.\n\n**Rate-limited** the same way as ``GET /users/search``\n(``RATE_LIMIT_DIRECTORY_PER_MINUTE``), as a volume/noise bound — the\nauthorization boundary is the join predicate above, not this limit.\n\n**Payload-minimized**: reuses ``UserSearchResult`` — the exact wire shape\nthe sharing picker already exposes (``uuid``, ``full_name``,\n``masked_email``) — so this route exposes no more per-owner information\nthan the app already shows elsewhere.",
         "operationId": "list_file_owners_api_files_owners_get",
         "responses": {
           "200": {
@@ -48444,7 +48544,7 @@
     },
     "/api/files/prepare": {
       "post": {
-        "description": "Prepare for a file upload by creating a MediaFile record and returning the file ID.\nThis allows the frontend to track the file ID before the actual upload begins.\n\nIf a file hash is provided, check if a duplicate file already exists. When\n``use_presigned`` is true, the response additionally includes an\napplication-level ``task_id`` and a presigned PUT URL for the browser to\nupload bytes directly to MinIO, bypassing the API container entirely.",
+        "description": "Prepare for a file upload by creating a MediaFile record and returning the file ID.\n\nThis allows the frontend to track the file ID before the actual upload begins.\n\nIf a file hash is provided, check if a duplicate file already exists. When\n``use_presigned`` is true, the response additionally includes an\napplication-level ``task_id`` and a presigned PUT URL for the browser to\nupload bytes directly to MinIO, bypassing the API container entirely.",
         "operationId": "prepare_upload_api_files_prepare_post",
         "requestBody": {
           "content": {
@@ -48496,7 +48596,7 @@
     },
     "/api/files/process-url": {
       "post": {
-        "description": "Process a media URL by dispatching background tasks.\n\nSupports YouTube, Vimeo, Twitter/X, TikTok, and 1800+ other platforms via yt-dlp.\nYouTube playlists are also supported.\n\nDeclared ``def``, not ``async def`` (issue #284 A2.4). Every call in this handler is\nblocking: ``yt-dlp``'s ``extract_info`` performs a full metadata fetch against the\nremote platform (seconds, sometimes tens of seconds), the rate limiter talks to Redis,\nand the duplicate check / placeholder insert talk to Postgres. In an ``async def``\nhandler all of that ran *on the event loop*, so a single slow YouTube lookup stalled\nevery other request served by the process. A plain ``def`` handler is dispatched to\nStarlette's threadpool instead, which is the same mechanism as ``run_in_threadpool``\nwithout hand-wrapping each call site.\n\nArgs:\n    request_data: URLProcessingRequest containing the media URL\n    db: Database session\n    current_user: Authenticated user\n\nReturns:\n    Union[MediaFileSchema, PlaylistProcessingResponse]:\n        - For single videos: MediaFile object with pending status\n        - For playlists: PlaylistProcessingResponse with processing details\n\nRaises:\n    HTTPException:\n        - 400 if URL is missing, invalid, or unsupported\n        - 409 if URL already exists for user (single videos only)\n        - 401 if user is not authenticated\n        - 500 for server errors\n\nExamples:\n    YouTube video:\n        POST /process-url\n        {\"url\": \"https://www.youtube.com/watch?v=dQw4w9WgXcQ\"}\n\n    YouTube playlist:\n        POST /process-url\n        {\"url\": \"https://youtube.com/playlist?list=PLClBBDzHMVijJfoN2EY_3OpmHfRIv4eGO\"}\n\n    Vimeo video:\n        POST /process-url\n        {\"url\": \"https://vimeo.com/123456789\"}",
+        "description": "Process a media URL by dispatching background tasks.\n\nSupports YouTube, Vimeo, Twitter/X, TikTok, and 1800+ other platforms via yt-dlp.\nYouTube playlists are also supported.\n\nDeclared ``def``, not ``async def`` (issue #284 A2.4). Every call in this handler is\nblocking: ``yt-dlp``'s ``extract_info`` performs a full metadata fetch against the\nremote platform (seconds, sometimes tens of seconds), the rate limiter talks to Redis,\nand the duplicate check / placeholder insert talk to Postgres. In an ``async def``\nhandler all of that ran *on the event loop*, so a single slow YouTube lookup stalled\nevery other request served by the process. A plain ``def`` handler is dispatched to\nStarlette's threadpool instead, which is the same mechanism as ``run_in_threadpool``\nwithout hand-wrapping each call site.\n\nArgs:\n    request_data: URLProcessingRequest containing the media URL\n    db: Database session\n    current_user: Authenticated user\n    ctx: Request context (user, tenant and role).\n    http_request: The incoming HTTP request.\n\nReturns:\n    Union[MediaFileSchema, PlaylistProcessingResponse]:\n        - For single videos: MediaFile object with pending status\n        - For playlists: PlaylistProcessingResponse with processing details\n\nRaises:\n    HTTPException:\n        - 400 if URL is missing, invalid, or unsupported\n        - 409 if URL already exists for user (single videos only)\n        - 401 if user is not authenticated\n        - 500 for server errors\n\nExamples:\n    YouTube video:\n        POST /process-url\n        {\"url\": \"https://www.youtube.com/watch?v=dQw4w9WgXcQ\"}\n\n    YouTube playlist:\n        POST /process-url\n        {\"url\": \"https://youtube.com/playlist?list=PLClBBDzHMVijJfoN2EY_3OpmHfRIv4eGO\"}\n\n    Vimeo video:\n        POST /process-url\n        {\"url\": \"https://vimeo.com/123456789\"}",
         "operationId": "process_media_url_api_files_process_url_post",
         "requestBody": {
           "content": {
@@ -48851,7 +48951,7 @@
         ]
       },
       "put": {
-        "description": "Update a media file's metadata",
+        "description": "Update a media file's metadata.",
         "operationId": "update_media_file_endpoint_api_files__file_uuid__put",
         "parameters": [
           {
@@ -48960,7 +49060,7 @@
     },
     "/api/files/{file_uuid}/cache": {
       "delete": {
-        "description": "Clear cached processed videos for a file (e.g., after speaker name updates)",
+        "description": "Clear cached processed videos for a file (e.g., after speaker name updates).",
         "operationId": "clear_video_cache_api_files__file_uuid__cache_delete",
         "parameters": [
           {
@@ -50093,7 +50193,7 @@
     },
     "/api/files/{file_uuid}/reprocess": {
       "post": {
-        "description": "Reprocess a media file for transcription with optional settings",
+        "description": "Reprocess a media file for transcription with optional settings.",
         "operationId": "reprocess_media_file_api_files__file_uuid__reprocess_post",
         "parameters": [
           {
@@ -50207,7 +50307,7 @@
     },
     "/api/files/{file_uuid}/retry-summary": {
       "post": {
-        "description": "Retry failed summary generation for a file",
+        "description": "Retry failed summary generation for a file.",
         "operationId": "retry_summary_api_files__file_uuid__retry_summary_post",
         "parameters": [
           {
@@ -50521,7 +50621,7 @@
     },
     "/api/files/{file_uuid}/stream-url": {
       "get": {
-        "description": "Generate a short-lived presigned URL for secure media streaming.\n\nThis follows AWS/GCS best practices for secure content delivery:\n- Bounded expiration (``MEDIA_URL_EXPIRE_SECONDS``, 6 hours by default, for video and audio;\n  ``THUMBNAIL_URL_EXPIRE_SECONDS``, 15 minutes, for thumbnails), capped at 5 minutes under a\n  support-access grant\n- Cryptographically signed by MinIO (AWS Signature V4)\n- User must be authenticated and authorized\n\nArgs:\n    file_uuid: UUID of the media file\n    media_type: Type of media to stream - \"video\", \"thumbnail\", or \"audio\"\n\nReturns:\n    url: Presigned URL for direct MinIO access, or an HLS playlist URL when no browser\n        plays the original (``delivery`` says which)\n    expires_in: Seconds until URL expires\n    content_type: MIME type of the content\n    playback: For media, what the URL serves: \"original\", \"transcoded\" (an on-demand\n        HLS transcode), \"converted\" (audio an HLS stream carries because no browser\n        decodes the original), \"audio_only\" (the sound of a video that is not\n        transcoded), \"unavailable\" (the original, because the engine cannot serve\n        playback) or \"redacted\" (the audio-masked copy). None for a thumbnail.\n    delivery: \"progressive\" (a plain file URL) or \"hls\" (a playlist). Media only.\n    mime: RFC 6381 type of the original for the client's ``canPlayType`` check. Media only.\n    is_public: Whether the file is public\n\nA reader whose redaction policy masks audio (``redaction.mask_audio``, or the admin floor)\ngets the masked copy instead, ``playback: \"redacted\"``. While it renders the answer is a\n``202`` with ``Retry-After`` and ``{\"status\": \"preparing\", \"forced\": bool}``: a forced mask\nblocks playback, an opt-in lets the client offer the original. A ``409`` means the span scan\nhas not finished (the same condition that withholds the transcript).",
+        "description": "Generate a short-lived presigned URL for secure media streaming.\n\nThis follows AWS/GCS best practices for secure content delivery:\n- Bounded expiration (``MEDIA_URL_EXPIRE_SECONDS``, 6 hours by default, for video and audio;\n  ``THUMBNAIL_URL_EXPIRE_SECONDS``, 15 minutes, for thumbnails), capped at 5 minutes under a\n  support-access grant\n- Cryptographically signed by MinIO (AWS Signature V4)\n- User must be authenticated and authorized\n\nArgs:\n    file_uuid: UUID of the media file\n    media_type: Type of media to stream - \"video\", \"thumbnail\", or \"audio\"\n    ctx: Request context (user, tenant and role).\n    current_user: The authenticated user.\n    db: Database session.\n    redact: Redaction mode requested by the caller.\n    request: The incoming request.\n\nReturns:\n    url: Presigned URL for direct MinIO access, or an HLS playlist URL when no browser\n        plays the original (``delivery`` says which)\n    expires_in: Seconds until URL expires\n    content_type: MIME type of the content\n    playback: For media, what the URL serves: \"original\", \"transcoded\" (an on-demand\n        HLS transcode), \"converted\" (audio an HLS stream carries because no browser\n        decodes the original), \"audio_only\" (the sound of a video that is not\n        transcoded), \"unavailable\" (the original, because the engine cannot serve\n        playback) or \"redacted\" (the audio-masked copy). None for a thumbnail.\n    delivery: \"progressive\" (a plain file URL) or \"hls\" (a playlist). Media only.\n    mime: RFC 6381 type of the original for the client's ``canPlayType`` check. Media only.\n    is_public: Whether the file is public\n\nA reader whose redaction policy masks audio (``redaction.mask_audio``, or the admin floor)\ngets the masked copy instead, ``playback: \"redacted\"``. While it renders the answer is a\n``202`` with ``Retry-After`` and ``{\"status\": \"preparing\", \"forced\": bool}``: a forced mask\nblocks playback, an opt-in lets the client offer the original. A ``409`` means the span scan\nhas not finished (the same condition that withholds the transcript).",
         "operationId": "get_media_file_stream_url_api_files__file_uuid__stream_url_get",
         "parameters": [
           {
@@ -50591,7 +50691,7 @@
     },
     "/api/files/{file_uuid}/suggestions": {
       "get": {
-        "description": "Get AI tag and collection suggestions for a media file\n\nAnswers 204 (no body) when the file has no suggestions yet, so the file page's routine\nprobe is not a failed request; 404 is reserved for a file that does not exist.\n\nArgs:\n    file_uuid: Media file UUID\n    db: Database session\n    current_user: Authenticated user\n\nReturns:\n    Tag and collection suggestions from AI",
+        "description": "Get AI tag and collection suggestions for a media file.\n\nAnswers 204 (no body) when the file has no suggestions yet, so the file page's routine\nprobe is not a failed request; 404 is reserved for a file that does not exist.\n\nArgs:\n    file_uuid: Media file UUID\n    db: Database session\n    current_user: Authenticated user\n    ctx: Request context (user, tenant and role).\n\nReturns:\n    Tag and collection suggestions from AI",
         "operationId": "get_topic_suggestions_api_files__file_uuid__suggestions_get",
         "parameters": [
           {
@@ -50642,7 +50742,7 @@
     },
     "/api/files/{file_uuid}/summarize": {
       "post": {
-        "description": "Trigger AI-powered summarization for a transcript\n\nThis endpoint starts a background task to generate a comprehensive BLUF-format\nsummary using your configured LLM provider (vLLM, OpenAI, Ollama, etc.).\n\n**Requirements:**\n- File must belong to the authenticated user\n- Transcript must be completed and available\n- Speaker embedding matching should be completed for best results\n\n**Process:**\n1. Validates file ownership and transcript availability\n2. Starts background Celery task for LLM summarization\n3. Returns task ID for progress tracking\n\n**Summary Format:**\n- **BLUF**: Bottom Line Up Front executive summary\n- **Speaker Analysis**: Talk time, key points, contributions\n- **Content Sections**: Time-based topic breakdown\n- **Action Items**: Assigned tasks with priorities and due dates\n- **Key Decisions**: Concrete decisions made\n- **Follow-up Items**: Future discussion points",
+        "description": "Trigger AI-powered summarization for a transcript.\n\nThis endpoint starts a background task to generate a comprehensive BLUF-format\nsummary using your configured LLM provider (vLLM, OpenAI, Ollama, etc.).\n\n**Requirements:**\n- File must belong to the authenticated user\n- Transcript must be completed and available\n- Speaker embedding matching should be completed for best results\n\n**Process:**\n1. Validates file ownership and transcript availability\n2. Starts background Celery task for LLM summarization\n3. Returns task ID for progress tracking\n\n**Summary Format:**\n- **BLUF**: Bottom Line Up Front executive summary\n- **Speaker Analysis**: Talk time, key points, contributions\n- **Content Sections**: Time-based topic breakdown\n- **Action Items**: Assigned tasks with priorities and due dates\n- **Key Decisions**: Concrete decisions made\n- **Follow-up Items**: Future discussion points",
         "operationId": "trigger_summarization_api_files__file_uuid__summarize_post",
         "parameters": [
           {
@@ -50706,7 +50806,7 @@
     },
     "/api/files/{file_uuid}/summary": {
       "delete": {
-        "description": "Delete a file's summary\n\nClears ``summary_data`` — the summary itself — and, on a deployment upgraded\nacross #67, the vestigial ``summary_opensearch_id`` pointer into the retired\n``transcript_summaries`` index. Nothing new ever sets that column; the\ndocuments it pointed at are swept by file deletion and GDPR erasure\n(``services/file_cleanup_service.py``) until an operator drops the index.",
+        "description": "Delete a file's summary.\n\nClears ``summary_data`` — the summary itself — and, on a deployment upgraded\nacross #67, the vestigial ``summary_opensearch_id`` pointer into the retired\n``transcript_summaries`` index. Nothing new ever sets that column; the\ndocuments it pointed at are swept by file deletion and GDPR erasure\n(``services/file_cleanup_service.py``) until an operator drops the index.",
         "operationId": "delete_summary_api_files__file_uuid__summary_delete",
         "parameters": [
           {
@@ -50756,7 +50856,7 @@
         ]
       },
       "get": {
-        "description": "Retrieve the latest AI-generated summary for a file\n\nReturns the most recent structured summary with BLUF format,\nincluding speaker analysis, action items, decisions, and more.\n\n**Source: ``media_file.summary_data``, and only that.** The summarization task\nwrites the column and the column is what the file page renders; the retired\n``transcript_summaries`` index held a byte-for-byte copy that this handler\nused to prefer (#67).\n\n**Response includes:**\n- Complete BLUF-formatted summary\n- Processing metadata (provider, model, timing)",
+        "description": "Retrieve the latest AI-generated summary for a file.\n\nReturns the most recent structured summary with BLUF format,\nincluding speaker analysis, action items, decisions, and more.\n\n**Source: ``media_file.summary_data``, and only that.** The summarization task\nwrites the column and the column is what the file page renders; the retired\n``transcript_summaries`` index held a byte-for-byte copy that this handler\nused to prefer (#67).\n\n**Response includes:**\n- Complete BLUF-formatted summary\n- Processing metadata (provider, model, timing)",
         "operationId": "get_file_summary_api_files__file_uuid__summary_get",
         "parameters": [
           {
@@ -50806,7 +50906,7 @@
     },
     "/api/files/{file_uuid}/summary-status": {
       "get": {
-        "description": "Get the summary status for a file and LLM availability\n\nReturns:\n    - summary_status: 'pending', 'processing', 'completed', 'failed'\n    - llm_available: whether LLM service is available\n    - llm_settings_unavailable: the settings could not be read (outage), which is not\n      the same as \"no provider configured\"\n    - can_retry: whether a failed summary can be retried\n    - summary_exists: whether a summary already exists",
+        "description": "Get the summary status for a file and LLM availability.\n\nReturns:\n    - summary_status: 'pending', 'processing', 'completed', 'failed'\n    - llm_available: whether LLM service is available\n    - llm_settings_unavailable: the settings could not be read (outage), which is not\n      the same as \"no provider configured\"\n    - can_retry: whether a failed summary can be retried\n    - summary_exists: whether a summary already exists",
         "operationId": "get_summary_status_api_files__file_uuid__summary_status_get",
         "parameters": [
           {
@@ -51101,7 +51201,7 @@
     },
     "/api/files/{file_uuid}/transcript/segments/{segment_uuid}": {
       "put": {
-        "description": "Update a specific transcript segment",
+        "description": "Update a specific transcript segment.",
         "operationId": "update_transcript_segment_api_files__file_uuid__transcript_segments__segment_uuid__put",
         "parameters": [
           {
@@ -52212,7 +52312,7 @@
     },
     "/api/llm-settings": {
       "get": {
-        "description": "Get all user's LLM configurations, plus those shared within the caller's tenant",
+        "description": "Get all user's LLM configurations, plus those shared within the caller's tenant.",
         "operationId": "get_user_configurations_api_llm_settings_get",
         "responses": {
           "200": {
@@ -52237,7 +52337,7 @@
         ]
       },
       "post": {
-        "description": "Create a new LLM configuration for the current user",
+        "description": "Create a new LLM configuration for the current user.",
         "operationId": "create_user_llm_configuration_api_llm_settings_post",
         "requestBody": {
           "content": {
@@ -52284,7 +52384,7 @@
     },
     "/api/llm-settings/all": {
       "delete": {
-        "description": "Delete all user's LLM configurations (revert to system defaults)",
+        "description": "Delete all user's LLM configurations (revert to system defaults).",
         "operationId": "delete_all_user_configurations_api_llm_settings_all_delete",
         "responses": {
           "200": {
@@ -52311,7 +52411,7 @@
     },
     "/api/llm-settings/anthropic/models": {
       "get": {
-        "description": "Get available models from Anthropic API.\nIf config_id is provided and no api_key, will use the stored API key from that config.",
+        "description": "Get available models from Anthropic API.\n\nIf config_id is provided and no api_key, will use the stored API key from that config.",
         "operationId": "get_anthropic_models_api_llm_settings_anthropic_models_get",
         "parameters": [
           {
@@ -52409,7 +52509,7 @@
     },
     "/api/llm-settings/config/{config_uuid}": {
       "delete": {
-        "description": "Delete a specific LLM configuration",
+        "description": "Delete a specific LLM configuration.",
         "operationId": "delete_user_llm_configuration_api_llm_settings_config__config_uuid__delete",
         "parameters": [
           {
@@ -52455,7 +52555,7 @@
         ]
       },
       "get": {
-        "description": "Get a specific user's LLM configuration",
+        "description": "Get a specific user's LLM configuration.",
         "operationId": "get_user_configuration_api_llm_settings_config__config_uuid__get",
         "parameters": [
           {
@@ -52501,7 +52601,7 @@
         ]
       },
       "put": {
-        "description": "Update a specific LLM configuration",
+        "description": "Update a specific LLM configuration.",
         "operationId": "update_user_llm_configuration_api_llm_settings_config__config_uuid__put",
         "parameters": [
           {
@@ -52751,7 +52851,7 @@
     },
     "/api/llm-settings/encryption-test": {
       "get": {
-        "description": "Test the encryption system (for debugging)",
+        "description": "Test the encryption system (for debugging).",
         "operationId": "test_encryption_endpoint_api_llm_settings_encryption_test_get",
         "responses": {
           "200": {
@@ -52805,7 +52905,7 @@
     },
     "/api/llm-settings/ollama/models": {
       "get": {
-        "description": "Get available models from an Ollama instance\n\nRate-limited (issue #676): fetches a caller-supplied ``base_url`` server-side —\nsee ``get_llm_outbound_rate_limit``.",
+        "description": "Get available models from an Ollama instance.\n\nRate-limited (issue #676): fetches a caller-supplied ``base_url`` server-side —\nsee ``get_llm_outbound_rate_limit``.",
         "operationId": "get_ollama_models_api_llm_settings_ollama_models_get",
         "parameters": [
           {
@@ -53102,7 +53202,7 @@
     },
     "/api/llm-settings/test": {
       "post": {
-        "description": "Test connection to LLM provider without saving settings.\nIf config_id is provided and no api_key, will use the stored API key from that config.\nOnly the caller's OWN config lends its key here: this request carries a\ncaller-chosen ``base_url``, so a shared config's key would go wherever the caller\npointed it. Users of a shared config test it with ``/test-config/{uuid}``, which\ndials the endpoint stored on the config.\n\nRate-limited (issue #676): this handler makes a server-side outbound request to a\ncaller-supplied ``base_url`` and sits behind ``get_current_active_user``, not an\nadmin gate — see ``get_llm_outbound_rate_limit``.",
+        "description": "Test connection to LLM provider without saving settings.\n\nIf config_id is provided and no api_key, will use the stored API key from that config. Only\nthe caller's OWN config lends its key here: this request carries a caller-chosen\n``base_url``, so a shared config's key would go wherever the caller pointed it. Users of a\nshared config test it with ``/test-config/{uuid}``, which dials the endpoint stored on the\nconfig.\n\nRate-limited (issue #676): this handler makes a server-side outbound request to a\ncaller-supplied ``base_url`` and sits behind ``get_current_active_user``, not an\nadmin gate — see ``get_llm_outbound_rate_limit``.",
         "operationId": "test_llm_connection_api_llm_settings_test_post",
         "requestBody": {
           "content": {
@@ -53149,7 +53249,7 @@
     },
     "/api/llm-settings/test-config/{config_uuid}": {
       "post": {
-        "description": "Test connection for a specific LLM configuration",
+        "description": "Test connection for a specific LLM configuration.",
         "operationId": "test_specific_configuration_api_llm_settings_test_config__config_uuid__post",
         "parameters": [
           {
@@ -53197,7 +53297,7 @@
     },
     "/api/llm-settings/test-current": {
       "post": {
-        "description": "Test connection using current user's active LLM configuration",
+        "description": "Test connection using current user's active LLM configuration.",
         "operationId": "test_active_configuration_api_llm_settings_test_current_post",
         "responses": {
           "200": {
@@ -53224,7 +53324,7 @@
     },
     "/api/llm/status": {
       "get": {
-        "description": "Check if LLM services are available for the current user\n\nReturns:\n    Dictionary containing LLM availability status and details",
+        "description": "Check if LLM services are available for the current user.\n\nReturns:\n    Dictionary containing LLM availability status and details",
         "operationId": "get_llm_status_api_llm_status_get",
         "responses": {
           "200": {
@@ -53253,7 +53353,7 @@
     },
     "/api/llm/test-connection": {
       "post": {
-        "description": "Test connection to the configured LLM service\n\nReturns:\n    Dictionary containing connection test results",
+        "description": "Test connection to the configured LLM service.\n\nReturns:\n    Dictionary containing connection test results",
         "operationId": "test_llm_connection_api_llm_test_connection_post",
         "responses": {
           "200": {
@@ -53282,7 +53382,7 @@
     },
     "/api/my-files/request-recovery": {
       "post": {
-        "description": "Request recovery for all of the current user's problem files.\nThis triggers the same recovery process that admins can run, limited to the\ncaller's files in the ACTIVE tenant.",
+        "description": "Request recovery for all of the current user's problem files.\n\nThis triggers the same recovery process that admins can run, limited to the caller's files\nin the ACTIVE tenant.",
         "operationId": "request_user_recovery_api_my_files_request_recovery_post",
         "responses": {
           "200": {
@@ -53340,7 +53440,7 @@
     },
     "/api/my-files/{file_uuid}/retry": {
       "post": {
-        "description": "Retry processing for a file that failed or is stuck.\nAvailable to all users for their own files.",
+        "description": "Retry processing for a file that failed or is stuck.\n\nAvailable to all users for their own files.",
         "operationId": "retry_file_processing_api_my_files__file_uuid__retry_post",
         "parameters": [
           {
@@ -54326,6 +54426,7 @@
     },
     "/api/org-admin/gdpr/erasures/{ledger_uuid}/receipts": {
       "get": {
+        "description": "Return the organization's erasure receipts (org admin).",
         "operationId": "read_org_receipts_api_org_admin_gdpr_erasures__ledger_uuid__receipts_get",
         "parameters": [
           {
@@ -55452,6 +55553,7 @@
     },
     "/api/org-admin/support-access": {
       "get": {
+        "description": "List the support-access grants requested against the caller's organization.",
         "operationId": "list_org_grants_api_org_admin_support_access_get",
         "parameters": [
           {
@@ -55545,6 +55647,7 @@
     },
     "/api/org-admin/support-access/{grant_uuid}/approve": {
       "post": {
+        "description": "Approve a pending support-access grant as an organization admin.",
         "operationId": "approve_org_grant_api_org_admin_support_access__grant_uuid__approve_post",
         "parameters": [
           {
@@ -55609,6 +55712,7 @@
     },
     "/api/org-admin/support-access/{grant_uuid}/deny": {
       "post": {
+        "description": "Deny a pending support-access grant as an organization admin.",
         "operationId": "deny_org_grant_api_org_admin_support_access__grant_uuid__deny_post",
         "parameters": [
           {
@@ -55673,6 +55777,7 @@
     },
     "/api/org-admin/support-access/{grant_uuid}/uses": {
       "get": {
+        "description": "List the recorded uses of one of the organization's support-access grants.",
         "operationId": "list_org_grant_uses_api_org_admin_support_access__grant_uuid__uses_get",
         "parameters": [
           {
@@ -56725,7 +56830,7 @@
     },
     "/api/prompts": {
       "get": {
-        "description": "Retrieve summary prompts with filtering and pagination.\n\nThis endpoint allows users to fetch both system-provided prompts and their own\ncustom prompts for AI summarization. Results can be filtered by content type\nand paginated for efficient retrieval.\n\nArgs:\n    db: Database session dependency\n    current_user: Current authenticated user\n    cursor: The previous page's ``next_cursor`` (keyset paging; omit for the first page)\n    limit: Maximum number of prompts to return (default: 100, max: 1000)\n    content_type: Optional filter by content type (any of\n                 ``SELECTABLE_CONTENT_TYPES`` or ``speaker_identification``)\n    include_system: Whether to include system-provided default prompts\n    include_user: Whether to include user's custom prompts\n\nReturns:\n    SummaryPromptList: One keyset page of prompts and the cursor after it\n\nRaises:\n    HTTPException: If database query fails",
+        "description": "Retrieve summary prompts with filtering and pagination.\n\nThis endpoint allows users to fetch both system-provided prompts and their own\ncustom prompts for AI summarization. Results can be filtered by content type\nand paginated for efficient retrieval.\n\nArgs:\n    db: Database session dependency\n    current_user: Current authenticated user\n    cursor: The previous page's ``next_cursor`` (keyset paging; omit for the first page)\n    limit: Maximum number of prompts to return (default: 100, max: 1000)\n    content_type: Optional filter by content type (any of\n                 ``SELECTABLE_CONTENT_TYPES`` or ``speaker_identification``)\n    include_system: Whether to include system-provided default prompts\n    include_user: Whether to include user's custom prompts\n    ctx: Request context (user, tenant and role).\n    include_shared: Include shared prompts from other users.\n\nReturns:\n    SummaryPromptList: One keyset page of prompts and the cursor after it\n\nRaises:\n    HTTPException: If database query fails",
         "operationId": "get_prompts_api_prompts_get",
         "parameters": [
           {
@@ -56893,7 +56998,7 @@
     },
     "/api/prompts/active/current": {
       "get": {
-        "description": "Get the user's currently active summary prompt",
+        "description": "Get the user's currently active summary prompt.",
         "operationId": "get_active_prompt_api_prompts_active_current_get",
         "responses": {
           "200": {
@@ -56920,7 +57025,7 @@
     },
     "/api/prompts/active/set": {
       "post": {
-        "description": "Set the user's active summary prompt",
+        "description": "Set the user's active summary prompt.",
         "operationId": "set_active_prompt_api_prompts_active_set_post",
         "requestBody": {
           "content": {
@@ -57158,7 +57263,7 @@
     },
     "/api/prompts/{prompt_uuid}": {
       "delete": {
-        "description": "Delete a custom summary prompt (user's own prompts only)",
+        "description": "Delete a custom summary prompt (user's own prompts only).",
         "operationId": "delete_prompt_api_prompts__prompt_uuid__delete",
         "parameters": [
           {
@@ -57204,7 +57309,7 @@
         ]
       },
       "get": {
-        "description": "Get a specific prompt by UUID",
+        "description": "Get a specific prompt by UUID.",
         "operationId": "get_prompt_api_prompts__prompt_uuid__get",
         "parameters": [
           {
@@ -57250,7 +57355,7 @@
         ]
       },
       "put": {
-        "description": "Update a custom summary prompt (user's own prompts only)",
+        "description": "Update a custom summary prompt (user's own prompts only).",
         "operationId": "update_prompt_api_prompts__prompt_uuid__put",
         "parameters": [
           {
@@ -57356,7 +57461,7 @@
     },
     "/api/search": {
       "get": {
-        "description": "Google-style hybrid search across all transcripts.\n\nReturns results grouped by file with timestamped occurrences.\nUses BM25 + vector search with Reciprocal Rank Fusion (RRF).\n\nArgs:\n    q: Search query text.\n    page: Page number (1-indexed).\n    page_size: Number of results per page.\n    speakers: Optional speaker name filters.\n    tags: Optional tag filters.\n    date_from: Optional start date filter.\n    date_to: Optional end date filter.\n    sort_by: Sort field - relevance, upload_time, completed_at, filename, duration, file_size.\n    sort_order: Sort direction - asc or desc.\n\nReturns:\n    Search results grouped by file with highlighted snippets.\n\nNotes:\n    - Results are sorted in unified order by the requested field. RRF scores\n      already combine both keyword and semantic signals.\n    - Sorting by 'completed_at' uses upload_time as a fallback since the completion\n      timestamp is not indexed in the search layer.\n    - **Rate-limited** (issue #904), keyed per-user: ``RATE_LIMIT_SEARCH_PER_MINUTE``\n      (default 30/minute) — this route can burn ~2s of Presidio snippet masking\n      per call. ``/count`` and ``/suggestions`` are deliberately NOT limited: they\n      are per-keystroke polls by design (``TranscriptSearch.svelte``,\n      ``SearchAutocomplete.svelte``), built to be cheap\n      (see ``search_match_count``'s docstring), already quarantine-hardened by\n      issue #817. A 30/min cap on either would break the find bar.",
+        "description": "Google-style hybrid search across all transcripts.\n\nReturns results grouped by file with timestamped occurrences.\nUses BM25 + vector search with Reciprocal Rank Fusion (RRF).\n\nArgs:\n    q: Search query text.\n    page: Page number (1-indexed).\n    page_size: Number of results per page.\n    speakers: Optional speaker name filters.\n    tags: Optional tag filters.\n    date_from: Optional start date filter.\n    date_to: Optional end date filter.\n    sort_by: Sort field - relevance, upload_time, completed_at, filename, duration, file_size.\n    sort_order: Sort direction - asc or desc.\n    ctx: Request context (user, tenant and role).\n    db: Database session.\n    filters: Shared search filter parameters.\n    request: The incoming request.\n    response: The outgoing response, for headers and cookies.\n    result_type: Deprecated; superseded by ``sources`` (issue #760).\n    search_mode: Search mode: hybrid or keyword.\n    sources: Which result sources to search; wins over ``result_type`` when both are supplied.\n\nReturns:\n    Search results grouped by file with highlighted snippets.\n\nNotes:\n    - Results are sorted in unified order by the requested field. RRF scores\n      already combine both keyword and semantic signals.\n    - Sorting by 'completed_at' uses upload_time as a fallback since the completion\n      timestamp is not indexed in the search layer.\n    - **Rate-limited** (issue #904), keyed per-user: ``RATE_LIMIT_SEARCH_PER_MINUTE``\n      (default 30/minute) — this route can burn ~2s of Presidio snippet masking\n      per call. ``/count`` and ``/suggestions`` are deliberately NOT limited: they\n      are per-keystroke polls by design (``TranscriptSearch.svelte``,\n      ``SearchAutocomplete.svelte``), built to be cheap\n      (see ``search_match_count``'s docstring), already quarantine-hardened by\n      issue #817. A 30/min cap on either would break the find bar.",
         "operationId": "search_transcripts_api_search_get",
         "parameters": [
           {
@@ -58003,7 +58108,7 @@
     },
     "/api/search/did-you-mean": {
       "get": {
-        "description": "A spelling correction the caller could actually find, never applied automatically.\n\nThe suggester's ``collate`` re-runs each candidate under the caller's tenant, ACL,\navailability and hidden-file scope, so a term that exists only in files the caller cannot\nread is never offered (``services/search/did_you_mean.py``).\n\nArgs:\n    q: The query that found few or no results.\n\nReturns:\n    ``{\"suggestion\": {\"text\", \"highlighted\"} | null}``.",
+        "description": "A spelling correction the caller could actually find, never applied automatically.\n\nThe suggester's ``collate`` re-runs each candidate under the caller's tenant, ACL,\navailability and hidden-file scope, so a term that exists only in files the caller cannot\nread is never offered (``services/search/did_you_mean.py``).\n\nArgs:\n    q: The query that found few or no results.\n    ctx: Request context (user, tenant and role).\n    db: Database session.\n\nReturns:\n    ``{\"suggestion\": {\"text\", \"highlighted\"} | null}``.",
         "operationId": "search_did_you_mean_api_search_did_you_mean_get",
         "parameters": [
           {
@@ -58437,7 +58542,7 @@
     },
     "/api/search/models/neural/{model_name}/deploy": {
       "post": {
-        "description": "Deploy a registered neural model for inference.\n\nThe model must be registered first. Deployment loads the model into\nmemory for fast inference.\n\nArgs:\n    model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.\n\nReturns:\n    Dict with deployment status.",
+        "description": "Deploy a registered neural model for inference.\n\nThe model must be registered first. Deployment loads the model into\nmemory for fast inference.\n\nArgs:\n    model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.\n    ctx: Request context (user, tenant and role).\n    current_user: The authenticated user.\n\nReturns:\n    Dict with deployment status.",
         "operationId": "deploy_neural_model_api_search_models_neural__model_name__deploy_post",
         "parameters": [
           {
@@ -58487,7 +58592,7 @@
     },
     "/api/search/models/neural/{model_name}/register": {
       "post": {
-        "description": "Register a neural model in OpenSearch.\n\nDownloads and registers the model from HuggingFace. This may take\nseveral minutes depending on model size.\n\nArgs:\n    model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.\n\nReturns:\n    Dict with registration status and model_id.",
+        "description": "Register a neural model in OpenSearch.\n\nDownloads and registers the model from HuggingFace. This may take\nseveral minutes depending on model size.\n\nArgs:\n    model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.\n    ctx: Request context (user, tenant and role).\n    current_user: The authenticated user.\n\nReturns:\n    Dict with registration status and model_id.",
         "operationId": "register_neural_model_api_search_models_neural__model_name__register_post",
         "parameters": [
           {
@@ -58537,7 +58642,7 @@
     },
     "/api/search/models/neural/{model_name}/undeploy": {
       "post": {
-        "description": "Undeploy a neural model to free memory.\n\nThe model remains registered and can be redeployed later.\n\nArgs:\n    model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.\n\nReturns:\n    Dict with undeploy status.",
+        "description": "Undeploy a neural model to free memory.\n\nThe model remains registered and can be redeployed later.\n\nArgs:\n    model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.\n    ctx: Request context (user, tenant and role).\n    current_user: The authenticated user.\n\nReturns:\n    Dict with undeploy status.",
         "operationId": "undeploy_neural_model_api_search_models_neural__model_name__undeploy_post",
         "parameters": [
           {
@@ -58953,7 +59058,7 @@
     },
     "/api/search/reindex": {
       "post": {
-        "description": "Re-index existing transcripts **deployment-wide**, one coordinator per owner.\n\nAdmin-only, and because the scope is every tenant's corpus it also needs the\ndeployment-scope right: any admin in a single-tenant deployment, a ``super_admin``\nin a multi-tenant one (``ctx.bypass.require_deployment_scope``).\n\nEvery mode used to dispatch a single ``reindex_transcripts_task`` for\n``current_user.id`` (issue #627). Since that coordinator filters\n``MediaFile.user_id == user_id``, an admin pressing \"Reindex all\" repaired\ntheir own account and left every other user's files untouched — silently,\nwith a success toast. The fan-out is #437's\n``dispatch_reindex_for_every_owner``, reused rather than reimplemented; the\nscope of the two narrower modes comes from\n``services/search/reindex_scope.py``.\n\nArgs:\n    file_uuids: Optional list of specific file UUIDs, resolved to whichever\n        accounts own them. ``None`` = every owner's whole corpus.\n    pending_only: If True, only reindex files that have no chunks in\n        OpenSearch — surveyed across every owner, not just the caller's.\n\nReturns:\n    Dict with the caller's ``task_id`` (the run the settings panel's progress\n    stream is keyed to), the per-owner task ids, and how many owners were\n    dispatched.\n\nRaises:\n    HTTPException: 503 when nothing could be queued at all.",
+        "description": "Re-index existing transcripts **deployment-wide**, one coordinator per owner.\n\nAdmin-only, and because the scope is every tenant's corpus it also needs the\ndeployment-scope right: any admin in a single-tenant deployment, a ``super_admin``\nin a multi-tenant one (``ctx.bypass.require_deployment_scope``).\n\nEvery mode used to dispatch a single ``reindex_transcripts_task`` for\n``current_user.id`` (issue #627). Since that coordinator filters\n``MediaFile.user_id == user_id``, an admin pressing \"Reindex all\" repaired\ntheir own account and left every other user's files untouched — silently,\nwith a success toast. The fan-out is #437's\n``dispatch_reindex_for_every_owner``, reused rather than reimplemented; the\nscope of the two narrower modes comes from\n``services/search/reindex_scope.py``.\n\nArgs:\n    file_uuids: Optional list of specific file UUIDs, resolved to whichever\n        accounts own them. ``None`` = every owner's whole corpus.\n    pending_only: If True, only reindex files that have no chunks in\n        OpenSearch — surveyed across every owner, not just the caller's.\n    ctx: Request context (user, tenant and role).\n    current_user: The authenticated user.\n    db: Database session.\n\nReturns:\n    Dict with the caller's ``task_id`` (the run the settings panel's progress\n    stream is keyed to), the per-owner task ids, and how many owners were\n    dispatched.\n\nRaises:\n    HTTPException: 503 when nothing could be queued at all.",
         "operationId": "trigger_reindex_api_search_reindex_post",
         "parameters": [
           {
@@ -59332,7 +59437,7 @@
     },
     "/api/search/suggestions": {
       "get": {
-        "description": "Auto-complete suggestions as user types.\n\nReturns ranked suggestions from title prefix matches,\nspeaker name matches, and frequent content terms.\n\nQuarantined (DMCA/abuse takedown) and trashed files are excluded on BOTH the\ntitle and speaker legs inside ``HybridSearchService.get_suggestions`` itself\n(issue #817), through the ``availability`` field on their documents — the\nspeaker-name leg carries no file linkage a post-filter here could check.\n\nArgs:\n    q: Search prefix text.\n    limit: Maximum number of suggestions.\n\nReturns:\n    List of suggestion items with type and text.",
+        "description": "Auto-complete suggestions as user types.\n\nReturns ranked suggestions from title prefix matches,\nspeaker name matches, and frequent content terms.\n\nQuarantined (DMCA/abuse takedown) and trashed files are excluded on BOTH the\ntitle and speaker legs inside ``HybridSearchService.get_suggestions`` itself\n(issue #817), through the ``availability`` field on their documents — the\nspeaker-name leg carries no file linkage a post-filter here could check.\n\nArgs:\n    q: Search prefix text.\n    limit: Maximum number of suggestions.\n    ctx: Request context (user, tenant and role).\n    db: Database session.\n\nReturns:\n    List of suggestion items with type and text.",
         "operationId": "search_suggestions_api_search_suggestions_get",
         "parameters": [
           {
@@ -59474,7 +59579,7 @@
     },
     "/api/speaker-attributes/migration/start": {
       "post": {
-        "description": "Start bulk speaker attribute detection.\n\nArgs:\n    force: If True, reset all speaker attributes and reprocess all files.",
+        "description": "Start bulk speaker attribute detection.\n\nArgs:\n    force: If True, reset all speaker attributes and reprocess all files.\n    current_user: The authenticated user.\n    db: Database session.",
         "operationId": "start_attribute_migration_api_speaker_attributes_migration_start_post",
         "parameters": [
           {
@@ -60921,7 +61026,7 @@
     },
     "/api/speakers": {
       "get": {
-        "description": "List all speakers for the current user with intelligent suggestions.\n\nThis endpoint provides comprehensive speaker data including:\n- Basic speaker information and verification status\n- Automatic profile assignments when speakers are labeled\n- Smart profile suggestions via embedding similarity\n- Pre-filtered, consolidated suggestions ready for frontend display\n\nAll business logic for speaker suggestions and filtering is handled server-side.\nThe frontend receives clean, ready-to-display data without needing additional processing.\n\nArgs:\n    verified_only (bool): If true, return only verified speakers.\n    file_uuid (Optional[str]): If provided, return only speakers associated with this file.\n    for_filter (bool): If true, return only speakers with distinct display names for filtering.\n    q, limit, profile_id, is_profile, include_unnamed: ``for_filter=True`` only —\n        server-side type-to-search (substring, case-insensitive), page size, profile\n        scoping, and whether to also offer unlabeled diarization labels (#743).\n        Ignored otherwise.\n\nReturns:\n    List[dict]: Speaker objects with embedded suggestion data and profile information.",
+        "description": "List all speakers for the current user with intelligent suggestions.\n\nThis endpoint provides comprehensive speaker data including:\n- Basic speaker information and verification status\n- Automatic profile assignments when speakers are labeled\n- Smart profile suggestions via embedding similarity\n- Pre-filtered, consolidated suggestions ready for frontend display\n\nAll business logic for speaker suggestions and filtering is handled server-side.\nThe frontend receives clean, ready-to-display data without needing additional processing.\n\nArgs:\n    verified_only (bool): If true, return only verified speakers.\n    file_uuid (Optional[str]): If provided, return only speakers associated with this file.\n    for_filter (bool): If true, return only speakers with distinct display names for filtering.\n    q, limit, profile_id, is_profile, include_unnamed: ``for_filter=True`` only —\n        server-side type-to-search (substring, case-insensitive), page size, profile\n        scoping, and whether to also offer unlabeled diarization labels (#743).\n        Ignored otherwise.\n    ctx: Request context (user, tenant and role).\n    current_user: The authenticated user.\n    cursor: Opaque page cursor: the previous page's X-Next-Cursor response header.\n    db: Database session.\n    include_unnamed: Include speakers that have no display name yet.\n    is_profile: for_filter only: restrict to profile-linked (true) or unlinked (false) speakers.\n    limit: Page size.\n    profile_id: for_filter only: profile UUID.\n    q: for_filter only: substring search on display name.\n\nReturns:\n    List[dict]: Speaker objects with embedded suggestion data and profile information.",
         "operationId": "list_speakers_api_speakers_get",
         "parameters": [
           {
@@ -61104,7 +61209,7 @@
         ]
       },
       "post": {
-        "description": "Create a new speaker for a specific media file",
+        "description": "Create a new speaker for a specific media file.",
         "operationId": "create_speaker_api_speakers_post",
         "parameters": [
           {
@@ -61162,7 +61267,7 @@
     },
     "/api/speakers/{speaker_uuid}": {
       "get": {
-        "description": "Get details of a specific speaker with computed status",
+        "description": "Get details of a specific speaker with computed status.",
         "operationId": "get_speaker_api_speakers__speaker_uuid__get",
         "parameters": [
           {
@@ -61640,6 +61745,7 @@
     },
     "/api/support-access/grants/{grant_uuid}": {
       "get": {
+        "description": "Return one support-access grant.",
         "operationId": "get_grant_api_support_access_grants__grant_uuid__get",
         "parameters": [
           {
@@ -61752,6 +61858,7 @@
     },
     "/api/support-access/grants/{grant_uuid}/uses": {
       "get": {
+        "description": "List the recorded uses of one support-access grant.",
         "operationId": "get_grant_uses_api_support_access_grants__grant_uuid__uses_get",
         "parameters": [
           {
@@ -61956,7 +62063,7 @@
     },
     "/api/system/stats": {
       "get": {
-        "description": "Get system statistics accessible to all authenticated users, where the\n``system.hardware_stats`` capability is enabled.\n\nReturns system health metrics (CPU, memory, disk, GPU) and aggregate\nstatistics about files, tasks, and models. Self-host/community\ndeployments enable this capability by default (any signed-in user on\na single-tenant instance reasonably sees their own server's health);\nthe cloud edition disables it for tenants (``cloud/capabilities.py``),\nsince this data is shared multi-tenant infrastructure telemetry and\nplatform-wide aggregate counts, not anything scoped to the caller's own\norganization. Platform staff still bypass the gate\n(``require_capability``'s ``platform_admin_bypass``).\n\n``transcripts.total_segments`` and ``speakers.total`` are planner estimates once the table\nholds 100,000 rows or more (``*_is_estimate`` says which); smaller tables are exact.",
+        "description": "Get system statistics accessible to all authenticated users.\n\nWhere the ``system.hardware_stats`` capability is enabled.\n\nReturns system health metrics (CPU, memory, disk, GPU) and aggregate\nstatistics about files, tasks, and models. Self-host/community\ndeployments enable this capability by default (any signed-in user on\na single-tenant instance reasonably sees their own server's health);\nthe cloud edition disables it for tenants (``cloud/capabilities.py``),\nsince this data is shared multi-tenant infrastructure telemetry and\nplatform-wide aggregate counts, not anything scoped to the caller's own\norganization. Platform staff still bypass the gate\n(``require_capability``'s ``platform_admin_bypass``).\n\n``transcripts.total_segments`` and ``speakers.total`` are planner estimates once the table\nholds 100,000 rows or more (``*_is_estimate`` says which); smaller tables are exact.",
         "operationId": "get_system_stats_api_system_stats_get",
         "responses": {
           "200": {
@@ -63104,7 +63211,7 @@
     },
     "/api/tasks/fix-inconsistent-files": {
       "post": {
-        "description": "Attempt to fix all media files with inconsistent state",
+        "description": "Attempt to fix all media files with inconsistent state.",
         "operationId": "fix_all_inconsistent_files_api_tasks_fix_inconsistent_files_post",
         "responses": {
           "200": {
@@ -63165,7 +63272,7 @@
     },
     "/api/tasks/recover-stuck-tasks": {
       "post": {
-        "description": "Attempt to recover all stuck tasks\n\nThis endpoint will identify and recover all stuck tasks in the system.\n\nDispatches inline rather than via ``background_tasks.add_task`` — FastAPI sends the\nresponse BEFORE a background task runs, so a response built from ``background_tasks``\ncan never reflect the actual re-dispatch outcome (issue #906). This handler stays a\nplain ``def`` (see ``tests/api/test_handler_blocking_io.py::HARDENED_HANDLERS``), so it\nalready runs in Starlette's threadpool and dispatching inline is safe.",
+        "description": "Attempt to recover all stuck tasks.\n\nThis endpoint will identify and recover all stuck tasks in the system.\n\nDispatches inline rather than via ``background_tasks.add_task`` — FastAPI sends the\nresponse BEFORE a background task runs, so a response built from ``background_tasks``\ncan never reflect the actual re-dispatch outcome (issue #906). This handler stays a\nplain ``def`` (see ``tests/api/test_handler_blocking_io.py::HARDENED_HANDLERS``), so it\nalready runs in Starlette's threadpool and dispatching inline is safe.",
         "operationId": "recover_all_stuck_tasks_api_tasks_recover_stuck_tasks_post",
         "responses": {
           "200": {
@@ -63194,7 +63301,7 @@
     },
     "/api/tasks/retry/{file_uuid}": {
       "post": {
-        "description": "Retry processing for a file that failed or got stuck\n\nDispatches inline rather than via ``background_tasks.add_task`` — a response built\nbefore the background task runs can never reflect its outcome (issue #906). Mirrors\n``files/management.py``'s ``/{file_uuid}/retry``, including its ``SKIP_CELERY``\ntest-mode branch.",
+        "description": "Retry processing for a file that failed or got stuck.\n\nDispatches inline rather than via ``background_tasks.add_task`` — a response built\nbefore the background task runs can never reflect its outcome (issue #906). Mirrors\n``files/management.py``'s ``/{file_uuid}/retry``, including its ``SKIP_CELERY``\ntest-mode branch.",
         "operationId": "retry_file_processing_api_tasks_retry__file_uuid__post",
         "parameters": [
           {
@@ -63244,7 +63351,7 @@
     },
     "/api/tasks/system/health": {
       "get": {
-        "description": "Get health information about the task system\n\nReturns information about stuck tasks and inconsistent media files",
+        "description": "Get health information about the task system.\n\nReturns information about stuck tasks and inconsistent media files",
         "operationId": "task_system_health_api_tasks_system_health_get",
         "responses": {
           "200": {
@@ -63302,7 +63409,7 @@
     },
     "/api/tasks/system/recover-task/{task_id}": {
       "post": {
-        "description": "Attempt to recover a stuck task\n\nThis endpoint will mark a stuck task as failed and retry it if appropriate.\n\nDispatches inline rather than via ``background_tasks.add_task`` — a response built\nbefore the background task runs can never reflect its outcome (issue #906).",
+        "description": "Attempt to recover a stuck task.\n\nThis endpoint will mark a stuck task as failed and retry it if appropriate.\n\nDispatches inline rather than via ``background_tasks.add_task`` — a response built\nbefore the background task runs can never reflect its outcome (issue #906).",
         "operationId": "recover_task_api_tasks_system_recover_task__task_id__post",
         "parameters": [
           {
@@ -63479,7 +63586,7 @@
     },
     "/api/transcripts/segments/{segment_uuid}/speaker": {
       "put": {
-        "description": "Update the speaker assignment for a transcript segment.\n\nThis endpoint allows users to reassign a transcript segment to a different speaker\nor unassign it completely. The segment must belong to a media file owned by the user.\n\nArgs:\n    segment_uuid: UUID of the transcript segment to update\n    update: SegmentSpeakerUpdate containing the new speaker UUID (or null)\n    db: Database session\n    current_user: Currently authenticated user\n\nReturns:\n    Updated TranscriptSegment with speaker information\n\nRaises:\n    HTTPException 404: Segment not found\n    HTTPException 403: User does not own the media file\n    HTTPException 400: Invalid speaker UUID or speaker doesn't belong to same file",
+        "description": "Update the speaker assignment for a transcript segment.\n\nThis endpoint allows users to reassign a transcript segment to a different speaker\nor unassign it completely. The segment must belong to a media file owned by the user.\n\nArgs:\n    segment_uuid: UUID of the transcript segment to update\n    update: SegmentSpeakerUpdate containing the new speaker UUID (or null)\n    db: Database session\n    current_user: Currently authenticated user\n    ctx: Request context (user, tenant and role).\n    request: The incoming request.\n\nReturns:\n    Updated TranscriptSegment with speaker information\n\nRaises:\n    HTTPException 404: Segment not found\n    HTTPException 403: User does not own the media file\n    HTTPException 400: Invalid speaker UUID or speaker doesn't belong to same file",
         "operationId": "update_segment_speaker_api_transcripts_segments__segment_uuid__speaker_put",
         "parameters": [
           {
@@ -63668,7 +63775,7 @@
         ]
       },
       "put": {
-        "description": "Enable or disable automatic AI summary generation for this user.\n\nArgs:\n    enabled: Whether to auto-generate summaries after transcription.\n\nReturns:\n    Updated setting and confirmation message.",
+        "description": "Enable or disable automatic AI summary generation for this user.\n\nArgs:\n    enabled: Whether to auto-generate summaries after transcription.\n    current_user: The authenticated user.\n    db: Database session.\n\nReturns:\n    Updated setting and confirmation message.",
         "operationId": "update_ai_summary_setting_api_user_settings_ai_summary_put",
         "requestBody": {
           "content": {
@@ -63717,7 +63824,7 @@
     },
     "/api/user-settings/all": {
       "get": {
-        "description": "Get all user settings (for debugging/admin purposes)",
+        "description": "Get all user settings (for debugging/admin purposes).",
         "operationId": "get_all_user_settings_api_user_settings_all_get",
         "responses": {
           "200": {
@@ -63773,7 +63880,7 @@
         ]
       },
       "put": {
-        "description": "Update user's audio extraction settings.\n\nValidates input data and updates only the provided settings.\nCreates new settings if they don't exist, updates existing ones otherwise.\n\nArgs:\n    settings_data: Dict with optional keys: auto_extract_enabled,\n                  extraction_threshold_mb, remember_choice, show_modal\n\nReturns:\n    Updated settings dict with all current values\n\nRaises:\n    HTTPException: If validation fails for any setting",
+        "description": "Update user's audio extraction settings.\n\nValidates input data and updates only the provided settings.\nCreates new settings if they don't exist, updates existing ones otherwise.\n\nArgs:\n    settings_data: Dict with optional keys: auto_extract_enabled,\n                  extraction_threshold_mb, remember_choice, show_modal\n    current_user: The authenticated user.\n    db: Database session.\n\nReturns:\n    Updated settings dict with all current values\n\nRaises:\n    HTTPException: If validation fails for any setting",
         "operationId": "update_audio_extraction_settings_api_user_settings_audio_extraction_put",
         "requestBody": {
           "content": {
@@ -64475,7 +64582,7 @@
         ]
       },
       "put": {
-        "description": "Update user's organization context settings.\n\nValidates input and updates only the provided fields.\n\nArgs:\n    settings_data: OrganizationContextUpdate with optional fields\n\nReturns:\n    Updated OrganizationContextSettings with all current values",
+        "description": "Update user's organization context settings.\n\nValidates input and updates only the provided fields.\n\nArgs:\n    settings_data: OrganizationContextUpdate with optional fields\n    current_user: The authenticated user.\n    db: Database session.\n\nReturns:\n    Updated OrganizationContextSettings with all current values",
         "operationId": "update_organization_context_api_user_settings_organization_context_put",
         "requestBody": {
           "content": {
@@ -64623,7 +64730,7 @@
     },
     "/api/user-settings/recording": {
       "delete": {
-        "description": "Reset user's recording settings to defaults (delete from database)",
+        "description": "Reset user's recording settings to defaults (delete from database).",
         "operationId": "reset_recording_settings_api_user_settings_recording_delete",
         "responses": {
           "200": {
@@ -64675,7 +64782,7 @@
         ]
       },
       "put": {
-        "description": "Update user's recording settings.\n\nValidates input data and updates only the provided settings.\nCreates new settings if they don't exist, updates existing ones otherwise.\n\nArgs:\n    settings_data: Dict with optional keys: max_recording_duration,\n                  recording_quality, auto_stop_enabled\n\nReturns:\n    Updated settings dict with all current values\n\nRaises:\n    HTTPException: If validation fails for any setting",
+        "description": "Update user's recording settings.\n\nValidates input data and updates only the provided settings.\nCreates new settings if they don't exist, updates existing ones otherwise.\n\nArgs:\n    settings_data: Dict with optional keys: max_recording_duration,\n                  recording_quality, auto_stop_enabled\n    current_user: The authenticated user.\n    db: Database session.\n\nReturns:\n    Updated settings dict with all current values\n\nRaises:\n    HTTPException: If validation fails for any setting",
         "operationId": "update_recording_settings_api_user_settings_recording_put",
         "requestBody": {
           "content": {
@@ -65035,7 +65142,7 @@
         ]
       },
       "put": {
-        "description": "Update user's transcription settings.\n\nValidates input data and updates only the provided settings.\nCreates new settings if they don't exist, updates existing ones otherwise.\n\nArgs:\n    settings_data: TranscriptionSettingsUpdate with optional fields:\n        garbage_cleanup_enabled, garbage_cleanup_threshold,\n        source_language, translate_to_english, llm_output_language\n\nReturns:\n    Updated TranscriptionSettings with all current values\n\nRaises:\n    HTTPException: If validation fails for any setting",
+        "description": "Update user's transcription settings.\n\nValidates input data and updates only the provided settings.\nCreates new settings if they don't exist, updates existing ones otherwise.\n\nArgs:\n    settings_data: TranscriptionSettingsUpdate with optional fields:\n        garbage_cleanup_enabled, garbage_cleanup_threshold,\n        source_language, translate_to_english, llm_output_language\n    current_user: The authenticated user.\n    db: Database session.\n    request: The incoming request.\n\nReturns:\n    Updated TranscriptionSettings with all current values\n\nRaises:\n    HTTPException: If validation fails for any setting",
         "operationId": "update_transcription_settings_api_user_settings_transcription_put",
         "requestBody": {
           "content": {
@@ -65302,6 +65409,7 @@
     },
     "/api/users/me/support-access": {
       "get": {
+        "description": "List the support-access grants requested against the caller's own workspace.",
         "operationId": "list_my_workspace_grants_api_users_me_support_access_get",
         "parameters": [
           {
@@ -65395,6 +65503,7 @@
     },
     "/api/users/me/support-access/{grant_uuid}/approve": {
       "post": {
+        "description": "Approve a pending support-access grant on the caller's own workspace.",
         "operationId": "approve_my_workspace_grant_api_users_me_support_access__grant_uuid__approve_post",
         "parameters": [
           {
@@ -65459,6 +65568,7 @@
     },
     "/api/users/me/support-access/{grant_uuid}/deny": {
       "post": {
+        "description": "Deny a pending support-access grant on the caller's own workspace.",
         "operationId": "deny_my_workspace_grant_api_users_me_support_access__grant_uuid__deny_post",
         "parameters": [
           {
@@ -65523,6 +65633,7 @@
     },
     "/api/users/me/support-access/{grant_uuid}/uses": {
       "get": {
+        "description": "List the recorded uses of one grant on the caller's own workspace.",
         "operationId": "list_my_workspace_grant_uses_api_users_me_support_access__grant_uuid__uses_get",
         "parameters": [
           {
@@ -65656,7 +65767,7 @@
     },
     "/api/users/{user_uuid}": {
       "delete": {
-        "description": "Delete user by UUID (admin only)",
+        "description": "Delete user by UUID (admin only).",
         "operationId": "delete_user_api_users__user_uuid__delete",
         "parameters": [
           {
@@ -65695,7 +65806,7 @@
         ]
       },
       "get": {
-        "description": "Get user by UUID (admin only)",
+        "description": "Get user by UUID (admin only).",
         "operationId": "get_user_api_users__user_uuid__get",
         "parameters": [
           {

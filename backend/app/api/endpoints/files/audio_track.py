@@ -30,7 +30,7 @@ def validate_audio_track_request(
         return
     if stages and not MEDIA_REQUIRING_STAGES.intersection(stages):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=(
                 "audio_stream_index only applies when the 'transcription' or 'rediarize' "
                 "stage is reprocessed"
@@ -38,7 +38,7 @@ def validate_audio_track_request(
         )
     if not validate_audio_stream_index(requested, media_file.audio_streams):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"This file has no audio track {requested}",
         )
 

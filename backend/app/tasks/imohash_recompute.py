@@ -126,6 +126,7 @@ def recompute_all(self: Any, batch_size: int = 100, after_id: int = 0) -> dict:
     """Recompute ``media_file.imohash`` for all eligible rows, batch by batch.
 
     Args:
+        self: The bound Celery task instance.
         batch_size: Number of rows to recompute per batch (default 100).
         after_id: Stable id cursor — only rows with ``id > after_id`` are
             processed. Used for self-rescheduling; callers leave it at 0.

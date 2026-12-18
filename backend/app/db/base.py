@@ -10,6 +10,7 @@ from sqlalchemy.orm import sessionmaker
 from app.core.config import settings
 from app.core.db_metrics import register_listeners
 from app.core.db_metrics import register_pool_metrics
+from app.core.tracing import register_engine
 from app.db.migration_connection import install_idle_in_transaction_timeout
 from app.db.migration_connection import install_statement_timeout
 from app.db.request_deadline import install_request_deadline
@@ -42,6 +43,7 @@ engine = create_engine(
 # (see app.core.db_metrics). Registered here, on the shared engine, so the same
 # instrumentation applies to API requests, Celery tasks, and scripts.
 register_listeners(engine)
+register_engine(engine)
 register_pool_metrics(engine, settings.DB_POOL_SIZE + settings.DB_MAX_OVERFLOW)
 
 # Server-side backstop for sessions stuck idle in a transaction. A pool connect-event SET, not a

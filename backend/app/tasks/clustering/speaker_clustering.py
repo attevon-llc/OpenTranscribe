@@ -96,6 +96,7 @@ def cluster_speakers_for_file(self: Any, file_uuid: str, user_id: int) -> dict[s
     Called as part of the post-transcription pipeline.
 
     Args:
+        self: The bound Celery task instance.
         file_uuid: UUID of the media file.
         user_id: Owner user ID.
     """
@@ -174,6 +175,7 @@ def recluster_all_speakers(
     concurrent re-clustering runs.
 
     Args:
+        self: The bound Celery task instance.
         user_id: Owner user ID.
         threshold: Optional clustering threshold override.
     """

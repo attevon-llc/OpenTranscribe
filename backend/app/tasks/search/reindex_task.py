@@ -184,6 +184,7 @@ def reindex_transcripts_task(
     cleanup, orphan removal, and completion notification.
 
     Args:
+        self: The bound Celery task instance.
         user_id: ID of the user triggering the re-index.
         file_uuids: Optional list of specific file UUIDs to re-index.
         model_id: Optional embedding model ID to switch to.

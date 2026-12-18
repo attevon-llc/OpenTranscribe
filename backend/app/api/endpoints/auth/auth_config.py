@@ -220,6 +220,8 @@ def get_config_by_category(
 
     Args:
         category: Configuration category (ldap, oidc, pki, etc.)
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         Dictionary of configuration key-value pairs for the category
@@ -257,6 +259,8 @@ def update_config_category(
         category: Configuration category to update
         config: Dictionary of key-value pairs to update
         request: FastAPI request object for audit logging
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         Success message and update count
@@ -367,6 +371,8 @@ def get_audit_log(
         category: Configuration category to filter by
         limit: Maximum number of entries to return (default 100)
         cursor: ``next_cursor`` of the previous page
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         One page of audit log entries and the cursor after it

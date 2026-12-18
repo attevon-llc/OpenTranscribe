@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "opentranscribe.fullname" . }}-internal-rpc
+  labels:
+    {{- include "opentranscribe.labels" (dict "root" . "component" "internal-rpc") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "opentranscribe.selectorLabels" (dict "root" . "component" "internal-rpc") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "opentranscribe.labels" (dict "root" . "component" "internal-rpc") | nindent 8 }}
+      {{- include "opentranscribe.podAnnotations" . | nindent 6 }}
+    spec:
+      {{- include "opentranscribe.podCommon" (dict "root" . "placement" true) | nindent 6 }}
+      securityContext:
+        {{- include "opentranscribe.podSecurity" (dict "user" 1000 "group" 999 "fsGroup" 999) | nindent 8 }}
+      initContainers:
+        {{- include "opentranscribe.waitSchema" . | nindent 8 }}
+      containers:
+        - name: internal-rpc
+          image: {{ include "opentranscribe.image" (dict "root" . "repo" .Values.image.backend) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python", "-m", "app.internal_rpc"]
+          ports:
+            - name: grpc
+              containerPort: 8720
+          envFrom:
+            {{- include "opentranscribe.backendEnvFrom" . | nindent 12 }}
+          env:
+            - name: OT_LIVE_TOKEN_KEY_FILE
+              value: /run/secrets/ot_live_token_key
+            - name: DB_POOL_SIZE
+              value: "4"
+            - name: DB_MAX_OVERFLOW
+              value: "0"
+            {{- include "opentranscribe.extraSecretEnv" . | nindent 12 }}
+          {{- include "opentranscribe.probes" (dict "start" 20 "period" 15 "timeout" 5 "retries" 3 "handler" (dict "tcpSocket" (dict "port" 8720))) | nindent 10 }}
+          securityContext:
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+          {{- with index .Values.resources "internal-rpc" }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            {{- include "opentranscribe.secretFilesMount" . | nindent 12 }}
+      volumes:
+        {{- include "opentranscribe.secretFilesVolume" (dict "root" . "live" true) | nindent 8 }}

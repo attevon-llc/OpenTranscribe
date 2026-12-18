@@ -62,13 +62,6 @@ _SPIKES = (
 )
 
 GAPS: list[Gap] = [
-    Gap(
-        "mypy",
-        "scripts/",
-        "`guard-scripts-mypy` types only scripts/{guards,lib,audit_tests,model_download,"
-        "cleanup_test_data}; every other script has never been type-checked",
-        "SCR-1",
-    ),
     Gap("mypy", "tools/engine-spikes/", _SPIKES, "RS-2"),
     Gap(
         "bandit",

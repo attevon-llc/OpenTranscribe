@@ -90,7 +90,7 @@ def _after(cursor: str | None) -> int | None:
         return decode_id_cursor(cursor)
     except InvalidCursorError as error:
         raise coded_error(
-            status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_cursor", "Invalid cursor."
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_cursor", "Invalid cursor."
         ) from error
 
 
@@ -306,9 +306,13 @@ def cancel_my_request(
     db.commit()
     ip, agent = _get_client_info(request)
     rights_audit.dsr_status_change(
-        row, previous_status=previous, actor_id=int(ctx.user.id), ip=ip, user_agent=agent,
+        row,
+        previous_status=previous,
+        actor_id=int(ctx.user.id),
+        ip=ip,
+        user_agent=agent,
         changes=["status"],
-    )  # fmt: skip
+    )
     return dsr_outs(db, [row])[0]
 
 
@@ -422,9 +426,13 @@ def _patch_request(
     db.commit()
     ip, agent = _get_client_info(request)
     rights_audit.dsr_status_change(
-        row, previous_status=previous, actor_id=int(actor.id), ip=ip, user_agent=agent,
+        row,
+        previous_status=previous,
+        actor_id=int(actor.id),
+        ip=ip,
+        user_agent=agent,
         changes=changes,
-    )  # fmt: skip
+    )
     return dsr_outs(db, [row])[0]
 
 

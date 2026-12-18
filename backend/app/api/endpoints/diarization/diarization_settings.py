@@ -99,7 +99,7 @@ def _checked_key(value: str) -> str:
         return validate_pyannote_key(value)
     except ValueError:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=INVALID_KEY_DETAIL
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=INVALID_KEY_DETAIL
         ) from None
 
 

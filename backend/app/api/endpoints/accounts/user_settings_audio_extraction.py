@@ -42,8 +42,7 @@ def get_audio_extraction_settings(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """
-    Get user's audio extraction settings.
+    """Get user's audio extraction settings.
 
     Returns settings with defaults for any values not customized by the user.
 
@@ -85,8 +84,7 @@ def update_audio_extraction_settings(
     settings_data: dict[str, Any],
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """
-    Update user's audio extraction settings.
+    """Update user's audio extraction settings.
 
     Validates input data and updates only the provided settings.
     Creates new settings if they don't exist, updates existing ones otherwise.
@@ -94,6 +92,8 @@ def update_audio_extraction_settings(
     Args:
         settings_data: Dict with optional keys: auto_extract_enabled,
                       extraction_threshold_mb, remember_choice, show_modal
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         Updated settings dict with all current values

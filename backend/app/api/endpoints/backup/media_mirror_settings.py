@@ -54,6 +54,8 @@ class MirrorResultModel(BaseModel):
 
 
 class MirrorDestinationStatus(BaseModel):
+    """Status of one media-mirror destination."""
+
     destination: str
     exists: bool
     writable: bool
@@ -61,6 +63,8 @@ class MirrorDestinationStatus(BaseModel):
 
 
 class MirrorS3Status(BaseModel):
+    """Status of the S3 media-mirror destination."""
+
     bucket: str
     prefix: str
     endpoint_url: str
@@ -69,6 +73,8 @@ class MirrorS3Status(BaseModel):
 
 
 class MediaMirrorSettings(BaseModel):
+    """Media-mirror settings as stored."""
+
     enabled: bool
     schedule: str
     destination_type: str
@@ -90,6 +96,8 @@ class MediaMirrorSettings(BaseModel):
 
 
 class MediaMirrorSettingsUpdate(BaseModel):
+    """Partial update of the media-mirror settings."""
+
     enabled: bool | None = None
     schedule: str | None = None
     destination_type: str | None = None
@@ -105,12 +113,16 @@ class MediaMirrorSettingsUpdate(BaseModel):
 
 
 class MirrorRunResponse(BaseModel):
+    """Acknowledgement of a manually triggered media-mirror run."""
+
     task_id: str
     status: str
     message: str
 
 
 class MirrorS3TestResponse(BaseModel):
+    """Result of testing the S3 media-mirror connection."""
+
     ok: bool
     error: str | None = None
     bucket: str | None = None

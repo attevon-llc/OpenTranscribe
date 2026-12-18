@@ -14,8 +14,7 @@ from app.services.accounts.user_setting_queries import user_setting_values
 
 
 def _validate_source_language(language: str | None) -> None:
-    """
-    Validate source_language value against supported Whisper languages.
+    """Validate source_language value against supported Whisper languages.
 
     Args:
         language: The language code to validate (or None to skip)
@@ -31,8 +30,7 @@ def _validate_source_language(language: str | None) -> None:
 
 
 def _validate_llm_output_language(language: str | None) -> None:
-    """
-    Validate llm_output_language value against supported LLM output languages.
+    """Validate llm_output_language value against supported LLM output languages.
 
     Args:
         language: The language code to validate (or None to skip)

@@ -191,7 +191,7 @@ tasks should stay thin and call in here.
   `transcription.hf_access_token_encrypted` row an upgraded install would otherwise keep unread.
 - **Ops** — backup/recovery, cleanup, migration lock+progress, task detection/filtering/recovery,
   system settings, usage, GDPR erasure (`gdpr_erasure_service.py` with `gdpr_erasure_steps.py` and `gdpr_voiceprint_erasure.py` +
-  `erasure_ledger_service.py` — **see below**).
+  `ledger.py` (with `ledger_journal.py` and `ledger_queries.py`) — **see below**).
 - **Superseded task rows** — `task_row_supersede.py` (#1185) is the one definition of "this active task
   row was superseded by a newer completed run of the same step for the same file": the health-check sweep,
   the `task_rows_superseded_active` gauge, `create_task_record`'s supersede-on-start and the `v448`

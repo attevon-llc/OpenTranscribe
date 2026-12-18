@@ -11,7 +11,6 @@ backend/app/services/media_collections/collection_visibility.py (query_in_loop)	
 backend/app/services/holds/content_hold_records.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/engine_roles/redrive.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/erasure_index_reconcile.py (query_in_loop)	2	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/privacy/erasure_ledger_service.py (unbounded_read)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/erasure_receipt/capture.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/files/file_cleanup_cycle.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/files/file_cleanup_service.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
@@ -55,3 +54,4 @@ backend/app/tasks/search/opensearch_integrity_task.py (unbounded_read)	3	pre-exi
 backend/app/tasks/tenant_backfill_task.py (unbounded_read)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/jobs/file_retry.py (query_in_loop)	6	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/utils/task_utils.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
+backend/app/services/privacy/ledger.py (unbounded_read)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes

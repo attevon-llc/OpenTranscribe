@@ -117,8 +117,6 @@ backend/app/services/engine_roles/redrive.py (execute)	1	pre-existing SQL outsid
 backend/app/services/engine_roles/redrive.py (orm_query)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/engine_roles/status.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/erasure_index_reconcile.py (orm_query)	4	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/privacy/erasure_ledger_service.py (core_builder)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/privacy/erasure_ledger_service.py (orm_query)	6	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/erasure_notifications.py (orm_query)	6	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/erasure_org_member_rerun.py (orm_query)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/erasure_receipt/capture.py (core_builder)	14	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
@@ -193,7 +191,7 @@ backend/app/services/privacy/policy_admin.py (core_builder)	6	pre-existing SQL o
 backend/app/services/privacy/policy_admin.py (execute)	6	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/profile_consent_gate.py (core_builder)	4	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/profile_consent_gate.py (execute)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/privacy/purge.py (core_builder)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
+backend/app/services/privacy/purge.py (core_builder)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/purge.py (execute)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/purge.py (orm_query)	4	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/purge_file_guard.py (core_builder)	4	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
@@ -426,3 +424,5 @@ backend/app/utils/task_utils.py (orm_query)	4	pre-existing SQL outside the repos
 backend/app/services/access/tenant_sharing.py (orm_query)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/transcription/transcript_comparison.py (orm_query)	4	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/accounts/user_settings_helpers.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
+backend/app/services/privacy/ledger.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
+backend/app/services/privacy/purge_scope.py (core_builder)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes

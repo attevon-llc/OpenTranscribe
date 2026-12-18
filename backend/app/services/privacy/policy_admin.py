@@ -39,10 +39,10 @@ from app.services.privacy.label_reindex import ResyncScope
 from app.services.privacy.label_reindex import request_label_resync
 from app.services.privacy.policy import clear_write_backstop_cache
 from app.services.privacy.policy import resolve_privacy_policy
-from app.services.privacy.purge import PurgeScope
-from app.services.privacy.purge import audit_purge
 from app.services.privacy.purge import targets_still_enabled
-from app.services.privacy.purge import write_record
+from app.services.privacy.purge_report import audit_purge
+from app.services.privacy.purge_report import write_record
+from app.services.privacy.purge_scope import PurgeScope
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -285,7 +285,7 @@ def start_purge(
     ``actor_user_id`` is ``None`` for a purge no person asked for (the retention sweep): there is
     then no task row (it needs an owner) and the status record is the audit trail's task id.
 
-    ``purge_reason`` is ``purge.OPT_OUT`` for an owner's per-file opt-out (a ``files`` scope);
+    ``purge_reason`` is ``purge_scope.OPT_OUT`` for an owner's per-file opt-out (a ``files`` scope);
     it is exempt from the "switch must be off" check and recorded in the audit event.
 
     The route has already verified authority and the typed confirmation. Here: refuse while a

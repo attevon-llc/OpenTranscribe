@@ -38,7 +38,7 @@ from app.models.erasure import ErasureLedgerEntry
 from app.models.user import User
 from app.services.accounts import user_deletion_service
 from app.services.live import voiceprint_events
-from app.services.privacy import erasure_ledger_service as ledger
+from app.services.privacy import ledger_queries
 from app.services.privacy import scheduled_erasure_service as scheduled
 from app.services.system.system_settings_service import get_setting
 
@@ -46,7 +46,7 @@ logger = logging.getLogger(__name__)
 
 #: Ledger actor kinds of an administrator's removal; the account holder's own request is
 #: ``data_subject`` and is not managed here.
-ADMIN_ACTOR_KINDS = ledger.ADMIN_ACTOR_KINDS
+ADMIN_ACTOR_KINDS = ledger_queries.ADMIN_ACTOR_KINDS
 
 #: Ledger ``counters`` key set to 1 when the account was active at removal, so a restore gives
 #: back exactly that. ``counters`` is the entry's only numeric field that can change after insert

@@ -8,7 +8,7 @@ Moved intact from `backend/app/services/CLAUDE.md`. The erasure orchestration li
 
 **The engine's per-file job state is a receipt store, counted by the engine.** `fs.engine_job_cache` (`stores_engine.py`) sums `JobsService.Holdings` (cached results, per-file holder files, queued or running jobs) over the captured files, before the destroy and after it; `purge_media_file` calls `Forget` in between, so the difference is what the engine forgot and anything left is a residual. An engine that cannot be asked makes the store `unverified`, never 0. It is filed under `fs` because the `erasure_receipt` key CHECK admits no `engine` group (a new group needs a migration).
 
-`gdpr_erasure_service.py` destroys the data; `erasure_ledger_service.py` records that it
+`gdpr_erasure_service.py` destroys the data; `privacy/ledger.py` records that it
 was asked for; `tasks/erasure_reconciliation.py` finishes what could not finish. All
 three are needed, and dropping any one reproduces a defect that shipped.
 
@@ -62,7 +62,7 @@ three are needed, and dropping any one reproduces a defect that shipped.
   `types.ResidueSweep.selects` is the ONE selection the destroy, the receipt count, the multipart
   abort and the mirror delete all use, so a change to what survives is made there; files under a legal hold are excluded from capture, so they
   are `retained`, never `residual`. `ErasureScope` is the erasure's own scope type (it is not
-  `privacy.purge.PurgeScope`, whose `user` kind is one tenant); `Residual` and `GroupedCounts` live
+  `privacy.purge_scope.PurgeScope`, whose `user` kind is one tenant); `Residual` and `GroupedCounts` live
   in `privacy/measure.py` for both. Media-mirror deletes go through `media_mirror_erasure.py` only.
 
 Two judgement calls worth not re-litigating blindly:

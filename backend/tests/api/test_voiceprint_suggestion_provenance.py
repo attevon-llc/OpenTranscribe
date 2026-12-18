@@ -20,7 +20,7 @@ from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
-from app.services.privacy import purge
+from app.services.privacy import purge_scope
 from app.services.privacy.purge_residual import measure_voiceprint_residual
 from app.services.privacy.purge_voiceprints import VoiceprintTargets
 from app.services.privacy.purge_voiceprints import purge_voiceprints_postgres
@@ -74,7 +74,7 @@ def _skip(db, user, speaker) -> None:
 
 def _measure(db, user):
     return measure_voiceprint_residual(
-        purge.PurgeScope(kind="user", user_id=user.id),
+        purge_scope.PurgeScope(kind="user", user_id=user.id),
         VoiceprintTargets(),
         session_factory=lambda: cast("Session", _KeepOpen(db)),
         errors=[],
@@ -82,7 +82,7 @@ def _measure(db, user):
 
 
 def _purge_and_measure(db, user):
-    purge_voiceprints_postgres(db, purge.PurgeScope(kind="user", user_id=user.id))
+    purge_voiceprints_postgres(db, purge_scope.PurgeScope(kind="user", user_id=user.id))
     db.expire_all()
     return _measure(db, user)
 
@@ -274,7 +274,7 @@ def test_the_purge_counts_only_links_that_still_pointed_at_a_profile(db_session,
     assert orphaned.profile_id is None, "control: the link is already gone"
 
     done = purge_voiceprints_postgres(
-        db_session, purge.PurgeScope(kind="user", user_id=normal_user.id)
+        db_session, purge_scope.PurgeScope(kind="user", user_id=normal_user.id)
     )
 
     assert done.counts["speaker_links_removed"] == 1

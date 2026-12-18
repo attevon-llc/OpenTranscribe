@@ -213,7 +213,7 @@ def test_erase_file_goes_through_the_ledger_and_returns_a_receipt(
         patch("app.services.privacy.gdpr_erasure_service.receipt_flow", flow),
         patch("app.services.privacy.gdpr_erasure_service.erase_extras"),
         patch("app.services.privacy.gdpr_erasure_service.audit_logger"),
-        patch("app.services.privacy.erasure_ledger_service.audit_logger"),
+        patch("app.services.privacy.ledger.audit_logger"),
     ):
         response = client.post(
             f"/api/admin/gdpr/erase-file/{file_uuid}", headers=super_admin_token_headers

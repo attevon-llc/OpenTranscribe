@@ -36,14 +36,16 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.models.privacy_purge_pending import PrivacyPurgePending
+from app.services.privacy import purge_report
+from app.services.privacy import purge_scope
 
 if TYPE_CHECKING:
-    from app.services.privacy.purge import PurgeScope
+    from app.services.privacy.purge_scope import PurgeScope
 
 logger = logging.getLogger(__name__)
 
 #: A row this old belongs to a purge whose next pass should long have run: pass 2 starts
-#: ``purge.SECOND_PASS_DELAY_SECONDS`` (60 s) after pass 1 ends. An hour also covers a slow pass
+#: ``purge_scope.SECOND_PASS_DELAY_SECONDS`` (60 s) after pass 1 ends. An hour also covers a slow pass
 #: over a very large scope; re-verifying a live purge is harmless (deleting a deleted document is a
 #: no-op, and the purge's own final status overwrites the re-verify's).
 REVERIFY_GRACE_SECONDS = 3600
@@ -156,7 +158,6 @@ def reverify(
         ``{"rows", "finished", "remaining", "interrupted"}`` counts for the log.
     """
     from app.auth.audit_events import AuditOutcome
-    from app.services.privacy import purge
     from app.services.privacy.gdpr_voiceprint_erasure import count_speaker_docs_by_ids
     from app.services.privacy.gdpr_voiceprint_erasure import delete_speaker_docs_by_ids
     from app.services.privacy.measure import Residual
@@ -207,21 +208,21 @@ def reverify(
             residual.unverified.append("cluster_docs")
         else:
             residual.counts["cluster_docs"] = left
-        outcome = purge.TargetOutcome(residual=residual)
-        outcome.counts[purge.OPENSEARCH]["cluster_docs_deleted"] = deleted
+        outcome = purge_scope.TargetOutcome(residual=residual)
+        outcome.counts[purge_scope.OPENSEARCH]["cluster_docs_deleted"] = deleted
         if item.task_active:
             reason: str | None = INTERRUPTED
         else:
             reason = None if residual.ok else "residual"
-        purge.audit_purge(
-            scope=purge.PurgeScope.from_payload(item.scope),
-            targets=[purge.VOICEPRINTS],
+        purge_report.audit_purge(
+            scope=purge_scope.PurgeScope.from_payload(item.scope),
+            targets=[purge_scope.VOICEPRINTS],
             phase="reverify",
             actor_user_id=None,
             actor_username=None,
             outcome=AuditOutcome.FAILURE if reason else AuditOutcome.SUCCESS,
             task_id=item.task_id,
-            outcomes={purge.VOICEPRINTS: outcome},
+            outcomes={purge_scope.VOICEPRINTS: outcome},
             reason=reason,
         )
     return summary
@@ -229,7 +230,6 @@ def reverify(
 
 def _report_interrupted(task_id: str, session_factory: Callable[[], Session]) -> None:
     """Fail a purge whose final pass never ended, and say why in its status record."""
-    from app.services.privacy import purge
     from app.utils.task_utils import TASK_STATUS_FAILED
     from app.utils.task_utils import update_task_status
 
@@ -243,9 +243,9 @@ def _report_interrupted(task_id: str, session_factory: Callable[[], Session]) ->
         logger.exception("privacy purge re-verify %s: could not fail the task row", task_id)
     finally:
         db.close()
-    previous = purge.read_record(task_id) or {}
+    previous = purge_report.read_record(task_id) or {}
     residual = previous.get("residual")
-    purge.write_record(
+    purge_report.write_record(
         task_id,
         previous.get("user_id"),
         previous.get("counts") or {},

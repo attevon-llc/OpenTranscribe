@@ -18,7 +18,8 @@ from typing import Any
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.models.erasure import ErasureLedgerEntry
-from app.services.privacy import erasure_ledger_service as ledger
+from app.services.privacy import ledger
+from app.services.privacy import ledger_journal
 
 ENTRY_UUID = uuid_pkg.UUID("11111111-1111-4111-8111-111111111111")
 USER_UUID = uuid_pkg.UUID("22222222-2222-4222-8222-222222222222")
@@ -64,7 +65,7 @@ def _entry() -> ErasureLedgerEntry:
 
 
 def test_journal_record_is_exactly_the_surrogate_keys_a_restore_needs():
-    assert ledger._journal_record(_entry()) == {
+    assert ledger_journal._journal_record(_entry()) == {
         "uuid": str(ENTRY_UUID),
         "subject_type": "user",
         "subject_user_id": 7,
@@ -85,7 +86,7 @@ def test_journal_record_is_exactly_the_surrogate_keys_a_restore_needs():
 
 def test_journal_record_of_a_bare_entry_keeps_every_key_as_none():
     bare = ErasureLedgerEntry(uuid=ENTRY_UUID, subject_type="organization", status="pending")
-    record = ledger._journal_record(bare)
+    record = ledger_journal._journal_record(bare)
     assert record["uuid"] == str(ENTRY_UUID)
     assert {k for k, v in record.items() if v is None} == {
         "subject_user_id",
@@ -117,14 +118,14 @@ def test_file_journal_line_and_receipt_line_bytes(tmp_path, monkeypatch):
         inventory_version=3,
     )
 
-    ledger._append_journal(entry)
-    ledger.append_receipt_line(entry, receipt)
+    ledger_journal.append_journal(entry)
+    ledger_journal.append_receipt_line(entry, receipt)
 
     path = tmp_path / "gdpr" / "erasure-journal.jsonl"
-    assert ledger.journal_path() == path
+    assert ledger_journal.journal_path() == path
     lines = path.read_text(encoding="utf-8").splitlines()
     assert lines == [
-        json.dumps(ledger._journal_record(entry), separators=(",", ":")),
+        json.dumps(ledger_journal._journal_record(entry), separators=(",", ":")),
         json.dumps(
             {
                 "kind": "receipt",
@@ -144,8 +145,8 @@ def test_object_journal_names(monkeypatch):
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "ERASURE_JOURNAL_OBJECT_PREFIX", "gdpr/journal/")
-    assert ledger.journal_object_name("abc") == "gdpr/journal/abc.json"
-    assert ledger.RECEIPT_JOURNAL_DIR == "receipts/"
+    assert ledger_journal.journal_object_name("abc") == "gdpr/journal/abc.json"
+    assert ledger_journal.RECEIPT_JOURNAL_DIR == "receipts/"
 
 
 def test_audit_event_carries_actor_subject_and_surrogate_keys_only(monkeypatch):

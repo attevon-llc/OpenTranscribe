@@ -62,7 +62,7 @@ if TYPE_CHECKING:
     from sqlalchemy.engine import CursorResult
     from sqlalchemy.orm import Session
 
-    from app.services.privacy.purge import PurgeScope
+    from app.services.privacy.purge_scope import PurgeScope
 
 #: Ids per ``IN (...)`` list; a scope can hold hundreds of thousands of speakers.
 _CHUNK = 5000

@@ -149,10 +149,11 @@ def run_queued_purge(queued: list[dict[str, Any]], *, passes: int = 2) -> PurgeR
     """
     from app.db.base import SessionLocal
     from app.services.privacy import purge
+    from app.services.privacy import purge_scope
 
     (kwargs,) = queued
-    scope = purge.PurgeScope.from_payload(kwargs["scope"])
-    total: dict[str, dict[str, int]] = {purge.POSTGRES: {}, purge.OPENSEARCH: {}}
+    scope = purge_scope.PurgeScope.from_payload(kwargs["scope"])
+    total: dict[str, dict[str, int]] = {purge_scope.POSTGRES: {}, purge_scope.OPENSEARCH: {}}
     result = None
     for _ in range(passes):
         result = purge.run_purge_pass(scope, kwargs["targets"], session_factory=SessionLocal)

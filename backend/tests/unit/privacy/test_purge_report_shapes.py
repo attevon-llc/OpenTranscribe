@@ -12,20 +12,21 @@ from unittest.mock import MagicMock
 
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from app.services.privacy import purge
+from app.services.privacy import purge_report
+from app.services.privacy import purge_scope
 from app.services.privacy.measure import Residual
 
 
 def test_audit_purge_writes_one_event_per_target_with_counts_and_residual(monkeypatch):
     sink = MagicMock()
-    monkeypatch.setattr(purge, "audit_logger", sink)
-    scope = purge.PurgeScope(kind="user", user_id=4, organization_id=6)
-    outcome = purge.TargetOutcome(residual=Residual(counts={"speaker_docs": 0}))
-    outcome.counts[purge.POSTGRES]["speakers"] = 3
+    monkeypatch.setattr(purge_report, "audit_logger", sink)
+    scope = purge_scope.PurgeScope(kind="user", user_id=4, organization_id=6)
+    outcome = purge_scope.TargetOutcome(residual=Residual(counts={"speaker_docs": 0}))
+    outcome.counts[purge_scope.POSTGRES]["speakers"] = 3
 
-    purge.audit_purge(
+    purge_report.audit_purge(
         scope=scope,
-        targets=[purge.VOICEPRINTS, purge.INFERRED_GENDER, purge.VOICEPRINTS],
+        targets=[purge_scope.VOICEPRINTS, purge_scope.INFERRED_GENDER, purge_scope.VOICEPRINTS],
         phase="final",
         actor_user_id=2,
         actor_username="admin",
@@ -33,9 +34,9 @@ def test_audit_purge_writes_one_event_per_target_with_counts_and_residual(monkey
         source_ip="10.0.0.1",
         user_agent="ua",
         task_id="t-1",
-        outcomes={purge.VOICEPRINTS: outcome},
+        outcomes={purge_scope.VOICEPRINTS: outcome},
         reason="residual",
-        purge_reason=purge.RETENTION,
+        purge_reason=purge_scope.RETENTION,
     )
 
     calls = [c.kwargs for c in sink.log.call_args_list]
@@ -55,7 +56,7 @@ def test_audit_purge_writes_one_event_per_target_with_counts_and_residual(monkey
     base_details = {
         "task_id": "t-1",
         "phase": "final",
-        "targets": [purge.VOICEPRINTS, purge.INFERRED_GENDER],
+        "targets": [purge_scope.VOICEPRINTS, purge_scope.INFERRED_GENDER],
         "purge_scope": {"kind": "user", "organization_id": 6, "user_id": 4},
         "purge_reason": "retention",
         "reason": "residual",
@@ -79,10 +80,10 @@ def test_audit_purge_writes_one_event_per_target_with_counts_and_residual(monkey
 
 
 def test_purge_audit_event_types_keeps_order_and_drops_unknown():
-    assert purge.purge_audit_event_types(
-        [purge.INFERRED_GENDER, "nope", purge.VOICEPRINTS, purge.INFERRED_GENDER]
+    assert purge_report.purge_audit_event_types(
+        [purge_scope.INFERRED_GENDER, "nope", purge_scope.VOICEPRINTS, purge_scope.INFERRED_GENDER]
     ) == [AuditEventType.PRIVACY_GENDER_PURGE, AuditEventType.PRIVACY_VOICEPRINT_PURGE]
-    assert purge.purge_audit_event_types(None) == []
+    assert purge_report.purge_audit_event_types(None) == []
 
 
 def test_status_record_key_ttl_and_body(monkeypatch):
@@ -92,11 +93,11 @@ def test_status_record_key_ttl_and_body(monkeypatch):
     redis.get.side_effect = lambda key: store[key][0] if key in store else None
     monkeypatch.setattr("app.core.redis.get_request_redis", lambda: redis)
 
-    purge.write_record(
+    purge_report.write_record(
         "t-9",
         3,
         {"postgres": {"a": 1}},
-        targets=[purge.VOICEPRINTS],
+        targets=[purge_scope.VOICEPRINTS],
         residual={"x": 0},
         residual_ok=True,
         residual_unverified=None,
@@ -114,5 +115,5 @@ def test_status_record_key_ttl_and_body(monkeypatch):
         "residual_unverified": [],
         "reason": "files_protected",
     }
-    assert purge.read_record("t-9") == json.loads(value)
-    assert purge.read_record("unknown") is None
+    assert purge_report.read_record("t-9") == json.loads(value)
+    assert purge_report.read_record("unknown") is None

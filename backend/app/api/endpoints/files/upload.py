@@ -12,7 +12,6 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.api.endpoints.files.upload_dispatch import dispatch_upload_pipeline_or_mark_error
 from app.api.error_handlers import ErrorHandler
 from app.core.constants.files import UPLOAD_CHUNK_SIZE
 from app.core.env import env_bool
@@ -21,6 +20,7 @@ from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.files.file_route_queries import get_owned_file_by_uuid
+from app.services.files.upload_dispatch import dispatch_upload_pipeline_or_mark_error
 from app.services.storage.minio_service import upload_file_tuned
 from app.utils import benchmark_timing
 from app.utils.file_validation import HEADER_READ_SIZE

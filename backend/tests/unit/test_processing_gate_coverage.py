@@ -291,7 +291,7 @@ def test_every_processing_task_calls_the_gate_or_is_exempt():
 
 
 def test_every_dispatcher_reaches_the_pre_dispatch_gate():
-    from app.api.endpoints.files import upload_dispatch
+    from app.services.files import upload_dispatch
     from app.tasks.transcription import dispatch
 
     assert "_run_pre_dispatch_gate" in _calls_in(dispatch.dispatch_transcription_pipeline)

@@ -21,7 +21,7 @@ app/api/endpoints/auth/sessions.py::_end_federated_session  # best-effort IdP si
 app/api/endpoints/auth/oidc.py::_store_session_id_token  # optional id_token for RP-initiated logout; login completes without it
 app/api/endpoints/auth/oidc.py::_complete_oidc_login  # optional OIDC refresh token storage; login completes without it
 app/api/endpoints/files/upload.py::_discard_upload  # cleanup of a failed upload's row; the upload already failed
-app/api/endpoints/files/upload_dispatch.py::_mark_upload_dispatch_failed  # marks a failed dispatch; the dispatch error is what is reported
+app/services/files/upload_dispatch.py::_mark_upload_dispatch_failed  # marks a failed dispatch; the dispatch error is what is reported
 app/api/endpoints/files/redaction_gate.py::_withdraw_redaction_claim  # releases a claim; a stale claim expires on its own
 app/api/endpoints/files/bulk_actions.py::bulk_file_action  # per-file results list each failure; post-batch tag refresh is best-effort
 app/api/endpoints/speakers/speakers_merge.py::_refresh_analytics_after_merge  # analytics refresh after a committed merge

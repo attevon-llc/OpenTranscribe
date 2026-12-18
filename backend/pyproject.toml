@@ -122,8 +122,6 @@ forbidden_modules = ["app.api"]
 allow_indirect_imports = false
 unmatched_ignore_imports_alerting = "error"
 ignore_imports = [
-  "app.services.storage.storage_recovery_service -> app.api.endpoints.files.upload_dispatch",  # upward import, function level: removal planned (layering)
-  "app.services.watch_sources.processing -> app.api.endpoints.files.upload_dispatch",  # upward import, function level: removal planned (layering)
   "app.tasks.diarization.rediarize_task -> app.api.endpoints.files.reprocess_dispatch",  # upward import, function level: removal planned (layering)
   "app.tasks.speakers.speaker_merge_task -> app.api.endpoints.speakers.speakers_merge",  # upward import, function level: removal planned (layering)
   "app.tasks.speakers.speaker_update_task -> app.api.endpoints.speakers.speaker_update",  # upward import, function level: removal planned (layering)
@@ -139,7 +137,6 @@ allow_indirect_imports = true
 unmatched_ignore_imports_alerting = "error"
 ignore_imports = [
   "app.services.jobs.file_retry -> app.tasks.search.search_file_field_tasks",  # deliberate late binding: Celery task lookup
-  "app.services.jobs.stuck_file_recovery -> app.tasks.transcription",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_cancel -> app.tasks.transcription.cancellation",  # deliberate late binding: Celery task lookup
 ]
 
@@ -201,7 +198,6 @@ ignore_imports = [
   "app.services.search.reindex_dispatch -> app.tasks.search.search_indexing_task",  # deliberate late binding: Celery task lookup
   "app.services.speakers.speaker_label_backfill -> app.tasks.ingest_artifacts.ingest_artifacts_task",  # deliberate late binding: Celery task lookup
   "app.services.speakers.speaker_rename_tracker -> app.tasks.search.rename_propagation_task",  # deliberate late binding: Celery task lookup
-  "app.services.storage.storage_recovery_service -> app.api.endpoints.files.upload_dispatch",  # upward import, function level: removal planned (layering)
   "app.services.tags.tag_service -> app.tasks.search.search_file_field_tasks",  # deliberate late binding: Celery task lookup
   "app.services.takedown.takedown_service -> app.tasks.privacy.erasure_reconciliation",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_recovery_post_transcription -> app.tasks.files.analytics",  # deliberate late binding: Celery task lookup
@@ -209,14 +205,13 @@ ignore_imports = [
   "app.services.jobs.task_recovery_post_transcription -> app.tasks.speaker_tasks",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_recovery_post_transcription -> app.tasks.summaries.summarization",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_recovery_post_transcription -> app.tasks.summaries.topic_extraction",  # deliberate late binding: Celery task lookup
-  "app.services.jobs.task_recovery_retry -> app.tasks.transcription",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_recovery_retry -> app.tasks.transcription.notifications",  # upward import, function level: removal planned (layering)
   "app.services.jobs.task_recovery_retry -> app.tasks.media_sources.youtube_processing",  # deliberate late binding: Celery task lookup
+  "app.services.transcription.pipeline_dispatch -> app.tasks.transcription",  # deliberate late binding: the one door to the transcription chain dispatcher
   "app.services.transcription.transcription_retry -> app.tasks.transcription.cancellation",  # upward import, function level: removal planned (layering)
   "app.services.transcription.transcription_retry -> app.tasks.transcription.hooks",  # upward import, function level: removal planned (layering)
   "app.services.transcription.transcription_retry -> app.tasks.transcription.notifications",  # upward import, function level: removal planned (layering)
   "app.services.watch_sources.fs_events.dispatcher -> app.tasks.watch_sources.watch_source_tasks",  # deliberate late binding: Celery task lookup
-  "app.services.watch_sources.processing -> app.api.endpoints.files.upload_dispatch",  # upward import, function level: removal planned (layering)
   "app.tasks.diarization.rediarize_task -> app.api.endpoints.files.reprocess_dispatch",  # upward import, function level: removal planned (layering)
   "app.tasks.speakers.speaker_merge_task -> app.api.endpoints.speakers.speakers_merge",  # upward import, function level: removal planned (layering)
   "app.tasks.speakers.speaker_update_task -> app.api.endpoints.speakers.speaker_update",  # upward import, function level: removal planned (layering)
@@ -227,7 +222,6 @@ ignore_imports = [
   "app.utils.lite_mode -> app.services.transcription.pipeline_plan",  # upward import, function level: removal planned (layering)
   "app.utils.speaker_identity_source -> app.models.speaker",  # upward import, function level: removal planned (layering)
   "app.utils.speaker_labels -> app.services.privacy.redact_view",  # upward import, function level: removal planned (layering)
-  "app.services.jobs.stuck_file_recovery -> app.tasks.transcription",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_cancel -> app.tasks.transcription.cancellation",  # deliberate late binding: Celery task lookup
   "app.utils.task_utils -> app.models.media",  # upward import, module level: removal planned (layering)
   "app.utils.task_utils -> app.services.takedown.takedown_service",  # upward import, function level: removal planned (layering)
@@ -258,7 +252,6 @@ ignore_imports = [
   "app.services.jobs.file_retry -> app.tasks.search.search_file_field_tasks",  # deliberate late binding: Celery task lookup
   "app.utils.lite_mode -> app.services.transcription.pipeline_plan",  # upward import, function level: removal planned (layering)
   "app.utils.speaker_labels -> app.services.privacy.redact_view",  # upward import, function level: removal planned (layering)
-  "app.services.jobs.stuck_file_recovery -> app.tasks.transcription",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_cancel -> app.tasks.transcription.cancellation",  # deliberate late binding: Celery task lookup
   "app.utils.task_utils -> app.services.takedown.takedown_service",  # upward import, function level: removal planned (layering)
   "app.utils.task_utils -> app.services.jobs.task_row_supersede",  # upward import, module level: removal planned (layering)

@@ -174,7 +174,7 @@ class TestModelChoice:
             ),
             patch("app.api.endpoints.files.complete_upload._fingerprint_object", return_value=None),
             patch(
-                "app.api.endpoints.files.upload_dispatch.dispatch_upload_pipeline_or_mark_error",
+                "app.services.files.upload_dispatch.dispatch_upload_pipeline_or_mark_error",
                 dispatch,
             ),
         ):

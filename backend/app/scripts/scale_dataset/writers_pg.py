@@ -3,7 +3,7 @@
 Uses ``cursor.copy_expert`` of psycopg2 2.9 with ``COPY ... FROM STDIN`` in text format
 (https://www.psycopg.org/docs/cursor.html#cursor.copy_expert; PostgreSQL COPY text format:
 https://www.postgresql.org/docs/17/sql-copy.html). Indexes stay in place, as on a live system.
-Raw SQL is allowed here: this is the dataset script's own writer module.
+The one statement it needs besides COPY (``ANALYZE``) is in ``writers_pg_queries``.
 """
 
 from __future__ import annotations
@@ -16,7 +16,6 @@ from contextlib import closing
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from app.scripts.scale_dataset.clone_file import Row
@@ -96,10 +95,3 @@ class PgWriter:
             self.flush()
         finally:
             self._conn.close()
-
-
-def analyze(engine: Engine, tables: Iterable[str]) -> None:
-    """``ANALYZE`` the tables the build wrote (outside a transaction block, as it requires)."""
-    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-        for table in tables:
-            conn.execute(text(f'ANALYZE "{table}"'))

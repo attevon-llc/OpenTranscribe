@@ -1,6 +1,6 @@
 """Organizations, holds, collections, clusters, hidden media and chat for the #1337 seed.
 
-Same rules as ``pg_synthetic``: one deterministic ``INSERT ... SELECT FROM generate_series`` per
+Same rules as ``pg_synthetic_queries``: one deterministic ``INSERT ... SELECT FROM generate_series`` per
 table through ``insert().from_select``. A "spread" pairing is ``(start(parent) + q) % n``, where
 ``q`` counts the parent's rows, so a (parent, child) pair never repeats and a unique constraint
 cannot trip.
@@ -29,19 +29,19 @@ from app.models.sharing import CollectionShare
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
 from app.models.speaker import SpeakerMatch
-from app.scripts.scale_dataset.pg_activity import seed_activity
-from app.scripts.scale_dataset.pg_synthetic import EMAIL_DOMAIN
-from app.scripts.scale_dataset.pg_synthetic import SEEDED_TABLES
-from app.scripts.scale_dataset.pg_synthetic import ClaimLedger
-from app.scripts.scale_dataset.pg_synthetic import Shape
-from app.scripts.scale_dataset.pg_synthetic import _claim_ids
-from app.scripts.scale_dataset.pg_synthetic import _fill
-from app.scripts.scale_dataset.pg_synthetic import _h
-from app.scripts.scale_dataset.pg_synthetic import _table
-from app.scripts.scale_dataset.pg_synthetic import _uuid
-from app.scripts.scale_dataset.pg_synthetic import claim_core_bases
-from app.scripts.scale_dataset.pg_synthetic import realign_sequences
-from app.scripts.scale_dataset.pg_synthetic import seed_dataset
+from app.scripts.scale_dataset.pg_activity_queries import seed_activity
+from app.scripts.scale_dataset.pg_synthetic_queries import EMAIL_DOMAIN
+from app.scripts.scale_dataset.pg_synthetic_queries import SEEDED_TABLES
+from app.scripts.scale_dataset.pg_synthetic_queries import ClaimLedger
+from app.scripts.scale_dataset.pg_synthetic_queries import Shape
+from app.scripts.scale_dataset.pg_synthetic_queries import _claim_ids
+from app.scripts.scale_dataset.pg_synthetic_queries import _fill
+from app.scripts.scale_dataset.pg_synthetic_queries import _h
+from app.scripts.scale_dataset.pg_synthetic_queries import _table
+from app.scripts.scale_dataset.pg_synthetic_queries import _uuid
+from app.scripts.scale_dataset.pg_synthetic_queries import claim_core_bases
+from app.scripts.scale_dataset.pg_synthetic_queries import realign_sequences
+from app.scripts.scale_dataset.pg_synthetic_queries import seed_dataset
 
 _ANCHOR = "timestamptz '2026-01-01 00:00:00+00'"
 

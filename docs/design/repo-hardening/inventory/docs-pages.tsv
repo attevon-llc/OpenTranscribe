@@ -65,7 +65,7 @@ developer-guide/release-signing.md	developer-guide	Developers	156	1418	2	0	0	new
 developer-guide/releasing.md	developer-guide	Developers	175	1571	5	0	56	keep	names removed engine x1	keep	-	AUD-7	-	AUD-7: density pass and split done	confirmed (exists, in sidebars.ts, wc -l=819, tsv 821)
 developer-guide/roadmap.md	developer-guide	Developers	125	1064	5	0	5	split or cut	names removed engine x3	trim	-	AUD-7	-	AUD-7: density pass and split done	AUD-7: built, counts measured
 developer-guide/speaker-index-aliases.md	developer-guide	Developers	41	355	2	0	0	keep	names removed engine x1	keep	-	AUD-7	-	The one home for the alias indices; architecture and features/speaker-diarization link here	confirmed (exists, in sidebars.ts, wc -l=41, tsv 42)
-developer-guide/test-matrix-dev.md	developer-guide	Developers	174	1576	1	0	7	new	-	new	-	AUD-7	-	created by AUD-10 split of developer-guide/full-test-matrix.md	AUD-10: built, counts measured
+developer-guide/test-matrix-dev.md	developer-guide	Developers	174	1576	1	0	8	new	-	new	-	AUD-7	-	AUD-7: density pass and split done	AUD-7: built, counts measured
 developer-guide/test-matrix-prod.md	developer-guide	Developers	134	1032	1	0	0	new	-	new	-	AUD-7	-	created by AUD-10 split of developer-guide/full-test-matrix.md	AUD-10: built, counts measured
 developer-guide/test-quality.md	developer-guide	Developers	133	1304	1	0	10	new	-	new	-	AUD-7	-	created by AUD-10 split of developer-guide/testing.md	AUD-10: built, counts measured
 developer-guide/testing.md	developer-guide	Developers	159	1130	4	0	34	keep	-	keep	-	AUD-7	-	AUD-7: density pass and split done	confirmed (exists, in sidebars.ts, wc -l=701, tsv 702)
@@ -176,7 +176,7 @@ user-guide/uploading-files.md	user-guide	Using the app	793	4480	14	5	15	split or
 user-guide/watch-sources.md	user-guide	Using the app	240	2202	10	0	15	trim to budget	UI page without a screenshot	trim	-	AUD-4	watch-sources-list,watch-sources-add,watch-sources-history,watch-sources-global-settings	"Receives features/watch-sources by merge. ""Admin: global settings"" and ""Email notifications (experimental)"" shorten; WATCH_HOST_PATH block becomes a link; ""Troubleshooting"" repeats the per-file history text"	confirmed (exists, in sidebars.ts, wc -l=201, tsv 202)
 user-guide/without-an-ai-model.md	user-guide	Using the app	114	891	5	0	14	keep	names removed engine x2; UI page without a screenshot	keep	-	AUD-4	-	"The one home for working without a provider; features/llm-integration ""No LLM Mode"" links here"	confirmed (exists, in sidebars.ts, wc -l=114, tsv 117)
 developer-guide/release-run-details.md	developer-guide	Developers	160	1468	6	0	0	new	-	new	-	AUD-7	-	AUD-7 split of releasing.md	AUD-7: built, counts measured
-developer-guide/release-images.md	developer-guide	Developers	175	1403	5	0	0	new	-	new	-	AUD-7	-	AUD-7 split of releasing.md	AUD-7: built, counts measured
+developer-guide/release-images.md	developer-guide	Developers	173	1384	5	0	7	new	-	new	-	AUD-7	-	AUD-7: density pass and split done	AUD-7: built, counts measured
 developer-guide/load-testing.md	developer-guide	Developers	173	1557	1	0	0	new	-	new	-	AUD-7	-	AUD-7 split of performance-testing.md	AUD-7: built, counts measured
 developer-guide/load-profiles.md	developer-guide	Developers	162	2129	5	0	0	new	-	new	-	AUD-7	-	AUD-7 split of performance-testing.md	AUD-7: built, counts measured
 developer-guide/pipeline-timing.md	developer-guide	Developers	93	713	1	0	0	new	-	new	-	AUD-7	-	AUD-7 split of performance-testing.md	AUD-7: built, counts measured
@@ -184,7 +184,7 @@ developer-guide/testing-fixtures.md	developer-guide	Developers	149	1104	3	0	0	ne
 developer-guide/testing-ci.md	developer-guide	Developers	82	653	2	0	0	new	-	new	-	AUD-7	-	AUD-7 split of testing.md	AUD-7: built, counts measured
 developer-guide/writing-docs.md	developer-guide	Developers	92	380	4	0	0	new	-	new	-	AUD-7	-	AUD-7 split of contributing.md	AUD-7: built, counts measured
 developer-guide/styling-ab.md	developer-guide	Developers	90	919	1	0	0	new	-	new	-	AUD-7	-	AUD-7 split of ratchet-guards.md	AUD-7: built, counts measured
-developer-guide/test-matrix-coverage.md	developer-guide	Developers	96	2422	3	0	0	new	-	new	-	AUD-7	-	AUD-7 split of full-test-matrix.md	AUD-7: built, counts measured
+developer-guide/test-matrix-coverage.md	developer-guide	Developers	96	2371	3	0	26	new	-	new	-	AUD-7	-	AUD-7: density pass and split done	AUD-7: built, counts measured
 developer-guide/release-rehearsal-cleanup.md	developer-guide	Developers	182	1596	2	0	0	new	-	new	-	AUD-7	-	AUD-7 split of release-rehearsals.md	AUD-7: built, counts measured
 operations/public-demo-verification.md	operations	Developers	87	828	4	0	0	new	-	new	-	AUD-7	-	AUD-7 split of public-demo.md	AUD-7: built, counts measured
 developer-guide/privacy-profile-lifecycle.md	developer-guide	Developers	76	862	4	0	0	new	-	new	-	AUD-7	-	AUD-7 split of privacy-purge-and-retention.md	AUD-7: built, counts measured

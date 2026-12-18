@@ -132,7 +132,7 @@ main() {
         SEMVER="${VERSION}"
     elif [ -f "VERSION" ]; then
         # Read VERSION from file
-        SEMVER=$(tr -d '[:space:]' < VERSION)
+        SEMVER=$(tr -d '[:space:]' <VERSION)
     else
         # Default version if neither exists
         SEMVER="v0.0.0"
@@ -160,7 +160,7 @@ main() {
     # --- END version-validate ---
 
     # Parse version for tagging (only full version used now)
-    VERSION_FULL="${SEMVER}"  # e.g., v1.2.3
+    VERSION_FULL="${SEMVER}" # e.g., v1.2.3
 
     print_info "OpenTranscribe Docker Build & Push Script"
     print_info "=========================================="
@@ -181,8 +181,8 @@ main() {
     # local mode pushes nothing; dev-<sha> throwaway tags are never signed. The release flow does
     # not come through here (it builds in local mode and signs in 80-publish.sh).
     SIGN_PUSHED_IMAGES=false
-    if [ "${BUILD_MODE}" = "push" ] && [[ "${BUILD_TARGET}" =~ ^(backend|lite|frontend|docs|engine|engine-[a-z0-9]+|all|auto)$ ]] \
-        && [[ ! "${SEMVER}" =~ ^dev- ]]; then
+    if [ "${BUILD_MODE}" = "push" ] && [[ "${BUILD_TARGET}" =~ ^(backend|lite|frontend|docs|engine|engine-[a-z0-9]+|all|auto)$ ]] &&
+        [[ ! "${SEMVER}" =~ ^dev- ]]; then
         SIGN_PUSHED_IMAGES=true
         # shellcheck disable=SC2034  # read by imgsign_dry_run in lib/image-signing.sh
         IMGSIGN_DRY_RUN="${DRY_RUN}"
@@ -232,7 +232,7 @@ main() {
             build_docs
             BUILT_COMPONENTS+=("docs")
             ;;
-        engine|engine-*)
+        engine | engine-*)
             is_engine_component "${BUILD_TARGET}" || {
                 print_error "Invalid option: ${BUILD_TARGET}"
                 show_usage
@@ -356,7 +356,7 @@ main() {
         print_info ""
         print_info "To pull:"
         print_info "  docker pull ${REPO_BACKEND}:${VERSION_FULL}   # Specific version"
-        [ "${PUSH_LATEST}" = "true" ] && \
+        [ "${PUSH_LATEST}" = "true" ] &&
             print_info "  docker pull ${REPO_BACKEND}:latest      # Always latest"
     fi
     if [ "${PUSH_LATEST}" != "true" ] && [ "${BUILD_MODE}" != "local" ]; then

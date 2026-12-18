@@ -74,7 +74,7 @@ services:
     # gemma4-cu130: the exact image already proven on this host's GPU 2 for Gemma 4
     # (run_openwebui's vllm-gemma4-e4b service). Override LLM_TEST_VLLM_TAG if you
     # point LLM_TEST_MODEL at a different model family.
-    image: vllm/vllm-openai:${LLM_TEST_VLLM_TAG:-gemma4-cu130}
+    image: vllm/vllm-openai:${LLM_TEST_VLLM_TAG:-gemma4-cu130@sha256:0d152595cd940ea1e0890fa190a37b7a86e3f7f0f5048ac3e2e4c14529fea833}
     container_name: ${LLM_TEST_VLLM_CONTAINER_NAME:-opentranscribe-llm-test-vllm}
     ipc: host
     command: >
@@ -137,7 +137,7 @@ services:
     restart: unless-stopped
 
   llm-test-ollama:
-    image: ollama/ollama:${LLM_TEST_OLLAMA_TAG:-0.40.13}
+    image: ollama/ollama:${LLM_TEST_OLLAMA_TAG:-0.40.13@sha256:b2f0122c476bc9fe7ce679d8bb4bd555351e25e2554eefb156f61cb0a89cf429}
     container_name: ${LLM_TEST_OLLAMA_CONTAINER_NAME:-opentranscribe-llm-test-ollama}
     profiles: ["ollama"] # opt-in only; not started by --with-llm-test alone (see header)
     environment:

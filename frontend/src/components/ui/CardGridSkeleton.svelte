@@ -114,7 +114,7 @@
 <style>
   .card-grid-skeleton {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(var(--min-card-width, 220px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(var(--min-card-width), 1fr));
     gap: var(--space-4);
     padding: var(--space-2) 0;
     width: 100%;

@@ -548,8 +548,7 @@
   .app.has-support-banner {
     --content-top: calc(
       var(--navbar-height) + env(safe-area-inset-top, 0px) + var(--support-banner-height) +
-        var(--demo-banner-height) + var(--erasure-banner-height, 0px) +
-        var(--voiceprint-banner-height)
+        var(--demo-banner-height) + var(--erasure-banner-height) + var(--voiceprint-banner-height)
     );
   }
 
@@ -557,7 +556,7 @@
   .app:not(.has-support-banner) {
     --content-top: calc(
       var(--navbar-height) + env(safe-area-inset-top, 0px) + var(--demo-banner-height) +
-        var(--erasure-banner-height, 0px) + var(--voiceprint-banner-height)
+        var(--erasure-banner-height) + var(--voiceprint-banner-height)
     );
   }
 

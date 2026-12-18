@@ -75,8 +75,7 @@
     z-index: var(--z-toast);
     position: fixed;
     top: 0;
-    left: 0;
-    right: 0;
+    inset-inline: 0;
   }
 
   .classification-banner-bottom {

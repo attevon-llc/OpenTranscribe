@@ -7,6 +7,8 @@ set -e
 
 # shellcheck source=scripts/lib/log.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/log.sh"
+# shellcheck source=scripts/lib/host.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/host.sh"
 
 # Configuration
 DOCKERHUB_USERNAME="${DOCKERHUB_USERNAME:-davidamacey}"
@@ -161,11 +163,6 @@ scan_components() {
 
 # Create output directory
 mkdir -p "${OUTPUT_DIR}"
-
-# Function to check if a command exists
-command_exists() {
-    command -v "$1" >/dev/null 2>&1
-}
 
 # Function to install Trivy
 install_trivy() {

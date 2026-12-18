@@ -236,9 +236,6 @@ opentr.sh	2	shell clone present when the guard started reading shell, merged int
 opentranscribe.sh	5	standalone-launcher fallback copies (read_env_value, ot_is_valid_hostname/ot_detect_lan_ip, Compose>=2.24 check, embedded release-verify): the curl|bash installer and the manager cannot source scripts/lib; each copy is pinned identical by test_env_value_reader / test_lan_install_scripts / test_release_signing_verify
 scripts/lib/common.sh	2	standalone-launcher fallback copies (read_env_value, ot_is_valid_hostname/ot_detect_lan_ip, Compose>=2.24 check, embedded release-verify): the curl|bash installer and the manager cannot source scripts/lib; each copy is pinned identical by test_env_value_reader / test_lan_install_scripts / test_release_signing_verify
 scripts/lib/release-verify.sh	1	shell clone present when the guard started reading shell, merged into scripts/lib by SH-1
-scripts/release-tests/test-fresh-install.sh	2	shell clone present when the guard started reading shell, merged into scripts/lib by SH-1
-scripts/release-tests/test-lite-mode.sh	2	shell clone present when the guard started reading shell, merged into scripts/lib by SH-1
-scripts/release/10-preflight.sh	4	shell clone present when the guard started reading shell, merged into scripts/lib by SH-1
-scripts/release/30-verify.sh	2	shell clone present when the guard started reading shell, merged into scripts/lib by SH-1
-scripts/release/criteria-lib.sh	2	shell clone present when the guard started reading shell, merged into scripts/lib by SH-1
+scripts/release-tests/test-fresh-install.sh	1	shell clone present when the guard started reading shell, merged into scripts/lib by SH-1
+scripts/release-tests/test-lite-mode.sh	1	shell clone present when the guard started reading shell, merged into scripts/lib by SH-1
 setup-opentranscribe.sh	4	standalone-launcher fallback copies (read_env_value, ot_is_valid_hostname/ot_detect_lan_ip, Compose>=2.24 check, embedded release-verify): the curl|bash installer and the manager cannot source scripts/lib; each copy is pinned identical by test_env_value_reader / test_lan_install_scripts / test_release_signing_verify

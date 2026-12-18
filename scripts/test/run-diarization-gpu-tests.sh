@@ -64,10 +64,10 @@ parity_run=""
 parity_db=""
 
 usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d; s/^# \{0,1\}//'; }
-die() {
-    echo "run-diarization-gpu-tests.sh: $*" >&2
-    exit 2
-}
+# shellcheck source=scripts/lib/log.sh
+source "$PROJECT_ROOT/scripts/lib/log.sh"
+OT_LOG_TAG=run-diarization-gpu-tests.sh
+OT_DIE_EXIT=2
 
 while (($#)); do
     case "$1" in
@@ -148,10 +148,10 @@ cpu_env=(CUDA_VISIBLE_DEVICES=)
 
 failed=()
 not_run=()
-# step <tier> <name> <needs> <env...> -- <command...>
+# run_step <tier> <name> <needs> <env...> -- <command...>
 #   needs: comma-separated environment variables the step cannot run without ("" for none).
 #   An env entry NAME=@OTHER takes its value from the variable OTHER.
-step() {
+run_step() {
     local tier="$1" name="$2" needs="$3"
     shift 3
     local -a envs=()
@@ -191,58 +191,58 @@ patched=(cargo --locked xtask patched)
 gpu_tail=(--ignored --test-threads=1)
 
 # --- engine-gpu (21 tests) -----------------------------------------------------------------
-step engine-gpu "real_device (ot-engine-gpu)" "" "${gpu_env[@]}" -- \
+run_step engine-gpu "real_device (ot-engine-gpu)" "" "${gpu_env[@]}" -- \
     cargo test -p ot-engine-gpu --test real_device --locked -- --include-ignored --test-threads=1
-step engine-gpu "models_cuda (ot-engine-diar)" OT_SPEAKRS_MODEL_DIR "${gpu_env[@]}" \
+run_step engine-gpu "models_cuda (ot-engine-diar)" OT_SPEAKRS_MODEL_DIR "${gpu_env[@]}" \
     OT_ENGINE_TEST_MODELS=@OT_SPEAKRS_MODEL_DIR -- \
     "${patched[@]}" test -p ot-engine-diar --features cuda-rtx30 --test models_cuda -- \
     --include-ignored --test-threads=1
-step engine-gpu "native_registry_gpu (ot-engine-asr)" OT_ENGINE_TEST_WHISPER_DIR,OT_ENGINE_TEST_WHISPER_TOKENIZER \
+run_step engine-gpu "native_registry_gpu (ot-engine-asr)" OT_ENGINE_TEST_WHISPER_DIR,OT_ENGINE_TEST_WHISPER_TOKENIZER \
     "${gpu_env[@]}" -- cargo test --release --locked -p ot-engine-asr --features native-kernels \
     --test native_registry_gpu -- "${gpu_tail[@]}"
-step engine-gpu "native_concurrency_gpu (ot-engine-asr)" OT_ENGINE_TEST_WHISPER_DIR,OT_ENGINE_TEST_WHISPER_TOKENIZER \
+run_step engine-gpu "native_concurrency_gpu (ot-engine-asr)" OT_ENGINE_TEST_WHISPER_DIR,OT_ENGINE_TEST_WHISPER_TOKENIZER \
     "${gpu_env[@]}" -- cargo test --release --locked -p ot-engine-asr --features native-kernels \
     --test native_concurrency_gpu -- "${gpu_tail[@]}"
-step engine-gpu "native_alignatt_gpu (ot-engine-asr)" \
+run_step engine-gpu "native_alignatt_gpu (ot-engine-asr)" \
     OT_ENGINE_TEST_WHISPER_DIR,OT_ENGINE_TEST_WHISPER_TOKENIZER,OT_ENGINE_TEST_ALIGNATT_AUDIO \
     "${gpu_env[@]}" -- cargo test --release --locked -p ot-engine-asr --features native-kernels \
     --test native_alignatt_gpu -- "${gpu_tail[@]}"
-step engine-gpu "device_wav2vec2 (ot-encoder)" OT_ENCODER_W2V_DIR,OT_ENCODER_W2V_CTC_DIR "${gpu_env[@]}" -- \
+run_step engine-gpu "device_wav2vec2 (ot-encoder)" OT_ENCODER_W2V_DIR,OT_ENCODER_W2V_CTC_DIR "${gpu_env[@]}" -- \
     cargo test --locked -p ot-encoder --features kernels --test device_wav2vec2 -- "${gpu_tail[@]}"
-step engine-gpu "gliner_parity gpu (ot-engine-text)" OT_GLINER_REAL_DIR,OT_GLINER_DUMP_DIR "${gpu_env[@]}" -- \
+run_step engine-gpu "gliner_parity gpu (ot-engine-text)" OT_GLINER_REAL_DIR,OT_GLINER_DUMP_DIR "${gpu_env[@]}" -- \
     cargo test --release --locked -p ot-engine-text --features kernels --test gliner_parity -- \
     "${gpu_tail[@]}" gpu::
-step engine-gpu "live_streaming_gpu (ot-engine-server)" \
+run_step engine-gpu "live_streaming_gpu (ot-engine-server)" \
     OT_NEMOTRON_DIR,OT_NEMOTRON_STREAM_REF,OT_NEMOTRON35_DIR,OT_NEMOTRON35_STREAM_REF "${gpu_env[@]}" -- \
     "${patched[@]}" test -p ot-engine-server --features parakeet --test live_streaming_gpu -- "${gpu_tail[@]}"
-step engine-gpu "silero probe (ot-engine-vad)" OT_SILERO_MODEL_DIR,OT_VAD_PROBE_WAVS "${gpu_env[@]}" \
+run_step engine-gpu "silero probe (ot-engine-vad)" OT_SILERO_MODEL_DIR,OT_VAD_PROBE_WAVS "${gpu_env[@]}" \
     OT_ENGINE_TEST_MODELS=@OT_SILERO_MODEL_DIR -- \
     cargo test --locked -p ot-engine-vad --features kernels --lib -- "${gpu_tail[@]}" probe::p1_
-step engine-gpu "staging_gpu (ot-whisper)" "" "${gpu_env[@]}" -- \
+run_step engine-gpu "staging_gpu (ot-whisper)" "" "${gpu_env[@]}" -- \
     cargo test --locked -p ot-whisper --test staging_gpu -- "${gpu_tail[@]}"
 
 # --- engine-models (23 tests, CPU) ---------------------------------------------------------
-step engine-models "models_cpu (ot-engine-diar)" OT_SPEAKRS_MODEL_DIR "${cpu_env[@]}" \
+run_step engine-models "models_cpu (ot-engine-diar)" OT_SPEAKRS_MODEL_DIR "${cpu_env[@]}" \
     OT_ENGINE_TEST_MODELS=@OT_SPEAKRS_MODEL_DIR -- \
     "${patched[@]}" test -p ot-engine-diar --features cpu --test models_cpu -- --include-ignored
-step engine-models "silero (ot-engine-vad)" OT_SILERO_MODEL_DIR "${cpu_env[@]}" \
+run_step engine-models "silero (ot-engine-vad)" OT_SILERO_MODEL_DIR "${cpu_env[@]}" \
     OT_ENGINE_TEST_MODELS=@OT_SILERO_MODEL_DIR -- \
     cargo test --locked -p ot-engine-vad --test silero -- --ignored silero_matches_faster_whisper
-step engine-models "silero host parity (ot-engine-vad)" OT_SILERO_MODEL_DIR "${cpu_env[@]}" \
+run_step engine-models "silero host parity (ot-engine-vad)" OT_SILERO_MODEL_DIR "${cpu_env[@]}" \
     OT_ENGINE_TEST_MODELS=@OT_SILERO_MODEL_DIR -- \
     cargo test --locked -p ot-engine-vad --lib -- --ignored the_gpu_paths_arithmetic_meets_faster_whisper
-step engine-models "punkt goldens (ot-engine-assemble)" "" "${cpu_env[@]}" -- \
+run_step engine-models "punkt goldens (ot-engine-assemble)" "" "${cpu_env[@]}" -- \
     cargo test --locked -p ot-engine-assemble --test goldens --test splitting -- --ignored
-step engine-models "nltk goldens (ot-engine-text)" "" "${cpu_env[@]}" -- \
+run_step engine-models "nltk goldens (ot-engine-text)" "" "${cpu_env[@]}" -- \
     cargo test --locked -p ot-engine-text --test lexical_goldens --test sentences_goldens -- --ignored
-step engine-models "presidio port (ot-engine-text)" "" "${cpu_env[@]}" -- \
+run_step engine-models "presidio port (ot-engine-text)" "" "${cpu_env[@]}" -- \
     cargo test --locked -p ot-engine-text --test native -- --ignored
-step engine-models "in-house sets (ot-pii)" "" "${cpu_env[@]}" -- \
+run_step engine-models "in-house sets (ot-pii)" "" "${cpu_env[@]}" -- \
     cargo test --release --locked -p ot-pii --test end_to_end -- --ignored in_house_sets_match_presidio_with_ot_spacy
-step engine-models "spaCy weights (ot-spacy-nn)" OT_SPACY_PACKAGE_DIR "${cpu_env[@]}" -- \
+run_step engine-models "spaCy weights (ot-spacy-nn)" OT_SPACY_PACKAGE_DIR "${cpu_env[@]}" -- \
     cargo test --locked -p ot-spacy-nn --test nn -- --ignored --skip earnings21 \
     annotations_and_moves_match_spacy every_layer_matches_thinc every_parameter_matches_the_oracle_hash
-step engine-models "spaCy package (ot-spacy)" "" "${cpu_env[@]}" -- \
+run_step engine-models "spaCy package (ot-spacy)" "" "${cpu_env[@]}" -- \
     cargo test --locked -p ot-spacy --test parity --test pipeline -- --ignored \
     the_full_package_reads_every_file the_pipeline_matches_spacy_on_the_in_house_goldens
 

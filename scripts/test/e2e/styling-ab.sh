@@ -37,9 +37,10 @@ CONTROL="" SELFCHECK=0 NEGCTL=0
 usage() {
     sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-2}"
 }
-die() {
-    echo "styling-ab: $*" >&2; exit "${2:-2}"
-}
+# shellcheck source=scripts/lib/log.sh
+source "$REPO_ROOT/scripts/lib/log.sh"
+OT_LOG_TAG=styling-ab
+OT_DIE_EXIT=2
 
 while [ $# -gt 0 ]; do
     case "$1" in

@@ -59,6 +59,8 @@ def tree(tmp_path: Path) -> Path:
     shutil.copy(
         SCRIPTS / "release-tests" / "lib" / "versions.sh", root / "scripts/release-tests/lib"
     )
+    (root / "scripts" / "lib").mkdir()
+    shutil.copy(SCRIPTS / "lib" / "log.sh", root / "scripts" / "lib" / "log.sh")
     for lib in ("patch-lib.sh", "live-stack-lib.sh"):
         shutil.copy(SCRIPTS / "release" / lib, root / "scripts" / "release" / lib)
     for stage, fname in STAGE_FILES.items():

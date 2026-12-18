@@ -580,9 +580,11 @@ class TestObservabilityAndSchedule:
     def test_new_settings_are_documented(self):
         from pathlib import Path
 
+        from tests.fixtures.env_documented import reference_rows
+
         root = Path(__file__).resolve().parents[4]
-        env_example = (root / ".env.example").read_text()
         docs = (root / "docs-site/docs/configuration/environment-variables.md").read_text()
+        rows = reference_rows()
         for name in (
             "OPENSEARCH_INDEX_TIMEOUT_S",
             "OPENSEARCH_INDEX_TIMEOUT_RETRIES",
@@ -593,5 +595,5 @@ class TestObservabilityAndSchedule:
             "SEARCH_INDEX_SWEEP_COOLDOWN_S",
             "SEARCH_INDEX_SWEEP_LOOKBACK_HOURS",
         ):
-            assert name in env_example, f"{name} missing from .env.example"
+            assert name in rows, f"{name} has no row in the generated env reference"
             assert name in docs, f"{name} missing from the environment-variables docs page"

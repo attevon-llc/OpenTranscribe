@@ -1,27 +1,21 @@
-"""The offline installers must actually turn ``HF_HUB_OFFLINE`` on in the ``.env`` they write.
+"""The offline installs must run with ``HF_HUB_OFFLINE`` on.
 
-``.env.example`` ships the key ACTIVE (``HF_HUB_OFFLINE=0``). Both installers flipped it with
-``sed "s|^#.*HF_HUB_OFFLINE=.*|HF_HUB_OFFLINE=1|"`` -- a pattern that only matches a COMMENTED
-line, so it matched nothing and every install kept ``0`` while printing "Offline mode enabled
-(HF_HUB_OFFLINE=1)". The visible symptom was two contradictory token messages: the installer said
-no ``HUGGINGFACE_TOKEN`` is needed, then ``opentr.sh`` warned that diarization would not work
-without one (it keyed off the ``.env`` value the installer had failed to set).
-
-The pattern is lifted out of each shipped script and applied to the real ``.env.example``, so this
-fails if either the pattern or the template drifts.
+``.env.example`` used to ship the key active (``HF_HUB_OFFLINE=0``) and both installers flipped it
+with a sed that, for a while, matched nothing, so installs kept ``0`` while printing "Offline mode
+enabled". The short template (plan 04 ENV-3) no longer carries the key at all, so the switch lives
+in ``deploy/compose/docker-compose.offline.yml``, and the installers edit nothing.
 """
 
 from __future__ import annotations
 
 import re
-import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-ENV_EXAMPLE = REPO_ROOT / ".env.example"
+OVERLAY = REPO_ROOT / "deploy" / "compose" / "docker-compose.offline.yml"
 SCRIPTS = [
     REPO_ROOT / "scripts" / "ops" / "install-offline-package.sh",
     REPO_ROOT / "scripts" / "build" / "build-windows-installer.sh",
@@ -29,18 +23,28 @@ SCRIPTS = [
 SED_RE = re.compile(r'sed -i "(s\|[^"\n]*HF_HUB_OFFLINE[^"\n]*)"')
 
 
-@pytest.mark.parametrize("script", SCRIPTS, ids=lambda p: p.name)
-def test_installer_sed_flips_the_shipped_env_example(script: Path, tmp_path: Path) -> None:
-    match = SED_RE.search(script.read_text())
-    assert match, f"{script.name}: no HF_HUB_OFFLINE sed expression found"
-    env = tmp_path / ".env"
-    shutil.copy(ENV_EXAMPLE, env)
-    assert re.search(r"^HF_HUB_OFFLINE=0$", env.read_text(), re.M), (
-        ".env.example no longer ships an active HF_HUB_OFFLINE=0; update this test"
+def test_the_offline_overlay_turns_hf_hub_offline_on() -> None:
+    """Every offline install runs with ``HF_HUB_OFFLINE=1``: the offline compose overlay sets it
+    on the model-using services, so it no longer depends on a template line the installers edit
+    (plan 04 ENV-3 cut ``HF_HUB_OFFLINE`` from the short ``.env.example``)."""
+    services = yaml.safe_load(OVERLAY.read_text())["services"]
+    on = sorted(
+        name
+        for name, svc in services.items()
+        if "HF_HUB_OFFLINE=1" in (svc.get("environment") or [])
+        or (
+            isinstance(svc.get("environment"), dict)
+            and svc["environment"].get("HF_HUB_OFFLINE") == "1"
+        )
     )
-    subprocess.run(["sed", "-i", match.group(1), str(env)], check=True)
-    lines = [ln for ln in env.read_text().splitlines() if ln.startswith("HF_HUB_OFFLINE=")]
-    assert lines == ["HF_HUB_OFFLINE=1"]
+    assert "backend" in on, on
+    assert len(on) >= 5, on
+
+
+@pytest.mark.parametrize("script", SCRIPTS, ids=lambda p: p.name)
+def test_installers_no_longer_edit_hf_hub_offline(script: Path) -> None:
+    """A sed on a line the short template does not carry would silently match nothing."""
+    assert not SED_RE.search(script.read_text()), f"{script.name} still seds HF_HUB_OFFLINE"
 
 
 def test_installer_banner_does_not_demand_a_token() -> None:

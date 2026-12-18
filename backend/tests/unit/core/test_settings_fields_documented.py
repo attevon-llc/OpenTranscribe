@@ -18,20 +18,10 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 ENV_EXAMPLE = REPO_ROOT / ".env.example"
 ENV_DOCS = REPO_ROOT / "docs-site" / "docs" / "configuration" / "environment-variables.md"
 
-# Declared fields an operator is not expected to set. Keep each reason specific.
-INTERNAL: dict[str, str] = {
-    "API_PREFIX": "URL prefix the frontend and nginx are built around; changing it breaks the SPA.",
-    "DB_APPLICATION_NAME": "compose sets it per service (opentranscribe-api / worker) for pg_stat_activity.",
-    "ENCRYPTION_ALGORITHM_V3": "wire-format constant for stored ciphertext; changing it orphans existing secrets.",
-    "MODEL_BASE_DIR": "container path derived from MODELS_DIR, which compose sets from MODEL_CACHE_DIR.",
-    "OPENSEARCH_CHUNKS_INDEX": "index name fixed by the schema bootstrap; renaming it orphans the data.",
-    "OPENSEARCH_SEARCH_PIPELINE": "pipeline name fixed by the schema bootstrap.",
-    "OPENSEARCH_SPEAKER_INDEX": "index name fixed by the schema bootstrap; renaming it orphans the data.",
-    "OPENSEARCH_SUMMARY_INDEX": "index name fixed by the schema bootstrap; renaming it orphans the data.",
-    "OPENSEARCH_TRANSCRIPT_INDEX": "index name fixed by the schema bootstrap; renaming it orphans the data.",
-    "PROJECT_NAME": "FastAPI title / email footer label; cosmetic.",
-    "WATCH_FOLDER_PATH": "in-container path deploy/compose/docker-compose.watch.yml always sets to /watch; host side is WATCH_HOST_PATH.",
-}
+# Declared fields an operator is not expected to set. Keep each reason specific. The generated
+# env reference (plan 04 ENV-3) lists every field the code reads, so a field lands here only if
+# the generator ever stops listing it.
+INTERNAL: dict[str, str] = {}
 
 
 def _mentioned(text: str, key: str) -> bool:

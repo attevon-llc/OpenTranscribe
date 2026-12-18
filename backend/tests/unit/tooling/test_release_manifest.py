@@ -27,6 +27,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.env_documented import reference_rows
 from tests.unit.support._shell_extract import extract_release_verify_block
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -410,7 +411,7 @@ def test_backup_overlay_is_opt_in_not_default():
     non-empty would enable the overlay for every install — and it sets path.repo on the
     opensearch service, force-recreating that container on every existing deployment's
     next update. Keyed on a dedicated BACKUP_OVERLAY_ENABLED that .env.example leaves
-    COMMENTED OUT (issue #616).
+    out (issue #616).
     """
     manager_source = MANAGER.read_text(encoding="utf-8")
     assert "BACKUP_OVERLAY_ENABLED" in manager_source, (
@@ -427,9 +428,10 @@ def test_backup_overlay_is_opt_in_not_default():
 
     assert ENV_EXAMPLE.exists(), ".env.example not present in this checkout"
     env_example_source = ENV_EXAMPLE.read_text(encoding="utf-8")
-    assert "#BACKUP_OVERLAY_ENABLED=" in env_example_source, (
-        ".env.example does not ship BACKUP_OVERLAY_ENABLED commented out -- the backup "
-        "overlay must be opt-in, not enabled by a fresh `cp .env.example .env`"
+    # Opt-in: the short template leaves it out (plan 04 ENV-3) and the generated env
+    # reference documents it as a name the manager reads.
+    assert "scripts" in reference_rows()["BACKUP_OVERLAY_ENABLED"], (
+        "the env reference does not document BACKUP_OVERLAY_ENABLED as read by the manager"
     )
     assert not re.search(r"^BACKUP_OVERLAY_ENABLED=", env_example_source, re.MULTILINE), (
         ".env.example ships an UNCOMMENTED BACKUP_OVERLAY_ENABLED -- this would enable "

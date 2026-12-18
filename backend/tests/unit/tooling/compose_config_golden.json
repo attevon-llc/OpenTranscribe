@@ -4375,6 +4375,7 @@
   "services.nginx.volumes[2].type": "bind"
  },
  "prod-offline": {
+  "services.backend.environment.HF_HUB_OFFLINE": "1",
   "services.backend.pull_policy": "never",
   "services.celery-beat.pull_policy": "never",
   "services.celery-cloud-asr-worker.environment.HF_HUB_OFFLINE": "1",

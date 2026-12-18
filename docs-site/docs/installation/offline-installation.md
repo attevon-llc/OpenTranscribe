@@ -384,7 +384,7 @@ sudo ./install.sh
 3. **Image loading** - Loads Docker images
 4. **File installation** - Copies files to `/opt/opentranscribe/` (the wrapper becomes `opentr.sh`, plus `uninstall.sh`)
 5. **Model installation** - Copies AI models and chowns them to `1000:999`
-6. **Configuration** - Creates `.env` from `.env.example` with generated secrets, detected GPU settings and `HF_HUB_OFFLINE=1`
+6. **Configuration** - Creates `.env` from `.env.example` with generated secrets and detected GPU settings (`HF_HUB_OFFLINE=1` comes from the offline compose overlay)
 7. **Permissions** - Sets file permissions (`.env` is mode 600)
 
 Image loading and model copying are the slow steps (the installer itself warns the model copy can
@@ -398,7 +398,7 @@ take 10-20 minutes).
    ```
 
 2. Review the generated settings. No Hugging Face token is needed, here or on the build machine:
-   the models are pre-installed, ungated, and the installer sets `HF_HUB_OFFLINE=1`.
+   the models are pre-installed, ungated, and the offline compose overlay sets `HF_HUB_OFFLINE=1`.
 
 3. Start services:
    ```bash
@@ -608,13 +608,13 @@ docker run --rm --gpus all nvidia/cuda:12.8.0-base-ubuntu22.04 nvidia-smi
 
 **Check configuration:**
 ```bash
-grep USE_GPU /opt/opentranscribe/.env
+grep -E '^(FORCE_CPU_MODE|GPU_DEVICE_ID)=' /opt/opentranscribe/.env
 ```
 
 **Manual GPU enable:**
 Edit `/opt/opentranscribe/.env`:
 ```bash
-USE_GPU=true
+FORCE_CPU_MODE=false   # and GPU_DEVICE_ID=<nvidia-smi index>
 ```
 
 Then restart:

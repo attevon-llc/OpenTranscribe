@@ -177,9 +177,9 @@ def test_the_run_ends_its_own_liveness_before_its_end_sweep(tmp_path: Path) -> N
 # ---------------------------------------------------------------------------------------------
 
 _WIRED = {
-    "scripts/run-integration-tests.sh": False,
-    "scripts/e2e/run-e2e.sh": False,
-    "scripts/run-dev-tests.sh": True,  # the wrapper: sweeps once for its children
+    "scripts/test/run-integration-tests.sh": False,
+    "scripts/test/e2e/run-e2e.sh": False,
+    "scripts/test/run-dev-tests.sh": True,  # the wrapper: sweeps once for its children
 }
 
 

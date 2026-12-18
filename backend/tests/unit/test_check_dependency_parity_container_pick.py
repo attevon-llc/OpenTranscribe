@@ -1,4 +1,4 @@
-"""``scripts/check-dependency-parity.sh`` must compare against the RIGHT backend container.
+"""``scripts/guards/check-dependency-parity.sh`` must compare against the RIGHT backend container.
 
 A bare ``docker ps --filter name=backend | head -1`` took whichever stack docker listed
 first, so with a ``--fresh`` stack up the parity check could silently compare the venv with
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "check-dependency-parity.sh"
+SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "guards" / "check-dependency-parity.sh"
 
 _STUB = """#!/usr/bin/env bash
 echo "$@" >> "$OT_DOCKER_LOG"
@@ -40,8 +40,8 @@ def _run(
     docker.chmod(docker.stat().st_mode | stat.S_IEXEC)
     # Run a COPY of the script under tmp_path so its PROJECT_ROOT/backend/venv/bin/pip is a
     # stub too: otherwise the outcome depends on whether the host happens to have a venv.
-    script = tmp_path / "scripts" / "check-dependency-parity.sh"
-    script.parent.mkdir()
+    script = tmp_path / "scripts" / "guards" / "check-dependency-parity.sh"
+    script.parent.mkdir(parents=True)
     script.write_text(SCRIPT.read_text(encoding="utf-8"), encoding="utf-8")
     pip = tmp_path / "backend" / "venv" / "bin" / "pip"
     pip.parent.mkdir(parents=True)

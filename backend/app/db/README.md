@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="../../../assets/logo-banner.png" alt="OpenTranscribe Logo" width="200">
+  <img src="../../../.github/assets/logo-banner.png" alt="OpenTranscribe Logo" width="200">
 
   # Database Layer Documentation
 </div>
@@ -283,7 +283,6 @@ still a review question (cap it, page it, or aggregate it).
 
 ### Debug Tools
 - `scripts/db_inspect.py` - Dump the tag tables
-- `scripts/query_tags.py` - Debug tag-related tables
 - Database logs via `./opentr.sh logs postgres`
 
 ## Performance Considerations

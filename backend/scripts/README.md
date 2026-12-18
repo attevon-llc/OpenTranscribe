@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="../../assets/logo-banner.png" alt="OpenTranscribe Logo" width="250">
+  <img src="../../.github/assets/logo-banner.png" alt="OpenTranscribe Logo" width="250">
 
   # Backend Utility Scripts
 </div>
@@ -31,7 +31,6 @@ Check `nvidia-smi` before starting anything GPU-bound.
 | Script | Purpose |
 |--------|---------|
 | `db_inspect.py` | Direct database inspection of the tag tables. Uses `settings.DATABASE_URL`. |
-| `query_tags.py` | Queries the tag tables for debugging. |
 | `fix_error_status.py` | Reclassifies files marked ERROR: files with transcripts become COMPLETED, retriable system errors reset to PENDING, permanent errors get an `error_category`. **Writes to the database.** |
 | `retry_youtube_auth_errors_staggered.py` | Resets false-positive YouTube auth-error files in small batches with delays (`--dry-run` available). **Writes to the database.** |
 
@@ -41,7 +40,6 @@ Normally unnecessary: backend startup creates the bucket and indexes.
 
 | Script | Purpose |
 |--------|---------|
-| `create_minio_bucket.py` | Creates the media bucket (`MEDIA_BUCKET_NAME`) through the application's own storage client, so it honours `MINIO_HOST`/`MINIO_PORT`/`MINIO_SECURE` and the S3 backend settings. No public policy is set; media is served by presigned URL. Run inside the backend container. |
 | `create_opensearch_indexes.py` | Calls the same bootstrap as backend startup (`ensure_indices_exist`, `ensure_chunks_index_exists`), so it creates `transcripts`, `speakers_v5` with its `speakers` alias, and `transcript_chunks`. Run inside the backend container. |
 | `celery_pool_healthcheck.py` | Docker healthcheck for every Celery worker (wired in `docker-compose.yml`, `deploy/compose/docker-compose.gpu-scale.yml`): asks the node for `inspect stats` in-process (no app import) and fails when it does not answer, or its prefork pool is dead or in a respawn storm. |
 
@@ -49,20 +47,18 @@ Normally unnecessary: backend startup creates the bucket and indexes.
 
 | Script | Purpose |
 |--------|---------|
-| `e2e_watch_sources.py` | End-to-end runner for Watch Sources (issue #26); run it through `../scripts/test-watch-e2e.sh`. |
+| `e2e_watch_sources.py` | End-to-end runner for Watch Sources (issue #26); run it through `../scripts/test/test-watch-e2e.sh`. |
 | `test_cloud_asr.py` | One-off test of a cloud ASR provider using its DB-configured key (`python -m scripts.test_cloud_asr`). Not a pytest test. |
 
 ## Performance benchmarks
 
 | Script | Purpose |
 |--------|---------|
-| `benchmark_queries.py` | Database query timing benchmark, JSON output (`--user-id`, `--output`). |
-| `compare_benchmarks.py` | Compares two `benchmark_queries.py` JSON files. |
 
 ## Diarization-boundary tooling (issue #193)
 
 The diarization-boundary smoothing work and its benchmark live in
-[`benchmark/diarization-boundary/`](../../benchmark/diarization-boundary/README.md); these are its
+[`backend/tests/eval/diarization_boundary_corpus/`](../tests/eval/diarization_boundary_corpus/README.md); these are its
 backend-side harnesses. Most need the GPU worker; `PYTHONPATH=. python -m scripts.<name>` is the form several docstrings use.
 
 | Script | Purpose |
@@ -70,7 +66,6 @@ backend-side harnesses. Most need the GPU worker; `PYTHONPATH=. python -m script
 | `build_regression_fixture.py` | Builds the committed boundary-regression fixture trio; see `backend/tests/fixtures/boundary/README.md`. |
 | `benchmark_boundary.py` | Boundary smoothing benchmark over a corpus (smoothing off/on/sweep, bootstrap CIs). |
 | `measure_dataset_boundaries.py` | Per-file WSER and bleed-island measurement against a ground-truth RTTM. |
-| `diagnose_boundaries.py` | Flags likely wrong-speaker islands in a transcribed file from the database. |
 | `make_seam_labels.py` | `emit` writes Audacity seam-label tracks from a transcript; `to-rttm` converts the corrected labels into a reference RTTM. |
-| `nlp_to_rttm.py`, `oracle_to_rttm.py` | Convert an Earnings-21 `.nlp` reference, or a cloud provider's diarized JSON, to RTTM. |
+| `nlp_to_rttm.py` | Converts an Earnings-21 `.nlp` reference to RTTM. |
 | `score_earnings21_cpwer.py` | Earnings-21 reference reader and token normalizer for cpWER scoring (the parity harness loads it). |

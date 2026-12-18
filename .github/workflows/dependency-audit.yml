@@ -1,7 +1,7 @@
 name: Dependency Audit
 
 # A PR (or a merge-queue entry) cannot add or keep a known critical/high advisory in the locked
-# dependencies: scripts/dependency-audit.py runs npm audit (frontend, docs-site, repo root) and
+# dependencies: scripts/security/dependency-audit.py runs npm audit (frontend, docs-site, repo root) and
 # pip-audit (every shipped backend requirements file) against the tree being merged and exits
 # non-zero on a finding. Rust advisories are blocked by cargo-deny in engine.yml.
 #
@@ -55,7 +55,7 @@ jobs:
         run: python -m pip install "pip==26.2.2" "pip-audit==2.10.1" "PyYAML==6.0.4"
 
       - name: Fail on critical/high advisories
-        run: python scripts/dependency-audit.py --only npm,pip --json-out dependency-audit.json
+        run: python scripts/security/dependency-audit.py --only npm,pip --json-out dependency-audit.json
 
       - name: Upload the audit result
         if: ${{ !cancelled() }}

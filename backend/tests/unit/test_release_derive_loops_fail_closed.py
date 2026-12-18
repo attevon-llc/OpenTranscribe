@@ -118,7 +118,7 @@ def test_the_guard_scanner_would_notice_a_regression() -> None:
         "declare -A REPO_FOR_COMPONENT=()\n"
         "while IFS=$'\\t' read -r component repo; do\n"
         '    REPO_FOR_COMPONENT["$component"]="$repo"\n'
-        "done < <(./scripts/security-scan.sh list-repos)\n"
+        "done < <(./scripts/security/security-scan.sh list-repos)\n"
         "missing=()\n"
     )
     for _script, _accumulator, guard_re in GUARDED_LOOPS:

@@ -1,4 +1,4 @@
-"""``scripts/engine_probes.py`` command line: help, required arguments, identity, bounds."""
+"""``scripts/engine/engine_probes.py`` command line: help, required arguments, identity, bounds."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import pytest
 
 pytestmark = pytest.mark.unit
 
-_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "engine_probes.py"
+_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "engine" / "engine_probes.py"
 _ID = json.dumps({"commit": "abc", "gpu": {"name": "RTX", "pci_bus_id": "00000000:81:00.0"}})
 _GRPC = ["--s3", "b/k", "--identity-json", _ID, "--system", "s"]
 

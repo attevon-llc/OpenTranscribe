@@ -87,7 +87,7 @@ gr_colliding_container_names() {
     comm -12 <(printf '%s\n' "$wanted") <(printf '%s\n' "$existing" | sort -u)
 }
 # An operator declining a confirmation is NOT a gate failure, and the difference is the shared
-# exit-code contract scripts/release.sh and scripts/test-matrix.sh both publish: 0 pass, 1 gate
+# exit-code contract scripts/release/release.sh and scripts/test/test-matrix.sh both publish: 0 pass, 1 gate
 # failed, 2 misuse, 3 precondition unmet, 4 OPERATOR ABORT. The confirmation gate used to
 # gr_die (exit 1), so declining the `I UNDERSTAND` prompt was reported all the way up as a
 # failed rehearsal — a matrix leg 3 FAIL that nothing had actually tested.
@@ -845,7 +845,7 @@ gr_assert_image_is_the_code_under_test() {
                     --format "{{index .Config.Labels \"$GR_IMAGE_REVISION_LABEL\"}}" 2>/dev/null)"
     then
         gr_die "cannot inspect '$image' to confirm it is the code under test.
-           Build it first (./scripts/release.sh build <version>) rather than
+           Build it first (./scripts/release/release.sh build <version>) rather than
            rehearsing whatever image happens to carry that tag."
     fi
 
@@ -890,7 +890,7 @@ gr_assert_image_is_the_code_under_test() {
         gr_die "'$image' was built from ${actual}${behind}, not ${expected}.
            Rehearsing it measures an artifact nobody is releasing — on 2026-09-07 this
            produced two 'product bug' failures that were purely image staleness.
-           Rebuild (./scripts/release.sh build <version>), or set
+           Rebuild (./scripts/release/release.sh build <version>), or set
            OT_RELEASE_TEST_ALLOW_STALE_IMAGE=1 to say so deliberately."
     fi
     gr_ok "$image is built from the code under test (${expected:0:12})"
@@ -1040,7 +1040,7 @@ gr_assert_target_is_test_database() {
 
 # ─── The repo's own ./backups/ is never a test artifact ─────────────────────
 #
-# `backup`/`restore` (scripts/common.sh's shared implementation, invoked here through
+# `backup`/`restore` (scripts/lib/common.sh's shared implementation, invoked here through
 # the staged `opentranscribe.sh` — issue #613; `opentr.sh` uses the identical
 # relative-CWD write but a bare `docker compose` with no `-f` chain of its own)
 # write ./backups relative to CWD. A staging mistake that ran the staged

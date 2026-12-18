@@ -1,5 +1,5 @@
 """Every ``--with-*`` overlay opentr.sh dispatches must be handled or explicitly exempt in
-``scripts/run-dev-tests.sh`` (issue #630).
+``scripts/test/run-dev-tests.sh`` (issue #630).
 
 ``run-dev-tests.sh`` auto-detects and starts a handful of test overlays (mock-llm,
 keycloak-test, ldap-test, and — under ``--all-overlays`` — watch/mock-asr) so a green

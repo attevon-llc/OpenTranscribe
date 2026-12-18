@@ -41,7 +41,7 @@ def test_negative_control_script_unsets_local_env_vars():
             "bash",
             "-c",
             'source <(sed -n "/^while read -r _git_local_var/p" "$0"); env | grep -c "^GIT_DIR=" || true',
-            str(REPO / "scripts" / "mypy-hook-negative-control.sh"),
+            str(REPO / "scripts" / "guards" / "mypy-hook-negative-control.sh"),
         ],
         env={**os.environ, "GIT_DIR": "/nonexistent"},
         capture_output=True,

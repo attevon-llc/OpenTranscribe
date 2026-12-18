@@ -1,7 +1,7 @@
 # Speaker bank scores (v0.8.0)
 
 Aggregate numbers only: no vectors, labels or per-speaker rows. The bank, its keys and its scorers
-are described in `scripts/speaker_bank/CLAUDE.md`. AMI and ICSI are CC BY 4.0 (University of
+are described in `scripts/bench/speaker_bank/CLAUDE.md`. AMI and ICSI are CC BY 4.0 (University of
 Edinburgh); cite them as in the local datasets README.
 
 | File | What it is |
@@ -18,7 +18,7 @@ Set `meetings` (all 171 AMI and 75 ICSI recordings; local dev clip is acceptance
 CPU only, nothing recomputed:
 
 ```bash
-backend/venv/bin/python scripts/speaker_bank/space.py cluster --set meetings \
+backend/venv/bin/python scripts/bench/speaker_bank/space.py cluster --set meetings \
   --path 5d5e9edd98fa7e30 --rule complete --row G-8 \
   --thresholds 0.6,0.65,0.7,0.75,0.8,0.85 --out <dir>
 # --rule nearest-centroid for the upload-time rule
@@ -28,7 +28,7 @@ The vectors are key `5d5e9edd98fa7e30`: one per reference speaker per recording,
 WeSpeaker ResNet34 weights the engine runs, over the **reference** turns (oracle segmentation).
 The rule is the engine's `Embed.Cluster` (complete linkage on raw cosine, held to scipy by the
 parity gate; restated in `speaker_bank/app_clustering.py`). B-cubed per Amigo et al. 2009,
-weighted by speech seconds in the `_speech` columns (`scripts/parity/cluster_metrics.py`).
+weighted by speech seconds in the `_speech` columns (`scripts/bench/parity/cluster_metrics.py`).
 Over-merged = clusters holding two or more participants; over-split = participants spread
 over two or more clusters.
 
@@ -74,10 +74,10 @@ Reading:
 ### Pending: the shipped producer (GPU 1)
 
 ```bash
-HOST_COORD_DIR=~/host-coord scripts/speaker_bank/run-bank.sh --gpu 1 --set meetings \
+HOST_COORD_DIR=~/host-coord scripts/bench/speaker_bank/run-bank.sh --gpu 1 --set meetings \
   --producers rust-speakrs \
   --models-dir <engine models dir>/speakrs/<pinned revision>
-backend/venv/bin/python scripts/speaker_bank/space.py cluster --set meetings \
+backend/venv/bin/python scripts/bench/speaker_bank/space.py cluster --set meetings \
   --path <the new rust-speakrs key>:stored --rule complete --row G-8 \
   --thresholds 0.6,0.65,0.7,0.75,0.8,0.85 --out <dir>
 ```
@@ -89,9 +89,9 @@ speech-weighted B³ F1 of at least 0.90 with B³ precision of at least 0.95.
 
 The engine's gender model (`prithivMLmods/Common-Voice-Gender-Detection` at
 `ebbf41293c8dbea45c5bb0de6e3ef77bf89cc2ee`) under the app's window and vote policy, through
-the CPU oracle `scripts/model_parity/oracle_gender.py --set ami-test16,icsi-s8`, over the
+the CPU oracle `scripts/bench/model_parity/oracle_gender.py --set ami-test16,icsi-s8`, over the
 reference speakers of 24 recordings: **116 speaker-recordings of 46 participants**. Scored by
-`scripts/gender_head/evaluate.py` (`docs/results/benchmarks/v080/sx1/2026-12-06.md`,
+`scripts/bench/gender_head/evaluate.py` (`docs/results/benchmarks/v080/sx1/2026-12-06.md`,
 `*.audio_*` rows):
 
 | | Speaker-recordings | Correct | Accuracy |

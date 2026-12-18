@@ -22,7 +22,7 @@ except the default (section 8.3), which the measurement decides and the report s
 | A4 | First model set: **English only**, `facebook/wav2vec2-base-960h` @ `22aad52d435eb6dbaf354bdad9b0da84ce7d6156` (Apache-2.0, safetensors from the publisher; the same fairseq checkpoint as torchaudio's `WAV2VEC2_ASR_BASE_960H`, WhisperX's English default). Other languages are follow-ups (§4.2). | §4 |
 | A5 | The model runs on `ot-encoder`'s existing wav2vec2 paths (FP32 host reference, FP16 CUDA path, both already proven on the gender model) with a new **CTC head** (`lm_head`, a per-frame linear layer). No new kernels. | §5 |
 | A6 | Setting: DB-backed `SystemSettings` key `engine.forced_alignment_languages` (CSV of ISO 639-1 codes, default empty = off), admin Engine panel, 12 locales; it travels in the frozen config snapshot to `AsrOptions.align_languages` (proto field 14, feature `jobs.align`). The engine aligns when the transcript's language is listed **and** it serves a verified alignment set for it; otherwise Whisper's times stand, and `Provenance.word_timing` says which ran. | §7 |
-| A7 | Measurement: baseline-3 through the engine (`scripts/wn_oracle/run-baseline3-engine.sh`) on GPU 1, alignment off vs on, scored by `scripts/parity/asr_metrics.py` (word-start median/p90 abs error, % within 20/50/100/200 ms), plus the `align` stage seconds and peak VRAM. Results in `docs/results/benchmarks/v080/rf-al/README.md`. | §8 |
+| A7 | Measurement: baseline-3 through the engine (`scripts/bench/wn_oracle/run-baseline3-engine.sh`) on GPU 1, alignment off vs on, scored by `scripts/bench/parity/asr_metrics.py` (word-start median/p90 abs error, % within 20/50/100/200 ms), plus the `align` stage seconds and peak VRAM. Results in `docs/results/benchmarks/v080/rf-al/README.md`. | §8 |
 
 ## 1. Read first (with intent)
 
@@ -194,7 +194,7 @@ is a manifest set plus a config line once the encoder runs its architecture.
   `ctc-align:facebook/wav2vec2-base-960h@22aad52`.
 - **Proto** `AsrOptions.align_languages = 14` (`repeated string`), `Provenance.word_timing =
   11`; `StageTimings` documents `align`. Regenerate the Python stubs
-  (`scripts/gen-engine-proto.sh`) and the HTTP descriptor if the drift hook asks.
+  (`scripts/build/gen-engine-proto.sh`) and the HTTP descriptor if the drift hook asks.
 - **Config** `engine/config/defaults.toml`: `[models.align] max_chunk_seconds = 10.0`, an
   empty `[models.align.dirs]`; validation 1 ≤ `max_chunk_seconds` ≤ 20.
 
@@ -222,9 +222,9 @@ is a manifest set plus a config line once the encoder runs its architecture.
 
 Baseline-3 (`docs/results/benchmark-corpus/parity_baseline3.json`: `karpathy_full`, AMI `ES2004a`,
 `IS1009a`; references `<main checkout>/benchmark/parity_refs`, word times), each file solo, run
-by `scripts/wn_oracle/run-baseline3-engine.sh` on GPU 1 (`CUDA_DEVICE_ORDER=PCI_BUS_ID`), same
+by `scripts/bench/wn_oracle/run-baseline3-engine.sh` on GPU 1 (`CUDA_DEVICE_ORDER=PCI_BUS_ID`), same
 engine binary, two legs: `off` (no `align_languages`) and `on` (`--align-languages en`, a new
-driver flag that sets the request field). Scores: `scripts/parity/asr_metrics.py` per file:
+driver flag that sets the request field). Scores: `scripts/bench/parity/asr_metrics.py` per file:
 `word_start_median_abs_s`, `word_start_p90_abs_s`, `pct_start_within_{20,50,100,200}ms`, WER
 (must be identical: alignment never changes text). Cost: the `align` stage seconds and its share
 of the job wall, peak VRAM (`nvidia-smi` sampling as the runner does).
@@ -249,8 +249,8 @@ Otherwise the flag ships OFF and the report says by how much it missed.
   chunking (limits, midpoint splits, single long word), `forced_align` on hand-built lattices
   (repeats need a blank, infeasible input, tie rules), spans → words → seconds; a parity test
   against `torchaudio.functional.forced_align` 2.11.0 on seeded emissions committed as JSON by
-  `scripts/align_oracle/ctc_refs.py` (uv script, CPU, pinned torch/torchaudio).
-- `ot-encoder`: a seeded tiny `Wav2Vec2ForCTC` fixture (`scripts/encoder_oracle/wav2vec2_refs.py
+  `scripts/bench/align_oracle/ctc_refs.py` (uv script, CPU, pinned torch/torchaudio).
+- `ot-encoder`: a seeded tiny `Wav2Vec2ForCTC` fixture (`scripts/bench/encoder_oracle/wav2vec2_refs.py
   tiny-ctc`), host reference logits vs `transformers` 5.10.4 (same bounds as the classifier);
   the export accepts the CTC config and refuses the others; `device_wav2vec2` GPU test runs the
   CTC head against the host reference on GPU 1 (FP16 bounds of the classifier test).
@@ -278,5 +278,5 @@ Otherwise the flag ships OFF and the report says by how much it missed.
 
 ## 11. Pending wave runs (not run in the lane)
 
-Full backend unit suite, `scripts/run-integration-tests.sh`, e2e, `--all-files` pre-commit and
+Full backend unit suite, `scripts/test/run-integration-tests.sh`, e2e, `--all-files` pre-commit and
 pre-push, the engine workspace test sweep, the engine image build with the new crate.

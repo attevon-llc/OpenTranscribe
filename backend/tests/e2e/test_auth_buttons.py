@@ -405,7 +405,7 @@ class TestLDAPLogin:
 # Not here: an OIDC redirect needs a configured client, which only test_ldap_oidc.py provisions
 # (Keycloak realm, client and users, then TestOIDCConfiguration in the admin UI). Its
 # TestOIDCLogin covers the redirect and the full login, so it is the one OIDC login suite; run
-# it with scripts/run-auth-e2e.sh --fresh <name>. The two tests this file had read the ambient
+# it with scripts/test/run-auth-e2e.sh --fresh <name>. The two tests this file had read the ambient
 # `oidc_enabled` flag and failed whenever it was on without a client.
 
 

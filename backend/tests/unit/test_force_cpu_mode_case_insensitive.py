@@ -17,7 +17,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MANAGER = REPO_ROOT / "opentranscribe.sh"
 OPENTR = REPO_ROOT / "opentr.sh"
-COMMON = REPO_ROOT / "scripts" / "common.sh"
+COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 
 TRUE_SPELLINGS = ["true", "TRUE", "True", " true ", '"True"']
 NOT_TRUE_SPELLINGS = ["false", "FALSE", "", "yes", "1", "truee"]

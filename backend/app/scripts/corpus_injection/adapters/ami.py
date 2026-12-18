@@ -10,7 +10,7 @@ harder, the way a real deployment's index is never just the files a benchmark ca
 
 ⚠️ **Injecting this changes what every retrieval number MEASURES.** A run against
 QMSum-only and a run against QMSum+AMI-distractors are not comparable, and nothing in
-this module enforces that — see ``scripts/benchmark_rag.py``'s ``injection_identity``
+this module enforces that — see ``scripts/bench/benchmark_rag.py``'s ``injection_identity``
 (runinfo, never metrics.json) and ``docs/results/rag/rag-evaluation-record.md``'s "AMI distractor haystack"
 section for the guard that makes a stale comparison refuse instead of silently drifting.
 
@@ -28,7 +28,7 @@ What this module DOES reuse: :func:`~..nxt.read_meeting_channels` — the same
 ``corpusResources/meetings.xml`` parse :attr:`~..adapters.qmsum.QMSumAdapter._ami_channels`
 is built on — for participant metadata, and the same XML-trust rationale (see ``nxt.py``'s
 module docstring: these files are the same pinned, SHA-256-verified NAS archive fetched by
-``scripts/fetch-rag-eval-data.sh``, not user input).
+``scripts/bench/fetch-rag-eval-data.sh``, not user input).
 
 ⚠️ **`meetings.xml` under-lists a real meeting's channels** — ``IN1001`` lists 3 `<speaker>`
 entries (A/B/C) but ships 4 channels' worth of ``segments.xml``/``words.xml`` (A-D), measured

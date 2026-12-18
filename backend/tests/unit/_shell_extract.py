@@ -21,13 +21,13 @@ INSTALLER = REPO_ROOT / "setup-opentranscribe.sh"
 MANAGER = REPO_ROOT / "opentranscribe.sh"
 
 
-DOWNLOADER = REPO_ROOT / "scripts" / "download-models.sh"
+DOWNLOADER = REPO_ROOT / "scripts" / "ops" / "download-models.sh"
 
 
-DOWNLOADER_PY = REPO_ROOT / "scripts" / "download-models.py"
+DOWNLOADER_PY = REPO_ROOT / "scripts" / "ops" / "download-models.py"
 
 
-COMMON = REPO_ROOT / "scripts" / "common.sh"
+COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 
 
 def extract_function(script: Path, name: str) -> str:

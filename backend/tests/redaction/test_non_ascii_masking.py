@@ -19,7 +19,7 @@ consumer ever starts reading these offsets as JS string indices, or the implemen
 ever moves to bytes, this file fails instead of the transcript silently mis-masking.
 
 NOTE for whoever next runs mutation testing: this file is NOT in
-``scripts/run-mutation-tests.sh``'s ``MODULE_TESTS[spans]`` selection. Add it there if a
+``scripts/test/run-mutation-tests.sh``'s ``MODULE_TESTS[spans]`` selection. Add it there if a
 future spans.py change makes a non-ASCII path the only thing that can kill a mutant.
 """
 

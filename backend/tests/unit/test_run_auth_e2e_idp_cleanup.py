@@ -1,4 +1,4 @@
-"""`scripts/run-auth-e2e.sh` must never remove an IdP overlay it did not start.
+"""`scripts/test/run-auth-e2e.sh` must never remove an IdP overlay it did not start.
 
 Phase 2 (`phase_2_ldap_keycloak`) can bring up LLDAP and/or Keycloak, whichever of the two is
 not already running. The script's own stated invariant (a comment a few lines above the
@@ -29,10 +29,10 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = REPO_ROOT / "scripts" / "run-auth-e2e.sh"
+SCRIPT = REPO_ROOT / "scripts" / "test" / "run-auth-e2e.sh"
 
 pytestmark = pytest.mark.skipif(
-    not SCRIPT.exists(), reason="scripts/run-auth-e2e.sh not present in this checkout"
+    not SCRIPT.exists(), reason="scripts/test/run-auth-e2e.sh not present in this checkout"
 )
 
 

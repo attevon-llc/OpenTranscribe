@@ -12,8 +12,8 @@ Output of the end-to-end engine-optimization benchmark, run with:
 Each phase-level runs in full isolation: a fresh `otbench` stack comes up, the corpus
 is uploaded like a real user, processed, metrics are collected, then the stack is torn
 down (`down -v`) before the next level. The orchestrator and phase list live in
-`scripts/run_benchmark.py`; the workload driver + metrics are in
-`scripts/benchmark_parallel.py`; the collator is `scripts/collate_benchmark.py`.
+`scripts/bench/run_benchmark.py`; the workload driver + metrics are in
+`scripts/bench/benchmark_parallel.py`; the collator is `scripts/bench/collate_benchmark.py`.
 
 ## Layout
 

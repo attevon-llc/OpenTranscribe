@@ -8,6 +8,8 @@
   root (a command in a code block does not move with the page); ``markdown_links`` gives the
   stretches that ARE link targets (CommonMark 0.31 "Links" and "Link reference definitions",
   https://spec.commonmark.org/0.31.2/#links; MDX ``import`` lines).
+- A path written with backslashes (a Windows batch file, an installer script): it is one path,
+  rewritten whole or not at all (``backslash_paths``).
 
 Python's own ``ast`` gives each statement its lines ("ast: Node classes", ``lineno`` and
 ``end_lineno``, https://docs.python.org/3.12/library/ast.html#ast.AST.end_lineno); parsing with
@@ -73,6 +75,23 @@ _LINK = re.compile(
     r'|\brequire\(\s*["\']([^"\'\n]+)',  # MDX: require('target')
     re.M,
 )
+#: ``config\docker-compose.yml``: segments joined by one backslash, or by the two a string
+#: literal writes. A backslash before a dot is a regular expression's escape, not a separator.
+_BACKSLASH_PATH = re.compile(r'[A-Za-z0-9_.$@~+/-]+(?:\\{1,2}[A-Za-z0-9_][A-Za-z0-9_.$@~+/-]*)+')
+
+
+def backslash_paths(text: str) -> list[tuple[int, int, int]]:
+    r"""``(start, first backslash, end)`` of every path written with backslashes.
+
+    What follows the first backslash is a later part of that path (``config\compose.yml`` is
+    not the ``compose.yml`` of the repository root), so it is never a reference of its own.
+    """
+    if '\\' not in text:
+        return []
+    return [
+        (match.start(), text.index('\\', match.start()), match.end())
+        for match in _BACKSLASH_PATH.finditer(text)
+    ]
 
 
 def kept_lines(text: str) -> list[Span]:

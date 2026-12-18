@@ -3,7 +3,7 @@
 The engine serves models only from its own models directory, where each model is a pinned set of
 ``engine/models/manifest.toml``. The engine installs a set itself (``AdminService.InstallModelSet``,
 feature ``admin.models``): it downloads the files at the pinned revision, checks every sha256,
-converts or exports what the set needs and verifies it, the steps ``scripts/download-models.sh``
+converts or exports what the set needs and verifies it, the steps ``scripts/ops/download-models.sh``
 runs. This module asks it what is installed (``ListModelSets``), starts and stops an install, and
 maps the engine's answers to the codes the SPA translates. Nothing here downloads a file. The
 precision a native Whisper set is served at is ``model_precision``'s.

@@ -6,7 +6,7 @@ thread-capped in-process ``CrossEncoder`` scored like the uncapped one: the mode
 in this process, so what is left to prove is that the engine serves it, orders an answering
 passage above unrelated ones, and accepts a passage longer than its 2,000 code point bound once
 the client has cut it. Score parity with the Python model is the engine's own oracle
-(``scripts/model_parity/oracle_rerank.py``).
+(``scripts/bench/model_parity/oracle_rerank.py``).
 
 Needs a stack started with the engine and its ``rerank-en`` set verified; FAILS without one:
 v0.8.0 has no reranking outside the engine, so an absent engine is a broken stack, not a skip.

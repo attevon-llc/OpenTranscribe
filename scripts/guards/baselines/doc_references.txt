@@ -6,4 +6,4 @@ database/README.md::./opentr.sh for	1	stale doc reference found when the guard b
 scripts/README.md::./opentr.sh clean	1	stale doc reference found when the guard began reading engine, deploy, nginx, security, root files and CLI commands; DOC-1a and DOC-1b fix the page or drop the line
 scripts/README.md::./opentr.sh restart	1	stale doc reference found when the guard began reading engine, deploy, nginx, security, root files and CLI commands; DOC-1a and DOC-1b fix the page or drop the line
 scripts/README.md::uninstall.sh	1	stale doc reference found when the guard began reading engine, deploy, nginx, security, root files and CLI commands; DOC-1a and DOC-1b fix the page or drop the line
-scripts/pki/CLAUDE.md::start-pki-prod.sh	1	stale doc reference found when the guard began reading engine, deploy, nginx, security, root files and CLI commands; DOC-1a and DOC-1b fix the page or drop the line
+scripts/ops/pki/CLAUDE.md::start-pki-prod.sh	1	stale doc reference found when the guard began reading engine, deploy, nginx, security, root files and CLI commands; DOC-1a and DOC-1b fix the page or drop the line

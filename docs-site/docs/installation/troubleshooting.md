@@ -22,7 +22,7 @@ Commands use `./opentranscribe.sh` (an installer-based install): `start`, `stop`
 ```bash
 # Option 1: Automated fix (recommended)
 cd opentranscribe
-./scripts/fix-model-permissions.sh
+./scripts/ops/fix-model-permissions.sh
 
 # Option 2: Manual fix using Docker
 docker run --rm -v ./models:/models busybox chown -R 1000:999 /models
@@ -110,7 +110,7 @@ GPU not detected, CUDA out-of-memory errors and slow GPU performance are covered
 ```bash
 # Fetch and verify every set again (resumable; checks each file against its pinned sha256)
 ./opentranscribe.sh download-models     # production install
-bash scripts/download-models.sh         # source checkout
+bash scripts/ops/download-models.sh         # source checkout
 ./opentranscribe.sh restart
 ```
 

@@ -348,7 +348,7 @@ def test_the_scanner_actually_finds_call_sites() -> None:
     """A scanner that matches nothing is indistinguishable from a clean tree.
 
     Per this repo's audit-tooling rule (see test_ddl_marker_discipline.py /
-    scripts/audit-tests.py), any structural gate needs a must-fire assertion
+    scripts/guards/audit-tests.py), any structural gate needs a must-fire assertion
     against the REAL tree, not just its own synthetic selftest cases.
     """
     assert len(_scan()[0]) >= 25, (

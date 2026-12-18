@@ -1,4 +1,4 @@
-"""``scripts/download-models.sh``: the INT8 Whisper copies an operator asks for, with their trade.
+"""``scripts/ops/download-models.sh``: the INT8 Whisper copies an operator asks for, with their trade.
 
 FP16 stays the only precision provisioned by default. ``OT_ENGINE_INT8_MODELS`` (or ``--int8``)
 names Whisper models whose INT8 copy is written after their FP16 sets verify, by the engine image's

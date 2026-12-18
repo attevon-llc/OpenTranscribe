@@ -49,27 +49,27 @@ backend/tests/
 
 ### The one-command dev-cycle check
 
-`scripts/run-dev-tests.sh` chains the backend gate, the full E2E suite, and the frontend check
+`scripts/test/run-dev-tests.sh` chains the backend gate, the full E2E suite, and the frontend check
 into one command with a single consolidated pass/fail report — the fast "does my current branch
 work" loop for ordinary development. It is **not** the same tool as
-[`scripts/test-matrix.sh`](full-test-matrix.md), which is the exhaustive deployment-mode
+[`scripts/test/test-matrix.sh`](full-test-matrix.md), which is the exhaustive deployment-mode
 rehearsal (dev/prod/lite/PKI/GPU-scale/fresh-install/upgrade) run before cutting a release, not
 during ordinary development.
 
 ```bash
 ./opentr.sh start dev                     # live stack must be up first
 
-./scripts/run-dev-tests.sh --full         # backend gate + full e2e + frontend check
-./scripts/run-dev-tests.sh --fast         # backend gate (e2e smoke subset) + frontend check
-./scripts/run-dev-tests.sh --backend-only # just the scripts/run-integration-tests.sh gate
-./scripts/run-dev-tests.sh --e2e-only     # just the full e2e suite
-./scripts/run-dev-tests.sh --frontend-only # just the frontend check, no live stack needed
+./scripts/test/run-dev-tests.sh --full         # backend gate + full e2e + frontend check
+./scripts/test/run-dev-tests.sh --fast         # backend gate (e2e smoke subset) + frontend check
+./scripts/test/run-dev-tests.sh --backend-only # just the scripts/test/run-integration-tests.sh gate
+./scripts/test/run-dev-tests.sh --e2e-only     # just the full e2e suite
+./scripts/test/run-dev-tests.sh --frontend-only # just the frontend check, no live stack needed
 ```
 
 Mode flags are composable — pass more than one to union their phases (e.g.
 `--backend-only --frontend-only`). Extra backend-gate flags the release `test` stage and the
 test matrix use are passed straight through: `--e2e-smoke`,
-`--search-quality` and `--no-coverage` (see `./scripts/run-dev-tests.sh` with no arguments
+`--search-quality` and `--no-coverage` (see `./scripts/test/run-dev-tests.sh` with no arguments
 for what each does).
 
 `--full` runs the entire e2e suite instead of the smoke subset. Read the per-phase report the
@@ -82,16 +82,16 @@ stops them for you, the same way it already did for the mock-LLM overlay alone b
 generalized:
 
 ```bash
-./scripts/run-dev-tests.sh --all-overlays    # also bring up --with-watch / --with-mock-asr
-./scripts/run-dev-tests.sh --overlay-only    # ONLY the overlay_gated tests, with their overlays up
-./scripts/run-dev-tests.sh --with-gpu-scale  # exercise the multi-GPU worker topology;
+./scripts/test/run-dev-tests.sh --all-overlays    # also bring up --with-watch / --with-mock-asr
+./scripts/test/run-dev-tests.sh --overlay-only    # ONLY the overlay_gated tests, with their overlays up
+./scripts/test/run-dev-tests.sh --with-gpu-scale  # exercise the multi-GPU worker topology;
                                               # auto-skips with a clear message on a
                                               # single-GPU deployment — never auto-started
                                               # under any other flag
-./scripts/run-dev-tests.sh --no-overlays     # escape hatch: stack is already configured
+./scripts/test/run-dev-tests.sh --no-overlays     # escape hatch: stack is already configured
                                               # as desired, skip all overlay auto-detection
-./scripts/run-dev-tests.sh --list-overlays   # print the resolved overlay set, start nothing
-./scripts/run-dev-tests.sh --dry-run         # + the exact opentr.sh command, start nothing
+./scripts/test/run-dev-tests.sh --list-overlays   # print the resolved overlay set, start nothing
+./scripts/test/run-dev-tests.sh --dry-run         # + the exact opentr.sh command, start nothing
 ```
 
 Which overlays get resolved depends on the requested phase — `--mock-llm`, `--with-keycloak-test`,
@@ -110,29 +110,29 @@ Three more flags, **never** included by `--full`/`--fast` — each is also a val
 on its own (a bare `--with-mutation-tests` is a complete invocation):
 
 ```bash
-./scripts/run-dev-tests.sh --with-gpu-diarization   # the engine's real-GPU diarization
+./scripts/test/run-dev-tests.sh --with-gpu-diarization   # the engine's real-GPU diarization
                                                      # tests (run-diarization-gpu-tests.sh);
                                                      # cargo builds, several minutes, needs an
                                                      # idle GPU
-./scripts/run-dev-tests.sh --with-mutation-tests    # a single-module mutation-testing run
+./scripts/test/run-dev-tests.sh --with-mutation-tests    # a single-module mutation-testing run
                                                      # (default module: spans, ~1-3 min);
                                                      # override with MUTATION_TEST_MODULE=<module>
-./scripts/run-dev-tests.sh --with-pipeline-smoke    # the ONLY test that pushes a fixture through
+./scripts/test/run-dev-tests.sh --with-pipeline-smoke    # the ONLY test that pushes a fixture through
                                                      # real upload -> ASR/diarization -> search ->
                                                      # a real local LLM chat answer, start to
                                                      # finish (tests/e2e/test_full_pipeline_smoke.py)
-./scripts/run-dev-tests.sh --with-summary-eval      # a wiring check of the summary quality
+./scripts/test/run-dev-tests.sh --with-summary-eval      # a wiring check of the summary quality
                                                      # harness: one tail-meeting summary per arm
                                                      # against the same local LLM; no verdict
-                                                     # (the gate is scripts/run-summary-eval.sh)
+                                                     # (the gate is scripts/bench/run-summary-eval.sh)
 ```
 
-Never `--all` (hours) through `--with-mutation-tests` — run `scripts/run-mutation-tests.sh --all`
+Never `--all` (hours) through `--with-mutation-tests` — run `scripts/test/run-mutation-tests.sh --all`
 by hand for that. All three need the live stack's `.env`, and GPU diarization additionally needs
 the speakrs models provisioned under `MODEL_CACHE_DIR` (`./opentr.sh engine models pull --set diar`);
 without them the wrapped script exits 3 (nothing measured) rather than passing. To target a specific
 GPU (never 0), set `ENGINE_GPU_DEVICE_ID`, for example
-`ENGINE_GPU_DEVICE_ID=<index> ./scripts/run-dev-tests.sh --with-gpu-diarization`.
+`ENGINE_GPU_DEVICE_ID=<index> ./scripts/test/run-dev-tests.sh --with-gpu-diarization`.
 
 **`--with-pipeline-smoke` exists because nothing else in the suite proves the pipeline actually
 works end to end.** Every other e2e test either checks an upload merely *lands* in the backend
@@ -150,14 +150,14 @@ phase overlays, `--gpu-scale`, `--with-llm-test`); that start is `up --wait`, so
 healthcheck passes.
 
 Per-phase logs are written to a fresh `/tmp/ot-run-dev-tests.*` directory and the path is
-printed in the final report. Exit codes follow `scripts/release.sh`'s convention: `0` pass, `1`
+printed in the final report. Exit codes follow `scripts/release/release.sh`'s convention: `0` pass, `1`
 gate failed, `2` misuse, `3` precondition unmet (e.g. the dev stack isn't up) — plus `5` for
 NOT MEASURED (a phase verified nothing). It is `5`, not `4`, because `4` already means operator
 abort in the release contract.
 
 ### Backend test run artifacts
 
-`./scripts/run-backend-tests.sh` writes its log, JUnit XML and metadata to
+`./scripts/test/run-backend-tests.sh` writes its log, JUnit XML and metadata to
 `$OT_TEST_OUT_DIR/<checkout-hash>/` (default `/tmp/ot-backend-tests/<checkout-hash>/`), where the hash
 identifies the checkout, so runs from different checkouts never overwrite each other, and
 `--summary`, `--failures` and `--log` describe only the last run of the checkout you are in.
@@ -165,7 +165,7 @@ The newest 10 runs per checkout are kept (`OT_TEST_KEEP_RUNS`).
 
 ### Summary evaluation concurrency
 
-`scripts/run-summary-eval.sh --concurrency N` (also `benchmark_summary.py run --concurrency N`) runs
+`scripts/bench/run-summary-eval.sh --concurrency N` (also `benchmark_summary.py run --concurrency N`) runs
 up to N summaries at once. The default is 1, strictly sequential, so new runs stay comparable with
 old ones. The test vLLM accepts 16 sequences (`--max-num-seqs`) and each summary holds up to 4 slice
 calls, so 3 to 4 is the useful range there; higher only queues (see
@@ -221,7 +221,7 @@ End-to-end tests require the dev environment running:
 ./opentr.sh start dev
 
 # Run all E2E tests (headless) through the wrapper — the supported entry point
-./scripts/e2e/run-e2e.sh              # quick subset: ./scripts/e2e/run-e2e-smoke.sh
+./scripts/test/e2e/run-e2e.sh              # quick subset: ./scripts/test/e2e/run-e2e-smoke.sh
 
 # Or call pytest directly
 pytest backend/tests/e2e/ -v
@@ -272,15 +272,15 @@ both light and dark themes, and compares each against a committed PNG under
 ### Refreshing a baseline: use the script
 
 ```bash
-./scripts/e2e/update-visual-baselines.sh --reason "settings modal redesign"
+./scripts/test/e2e/update-visual-baselines.sh --reason "settings modal redesign"
 
 # one surface only — the usual case
-./scripts/e2e/update-visual-baselines.sh --reason "trace rows regrouped" --surface chat_trace
+./scripts/test/e2e/update-visual-baselines.sh --reason "trace rows regrouped" --surface chat_trace
 
 # non-interactive (a backgrounded shell has no tty to confirm on)
-./scripts/e2e/update-visual-baselines.sh --reason "..." --yes
+./scripts/test/e2e/update-visual-baselines.sh --reason "..." --yes
 
-./scripts/e2e/update-visual-baselines.sh --help
+./scripts/test/e2e/update-visual-baselines.sh --help
 ```
 
 It brings up an isolated stack (`--fresh visual --port-offset 100 --with-mock-llm`),
@@ -296,7 +296,7 @@ provenance sidecar per image, and stops the stack again. `--keep` leaves it runn
 
 - **A neutral, licensed seed corpus.** Every committed baseline is a public image, so the library
   it photographs is the fixed slice of the demo seed bundle named in
-  `scripts/e2e/visual-seed-corpus.json` (public-domain items, imported with precomputed
+  `scripts/test/e2e/visual-seed-corpus.json` (public-domain items, imported with precomputed
   transcripts so nothing is transcribed). Point the wrapper at the bundle with
   `DEMO_SEED_BUNDLE=/path/to/bundle`; a bundle of another version is refused until the corpus file
   is updated on purpose.
@@ -335,11 +335,11 @@ shipped every variant of that, so four tools now check for it — and each was c
 against a real instance found here (issue #431).
 
 ```bash
-python3 scripts/audit-tests.py backend/tests   # AST detectors (--list prints them), exits 1 on new offenders
+python3 scripts/guards/audit-tests.py backend/tests   # AST detectors (--list prints them), exits 1 on new offenders
 cd frontend && npm run test:audit              # the vitest sibling
 npm run test:audit:selftest                    #   ...and ITS self-test
-python3 scripts/analyze-test-timing.py <junit.xml> [--baseline baseline.xml]
-./scripts/run-mutation-tests.sh --module spans # opt-in, never in the gate or CI
+python3 scripts/test/analyze-test-timing.py <junit.xml> [--baseline baseline.xml]
+./scripts/test/run-mutation-tests.sh --module spans # opt-in, never in the gate or CI
 ```
 
 ### The shapes the auditors reject
@@ -409,7 +409,7 @@ Both cost a debugging cycle, and both make an auditor over-report by a third:
 ### The shell scripts are tested too
 
 `backend/tests/unit/test_shell_expansion_guards.py` asserts that every `$VAR` expansion in
-`opentr.sh` and `scripts/common.sh` is **defaulted** — `${VAR:-x}`, or `: "${VAR:=}"` in the
+`opentr.sh` and `scripts/lib/common.sh` is **defaulted** — `${VAR:-x}`, or `: "${VAR:=}"` in the
 `opentr.sh` prologue. Both scripts run under `set -uo pipefail`, so an unguarded optional
 `.env` variable is not a style nit: it is a hard abort. `common.sh` read a bare
 `[ -n "$GPU_DEVICE_ID" ]` while `opentr.sh` defaulted five *other* optional variables and not
@@ -528,7 +528,7 @@ coverage floors, both test auditors, the vite build); the required check "Fronte
 (Vitest)" reports that leg's result and runs nothing itself. ESLint runs once per push, in
 `guard-eslint-ratchet` (`frontend-build` passes `--no-eslint`).
 The complete suite, including E2E, needs the live stack and runs locally — see
-`./scripts/run-integration-tests.sh` and `./scripts/run-dev-tests.sh` above.
+`./scripts/test/run-integration-tests.sh` and `./scripts/test/run-dev-tests.sh` above.
 
 ### How the CI jobs are split
 
@@ -628,7 +628,7 @@ a stale entry fails, and `--tighten` never edits an allowlist.
 
 ### Running every fast guard at once
 
-`scripts/lane-check.sh` runs the fast whole-tree guards (the ratchets above, `guard-hidden-mypy`,
+`scripts/dev/lane-check.sh` runs the fast whole-tree guards (the ratchets above, `guard-hidden-mypy`,
 `guard-svelte-unused`, `guard-duplicates`, `i18n-parity`, `audit-tests` and the frontend
 `test:audit`) in parallel and prints one `PASS`/`FAIL` line per guard, exiting 1 on any failure.
 Each guard runs its pre-commit hook's own `entry`, read from `.pre-commit-config.yaml`, so the two
@@ -638,7 +638,7 @@ It runs no build, no `bandit -r` and no test suite: it is the pre-report check, 
 
 ### Redis in the integration gate
 
-`scripts/run-integration-tests.sh` resolves the live stack's Redis host port and password from the
+`scripts/test/run-integration-tests.sh` resolves the live stack's Redis host port and password from the
 stack's own containers and hands `REDIS_HOST`, `REDIS_PORT` and `REDIS_PASSWORD` to the
 integration, GPU and e2e-smoke phases. A variable you exported yourself wins, and only the missing
 ones are filled in, so a shell that exported just `REDIS_PORT` for a `--fresh` stack still gets the
@@ -649,7 +649,7 @@ variables set by hand.
 
 ### Before/after screenshots of a styling change
 
-`scripts/e2e/styling-ab.sh` builds a BEFORE and an AFTER copy of `frontend/` from git refs (or the
+`scripts/test/e2e/styling-ab.sh` builds a BEFORE and an AFTER copy of `frontend/` from git refs (or the
 working tree), serves each with its own Vite dev server against one shared isolated backend, and
 compares screenshots and computed styles for every screen in English and Arabic, light and dark.
 It refuses to run unless the named `--fresh` stack has a non-zero port offset and answers

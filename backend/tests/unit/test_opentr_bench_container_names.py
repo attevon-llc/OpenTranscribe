@@ -342,7 +342,7 @@ def test_bench_rag_is_a_peer_arm_that_targets_an_isolated_deployment():
         "the rag arm no longer verifies the fresh deployment's OWN OpenSearch "
         "container before measuring it"
     )
-    assert "scripts/benchmark_rag.py" in rag, "the rag arm no longer runs the harness"
+    assert "scripts/bench/benchmark_rag.py" in rag, "the rag arm no longer runs the harness"
     assert "exit $?" in rag, (
         "the rag arm must propagate the harness's exit status — opentr.sh ends "
         "in `exit 0`, so without this it reports success however it failed"

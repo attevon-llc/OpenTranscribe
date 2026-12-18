@@ -718,8 +718,8 @@ def test_the_downgrade_check_applies_only_to_verified_releases(tmp_path):
 
 def test_the_nginx_template_is_never_fetched_unverified(tmp_path):
     work = tmp_path / "ssl"
-    (work / "scripts").mkdir(parents=True)
-    (work / "scripts" / "generate-ssl-cert.sh").write_text("#!/bin/bash\n")
+    (work / "scripts" / "ops").mkdir(parents=True)
+    (work / "scripts" / "ops" / "generate-ssl-cert.sh").write_text("#!/bin/bash\n")
     (work / "deploy/compose").mkdir(parents=True)
     (work / "deploy/compose/docker-compose.nginx.yml").write_text("services: {}\n")
     srv = Server(tmp_path)

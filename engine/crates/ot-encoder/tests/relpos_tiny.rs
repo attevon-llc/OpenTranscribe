@@ -1,6 +1,6 @@
 //! The FP32 host reference of MPNet and DeBERTa-v2 against `transformers` 5.10.4 and
 //! sentence-transformers 5.7.0 FP32, layer by layer, on the seeded tiny models of
-//! `scripts/encoder_oracle/relpos_refs.py tiny`.
+//! `scripts/bench/encoder_oracle/relpos_refs.py tiny`.
 //!
 //! - `mpnet-st`: an MPNet in a SentenceTransformer (mean pooling, Normalize), rows up to 40
 //!   tokens, so the relative bias reaches its logarithmic buckets.

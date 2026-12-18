@@ -17,7 +17,7 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   `vX.Y.Z-cuda-arm64` is **reserved and not built**: no aarch64 CUDA torch wheel at the pinned
   version, `onnxruntime-gpu` has zero aarch64 wheels, and diar-native publishes no CUDA arm64
   sidecar. Do not transcribe this table anywhere else — ask the script:
-  **`./scripts/docker-build-push.sh list-platforms`** prints `component<TAB>capability<TAB>platforms`
+  **`./scripts/build/docker-build-push.sh list-platforms`** prints `component<TAB>capability<TAB>platforms`
   and is the single source of truth (`COMPONENT_PLATFORMS` / `COMPONENT_CAPABILITY`).
   `scripts/release/80-publish.sh` and `40-build.sh` derive from it rather than hardcoding arches.
 - **`PLATFORMS` is now an explicit OVERRIDE, not a default.** It used to default to
@@ -116,7 +116,7 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   `| grep -q` half, and `test_opentr_docker_probe_sigpipe.py` covers the assignment/abort half
   and the wider reader set over an owned-script list.
 - **The scannable component list has exactly one home**: the `SCAN_COMPONENT_*` tables in
-  `security-scan.sh`, exposed as `./scripts/security-scan.sh list-components` (and
+  `security-scan.sh`, exposed as `./scripts/security/security-scan.sh list-components` (and
   `list-repos`, `component<TAB>repo`, which `scripts/release/50-scan.sh` derives its
   component→repo map from). `docker-build-push.sh` validates `BUILT_COMPONENTS` against that
   before pulling anything, and both its pull dispatches have a failing `*)`. Adding a component
@@ -124,8 +124,8 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   image. `lite` is in it as of #680. **The platform table's key set must EQUAL
   that list** — `assert_platform_table_matches_scan_components` checks it on every run, because
   a component in one table and not the other is either unscanned or built with an empty platform
-  list. Guarded by `scripts/tests/test-scan-not-a-pass.sh` (prints its own pass count) and
-  `scripts/tests/test-publish-platforms.sh` (25 sections, each with an observed red state —
+  list. Guarded by `scripts/test/selftests/test-scan-not-a-pass.sh` (prints its own pass count) and
+  `scripts/test/selftests/test-publish-platforms.sh` (25 sections, each with an observed red state —
   it prints its own assertion count, don't transcribe one here),
   both offline, both wired as pre-commit hooks.
   ⚠️ `test-scan-not-a-pass.sh` uses **`bogus`** as its "unknown component" placeholder. It used
@@ -133,7 +133,7 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   cases started a REAL Trivy scan and hung. If you ever make `bogus` a component, rename it there.
 - ⚠️ **The SBOM's licence comes from the image's `LABEL`, and NOTHING else can supply it**
   (issue #886). Three measurements against syft 1.33.0, each a rejected alternative:
-  the final `nginx:*-alpine` stages of `frontend/Dockerfile.prod` and `docs-site/Dockerfile`
+  the final `nginx:*-alpine` stages of `frontend/Dockerfile.prod` and `docs-site/Dockerfile.prod`
   contain **zero** `package.json` files (`find / -name package.json` → 0 in both published
   v0.5.0 images), so those manifests' `license` fields never reach a scan; syft catalogues
   **nothing at all** from a `pyproject.toml` — a control with `[project] name/version/license`
@@ -152,7 +152,7 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   any production Dockerfile that drops the label, and derives the expected SPDX id from the
   repo's own `LICENSE` rather than restating it). **Use the SPDX `-only`/`-or-later` form**:
   four Dockerfiles carried the deprecated bare `AGPL-3.0` against manifests declaring
-  `AGPL-3.0-only`, and `docs-site/Dockerfile` carried no label at all.
+  `AGPL-3.0-only`, and `docs-site/Dockerfile.prod` carried no label at all.
 - ⚠️ **`generate_sbom()`'s stdout IS its return value — keep every message on stderr.** The
   caller runs it as `generate_sbom ... > "${status_dir}/sbom_path.txt"` and feeds that file to
   `scan_grype` as a path. With the banners on stdout that file held six lines of ANSI headers
@@ -170,7 +170,7 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   is skipped and the single host-arch build is additionally tagged `repo:vX.Y.Z` — which is what
   `scripts/release/40-build.sh`'s baked-version check runs against. It also runs
   `push-security-reports.sh` when `PUSH_SECURITY_REPORTS=true`, which **git-commits and pushes**
-  `security-reports/` to whatever branch is checked out.
+  `security/reports/` to whatever branch is checked out.
 - **Push mode signs what it pushes** (keyed cosign, `scripts/lib/image-signing.sh`). Before building,
   `main()` runs `imgsign_preflight` and exits 1 without a usable `COSIGN_KEY` / `COSIGN_PASSWORD`;
   after the build `sign_pushed_images` signs the registry digest of each `:vX.Y.Z` (and `:latest`,

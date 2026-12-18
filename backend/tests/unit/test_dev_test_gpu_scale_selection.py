@@ -1,6 +1,6 @@
 """``--with-gpu-scale`` must not guess a GPU count, and must not over-deselect (M2 / M3).
 
-Two defects in the same eight lines of ``scripts/run-dev-tests.sh``, both of which made the
+Two defects in the same eight lines of ``scripts/test/run-dev-tests.sh``, both of which made the
 multi-GPU legs quietly disappear on a host whose ``CLAUDE.md`` says they must run.
 
 **M3 — a failed probe read as "1 GPU".** ``project_gpu_count`` shells out to
@@ -37,13 +37,13 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DEV_TESTS = REPO_ROOT / "scripts" / "run-dev-tests.sh"
-INTEGRATION_GATE = REPO_ROOT / "scripts" / "run-integration-tests.sh"
+DEV_TESTS = REPO_ROOT / "scripts" / "test" / "run-dev-tests.sh"
+INTEGRATION_GATE = REPO_ROOT / "scripts" / "test" / "run-integration-tests.sh"
 SMOKE_TEST = REPO_ROOT / "backend" / "tests" / "integration" / "test_gpu_scale_smoke_live.py"
 
 pytestmark = pytest.mark.skipif(
     not DEV_TESTS.is_file() or shutil.which("bash") is None,
-    reason="scripts/run-dev-tests.sh or bash is not present in this checkout",
+    reason="scripts/test/run-dev-tests.sh or bash is not present in this checkout",
 )
 
 
@@ -212,7 +212,7 @@ def test_the_marker_based_deselection_is_what_covers_the_multi_gpu_tests():
     the worker topology is absent — and detects that topology rather than assuming it.
     """
     if not INTEGRATION_GATE.is_file():
-        pytest.skip("scripts/run-integration-tests.sh not in this checkout")
+        pytest.skip("scripts/test/run-integration-tests.sh not in this checkout")
     gate = INTEGRATION_GATE.read_text(encoding="utf-8")
     assert 'MULTI_GPU_FILTER=" and not multi_gpu"' in gate, (
         "the gate no longer deselects multi_gpu by marker, so removing run-dev-tests.sh's "

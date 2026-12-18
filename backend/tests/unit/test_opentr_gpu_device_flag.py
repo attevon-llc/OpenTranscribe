@@ -50,7 +50,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
-COMMON = REPO_ROOT / "scripts" / "common.sh"
+COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 #: Where GPU_DEVICE_VARS and the --gpu-device functions live (sourced by opentr.sh).
 GPU_DEVICE_LIB = REPO_ROOT / "scripts" / "lib" / "gpu-device.sh"
 
@@ -62,7 +62,7 @@ EXCLUDED_DEVICE_VARS = {
 
 pytestmark = pytest.mark.skipif(
     not OPENTR.exists() or not COMMON.exists() or not GPU_DEVICE_LIB.exists(),
-    reason="opentr.sh / scripts/common.sh not present in this checkout",
+    reason="opentr.sh / scripts/lib/common.sh not present in this checkout",
 )
 
 
@@ -238,7 +238,7 @@ def sandbox(tmp_path):
     (checkout / "opentr.sh").write_text(_script())
     # opentr.sh sources its whole library set at the top; copy it so the script runs as shipped.
     shutil.copytree(
-        COMMON.parent,
+        COMMON.parent.parent,
         checkout / "scripts",
         ignore=shutil.ignore_patterns("__pycache__", "*.py", "*.md"),
         dirs_exist_ok=True,

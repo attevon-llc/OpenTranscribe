@@ -157,7 +157,9 @@ def _wait_for(path: Path, needle: str) -> str:
 def test_run_integration_tests_takes_artifacts_and_logs_into_it(env, tmp_path):
     root = tmp_path / "wave"
 
-    result = _run([str(_SCRIPTS / "run-integration-tests.sh"), "--artifacts", str(root)], env)
+    result = _run(
+        [str(_SCRIPTS / "test" / "run-integration-tests.sh"), "--artifacts", str(root)], env
+    )
 
     assert result.returncode != 0  # the docker stub: no stack, stopped at resolution
     assert "Unknown option" not in result.stdout
@@ -169,7 +171,14 @@ def test_run_e2e_takes_artifacts_and_logs_into_it(env, tmp_path):
     root = tmp_path / "wave"
 
     result = _run(
-        [str(_SCRIPTS / "e2e" / "run-e2e.sh"), "--artifacts", str(root), "--fresh", "nostack"], env
+        [
+            str(_SCRIPTS / "test" / "e2e" / "run-e2e.sh"),
+            "--artifacts",
+            str(root),
+            "--fresh",
+            "nostack",
+        ],
+        env,
     )
 
     assert result.returncode != 0
@@ -180,7 +189,8 @@ def test_run_backend_tests_puts_its_per_checkout_runs_under_the_root(env, tmp_pa
     root = tmp_path / "wave"
 
     result = _run(
-        [str(_SCRIPTS / "run-backend-tests.sh"), "--log"], {**env, "OT_ARTIFACTS_DIR": str(root)}
+        [str(_SCRIPTS / "test" / "run-backend-tests.sh"), "--log"],
+        {**env, "OT_ARTIFACTS_DIR": str(root)},
     )
 
     del result  # --log of a checkout with no run exits non-zero; only the directory matters here
@@ -199,7 +209,7 @@ def test_an_explicit_per_runner_variable_still_wins(env, tmp_path):
 
 
 def test_run_dev_tests_help_documents_the_stack_and_artifact_flags(env):
-    result = _run([str(_SCRIPTS / "run-dev-tests.sh"), "--help"], env)
+    result = _run([str(_SCRIPTS / "test" / "run-dev-tests.sh"), "--help"], env)
 
     assert result.returncode == 0
     for flag in ("--fresh NAME", "--project", "--artifacts DIR"):
@@ -211,7 +221,14 @@ def test_run_dev_tests_dry_run_reports_where_the_evidence_goes(env, tmp_path):
     root = tmp_path / "wave"
 
     result = _run(
-        [str(_SCRIPTS / "run-dev-tests.sh"), "--full", "--dry-run", "--artifacts", str(root)], env
+        [
+            str(_SCRIPTS / "test" / "run-dev-tests.sh"),
+            "--full",
+            "--dry-run",
+            "--artifacts",
+            str(root),
+        ],
+        env,
     )
 
     assert result.returncode == 0, result.stdout[-1500:] + result.stderr[-1500:]
@@ -221,7 +238,7 @@ def test_run_dev_tests_dry_run_reports_where_the_evidence_goes(env, tmp_path):
 
 
 def test_run_dev_tests_without_a_root_keeps_everything_under_one_report_dir(env):
-    result = _run([str(_SCRIPTS / "run-dev-tests.sh"), "--full", "--dry-run"], env)
+    result = _run([str(_SCRIPTS / "test" / "run-dev-tests.sh"), "--full", "--dry-run"], env)
 
     assert result.returncode == 0, result.stdout[-1500:] + result.stderr[-1500:]
     match = re.search(r"evidence directory: (\S+) \(backend: (\S+), e2e: (\S+)\)", result.stdout)

@@ -1,6 +1,6 @@
 //! The lexical tools against the goldens NLTK wrote
 //! (`backend/tests/fixtures/engine_lexical/lexical.json`, made by
-//! `scripts/engine_fixtures/gen_lexical_goldens.py`).
+//! `scripts/engine/fixtures/gen_lexical_goldens.py`).
 //!
 //! Stems and stopword lists need nothing but the build. The Treebank rules are checked on their own
 //! (`NLTKWordTokenizer().tokenize`); `word_tokenize` (Punkt's sentences first) needs NLTK's
@@ -80,7 +80,7 @@ fn every_word_stems_as_nltks_snowball_does() {
     let lexical = NltkLexical::load(&punkt_tab()).unwrap();
     let golden = goldens();
     // Arabic is not held to NLTK: its NLTK stemmer is a different port from the Snowball project's
-    // (`scripts/engine_fixtures/lexical_cases.py`, NOT_NLTK_EXACT); it must still stem.
+    // (`scripts/engine/fixtures/lexical_cases.py`, NOT_NLTK_EXACT); it must still stem.
     assert_eq!(golden.stems.len(), 14);
     assert!(!lexical.stem("arabic", &["المدرسة".into()]).unwrap()[0].is_empty());
     let mut wrong = Vec::new();

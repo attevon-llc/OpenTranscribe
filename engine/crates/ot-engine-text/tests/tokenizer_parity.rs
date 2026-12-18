@@ -1,7 +1,7 @@
 //! Tokenizer parity against Python's fast tokenizer: ids, attention masks, token types and
 //! code point offsets, for single texts and cross-encoder pairs, with truncation and batch
 //! padding. Goldens: `tests/fixtures/tokenizer/goldens.json`, written by
-//! `scripts/model_parity/oracle_tokenizer.py` from the committed `tokenizer.json`.
+//! `scripts/bench/model_parity/oracle_tokenizer.py` from the committed `tokenizer.json`.
 
 #![expect(
     clippy::unwrap_used,

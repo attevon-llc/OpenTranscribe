@@ -25,7 +25,7 @@ _TRAP_LINE = re.compile(r"^\s*(trap\s.*)$")
 _CASES = (
     ("scripts/release/85-smoke.sh", "smoke_exit"),
     ("scripts/release/65-rehearse.sh", "restore_live_stack"),
-    ("scripts/e2e/styling-ab.sh", "cleanup"),
+    ("scripts/test/e2e/styling-ab.sh", "cleanup"),
 )
 
 

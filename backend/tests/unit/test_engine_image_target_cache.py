@@ -1,6 +1,6 @@
 """The engine image's cargo target cache is keyed per source tree.
 
-``engine/docker/Dockerfile`` keeps ``/src/engine/target`` in a BuildKit cache mount. A cache
+``engine/Dockerfile.prod`` keeps ``/src/engine/target`` in a BuildKit cache mount. A cache
 mount's ``id`` defaults to its ``target`` (Docker docs, "RUN --mount=type=cache"), so with no
 ``id`` every checkout and worktree shared one target dir; cargo's mtime fingerprints of path
 crates then trusted another tree's artifacts and the image shipped a stale crate (two engine
@@ -19,9 +19,9 @@ import pytest
 pytestmark = pytest.mark.unit
 
 ROOT = Path(__file__).resolve().parents[3]
-DOCKERFILE = ROOT / "engine" / "docker" / "Dockerfile"
+DOCKERFILE = ROOT / "engine" / "Dockerfile.prod"
 COMPOSE = ROOT / "docker-compose.yml"
-BUILD_SCRIPT = ROOT / "scripts" / "engine-image-build.sh"
+BUILD_SCRIPT = ROOT / "scripts" / "engine" / "engine-image-build.sh"
 
 
 def _target_mounts() -> list[str]:

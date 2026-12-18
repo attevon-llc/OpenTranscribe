@@ -17,7 +17,7 @@ import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
 _FIXTURES = _REPO / "engine" / "crates" / "ot-whisper" / "tests" / "fixtures" / "synth"
-_DIR = _REPO / "scripts" / "wn_oracle"
+_DIR = _REPO / "scripts" / "bench" / "wn_oracle"
 if str(_DIR) not in sys.path:
     sys.path.insert(0, str(_DIR))
 

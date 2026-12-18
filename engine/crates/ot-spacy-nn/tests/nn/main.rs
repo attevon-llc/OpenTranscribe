@@ -1,5 +1,5 @@
 //! Parity of `ot-spacy-nn` against spaCy 3.8.18 / thinc 8.3.14 on oracle dumps written by
-//! `scripts/spacy_oracle/dump_nn.py`.
+//! `scripts/bench/spacy_oracle/dump_nn.py`.
 //!
 //! Two golden sets, each checked against a sha256 manifest before use:
 //!

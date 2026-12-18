@@ -36,7 +36,7 @@ indexed into OpenSearch — see :func:`_inject_transcript`.
 All three are deleted in a fixture teardown that runs however the test ends —
 ``finally``, not the happy path, because the assertion most likely to fail is the
 one after the object was created. All three carry ``conftest.OWNED_MEDIA_PREFIX``
-in their filename, in the exact shape ``scripts/cleanup-test-data.py``'s ``owned``
+in their filename, in the exact shape ``scripts/dev/cleanup-test-data.py``'s ``owned``
 spec matches, so a run killed before its teardown is still swept.
 
 ⚠️ **No redaction test may be built on the injected fixtures** — see the note in
@@ -342,7 +342,7 @@ def _inject_transcript(
         try:
             record, _ = inject_meeting(session, doc, user_id, seed=seed, tool_version="e2e-fixture")
             # Rename to carry OWNED_MEDIA_PREFIX in the exact shape
-            # `scripts/cleanup-test-data.py`'s `owned` spec matches, so a run killed
+            # `scripts/dev/cleanup-test-data.py`'s `owned` spec matches, so a run killed
             # before this fixture's teardown still gets swept. The injector's own
             # `{corpus}__{meeting_id}.transcript` name matches nothing there.
             media_file = session.get(MediaFile, record.media_file_id)

@@ -17,7 +17,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
-COMMON = REPO_ROOT / "scripts" / "common.sh"
+COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 
 FUNCS = (
     "fresh_sanitize_name",
@@ -46,7 +46,7 @@ def _extract(name: str, source: str) -> str:
 
 def _run(tmp_path: Path, body: str, *, real_common: bool = False, cwd: Path = REPO_ROOT):
     source = OPENTR.read_text(encoding="utf-8")
-    targets = (REPO_ROOT / "scripts" / "opentr-targets.sh").read_text(encoding="utf-8")
+    targets = (REPO_ROOT / "scripts" / "cli" / "opentr-targets.sh").read_text(encoding="utf-8")
     defaults = "\n".join(re.findall(r'^: "\$\{[A-Za-z_][A-Za-z0-9_]*:=[^}]*\}"$', source, re.M))
     assert defaults
     fresh_dir = tmp_path / "fresh"

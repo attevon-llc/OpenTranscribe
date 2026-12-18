@@ -37,8 +37,8 @@ services:
   backend:
     environment: *ldap-test-env
     volumes:
-      - ./scripts/pki/test-certs/servers/ldap-test/ca.crt:/etc/opentranscribe/ldap-test-ca.crt:ro
+      - ./scripts/ops/pki/test-certs/servers/ldap-test/ca.crt:/etc/opentranscribe/ldap-test-ca.crt:ro
   celery-cpu-worker:
     environment: *ldap-test-env
     volumes:
-      - ./scripts/pki/test-certs/servers/ldap-test/ca.crt:/etc/opentranscribe/ldap-test-ca.crt:ro
+      - ./scripts/ops/pki/test-certs/servers/ldap-test/ca.crt:/etc/opentranscribe/ldap-test-ca.crt:ro

@@ -1,4 +1,4 @@
-"""`scripts/e2e/update-visual-baselines.sh` must keep the properties it exists for.
+"""`scripts/test/e2e/update-visual-baselines.sh` must keep the properties it exists for.
 
 The visual suite's baselines have rotted twice, and both times the mechanism was
 the same: the only discoverable way to refresh them was ``UPDATE_SCREENSHOTS=1``
@@ -49,9 +49,9 @@ from tests.unit.test_stack_target import FAKE_DOCKER
 from tests.unit.test_stack_target import mk
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = REPO_ROOT / "scripts" / "e2e" / "update-visual-baselines.sh"
+SCRIPT = REPO_ROOT / "scripts" / "test" / "e2e" / "update-visual-baselines.sh"
 TEST_MODULE = REPO_ROOT / "backend" / "tests" / "e2e" / "test_visual_regression.py"
-SCRIPT_REL = "scripts/e2e/update-visual-baselines.sh"
+SCRIPT_REL = "scripts/test/e2e/update-visual-baselines.sh"
 
 
 @pytest.fixture

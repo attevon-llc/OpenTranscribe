@@ -5,7 +5,7 @@ Usage: junit_failed.py <junit.xml> [<backend-dir>]
 
 The junit XML carries ``classname`` (dotted module path plus optional class) and ``name``;
 the node id is rebuilt by finding the longest dotted prefix that is a ``.py`` file under
-<backend-dir> (default: cwd). Used by scripts/rerun-failed.sh, a fix-loop aid that is never
+<backend-dir> (default: cwd). Used by scripts/test/rerun-failed.sh, a fix-loop aid that is never
 evidence (see backend/tests/CLAUDE.md).
 """
 
@@ -14,7 +14,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-# Same stdlib parser scripts/analyze-test-timing.py uses on junit files this repo wrote itself.
+# Same stdlib parser scripts/test/analyze-test-timing.py uses on junit files this repo wrote itself.
 from xml.etree import ElementTree as ET  # nosec B405
 
 

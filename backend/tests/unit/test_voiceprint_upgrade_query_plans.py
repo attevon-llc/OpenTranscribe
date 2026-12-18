@@ -4,7 +4,7 @@ Each repository call is captured WITH its parameters, then EXPLAINed under
 ``enable_seqscan = off`` (``tests/app_plan.py``): a plan that still reads one of the
 three tables sequentially has no usable index for that query. The world is built once into a
 cached template (``PLAN_SEED``, ``fixtures/seed_cache.py``) and each module runs on its own copy;
-every test is rolled back. Needs Postgres (``scripts/run-backend-tests.sh --throwaway-db``).
+every test is rolled back. Needs Postgres (``scripts/test/run-backend-tests.sh --throwaway-db``).
 """
 
 from __future__ import annotations

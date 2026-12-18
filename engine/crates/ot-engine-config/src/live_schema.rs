@@ -113,7 +113,7 @@ impl LiveStreamingSet {
     /// The constant bias of the set's word times at `lookahead`, ms, added to every word's start
     /// and end (the batch descriptors' `timing_offset_ms`). Measured 2026-12-08 on an RTX A6000 at
     /// the default lookahead 6 and FP16, one session per meeting over AMI dev (18 meetings,
-    /// 9.67 h), scored with `scripts/score_asr_parity.py`: English words start +0.29 s late
+    /// 9.67 h), scored with `scripts/bench/score_asr_parity.py`: English words start +0.29 s late
     /// (signed median, n 74,919), Nemotron 3.5 words +0.35 s (`en-US`, n 70,294). The bias grows
     /// with the chunk, so the other lookaheads, not measured, are not shifted (0).
     #[must_use]

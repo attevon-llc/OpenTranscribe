@@ -1,6 +1,6 @@
 # Class light-tiny: the engine's one Whisper slot serves OpenAI Whisper tiny, 39 M parameters, multilingual instead of
 # large-v3-turbo. Apply it with gpu.classes = ["light-tiny"] (OT_ENGINE__GPU__CLASSES='["light-tiny"]'),
-# after provisioning the model with OT_ENGINE_OPTIONAL_SETS=whisper-tiny-native (scripts/download-models.sh).
+# after provisioning the model with OT_ENGINE_OPTIONAL_SETS=whisper-tiny-native (scripts/ops/download-models.sh).
 #
 # The lane and VRAM values below are PROVISIONAL, derived, not measured: the model's accuracy was measured
 # (AMI dev, 2026-12-08) but its lane shape was not tuned. The catalog offers the model only when its id is

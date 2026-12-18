@@ -21,21 +21,21 @@ pytestmark = pytest.mark.unit
 
 ROOT = Path(__file__).resolve().parents[3]
 
-SHELL_LAUNCHERS = ("opentranscribe.sh", "scripts/opentr-offline.sh")
+SHELL_LAUNCHERS = ("opentranscribe.sh", "scripts/ops/opentr-offline.sh")
 SECRET_CREATORS = (
     "opentranscribe.sh",
     "setup-opentranscribe.sh",
-    "scripts/opentr-offline.sh",
-    "scripts/install-offline-package.sh",
-    "windows-installer/run_opentranscribe.bat",
+    "scripts/ops/opentr-offline.sh",
+    "scripts/ops/install-offline-package.sh",
+    "deploy/windows-installer/run_opentranscribe.bat",
 )
 SIDECAR_FREE = (
     *SECRET_CREATORS,
-    "scripts/build-offline-package.sh",
-    "scripts/offline-common.sh",
-    "scripts/build-windows-installer.sh",
+    "scripts/build/build-offline-package.sh",
+    "scripts/lib/offline-common.sh",
+    "scripts/build/build-windows-installer.sh",
     "release-manifest.txt",
-    "windows-installer/INSTALL-WINDOWS.md",
+    "deploy/windows-installer/INSTALL-WINDOWS.md",
 )
 SIDECAR_FILES = (
     "docker-compose.diar-native.yml",
@@ -102,7 +102,7 @@ def test_launcher_creates_the_secret_file(rel: str) -> None:
 
 
 def test_windows_launcher_creates_the_secret_before_compose_up() -> None:
-    text = _read("windows-installer/run_opentranscribe.bat")
+    text = _read("deploy/windows-installer/run_opentranscribe.bat")
     up_at = text.index("up -d")
     assert "ot_engine_internal_secret" in text[:up_at]
     assert "RandomNumberGenerator" in text[:up_at]
@@ -152,7 +152,7 @@ def test_manager_script_loads_engine_gpu_with_the_gpu_overlay() -> None:
 
 
 @pytest.mark.parametrize(
-    "rel", ("scripts/build-offline-package.sh", "scripts/build-windows-installer.sh")
+    "rel", ("scripts/build/build-offline-package.sh", "scripts/build/build-windows-installer.sh")
 )
 def test_packagers_save_the_engine_image_and_ship_its_gpu_overlay(rel: str) -> None:
     text = _read(rel)
@@ -162,14 +162,14 @@ def test_packagers_save_the_engine_image_and_ship_its_gpu_overlay(rel: str) -> N
 
 
 def test_offline_package_tag_sync_loop_covers_the_engine_repo() -> None:
-    text = _read("scripts/build-offline-package.sh")
+    text = _read("scripts/build/build-offline-package.sh")
     loop = re.search(r"for repo in ([^;]+); do", text)
     assert loop is not None
     assert "opentranscribe-engine" in loop.group(1).split()
 
 
 def test_offline_manager_loads_the_engine_gpu_overlay() -> None:
-    assert "deploy/compose/docker-compose.engine-gpu.yml" in _read("scripts/opentr-offline.sh")
+    assert "deploy/compose/docker-compose.engine-gpu.yml" in _read("scripts/ops/opentr-offline.sh")
 
 
 def test_setup_has_no_opensearch_model_menu() -> None:

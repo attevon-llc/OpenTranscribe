@@ -1,4 +1,4 @@
-"""``scripts/run_benchmark.py`` must never reserve a forbidden GPU, and must bench the real stack.
+"""``scripts/bench/run_benchmark.py`` must never reserve a forbidden GPU, and must bench the real stack.
 
 GPU 0 on this workstation runs unrelated work. Before this guard the ``a6000_solo``,
 ``dual_gpu_scale`` and ``duration_curve`` phases targeted it, and every phase's
@@ -16,7 +16,7 @@ from types import ModuleType
 
 import pytest
 
-_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 _PLAIN_CONCS = (1, 2, 8)
 
 

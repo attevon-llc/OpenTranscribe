@@ -3,7 +3,7 @@
 //! Rust's `char` methods follow a newer Unicode version and other definitions
 //! (`char::is_alphabetic` is the Alphabetic property, Python's `str.isalpha` is the categories
 //! Lm/Lt/Lu/Ll/Lo), so every predicate here reads a table recorded from the oracle interpreter
-//! (`build.rs`, `scripts/spacy_oracle/gen_tables.py`), the Unicode version
+//! (`build.rs`, `scripts/bench/spacy_oracle/gen_tables.py`), the Unicode version
 //! `build.rs` pins (`UNIDATA_VERSION`).
 
 pub(crate) mod tables {

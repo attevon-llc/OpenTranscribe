@@ -1,4 +1,4 @@
-"""``scripts/gpu-scale-smoke.sh``'s Flower-worker-stats parser must not word-split silently
+"""``scripts/test/gpu-scale-smoke.sh``'s Flower-worker-stats parser must not word-split silently
 wrong (issue #620 LOW bucket, item 8b).
 
 The script reads `/api/workers?refresh=1` and, for the `gpu-scaled@*` entry, extracts its
@@ -34,10 +34,10 @@ from pathlib import Path
 import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_SCRIPT = _REPO_ROOT / "scripts" / "gpu-scale-smoke.sh"
+_SCRIPT = _REPO_ROOT / "scripts" / "test" / "gpu-scale-smoke.sh"
 
 pytestmark = pytest.mark.skipif(
-    not _SCRIPT.exists(), reason="scripts/gpu-scale-smoke.sh not present in this checkout"
+    not _SCRIPT.exists(), reason="scripts/test/gpu-scale-smoke.sh not present in this checkout"
 )
 
 

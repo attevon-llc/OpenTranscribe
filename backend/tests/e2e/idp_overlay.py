@@ -4,8 +4,8 @@
 -f <overlay>.yml up -d``. That skips the stack's other overlays and the pre-built Keycloak image
 (it exited 1 on a ``--fresh`` stack in RR13), which is exactly what the root ``CLAUDE.md`` forbids:
 start, stop and recreate go through ``./opentr.sh``. The overlay's lifecycle belongs to
-whoever started the stack (``./opentr.sh start dev --with-ldap-test``, ``scripts/run-dev-tests.sh``,
-``scripts/run-auth-e2e.sh``); a test only checks that the IdP is there and, when it is not, fails
+whoever started the stack (``./opentr.sh start dev --with-ldap-test``, ``scripts/test/run-dev-tests.sh``,
+``scripts/test/run-auth-e2e.sh``); a test only checks that the IdP is there and, when it is not, fails
 with the exact command that brings it up.
 """
 
@@ -58,5 +58,5 @@ def require_overlay(
     raise OverlayNotRunningError(
         f"the {flag} overlay is not listening on localhost:{port}. Start it through the "
         f"stack's own script, with the overlays it already runs added to the same call: "
-        f"{command} (or scripts/run-dev-tests.sh / scripts/run-auth-e2e.sh, which do it)."
+        f"{command} (or scripts/test/run-dev-tests.sh / scripts/test/run-auth-e2e.sh, which do it)."
     )

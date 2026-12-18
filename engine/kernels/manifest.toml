@@ -1,7 +1,7 @@
 # The kernel areas of every project in engine/xtask/src/kernels/projects.rs.
 #
 # - `state`: `source-only` until a maintainer runs `cargo xtask kernels build` in the pinned
-#   builder image (engine/docker/Dockerfile.kernel-builder); the build flips it to `built`. While
+#   builder image (engine/Dockerfile.kernel-builder); the build flips it to `built`. While
 #   any area of a project is source-only, `cargo xtask kernels check` fails if a default build or
 #   the engine image turns that project's kernel features on.
 # - `entry_points`: every kernel the area exports, which is every name the host may look up.

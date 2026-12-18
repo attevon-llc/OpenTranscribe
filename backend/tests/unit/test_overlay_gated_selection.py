@@ -86,11 +86,14 @@ def test_the_selection_is_not_empty_in_both_pytest_roots() -> None:
     ("path", "needle"),
     [
         (
-            "scripts/run-integration-tests.sh",
+            "scripts/test/run-integration-tests.sh",
             'INTEGRATION_SELECTION="integration and overlay_gated"',
         ),
-        ("scripts/run-dev-tests.sh", "-m overlay_gated"),
-        ("scripts/test-matrix.sh", "scripts/run-dev-tests.sh --overlay-only --search-quality"),
+        ("scripts/test/run-dev-tests.sh", "-m overlay_gated"),
+        (
+            "scripts/test/test-matrix.sh",
+            "scripts/test/run-dev-tests.sh --overlay-only --search-quality",
+        ),
     ],
 )
 def test_the_scripts_select_by_the_marker(path: str, needle: str) -> None:
@@ -103,7 +106,7 @@ def _run_e2e_skip_check(tmp_path: Path, skipped: int) -> int:
     import subprocess
     import sys
 
-    src = (_REPO / "scripts/e2e/run-e2e.sh").read_text(encoding="utf-8")
+    src = (_REPO / "scripts/test/e2e/run-e2e.sh").read_text(encoding="utf-8")
     funcs = []
     for name in ("phase_skipped", "skips_exceed_ceiling"):
         match = re.search(rf"^{name}\(\) \{{\n.*?^\}}\n", src, re.S | re.M)
@@ -130,9 +133,9 @@ def test_an_overlay_only_e2e_run_without_skips_passes(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("path", "needle"),
     [
-        ("scripts/run-dev-tests.sh", "E2E_CUSTOM_SKIP_CEILING=0"),
-        ("scripts/e2e/run-e2e.sh", 'exit "$EXIT_NOT_MEASURED"'),
-        ("scripts/run-integration-tests.sh", "    INTEGRATION_SKIP_CEILING=0\n"),
+        ("scripts/test/run-dev-tests.sh", "E2E_CUSTOM_SKIP_CEILING=0"),
+        ("scripts/test/e2e/run-e2e.sh", 'exit "$EXIT_NOT_MEASURED"'),
+        ("scripts/test/run-integration-tests.sh", "    INTEGRATION_SKIP_CEILING=0\n"),
     ],
 )
 def test_overlay_only_pins_the_skip_ceiling_to_zero(path: str, needle: str) -> None:

@@ -4,7 +4,7 @@ Until now only a vitest component test (``FirstRunWizard.test.ts``) covered the 
 e2e files instead *dismiss* the wizard through the completion endpoint. This one exercises the
 wizard itself, so it must NOT use ``first_run_wizard_completed`` / ``complete_first_run_wizard``
 (the guard below fails if anything requests that fixture), and it needs a fresh stack whose
-wizard has never been touched. Run it first, alone, with ``scripts/e2e/run-e2e-first-run.sh``;
+wizard has never been touched. Run it first, alone, with ``scripts/test/e2e/run-e2e-first-run.sh``;
 ``run-e2e.sh`` excludes the ``first_run`` marker.
 
 It changes server state on purpose (the operator acknowledgment is recorded, then the wizard is

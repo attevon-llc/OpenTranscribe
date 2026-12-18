@@ -47,7 +47,7 @@ source "$SCRIPT_DIR/criteria-lib.sh"
 build_fail_out() {
     local rc="$1"
     if [[ "$JSON_OUT" == "true" ]]; then
-        printf '{"stage":"build","version":"%s","status":"fail","criteria":[%s],"next":["fix the build, then re-run: ./scripts/release.sh build %s"]}\n' \
+        printf '{"stage":"build","version":"%s","status":"fail","criteria":[%s],"next":["fix the build, then re-run: ./scripts/release/release.sh build %s"]}\n' \
             "$VERSION" "$(criteria_json)" "$VERSION"
     fi
     exit "$rc"
@@ -88,7 +88,7 @@ build_leg() {
     # which local mode's "publishes nothing" contract forbids) -- and stores it as a
     # `:buildcache-*` tag in the component's OWN repo, never touching `:vX.Y.Z`/`:latest`.
     # It stays an unmeasured, explicit opt-in (`BUILD_CACHE_REGISTRY=true
-    # ./scripts/release.sh build ...`) -- see test_build_registry_cache_optin.py's
+    # ./scripts/release/release.sh build ...`) -- see test_build_registry_cache_optin.py's
     # docstring for why that bar exists. 80-publish.sh no longer builds (issue #938's
     # "publish repeats this stage's work" is gone: it pushes these legs), so this is the
     # only build in a release.
@@ -96,7 +96,7 @@ build_leg() {
         SKIP_SECURITY_SCAN=true VERSION="$VERSION" \
         USE_REMOTE_BUILDER="$use_remote" \
         BUILD_CACHE_REGISTRY="${BUILD_CACHE_REGISTRY:-false}" \
-        ./scripts/docker-build-push.sh "$component" || rc=$?
+        ./scripts/build/docker-build-push.sh "$component" || rc=$?
     echo -e "${BLUE}  build leg ${component} ${platform} end $(date -u +%FT%TZ) rc=${rc} duration_s=$(($(date +%s) - leg_start))${NC}" >&2
     return "$rc"
 }
@@ -114,7 +114,7 @@ while IFS=$'\t' read -r component _capability platforms; do
             remote_legs+=("${component}|${platform}")
         fi
     done
-done < <(./scripts/docker-build-push.sh list-platforms)
+done < <(./scripts/build/docker-build-push.sh list-platforms)
 
 HOST_ONLY=false
 [[ "${RELEASE_HOST_ARCH_ONLY:-}" == "1" || "${RELEASE_HOST_ARCH_ONLY:-}" == "true" ]] && HOST_ONLY=true
@@ -278,7 +278,7 @@ fi
 if ((legs_declared == 0)); then
     record platform-table-readable not-measured \
         "docker-build-push.sh list-platforms yielded no legs" \
-        "./scripts/docker-build-push.sh list-platforms"
+        "./scripts/build/docker-build-push.sh list-platforms"
     record every-declared-leg-built not-measured "no legs were declared"
     echo -e "${RED}no legs built — could not derive the platform table${NC}" >&2
     build_fail_out 1
@@ -287,7 +287,7 @@ record platform-table-readable pass "$legs_declared leg(s) declared"
 if [[ "$HOST_ONLY" == "true" ]]; then
     record every-declared-leg-built not-measured \
         "host-arch-only: ${skipped_remote} non-host legs not built" \
-        "run ./scripts/release.sh build ${VERSION} without --host-arch-only before publish" waived
+        "run ./scripts/release/release.sh build ${VERSION} without --host-arch-only before publish" waived
 elif [[ "$BUILD_REUSED" == "true" ]]; then
     record every-declared-leg-built pass "$legs_built leg(s) reused: built at HEAD from a clean tree, image IDs unchanged"
 else
@@ -327,7 +327,7 @@ declare -A ALL_REPO_FOR_COMPONENT=()
 while IFS=$'\t' read -r component repo; do
     [[ -n "$component" && -n "$repo" ]] || continue
     ALL_REPO_FOR_COMPONENT["$component"]="$repo"
-done < <(./scripts/security-scan.sh list-repos)
+done < <(./scripts/security/security-scan.sh list-repos)
 
 host_arch="${HOST_PLATFORM#linux/}"
 bare_retagged=0
@@ -354,11 +354,11 @@ while IFS=$'\t' read -r component capability platforms; do
     fi
     echo -e "${GREEN}PASS  ${repo}:${VERSION} -> ${host_arch} leg${NC}" >&2
     bare_retagged=$((bare_retagged + 1))
-done < <(./scripts/docker-build-push.sh list-platforms)
+done < <(./scripts/build/docker-build-push.sh list-platforms)
 
 if ((${#bare_wrong[@]})); then
     record bare-tag-is-host-arch fail "${bare_wrong[*]}" \
-        "./scripts/release.sh build $VERSION   # the host leg did not build, or its leg tag is missing"
+        "./scripts/release/release.sh build $VERSION   # the host leg did not build, or its leg tag is missing"
     echo -e "${RED}the bare :$VERSION tag does not name the ${host_arch} leg: ${bare_wrong[*]}${NC}" >&2
     build_fail_out 1
 elif ((bare_retagged == 0)); then
@@ -416,16 +416,16 @@ while IFS=$'\t' read -r component capability platforms; do
             leg_rows+=("${component}"$'\t'"${leg_repo}"$'\t'"${leg_platform}"$'\t'"${leg_tag}"$'\t'"${leg_id}")
         fi
     done
-done < <(./scripts/docker-build-push.sh list-platforms)
+done < <(./scripts/build/docker-build-push.sh list-platforms)
 
 if ((${#leg_problems[@]})); then
     record leg-image-ids-recorded fail "${leg_problems[*]}" \
-        "./scripts/release.sh build $VERSION   # a declared leg is missing or is the wrong architecture"
+        "./scripts/release/release.sh build $VERSION   # a declared leg is missing or is the wrong architecture"
     echo -e "${RED}could not capture every leg's image ID: ${leg_problems[*]}${NC}" >&2
     build_fail_out 1
 elif ((${#leg_rows[@]} == 0)); then
     record leg-image-ids-recorded not-measured "no legs resolved, so nothing was recorded" \
-        "./scripts/docker-build-push.sh list-platforms"
+        "./scripts/build/docker-build-push.sh list-platforms"
     build_fail_out 1
 else
     mkdir -p "$(dirname "$LEGS_FILE")"
@@ -534,7 +534,7 @@ while IFS=$'\t' read -r component capability platforms; do
     else
         echo -e "${GREEN}PASS  ${component} image reports ${baked}${NC}" >&2
     fi
-done < <(./scripts/docker-build-push.sh list-platforms)
+done < <(./scripts/build/docker-build-push.sh list-platforms)
 
 if ((${#baked_wrong[@]})); then
     record baked-version-host-leg fail "${baked_wrong[*]}" \

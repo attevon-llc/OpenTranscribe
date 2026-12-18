@@ -1,12 +1,12 @@
 """Pins for three defects found by an adversarial audit of the SHIPPED self-hosted scripts
-(`opentranscribe.sh`, `scripts/common.sh`) — several regressions introduced by the diar-native
+(`opentranscribe.sh`, `scripts/lib/common.sh`) — several regressions introduced by the diar-native
 branch. Fast, hermetic: no Docker, no network, no live stack, matching
 `test_install_upgrade_scripts.py`'s convention.
 
 Each test corresponds to one audit finding:
 
 1. `opentranscribe.sh`'s own `fix_model_cache_permissions()` always wins over
-   `scripts/common.sh`'s (bash: last definition wins, and this IS the intended, pinned
+   `scripts/lib/common.sh`'s (bash: last definition wins, and this IS the intended, pinned
    behaviour — see `test_install_upgrade_scripts.py::test_local_fix_model_cache_permissions_still_wins`).
    Because it always wins, it must stay behaviourally IDENTICAL to common.sh's: same
    subdirectory list, same "check every subdirectory, not just the parent" ownership scan.
@@ -14,7 +14,7 @@ Each test corresponds to one audit finding:
    `opensearch-ml` from the mkdir list, and a parent-only ownership check), which meant an
    install created before the diar-native branch never got a writable `diar-native` bind-mount
    source and silently fell back to PyAnnote.
-2. `scripts/common.sh`'s `read_env_value` anchored on `^KEY=` and missed two spellings
+2. `scripts/lib/common.sh`'s `read_env_value` anchored on `^KEY=` and missed two spellings
    `docker compose` itself honours in a `.env` file: leading whitespace before the key, and an
    `export KEY=` prefix. A value spelled either way reached the container correctly while every
    `read_env_value` caller here read back empty.
@@ -33,7 +33,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MANAGER = REPO_ROOT / "opentranscribe.sh"
-COMMON = REPO_ROOT / "scripts" / "common.sh"
+COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 
 pytestmark = pytest.mark.skipif(
     not MANAGER.exists(), reason="opentranscribe.sh not present in this checkout"
@@ -94,7 +94,7 @@ def test_fix_model_cache_permissions_dir_lists_match():
     assert common_dirs, "could not find any mkdir -p targets in common.sh's version"
     assert local_dirs == common_dirs, (
         f"fix_model_cache_permissions()'s subdirectory list has diverged between "
-        f"opentranscribe.sh ({sorted(local_dirs)}) and scripts/common.sh "
+        f"opentranscribe.sh ({sorted(local_dirs)}) and scripts/lib/common.sh "
         f"({sorted(common_dirs)}) — opentranscribe.sh's ALWAYS wins (last definition), so "
         "a directory missing here is missing for every real install."
     )
@@ -130,7 +130,7 @@ def test_fix_model_cache_permissions_checks_every_subdirectory_not_just_the_pare
     created root-owned by dockerd before this fix existed) even when the parent itself is
     correctly owned by UID 1000. Both scripts' versions must loop over subdirectories.
     """
-    for script, label in ((MANAGER, "opentranscribe.sh"), (COMMON, "scripts/common.sh")):
+    for script, label in ((MANAGER, "opentranscribe.sh"), (COMMON, "scripts/lib/common.sh")):
         fn = _extract_function(script, "fix_model_cache_permissions")
         assert re.search(r'"\$MODEL_CACHE_DIR"/\*/', fn), (
             f"{label}'s fix_model_cache_permissions() does not appear to loop over "

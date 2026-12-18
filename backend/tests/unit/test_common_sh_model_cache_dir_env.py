@@ -1,4 +1,4 @@
-"""scripts/common.sh's model-cache helpers must honour the exported MODEL_CACHE_DIR.
+"""scripts/lib/common.sh's model-cache helpers must honour the exported MODEL_CACHE_DIR.
 
 opentr.sh resolves MODEL_CACHE_DIR worktree-aware (the MAIN checkout's cache) and exports it, so
 compose bind-mounts that. The helpers used to start with `local MODEL_CACHE_DIR=""` and re-read the
@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-COMMON = REPO_ROOT / "scripts" / "common.sh"
+COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 
 _DOCKER_STUB = """#!/usr/bin/env bash
 echo "$*" >> "$STUB_LOG"

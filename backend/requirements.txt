@@ -254,7 +254,7 @@ pyyaml==6.0.4             # via huggingface_hub and others — drifted 6.0.3 (ve
 
 # Transitive pins - the second drift sweep, 2026-10-28
 # -----------------------------------------------------------------------------
-# `scripts/check-dependency-parity.sh` found 48 packages the running image held at newer
+# `scripts/guards/check-dependency-parity.sh` found 48 packages the running image held at newer
 # versions than backend/venv, because nothing pinned them and every image build floated to
 # the latest release. Pinned FORWARD to the version the image was built and tested with.
 # Same trade as the block above: a security update to one of these is now an edit here.

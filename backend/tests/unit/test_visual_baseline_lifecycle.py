@@ -25,11 +25,11 @@ from tests.unit._demo_bundle import media_bytes
 from tests.unit._demo_bundle import write_bundle
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCRIPT_REL = "scripts/e2e/update-visual-baselines.sh"
+SCRIPT_REL = "scripts/test/e2e/update-visual-baselines.sh"
 SCRIPT = REPO_ROOT / SCRIPT_REL
 CORPUS_LIB_REL = "scripts/lib/visual-seed-corpus.sh"
 CORPUS_LIB = REPO_ROOT / CORPUS_LIB_REL
-CORPUS_FILE = REPO_ROOT / "scripts" / "e2e" / "visual-seed-corpus.json"
+CORPUS_FILE = REPO_ROOT / "scripts" / "test" / "e2e" / "visual-seed-corpus.json"
 VERIFY_SCRIPT = REPO_ROOT / "scripts" / "release" / "30-verify.sh"
 
 FAKE_DOCKER = """\
@@ -456,6 +456,6 @@ def test_the_stale_baseline_hint_names_the_wrapper_not_a_hand_written_incantatio
     index = text.splitlines().index(line)
     hint = text.splitlines()[index + 1]
 
-    assert "scripts/e2e/update-visual-baselines.sh" in hint
+    assert "scripts/test/e2e/update-visual-baselines.sh" in hint
     assert "UPDATE_SCREENSHOTS" not in hint
     assert "--seed-benchmark" not in hint

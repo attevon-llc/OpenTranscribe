@@ -52,16 +52,16 @@ def fake_repo(tmp_path: Path) -> Path:
         'FRESH_PORT_VARS=(\n  "BACKEND_PORT=5174"  # backend\n  "FRONTEND_PORT=5173"\n)\n'
         "exit 0\n",
     )
-    _write(root / "scripts" / "generate-ssl-cert.sh", f'#!/bin/bash\necho ssl >> "{log}"\n')
+    _write(root / "scripts" / "ops" / "generate-ssl-cert.sh", f'#!/bin/bash\necho ssl >> "{log}"\n')
     _write(
-        root / "scripts" / "pki" / "setup-test-pki.sh",
-        f'#!/bin/bash\necho pki >> "{log}"\nmkdir -p scripts/pki/test-certs\n'
+        root / "scripts" / "ops" / "pki" / "setup-test-pki.sh",
+        f'#!/bin/bash\necho pki >> "{log}"\nmkdir -p scripts/ops/pki/test-certs\n'
         'echo "PKI_TRUSTED_PROXIES=${FAKE_FRAGMENT:-127.0.0.1/32,172.16.0.0/12}"'
-        " > scripts/pki/test-certs/pki-test.env\n",
+        " > scripts/ops/pki/test-certs/pki-test.env\n",
     )
     # stand-in for the generator: --print-trusted-proxies answers what the project network gives
     _write(
-        root / "scripts" / "pki" / "generate-test-env.sh",
+        root / "scripts" / "ops" / "pki" / "generate-test-env.sh",
         f'#!/bin/bash\necho "proj=$COMPOSE_PROJECT_NAME $*" >> "{log}"\n'
         'echo "${FAKE_DERIVED_PROXIES:-127.0.0.1/32,10.200.2.0/24}"\n',
     )
@@ -77,7 +77,7 @@ def fake_repo(tmp_path: Path) -> Path:
     # the operator's .env: must never be copied into the isolated tree
     (root / ".env").write_text("FLOWER_PASSWORD=OPERATOR_SENTINEL\n")
     (root / ".gitignore").write_text(
-        ".env\ncalls.log\nfrontend/static/fonts\nscripts/pki/test-certs\n"
+        ".env\ncalls.log\nfrontend/static/fonts\nscripts/ops/pki/test-certs\n"
     )
     env = {**os.environ, **GIT_ENV}
     subprocess.run(["git", "init", "-q"], cwd=root, check=True, env=env)

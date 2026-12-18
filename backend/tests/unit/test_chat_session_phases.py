@@ -4,7 +4,7 @@ A session held open across slow non-DB work is this repo's single most repeated
 defect. A plain ``SELECT`` takes ``ACCESS SHARE`` for the life of its
 transaction, so such a hold queues every ``ALTER TABLE`` — i.e. it hangs an
 Alembic upgrade mid-release — pins the vacuum horizon, and consumes a pool
-connection throughout. ``scripts/audit-session-lifetime.py`` is the static gate;
+connection throughout. ``scripts/guards/audit-session-lifetime.py`` is the static gate;
 ``_prepare_context`` was its last un-fixed finding in this package, carried as a
 ``BACKLOG`` allowlist entry.
 

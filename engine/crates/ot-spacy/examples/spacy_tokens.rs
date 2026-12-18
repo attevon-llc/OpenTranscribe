@@ -5,7 +5,7 @@
 //! `PACKAGE` is the en_core_web_sm 3.8.0 directory or wheel; `INPUTS.jsonl` has one
 //! `{"id", "text"}` per line (`-` reads stdin). The output is a header line with the column
 //! names, then `{"id", "text", "tokens"}` per document with the columns of
-//! `scripts/spacy_oracle/dump_tokens.py` (`COLUMNS`), so `scripts/model_parity` can compare
+//! `scripts/bench/spacy_oracle/dump_tokens.py` (`COLUMNS`), so `scripts/bench/model_parity` can compare
 //! the two sides line by line.
 
 use std::io::{BufRead as _, BufWriter, Write as _};

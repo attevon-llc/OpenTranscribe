@@ -13,7 +13,7 @@ from pathlib import Path
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SELECTION = REPO_ROOT / "scripts" / "e2e" / "run-e2e-release.sh"
+SELECTION = REPO_ROOT / "scripts" / "test" / "e2e" / "run-e2e-release.sh"
 STAGE = REPO_ROOT / "scripts" / "release" / "60-test.sh"
 CRITERIA = REPO_ROOT / "scripts" / "release" / "release-criteria.yaml"
 
@@ -45,13 +45,13 @@ def test_every_selected_file_exists() -> None:
 
 def test_stage_runs_the_selection_and_records_its_own_criterion() -> None:
     text = STAGE.read_text(encoding="utf-8")
-    assert re.search(r"^\s*\./scripts/run-dev-tests\.sh --e2e-release", text, re.M), (
+    assert re.search(r"^\s*\./scripts/test/run-dev-tests\.sh --e2e-release", text, re.M), (
         "the journeys must run through the overlay orchestrator: the chat journey needs mock-llm"
     )
-    assert not re.search(r"^\s*\./scripts/e2e/run-e2e-release\.sh", text, re.M)
-    dev = (REPO_ROOT / "scripts" / "run-dev-tests.sh").read_text(encoding="utf-8")
+    assert not re.search(r"^\s*\./scripts/test/e2e/run-e2e-release\.sh", text, re.M)
+    dev = (REPO_ROOT / "scripts" / "test" / "run-dev-tests.sh").read_text(encoding="utf-8")
     assert "--e2e-release)" in dev
-    assert 'scripts/e2e/run-e2e-release.sh"' in dev
+    assert 'scripts/test/e2e/run-e2e-release.sh"' in dev
     assert re.search(r"record release-e2e-journeys (pass|fail)", text)
 
 
@@ -63,7 +63,7 @@ def test_criterion_is_declared_blocking_for_the_test_stage() -> None:
 
 def test_stage_runs_the_first_run_wizard_e2e_before_anything_dismisses_the_wizard() -> None:
     text = STAGE.read_text(encoding="utf-8")
-    wizard = text.index("scripts/e2e/run-e2e-first-run.sh")
+    wizard = text.index("scripts/test/e2e/run-e2e-first-run.sh")
     assert re.search(r"record first-run-wizard-e2e (pass|fail)", text)
     assert wizard < text.index("run-dev-tests.sh --backend-only"), (
         "the wizard test must run before the gate"

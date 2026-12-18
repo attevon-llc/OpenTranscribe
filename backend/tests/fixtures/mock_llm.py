@@ -1,4 +1,4 @@
-"""Fixtures for the mock LLM provider (``scripts/mock-llm-server.py``).
+"""Fixtures for the mock LLM provider (``scripts/test/mock-llm-server.py``).
 
 Why a real server rather than patching ``LLMService``: a monkeypatched client
 proves the test's own mock behaves, not that the app does. Pointing the real
@@ -66,7 +66,7 @@ HOST_PORT = int(
 # at <hostname>:<this>, whatever the host mapping is, so it must NOT follow the host offset.
 CONTAINER_PORT = 5199
 CONTAINER_HOSTNAME = "mock-llm"
-SERVER = Path(__file__).resolve().parents[3] / "scripts" / "mock-llm-server.py"
+SERVER = Path(__file__).resolve().parents[3] / "scripts" / "test" / "mock-llm-server.py"
 
 
 def _serving_http(port: int, timeout: float = 1.0) -> bool:

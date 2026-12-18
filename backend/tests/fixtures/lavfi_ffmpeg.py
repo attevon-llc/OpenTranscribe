@@ -2,7 +2,7 @@
 
 The images' ffmpeg (``backend/docker/ffmpeg.sh``, ``engine`` profile) has no devices, so
 ``-f lavfi -i sine=...`` cannot run in it. The same release built with the ``test`` profile can
-(``scripts/engine-test-ffmpeg.sh`` builds it once per ``ffmpeg.sh``; the engine's own tests use
+(``scripts/engine/engine-test-ffmpeg.sh`` builds it once per ``ffmpeg.sh``; the engine's own tests use
 it). The gate exports its path as ``OT_ENGINE_TEST_FFMPEG`` and mounts the install; a host run
 without the variable uses the ``ffmpeg`` on ``PATH`` when that one has the device.
 
@@ -53,5 +53,5 @@ def lavfi_ffmpeg() -> tuple[str, dict[str, str]]:
     raise RuntimeError(
         f"no ffmpeg with the lavfi device: {ENV_VAR} is unset and the ffmpeg on PATH "
         f"({found or 'none'}) lacks it. Set {ENV_VAR} to the output of "
-        "scripts/engine-test-ffmpeg.sh (run-integration-tests.sh does)."
+        "scripts/engine/engine-test-ffmpeg.sh (run-integration-tests.sh does)."
     )

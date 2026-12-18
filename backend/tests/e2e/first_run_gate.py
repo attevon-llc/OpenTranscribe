@@ -53,7 +53,7 @@ def admin_first_run_wizard_gate(request: pytest.FixtureRequest, backend_url: str
         pytest.exit(
             "E2E: first_run tests cannot share a session with the others (completing the "
             "wizard for them makes the wizard test unreachable). Run them first, on their own: "
-            "scripts/e2e/run-e2e-first-run.sh",
+            "scripts/test/e2e/run-e2e-first-run.sh",
             returncode=3,
         )
     complete_first_run_wizard(backend_url, request.getfixturevalue("admin_token"))

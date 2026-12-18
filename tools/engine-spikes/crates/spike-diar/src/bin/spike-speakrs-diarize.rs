@@ -2,7 +2,7 @@
 //!
 //! Runs speakrs over a parity manifest (`docs/results/benchmark-corpus/parity_*.json`) and writes, per
 //! recording, `<id>.rttm`, `<id>.centroids.json` and an `ot-parity-hyp/v1` file `<id>.json` for
-//! `scripts/score_diar_parity.py`, plus one `ot-spike/v1` run record `S1-<mode>-<math>-b<N>.json`
+//! `scripts/bench/score_diar_parity.py`, plus one `ot-spike/v1` run record `S1-<mode>-<math>-b<N>.json`
 //! whose `data` is `spike_diar::diarize::DiarizeData`.
 //!
 //! `--batch-files 1` runs `run_inference_only` then `finish_post_inference` per file, giving the

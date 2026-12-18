@@ -1,5 +1,5 @@
 {
-  "description": "PII-300: in-house synthetic sentences with planted PII, non-ASCII around every entity. Regenerate with scripts/model_parity/make_fixtures.py.",
+  "description": "PII-300: in-house synthetic sentences with planted PII, non-ASCII around every entity. Regenerate with scripts/bench/model_parity/make_fixtures.py.",
   "seed": 20261205,
   "sentences": [
     {

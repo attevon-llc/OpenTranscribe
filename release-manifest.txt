@@ -71,7 +71,7 @@ deploy/compose/docker-compose.demo.yml	optional
 nginx/site.conf.template
 
 # --- Scripts the management script and installer call --------------------------
-scripts/common.sh	exec
+scripts/lib/common.sh	exec
 # Sourced by opentranscribe.sh: refuses an upgrade whose .env lacks required service credentials.
 scripts/lib/service-credentials.sh	exec
 # Sourced by opentranscribe.sh: warns about stale .env values before an upgrade (#709).
@@ -79,40 +79,40 @@ scripts/lib/stale-env-values.sh	exec
 # Sourced by opentranscribe.sh: verifies the release signature before update-full downloads anything.
 # The installer embeds a verbatim copy; test_release_signing_verify.py pins the two together.
 scripts/lib/release-verify.sh	exec
-scripts/generate-ssl-cert.sh	exec
-scripts/fix-model-permissions.sh	exec
-scripts/download-models.sh	exec
-scripts/download-models.py
+scripts/ops/generate-ssl-cert.sh	exec
+scripts/ops/fix-model-permissions.sh	exec
+scripts/ops/download-models.sh	exec
+scripts/ops/download-models.py
 # The NLTK downloader's modules; download-models.py imports them and download-models.sh mounts the
 # directory beside it, so a missing file breaks the NLTK step of every model download.
-scripts/model_download/__init__.py
-scripts/model_download/nltk.py
-scripts/model_download/ui.py
+scripts/ops/model_download/__init__.py
+scripts/ops/model_download/nltk.py
+scripts/ops/model_download/ui.py
 # Builds the breached-password list (download-models password-blocklist). `optional`: releases
 # before it shipped have no such script; opentranscribe.sh reports it missing and says how to fix.
-scripts/download-password-blocklist.sh	optional,exec
+scripts/ops/download-password-blocklist.sh	optional,exec
 # Speaker-voiceprint export/import, driven by common.sh's backup_database /
 # restore_database (issue #658). `optional` because releases before it shipped have no
 # such path — but on a release that DOES have it, a missing copy means `backup` refuses
 # rather than quietly writing a dump with none of the deployment's biometric data in it.
-scripts/voiceprint-backup.py	optional,exec
+scripts/ops/voiceprint-backup.py	optional,exec
 # The public demo's pull-based upgrader and nightly reset, with their systemd units
 # (issue #628; docs: Operations > Public demo). `optional`: older releases have none.
-scripts/demo/demo-upgrade.sh	optional,exec
-scripts/demo/demo-reset.sh	optional,exec
-scripts/demo/demo-target.sh	optional
+scripts/ops/demo/demo-upgrade.sh	optional,exec
+scripts/ops/demo/demo-reset.sh	optional,exec
+scripts/ops/demo/demo-target.sh	optional
 # The demo scripts assert their compose project (stack-target) before `down -v`.
 scripts/lib/stack-target.sh	optional
 scripts/lib/stack_target.py	optional
 scripts/lib/stack_checks.py	optional
 scripts/lib/stack_core.py	optional
-scripts/demo/refresh-cloudflare-ips.sh	optional,exec
+scripts/ops/demo/refresh-cloudflare-ips.sh	optional,exec
 nginx/cloudflare-real-ip.conf	optional
 deploy/compose/docker-compose.demo-cloudflare.yml	optional
-scripts/demo/systemd/opentranscribe-demo-upgrade.service	optional
-scripts/demo/systemd/opentranscribe-demo-upgrade.timer	optional
-scripts/demo/systemd/opentranscribe-demo-reset.service	optional
-scripts/demo/systemd/opentranscribe-demo-reset.timer	optional
+scripts/ops/demo/systemd/opentranscribe-demo-upgrade.service	optional
+scripts/ops/demo/systemd/opentranscribe-demo-upgrade.timer	optional
+scripts/ops/demo/systemd/opentranscribe-demo-reset.service	optional
+scripts/ops/demo/systemd/opentranscribe-demo-reset.timer	optional
 
 # --- The management script itself ----------------------------------------------
 opentranscribe.sh	exec

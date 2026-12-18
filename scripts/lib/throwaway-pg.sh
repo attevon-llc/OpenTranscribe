@@ -1,6 +1,6 @@
 #!/bin/bash
 # Throwaway Postgres for tests: start, migrate, export env, clean up. ONE engine, used by
-# `scripts/run-backend-tests.sh --throwaway-db`. Source it; it defines functions only.
+# `scripts/test/run-backend-tests.sh --throwaway-db`. Source it; it defines functions only.
 #
 #   tpg_provision <python> <backend_dir>   start + wait + export env + the startup migration
 #                                          returns 0 · 3 precondition (docker, port, readiness)

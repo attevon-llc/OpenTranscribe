@@ -48,7 +48,7 @@ Install 3.13 on the host when you want that closed; it is not required to work h
 Verify parity at any time — this is the check that would have caught the drift #492 describes:
 
 ```bash
-./scripts/check-dependency-parity.sh      # also phase 3b of run-integration-tests.sh
+./scripts/guards/check-dependency-parity.sh      # also phase 3b of run-integration-tests.sh
 ```
 
 It diffs `pip freeze` in `backend/venv` against the **running** backend container, ignoring

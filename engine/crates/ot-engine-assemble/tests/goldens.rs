@@ -1,5 +1,5 @@
 //! `goldens_equal_python`: every stage of the Rust port equals what the Python oracle wrote.
-//! The goldens and how they are made: `scripts/engine_fixtures/gen_assembly_goldens.py`.
+//! The goldens and how they are made: `scripts/engine/fixtures/gen_assembly_goldens.py`.
 
 #![expect(
     clippy::expect_used,

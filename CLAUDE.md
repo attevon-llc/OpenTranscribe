@@ -78,13 +78,13 @@ Skill: `.claude/skills/docker-build-push/SKILL.md` (any build including `linux/a
 `vX.Y.Z-<cap>-<arch>` legs assembled into a `vX.Y.Z` index whose digest `:latest` is then copied
 from. **`PLATFORMS` is an explicit override, not a default** — the old both-arch default is how a
 CPU-only arm64 backend got published under the CUDA image's tag. Never transcribe the platform
-set into a doc or a script: ask `./scripts/docker-build-push.sh list-platforms`
+set into a doc or a script: ask `./scripts/build/docker-build-push.sh list-platforms`
 (`component<TAB>capability<TAB>platforms`), which is the single home for it. Full table and the
 reason `cuda-arm64` is reserved-but-unbuilt: `scripts/notes/docker-build-push.md`.
 
-### Cutting a release — `./scripts/release.sh`, never by hand
+### Cutting a release — `./scripts/release/release.sh`, never by hand
 
-**Do not hand-run git tag / docker push / gh release.** `./scripts/release.sh status | explain <stage> | preflight <v> | run <v> [--dry-run]`; stages are `preflight, bump, verify, build, test, scan, rehearse, tag, publish, smoke, promote, finish`, and `tag` / `publish` / `promote` / `finish` reach outside the repo (they need `--yes` and their `ask` rule in `.claude/settings.json`). Gates are overridable only with `--force-<stage> "reason"`, recorded in the ledger. `rehearse` requires the live stack stopped. Stage contracts, exit codes, the four rehearsal scenarios and the version-facts rule: `scripts/release/CLAUDE.md` (root-`CLAUDE.md` text moved intact to its end), `docs-site/docs/developer-guide/releasing.md`, `.claude/skills/release/SKILL.md`.
+**Do not hand-run git tag / docker push / gh release.** `./scripts/release/release.sh status | explain <stage> | preflight <v> | run <v> [--dry-run]`; stages are `preflight, bump, verify, build, test, scan, rehearse, tag, publish, smoke, promote, finish`, and `tag` / `publish` / `promote` / `finish` reach outside the repo (they need `--yes` and their `ask` rule in `.claude/settings.json`). Gates are overridable only with `--force-<stage> "reason"`, recorded in the ledger. `rehearse` requires the live stack stopped. Stage contracts, exit codes, the four rehearsal scenarios and the version-facts rule: `scripts/release/CLAUDE.md` (root-`CLAUDE.md` text moved intact to its end), `docs-site/docs/developer-guide/releasing.md`, `.claude/skills/release/SKILL.md`.
 
 ### Backend / venv
 
@@ -100,8 +100,8 @@ Run the full suite before committing — not just the staged subset, and through
 concurrency-guarded wrapper, not bare `pre-commit` (issue #434):
 
 ```bash
-scripts/safe-precommit.sh run --all-files                      # commit-stage tier
-scripts/safe-precommit.sh run --all-files --hook-stage pre-push # push-stage tier
+scripts/dev/safe-precommit.sh run --all-files                      # commit-stage tier
+scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push # push-stage tier
 ```
 
 **The gate is TIERED (issue #688), and CI runs BOTH tiers.** The commit stage is the fast
@@ -122,7 +122,7 @@ re-run it. ⚠️ **Never run it from a git worktree**: `.git/hooks` there resol
 shared common git dir, so you would rewrite the hooks of the main checkout and every other
 worktree at once.
 
-The wrapper (`scripts/safe-precommit.sh`, self-test: `scripts/safe-precommit-selftest.sh`)
+The wrapper (`scripts/dev/safe-precommit.sh`, self-test: `scripts/dev/safe-precommit-selftest.sh`)
 refuses to start — rather than racing silently — when either of the two *known* unsafe
 overlaps below is already in flight: another `safe-precommit.sh` run, or a
 `run-mutation-tests.sh --verify` run holding one of its per-module locks. **It does not make
@@ -176,7 +176,7 @@ tomorrow?** A fix makes the code better; a suppression only makes the tool quiet
 | Fixing a test so the auditor's finding disappears | Adding an `audit-allowlist.txt` entry to clear a finding you could fix |
 | `--no-verify` | **Never.** Not once, not "just this commit". |
 
-**Worked example, because the wrong version looked reasonable.** `scripts/benchmark_rag.py` raised
+**Worked example, because the wrong version looked reasonable.** `scripts/bench/benchmark_rag.py` raised
 `E402` on an import that must follow a `sys.path.insert`. The first attempt relocated a stale
 `noqa` so ruff would honour it — quieter tool, unchanged code. The actual fix was to move the
 import **into the function that uses it**, which the same file already did eleven lines further
@@ -186,7 +186,7 @@ for `noqa` also nearly buried the `F821` beside it: `Any` was used and never imp
 **When a hook fails, read the finding before deciding it is spurious.** Roughly half the failures
 blamed on the stash window (above) were real.
 
-Manual frontend check: `./scripts/frontend-check.sh [--no-claude] [--check-only]`. Inside Claude Code: `/fix-frontend`.
+Manual frontend check: `./scripts/dev/frontend-check.sh [--no-claude] [--check-only]`. Inside Claude Code: `/fix-frontend`.
 
 ## ⚠️ Work order and tools (owner rule, every session and every agent)
 
@@ -195,9 +195,9 @@ Manual frontend check: `./scripts/frontend-check.sh [--no-claude] [--check-only]
    failing tests. Screenshot/visual passes run once, at the end of a milestone.
 2. **A lane runs only its commit hook plus the targeted tests for the code it touched.** The commit hook runs only the
    vitest tests related to the staged files; the full frontend suite runs at push stage and in the one full run.
-3. **Use the tools; never hand-roll a check.** Whole tree: `scripts/lane-check.sh` (every fast guard in parallel, via
-   each hook's own entry), `scripts/safe-precommit.sh run --all-files` (and `--hook-stage pre-push`). Subset:
-   `scripts/safe-precommit.sh run --files <paths>`. Auto-fix first: `ruff check --fix`, `ruff format`, the prettier
+3. **Use the tools; never hand-roll a check.** Whole tree: `scripts/dev/lane-check.sh` (every fast guard in parallel, via
+   each hook's own entry), `scripts/dev/safe-precommit.sh run --all-files` (and `--hook-stage pre-push`). Subset:
+   `scripts/dev/safe-precommit.sh run --files <paths>`. Auto-fix first: `ruff check --fix`, `ruff format`, the prettier
    hook, `eslint --fix`, and the guards' `--tighten` (file-size, style-literals, unused-css and raw-env tighten themselves in the hook: re-stage). Never `npx prettier` or `npx stylelint` by hand: `npx` can
    pull a different version than the hook's pin and reformat the tree.
 4. **The tool misses a pattern? Extend the hook or rule (a ratchet), don't hand-hunt.** The tool flags something it can't
@@ -210,22 +210,22 @@ Manual frontend check: `./scripts/frontend-check.sh [--no-claude] [--check-only]
 **Local-first.** GitHub Actions runs the unit/API suite (`backend-tests` job, fresh Postgres + `backend/requirements.txt` plus `backend/requirements-test.txt`) and vitest as a safety net; the COMPLETE suite needs the live stack and runs locally:
 
 ```bash
-./scripts/run-integration-tests.sh        # THE pre-merge gate: unit/API suite, the
+./scripts/test/run-integration-tests.sh        # THE pre-merge gate: unit/API suite, the
                                           # security suites re-run under FIPS_MODE=true,
                                           # integration + gpu marked tests, schema drift
                                           # flags: --coverage --e2e-smoke --cleanup (+ more: see its header)
 ```
 
-**Testing from a git worktree without the dev stack:** `scripts/run-backend-tests.sh --throwaway-db <pytest args>` starts a throwaway Postgres on a free port, migrates it with that worktree's own alembic, and removes it on every exit (`backend/tests/notes/db-tests-without-stack.md`).
+**Testing from a git worktree without the dev stack:** `scripts/test/run-backend-tests.sh --throwaway-db <pytest args>` starts a throwaway Postgres on a free port, migrates it with that worktree's own alembic, and removes it on every exit (`backend/tests/notes/db-tests-without-stack.md`).
 
 For a quick "does my current branch work" check during normal development — backend gate + e2e
-+ frontend check, chained, one consolidated report — use `./scripts/run-dev-tests.sh --full`
++ frontend check, chained, one consolidated report — use `./scripts/test/run-dev-tests.sh --full`
 (or `--fast` for a smoke-e2e variant, `--backend-only`/`--e2e-only`/`--frontend-only` for a
 single phase; mode flags compose). It auto-starts/stops whatever auth/LLM test overlays the
 requested phase needs (mock-LLM, Keycloak, LDAP) and reconciles the DB config it flips back on
 exit — `--all-overlays`/`--with-gpu-scale`/`--no-overlays`/`--list-overlays`/`--dry-run` control
 this; see `scripts/notes/dev-test-gate.md` for the full flag table. This is **not** the same job as
-`scripts/test-matrix.sh` (the exhaustive deployment-mode rehearsal across
+`scripts/test/test-matrix.sh` (the exhaustive deployment-mode rehearsal across
 dev/prod/lite/PKI/GPU-scale/fresh-install/upgrade, run before cutting a release, not during
 ordinary development).
 
@@ -233,11 +233,11 @@ MinIO/OpenSearch-backed tests **auto-enable** when the dev stack is reachable (c
 
 ### Four tools that keep the suite honest (issue #431)
 
-A test that cannot fail is worse than no test. `python3 scripts/audit-tests.py backend/tests` (21 AST detectors, exits 1 on new offenders), `cd frontend && npm run test:audit`, `python3 scripts/analyze-test-timing.py <junit.xml>`, and the opt-in `./scripts/run-mutation-tests.sh --module <m>`. Allowlists are keyed `<file>::<test>::<category>` with a written reason; never loosen a test to kill a mutant. Detail and the measured lessons: `scripts/audit_tests/CLAUDE.md` (root text moved intact to its end).
+A test that cannot fail is worse than no test. `python3 scripts/guards/audit-tests.py backend/tests` (21 AST detectors, exits 1 on new offenders), `cd frontend && npm run test:audit`, `python3 scripts/test/analyze-test-timing.py <junit.xml>`, and the opt-in `./scripts/test/run-mutation-tests.sh --module <m>`. Allowlists are keyed `<file>::<test>::<category>` with a written reason; never loosen a test to kill a mutant. Detail and the measured lessons: `scripts/guards/audit_tests/CLAUDE.md` (root text moved intact to its end).
 
 ### E2E (pytest + Playwright)
 
-`./scripts/e2e/run-e2e.sh` (full, headless), `run-e2e-smoke.sh`, `DISPLAY=:11 pytest backend/tests/e2e/ -v --headed`. **E2E suites must never persist changes to dev data**; negative login tests use a nonexistent account, never wrong passwords for `admin@example.com`. Fixtures, markers, auth-vs-testing rules and the `RUN_*` gates: `backend/tests/CLAUDE.md`, `backend/tests/e2e/CLAUDE.md` (root text moved intact to its end).
+`./scripts/test/e2e/run-e2e.sh` (full, headless), `run-e2e-smoke.sh`, `DISPLAY=:11 pytest backend/tests/e2e/ -v --headed`. **E2E suites must never persist changes to dev data**; negative login tests use a nonexistent account, never wrong passwords for `admin@example.com`. Fixtures, markers, auth-vs-testing rules and the `RUN_*` gates: `backend/tests/CLAUDE.md`, `backend/tests/e2e/CLAUDE.md` (root text moved intact to its end).
 
 ### Browser automation (interactive debugging)
 
@@ -245,9 +245,9 @@ System tool at `~/bin/browser-tools/browse.js` — opens URL, runs actions (`fil
 
 ## Model Caching
 
-Configured via `MODEL_CACHE_DIR` in `.env` (default `./models`). Volumes mount each cache (`huggingface`, `torch`, `nltk_data`, `sentence-transformers`) into the container's `~/.cache/...`. The engine's models live in `${MODEL_CACHE_DIR}/engine` (mounted at `/models/engine`); provision them with `./scripts/download-models.sh`, check with `./opentr.sh engine healthcheck --ready`. Search embeddings come from the engine; there is no OpenSearch model cache.
+Configured via `MODEL_CACHE_DIR` in `.env` (default `./models`). Volumes mount each cache (`huggingface`, `torch`, `nltk_data`, `sentence-transformers`) into the container's `~/.cache/...`. The engine's models live in `${MODEL_CACHE_DIR}/engine` (mounted at `/models/engine`); provision them with `./scripts/ops/download-models.sh`, check with `./opentr.sh engine healthcheck --ready`. Search embeddings come from the engine; there is no OpenSearch model cache.
 
-Models persist across rebuilds (~2.5 GB total). Permissions auto-fixed by `./opentr.sh` startup; manual fix: `./scripts/fix-model-permissions.sh` (chowns to `$CONTAINER_UID_GID`, default **1000:999** — the non-root `appuser`, whose GID is 999 because the Dockerfile uses `groupadd -r`; issue #580).
+Models persist across rebuilds (~2.5 GB total). Permissions auto-fixed by `./opentr.sh` startup; manual fix: `./scripts/ops/fix-model-permissions.sh` (chowns to `$CONTAINER_UID_GID`, default **1000:999** — the non-root `appuser`, whose GID is 999 because the Dockerfile uses `groupadd -r`; issue #580).
 
 ## Where subsystem detail lives
 
@@ -274,7 +274,7 @@ subsystem, and put new subsystem detail **there**, not in this file.
 | **RAG design: the standard patterns and what runs them** | `docs-site/docs/developer-guide/rag-design-and-validation.md` |
 | **RAG evaluation: how quality is measured, and the traps** | `docs-site/docs/developer-guide/rag-evaluation.md` |
 | **RAG/chat: what is measured, what is NOT, and what to do next** | **issue [#461](https://github.com/attevon-llc/OpenTranscribe/issues/461)** — CLOSED, but still the map: read its phased execution order before touching retrieval. Of the six `epic:rag-quality` issues #461 deferred (#462, #464, #506, #523, #526, #532), five are now CLOSED with real measured outcomes (#464/#506/#523 shipped or correctly evaluated-negative; #462/#526 closed earlier). **#532 is the only one still open** — fully implemented and unit/oracle-tested (`docs/design/532_hybrid_summary_synthesis_plan.md`), with only its GPU validation measurement remaining, deliberately deferred pending GPU-2 capacity. |
-| **Release themes: what each version is FOR, and its exit criteria** | `docs-site/docs/developer-guide/roadmap.md` (Developer Guide → Release Themes). The **live** issue/milestone view is the generated `/roadmap` page — never hand-edit its data, run `python3 scripts/generate-roadmap.py`. |
+| **Release themes: what each version is FOR, and its exit criteria** | `docs-site/docs/developer-guide/roadmap.md` (Developer Guide → Release Themes). The **live** issue/milestone view is the generated `/roadmap` page — never hand-edit its data, run `python3 scripts/build/generate-roadmap.py`. |
 | Pluggable ASR providers | `backend/app/services/asr/CLAUDE.md` |
 | Pluggable diarization providers | `backend/app/services/diarization/CLAUDE.md` |
 | OpenSearch indexing + neural/hybrid search | `backend/app/services/search/CLAUDE.md` |
@@ -348,7 +348,7 @@ subsystem, and put new subsystem detail **there**, not in this file.
   merged"). Only once the branch is fully green does a PR go open from it into `master`; `master`
   changes **only** via that merged PR, never via a local `git merge <branch>` on `master` pushed
   directly — that bypasses review and produces a merge commit nobody chose the message for.
-- **Where files live.** Worktrees in `.claude/worktrees/`, scratch in `.claude/tmp/`, private notes in `.claude/work/` (all git-ignored), generic tooling committed under `scripts/`; nothing in `~`, `/tmp` or beside the repo. Close every task with a cleanup pass; run `scripts/orphan-check.sh` at start and end (reports only) and `scripts/release-tidy.sh` (dry-run, then `--yes`) at every wave end. Rules and lifetimes: `docs/agent-workflow/where-files-live.md`.
+- **Where files live.** Worktrees in `.claude/worktrees/`, scratch in `.claude/tmp/`, private notes in `.claude/work/` (all git-ignored), generic tooling committed under `scripts/`; nothing in `~`, `/tmp` or beside the repo. Close every task with a cleanup pass; run `scripts/dev/orphan-check.sh` at start and end (reports only) and `scripts/release/release-tidy.sh` (dry-run, then `--yes`) at every wave end. Rules and lifetimes: `docs/agent-workflow/where-files-live.md`.
 - **More than one writer in a checkout? ONE of them commits**, everyone else hands over exact paths plus a commit message. Inside a stash window your uncommitted work is GONE from disk and a green test run can have tested the OLD code: check the run used YOUR code. To watch a test fail against old code use a `git archive HEAD` tree (`ot-redcheck.` prefix), never swap files in the shared checkout. `audit-tests` is a whole-tree gate; commit with an explicit pathspec (and `git add` untracked files first). The reasoning and incidents: `docs/agent-workflow/pre-commit-and-concurrent-writers.md`.
 - **Every `.py` edit under `backend/app/` restarts the hot-reloading dev backend, and startup
   dispatches `search_index_maintenance`.** That corrupted three reindexes in one day. Batch app-file

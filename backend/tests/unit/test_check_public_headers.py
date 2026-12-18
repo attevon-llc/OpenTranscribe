@@ -1,4 +1,4 @@
-"""scripts/check-public-headers.py flags weak headers/cookies/TLS and fails closed on errors."""
+"""scripts/security/check-public-headers.py flags weak headers/cookies/TLS and fails closed on errors."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ import pytest
 
 pytestmark = pytest.mark.unit
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "check-public-headers.py"
+SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "security" / "check-public-headers.py"
 NOW = 1_800_000_000.0
 
 

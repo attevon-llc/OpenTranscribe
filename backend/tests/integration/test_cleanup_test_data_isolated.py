@@ -1,4 +1,4 @@
-"""Integration proof for ``scripts/cleanup-test-data.py`` against a throwaway Postgres
+"""Integration proof for ``scripts/dev/cleanup-test-data.py`` against a throwaway Postgres
 PLUS a stdlib HTTP stub standing in for the backend API (issue #629).
 
 Mirrors ``test_cleanup_test_users_isolated_db.py``'s isolation posture (throwaway,
@@ -6,7 +6,7 @@ loopback-published, tmpfs-backed Postgres container; explicit env, never ``.env`
 fallback; allocated port asserted to differ from the live dev stack BEFORE ``docker
 run`` executes). The API plane needs its own stand-in because this script's media/
 collection/tag/watch-source/speaker-profile/conversation deletions all go over HTTP,
-never direct SQL — ``scripts/mock-llm-server.py`` is the in-repo precedent for a
+never direct SQL — ``scripts/test/mock-llm-server.py`` is the in-repo precedent for a
 stdlib ``http.server`` stub playing this role.
 
 Deliberately no ``RUN_*`` gate (issue #431 precedent): this needs Docker for Postgres
@@ -51,8 +51,8 @@ pytestmark = [
 ]
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_SCRIPT = _REPO_ROOT / "scripts" / "cleanup-test-data.py"
-_REGISTRY_SCRIPT = _REPO_ROOT / "scripts" / "testrun-registry.sh"
+_SCRIPT = _REPO_ROOT / "scripts" / "dev" / "cleanup-test-data.py"
+_REGISTRY_SCRIPT = _REPO_ROOT / "scripts" / "test" / "testrun-registry.sh"
 _COMPOSE_FILE = _REPO_ROOT / "docker-compose.yml"
 _DB_USER = "postgres"
 

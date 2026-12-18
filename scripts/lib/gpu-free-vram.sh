@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sourced by scripts/e2e/update-visual-baselines.sh: refuse a GPU stack start when the card is full.
+# Sourced by scripts/test/e2e/update-visual-baselines.sh: refuse a GPU stack start when the card is full.
 # Needs the caller's log(), colour vars, DRY_RUN and EXIT_PRECONDITION.
 
 # The capture stack transcribes the seed corpus on a real GPU. 2026-11-14: another idle

@@ -187,7 +187,7 @@
       "rows": 4
     }
   },
-  "script": "scripts/encoder_oracle/kernel_refs.py",
+  "script": "scripts/bench/encoder_oracle/kernel_refs.py",
   "seed": 20261205,
   "versions": {
     "torch": "2.11.0+cu128"

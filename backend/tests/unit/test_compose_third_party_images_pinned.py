@@ -36,7 +36,7 @@ EXEMPT_CLASSES: list[tuple[str, str]] = [
         "First-party image. The tag is chosen by the release/installer tooling through "
         "OT_IMAGE_TAG (the compose default is only the fallback), and "
         "deploy/compose/docker-compose.offline.yml keeps literal ':latest' because "
-        "scripts/build-offline-package.sh docker-saves and re-tags images under the same names "
+        "scripts/build/build-offline-package.sh docker-saves and re-tags images under the same names "
         "and rewrites those lines to OT_IMAGE_TAG in the packaged copy.",
     ),
     (

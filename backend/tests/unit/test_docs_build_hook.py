@@ -1,4 +1,4 @@
-"""``scripts/docs-build.sh`` never installs dependencies inside a linked git worktree.
+"""``scripts/build/docs-build.sh`` never installs dependencies inside a linked git worktree.
 
 Owner rule: every worktree shares the main checkout's dependencies. The docs-build pre-push hook
 used to run ``npm ci`` whenever ``docs-site/node_modules`` was missing, which put a 1400-package
@@ -30,10 +30,11 @@ def _git(cwd: Path, *args: str) -> None:
 def checkout(tmp_path: Path) -> Path:
     """A main checkout holding the two scripts and a docs-site, plus a stub ``npm`` on PATH."""
     main = tmp_path / "main"
-    (main / "scripts").mkdir(parents=True)
+    (main / "scripts" / "dev").mkdir(parents=True)
+    (main / "scripts" / "build").mkdir()
     (main / "docs-site").mkdir()
     (main / "docs-site" / "package.json").write_text("{}\n")
-    for name in ("docs-build.sh", "link-shared-node-modules.sh"):
+    for name in ("build/docs-build.sh", "dev/link-shared-node-modules.sh"):
         shutil.copy(SCRIPTS / name, main / "scripts" / name)
     _git(main, "init", "-q", "-b", "main")
     _git(main, "add", ".")
@@ -48,7 +49,7 @@ def checkout(tmp_path: Path) -> Path:
 def _run(repo: Path, tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
     path = f"{tmp_path / 'bin'}:{os.environ['PATH']}"
     return subprocess.run(
-        [str(repo / "scripts" / "docs-build.sh")],
+        [str(repo / "scripts" / "build" / "docs-build.sh")],
         cwd=repo,
         env={**os.environ, "PATH": path, **env},
         capture_output=True,

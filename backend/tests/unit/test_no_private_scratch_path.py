@@ -18,7 +18,7 @@ EXEMPT_PREFIXES = ("docs/design/",)
 EXEMPT_FILES = {
     "CHANGELOG.md",
     # The mutation baseline ledger is a dated measurement record, not guidance.
-    "scripts/mutation-baselines.tsv",
+    "scripts/test/mutation-baselines.tsv",
     # This guard names the string it forbids.
     "backend/tests/unit/test_no_private_scratch_path.py",
 }

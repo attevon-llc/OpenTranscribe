@@ -1,4 +1,4 @@
-"""The DER scripts share one RTTM reader (scripts/rttm_io.py)."""
+"""The DER scripts share one RTTM reader (scripts/bench/rttm_io.py)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import pytest
 
 pytest.importorskip("pyannote.core")
 
-_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 
 
 @pytest.fixture(scope="module")

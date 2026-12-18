@@ -212,7 +212,7 @@ def test_stage_uses_the_lib_and_never_probes_the_dev_stack() -> None:
 
 def test_dev_tests_probe_the_offset_ports_not_the_stock_ones() -> None:
     """A fresh stack lives on offset ports; a hard-coded :5174 probe reports it unreachable."""
-    text = (REPO_ROOT / "scripts" / "run-dev-tests.sh").read_text(encoding="utf-8")
+    text = (REPO_ROOT / "scripts" / "test" / "run-dev-tests.sh").read_text(encoding="utf-8")
     probes = [ln for ln in text.splitlines() if re.search(r'curl -sf "?http://localhost:', ln)]
     assert probes, "run-dev-tests.sh no longer probes the stack"
     for ln in probes:
@@ -349,7 +349,7 @@ def test_opensearch_check_names_each_way_it_can_be_unusable(tmp_path: Path) -> N
 
 def test_competitor_check_sees_other_gates_and_other_fresh_stacks(tmp_path: Path) -> None:
     quiet_ps = 'echo "    1     0 /sbin/init"'
-    busy_ps = 'echo "  4242     1 /bin/bash ./scripts/run-dev-tests.sh --full"'
+    busy_ps = 'echo "  4242     1 /bin/bash ./scripts/test/run-dev-tests.sh --full"'
     docker_none = "true"
     docker_ours = "echo otfresh-rel-x; echo transcribe-app"
     docker_other = "echo otfresh-rel-x; echo otfresh-v061gate"
@@ -416,8 +416,8 @@ def test_stage_runs_preflight_before_the_build_and_after_the_stack_is_up() -> No
 
 def test_library_is_seeded_after_start_through_the_stacks_own_backend_port(tmp_path: Path) -> None:
     repo = _stub_repo(tmp_path)
-    (repo / "scripts").mkdir()
-    seed = repo / "scripts" / "seed-fresh-deployment.sh"
+    (repo / "scripts" / "dev").mkdir(parents=True)
+    seed = repo / "scripts" / "dev" / "seed-fresh-deployment.sh"
     seed.write_text('#!/bin/bash\necho "seed backend=$BACKEND_URL" >> "$STUB_LOG"\n')
     log = tmp_path / "calls.log"
     env = {"STUB_LOG": str(log), "RELEASE_TEST_FAST_VOLUMES": ""}
@@ -570,22 +570,22 @@ def test_competitor_check_lets_build_and_scan_run_beside_test_but_not_other_gate
         return f'echo "  4242     1 {args}"'
 
     for sibling in (
-        "/bin/bash ./scripts/release.sh build 0.6.1",
-        "/bin/bash ./scripts/release.sh scan 0.6.1 --force-scan reason",
+        "/bin/bash ./scripts/release/release.sh build 0.6.1",
+        "/bin/bash ./scripts/release/release.sh scan 0.6.1 --force-scan reason",
         "/bin/bash scripts/release/40-build.sh 0.6.1",
         "/bin/bash scripts/release/50-scan.sh 0.6.1",
-        "/bin/bash ./scripts/docker-build-push.sh frontend",
+        "/bin/bash ./scripts/build/docker-build-push.sh frontend",
     ):
         rc, err = _run(chk, tmp_path, {"ps": ps_with(sibling), "docker": docker_none})
         assert rc == 0, f"{sibling!r} must not block the test stage: {err}"
 
     for rival in (
-        "/bin/bash ./scripts/release.sh test 0.6.1",
-        "/bin/bash ./scripts/release.sh rehearse 0.6.1 --yes",
-        "/bin/bash ./scripts/run-dev-tests.sh --full",
-        "/bin/bash ./scripts/run-integration-tests.sh",
+        "/bin/bash ./scripts/release/release.sh test 0.6.1",
+        "/bin/bash ./scripts/release/release.sh rehearse 0.6.1 --yes",
+        "/bin/bash ./scripts/test/run-dev-tests.sh --full",
+        "/bin/bash ./scripts/test/run-integration-tests.sh",
         "/bin/bash scripts/release/65-rehearse.sh 0.6.1",
-        "/bin/bash ./scripts/release.sh run 0.6.1",
+        "/bin/bash ./scripts/release/release.sh run 0.6.1",
     ):
         rc, err = _run(chk, tmp_path, {"ps": ps_with(rival), "docker": docker_none})
         assert rc == 1 and "4242" in err, f"{rival!r} must block: rc={rc} {err}"

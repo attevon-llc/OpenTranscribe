@@ -81,7 +81,7 @@ Small, fast, deterministic; run on every change.
 
 ### Tier 2 — public benchmark corpora
 
-Acquired reproducibly by `scripts/fetch-rag-eval-data.sh`, which records source URL, licence, tier
+Acquired reproducibly by `scripts/bench/fetch-rag-eval-data.sh`, which records source URL, licence, tier
 and SHA256 per artefact, and supports offline `--verify`. Non-commercial corpora require an explicit
 `--accept-noncommercial` flag.
 
@@ -410,8 +410,8 @@ gold set moves from 0 to 1 purely on who answered. Both tables are committed und
 ./opentr.sh start dev --fresh rag403 --port-offset 100
 
 # 2. the corpora (once), then inject + index through the PRODUCTION indexer
-./scripts/fetch-rag-eval-data.sh --accept-licenses
-./scripts/inject-eval-corpus.sh --fresh rag403 --corpus qmsum
+./scripts/bench/fetch-rag-eval-data.sh --accept-licenses
+./scripts/bench/inject-eval-corpus.sh --fresh rag403 --corpus qmsum
 
 # 3. measure
 ./opentr.sh bench rag --fresh rag403
@@ -438,7 +438,7 @@ delta table D5 requires in the PR description.
 
 Reproduction requires four things to be pinned, and all four are recorded with every result:
 
-1. **Corpus** — dataset versions and checksums from `scripts/fetch-rag-eval-data.sh --verify`, plus
+1. **Corpus** — dataset versions and checksums from `scripts/bench/fetch-rag-eval-data.sh --verify`, plus
    the exact composition (which meetings, after which deduplication).
 2. **Corpus state** — the injection manifest mapping each indexed file to its source meeting, turn
    and word counts, and whether its timings are real or synthetic.
@@ -709,7 +709,7 @@ composition and chunking. `stage3-control-pre-v6` replaces it: same code, same c
 day, measured after the corpus was proven stable.
 
 **Determinism, measured not assumed.** Two consecutive full re-indexes of the unchanged
-corpus (`scripts/reindex_eval_corpus.py`, which drives the real `reindex_transcripts` task
+corpus (`scripts/bench/reindex_eval_corpus.py`, which drives the real `reindex_transcripts` task
 and waits for the settle) produced **432 files / 208,332 chunks both times**, and the
 control measurement was byte-identical across two runs. After the v6 reindex the chunk plane
 is *still* exactly 208,332 documents, with 2,576 digest documents beside it — so the digest
@@ -773,7 +773,7 @@ a question it does not answer is the failure this section exists to prevent.
 | `stage4-control` | `--corpus qmsum --corpus synthetic` | **D5**: that Stage 4 did not regress the chunk plane |
 | `stage4-routed` | `--stage route` (adds `digest_leg`) | what the **digest tier** contributes, as file selection |
 | `stage4-aggregation` | `--answerer product` | what the **product's** aggregation path scores |
-| `stage4-router` | `scripts/benchmark_router.py` | the router as a **classifier**, no stack required |
+| `stage4-router` | `scripts/bench/benchmark_router.py` | the router as a **classifier**, no stack required |
 
 ### The control: zero, to four decimal places
 
@@ -1570,11 +1570,11 @@ instead of them.
 
 ```bash
 # the 24 arms already measured, no re-run — reads /tmp/sweep403/*/metrics.json
-scripts/rag_corpus_agreement.py
-scripts/rag_corpus_agreement.py --class lookup              # the class D5 protects
-scripts/rag_corpus_agreement.py --drop norm-minmax-geom --drop norm-minmax-harm
-scripts/rag_corpus_agreement.py --exclude-inert             # tie-artefact sensitivity
-scripts/rag_corpus_agreement.py --json                      # machine-readable
+scripts/bench/rag_corpus_agreement.py
+scripts/bench/rag_corpus_agreement.py --class lookup              # the class D5 protects
+scripts/bench/rag_corpus_agreement.py --drop norm-minmax-geom --drop norm-minmax-harm
+scripts/bench/rag_corpus_agreement.py --exclude-inert             # tie-artefact sensitivity
+scripts/bench/rag_corpus_agreement.py --json                      # machine-readable
 ```
 
 **No benchmark was re-run for this analysis and no index was touched.** It reads the
@@ -1809,7 +1809,7 @@ it**:
 
 `tests/eval/harness/significance.py` (#461 phase A1) turns two runs' `retrieval_per_query`
 arrays into a per-`(corpus, query_class, measure)` verdict on whether their difference is
-distinguishable from noise. `scripts/benchmark_rag.py --compare-only <baseline-A> <baseline-B>`
+distinguishable from noise. `scripts/bench/benchmark_rag.py --compare-only <baseline-A> <baseline-B>`
 is the CLI entry point — it reads two **committed** baseline directories and needs no running
 stack, no OpenSearch, and no Postgres, so it can be run against any two baselines that both
 carry per-query rows (today: `miracl-es-english` and `miracl-es-multilingual`).
@@ -1968,13 +1968,13 @@ Two things worth knowing if you read the adapter:
 ### Injecting it
 
 ```bash
-./scripts/inject-eval-corpus.sh --fresh <name> --corpus qmsum   # the scored corpus, as always
-./scripts/inject-eval-corpus.sh --fresh <name> --corpus ami     # the distractor haystack, same stack
+./scripts/bench/inject-eval-corpus.sh --fresh <name> --corpus qmsum   # the scored corpus, as always
+./scripts/bench/inject-eval-corpus.sh --fresh <name> --corpus ami     # the distractor haystack, same stack
 ```
 
 `ami` is a normal `CorpusAdapter` (`adapters/__init__.py`'s registry, key `"ami"`), injected
 through the same production search-indexing path as every other corpus. It is deliberately
-**not** wireable through `scripts/benchmark_rag.py --corpus ami`: `harness/corpora.py` ships no
+**not** wireable through `scripts/bench/benchmark_rag.py --corpus ami`: `harness/corpora.py` ships no
 query loader for it (`_load_corpus`'s `else` branch raises `SystemExit` naming exactly that), so
 a distractor corpus can never accidentally be scored as though it had judgements. Its only
 effect on a `--corpus qmsum` run is a bigger index to search against — which is the point.
@@ -1984,7 +1984,7 @@ effect on a `--corpus qmsum` run is a bigger index to search against — which i
 Changing index composition invalidates every prior number, and **nothing about `metrics.json`
 shows that on its own** — a distractor corpus contributes no `corpora` entry (it is never
 `--corpus`-scored), so a QMSum-only baseline and a QMSum+AMI-distractors baseline can look
-identical in the file that gets compared. `scripts/benchmark_rag.py` now closes this with an
+identical in the file that gets compared. `scripts/bench/benchmark_rag.py` now closes this with an
 **injection identity**, recorded in `runinfo.json` (never `metrics.json` — like every other
 run-circumstance field, it is not part of the deterministic scoring claim):
 
@@ -2045,7 +2045,7 @@ ranking-vs-mapping divergence this file already documents above (`build_overview
 from the ranked `retrieve_digests` leg instead of the mapping `scope_digest_hits` leg — 50
 sections drawn from only 8 of a 25-file scope, caught once by hand, not by a standing test).
 
-`scripts/build_probe_question_set.py --corpus-scale` closes that gap by reusing the SAME
+`scripts/bench/build_probe_question_set.py --corpus-scale` closes that gap by reusing the SAME
 question shapes AMI-81 already asks (a multi-file series question, real QMSum needle
 questions, a negative control) but widening every one of them to the FULL corpus actually
 injected for the run: the QMSum meetings used above, UNION the 34-meeting AMI distractor
@@ -2056,12 +2056,12 @@ this scope?" prompt, scored on `coverage_ratio`/`files_consulted` from `probe_ch
 cross-series summary).
 
 ```bash
-./scripts/inject-eval-corpus.sh --fresh <name> --corpus qmsum --only TS3005a TS3005b TS3005c TS3005d IS1006c ES2006a TS3008d
-./scripts/inject-eval-corpus.sh --fresh <name> --corpus ami        # the 34-meeting distractor haystack
-python3 scripts/build_probe_question_set.py \
+./scripts/bench/inject-eval-corpus.sh --fresh <name> --corpus qmsum --only TS3005a TS3005b TS3005c TS3005d IS1006c ES2006a TS3008d
+./scripts/bench/inject-eval-corpus.sh --fresh <name> --corpus ami        # the 34-meeting distractor haystack
+python3 scripts/bench/build_probe_question_set.py \
     --out .rag-403/probe-runs/corpus-scale-AMI.json \
     --per-stratum 0 --corpus-scale --pg-container otfresh-<name>-postgres
-python3 scripts/probe_chat_rag.py --port <fresh-backend-port> \
+python3 scripts/bench/probe_chat_rag.py --port <fresh-backend-port> \
     --question-set .rag-403/probe-runs/corpus-scale-AMI.json \
     --llm-provider custom --llm-model mock-gpt --llm-base-url http://mock-llm:5199/v1 \
     --out /tmp/ot-probe-corpus-scale \
@@ -2372,14 +2372,14 @@ Stated plainly, because a benchmark's limits are part of its result:
 ## Live chat-RAG HTTP probe (issue #72)
 
 Everything above drives `retrieve_chunks`/`retrieve_digests` in-process and never involves an LLM
-(D6) — that is what makes it fast and byte-identical. `scripts/probe_chat_rag.py` is the
+(D6) — that is what makes it fast and byte-identical. `scripts/bench/probe_chat_rag.py` is the
 deliberate exception: it drives the **real chat HTTP path** — login, create a conversation with a
 file scope, POST a message, read the SSE stream, re-fetch the thread for `msg_metadata` — against
 a **real LLM**. It is a spot-check instrument, not a gate: useful for "does a multi-file scope
 query actually consult every file it should", not for a per-commit number.
 
 ```bash
-python3 scripts/probe_chat_rag.py --port 5274 --question-set my-questions.json \
+python3 scripts/bench/probe_chat_rag.py --port 5274 --question-set my-questions.json \
     --llm-base-url http://llm-test-vllm:8000/v1 --llm-model gemma-4-e4b \
     --out /tmp/ot-probe --metrics-out backend/tests/eval/baselines/probe-my-run
 ```

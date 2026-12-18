@@ -1,4 +1,4 @@
-"""``scripts/run-summary-eval.sh``: argument refusals, GPU 0 refusal, and a faithful dry-run.
+"""``scripts/bench/run-summary-eval.sh``: argument refusals, GPU 0 refusal, and a faithful dry-run.
 
 The script starts a stack and a GPU-backed model, so none of that can run here. What can be
 pinned is everything it decides BEFORE touching either: it refuses unsafe or incomplete
@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "run-summary-eval.sh"
+SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "bench" / "run-summary-eval.sh"
 ARMS = ["--arm", "old=@module", "--arm", "new=/arms/new.json"]
 
 

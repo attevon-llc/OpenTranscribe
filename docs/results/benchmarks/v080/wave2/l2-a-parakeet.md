@@ -3,12 +3,12 @@
 What ran: `asr_file --backend parakeet-tdt-0_6b-v{3,2}` (engine commit of this branch, release
 build, scriptrs 0.5.1 + the U1 cache-budget patch), on **GPU 1** (RTX 3080 Ti, PCI bus order),
 through the model registry and a VRAM governor, on the three whole baseline-3 files. Scored with
-`scripts/score_asr_parity.py` against `benchmark/parity_refs/`, next to the v0.7.0 app run
+`scripts/bench/score_asr_parity.py` against `benchmark/parity_refs/`, next to the v0.7.0 app run
 (`benchmark/results/v080/baseline3/v070-app/scores/asr_b3_pooled.json`). Weights: the pinned
 `avencera/parakeet-tdt-0.6b-v{3,2}-cuda` revisions of `engine/models/manifest.toml`
 (sha256 checked against the Hub's LFS ids). Raw hypotheses and logs:
 `benchmark/results/v080/baseline3/l2a-parakeet-v3/`, `l2a-parakeet-v2/`, `l2a-parakeet-v3-raw/`
-(offset 0). Reproduce: `scripts/engine_fixtures/run_parakeet_baseline3.sh`.
+(offset 0). Reproduce: `scripts/engine/fixtures/run_parakeet_baseline3.sh`.
 
 **Every timing below ran on a shared host (1-minute load 25 to 47, `nice -n 19`, other lanes on
 the CPU and on the same card).** They show the order of magnitude; the quiet-window numbers are M2's.

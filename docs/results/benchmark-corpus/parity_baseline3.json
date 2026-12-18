@@ -1,7 +1,7 @@
 {
   "version": "baseline3-2026-12-05",
   "name": "Baseline-3: the native Whisper dev loop's three whole files",
-  "note": "Named once here; scripts/wn_oracle/run-baseline3.sh decodes them with faster-whisper and ot-whisper and scores both. Each entry points at the corpus manifest that describes the file (filename, sha256) and names its audio root and reference directory; the script maps the root names to host paths. Never tuned on: a measurement set, like the acceptance fixtures it is drawn from.",
+  "note": "Named once here; scripts/bench/wn_oracle/run-baseline3.sh decodes them with faster-whisper and ot-whisper and scores both. Each entry points at the corpus manifest that describes the file (filename, sha256) and names its audio root and reference directory; the script maps the root names to host paths. Never tuned on: a measurement set, like the acceptance fixtures it is drawn from.",
   "files": [
     {
       "recording_id": "karpathy_full",

@@ -1,5 +1,5 @@
 //! The recorded CTranslate2 4.8.4 search runs (`tests/fixtures/ct2_search.json`, from
-//! `scripts/wn_oracle/search_semantics_ct2.py`): what the search kernels' leg replays on the
+//! `scripts/bench/wn_oracle/search_semantics_ct2.py`): what the search kernels' leg replays on the
 //! device and `tests/wsearch_logic.rs` replays through the kernels' logic on a CPU.
 //!
 //! Each model's logits depend only on the last input token, so they are a table and both sides

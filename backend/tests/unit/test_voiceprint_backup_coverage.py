@@ -1,10 +1,10 @@
 """Static + hermetic guards for the voiceprint backup coverage fix (issue #658).
 
 The round-trip proof lives in ``tests/integration/test_voiceprint_backup_roundtrip.py``
-(real OpenSearch, real embeddings, real ``scripts/common.sh`` functions). This file is the
+(real OpenSearch, real embeddings, real ``scripts/lib/common.sh`` functions). This file is the
 fast half: it pins the things that can silently regress without any container — the CLI
 wiring, the corrected coded default, the shipped-file list, and the digest/manifest logic
-inside ``scripts/voiceprint-backup.py`` itself.
+inside ``scripts/ops/voiceprint-backup.py`` itself.
 
 Why the wiring needs a static guard at all: ``backup_database`` writing a ``pg_dump`` and
 nothing else is *exactly* the shipped behaviour issue #658 reports, and it fails no test —
@@ -28,8 +28,8 @@ from tests.unit.test_opentr_restore_safety import extract_function
 from tests.unit.test_opentr_restore_safety import first_line_index
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_COMMON_SH = _REPO_ROOT / "scripts" / "common.sh"
-_HELPER = _REPO_ROOT / "scripts" / "voiceprint-backup.py"
+_COMMON_SH = _REPO_ROOT / "scripts" / "lib" / "common.sh"
+_HELPER = _REPO_ROOT / "scripts" / "ops" / "voiceprint-backup.py"
 _MANIFEST = _REPO_ROOT / "release-manifest.txt"
 
 
@@ -39,7 +39,7 @@ def _common_source() -> str:
 
 @pytest.fixture(scope="module")
 def helper() -> ModuleType:
-    """Import ``scripts/voiceprint-backup.py`` (hyphenated, so not a normal import)."""
+    """Import ``scripts/ops/voiceprint-backup.py`` (hyphenated, so not a normal import)."""
     spec = importlib.util.spec_from_file_location("voiceprint_backup_helper", _HELPER)
     assert spec and spec.loader, f"could not load {_HELPER}"
     module = importlib.util.module_from_spec(spec)
@@ -55,7 +55,7 @@ def helper() -> ModuleType:
 
 def test_backup_database_exports_the_speaker_indices() -> None:
     body = extract_function(_common_source(), "backup_database")
-    assert body, "backup_database not found in scripts/common.sh"
+    assert body, "backup_database not found in scripts/lib/common.sh"
     assert "os_export_speaker_indices" in body, (
         "backup_database must export the OpenSearch speaker indices — PostgreSQL stores no "
         "embedding vectors, so a pg_dump alone leaves the deployment's voiceprints with no "
@@ -65,7 +65,7 @@ def test_backup_database_exports_the_speaker_indices() -> None:
 
 def test_restore_database_imports_and_then_verifies_the_speaker_indices() -> None:
     body = extract_function(_common_source(), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
 
     import_idx = first_line_index(body, "os_import_speaker_indices")
     verify_idx = first_line_index(body, "os_verify_speaker_restore")
@@ -80,7 +80,7 @@ def test_restore_database_imports_and_then_verifies_the_speaker_indices() -> Non
 def test_the_voiceprint_restore_runs_after_the_database_has_been_verified() -> None:
     """Ordering is load-bearing: a failed database replay must not replace live voiceprints."""
     body = extract_function(_common_source(), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
 
     pg_verify_idx = first_line_index(body, "pg_verify_custom_restore")
     import_idx = first_line_index(body, "os_import_speaker_indices")
@@ -94,7 +94,7 @@ def test_the_voiceprint_restore_runs_after_the_database_has_been_verified() -> N
 def test_the_voiceprint_restore_runs_before_the_services_are_restarted() -> None:
     """The app must never come back up over a half-restored speaker plane."""
     body = extract_function(_common_source(), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
 
     verify_idx = first_line_index(body, "os_verify_speaker_restore")
     decision_idx = first_line_index(body, "pg_restore_restart_decision")
@@ -108,7 +108,7 @@ def test_the_voiceprint_restore_runs_before_the_services_are_restarted() -> None
 def test_restore_database_reports_postgres_opensearch_voiceprint_consistency() -> None:
     """``embedding_count`` is a Postgres number about data that lives only in OpenSearch."""
     body = extract_function(_common_source(), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
     assert "report_voiceprint_consistency" in body, (
         "restore_database must report whether speaker_profile.embedding_count agrees with what "
         "OpenSearch actually holds — otherwise rows silently claim embeddings that do not exist"
@@ -153,7 +153,7 @@ def test_the_helper_is_shipped_to_self_hosted_installs() -> None:
         for line in manifest.splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     ]
-    assert "scripts/voiceprint-backup.py" in paths, (
+    assert "scripts/ops/voiceprint-backup.py" in paths, (
         "a production `curl | bash` install downloads only what release-manifest.txt lists; "
         "without this entry backup_database would refuse on every self-hosted deployment"
     )

@@ -16,7 +16,9 @@ import pytest
 
 from app.core import local_asr_catalog as catalog
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "generate-engine-model-catalog.py"
+SCRIPT = (
+    Path(__file__).resolve().parents[3] / "scripts" / "build" / "generate-engine-model-catalog.py"
+)
 SHA = "c" * 64
 
 

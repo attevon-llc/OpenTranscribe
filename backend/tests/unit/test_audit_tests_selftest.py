@@ -1,4 +1,4 @@
-"""Run ``scripts/audit-tests.py --selftest`` as part of the ordinary test suite.
+"""Run ``scripts/guards/audit-tests.py --selftest`` as part of the ordinary test suite.
 
 The auditor's detectors are code, and code stops matching. A detector that matches nothing
 reports zero findings, which is **indistinguishable from a clean suite** — the exact failure
@@ -19,11 +19,11 @@ from types import SimpleNamespace
 
 import pytest
 
-_SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts" / "guards"
 
 
 def _load_auditor() -> SimpleNamespace:
-    """Gather the ``scripts/audit_tests`` package's public surface under one name."""
+    """Gather the ``scripts/guards/audit_tests`` package's public surface under one name."""
     sys.path.insert(0, str(_SCRIPTS_DIR))
     try:
         from audit_tests import allowlist

@@ -332,7 +332,7 @@ def test_the_cli_refuses_an_undeclared_target(monkeypatch):
 
 
 def _the_wrappers_proof(monkeypatch) -> None:
-    """What ``scripts/scale-data.sh`` and ``scripts/lib/throwaway-pg.sh`` export once they have
+    """What ``scripts/bench/scale-data.sh`` and ``scripts/lib/throwaway-pg.sh`` export once they have
     verified the stack: the proof tokens beside the ports and loopback hosts they describe. A
     declared target is accepted only against these, so the test supplies them itself rather than
     depending on whichever environment it happens to run in."""

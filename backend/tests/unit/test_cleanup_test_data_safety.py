@@ -1,4 +1,4 @@
-"""Fast, DB-free safety proofs for ``scripts/cleanup-test-data.py`` (issue #629).
+"""Fast, DB-free safety proofs for ``scripts/dev/cleanup-test-data.py`` (issue #629).
 
 Same loading pattern as ``test_cleanup_test_users_safety.py`` (hyphenated filename,
 ``importlib.util.spec_from_file_location``). The isolated-throwaway-Postgres proof for
@@ -19,8 +19,8 @@ from types import ModuleType
 import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_SCRIPT = _REPO_ROOT / "scripts" / "cleanup-test-data.py"
-_PACKAGE = _REPO_ROOT / "scripts" / "cleanup_test_data"
+_SCRIPT = _REPO_ROOT / "scripts" / "dev" / "cleanup-test-data.py"
+_PACKAGE = _REPO_ROOT / "scripts" / "dev" / "cleanup_test_data"
 _TESTS_DIR = _REPO_ROOT / "backend" / "tests"
 
 
@@ -255,7 +255,7 @@ _NOT_A_DATA_PREFIX = {
     # (./opentr.sh bench) — infrastructure naming, not a DB row this script sweeps.
     "backend/tests/unit/test_opentr_bench_gates.py::_BENCH_PREFIX": "otbench-",
     # A USER EMAIL prefix, not a media/collection/tag/etc. name — so it is swept by
-    # the sibling script `scripts/cleanup-test-users.py`, where it IS registered in
+    # the sibling script `scripts/dev/cleanup-test-users.py`, where it IS registered in
     # `ORPHAN_PATTERNS_UNAMBIGUOUS` as 'litemode-%@example.invalid'. Exempt here
     # because cleanup-test-data.py deliberately owns no user rows, NOT because the
     # prefix is unswept: check that entry rather than taking this line's word for it.
@@ -793,7 +793,7 @@ def test_every_uniquified_e2e_name_has_a_registered_head() -> None:
     assert scanned > 10, f"scanned only {scanned} literals: the scanner stopped matching"
     assert offenders == {}, (
         "e2e literals minting a uniquified name whose head no sweep recognises "
-        "(register the prefix in scripts/cleanup-test-data.py NAME_PREFIXES/"
+        "(register the prefix in scripts/dev/cleanup-test-data.py NAME_PREFIXES/"
         "MEDIA_FILENAME_SPECS or cleanup-test-users.py ORPHAN_PATTERNS, or add a "
         f"_E2E_LITERAL_NOT_PERSISTED entry with a reason): {offenders}"
     )

@@ -1,6 +1,6 @@
 //! The cards a GPU test or development tool must never open on the host it runs on, read from
 //! `OT_FORBIDDEN_GPUS`: comma-separated `nvidia-smi` indices, the variable the repository's
-//! scripts already read (`scripts/bench_parallel/gpu_policy.py`). Unset or empty names none, so a
+//! scripts already read (`scripts/bench/bench_parallel/gpu_policy.py`). Unset or empty names none, so a
 //! developer with one card runs the GPU tests as they are; a host that keeps a card for other work
 //! sets it, and the scripts that run these tests on such a host pass it explicitly.
 //!

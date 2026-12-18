@@ -106,10 +106,10 @@ def test_the_guard_refuses_when_docker_cannot_be_asked(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("runner", "first_phase"),
     [
-        ("scripts/e2e/run-e2e.sh", "EXIT_NOT_MEASURED=4"),
+        ("scripts/test/e2e/run-e2e.sh", "EXIT_NOT_MEASURED=4"),
         # The auth runner had no check: its wave-5 LDAP/Keycloak phase ran while another project
         # restarted 23 containers, and the admin login page never booted.
-        ("scripts/run-auth-e2e.sh", "phase_1_auth_buttons\n"),
+        ("scripts/test/run-auth-e2e.sh", "phase_1_auth_buttons\n"),
     ],
 )
 def test_every_browser_runner_refuses_on_churn_before_any_phase(

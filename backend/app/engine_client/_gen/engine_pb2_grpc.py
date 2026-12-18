@@ -831,7 +831,7 @@ class AdminServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def InstallModelSet(self, request, context):
-        """Starts installing one model set in the background, the steps `scripts/download-models.sh`
+        """Starts installing one model set in the background, the steps `scripts/ops/download-models.sh`
         runs (pull with the pinned sha256, convert, export a Whisper checkpoint, verify), and answers
         at once. One install runs at a time. FAILED_PRECONDITION with reason LICENCE_NOT_ACCEPTED for
         a set whose licence has no acceptance on record, MODEL_NOT_OFFERED for a model the catalog

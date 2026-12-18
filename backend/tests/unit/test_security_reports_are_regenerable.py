@@ -1,9 +1,9 @@
 """A published security report must be one the scanner can still write.
 
-``security-reports/README.md`` states the directory's purpose: *"We believe in security
+``security/reports/README.md`` states the directory's purpose: *"We believe in security
 transparency. All security scan results are published here so users can understand the security
 posture of OpenTranscribe [and] make informed deployment decisions."* ``.gitignore`` says the
-same in one line — ``# security-reports/ - intentionally tracked in repo``.
+same in one line — ``# security/reports/ - intentionally tracked in repo``.
 
 That only holds while the published files are the ones the scanner produces. They were not.
 
@@ -39,8 +39,8 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-REPORTS = REPO_ROOT / "security-reports"
-SCANNER = REPO_ROOT / "scripts" / "security-scan.sh"
+REPORTS = REPO_ROOT / "security/reports"
+SCANNER = REPO_ROOT / "scripts" / "security" / "security-scan.sh"
 
 #: Architecture suffixes the multi-arch legs use (issue #667).
 ARCHES = {"amd64", "arm64"}
@@ -79,13 +79,14 @@ PROSE = {"README.md", "SECURITY-ADVISORY.md"}
 #: Subdirectories that are a different kind of report entirely and are not, and will never be,
 #: produced by ``security-scan.sh``'s ``<component>-<arch>-<tool>.<ext>`` vocabulary. This test
 #: only reasons about that one scanner's output; a license-compliance SBOM has its own generator
-#: (``scripts/generate-sbom-report.py``) and its own regeneration instructions
-#: (``security-reports/license-compliance/README.md``), and is exempt for the same "committed
+#: (``scripts/security/generate-sbom-report.py``) and its own regeneration instructions
+#: (``security/reports/license-compliance/README.md``), and is exempt for the same "committed
 #: for security transparency, but not something this scanner writes" reason `PROSE` is.
 EXEMPT_SUBDIRS = ("license-compliance/",)
 
 pytestmark = pytest.mark.skipif(
-    not SCANNER.is_file(), reason="scripts/security-scan.sh is not present in this checkout"
+    not SCANNER.is_file(),
+    reason="scripts/security/security-scan.sh is not present in this checkout",
 )
 
 
@@ -104,7 +105,7 @@ def _scanner_components() -> set[str]:
 def _tracked_report_files() -> list[str]:
     """Report files git actually tracks (the published set), prose excluded."""
     out = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "ls-files", "security-reports"],
+        ["git", "-C", str(REPO_ROOT), "ls-files", "security/reports"],
         capture_output=True,
         text=True,
         check=True,
@@ -113,7 +114,7 @@ def _tracked_report_files() -> list[str]:
     lines = [
         line
         for line in out.stdout.splitlines()
-        if not any(line.startswith(f"security-reports/{d}") for d in EXEMPT_SUBDIRS)
+        if not any(line.startswith(f"security/reports/{d}") for d in EXEMPT_SUBDIRS)
     ]
     return [name for line in lines if (name := Path(line).name) and name not in PROSE]
 
@@ -159,7 +160,7 @@ def test_every_published_report_is_a_name_the_scanner_still_writes():
         "they can never be refreshed and will be read as the current security posture "
         f"forever:\n  {chr(10).join('  ' + o for o in sorted(orphans))}\n"
         "Since #667 the scanner writes <component>-<arch>-<tool>.<ext>. Delete the orphans and "
-        "publish the arch-suffixed set (scripts/push-security-reports.sh), or the directory's "
+        "publish the arch-suffixed set (scripts/security/push-security-reports.sh), or the directory's "
         "stated purpose — security transparency — is served by month-old data."
     )
 
@@ -176,7 +177,7 @@ def test_the_machine_json_stays_out_of_git():
         offenders = sorted(n for n in committed if n.endswith(suffix))
         assert not offenders, (
             f"{len(offenders)} '{suffix}' report(s) are tracked, but {reason}. Regenerate them "
-            f"locally with ./scripts/security-scan.sh <component> instead: {offenders[:4]}"
+            f"locally with ./scripts/security/security-scan.sh <component> instead: {offenders[:4]}"
         )
 
 
@@ -223,26 +224,26 @@ def test_the_name_matcher_discriminates(name: str, expected: bool):
 def test_the_tracked_listing_is_not_silently_empty():
     """If `git ls-files` returned nothing the main assertion could never fail."""
     tracked = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "ls-files", "security-reports"],
+        ["git", "-C", str(REPO_ROOT), "ls-files", "security/reports"],
         capture_output=True,
         text=True,
         check=True,
         timeout=60,
     ).stdout.split()
     assert len(tracked) > 1, (
-        "git tracks nothing (or only one file) under security-reports/ — either the directory "
+        "git tracks nothing (or only one file) under security/reports/ — either the directory "
         "stopped being tracked (contradicting .gitignore's 'intentionally tracked in repo') or "
         f"this test is looking in the wrong place. Got: {tracked}"
     )
     # Every entry must actually live in the directory this module reasons about; a path from
     # anywhere else would mean the pathspec silently widened.
-    strays = [p for p in tracked if not p.startswith("security-reports/")]
-    assert not strays, f"git ls-files returned paths outside security-reports/: {strays}"
+    strays = [p for p in tracked if not p.startswith("security/reports/")]
+    assert not strays, f"git ls-files returned paths outside security/reports/: {strays}"
     # And the published set must contain real scan output, not just the two prose files —
     # otherwise `test_every_published_report_is_a_name_the_scanner_still_writes` would be
     # asserting over an empty list and could never fail.
     reports = [p for p in tracked if Path(p).name not in PROSE]
     assert reports, (
-        "security-reports/ tracks only prose (README/advisory) and no scan output at all, so "
+        "security/reports/ tracks only prose (README/advisory) and no scan output at all, so "
         "the orphan check above has nothing to examine"
     )

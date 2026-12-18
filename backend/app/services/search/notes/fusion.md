@@ -60,7 +60,7 @@ per-process cache and returns the id to attach.
 
 ### MEASURED: RRF stays. Ten arms, zero both-corpus wins (#363 closed, #403 Stage 5)
 
-**The default did not change, and the sweep is why — not inertia.** `scripts/benchmark_rag.py`
+**The default did not change, and the sweep is why — not inertia.** `scripts/bench/benchmark_rag.py`
 takes `--fusion` / `--rank-constant` / `--normalization-technique` / `--combination-technique` /
 `--combination-weights`, and ten arms were measured over 1,651 queries against one unchanged
 index (`indexing.total` 825,795 throughout). Headline nDCG@10 on the `all` row, control

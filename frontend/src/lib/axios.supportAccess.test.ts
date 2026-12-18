@@ -24,6 +24,7 @@ vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).k
 
 import axiosInstance from '$lib/axios';
 import { setActiveSupportGrant } from '$lib/supportAccess/headers';
+import { defined } from '$testMocks/defined';
 
 const GRANT = '11111111-2222-3333-4444-555555555555';
 
@@ -71,18 +72,18 @@ describe('grant header injection through the real interceptor', () => {
   it('attaches the header to a tenant route while a session is active', async () => {
     setActiveSupportGrant(GRANT);
     await call('/files/abc');
-    expect(seenHeaders[0]['X-Support-Access-Grant']).toBe(GRANT);
+    expect(defined(seenHeaders[0])['X-Support-Access-Grant']).toBe(GRANT);
   });
 
   it('does not attach it to /auth/me even while active', async () => {
     setActiveSupportGrant(GRANT);
     await call('/auth/me');
-    expect(seenHeaders[0]['X-Support-Access-Grant']).toBeUndefined();
+    expect(defined(seenHeaders[0])['X-Support-Access-Grant']).toBeUndefined();
   });
 
   it('does not attach it when no session is active', async () => {
     await call('/files/abc');
-    expect(seenHeaders[0]['X-Support-Access-Grant']).toBeUndefined();
+    expect(defined(seenHeaders[0])['X-Support-Access-Grant']).toBeUndefined();
   });
 });
 

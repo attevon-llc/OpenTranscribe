@@ -7,12 +7,13 @@ vi.mock('$lib/axios', () => {
 
 import axiosInstance from '$lib/axios';
 import { AuthConfigApi, AUTH_CONFIG_AUDIT_MAX_LIMIT } from './authConfig';
+import { defined } from '$testMocks/defined';
 
 const get = vi.mocked(axiosInstance.get);
 
 /** axios 1.19's generic `params` type no longer collapses to `any` under `vi.mocked` inference. */
 function requestParams(callIndex: number): { limit: number; cursor?: string } {
-  return get.mock.calls[callIndex][1]?.params as { limit: number; cursor?: string };
+  return defined(get.mock.calls[callIndex])[1]?.params as { limit: number; cursor?: string };
 }
 
 describe('AuthConfigApi.getAuditLog', () => {

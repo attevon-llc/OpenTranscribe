@@ -19,6 +19,7 @@ vi.mock('$lib/axios', async () =>
 );
 import { AuthConfigApi, AUTH_CONFIG_AUDIT_MAX_LIMIT } from './authConfig';
 import { getAuthMethods, invalidateAuthMethods } from '$stores/auth/auth';
+import { defined } from '$testMocks/defined';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -54,7 +55,7 @@ describe('getConfigByCategory', () => {
 describe('updateCategory', () => {
   it('puts the category config to the category route', async () => {
     await AuthConfigApi.updateCategory('oidc', { oidc_enabled: true });
-    const [path, body] = mockInstance.put.mock.calls[0];
+    const [path, body] = defined(mockInstance.put.mock.calls[0]);
     expect(path).toBe('/admin/auth-config/oidc');
     expect(body).toEqual({ oidc_enabled: true });
   });
@@ -87,8 +88,10 @@ describe('testConnection', () => {
 });
 
 describe('getAuditLog clamping', () => {
-  /** Pulls the request path and query params out of the captured call, so assertions
-   * read the captured values rather than re-asserting the call itself. */
+  /**
+   * Pulls the request path and query params out of the captured call, so assertions
+   * read the captured values rather than re-asserting the call itself.
+   */
   function lastGetCall(): { path: string; params: { limit: number; cursor?: string } } {
     const call = mockInstance.get.mock.calls[mockInstance.get.mock.calls.length - 1];
     const [path, config] = call as [string, { params: { limit: number; cursor?: string } }];
@@ -198,7 +201,7 @@ describe('setAuthMailDesignation', () => {
 
   it('sends an empty string to clear the designation and fall back to env SMTP', async () => {
     await AuthConfigApi.setAuthMailDesignation('');
-    const [path, body] = mockInstance.put.mock.calls[0];
+    const [path, body] = defined(mockInstance.put.mock.calls[0]);
     expect(path).toBe('/admin/auth-config/email/designation');
     expect(body).toEqual({ config_uuid: '' });
   });

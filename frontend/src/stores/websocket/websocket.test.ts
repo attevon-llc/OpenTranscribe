@@ -50,6 +50,7 @@ import { websocketStore, unreadCount, connectionStatus } from './websocket';
 import { authStore, lifecycleHoldCleared } from '$stores/auth/auth';
 import { apiCache, CacheTTL } from '$lib/api/apiCache';
 import axiosInstance from '$lib/axios';
+import { defined } from '$testMocks/defined';
 
 function openSocket(): FakeWebSocket {
   websocketStore.connect();
@@ -410,8 +411,8 @@ describe('websocket message dispatch', () => {
     // toasts instead, and the file would never leave "processing".
     const ns = notifications().filter((n) => n.progressId === progressId);
     expect(ns).toHaveLength(1);
-    expect(ns[0].progress?.percentage).toBe(60);
-    expect(ns[0].status).toBe('processing');
+    expect(defined(ns[0]).progress?.percentage).toBe(60);
+    expect(defined(ns[0]).status).toBe('processing');
   });
 });
 
@@ -423,14 +424,14 @@ describe('websocket message dispatch: progressive notifications and caps', () =>
       type: 'transcription_status',
       data: { file_id: 'f1', status: 'processing', progress: 10 },
     });
-    expect(notifications()[0].dismissible).toBe(false);
+    expect(defined(notifications()[0]).dismissible).toBe(false);
 
     socket.deliver({
       type: 'transcription_status',
       data: { file_id: 'f1', status: 'completed', progress: 100 },
     });
-    expect(notifications()[0].dismissible).toBe(true);
-    expect(notifications()[0].status).toBe('completed');
+    expect(defined(notifications()[0]).dismissible).toBe(true);
+    expect(defined(notifications()[0]).status).toBe('completed');
   });
 
   it('moves an updated progressive notification back to the front', () => {
@@ -444,14 +445,14 @@ describe('websocket message dispatch: progressive notifications and caps', () =>
       type: 'transcription_status',
       data: { file_id: 'second', status: 'processing', progress: 5 },
     });
-    expect(notifications()[0].progressId).toBe('transcription_status_second');
+    expect(defined(notifications()[0]).progressId).toBe('transcription_status_second');
 
     socket.deliver({
       type: 'transcription_status',
       data: { file_id: 'first', status: 'processing', progress: 50 },
     });
 
-    expect(notifications()[0].progressId).toBe('transcription_status_first');
+    expect(defined(notifications()[0]).progressId).toBe('transcription_status_first');
     expect(notifications()).toHaveLength(2);
   });
 
@@ -494,7 +495,7 @@ describe('websocket message dispatch: progressive notifications and caps', () =>
       data: { file_id: 'f1', status: 'processing', progress: 50, eta_seconds: 125 },
     });
 
-    const n = notifications()[0];
+    const n = defined(notifications()[0]);
     expect(n.progress?.etaSeconds).toBe(125);
     expect(n.progress?.etaDisplay).toBe('2m 5s');
   });
@@ -506,13 +507,13 @@ describe('websocket message dispatch: progressive notifications and caps', () =>
       type: 'transcription_status',
       data: { file_id: 'f1', progress: 50, eta_seconds: null },
     });
-    expect(notifications()[0].progress?.etaDisplay).toBeUndefined();
+    expect(defined(notifications()[0]).progress?.etaDisplay).toBeUndefined();
 
     socket.deliver({
       type: 'transcription_status',
       data: { file_id: 'f2', progress: 50, eta_seconds: 0 },
     });
-    expect(notifications()[0].progress?.etaDisplay).toBeUndefined();
+    expect(defined(notifications()[0]).progress?.etaDisplay).toBeUndefined();
   });
 
   it('marks gallery-only updates silent and keeps them out of localStorage', () => {
@@ -520,7 +521,7 @@ describe('websocket message dispatch: progressive notifications and caps', () =>
 
     socket.deliver({ type: 'file_created', data: { file_id: 'f1', filename: 'a.mp4' } });
 
-    expect(notifications()[0].silent).toBe(true);
+    expect(defined(notifications()[0]).silent).toBe(true);
     // Silent rows are noise on disk — they must not survive a reload.
     expect(JSON.parse(localStorage.getItem('notifications') ?? '[]')).toEqual([]);
     // ...and they must not inflate the unread badge.
@@ -619,7 +620,7 @@ describe('websocket → apiCache invalidation fan-out', () => {
     await vi.waitFor(() => expect(apiCache.stats().size).toBeLessThan(2));
     // A takedown notice must be visible, not merely a cache hint.
     expect(notifications()).toHaveLength(1);
-    expect(notifications()[0].silent).toBeUndefined();
+    expect(defined(notifications()[0]).silent).toBeUndefined();
   });
 });
 
@@ -661,11 +662,11 @@ describe('notification management', () => {
       type: 'transcription_status',
       data: { file_id: 'f1', status: 'completed', progress: 100 },
     });
-    const id = notifications()[0].id;
+    const id = defined(notifications()[0]).id;
 
     websocketStore.markAsRead(id);
 
-    expect(notifications()[0].read).toBe(true);
+    expect(defined(notifications()[0]).read).toBe(true);
     const persisted = JSON.parse(localStorage.getItem('notifications') ?? '[]');
     expect(persisted[0].read).toBe(true);
   });
@@ -678,12 +679,12 @@ describe('notification management', () => {
       type: 'transcription_status',
       data: { file_id: 'f1', status: 'processing', progress: 10 },
     });
-    const id = notifications()[0].id;
+    const id = defined(notifications()[0]).id;
 
     websocketStore.markAsRead(id);
     vi.advanceTimersByTime(200);
 
-    expect(notifications()[0].read).toBe(false);
+    expect(defined(notifications()[0]).read).toBe(false);
   });
 
   it('markAllAsRead zeroes the unread badge', () => {
@@ -711,12 +712,12 @@ describe('notification management', () => {
     const socket = openSocket();
     socket.deliver({ type: 'file_takedown', data: { file_id: 'f1', filename: 'a.mp4' } });
     socket.deliver({ type: 'file_takedown', data: { file_id: 'f2', filename: 'b.mp4' } });
-    const id = notifications()[0].id;
+    const id = defined(notifications()[0]).id;
 
     websocketStore.removeNotification(id);
 
     expect(notifications()).toHaveLength(1);
-    expect(notifications()[0].id).not.toBe(id);
+    expect(defined(notifications()[0]).id).not.toBe(id);
   });
 
   it('send() is a no-op when the socket is not connected, rather than throwing', () => {

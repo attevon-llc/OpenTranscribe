@@ -13,6 +13,7 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import ProvenanceField from './ProvenanceField.svelte';
+import { defined } from '$testMocks/defined';
 
 const FILENAME_PROVENANCE = {
   source: 'filename' as const,
@@ -112,7 +113,7 @@ describe('the user can correct the value', () => {
     await fireEvent.click(screen.getByText('provenance.save'));
 
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave.mock.calls[0][0].detail.value).toBe('2019-06-02T00:00:00.000Z');
+    expect(defined(onSave.mock.calls[0])[0].detail.value).toBe('2019-06-02T00:00:00.000Z');
   });
 
   it('emits null when the field is cleared, so a mistaken edit is retractable', async () => {
@@ -130,7 +131,7 @@ describe('the user can correct the value', () => {
     await fireEvent.click(screen.getByText('provenance.save'));
 
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave.mock.calls[0][0].detail.value).toBeNull();
+    expect(defined(onSave.mock.calls[0])[0].detail.value).toBeNull();
   });
 
   it('emits nothing when the edit is cancelled', async () => {

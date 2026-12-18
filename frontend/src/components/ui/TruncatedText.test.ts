@@ -23,6 +23,7 @@ const { t: mockT } = (await import('$stores/locale')) as unknown as {
   t: Writable<(key: string) => string>;
 };
 import TruncatedText from './TruncatedText.svelte';
+import { defined } from '$testMocks/defined';
 
 const translations: Record<string, Record<string, string>> = {
   en: { 'common.seeMore': 'See more', 'common.seeLess': 'See less' },
@@ -30,7 +31,7 @@ const translations: Record<string, Record<string, string>> = {
 };
 
 function translatorFor(locale: 'en' | 'fr') {
-  return (key: string) => translations[locale][key] ?? key;
+  return (key: string) => defined(translations[locale])[key] ?? key;
 }
 
 describe('TruncatedText locale-derived labels', () => {

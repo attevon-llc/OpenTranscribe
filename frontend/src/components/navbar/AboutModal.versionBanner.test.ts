@@ -29,6 +29,7 @@ const axiosGet = vi.fn();
 vi.mock('$lib/axios', () => ({ default: { get: (...args: unknown[]) => axiosGet(...args) } }));
 
 import AboutModal from './AboutModal.svelte';
+import { defined } from '$testMocks/defined';
 
 function serverReports(version: string, gitSha: string) {
   axiosGet.mockResolvedValue({ data: { version, git_sha: gitSha, build_time: '' } });
@@ -131,7 +132,7 @@ describe('AboutModal client build label', () => {
 
     await openModal();
 
-    const label = document.querySelectorAll('.header-version-number')[0];
+    const label = defined(document.querySelectorAll('.header-version-number')[0]);
     expect(label.textContent).toContain('0.5.1 (abc1234)');
     // Parentheses must not mirror in the RTL (ar) UI.
     expect(label.querySelector('bdi')).toHaveAttribute('dir', 'ltr');
@@ -142,7 +143,7 @@ describe('AboutModal client build label', () => {
 
     await openModal();
 
-    const label = document.querySelectorAll('.header-version-number')[0];
+    const label = defined(document.querySelectorAll('.header-version-number')[0]);
     expect(label.textContent).toContain('0.5.1');
     expect(label.textContent).not.toContain('(');
   });

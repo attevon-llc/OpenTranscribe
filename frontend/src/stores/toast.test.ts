@@ -10,6 +10,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { get } from 'svelte/store';
 import { toastStore } from './toast';
+import { defined } from '$testMocks/defined';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -40,7 +41,8 @@ describe('show', () => {
     toastStore.show('first');
     toastStore.show('second');
 
-    const [first, second] = get(toastStore);
+    const first = defined(get(toastStore)[0]);
+    const second = defined(get(toastStore)[1]);
     expect(first.id).not.toBe(second.id);
 
     // Format is `${Date.now()}-${counter}`; with fake timers frozen, Date.now()
@@ -53,7 +55,7 @@ describe('show', () => {
   it('defaults to type "success" and duration 3000', () => {
     toastStore.show('hello');
 
-    const [toast] = get(toastStore);
+    const toast = defined(get(toastStore)[0]);
     expect(toast.type).toBe('success');
     expect(toast.duration).toBe(3000);
     expect(toast.message).toBe('hello');
@@ -82,13 +84,14 @@ describe('dismiss', () => {
   it('removes only the matching toast', () => {
     toastStore.show('a', 'info', 0);
     toastStore.show('b', 'info', 0);
-    const [a, b] = get(toastStore);
+    const a = defined(get(toastStore)[0]);
+    const b = defined(get(toastStore)[1]);
 
     toastStore.dismiss(a.id);
 
     const remaining = get(toastStore);
     expect(remaining).toHaveLength(1);
-    expect(remaining[0].id).toBe(b.id);
+    expect(defined(remaining[0]).id).toBe(b.id);
   });
 });
 
@@ -107,7 +110,7 @@ describe('error', () => {
   it('defaults to an 8000ms duration when none is given', () => {
     toastStore.error('oops');
 
-    const [toast] = get(toastStore);
+    const toast = defined(get(toastStore)[0]);
     expect(toast.type).toBe('error');
     expect(toast.duration).toBe(8000);
   });
@@ -115,7 +118,7 @@ describe('error', () => {
   it('uses ?? (not ||), so an explicit duration of 0 survives instead of falling back to 8000', () => {
     toastStore.error('persistent error', 0);
 
-    const [toast] = get(toastStore);
+    const toast = defined(get(toastStore)[0]);
     expect(toast.duration).toBe(0);
 
     // Pin the other half of the ?? contract: it must not schedule a dismiss either.
@@ -126,7 +129,7 @@ describe('error', () => {
   it('honours an explicit non-zero duration instead of the 8000ms default', () => {
     toastStore.error('custom', 500);
 
-    const [toast] = get(toastStore);
+    const toast = defined(get(toastStore)[0]);
     expect(toast.duration).toBe(500);
   });
 });
@@ -137,7 +140,9 @@ describe('success / warning / info', () => {
     toastStore.warning('w', 222);
     toastStore.info('i', 333);
 
-    const [s, w, i] = get(toastStore);
+    const s = defined(get(toastStore)[0]);
+    const w = defined(get(toastStore)[1]);
+    const i = defined(get(toastStore)[2]);
     expect(s.type).toBe('success');
     expect(s.duration).toBe(111);
     expect(w.type).toBe('warning');

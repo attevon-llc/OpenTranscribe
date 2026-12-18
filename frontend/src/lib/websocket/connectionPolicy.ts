@@ -48,6 +48,8 @@ export type CloseAction =
   | 'stay-closed';
 
 /**
+ * @param code - The WebSocket close code.
+ * @param pageHidden - Whether the page is in the background.
  * @param refusalProbed - whether this refusal streak (since the last open or disconnect)
  *   already probed the session; at most one probe runs per streak.
  */

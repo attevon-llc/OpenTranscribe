@@ -6,7 +6,7 @@
  * (`conventions/noEmoji.convention.test.ts`); add a shape here instead.
  *
  * Shapes are tuples rather than markup strings so `MenuIcon.svelte` renders them with
- * `<svelte:element>` instead of `{@html}`.
+ * `<svelte:element>` instead of `@html`.
  */
 export type IconShape = readonly [
   tag: 'path' | 'polyline' | 'line' | 'rect' | 'circle',

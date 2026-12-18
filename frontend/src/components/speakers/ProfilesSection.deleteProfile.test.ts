@@ -18,7 +18,7 @@ vi.mock('$lib/api/privacy', async (importOriginal) => ({
   ...(await importOriginal<typeof import('$lib/api/privacy')>()),
   PrivacyApi: privacy,
 }));
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
 import ProfilesSection from './ProfilesSection.svelte';
 import type { SpeakerProfile } from '$lib/types/speakerCluster';

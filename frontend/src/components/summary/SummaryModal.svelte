@@ -320,8 +320,10 @@
     }, 2000);
   }
 
-  /** Resolved i18n strings the server renders into the exported document (translation-free
-   * backend — see `requestSummaryExport.ts`). */
+  /**
+   * Resolved i18n strings the server renders into the exported document (translation-free
+   * backend — see `requestSummaryExport.ts`).
+   */
   function exportLabels() {
     return {
       title: $t('summary.modalTitle', { fileName }),
@@ -346,9 +348,11 @@
     };
   }
 
-  /** The AI disclaimer footer, fully resolved (the backend stays translation-free and
+  /**
+   * The AI disclaimer footer, fully resolved (the backend stays translation-free and
    * renders whatever string it is given). Only emitted when `summary.metadata` exists —
-   * mirrors `build_summary_export`'s own check, so an empty disclaimer never appears alone. */
+   * mirrors `build_summary_export`'s own check, so an empty disclaimer never appears alone.
+   */
   function buildDisclaimer(): string {
     let disclaimer = $t('summary.aiDisclaimer');
     if (summary?.metadata) {

@@ -119,7 +119,6 @@ export function abortMultipart(fileId: string) {
  * a duplicate costs the most GPU time, were the only ones never deduplicated.
  * Reading 48 KiB should not fail, but if it does the user is told and the item
  * carries `dedupSkipped` for the queue UI.
- *
  * @returns The fingerprint, or null if it could not be computed.
  */
 export async function fingerprintOrWarn(

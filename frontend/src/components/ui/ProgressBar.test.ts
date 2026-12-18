@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 import ProgressBar from './ProgressBar.svelte';
+import { defined } from '$testMocks/defined';
 
 function bar(container: HTMLElement): HTMLElement {
   const el = container.querySelector<HTMLElement>('[role="progressbar"]');
@@ -62,7 +63,7 @@ describe('ProgressBar', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(ProgressBar, { props: { percent: 5 } });
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0][0])).toContain('ProgressBar');
+    expect(String(defined(warn.mock.calls[0])[0])).toContain('ProgressBar');
     warn.mockClear();
     render(ProgressBar, { props: { percent: 5, ariaLabel: 'Named' } });
     expect(warn).not.toHaveBeenCalled();

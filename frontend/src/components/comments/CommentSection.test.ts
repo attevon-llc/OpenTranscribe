@@ -46,6 +46,7 @@ vi.mock('$stores/locale', () => ({
 import axiosInstance from '$lib/axios';
 import { toastStore } from '$stores/toast';
 import CommentSection from './CommentSection.svelte';
+import { defined } from '$testMocks/defined';
 
 const FILE = 'file-uuid-1';
 const ENDPOINT = `/comments/files/${FILE}/comments`;
@@ -104,7 +105,7 @@ async function type(value: string) {
 
 function postedTimestamp(): unknown {
   expect(axiosInstance.post).toHaveBeenCalledTimes(1);
-  const [, payload] = vi.mocked(axiosInstance.post).mock.calls[0];
+  const [, payload] = defined(vi.mocked(axiosInstance.post).mock.calls[0]);
   return (payload as { timestamp: unknown }).timestamp;
 }
 

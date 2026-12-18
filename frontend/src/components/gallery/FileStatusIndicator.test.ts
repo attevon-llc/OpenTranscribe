@@ -29,8 +29,10 @@ const ALL_STATUSES: MediaFileStatus[] = [
   'quarantined',
 ];
 
-/** Statuses styled as "actively in flight" — same amber treatment, incl. the two
- * that used to have no styling at all. */
+/**
+ * Statuses styled as "actively in flight" — same amber treatment, incl. the two
+ * that used to have no styling at all.
+ */
 const IN_FLIGHT: MediaFileStatus[] = [
   'pending',
   'queued',

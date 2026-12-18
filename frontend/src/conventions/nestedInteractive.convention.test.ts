@@ -16,7 +16,14 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative, resolve } from 'path';
-import { parse } from 'svelte/compiler';
+import {
+  attr,
+  children,
+  parseMarkup,
+  staticText,
+  type Node,
+  type Root,
+} from '$testMocks/svelteAst';
 
 const SRC = resolve(__dirname, '..');
 
@@ -37,29 +44,6 @@ const FLAT_ROLES = new Set([
   'meter',
 ]);
 
-type Node = {
-  type: string;
-  name?: string;
-  attributes?: Attr[];
-  fragment?: { nodes: Node[] };
-  [k: string]: unknown;
-};
-type Attr = {
-  type: string;
-  name: string;
-  value: true | { type: string; data?: string }[] | { type: string; data?: string };
-};
-
-function attr(node: Node, name: string): Attr | undefined {
-  return node.attributes?.find((a) => a.type === 'Attribute' && a.name === name);
-}
-
-function staticText(a: Attr | undefined): string | undefined {
-  if (!a || a.value === true) return undefined;
-  const parts = Array.isArray(a.value) ? a.value : [a.value];
-  return parts.every((p) => p.type === 'Text') ? parts.map((p) => p.data).join('') : undefined;
-}
-
 function isFocusable(node: Node): boolean {
   if (node.type !== 'RegularElement') return false;
   const tabindex = staticText(attr(node, 'tabindex'));
@@ -72,24 +56,6 @@ function isFocusable(node: Node): boolean {
     return !/display:\s*none/.test(staticText(attr(node, 'style')) ?? '');
   }
   return false;
-}
-
-function children(node: Node): Node[] {
-  const out: Node[] = [];
-  for (const key of [
-    'fragment',
-    'consequent',
-    'alternate',
-    'body',
-    'fallback',
-    'pending',
-    'then',
-    'catch',
-  ]) {
-    const f = node[key] as { nodes?: Node[] } | undefined;
-    if (f?.nodes) out.push(...f.nodes);
-  }
-  return out;
 }
 
 function findInner(node: Node, hits: string[]): void {
@@ -115,7 +81,7 @@ function scan(node: Node, found: string[]): void {
   for (const child of children(node)) scan(child, found);
 }
 
-function scanRoot(ast: { fragment: { nodes: Node[] } }, found: string[]): void {
+function scanRoot(ast: Root, found: string[]): void {
   for (const n of ast.fragment.nodes) scan(n, found);
 }
 
@@ -130,18 +96,16 @@ function walk(dir: string, out: string[] = []): string[] {
 
 describe('nested interactive controls (axe nested-interactive)', () => {
   it('detects a button inside role="button" (must-fire control)', () => {
-    const ast = parse('<div role="button" tabindex="0"><button>x</button></div>', {
-      modern: true,
-    }) as unknown as { fragment: { nodes: Node[] } };
+    const ast = parseMarkup('<div role="button" tabindex="0"><button>x</button></div>');
     const found: string[] = [];
     scanRoot(ast, found);
     expect(found).toHaveLength(1);
   });
 
   it('accepts a stretched-button card (must-stay-clean control)', () => {
-    const ast = parse('<div class="card"><button class="open">x</button><button>y</button></div>', {
-      modern: true,
-    }) as unknown as { fragment: { nodes: Node[] } };
+    const ast = parseMarkup(
+      '<div class="card"><button class="open">x</button><button>y</button></div>'
+    );
     const found: string[] = [];
     scanRoot(ast, found);
     expect(found).toEqual([]);
@@ -153,9 +117,7 @@ describe('nested interactive controls (axe nested-interactive)', () => {
       const rel = relative(SRC, file);
       let ast;
       try {
-        ast = parse(readFileSync(file, 'utf8'), { modern: true }) as unknown as {
-          fragment: { nodes: Node[] };
-        };
+        ast = parseMarkup(readFileSync(file, 'utf8'));
       } catch {
         continue;
       }

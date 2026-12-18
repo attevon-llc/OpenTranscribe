@@ -8,6 +8,7 @@
  * fails here without a render test having to mount it.
  */
 import { describe, it, expect } from 'vitest';
+import { attr, fragments, parseMarkup, staticText, type Node } from '$testMocks/svelteAst';
 
 const sources = import.meta.glob(['/src/**/*.svelte', '!/src/**/*.test.ts'], {
   query: '?raw',
@@ -15,26 +16,26 @@ const sources = import.meta.glob(['/src/**/*.svelte', '!/src/**/*.test.ts'], {
   eager: true,
 }) as Record<string, string>;
 
-const blank = (m: string) => m.replace(/[^\n]/g, ' ');
-
-/** Markup only: scripts, styles and comments blanked so line numbers survive. */
-export function markupOf(src: string): string {
-  return src
-    .replace(/<script[\s\S]*?<\/script>/g, blank)
-    .replace(/<style[\s\S]*?<\/style>/g, blank)
-    .replace(/<!--[\s\S]*?-->/g, blank);
-}
-
-/** `<line>` of each `{expression}%` that is not inside an element or `<bdi>` marked `dir="ltr"`. */
+/** `<line>` of each `{expression}%` text that has no ancestor element marked `dir="ltr"`. */
 export function unisolatedPercents(src: string): number[] {
   const out: number[] = [];
-  markupOf(src)
-    .split('\n')
-    .forEach((line, i) => {
-      // `${n}%` inside an attribute or a callback is a string, not a text node.
-      const text = line.replace(/\$\{[^{}]*\}\s?%/g, '');
-      if (/\}\s?%(?![;"')\w])/.test(text) && !/dir="ltr"/.test(line)) out.push(i + 1);
+  const visit = (nodes: Node[], isolated: boolean): void => {
+    nodes.forEach((node, i) => {
+      // Attribute values and script strings are not in a fragment, so only text nodes get here.
+      const afterExpression = nodes[i - 1]?.type === 'ExpressionTag';
+      if (
+        node.type === 'Text' &&
+        afterExpression &&
+        /^\s?%(?![;"')\w])/.test(node.data ?? '') &&
+        !isolated
+      ) {
+        out.push(src.slice(0, node.start).split('\n').length);
+      }
+      const ltr = isolated || staticText(attr(node, 'dir')) === 'ltr';
+      for (const fragment of fragments(node)) visit(fragment, ltr);
     });
+  };
+  visit(parseMarkup(src).fragment.nodes, false);
   return out;
 }
 
@@ -44,6 +45,10 @@ describe('percentages in markup are isolated left-to-right', () => {
     expect(unisolatedPercents('<span dir="ltr">{n}%</span>')).toEqual([]);
     expect(unisolatedPercents('<p>a <bdi dir="ltr">{n}%</bdi></p>')).toEqual([]);
     expect(unisolatedPercents('<script>const s = `${n}%`;</script>')).toEqual([]);
+    expect(unisolatedPercents('<i style="width: {n}%"></i>')).toEqual([]);
+    // The marker and the figure need not share a line.
+    expect(unisolatedPercents('<span\n  dir="ltr"\n>\n  {n}%\n</span>')).toEqual([]);
+    expect(unisolatedPercents('<p>\n  {#if a}\n    {n} %\n  {/if}\n</p>')).toEqual([3]);
   });
 
   it('scans a real tree', () => {
@@ -51,9 +56,10 @@ describe('percentages in markup are isolated left-to-right', () => {
   });
 
   it('has no unisolated {value}% in any component', () => {
-    const offenders = Object.entries(sources).flatMap(([path, src]) =>
-      unisolatedPercents(src).map((line) => `${path}:${line}`)
-    );
+    // Parsing is the slow part, so only a file that prints a percent after an expression is parsed.
+    const offenders = Object.entries(sources)
+      .filter(([, src]) => /\}\s?%/.test(src))
+      .flatMap(([path, src]) => unisolatedPercents(src).map((line) => `${path}:${line}`));
     expect(offenders).toEqual([]);
   });
 });

@@ -90,8 +90,8 @@ from the serving container. Search embeddings are computed by the engine
 longer downloads or registers an OpenSearch ML model
 (`backend/app/services/search/neural_bootstrap.py`). The NLTK and pyannote.audio Python packages
 are no longer part of the application: sentence splitting and diarization run in the engine, and
-the Punkt files are plain data it reads. The settings that once controlled the NLTK offline mode and pyannote metrics
-telemetry were removed from this annex because nothing reads them.
+the Punkt files are plain data it reads. `NLTK_OFFLINE` and `PYANNOTE_METRICS_ENABLED` were
+removed from this annex because nothing reads them.
 
 **Third-party telemetry that is OFF by default** (`backend/app/core/privacy_env.py`
 `TELEMETRY_OFF_DEFAULTS`, and `${VAR:-default}` entries in `docker-compose.yml`). Each can be turned

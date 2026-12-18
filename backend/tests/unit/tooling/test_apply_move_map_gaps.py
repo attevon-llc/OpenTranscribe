@@ -231,3 +231,19 @@ def test_an_import_that_names_no_moved_module_is_left_as_written(tmp_path: Path)
 
     assert tree.read(holder) == text
     assert (code, checked) == (0, "no leftover reference to 1 applied rows\n")
+
+
+def test_a_deleted_root_file_whose_name_lives_on_elsewhere_is_not_a_leftover(
+    tmp_path: Path,
+) -> None:
+    """``package.json`` left the root; the word still names ``frontend/package.json``."""
+    tree = Tree(tmp_path)
+    tree.write({"frontend/package.json": "{}\n", "README.md": "Pins live in package.json.\n"})
+    tree.ledger({"package.json": "DELETE", "gone.txt": "DELETE"})
+    tree.write({"NOTES.md": "See gone.txt.\n"})
+
+    code, checked = tree.run("--check")
+
+    assert code == 1
+    assert "gone.txt" in checked
+    assert "package.json" not in checked

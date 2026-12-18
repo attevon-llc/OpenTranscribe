@@ -216,6 +216,11 @@ def apply(tree: Tree, work_item: str, under: str | None, dry_run: bool) -> int:
     return EXIT_OK
 
 
+def _lives_on(deleted: str, files: list[str]) -> bool:
+    """True for a deleted root file whose bare name still names a tracked file in a folder."""
+    return '/' not in deleted and any(path.endswith(f'/{deleted}') for path in files)
+
+
 def check(tree: Tree) -> int:
     """``--check``: no tracked file still names the old path of an applied row.
 
@@ -229,7 +234,7 @@ def check(tree: Tree) -> int:
     paths |= {
         row.old: f'<deleted>/{row.old}'
         for row in tree.rows
-        if row.action == 'DELETE' and row.old not in files
+        if row.action == 'DELETE' and row.old not in files and not _lives_on(row.old, files)
     }
     changed, _lost, review = rewritten(tree, Moves.of(paths, {}, files, tree.aliases()), files)
     problems += review

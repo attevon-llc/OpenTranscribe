@@ -1,5 +1,4 @@
-"""
-Speaker embedding updates when a transcript segment is manually reassigned.
+"""Speaker embedding updates when a transcript segment is manually reassigned.
 
 When a segment moves to a different speaker, the target and the source are each re-embedded
 from the segments they hold now (one ``ot-engine`` ``Embed`` call through
@@ -62,6 +61,7 @@ def update_speaker_embedding_on_reassignment(
     both), and every profile / cluster centroid averaging either one is rebuilt.
 
     Args:
+        self: The bound Celery task instance.
         segment_uuid: UUID of the reassigned transcript segment
         media_file_uuid: UUID of the media file containing the segment
         target_speaker_uuid: UUID of the speaker that received the segment

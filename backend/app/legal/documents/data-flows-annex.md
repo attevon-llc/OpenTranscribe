@@ -54,7 +54,7 @@ receiver project key (`OPENTRANSCRIBE_TELEMETRY_PROJECT_KEY`) is configured. **N
 images, so the shipped state cannot send it.** Fields: `schema_version`, a random `install_id`
 (created when it is turned on, deleted when it is turned off), `app_version`, and
 `files_last_7d_bucket` (one of `0`, `1-10`, `11-100`, `100+`). The request tells the receiver not
-to keep an IP address, look up a location or build a profile. Documented in `TELEMETRY.md` and
+to keep an IP address, look up a location or build a profile. Documented in
 `docs-site/docs/operations/telemetry.md`; the settings page shows the exact request body.
 TODO(owner): confirm who controls the receiver project and whether it counts as "sent to Attevon";
 the privacy notice (`privacy-notice.md`, section 2) currently says the Software has no usage

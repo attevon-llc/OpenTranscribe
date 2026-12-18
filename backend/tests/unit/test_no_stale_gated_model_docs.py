@@ -66,7 +66,7 @@ REQUIREMENT_WINDOW = 1  # a requirement word must sit on or next to the mention
 #: developer-guide page quoting history does not have to reason about this detector.
 OPERATOR_FACING_FILES = (
     "README.md",
-    "README-OFFLINE.md",
+    "docs-site/docs/installation/offline-installation.md",
     "setup-opentranscribe.sh",
     "opentranscribe.sh",
     "scripts/ops/download-models.sh",
@@ -83,7 +83,6 @@ OPERATOR_FACING_FILES = (
     "docs-site/docs/getting-started/first-transcription.md",
     "docs-site/docs/installation/docker-compose.md",
     "docs-site/docs/installation/troubleshooting.md",
-    "docs-site/docs/installation/offline-installation.md",
     "docs-site/docs/installation/deployment-variants.md",
     "docs-site/docs/installation/hardware-requirements.md",
     "docs-site/docs/operations/production-deployment.md",

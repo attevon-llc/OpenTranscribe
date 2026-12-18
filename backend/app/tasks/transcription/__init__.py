@@ -1,5 +1,4 @@
-"""
-Transcription module for OpenTranscribe.
+"""Transcription module for OpenTranscribe.
 
 Pipeline tasks (3-stage Celery chain):
 - preprocess.py: CPU task — download, FFmpeg audio extraction, MinIO temp staging

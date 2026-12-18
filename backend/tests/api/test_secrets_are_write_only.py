@@ -21,11 +21,11 @@ _SECRETISH = re.compile(r"(api_?key|secret|password|passphrase|credential|privat
 
 # (schema, property) pairs that are legitimately secret-named but never carry a stored
 # secret back: one-time values minted by this very request, or non-secret descriptors.
-# A boolean property needs no entry: true/false cannot carry a secret (``_offenders``).
+# A boolean or a date-time property needs no entry: neither can carry a secret
+# (``_offenders``), so ``password_changed_at`` passes on every schema that inherits it.
 _ALLOWED = {
     ("MFASetupResponse", "secret"): "TOTP seed minted by this setup call, shown once",
     ("BackupSettings", "passphrase_file"): "a filesystem path, not the passphrase",
-    ("User", "password_changed_at"): "timestamp",
     ("ProviderDefaults", "credential_kind"): "catalog enum naming the KIND (api_key/aws/none)",
     ("ProviderPolicyEntry", "shared_credentials"): "list of has_api_key flags, never values",
     ("ProtectedMediaAuthConfig", "hosts_with_stored_credentials"): "host names only",
@@ -60,6 +60,11 @@ def _response_schemas(doc: dict[str, Any]) -> set[str]:
     return seen
 
 
+def _is_timestamp(spec: dict[str, Any]) -> bool:
+    variants = [v for v in spec.get("anyOf", [spec]) if v.get("type") != "null"]
+    return bool(variants) and all(v.get("format") == "date-time" for v in variants)
+
+
 def _offenders(doc: dict[str, Any]) -> list[str]:
     schemas = doc["components"]["schemas"]
     return sorted(
@@ -68,6 +73,7 @@ def _offenders(doc: dict[str, Any]) -> list[str]:
         for prop, spec in schemas[name].get("properties", {}).items()
         if _SECRETISH.search(prop)
         and spec.get("type") != "boolean"
+        and not _is_timestamp(spec)
         and not prop.startswith("has_")
         and not prop.endswith("_set")
         and (name, prop) not in _ALLOWED
@@ -88,12 +94,21 @@ def test_a_secret_named_string_is_flagged_and_a_boolean_flag_is_not():
                         "api_key": {"type": "string"},
                         "client_secret": {"anyOf": [{"type": "string"}, {"type": "null"}]},
                         "requires_api_key": {"type": "boolean"},
+                        "password_changed_at": {
+                            "anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]
+                        },
+                        "password_hint": {
+                            "anyOf": [
+                                {"type": "string", "format": "date-time"},
+                                {"type": "string"},
+                            ]
+                        },
                     }
                 }
             }
         },
     }
-    assert _offenders(doc) == ["Out.api_key", "Out.client_secret"]
+    assert _offenders(doc) == ["Out.api_key", "Out.client_secret", "Out.password_hint"]
 
 
 def test_no_route_serves_a_stored_api_key():

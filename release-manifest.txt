@@ -72,6 +72,9 @@ deploy/compose/docker-compose.demo.yml	optional
 deploy/compose/docker-compose.home.yml	optional
 deploy/footprints.tsv	optional
 scripts/lib/footprint.sh	optional,exec
+# `doctor` and `footprint` (FP-4): the checks and commands both managers share, and the host probe
+# the installer's --footprint auto reads. `optional`: an install without it runs every other command.
+scripts/lib/doctor.sh	optional,exec
 
 # --- Reverse proxy -------------------------------------------------------------
 nginx/site.conf.template

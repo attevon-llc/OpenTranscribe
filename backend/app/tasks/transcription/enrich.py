@@ -135,8 +135,9 @@ def _index_transcript(
 def _dispatch_redaction(
     file_id: int, user_id: int, pipeline_task_id: str | None = None
 ) -> PostProcessingState:
-    """Dispatch content-redaction detection — ONLY when the owner has redaction enabled
-    (or an admin forces it). Redaction is opt-out by default, so we skip the (potentially
+    """Dispatch content-redaction detection, only when redaction is enabled.
+
+    ONLY when the owner has redaction enabled (or an admin forces it). Redaction is opt-out by default, so we skip the (potentially
     expensive) scan for the common case. If a user enables redaction later, detection is
     dispatched lazily the first time they open the file.
 

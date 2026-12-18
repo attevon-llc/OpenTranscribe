@@ -86,6 +86,7 @@ def youtube_metadata_fetch(self: Any, user_id: int, limit: int | None = None) ->
     """Harvest title/duration for thumbnail-surfaced YouTube ids (resumable).
 
     Args:
+        self: The bound Celery task instance.
         user_id: Owner whose ``user_<id>/youtube_*`` thumbnail prefixes are scanned.
         limit: Optional cap on how many NEW ids to fetch this run.
 

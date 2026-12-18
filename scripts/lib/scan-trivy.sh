@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sourced by scripts/security/security-scan.sh: the trivy leg of a scan. Needs print_header/print_info/
-# print_success/print_warning/print_error, OUTPUT_DIR, SEVERITY_THRESHOLD, FAIL_ON_CRITICAL and
+# print_success/print_warning/print_error, OUTPUT_DIR, SEVERITY_THRESHOLD, FAIL_ON_FIXABLE_HIGH and
 # EXIT_COULD_NOT_SCAN from the caller, and scan_report_count (lib/scan-verdict.sh).
 
 # Each scan runs on its own cache dir holding the pinned DB (lib/scan-db.sh), so parallel scans
@@ -97,7 +97,7 @@ scan_trivy_in_cache() {
 
     print_info "Found ${total_count} HIGH/CRITICAL vulnerabilities, ${gate_count} of them with a published fix"
 
-    if [ "${FAIL_ON_CRITICAL}" = "true" ] && [ "${gate_count}" -gt 0 ]; then
+    if [ "${FAIL_ON_FIXABLE_HIGH}" = "true" ] && [ "${gate_count}" -gt 0 ]; then
         print_error "HIGH/CRITICAL vulnerabilities with a published fix found - scan failed"
         return 1
     fi

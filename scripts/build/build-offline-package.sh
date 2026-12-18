@@ -388,8 +388,10 @@ copy_installation_scripts() {
 copy_documentation() {
     print_header "Copying Documentation"
 
-    print_info "Copying README-OFFLINE.md..."
-    cp README-OFFLINE.md "${PACKAGE_DIR}/"
+    print_info "Rendering the offline installation page as README.md..."
+    # The docs page is the one source; the package carries it as its README without any front matter.
+    awk 'NR == 1 && /^---$/ { fm = 1; next } fm && /^---$/ { fm = 0; next } !fm' \
+        docs-site/docs/installation/offline-installation.md >"${PACKAGE_DIR}/README.md"
 
     print_success "Documentation copied"
 }

@@ -1,3 +1,5 @@
+"""Persistence of transcript segments and transcription status for the pipeline."""
+
 import datetime
 import logging
 import uuid as uuid_module
@@ -19,8 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 def save_transcript_segments(db: Session, file_id: int, segments: list[dict[str, Any]]) -> None:
-    """
-    Save transcript segments to the database using bulk insert for efficiency.
+    """Save transcript segments to the database using bulk insert for efficiency.
 
     Uses SQLAlchemy's bulk insert to insert all segments in a single database
     roundtrip instead of individual INSERT statements per segment.
@@ -149,8 +150,7 @@ def update_media_file_transcription_status(
     asr_warnings: list[str] | None = None,
     embed_window_rule: str | None = None,
 ) -> None:
-    """
-    Update media file with transcription completion metadata.
+    """Update media file with transcription completion metadata.
 
     Args:
         db: Database session
@@ -171,6 +171,11 @@ def update_media_file_transcription_status(
         diarization_execution: How the plan ran it (``inline_local`` / ``inline_asr`` /
             ``parallel_cloud``; a post stage records its own).
         diarization_merge: The plan's merge granularity (``word`` / ``segment``).
+        diarization_disabled: True when speaker detection was switched off for this run.
+        asr_routing: How the recogniser was chosen, for the provenance record.
+        word_timing: Where the word timings came from, for the provenance record.
+        asr_warnings: Warnings the recogniser raised, recorded on the file.
+        embed_window_rule: The rule that picked the voiceprint embedding windows.
     """
     media_file = get_refreshed_object(db, MediaFile, file_id)
     if not media_file:
@@ -268,8 +273,7 @@ def update_media_file_transcription_status(
 
 
 def generate_full_transcript(segments: list[dict[str, Any]]) -> str:
-    """
-    Generate full transcript text from segments.
+    """Generate full transcript text from segments.
 
     Args:
         segments: List of transcript segments
@@ -281,8 +285,7 @@ def generate_full_transcript(segments: list[dict[str, Any]]) -> str:
 
 
 def get_unique_speaker_names(segments: list[dict[str, Any]]) -> list[str]:
-    """
-    Extract unique speaker names from segments.
+    """Extract unique speaker names from segments.
 
     Args:
         segments: List of transcript segments

@@ -69,8 +69,6 @@ fmt::backend/tests/unit/test_wn_oracle_scripts.py	3	suppression-reasons: sites t
 fmt::backend/tests/unit/test_wn_synth_fixtures.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 hadolint-ignore::backend/Dockerfile.test	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/alembic/versions/v377_harden_user_auth_invariants.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-nosec::backend/app/tasks/speakers/speaker_attribute_task.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-nosec::backend/app/tasks/media_sources/youtube_processing.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/tests/api/test_admin_approvals.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/tests/compose_project.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/tests/integration/test_orphaned_delivery_recovery_live.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3

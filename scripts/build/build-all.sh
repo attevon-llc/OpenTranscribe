@@ -63,7 +63,7 @@ START_TIME=$(date +%s)
 # Build configuration
 export DOCKERHUB_USERNAME="${DOCKERHUB_USERNAME:-davidamacey}"
 export FAIL_ON_SECURITY_ISSUES="${FAIL_ON_SECURITY_ISSUES:-false}"
-export FAIL_ON_CRITICAL="${FAIL_ON_CRITICAL:-false}"
+export FAIL_ON_FIXABLE_HIGH="${FAIL_ON_FIXABLE_HIGH:-false}"
 export SKIP_SECURITY_SCAN="${SKIP_SECURITY_SCAN:-false}"
 export NO_CACHE="${NO_CACHE:-true}" # Default to clean builds (like CI/CD)
 
@@ -461,7 +461,7 @@ main() {
     printf "  %-30s %s\n" "Docker Hub User:" "${DOCKERHUB_USERNAME}"
     printf "  %-30s %s\n" "Build Mode:" "$([ "$NO_CACHE" = "true" ] && echo "Clean (no cache)" || echo "Cached")"
     printf "  %-30s %s\n" "Security Scanning:" "$([ "$SKIP_SECURITY_SCAN" = "true" ] && echo "DISABLED" || echo "ENABLED")"
-    printf "  %-30s %s\n" "Fail on Critical:" "${FAIL_ON_CRITICAL}"
+    printf "  %-30s %s\n" "Fail on fixable HIGH:" "${FAIL_ON_FIXABLE_HIGH}"
     printf "  %-30s %s\n" "Project Root:" "${PROJECT_ROOT}"
     printf "  %-30s %s\n" "Started At:" "$(date '+%Y-%m-%d %H:%M:%S')"
     echo -e "${CYAN}────────────────────────────────────────────────────────────${NC}\n"

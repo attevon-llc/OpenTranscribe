@@ -253,15 +253,17 @@ def _handle_task_error(e: Exception, file_uuid: str) -> dict[str, Any]:
     max_retries=2,
 )
 @tracks_post_processing(PostProcessingTask.TOPICS, file_param="file_uuid", announce_start=False)
-def extract_topics_task(self, file_uuid: str, force_regenerate: bool = False):
-    """
-    Extract AI tag and collection suggestions from a completed transcript.
+def extract_topics_task(
+    self: Any, file_uuid: str, force_regenerate: bool = False
+) -> dict[str, Any]:
+    """Extract AI tag and collection suggestions from a completed transcript.
 
     This task runs AFTER transcription has been completed. It's typically
     triggered automatically by the transcription workflow, but can also be
     manually triggered via the API.
 
     Args:
+        self: The bound Celery task instance.
         file_uuid: UUID of the MediaFile to extract suggestions from
         force_regenerate: If True, re-extract even if suggestions exist
 
@@ -342,7 +344,7 @@ def extract_topics_task(self, file_uuid: str, force_regenerate: bool = False):
         )
 
         # Create a notification callback for the service to use
-        def notify_progress(message: str):
+        def notify_progress(message: str) -> None:
             send_topic_extraction_notification(
                 user_id=user_id,
                 file_id=file_id,
@@ -435,11 +437,13 @@ def extract_topics_task(self, file_uuid: str, force_regenerate: bool = False):
 @celery_app.task(
     bind=True, name="ai.extract_topics_batch", base=OneShotTask, priority=NLPPriority.ADMIN_BATCH
 )
-def batch_extract_topics_task(self, file_uuids: list[str], force_regenerate: bool = False):
-    """
-    Extract AI suggestions for multiple files in batch.
+def batch_extract_topics_task(
+    self: Any, file_uuids: list[str], force_regenerate: bool = False
+) -> dict[str, Any]:
+    """Extract AI suggestions for multiple files in batch.
 
     Args:
+        self: The bound Celery task instance.
         file_uuids: List of file UUIDs to process
         force_regenerate: If True, re-extract even if suggestions exist
 

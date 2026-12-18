@@ -10,6 +10,10 @@ not enough, and how to set up a sender that actually delivers.
 
 ## What stops working without a mail transport
 
+{/*shot: auth-email-designated*/}
+{/*shot: auth-email-warning*/}
+{/*shot: admin-invite-user*/}
+
 OpenTranscribe sends authentication mail through one of two transports:
 
 1. the **email configuration designated** for authentication mail, or

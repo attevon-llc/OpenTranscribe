@@ -558,6 +558,9 @@ RB_DATASETS=(locov1 longembed)
 
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/rag-eval-beir-meta.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/rag-eval-model-parity.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/rag-eval-selection.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/rag-eval-archive.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/rag-eval-multi-file.sh"
 
 # curl needs a browser-ish UA for the Edinburgh host; the default curl UA is refused.
 UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36'
@@ -610,100 +613,6 @@ if [[ -n "$ONLY" ]]; then
     fi
 fi
 
-selected() { [[ -z "$ONLY" || "$ONLY" == "$1" ]]; }
-field() { echo "${META[$1.$2]}"; }
-# A missing metadata field used to abort under `set -u` with only
-# "MLMETA[$1.$2]: unbound variable" — no key, no field name, printed mid-run from
-# whichever of the four manifest writers touched it. Name the gap instead: the
-# writers legitimately probe optional fields, so an absent one is empty, not fatal.
-mlfield() {
-    if [[ -v "MLMETA[$1.$2]" ]]; then
-        echo "${MLMETA[$1.$2]}"
-    else
-        [[ -n "${RAG_EVAL_DEBUG_META:-}" ]] && echo "meta: $1 has no $2" >&2
-        echo ""
-    fi
-}
-
-# True when --only names a multilingual key. Used to leave the shared top-level
-# MANIFEST.tsv alone when this run only touched multilingual/ — that file is
-# generated from the DATASETS table and is not this block's to rewrite.
-ml_only() {
-    [[ -z "$ONLY" ]] && return 1
-    for k in "${ML_DATASETS[@]}"; do [[ "$k" == "$ONLY" ]] && return 0; done
-    return 1
-}
-ml_any_selected() {
-    for k in "${ML_DATASETS[@]}"; do selected "$k" && return 0; done
-    return 1
-}
-
-# Same idea for the retrieval-benchmark group: --only locov1 must not rewrite the
-# top-level MANIFEST.tsv, which describes the archive corpora.
-rb_only() {
-    [[ -z "$ONLY" ]] && return 1
-    for k in "${RB_DATASETS[@]}"; do [[ "$k" == "$ONLY" ]] && return 0; done
-    return 1
-}
-rb_any_selected() {
-    for k in "${RB_DATASETS[@]}"; do selected "$k" && return 0; done
-    return 1
-}
-
-# ...and for the BEIR general-IR slice (issue #403). Fourth time, same reason:
-# --only beir-scifact must not rewrite a manifest it did not touch.
-beir_only() {
-    [[ -z "$ONLY" ]] && return 1
-    for k in "${BEIR_DATASETS[@]}"; do [[ "$k" == "$ONLY" ]] && return 0; done
-    return 1
-}
-beir_any_selected() {
-    for k in "${BEIR_DATASETS[@]}"; do selected "$k" && return 0; done
-    return 1
-}
-
-# Tier gate shared by both tables. Tier B is fetchable, but only deliberately.
-tier_blocked() {
-    # tier_blocked <tier> -> 0 when this run must NOT fetch it
-    [[ "$1" != "A" ]] && ! $ACCEPT_NC && ! $VERIFY_ONLY
-}
-
-# --- Licence guard -----------------------------------------------------------
-print_licenses() {
-    echo -e "${BLUE}================================================================${NC}"
-    echo -e "${BLUE}  RAG eval corpora — licences you are accepting${NC}"
-    echo -e "${BLUE}================================================================${NC}"
-    for key in "${DATASETS[@]}"; do
-        selected "$key" || continue
-        tier="$(field "$key" TIER)"
-        if [[ "$tier" == "A" ]]; then tcol="${GREEN}Tier A — publishable${NC}"
-        else tcol="${RED}Tier B — LOCAL USE ONLY, never publish a derived metric${NC}"; fi
-        echo -e "${YELLOW}[$key]${NC} $(field "$key" NAME)"
-        echo -e "    Tier    : $tcol"
-        echo -e "    Licence : $(field "$key" LICENSE)"
-        echo -e "    Terms   : $(field "$key" LICENSE_URL)"
-        echo -e "    Source  : $(field "$key" URL)"
-        echo -e "    Note    : $(field "$key" NOTE)"
-        echo ""
-    done
-    for key in "${ML_DATASETS[@]}" "${RB_DATASETS[@]}" "${BEIR_DATASETS[@]}" "${MP_DATASETS[@]}"; do
-        selected "$key" || continue
-        tier="$(mlfield "$key" TIER)"
-        if [[ "$tier" == "A" ]]; then tcol="${GREEN}Tier A — publishable${NC}"
-        else tcol="${RED}Tier B — LOCAL USE ONLY, never publish a derived metric${NC}"; fi
-        echo -e "${YELLOW}[$key]${NC} $(mlfield "$key" NAME)"
-        echo -e "    Tier    : $tcol"
-        echo -e "    Licence : $(mlfield "$key" LICENSE)"
-        echo -e "    Terms   : $(mlfield "$key" LICENSE_URL)"
-        echo -e "    Source  : $(mlfield "$key" SOURCE)"
-        echo -e "    Note    : $(mlfield "$key" NOTE)"
-        echo ""
-    done
-    echo -e "${YELLOW}All of these are third-party data. They live under ${DATA_DIR}"
-    echo -e "and must NEVER be committed to this repository.${NC}"
-    echo ""
-}
-
 if $LICENSES_ONLY; then
     print_licenses
     exit 0
@@ -733,63 +642,7 @@ if [[ ! -d "$DATA_DIR" ]]; then
 fi
 
 # --- Helpers -----------------------------------------------------------------
-sha_of() { sha256sum "$1" | cut -d' ' -f1; }
-
 FAILURES=()
-
-verify_archive() {
-    # verify_archive <path> <expected-sha> -> 0 match, 1 mismatch, 2 missing
-    local path="$1" want="$2"
-    [[ -f "$path" ]] || return 2
-    [[ "$(sha_of "$path")" == "$want" ]]
-}
-
-download_archive() {
-    # download_archive <url> <dest> <referer>
-    local url="$1" dest="$2" referer="$3"
-    local tmp="${dest}.part"
-    local -a curl_args=(-fL --retry 4 --retry-delay 3 --retry-all-errors
-                        --connect-timeout 30 --max-time 3600
-                        -A "$UA" --progress-bar -o "$tmp")
-    [[ -n "$referer" ]] && curl_args+=(-e "$referer")
-    curl "${curl_args[@]}" "$url"
-    mv "$tmp" "$dest"
-}
-
-extract_archive() {
-    # extract_archive <archive> <target-dir> [key]
-    #
-    # The optional key selects per-dataset exclusions. These are not cosmetic:
-    # meetingbank ships a byte-identical duplicate tree (~180 MB) and the rev
-    # tarball carries ~590 MB of audio and unrelated corpora. Both are pure waste
-    # on disk and both mislead anyone who later greps the extract for "the data".
-    local archive="$1" target="$2" key="${3:-}"
-    local -a zip_excl=() tar_excl=()
-    case "$key" in
-        meetingbank) zip_excl=(-x 'uploaded/*' '__MACOSX/*' '.DS_Store') ;;
-        earnings)    tar_excl=(--exclude='*/media' --exclude='*/media/*'
-                               --exclude='*/longform_reconstitution*'
-                               --exclude='*/coraal-multi*') ;;
-    esac
-    case "$archive" in
-        *.zip)
-            mkdir -p "$target"
-            unzip -q -o "$archive" -d "$target" "${zip_excl[@]}"
-            ;;
-        *.tar.gz|*.tgz)
-            # The QMSum tarball already contains its own top-level QMSum-<sha>/ dir,
-            # so it extracts into the dataset dir, not into $target. Same for the
-            # pinned rev speech-datasets tarball.
-            tar -xzf "$archive" -C "$(dirname "$target")" "${tar_excl[@]}"
-            ;;
-        *)
-            echo -e "${RED}Don't know how to extract ${archive}${NC}"
-            return 1
-            ;;
-    esac
-}
-
-human() { du -sh "$1" 2>/dev/null | cut -f1; }
 
 # --- Main loop ---------------------------------------------------------------
 if $VERIFY_ONLY; then
@@ -884,69 +737,6 @@ done
 #
 # Different shape from the two archive corpora above: multi-file, so the unit of
 # pinning is a manifest file rather than a single SHA256 constant.
-
-ml_manifest_path() { echo "$MANIFEST_DIR/$1.tsv"; }
-
-# Rebuild a pinned manifest from upstream metadata. Opt-in (--refresh-manifest)
-# because a moved checksum is a finding to investigate, not a file to regenerate.
-ml_build_manifest() {
-    local key="$1" src repo rev inc exc base out url hdr body f
-    src="$(mlfield "$key" SOURCE)"
-    out="$(ml_manifest_path "$key")"
-    mkdir -p "$MANIFEST_DIR"
-    : > "$out.new"
-    case "$src" in
-        hf:*)
-            repo="${src#hf:}"; rev="${repo##*@}"; repo="${repo%@*}"
-            inc="$(mlfield "$key" INCLUDE)"; exc="$(mlfield "$key" EXCLUDE)"
-            url="https://huggingface.co/api/datasets/${repo}/tree/${rev}?recursive=true&limit=1000"
-            hdr="$(mktemp)"; body="$(mktemp)"
-            # The listing is paginated; without following Link: rel="next" a big repo
-            # silently yields a short manifest, which then "verifies" against a
-            # partial download.
-            while [[ -n "$url" ]]; do
-                if ! curl -sfL -A "$UA" -D "$hdr" -o "$body" "$url"; then
-                    rm -f "$hdr" "$body" "$out.new"; return 1
-                fi
-                jq -r --arg inc "$inc" --arg exc "$exc" --arg repo "$repo" --arg rev "$rev" '
-                    .[] | select(.type=="file")
-                        | select(.path|test($inc)) | select(.path|test($exc)|not)
-                        | "\(.lfs.oid // "-")\t\(.path)\thttps://huggingface.co/datasets/\($repo)/resolve/\($rev)/\(.path)"' \
-                    "$body" >> "$out.new"
-                url="$(grep -i '^link:' "$hdr" | sed -n 's/.*<\([^>]*\)>; rel="next".*/\1/p' | tr -d '\r')"
-            done
-            rm -f "$hdr" "$body"
-            ;;
-        url:*)
-            base="${src#url:}"
-            for f in $(mlfield "$key" FILES); do
-                printf -- "-\t%s\t%s%s\n" "$f" "$base" "$f" >> "$out.new"
-            done
-            ;;
-        *)
-            echo -e "${RED}${key}: unrecognised SOURCE '${src}'${NC}"; rm -f "$out.new"; return 1 ;;
-    esac
-    sort -k2,2 "$out.new" > "$out"
-    rm -f "$out.new"
-    echo -e "  ${GREEN}✓ manifest rebuilt${NC} ($(wc -l < "$out") files) → $out"
-}
-
-# Replace every unresolved "-" hash with the SHA256 of the file actually on disk.
-# Hub-hosted LFS objects advertise their SHA256; small non-LFS files and plain HTTP
-# sources do not, so they are pinned the first time they are fetched.
-ml_seal_manifest() {
-    local key="$1" sub out tmp want rel url
-    sub="$DATA_DIR/$(mlfield "$key" SUBDIR)"
-    out="$(ml_manifest_path "$key")"
-    tmp="$(mktemp)"
-    while IFS=$'\t' read -r want rel url; do
-        if [[ "$want" == "-" && -f "$sub/$rel" ]]; then
-            want="$(sha_of "$sub/$rel")"
-        fi
-        printf '%s\t%s\t%s\n' "$want" "$rel" "$url" >> "$tmp"
-    done < "$out"
-    mv "$tmp" "$out"
-}
 
 ml_fetch_one() {
     # ml_fetch_one <sha|-> <relpath> <url> <dest-root> <force>
@@ -1114,33 +904,6 @@ if ! $VERIFY_ONLY && rb_any_selected && [[ ${#FAILURES[@]} -eq 0 ]]; then
 fi
 
 # --- BEIR: extract pass (issue #403) ------------------------------------------
-# A BEIR zip already contains its own <task>/ top level (verified: scifact.zip unpacks to scifact/corpus.jsonl, scifact/queries.jsonl,
-# scifact/qrels/{train,test}.tsv), so unzipping into SUBDIR would give
-# beir/scifact/scifact/corpus.jsonl. Unzipping into SUBDIR's PARENT makes the zip's
-# own directory land exactly on SUBDIR, next to the archive it came from.
-# The marker is corpus.jsonl rather than a directory, for the same reason: the
-# directory always exists (it holds the zip), so it can never signal "extracted".
-beir_extract() {
-    local key="$1" sub spec archive marker
-    sub="$DATA_DIR/$(mlfield "$key" SUBDIR)"
-    for spec in $(mlfield "$key" EXTRACTS); do
-        archive="$sub/${spec%%:*}"
-        marker="$sub/${spec#*:}"
-        [[ -f "$archive" ]] || continue
-        if [[ -e "$marker" ]] && ! $FORCE; then
-            echo -e "  ${GREEN}✓ already extracted${NC} → ${marker#"$DATA_DIR"/}"
-            continue
-        fi
-        echo -e "  ${YELLOW}⇱ extracting${NC} ${spec%%:*}"
-        unzip -q -o "$archive" -d "$(dirname "$sub")" \
-            || { FAILURES+=("$key: extract failed"); continue; }
-        [[ -e "$marker" ]] || {
-            echo -e "  ${RED}✗ ${spec%%:*} did not produce ${marker#"$DATA_DIR"/}${NC}"
-            echo -e "    Upstream may have changed the zip's internal layout."
-            FAILURES+=("$key: extract produced no ${spec#*:}"); }
-    done
-}
-
 if ! $VERIFY_ONLY && beir_any_selected && [[ ${#FAILURES[@]} -eq 0 ]]; then
     for key in "${BEIR_DATASETS[@]}"; do
         selected "$key" || continue

@@ -32,10 +32,11 @@ import argparse
 import json
 import re
 import sys
-import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from defusedxml.ElementTree import fromstring as xml_from_string
 
 #: pytest-xdist appends "@<group>" to the test name when --dist loadgroup is active.
 _GROUP_SUFFIX = re.compile(r'@([A-Za-z0-9_]+)$')
@@ -170,7 +171,7 @@ def _describe(run: list[Case]) -> dict:
 
 def load(path: Path) -> Report:
     """Parse a JUnit XML into a Report."""
-    root = ET.XML(path.read_bytes())
+    root = xml_from_string(path.read_bytes())
     suite = root if root.tag == 'testsuite' else root[0]
     report = Report(
         path=path,

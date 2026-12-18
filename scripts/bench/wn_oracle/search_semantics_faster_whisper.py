@@ -44,11 +44,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-
-class SeededRandom(random.Random):
-    """Seeded generator for reproducible fixtures; never used for secrets."""
-
-
 WORDS = [
     'the',
     'a',
@@ -480,7 +475,7 @@ def main() -> int:
     args = parser.parse_args()
     import faster_whisper
 
-    rng = SeededRandom(20261205)
+    rng = random.Random(20261205)
     fixture = {
         'generator': 'scripts/bench/wn_oracle/search_semantics_faster_whisper.py',
         'faster_whisper': faster_whisper.__version__,

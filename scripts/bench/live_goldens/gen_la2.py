@@ -32,11 +32,6 @@ import golden_io
 import numpy as np
 import refs
 
-
-class SeededRandom(random.Random):
-    """Seeded generator for reproducible fixtures; never used for secrets."""
-
-
 OUT = refs.REPO / 'engine' / 'crates' / 'ot-engine-live' / 'tests' / 'fixtures' / 'la2'
 REF_FILE = 'whisper_online.py'
 RATE = 16000
@@ -179,7 +174,7 @@ def drive(wo: Any, case: dict[str, Any]) -> dict[str, Any]:
     without it the case is a seeded world and the decoder's answer is derived from the
     processor's own buffer offset before every update.
     """
-    rng = SeededRandom(case['seed'])
+    rng = random.Random(case['seed'])
     sep = case['sep']
     world = None if 'hypotheses' in case else make_world(rng, case['seconds'], sep)
     chunk_s = case['chunk_s']

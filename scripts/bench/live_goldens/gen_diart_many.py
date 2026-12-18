@@ -26,11 +26,6 @@ import golden_io
 import numpy as np
 import refs
 
-
-class SeededRandom(random.Random):
-    """Seeded generator for reproducible fixtures; never used for secrets."""
-
-
 OUT = base.OUT
 N_TRUE = 42
 MAX_SPEAKERS = 200
@@ -74,7 +69,7 @@ def run(mods: Any) -> dict[str, Any]:
     import torch
     from pyannote.core import SlidingWindow, SlidingWindowFeature
 
-    rng = SeededRandom(SEED)
+    rng = random.Random(SEED)
     protos = separated_prototypes(rng)
     clustering = mods.clustering.OnlineSpeakerClustering(
         PARAMS['tau_active'], PARAMS['rho_update'], PARAMS['delta_new'], 'cosine', MAX_SPEAKERS

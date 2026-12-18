@@ -42,11 +42,6 @@ import golden_io
 import numpy as np
 import refs
 
-
-class SeededRandom(random.Random):
-    """Seeded generator for reproducible fixtures; never used for secrets."""
-
-
 OUT = refs.REPO / 'engine' / 'crates' / 'ot-engine-live' / 'tests' / 'fixtures' / 'diart'
 SEED = 20261206
 SEEDS = {'base': SEED, 'clustering_scenario_N': 'base + N', 'aggregation_stream': 'base + 100'}
@@ -187,7 +182,7 @@ def run_cluster_case(mods: types.SimpleNamespace, name: str, index: int) -> dict
     import torch
     from pyannote.core import SlidingWindow, SlidingWindowFeature
 
-    rng = SeededRandom(SEED + index)
+    rng = random.Random(SEED + index)
     n_true, params, plan = scenario_steps(name, rng)
     protos = prototypes(rng, n_true)
     clustering = mods.clustering.OnlineSpeakerClustering(
@@ -315,7 +310,7 @@ def build(refs_dir: Path) -> dict[str, dict[str, Any]]:
         'note': 'embeddings: null is NaN; map pairs are [local, global]; centres follow the active set',
         'cases': [run_cluster_case(mods, n, i) for i, n in enumerate(CLUSTER_SCENARIOS)],
     }
-    inputs = aggregation_input(SeededRandom(SEED + 100), 24)
+    inputs = aggregation_input(random.Random(SEED + 100), 24)
     aggregation = {
         'schema': 'ot-live-golden-diart-aggregation/v1',
         **header,

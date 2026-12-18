@@ -30,11 +30,6 @@ import golden_io
 import numpy as np
 import refs
 
-
-class SeededRandom(random.Random):
-    """Seeded generator for reproducible fixtures; never used for secrets."""
-
-
 OUT = refs.REPO / 'engine' / 'crates' / 'ot-engine-live' / 'tests' / 'fixtures' / 'voiceprint'
 SEED = 20261206
 SEEDS = {'base': SEED}
@@ -69,7 +64,7 @@ def build(_refs_dir: Path) -> dict[str, dict[str, Any]]:
     """Returns the golden documents, keyed by file name."""
     golden_io.deterministic()
     cs = conversions()
-    rng = SeededRandom(SEED)
+    rng = random.Random(SEED)
     profiles = [vector(rng) for _ in range(PROFILES)]
     queries: list[tuple[str, np.ndarray]] = [
         (f'near_profile_{i}', vector(rng, profiles[i], 0.15)) for i in (0, 7, 19, 33)

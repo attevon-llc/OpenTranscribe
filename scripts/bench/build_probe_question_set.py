@@ -160,10 +160,6 @@ CORPUS_SCALE_BROAD_PROMPTS = (
 )
 
 
-class _SeededRandom(random.Random):
-    """Reproducible sampling for fixtures and benchmarks (not security-sensitive)."""
-
-
 def _expand_glob(pattern: str) -> list[Path]:
     """Sorted matches of a (possibly absolute) glob pattern, as ``Path`` objects."""
     parts = Path(pattern).parts
@@ -314,7 +310,7 @@ def build(
     Only meetings that are BOTH in QMSum and indexed are used — a question about a
     meeting that was never injected measures the injector, not retrieval.
     """
-    rng = _SeededRandom(seed)
+    rng = random.Random(seed)
     usable = sorted(set(qmsum) & set(indexed))
     logger.info('qmsum=%d indexed=%d usable=%d', len(qmsum), len(indexed), len(usable))
 
@@ -544,7 +540,7 @@ def build_corpus_scale(
         )
         return []
 
-    rng = _SeededRandom(seed)
+    rng = random.Random(seed)
     usable = sorted(set(qmsum) & set(indexed))
     full_scope = sorted({indexed[m] for m in usable} | set(distractor_indexed.values()))
     logger.info(

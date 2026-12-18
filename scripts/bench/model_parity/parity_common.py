@@ -23,11 +23,6 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'wn_oracle'))
 from wn_common import dump_json, refuse_forbidden_gpu, sha256_file, write_manifest
 
-
-class SeededRandom(random.Random):
-    """Seeded generator for reproducible fixtures; never used for secrets."""
-
-
 REPO = Path(__file__).resolve().parents[3]
 
 __all__ = [
@@ -105,6 +100,6 @@ def seeded_sample(items: list[Any], count: int, salt: str) -> list[Any]:
     """
     if count > len(items):
         raise ValueError(f'{salt}: asked for {count} of {len(items)} items')
-    rng = SeededRandom(f'{SEED}:{salt}')
+    rng = random.Random(f'{SEED}:{salt}')
     picked = sorted(rng.sample(range(len(items)), count))
     return [items[i] for i in picked]

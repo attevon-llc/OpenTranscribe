@@ -59,6 +59,29 @@ ignore = [
 # remain for `S` in these trees are counted by scripts/guards/check_ruff_ratchet.py.
 "scripts/**" = ["S603", "S607"]
 "tools/engine-spikes/**" = ["S603", "S607"]
+# S311 flags every use of `random`, which is right for tokens and secrets. These benchmark and
+# fixture generators draw seeded `random.Random(seed)` samples (shuffles, jitter, synthetic data)
+# that must be reproducible from the seed and protect nothing, so a CSPRNG would be wrong here.
+"scripts/bench/build_probe_question_set.py" = ["S311"]
+"scripts/bench/live_goldens/gen_diart.py" = ["S311"]
+"scripts/bench/live_goldens/gen_diart_many.py" = ["S311"]
+"scripts/bench/live_goldens/gen_la2.py" = ["S311"]
+"scripts/bench/live_goldens/gen_vad_iter.py" = ["S311"]
+"scripts/bench/live_goldens/gen_voiceprint.py" = ["S311"]
+"scripts/bench/model_parity/make_fixtures.py" = ["S311"]
+"scripts/bench/model_parity/parity_common.py" = ["S311"]
+"scripts/bench/paper_bench/schedule.py" = ["S311"]
+"scripts/bench/pii_oracle/adversarial.py" = ["S311"]
+"scripts/bench/playback-load-test.py" = ["S311"]
+"scripts/bench/soak_corpus_manifest.py" = ["S311"]
+"scripts/bench/spacy_oracle/dump_tokens.py" = ["S311"]
+"scripts/bench/spacy_oracle/tok_adv.py" = ["S311"]
+"scripts/bench/speaker_stitch/bed.py" = ["S311"]
+"scripts/bench/speaker_stitch/compose.py" = ["S311"]
+"scripts/bench/vendor_sim/recipes.py" = ["S311"]
+"scripts/bench/voiceprint_upgrade_rehearsal/seeding.py" = ["S311"]
+"scripts/bench/wn_oracle/gen_synth_model.py" = ["S311"]
+"scripts/bench/wn_oracle/search_semantics_faster_whisper.py" = ["S311"]
 # `import torch.nn.functional as F` is PyTorch's documented alias; renaming it per file would make
 # the numerical oracles read differently from every PyTorch reference they are compared with.
 "scripts/bench/align_oracle/ctc_refs.py" = ["N812"]

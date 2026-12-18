@@ -14,8 +14,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-# Same stdlib parser scripts/test/analyze-test-timing.py uses on junit files this repo wrote itself.
-from xml.etree import ElementTree as ET  # nosec B405 -- parses only JUnit files this repo wrote itself
+from defusedxml.ElementTree import fromstring as xml_from_string
 
 
 def node_id(classname: str, name: str, base: Path) -> str:
@@ -36,7 +35,7 @@ def node_id(classname: str, name: str, base: Path) -> str:
 
 def failed_ids(xml_path: Path, base: Path) -> list[str]:
     """Return the pytest node ids of every failed or errored test in a JUnit XML file."""
-    root = ET.XML(xml_path.read_bytes())  # local JUnit file written by our own pytest run
+    root = xml_from_string(xml_path.read_bytes())
     return [
         node_id(case.get('classname', ''), case.get('name', ''), base)
         for case in root.iter('testcase')

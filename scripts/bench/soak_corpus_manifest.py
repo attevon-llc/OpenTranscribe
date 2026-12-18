@@ -40,10 +40,6 @@ DEFAULT_PER_TIER = 6
 DEFAULT_LONG_COUNT = 10
 
 
-class _SeededRandom(random.Random):
-    """Reproducible sampling for fixtures and benchmarks (not security-sensitive)."""
-
-
 def read_manifest(path: Path) -> tuple[list[dict[str, Any]], int]:
     """Usable rows (``path``, ``duration_s``) and the count of rows left out.
 
@@ -90,7 +86,7 @@ def select(
     count: int = DEFAULT_LONG_COUNT,
 ) -> list[dict[str, Any]]:
     """The chosen rows, tagged with their tier, in the order a run should take them."""
-    rng = _SeededRandom(seed)
+    rng = random.Random(seed)
     tagged = [{**r, 'tier': tier_of(r['duration_s'])} for r in rows]
     if mode == 'long':
         return sorted(tagged, key=lambda r: (-r['duration_s'], r['path']))[:count]

@@ -34,12 +34,14 @@ import sys
 import time
 import urllib.error
 import urllib.request
-import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urlparse
+
+from defusedxml.ElementTree import ParseError
+from defusedxml.ElementTree import fromstring as xml_from_string
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 from http_only import http_opener
@@ -247,10 +249,10 @@ def run_content_checks(a: argparse.Namespace, repo: Path | None) -> list[Result]
         try:
             locs = [
                 urlparse(e.text.strip()).path.rstrip('/')
-                for e in ET.XML(xml).iter()
+                for e in xml_from_string(xml).iter()
                 if e.tag.endswith('loc') and e.text
             ]
-        except ET.ParseError as exc:
+        except ParseError as exc:
             out.append(Result('f sitemap', FAIL, f'sitemap.xml does not parse: {exc}'))
         else:
             # Paths, not full URLs: the sitemap carries the configured production host even when

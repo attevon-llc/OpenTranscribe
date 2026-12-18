@@ -11,11 +11,6 @@ from __future__ import annotations
 import random
 import string
 
-
-class SeededRandom(random.Random):
-    """Seeded generator for reproducible fixtures; never used for secrets."""
-
-
 SEED = 20261206
 
 CONTEXT = {
@@ -295,7 +290,7 @@ def _sentence(rng: random.Random, kinds: list[str]) -> str:
 
 def texts(count: int = 700) -> list[dict[str, str]]:
     """The PII-ADV texts: one to three entities each, plus a few long multi-chunk documents."""
-    rng = SeededRandom(SEED)
+    rng = random.Random(SEED)
     kinds = sorted(CONTEXT)
     out = []
     for i in range(count):
@@ -315,7 +310,7 @@ def texts(count: int = 700) -> list[dict[str, str]]:
 
 def validator_inputs() -> dict[str, list[str]]:
     """Return the seeded inputs for each validator, keyed by validator name."""
-    rng = SeededRandom(SEED + 1)
+    rng = random.Random(SEED + 1)
     return {
         'luhn': [card(rng) for _ in range(400)]
         + [unicode_digits(rng, card(rng)) for _ in range(40)],
@@ -329,7 +324,7 @@ def validator_inputs() -> dict[str, list[str]]:
 
 def phone_inputs() -> list[str]:
     """Return the seeded phone-number inputs: bare, in context and several joined."""
-    rng = SeededRandom(SEED + 2)
+    rng = random.Random(SEED + 2)
     out = []
     for value in PHONES:
         out.append(value)

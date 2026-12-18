@@ -11,12 +11,12 @@ from typing import Any
 from opensearchpy.exceptions import OpenSearchException
 from sqlalchemy.orm import Session
 
-from app.core.constants.speakers import SPEAKER_SHORT_SEGMENT_MIN_DURATION
 from app.core.embedding_models import get_speaker_index_v3
 from app.core.embedding_models import get_speaker_index_v3_backup
 from app.core.embedding_models import get_speaker_index_v4
 from app.db.session_utils import session_or_own
 from app.services.embeddings.embedding_mode_service import EmbeddingModeService
+from app.services.embeddings.migration_task_queries import embeddable_speaker_counts
 
 logger = logging.getLogger(__name__)
 
@@ -103,32 +103,11 @@ def _count_embeddable_speakers_per_file(
 
     ``db`` is the request's session when an endpoint asks; a task passes none.
     """
-    from sqlalchemy import distinct
-    from sqlalchemy import func as sa_func
-
-    from app.models.media import TranscriptSegment
-    from app.models.speaker import Speaker
-
     if not file_ids:
         return {}
 
     with session_or_own(db) as session:
-        rows = (
-            session.query(Speaker.media_file_id, sa_func.count(distinct(Speaker.id)))
-            .join(
-                TranscriptSegment,
-                (TranscriptSegment.speaker_id == Speaker.id)
-                & (TranscriptSegment.media_file_id == Speaker.media_file_id),
-            )
-            .filter(
-                Speaker.media_file_id.in_(file_ids),
-                (TranscriptSegment.end_time - TranscriptSegment.start_time)
-                >= SPEAKER_SHORT_SEGMENT_MIN_DURATION,
-            )
-            .group_by(Speaker.media_file_id)
-            .all()
-        )
-        return {int(fid): cnt for fid, cnt in rows}
+        return embeddable_speaker_counts(session, file_ids)
 
 
 _ALREADY_MIGRATED_COMPOSITE_PAGE_SIZE = 10000

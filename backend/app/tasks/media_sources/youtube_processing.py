@@ -15,10 +15,6 @@ from typing import Any
 from typing import TypedDict
 
 from celery.exceptions import Retry
-from sqlalchemy import func
-from sqlalchemy import literal
-from sqlalchemy import update
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
 from app.core import task_liveness
@@ -32,11 +28,11 @@ from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.user import User
+from app.services.accounts.user_queries import get_user_by_id
 from app.services.files.formatting_service import FormattingService
 from app.services.media_sources import youtube_policy
+from app.services.media_sources.download_claim_queries import start_claimed_download
 from app.services.media_sources.media_download_formats import DownloadOptions
-from app.services.media_sources.media_download_playlist import DOWNLOAD_STARTED_KEY
 from app.services.media_sources.media_download_playlist import DOWNLOAD_TASK_ID_KEY
 from app.services.media_sources.media_download_service import MediaDownloadService
 from app.services.media_sources.protected_media_types import MediaCredentials
@@ -65,17 +61,12 @@ def _get_user_download_settings(db, user_id: int) -> dict[str, str | bool]:
     Returns:
         Dict with video_quality, audio_only, and audio_quality values.
     """
-    from app.models.prompt import UserSetting
+    from app.services.accounts.user_setting_queries import list_user_settings
 
-    rows = (
-        db.query(UserSetting)
-        .filter(
-            UserSetting.user_id == user_id,
-            UserSetting.setting_key.in_(
-                ["download_video_quality", "download_audio_only", "download_audio_quality"]
-            ),
-        )
-        .all()
+    rows = list_user_settings(
+        db,
+        user_id,
+        ["download_video_quality", "download_audio_only", "download_audio_quality"],
     )
     settings_map = {str(row.setting_key): str(row.setting_value) for row in rows}
     return {
@@ -207,23 +198,7 @@ def _starts_claimed_download(db: Session, media_file: MediaFile, request: Any) -
     meta = media_file.metadata_raw or {}
     if request.retries or not request.id or meta.get(DOWNLOAD_TASK_ID_KEY) != request.id:
         return True
-    current = func.coalesce(MediaFile.metadata_raw, literal({}, JSONB))
-    start = (
-        update(MediaFile)
-        .where(
-            MediaFile.id == media_file.id,
-            MediaFile.metadata_raw[DOWNLOAD_TASK_ID_KEY].astext == request.id,
-            ~current.has_key(DOWNLOAD_STARTED_KEY),
-        )
-        .values(
-            metadata_raw=current.op("||", return_type=JSONB)(
-                literal({DOWNLOAD_STARTED_KEY: int(time.time())}, JSONB)
-            )
-        )
-        .returning(MediaFile.id)
-        .execution_options(synchronize_session=False)
-    )
-    started = db.execute(start).scalar_one_or_none() is not None
+    started = start_claimed_download(db, media_file.id, request.id)
     db.commit()
     return started
 
@@ -364,7 +339,7 @@ def process_youtube_url_task(
             session_scope() as db,
         ):
             # Get the user and media file records
-            user = db.query(User).filter(User.id == user_id).first()
+            user = get_user_by_id(db, user_id)
             media_file = get_refreshed_object(db, MediaFile, file_id)
 
             # Resolve download quality: explicit overrides → user DB prefs → defaults

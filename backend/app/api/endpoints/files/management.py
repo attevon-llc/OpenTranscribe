@@ -1,6 +1,7 @@
 """Enhanced file management endpoints for error handling and recovery."""
 
 import logging
+from typing import Any
 
 from fastapi import APIRouter
 from fastapi import Depends
@@ -84,13 +85,13 @@ def cancel_file_processing(
         ) from e
 
 
-@router.post("/{file_uuid}/recover")
+@router.post("/{file_uuid}/recover", response_model=None)
 def recover_file(
     file_uuid: str,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
-):
+) -> dict[str, Any]:
     """Attempt to recover a stuck file."""
     try:
         db_file = get_media_file_by_uuid(
@@ -132,14 +133,14 @@ def recover_file(
         ) from e
 
 
-@router.delete("/{file_uuid}/force")
+@router.delete("/{file_uuid}/force", response_model=None)
 def force_delete_file(
     file_uuid: str,
     request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
-):
+) -> dict[str, Any]:
     """Move a file to the trash even while a task is running on it (admin only).
 
     Since issue #1101 every delete is reversible, so this is the same move to the trash as
@@ -173,12 +174,12 @@ def force_delete_file(
         ) from e
 
 
-@router.get("/management/stuck")
+@router.get("/management/stuck", response_model=None)
 def get_stuck_files(
     threshold_hours: float = Query(2.0, description="Hours threshold for stuck detection"),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
-):
+) -> dict[str, Any]:
     """Get list of files that appear to be stuck in processing.
 
     Non-admins see only their own files in the ACTIVE tenant.
@@ -240,12 +241,16 @@ def get_stuck_files(
 router.include_router(bulk_actions.router)
 
 
-@router.post("/management/cleanup-orphaned", summary="Recover stuck files in bulk (admin only)")
+@router.post(
+    "/management/cleanup-orphaned",
+    summary="Recover stuck files in bulk (admin only)",
+    response_model=None,
+)
 def recover_stuck_files_bulk(
     dry_run: bool = Query(False, description="Preview changes without applying them"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
-):
+) -> dict[str, Any]:
     """Recover every file stuck mid-processing, deployment-wide (admin only).
 
     **The path is a misnomer and the behaviour is the contract.** This runs

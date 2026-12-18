@@ -256,7 +256,7 @@ def bulk_file_action(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
-):
+) -> list[BulkActionResult]:
     """Perform bulk actions on multiple files."""
     tagger = _prepare_tagger(db, ctx, request) if request.action in TAG_ACTIONS else None
 

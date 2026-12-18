@@ -22,6 +22,7 @@ import logging
 from collections import defaultdict
 
 import numpy as np
+from sqlalchemy.orm import Session
 
 from app.services.access.permission_service import PermissionService
 from app.services.opensearch_service.profiles import msearch_profile_knn_batch
@@ -48,7 +49,14 @@ MACHINE = "machine"
 HUMAN = "human"
 
 
-def _review(run: RunRow, sp: RematchSpeaker, reason: ReviewReason, **kw) -> NewReview:
+def _review(
+    run: RunRow,
+    sp: RematchSpeaker,
+    reason: ReviewReason,
+    *,
+    candidate_profile_id: int | None = None,
+    confidence: float | None = None,
+) -> NewReview:
     return NewReview(
         speaker_id=sp.speaker_id,
         media_file_id=sp.media_file_id,
@@ -57,11 +65,12 @@ def _review(run: RunRow, sp: RematchSpeaker, reason: ReviewReason, **kw) -> NewR
         reason=reason,
         current_profile_id=sp.profile_id,
         run_id=run.id,
-        **kw,
+        candidate_profile_id=candidate_profile_id,
+        confidence=confidence,
     )
 
 
-def _blocked(db, speaker_ids: list[int]) -> dict[int, set[int]]:
+def _blocked(db: Session, speaker_ids: list[int]) -> dict[int, set[int]]:
     """Profiles each speaker may never be proposed for (blacklist, cannot-link partners)."""
     blocked = blacklisted_profile_ids(db, speaker_ids)
     partners = cannot_link_partners(db, speaker_ids)
@@ -71,7 +80,7 @@ def _blocked(db, speaker_ids: list[int]) -> dict[int, set[int]]:
     return blocked
 
 
-def accessible_profiles(db, page: list[RematchSpeaker]) -> dict[int, set[int]]:
+def accessible_profiles(db: Session, page: list[RematchSpeaker]) -> dict[int, set[int]]:
     """Each file's matchable profiles, as the upload matcher computes them (shared collections
     included): one lookup per distinct file of the page, never per speaker.
     """

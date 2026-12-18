@@ -8,6 +8,7 @@ read time (``read_mask``), so toggling never triggers a recompute.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -47,16 +48,16 @@ class RedactionService:
     # ------------------------------------------------------------------ detection
     @staticmethod
     def _apply_segment_spans(
-        segments,
-        det_cfg,
-        tox_scores,
-        pii_batch,
-        llm_spans_by_idx,
+        segments: Sequence[TranscriptSegment],
+        det_cfg: dict,
+        tox_scores: list[dict | None],
+        pii_batch: list[list[RedactionSpan]] | None,
+        llm_spans_by_idx: dict[int, list[dict]],
         *,
-        run_profanity,
-        run_pii,
-        failures,
-        unavailable,
+        run_profanity: bool,
+        run_pii: bool,
+        failures: list[str],
+        unavailable: list[str],
     ) -> int:
         """Write each segment's spans, and return how many PII spans were found.
 
@@ -85,7 +86,15 @@ class RedactionService:
         return pii_count
 
     @staticmethod
-    def _batch_pii(segments, det_cfg, run_pii, file_id, failures, unavailable, transient):
+    def _batch_pii(
+        segments: Sequence[TranscriptSegment],
+        det_cfg: dict,
+        run_pii: bool,
+        file_id: int,
+        failures: list[str],
+        unavailable: list[str],
+        transient: dict[str, RoleUnavailable | None],
+    ) -> tuple[list[list[RedactionSpan]] | None, bool]:
         """Analyse every segment's PII in the engine, 64 chunks per call, at the bulk class.
 
         Returns ``(spans_per_segment, run_pii)``. A ``None`` batch means PII did not run: the

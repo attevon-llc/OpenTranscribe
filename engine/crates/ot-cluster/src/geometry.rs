@@ -20,7 +20,7 @@ pub struct ClusterGeometry {
 
 /// A cluster of one row (or of a row that is not a usable vector).
 #[must_use]
-pub fn singleton(label: u32) -> ClusterGeometry {
+pub(crate) fn singleton(label: u32) -> ClusterGeometry {
     ClusterGeometry {
         label,
         size: 1,
@@ -33,7 +33,7 @@ pub fn singleton(label: u32) -> ClusterGeometry {
 /// is `max_height`. In complete linkage that height is exactly the distance of the loosest pair,
 /// so the tightest cosine needs no second pass over the pairs.
 #[must_use]
-pub fn of_members(
+pub(crate) fn of_members(
     label: u32,
     rows: &Normalised<'_>,
     members: &[usize],

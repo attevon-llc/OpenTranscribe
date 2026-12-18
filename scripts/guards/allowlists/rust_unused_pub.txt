@@ -1,0 +1,9 @@
+# <crate>::<module path>[::<type>]::<item> <TAB> 1 <TAB> reason. A pub item of an engine library that no other crate names and that cannot be pub(crate).
+# public-signature: the signature of a pub item other crates use names it (they hold it by inference); lint-required: a lint demands it beside a used pub item.
+ot-cluster::cluster::Diagnostics	1	public-signature: named by the signature of `Reply::diagnostics`; rustc private_interfaces rejects pub(crate)
+ot-cluster::components::Cut	1	public-signature: named by the signature of `components::PairSource::edges` and `<gram::BlockedGram as components::PairSource>::edges` (+2 more); rustc private_interfaces rejects pub(crate)
+ot-cluster::components::PairSink	1	public-signature: named by the signature of `components::PairSource::edges` and `<gram::BlockedGram as components::PairSource>::edges` (+2 more); rustc private_interfaces rejects pub(crate)
+ot-cluster::components::PairSource	1	public-signature: named by the signature of `cluster_complete`; rustc private_interfaces rejects pub(crate)
+ot-cluster::components::PairStats	1	public-signature: named by the signature of `components::PairSource::edges` and `<gram::BlockedGram as components::PairSource>::edges` (+2 more); rustc private_interfaces rejects pub(crate)
+ot-cluster::flat::Flat	1	public-signature: named by the signature of `flat::flat_cut` and `flat_cut`; rustc private_interfaces rejects pub(crate)
+ot-cluster::geometry::ClusterGeometry	1	public-signature: named by the signature of `Reply::clusters`; rustc private_interfaces rejects pub(crate)

@@ -5,8 +5,7 @@ A degraded window means the neural ingest pipeline was unavailable at index time
 ``index_transcript_chunks`` wrote chunk-plane documents with ``embedding_model = None`` —
 text-only, no vector, invisible to kNN forever unless something reindexes them.
 ``embedding_provenance.survey_degraded_files`` finds them; this task is the thin dispatch
-wrapper around the existing reindex coordinator, mirroring
-``search_indexing_task.backfill_speaker_id_fields_task``'s shape: enumerate, group by
+wrapper around the existing reindex coordinator: enumerate, group by
 owner, dispatch one ``reindex_transcripts_task`` per owner, never write OpenSearch
 directly.
 

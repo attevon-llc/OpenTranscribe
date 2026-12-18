@@ -417,7 +417,6 @@ backend/tests/unit/test_chunks_index_read_write_discipline.py	1	a loose test fil
 backend/tests/unit/test_chunks_plane_repoint_discipline.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_ci_sharding.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_citation_round_trip.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
-backend/tests/unit/test_cleanup_cycle_engine_steps.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_cleanup_failure_visibility.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_cleanup_test_data_injected_and_bench.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_cleanup_test_data_organizations.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
@@ -772,7 +771,6 @@ backend/tests/unit/test_ffmpeg_source_build.py	1	a loose test file that TST-8 mo
 backend/tests/unit/test_ffmpeg_wasm_emsdk_pin.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_field_rewrite_conflict_rebuild.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_file_availability_single_source.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
-backend/tests/unit/test_file_cleanup_cycle_guards.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_file_created_event.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_file_erasure_plane_verification.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_file_extension_helpers.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
@@ -800,7 +798,6 @@ backend/tests/unit/test_fixture_sigint.py	1	a loose test file that TST-8 moves i
 backend/tests/unit/test_flower_access.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_flower_proxy_credential.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_flower_worker_discovery.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
-backend/tests/unit/test_force_cleanup_orphaned_files.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_force_cpu_mode_case_insensitive.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_forced_language_reaches_asr.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_forced_language_task_wire.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty

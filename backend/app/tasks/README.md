@@ -128,13 +128,10 @@ Enrichment (speaker embeddings, indexing, summarization, topics, facts, redactio
 ## 🧹 Cleanup, Recovery and Maintenance (`cleanup.py`, `recovery.py`)
 
 `cleanup.py` tasks:
-- `cleanup.run_periodic_cleanup`: detect and recover stuck files (not on the beat schedule; invoked by operators or other tasks)
-- `cleanup.deep_cleanup(dry_run)`: admin-triggered orphan removal
-- `cleanup.health_check`, `cleanup.emergency_recovery(file_ids)`: health report and targeted recovery
 - `cleanup.orphan_upload_sweeper`, `cleanup.scratch_janitor`: abandoned uploads and scratch volume (scheduled)
 - `cleanup_expired_files`: admin-configured file retention (scheduled hourly)
 
-`recovery.py` holds `system.reclaim_lost_tasks` and `system.reclaim_orphaned_deliveries` (scheduled) and the startup and periodic health recovery (`system.health_check`). The stuck-file logic lives in `services/file_cleanup_cycle.py` and `utils/stuck_file_recovery.py`.
+`recovery.py` holds `system.reclaim_lost_tasks` and `system.reclaim_orphaned_deliveries` (scheduled) and the startup and periodic health recovery (`system.health_check`). The stuck-file logic lives in `services/jobs/stuck_file_recovery.py`.
 
 ### Periodic schedule
 `BEAT_SCHEDULE` in `app/core/celery_beat.py` is the authoritative schedule (about 20 entries: health check every 10 minutes, lost-task reclaim every 2 minutes, search maintenance and sweeps, OpenSearch orphan cleanup, GPU stats, retention, scratch janitor, upload sweeper, watch-source scans, backup and mirror checks, directory sync check, chat retention, account-inactivity sweep, session-cap sweep, GDPR erasure reconcile). Read it there rather than from this list. The `celery-beat` service runs it.
@@ -153,7 +150,7 @@ All Celery tasks use an explicit `name=` in the decorator. New tasks use a dotte
 | `download.*` | URL/playlist downloads, prepared exports | `download.media_url` |
 | `analytics.*` | Transcript analytics | `analytics.analyze_transcript` |
 | `system.*` | Health checks, recovery, GPU stats | `system.health_check` |
-| `cleanup.*` | File cleanup | `cleanup.run_periodic_cleanup` |
+| `cleanup.*` | File cleanup | `cleanup.scratch_janitor` |
 | `redaction.*`, `artifacts.*`, `asr.*`, `search.*`, `migration.*`, `directory.*`, `account.*`, `gdpr.*`, `backup.*`, `watch_source.*`, `chat.*` | Other subsystems | `redaction.detect`, `artifacts.generate_file_facts` |
 
 Legacy flat names (for example `generate_thumbnail`, `extract_speaker_embeddings`, `reindex_transcripts`) are stable. Do not rename them (routing and in-flight messages depend on the name), and do not create new flat names.

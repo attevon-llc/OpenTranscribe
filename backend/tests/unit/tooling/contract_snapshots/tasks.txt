@@ -16,17 +16,12 @@ auth_mail.invitation	utility
 auth_mail.password_reset	utility
 auth_mail.security_notice	utility
 backfill_missing_thumbnails	cpu
-backfill_speaker_id_fields	utility
 backup.check_schedule	utility
 backup.mirror_check_schedule	utility
 backup.mirror_run	download
 backup.run	utility
 chat.retention_sweep	utility
-cleanup.deep_cleanup	utility
-cleanup.emergency_recovery	utility
-cleanup.health_check	utility
 cleanup.orphan_upload_sweeper	utility
-cleanup.run_periodic_cleanup	utility
 cleanup.scratch_janitor	cpu
 cleanup_expired_files	utility
 detect_speaker_attributes	cpu

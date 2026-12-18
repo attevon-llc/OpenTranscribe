@@ -39,11 +39,7 @@ source "$SCRIPT_DIR/criteria-lib.sh"
 # turn a gate failure (1) into a pipeline-misuse code.
 fail_out() {
     local rc="$1"; shift
-    if [[ "$JSON_OUT" == "true" ]]; then
-        printf '{"stage":"finish","version":"%s","status":"fail","criteria":[%s],"next":[%s]}\n' \
-            "$VERSION" "$(criteria_json)" "${1:-\"read the finding above\"}"
-    fi
-    exit "$rc"
+    criteria_fail_out "$rc" "${1:-\"read the finding above\"}"
 }
 
 if ! command -v gh >/dev/null 2>&1; then

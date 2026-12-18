@@ -13,4 +13,3 @@ docs/upstream-patches/phase-6-2-onnx-export-feasibility.md::setting::PYANNOTE_US
 docs/upstream-patches/phase-6-3-shape-profile-attempt.md::setting::PYANNOTE_ONNX_EMB_ENABLED	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
 docs/upstream-patches/phase-6-3-shape-profile-attempt.md::setting::PYANNOTE_ONNX_SEG_ENABLED	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
 docs/upstream-patches/phase-6-3-torch-compile-attempt.md::setting::PYANNOTE_TORCH_COMPILE_MODE	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
-scripts/guards/audit_tests/CLAUDE.md::route::/api/tasks/system/fix-file/x	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest

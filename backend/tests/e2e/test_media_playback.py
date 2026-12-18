@@ -258,7 +258,7 @@ class TestAudioPlayback:
         # The timestamp, not the middle of the row: a click on a word seeks to THAT word's start
         # (word timings), a click on anything else in the row to the segment's start less the
         # 0.5 s lead-in, which is what this asserts.
-        row.locator("button.segment-content .segment-time").click()
+        row.locator(".segment-content button.segment-time").click()
         player.wait_until_near(max(0.0, target["start_time"] - 0.5), 0.3)
 
         # Play into the segment: the active highlight must move onto it.

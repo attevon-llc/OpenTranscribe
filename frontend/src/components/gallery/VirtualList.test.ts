@@ -8,8 +8,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import type { MediaFile } from '$lib/types/media';
 
 const mocks = await vi.hoisted(() => import('$testMocks/galleryRowMocks'));
@@ -25,6 +23,8 @@ import VirtualList from './VirtualList.svelte';
 import { NO_SELECTION } from '$lib/gallery/fileRowActions';
 import { mockGalleryStore } from '$testMocks/galleryRowMocks';
 import { gotoCalls } from '$testMocks/app-navigation';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 function file(uuid: string, overrides: Partial<MediaFile> = {}): MediaFile {
   return {

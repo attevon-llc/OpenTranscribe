@@ -1,0 +1,249 @@
+# Dataset metadata tables of scripts/bench/fetch-rag-eval-data.sh, read at runtime.
+# Format: three TAB-separated columns, one record per line; lines starting with '#' are ignored.
+#   table  META (the Tier A/B corpora) or MLMETA (multilingual and retrieval-benchmark corpora)
+#   key    <dataset>.<FIELD>, for example qmsum.LICENSE
+#   value  the field text; the escapes \n (newline), \t (tab) and \\ (backslash) are decoded
+META	ami.ARCHIVE	ami_public_manual_1.6.2.zip
+META	ami.EXTRACT	ami_public_manual_1.6.2
+META	ami.HOMEPAGE	https://groups.inf.ed.ac.uk/ami/download/
+META	ami.LICENSE	Creative Commons Attribution 4.0 International (CC BY 4.0)
+META	ami.LICENSE_URL	https://groups.inf.ed.ac.uk/ami/corpus/license.shtml
+META	ami.NAME	AMI Meeting Corpus — manual (NXT) annotations v1.6.2
+META	ami.NOTE	Annotations only — no audio, no video. Attribution is REQUIRED by CC BY 4.0:\n              cite Carletta et al., 'The AMI Meeting Corpus: A Pre-Announcement' (MLMI 2005).
+META	ami.REFERER	https://groups.inf.ed.ac.uk/ami/download/
+META	ami.SHA256	b56e5babb2496b8795deeeda7e71178d7fbc9963f94276cf2a3f4b56ebbc9f9d
+META	ami.SUBDIR	ami
+META	ami.TIER	A
+META	ami.URL	https://groups.inf.ed.ac.uk/ami/AMICorpusAnnotations/ami_public_manual_1.6.2.zip
+META	earnings.ARCHIVE	speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635.tar.gz
+META	earnings.EXTRACT	speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635
+META	earnings.HOMEPAGE	https://github.com/revdotcom/speech-datasets
+META	earnings.LICENSE	Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+META	earnings.LICENSE_URL	https://github.com/revdotcom/speech-datasets/blob/main/earnings21/LICENSE.md
+META	earnings.NAME	Rev.com Earnings-21 + Earnings-22 — earnings-call transcripts
+META	earnings.NOTE	CC BY-SA 4.0 covers THE TRANSCRIPTS (LICENSE.md is scoped to 'the transcripts\n              and associated text files'), which is all this fetches. ShareAlike:\n              a redistributed derivative of the transcript text must carry the same\n              licence — fine for reporting metrics, relevant if we ever ship a\n              processed copy. The tarball is pinned to a COMMIT because main moves.\n              media/ (audio), longform_reconstitution/ and coraal-multi/ are excluded\n              at extract time; they are ~590 MB the harness never reads.
+META	earnings.REFERER
+META	earnings.SHA256	d1a63d9cee275c29582f8988abee246453ee632c85ff2552c4019b2eccc1944a
+META	earnings.SUBDIR	earnings
+META	earnings.TIER	A
+META	earnings.URL	https://codeload.github.com/revdotcom/speech-datasets/tar.gz/c05ab6fd8b4b627d123c922a22a39e993dd37635
+META	elitr.ARCHIVE	ELITR-minuting-corpus.zip
+META	elitr-bench.ARCHIVE	ELITR-Bench-8364952.tar.gz
+META	elitr-bench.EXTRACT	ELITR-Bench-83649521b016e78b6293ceaf2585ea96f2ed9162
+META	elitr-bench.HOMEPAGE	https://github.com/utter-project/ELITR-Bench
+META	elitr-bench.LICENSE	SPLIT: QA layer CC BY 4.0 (LICENSE-DATA.txt in-repo); transcripts inherit ELITR-minuting's CC BY-NC-SA 4.0
+META	elitr-bench.LICENSE_URL	https://github.com/utter-project/ELITR-Bench/blob/main/LICENSE-DATA.txt
+META	elitr-bench.NAME	ELITR-Bench — 271 human QA pairs over 18 ELITR-minuting transcripts
+META	elitr-bench.NOTE	TIER B via the TRANSCRIPTS, not the QA layer (issue #521): data.zip in\n              this repo (password 'utter', an anti-contamination guard documented in its\n              README) holds only questions/answers/metadata under CC BY 4.0. The 18\n              transcripts are extracted FROM the elitr dataset above (CC BY-NC-SA) by\n              'python -m preparation.extract_transcripts' run at the repo root beside an\n              unzipped ELITR-minuting-corpus. Staged layout on the NAS: data/ = the 4 QA\n              JSONs, transcripts/ = the 18 extracted .txt files (meeting_en_dev_006 is\n              unattributed — no (PERSONn) markers in its source variant; measured).\n              96 of the 271 questions are the 'who' category — the speaker-attribution\n              axis nothing else in this table tests with human-written QA.
+META	elitr-bench.REFERER
+META	elitr-bench.SHA256	e93aeece8945934478718bc2b4c9c0ff233bcd62800fb4e749ec2bad343c9d98
+META	elitr-bench.SUBDIR	elitr-bench
+META	elitr-bench.TIER	B
+META	elitr-bench.URL	https://codeload.github.com/utter-project/ELITR-Bench/tar.gz/83649521b016e78b6293ceaf2585ea96f2ed9162
+META	elitr.EXTRACT	ELITR-minuting-corpus
+META	elitr.HOMEPAGE	https://ufal.mff.cuni.cz/elitr-minuting-corpus
+META	elitr.LICENSE	CC BY-NC-SA 4.0 — NON-COMMERCIAL, ShareAlike
+META	elitr.LICENSE_URL	https://lindat.mff.cuni.cz/repository/xmlui/handle/11234/1-4692
+META	elitr.NAME	ELITR Minuting Corpus — meetings with human minutes and span alignments
+META	elitr.NOTE	TIER B (CC BY-NC-SA 4.0, stated on the LINDAT item page). 120 EN + 59 CS\n              meetings, 403 human minutes, and — the reason it is here — MANUAL\n              ALIGNMENTS between minute items and transcript spans, which is a\n              qrels-shaped signal no other Tier B set provides. Already pseudonymised\n              to [PERSON5]/(PERSON8), so it doubles as a redaction fixture. Recordings\n              were withheld upstream for privacy; there is no audio to fetch.
+META	elitr.REFERER
+META	elitr.SHA256	34868d54a983b46841c8a8c14153d48c913f40bd92e37b23a85f628be737cbe1
+META	elitr.SUBDIR	elitr
+META	elitr.TIER	B
+META	elitr.URL	https://lindat.mff.cuni.cz/repository/server/api/core/bitstreams/76466f35-1bac-47bf-958b-c235b1fb4966/content
+META	icsi.ARCHIVE	ICSI_plus_NXT.zip
+META	icsi.EXTRACT	ICSI_plus_NXT
+META	icsi.HOMEPAGE	https://groups.inf.ed.ac.uk/ami/icsi/download/
+META	icsi.LICENSE	Creative Commons Attribution 4.0 International (CC BY 4.0)
+META	icsi.LICENSE_URL	https://groups.inf.ed.ac.uk/ami/icsi/license.shtml
+META	icsi.NAME	ICSI Meeting Corpus — NXT annotations + third-party contributions v1.0
+META	icsi.NOTE	Annotations only — the ~70 h of audio is NOT fetched. LICENCE.txt inside the\n              archive states the corpus AND its annotations are CC BY 4.0, so the\n              third-party Contributions/ (topic segmentation, summarization, hotspots)\n              are covered too; their READMEs disclaim QUALITY, not licence. Attribution\n              REQUIRED: cite Janin et al., 'The ICSI Meeting Corpus' (ICASSP 2003).\n              Files are ISO-8859-1 NXT XML, exactly like ami.
+META	icsi-orig.ARCHIVE	ICSI_original_transcripts.zip
+META	icsi-orig.EXTRACT	ICSI_original_transcripts
+META	icsi-orig.HOMEPAGE	https://groups.inf.ed.ac.uk/ami/icsi/download/
+META	icsi-orig.LICENSE	Creative Commons Attribution 4.0 International (CC BY 4.0)
+META	icsi-orig.LICENSE_URL	https://groups.inf.ed.ac.uk/ami/icsi/license.shtml
+META	icsi-orig.NAME	ICSI Meeting Corpus — original MRT-format transcripts + documentation
+META	icsi-orig.NOTE	4 MB. Same speech as icsi in the simpler single-file MRT format plus the\n              corpus documentation. Kept because it is a far cheaper parse than NXT\n              when all you need is 'who said what', and it is the tie-breaker when the\n              NXT reader and the QMSum turn text disagree.
+META	icsi-orig.REFERER	https://groups.inf.ed.ac.uk/ami/icsi/download/
+META	icsi-orig.SHA256	9db98ebdd61a085b4f45f24f46e9c9f6c6f26c3c9cd41643a3b9e74362c85de7
+META	icsi-orig.SUBDIR	icsi
+META	icsi-orig.TIER	A
+META	icsi-orig.URL	https://groups.inf.ed.ac.uk/ami/ICSICorpusAnnotations/ICSI_original_transcripts.zip
+META	icsi.REFERER	https://groups.inf.ed.ac.uk/ami/icsi/download/
+META	icsi.SHA256	e4ab79a8b638bdd29121d744c452c680fe23791e406ffe5125e2f5b118923439
+META	icsi.SUBDIR	icsi
+META	icsi.TIER	A
+META	icsi.URL	https://groups.inf.ed.ac.uk/ami/ICSICorpusAnnotations/ICSI_plus_NXT.zip
+META	meetingbank.ARCHIVE	MeetingBank.zip
+META	meetingbank.EXTRACT	MeetingBank
+META	meetingbank.HOMEPAGE	https://zenodo.org/records/7989108
+META	meetingbank.LICENSE	CC BY-NC-ND 4.0 — NON-COMMERCIAL, NO DERIVATIVES
+META	meetingbank.LICENSE_URL	https://meetingbank.github.io/license/
+META	meetingbank.NAME	MeetingBank — 1,366 US city-council meetings (ACL 2023)
+META	meetingbank.NOTE	TIER B AND ITS LICENCE IS MIS-ADVERTISED IN THREE PLACES. Zenodo's metadata\n              field says 'cc-by-4.0'; the HuggingFace mirrors say 'cc-by-nc-sa-4.0';\n              LICENSE.txt INSIDE this very archive and the authors' own project page\n              both say Attribution-NonCommercial-NoDerivatives 4.0. The file in the\n              package wins: treat it as NC-ND, local use only, no published metric.\n              Despite the 'Audio&Transcripts' directory name the archive holds ZERO\n              media — 1,366 JSON ASR transcripts with word-level timings and diarized\n              speaker indices. 'uploaded/' is a byte-identical duplicate of Metadata/\n              (an authors' packaging slip) and is excluded at extract time.
+META	meetingbank.REFERER
+META	meetingbank.SHA256	36a7c250b0a8895c18eba2f2d89cf1d12f32017626ce868450995dfaef43c191
+META	meetingbank.SUBDIR	meetingbank
+META	meetingbank.TIER	B
+META	meetingbank.URL	https://zenodo.org/records/7989108/files/MeetingBank.zip?download=1
+META	qmsum.ARCHIVE	QMSum-83d7768c1f2b4dfeb091385d3dc7e239b8e5bb7e.tar.gz
+META	qmsum.EXTRACT	QMSum-83d7768c1f2b4dfeb091385d3dc7e239b8e5bb7e
+META	qmsum.HOMEPAGE	https://github.com/Yale-LILY/QMSum
+META	qmsum.LICENSE	MIT License
+META	qmsum.LICENSE_URL	https://github.com/Yale-LILY/QMSum/blob/main/LICENSE
+META	qmsum.NAME	QMSum — query-based multi-domain meeting summarization
+META	qmsum.NOTE	Upstream transcripts re-distribute AMI (Product), ICSI (Academic) and\n              Welsh/Canadian parliamentary committee records (Committee). MIT covers\n              the QMSum annotations; the underlying corpora keep their own terms\n              (AMI: CC BY 4.0; ICSI: CC BY 4.0).
+META	qmsum.REFERER
+META	qmsum.SHA256	b6970687b0f56dbd0a7f66a2ff15c501a3e57e6f60750971466c678cf5b17d7f
+META	qmsum.SUBDIR	qmsum
+META	qmsum.TIER	A
+META	qmsum.URL	https://codeload.github.com/Yale-LILY/QMSum/tar.gz/83d7768c1f2b4dfeb091385d3dc7e239b8e5bb7e
+MLMETA	ciral-corpus.EXCLUDE	^$
+MLMETA	ciral-corpus.HOMEPAGE	https://huggingface.co/datasets/CIRAL/ciral-corpus
+MLMETA	ciral-corpus.INCLUDE	passages-v1\\.0/
+MLMETA	ciral-corpus.LICENSE	Apache License 2.0
+MLMETA	ciral-corpus.LICENSE_URL	https://huggingface.co/datasets/CIRAL/ciral-corpus
+MLMETA	ciral-corpus.NAME	CIRAL v1.0 — passage corpus + English machine translations
+MLMETA	ciral-corpus.NOTE	Both passages-v1.0/ (native) and translated-passages-v1.0/ (English MT) are\n              fetched: the MT copy is the translate-then-retrieve control the paper\n              needs to separate 'the retriever is multilingual' from 'the translation\n              was good'.
+MLMETA	ciral-corpus.SOURCE	hf:CIRAL/ciral-corpus@81644d6e18427ab79a36bb31141c9281239ba40c
+MLMETA	ciral-corpus.SUBDIR	multilingual/ciral-corpus
+MLMETA	ciral-corpus.TIER	A
+MLMETA	ciral.EXCLUDE	^$
+MLMETA	ciral.HOMEPAGE	https://huggingface.co/datasets/CIRAL/ciral
+MLMETA	ciral.INCLUDE	^ciral-
+MLMETA	ciral.LICENSE	Apache License 2.0
+MLMETA	ciral.LICENSE_URL	https://huggingface.co/datasets/CIRAL/ciral
+MLMETA	ciral.NAME	CIRAL v1.0 — topics and qrels (Hausa, Somali, Swahili, Yoruba)
+MLMETA	ciral.NOTE	CROSS-lingual: the queries are ENGLISH, the passages are African-language.\n              The only Tier A source here that scores Hausa and Somali at all.
+MLMETA	ciral.SOURCE	hf:CIRAL/ciral@b70d52ca77d3c462db447c65377aee0406512570
+MLMETA	ciral.SUBDIR	multilingual/ciral
+MLMETA	ciral.TIER	A
+MLMETA	fleurs.EXCLUDE	^$
+MLMETA	fleurs.HOMEPAGE	https://huggingface.co/datasets/google/fleurs
+MLMETA	fleurs.INCLUDE	^data/[a-z_]+/[a-z]+\\.tsv$
+MLMETA	fleurs.LICENSE	Creative Commons Attribution 4.0 International (CC BY 4.0)
+MLMETA	fleurs.LICENSE_URL	https://huggingface.co/datasets/google/fleurs
+MLMETA	fleurs.NAME	FLEURS — read-speech transcripts, 101 locales (NO AUDIO)
+MLMETA	fleurs.NOTE	NO QUERIES, NO QRELS. Isolated read-aloud sentences, not discourse — it\n              cannot stand in for conversational text. Its one job is breadth: 101\n              locales of reference transcript for language-detection and\n              tokenisation/chunking sanity checks. The audio tarballs are excluded.
+MLMETA	fleurs.SOURCE	hf:google/fleurs@70bb2e84b976b7e960aa89f1c648e09c59f894dd
+MLMETA	fleurs.SUBDIR	multilingual/fleurs
+MLMETA	fleurs.TIER	A
+MLMETA	lareqa.FILES	LICENSE README.md xquad-r/ar.json xquad-r/de.json xquad-r/el.json\n                    xquad-r/en.json xquad-r/es.json xquad-r/hi.json xquad-r/ru.json\n                    xquad-r/th.json xquad-r/tr.json xquad-r/vi.json xquad-r/zh.json
+MLMETA	lareqa.HOMEPAGE	https://github.com/google-research-datasets/lareqa
+MLMETA	lareqa.LICENSE	Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+MLMETA	lareqa.LICENSE_URL	https://github.com/google-research-datasets/lareqa/blob/master/LICENSE
+MLMETA	lareqa.NAME	LAReQA / XQuAD-R — 11-way parallel sentence retrieval
+MLMETA	lareqa.NOTE	18 MB that buys Greek, Turkish and Vietnamese — the cheapest language\n              coverage on this list. Retrieval unit is a SENTENCE, not a passage, so it\n              measures embedding alignment rather than end-to-end chunk retrieval;\n              report it as a separate task, never pooled with MIRACL nDCG.
+MLMETA	lareqa.SOURCE	url:https://raw.githubusercontent.com/google-research-datasets/lareqa/9bc8c7fb6dd8d01d72a05a93c2cb96882b0d299c/
+MLMETA	lareqa.SUBDIR	multilingual/lareqa
+MLMETA	lareqa.TIER	A
+MLMETA	locov1.EXCLUDE	^$
+MLMETA	locov1.HOMEPAGE	https://arxiv.org/abs/2402.07440
+MLMETA	locov1.INCLUDE	qmsum|summ_screen_fd
+MLMETA	locov1.LICENSE	Apache License 2.0
+MLMETA	locov1.LICENSE_URL	https://huggingface.co/datasets/hazyresearch/LoCoV1-Queries
+MLMETA	locov1.NAME	LoCoV1 — long-context retrieval benchmark (qmsum + summ_screen_fd)
+MLMETA	locov1.NOTE	Only the two CONVERSATIONAL subsets are pinned; LoCo's legal/gov/stackoverflow\n              subsets are the document arm's scope, not this one. Shape: queries carry\n              qid/query/answer_pids, documents carry pid/passage — so the qrels are\n              BINARY and DOCUMENT-level (one whole meeting per query), not chunk-level.\n              qmsum here is exactly QMSum's 35-meeting test split with 272 queries.\n              Its manifest is hand-pinned from BOTH the -Queries and -Documents repos,\n              so --refresh-manifest would only see half of it; re-pin by hand.
+MLMETA	locov1.SOURCE	hf:hazyresearch/LoCoV1-Queries@8b55e17ef3ee008e38f9e0829612a11afb30cd67
+MLMETA	locov1.SUBDIR	retrieval-benchmarks/locov1
+MLMETA	locov1.TIER	A
+MLMETA	longembed.EXCLUDE	^$
+MLMETA	longembed.HOMEPAGE	https://arxiv.org/abs/2404.12096
+MLMETA	longembed.INCLUDE	^qmsum/
+MLMETA	longembed.LICENSE	NO LICENCE STATED by the publisher (neither HF card nor GitHub repo)
+MLMETA	longembed.LICENSE_URL	https://huggingface.co/datasets/dwzhu/LongEmbed
+MLMETA	longembed.NAME	LongEmbed — QMSum long-context retrieval subset
+MLMETA	longembed.NOTE	TIER B FOR AN UNUSUAL REASON: not non-commercial, but UNLICENSED. No licence\n              appears on the HF card or the GitHub repo, and absent a grant the default\n              is all-rights-reserved. Its content derives from QMSum (MIT), so the TASK\n              is reproducible — rebuild it from our own QMSum copy for anything\n              published and use these files only to prove the rebuild matches.\n              197 docs / 1,527 queries / 1,527 qrels rows, one gold doc per query.
+MLMETA	longembed.SOURCE	hf:dwzhu/LongEmbed@10039a580487dacecf79db69166e17ace3ede392
+MLMETA	longembed.SUBDIR	retrieval-benchmarks/longembed
+MLMETA	longembed.TIER	B
+MLMETA	miracl-corpus.EXCLUDE	^$
+MLMETA	miracl-corpus.HOMEPAGE	https://huggingface.co/datasets/miracl/miracl-corpus
+MLMETA	miracl-corpus.INCLUDE	^miracl-corpus-v1\\.0-
+MLMETA	miracl-corpus.LICENSE	Apache License 2.0 (annotations); underlying text is Wikipedia, CC BY-SA
+MLMETA	miracl-corpus.LICENSE_URL	https://huggingface.co/datasets/miracl/miracl-corpus
+MLMETA	miracl-corpus.NAME	MIRACL v1.0 — Wikipedia passage corpus (18 languages)
+MLMETA	miracl-corpus.NOTE	~15 GB and DELIBERATELY LEFT GZIPPED — decompressing all 18 languages\n              costs roughly 50 GB for no benefit, since the adapter streams .jsonl.gz.\n              Do not add an extract step. Apache-2.0 covers the segmentation; the\n              passage text is Wikipedia and keeps CC BY-SA, so attribute on publication.
+MLMETA	miracl-corpus.SOURCE	hf:miracl/miracl-corpus@d921ec7e349ce0d28daf30b2da9da5ee698bef0d
+MLMETA	miracl-corpus.SUBDIR	multilingual/miracl-corpus
+MLMETA	miracl-corpus.TIER	A
+MLMETA	miracl.EXCLUDE	^$
+MLMETA	miracl.HOMEPAGE	https://huggingface.co/datasets/miracl/miracl
+MLMETA	miracl.INCLUDE	^miracl-v1\\.0-
+MLMETA	miracl.LICENSE	Apache License 2.0
+MLMETA	miracl.LICENSE_URL	https://github.com/project-miracl/miracl/blob/main/LICENSE
+MLMETA	miracl.NAME	MIRACL v1.0 — topics and qrels (18 languages)
+MLMETA	miracl.NOTE	THE anchor for every non-English retrieval claim. Human graded relevance\n              judgements in TREC format, and the qrels carry explicit NEGATIVE (0)\n              rows as well as positives — the judged pool is known, so unjudged is\n              distinguishable from judged-irrelevant. de and yo are dev-only\n              ('surprise' languages, no train split).
+MLMETA	miracl.SOURCE	hf:miracl/miracl@5be20db9509754dadad47689368639fcec739c00
+MLMETA	miracl.SUBDIR	multilingual/miracl
+MLMETA	miracl.TIER	A
+MLMETA	mldr.EXCLUDE	train\\.jsonl\\.gz$
+MLMETA	mldr.HOMEPAGE	https://huggingface.co/datasets/Shitao/MLDR
+MLMETA	mldr.INCLUDE	^mldr-v1\\.0-
+MLMETA	mldr.LICENSE	MIT License
+MLMETA	mldr.LICENSE_URL	https://huggingface.co/datasets/Shitao/MLDR
+MLMETA	mldr.NAME	MLDR — multilingual LONG-document retrieval (13 languages)
+MLMETA	mldr.NOTE	ITS QUERIES ARE SYNTHETIC — generated by GPT-3.5 from the passage they are\n              then judged relevant to. One positive per query, no pooling, no human in\n              the loop. That is a weaker judgement than MIRACL's and any number from it\n              must be labelled as such. Kept because it is the only multilingual set\n              whose documents are transcript-length (avg 4.7k tokens). train.jsonl.gz\n              is excluded: 6.2 GB of mined hard negatives no evaluation reads.
+MLMETA	mldr.SOURCE	hf:Shitao/MLDR@d67138e705d963e346253a80e59676ddb418810a
+MLMETA	mldr.SUBDIR	multilingual/mldr
+MLMETA	mldr.TIER	A
+MLMETA	mrtydi-corpus.EXCLUDE	english
+MLMETA	mrtydi-corpus.HOMEPAGE	https://huggingface.co/datasets/castorini/mr-tydi-corpus
+MLMETA	mrtydi-corpus.INCLUDE	^mrtydi-v1\\.1-
+MLMETA	mrtydi-corpus.LICENSE	Apache License 2.0 (annotations); underlying text is Wikipedia, CC BY-SA
+MLMETA	mrtydi-corpus.LICENSE_URL	https://huggingface.co/datasets/castorini/mr-tydi-corpus
+MLMETA	mrtydi-corpus.NAME	Mr. TyDi v1.1 — Wikipedia corpus (English EXCLUDED)
+MLMETA	mrtydi-corpus.NOTE	The English corpus (4.7 GB of the 8.4 GB) is deliberately NOT fetched:\n              English is already scored by MIRACL-en and by the meeting corpora, and\n              Mr. TyDi's value here is the non-English half. Adding 'english' back to\n              INCLUDE is a conscious +4.7 GB, not a bug fix.
+MLMETA	mrtydi-corpus.SOURCE	hf:castorini/mr-tydi-corpus@3a3aa212bbe94a8cc0dc858710a3dad49d532054
+MLMETA	mrtydi-corpus.SUBDIR	multilingual/mrtydi-corpus
+MLMETA	mrtydi-corpus.TIER	A
+MLMETA	mrtydi.EXCLUDE	^$
+MLMETA	mrtydi.HOMEPAGE	https://huggingface.co/datasets/castorini/mr-tydi
+MLMETA	mrtydi.INCLUDE	^mrtydi-v1\\.1-
+MLMETA	mrtydi.LICENSE	Apache License 2.0
+MLMETA	mrtydi.LICENSE_URL	https://huggingface.co/datasets/castorini/mr-tydi
+MLMETA	mrtydi.NAME	Mr. TyDi v1.1 — topics, qrels and train/dev/test (11 languages)
+MLMETA	mrtydi.NOTE	Adds NO new language over MIRACL — that is the point. It is an independently\n              built, independently judged benchmark over the same languages, so it\n              tells you whether a ranking is a property of the retriever or of\n              MIRACL's pooling. Use ir-format-data/ (TREC topics + qrels).
+MLMETA	mrtydi.SOURCE	hf:castorini/mr-tydi@1d43c80218d06d0ef80f5b172ccabd848b948bc1
+MLMETA	mrtydi.SUBDIR	multilingual/mrtydi
+MLMETA	mrtydi.TIER	A
+MLMETA	multi-eup.EXCLUDE	^$
+MLMETA	multi-eup.HOMEPAGE	https://aclanthology.org/2023.mrl-1.21
+MLMETA	multi-eup.INCLUDE	\\.csv$
+MLMETA	multi-eup.LICENSE	Apache License 2.0 (dataset); underlying EP data CC BY 4.0
+MLMETA	multi-eup.LICENSE_URL	https://huggingface.co/datasets/unimelb-nlp/Multi-EuP
+MLMETA	multi-eup.NAME	Multi-EuP — European Parliament debates, 24 EU languages
+MLMETA	multi-eup.NOTE	Its 'qrels' are STRUCTURAL, not human: the query is a speech's own title and\n              the single relevant document is that speech. Real multilingual speech-derived\n              text across 24 EU languages (the widest here), but treat retrieval numbers\n              from it as a sanity check, not evidence.
+MLMETA	multi-eup.SOURCE	hf:unimelb-nlp/Multi-EuP@61b5e3b5e3ee730377cf8481ce5a741a928a087f
+MLMETA	multi-eup.SUBDIR	multilingual/multi-eup
+MLMETA	multi-eup.TIER	A
+MLMETA	qrecc.EXCLUDE	^$
+MLMETA	qrecc.HOMEPAGE	https://github.com/apple/ml-qrecc
+MLMETA	qrecc.INCLUDE	\\.json$
+MLMETA	qrecc.LICENSE	Creative Commons Attribution 3.0 (CC BY 3.0)
+MLMETA	qrecc.LICENSE_URL	https://huggingface.co/datasets/svakulenk0/qrecc
+MLMETA	qrecc.NAME	QReCC — open-domain CONVERSATIONAL question rewriting and retrieval
+MLMETA	qrecc.NOTE	ENGLISH ONLY — it is here for the multi-turn axis, not the language axis.\n              Each turn carries the context-dependent question, the human REWRITE, and\n              the gold answer URL, which is exactly the follow-up-question behaviour the\n              chat pipeline has to get right. Its 54M-passage collection is NOT fetched\n              (~25 GB); scoring full retrieval on it needs that collection first.
+MLMETA	qrecc.SOURCE	hf:svakulenk0/qrecc@433e142816781b4cb97022bc2bd245e138a82140
+MLMETA	qrecc.SUBDIR	multilingual/qrecc
+MLMETA	qrecc.TIER	A
+MLMETA	voxpopuli-asr.FILES	asr_en.tsv.gz asr_de.tsv.gz asr_fr.tsv.gz asr_es.tsv.gz asr_pl.tsv.gz\n                           asr_it.tsv.gz asr_ro.tsv.gz asr_hu.tsv.gz asr_cs.tsv.gz asr_nl.tsv.gz\n                           asr_fi.tsv.gz asr_hr.tsv.gz asr_sk.tsv.gz asr_sl.tsv.gz asr_et.tsv.gz\n                           asr_lt.tsv.gz
+MLMETA	voxpopuli-asr.HOMEPAGE	https://github.com/facebookresearch/voxpopuli
+MLMETA	voxpopuli-asr.LICENSE	CC0 1.0 Universal (public domain dedication)
+MLMETA	voxpopuli-asr.LICENSE_URL	https://github.com/facebookresearch/voxpopuli#license
+MLMETA	voxpopuli-asr.NAME	VoxPopuli — ASR transcript annotations, 16 languages (NO AUDIO)
+MLMETA	voxpopuli-asr.NOTE	NO QUERIES, NO QRELS — this scores nothing. It is the only genuinely\n              multilingual SPEECH transcript source here (real parliamentary speech,\n              speaker ids, segment timings), so it is what makes multilingual ingest\n              realistic. Transcripts only: the audio is hundreds of GB and unused.
+MLMETA	voxpopuli-asr.SOURCE	url:https://dl.fbaipublicfiles.com/voxpopuli/annotations/asr/
+MLMETA	voxpopuli-asr.SUBDIR	multilingual/voxpopuli-asr
+MLMETA	voxpopuli-asr.TIER	A
+MLMETA	xlsum.EXCLUDE	^$
+MLMETA	xlsum.HOMEPAGE	https://github.com/csebuetnlp/xl-sum
+MLMETA	xlsum.INCLUDE	\\.tar\\.bz2$
+MLMETA	xlsum.LICENSE	CC BY-NC-SA 4.0 — NON-COMMERCIAL, research use only
+MLMETA	xlsum.LICENSE_URL	https://huggingface.co/datasets/csebuetnlp/xlsum
+MLMETA	xlsum.NAME	XL-Sum — abstractive news summarisation, 45 languages
+MLMETA	xlsum.NOTE	TIER B — the card states 'restricted to only non-commercial research\n              purposes'. Use it locally to exercise the summarise query class in 45\n              languages; NEVER put a number derived from it in a published artefact.
+MLMETA	xlsum.SOURCE	hf:csebuetnlp/xlsum@30fece425f9a3866e04321773ca7a80056d55ca6
+MLMETA	xlsum.SUBDIR	multilingual/xlsum
+MLMETA	xlsum.TIER	B

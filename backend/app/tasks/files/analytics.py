@@ -4,6 +4,7 @@ from typing import Any
 from app.core.celery import celery_app
 from app.core.enums import PostProcessingTask
 from app.core.queues import CPUPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.services.files.analytics_service import AnalyticsService
 from app.services.files.post_processing_status import tracks_post_processing
@@ -13,7 +14,10 @@ logger = logging.getLogger(__name__)
 
 
 @celery_app.task(
-    bind=True, name="analytics.analyze_transcript", priority=CPUPriority.USER_TRIGGERED
+    bind=True,
+    name="analytics.analyze_transcript",
+    base=OneShotTask,
+    priority=CPUPriority.USER_TRIGGERED,
 )
 @tracks_post_processing(PostProcessingTask.ANALYTICS, file_param="file_uuid")
 def analyze_transcript_task(self: Any, file_uuid: str) -> dict[str, Any]:

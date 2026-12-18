@@ -143,6 +143,7 @@ class UserLLMSettingsBase(BaseModel):
     @field_validator("max_tokens")
     @classmethod
     def validate_max_tokens(cls, v: int) -> int:
+        """Reject a token limit outside the context window bounds."""
         if v < LLM_CONTEXT_WINDOW_MIN or v > LLM_CONTEXT_WINDOW_MAX:
             raise ValueError("max_tokens must be between 512 and 2,000,000")
         return v
@@ -150,6 +151,7 @@ class UserLLMSettingsBase(BaseModel):
     @field_validator("temperature")
     @classmethod
     def validate_temperature(cls, v: str) -> str:
+        """Reject a temperature that is not a number in range."""
         try:
             temp_float = float(v)
         except ValueError as e:
@@ -199,6 +201,7 @@ class UserLLMSettingsUpdate(BedrockCredentialFields):
     @field_validator("max_tokens")
     @classmethod
     def validate_max_tokens(cls, v: int | None) -> int | None:
+        """Reject a token limit outside the context window bounds."""
         if v is not None and not LLM_CONTEXT_WINDOW_MIN <= v <= LLM_CONTEXT_WINDOW_MAX:
             raise ValueError("max_tokens must be between 512 and 2,000,000")
         return v
@@ -206,6 +209,7 @@ class UserLLMSettingsUpdate(BedrockCredentialFields):
     @field_validator("temperature")
     @classmethod
     def validate_temperature(cls, v: str | None) -> str | None:
+        """Reject a temperature that is not a number in range."""
         if v is not None:
             try:
                 temp_float = float(v)

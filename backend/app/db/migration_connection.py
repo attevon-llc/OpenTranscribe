@@ -38,9 +38,11 @@ class SessionSet:
     """``PoolEvents.connect`` listener running one session-level ``SET`` statement."""
 
     def __init__(self, statement: str) -> None:
+        """Keep the ``statement`` to run on each new connection."""
         self.statement = statement
 
     def __call__(self, dbapi_connection: Any, _connection_record: Any) -> None:
+        """Run the statement on ``dbapi_connection`` with autocommit on, then restore the mode."""
         previous = dbapi_connection.autocommit
         dbapi_connection.autocommit = True
         try:

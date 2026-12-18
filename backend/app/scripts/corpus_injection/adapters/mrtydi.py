@@ -29,9 +29,11 @@ class MrTydiAdapter(PassageCorpusAdapter):
         split: str = "dev",
         cache_dir: Path | None = None,
     ) -> None:
+        """Read the Mr. TyDi corpus under ``root`` for ``language``."""
         super().__init__(root, language, query_count=query_count, split=split, cache_dir=cache_dir)
 
     def describe(self) -> CorpusInfo:
+        """Identify this copy of the Mr. TyDi corpus."""
         return CorpusInfo(
             key="mrtydi",
             name=f"Mr. TyDi v1.1 ({self.language})",

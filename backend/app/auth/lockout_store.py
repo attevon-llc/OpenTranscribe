@@ -70,6 +70,7 @@ class InMemoryLockoutStore:
         max_records: int = IN_MEMORY_MAX_RECORDS,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        """Create an empty in-memory store holding at most ``max_records`` records."""
         self._data: dict[str, str] = {}  # key -> JSON string, in write order
         self._expires: dict[str, float] = {}  # key -> clock() deadline, only for keys set with ex
         self._lock = threading.Lock()

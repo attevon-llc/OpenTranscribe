@@ -56,6 +56,7 @@ class ClaimLedger:
     ranges: dict[str, list[tuple[int, int]]] = field(default_factory=dict)
 
     def record(self, table: str, base: int, rows: int) -> None:
+        """Note that ``rows`` rows were added to ``table`` starting after ``base``."""
         self.ranges.setdefault(table, []).append((base + 1, base + rows))
 
 
@@ -124,6 +125,7 @@ class Shape:
         )
 
     def __post_init__(self) -> None:
+        """Reject a population of fewer than three users."""
         if self.users < 3:
             raise ValueError("users must be >= 3 (admin, heavy user, one ordinary user)")
         if self.tags < 3:

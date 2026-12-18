@@ -30,4 +30,6 @@ class TelemetryStatus(BaseModel):
 
 
 class TelemetryUpdate(BaseModel):
+    """The request body that turns telemetry on or off."""
+
     enabled: bool

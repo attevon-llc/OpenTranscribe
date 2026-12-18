@@ -71,6 +71,7 @@ def probe(cat: Catalog, tables: list[str]) -> CloudSeamsFacts:
 # Bound to a name: every arm from v377 to v449 is v376's fingerprint plus its own markers, and
 # a copy-pasted 10-term conjunction in 13 places is a place for them to drift apart silently.
 def matches_v376(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v376."""
     return (
         f.seams.has_cloud_seams
         and not f.seams.has_legacy_varchar_uuid

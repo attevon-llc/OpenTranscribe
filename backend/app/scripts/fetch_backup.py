@@ -184,6 +184,7 @@ def _fetch(cfg: dict[str, Any], secret: str | None, filename: str, *, force: boo
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the backup fetch command; return the exit code."""
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",

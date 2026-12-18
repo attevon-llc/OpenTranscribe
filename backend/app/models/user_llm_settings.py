@@ -142,4 +142,5 @@ class UserLLMSettings(Base):
         return bool(self.api_key) and not uses_aws_credentials(self.provider)
 
     def __repr__(self) -> str:
+        """Render the settings without the API key, for logs."""
         return f"<UserLLMSettings(user_id={self.user_id}, name={self.name}, provider={self.provider}, model={self.model_name})>"

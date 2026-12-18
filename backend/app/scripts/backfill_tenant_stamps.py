@@ -31,6 +31,7 @@ def _timestamp(value: str) -> datetime:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the tenant-stamp backfill command; return the exit code."""
     parser = argparse.ArgumentParser(prog="backfill_tenant_stamps", description=__doc__)
     parser.add_argument("--apply", action="store_true", help="Write the stamps (default: dry run).")
     parser.add_argument(

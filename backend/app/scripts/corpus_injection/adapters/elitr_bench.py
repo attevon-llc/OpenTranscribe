@@ -95,6 +95,7 @@ class ElitrBenchAdapter(CorpusAdapter):
     # ---------------------------------------------------------------- contract
 
     def describe(self) -> CorpusInfo:
+        """Identify this copy of the ELITR-Bench corpus."""
         return CorpusInfo(
             key=self.key,
             name="ELITR-Bench (QA over ELITR-minuting transcripts)",
@@ -110,9 +111,11 @@ class ElitrBenchAdapter(CorpusAdapter):
         )
 
     def meeting_ids(self) -> list[str]:
+        """The ids of the meetings in the corpus."""
         return sorted(p.stem for p in self._transcripts_dir.glob("*.txt"))
 
     def load(self, meeting_id: str) -> MeetingDoc:
+        """Load one meeting as a document."""
         path = self._transcripts_dir / f"{meeting_id}.txt"
         turns: list[Turn] = []
         speaker: str | None = None

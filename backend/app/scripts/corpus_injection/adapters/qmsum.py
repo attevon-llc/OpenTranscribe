@@ -58,6 +58,7 @@ class QMSumAdapter(CorpusAdapter):
         ami_root: Path | None = None,
         icsi_root: Path | None = None,
     ) -> None:
+        """Read the QMSum corpus under ``root``, optionally linked to the AMI and ICSI corpora."""
         super().__init__(root)
         self.ami_root = Path(ami_root) if ami_root else None
         self.icsi_root = Path(icsi_root) if icsi_root else None
@@ -80,6 +81,7 @@ class QMSumAdapter(CorpusAdapter):
         return match.group(1) if match else self._extracted.name
 
     def describe(self) -> CorpusInfo:
+        """Identify this copy of the QMSum corpus."""
         return CorpusInfo(
             key=self.key,
             name="QMSum (Yale-LILY)",
@@ -98,6 +100,7 @@ class QMSumAdapter(CorpusAdapter):
         return found
 
     def meeting_ids(self) -> list[str]:
+        """The ids of the meetings in the corpus."""
         return sorted(self._meeting_paths())
 
     # ------------------------------------------------------- timing sources
@@ -174,6 +177,7 @@ class QMSumAdapter(CorpusAdapter):
     # ------------------------------------------------------------- loading
 
     def load(self, meeting_id: str) -> MeetingDoc:
+        """Load one meeting as a document."""
         domain, path = self._meeting_paths()[meeting_id]
         raw = json.loads(path.read_text(encoding="utf-8"))
         turns = [

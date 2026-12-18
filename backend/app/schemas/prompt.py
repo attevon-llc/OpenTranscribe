@@ -31,6 +31,7 @@ class SummaryPromptBase(BaseModel):
     @field_validator("content_type")
     @classmethod
     def validate_content_type(cls, v: str | None) -> str | None:
+        """Reject a content type that is not allowed."""
         if v is not None and v not in ALLOWED_CONTENT_TYPES:
             raise ValueError(f"content_type must be one of: {sorted(ALLOWED_CONTENT_TYPES)}")
         return v
@@ -38,6 +39,7 @@ class SummaryPromptBase(BaseModel):
     @field_validator("tags")
     @classmethod
     def validate_tags(cls, v: list[str]) -> list[str]:
+        """Reject more than 20 tags."""
         if len(v) > 20:
             raise ValueError("Maximum 20 tags allowed per prompt")
         cleaned = []
@@ -68,6 +70,7 @@ class SummaryPromptUpdate(BaseModel):
     @field_validator("content_type")
     @classmethod
     def validate_content_type(cls, v: str | None) -> str | None:
+        """Reject a content type that is not allowed."""
         if v is not None and v not in ALLOWED_CONTENT_TYPES:
             raise ValueError(f"content_type must be one of: {sorted(ALLOWED_CONTENT_TYPES)}")
         return v
@@ -75,6 +78,7 @@ class SummaryPromptUpdate(BaseModel):
     @field_validator("tags")
     @classmethod
     def validate_tags(cls, v: list[str] | None) -> list[str] | None:
+        """Reject more than 20 tags."""
         if v is None:
             return v
         if len(v) > 20:

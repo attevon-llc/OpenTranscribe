@@ -77,6 +77,7 @@ class InMemoryStore:
     """
 
     def __init__(self) -> None:
+        """Create an empty in-memory session store."""
         self._data: dict[str, tuple[str, float | None]] = {}  # key -> (value, expire_at)
         self._lock = threading.Lock()
 

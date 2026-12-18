@@ -174,6 +174,7 @@ def _tag_permanent_errors(
 
 
 def main() -> int:
+    """Run the repair command; return the exit code."""
     parser = argparse.ArgumentParser(description="Fix files incorrectly marked as ERROR")
     parser.add_argument(
         "--dry-run", action="store_true", help="Show what would be done without making changes"

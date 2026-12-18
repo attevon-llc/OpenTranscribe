@@ -143,6 +143,8 @@ class ConversationSettings(BaseModel):
 
 
 class ConversationCreate(BaseModel):
+    """The request body that starts a conversation."""
+
     title: str | None = Field(default=None, max_length=255)
     scope: ChatScope = Field(default_factory=ChatScope)
     llm_config_uuid: str | None = None
@@ -236,6 +238,8 @@ class Citation(BaseModel):
 
 
 class ChatMessageOut(BaseModel):
+    """A chat message as returned to the client."""
+
     model_config = ConfigDict(from_attributes=True)
 
     uuid: str
@@ -278,6 +282,8 @@ class ConversationSummary(BaseModel):
 
 
 class ConversationDetail(ConversationSummary):
+    """A conversation with its scope and settings."""
+
     # Pydantic v2 deep-copies model defaults per instance, so a bare instance is
     # safe here and keeps mypy happy (default_factory over a BaseModel subclass
     # trips the plugin's overload resolution).
@@ -338,6 +344,8 @@ class ProjectSummary(BaseModel):
 
 
 class ProjectDetail(ProjectSummary):
+    """A chat project with its system prompt."""
+
     system_prompt: str | None = None
     scope: ChatScope = ChatScope()
     llm_config_uuid: str | None = None
@@ -347,6 +355,8 @@ class ProjectDetail(ProjectSummary):
 
 
 class ProjectList(BaseModel):
+    """The user's chat projects."""
+
     projects: list[ProjectSummary]
     total: int
 
@@ -360,6 +370,8 @@ class MessageList(BaseModel):
 
 
 class MessageCreate(BaseModel):
+    """The request body that sends one user message."""
+
     content: str = Field(..., min_length=1, max_length=MAX_MESSAGE_CHARS)
     search_mode: SearchMode | None = None
 
@@ -385,6 +397,8 @@ class ChatUserSettings(BaseModel):
 
 
 class ChatUserSettingsUpdate(BaseModel):
+    """A change to the user's chat settings; ``None`` fields stay unchanged."""
+
     system_prompt: str | None = Field(default=None, max_length=MAX_SYSTEM_PROMPT_CHARS)
     use_context_default: bool | None = None
     default_search_mode: SearchMode | None = None
@@ -487,6 +501,8 @@ class ChatAdminSettings(BaseModel):
 
 
 class ChatAdminSettingsUpdate(BaseModel):
+    """A change to the deployment's chat settings; ``None`` fields stay unchanged."""
+
     candidate_pool: int | None = Field(default=None, ge=1, le=500)
     final_chunks: int | None = Field(default=None, ge=1, le=100)
     max_chunks_per_file: int | None = Field(default=None, ge=1, le=50)

@@ -75,5 +75,7 @@ class SummaryResponse(BaseModel):
 
 
 class SummaryTaskRequest(BaseModel):
+    """The request body that asks for a summary."""
+
     force_regenerate: bool = False
     prompt_uuid: str | None = None

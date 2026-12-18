@@ -39,15 +39,18 @@ from app.core.process_auth_settings import get_process_auth_settings
 class CasScript(Protocol):
     """A registered compare-and-set script (``redis.commands.core.Script``)."""
 
-    def __call__(self, *, keys: list[str], args: list[Any]) -> Any: ...
+    def __call__(self, *, keys: list[str], args: list[Any]) -> Any:
+        """Run the compare-and-set script against ``keys`` and ``args``."""
 
 
 class CasStore(Protocol):
     """The slice of a Redis client the compare-and-set lockout path uses."""
 
-    def get(self, key: str, /) -> Any: ...
+    def get(self, key: str, /) -> Any:
+        """Return the value stored under ``key``."""
 
-    def register_script(self, script: str, /) -> CasScript: ...
+    def register_script(self, script: str, /) -> CasScript:
+        """Register a Lua ``script`` and return its callable."""
 
 
 class LockoutInfo(TypedDict):

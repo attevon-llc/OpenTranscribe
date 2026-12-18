@@ -59,10 +59,12 @@ class KeyIndex:
 
     @property
     def col(self) -> sa.ColumnElement:
+        """The indexed column of ``media_file``."""
         return _MEDIA_FILE.c[self.column]
 
     @property
     def predicate(self) -> sa.ColumnElement[bool]:
+        """The partial-index predicate: the key is set and is not the empty placeholder."""
         # '' is the placeholder an upload row carries until its object exists.
         return sa.and_(self.col.is_not(None), self.col != "")
 

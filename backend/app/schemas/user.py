@@ -1,3 +1,5 @@
+"""Schemas of users, tokens and their payloads."""
+
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
@@ -43,6 +45,8 @@ class UserSearchResult(BaseModel):
 
 
 class UserBase(BaseModel):
+    """The fields shared by every user schema."""
+
     email: EmailStr
     full_name: str | None = None
 
@@ -98,6 +102,8 @@ class UserCreateBase(UserBase):
 
 
 class UserUpdate(BaseModel):
+    """A change to a user; ``None`` fields stay unchanged."""
+
     email: EmailStr | None = None
     full_name: str | None = None
     password: str | None = None
@@ -183,7 +189,7 @@ class UserInDB(UserBase, UUIDBaseSchema):
 
 
 class User(UserInDB):
-    pass
+    """A user as returned to the client."""
 
 
 #: An action the admin user table may offer on an account row
@@ -216,6 +222,8 @@ class UserPage(BaseModel):
 
 
 class Token(BaseModel):
+    """An access and refresh token pair."""
+
     access_token: str
     token_type: str
     refresh_token: str | None = None
@@ -229,6 +237,8 @@ class TokenRefreshRequest(BaseModel):
 
 
 class TokenPayload(BaseModel):
+    """The claims carried by a token."""
+
     sub: str | None = None
     exp: int | None = None
     jti: str | None = None

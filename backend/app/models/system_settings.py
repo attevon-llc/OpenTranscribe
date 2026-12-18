@@ -34,4 +34,5 @@ class SystemSettings(Base):
     )
 
     def __repr__(self) -> str:
+        """Render the setting key and value."""
         return f"<SystemSettings(key='{self.key}', value='{self.value}')>"

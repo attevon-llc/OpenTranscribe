@@ -46,6 +46,7 @@ class PendingEpochs:
         self._clock = clock
 
     def __len__(self) -> int:
+        """Return how many revocations are waiting to be published."""
         with self._lock:
             return len(self._pending)
 

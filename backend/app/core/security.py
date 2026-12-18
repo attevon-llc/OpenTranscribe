@@ -1,3 +1,5 @@
+"""Password hashing and verification, with the FIPS-approved path when FIPS mode is on."""
+
 import contextlib
 import unicodedata
 

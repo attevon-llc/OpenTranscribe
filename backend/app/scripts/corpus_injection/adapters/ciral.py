@@ -29,9 +29,11 @@ class CiralAdapter(PassageCorpusAdapter):
         split: str = "dev",
         cache_dir: Path | None = None,
     ) -> None:
+        """Read the CIRAL corpus under ``root`` for ``language``."""
         super().__init__(root, language, query_count=query_count, split=split, cache_dir=cache_dir)
 
     def describe(self) -> CorpusInfo:
+        """Identify this copy of the CIRAL corpus."""
         return CorpusInfo(
             key="ciral",
             name=f"CIRAL v1.0 ({self.language})",

@@ -35,6 +35,8 @@ class GroupMappingBase(BaseModel):
 
 
 class GroupMappingCreate(GroupMappingBase):
+    """The request body that creates an identity-provider group mapping."""
+
     @model_validator(mode="after")
     def _grants_something(self) -> GroupMappingCreate:
         if self.group_uuid is None and self.grants_role is None:

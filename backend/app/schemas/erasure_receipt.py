@@ -13,6 +13,8 @@ from pydantic import Field
 
 
 class ErasureReceiptResponse(BaseModel):
+    """An erasure receipt as returned to the client."""
+
     model_config = ConfigDict(from_attributes=True)
 
     uuid: UUID
@@ -35,6 +37,8 @@ class ErasureReceiptResponse(BaseModel):
 
 
 class ErasureLedgerItem(BaseModel):
+    """One entry of the erasure ledger."""
+
     uuid: UUID
     subject_type: str
     status: str

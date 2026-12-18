@@ -44,6 +44,7 @@ import os
 import sys
 import tempfile
 from copy import deepcopy
+from datetime import UTC
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -59,7 +60,7 @@ _logger = logging.getLogger("benchmark_boundary")
 
 def log(msg: str) -> None:
     """Timestamped stdout line (matches the other benchmark scripts' style)."""
-    print(f"[{datetime.now():%H:%M:%S}] {msg}", flush=True)
+    print(f"[{datetime.now(UTC):%H:%M:%S}] {msg}", flush=True)
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -430,7 +431,7 @@ def write_summary_md(out_dir: Path, agg: dict[str, Any], flagged: list[dict[str,
     lines: list[str] = [
         "# Diarization Boundary Smoothing — Benchmark Summary",
         "",
-        f"Generated {datetime.now():%Y-%m-%d %H:%M:%S}. Headline metric: WSER (lower is better).",
+        f"Generated {datetime.now(UTC):%Y-%m-%d %H:%M:%S} UTC. Headline metric: WSER (lower is better).",
         "Bootstrap = paired CI on pooled (OFF - ON) improvement; significant iff ci_low > 0.",
         "",
         "## Per-dataset",
@@ -459,8 +460,9 @@ def write_summary_md(out_dir: Path, agg: dict[str, Any], flagged: list[dict[str,
     if flagged:
         lines.append("| file | model | flags |")
         lines.append("|---|---|---|")
-        for f in flagged:
-            lines.append(f"| {f['file_id']} | {f['model']} | {'; '.join(f['flags'])} |")
+        lines.extend(
+            f"| {f['file_id']} | {f['model']} | {'; '.join(f['flags'])} |" for f in flagged
+        )
     else:
         lines.append("None — no (file, model) regressed under ON smoothing.")
     lines.append("")
@@ -505,6 +507,7 @@ def compare_baseline(agg: dict[str, Any], baseline_path: Path, out_dir: Path) ->
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse the command line."""
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -551,6 +554,7 @@ def _verdict(build_failures: int, flagged: list[dict[str, Any]]) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the benchmark; return the exit code."""
     require_container()
     args = parse_args(argv)
 

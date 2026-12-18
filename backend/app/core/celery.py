@@ -1,3 +1,5 @@
+"""The Celery application: configuration, queues, signal receivers and worker lifecycle wiring."""
+
 # Telemetry opt-outs must be in os.environ before anything can import huggingface_hub (it reads
 # them at import). Keep this the first import.
 from app.core import privacy_env  # noqa: F401  # isort: skip
@@ -288,7 +290,7 @@ celery_app.conf.update(
     #             6=admin  8=maintenance
     # NLP queue:  3=user-triggered  5=auto-pipeline  7=admin-batch  9=background
     # Download:   3=single-url  6=playlist
-    # Embedding:  2=pipeline-critical
+    # Embedding queue: 2=pipeline-critical
     # Utility:    1=emergency  3=operational  5=routine  7=background  9=dev-tools
     task_queues=CELERY_QUEUES,
     task_create_missing_queues=False,  # Catch queue name typos at dispatch time

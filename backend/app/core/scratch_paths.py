@@ -4,7 +4,7 @@ The env-reading resolvers live here with the default paths they fall back to.
 """
 
 import logging
-import os
+from pathlib import Path
 
 from app.core.env import env_bool
 from app.core.env import env_is_set
@@ -82,8 +82,8 @@ def resolve_engine_shared_volume_path() -> str:
     if not configured or configured == ENGINE_SHARED_VOLUME_DEFAULT:
         return ENGINE_SHARED_VOLUME_DEFAULT
 
-    configured_exists = os.path.isdir(configured)
-    default_exists = os.path.isdir(ENGINE_SHARED_VOLUME_DEFAULT)
+    configured_exists = Path(configured).is_dir()
+    default_exists = Path(ENGINE_SHARED_VOLUME_DEFAULT).is_dir()
 
     if not configured_exists:
         if not default_exists:
@@ -138,7 +138,7 @@ def _stat_dev(path: str) -> int | None:
     directly instead.
     """
     try:
-        return os.stat(path).st_dev
+        return Path(path).stat().st_dev
     except OSError:
         return None
 

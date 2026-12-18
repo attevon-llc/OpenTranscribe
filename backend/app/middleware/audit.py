@@ -46,9 +46,11 @@ class AuditMiddleware:
     REQUEST_ID_HEADER = "X-Request-ID"
 
     def __init__(self, app: ASGIApp) -> None:
+        """Wrap the ASGI application ``app``."""
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Stamp the request id (taken from the header or generated) for the duration of the request."""
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return

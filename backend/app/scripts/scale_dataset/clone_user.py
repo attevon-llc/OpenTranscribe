@@ -93,9 +93,22 @@ def count_ids(ctx: Context) -> dict[str, int]:
     """Ids to reserve per table, from plans and the bundle shape alone (no text work)."""
     shape = ctx.bundle.manifest["shape"]
     c = dict.fromkeys(
-        ("organization", "organization_membership", "user", "tag", "collection", "media_file",
-         "speaker", "transcript_segment", "file_tag", "collection_member", "collection_share",
-         "comment"), 0)  # fmt: skip
+        (
+            "organization",
+            "organization_membership",
+            "user",
+            "tag",
+            "collection",
+            "media_file",
+            "speaker",
+            "transcript_segment",
+            "file_tag",
+            "collection_member",
+            "collection_share",
+            "comment",
+        ),
+        0,
+    )
     c["organization"] = ctx.orgs
     c["organization_membership"] = ctx.users if ctx.orgs else 0
     c["user"] = ctx.users
@@ -137,30 +150,68 @@ def _head(
     for i in range(ctx.orgs):
         oid = cursor.take("organization")
         org_ids.append(oid)
-        b.add("organization", (oid, clone_uuid(ctx.dataset, "organization", "-", i),
-                               f"{ctx.dataset} org {i + 1}", f"{ctx.dataset}-org-{i + 1}", True))  # fmt: skip
+        b.add(
+            "organization",
+            (
+                oid,
+                clone_uuid(ctx.dataset, "organization", "-", i),
+                f"{ctx.dataset} org {i + 1}",
+                f"{ctx.dataset}-org-{i + 1}",
+                True,
+            ),
+        )
     window_start = ctx.pop.anchor - timedelta(days=ctx.pop.window_days + 30)
     created = _naive(window_start)
     for n in range(1, ctx.users + 1):
         uid = cursor.take("user")
         user_ids[n] = uid
         stamp = _naive(window_start)
-        b.add("user", (uid, clone_uuid(ctx.dataset, "user", "-", n), user_email(ctx.dataset, n),
-                       ctx.password_hash, f"{ctx.dataset} bot {n}", True, False, False, "user", "local",
-                       False, False, True, stamp, stamp))  # fmt: skip
+        b.add(
+            "user",
+            (
+                uid,
+                clone_uuid(ctx.dataset, "user", "-", n),
+                user_email(ctx.dataset, n),
+                ctx.password_hash,
+                f"{ctx.dataset} bot {n}",
+                True,
+                False,
+                False,
+                "user",
+                "local",
+                False,
+                False,
+                True,
+                stamp,
+                stamp,
+            ),
+        )
         oi = ctx.org_index(n)
         if oi is not None:
             role = "org:admin" if n <= ctx.orgs else "org:member"
-            b.add("organization_membership",
-                  (cursor.take("organization_membership"), org_ids[oi], uid, role))  # fmt: skip
+            b.add(
+                "organization_membership",
+                (cursor.take("organization_membership"), org_ids[oi], uid, role),
+            )
     org_tags: list[dict[int, int]] = []
     for i, oid in enumerate(org_ids):
         tags: dict[int, int] = {}
         for idx, name in enumerate(ctx.pop.vocabulary):
             tid = cursor.take("tag")
             tags[idx] = tid
-            b.add("tag", (tid, clone_uuid(ctx.dataset, "tag", "org", f"{i}.{idx}"), name,
-                          normalize_tag_name(name), user_ids[i + 1], oid, "manual", created))  # fmt: skip
+            b.add(
+                "tag",
+                (
+                    tid,
+                    clone_uuid(ctx.dataset, "tag", "org", f"{i}.{idx}"),
+                    name,
+                    normalize_tag_name(name),
+                    user_ids[i + 1],
+                    oid,
+                    "manual",
+                    created,
+                ),
+            )
         org_tags.append(tags)
     return b, org_tags
 
@@ -190,9 +241,14 @@ def _audience(ctx: Context, n: int, up: UserPlan, pick: int | None) -> tuple[int
 
 
 def _user_batch(
-    ctx: Context, cursor: IdCursor, n: int, user_ids: dict[int, int], org_ids: list[int],
-    org_tags: list[dict[int, int]], roster: RosterCollector | None,
-) -> Batch:  # fmt: skip
+    ctx: Context,
+    cursor: IdCursor,
+    n: int,
+    user_ids: dict[int, int],
+    org_ids: list[int],
+    org_tags: list[dict[int, int]],
+    roster: RosterCollector | None,
+) -> Batch:
     pop, ds = ctx.pop, ctx.dataset
     up: UserPlan = pop.plan_user(ds, n)
     oi = ctx.org_index(n)
@@ -209,8 +265,19 @@ def _user_batch(
             tid = cursor.take("tag")
             tag_ids[idx] = tid
             name = pop.vocabulary[idx]
-            b.add("tag", (tid, clone_uuid(ds, "tag", "-", f"{n}.{idx}"), name, normalize_tag_name(name),
-                          user_ids[n], None, "manual", created))  # fmt: skip
+            b.add(
+                "tag",
+                (
+                    tid,
+                    clone_uuid(ds, "tag", "-", f"{n}.{idx}"),
+                    name,
+                    normalize_tag_name(name),
+                    user_ids[n],
+                    None,
+                    "manual",
+                    created,
+                ),
+            )
 
     coll_ids: list[int] = []
     shares: dict[int, list[int]] = {}
@@ -219,24 +286,57 @@ def _user_batch(
         coll_ids.append(cid)
         # Unique across an organization's members (uq_collection_org_name), so the owner is in it.
         cname = f"{pop.vocabulary[(n + i) % len(pop.vocabulary)].title()} collection {n}-{i + 1}"
-        b.add("collection", (cid, clone_uuid(ds, "collection", "-", f"{n}.{i}"), cname,
-                             user_ids[n], org, created, created))  # fmt: skip
+        b.add(
+            "collection",
+            (
+                cid,
+                clone_uuid(ds, "collection", "-", f"{n}.{i}"),
+                cname,
+                user_ids[n],
+                org,
+                created,
+                created,
+            ),
+        )
         target = ctx.share_target(n, i) if i < up.shared_collections else None
         if target is not None:
             shares[cid] = [user_ids[target]]
-            b.add("collection_share", (cursor.take("collection_share"),
-                  clone_uuid(ds, "collection_share", "-", f"{n}.{i}"), cid, user_ids[n], "user",
-                  user_ids[target], "viewer", created))  # fmt: skip
+            b.add(
+                "collection_share",
+                (
+                    cursor.take("collection_share"),
+                    clone_uuid(ds, "collection_share", "-", f"{n}.{i}"),
+                    cid,
+                    user_ids[n],
+                    "user",
+                    user_ids[target],
+                    "viewer",
+                    created,
+                ),
+            )
             if roster is not None:
                 roster.note_share(target, str(clone_uuid(ds, "collection", "-", f"{n}.{i}")))
 
     scope = UserScope(n, user_ids[n], org, tag_ids, coll_ids, shares)
     names = dict(enumerate(pop.vocabulary))
     for k, fp in enumerate(plans, start=1):
-        out = clone_file(pop, ds, ctx.bundle.get(ctx.pick(n, k)), scope, k, fp, cursor,
-                         tag_names=names, collection_pick=ctx.collection_pick(n, k, up.collections))  # fmt: skip
+        out = clone_file(
+            pop,
+            ds,
+            ctx.bundle.get(ctx.pick(n, k)),
+            scope,
+            k,
+            fp,
+            cursor,
+            tag_names=names,
+            collection_pick=ctx.collection_pick(n, k, up.collections),
+        )
         b.merge(out)
         if roster is not None:
-            roster.note_file(n, out.record["file_uuid"], out.record["canary"],
-                             _audience(ctx, n, up, ctx.collection_pick(n, k, up.collections)))  # fmt: skip
+            roster.note_file(
+                n,
+                out.record["file_uuid"],
+                out.record["canary"],
+                _audience(ctx, n, up, ctx.collection_pick(n, k, up.collections)),
+            )
     return b

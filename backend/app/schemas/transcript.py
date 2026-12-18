@@ -23,6 +23,8 @@ class SegmentSpeakerUpdate(BaseModel):
 
 
 class TranscriptSegmentBase(BaseModel):
+    """The fields shared by every transcript segment schema."""
+
     start_time: float
     end_time: float
     text: str

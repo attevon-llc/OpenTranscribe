@@ -123,9 +123,11 @@ class UnackedDelivery:
 
     @property
     def is_stage(self) -> bool:
+        """Whether this message is a transcription pipeline stage with a run id."""
         return self.task_name in TRANSCRIPTION_STAGES and bool(self.run_id)
 
     def age(self, now: float) -> float | None:
+        """Seconds since delivery at ``now``, or ``None`` when delivery is unknown."""
         return None if self.delivered_at is None else now - self.delivered_at
 
 

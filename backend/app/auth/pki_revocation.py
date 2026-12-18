@@ -12,6 +12,7 @@ from collections import OrderedDict
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
+from pathlib import Path
 
 import httpx
 from cryptography import x509
@@ -112,8 +113,7 @@ def _load_issuer_certificate() -> x509.Certificate | None:
         return None
 
     try:
-        with open(ca_cert_path, "rb") as f:
-            ca_pem = f.read()
+        ca_pem = Path(ca_cert_path).read_bytes()
         return x509.load_pem_x509_certificate(ca_pem, default_backend())
     except FileNotFoundError:
         logger.error(f"CA certificate file not found: {ca_cert_path}")
@@ -170,12 +170,13 @@ def _get_crl_urls(cert: x509.Certificate) -> list[str] | None:
     """
     try:
         crl_dp = cert.extensions.get_extension_for_class(x509.CRLDistributionPoints)
-        crl_urls = []
-        for dp in crl_dp.value:
-            if dp.full_name:
-                for name in dp.full_name:
-                    if isinstance(name, x509.UniformResourceIdentifier):
-                        crl_urls.append(str(name.value))
+        crl_urls = [
+            str(name.value)
+            for dp in crl_dp.value
+            if dp.full_name
+            for name in dp.full_name
+            if isinstance(name, x509.UniformResourceIdentifier)
+        ]
         if not crl_urls:
             logger.debug("No CRL distribution point URLs found in certificate")
             return None

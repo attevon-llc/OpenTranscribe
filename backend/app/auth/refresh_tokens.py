@@ -67,7 +67,8 @@ class RefreshTokenOps:
         @staticmethod
         def _hash_token(token: str) -> str: ...
 
-        def verify_token_with_fallback(self, token: str) -> dict: ...
+        def verify_token_with_fallback(self, token: str) -> dict:
+            """Verify ``token``, falling back to the durable store when Redis is down."""
 
         def is_token_revoked(
             self,
@@ -75,11 +76,11 @@ class RefreshTokenOps:
             db: Session | None = None,
             user_uuid: str | None = None,
             issued_at: int | None = None,
-        ) -> bool: ...
+        ) -> bool:
+            """Report whether the token ``jti`` has been revoked."""
 
-        def revoke_token(
-            self, db: Session, jti: str, expires_at: datetime | None = None
-        ) -> None: ...
+        def revoke_token(self, db: Session, jti: str, expires_at: datetime | None = None) -> None:
+            """Revoke the token ``jti`` until ``expires_at``."""
 
         def _publish_revocation(
             self, jti: str, expires_at: datetime | None, owner_id: int | None, *, durable: bool

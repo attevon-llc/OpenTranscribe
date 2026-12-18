@@ -55,7 +55,7 @@ class UserMFA(Base):
 
     # Hashed backup codes stored as JSON array
     # Each code is SHA-256 hashed before storage
-    # Format: ["hash1", "hash2", ...]
+    # Stored as a JSON list of those hashes.
     backup_codes: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
 
     # Timestamps
@@ -75,4 +75,5 @@ class UserMFA(Base):
     user: Mapped["User"] = relationship("User", back_populates="mfa")
 
     def __repr__(self) -> str:
+        """Render the MFA record without its secrets, for logs."""
         return f"<UserMFA(id={self.id}, user_id={self.user_id}, enabled={self.totp_enabled})>"

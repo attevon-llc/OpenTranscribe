@@ -49,11 +49,6 @@ class ModelLicenceAcceptance(Base):
             name="ck_model_licence_acceptance_by",
         ),
         Index("ix_model_licence_acceptance_model_version", "model_id", "licence_sha256"),
-        Index(
-            "ix_model_licence_acceptance_recent",
-            text("accepted_at DESC"),
-            text("id DESC"),
-        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

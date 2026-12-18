@@ -14,7 +14,7 @@ state this repo was in:
   deployment signed refresh tokens HS512),
 * ``token_service.create_token`` had the same branch inline with a different gate,
 * ``token_service.token_needs_upgrade`` had a third,
-* ``core.security.verify_token`` had its own accept list,
+* ``auth.token_verify.verify_token`` had its own accept list,
 * the two request-path verifiers hardcoded a fourth.
 
 Four of the five were individually defensible. The defect was that there were five.

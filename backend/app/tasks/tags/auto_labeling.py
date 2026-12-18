@@ -22,6 +22,7 @@ from app.core.constants.notifications import NOTIFICATION_TYPE_AUTO_LABEL_STATUS
 from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.core.queues import NLPPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.services.files import post_processing_status
 from app.services.notifications.notification_service import send_file_cache_invalidation
@@ -51,7 +52,7 @@ def send_auto_label_notification(
     )
 
 
-@celery_app.task(name="ai.group_batch_files", priority=NLPPriority.BACKGROUND)
+@celery_app.task(name="ai.group_batch_files", base=OneShotTask, priority=NLPPriority.BACKGROUND)
 def group_batch_files_task(batch_id: int, user_id: int) -> dict[str, Any]:
     """Group batch files by shared topics into collections.
 
@@ -164,7 +165,9 @@ def _file_refs_for_suggestions(
     ]
 
 
-@celery_app.task(name="ai.retroactive_auto_label", priority=NLPPriority.BACKGROUND)
+@celery_app.task(
+    name="ai.retroactive_auto_label", base=OneShotTask, priority=NLPPriority.BACKGROUND
+)
 def retroactive_auto_label_task(
     user_id: int,
     file_uuids: list[str] | None = None,
@@ -281,7 +284,7 @@ def retroactive_auto_label_task(
         return {"status": "failed", "error": str(e)}
 
 
-@celery_app.task(name="ai.auto_label_batch", priority=NLPPriority.BACKGROUND)
+@celery_app.task(name="ai.auto_label_batch", base=OneShotTask, priority=NLPPriority.BACKGROUND)
 def auto_label_batch_task(
     suggestion_ids: list[int],
     user_id: int,

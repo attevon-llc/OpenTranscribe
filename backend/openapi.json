@@ -16915,6 +16915,105 @@
         "title": "PasswordResetRequestBody",
         "type": "object"
       },
+      "PasswordTierPresetsResponse": {
+        "description": "The rules of every tier, so the admin panel previews a tier without a copy of them.",
+        "properties": {
+          "tier_presets": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PasswordTierRules"
+            },
+            "propertyNames": {
+              "enum": [
+                "basic",
+                "standard",
+                "hardened",
+                "custom"
+              ]
+            },
+            "title": "Tier Presets",
+            "type": "object"
+          }
+        },
+        "required": [
+          "tier_presets"
+        ],
+        "title": "PasswordTierPresetsResponse",
+        "type": "object"
+      },
+      "PasswordTierRules": {
+        "description": "What one password tier enforces with the stored settings (``auth.password_policy``).",
+        "properties": {
+          "blocklist_default": {
+            "title": "Blocklist Default",
+            "type": "boolean"
+          },
+          "blocklist_enabled": {
+            "title": "Blocklist Enabled",
+            "type": "boolean"
+          },
+          "history_count": {
+            "title": "History Count",
+            "type": "integer"
+          },
+          "is_preset": {
+            "title": "Is Preset",
+            "type": "boolean"
+          },
+          "max_age_days": {
+            "title": "Max Age Days",
+            "type": "integer"
+          },
+          "max_length": {
+            "title": "Max Length",
+            "type": "integer"
+          },
+          "min_age_hours": {
+            "title": "Min Age Hours",
+            "type": "integer"
+          },
+          "min_length": {
+            "title": "Min Length",
+            "type": "integer"
+          },
+          "min_length_with_mfa": {
+            "title": "Min Length With Mfa",
+            "type": "integer"
+          },
+          "require_digit": {
+            "title": "Require Digit",
+            "type": "boolean"
+          },
+          "require_lowercase": {
+            "title": "Require Lowercase",
+            "type": "boolean"
+          },
+          "require_special": {
+            "title": "Require Special",
+            "type": "boolean"
+          },
+          "require_uppercase": {
+            "title": "Require Uppercase",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_preset",
+          "min_length",
+          "min_length_with_mfa",
+          "max_length",
+          "require_uppercase",
+          "require_lowercase",
+          "require_digit",
+          "require_special",
+          "history_count",
+          "max_age_days",
+          "min_age_hours",
+          "blocklist_enabled",
+          "blocklist_default"
+        ],
+        "title": "PasswordTierRules",
+        "type": "object"
+      },
       "PendingAccount": {
         "description": "One account awaiting a decision.\n\n``auth_type`` is the load-bearing field: \"someone self-registered\" and \"an\nidentity provider minted this on first login\" are very different things to be\napproving, and they are indistinguishable from the email alone.",
         "properties": {
@@ -34742,6 +34841,33 @@
           }
         ],
         "summary": "Migrate From Env",
+        "tags": [
+          "auth-config"
+        ]
+      }
+    },
+    "/api/admin/auth-config/password-policy/tiers": {
+      "get": {
+        "description": "The rules each password tier enforces with the stored settings.\n\nThe password-policy panel previews a tier from this before the admin saves it.",
+        "operationId": "get_password_tier_presets_api_admin_auth_config_password_policy_tiers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordTierPresetsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Password Tier Presets",
         "tags": [
           "auth-config"
         ]

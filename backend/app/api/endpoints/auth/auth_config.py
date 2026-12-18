@@ -32,6 +32,7 @@ from app.models.user import User
 from app.schemas.auth_config import AuthConfigAuditPage
 from app.schemas.auth_config import AuthConfigAuditResponse
 from app.schemas.auth_config import AuthConfigResponse
+from app.schemas.auth_config import PasswordTierPresetsResponse
 from app.services.accounts.user_queries import get_email_by_user_id
 from app.services.auth import auth_config_keys
 from app.services.auth.auth_config_queries import configs_by_category
@@ -194,6 +195,19 @@ def get_all_configs(
             result[category].append(AuthConfigResponse(**config_dict))
 
     return result
+
+
+@router.get("/password-policy/tiers", response_model=PasswordTierPresetsResponse)
+def get_password_tier_presets(
+    current_user: User = Depends(get_current_active_superuser),
+) -> PasswordTierPresetsResponse:
+    """The rules each password tier enforces with the stored settings.
+
+    The password-policy panel previews a tier from this before the admin saves it.
+    """
+    from app.auth.password_policy import tier_presets
+
+    return PasswordTierPresetsResponse.model_validate({"tier_presets": tier_presets()})
 
 
 @router.get("/{category}", response_model=dict[str, Any])

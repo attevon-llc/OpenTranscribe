@@ -243,6 +243,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/auth-config/password-policy/tiers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Password Tier Presets
+         * @description The rules each password tier enforces with the stored settings.
+         *
+         *     The password-policy panel previews a tier from this before the admin saves it.
+         */
+        get: operations["get_password_tier_presets_api_admin_auth_config_password_policy_tiers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/auth-config/{category}": {
         parameters: {
             query?: never;
@@ -20454,6 +20476,48 @@ export interface components {
             email: string;
         };
         /**
+         * PasswordTierPresetsResponse
+         * @description The rules of every tier, so the admin panel previews a tier without a copy of them.
+         */
+        PasswordTierPresetsResponse: {
+            /** Tier Presets */
+            tier_presets: {
+                [key: string]: components["schemas"]["PasswordTierRules"];
+            };
+        };
+        /**
+         * PasswordTierRules
+         * @description What one password tier enforces with the stored settings (``auth.password_policy``).
+         */
+        PasswordTierRules: {
+            /** Blocklist Default */
+            blocklist_default: boolean;
+            /** Blocklist Enabled */
+            blocklist_enabled: boolean;
+            /** History Count */
+            history_count: number;
+            /** Is Preset */
+            is_preset: boolean;
+            /** Max Age Days */
+            max_age_days: number;
+            /** Max Length */
+            max_length: number;
+            /** Min Age Hours */
+            min_age_hours: number;
+            /** Min Length */
+            min_length: number;
+            /** Min Length With Mfa */
+            min_length_with_mfa: number;
+            /** Require Digit */
+            require_digit: boolean;
+            /** Require Lowercase */
+            require_lowercase: boolean;
+            /** Require Special */
+            require_special: boolean;
+            /** Require Uppercase */
+            require_uppercase: boolean;
+        };
+        /**
          * PendingAccount
          * @description One account awaiting a decision.
          *
@@ -28153,6 +28217,26 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    get_password_tier_presets_api_admin_auth_config_password_policy_tiers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordTierPresetsResponse"];
                 };
             };
         };

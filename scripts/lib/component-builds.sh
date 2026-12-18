@@ -2,6 +2,75 @@
 # Sourced by scripts/build/docker-build-push.sh: the per-component build functions (one architecture
 # leg per call, then the index). They use the script's globals (BUILD_MODE, VERSION_FULL,
 # COMPONENT_*, REPO_*) and helpers (build_announce, build_leg_tag, build_identity_labels, ...).
+#
+# Every build is a Bake target of scripts/build/docker-bake.hcl, which owns the
+# context, Dockerfile, stage, fixed build args and platforms of each image. Shell adds only what
+# changes per run: tags, platform, build identity, cache and the output. Leg tags, index assembly,
+# signing and scans stay in shell.
+# Docs: https://docs.docker.com/build/bake/reference/ ; --set overrides:
+# https://docs.docker.com/build/bake/overrides/ ; matrix of the engine legs:
+# https://docs.docker.com/build/bake/matrices/ .
+
+_BAKE_FILE="scripts/build/docker-bake.hcl"
+
+# Turn buildx-style words (the form build_identity_labels, build_cache_args, build_tag_args,
+# build_backend_identity_args and engine-image-build.sh --print-build-args print) into Bake
+# `--set <target>.<key>=<value>` overrides, one word per line on stdout.
+# Args: $1 bake target · the rest: --tag --label --build-arg --build-context --target
+# --cache-from --cache-to, each followed by its value.
+bake_set_words() {
+    local target="$1" flag key
+    shift
+    while [ $# -gt 0 ]; do
+        flag="$1"
+        case "${flag}" in
+            --tag) key="tags" ;;
+            --label) key="labels." ;;
+            --build-arg) key="args." ;;
+            --build-context) key="contexts." ;;
+            --target) key="target" ;;
+            --cache-from) key="cache-from" ;;
+            --cache-to) key="cache-to" ;;
+            *)
+                print_error "bake_set_words: no Bake override for '${flag}'"
+                return 1
+                ;;
+        esac
+        [ $# -ge 2 ] || {
+            print_error "bake_set_words: ${flag} needs a value"
+            return 1
+        }
+        case "${key}" in
+            *.) printf '%s\n' "--set" "${target}.${key}$2" ;;
+            *) printf '%s\n' "--set" "${target}.${key}=$2" ;;
+        esac
+        shift 2
+    done
+}
+
+# Run one Bake target for ONE platform: `bake --load|--push`, or `bake --print` under DRY_RUN
+# (the resolved definition as JSON, no daemon, nothing built). Output goes to stderr so callers
+# that return a tag on stdout stay clean.
+# Args: $1 bake target · $2 platform · the rest: buildx-style words for bake_set_words.
+bake_leg() {
+    local target="$1" platform="$2"
+    shift 2
+    local set_args
+    mapfile -t set_args < <(bake_set_words "${target}" "$@") || return 1
+
+    # One --set per platform: a comma list would be a single (invalid) platform string in the definition.
+    local cmd=(docker buildx bake -f "${_BAKE_FILE}" "${set_args[@]}") one_platform
+    while IFS= read -r one_platform; do
+        cmd+=(--set "${target}.platform=${one_platform}")
+    done < <(tr ',' '\n' <<<"${platform}")
+    if [ "${DRY_RUN}" = "true" ]; then
+        cmd+=(--print)
+    else
+        [ -z "${CACHE_FLAG}" ] || cmd+=("${CACHE_FLAG}")
+        cmd+=("$(build_output_flag)")
+    fi
+    "${cmd[@]}" "${target}" >&2
+}
 
 # Build one architecture LEG of a capability-bearing component (backend, lite)
 # and tag it repo:vX.Y.Z-<cap>-<arch>. Returns the leg tag on stdout
@@ -15,9 +84,9 @@
 # platform by construction (build_platforms() collapses to the host arch), so
 # there is exactly one leg and tagging it twice is unambiguous.
 build_one_leg() {
-    local component="$1" repo="$2" dockerfile_dir="$3" dockerfile="$4" arch="$5"
-    shift 5
-    local extra_build_args=("$@")
+    local component="$1" repo="$2" target="$3" arch="$4"
+    shift 4
+    local extra_words=("$@")
 
     local cap="${COMPONENT_CAPABILITY[${component}]}"
     local leg_tag
@@ -32,20 +101,9 @@ build_one_leg() {
     mapfile -t identity_args < <(build_identity_labels)
     mapfile -t cache_args < <(build_cache_args "${repo}" "${arch}")
 
-    (
-        cd "${dockerfile_dir}"
-        docker buildx build \
-            --platform "${arch}" \
-            --file "${dockerfile}" \
-            "${identity_args[@]}" \
-            "${extra_build_args[@]}" \
-            --tag "${leg_tag}" \
-            "${extra_tags[@]}" \
-            "${cache_args[@]}" \
-            ${CACHE_FLAG} \
-            "$(build_output_flag)" \
-            .
-    ) >&2 || return 1
+    bake_leg "${target}" "${arch}" \
+        "${identity_args[@]}" "${extra_words[@]}" \
+        --tag "${leg_tag}" "${extra_tags[@]}" "${cache_args[@]}" || return 1
 
     echo "${leg_tag}"
 }
@@ -66,7 +124,7 @@ build_backend() {
         [ -n "${arch}" ] || continue
         # Assign first: `legs+=("$(...)")` exits 0 whatever the substitution did, so a failed
         # docker build was reported "built" (the v0.6.0 lite arm64 leg).
-        leg_tag="$(build_one_leg "${component}" "${REPO_BACKEND}" "backend" "Dockerfile.prod" "${arch}" "${identity_build_args[@]}")" || return 1
+        leg_tag="$(build_one_leg "${component}" "${REPO_BACKEND}" "backend" "${arch}" "${identity_build_args[@]}")" || return 1
         legs+=("${leg_tag}")
     done < <(build_platform_list "${component}")
 
@@ -90,8 +148,7 @@ build_backend_lite() {
         [ -n "${arch}" ] || continue
         # Assign first: `legs+=("$(...)")` exits 0 whatever the substitution did, so a failed
         # docker build was reported "built" (the v0.6.0 lite arm64 leg).
-        leg_tag="$(build_one_leg "${component}" "${REPO_BACKEND_LITE}" "backend" "Dockerfile.prod" "${arch}" \
-            --target lite --build-arg REQUIREMENTS=requirements-lite.txt "${identity_build_args[@]}")" || return 1
+        leg_tag="$(build_one_leg "${component}" "${REPO_BACKEND_LITE}" "lite" "${arch}" "${identity_build_args[@]}")" || return 1
         legs+=("${leg_tag}")
     done < <(build_platform_list "${component}")
 
@@ -121,7 +178,7 @@ build_engine() {
     local arch leg_tag
     while IFS= read -r arch; do
         [ -n "${arch}" ] || continue
-        leg_tag="$(build_one_leg "${component}" "${repo}" "." "engine/Dockerfile.prod" "${arch}" "${engine_build_args[@]}")" || return 1
+        leg_tag="$(build_one_leg "${component}" "${repo}" "${component}" "${arch}" "${engine_build_args[@]}")" || return 1
         legs+=("${leg_tag}")
     done < <(build_platform_list "${component}")
 
@@ -142,20 +199,8 @@ build_frontend() {
     mapfile -t build_args < <(build_frontend_identity_args)
     mapfile -t cache_args < <(build_cache_args "${REPO_FRONTEND}" "$(build_platforms "${component}")")
 
-    cd frontend || return 1
-
-    docker buildx build \
-        --platform "$(build_platforms "${component}")" \
-        --file Dockerfile.prod \
-        "${build_args[@]}" \
-        "${identity_args[@]}" \
-        "${tag_args[@]}" \
-        "${cache_args[@]}" \
-        ${CACHE_FLAG} \
-        "$(build_output_flag)" \
-        .
-
-    cd ..
+    bake_leg frontend "$(build_platforms "${component}")" \
+        "${build_args[@]}" "${identity_args[@]}" "${tag_args[@]}" "${cache_args[@]}" || return 1
 
     print_success "Frontend image built (${BUILD_MODE} mode)"
     printf '%s\n' "${tag_args[@]}" | grep -v '^--tag$' | sed 's/^/  - /'
@@ -171,28 +216,12 @@ build_docs() {
     mapfile -t identity_args < <(build_identity_labels)
     mapfile -t cache_args < <(build_cache_args "${REPO_DOCS}" "$(build_platforms "${component}")")
 
-    cd docs-site || return 1
-
-    # OT_VERSION drives the homepage version badge. docs-site/Dockerfile.prod has
-    # declared this ARG all along and this script never passed it, so every
-    # published opentranscribe-docs image rendered an empty badge — the badge only
-    # ever worked for local `opentr.sh` builds, which do pass it.
-    #
-    # DOCS_BASE_URL keeps internal links correct when proxied at /docs/.
-    docker buildx build \
-        --platform "$(build_platforms "${component}")" \
-        --file Dockerfile \
-        --build-arg DOCS_BASE_URL=/docs/ \
-        --build-arg OT_VERSION="${VERSION_FULL}" --build-arg GIT_SHA="${COMMIT_SHA}" \
-        --build-arg APK_SECURITY_REFRESH="${OT_APK_SECURITY_REFRESH:-$(date -u +%Y-%m-%d)}" \
-        "${identity_args[@]}" \
-        "${tag_args[@]}" \
-        "${cache_args[@]}" \
-        ${CACHE_FLAG} \
-        "$(build_output_flag)" \
-        .
-
-    cd ..
+    # OT_VERSION drives the homepage version badge (docs-site/Dockerfile.prod declares the ARG);
+    # DOCS_BASE_URL (fixed, in docker-bake.hcl) keeps internal links correct when proxied at /docs/.
+    bake_leg docs "$(build_platforms "${component}")" \
+        --build-arg "OT_VERSION=${VERSION_FULL}" --build-arg "GIT_SHA=${COMMIT_SHA}" \
+        --build-arg "APK_SECURITY_REFRESH=${OT_APK_SECURITY_REFRESH:-$(date -u +%Y-%m-%d)}" \
+        "${identity_args[@]}" "${tag_args[@]}" "${cache_args[@]}" || return 1
 
     print_success "Docs image built (${BUILD_MODE} mode)"
     printf '%s\n' "${tag_args[@]}" | grep -v '^--tag$' | sed 's/^/  - /'

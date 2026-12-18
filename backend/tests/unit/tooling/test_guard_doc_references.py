@@ -84,6 +84,22 @@ def test_dispatcher_arms_come_from_each_script_not_a_list() -> None:
     assert "update-full" not in guard.subcommands("opentr.sh")
 
 
+def test_offline_pages_are_checked_against_the_offline_wrapper() -> None:
+    page = "```bash\n./opentr.sh restart\n./opentr.sh clean\n./opentr.sh fresh-destroy x\n```"
+    assert guard.find_stale(page, offline=True) == ["./opentr.sh fresh-destroy"]
+    assert guard.find_stale("```bash\n./opentr.sh no-such-sub-zzz\n```", offline=True) == [
+        "./opentr.sh no-such-sub-zzz"
+    ]
+    assert {"restart", "clean", "restart-backend"} <= guard.subcommands(guard.OFFLINE_WRAPPER)
+    assert "fresh-destroy" not in guard.subcommands(guard.OFFLINE_WRAPPER)
+
+
+def test_offline_package_file_names_resolve_only_on_offline_pages() -> None:
+    names = "`uninstall.sh` and `scripts/common.sh`"
+    assert guard.find_stale(names, offline=True) == []
+    assert "uninstall.sh" in guard.find_stale(names)
+
+
 def test_repository_docs_have_no_unbaselined_stale_references(capsys) -> None:
     assert guard.main([]) == 0, capsys.readouterr().err
 

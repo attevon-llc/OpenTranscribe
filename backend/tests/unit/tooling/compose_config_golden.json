@@ -2695,7 +2695,7 @@
   "services.node-exporter.volumes[0].source": "/",
   "services.node-exporter.volumes[0].target": "/host",
   "services.node-exporter.volumes[0].type": "bind",
-  "services.ot-engine.environment.OTEL_EXPORTER_OTLP_ENDPOINT": "",
+  "services.ot-engine.environment.OTEL_EXPORTER_OTLP_ENDPOINT": "http://otel-collector:4318",
   "services.ot-engine.environment.OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
   "services.ot-engine.environment.OTEL_SERVICE_NAME": "opentranscribe-engine",
   "services.ot-engine.environment.TRACING_ENABLED": "false",

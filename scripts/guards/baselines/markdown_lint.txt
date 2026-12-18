@@ -7,6 +7,6 @@ backend/app/services/chat/CLAUDE.md::MD040	4	Markdown written before it was lint
 backend/app/services/ingest_artifacts/CLAUDE.md::MD018	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 backend/tests/fixtures/CLAUDE.md::MD056	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs-site/docs/developer-guide/full-test-matrix.md::MD025	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
-docs-site/docs/developer-guide/full-test-matrix.md::MD040	11	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
+docs-site/docs/developer-guide/full-test-matrix.md::MD040	2	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 scripts/release/CLAUDE.md::MD018	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 scripts/release/CLAUDE.md::MD040	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited

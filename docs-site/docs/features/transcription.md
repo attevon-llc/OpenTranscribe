@@ -111,113 +111,12 @@ The full list of local models, with download state, licence and recommended pick
 CrisperWhisper is tuned for verbatim transcription: it preserves disfluencies and word-level timing precision rather than smoothing them out, which is useful for captioning or other work that needs tight word timing. Its words are timed the way its authors time them, not with the settings the other Whisper models share. It is offered for English and German, the languages its model card lists, does not support translation, and is published for non-commercial use (the download asks you to acknowledge its licence, and it is listed on self-hosted deployments only). Select it under Settings → Transcription → Model library (super admin).
 
 :::info[Low-VRAM GPUs, CPU and macOS]
-There is no hybrid mode. A card too small for Whisper is refused for transcription with the reason (see [Hardware requirements](../installation/hardware-requirements.md)); with no GPU at all, the engine runs Whisper on the CPU. The smaller multilingual Whisper models (tiny, base and small) make CPU transcription quicker at some cost in accuracy (see [the Whisper models](./local-transcription-models.md#the-whisper-models)).
+There is no hybrid mode. A card too small for Whisper is refused for transcription with the reason (see [Hardware requirements](../installation/hardware-requirements.md)); with no GPU at all, the engine runs Whisper on the CPU. The smaller multilingual Whisper models (tiny, base and small) make CPU transcription quicker at some cost in accuracy (see [the Whisper models](./whisper-models.md#the-whisper-models)).
 
 On macOS (Apple Silicon), Docker Desktop has no Metal/GPU passthrough. The image that runs natively there is the lite image, which has no local Whisper and no local speaker detection: it transcribes and detects speakers with cloud providers (see [Deployment Variants](../installation/deployment-variants.md)).
 :::
 
-## Cloud providers, formats and limits
-
-The processing stages are described in [Architecture](../developer-guide/architecture.md).
-
-### Cloud ASR Providers
-
-```mermaid
-flowchart TD
-    NewFile([New File Uploaded]) --> CheckMode{Check ASR\nProvider Config}
-
-    CheckMode -->|Local engine| GPU["Engine job"]
-    CheckMode -->|Cloud Provider| Cloud["cloud-asr Worker Queue"]
-
-    GPU --> LocalWhisper[Engine transcription\nWhisper or Parakeet]
-    LocalWhisper --> LocalDiarize[Speaker detection\non this server]
-    LocalDiarize --> Segments[(Transcript Segments)]
-
-    Cloud --> ProviderAPI[Cloud provider transcribes]
-    ProviderAPI --> CloudSpeakers{Where are\nspeakers detected?}
-    CloudSpeakers -->|The provider itself| CloudResult[Cloud Transcript]
-    CloudSpeakers -->|pyannote.ai or another\nsaved provider| CloudResult
-    CloudSpeakers -->|This server, after\ntranscription| CloudResult
-    CloudResult --> LocalEmbed[Voiceprints computed\non this server's CPU]
-    LocalEmbed --> Segments
-
-    Segments --> Postprocess[Postprocess Stage\nSearch indexing, analytics]
-```
-
-In addition to local Whisper models, OpenTranscribe supports cloud ASR providers, which need no GPU and are what the lite (cloud-only) deployment uses:
-
-| Provider | Status |
-|----------|--------|
-| **Deepgram** | Tested |
-| **AssemblyAI** | Tested |
-| **OpenAI** (`whisper-1`, `gpt-4o-transcribe`, `gpt-4o-transcribe-diarize`) | Experimental |
-| **Google Speech-to-Text** | Experimental |
-| **AWS Transcribe** | Tested |
-| **Azure Speech** | Experimental |
-| **Speechmatics** | Tested |
-| **Gladia** | Tested |
-| **pyannote.ai** | Tested |
-| **OpenAI-compatible server** (your own `/v1/audio/transcriptions` endpoint; base URL required, API key optional, audio is sent to that server) | Experimental |
-
-"Experimental" means the provider has not been fully tested against a live account with real API keys — it should work, but results may vary. See [Provider Caveats](#provider-caveats) below before relying on a specific provider for diarization or large files.
-
-**Which models return speakers and timestamps** is not repeated here, because it changes per model and a hand-copied list goes stale. The table in [Which cloud providers return speakers](../installation/deployment-variants.md#which-cloud-providers-return-speakers) is generated from the same provider catalog the app uses to plan each run.
-
-**Translation to English** among the cloud providers is available only with OpenAI's `whisper-1` model; every other cloud provider transcribes in the source language.
-
-**A text-only model can still get speakers.** If your transcription model returns no speakers of its own, choose where speakers are detected under Settings → Speaker Identification → Speaker detection:
-
-- **Automatic** (the default) detects speakers on this server after the cloud transcription, on the full image. On the lite image this server cannot detect speakers, so Automatic is refused for a text-only model there; choose the pyannote.ai cloud service or another provider that returns speakers instead.
-- **pyannote.ai cloud service** runs speaker detection in the cloud alongside the transcription, billed to your pyannote.ai key.
-- **Off** assigns every segment to one speaker.
-
-Another saved provider configuration that returns speakers can also be the speaker detector. That provider bills a full transcription of every recording and receives the audio, even though only its speakers are used, and the app warns you about it before you save. If it is the provider that already transcribes, its own speakers are used and nothing is billed twice.
-
-#### What the model labels mean
-
-Every place that picks a transcription model labels it the same way, taken from the same provider catalog the pipeline plans with:
-
-- **Speakers included** (the model labels who spoke, so no separate speaker detection is needed) or **Text only** (speakers come from this server or from another provider, chosen under Speaker Identification).
-- **Word timing**, **Segment timing** or **No timing**. A model with no timing cannot be combined with speaker detection; with segment timing, a speaker change inside one segment is missed when a different detector adds the speakers.
-
-You see these labels in Settings → Transcription → Model (this server's model and the transcription now in use, with a one-line explanation) and Cloud providers (each saved provider, and the model and provider lists when you add one), in the upload wizard's Options and Review steps, in the reprocess dialog, and in the Speaker Detection card's list of saved providers. Where a plain dropdown cannot show badges, the labels are part of each option's text.
-
-**A model with no timestamps cannot receive speakers from any detector.** `gpt-4o-transcribe` returns text with no times, so there is nothing to line speaker turns up against. With that model, any speaker-detection choice other than Off is refused before the file is queued; pick a model with word or segment timing, or turn speaker detection off. A model with segment timing only (for example `whisper-1`) gets speakers per segment, so a speaker change inside a segment is not detected.
-
-**Configuration**: Set the ASR provider per-user in Settings, or via environment variables. The pipeline routes a local file to the engine and a cloud file to the `cloud-asr` queue. Speaker detection by a cloud service also runs on `cloud-asr`.
-
-**A cloud plan never falls back to local Whisper.** If your chosen cloud provider cannot be set up when the file is processed (for example a saved key that no longer decrypts, or a configuration that was removed), the file fails with a configuration error instead of being transcribed on this server against your choice. A failure returned by the provider itself also fails the file; it is not retried automatically.
-
-### Provider Caveats
-
-Cloud providers have vendor-specific quirks that are easy to trip over:
-
-- **Azure Speech** — diarization only works through the `ConversationTranscriber` API. If a config ends up routed through the plain `SpeechRecognizer` endpoint instead, it silently returns **no speakers at all** rather than an error.
-- **OpenAI** — a hard **25 MB** file size limit. Only `gpt-4o-transcribe-diarize` returns speakers, and `gpt-4o-transcribe` returns no timestamps (see above). Translation to English only works on the `whisper-1` model.
-- **pyannote.ai** — polls for job completion with a **300-second timeout**, far shorter than other cloud providers (30–120 minutes). Long files can fail here first even though the job itself would have finished with more time.
-- **AssemblyAI** — model selection is sent as a `speech_models` list, and only `universal-3-pro` and `universal-2` are currently accepted by the API.
-- **Google Cloud Speech and Azure** — `validate_connection()` makes no network call for either provider, so a bad credential still "validates" successfully; you only find out it's wrong when a real transcription job fails.
-
-**Lite mode (cloud only)**: Cloud providers require no GPU — the lite deployment runs on CPU-only hardware and does transcription and speaker detection with cloud providers only (no local transcription and no local speaker detection). Speakers come from a transcription provider that returns them, from pyannote.ai, or from another saved provider configuration. Voiceprints are still computed on this server (by the engine's `Embed`, the same speaker model), never taken from a vendor, so cross-file speaker matching works the same for local and cloud-transcribed files. See [Deployment Variants](../installation/deployment-variants.md) for what each image can do.
-
-### Supported Formats
-
-**Audio**:
-- MP3, WAV, FLAC, M4A, OGG, Opus, AAC, WMA, AIFF and more
-- Any format FFmpeg can decode
-
-**Video**:
-- MP4, MOV, AVI, MKV, WebM, FLV, MPEG, 3GP and more
-- Audio extracted automatically
-
-Which formats play in the browser, which are converted for playback and which get an audio-only preview is listed in [Uploading Files: Supported Formats](../user-guide/uploading-files.md#supported-formats).
-
-### File Size Limits
-
-- Maximum upload: **15 GB** by default (an administrator can change it with `MAX_UPLOAD_BYTES`)
-- Suitable for GoPro and high-quality recordings
-- No duration limits
-- Handles multi-hour recordings
+Cloud providers, formats and limits: see [Cloud transcription providers](./cloud-asr-providers.md).
 
 ## Advanced Features
 
@@ -265,8 +164,8 @@ Improve transcription accuracy for domain-specific terminology by adding custom 
 
 ## Export and API
 
-Exports are covered in [Document export](./document-export.md) and
-[Uploading Files: Export Options](../user-guide/uploading-files.md#export-options). Everything in the
+Exports are covered in [Document export](../user-guide/exporting-transcripts.md#document-export-word-and-pdf) and
+[Uploading Files: Export Options](../user-guide/exporting-transcripts.md#export-options). Everything in the
 interface is also available through the REST API.
 
 ## Next Steps
@@ -274,3 +173,618 @@ interface is also available through the REST API.
 - [GPU Setup](../installation/gpu-setup.md) - Enable GPU acceleration
 - [First Transcription](../getting-started/first-transcription.md) - Try it out
 - [Speaker Diarization](./speaker-diarization.md) - Add speaker detection
+
+## Cloud speech-to-text providers: setup and checks
+
+### Deployment Mode: API-Lite (`DEPLOYMENT_MODE=lite`)
+
+OpenTranscribe v0.4.0 introduces a lightweight deployment mode that removes the GPU worker entirely and routes all transcription through cloud ASR providers.
+
+```bash
+# .env
+DEPLOYMENT_MODE=lite          # Disables GPU worker, enables cloud-only mode
+ASR_PROVIDER=deepgram         # Required: set a cloud provider as default
+```
+
+**How it differs from full mode:**
+
+| Aspect | `full` (default) | `lite` |
+|--------|-----------------|--------|
+| GPU worker | Required | Not started |
+| Local (GPU) ASR | Yes | No |
+| Cloud ASR | Optional | Required |
+| PyAnnote diarization | Yes | Depends on provider |
+| WhisperX models | Downloaded | Not downloaded |
+| Min RAM for transcription | ~6GB VRAM | 0 (host RAM only) |
+| Docker image size | ~12GB | ~3GB |
+
+**Use cases for `lite` mode:**
+- Deploying on CPU-only servers without GPU hardware
+- Cost-optimized cloud deployments where GPU instances are too expensive
+- Edge deployments with limited resources
+- Development/testing without a GPU
+
+**Limitations of `lite` mode:**
+- No local fallback if cloud provider fails
+- Speaker diarization depends entirely on the chosen provider's capabilities
+- Translation to English requires a provider that supports it (only `whisper-1` via OpenAI)
+- pyannote.ai provider (`transcribe()`) is not yet implemented (Phase A stub)
+
+### Custom Vocabulary
+
+Several providers support custom vocabulary to improve accuracy for domain-specific terms, proper nouns, and jargon.
+
+| Provider | Feature Name | Max Terms | Format |
+|----------|-------------|-----------|--------|
+| Local | `initial_prompt` | Unlimited | Free-text hint to Whisper |
+| Deepgram | Keywords | 100 per request | List of strings with optional weight |
+| AssemblyAI | `word_boost` | Unlimited | List of strings |
+| AWS | Custom Vocabulary | 256 terms | S3-uploaded vocab file |
+| Speechmatics | `additional_vocab` | Unlimited | List of strings |
+| Gladia | `custom_vocabulary` | Unlimited | List of strings |
+| OpenAI | No vocabulary support | — | — |
+| Google | No vocabulary support | — | — |
+| Azure | No vocabulary support | — | — |
+| pyannote.ai | No vocabulary support | — | Phase A stub only |
+
+**Configuration via Settings UI:** Settings → Transcription → Provider & Model → Edit Config → Custom Vocabulary field accepts comma-separated terms, stored per-provider config in the database.
+
+**Custom vocabulary is passed to the provider at transcription time.** The local provider passes vocabulary as an `initial_prompt` to Whisper (e.g., `"Vocabulary: PyAnnote, WhisperX, CTranslate2"`), which biases the model toward those spellings.
+
+---
+
+### Local Provider
+
+No keys, no network. Requires a CUDA-capable GPU.
+
+| Item | Value |
+|------|-------|
+| Provider ID | `local` |
+| Default model | `large-v3-turbo` |
+| Diarization | Yes (PyAnnote) |
+| Translation | `large-v3` and `large-v2` only (`large-v3-turbo` cannot translate) |
+| Vocabulary | Yes |
+
+**.env configuration:**
+```bash
+ASR_PROVIDER=local          # default
+WHISPER_MODEL=large-v3-turbo
+```
+
+**Quick validation:**
+```bash
+# Check GPU is visible inside the container
+docker exec opentranscribe-celery-worker nvidia-smi
+
+# Upload any short audio file via the UI -- should process without errors
+```
+
+---
+
+### Deepgram
+
+| Item | Value |
+|------|-------|
+| Provider ID | `deepgram` |
+| Console | https://console.deepgram.com |
+| Key format | `dg_*` |
+| Default model | `nova-3` |
+| Diarization | Yes |
+| Translation | No |
+| Vocabulary | Yes (up to 100 keywords) |
+| SDK | `deepgram-sdk>=3.0.0` |
+
+**.env variables:**
+```bash
+ASR_PROVIDER=deepgram
+DEEPGRAM_API_KEY=dg_xxxxxxxxxxxxxxxx
+DEEPGRAM_MODEL=nova-3          # or nova-3-medical, nova-2
+```
+
+**UI configuration:** Settings > Transcription > Provider & Model > Add Config > Deepgram > paste API key > select model > Test Connection.
+
+**Models:**
+
+| Model | Languages | Price/min | Notes |
+|-------|-----------|-----------|-------|
+| `nova-3` | 36 | $0.0043 | Default, best accuracy |
+| `nova-3-medical` | 1 (English) | $0.0043 | Medical terminology |
+| `nova-2` | 36 | $0.0043 | Legacy |
+
+**Expected behavior:**
+- `validate_connection()` calls `client.manage.v("1").get_projects()` -- succeeds if the key has any project access.
+- Diarization uses Deepgram's native utterance-based speaker labels (0-indexed integers normalized to `SPEAKER_XX`).
+- `language: "auto"` sends `language=None` to Deepgram for auto-detection.
+
+**Common errors:**
+| Error | Cause | Fix |
+|-------|-------|-----|
+| `401 Unauthorized` | Invalid or expired key | Regenerate key in Deepgram console |
+| `deepgram-sdk not installed` | Missing SDK in container | Included in full image; check `DEPLOYMENT_MODE` |
+| Empty transcript | Audio format not supported | Convert to WAV/MP3 first |
+
+**Free tier:** $200 credit on signup.
+
+---
+
+### AssemblyAI
+
+| Item | Value |
+|------|-------|
+| Provider ID | `assemblyai` |
+| Console | https://www.assemblyai.com/dashboard |
+| Key format | Starts with `aai_` (some legacy keys don't) |
+| Default model | `universal` |
+| Diarization | Yes (all models) |
+| Translation | No |
+| Vocabulary | Yes (`word_boost`) |
+| SDK | `assemblyai>=0.30.0` |
+
+**.env variables:**
+```bash
+ASR_PROVIDER=assemblyai
+ASSEMBLYAI_API_KEY=aai_xxxxxxxxxxxxxxxx
+ASSEMBLYAI_MODEL=universal      # or universal-multilingual, slam-1, nano
+```
+
+**Models:**
+
+| Model | Languages | Price/min | Notes |
+|-------|-----------|-----------|-------|
+| `universal` | 1 (English) | $0.0025 | Default |
+| `universal-multilingual` | 99 | $0.0045 | Auto language detection |
+| `slam-1` | 1 (English) | $0.0062 | Highest accuracy |
+| `nano` | 1 (English) | $0.0020 | Budget-friendly |
+
+**Expected behavior:**
+- `validate_connection()` does a lightweight `GET /v2/transcript?limit=1` with the API key in the `authorization` header.
+- Speaker labels are single letters (`"A"`, `"B"`, ...) normalized to `SPEAKER_00`, `SPEAKER_01`, etc.
+
+**Common errors:**
+| Error | Cause | Fix |
+|-------|-------|-----|
+| `401 Unauthorized` | Bad API key | Check key in AssemblyAI dashboard |
+| `402 Payment Required` | Exhausted free tier | Add payment method |
+| Timeout on long files | Large audio + `slam-1` | Use `universal` for faster turnaround |
+
+**Free tier:** Available (limited hours/month).
+
+---
+
+### OpenAI
+
+| Item | Value |
+|------|-------|
+| Provider ID | `openai` |
+| Console | https://platform.openai.com/api-keys |
+| Key format | `sk-*` |
+| Default model | `gpt-4o-transcribe` |
+| Diarization | No (neither model supports it) |
+| Translation | `whisper-1` only |
+| Vocabulary | No |
+| File limit | **25 MB maximum** |
+| SDK | `openai>=1.0.0` |
+
+**.env variables:**
+```bash
+ASR_PROVIDER=openai
+OPENAI_API_KEY=sk-xxxxxxxxxxxxxxxx    # shared with LLM provider if also using OpenAI
+OPENAI_ASR_MODEL=gpt-4o-transcribe   # or whisper-1
+```
+
+**Models:**
+
+| Model | Languages | Price/min | Translation | Notes |
+|-------|-----------|-----------|-------------|-------|
+| `gpt-4o-transcribe` | — | $0.006 | No | Higher accuracy, default |
+| `whisper-1` | 99 | $0.006 | Yes | Supports translate to English |
+
+**Expected behavior:**
+- `validate_connection()` calls `client.models.list()` to verify the API key.
+- No diarization at all. If diarization is needed, use a different provider.
+- Files over 25 MB are rejected before upload.
+- `whisper-1` returns `avg_logprob` per segment, converted to confidence via `exp()`.
+
+**Common errors:**
+| Error | Cause | Fix |
+|-------|-------|-----|
+| `413 / file too large` | Audio exceeds 25 MB | Compress audio or use a different provider |
+| `401 invalid_api_key` | Bad or revoked key | Regenerate at platform.openai.com |
+| `429 rate_limit_exceeded` | Too many concurrent requests | Wait and retry, or upgrade plan |
+| No speaker labels | Expected behavior | OpenAI does not support diarization |
+
+**Free tier:** None (pay-as-you-go). New accounts may have usage limits.
+
+---
+
+### Google Cloud Speech
+
+| Item | Value |
+|------|-------|
+| Provider ID | `google` |
+| Console | https://console.cloud.google.com/speech |
+| Authentication | Service account JSON (not API key) |
+| Default model | `chirp-3` |
+| Diarization | Yes |
+| Translation | No |
+| Vocabulary | No |
+| SDK | `google-cloud-speech>=2.24.0` |
+
+**.env variables:**
+```bash
+ASR_PROVIDER=google
+GOOGLE_CLOUD_CREDENTIALS=/path/to/service-account.json
+GOOGLE_ASR_MODEL=chirp-3        # or long, short
+```
+
+**Setup steps:**
+1. Create a GCP project at https://console.cloud.google.com
+2. Enable the Speech-to-Text API
+3. Create a service account with the "Cloud Speech Client" role
+4. Download the JSON key file
+5. Mount/copy the JSON file into the backend container
+6. Set `GOOGLE_CLOUD_CREDENTIALS` to the path inside the container (or pass via UI config)
+
+**Models:**
+
+| Model | Languages | Price/min | Notes |
+|-------|-----------|-----------|-------|
+| `chirp-3` | 100+ | $0.024 | Default, best multilingual |
+| `long` | 100+ | $0.024 | Optimized for long recordings |
+| `short` | 100+ | $0.024 | Optimized for short clips |
+
+**Expected behavior:**
+- `validate_connection()` instantiates a `SpeechClient` -- succeeds if `GOOGLE_APPLICATION_CREDENTIALS` is valid.
+- Speaker tags are 1-indexed integers from Google (1, 2, 3...) converted to 0-indexed `SPEAKER_XX` labels.
+- `language: "auto"` defaults to `"en-US"` (Google requires an explicit language code).
+- Uses `long_running_recognize` with a 1-hour timeout.
+
+**Common errors:**
+| Error | Cause | Fix |
+|-------|-------|-----|
+| `DefaultCredentialsError` | No credentials file found | Set `GOOGLE_CLOUD_CREDENTIALS` or `GOOGLE_APPLICATION_CREDENTIALS` |
+| `403 permission denied` | Service account lacks Speech API role | Add "Cloud Speech Client" role in IAM |
+| `400 invalid encoding` | Audio format mismatch | Google expects LINEAR16; provider handles conversion |
+
+**Free tier:** $300 credit on signup (90 days).
+
+---
+
+### Azure Speech
+
+| Item | Value |
+|------|-------|
+| Provider ID | `azure` |
+| Console | https://portal.azure.com/#view/Microsoft_Azure_ProjectOxford/CognitiveServicesHub/~/SpeechServices |
+| Key format | 32-character hex string |
+| Region | **Required** (27 supported regions) |
+| Default model | `whisper` |
+| Diarization | Yes (via `ConversationTranscriber`) |
+| Translation | No |
+| Vocabulary | No |
+| SDK | `azure-cognitiveservices-speech>=1.35.0` |
+
+**.env variables:**
+```bash
+ASR_PROVIDER=azure
+AZURE_SPEECH_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+AZURE_SPEECH_REGION=eastus       # must match your resource's region
+AZURE_ASR_MODEL=whisper          # or standard
+```
+
+**Supported regions:**
+`westus`, `westus2`, `eastus`, `eastus2`, `centralus`, `northcentralus`, `southcentralus`, `westeurope`, `northeurope`, `uksouth`, `ukwest`, `francecentral`, `germanywestcentral`, `switzerlandnorth`, `australiaeast`, `australiasoutheast`, `southeastasia`, `eastasia`, `japaneast`, `japanwest`, `koreacentral`, `koreasouth`, `canadacentral`, `canadaeast`, `brazilsouth`, `southafricanorth`, `uaenorth`
+
+**Models:**
+
+| Model | Languages | Price/min | Notes |
+|-------|-----------|-----------|-------|
+| `whisper` | 99 | $0.017 | Default, Whisper via Azure |
+| `standard` | 100+ | $0.017 | Azure's own model |
+
+**Expected behavior:**
+- `validate_connection()` constructs a `SpeechConfig` object (lightweight, no audio processing).
+- Diarization uses `ConversationTranscriber` (the only Azure SDK class with speaker IDs). Speaker labels are `"Guest-1"`, `"Guest-2"`, etc., normalized to `SPEAKER_00`, `SPEAKER_01`.
+- Non-diarization path uses `SpeechRecognizer` with continuous recognition.
+- Timestamps are in 100-nanosecond ticks, converted to seconds internally.
+
+**Common errors:**
+| Error | Cause | Fix |
+|-------|-------|-----|
+| `401 PermissionDenied` | Invalid key or wrong region | Verify key+region match your Azure resource |
+| `CancellationReason.Error` | Network issue or unsupported format | Check Azure Speech service health; verify audio format |
+| Region validation error | Typo or unsupported region | Use one of the 27 regions listed above |
+
+**Free tier:** $200 Azure credit on signup; Speech Services has a free tier of 5 hours/month.
+
+---
+
+### Amazon Transcribe (AWS)
+
+| Item | Value |
+|------|-------|
+| Provider ID | `aws` |
+| Console | https://console.aws.amazon.com/transcribe |
+| Authentication | IAM role (preferred) or access key + secret |
+| Region | **Required** (23 supported regions) |
+| Default model | `standard` |
+| Diarization | Yes |
+| Translation | No |
+| Vocabulary | Yes (custom vocabulary) |
+| SDK | `boto3>=1.26.0` |
+
+**.env variables:**
+```bash
+ASR_PROVIDER=aws
+AWS_REGION=us-east-1
+
+# Option A: IAM role (leave blank -- uses instance profile / task role)
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+
+# Option B: Explicit credentials
+AWS_ACCESS_KEY_ID=AKIAxxxxxxxxxxxxxxxx
+AWS_SECRET_ACCESS_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+AWS_ASR_MODEL=standard           # or medical
+AWS_TRANSCRIBE_BUCKET=my-transcribe-bucket  # REQUIRED, no default: a private bucket you own
+```
+
+**Supported regions:**
+`us-east-1`, `us-east-2`, `us-west-1`, `us-west-2`, `ca-central-1`, `ca-west-1`, `eu-west-1`, `eu-west-2`, `eu-west-3`, `eu-central-1`, `eu-north-1`, `eu-south-1`, `ap-southeast-1`, `ap-southeast-2`, `ap-southeast-3`, `ap-northeast-1`, `ap-northeast-2`, `ap-northeast-3`, `ap-south-1`, `ap-east-1`, `sa-east-1`, `me-south-1`, `af-south-1`
+
+**Models:**
+
+| Model | Price/min | Notes |
+|-------|-----------|-------|
+| `standard` | $0.024 | Default, general purpose |
+| `medical` | $0.075 | HIPAA-eligible, medical vocabulary |
+
+**Expected behavior:**
+- `validate_connection()` calls `list_transcription_jobs(MaxResults=1)` to verify credentials and region.
+- Audio is uploaded to a temporary S3 bucket, transcribed, and cleaned up after completion (even on failure).
+- Speaker labels use `"spk_0"`, `"spk_1"`, etc. (0-indexed), normalized to `SPEAKER_XX`.
+
+**Common errors:**
+| Error | Cause | Fix |
+|-------|-------|-----|
+| `AccessDeniedException` | IAM policy missing `transcribe:*` permissions | Attach `AmazonTranscribeFullAccess` policy |
+| `NoSuchBucket` | S3 bucket doesn't exist or wrong region | Create bucket in the same region as `AWS_REGION` |
+| `InvalidClientTokenId` | Bad access key | Verify credentials in IAM console |
+| Region validation error | Unsupported region string | Use one of the 23 regions listed above |
+
+**Free tier:** 60 minutes/month for the first 12 months.
+
+---
+
+### Speechmatics
+
+| Item | Value |
+|------|-------|
+| Provider ID | `speechmatics` |
+| Console | https://portal.speechmatics.com |
+| Key format | Bearer token |
+| Default model | `standard` |
+| Diarization | Yes (3 modes: speaker / channel / none) |
+| Translation | No |
+| Vocabulary | Yes |
+| SDK | `speechmatics-python>=1.11.0` |
+
+**.env variables:**
+```bash
+ASR_PROVIDER=speechmatics
+SPEECHMATICS_API_KEY=xxxxxxxxxxxxxxxx
+SPEECHMATICS_MODEL=standard
+```
+
+**Models:**
+
+| Model | Languages | Price/min | Notes |
+|-------|-----------|-----------|-------|
+| `standard` | 55+ | $0.004 | Only model; all features included |
+
+**Expected behavior:**
+- `validate_connection()` calls `GET /v2/jobs?limit=1` with the Bearer token.
+- Speaker labels use `"S1"`, `"S2"`, etc. (1-indexed), normalized to `SPEAKER_00`, `SPEAKER_01`.
+- Batch API with polling (10s intervals, 2-hour hard cap).
+
+**Common errors:**
+| Error | Cause | Fix |
+|-------|-------|-----|
+| `401 Unauthorized` | Invalid API key | Regenerate key in Speechmatics portal |
+| `speechmatics-python not installed` | Missing SDK | Included in full image |
+| Job timeout | Very long audio + slow processing | Increase timeout or split audio |
+
+**Free tier:** Free trial available.
+
+---
+
+### Gladia
+
+| Item | Value |
+|------|-------|
+| Provider ID | `gladia` |
+| Console | https://app.gladia.io |
+| Key format | Passed via `x-gladia-key` header |
+| Default model | `standard` |
+| Diarization | Yes |
+| Translation | No |
+| Vocabulary | Yes |
+| SDK | None (REST API via `requests`) |
+
+**.env variables:**
+```bash
+ASR_PROVIDER=gladia
+GLADIA_API_KEY=xxxxxxxxxxxxxxxx
+GLADIA_MODEL=standard
+```
+
+**Models:**
+
+| Model | Languages | Price/min | Notes |
+|-------|-----------|-----------|-------|
+| `standard` | 100+ | $0.010 | All features bundled |
+
+**Expected behavior:**
+- `validate_connection()` calls `GET /v2/live` with the API key header.
+- Speaker labels use `"speaker_0"`, `"speaker_1"`, etc. (0-indexed), normalized to `SPEAKER_XX`.
+- Uses Gladia REST API v2 directly (no dedicated Python SDK required).
+
+**Common errors:**
+| Error | Cause | Fix |
+|-------|-------|-----|
+| `401` from `/v2/live` | Invalid API key | Regenerate key at app.gladia.io |
+| `requests not installed` | Missing dependency | Should be pre-installed; check container |
+| Polling timeout | Long audio, slow processing | Audio is processed asynchronously; wait for webhook/poll |
+
+**Free tier:** Available.
+
+---
+
+### pyannote.ai
+
+| Item | Value |
+|------|-------|
+| Provider ID | `pyannote` |
+| Console | https://dashboard.pyannote.ai |
+| Key format | Bearer token |
+| Default model | `parakeet` |
+| Diarization | Yes (premium, bundled) |
+| Translation | No |
+| Vocabulary | No |
+| Status | **Phase A** -- `validate_connection()` only; `transcribe()` raises `NotImplementedError` |
+
+**.env variables:**
+```bash
+# Not yet in .env.example (Phase A stub)
+PYANNOTE_API_KEY=xxxxxxxxxxxxxxxx
+PYANNOTE_MODEL=parakeet          # or whisper-large-v3-turbo
+```
+
+**Models:**
+
+| Model | Languages | Price/min | Notes |
+|-------|-----------|-----------|-------|
+| `parakeet` | 100 | $0.027 | NVIDIA Parakeet + premium diarization |
+| `whisper-large-v3-turbo` | 100 | $0.027 | OpenAI Whisper + premium diarization |
+
+**Expected behavior:**
+- `validate_connection()` calls `GET /v1/info` with the Bearer token. Returns success on HTTP 200, auth error on 401.
+- `transcribe()` currently raises `NotImplementedError` (Phase B pending).
+
+**Common errors:**
+| Error | Cause | Fix |
+|-------|-------|-----|
+| `401 Invalid API key` | Bad token | Regenerate at dashboard.pyannote.ai |
+| `httpx not installed` | Missing dependency | Should be pre-installed; check container |
+| `NotImplementedError` | Transcription not yet implemented | Expected in Phase A; use another provider for actual transcription |
+
+**Free tier:** Contact pyannote.ai for pricing.
+
+---
+
+### Running the Test Suite
+
+#### Unit tests (no API keys needed)
+
+The ASR provider code is testable via mocked SDK calls. Currently there are no dedicated ASR provider unit tests. To run the existing test suite:
+
+```bash
+source backend/venv/bin/activate
+
+# All backend tests
+pytest backend/tests/ -v
+
+# Unit tests only
+pytest backend/tests/unit/ -v
+
+# Sharing tests (includes ASR config sharing)
+pytest backend/tests/api/endpoints/test_sharing.py -v
+```
+
+#### Connection test via API (requires running dev environment)
+
+```bash
+# Start dev environment
+./opentr.sh start dev
+
+# Test a provider connection (replace with real key)
+curl -X POST http://localhost:5174/api/asr-settings/test \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <your-jwt-token>" \
+  -d '{"provider": "deepgram", "api_key": "dg_xxxx"}'
+
+# Response:
+# {"success": true, "message": "Deepgram connection successful", "response_time_ms": 342.1}
+```
+
+#### End-to-end transcription test
+
+1. Configure a cloud provider in Settings → Transcription → Provider & Model
+2. Click "Test Connection" to verify credentials
+3. Set the config as active
+4. Upload a short audio file
+5. Verify the transcript appears with expected segments/speakers
+
+#### Provider catalog API (no auth needed for catalog, auth needed for configs)
+
+```bash
+# List all providers and their models
+curl http://localhost:5174/api/asr-settings/providers
+
+# Check current ASR status for authenticated user
+curl http://localhost:5174/api/asr-settings/status \
+  -H "Authorization: Bearer <your-jwt-token>"
+```
+
+---
+
+### Test Audio Recommendations
+
+For quick validation of cloud providers, use short clips (5-15 seconds) to minimize cost and turnaround time.
+
+| Clip Type | Duration | Why |
+|-----------|----------|-----|
+| Single speaker, clear English | ~10s | Baseline -- every provider should handle this |
+| Two speakers, conversation | ~15s | Tests diarization (skip for OpenAI) |
+| Non-English speech | ~10s | Tests language detection / multilingual models |
+| Noisy background | ~10s | Tests robustness |
+
+**Recommended free sources:**
+- [LibriSpeech test-clean](https://www.openslr.org/12/) -- single speaker, clean English
+- [AMI Corpus samples](https://groups.inf.ed.ac.uk/ami/corpus/) -- multi-speaker meetings
+- Record a short clip with your phone (fastest approach for a quick smoke test)
+
+**File format notes:**
+- All providers accept WAV and MP3.
+- OpenAI has a **25 MB file limit** -- use short clips or compressed formats.
+- Google expects LINEAR16 encoding internally; the provider handles conversion.
+- AWS uploads audio to S3 as an intermediate step; ensure the bucket exists.
+
+---
+
+### Quick Reference: Provider Capabilities
+
+| Provider | Diarization | Translation | Vocabulary | Region Required | Auth Method |
+|----------|:-----------:|:-----------:|:----------:|:---------------:|-------------|
+| Local | Yes | Partial | Yes | No | None |
+| Deepgram | Yes | No | Yes | No | API key |
+| AssemblyAI | Yes | No | Yes | No | API key |
+| OpenAI | No | `whisper-1` only | No | No | API key |
+| Google | Yes | No | No | No | Service account JSON |
+| Azure | Yes | No | No | Yes (27) | API key + region |
+| AWS | Yes | No | Yes | Yes (23) | IAM role or access keys |
+| Speechmatics | Yes | No | Yes | No | API key |
+| Gladia | Yes | No | Yes | No | API key |
+| pyannote.ai | Yes | No | No | No | API key |
+
+| Provider | Speaker Label Format | Indexing | Normalization Example |
+|----------|---------------------|----------|----------------------|
+| Local | `SPEAKER_XX` (PyAnnote) | 0-indexed | `SPEAKER_00` (pass-through) |
+| Deepgram | `"0"`, `"1"`, ... | 0-indexed | `"0"` -> `SPEAKER_00` |
+| AssemblyAI | `"A"`, `"B"`, ... | 0-indexed | `"B"` -> `SPEAKER_01` |
+| Google | `1`, `2`, ... (int tags) | 1-indexed | `2` -> `SPEAKER_01` |
+| Azure | `"Guest-1"`, `"Guest-2"`, ... | 1-indexed | `"Guest-2"` -> `SPEAKER_01` |
+| AWS | `"spk_0"`, `"spk_1"`, ... | 0-indexed | `"spk_1"` -> `SPEAKER_01` |
+| Speechmatics | `"S1"`, `"S2"`, ... | 1-indexed | `"S1"` -> `SPEAKER_00` |
+| Gladia | `"speaker_0"`, `"speaker_1"`, ... | 0-indexed | `"speaker_0"` -> `SPEAKER_00` |

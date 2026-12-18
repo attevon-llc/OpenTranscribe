@@ -186,7 +186,7 @@ A voiceprint counts as used when a person links, unlinks or edits its profile, a
 suggestion for it, or an automatic match writes a link. Files held by a legal or organization hold
 are never swept. The sweep removes voiceprints and recomputes each affected profile; it never deletes
 a profile. How a file is judged due is in the
-[internals](../developer-guide/privacy-controls-internals.md#voiceprint-retention-sweep).
+[internals](../developer-guide/privacy-purge-and-retention.md#voiceprint-retention-sweep).
 
 ## Related
 

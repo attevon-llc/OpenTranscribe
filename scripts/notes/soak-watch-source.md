@@ -3,7 +3,7 @@
 A long soak drives the stack the way a user's library does: a local watch source imports a folder
 and the pipeline processes what it finds. Nothing uploads media for you and nothing times files
 itself; throughput, latency and stage real-time factors are read back from the app's own tables
-(`file_pipeline_timing`, `pipeline_stage_record`, see `docs-site/docs/developer-guide/performance-testing.md`).
+(`file_pipeline_timing`, `pipeline_stage_record`, see `docs-site/docs/developer-guide/pipeline-timing.md`).
 
 **Needs `ENABLE_BENCHMARK_TIMING=true`** in the stack's `.env` (backend and celery workers; restart
 them with `./opentr.sh restart-backend`). Without it those tables stay empty and `soak-report` FAILS

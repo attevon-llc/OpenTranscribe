@@ -31,17 +31,8 @@ image::user-guide/playing-media	1	Debt when the guard landed: pages over 200 lin
 image::user-guide/watch-sources	1	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 image::user-guide/without-an-ai-model	1	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::developer-guide/architecture	588	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/contributing	259	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/diarization-boundary-correction	328	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/engine-kernels	334	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/full-test-matrix	283	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/performance-testing	607	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::developer-guide/privacy-controls-internals	527	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/rag-design-and-validation	286	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/releasing	504	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::developer-guide/roadmap	415	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/testing	529	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/watch-sources	285	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::faq	508	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::features/speaker-diarization	404	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::getting-started/first-transcription	269	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
@@ -52,7 +43,6 @@ long::installation/hardware-requirements	252	Debt when the guard landed: pages o
 long::installation/troubleshooting	497	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::operations/backup-restore	286	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::operations/prompt-engineering	489	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::operations/public-demo	310	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::operations/upgrading	429	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::operations/upgrading-to-0-6-x	477	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::operations/upgrading-to-0-7-0	580	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
@@ -70,9 +60,6 @@ image::features/whisper-models	1	Page created by an AUD-10 split or block move (
 image::operations/self-hosted-llm	1	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 image::operations/voiceprint-upgrade	1	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 image::user-guide/managing-files	1	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
-long::developer-guide/privacy-purge-and-retention	214	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
-long::developer-guide/ratchet-guards	224	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
-long::developer-guide/release-rehearsals	366	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 long::operations/restore	213	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 long::operations/scheduled-backups	276	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 long::operations/upgrading-to-0-7-0-api	228	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot

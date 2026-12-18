@@ -3,7 +3,7 @@
 Read-only and bounded. Rows are listed in keyset pages (never OFFSET) and the stage records of a
 page are fetched with ONE query for the whole page, never one per file. ``file_pipeline_timing``
 rows exist only when the backend and workers ran with ``ENABLE_BENCHMARK_TIMING=true``
-(``docs-site/docs/developer-guide/performance-testing.md``); an empty window is therefore returned as such and the report
+(``docs-site/docs/developer-guide/pipeline-timing.md``); an empty window is therefore returned as such and the report
 fails on it.
 """
 

@@ -45,7 +45,7 @@ Four dashboards are provisioned into the **OpenTranscribe** folder:
 
 **OpenTranscribe — Pipeline Stage Timing** (`pipeline-stages.json`): per-stage p50/p95/p99, each stage's share of wall time, runs per minute by outcome and the failure ratio. Per-file detail is the waterfall on the file page.
 
-**OpenTranscribe — Load Test** (`load.json`): web tier, API pool, Postgres, Redis, queues and containers during a [load run](../developer-guide/performance-testing.md#concurrent-users); needs the `load-monitoring` exporters.
+**OpenTranscribe — Load Test** (`load.json`): web tier, API pool, Postgres, Redis, queues and containers during a [load run](../developer-guide/load-testing.md#concurrent-users); needs the `load-monitoring` exporters.
 
 **OpenTranscribe — Backend Ops** (`opentranscribe.json`, Prometheus): request latency p50/p95/p99 by route (buckets run to 600 s so long uploads do not saturate p99), requests per second and 5xx rate, requests in flight (watch it near the DB pool ceiling), **DB queries per request p95 by route** (a route that jumps to dozens is doing N+1 or repeated lookups), DB query latency, cache hit ratio by cache, Celery queue depth by queue (pending only; `celery_queue_reserved` is on `/metrics` without a panel; autoscale on depth plus reserved, since depth alone trends to zero as the fleet saturates, and `GET /metrics/queues` serves an autoscaler), and signup and upload rates.
 

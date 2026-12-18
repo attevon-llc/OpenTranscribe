@@ -172,7 +172,7 @@ def get_internal_presigned_url(
 # (up to 50 GB) before calling put_object. Presigned PUTs let the browser
 # stream bytes directly to MinIO, removing the API's heap pressure and
 # cutting HTTP-response latency from 19-40 s to ~100 ms for a 200 MB video.
-# See docs-site/docs/developer-guide/performance-testing.md for the full flow description.
+# See docs-site/docs/developer-guide/pipeline-timing.md for the full flow description.
 # ---------------------------------------------------------------------------
 
 

@@ -487,7 +487,7 @@ names the 0.6.0 upgrade marked as voiceprint-made").
 | `privacy.consent.withdraw` | A profile's consent was withdrawn (consent record uuid and purpose; stamped with the organization; the owner is the target when an administrator acted). The purge it queues writes the purge events above, with `purge_reason` `withdrawal` and `purge_scope.kind` `profile` |
 | `privacy.profile.restrict` | A profile was restricted or released (`restricted`) |
 | `speaker_profile.delete` | A profile was deleted: `reason` is `owner` or `retention`, and the speaker count. Always recorded. The matching purge events carry `purge_reason` `profile_delete` or `retention` |
-| `content.speaker_profile.view` | A profile, or the profile list, was read. Opt-in (see [Profile access log](./privacy-purge-and-retention.md#profile-access-log)) |
+| `content.speaker_profile.view` | A profile, or the profile list, was read. Opt-in (see [Profile access log](./privacy-profile-lifecycle.md#profile-access-log)) |
 | `audit.records_pruned` | Also written by the audit retention sweep: `indices_deleted` lists the OpenSearch audit indices it deleted |
 | `privacy.file_consent.change` | A recording's voice identification state changed (file id, old and new state, `via`). Never a file name |
 | `privacy.labels.resync` | A voiceprint switch changed and the speaker labels in the search index are being rebuilt. Written when the rebuild is requested and again when it finishes. `details` hold the switch, its previous and new value, the scope, and the counts of files selected, queued, already pending and failed. An unfinished rebuild is marked incomplete and retried by the periodic search maintenance. Never names a person or a file |

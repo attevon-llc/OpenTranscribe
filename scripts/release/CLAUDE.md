@@ -227,10 +227,12 @@ preflight → bump → verify → build → test → scan → rehearse
   ledger — not a pass.
 - **Ledger** lives in `.release/<version>/steps/` (gitignored). Rehearsal history
   reads as current until you `reset`, so reset before a real run.
-- `rehearse` runs **four** scenarios: **D** model provisioning from an empty cache, CPU-only,
+- `rehearse` runs **five** scenarios: **D** model provisioning from an empty cache, CPU-only,
   with the built images (the only gate that runs `download-models.sh`; v0.6.0 shipped a pyannote
   group that failed for every user while A-C passed, `scripts/CLAUDE.md`), then fresh install,
-  upgrade, lite. Scenario A runs three times, once per footprint (`standard` with no flag, then
+  upgrade, lite, and **H** the Helm chart: `deploy/helm/tests/install-cpu.sh` then `install-gpu.sh` on
+  throwaway labelled k3d clusters with this release's host legs (`helm-cpu-install`, `helm-gpu-install`,
+  both blocking; the GPU is `OT_HELM_GPU_UUID`, reserved first, and unset is not-measured). Scenario A runs three times, once per footprint (`standard` with no flag, then
   `--footprint tiny` and `--footprint small`), each against its own criterion `footprint-<name>`: the
   scenario's exit code, then a record for THIS commit in `.release/<version>/footprints.tsv`
   (`release-tests/lib/footprint-row.sh`; a missing record fails, it is never a pass). The final round

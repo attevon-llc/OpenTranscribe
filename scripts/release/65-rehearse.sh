@@ -1,8 +1,9 @@
 #!/bin/bash
 # shellcheck disable=SC2329 # the cleanup function is installed with `trap` and ShellCheck 0.12 reports a trap handler as never invoked when the script also calls `exit` (inventory/shell.md F6); the interrupt handler is called only from it
-# The four release scenarios: D the model downloader from a cold cache, then A fresh
-# install, B upgrade from the previous release, and C the lite (CPU-only, cloud-ASR)
-# deployment. D runs first because A seeds its model cache from D's output.
+# The five release scenarios: D the model downloader from a cold cache, then A fresh
+# install, B upgrade from the previous release, C the lite (CPU-only, cloud-ASR)
+# deployment, and H the Helm chart on throwaway k3d clusters (CPU, then GPU). D runs first
+# because A seeds its model cache from D's output.
 #
 # This is the stage that proves the release, and the only one that needs the live
 # stack STOPPED — the scenarios run under the installer's stock container names
@@ -337,6 +338,8 @@ upgrade_sources=(); UPGRADE_VARIANT_VERDICT_FILE=""
 # does. Initialised here, not in the branch, so a --patch waiver (which runs no scenarios
 # at all) still has it defined under `set -u`.
 lite_teardown_rc=0
+# Scenario H's two installs (deploy/helm/tests). 0 here, like the others, so a --patch waiver has them.
+helm_cpu_rc=0; helm_gpu_rc=0
 
 # Names still held by a previous scenario's stack, as a single string ("" = none).
 #
@@ -578,6 +581,31 @@ else
         echo -e "${YELLOW}The NEXT rehearsal will refuse to start until it is gone. Clean up with:${NC}" >&2
         echo -e "${YELLOW}    ./scripts/release-tests/test-lite-mode.sh --cleanup --yes${NC}" >&2
     fi
+
+    # Scenario H — the Helm chart (plan 14 "Test leg", steps 2 and 3): deploy/helm/tests/install-cpu.sh,
+    # then install-gpu.sh, back to back, never two clusters at once. Each creates a uniquely named,
+    # labelled k3d cluster, loads this release's own host legs (no first-party pull), installs with
+    # `helm install --wait`, runs the smoke and `helm test`, uninstalls, and deletes only its cluster.
+    # The GPU is the one UUID in OT_HELM_GPU_UUID, reserved by the operator first (host lock); unset,
+    # the GPU install did not run, which is not-measured and blocks like a failure.
+    helm_aliases="$(mktemp -t ot-helm-aliases.XXXXXX)"
+    # shellcheck source=deploy/helm/tests/lib/release-images.sh
+    source "$REPO_ROOT/deploy/helm/tests/lib/release-images.sh"
+    if mapfile -t helm_images < <(hr_chart_images "$REPO_ROOT/.release/${VERSION}/legs.tsv" "$VERSION" "$helm_aliases") &&
+        ((${#helm_images[@]} == 3)); then
+        echo -e "${BLUE}Scenario H — Helm chart, CPU install${NC}" >&2
+        rehearse_timed "Scenario H (cpu)" deploy/helm/tests/install-cpu.sh --yes "${helm_images[@]}" || helm_cpu_rc=$?
+        if [[ -n "${OT_HELM_GPU_UUID:-}" ]]; then
+            echo -e "${BLUE}Scenario H — Helm chart, GPU install on ${OT_HELM_GPU_UUID}${NC}" >&2
+            rehearse_timed "Scenario H (gpu)" deploy/helm/tests/install-gpu.sh --yes "${helm_images[@]}" || helm_gpu_rc=$?
+        else
+            echo -e "${YELLOW}Scenario H: OT_HELM_GPU_UUID is not set; the GPU install did not run${NC}" >&2
+            helm_gpu_rc=3
+        fi
+    else
+        helm_cpu_rc=3; helm_gpu_rc=3
+    fi
+    hr_remove_aliases "$helm_aliases"
 fi
 
 # Gap 2 (RELEASE_SPEED_PLAN section 6): the frontend/docs arm64 legs were scanned and
@@ -727,6 +755,14 @@ demo_leg_outcome() {
 demo_line="$(demo_leg_outcome)"
 record lite-demo-overlay "${demo_line%%$'\t'*}" "${demo_line#*$'\t'}" \
     "read the demo leg lines of Scenario C's REPORT.md" "${PATCH_SKIP_REASON:+waived}"
+# Scenario H: one criterion per install. rc 3 (a tool, the host, the GPU or the legs missing) is
+# not-measured, which blocks like a failure: a release that ships the chart needs both green.
+record helm-cpu-install "$(scenario_outcome "$helm_cpu_rc" "$PATCH_SKIP_REASON")" \
+    "${PATCH_SKIP_REASON:-deploy/helm/tests/install-cpu.sh rc=$helm_cpu_rc}" \
+    "read the Scenario H (cpu) output and .claude/tmp/helm-logs/<cluster>/" "${PATCH_SKIP_REASON:+waived}"
+record helm-gpu-install "$(scenario_outcome "$helm_gpu_rc" "$PATCH_SKIP_REASON")" \
+    "${PATCH_SKIP_REASON:-deploy/helm/tests/install-gpu.sh rc=$helm_gpu_rc}" \
+    "reserve an idle GPU, set OT_HELM_GPU_UUID, and read the Scenario H (gpu) output" "${PATCH_SKIP_REASON:+waived}"
 
 # Scenario D, one criterion per question so a red one names what broke. Each reads the
 # scenario's evidence through the oracle; a missing file is not-measured, never a pass.
@@ -787,14 +823,14 @@ criteria_assert_all_checked
 # rehearsal had run and failed, when none had run at all. `record` above reports; it
 # deliberately does not decide the exit code, so declaring criteria did not change 0/1/3/4.
 rc=0
-if [[ $fresh_rc -eq 4 || $upgrade_rc -eq 4 || $lite_rc -eq 4 || $lite_teardown_rc -eq 4 || $fp_teardown_rc -eq 4 || $fp_tiny_rc -eq 4 || $fp_small_rc -eq 4 || $cold_rc -eq 4 ]]; then
+if [[ $fresh_rc -eq 4 || $upgrade_rc -eq 4 || $lite_rc -eq 4 || $lite_teardown_rc -eq 4 || $fp_teardown_rc -eq 4 || $fp_tiny_rc -eq 4 || $fp_small_rc -eq 4 || $cold_rc -eq 4 || $helm_cpu_rc -eq 4 || $helm_gpu_rc -eq 4 ]]; then
     rc=4
-elif [[ $fresh_rc -eq 3 || $upgrade_rc -eq 3 || $lite_rc -eq 3 || $lite_teardown_rc -eq 3 || $fp_teardown_rc -eq 3 || $fp_tiny_rc -eq 3 || $fp_small_rc -eq 3 || $cold_rc -eq 3 ]]; then
+elif [[ $fresh_rc -eq 3 || $upgrade_rc -eq 3 || $lite_rc -eq 3 || $lite_teardown_rc -eq 3 || $fp_teardown_rc -eq 3 || $fp_tiny_rc -eq 3 || $fp_small_rc -eq 3 || $cold_rc -eq 3 || $helm_cpu_rc -eq 3 || $helm_gpu_rc -eq 3 ]]; then
     rc=3
-elif [[ $fresh_rc -ne 0 || $upgrade_rc -ne 0 || $lite_rc -ne 0 || $lite_teardown_rc -ne 0 || $fp_teardown_rc -ne 0 || $fp_tiny_rc -ne 0 || $fp_small_rc -ne 0 || $cold_rc -ne 0 ]]; then
+elif [[ $fresh_rc -ne 0 || $upgrade_rc -ne 0 || $lite_rc -ne 0 || $lite_teardown_rc -ne 0 || $fp_teardown_rc -ne 0 || $fp_tiny_rc -ne 0 || $fp_small_rc -ne 0 || $cold_rc -ne 0 || $helm_cpu_rc -ne 0 || $helm_gpu_rc -ne 0 ]]; then
     rc=1
 fi
-[[ $rc -eq 0 ]] && echo -e "${GREEN}all four scenarios passed${NC}" >&2
+[[ $rc -eq 0 ]] && echo -e "${GREEN}all five scenarios passed${NC}" >&2
 
 if [[ "$JSON_OUT" == "true" ]]; then
     printf '{"stage":"rehearse","version":"%s","status":"%s","criteria":[%s],"next":%s}\n' \

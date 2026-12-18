@@ -75,8 +75,8 @@ Import from here rather than reimplementing formatting. Export formats (SRT, VTT
 Resource-level authorization. There are **no authorization decorators**; the `auth_decorators.py` module that used to live here was deleted in issue #450 (unreferenced by any route, and silently bypassed by positional calls). Do not reintroduce that shape. Authorization is a FastAPI dependency or an explicit call.
 
 ```python
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
-from app.services.uuid_helpers import require_resource_owner
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.access.uuid_helpers import require_resource_owner
 from app.utils.db_helpers import apply_tenant_scope
 
 

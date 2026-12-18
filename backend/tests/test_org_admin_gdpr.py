@@ -42,7 +42,7 @@ from app.models.organization import OrganizationMembership
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
 
 
 # --------------------------------------------------------------------------- #
@@ -106,22 +106,22 @@ def _no_receipt_measurement():
     unmeasurable result would be an extra error in every exact-equality assertion here."""
     with (
         patch(
-            "app.services.gdpr_erasure_service.receipt_flow.begin",
+            "app.services.privacy.gdpr_erasure_service.receipt_flow.begin",
             return_value=(MagicMock(), {}),
         ),
-        patch("app.services.gdpr_erasure_service.receipt_flow.finish"),
-        patch("app.services.gdpr_erasure_service.erase_extras"),
+        patch("app.services.privacy.gdpr_erasure_service.receipt_flow.finish"),
+        patch("app.services.privacy.gdpr_erasure_service.erase_extras"),
         # purge_media_file reaches the real MinIO client through here; with no store reachable
         # each file spent ~12 s in urllib3 retry backoff (#1368). Tests that assert on storage
         # outcomes patch this themselves, which takes precedence.
-        patch("app.services.minio_service.delete_file", return_value=True),
+        patch("app.services.storage.minio_service.delete_file", return_value=True),
         patch(
-            "app.services.video_processing_service.VideoProcessingService."
+            "app.services.media.video_processing_service.VideoProcessingService."
             "_ensure_cache_bucket_exists",
             return_value=None,
         ),
         patch(
-            "app.services.video_processing_service.VideoProcessingService.clear_derived_cache",
+            "app.services.media.video_processing_service.VideoProcessingService.clear_derived_cache",
             return_value=None,
         ),
     ):
@@ -161,7 +161,7 @@ def captured_audit():
     @contextmanager
     def _capture():
         fake = MagicMock()
-        with patch("app.services.gdpr_erasure_service.audit_logger", fake):
+        with patch("app.services.privacy.gdpr_erasure_service.audit_logger", fake):
             yield fake
 
     return _capture
@@ -283,7 +283,7 @@ class TestRequireOrgAdmin:
 class TestOrgAuditScope:
     def test_member_id_set_excludes_other_org(self, two_orgs):
         """The org-scope user-id set contains only the caller's org members."""
-        from app.services.org_audit_queries import org_member_user_ids
+        from app.services.audit.org_audit_queries import org_member_user_ids
 
         ids_a = set(org_member_user_ids(two_orgs.db, two_orgs.org_a.id))
         assert ids_a == {two_orgs.admin_a.id, two_orgs.member_a.id}
@@ -292,7 +292,7 @@ class TestOrgAuditScope:
     def test_query_scoped_to_member_terms(self, two_orgs):
         """The org-admin read passes a ``terms`` filter on the org member ids;
         an org admin can never read another org's events."""
-        from app.api.endpoints.org_admin import get_org_audit_logs
+        from app.api.endpoints.organizations.org_admin import get_org_audit_logs
 
         ctx = RequestContext(user=two_orgs.admin_a, org_id=two_orgs.org_a.id, org_role="org:admin")
         captured = {}
@@ -301,7 +301,7 @@ class TestOrgAuditScope:
             captured.update(kwargs)
             return {"logs": [], "total": 0, "offset": 0, "limit": 100}
 
-        with patch("app.api.endpoints.org_admin.query_audit_logs", _fake_query):
+        with patch("app.api.endpoints.organizations.org_admin.query_audit_logs", _fake_query):
             # Direct call: pass the params FastAPI would resolve from Query(...).
             get_org_audit_logs(
                 start_date=None,
@@ -328,7 +328,7 @@ class TestOrgAuditScope:
 
     def test_user_id_filter_outside_org_is_403(self, two_orgs):
         """Filtering by a user_id outside the org is rejected (can't probe out)."""
-        from app.api.endpoints.org_admin import get_org_audit_logs
+        from app.api.endpoints.organizations.org_admin import get_org_audit_logs
 
         ctx = RequestContext(user=two_orgs.admin_a, org_id=two_orgs.org_a.id, org_role="org:admin")
         with pytest.raises(HTTPException) as exc:
@@ -463,7 +463,7 @@ class TestAuditOrgAttribution:
         """The org-admin endpoint threads BOTH the member set (legacy events)
         and its own org id (stamped events, incl. failed logins with user_id
         NULL) into the shared query."""
-        from app.api.endpoints.org_admin import get_org_audit_logs
+        from app.api.endpoints.organizations.org_admin import get_org_audit_logs
 
         ctx = RequestContext(user=two_orgs.admin_a, org_id=two_orgs.org_a.id, org_role="org:admin")
         captured = {}
@@ -472,7 +472,7 @@ class TestAuditOrgAttribution:
             captured.update(kwargs)
             return {"logs": [], "total": 0, "offset": 0, "limit": 100}
 
-        with patch("app.api.endpoints.org_admin.query_audit_logs", _fake_query):
+        with patch("app.api.endpoints.organizations.org_admin.query_audit_logs", _fake_query):
             get_org_audit_logs(
                 start_date=None,
                 end_date=None,
@@ -569,25 +569,25 @@ class TestAuditOrgAttribution:
 
         with (
             patch(
-                "app.services.file_cleanup_service.delete_file_storage_artifacts",
+                "app.services.files.file_cleanup_service.delete_file_storage_artifacts",
                 return_value=True,
             ),
             patch(
-                "app.services.file_cleanup_service._cleanup_opensearch_for_file",
+                "app.services.files.file_cleanup_service._cleanup_opensearch_for_file",
                 return_value=[],
             ),
             patch(
-                "app.services.gdpr_erasure_service._erase_speaker_voiceprints",
+                "app.services.privacy.gdpr_erasure_service._erase_speaker_voiceprints",
                 return_value=0,
             ),
             patch(
                 "app.services.opensearch_service.remove_profile_embedding",
                 return_value=True,
             ),
-            patch("app.services.gdpr_erasure_service.audit_logger") as fake_audit,
+            patch("app.services.privacy.gdpr_erasure_service.audit_logger") as fake_audit,
         ):
             fake_audit.log.side_effect = _capture
-            from app.services.gdpr_erasure_service import erase_org_member_data
+            from app.services.privacy.gdpr_erasure_service import erase_org_member_data
 
             erase_org_member_data(
                 w.db,
@@ -628,12 +628,12 @@ class TestEraseUser:
 
         with (
             patch(
-                "app.services.file_cleanup_service.delete_file_storage_artifacts",
+                "app.services.files.file_cleanup_service.delete_file_storage_artifacts",
                 return_value=True,
             ),
             fake_opensearch(deleted=1) as cluster,
         ):
-            from app.services.gdpr_erasure_service import erase_user
+            from app.services.privacy.gdpr_erasure_service import erase_user
 
             summary = erase_user(db, member_id)
 
@@ -671,7 +671,7 @@ class TestEraseUser:
 
     def test_erase_user_idempotent(self, two_orgs):
         """Erasing a non-existent user id is a no-op with zeroed counters."""
-        from app.services.gdpr_erasure_service import erase_user
+        from app.services.privacy.gdpr_erasure_service import erase_user
 
         summary = erase_user(two_orgs.db, 999_999_999)
         assert summary["already_erased"] is True
@@ -689,12 +689,12 @@ class TestEraseOrganization:
 
         with (
             patch(
-                "app.services.file_cleanup_service.delete_file_storage_artifacts",
+                "app.services.files.file_cleanup_service.delete_file_storage_artifacts",
                 return_value=True,
             ),
             fake_opensearch(deleted=1) as cluster,
         ):
-            from app.services.gdpr_erasure_service import erase_organization
+            from app.services.privacy.gdpr_erasure_service import erase_organization
 
             summary = erase_organization(db, org_id)
 
@@ -724,7 +724,7 @@ class TestEraseOrganization:
         assert db.query(User).filter(User.id == member_id).first() is not None
 
     def test_erase_org_idempotent(self, two_orgs):
-        from app.services.gdpr_erasure_service import erase_organization
+        from app.services.privacy.gdpr_erasure_service import erase_organization
 
         summary = erase_organization(two_orgs.db, 999_999_999)
         assert summary["already_erased"] is True
@@ -738,19 +738,19 @@ class TestEraseOrganization:
         erasure fail; a CASCADE would erase the evidence with the tenant.
         """
         from app.models.takedown import TakedownNoticeFile
-        from app.services.gdpr_erasure_service import erase_organization
-        from app.services.takedown_service import TakedownActor
-        from app.services.takedown_service import quarantine_file
+        from app.services.privacy.gdpr_erasure_service import erase_organization
+        from app.services.takedown.takedown_service import TakedownActor
+        from app.services.takedown.takedown_service import quarantine_file
 
         db, file, org = two_orgs.db, two_orgs.file_a, two_orgs.org_a
         org_id, org_uuid, file_uuid = org.id, org.uuid, file.uuid
         with (
             patch("app.services.chat.retrieval_cache.bump_corpus_version"),
-            patch("app.services.takedown_service.notify_owner_takedown"),
-            patch("app.services.takedown_service.audit_takedown"),
+            patch("app.services.takedown.takedown_service.notify_owner_takedown"),
+            patch("app.services.takedown.takedown_service.audit_takedown"),
             # Setup only: revoking media reaches the presign identity / MinIO (~12 s of
             # retry backoff with no store). The erasure under test is below.
-            patch("app.services.takedown_service.settle_file"),
+            patch("app.services.takedown.takedown_service.settle_file"),
         ):
             quarantine_file(
                 db,
@@ -764,7 +764,7 @@ class TestEraseOrganization:
 
         with (
             patch(
-                "app.services.file_cleanup_service.delete_file_storage_artifacts",
+                "app.services.files.file_cleanup_service.delete_file_storage_artifacts",
                 return_value=True,
             ),
             fake_opensearch(deleted=1),
@@ -792,7 +792,7 @@ class TestOrgScopedErasure:
         personal_file = _mk_file(db, user=w.member_a, org_id=None)
         other_org_file = _mk_file(db, user=w.member_a, org_id=w.org_b.id)
 
-        from app.services.gdpr_erasure_service import erase_org_member_data
+        from app.services.privacy.gdpr_erasure_service import erase_org_member_data
 
         summary = erase_org_member_data(
             db,
@@ -872,7 +872,7 @@ class TestOrgScopedErasure:
         target_ids = [(type(r), r.id) for r in target]
         survivor_ids = [(type(r), r.id) for r in survivor]
 
-        from app.services.gdpr_erasure_service import erase_org_member_data
+        from app.services.privacy.gdpr_erasure_service import erase_org_member_data
 
         summary = erase_org_member_data(db, int(w.member_a.id), int(w.org_a.id))
 
@@ -912,7 +912,7 @@ class TestOrgScopedErasure:
         db.commit()
         in_tenant_id, personal_id = in_tenant.id, personal.id
 
-        from app.services.gdpr_erasure_service import erase_org_member_data
+        from app.services.privacy.gdpr_erasure_service import erase_org_member_data
 
         summary = erase_org_member_data(db, int(w.member_a.id), int(w.org_a.id))
 
@@ -941,7 +941,7 @@ class TestOrgScopedErasure:
         )
         db.commit()
 
-        from app.services.gdpr_erasure_service import erase_org_member_data
+        from app.services.privacy.gdpr_erasure_service import erase_org_member_data
 
         summary = erase_org_member_data(db, int(w.member_a.id), int(w.org_a.id))
 
@@ -956,11 +956,11 @@ class TestOrgScopedErasure:
         (user, org) voiceprint docs are the only copy no relational CASCADE
         reaches."""
         w = two_orgs
-        from app.services.gdpr_erasure_service import erase_org_member_data
+        from app.services.privacy.gdpr_erasure_service import erase_org_member_data
 
         with (
             patch(
-                "app.services.file_cleanup_service.delete_file_storage_artifacts",
+                "app.services.files.file_cleanup_service.delete_file_storage_artifacts",
                 return_value=True,
             ),
             fake_opensearch(fail=("delete_by_query",)),
@@ -980,7 +980,7 @@ class TestOrgScopedErasure:
         held.is_quarantined = True
         db.commit()
 
-        from app.services.gdpr_erasure_service import erase_user
+        from app.services.privacy.gdpr_erasure_service import erase_user
 
         summary = erase_user(db, int(w.member_a.id))
 
@@ -1009,7 +1009,7 @@ class TestOrgScopedErasure:
         )
         db.commit()
 
-        from app.services.gdpr_erasure_service import erase_user
+        from app.services.privacy.gdpr_erasure_service import erase_user
 
         summary = erase_user(db, int(w.member_a.id))
 
@@ -1070,14 +1070,14 @@ class TestPartialErasureIsReportedAsPartial:
     ):
         """The control for every test below: same code path, healthy cluster,
         SUCCESS. Without it, a PARTIAL-always bug would pass the whole class."""
-        from app.services.gdpr_erasure_service import erase_user
+        from app.services.privacy.gdpr_erasure_service import erase_user
 
         user = _mk_user(db_session, "healthy")
         _mk_file_with_speaker(db_session, user)
 
         with (
             patch(
-                "app.services.file_cleanup_service.delete_file_storage_artifacts",
+                "app.services.files.file_cleanup_service.delete_file_storage_artifacts",
                 return_value=True,
             ),
             fake_opensearch(deleted=2),
@@ -1096,7 +1096,7 @@ class TestPartialErasureIsReportedAsPartial:
         """Biometric data surviving an Art. 17 request is not a completed
         erasure. The user has no files, so the voiceprint sweep is the only
         store that can fail — the error cannot have come from anywhere else."""
-        from app.services.gdpr_erasure_service import erase_user
+        from app.services.privacy.gdpr_erasure_service import erase_user
 
         user = _mk_user(db_session, "vp_fail")
 
@@ -1127,7 +1127,7 @@ class TestPartialErasureIsReportedAsPartial:
         The profile row must still be deleted: best-effort is right, silent is not.
         """
         from app.models.speaker import SpeakerProfile
-        from app.services.gdpr_erasure_service import erase_user
+        from app.services.privacy.gdpr_erasure_service import erase_user
 
         user = _mk_user(db_session, "profile_fail")
         profile = SpeakerProfile(uuid=uuid_pkg.uuid4(), user_id=user.id, name="Alice")
@@ -1158,7 +1158,7 @@ class TestPartialErasureIsReportedAsPartial:
     ):
         """No client at all is the same finding as a failing one: the biometric
         docs were never asked about, so they are not known to be gone."""
-        from app.services.gdpr_erasure_service import erase_user
+        from app.services.privacy.gdpr_erasure_service import erase_user
 
         user = _mk_user(db_session, "vp_noclient")
 
@@ -1181,7 +1181,7 @@ class TestPartialErasureIsReportedAsPartial:
         """``delete_by_query`` reports per-document failures in the RESPONSE
         BODY and returns 200. Reading only ``deleted`` makes a sweep that left
         documents behind indistinguishable from one that did not."""
-        from app.services.gdpr_erasure_service import erase_user
+        from app.services.privacy.gdpr_erasure_service import erase_user
 
         user = _mk_user(db_session, "vp_partial")
 
@@ -1201,14 +1201,14 @@ class TestPartialErasureIsReportedAsPartial:
     ):
         """The transcript document is the verbatim text. Losing the DB row while
         it stays indexed leaves it searchable with nothing left to point at it."""
-        from app.services.gdpr_erasure_service import erase_user
+        from app.services.privacy.gdpr_erasure_service import erase_user
 
         user = _mk_user(db_session, "tx_fail")
         media, _speaker = _mk_file_with_speaker(db_session, user)
 
         with (
             patch(
-                "app.services.file_cleanup_service.delete_file_storage_artifacts",
+                "app.services.files.file_cleanup_service.delete_file_storage_artifacts",
                 return_value=True,
             ),
             fake_opensearch(fail=("delete",)),
@@ -1240,7 +1240,7 @@ class TestPartialErasureIsReportedAsPartial:
         holds every concrete chunk index of every vector space, so a survivor in any tenant's
         space is reported (per-space topology, f10f5f190).
         """
-        from app.services.gdpr_erasure_service import erase_user
+        from app.services.privacy.gdpr_erasure_service import erase_user
         from app.services.search.chunk_index_topology import all_alias
 
         user = _mk_user(db_session, "chunks_left")
@@ -1248,7 +1248,7 @@ class TestPartialErasureIsReportedAsPartial:
 
         with (
             patch(
-                "app.services.file_cleanup_service.delete_file_storage_artifacts",
+                "app.services.files.file_cleanup_service.delete_file_storage_artifacts",
                 return_value=True,
             ),
             fake_opensearch(counts={all_alias(): 4}) as cluster,
@@ -1271,14 +1271,14 @@ class TestPartialErasureIsReportedAsPartial:
         """ "I could not ask" is not "nothing is there". A cluster that cannot
         answer the verification query leaves both the voiceprint docs and the
         RAG chunks unproven, and both must be reported."""
-        from app.services.gdpr_erasure_service import erase_user
+        from app.services.privacy.gdpr_erasure_service import erase_user
 
         user = _mk_user(db_session, "unverifiable")
         _mk_file_with_speaker(db_session, user)
 
         with (
             patch(
-                "app.services.file_cleanup_service.delete_file_storage_artifacts",
+                "app.services.files.file_cleanup_service.delete_file_storage_artifacts",
                 return_value=True,
             ),
             fake_opensearch(fail=("count",)),
@@ -1294,14 +1294,14 @@ class TestPartialErasureIsReportedAsPartial:
     def test_summary_index_failure_is_recorded(self, db_session, fake_opensearch, captured_audit):
         """Summaries are LLM-written prose about the recording; they are as much
         the subject's data as the transcript is."""
-        from app.services.gdpr_erasure_service import erase_user
+        from app.services.privacy.gdpr_erasure_service import erase_user
 
         user = _mk_user(db_session, "summ_fail")
         _mk_file_with_speaker(db_session, user)
 
         with (
             patch(
-                "app.services.file_cleanup_service.delete_file_storage_artifacts",
+                "app.services.files.file_cleanup_service.delete_file_storage_artifacts",
                 return_value=True,
             ),
             # The summary sweep is the only delete_by_query in the per-file path;
@@ -1323,7 +1323,7 @@ class TestPartialErasureIsReportedAsPartial:
         """The media file itself. The DB row goes either way, so a swallowed
         storage error leaves the recording in the bucket with nothing in the
         application that knows it is there."""
-        from app.services.gdpr_erasure_service import erase_user
+        from app.services.privacy.gdpr_erasure_service import erase_user
 
         user = _mk_user(db_session, "minio_fail")
         _mk_file_with_speaker(db_session, user)
@@ -1332,9 +1332,9 @@ class TestPartialErasureIsReportedAsPartial:
             raise RuntimeError("MinIO: connection refused")
 
         with (
-            patch("app.services.minio_service.delete_file", _boom),
+            patch("app.services.storage.minio_service.delete_file", _boom),
             patch(
-                "app.services.video_processing_service.VideoProcessingService.clear_derived_cache",
+                "app.services.media.video_processing_service.VideoProcessingService.clear_derived_cache",
                 return_value=None,
             ),
             # __init__ itself makes a real MinIO call (_ensure_cache_bucket_exists)
@@ -1342,7 +1342,7 @@ class TestPartialErasureIsReportedAsPartial:
             # still hit live MinIO at construction time (issue #460 CI failure; passed
             # locally only because a dev-stack MinIO happened to be reachable).
             patch(
-                "app.services.video_processing_service.VideoProcessingService."
+                "app.services.media.video_processing_service.VideoProcessingService."
                 "_ensure_cache_bucket_exists",
                 return_value=None,
             ),
@@ -1362,15 +1362,15 @@ class TestPartialErasureIsReportedAsPartial:
         """Identical to the test above with one variable changed — the storage
         delete works — so the PARTIAL there is caused by the failure and not by
         the fixture."""
-        from app.services.gdpr_erasure_service import erase_user
+        from app.services.privacy.gdpr_erasure_service import erase_user
 
         user = _mk_user(db_session, "minio_ok")
         _mk_file_with_speaker(db_session, user)
 
         with (
-            patch("app.services.minio_service.delete_file", lambda _object_name: None),
+            patch("app.services.storage.minio_service.delete_file", lambda _object_name: None),
             patch(
-                "app.services.video_processing_service.VideoProcessingService.clear_derived_cache",
+                "app.services.media.video_processing_service.VideoProcessingService.clear_derived_cache",
                 return_value=None,
             ),
             # __init__ itself makes a real MinIO call (_ensure_cache_bucket_exists)
@@ -1378,7 +1378,7 @@ class TestPartialErasureIsReportedAsPartial:
             # still hit live MinIO at construction time (issue #460 CI failure; passed
             # locally only because a dev-stack MinIO happened to be reachable).
             patch(
-                "app.services.video_processing_service.VideoProcessingService."
+                "app.services.media.video_processing_service.VideoProcessingService."
                 "_ensure_cache_bucket_exists",
                 return_value=None,
             ),
@@ -1398,14 +1398,14 @@ class TestPartialErasureIsReportedAsPartial:
         """``deleted: True`` means the DATABASE ROW went, not that every copy
         did. Callers that read only ``deleted`` — the erasure did — cannot see
         an incomplete destroy, so the residual list is part of the contract."""
-        from app.services.file_cleanup_service import purge_media_file
+        from app.services.files.file_cleanup_service import purge_media_file
 
         user = _mk_user(db_session, "purge_residual")
         media, _speaker = _mk_file_with_speaker(db_session, user)
 
         with (
             patch(
-                "app.services.file_cleanup_service.delete_file_storage_artifacts",
+                "app.services.files.file_cleanup_service.delete_file_storage_artifacts",
                 return_value=True,
             ),
             fake_opensearch(fail=("delete", "count")),

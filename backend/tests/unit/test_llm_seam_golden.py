@@ -43,8 +43,8 @@ from google.auth.credentials import Credentials
 
 from app.core.config import settings
 from app.core.enums import LLMProvider
-from app.services import llm_vertex_auth
-from app.services.llm_types import ConnectionCheck
+from app.services.llm import llm_vertex_auth
+from app.services.llm.llm_types import ConnectionCheck
 
 FIXTURE = Path(__file__).parent / "fixtures" / "llm_seam_golden.json"
 
@@ -160,8 +160,8 @@ def _outcome(fn: Any) -> Any:
 
 
 def _service(provider: LLMProvider, model: str, api_key: str | None, base_url: str | None):
-    from app.services.llm_service import LLMService
-    from app.services.llm_types import LLMConfig
+    from app.services.llm.llm_service import LLMService
+    from app.services.llm.llm_types import LLMConfig
 
     return LLMService(LLMConfig(provider=provider, model=model, api_key=api_key, base_url=base_url))
 
@@ -173,7 +173,7 @@ def _apply_env(monkeypatch: pytest.MonkeyPatch, overrides: dict[str, str], provi
 
 
 def _transport_section() -> dict[str, Any]:
-    from app.services.llm_service import LLMService
+    from app.services.llm.llm_service import LLMService
 
     endpoints = {
         label: {str(p.value): url for p, url in LLMService._build_endpoints(url_in).items()}
@@ -200,8 +200,8 @@ def _headers_section(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
 
 def _payload_section() -> dict[str, Any]:
-    from app.services.llm_stream import apply_stream_payload
-    from app.services.llm_stream import get_stream_parser
+    from app.services.llm.llm_stream import apply_stream_payload
+    from app.services.llm.llm_stream import get_stream_parser
 
     out: dict[str, Any] = {}
     for p in LLMProvider:
@@ -249,7 +249,7 @@ def _dial_section() -> dict[str, Any]:
 
     with (
         patch("app.utils.url_validation.resolve_pinned_target", side_effect=refuse),
-        patch("app.services.llm_bedrock.check_connection", side_effect=fake_check_connection),
+        patch("app.services.llm.llm_bedrock.check_connection", side_effect=fake_check_connection),
     ):
         for p in LLMProvider:
             for base_label in ("none", "v1", "ollama_native"):
@@ -275,7 +275,7 @@ def _dial_section() -> dict[str, Any]:
 
 
 def _factory_section(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    from app.services.llm_service import LLMService
+    from app.services.llm.llm_service import LLMService
 
     out: dict[str, Any] = {}
     for variant, overrides in ENV_VARIANTS.items():
@@ -310,7 +310,7 @@ def _stored_row_section() -> dict[str, Any]:
 
 def _credential_update_section() -> dict[str, Any]:
     from app import schemas
-    from app.api.endpoints.llm_config_helpers import _apply_credential_update
+    from app.api.endpoints.llm.llm_config_helpers import _apply_credential_update
 
     out: dict[str, Any] = {}
     for old in ("openai", "bedrock", "ollama"):
@@ -328,15 +328,15 @@ def _credential_update_section() -> dict[str, Any]:
                 def run(si=settings_in, r=row, ud=update_data) -> dict[str, Any]:
                     with (
                         patch(
-                            "app.api.endpoints.llm_config_helpers._encrypt_bedrock_fields",
+                            "app.api.endpoints.llm.llm_config_helpers._encrypt_bedrock_fields",
                             return_value="<bedrock-blob>",
                         ),
                         patch(
-                            "app.api.endpoints.llm_config_helpers.encrypt_api_key",
+                            "app.api.endpoints.llm.llm_config_helpers.encrypt_api_key",
                             return_value="<encrypted-key>",
                         ),
                         patch(
-                            "app.api.endpoints.llm_config_helpers.test_encryption",
+                            "app.api.endpoints.llm.llm_config_helpers.test_encryption",
                             return_value=True,
                         ),
                     ):
@@ -348,7 +348,7 @@ def _credential_update_section() -> dict[str, Any]:
 
 
 def _catalog_section() -> dict[str, Any]:
-    from app.api.endpoints.llm_provider_catalog import _get_provider_defaults
+    from app.api.endpoints.llm.llm_provider_catalog import _get_provider_defaults
 
     old_fields = (
         "provider",
@@ -381,7 +381,7 @@ def _pricing_section() -> dict[str, Any]:
 
 
 def _topic_prefill_section() -> dict[str, Any]:
-    from app.services.topic_extraction_service import TopicExtractionService
+    from app.services.summaries.topic_extraction_service import TopicExtractionService
 
     out: dict[str, Any] = {}
     for p in LLMProvider:
@@ -396,7 +396,10 @@ def _topic_prefill_section() -> dict[str, Any]:
         service = _service(p, "golden-model", KEY, BASE_URLS["v1"])
         # Stopword stripping runs in the engine; it is not the seam under test.
         with (
-            patch("app.services.text_preprocessing.preprocess_for_topics", side_effect=lambda t: t),
+            patch(
+                "app.services.summaries.text_preprocessing.preprocess_for_topics",
+                side_effect=lambda t: t,
+            ),
             patch.object(service, "chat_completion", side_effect=chat_completion),
         ):
             TopicExtractionService(db=None)._call_llm_for_extraction(service, "a b c", 1, 60.0)

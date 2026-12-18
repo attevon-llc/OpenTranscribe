@@ -7,8 +7,8 @@ existing connection to it, and testing it are admin-only. Driven by
 
 from __future__ import annotations
 
-from app.api.endpoints.llm_config_helpers import ADMIN_ONLY_PROVIDER_CODE
-from app.api.endpoints.llm_config_helpers import ADMIN_ONLY_PROVIDER_MESSAGE
+from app.api.endpoints.llm.llm_config_helpers import ADMIN_ONLY_PROVIDER_CODE
+from app.api.endpoints.llm.llm_config_helpers import ADMIN_ONLY_PROVIDER_MESSAGE
 
 _BASE = "/api/llm-settings"
 _VERTEX = {

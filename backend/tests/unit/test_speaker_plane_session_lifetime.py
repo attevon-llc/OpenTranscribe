@@ -66,16 +66,16 @@ from typing import Any
 import pytest
 from sqlalchemy.orm import Session
 
-from app.api.endpoints import speaker_update as su
-from app.api.endpoints import speakers_debug as spk_debug
-from app.api.endpoints import speakers_merge as spk_merge
-from app.api.endpoints import speakers_profile_workflow as spk_workflow
+from app.api.endpoints.speakers import speaker_update as su
+from app.api.endpoints.speakers import speakers_debug as spk_debug
+from app.api.endpoints.speakers import speakers_merge as spk_merge
+from app.api.endpoints.speakers import speakers_profile_workflow as spk_workflow
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
-from app.services import smart_speaker_suggestion_service as smart
-from app.tasks import speaker_merge_task as smt
-from app.tasks import speaker_update_task as spt
+from app.services.speakers import smart_speaker_suggestion_service as smart
+from app.tasks.speakers import speaker_merge_task as smt
+from app.tasks.speakers import speaker_update_task as spt
 from tests.unit._session_lifetime_trackers import ScopeTracker
 from tests.unit._session_lifetime_trackers import leak
 
@@ -224,7 +224,7 @@ def update_task_env(db_session, monkeypatch):
     # a second session, so this session-lifetime suite stays focused on what
     # it actually measures (scope depth), not quarantine visibility.
     monkeypatch.setattr(
-        "app.services.file_availability.is_notification_suppressed_for_uuid",
+        "app.services.files.file_availability.is_notification_suppressed_for_uuid",
         lambda *a, **kw: False,
     )
     monkeypatch.setattr(
@@ -393,7 +393,7 @@ def merge_task_env(db_session, monkeypatch):
     # a second session, so this session-lifetime suite stays focused on what
     # it actually measures (scope depth), not quarantine visibility.
     monkeypatch.setattr(
-        "app.services.file_availability.is_notification_suppressed_for_uuid",
+        "app.services.files.file_availability.is_notification_suppressed_for_uuid",
         lambda *a, **kw: False,
     )
     monkeypatch.setattr(
@@ -494,7 +494,7 @@ def test_clear_video_cache_opens_its_own_short_session(db_session, normal_user, 
     storage client is constructed before any scope exists. The session-taking
     ``clear_cache_for_media_file`` it used to call has been deleted.
     """
-    from app.services import video_processing_service as vps
+    from app.services.media import video_processing_service as vps
 
     tracker = ScopeTracker(db_session)
     recorded: dict = {}
@@ -515,7 +515,7 @@ def test_clear_video_cache_opens_its_own_short_session(db_session, normal_user, 
             recorded["file_id"] = file_id
             recorded["filename"] = filename
 
-    monkeypatch.setattr("app.services.minio_bucket_admin.MinIOService", _FakeMinIO)
+    monkeypatch.setattr("app.services.storage.minio_bucket_admin.MinIOService", _FakeMinIO)
     monkeypatch.setattr(vps, "VideoProcessingService", _FakeVideoService)
 
     spk_workflow._clear_video_cache_for_speaker(media_file.id)
@@ -531,7 +531,7 @@ def test_clear_video_cache_opens_its_own_short_session(db_session, normal_user, 
 
 def test_clear_speaker_video_cache_uses_one_session_per_file(db_session, normal_user, monkeypatch):
     """The merge path purges each file in its OWN transaction, not one across both."""
-    from app.services import video_processing_service as vps
+    from app.services.media import video_processing_service as vps
 
     tracker = ScopeTracker(db_session)
     purged: list[int] = []
@@ -548,7 +548,7 @@ def test_clear_speaker_video_cache_uses_one_session_per_file(db_session, normal_
             tracker.observe("clear_cache")
             purged.append(file_id)
 
-    monkeypatch.setattr("app.services.minio_bucket_admin.MinIOService", lambda: object())
+    monkeypatch.setattr("app.services.storage.minio_bucket_admin.MinIOService", lambda: object())
     monkeypatch.setattr(vps, "VideoProcessingService", _FakeVideoService)
 
     spk_merge._clear_speaker_video_cache({first.id, second.id})

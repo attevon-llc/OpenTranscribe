@@ -45,9 +45,9 @@ from app.core.task_config import TaskRecoveryConfig
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
-from app.services.error_categorization_service import ErrorCategorizationService
-from app.services.llm_service import LLMService
-from app.services.task_detection_service import TaskDetectionService
+from app.services.jobs.task_detection_service import TaskDetectionService
+from app.services.llm.llm_service import LLMService
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.utils.error_classification import ErrorCategory
 
 NOW = datetime.now(UTC)
@@ -593,7 +593,7 @@ def test_rejecting_every_suggestion_on_a_file_does_not_re_offer_speaker_id(
     """
     from unittest.mock import patch
 
-    from app.api.endpoints.speakers_suggestions import _reject_speaker_suggestion
+    from app.api.endpoints.speakers.speakers_suggestions import _reject_speaker_suggestion
     from app.models.speaker import Speaker
 
     media_file = _file(
@@ -639,7 +639,7 @@ def test_skipping_every_llm_suggestion_does_not_re_offer_speaker_id(
     from unittest.mock import patch
 
     from app.models.speaker import Speaker
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
     media_file = _file(
         db_session,
@@ -801,7 +801,7 @@ def test_skip_action_still_stamps_provenance_when_none_existed(service, db_sessi
     EXISTING real value ("llm_analysis" etc.) must be protected from being overwritten.
     """
     from app.models.speaker import Speaker
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
     media_file = _file(db_session, normal_user, status=FileStatus.COMPLETED)
     speaker = Speaker(

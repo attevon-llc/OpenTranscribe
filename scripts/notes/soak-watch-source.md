@@ -36,7 +36,7 @@ venv's interpreter.
    The source uuid does not exist yet: create the source (next step) and start the monitor straight
    after, or use `--until-done` for a run that ends when the import has.
 3. **Create the local watch source** on the folder (relative to the watch root) and trigger a scan
-   (`backend/app/api/endpoints/watch_sources.py`; the UI's Settings, Watch Sources does the same):
+   (`backend/app/api/endpoints/watch_sources/watch_sources.py`; the UI's Settings, Watch Sources does the same):
 
    ```bash
    curl -s -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \

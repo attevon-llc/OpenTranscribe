@@ -22,12 +22,12 @@ from app.db.base import SessionLocal
 from app.models.media import MediaFile
 from app.models.speaker import SpeakerProfile
 from app.models.system_settings import SystemSettings
-from app.services.minio_service import minio_client
 from app.services.privacy import consent_record_queries
 from app.services.privacy import dsr_queries
 from app.services.privacy import export_queries
 from app.services.privacy import profile_privacy_queries
 from app.services.privacy import retention_steps
+from app.services.storage.minio_service import minio_client
 from tests.fixtures.privacy_purge import capture_purges
 from tests.integration import privacy_lifecycle_world as pl
 

@@ -1,5 +1,5 @@
 """Tests for the standalone waveform-generation Celery task
-(``app/tasks/waveform_generation.py``).
+(``app/tasks/media/waveform_generation.py``).
 
 The task only names where the audio is (a presigned URL of the stored original) and stores
 what the engine draws (``Media.Waveform``, through ``waveform_peaks.draw_waveform``); the engine's
@@ -27,11 +27,11 @@ import pytest
 
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.tasks.waveform_generation import _generate_waveform_for_file
-from app.tasks.waveform_generation import generate_waveform_data_task
-from app.tasks.waveform_generation import trigger_waveform_generation
+from app.tasks.media.waveform_generation import _generate_waveform_for_file
+from app.tasks.media.waveform_generation import generate_waveform_data_task
+from app.tasks.media.waveform_generation import trigger_waveform_generation
 
-_MODULE = "app.tasks.waveform_generation"
+_MODULE = "app.tasks.media.waveform_generation"
 _SESSION_SCOPE = f"{_MODULE}.session_scope"
 _PRESIGN = f"{_MODULE}.get_internal_presigned_url"
 _DRAW = f"{_MODULE}.draw_waveform"

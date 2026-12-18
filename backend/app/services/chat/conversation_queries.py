@@ -24,9 +24,9 @@ from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
 from app.models.chat import ChatProject
 from app.models.user_llm_settings import UserLLMSettings
+from app.services.access.tenant_sharing import shared_visible_in_tenant
 from app.utils.db_helpers import org_stamp_is
 from app.utils.sql_like import escape_like
-from app.utils.tenant_sharing import shared_visible_in_tenant
 
 # --- conversations -----------------------------------------------------------------------
 
@@ -58,7 +58,7 @@ def reachable_file_count(
     """
     if not file_uuids:
         return 0
-    from app.services.permission_service import PermissionService
+    from app.services.access.permission_service import PermissionService
 
     picked = select(models.MediaFile.id).where(models.MediaFile.uuid.in_(list(file_uuids)))
     reachable = PermissionService.get_accessible_file_ids_subquery(

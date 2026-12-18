@@ -29,11 +29,11 @@ import uuid
 import numpy as np
 import pytest
 
-from app.api.endpoints.speaker_update import _get_profile_uuid
-from app.api.endpoints.speaker_update import calculate_cosine_similarity
-from app.api.endpoints.speaker_update import store_speaker_match
-from app.api.endpoints.speaker_update import trigger_retroactive_matching
-from app.api.endpoints.speakers_profile_workflow import auto_create_or_assign_profile
+from app.api.endpoints.speakers.speaker_update import _get_profile_uuid
+from app.api.endpoints.speakers.speaker_update import calculate_cosine_similarity
+from app.api.endpoints.speakers.speaker_update import store_speaker_match
+from app.api.endpoints.speakers.speaker_update import trigger_retroactive_matching
+from app.api.endpoints.speakers.speakers_profile_workflow import auto_create_or_assign_profile
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerMatch
@@ -248,7 +248,7 @@ def test_suggestion_documents_failure_is_raised_not_empty_list(db_session, monke
     """``[]`` meant "no suggestions to sync"; a DB error must not read as that."""
     from sqlalchemy.exc import OperationalError
 
-    from app.api.endpoints import speaker_update
+    from app.api.endpoints.speakers import speaker_update
 
     def _boom(*args, **kwargs):
         raise OperationalError("SELECT", {}, Exception("connection lost"))
@@ -266,7 +266,7 @@ def test_retroactive_matching_failure_is_raised_not_zero_counts(
     """A failed pass must not return the same ``{0, 0}`` as "nothing matched"."""
     from sqlalchemy.exc import OperationalError
 
-    from app.api.endpoints import speaker_update
+    from app.api.endpoints.speakers import speaker_update
 
     mf = _make_file(db_session, normal_user)
     spk = _make_speaker(db_session, normal_user, mf)
@@ -294,7 +294,7 @@ def test_suggestion_load_failure_still_pushes_committed_match_documents(
     suggestion load fails, and the failure must still be raised with the real counts."""
     from sqlalchemy.exc import OperationalError
 
-    from app.api.endpoints import speaker_update
+    from app.api.endpoints.speakers import speaker_update
 
     mf = _make_file(db_session, normal_user)
     spk = _make_speaker(db_session, normal_user, mf)
@@ -336,7 +336,7 @@ def test_an_overload_in_the_suggestion_load_is_raised_as_itself(
     matches Postgres already committed still reach the index and the user first."""
     from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
-    from app.api.endpoints import speaker_update
+    from app.api.endpoints.speakers import speaker_update
 
     mf = _make_file(db_session, normal_user)
     spk = _make_speaker(db_session, normal_user, mf)
@@ -374,7 +374,7 @@ def test_retroactive_matching_with_no_candidates_still_returns_zero(
     db_session, normal_user, monkeypatch
 ):
     """Control: a genuine "nothing matched" keeps returning the empty answer."""
-    from app.api.endpoints import speaker_update
+    from app.api.endpoints.speakers import speaker_update
 
     mf = _make_file(db_session, normal_user)
     spk = _make_speaker(db_session, normal_user, mf)
@@ -397,8 +397,8 @@ def test_labeling_workflow_stops_when_profile_assignment_fails(
     """A failed profile step must not proceed to commit and retroactive matching."""
     from sqlalchemy.exc import OperationalError
 
-    from app.api.endpoints import speaker_update
-    from app.api.endpoints import speakers_profile_workflow
+    from app.api.endpoints.speakers import speaker_update
+    from app.api.endpoints.speakers import speakers_profile_workflow
 
     mf = _make_file(db_session, normal_user)
     spk = _make_speaker(db_session, normal_user, mf)
@@ -425,7 +425,7 @@ def test_labeling_workflow_stops_when_profile_assignment_fails(
 
 
 def test_load_candidates_excludes_self_and_other_users(db_session, normal_user, other_user):
-    from app.api.endpoints import speaker_update
+    from app.api.endpoints.speakers import speaker_update
 
     mf = _make_file(db_session, normal_user)
     trigger_speaker = _make_speaker(db_session, normal_user, mf, name="T")

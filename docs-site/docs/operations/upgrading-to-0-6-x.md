@@ -308,7 +308,7 @@ labels of the affected recordings are rebuilt by a background task, and an
 `privacy.labels.resync` audit event is written when the rebuild is requested and again when it
 finishes. Responses hide immediately; the index follows (usually within minutes, longer for a very
 large library), and if the rebuild cannot run the periodic search maintenance finishes it. If you
-override the Celery `include=` list, register `app.tasks.privacy_label_resync_task` in it.
+override the Celery `include=` list, register `app.tasks.privacy.privacy_label_resync_task` in it.
 
 Deleting stored voiceprints or inferred gender is a separate action, available only after the
 switch is off, and it cannot be undone. Backups and search snapshots keep their copies until they

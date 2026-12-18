@@ -7,7 +7,7 @@ import pytest
 from app.auth.audit_events import AuditEventType
 from app.core.youtube_defaults import DEFAULT_YOUTUBE_RECOVERY_BATCH_SIZE
 from app.core.youtube_defaults import DEFAULT_YOUTUBE_USER_RATE_LIMIT_PER_HOUR
-from app.services import youtube_policy
+from app.services.media_sources import youtube_policy
 
 URL = "/api/admin/youtube-settings"
 _ENV = [env for _key, env, _desc in youtube_policy.POLICY_KEYS.values()]
@@ -48,7 +48,8 @@ def test_defaults_when_nothing_is_stored(client, admin_token_headers):
 def test_put_persists_and_is_audited(client, admin_token_headers, monkeypatch):
     events = []
     monkeypatch.setattr(
-        "app.api.endpoints.youtube_settings.audit_logger.log", lambda **kw: events.append(kw)
+        "app.api.endpoints.media_sources.youtube_settings.audit_logger.log",
+        lambda **kw: events.append(kw),
     )
     resp = client.put(
         URL,

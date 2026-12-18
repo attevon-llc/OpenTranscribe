@@ -55,7 +55,7 @@ def test_a_quarantined_file_is_404_and_untouched(
     )
     db_session.commit()
 
-    with patch("app.services.gdpr_erasure_service.erase_file", return_value={}) as erase:
+    with patch("app.services.privacy.gdpr_erasure_service.erase_file", return_value={}) as erase:
         response = client.post(
             f"/api/org-admin/gdpr/erase-file/{media.uuid}", headers=user_token_headers
         )
@@ -78,7 +78,7 @@ def test_a_trashed_file_is_still_erased(
     )
     db_session.commit()
 
-    with patch("app.services.gdpr_erasure_service.erase_file", return_value={}) as erase:
+    with patch("app.services.privacy.gdpr_erasure_service.erase_file", return_value={}) as erase:
         response = client.post(
             f"/api/org-admin/gdpr/erase-file/{media.uuid}", headers=user_token_headers
         )

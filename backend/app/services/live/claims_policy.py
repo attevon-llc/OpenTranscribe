@@ -20,10 +20,10 @@ from typing import TYPE_CHECKING
 
 from app.core import constants
 from app.core.constants import DEFAULT_RECORDING_MAX_DURATION
+from app.services.accounts.user_setting_queries import user_setting_values
 from app.services.privacy.policy import voiceprint_decision_for_file
 from app.services.redaction.config import resolve_effective_config
-from app.services.system_settings_service import get_setting
-from app.services.user_setting_queries import user_setting_values
+from app.services.system.system_settings_service import get_setting
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

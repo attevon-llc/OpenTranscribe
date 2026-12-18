@@ -20,7 +20,7 @@ from sqlalchemy import select
 
 from app.models.live_session import LiveSession
 from app.models.media import MediaFile
-from app.services.hold_guard import not_held_pred
+from app.services.holds.hold_guard import not_held_pred
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -102,8 +102,8 @@ def mark_file_failed(db: Session, media_file_id: int, message: str, category: st
     from datetime import UTC
 
     from app.models.media import FileStatus
-    from app.services.takedown_service import apply_processing_status
-    from app.services.takedown_service import stamp_completion_time
+    from app.services.takedown.takedown_service import apply_processing_status
+    from app.services.takedown.takedown_service import stamp_completion_time
 
     media = db.execute(
         select(MediaFile).where(MediaFile.id == media_file_id).with_for_update()

@@ -4,7 +4,7 @@ GPU-free, network-free. Covers:
 
 * ``nlp_to_rttm.parse_nlp`` — header skipping, timed + ``--no-timing`` parsing.
 * ``diarization_scoring.assign_words_from_turns`` — midpoint lookup correctness.
-* ``app.utils.rttm.words_to_rttm`` — same-speaker run collapsing.
+* ``app.services.transcription.rttm.words_to_rttm`` — same-speaker run collapsing.
 * ``make_seam_labels`` — ``emit`` → ``turns_from_seam_labels`` round-trip.
 
 The script modules live in ``backend/scripts`` (not a package), so that directory is added
@@ -23,7 +23,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
 import make_seam_labels
 import nlp_to_rttm
 
-from app.utils.rttm import words_to_rttm
+from app.services.transcription.rttm import words_to_rttm
 from tests.diarization_scoring import assign_words_from_turns
 from tests.diarization_scoring import read_rttm
 

@@ -34,10 +34,10 @@ from app.db.base import get_db
 from app.models.user import User
 from app.schemas.file_consent import FileVoiceprintConsent
 from app.schemas.file_consent import FileVoiceprintConsentUpdate
-from app.services.file_availability import is_unavailable
-from app.services.file_route_queries import get_owned_file_by_uuid
-from app.services.hold_guard import hold_state
-from app.services.hold_guard import refusal_detail
+from app.services.files.file_availability import is_unavailable
+from app.services.files.file_route_queries import get_owned_file_by_uuid
+from app.services.holds.hold_guard import hold_state
+from app.services.holds.hold_guard import refusal_detail
 from app.services.privacy import consent_service
 from app.services.privacy import file_consent
 from app.services.privacy import policy_admin

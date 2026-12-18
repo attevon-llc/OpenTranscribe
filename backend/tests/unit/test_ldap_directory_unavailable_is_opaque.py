@@ -105,7 +105,7 @@ def test_sweep_ldap_report_never_leaks_the_directory_url(db_session, monkeypatch
     bind still runs the instant ``sweep_ldap``'s ``for`` loop calls ``next()``
     on it. No candidate-user fixture needed to reach the failure path.
     """
-    from app.services import directory_sync_service as dss
+    from app.services.auth import directory_sync_service as dss
 
     monkeypatch.setattr("app.auth.ldap_probe._bind_service_account", _raise_bind_failure)
     monkeypatch.setattr(dss.LdapConfig, "from_db", classmethod(lambda cls, db: _sentinel_config()))

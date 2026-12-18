@@ -454,7 +454,7 @@ request, not at signing time, so:
   quarantine is what every read surface gates on (lists, detail, stream-url, search, chat,
   exports), so refusing or rolling back the takedown because storage refused a tag would leave
   the file *more* exposed. The file is always quarantined; what happened to its already-issued
-  URLs is reported in three places (`backend/app/services/media_revocation.py`):
+  URLs is reported in three places (`backend/app/services/takedown/media_revocation.py`):
   - **The response.** Quarantine and release on the platform routes return
     `presign_revoked` / `presign_tag_cleared` plus `media_revocation`: `complete`, `reason`
     (`tag_write_failed`, `enforcement_missing` — no presign identity on MinIO or no Deny on

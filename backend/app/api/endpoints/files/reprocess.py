@@ -24,8 +24,8 @@ from app.legal.processing_gate import require_processing_allowed_for_file
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services import system_settings_service
-from app.services.platform_bypass import PlatformBypass
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.system import system_settings_service
 
 logger = logging.getLogger(__name__)
 
@@ -81,8 +81,8 @@ def unrunnable_rerun_code(
     server's engine (``local``, or Automatic, which cannot re-run a vendor's speakers after
     the fact, plan Q9) can never run there. Both are refused while the data is intact.
     """
-    from app.services.pipeline_plan import post_stage_engine
-    from app.services.pipeline_plan_inputs import plan_for_user
+    from app.services.transcription.pipeline_plan import post_stage_engine
+    from app.services.transcription.pipeline_plan_inputs import plan_for_user
     from app.utils.lite_mode import is_lite_deployment
 
     if not stages or "transcription" in stages:
@@ -125,7 +125,7 @@ def refuse_unrunnable_rerun(
 
 def _reset_file_for_reprocess(db: Session, file_id: int) -> None:
     """Return the file to a re-runnable state, keeping its retry count."""
-    from app.utils.file_retry import reset_file_for_retry
+    from app.services.jobs.file_retry import reset_file_for_retry
 
     if not reset_file_for_retry(db, file_id, reset_retry_count=False):
         raise HTTPException(
@@ -211,9 +211,9 @@ def process_file_reprocess(
     Raises:
         HTTPException: If file not found or user doesn't have permission
     """
-    from app.services.uuid_helpers import get_file_by_uuid_with_permission
-    from app.utils.file_retry import transcript_is_regenerable
-    from app.utils.task_cancel import cancel_active_task
+    from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+    from app.services.jobs.file_retry import transcript_is_regenerable
+    from app.services.jobs.task_cancel import cancel_active_task
 
     try:
         is_admin = current_user.is_admin

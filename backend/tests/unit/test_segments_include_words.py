@@ -1,6 +1,6 @@
 """``segments?include=words``: word timings with character offsets into the text as returned.
 
-Pure tests over ``app.services.segment_words``; no database.
+Pure tests over ``app.services.transcripts.segment_words``; no database.
 """
 
 from __future__ import annotations
@@ -13,8 +13,8 @@ import pytest
 
 from app.schemas.transcript import TranscriptSegment
 from app.services.redaction.spans import apply_redactions
-from app.services.segment_words import wire_words
-from app.services.segment_words import with_words
+from app.services.transcripts.segment_words import wire_words
+from app.services.transcripts.segment_words import with_words
 
 pytestmark = pytest.mark.unit
 

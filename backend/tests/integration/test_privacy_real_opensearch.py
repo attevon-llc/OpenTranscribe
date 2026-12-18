@@ -118,7 +118,7 @@ def _put(client, index: str, doc_id: str, **fields: Any) -> None:
 
 
 def _present(client, speaker_indices: dict[str, str], doc_id: str) -> int:
-    from app.services.gdpr_voiceprint_erasure import count_speaker_docs_by_ids
+    from app.services.privacy.gdpr_voiceprint_erasure import count_speaker_docs_by_ids
 
     found = count_speaker_docs_by_ids([doc_id])
     assert found is not None, "the residual count could not be measured against a live cluster"
@@ -189,7 +189,7 @@ class _Recorder:
 
 def _scan_one(db: Session, media_file: Any, rec: _Recorder):
     """Run the real drift scan over exactly this file (the cursor is just below its id)."""
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import set_setting
 
     set_setting(db, label_reindex.DRIFT_CURSOR_KEY, media_file.id - 1, "test cursor")
     return label_reindex.detect_label_drift(db, reindex=rec.reindex, facts=rec.facts_for, limit=1)
@@ -275,7 +275,7 @@ def test_a_user_purge_removes_the_scopes_documents_from_every_index_and_only_tho
         speaker_uuids=[mine], profile_uuids=[profile], cluster_uuids=[cluster]
     )
     ids = [mine, f"profile_{profile}", f"cluster_{cluster}"]
-    from app.services.gdpr_voiceprint_erasure import count_speaker_docs_by_ids
+    from app.services.privacy.gdpr_voiceprint_erasure import count_speaker_docs_by_ids
 
     assert count_speaker_docs_by_ids(ids) == 4, "control: the documents exist before the purge"
 

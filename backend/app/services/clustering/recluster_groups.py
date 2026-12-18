@@ -22,7 +22,7 @@ from app.services.clustering.thresholds import GENDER_OUTLIER_EVICT_THRESHOLD
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 
 if TYPE_CHECKING:
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
 logger = logging.getLogger(__name__)
 

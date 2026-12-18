@@ -11,10 +11,10 @@ import contextlib
 
 import pytest
 
+from app.services.media.video_processing_service import VideoProcessingService
 from app.services.redaction import masked_render
 from app.services.redaction.export_policy import ExportRedactionNotReadyError
-from app.services.system_settings_service import set_setting
-from app.services.video_processing_service import VideoProcessingService
+from app.services.system.system_settings_service import set_setting
 from tests.fixtures.masked_media_files import make_masked_file
 from tests.fixtures.masked_media_files import opt_in_to_audio_masking
 
@@ -58,11 +58,11 @@ def engine(monkeypatch, db_session):
     monkeypatch.setattr(VideoProcessingService, "_ensure_cache_bucket_exists", lambda self: None)
     monkeypatch.setattr(VideoProcessingService, "is_video_cached", lambda self, key: False)
     monkeypatch.setattr(
-        "app.services.minio_bucket_admin.MinIOService.__init__", lambda self, *a, **k: None
+        "app.services.storage.minio_bucket_admin.MinIOService.__init__", lambda self, *a, **k: None
     )
     monkeypatch.setattr(VideoProcessingService, "__init__", _service_init(storage), raising=True)
     monkeypatch.setattr(
-        "app.services.media_revocation_cache.remove_if_quarantined", lambda *a, **k: False
+        "app.services.takedown.media_revocation_cache.remove_if_quarantined", lambda *a, **k: False
     )
     return calls, storage
 
@@ -157,8 +157,8 @@ def burn(engine, monkeypatch, db_session, fake_media_engine):
     Every presigned URL the engine is handed names its bucket, so the test can tell the original
     (media bucket) from the reader's masked copy (cache bucket).
     """
-    from app.services import video_processing_service as vps
-    from app.services import video_subtitle_burn
+    from app.services.captions import video_subtitle_burn
+    from app.services.media import video_processing_service as vps
 
     @contextlib.contextmanager
     def _scope():
@@ -175,7 +175,7 @@ def burn(engine, monkeypatch, db_session, fake_media_engine):
 
 
 def _burn(media_file, reader) -> str:
-    from app.services.minio_bucket_admin import MinIOService
+    from app.services.storage.minio_bucket_admin import MinIOService
 
     # The ``engine`` fixture swaps both constructors for the recording stand-ins.
     service = VideoProcessingService(MinIOService())
@@ -242,10 +242,10 @@ def test_a_masked_copy_that_cannot_be_rendered_fails_the_export_rather_than_unma
 def test_a_masked_copy_a_takedown_removed_fails_the_export(
     db_session, sample_user, engine, burn, monkeypatch
 ):
-    from app.services.video_subtitle_burn import MaskedAudioUnavailableError
+    from app.services.captions.video_subtitle_burn import MaskedAudioUnavailableError
 
     monkeypatch.setattr(
-        "app.services.media_revocation_cache.remove_if_quarantined", lambda *a, **k: True
+        "app.services.takedown.media_revocation_cache.remove_if_quarantined", lambda *a, **k: True
     )
     media_file = _file(db_session, sample_user)
     _opt_in(db_session, sample_user)

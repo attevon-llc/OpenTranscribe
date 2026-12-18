@@ -42,14 +42,14 @@ GROUP BY status;
 # Verify recovery service skips QUEUED files
 echo
 echo "3. Verifying recovery logic (checking code)..."
-if grep -q "FileStatus.QUEUED" backend/app/services/media_download_playlist.py; then
+if grep -q "FileStatus.QUEUED" backend/app/services/media_sources/media_download_playlist.py; then
     echo "✓ MediaDownloadService uses QUEUED status for placeholders"
 else
     echo "✗ MediaDownloadService does not use QUEUED status"
     exit 1
 fi
 
-if grep -q "FileStatus.DOWNLOADING" backend/app/tasks/youtube_processing.py; then
+if grep -q "FileStatus.DOWNLOADING" backend/app/tasks/media_sources/youtube_processing.py; then
     echo "✓ YouTube processing uses DOWNLOADING status"
 else
     echo "✗ YouTube processing does not use DOWNLOADING status"

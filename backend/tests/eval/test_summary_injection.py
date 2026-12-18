@@ -82,7 +82,7 @@ class TestArmInjection:
         seeds = {p["seed"] for p in transport.payloads}
         assert seeds == {bench.config.SEED_BASE + 3}
         from app.core.enums import LLMProvider
-        from app.services.llm_types import LLMConfig
+        from app.services.llm.llm_types import LLMConfig
 
         ollama = bench.service.build_service_class()(
             LLMConfig(provider=LLMProvider.OLLAMA, model="m", base_url="http://127.0.0.1:9"),
@@ -195,7 +195,7 @@ class TestHooksStillExist:
 
     @pytest.mark.parametrize("name", sorted(EXPECTED))
     def test_the_app_method_the_harness_overrides_keeps_its_signature(self, name: str) -> None:
-        from app.services.llm_service import LLMService
+        from app.services.llm.llm_service import LLMService
 
         params = list(inspect.signature(getattr(LLMService, name)).parameters)
         expected = self.EXPECTED[name]
@@ -204,7 +204,7 @@ class TestHooksStillExist:
     def test_the_module_constants_are_still_looked_up_at_call_time(
         self, bench: SimpleNamespace
     ) -> None:
-        import app.services.llm_summarization as module
+        import app.services.summaries.llm_summarization as module
 
         assert hasattr(module, "SECTION_SCOPE_RULES") and hasattr(module, "SECTION_MERGE_RULES")
         arm = bench.arms.Arm("x", SCOPE, MERGE)

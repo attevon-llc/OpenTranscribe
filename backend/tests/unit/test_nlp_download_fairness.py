@@ -22,14 +22,14 @@ from app.core.queues import DownloadPriority
 from app.core.queues import NLPPriority
 from app.models.media import MediaFile
 from app.models.media import Task
-from app.services.system_settings_service import set_setting
+from app.services.system.system_settings_service import set_setting
 from tests.fixtures.ws_handshake import make_user
 
 
 @pytest.fixture
 def published(monkeypatch) -> list[dict[str, Any]]:
     """Every summary publish, in order, with the priority it was given."""
-    from app.tasks.summarization import summarize_transcript_task
+    from app.tasks.summaries.summarization import summarize_transcript_task
 
     sent: list[dict[str, Any]] = []
     default = summarize_transcript_task.priority  # what a bare .delay() is published at
@@ -116,7 +116,7 @@ def _active_transcriptions(db, user_id: int, files: list[MediaFile]) -> None:
 
 
 def test_an_owner_past_their_fair_share_has_nlp_work_demoted(db_session):
-    from app.services import dispatch_priority
+    from app.services.jobs import dispatch_priority
 
     _set_threshold(db_session, 2)
     busy, idle = make_user(db_session), make_user(db_session)
@@ -132,7 +132,7 @@ def test_an_owner_past_their_fair_share_has_nlp_work_demoted(db_session):
 
 
 def test_a_user_with_many_url_imports_in_flight_has_downloads_demoted(db_session):
-    from app.services import dispatch_priority
+    from app.services.jobs import dispatch_priority
 
     _set_threshold(db_session, 2)
     flooder, other = make_user(db_session), make_user(db_session)

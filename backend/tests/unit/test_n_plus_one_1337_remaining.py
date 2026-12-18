@@ -22,7 +22,7 @@ from app.models.media import MediaFile
 from app.models.media import Task
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
-from app.services.speaker_matching_service import SpeakerMatchingService
+from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 from tests.query_budget import count_statements
 
 pytestmark = pytest.mark.unit
@@ -62,7 +62,7 @@ def _flat(db, build, run):
 
 
 def test_collection_holds_page_loads_collections_in_one_statement(db_session, normal_user):
-    from app.services.content_hold_queries import list_platform_holds
+    from app.services.holds.content_hold_queries import list_platform_holds
 
     def build(n):
         for _ in range(n):
@@ -119,7 +119,7 @@ def test_profile_occurrences_statement_count_is_flat(db_session, normal_user):
 
 
 def test_speakers_linked_to_profile_loads_files_in_one_statement(db_session, normal_user):
-    from app.services.speaker_list_queries import speakers_linked_to_profile
+    from app.services.speakers.speaker_list_queries import speakers_linked_to_profile
 
     profile = SpeakerProfile(user_id=normal_user.id, name="P2")
     db_session.add(profile)
@@ -155,7 +155,7 @@ def test_speakers_linked_to_profile_loads_files_in_one_statement(db_session, nor
 
 
 def test_stuck_tasks_load_their_files_in_one_statement(db_session, normal_user):
-    from app.services.task_detection_service import task_detection_service
+    from app.services.jobs.task_detection_service import task_detection_service
 
     long_ago = dt.datetime.now(dt.UTC) - dt.timedelta(days=30)
 
@@ -188,7 +188,7 @@ def test_stuck_tasks_load_their_files_in_one_statement(db_session, normal_user):
 
 def test_inconsistent_files_load_their_owners_in_one_statement(db_session, normal_user):
     from app.models.user import User
-    from app.services.task_detection_service import task_detection_service
+    from app.services.jobs.task_detection_service import task_detection_service
 
     long_ago = dt.datetime.now(dt.UTC) - dt.timedelta(days=3)
 

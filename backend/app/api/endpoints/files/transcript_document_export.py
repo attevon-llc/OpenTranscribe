@@ -36,10 +36,10 @@ from app.db.base import get_db
 from app.models.user import User
 from app.schemas.transcript_export import DocumentExportAccepted
 from app.schemas.transcript_export import TranscriptDocumentExportRequest
-from app.services.download_events import document_export_guard_key
-from app.services.file_route_queries import file_has_segments
-from app.services.request_context import RequestContext
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.files.download_events import document_export_guard_key
+from app.services.files.file_route_queries import file_has_segments
 
 from .redaction_gate import _redaction_pending
 from .subtitles import new_bulk_job_id
@@ -130,7 +130,9 @@ def request_document_export(
 
     job_id, guard_key, is_new = _claim_or_existing_job(current_user.id, media_file.id, body)
     if is_new:
-        from app.tasks.transcript_document import prepare_transcript_document_task
+        from app.tasks.transcript_document.transcript_document import (
+            prepare_transcript_document_task,
+        )
 
         prepare_transcript_document_task.delay(
             file_id=media_file.id,

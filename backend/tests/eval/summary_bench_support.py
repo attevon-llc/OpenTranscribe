@@ -55,7 +55,7 @@ def segment(speaker: str, start: float, text: str) -> SimpleNamespace:
 
 def synthetic_transcript(turns: int = 420, offset_s: float = 0.0, width: int = 100) -> str:
     """A transcript rendered by the app's own builder, alternating two speakers."""
-    from app.utils.transcript_builders import build_transcript_and_stats
+    from app.services.transcripts.transcript_builders import build_transcript_and_stats
 
     segments: list[Any] = [
         segment(f"SPEAKER_0{i % 2}", offset_s + i * 9.0, f"{'word ' * (width // 5)}n{i}")
@@ -127,7 +127,7 @@ def make_context(
     bench: SimpleNamespace, transport: FakeTransport, *, mode: str | None, failing: int | None = 2
 ):
     from app.core.enums import LLMProvider
-    from app.services.llm_types import LLMConfig
+    from app.services.llm.llm_types import LLMConfig
 
     transcript = synthetic_transcript(turns=900)
     entry = lock_entry(bench, transcript, failing=failing if mode else None, mode=mode)

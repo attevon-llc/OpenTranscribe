@@ -460,7 +460,7 @@ class TestLLMServiceIntegration:
             mock_db.query.return_value.filter.return_value.first.return_value = None
             mock_session_local.return_value = mock_db
 
-            from app.services.llm_service import LLMService
+            from app.services.llm.llm_service import LLMService
 
             service = LLMService.create_from_user_settings(user_id=999)
             # Falls through to system settings; LLM_PROVIDER is unset in tests
@@ -490,7 +490,7 @@ class TestLLMServiceIntegration:
             )
             mock_session_local.return_value = mock_db
 
-            from app.services.llm_service import LLMService
+            from app.services.llm.llm_service import LLMService
 
             service = LLMService.create_from_user_settings(user_id=1)
 
@@ -502,11 +502,11 @@ class TestLLMServiceIntegration:
     def test_create_from_settings_with_fallback(self):
         """create_from_settings tries user settings and returns None without them"""
         with patch(
-            "app.services.llm_service.LLMService.create_from_user_settings"
+            "app.services.llm.llm_service.LLMService.create_from_user_settings"
         ) as mock_user_settings:
             mock_user_settings.return_value = None
 
-            from app.services.llm_service import LLMService
+            from app.services.llm.llm_service import LLMService
 
             service = LLMService.create_from_settings(user_id=1)
 

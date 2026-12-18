@@ -7,7 +7,7 @@ import pytest
 from app.models.group import UserGroup
 from app.models.group import UserGroupMember
 from app.models.user import User
-from app.services import group_queries
+from app.services.access import group_queries
 
 
 def _user(db, label):

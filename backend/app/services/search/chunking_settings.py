@@ -1,7 +1,7 @@
 """The transcript chunk size and overlap: DB-backed settings with coded defaults (#566).
 
 ``SystemSettings`` rows ``search.chunk_target_words`` / ``search.chunk_overlap_words`` are read
-through the settings cache (``app.core.settings_cache``), so an admin edit applies without a
+through the settings cache (``app.core.settings.settings_cache``), so an admin edit applies without a
 restart. A value outside its range, or an overlap that is not below the target, is never used:
 the stored number could have been written by hand, and a chunker handed ``overlap >= target``
 would not make progress.
@@ -50,7 +50,7 @@ def resolve_chunk_params(db: Session | None = None) -> ChunkParams:
 
     A request passes its session; a worker passes none (a short session of its own is read).
     """
-    from app.services.system_settings_service import get_setting_int
+    from app.services.system.system_settings_service import get_setting_int
 
     with session_or_own(db) as session:
         target = get_setting_int(

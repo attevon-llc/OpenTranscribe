@@ -30,8 +30,8 @@ from app.core.task_config import TaskRecoveryConfig
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
-from app.services.task_detection_service import TaskDetectionService
-from app.services.task_recovery_service import TaskRecoveryService
+from app.services.jobs.task_detection_service import TaskDetectionService
+from app.services.jobs.task_recovery_service import TaskRecoveryService
 from tests.unit._fake_liveness_redis import BrokenRedis
 from tests.unit._fake_liveness_redis import FakeRedis
 from tests.unit._fake_liveness_redis import install_fake_redis
@@ -553,7 +553,7 @@ class _ReachedRedispatchError(Exception):
 def test_recover_lost_run_leaves_a_run_waiting_on_a_queue_alone(
     db_session, normal_user, fake_redis, monkeypatch
 ):
-    from app.services import transcription_retry
+    from app.services.transcription import transcription_retry
 
     run = _queued_after_cold_shutdown(db_session, normal_user, fake_redis)
 

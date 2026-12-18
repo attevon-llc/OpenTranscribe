@@ -169,7 +169,7 @@ def test_usage_is_recorded_with_the_message_uuid_as_idempotency_key():
     """A retried or replayed completion must not double-count."""
     with (
         patch("app.db.session_utils.session_scope") as scope,
-        patch("app.services.usage_service.record_event") as record,
+        patch("app.services.llm.usage_service.record_event") as record,
     ):
         scope.return_value.__enter__.return_value = MagicMock()
         record_chat_usage(_ctx(message_uuid="msg-abc"))
@@ -181,7 +181,7 @@ def test_usage_is_recorded_with_the_message_uuid_as_idempotency_key():
 def test_recorded_metadata_separates_cache_tokens_and_flags_estimates():
     with (
         patch("app.db.session_utils.session_scope") as scope,
-        patch("app.services.usage_service.record_event") as record,
+        patch("app.services.llm.usage_service.record_event") as record,
     ):
         scope.return_value.__enter__.return_value = MagicMock()
         record_chat_usage(
@@ -201,7 +201,7 @@ def test_use_context_is_recorded():
     """
     with (
         patch("app.db.session_utils.session_scope") as scope,
-        patch("app.services.usage_service.record_event") as record,
+        patch("app.services.llm.usage_service.record_event") as record,
     ):
         scope.return_value.__enter__.return_value = MagicMock()
         record_chat_usage(_ctx(use_context=False))
@@ -215,7 +215,7 @@ def test_quantity_is_tokens_not_currency():
     """
     with (
         patch("app.db.session_utils.session_scope") as scope,
-        patch("app.services.usage_service.record_event") as record,
+        patch("app.services.llm.usage_service.record_event") as record,
     ):
         scope.return_value.__enter__.return_value = MagicMock()
         record_chat_usage(_ctx(total_tokens=1234))
@@ -229,7 +229,7 @@ def test_recording_failure_never_breaks_chat():
     with (
         patch("app.db.session_utils.session_scope") as scope,
         patch(
-            "app.services.usage_service.record_event", side_effect=RuntimeError("db down")
+            "app.services.llm.usage_service.record_event", side_effect=RuntimeError("db down")
         ) as record_event,
     ):
         scope.return_value.__enter__.return_value = MagicMock()
@@ -246,7 +246,7 @@ def test_a_failed_exchange_is_still_recorded():
     """
     with (
         patch("app.db.session_utils.session_scope") as scope,
-        patch("app.services.usage_service.record_event") as record,
+        patch("app.services.llm.usage_service.record_event") as record,
     ):
         scope.return_value.__enter__.return_value = MagicMock()
         record_chat_usage(_ctx(success=False))

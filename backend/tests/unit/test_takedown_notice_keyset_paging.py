@@ -16,7 +16,7 @@ import pytest
 
 from app.models.takedown import TakedownNotice
 from app.models.takedown import TakedownNoticeFile
-from app.services import takedown_notice_queries as tnq
+from app.services.takedown import takedown_notice_queries as tnq
 from tests.fixtures.cursor_pages import AHEAD
 from tests.fixtures.cursor_pages import LIMIT
 from tests.fixtures.cursor_pages import SEEDED

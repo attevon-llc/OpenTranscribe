@@ -16,10 +16,10 @@ import json
 
 import pytest
 
-from app.core.chat_metadata_budget import CAPPED_MARKER_KEY
-from app.core.chat_metadata_budget import DEFAULT_MAX_METADATA_BYTES
-from app.core.chat_metadata_budget import DROPPED_KEYS_KEY
-from app.core.chat_metadata_budget import cap_msg_metadata
+from app.services.chat.chat_metadata_budget import CAPPED_MARKER_KEY
+from app.services.chat.chat_metadata_budget import DEFAULT_MAX_METADATA_BYTES
+from app.services.chat.chat_metadata_budget import DROPPED_KEYS_KEY
+from app.services.chat.chat_metadata_budget import cap_msg_metadata
 
 pytestmark = pytest.mark.unit
 

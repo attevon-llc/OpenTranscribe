@@ -17,7 +17,7 @@ from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
 from app.models.speaker import SpeakerMatch
 from app.models.speaker import SpeakerProfile
-from app.services.speaker_matching_service import SpeakerMatchingService
+from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 from app.tasks.transcription.speaker_processor import create_or_get_speaker
 
 ORG_PURGE = "/api/org-admin/policy/purge"
@@ -281,7 +281,7 @@ def auto_accept_through_the_matcher(gov, owner, speaker: Speaker, profile: Speak
         patch.object(SpeakerMatchingService, "find_and_store_speaker_matches"),
         patch.object(SpeakerMatchingService, "_propagate_profile_assignment"),
         patch.object(SpeakerMatchingService, "match_speaker_to_known_speakers", return_value=match),
-        patch("app.tasks.rename_propagation_task.propagate_speaker_rename.delay"),
+        patch("app.tasks.search.rename_propagation_task.propagate_speaker_rename.delay"),
     ):
         SpeakerMatchingService(gov.db).process_speaker_embeddings_native(
             media_file_id=int(speaker.media_file_id),
@@ -311,7 +311,7 @@ def capture_purges(monkeypatch) -> list[dict[str, Any]]:
     withdrawal tells the live workers their scope changed, which needs Redis.
     """
     from app.services.live import voiceprint_events
-    from app.tasks.privacy_purge_task import privacy_purge_task
+    from app.tasks.privacy.privacy_purge_task import privacy_purge_task
 
     queued: list[dict[str, Any]] = []
     monkeypatch.setattr(

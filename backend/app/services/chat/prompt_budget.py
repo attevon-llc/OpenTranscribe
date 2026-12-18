@@ -22,7 +22,7 @@ from app.services.chat.trace import emit as emit_trace
 from app.services.chat.turn import ChatTurn
 
 if TYPE_CHECKING:
-    from app.services.llm_types import ChatLLM
+    from app.services.llm.llm_types import ChatLLM
 
 # Floor for a reply budget. Small enough to honour "keep answers short", large
 # enough that a clamped request still returns a usable answer rather than a

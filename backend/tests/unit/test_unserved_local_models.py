@@ -17,8 +17,8 @@ from typing import cast
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from app.api.endpoints import asr_local_model
-from app.api.endpoints import asr_provider_catalog
+from app.api.endpoints.asr import asr_provider_catalog
+from app.api.endpoints.local_models import asr_local_model
 from app.core import local_asr_catalog as catalog
 from app.core.constants import ASR_MODEL_REPLACEMENT_RECORD_KEY
 from app.core.exceptions import InvalidInputError
@@ -83,7 +83,7 @@ def test_a_served_name_reads_as_its_catalog_id(name, expected):
 @pytest.mark.usefixtures("unserved_model")
 def test_the_deployment_default_from_the_environment_reads_as_a_served_model(monkeypatch):
     from app.db import session_utils
-    from app.transcription.config import TranscriptionConfig
+    from app.services.transcription.config import TranscriptionConfig
 
     def no_database():
         raise OperationalError("SELECT", {}, Exception("down"))

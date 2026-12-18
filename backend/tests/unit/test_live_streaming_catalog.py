@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from app.core import live_streaming_catalog as streaming
+from app.services.local_models import live_streaming_catalog as streaming
 
 pytestmark = pytest.mark.unit
 

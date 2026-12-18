@@ -112,7 +112,7 @@ def real_db():
             # `index_transcript_search_task` (run synchronously by every test via
             # `.apply()`) writes its own `Task` row via `create_task_record`, and
             # `task.media_file_id` has no ON DELETE — same reason
-            # `app/api/endpoints/admin.py`'s bulk user-delete path deletes `Task`
+            # `app/api/endpoints/system/admin.py`'s bulk user-delete path deletes `Task`
             # before `MediaFile`. Bulk `.delete()` here is Core-level and does not
             # run the ORM's `cascade="all, delete-orphan"` on `MediaFile.tasks`.
             db.query(Task).filter(Task.media_file_id.in_(created_media_file_ids)).delete(
@@ -221,7 +221,7 @@ def _task_kwargs(dispatch_kwargs: dict[str, Any]) -> dict[str, Any]:
 
 def _run_real_reindex(dispatch_mock) -> None:
     """Run the SAME task the mocked dispatch would have queued, synchronously."""
-    from app.tasks.search_indexing_task import index_transcript_search_task
+    from app.tasks.search.search_indexing_task import index_transcript_search_task
 
     assert dispatch_mock.called, "the mutation path never called dispatch_transcript_reindex"
     _, kwargs = dispatch_mock.call_args
@@ -290,9 +290,9 @@ def test_segment_text_edit_reaches_both_indices(throwaway_indices, real_db):
 
 
 def test_segment_speaker_reassignment_reaches_the_chunk_plane(throwaway_indices, real_db):
-    from app.api.endpoints.transcript_segments import update_segment_speaker
+    from app.api.endpoints.transcripts.transcript_segments import update_segment_speaker
     from app.schemas.transcript import SegmentSpeakerUpdate
-    from app.services.request_context import RequestContext
+    from app.services.access.request_context import RequestContext
 
     db, created_media_file_ids, created_user_ids = real_db
     user = _make_user(db, created_user_ids)
@@ -303,7 +303,7 @@ def test_segment_speaker_reassignment_reaches_the_chunk_plane(throwaway_indices,
 
     with (
         patch(_DISPATCH) as dispatch_mock,
-        patch("app.services.analytics_service.AnalyticsService.refresh_analytics"),
+        patch("app.services.files.analytics_service.AnalyticsService.refresh_analytics"),
     ):
         update_segment_speaker(
             str(seg1.uuid),
@@ -333,7 +333,7 @@ def test_segment_speaker_reassignment_reaches_the_chunk_plane(throwaway_indices,
 
 
 def test_speaker_merge_reaches_the_chunk_plane(throwaway_indices, real_db):
-    from app.api.endpoints.speakers_merge import merge_speakers
+    from app.api.endpoints.speakers.speakers_merge import merge_speakers
 
     db, created_media_file_ids, created_user_ids = real_db
     user = _make_user(db, created_user_ids)
@@ -344,12 +344,12 @@ def test_speaker_merge_reaches_the_chunk_plane(throwaway_indices, real_db):
 
     with (
         patch(_DISPATCH) as dispatch_mock,
-        patch("app.tasks.speaker_merge_task.process_speaker_merge_background.delay"),
+        patch("app.tasks.speakers.speaker_merge_task.process_speaker_merge_background.delay"),
     ):
         # `merge_speakers` wraps its own cache-invalidation call in a
         # try/except and only logs on failure (see the endpoint), so an
         # unreachable test Redis degrades quietly rather than needing a mock.
-        from app.services.request_context import RequestContext
+        from app.services.access.request_context import RequestContext
 
         ctx = RequestContext(user=user, org_id=None, org_role=None)
         merge_speakers(
@@ -375,7 +375,7 @@ def test_speaker_merge_reaches_the_chunk_plane(throwaway_indices, real_db):
 
 
 def _run_real_reindex_for_call(call) -> None:
-    from app.tasks.search_indexing_task import index_transcript_search_task
+    from app.tasks.search.search_indexing_task import index_transcript_search_task
 
     _, kwargs = call
     result = index_transcript_search_task.apply(kwargs=_task_kwargs(kwargs))
@@ -417,7 +417,7 @@ def test_rediarize_always_dispatches_a_reindex_even_with_no_downstream_tasks_req
         ]
     )
 
-    from app.tasks import rediarize_task as mod
+    from app.tasks.diarization import rediarize_task as mod
 
     with (
         patch(_DISPATCH) as dispatch_mock,
@@ -436,7 +436,7 @@ def test_rediarize_always_dispatches_a_reindex_even_with_no_downstream_tasks_req
         patch("app.tasks.transcription.notifications.send_progress_notification"),
         patch("app.tasks.transcription.notifications.send_completion_notification"),
         patch(
-            "app.tasks.speaker_attribute_task._is_speaker_attribute_detection_enabled",
+            "app.tasks.speakers.speaker_attribute_task._is_speaker_attribute_detection_enabled",
             return_value=False,
         ),
     ):

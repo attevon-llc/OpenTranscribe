@@ -18,8 +18,8 @@ from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
 from app.models.sharing import CollectionShare
 from app.models.user import User
-from app.services import collection_visibility as cv
-from app.services import permission_queries as pq
+from app.services.access import permission_queries as pq
+from app.services.media_collections import collection_visibility as cv
 
 pytestmark = pytest.mark.unit
 

@@ -27,7 +27,7 @@ from typing import Any
 import pytest
 
 from app.models.erasure import ErasureLedgerEntry
-from app.services import erasure_ledger_service as ledger
+from app.services.privacy import erasure_ledger_service as ledger
 from tests.audit_maintenance import audit_maintenance
 
 _S3_ABSENT = os.environ.get("SKIP_S3", "True").lower() == "true"
@@ -65,7 +65,7 @@ class _InMemoryObjectStore:
 
 
 def _real_store(bucket: str) -> Any:
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     minio_client.make_bucket(bucket)
     return minio_client

@@ -3,7 +3,7 @@
  *
  * This is a browser implementation of **imohash** — the same constant-time
  * fingerprint the backend already computes for every ingest path
- * (`backend/app/services/imohash_service.py`, the `imohash` PyPI package):
+ * (`backend/app/services/files/imohash_service.py`, the `imohash` PyPI package):
  * murmur3-x64-128 over the first / middle / last `SAMPLE_SIZE` windows, with the
  * low bytes of the digest replaced by a varint of the file size. Output is
  * byte-for-byte identical to the server's — `fileFingerprint.test.ts` pins the

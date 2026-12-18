@@ -29,8 +29,8 @@ from app.api.endpoints.auth import get_current_active_user
 from app.db.base import get_db
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services import multipart_upload
-from app.services.file_route_queries import get_owned_file_by_uuid
+from app.services.files import multipart_upload
+from app.services.files.file_route_queries import get_owned_file_by_uuid
 
 logger = logging.getLogger(__name__)
 

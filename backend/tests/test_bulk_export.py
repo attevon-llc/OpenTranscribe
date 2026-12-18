@@ -59,7 +59,7 @@ def _no_enqueue(monkeypatch):
         captured.update(kwargs)
         return
 
-    from app.tasks import media_download
+    from app.tasks.files import media_download
 
     monkeypatch.setattr(media_download.prepare_bulk_subtitles_task, "delay", fake_delay)
     return captured

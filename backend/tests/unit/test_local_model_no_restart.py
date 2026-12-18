@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from fastapi.routing import APIRoute
 
-from app.api.endpoints import asr_local_model
+from app.api.endpoints.local_models import asr_local_model
 
 
 def test_local_model_routes_are_active_set_and_the_notice_only() -> None:

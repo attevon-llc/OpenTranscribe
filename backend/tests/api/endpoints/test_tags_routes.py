@@ -22,9 +22,9 @@ from fixtures.tag_world import word
 from app.core.config import settings
 from app.models.tag import FileTag
 from app.models.tag import Tag
-from app.services.formatting_service import FormattingService
-from app.services.permission_service import PermissionService
-from app.services.tag_operations import TagMutations
+from app.services.access.permission_service import PermissionService
+from app.services.files.formatting_service import FormattingService
+from app.services.tags.tag_operations import TagMutations
 from tests.state_resets import reset_tenancy_mode_cache
 
 _ANY_UUID = "00000000-0000-7000-8000-000000000001"

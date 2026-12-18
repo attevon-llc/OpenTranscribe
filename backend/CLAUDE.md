@@ -8,8 +8,8 @@ is backend-specific. Package-level `CLAUDE.md` files add detail where you're wor
 `app/api` (routers/endpoints) · `app/auth` (auth methods, see its CLAUDE.md) ·
 `app/core` (config, constants, celery) · `app/db` (session + migration runner) ·
 `app/models` (SQLAlchemy) · `app/schemas` (Pydantic) · `app/services` (business logic) ·
-`app/tasks` (Celery tasks — the processing pipeline) · `app/transcription` (ASR/diarization
-engine) · `app/utils` (shared helpers) · `app/middleware`.
+`app/tasks` (Celery tasks — the processing pipeline) · `app/engine_client` (the client of
+`ot-engine`) · `app/utils` (shared helpers) · `app/middleware`.
 
 New middleware must be pure ASGI (`__call__(scope, receive, send)`), never `BaseHTTPMiddleware`: under load it was 21% of GIL samples (the scale foundations design notes).
 

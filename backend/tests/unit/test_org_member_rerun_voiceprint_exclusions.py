@@ -25,9 +25,9 @@ from app.models.media import MediaFile
 from app.models.organization import OrganizationMembership
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
-from app.services import erasure_ledger_service as ledger
-from app.services import gdpr_erasure_service
-from app.services import org_content_transfer
+from app.services.organizations import org_content_transfer
+from app.services.privacy import erasure_ledger_service as ledger
+from app.services.privacy import gdpr_erasure_service
 from tests.fixtures.fake_speaker_index import FakeOpenSearch
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user
@@ -51,7 +51,7 @@ def index(monkeypatch) -> FakeOpenSearch:
         ),
     )
     monkeypatch.setattr(
-        "app.services.gdpr_erasure_steps.purge_media_file",
+        "app.services.privacy.gdpr_erasure_steps.purge_media_file",
         lambda db, media_file, **kw: {"deleted": True, "residual_errors": []},
     )
     monkeypatch.setattr("app.core.celery.celery_app.send_task", lambda *a, **k: None)

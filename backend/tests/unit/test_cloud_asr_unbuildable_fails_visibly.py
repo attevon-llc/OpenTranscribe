@@ -24,9 +24,9 @@ from app.core.config import settings
 from app.core.exceptions import ASRConfigurationError
 from app.models.prompt import UserSetting
 from app.models.user_asr_settings import UserASRSettings
-from app.services.error_categorization_service import CLOUD_ASR_UNUSABLE_MESSAGE
-from app.services.error_categorization_service import ErrorCategorizationService
-from app.services.error_categorization_service import UserErrorReason
+from app.services.transcription.error_categorization_service import CLOUD_ASR_UNUSABLE_MESSAGE
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
+from app.services.transcription.error_categorization_service import UserErrorReason
 from app.utils.error_classification import ErrorCategory
 from tests.unit._asr_stubs import StubASRProvider
 from tests.unit._plan_contexts import make_plan

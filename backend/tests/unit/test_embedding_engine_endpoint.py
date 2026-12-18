@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.settings_search import SearchSettings
+from app.core.settings.settings_search import SearchSettings
 from app.engine_client import http_auth
 from app.services.embeddings import endpoint
 from app.services.embeddings import factory

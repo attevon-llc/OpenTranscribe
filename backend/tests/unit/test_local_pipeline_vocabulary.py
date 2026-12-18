@@ -13,10 +13,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from app.engine_client.config import EngineConfig
+from app.services.transcription import config as tconfig
+from app.services.transcription.config import TranscriptionConfig
 from app.tasks.transcription import pipelines
-from app.transcription import config as tconfig
-from app.transcription.config import TranscriptionConfig
-from app.transcription.engine.config import EngineConfig
 from tests.unit._plan_contexts import plan_context
 
 USER_SETTINGS = {

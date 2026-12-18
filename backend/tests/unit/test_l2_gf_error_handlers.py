@@ -19,9 +19,9 @@ from app.api.endpoints.tags import router as tags_router
 from app.api.error_handlers import ErrorHandler
 from app.db.base import get_db
 from app.models.user import User
-from app.services.platform_bypass import PlatformBypass
-from app.services.request_context import RequestContext
-from app.services.tag_operations import TagMutations
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.request_context import RequestContext
+from app.services.tags.tag_operations import TagMutations
 
 _SECRET = "relation tags_secret_table does not exist"
 

@@ -45,14 +45,14 @@ from sqlalchemy import text
 
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services import file_owner_queries
-from app.services import task_endpoint_queries as teq
-from app.services import transcript_segment_queries as tsq
-from app.services import user_file_queries as ufq
-from app.services.platform_bypass import PlatformBypass
-from app.services.task_list_query import TaskListFilters
-from app.services.task_list_query import list_task_page
-from app.services.task_list_query import visible_files_query
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.files import file_owner_queries
+from app.services.files import user_file_queries as ufq
+from app.services.jobs import task_endpoint_queries as teq
+from app.services.jobs.task_list_query import TaskListFilters
+from app.services.jobs.task_list_query import list_task_page
+from app.services.jobs.task_list_query import visible_files_query
+from app.services.transcripts import transcript_segment_queries as tsq
 from tests.query_budget import count_at_two_sizes
 
 pytestmark = pytest.mark.unit

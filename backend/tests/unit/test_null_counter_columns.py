@@ -38,8 +38,8 @@ from app.core.task_config import TaskRecoveryConfig
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
-from app.services import system_settings_service
-from app.services.task_recovery_service import TaskRecoveryService
+from app.services.jobs.task_recovery_service import TaskRecoveryService
+from app.services.system import system_settings_service
 
 NOW = datetime.now(UTC)
 
@@ -103,7 +103,7 @@ def _assert_retries_allowed(db) -> None:
 
 
 # =============================================================================
-# app/utils/file_retry.py, stuck_file_recovery.py
+# app/services/jobs/file_retry.py, stuck_file_recovery.py
 # =============================================================================
 def test_reset_file_for_retry_normalizes_a_null_retry_count(db_session, normal_user):
     """``reset_file_for_retry`` must increment a NULL ``retry_count`` to 1.
@@ -118,7 +118,7 @@ def test_reset_file_for_retry_normalizes_a_null_retry_count(db_session, normal_u
     that implementation this test fails on both assertions: ``False`` is returned
     and ``retry_count`` is still NULL.
     """
-    from app.utils.file_retry import reset_file_for_retry
+    from app.services.jobs.file_retry import reset_file_for_retry
 
     media_file = _file(db_session, normal_user, status=FileStatus.ERROR)
     _null_out(db_session, MediaFile, media_file.id, "retry_count")
@@ -146,7 +146,7 @@ def test_recover_stuck_file_reads_a_null_retry_count_as_zero(db_session, normal_
     ``SKIP_CELERY`` suppresses only the final dispatch (``_start_transcription_task``),
     so the whole decision path — retry budget, reset, status transition — is real.
     """
-    from app.utils.stuck_file_recovery import recover_stuck_file
+    from app.services.jobs.stuck_file_recovery import recover_stuck_file
 
     monkeypatch.setenv("SKIP_CELERY", "true")
     _assert_retries_allowed(db_session)
@@ -182,7 +182,7 @@ def test_recover_stuck_file_normalizes_a_null_recovery_attempts(
     sweep makes exactly the same doomed attempt. ``retry_count`` is set to 0
     explicitly so ``recovery_attempts`` is the only NULL under test.
     """
-    from app.utils.stuck_file_recovery import recover_stuck_file
+    from app.services.jobs.stuck_file_recovery import recover_stuck_file
 
     monkeypatch.setenv("SKIP_CELERY", "true")
 

@@ -10,7 +10,7 @@ from app.core.env import env_bool
 from app.core.pipeline_stages import MEDIA_REQUIRING_STAGES
 from app.core.pipeline_stages import ReprocessStage
 from app.db.session_utils import session_or_own
-from app.services.file_route_queries import get_file_by_public_uuid
+from app.services.files.file_route_queries import get_file_by_public_uuid
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +64,7 @@ def _owner_ids(
     if file_id is not None and user_id is not None:
         return file_id, user_id
 
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
 
     with session_or_own(db) as session:
         media_file = get_file_by_uuid(session, file_uuid)
@@ -77,7 +77,7 @@ def _owner_ids(
 def _dispatch_search_indexing(
     file_uuid: str, file_id: int | None, user_id: int | None, db: Session | None
 ) -> None:
-    from app.tasks.search_indexing_task import index_transcript_search_task
+    from app.tasks.search.search_indexing_task import index_transcript_search_task
 
     file_id, user_id = _owner_ids(file_uuid, file_id, user_id, db)
     index_transcript_search_task.delay(file_id=file_id, file_uuid=file_uuid, user_id=user_id)
@@ -86,7 +86,7 @@ def _dispatch_search_indexing(
 def _dispatch_analytics(
     file_uuid: str, file_id: int | None, user_id: int | None, db: Session | None
 ) -> None:
-    from app.tasks.analytics import analyze_transcript_task
+    from app.tasks.files.analytics import analyze_transcript_task
 
     analyze_transcript_task.delay(file_uuid=file_uuid)
 
@@ -103,9 +103,9 @@ def _dispatch_summarization(
     file_uuid: str, file_id: int | None, user_id: int | None, db: Session | None
 ) -> None:
     from app.models.media import MediaFile
-    from app.services.summary_template_resolution import template_for_redispatch
-    from app.services.uuid_helpers import get_by_uuid_optional
-    from app.tasks.summarization import summarize_transcript_task
+    from app.services.access.uuid_helpers import get_by_uuid_optional
+    from app.services.summaries.summary_template_resolution import template_for_redispatch
+    from app.tasks.summaries.summarization import summarize_transcript_task
 
     # Reprocess has already cleared the summary; the provenance still names its template.
     with session_or_own(db) as session:
@@ -117,7 +117,7 @@ def _dispatch_summarization(
 def _dispatch_topic_extraction(
     file_uuid: str, file_id: int | None, user_id: int | None, db: Session | None
 ) -> None:
-    from app.tasks.topic_extraction import extract_topics_task
+    from app.tasks.summaries.topic_extraction import extract_topics_task
 
     extract_topics_task.delay(file_uuid=file_uuid, force_regenerate=True)
 
@@ -125,7 +125,7 @@ def _dispatch_topic_extraction(
 def _dispatch_speaker_clustering(
     file_uuid: str, file_id: int | None, user_id: int | None, db: Session | None
 ) -> None:
-    from app.tasks.speaker_clustering import cluster_speakers_for_file
+    from app.tasks.clustering.speaker_clustering import cluster_speakers_for_file
 
     _, owner_id = _owner_ids(file_uuid, file_id, user_id, db)
     cluster_speakers_for_file.delay(file_uuid, owner_id)
@@ -197,10 +197,10 @@ def _dispatch_manual_rediarize(
     """
     from app.core.config import settings
     from app.legal.processing_gate import require_processing_allowed_for_file
-    from app.services.pipeline_plan import post_stage_engine
-    from app.services.pipeline_plan import post_stage_queue
-    from app.services.pipeline_plan_inputs import plan_for_user
-    from app.tasks.rediarize_task import rediarize_task
+    from app.services.transcription.pipeline_plan import post_stage_engine
+    from app.services.transcription.pipeline_plan import post_stage_queue
+    from app.services.transcription.pipeline_plan_inputs import plan_for_user
+    from app.tasks.diarization.rediarize_task import rediarize_task
 
     # The file OWNER's choice and credential: the task detects speakers with them.
     # This publish does not go through dispatch_transcription_pipeline, so it does not

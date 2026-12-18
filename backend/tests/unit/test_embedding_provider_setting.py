@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from app.core.settings_search import SearchSettings
+from app.core.settings.settings_search import SearchSettings
 
 
 @pytest.mark.parametrize("value", ["opensearch", "remote", " Remote "])

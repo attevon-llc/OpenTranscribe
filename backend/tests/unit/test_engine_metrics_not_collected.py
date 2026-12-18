@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 import pytest
 
-from app.api.endpoints import engine_settings
+from app.api.endpoints.engine_roles import engine_settings
 
 pytestmark = pytest.mark.unit
 

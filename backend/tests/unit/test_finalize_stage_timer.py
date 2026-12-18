@@ -60,9 +60,9 @@ def stubbed_save(monkeypatch):
             diarization=SimpleNamespace(engine=None, execution=None, merge=None)
         ),
     )
-    from app.services.embedding_mode_service import EmbeddingModeService
-    from app.transcription.boundary_resolver import BoundarySmoothingConfig
-    from app.utils import segment_postprocess
+    from app.services.diarization import segment_postprocess
+    from app.services.diarization.boundary_resolver import BoundarySmoothingConfig
+    from app.services.embeddings.embedding_mode_service import EmbeddingModeService
 
     m.setattr(BoundarySmoothingConfig, "from_db_env", classmethod(lambda cls, _db: None))
     m.setattr(segment_postprocess, "finalize_segments", lambda segs, _cfg: segs)

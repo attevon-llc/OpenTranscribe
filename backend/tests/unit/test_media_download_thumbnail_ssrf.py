@@ -27,7 +27,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from requests.structures import CaseInsensitiveDict
 
-from app.services.media_download_thumbnails import _download_media_thumbnail_sync
+from app.services.media_sources.media_download_thumbnails import _download_media_thumbnail_sync
 from tests.helpers import PUBLIC_TEST_ADDRESS
 from tests.helpers import stub_public_dns
 
@@ -44,7 +44,9 @@ def uploads(monkeypatch) -> list[dict[str, Any]]:
             {"object_name": object_name, "data": file_content.read(), "size": file_size}
         )
 
-    monkeypatch.setattr("app.services.media_download_thumbnails.upload_file", fake_upload_file)
+    monkeypatch.setattr(
+        "app.services.media_sources.media_download_thumbnails.upload_file", fake_upload_file
+    )
     return recorded
 
 

@@ -228,7 +228,7 @@ def test_every_content_route_has_an_explicit_guard_that_its_code_bears_out(deriv
 
 def test_the_scope_builders_that_carry_the_bypass_really_read_it():
     """``CTX_BYPASS_BUILDERS`` is a claim about each class's ``of``; read its code to check it."""
-    from app.services import tag_scope
+    from app.services.tags import tag_scope
 
     assert {"TagWriteRights"} == tables.CTX_BYPASS_BUILDERS
     for name in tables.CTX_BYPASS_BUILDERS:

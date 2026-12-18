@@ -25,11 +25,11 @@ import json
 from typing import Any
 from unittest import mock
 
-from app.services import llm_summarization
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
-from app.services.llm_types import LLMResponse
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
+from app.services.llm.llm_types import LLMResponse
+from app.services.summaries import llm_summarization
 
 VALID_SUMMARY = json.dumps(
     {

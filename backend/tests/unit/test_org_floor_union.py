@@ -18,11 +18,11 @@ import uuid
 
 import pytest
 
-from app.core.tenant_limits import RedactionFloor
-from app.core.tenant_limits import resolve_redaction_floor
-from app.core.tenant_limits import set_redaction_floor_resolver
 from app.models.organization import Organization
 from app.models.organization_policy import OrganizationPolicy
+from app.services.organizations.tenant_limits import RedactionFloor
+from app.services.organizations.tenant_limits import resolve_redaction_floor
+from app.services.organizations.tenant_limits import set_redaction_floor_resolver
 from app.services.redaction.config import resolve_effective_config
 from tests.state_resets import reset_resolvers
 

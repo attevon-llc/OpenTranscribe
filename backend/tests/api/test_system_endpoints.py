@@ -154,7 +154,7 @@ def test_stats_degrades_when_the_host_probes_fail(client, user_token_headers, mo
     The fallback block is the endpoint's own answer to a probe failure, so it must carry the
     same keys the success path reads; one spelled differently turned the fallback into a 500.
     """
-    from app.api.endpoints import system as system_endpoints
+    from app.api.endpoints.system import system as system_endpoints
 
     def _probe_fails() -> dict[str, object]:
         raise RuntimeError("psutil unavailable")

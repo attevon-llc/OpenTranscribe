@@ -65,7 +65,7 @@ def dispatched(monkeypatch) -> list[dict]:
 def audited(monkeypatch) -> list[dict[str, Any]]:
     seen: list[dict[str, Any]] = []
     monkeypatch.setattr(
-        "app.api.endpoints.voiceprint_upgrade.audit_logger.log_admin_action",
+        "app.api.endpoints.voiceprint_upgrade.voiceprint_upgrade.audit_logger.log_admin_action",
         lambda **kw: seen.append(kw),
     )
     return seen

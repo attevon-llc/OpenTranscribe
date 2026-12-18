@@ -704,7 +704,7 @@ def test_every_outbound_call_passes_allow_redirects_false(tmp_path, monkeypatch)
     """The pin covers exactly ONE hop. If any call site omitted ``allow_redirects=False``,
     a URL that passed validation and then answered with a redirect to an internal target
     would be followed with no check at all — closing the same gap
-    ``app/services/llm_service.py`` closes for the LLM path (issue #444).
+    ``app/services/llm/llm_service.py`` closes for the LLM path (issue #444).
     """
     audio_path = _make_audio_file(tmp_path)
     provider = _make_provider()

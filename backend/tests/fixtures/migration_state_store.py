@@ -47,8 +47,8 @@ class InMemoryMigrationRedis:
 @pytest.fixture
 def migration_state_store(monkeypatch) -> InMemoryMigrationRedis:
     """Point the migration lock and progress services at an in-memory Redis."""
-    from app.services.migration_lock_service import MigrationLockService
-    from app.services.migration_progress_service import MigrationProgressService
+    from app.services.embeddings.migration_lock_service import MigrationLockService
+    from app.services.embeddings.migration_progress_service import MigrationProgressService
 
     client = InMemoryMigrationRedis()
     # The services cache the client they resolved, and the module-level instances outlive a

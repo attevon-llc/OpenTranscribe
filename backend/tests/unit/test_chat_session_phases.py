@@ -38,7 +38,7 @@ from app.services.chat.query_rewriter import RewriteResult
 from app.services.chat.redactor import MaskedChunk
 from app.services.chat.retrieval import RetrievalResult
 from app.services.chat.settings import ChatSettings
-from app.services.llm_stream import LLMStreamEvent
+from app.services.llm.llm_stream import LLMStreamEvent
 from app.services.search.chunk_retrieval import ChunkHit
 from tests.fixtures.space_handles import original_space
 

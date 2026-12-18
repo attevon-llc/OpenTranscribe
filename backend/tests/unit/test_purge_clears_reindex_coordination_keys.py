@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from app.services import file_cleanup_service as fcs
+from app.services.files import file_cleanup_service as fcs
 
 
 class _FakeRedis:

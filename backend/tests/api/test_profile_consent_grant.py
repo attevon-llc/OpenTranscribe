@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 from fastapi import status
 
-from app.api.endpoints import privacy_consent
+from app.api.endpoints.privacy import privacy_consent
 from app.core import privacy_defaults as d
 from app.models.speaker import SpeakerProfile
 from app.models.voiceprint_consent_record import VoiceprintConsentRecord

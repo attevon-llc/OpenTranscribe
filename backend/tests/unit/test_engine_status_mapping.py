@@ -19,10 +19,10 @@ from google.rpc import status_pb2
 
 from app.engine_client import errors
 from app.engine_client._gen import engine_pb2 as pb
-from app.services.error_categorization_service import CORRUPTED_MEDIA_MESSAGE
-from app.services.error_categorization_service import NO_AUDIO_TRACKS_MESSAGE
-from app.services.error_categorization_service import ErrorCategorizationService
-from app.services.error_categorization_service import UserErrorReason
+from app.services.transcription.error_categorization_service import CORRUPTED_MEDIA_MESSAGE
+from app.services.transcription.error_categorization_service import NO_AUDIO_TRACKS_MESSAGE
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
+from app.services.transcription.error_categorization_service import UserErrorReason
 from app.utils.error_classification import ErrorCategory
 
 pytestmark = pytest.mark.unit

@@ -30,12 +30,12 @@ import pytest
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.prompt import UserSetting
+from app.services.captions.subtitle_service import SubtitleService
 from app.services.redaction.config import resolve_effective_config
 from app.services.redaction.export_policy import ExportRedactionNotReadyError
 from app.services.redaction.export_policy import export_masking_is_pending
 from app.services.redaction.export_policy import export_policy_fingerprint
-from app.services.subtitle_service import SubtitleService
-from app.services.system_settings_service import set_setting
+from app.services.system.system_settings_service import set_setting
 
 # The admin floor lives in SystemSettings, whose key namespace is shared state.
 pytestmark = pytest.mark.xdist_group("redaction_system_settings")
@@ -256,7 +256,7 @@ class TestBulkExportWorker:
     def test_the_worker_masks_using_the_requesting_user(
         self, db_session, sample_user, owned_file, monkeypatch
     ):
-        from app.tasks import media_download as mdl
+        from app.tasks.files import media_download as mdl
 
         _enable_redaction(db_session, sample_user)
 
@@ -280,10 +280,10 @@ class TestBulkExportWorker:
         monkeypatch.setattr(mdl, "session_scope", _scope)
         monkeypatch.setattr(mdl, "VideoProcessingService", _FakeService)
         monkeypatch.setattr(
-            "app.services.download_events.publish_bulk_event", lambda *a, **kw: None
+            "app.services.files.download_events.publish_bulk_event", lambda *a, **kw: None
         )
         monkeypatch.setattr(
-            "app.services.minio_service.get_presigned_download_url",
+            "app.services.storage.minio_service.get_presigned_download_url",
             lambda *a, **kw: "http://minio.invalid/x.zip",
         )
         monkeypatch.setattr("app.core.redis.get_redis", lambda: _NoopRedis())
@@ -304,7 +304,7 @@ class TestBulkExportWorker:
 
     def test_a_job_with_no_requesting_user_refuses_to_build(self, monkeypatch):
         """Version skew (a message queued before #85) must fail closed, not export raw."""
-        from app.tasks import media_download as mdl
+        from app.tasks.files import media_download as mdl
 
         events: list[dict] = []
         monkeypatch.setattr(
@@ -313,7 +313,7 @@ class TestBulkExportWorker:
             lambda: pytest.fail("the archive must not be built without a subject"),
         )
         monkeypatch.setattr(
-            "app.services.download_events.publish_bulk_event",
+            "app.services.files.download_events.publish_bulk_event",
             lambda job_id, **kw: events.append(kw),
         )
 
@@ -338,8 +338,8 @@ class TestBurnedInSubtitles:
     """The least recoverable surface: once masked text is pixels, it cannot be fixed."""
 
     def _service(self):
-        from app.services import video_processing_service as vps
-        from app.services import video_subtitle_burn as burn
+        from app.services.captions import video_subtitle_burn as burn
+        from app.services.media import video_processing_service as vps
 
         return burn, vps.VideoProcessingService.__new__(vps.VideoProcessingService)
 

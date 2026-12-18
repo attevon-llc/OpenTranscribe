@@ -100,7 +100,7 @@ def test_the_snapshot_voiceprint_count_pattern_covers_v5():
     """The backup's ``speakers*`` count must include the index every new voiceprint goes to."""
     from fnmatch import fnmatch
 
-    from app.services import opensearch_snapshot
+    from app.services.backup import opensearch_snapshot
 
     seen: list[str] = []
 

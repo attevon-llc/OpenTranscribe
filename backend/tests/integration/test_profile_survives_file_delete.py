@@ -13,7 +13,7 @@ from app.db.base import SessionLocal
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
-from app.services.file_cleanup_service import purge_media_file
+from app.services.files.file_cleanup_service import purge_media_file
 from tests.integration import privacy_lifecycle_world as pl
 
 pytestmark = pl.LIVE_STORE_MARKS

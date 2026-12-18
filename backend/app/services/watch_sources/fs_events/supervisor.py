@@ -33,7 +33,7 @@ from typing import Any
 from app.core.config import settings
 from app.db.session_utils import session_scope
 from app.models.watch_source import WatchSource
-from app.services import watch_settings_service
+from app.services.watch_sources import watch_settings_service
 from app.services.watch_sources.base import parse_extensions
 from app.services.watch_sources.fs_events import detection
 from app.services.watch_sources.fs_events import observers

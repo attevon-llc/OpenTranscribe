@@ -1,5 +1,5 @@
 -- Manual database repair utility for stuck tasks, pending downloads, and false-positive failures.
--- The automatic recovery system (backend/app/tasks/recovery.py) now handles these cases
+-- The automatic recovery system (backend/app/tasks/jobs/recovery.py) now handles these cases
 -- automatically on a 2-5 minute cycle. This script is retained for emergency manual
 -- intervention when the backend service is down or recovery tasks are not running.
 --

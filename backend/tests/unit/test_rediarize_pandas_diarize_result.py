@@ -8,7 +8,7 @@ supported`` — and did so *quietly*, because the task catches the exception and
 bug; this asserts the actual outcome.
 
 Root cause (confirmed by direct reproduction against the real pandas 3.0.5 install):
-``app.transcription.speaker_assigner.assign_speakers``/``_batch_assign`` typed their
+``app.services.diarization.speaker_assigner.assign_speakers``/``_batch_assign`` typed their
 diarization input as ``DiarizeResult`` (numpy arrays) but never defensively converted
 ``.start``/``.end``/``.speaker`` to ``ndarray``. A pandas DataFrame answers the same
 attribute names via column access (as ``Series``, not ``ndarray``), and pandas 3.0 hard-errors
@@ -127,7 +127,7 @@ def test_rediarize_completes_when_the_diarizer_returns_a_dataframe(db_session):
         ]
     )
 
-    from app.tasks import rediarize_task as mod
+    from app.tasks.diarization import rediarize_task as mod
 
     with (
         # rediarize_task.py does `from app.db.session_utils import session_scope`, so its
@@ -139,7 +139,7 @@ def test_rediarize_completes_when_the_diarizer_returns_a_dataframe(db_session):
         patch("app.tasks.transcription.notifications.send_progress_notification"),
         patch("app.tasks.transcription.notifications.send_completion_notification"),
         patch(
-            "app.tasks.speaker_attribute_task._is_speaker_attribute_detection_enabled",
+            "app.tasks.speakers.speaker_attribute_task._is_speaker_attribute_detection_enabled",
             return_value=False,
         ),
     ):

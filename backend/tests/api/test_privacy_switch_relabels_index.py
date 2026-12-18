@@ -41,7 +41,7 @@ def queued(monkeypatch, db_session) -> dict[str, list]:
 
     seen: dict[str, list] = {"reindex": [], "facts": []}
     monkeypatch.setattr(
-        "app.tasks.privacy_label_resync_task.privacy_label_resync_task.delay",
+        "app.tasks.privacy.privacy_label_resync_task.privacy_label_resync_task.delay",
         lambda: run_label_resync(db_session),
     )
 
@@ -51,7 +51,7 @@ def queued(monkeypatch, db_session) -> dict[str, list]:
 
     monkeypatch.setattr("app.services.search.reindex_dispatch.queue_transcript_reindex", reindex)
     monkeypatch.setattr(
-        "app.tasks.ingest_artifacts_task.dispatch_file_facts",
+        "app.tasks.ingest_artifacts.ingest_artifacts_task.dispatch_file_facts",
         lambda file_id: seen["facts"].append(int(file_id)),
     )
     return seen

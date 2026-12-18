@@ -236,7 +236,7 @@ def _abort(body: dict) -> None:
     against the live dev MinIO — leaving one behind would be leaving litter in
     real storage.
     """
-    from app.services.multipart_upload import abort_upload
+    from app.services.files.multipart_upload import abort_upload
 
     abort_upload(body["storage_path"], body["multipart"]["upload_id"])
 
@@ -461,7 +461,7 @@ def test_a_stat_object_outage_does_not_delete_the_file_row(
     )
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(
-            "app.services.minio_service.minio_client.stat_object",
+            "app.services.storage.minio_service.minio_client.stat_object",
             lambda *a, **k: (_ for _ in ()).throw(outage),
         )
         response = client.post(
@@ -514,7 +514,7 @@ def test_a_minio_unreachable_outage_does_not_delete_the_file_row(
     outage = MaxRetryError(HTTPConnectionPool("localhost"), "/bucket/object", reason=pool_error)
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(
-            "app.services.minio_service.minio_client.stat_object",
+            "app.services.storage.minio_service.minio_client.stat_object",
             lambda *a, **k: (_ for _ in ()).throw(outage),
         )
         response = client.post(
@@ -543,7 +543,7 @@ def test_prepare_then_complete_round_trip(client, user_token_headers, sample_wav
     import io
 
     from app.core.config import settings
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     prep = client.post(
         "/api/files/prepare",

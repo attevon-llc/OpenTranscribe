@@ -45,15 +45,15 @@ from app.core.tenancy import OrgScope
 from app.db.base import get_db
 from app.legal.processing_gate import check_processing_allowed_for_file
 from app.models.user import User
-from app.services.platform_bypass import PlatformBypass
-from app.services.request_context import RequestContext
-from app.services.tag_bulk import CHANGED_OUTCOMES
-from app.services.tag_bulk import TAG_ACTIONS
-from app.services.tag_bulk import BulkTagger
-from app.services.tag_bulk import BulkTagOutcome
-from app.services.tag_scope import TagScope
-from app.services.tag_service import TAG_NAME_REQUIRED
-from app.services.tag_service import InvalidTagNameError
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.request_context import RequestContext
+from app.services.tags.tag_bulk import CHANGED_OUTCOMES
+from app.services.tags.tag_bulk import TAG_ACTIONS
+from app.services.tags.tag_bulk import BulkTagger
+from app.services.tags.tag_bulk import BulkTagOutcome
+from app.services.tags.tag_scope import TagScope
+from app.services.tags.tag_service import TAG_NAME_REQUIRED
+from app.services.tags.tag_service import InvalidTagNameError
 
 router = APIRouter()
 logger = logging.getLogger(__name__)

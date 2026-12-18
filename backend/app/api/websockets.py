@@ -27,8 +27,8 @@ from app.core.db_overload import OVERLOAD_EXCEPTION_CLASSES
 from app.core.db_overload import overload_cause
 from app.core.db_overload import reraise_db_overload
 from app.db.session_utils import session_scope
-from app.services import ws_admission
-from app.services.user_queries import get_user_by_uuid
+from app.services.accounts.user_queries import get_user_by_uuid
+from app.services.notifications import ws_admission
 from app.utils.client_ip import resolve_client_ip
 from app.utils.websocket_notify import SESSION_REVOKED_EVENT
 

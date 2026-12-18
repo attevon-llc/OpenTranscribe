@@ -15,10 +15,10 @@ from typing import cast
 from sqlalchemy.orm import Session
 
 from app.core import constants
-from app.services import system_settings_service
 from app.services.playback.decision import VideoTranscode
-from app.services.scheduled_job_settings import int_value
-from app.services.scheduled_job_settings import session_scope
+from app.services.system import system_settings_service
+from app.services.system.scheduled_job_settings import int_value
+from app.services.system.scheduled_job_settings import session_scope
 
 KEY_VIDEO_TRANSCODE = "playback.video_transcode"
 KEY_MAX_HEIGHT = "playback.max_height"

@@ -17,7 +17,7 @@ import pytest
 
 from app.core.config import settings
 from app.core.constants import STORAGE_QUARANTINE_TAG_KEY
-from app.services import storage_presign_identity as pid
+from app.services.storage import storage_presign_identity as pid
 
 
 @pytest.fixture(autouse=True)
@@ -115,7 +115,7 @@ class TestPresignClientFallback:
     def _minio_backend_enabled(self, monkeypatch):
         # The ERROR is for a provisioning FAILURE, which only exists on MinIO with the
         # feature on — pin both so these tests don't depend on the ambient config.
-        from app.services import storage_backend
+        from app.services.storage import storage_backend
 
         monkeypatch.setattr(storage_backend, "is_native_s3", lambda: False)
         monkeypatch.setattr(settings, "STORAGE_PRESIGN_IDENTITY_ENABLED", True)
@@ -124,9 +124,9 @@ class TestPresignClientFallback:
         self, monkeypatch, caplog
     ):
         monkeypatch.setattr(pid, "ensure_presign_identity", lambda: False)
-        from app.services.minio_service import minio_client as root_client
+        from app.services.storage.minio_service import minio_client as root_client
 
-        with caplog.at_level("ERROR", logger="app.services.storage_presign_identity"):
+        with caplog.at_level("ERROR", logger="app.services.storage.storage_presign_identity"):
             client = pid.presign_client()
 
         assert client is root_client
@@ -135,7 +135,7 @@ class TestPresignClientFallback:
     def test_logs_error_only_once_per_process(self, monkeypatch, caplog):
         monkeypatch.setattr(pid, "ensure_presign_identity", lambda: False)
 
-        with caplog.at_level("ERROR", logger="app.services.storage_presign_identity"):
+        with caplog.at_level("ERROR", logger="app.services.storage.storage_presign_identity"):
             pid.presign_client()
             pid.presign_client()
             pid.presign_client()
@@ -146,7 +146,7 @@ class TestPresignClientFallback:
     def test_returns_restricted_client_when_identity_available(self, monkeypatch):
         monkeypatch.setattr(pid, "ensure_presign_identity", lambda: True)
         monkeypatch.setattr(settings, "JWT_SECRET_KEY", "restricted-client-test-secret")
-        from app.services.minio_service import minio_client as root_client
+        from app.services.storage.minio_service import minio_client as root_client
 
         client = pid.presign_client()
 
@@ -163,13 +163,13 @@ class TestExpectedFallbacksAreNotErrors:
     def test_native_s3_presigns_with_the_storage_client_and_logs_no_error(
         self, monkeypatch, caplog
     ):
-        from app.services import storage_backend
-        from app.services.minio_service import minio_client as root_client
+        from app.services.storage import storage_backend
+        from app.services.storage.minio_service import minio_client as root_client
 
         monkeypatch.setattr(storage_backend, "is_native_s3", lambda: True)
         monkeypatch.setattr(settings, "STORAGE_PRESIGN_IDENTITY_ENABLED", True)
 
-        with caplog.at_level("DEBUG", logger="app.services.storage_presign_identity"):
+        with caplog.at_level("DEBUG", logger="app.services.storage.storage_presign_identity"):
             clients = [pid.presign_client() for _ in range(3)]
 
         assert all(c is root_client for c in clients)
@@ -177,12 +177,12 @@ class TestExpectedFallbacksAreNotErrors:
         assert not any("MinIO" in r.getMessage() for r in caplog.records)
 
     def test_disabled_identity_logs_no_error_on_presign(self, monkeypatch, caplog):
-        from app.services import storage_backend
+        from app.services.storage import storage_backend
 
         monkeypatch.setattr(storage_backend, "is_native_s3", lambda: False)
         monkeypatch.setattr(settings, "STORAGE_PRESIGN_IDENTITY_ENABLED", False)
 
-        with caplog.at_level("DEBUG", logger="app.services.storage_presign_identity"):
+        with caplog.at_level("DEBUG", logger="app.services.storage.storage_presign_identity"):
             pid.presign_client()
 
         assert [r for r in caplog.records if r.levelno >= 30] == []
@@ -299,7 +299,7 @@ class TestNativeS3RevocationPosture:
     def test_attached_policy_reports_enforced_without_warning(self, caplog):
         client = _PolicyClient(_documented_s3_policy("media"))
 
-        with caplog.at_level("INFO", logger="app.services.storage_presign_identity"):
+        with caplog.at_level("INFO", logger="app.services.storage.storage_presign_identity"):
             enforced = pid.report_native_s3_revocation_posture(client)
 
         assert enforced is True
@@ -309,7 +309,7 @@ class TestNativeS3RevocationPosture:
     def test_missing_policy_warns_once_naming_the_ttl_window(self, caplog):
         client = _PolicyClient(error_code="NoSuchBucketPolicy")
 
-        with caplog.at_level("INFO", logger="app.services.storage_presign_identity"):
+        with caplog.at_level("INFO", logger="app.services.storage.storage_presign_identity"):
             enforced = pid.report_native_s3_revocation_posture(client)
 
         assert enforced is False
@@ -324,7 +324,7 @@ class TestNativeS3RevocationPosture:
     def test_policy_without_the_deny_warns(self, caplog):
         client = _PolicyClient(_mutated_policy("media", Effect="Allow"))
 
-        with caplog.at_level("INFO", logger="app.services.storage_presign_identity"):
+        with caplog.at_level("INFO", logger="app.services.storage.storage_presign_identity"):
             enforced = pid.report_native_s3_revocation_posture(client)
 
         assert enforced is False
@@ -333,7 +333,7 @@ class TestNativeS3RevocationPosture:
     def test_unreadable_policy_warns_that_it_could_not_verify(self, caplog):
         client = _PolicyClient(error_code="AccessDenied")
 
-        with caplog.at_level("INFO", logger="app.services.storage_presign_identity"):
+        with caplog.at_level("INFO", logger="app.services.storage.storage_presign_identity"):
             enforced = pid.report_native_s3_revocation_posture(client)
 
         assert enforced is False
@@ -355,7 +355,7 @@ class TestEnsurePresignIdentityGating:
         mock_admin_cls.assert_not_called()
 
     def test_native_s3_short_circuits_without_an_admin_call(self, monkeypatch):
-        from app.services import storage_backend
+        from app.services.storage import storage_backend
 
         monkeypatch.setattr(storage_backend, "is_native_s3", lambda: True)
         mock_admin_cls = MagicMock()
@@ -367,7 +367,7 @@ class TestEnsurePresignIdentityGating:
         mock_admin_cls.assert_not_called()
 
     def test_result_is_memoized_after_the_first_call(self, monkeypatch):
-        from app.services import storage_backend
+        from app.services.storage import storage_backend
 
         monkeypatch.setattr(storage_backend, "is_native_s3", lambda: True)
 
@@ -389,7 +389,7 @@ class TestAdminFailureWithAnExistingIdentity:
 
     @pytest.fixture(autouse=True)
     def _minio_with_failing_admin(self, monkeypatch):
-        from app.services import storage_backend
+        from app.services.storage import storage_backend
 
         monkeypatch.setattr(storage_backend, "is_native_s3", lambda: False)
         monkeypatch.setattr(settings, "STORAGE_PRESIGN_IDENTITY_ENABLED", True)
@@ -400,7 +400,7 @@ class TestAdminFailureWithAnExistingIdentity:
 
     def test_an_identity_that_answers_is_still_used(self, monkeypatch):
         monkeypatch.setattr(pid, "_derived_identity_works", lambda: True)
-        from app.services.minio_service import minio_client as root_client
+        from app.services.storage.minio_service import minio_client as root_client
 
         assert pid.ensure_presign_identity() is True
         assert pid.presign_client() is not root_client
@@ -408,7 +408,7 @@ class TestAdminFailureWithAnExistingIdentity:
     def test_an_identity_that_does_not_answer_falls_back_with_an_error(self, monkeypatch, caplog):
         monkeypatch.setattr(pid, "_derived_identity_works", lambda: False)
 
-        with caplog.at_level("ERROR", logger="app.services.storage_presign_identity"):
+        with caplog.at_level("ERROR", logger="app.services.storage.storage_presign_identity"):
             assert pid.ensure_presign_identity() is False
 
         assert any(r.levelname == "ERROR" for r in caplog.records)

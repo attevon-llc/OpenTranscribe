@@ -8,7 +8,7 @@ from __future__ import annotations
 from sqlalchemy import text
 
 from app.models.collection import Collection
-from app.services.collection_queries import labels_for_ids
+from app.services.media_collections.collection_queries import labels_for_ids
 from app.services.search.facet_collections import label_collection_buckets
 
 

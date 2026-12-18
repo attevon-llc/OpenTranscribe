@@ -36,12 +36,12 @@ from app.schemas.chat import ProjectDetail
 from app.schemas.chat import ProjectList
 from app.schemas.chat import ProjectSummary
 from app.schemas.chat import ProjectUpdate
+from app.services.access.request_context import RequestContext
 from app.services.chat.conversation_queries import conversation_counts
 from app.services.chat.conversation_queries import detach_conversations
 from app.services.chat.conversation_queries import find_user_project
 from app.services.chat.conversation_queries import list_user_projects
 from app.services.chat.conversation_queries import llm_config_uuid_for_id
-from app.services.request_context import RequestContext
 from app.utils.client_ip import known_client_ip
 
 logger = logging.getLogger(__name__)

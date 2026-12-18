@@ -19,7 +19,7 @@ import yaml
 from app.core import local_asr_catalog
 from app.core.celery import celery_app
 from app.core.queues import CeleryQueues
-from app.services import engine_switch
+from app.services.engine_roles import engine_switch
 from app.tasks.transcription import dispatch
 from app.tasks.transcription import engine_routing
 from app.tasks.transcription.engine_routing import ASR_FAMILY_UNAVAILABLE

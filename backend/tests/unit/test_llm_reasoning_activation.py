@@ -19,7 +19,7 @@ gemma4`, which is the configuration the bug was found in:
   reasoning arrives on ``delta.reasoning`` with clean content.
 
 So the defect is in the *request*, not in our SSE parsing —
-:func:`app.services.llm_stream.parse_openai_sse` already reads both
+:func:`app.services.llm.llm_stream.parse_openai_sse` already reads both
 ``reasoning_content`` and ``reasoning``. These tests pin the request instead.
 """
 
@@ -27,9 +27,9 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
 
 MESSAGES = [{"role": "user", "content": "what did the team decide?"}]
 
@@ -95,7 +95,7 @@ def test_non_vllm_openai_compatible_providers_are_not_sent_the_key(provider):
 
 def test_streaming_and_non_streaming_send_the_same_activation():
     """Both paths share ``_prepare_payload``; a drift here is a silent one."""
-    from app.services.llm_stream import apply_stream_payload
+    from app.services.llm.llm_stream import apply_stream_payload
 
     service = _service(LLMProvider.VLLM)
     streaming = apply_stream_payload(service._prepare_payload(MESSAGES), "vllm")

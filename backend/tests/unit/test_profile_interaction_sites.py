@@ -9,7 +9,7 @@ Two shapes are scanned in ``backend/app``:
   editing the profile).
 
 Each must call ``touch_profile_interaction`` itself, or be listed in ``EXEMPT`` with a reason.
-The definition of an interaction is in ``app/services/speaker_profile_activity.py``.
+The definition of an interaction is in ``app/services/speakers/speaker_profile_activity.py``.
 """
 
 from __future__ import annotations

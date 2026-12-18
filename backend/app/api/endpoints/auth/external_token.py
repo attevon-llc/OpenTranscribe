@@ -111,7 +111,7 @@ def _enforce_proxy_identity_consistency(
     if emails_agree(asserted, str(user.email)):
         return
 
-    from app.services.account_security_service import revoke_all_sessions
+    from app.services.accounts.account_security_service import revoke_all_sessions
 
     revoked = revoke_all_sessions(db, user, reason="proxy_identity_mismatch")
     db.commit()

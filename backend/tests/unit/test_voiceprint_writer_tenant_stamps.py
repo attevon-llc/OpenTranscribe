@@ -22,7 +22,7 @@ import pytest
 
 from app.core.embedding_models import PYANNOTE_EMBEDDING_DIMENSION_V4
 from app.services.opensearch_service import speaker_write
-from app.tasks import speaker_merge_task
+from app.tasks.speakers import speaker_merge_task
 
 DIM = PYANNOTE_EMBEDDING_DIMENSION_V4
 
@@ -55,7 +55,7 @@ def _session_of(db):
 def test_a_merged_speakers_averaged_voiceprint_keeps_the_files_organization(
     privacy_world, cluster, normal_user, monkeypatch, in_org
 ):
-    from app.api.endpoints.speakers_merge import _merge_speaker_embeddings
+    from app.api.endpoints.speakers.speakers_merge import _merge_speaker_embeddings
     from tests.fixtures.speaker_cleanup_seams import make_speaker
 
     org_id = privacy_world.new_org().id if in_org else None
@@ -160,7 +160,7 @@ def test_a_prepared_file_carries_the_organization_of_its_media_file_row(
     privacy_world, normal_user, monkeypatch, in_org
 ):
     from app.models.media import TranscriptSegment
-    from app.tasks import migration_pipeline
+    from app.tasks.embeddings import migration_pipeline
     from tests.fixtures.speaker_cleanup_seams import make_speaker
 
     org_id = privacy_world.new_org().id if in_org else None
@@ -175,7 +175,7 @@ def test_a_prepared_file_carries_the_organization_of_its_media_file_row(
     monkeypatch.setattr(migration_pipeline, "session_scope", lambda: _session_of(privacy_world.db))
     fake_storage = MagicMock()
     fake_storage.presigned_get_object.return_value = "https://storage.invalid/audio"
-    monkeypatch.setattr("app.services.minio_service.minio_client", fake_storage)
+    monkeypatch.setattr("app.services.storage.minio_service.minio_client", fake_storage)
 
     prepared = migration_pipeline.prepare_file(str(media_file.uuid))
 

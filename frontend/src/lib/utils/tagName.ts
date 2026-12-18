@@ -1,5 +1,5 @@
 /**
- * Client-side mirror of the backend tag-name rules (`backend/app/services/tag_service.py`).
+ * Client-side mirror of the backend tag-name rules (`backend/app/services/tags/tag_service.py`).
  *
  * Python's `str.isspace` and `str.lower` are the reference: the names a browser accepts must
  * normalize to the same key the server compares, so a typed name can be compared with a tag already

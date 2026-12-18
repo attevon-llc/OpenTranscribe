@@ -76,7 +76,7 @@ def test_email_to_a_reserved_invalid_domain_is_never_delivered() -> None:
 
 
 def test_the_mail_chokepoint_never_sends_to_a_service_account(monkeypatch) -> None:
-    from app.services.email_service import EmailService
+    from app.services.auth.email_service import EmailService
 
     service = EmailService()
     looked_up: list[bool] = []

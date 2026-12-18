@@ -139,7 +139,7 @@ def test_the_post_transcription_profile_writer_stamps_the_profiles_organization(
 def test_the_upload_time_matcher_stamps_the_files_organization(
     privacy_world, cluster, normal_user, in_org
 ):
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
     org_id = _org(privacy_world, in_org)
     media_file = privacy_world.new_file(normal_user, org_id)
@@ -150,7 +150,7 @@ def test_the_upload_time_matcher_stamps_the_files_organization(
     with (
         patch.object(SpeakerMatchingService, "find_and_store_speaker_matches"),
         patch.object(SpeakerMatchingService, "match_speaker_to_known_speakers", return_value=match),
-        patch("app.tasks.rename_propagation_task.propagate_speaker_rename.delay"),
+        patch("app.tasks.search.rename_propagation_task.propagate_speaker_rename.delay"),
     ):
         SpeakerMatchingService(privacy_world.db).process_speaker_embeddings_native(
             media_file_id=int(media_file.id),
@@ -167,7 +167,7 @@ def test_the_upload_time_matcher_stamps_the_files_organization(
 def test_the_profile_recalculation_stamps_the_profiles_organization(
     privacy_world, cluster, normal_user, in_org
 ):
-    from app.services import profile_embedding_service
+    from app.services.speakers import profile_embedding_service
 
     org_id = _org(privacy_world, in_org)
     profile = SpeakerProfile(

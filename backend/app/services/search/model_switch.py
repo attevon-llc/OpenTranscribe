@@ -154,7 +154,7 @@ def dispatch_reindex_for_every_owner(
     """
     from app.models.media import FileStatus
     from app.models.media import MediaFile
-    from app.tasks.reindex_task import reindex_transcripts_task
+    from app.tasks.search.reindex_task import reindex_transcripts_task
 
     payloads: dict[int, list[str] | None]
     if file_uuids_by_owner is None:
@@ -312,7 +312,7 @@ def apply_embedding_model_switch(model_name: str, triggered_by: int) -> dict[str
     from app.services.search.chunk_rebuild_run import RebuildConflictError
     from app.services.search.chunk_rebuild_run import active_run_id
     from app.services.search.embedding_provenance import survey_embedding_models
-    from app.tasks.chunk_rebuild_task import start_chunk_rebuild_task
+    from app.tasks.search.chunk_rebuild_task import start_chunk_rebuild_task
 
     ml_model_id = validate_switch(model_name)
     if active_run_id() is not None:

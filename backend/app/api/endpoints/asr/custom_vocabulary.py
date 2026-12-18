@@ -1,0 +1,386 @@
+"""
+API endpoints for custom vocabulary management.
+
+Custom vocabulary provides domain-specific keyword boosting for ASR providers that
+support it (e.g. Deepgram, AssemblyAI, Speechmatics) as well as faster-whisper
+hotword injection for local transcription.
+
+Supported domains: medical, legal, corporate, government, technical, general
+"""
+
+import logging
+from typing import Any
+
+from fastapi import APIRouter
+from fastapi import Depends
+from fastapi import HTTPException
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+from sqlalchemy.orm import Session
+
+from app import models
+from app.api.deps_context import get_current_context
+from app.api.endpoints.auth import get_current_active_user
+from app.db.base import get_db
+from app.models.custom_vocabulary import SUPPORTED_DOMAINS
+from app.models.custom_vocabulary import CustomVocabulary
+from app.schemas.custom_vocabulary import CustomVocabularyCreate
+from app.schemas.custom_vocabulary import CustomVocabularyUpdate
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import require_resource_owner
+from app.services.asr.custom_vocabulary_queries import delete_own_vocabulary
+from app.services.asr.custom_vocabulary_queries import find_own_term
+from app.services.asr.custom_vocabulary_queries import find_vocabulary_term
+from app.services.asr.custom_vocabulary_queries import list_own_vocabulary
+from app.services.asr.custom_vocabulary_queries import list_shared_vocabulary
+from app.services.asr.custom_vocabulary_queries import own_term_clashes
+from app.services.asr.custom_vocabulary_queries import own_term_pairs
+
+router = APIRouter()
+logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Limits
+# ---------------------------------------------------------------------------
+
+# The term and category limits live in the request schema; this one bounds a bulk request.
+_MAX_BULK_IMPORT_ITEMS = 1000
+
+
+# ---------------------------------------------------------------------------
+# Tenant scope
+# ---------------------------------------------------------------------------
+#
+# A user's terms are stamped with the tenant they were created in (``organization_id``,
+# NULL = personal) and are listed, exported, edited and applied only there. Rows with
+# no owner are shared terms: unstamped ones are instance-wide, stamped ones belong to
+# that organization. Community edition: every row is unstamped and every caller is in
+# personal scope, so nothing changes there.
+
+
+def _get_term_in_tenant(db: Session, term_id: int, ctx: RequestContext) -> Any:
+    """Fetch a term visible in the active tenant, else 404."""
+    term = find_vocabulary_term(db, term_id)
+    if not term:
+        raise HTTPException(status_code=404, detail="Vocabulary term not found")
+    if term.user_id is None:
+        in_tenant = term.organization_id is None or term.organization_id == ctx.org_id
+    else:
+        in_tenant = term.organization_id == ctx.org_id
+    if not in_tenant:
+        raise HTTPException(status_code=404, detail="Vocabulary term not found")
+    return term
+
+
+# ---------------------------------------------------------------------------
+# Serialization helper
+# ---------------------------------------------------------------------------
+
+
+def _term_to_dict(term: Any) -> dict:
+    """Serialize a CustomVocabulary row to a public dict."""
+    return {
+        "id": term.id,
+        "user_id": term.user_id,
+        "term": term.term,
+        "domain": term.domain,
+        "category": term.category,
+        "is_active": term.is_active,
+        "is_system": term.user_id is None,
+        "created_at": term.created_at.isoformat() if term.created_at else None,
+        "updated_at": term.updated_at.isoformat() if term.updated_at else None,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Endpoints
+# ---------------------------------------------------------------------------
+
+
+@router.get("/domains")
+def list_domains(
+    current_user: models.User = Depends(get_current_active_user),
+) -> Any:
+    """Return the list of supported vocabulary domains."""
+    return {"domains": list(SUPPORTED_DOMAINS)}
+
+
+@router.get("")
+def list_vocabulary(
+    domain: str | None = None,
+    active_only: bool = True,
+    db: Session = Depends(get_db),
+    ctx: RequestContext = Depends(get_current_context),
+) -> Any:
+    """
+    List vocabulary terms visible to the current user.
+
+    Returns the user's own terms in the active tenant and the shared terms
+    (user_id IS NULL) visible there. Optionally filter by domain.
+    """
+    if domain and domain not in SUPPORTED_DOMAINS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid domain '{domain}'. Supported: {', '.join(SUPPORTED_DOMAINS)}",
+        )
+
+    user_terms = list_own_vocabulary(
+        db, ctx.user.id, ctx.org_id, domain=domain, active_only=active_only
+    )
+    # System terms (shared, read-only for non-admins)
+    system_terms = list_shared_vocabulary(db, ctx.org_id, domain=domain, active_only=active_only)
+
+    return {
+        "terms": [_term_to_dict(t) for t in user_terms],
+        "system_terms": [_term_to_dict(t) for t in system_terms],
+        "total": len(user_terms),
+        "total_system": len(system_terms),
+    }
+
+
+@router.post("", status_code=201)
+def create_vocabulary_term(
+    body: CustomVocabularyCreate,
+    db: Session = Depends(get_db),
+    ctx: RequestContext = Depends(get_current_context),
+) -> Any:
+    """Create a new custom vocabulary term for the current user in the active tenant."""
+
+    current_user = ctx.user
+
+    # Duplicate check: per user + domain inside the active tenant, the same rule as
+    # the unique index (v430).
+    existing = find_own_term(db, current_user.id, ctx.org_id, body.term, body.domain)
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Term '{body.term}' already exists in domain '{body.domain}'",
+        )
+
+    term = CustomVocabulary(
+        user_id=current_user.id,
+        organization_id=ctx.org_id,
+        term=body.term,
+        domain=body.domain,
+        category=body.category,
+        is_active=body.is_active,
+    )
+    db.add(term)
+    db.commit()
+    db.refresh(term)
+
+    return _term_to_dict(term)
+
+
+@router.put("/{term_id}")
+def update_vocabulary_term(
+    term_id: int,
+    body: CustomVocabularyUpdate,
+    db: Session = Depends(get_db),
+    ctx: RequestContext = Depends(get_current_context),
+) -> Any:
+    """Update a custom vocabulary term (users can only modify their own terms)."""
+    current_user = ctx.user
+    term = _get_term_in_tenant(db, term_id, ctx)
+
+    # Ownership check: system terms (user_id=None) are read-only for non-admins
+    if term.user_id is None:
+        raise HTTPException(
+            status_code=403,
+            detail="System vocabulary terms are read-only",
+        )
+    require_resource_owner(
+        term, current_user, forbidden_detail="Not authorized to modify this vocabulary term"
+    )
+
+    changes = body.model_dump(exclude_unset=True)
+    for field, value in changes.items():
+        setattr(term, field, value)
+
+    if "term" in changes or "domain" in changes:
+        with db.no_autoflush:
+            clash = own_term_clashes(db, ctx.user.id, ctx.org_id, term.term, term.domain, term.id)
+        if clash:
+            detail = f"Term '{term.term}' already exists in domain '{term.domain}'"
+            db.expire(term)  # drop the pending edit so nothing flushes it later
+            raise HTTPException(status_code=409, detail=detail)
+
+    db.add(term)
+    db.commit()
+    db.refresh(term)
+
+    return _term_to_dict(term)
+
+
+@router.delete("/all", status_code=204)
+def delete_all_user_vocabulary(
+    domain: str | None = None,
+    db: Session = Depends(get_db),
+    ctx: RequestContext = Depends(get_current_context),
+) -> None:
+    """Delete the current user's terms in the active tenant (optionally filter by domain)."""
+    if domain and domain not in SUPPORTED_DOMAINS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid domain '{domain}'. Supported: {', '.join(SUPPORTED_DOMAINS)}",
+        )
+
+    delete_own_vocabulary(db, ctx.user.id, ctx.org_id, domain=domain)
+    db.commit()
+
+
+@router.delete("/{term_id}", status_code=204)
+def delete_vocabulary_term(
+    term_id: int,
+    db: Session = Depends(get_db),
+    ctx: RequestContext = Depends(get_current_context),
+) -> None:
+    """Delete a custom vocabulary term (users can only delete their own terms)."""
+    current_user = ctx.user
+    term = _get_term_in_tenant(db, term_id, ctx)
+
+    if term.user_id is None:
+        raise HTTPException(
+            status_code=403,
+            detail="System vocabulary terms cannot be deleted",
+        )
+    require_resource_owner(
+        term, current_user, forbidden_detail="Not authorized to delete this vocabulary term"
+    )
+
+    db.delete(term)
+    db.commit()
+
+
+@router.post("/bulk", status_code=201)
+def bulk_import_vocabulary(
+    body: dict,
+    db: Session = Depends(get_db),
+    ctx: RequestContext = Depends(get_current_context),
+) -> Any:
+    """
+    Bulk import vocabulary terms into the active tenant.
+
+    Expected body: { "terms": [ {"term": str, "domain": str, "category": str|null}, ... ] }
+
+    Duplicate terms (same term + domain for this user) are silently skipped.
+    Returns counts of created and skipped terms.
+    """
+
+    current_user = ctx.user
+    raw_terms = body.get("terms", [])
+    if not isinstance(raw_terms, list):
+        raise HTTPException(status_code=400, detail="'terms' must be a list")
+    if len(raw_terms) > _MAX_BULK_IMPORT_ITEMS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Bulk import is limited to {_MAX_BULK_IMPORT_ITEMS} terms per request",
+        )
+
+    created = 0
+    skipped = 0
+    errors: list[str] = []
+
+    # First pass: validate all items and collect the unique (term, domain) pairs to insert.
+    validated: list[CustomVocabularyCreate] = []
+    for idx, item in enumerate(raw_terms):
+        if not isinstance(item, dict):
+            errors.append(f"Item {idx}: must be an object with 'term' field")
+            skipped += 1
+            continue
+        try:
+            validated.append(CustomVocabularyCreate.model_validate(item))
+        except ValidationError as invalid:
+            # The response names the item and a fixed reason; the validator's detail goes
+            # to the log only (no caught-exception text in a response, #859).
+            fields = sorted({str(e["loc"][0]) for e in invalid.errors() if e["loc"]})
+            logger.info("Bulk vocabulary import item %d rejected, fields: %s", idx, fields)
+            errors.append(
+                f"Item {idx}: not a valid vocabulary entry "
+                "(term, domain, category or is_active is invalid)"
+            )
+            skipped += 1
+
+    if not validated:
+        return {
+            "created": created,
+            "skipped": skipped,
+            "errors": errors,
+            "message": f"Imported {created} terms, skipped {skipped}",
+        }
+
+    # Single query to fetch the existing (term, domain) pairs of this user in the
+    # active tenant — the unique index is per user per tenant (v430).
+    # Avoids one DB round-trip per validated term (N+1 → 1 query).
+    existing_pairs = own_term_pairs(db, current_user.id, ctx.org_id)
+
+    for item in validated:
+        key = (item.term, item.domain)
+        if key in existing_pairs:
+            skipped += 1
+            continue
+        # Track in-memory so duplicate entries within the same import batch are also skipped.
+        existing_pairs.add(key)
+        db.add(
+            CustomVocabulary(
+                user_id=current_user.id,
+                organization_id=ctx.org_id,
+                term=item.term,
+                domain=item.domain,
+                category=item.category,
+                is_active=item.is_active,
+            )
+        )
+        created += 1
+
+    if created > 0:
+        db.commit()
+
+    return {
+        "created": created,
+        "skipped": skipped,
+        "errors": errors,
+        "message": f"Imported {created} terms, skipped {skipped}",
+    }
+
+
+@router.get("/export")
+def export_vocabulary(
+    domain: str | None = None,
+    active_only: bool = False,
+    db: Session = Depends(get_db),
+    ctx: RequestContext = Depends(get_current_context),
+) -> Any:
+    """Export the user's custom vocabulary terms in the active tenant as JSON."""
+
+    current_user = ctx.user
+    if domain and domain not in SUPPORTED_DOMAINS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid domain '{domain}'. Supported: {', '.join(SUPPORTED_DOMAINS)}",
+        )
+
+    terms = list_own_vocabulary(
+        db, current_user.id, ctx.org_id, domain=domain, active_only=active_only
+    )
+
+    export_data = {
+        "terms": [
+            {
+                "term": t.term,
+                "domain": t.domain,
+                "category": t.category,
+                "is_active": t.is_active,
+            }
+            for t in terms
+        ],
+        "total": len(terms),
+        "exported_by": current_user.email,
+    }
+
+    return JSONResponse(
+        content=export_data,
+        headers={
+            "Content-Disposition": "attachment; filename=custom_vocabulary.json",
+        },
+    )

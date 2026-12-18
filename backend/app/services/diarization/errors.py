@@ -8,8 +8,10 @@ vendor's own text is logged, sanitised, at the raise site.
 from __future__ import annotations
 
 from app.services.asr.errors import ASRRateLimitedError
-from app.services.error_categorization_service import DIARIZATION_PROVIDER_FAILED_MESSAGE
-from app.services.error_categorization_service import DIARIZER_CONFIG_UNUSABLE_MESSAGE
+from app.services.transcription.error_categorization_service import (
+    DIARIZATION_PROVIDER_FAILED_MESSAGE,
+)
+from app.services.transcription.error_categorization_service import DIARIZER_CONFIG_UNUSABLE_MESSAGE
 
 
 class DiarizerConfigUnusableError(RuntimeError):

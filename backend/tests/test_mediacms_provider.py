@@ -15,13 +15,13 @@ from unittest.mock import patch
 import pytest
 
 from app.core.exceptions import DomainError
-from app.services.protected_media_plugins.mediacms import MediacmsProvider
-from app.services.protected_media_types import MediaCredentials
-from app.services.protected_media_types import MediaRequest
+from app.services.media_sources.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.media_sources.protected_media_types import MediaCredentials
+from app.services.media_sources.protected_media_types import MediaRequest
 from tests.helpers import stub_pinned_session
 from tests.helpers import stub_public_dns
 
-_MEDIACMS_MODULE = "app.services.protected_media_plugins.mediacms"
+_MEDIACMS_MODULE = "app.services.media_sources.protected_media_plugins.mediacms"
 
 # --- Fixtures ---
 

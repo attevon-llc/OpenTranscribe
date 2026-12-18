@@ -24,9 +24,9 @@ from app.core.capabilities import reset_capability_resolver
 from app.core.capabilities import set_capability_resolver
 from app.models.audit_outbox import AuditOutbox
 from app.models.media import MediaFile
-from app.services import audit_outbox
-from app.services import content_hold_service as holds
-from app.services.hold_guard import hold_state
+from app.services.audit import audit_outbox
+from app.services.holds import content_hold_service as holds
+from app.services.holds.hold_guard import hold_state
 
 HOLDS = "/api/admin/holds"
 REASON = "Preservation demand 2026-77 (privileged)"
@@ -35,7 +35,9 @@ MATTER = "CASE-2026-0077"
 
 @pytest.fixture(autouse=True)
 def _no_storage(monkeypatch):
-    monkeypatch.setattr("app.services.minio_service.set_object_legal_hold", lambda *a, **k: True)
+    monkeypatch.setattr(
+        "app.services.storage.minio_service.set_object_legal_hold", lambda *a, **k: True
+    )
 
 
 @pytest.fixture
@@ -65,7 +67,8 @@ def events(monkeypatch) -> list[dict]:
 def freed(monkeypatch) -> list:
     notified: list = []
     monkeypatch.setattr(
-        "app.tasks.erasure_reconciliation.notify_hold_released", lambda f: notified.append(f.uuid)
+        "app.tasks.privacy.erasure_reconciliation.notify_hold_released",
+        lambda f: notified.append(f.uuid),
     )
     return notified
 

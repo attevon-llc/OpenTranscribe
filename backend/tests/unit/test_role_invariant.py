@@ -167,7 +167,7 @@ def _convert_ldap(db, user, is_admin: bool):
     pinning the end state of a real login rather than of one internal helper.
     """
     from app.models.group import MAPPING_SOURCE_LDAP
-    from app.services.idp_group_mapping_service import reconcile_user
+    from app.services.auth.idp_group_mapping_service import reconcile_user
 
     data = _ldap_data(is_admin)
     ldap_auth._convert_local_user_to_ldap(db, user, data["username"], data["email"], data)
@@ -178,7 +178,7 @@ def _convert_ldap(db, user, is_admin: bool):
 def _convert_oidc(db, user, is_admin: bool):
     """Conversion + reconciliation — see :func:`_convert_ldap`."""
     from app.models.group import MAPPING_SOURCE_OIDC
-    from app.services.idp_group_mapping_service import reconcile_user
+    from app.services.auth.idp_group_mapping_service import reconcile_user
 
     data = _oidc_data(is_admin)
     oidc_provisioning._convert_local_user_to_oidc(db, user, data)

@@ -82,7 +82,7 @@ def test_a_recording_written_as_wav_passes_through_as_wav():
 
 
 def test_the_original_download_is_named_for_its_format(monkeypatch):
-    from app.services import minio_service
+    from app.services.storage import minio_service
 
     seen: dict[str, Any] = {}
 
@@ -103,7 +103,7 @@ def test_the_original_download_is_named_for_its_format(monkeypatch):
 
 
 def test_an_uploaded_original_keeps_its_own_name(monkeypatch):
-    from app.services import minio_service
+    from app.services.storage import minio_service
 
     monkeypatch.setattr(
         minio_service,

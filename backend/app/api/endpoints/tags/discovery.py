@@ -18,15 +18,15 @@ from app.schemas.tag import Tag
 from app.schemas.tag import TagCollisionCluster
 from app.schemas.tag import TagFileList
 from app.schemas.tag import TagOnSelection
-from app.services.file_availability import unavailable_list_exempt
-from app.services.hidden_media_service import HIDDEN_MODE_PATTERN
-from app.services.request_context import RequestContext
-from app.services.tag_catalog import TagCatalog
-from app.services.tag_scope import TagScope
-from app.services.tag_scope import TagWriteRights
-from app.services.tag_service import TagResolver
-from app.services.tag_service import clean_tag_name
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.files.file_availability import unavailable_list_exempt
+from app.services.files.hidden_media_service import HIDDEN_MODE_PATTERN
+from app.services.tags.tag_catalog import TagCatalog
+from app.services.tags.tag_scope import TagScope
+from app.services.tags.tag_scope import TagWriteRights
+from app.services.tags.tag_service import TagResolver
+from app.services.tags.tag_service import clean_tag_name
 
 # A bound on the query string only; the name is cut to the stored length before it is compared.
 SIMILAR_NAME_MAX_LENGTH = 500

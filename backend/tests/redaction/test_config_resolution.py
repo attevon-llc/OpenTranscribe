@@ -12,8 +12,8 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.core.redaction_config import EffectiveRedactionConfig
-from app.core.tenant_limits import RedactionFloor
-from app.core.tenant_limits import set_redaction_floor_resolver
+from app.services.organizations.tenant_limits import RedactionFloor
+from app.services.organizations.tenant_limits import set_redaction_floor_resolver
 from app.services.redaction import config as cfgmod
 from app.services.redaction.config import resolve_effective_config
 from tests.state_resets import reset_resolvers
@@ -176,7 +176,9 @@ class TestTenantRedactionFloor:
 
     @pytest.fixture(autouse=True)
     def _no_stored_floor(self, monkeypatch):
-        monkeypatch.setattr("app.core.tenant_limits._stored_org_floor", lambda db, org_id: None)
+        monkeypatch.setattr(
+            "app.services.organizations.tenant_limits._stored_org_floor", lambda db, org_id: None
+        )
 
     def _register(self, floor_for: dict[int | None, RedactionFloor]) -> list[int | None]:
         """Register a floor resolver keyed by org id; returns the list of org ids it saw."""

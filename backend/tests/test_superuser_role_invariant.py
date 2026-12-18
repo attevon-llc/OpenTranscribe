@@ -64,7 +64,7 @@ def test_db_check_constraint_blocks_divergent_rows(db_session):
 def test_create_user_derives_is_superuser(db_session, role, expected_superuser):
     import uuid
 
-    from app.api.endpoints.users import create_user
+    from app.api.endpoints.accounts.users import create_user
     from app.schemas.user import UserCreate
 
     uid = str(uuid.uuid4())[:8]
@@ -86,7 +86,7 @@ def test_create_user_rejects_invalid_role(db_session):
 
     from fastapi import HTTPException
 
-    from app.api.endpoints.users import create_user
+    from app.api.endpoints.accounts.users import create_user
     from app.schemas.user import UserCreate
 
     uid = str(uuid.uuid4())[:8]

@@ -24,10 +24,10 @@ from app.core import redaction_defaults
 from app.services.redaction.llm_guard import RedactionNotReadyError
 from app.services.redaction.llm_guard import defer_for_redaction
 from app.services.redaction.llm_guard import resolve_llm_masking
-from app.utils.transcript_builders import build_full_transcript
-from app.utils.transcript_builders import build_speaker_segments
-from app.utils.transcript_builders import build_transcript_and_stats
-from app.utils.transcript_builders import mask_segment_text
+from app.services.transcripts.transcript_builders import build_full_transcript
+from app.services.transcripts.transcript_builders import build_speaker_segments
+from app.services.transcripts.transcript_builders import build_transcript_and_stats
+from app.services.transcripts.transcript_builders import mask_segment_text
 
 SECRET = "my ssn is 123-45-6789"
 
@@ -305,7 +305,7 @@ def test_unscanned_file_gets_detection_dispatched():
     """
     task = _task()
     exc = RedactionNotReadyError("wait", retryable=True, file_id=5, never_started=True)
-    with patch("app.tasks.redaction_task.redaction_detect_task") as detect:
+    with patch("app.tasks.redaction.redaction_task.redaction_detect_task") as detect:
         with pytest.raises(RuntimeError, match="retry-signal"):
             defer_for_redaction(task, exc)
 
@@ -316,7 +316,7 @@ def test_detection_is_dispatched_only_on_the_first_attempt():
     """Re-dispatching every 60s would pile up duplicate CPU scans."""
     task = _task(retries=1)
     exc = RedactionNotReadyError("wait", retryable=True, file_id=5, never_started=True)
-    with patch("app.tasks.redaction_task.redaction_detect_task") as detect:
+    with patch("app.tasks.redaction.redaction_task.redaction_detect_task") as detect:
         with pytest.raises(RuntimeError, match="retry-signal"):
             defer_for_redaction(task, exc)
 
@@ -327,7 +327,7 @@ def test_dispatch_failure_still_defers():
     """Best-effort: a broker hiccup must not turn a deferral into a leak or a crash."""
     task = _task()
     exc = RedactionNotReadyError("wait", retryable=True, file_id=5, never_started=True)
-    with patch("app.tasks.redaction_task.redaction_detect_task") as detect:
+    with patch("app.tasks.redaction.redaction_task.redaction_detect_task") as detect:
         detect.delay.side_effect = RuntimeError("broker down")
         with pytest.raises(RuntimeError, match="retry-signal"):
             defer_for_redaction(task, exc)
@@ -347,7 +347,7 @@ def test_topic_extraction_service_does_not_resolve_policy_itself():
     import ast
     import inspect
 
-    from app.services.topic_extraction_service import TopicExtractionService
+    from app.services.summaries.topic_extraction_service import TopicExtractionService
 
     # AST, not a substring scan — the docstring legitimately names the helper.
     tree = ast.parse(inspect.getsource(TopicExtractionService))
@@ -361,7 +361,7 @@ def test_topic_extraction_service_does_not_resolve_policy_itself():
 
 
 def test_topic_extraction_service_masks_with_the_supplied_config():
-    from app.services.topic_extraction_service import TopicExtractionService
+    from app.services.summaries.topic_extraction_service import TopicExtractionService
 
     db = MagicMock()
     db.query.return_value.filter.return_value.order_by.return_value.all.return_value = [_segment()]

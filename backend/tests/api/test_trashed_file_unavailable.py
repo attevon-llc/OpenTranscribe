@@ -2,7 +2,7 @@
 
 The trash is a state on the row (v463). Nothing moves a file into it yet (the trash service
 comes later); these tests set the columns directly, exactly as that service will, and prove the
-read side is already closed: every surface that routes through ``app.services.file_availability``
+read side is already closed: every surface that routes through ``app.services.files.file_availability``
 drops a trashed file, for its owner AND for a single-tenant platform admin, who keeps review
 reach over a quarantined file but has none over the trash (only the trash routes reach it).
 
@@ -26,9 +26,9 @@ from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
 from app.models.speaker import SpeakerProfile
-from app.services import file_availability
-from app.services.platform_access import TenancyMode
-from app.services.platform_bypass import PlatformBypass
+from app.services.access.platform_access import TenancyMode
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.files import file_availability
 from tests.unit._request_session import bridge_own_session
 
 _TITLE = "Brindlequay retrospective"
@@ -259,7 +259,9 @@ def test_the_sql_form_drops_a_trashed_row_even_with_the_quarantine_exemption(
 def test_the_row_form_refuses_a_trashed_file_to_a_reached_platform_role(
     db_session, normal_user, admin_user, monkeypatch
 ):
-    monkeypatch.setattr("app.services.support_access_service.record_use", lambda *a, **k: None)
+    monkeypatch.setattr(
+        "app.services.access.support_access_service.record_use", lambda *a, **k: None
+    )
     media_file = _file(db_session, normal_user)
     admin = PlatformBypass(user=admin_user, mode=TenancyMode.SINGLE)
     media_file.is_quarantined = True

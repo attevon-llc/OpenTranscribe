@@ -6,9 +6,9 @@ import pytest
 
 from app.core.exceptions import InvalidInputError
 from app.core.exceptions import OperationFailedError
-from app.services import media_download_ytdlp as ytdlp
-from app.services.media_download_formats import DownloadOptions
-from app.services.protected_media_types import DownloadedMedia
+from app.services.media_sources import media_download_ytdlp as ytdlp
+from app.services.media_sources.media_download_formats import DownloadOptions
+from app.services.media_sources.protected_media_types import DownloadedMedia
 
 URL = "https://videos.example.com/watch?v=abc"
 

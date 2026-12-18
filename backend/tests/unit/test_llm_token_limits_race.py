@@ -30,7 +30,7 @@ from sqlalchemy.pool import NullPool
 
 from app.db.base import SessionLocal
 from app.db.base import engine as app_engine
-from app.services import llm_budget
+from app.services.llm import llm_budget
 
 
 @pytest.fixture

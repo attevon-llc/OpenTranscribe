@@ -231,7 +231,7 @@ def _keys(rows: list[dict[str, str]]) -> set[str]:
 
 
 def _record_applied(db: Session, name: str, keys: list[str]) -> None:
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import set_setting
 
     current = _current_values(db)
     record = {
@@ -245,7 +245,7 @@ def _record_applied(db: Session, name: str, keys: list[str]) -> None:
 
 def preset_state(db: Session) -> PresetState | None:
     """The last preset applied, or None (never applied, or an unreadable record)."""
-    from app.services.system_settings_service import get_setting
+    from app.services.system.system_settings_service import get_setting
 
     raw = get_setting(db, d.PRIVACY_PRESET_APPLIED_KEY, None)
     if not raw:

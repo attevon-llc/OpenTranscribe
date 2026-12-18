@@ -915,7 +915,7 @@ def test_each_guard_wrapper_reaches_a_hold_guard_primitive():
 
 def test_the_freeze_action_vocabulary_is_pinned():
     """``content.hold.refused`` actions are a closed set; the first four predate the freeze."""
-    from app.services.hold_guard import FREEZE_ACTIONS
+    from app.services.holds.hold_guard import FREEZE_ACTIONS
 
     assert FREEZE_ACTIONS[:4] == ("delete", "cancel_upload", "summary_delete", "speaker_delete")
     assert len(set(FREEZE_ACTIONS)) == len(FREEZE_ACTIONS)

@@ -83,15 +83,15 @@ org audit stamp is a one-line change in `legal.py`.
   `is_default_provider`), `requires_acknowledgment` (only the operator acknowledgment, and only
   with the default provider). Vendored docs: `operator-acknowledgment`, `privacy-notice`,
   `terms-of-use`, `data-flows-annex`.
-- `backend/app/api/endpoints/legal.py`: `POST /acknowledgments` already reads `user_agent` from
+- `backend/app/api/endpoints/accounts/legal.py`: `POST /acknowledgments` already reads `user_agent` from
   `_get_client_info` but **does not store it**. It logs `AuditEventType.LEGAL_ACKNOWLEDGED`
   **without `organization_id`**, so `org_admin.org_audit_query` (which filters on the stamp or on
   membership attribution, `auth/audit.py` around line 778) shows it only by attribution.
   `GET /acknowledgments` **inner-joins `User`**, so a row with `user_id` NULL would vanish from it.
-- `backend/app/api/endpoints/first_run_wizard.py`: reads `operator_acknowledgment_status`, and
+- `backend/app/api/endpoints/system/first_run_wizard.py`: reads `operator_acknowledgment_status`, and
   around line 590 runs a **raw** `DELETE FROM "user" WHERE id = :u`. That is a deletion path that
   bypasses every service, so a DB-level rule is the only one that covers it.
-- `backend/app/services/gdpr_erasure_service.py`: `erase_user`, `erase_org_member_data`,
+- `backend/app/services/privacy/gdpr_erasure_service.py`: `erase_user`, `erase_org_member_data`,
   `erase_organization`. `legal_acceptance` currently disappears through the cascade. Ledger
   precedent: `backend/app/models/erasure.py` names erased subjects by **surrogate keys only**
   (`id` + `uuid`) and rejects free text and email hashes (Recital 26).
@@ -104,12 +104,12 @@ org audit stamp is a one-line change in `legal.py`.
 - Dispatch: `backend/app/tasks/transcription/dispatch.py::_run_pre_dispatch_gate` is shared by
   `dispatch_transcription_pipeline` and `dispatch_batch_transcription` (#1169). Hooks in
   `tasks/transcription/hooks.py`: `DispatchBlockedError(HTTPException)`, default 403, `detail: str`.
-- Settings: `backend/app/services/system_settings_service.py` (`get_setting`, `get_setting_bool`,
+- Settings: `backend/app/services/system/system_settings_service.py` (`get_setting`, `get_setting_bool`,
   `get_settings_map`). Coded defaults live in `backend/app/core/constants.py` (see the
   `PRIVACY_*` block around line 1850).
 - Refusal convention: `HTTPException(detail={"code": "<snake_case>", ...})`. See
   `api/endpoints/privacy.py` (`policy_locked`, `purge_scope_not_allowed`).
-- Retention job pattern **exists**: `backend/app/tasks/chat_retention.py` (`chat.retention_sweep`).
+- Retention job pattern **exists**: `backend/app/tasks/chat/chat_retention.py` (`chat.retention_sweep`).
   It is driven by a DB setting (`chat.retention_days`, default 0 = off), deletes a bounded batch
   per tick (`MAX_DELETIONS_PER_RUN`), runs on the `UTILITY` queue, and is scheduled daily in
   `backend/app/core/celery.py` `beat_schedule` (04:10; 04:25/04:40/04:55 are also taken).
@@ -243,7 +243,7 @@ Detection arm in `backend/app/db/migrations.py::_detect_schema_version()`:
   `IntegrityError` retry handles both partial indexes.
 - Truncate `user_agent` to 512 server-side. Never trust its length.
 
-### 3.4 `backend/app/api/endpoints/legal.py`
+### 3.4 `backend/app/api/endpoints/accounts/legal.py`
 
 - Inject `ctx: RequestContext = Depends(get_current_context)` (`api/deps_context.py`).
 - `scope == "organization"` requires `ctx.org_id is not None and ctx.org_role == "org:admin"`.
@@ -291,7 +291,7 @@ the voiceprint and a person, or a person's edit of the profile**:
 | Embedding recompute, cluster rebuild, re-embed or migration tasks, privacy purge, tenant backfill | Maintenance is not use. Today `updated_at` moves on all of these, which is why it cannot be reused |
 | A suggestion merely computed (`smart_speaker_suggestion_service`) | No human or link outcome |
 
-Implementation: a new module, `backend/app/services/speaker_profile_activity.py`:
+Implementation: a new module, `backend/app/services/speakers/speaker_profile_activity.py`:
 ```python
 INTERACTION_KINDS = ("human_link", "human_unlink", "human_edit", "suggestion_decision", "auto_link")
 def touch_profile_interaction(db: Session, profile_id: int | Sequence[int], kind: str) -> None:
@@ -481,14 +481,14 @@ the same reasoning as v389's CHECK-keyed arm.
   lifecycle columns `user_id→NULL, ip_address→NULL, user_agent→NULL, subject_erased_at,
   retain_until, organization_id→NULL`.
 
-### 4.4 Retention sweep `backend/app/tasks/legal_retention.py`
+### 4.4 Retention sweep `backend/app/tasks/accounts/legal_retention.py`
 
 Modelled on `chat_retention.py`:
 - Task `legal.acceptance_retention_sweep` on the `UTILITY` queue, `UtilityPriority.BACKGROUND`.
 - `MAX_DELETIONS_PER_RUN = 500`. Delete `WHERE retain_until IS NOT NULL AND retain_until <=
   now()` under `SET LOCAL opentranscribe.legal_retention_sweep = 'on'`, ordered by
   `retain_until`, bounded.
-- Route it in `core/celery.py` `task_routes`, add `"app.tasks.legal_retention"` to includes
+- Route it in `core/celery.py` `task_routes`, add `"app.tasks.accounts.legal_retention"` to includes
   (around line 263), and add a beat entry daily at **05:10** (04:10–04:55 are taken).
 - Setting `legal.acceptance_retention_days`: coded default in `core/constants.py`. **David picks
   the default (Q2).** Proposal: `2190` (6 years, a common limitation-period horizon). `0` would
@@ -690,7 +690,7 @@ the extension's documents. An extension that runs its own acceptance flow outsid
 - `audit_purge`: event details include `scope.kind="files"`, `file_count`, and
   `reason="retention"`. Do not include file names.
 
-### 6.2 Sweep `backend/app/tasks/voiceprint_retention.py`
+### 6.2 Sweep `backend/app/tasks/privacy/voiceprint_retention.py`
 
 Following `chat_retention.py`, task `privacy.voiceprint_retention_sweep` (UTILITY queue, beat
 daily at **05:25**):

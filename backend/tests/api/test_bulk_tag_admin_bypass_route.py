@@ -12,10 +12,10 @@ from fixtures.tag_world import word
 
 from app.models.tag import FileTag
 from app.models.tag import Tag
-from app.services.tag_bulk import BulkTagger
-from app.services.tag_bulk import BulkTagOutcome
-from app.services.tag_bulk import BulkTagResult
-from app.services.tag_service import normalize_tag_name
+from app.services.tags.tag_bulk import BulkTagger
+from app.services.tags.tag_bulk import BulkTagOutcome
+from app.services.tags.tag_bulk import BulkTagResult
+from app.services.tags.tag_service import normalize_tag_name
 
 BULK = "/api/files/management/bulk-action"
 

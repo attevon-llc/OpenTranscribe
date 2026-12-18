@@ -190,8 +190,8 @@ def _run_preprocess(
     engine_route: dict | None = None,
 ) -> dict:
     """The preprocess stage body (see ``preprocess_for_transcription``)."""
-    from app.services.minio_service import upload_temp_audio
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
+    from app.services.storage.minio_service import upload_temp_audio
 
     step_start = time.perf_counter()
 
@@ -348,7 +348,7 @@ def _preprocess_media(
     """
     from concurrent.futures import ThreadPoolExecutor
 
-    from app.services.minio_service import get_internal_presigned_url
+    from app.services.storage.minio_service import get_internal_presigned_url
 
     if is_video:
         send_progress_notification(
@@ -436,7 +436,7 @@ def _dispatch_waveform_if_missing(
             media_file = db.query(MediaFile).filter(MediaFile.id == file_id).first()
             if media_file is None or media_file.waveform_data:
                 return
-        from app.tasks.waveform import generate_waveform_task
+        from app.tasks.media.waveform import generate_waveform_task
 
         generate_waveform_task.delay(
             file_id=file_id,
@@ -491,9 +491,9 @@ def _mark_pipeline_error(file_uuid: str, task_id: str, raw_error: str) -> dict |
         The cancelled chain payload when the run was being cancelled (the policy recorded it
         as cancelled, issue #1163), else None.
     """
-    from app.services.error_categorization_service import ErrorCategorizationService
-    from app.services.transcription_retry import RunOutcome
-    from app.services.transcription_retry import finish_failed_run
+    from app.services.transcription.error_categorization_service import ErrorCategorizationService
+    from app.services.transcription.transcription_retry import RunOutcome
+    from app.services.transcription.transcription_retry import finish_failed_run
 
     from .context import cancelled_payload
 

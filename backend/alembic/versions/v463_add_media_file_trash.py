@@ -6,7 +6,7 @@ Deleting a file destroys it immediately and irreversibly today (issue #1101, umb
 trash makes a person's delete recoverable for a window: the row stays, every read surface stops
 showing it, and a beat task purges it through the existing ``purge_media_file`` once
 ``purge_after`` has passed. This revision only adds the state; the read rule that hides a trashed
-file lives in ``app/services/file_availability.py`` and the trash/restore/purge behaviour arrives
+file lives in ``app/services/files/file_availability.py`` and the trash/restore/purge behaviour arrives
 with the trash service.
 
 Trash is a lifecycle state on the row, not a ``status`` value (that is the processing state, and a

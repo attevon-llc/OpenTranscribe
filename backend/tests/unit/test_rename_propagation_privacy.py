@@ -59,7 +59,7 @@ def seams(monkeypatch, db_session):
 
 
 def _rename(world) -> dict[str, Any]:
-    from app.tasks.rename_propagation_task import propagate_speaker_rename
+    from app.tasks.search.rename_propagation_task import propagate_speaker_rename
 
     result: dict[str, Any] = propagate_speaker_rename.apply(
         kwargs={

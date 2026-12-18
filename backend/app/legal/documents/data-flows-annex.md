@@ -45,7 +45,7 @@ DRAFT - engineering-authored, NOT reviewed by counsel. Do not publish or rely on
 (`engine/crates`) contacts an Attevon domain in the shipped configuration, and the engine contains
 no telemetry or analytics code.
 
-**Opt-in anonymous usage report (off by default).** `backend/app/services/telemetry.py` can send one
+**Opt-in anonymous usage report (off by default).** `backend/app/services/system/telemetry.py` can send one
 small report about once a day to a receiver (default endpoint `https://eu.i.posthog.com/i/v0/e/`,
 PostHog Cloud EU). It sends only when all of these hold: `DO_NOT_TRACK` is not set to a true value
 (the images and compose files ship `DO_NOT_TRACK=1`, so an operator must set `DO_NOT_TRACK=0`), a
@@ -116,7 +116,7 @@ HTTP client user-agent).
 | Cloud diarization | pyannoteAI | **Audio** | `backend/app/services/diarization/pyannote_provider.py` |
 | AI summaries, chat, search answers, speaker-ID suggestions, topic extraction | OpenAI, Anthropic, OpenRouter, AWS Bedrock, Groq, Google Gemini, Google Vertex AI, Tinfoil, or a self-hosted vLLM / Ollama / custom endpoint (none by default) | **Transcript text** and prompts, masked as described below when the provider is remote | `backend/app/core/enums.py` (`LLMProvider`); `backend/app/core/llm_providers.py`; `LLM_PROVIDER=` empty in `.env.example` |
 | Search embeddings on an outside server | An embedding server the operator names in `SEARCH_EMBEDDING_REMOTE_URLS` | Transcript text (unredacted) | `.env.example` (`SEARCH_EMBEDDING_REMOTE_URLS`); a URL outside the deployment's network is refused unless `SEARCH_EMBEDDING_ALLOW_REMOTE_EGRESS=true` |
-| URL / YouTube import | The site the user supplies; `img.youtube.com` for thumbnails | The URL request | `backend/app/services/media_download_service.py`, `media_download_thumbnails.py` |
+| URL / YouTube import | The site the user supplies; `img.youtube.com` for thumbnails | The URL request | `backend/app/services/media_sources/media_download_service.py`, `media_download_thumbnails.py` |
 | Email notifications | Admin's SMTP server | Notification email content | `SMTP_HOST` empty by default |
 | Sign-in | Admin's LDAP / OIDC (Keycloak, Authentik, Azure AD, Google) / PKI revocation | Authentication data | Disabled by default in `.env.example` |
 | Object storage | S3-compatible provider instead of the bundled store | All stored media, live-session archives and pre-rendered playback files | `STORAGE_BACKEND=minio` default |
@@ -126,13 +126,13 @@ HTTP client user-agent).
 Tinfoil (`inference.tinfoil.sh`, open-weight models in confidential-computing enclaves) are API-key
 providers that an administrator or user configures; each gets transcript text and prompts. This
 server does not verify Tinfoil's enclave attestation
-(`backend/app/core/llm_providers.py`, `backend/app/core/settings_providers.py`); the operator can
+(`backend/app/core/llm_providers.py`, `backend/app/core/settings/settings_providers.py`); the operator can
 point it at Tinfoil's local proxy, and it is still treated as a remote provider. **Google Vertex
 AI is admin-only** (`requires_admin=True`) and has no API key: it signs in with the *server's*
-Google Cloud identity (Application Default Credentials, `backend/app/services/llm_vertex_auth.py`),
+Google Cloud identity (Application Default Credentials, `backend/app/services/llm/llm_vertex_auth.py`),
 so text sent through that connection is sent under the operator's Google Cloud project, not a
 per-user account. Only an administrator can configure or test it
-(`backend/app/api/endpoints/llm_config_helpers.py`). Locality of a provider is decided by the provider type and
+(`backend/app/api/endpoints/llm/llm_config_helpers.py`). Locality of a provider is decided by the provider type and
 address, and anything unclear counts as remote
 (`backend/app/services/redaction/llm_guard.py`, `is_local_provider`).
 
@@ -188,7 +188,7 @@ contacts a third party.
   (`backend/app/api/endpoints/files/playback.py`, `backend/app/services/playback/`).
 - **Transcript import.** A user can import an SRT, WebVTT, SBV or OpenTranscribe JSON transcript.
   The file is parsed in the backend and held for up to one hour in the deployment's Redis while
-  the import runs; the result is a transcript with no media (`backend/app/api/endpoints/imports.py`,
+  the import runs; the result is a transcript with no media (`backend/app/api/endpoints/transcript_import/imports.py`,
   `backend/app/services/transcript_import/`). Later summaries or chat on it use the providers in
   section 3 like any transcript.
 - **JSON v2 export.** A user can download a transcript as `opentranscribe.transcript` schema version
@@ -220,7 +220,7 @@ info@attevon.com.
    privacy context, or is it adequately covered as ordinary downloading?
 4. (Resolved by engineering: the OpenRouter `HTTP-Referer` now defaults to
    `https://github.com/attevon-llc/OpenTranscribe`, `OPENROUTER_HTTP_REFERER` in
-   `backend/app/core/settings_providers.py`. Counsel to confirm that is acceptable.)
+   `backend/app/core/settings/settings_providers.py`. Counsel to confirm that is acceptable.)
 5. Should this statement carry a disclaimer that operators who modify the software are
    responsible for their own data flows?
 6. Vertex AI uses the server's Google Cloud identity, not a per-user account. Is the

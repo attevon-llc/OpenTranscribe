@@ -121,7 +121,7 @@ through the same decorators, so an open card shows them, but they are not part o
 
 - `app/core/enums.PostProcessingTask` (keys) and `PostProcessingState`
   (`queued | started | done | failed | skipped`).
-- `app/services/post_processing_status.py` is the only sender. `report()` (one task),
+- `app/services/files/post_processing_status.py` is the only sender. `report()` (one task),
   `report_plan()` (the fan-out's decisions; opens a run with `run_at`), `@tracks_post_processing`
   (start + outcome of a task body: return `{"status": ...}` mapped by `outcome_of`; a Celery
   `Retry` or an `autoretry_for` exception reports nothing), `reporting_step()` (a step inside

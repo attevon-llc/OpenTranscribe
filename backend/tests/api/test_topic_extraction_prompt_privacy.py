@@ -13,7 +13,7 @@ import pytest
 from app.core import constants
 from app.models.media import TranscriptSegment
 from app.models.prompt import UserSetting
-from app.services.topic_extraction_service import TopicExtractionService
+from app.services.summaries.topic_extraction_service import TopicExtractionService
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_speaker
 

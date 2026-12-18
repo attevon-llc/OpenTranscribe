@@ -22,8 +22,8 @@ from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
 from app.models.speaker import SpeakerProfile
-from app.services import file_cleanup_service as fcs
-from app.services import opensearch_erasure as ose
+from app.services.files import file_cleanup_service as fcs
+from app.services.privacy import opensearch_erasure as ose
 
 VOICE_A = [1.0, 0.0, 0.0, 0.0]
 VOICE_B = [0.0, 1.0, 0.0, 0.0]

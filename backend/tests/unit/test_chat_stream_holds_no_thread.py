@@ -27,10 +27,10 @@ import pytest
 from app.core import threadpool
 from app.core.config import settings
 from app.core.redaction_config import EffectiveRedactionConfig
-from app.services import llm_budget
 from app.services.chat import service as chat_service
 from app.services.chat.output_redactor import OutputRedactor
 from app.services.chat.turn import ChatTurn
+from app.services.llm import llm_budget
 
 STREAMS = 8
 HOLD_TIMEOUT_S = 20.0
@@ -75,9 +75,9 @@ def held_llm_server(monkeypatch) -> Iterator[tuple[int, threading.Event]]:
 
 
 def _service(port: int):
-    from app.services.llm_service import LLMService
-    from app.services.llm_types import LLMConfig
-    from app.services.llm_types import LLMProvider
+    from app.services.llm.llm_service import LLMService
+    from app.services.llm.llm_types import LLMConfig
+    from app.services.llm.llm_types import LLMProvider
 
     service = LLMService(
         LLMConfig(

@@ -27,8 +27,8 @@ from app.models.speaker import Speaker
 from app.services.opensearch_service import speaker_space
 from app.services.voiceprint_upgrade import embed_file
 from app.services.voiceprint_upgrade import fingerprint
-from app.tasks import speaker_embedding_reassignment_task as rsb
-from app.tasks import speaker_embedding_task as seb
+from app.tasks.speakers import speaker_embedding_reassignment_task as rsb
+from app.tasks.speakers import speaker_embedding_task as seb
 from app.tasks.transcription import embeddings as temb
 from tests.unit._session_lifetime_trackers import ScopeTracker
 from tests.unit._session_lifetime_trackers import leak
@@ -75,7 +75,9 @@ def embedding_task_env(db_session, monkeypatch):
     # counts: it must close before the slow phase starts like every other scope.
     monkeypatch.setattr("app.services.privacy.gates.session_scope", tracker.scope)
 
-    monkeypatch.setattr("app.services.minio_service.cleanup_temp_audio", lambda file_uuid: None)
+    monkeypatch.setattr(
+        "app.services.storage.minio_service.cleanup_temp_audio", lambda file_uuid: None
+    )
 
     # --- the engine (it reads the object itself: nothing is downloaded or transcoded) ---
     engine = _FakeEngine(tracker)
@@ -96,7 +98,8 @@ def embedding_task_env(db_session, monkeypatch):
             return [{"speaker_id": sid} for sid in native_embeddings]
 
     monkeypatch.setattr(
-        "app.services.speaker_matching_service.SpeakerMatchingService", _FakeMatching
+        "app.services.speaker_matching.speaker_matching_service.SpeakerMatchingService",
+        _FakeMatching,
     )
     monkeypatch.setattr(
         "app.tasks.transcription.notifications.send_completion_notification",
@@ -306,7 +309,7 @@ def test_rediarize_cloud_engine_holds_no_transaction_across_the_vendor_call(
     from app.services.diarization.factory import DiarizationProviderFactory
     from app.services.diarization.types import DiarizeResult
     from app.services.diarization.types import DiarizeSegment
-    from app.tasks import rediarize_task as rdz
+    from app.tasks.diarization import rediarize_task as rdz
 
     tracker = ScopeTracker(db_session)
     media_file, _speakers = make_transcribed_file(db_session, normal_user)
@@ -428,7 +431,7 @@ def test_another_providers_speaker_detection_calls_the_vendor_outside_the_sessio
     from app.services.asr.types import ASRResult
     from app.services.asr.types import ASRSegment
     from app.services.asr.types import ASRWord
-    from app.services.pipeline_plan import DiarizerConfigInfo
+    from app.services.transcription.pipeline_plan import DiarizerConfigInfo
     from app.tasks.transcription import cloud_asr
     from app.tasks.transcription.context import TranscriptionContext
     from app.utils.encryption import encrypt_api_key

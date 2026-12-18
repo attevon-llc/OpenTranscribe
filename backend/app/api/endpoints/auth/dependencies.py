@@ -49,7 +49,7 @@ from app.db.base import get_db
 from app.db.session_utils import end_read_transaction
 from app.models.user import User
 from app.schemas.user import TokenPayload
-from app.services.user_queries import get_user_by_uuid
+from app.services.accounts.user_queries import get_user_by_uuid
 
 logger = logging.getLogger(__name__)
 

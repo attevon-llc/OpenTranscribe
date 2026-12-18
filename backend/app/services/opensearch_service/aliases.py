@@ -332,7 +332,7 @@ def get_speaker_embedding_dimension() -> int:
         512 for v3 mode (existing pyannote/embedding data)
         256 for v4 mode (new WeSpeaker data or fresh install)
     """
-    from app.services.embedding_mode_service import EmbeddingModeService
+    from app.services.embeddings.embedding_mode_service import EmbeddingModeService
 
     return EmbeddingModeService.get_embedding_dimension()
 

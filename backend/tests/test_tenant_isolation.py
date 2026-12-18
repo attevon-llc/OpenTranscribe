@@ -28,8 +28,8 @@ from app.models.organization import OrganizationMembership
 from app.models.sharing import CollectionShare
 from app.models.speaker import Speaker
 from app.models.user import User
-from app.services.permission_service import PermissionService
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.access.permission_service import PermissionService
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 from tests.helpers import caller_access_gate
 
 
@@ -399,7 +399,7 @@ class TestCrossOrgCollectionShareApi:
     def _share(self, client, headers, coll, target_user, permission="viewer", org_ctx=None):
         from app.api.deps_context import get_current_context
         from app.main import app
-        from app.services.request_context import RequestContext
+        from app.services.access.request_context import RequestContext
 
         if org_ctx is not None:
             user, org_id = org_ctx
@@ -518,7 +518,7 @@ class TestCollectionSubSurfacesTenantGate:
     def test_org_collection_reachable_in_matching_org_context(self, client, two_orgs):
         from app.api.deps_context import get_current_context
         from app.main import app
-        from app.services.request_context import RequestContext
+        from app.services.access.request_context import RequestContext
 
         w = two_orgs
         coll = _mk_collection(w.db, user=w.user_a, org_id=w.org_a.id)
@@ -555,7 +555,7 @@ class TestCollectionSubSurfacesTenantGate:
         collection (it would leak via the collection detail)."""
         from app.api.deps_context import get_current_context
         from app.main import app
-        from app.services.request_context import RequestContext
+        from app.services.access.request_context import RequestContext
 
         w = two_orgs
         coll = _mk_collection(w.db, user=w.user_a, org_id=w.org_a.id)
@@ -622,7 +622,7 @@ class TestGroupShareOrgMembership:
         # Simulate an org-B request so the tenant gate resolves the collection.
         from app.api.deps_context import get_current_context
         from app.main import app
-        from app.services.request_context import RequestContext
+        from app.services.access.request_context import RequestContext
 
         app.dependency_overrides[get_current_context] = lambda: RequestContext(
             user=w.user_b, org_id=w.org_b.id, org_role="org:member"
@@ -648,7 +648,7 @@ class TestGroupShareOrgMembership:
 
         from app.api.deps_context import get_current_context
         from app.main import app
-        from app.services.request_context import RequestContext
+        from app.services.access.request_context import RequestContext
 
         app.dependency_overrides[get_current_context] = lambda: RequestContext(
             user=w.user_b, org_id=w.org_b.id, org_role="org:member"
@@ -680,7 +680,7 @@ class TestProfileOrgStamping:
         from app.api.deps_context import get_current_context
         from app.main import app
         from app.models.speaker import SpeakerProfile
-        from app.services.request_context import RequestContext
+        from app.services.access.request_context import RequestContext
 
         w = two_orgs
         headers = _login(client, w.user_a)
@@ -716,7 +716,9 @@ class TestProfileOrgStamping:
 
     def test_speakers_helper_creates_profile_with_speaker_org(self, two_orgs):
         """speakers.py create-new-profile paths inherit the SPEAKER's tenant."""
-        from app.api.endpoints.speakers_profile_workflow import _handle_create_new_profile_action
+        from app.api.endpoints.speakers.speakers_profile_workflow import (
+            _handle_create_new_profile_action,
+        )
         from app.models.speaker import SpeakerProfile
 
         w = two_orgs
@@ -758,7 +760,7 @@ class TestListCollectionsTenantScope:
     def test_org_listing_excludes_personal_collections(self, client, two_orgs):
         from app.api.deps_context import get_current_context
         from app.main import app
-        from app.services.request_context import RequestContext
+        from app.services.access.request_context import RequestContext
 
         w = two_orgs
         org_coll = _mk_collection(w.db, user=w.user_a, org_id=w.org_a.id)

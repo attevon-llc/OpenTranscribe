@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from app.services.service_token_service import display_status
+from app.services.accounts.service_token_service import display_status
 
 _NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
 

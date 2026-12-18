@@ -15,7 +15,7 @@ from app.core import local_asr_catalog
 from app.core.exceptions import ConflictError
 from app.core.exceptions import InvalidInputError
 from app.services.local_models.catalog_profile import require_offered
-from app.transcription.config import TranscriptionConfig
+from app.services.transcription.config import TranscriptionConfig
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

@@ -1651,7 +1651,7 @@ export interface paths {
          *     Restores the container duration on rows the pre-#969 pipeline overwrote with
          *     the transcript's speech extent. ``dry_run=true`` (the default) reports what
          *     would change without writing anything or dispatching a reindex — see
-         *     ``app.tasks.recovery_tasks.media_duration_backfill`` for the full tiering,
+         *     ``app.tasks.storage.recovery_tasks.media_duration_backfill`` for the full tiering,
          *     safety guarantees, and why quarantined/legal-hold rows are never touched.
          */
         post: operations["start_media_duration_backfill_api_admin_media_duration_backfill_post"];
@@ -21810,7 +21810,7 @@ export interface components {
          *
          *     The single source of truth for the ``tasks`` keys of the ``post_processing_status``
          *     WebSocket event and of ``GET /api/files/{uuid}/post-processing``
-         *     (``app/services/post_processing_status.py``). The notification card files each key under
+         *     (``app/services/files/post_processing_status.py``). The notification card files each key under
          *     a tier (``frontend/src/lib/notifications/processingJob.ts`` ``POST_PROCESSING_TIERS``,
          *     pinned to this enum by ``tests/unit/test_post_processing_status.py``), so a new member
          *     without a tier fails there rather than rendering nowhere.

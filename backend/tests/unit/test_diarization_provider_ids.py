@@ -13,8 +13,8 @@ import pytest
 
 from app.services.diarization.engine_provider import EngineDiarizationProvider
 from app.services.diarization.pyannote_provider import PyAnnoteCloudDiarizationProvider
-from app.services.file_provenance import diarization_facts
-from app.services.file_provenance import inline_speakers_by
+from app.services.files.file_provenance import diarization_facts
+from app.services.files.file_provenance import inline_speakers_by
 
 
 def test_the_cloud_service_reports_pyannote_ai():

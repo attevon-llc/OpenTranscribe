@@ -19,7 +19,7 @@ from app.models.media import Task
 from app.models.organization_policy import OrganizationPolicy
 from app.models.speaker import Speaker
 from app.services.privacy import purge
-from app.tasks.privacy_purge_task import privacy_purge_task
+from app.tasks.privacy.privacy_purge_task import privacy_purge_task
 from tests.fixtures.privacy_purge import BODY
 from tests.fixtures.privacy_purge import ORG_PURGE
 from tests.fixtures.privacy_purge import assert_purged

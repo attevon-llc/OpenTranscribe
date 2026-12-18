@@ -85,7 +85,7 @@ Two scoping decisions, both measured rather than assumed:
   Direct mutation only: measured **zero** false positives across the whole tree.
 * **Rooted at ``app/api/`` + ``app/services/``, not ``app/tasks/``.** A Celery task's
   return value goes to the result backend, and this application reads it back in exactly
-  two places — ``app/utils/file_retry.py:52`` and ``app/utils/stuck_file_recovery.py:83`` — both of which read
+  two places — ``app/services/jobs/file_retry.py:52`` and ``app/services/jobs/stuck_file_recovery.py:83`` — both of which read
   ``.state`` and never ``.result``. So a task return is not a response body here.
   ``test_a_celery_result_is_never_read_into_a_response`` pins that premise mechanically,
   so the scope stays honest if someone ever wires a task result into an endpoint.
@@ -1466,9 +1466,9 @@ def test_logging_is_not_a_finding() -> None:
 
 def test_fixed_sentence_accessors_return_the_constant_table():
     """The exemption above is only honest while each accessor is a lookup in a constant table."""
-    from app.services.llm_service import _LLM_CONFIG_FAILURE_MESSAGES
-    from app.services.llm_service import LLMConfigFailure
-    from app.services.llm_service import LLMConfigurationError
+    from app.services.llm.llm_service import _LLM_CONFIG_FAILURE_MESSAGES
+    from app.services.llm.llm_service import LLMConfigFailure
+    from app.services.llm.llm_service import LLMConfigurationError
 
     assert {"LLMConfigurationError": frozenset({"user_message"})} == _FIXED_SENTENCE_ACCESSORS
     assert set(_LLM_CONFIG_FAILURE_MESSAGES) == set(LLMConfigFailure)

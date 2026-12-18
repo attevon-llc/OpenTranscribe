@@ -45,7 +45,7 @@ def _use_test_session(db_session):
     def _scope():
         yield db_session
 
-    with patch("app.tasks.speaker_update_task.session_scope", _scope):
+    with patch("app.tasks.speakers.speaker_update_task.session_scope", _scope):
         yield
 
 
@@ -82,7 +82,7 @@ class TestProfileAssignmentTriggersMatching:
         self, db_session, normal_user, file_with_speaker, profile
     ):
         """The gate used to be rename-only, so this path scored nothing."""
-        from app.tasks import speaker_update_task
+        from app.tasks.speakers import speaker_update_task
 
         _, speaker = file_with_speaker
         speaker.profile_id = profile.id
@@ -102,7 +102,7 @@ class TestProfileAssignmentTriggersMatching:
         ), "a newly attached profile must re-score"
 
         with patch(
-            "app.api.endpoints.speaker_update.trigger_retroactive_matching",
+            "app.api.endpoints.speakers.speaker_update.trigger_retroactive_matching",
             side_effect=fake_matching,
         ):
             result = speaker_update_task._rescore_against_profile(int(speaker.id))
@@ -117,7 +117,7 @@ class TestProfileAssignmentTriggersMatching:
         the assertion above while silently dropping `auto_create_or_assign_profile`,
         which the rename path needs and the assignment path must not re-run.
         """
-        from app.tasks import speaker_update_task
+        from app.tasks.speakers import speaker_update_task
 
         assert not speaker_update_task._should_rescore_after_profile_change(
             display_name_changed=True,
@@ -128,7 +128,7 @@ class TestProfileAssignmentTriggersMatching:
 
     def test_detaching_a_profile_scores_nothing(self):
         """Removing a speaker from a profile gives no profile a new voiceprint."""
-        from app.tasks import speaker_update_task
+        from app.tasks.speakers import speaker_update_task
 
         assert not speaker_update_task._should_rescore_after_profile_change(
             display_name_changed=False,
@@ -139,7 +139,7 @@ class TestProfileAssignmentTriggersMatching:
 
     def test_an_unchanged_profile_scores_nothing(self):
         """A no-op update must not queue a full-library similarity pass."""
-        from app.tasks import speaker_update_task
+        from app.tasks.speakers import speaker_update_task
 
         assert not speaker_update_task._should_rescore_after_profile_change(
             display_name_changed=False,
@@ -152,7 +152,7 @@ class TestProfileAssignmentTriggersMatching:
         self, db_session, normal_user, file_with_speaker, profile
     ):
         """The endpoint never queued it at all, so the gate above was unreachable."""
-        from app.api.endpoints import speaker_profiles_matching
+        from app.api.endpoints.speakers import speaker_profiles_matching
 
         _, speaker = file_with_speaker
         dispatched: list[dict] = []

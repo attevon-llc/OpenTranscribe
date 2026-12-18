@@ -37,7 +37,7 @@ import app.services.search.index_schema as index_schema
 from app.core.config import settings
 from app.services.ingest_artifacts import index_mapping as digest_mapping
 from app.services.search.chunking_service import chunk_transcript_by_speaker_turns
-from app.tasks import reindex_task
+from app.tasks.search import reindex_task
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 
@@ -403,7 +403,7 @@ def test_backfill_task_is_not_wired_to_run_automatically():
 
 
 def test_backfill_task_dispatches_one_reindex_per_user_for_missing_files():
-    from app.tasks.search_indexing_task import backfill_speaker_id_fields_task
+    from app.tasks.search.search_indexing_task import backfill_speaker_id_fields_task
 
     client = _mock_client()
     client.search.return_value = _composite_response(
@@ -420,7 +420,7 @@ def test_backfill_task_dispatches_one_reindex_per_user_for_missing_files():
             "app.services.opensearch_service.get_opensearch_client",
             return_value=client,
         ),
-        patch("app.tasks.reindex_task.reindex_transcripts_task") as mocked_reindex,
+        patch("app.tasks.search.reindex_task.reindex_transcripts_task") as mocked_reindex,
     ):
         result = backfill_speaker_id_fields_task(limit=50)
 
@@ -438,7 +438,7 @@ def test_backfill_task_dispatches_one_reindex_per_user_for_missing_files():
 
 
 def test_backfill_task_skips_when_fully_covered():
-    from app.tasks.search_indexing_task import backfill_speaker_id_fields_task
+    from app.tasks.search.search_indexing_task import backfill_speaker_id_fields_task
 
     client = _mock_client()
     client.search.return_value = _composite_response([], after_key=None)
@@ -450,7 +450,7 @@ def test_backfill_task_skips_when_fully_covered():
 
 
 def test_backfill_task_paginates_via_after_key_not_a_single_bare_page():
-    from app.tasks.search_indexing_task import backfill_speaker_id_fields_task
+    from app.tasks.search.search_indexing_task import backfill_speaker_id_fields_task
 
     client = _mock_client()
     page_one = _composite_response(
@@ -465,7 +465,7 @@ def test_backfill_task_paginates_via_after_key_not_a_single_bare_page():
 
     with (
         patch("app.services.opensearch_service.get_opensearch_client", return_value=client),
-        patch("app.tasks.reindex_task.reindex_transcripts_task") as mocked_reindex,
+        patch("app.tasks.search.reindex_task.reindex_transcripts_task") as mocked_reindex,
     ):
         result = backfill_speaker_id_fields_task(limit=50)
 
@@ -482,7 +482,7 @@ def test_backfill_task_never_calls_a_raw_opensearch_write():
     """It is a THIN wrapper around the reindex coordinator, never a second bulk
     write path — this is what makes it safe to run against a live corpus at all.
     """
-    from app.tasks.search_indexing_task import backfill_speaker_id_fields_task
+    from app.tasks.search.search_indexing_task import backfill_speaker_id_fields_task
 
     client = _mock_client()
     client.search.return_value = _composite_response(
@@ -491,7 +491,7 @@ def test_backfill_task_never_calls_a_raw_opensearch_write():
 
     with (
         patch("app.services.opensearch_service.get_opensearch_client", return_value=client),
-        patch("app.tasks.reindex_task.reindex_transcripts_task"),
+        patch("app.tasks.search.reindex_task.reindex_transcripts_task"),
     ):
         result = backfill_speaker_id_fields_task(limit=50)
 

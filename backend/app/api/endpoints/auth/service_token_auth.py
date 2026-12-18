@@ -34,9 +34,9 @@ from app.core.constants import SERVICE_TOKEN_REFUSAL_AUDIT_PER_MINUTE
 from app.core.service_scopes import SCOPE_MEDIA_SUBMIT
 from app.models.service_token import ServiceToken
 from app.models.user import User
-from app.services import service_token_queries
-from app.services import service_token_service
-from app.services.service_token_service import VerifyOutcome
+from app.services.accounts import service_token_queries
+from app.services.accounts import service_token_service
+from app.services.accounts.service_token_service import VerifyOutcome
 
 logger = logging.getLogger(__name__)
 

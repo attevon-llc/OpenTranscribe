@@ -26,7 +26,7 @@ import datetime
 
 from app.engine_client.errors import EngineDeadlineError
 from app.models.media import MediaFile
-from app.tasks import speaker_attribute_task as sat
+from app.tasks.speakers import speaker_attribute_task as sat
 from tests.fixtures.redis_fakes import RedisDownExceptFor
 from tests.fixtures.speaker_attribute_tracking import make_file_with_speech
 from tests.fixtures.speaker_attribute_tracking import task_row_for

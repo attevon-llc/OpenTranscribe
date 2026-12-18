@@ -1,4 +1,4 @@
-"""Tests for ``app/tasks/youtube_processing.py`` and ``media_playlist_processing.py``.
+"""Tests for ``app/tasks/media_sources/youtube_processing.py`` and ``media_playlist_processing.py``.
 
 YouTube URL/playlist download tasks.
 
@@ -45,18 +45,18 @@ from typing import Any
 import pytest
 from celery.app.task import Task
 
-import app.services.file_created_event as file_created_event
-import app.services.notification_service as notification_service
+import app.services.notifications.file_created_event as file_created_event
+import app.services.notifications.notification_service as notification_service
 from app.core.constants import DEFAULT_AUDIO_QUALITY
 from app.core.constants import DEFAULT_VIDEO_QUALITY
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.prompt import UserSetting
-from app.tasks import youtube_processing
-from app.tasks.media_playlist_processing import _dispatch_playlist_video_task
-from app.tasks.media_playlist_processing import _handle_playlist_result
-from app.tasks.youtube_processing import _resolve_download_quality
-from app.tasks.youtube_processing import process_youtube_url_task
+from app.tasks.media_sources import youtube_processing
+from app.tasks.media_sources.media_playlist_processing import _dispatch_playlist_video_task
+from app.tasks.media_sources.media_playlist_processing import _handle_playlist_result
+from app.tasks.media_sources.youtube_processing import _resolve_download_quality
+from app.tasks.media_sources.youtube_processing import process_youtube_url_task
 from tests.helpers import set_youtube_policy
 
 

@@ -1,7 +1,7 @@
 /**
  * Typed API client for scheduled database backups (admin-only, Feature C).
  *
- * Mirrors the backend Pydantic schemas in app/api/endpoints/backup_settings.py.
+ * Mirrors the backend Pydantic schemas in app/api/endpoints/backup/backup_settings.py.
  * All requests go through the shared axiosInstance (cookie auth, CSRF, 401 refresh).
  * Settings are DB-backed (SystemSettings) with coded defaults — no .env vars.
  */

@@ -17,7 +17,7 @@ from app.core.config import settings
 from app.core.enums import LLMProvider
 from app.core.llm_providers import PROVIDERS
 from app.schemas.summary import SummaryTaskRequest
-from app.utils.stats_helpers import get_models_info
+from app.services.system.stats_helpers import get_models_info
 
 #: Every provider with a ``<PREFIX>_MODEL_NAME`` environment fallback.
 ENV_PROVIDERS = sorted(
@@ -36,15 +36,18 @@ def _isolate(monkeypatch: pytest.MonkeyPatch, provider: LLMProvider) -> str:
 
 
 def _started_model() -> str:
-    from app.api.endpoints.summarization import _start_summarization
+    from app.api.endpoints.summaries.summarization import _start_summarization
 
     db = MagicMock()
     db.get.return_value = None
     request = SummaryTaskRequest(force_regenerate=False)
     with (
-        patch("app.api.endpoints.summarization.summarize_transcript_task") as task,
-        patch("app.tasks.summarization.send_summary_notification"),
-        patch("app.api.endpoints.summarization._queue_topic_companion", return_value="skipped"),
+        patch("app.api.endpoints.summaries.summarization.summarize_transcript_task") as task,
+        patch("app.tasks.summaries.summarization.send_summary_notification"),
+        patch(
+            "app.api.endpoints.summaries.summarization._queue_topic_companion",
+            return_value="skipped",
+        ),
     ):
         task.delay.return_value = SimpleNamespace(id="t-1")
         result = _start_summarization(db, "f-uuid", 1, "f-uuid", request, 1)

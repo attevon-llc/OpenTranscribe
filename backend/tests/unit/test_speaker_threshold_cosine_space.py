@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.constants import SPEAKER_CONFIDENCE_HIGH
 from app.core.constants import SPEAKER_CONFIDENCE_MEDIUM
-from app.services.similarity_service import SimilarityService
+from app.services.speakers.similarity_service import SimilarityService
 from app.utils.cosine_space import opensearch_score_from_raw_cosine
 from app.utils.cosine_space import raw_cosine_from_opensearch_score
 
@@ -161,7 +161,7 @@ def test_profile_propagation_gates_at_the_high_confidence_constant(monkeypatch):
     asserted after the call: an empty capture means the search was never reached
     and the test fails rather than passing vacuously.
     """
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
     captured: dict = {}
 

@@ -24,7 +24,7 @@ Why a column, not just a code fix
 ----------------------------------
 Without provenance, a row corrected by this fix and a row still holding the old
 overwrite are indistinguishable — so a backfill of existing corrupted rows
-(``app.tasks.recovery_tasks.media_duration_backfill``) cannot target idempotently,
+(``app.tasks.storage.recovery_tasks.media_duration_backfill``) cannot target idempotently,
 and its result cannot be verified. Same problem ``recorded_date_source`` (v391)
 exists to solve, same shape here:
 

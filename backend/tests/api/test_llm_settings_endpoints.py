@@ -19,11 +19,11 @@ from unittest.mock import patch
 from fastapi import status
 
 from app.core.enums import LLMTestReason
-from app.services.llm_types import ConnectionCheck
+from app.services.llm.llm_types import ConnectionCheck
 
 _BASE = "/api/llm-settings"
-_MOD = "app.api.endpoints.llm_settings"
-_CONN_MOD = "app.api.endpoints.llm_connection_tests"
+_MOD = "app.api.endpoints.llm.llm_settings"
+_CONN_MOD = "app.api.endpoints.llm.llm_connection_tests"
 
 
 def _create_payload(name="Gap Cfg", **over):

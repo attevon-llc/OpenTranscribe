@@ -29,10 +29,10 @@ from app.api.endpoints.auth import login as login_module
 from app.api.endpoints.auth import registration as registration_module
 from app.auth import audit as audit_module
 from app.auth import audit_events
-from app.auth import password_reset as pr_module
 from app.auth.audit_events import AuditEventType
 from app.core import request_context
 from app.middleware import audit as middleware_audit
+from app.services.auth import password_reset as pr_module
 
 
 @pytest.mark.unit

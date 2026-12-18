@@ -217,7 +217,7 @@ def test_browser_direct_upload_plan_uses_canonical_type(
 ):
     """(a) The browser-direct upload plan fixes a multipart object's Content-Type at
     initiation, so ``/files/prepare`` must hand it the canonical type, not the alias."""
-    from app.services import multipart_upload
+    from app.services.files import multipart_upload
 
     planned_with: list[str | None] = []
 
@@ -271,7 +271,7 @@ def test_stream_url_serves_canonical_type(
             signed.append(response_headers)
             return f"https://storage.example.test/{bucket_name}/{object_name}?X-Amz-Signature=x"
 
-    from app.services import storage_presign_identity
+    from app.services.storage import storage_presign_identity
 
     monkeypatch.setenv("SKIP_S3", "False")
     monkeypatch.setattr(storage_presign_identity, "presign_client", _FakePresignClient)

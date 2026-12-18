@@ -457,7 +457,7 @@ class TestCollectionFilter:
     ):
         """Not a 403/404 and not an unfiltered page: either would tell the caller the
         collection exists, or widen the search past what they asked for."""
-        from app.services.collection_visibility import NO_VISIBLE_COLLECTION
+        from app.services.media_collections.collection_visibility import NO_VISIBLE_COLLECTION
 
         theirs = _make_collection(db_session, other_user)
         # Read before the request: the handler releases the session the test client shares

@@ -28,7 +28,7 @@ from fastapi import status
 
 STATUS = "/api/admin/data-integrity/status"
 
-#: Keys ``get_integrity_status`` reads (``app/tasks/opensearch_integrity_task.py``).
+#: Keys ``get_integrity_status`` reads (``app/tasks/search/opensearch_integrity_task.py``).
 LOCK = "data_integrity_running"
 LAST_RUN = "data_integrity_last_run"
 
@@ -60,7 +60,7 @@ def fake_redis():
     get_redis``), so the patch target is the *module attribute*.
     """
     fake = _InMemoryRedis()
-    with patch("app.tasks.opensearch_integrity_task.get_redis", return_value=fake):
+    with patch("app.tasks.search.opensearch_integrity_task.get_redis", return_value=fake):
         yield fake
 
 

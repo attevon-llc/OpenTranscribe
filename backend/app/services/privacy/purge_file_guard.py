@@ -35,7 +35,7 @@ class FileGuardResult:
 
 def classify_files(db: Session, file_ids: tuple[int, ...] | list[int]) -> FileGuardResult:
     from app.models.media import MediaFile
-    from app.services.hold_guard import hold_states
+    from app.services.holds.hold_guard import hold_states
 
     ids = sorted({int(i) for i in file_ids})
     held = set(hold_states(db, ids))
@@ -72,7 +72,7 @@ def guard_files_scope(db: Session, scope: PurgeScope) -> PurgeScope | None:
 def protected_file_pred() -> ColumnElement[bool]:
     """``MediaFile`` is held (platform or organization, ``hold_guard``) or quarantined."""
     from app.models.media import MediaFile
-    from app.services.hold_guard import held_pred
+    from app.services.holds.hold_guard import held_pred
 
     return or_(held_pred(), MediaFile.is_quarantined.is_(True))
 
@@ -80,7 +80,7 @@ def protected_file_pred() -> ColumnElement[bool]:
 def unprotected_file_pred() -> ColumnElement[bool]:
     """``MediaFile`` is held by nobody and not quarantined: a purge may touch its voiceprints."""
     from app.models.media import MediaFile
-    from app.services.hold_guard import not_held_pred
+    from app.services.holds.hold_guard import not_held_pred
 
     return and_(not_held_pred(), MediaFile.is_quarantined.is_(False))
 
@@ -135,7 +135,7 @@ def scope_protection(db: Session, scope: PurgeScope) -> ScopeProtection:
     from app.models.media import MediaFile
     from app.models.speaker import Speaker
     from app.models.speaker import SpeakerProfile
-    from app.services.hold_guard import held_pred
+    from app.services.holds.hold_guard import held_pred
 
     has_speaker = exists().where(Speaker.media_file_id == MediaFile.id)
     tenant = scope.tenant_filters(MediaFile)

@@ -25,7 +25,7 @@ from fixtures.media_rows import add_media_file
 
 from app.models.media import MediaFile
 from app.models.media import Task
-from app.tasks.speaker_embedding_task import _close_pipeline_task
+from app.tasks.speakers.speaker_embedding_task import _close_pipeline_task
 from app.utils.task_utils import update_task_status
 
 
@@ -44,7 +44,7 @@ def _use_test_session(db_session):
     def _scope():
         yield db_session
 
-    with patch("app.tasks.speaker_embedding_task.session_scope", _scope):
+    with patch("app.tasks.speakers.speaker_embedding_task.session_scope", _scope):
         yield
 
 

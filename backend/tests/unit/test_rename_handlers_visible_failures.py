@@ -7,7 +7,7 @@ import pytest
 from kombu.exceptions import OperationalError as BrokerDown
 from sqlalchemy.exc import OperationalError
 
-from app.tasks import rename_propagation_task as rename
+from app.tasks.search import rename_propagation_task as rename
 
 
 def _traceback_logged(caplog, fragment: str) -> bool:

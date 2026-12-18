@@ -252,7 +252,7 @@ def test_9_an_admin_cannot_redirect_a_password_reset_by_rewriting_the_target_ema
     for the attacker's address matches no account at all and no reset email is ever sent
     for it.
     """
-    from app.auth import password_reset as password_reset_module
+    from app.services.auth import password_reset as password_reset_module
 
     attacker_email = f"attacker-{uuid_pkg.uuid4().hex[:8]}@example.com"
     sent: list[tuple[str, str]] = []
@@ -285,7 +285,7 @@ def test_10_a_legitimate_email_change_still_completes_the_reset_chain(
     address — proving the #867 follow-up fix is narrow and does not collaterally break the
     legitimate chain it shares code with. Untouched by this change's code path, so it must
     pass identically before and after."""
-    from app.auth import password_reset as password_reset_module
+    from app.services.auth import password_reset as password_reset_module
 
     new_email = f"renamed-{uuid_pkg.uuid4().hex[:8]}@example.com"
     sent: list[tuple[str, str]] = []
@@ -471,7 +471,7 @@ def test_the_new_address_is_actually_unverified_at_login(
     """The consequence, not just the column: the new address must actually fail
     the local-login verification gate once the deployment requires it, and must
     NOT have failed it before the change."""
-    from app.auth import email_verification as ev
+    from app.services.auth import email_verification as ev
 
     monkeypatch.setattr(ev, "email_verification_required", lambda _db: True)
 
@@ -499,8 +499,8 @@ def test_a_re_verification_link_is_mailed_when_the_deployment_requires_it(
     """When the deployment requires verification, a mailbox change must send a
     fresh link to the NEW address. Negative control: with verification not
     required, no link is sent at all."""
-    from app.api.endpoints import users_self_service as users_module
-    from app.auth import email_verification as email_verification_module
+    from app.api.endpoints.accounts import users_self_service as users_module
+    from app.services.auth import email_verification as email_verification_module
 
     sent: list[str] = []
     monkeypatch.setattr(

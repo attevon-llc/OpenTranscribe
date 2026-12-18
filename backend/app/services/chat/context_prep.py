@@ -48,7 +48,7 @@ if TYPE_CHECKING:
     from app.services.chat.aggregation_queries import SessionFactory
     from app.services.chat.recurrence import RecurrenceResult
     from app.services.chat.router import Route
-    from app.services.llm_types import ChatPrepLLM
+    from app.services.llm.llm_types import ChatPrepLLM
 
 # Tests patch `_drop_quarantined_hits`, `_resolve_speaker_focus`, `mask_chunks` and
 # `retrieve_context` on THIS module, so each one's call site lives here and reads it

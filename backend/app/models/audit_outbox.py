@@ -1,7 +1,7 @@
 """Governance audit events waiting for (or already given to) the audit sink (v459, issue #1329).
 
 A row is inserted in the same transaction as the change it describes and relayed to the sink by
-``app.services.audit_outbox``. See ``alembic/versions/v459_add_audit_outbox.py`` for the design.
+``app.services.audit.audit_outbox``. See ``alembic/versions/v459_add_audit_outbox.py`` for the design.
 """
 
 import uuid as uuid_pkg

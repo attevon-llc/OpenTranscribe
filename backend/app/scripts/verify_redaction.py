@@ -79,7 +79,7 @@ def main() -> int:
         with session_scope() as db:
             import json
 
-            from app.services.user_setting_queries import upsert_user_setting
+            from app.services.accounts.user_setting_queries import upsert_user_setting
 
             # Redaction is opt-out by default — enable it for this verification user.
             upsert_user_setting(db, user_id, "redaction_enabled", "true")

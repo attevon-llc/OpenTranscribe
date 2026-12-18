@@ -44,7 +44,7 @@ def _count_clients(monkeypatch) -> list[_Client]:
 
     monkeypatch.setattr("redis.asyncio.from_url", _from_url)
     monkeypatch.setattr(
-        "app.services.media_revocation_cache.hidden_from_requester", lambda *_a: False
+        "app.services.takedown.media_revocation_cache.hidden_from_requester", lambda *_a: False
     )
     return built
 

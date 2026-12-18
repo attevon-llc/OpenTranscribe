@@ -25,14 +25,14 @@ class TestAnalyticsOnDemandGate:
         early-returned. A COMPLETED file with no stored analytics must trigger
         a queued computation now (a GET never computes inline)."""
         db = _db_returning_analytics(None)
-        with patch("app.tasks.analytics_dispatch.dispatch_analytics") as dispatch:
+        with patch("app.tasks.files.analytics_dispatch.dispatch_analytics") as dispatch:
             result = _get_or_compute_analytics(db, 123, FileStatus.COMPLETED, "file-uuid")
         dispatch.assert_called_once_with("file-uuid")
         assert result is None  # nothing stored yet
 
     def test_incomplete_file_never_computes(self):
         db = _db_returning_analytics(None)
-        with patch("app.tasks.analytics_dispatch.dispatch_analytics") as compute:
+        with patch("app.tasks.files.analytics_dispatch.dispatch_analytics") as compute:
             for status in (FileStatus.PENDING, FileStatus.PROCESSING, FileStatus.ERROR):
                 assert _get_or_compute_analytics(db, 123, status, "file-uuid") is None
         compute.assert_not_called()
@@ -40,7 +40,7 @@ class TestAnalyticsOnDemandGate:
     def test_existing_analytics_short_circuits(self):
         existing = MagicMock()
         db = _db_returning_analytics(existing)
-        with patch("app.tasks.analytics_dispatch.dispatch_analytics") as compute:
+        with patch("app.tasks.files.analytics_dispatch.dispatch_analytics") as compute:
             assert _get_or_compute_analytics(db, 123, FileStatus.COMPLETED, "file-uuid") is existing
         compute.assert_not_called()
 
@@ -66,7 +66,7 @@ class TestRedactionReprocessGuard:
         very "skipped" outcome this test exists to pin.
         """
         from app.models.media import MediaFile
-        from app.tasks.redaction_task import redaction_detect_task
+        from app.tasks.redaction.redaction_task import redaction_detect_task
 
         media = MagicMock()
         media.status = FileStatus.PROCESSING

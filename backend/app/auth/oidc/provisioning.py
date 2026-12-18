@@ -251,8 +251,8 @@ def sync_oidc_user_to_db(
     from app.core.auth_types import AUTH_TYPE_LOCAL
     from app.models.group import MAPPING_SOURCE_OIDC
     from app.models.user import User
-    from app.services.idp_group_mapping_service import reconcile_user
-    from app.services.idp_group_mapping_service import resolve_grants
+    from app.services.auth.idp_group_mapping_service import reconcile_user
+    from app.services.auth.idp_group_mapping_service import resolve_grants
 
     if cfg is None:
         cfg = OIDCConfig.from_db(db)

@@ -32,9 +32,9 @@ from sqlalchemy import text
 from app.db.list_indexes import GALLERY_USER_UPLOAD
 from app.models.collection import CollectionMember
 from app.models.media import MediaFile
-from app.services.file_route_queries import gallery_keyset
-from app.services.file_route_queries import gallery_page
-from app.services.file_route_queries import page_media_files
+from app.services.files.file_route_queries import gallery_keyset
+from app.services.files.file_route_queries import gallery_page
+from app.services.files.file_route_queries import page_media_files
 
 T0 = datetime(2026, 11, 1, tzinfo=UTC)
 SORTS = ["upload_time", "completed_at", "filename", "duration", "file_size"]

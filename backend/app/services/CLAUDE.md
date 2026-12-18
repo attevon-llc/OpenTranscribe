@@ -146,7 +146,7 @@ tasks should stay thin and call in here.
 - **Transcript export** — `transcript_export_service.build_export_content` dispatches `txt json csv srt vtt md`; the
   shared seam is `transcript_export_turns.py`, every builder is a pure function of already-masked data, and `md` and
   `json` also carry the viewer-masked AI summary (503 on a masking outage, never a summary-less document). Layout,
-  masking rules, JSON v2 and its published schema: `backend/app/services/notes/transcript-export.md`.
+  masking rules, JSON v2 and its published schema: `backend/app/services/transcripts/transcript-export.md`.
 - **Word and PDF transcript documents** — `transcript_document/` (**own CLAUDE.md**, #1278):
   an async job (`POST /files/{uuid}/export/document` -> `tasks/transcript_document.py`), never the
   sync `GET .../export` (which answers 400 for `docx`/`pdf`). One layout model feeds both
@@ -208,7 +208,7 @@ tasks should stay thin and call in here.
 - **Abuse takedown / quarantine** — `takedown_service.py` is where quarantine is SET (facade,
   #1253: `takedown_predicates` = review reach, `takedown_authority` = who may act,
   `takedown_notices` = owner notices + audit; "platform wins"). Patch
-  `app.services.takedown_notices.audit_logger`, not the service module's, in tests.
+  `app.services.takedown.takedown_notices.audit_logger`, not the service module's, in tests.
   **Notice records (issue #1254):** `quarantine_file` requires `notice=` XOR `operator_action_reason=` and writes
   the `takedown_notice_file` link BEFORE its first commit (a failure rolls the flags back), `release_file` closes
   the links in the same commit. Write side `takedown_notice_service` (never commits), reads
@@ -278,10 +278,10 @@ Three load-bearing rules live in `backend/app/services/speaker_matching/CLAUDE.m
 Detail in `backend/app/services/speaker_matching/CLAUDE.md`.
 ## Object storage: `storage_backend.py` + `minio_service.py`
 
-Backend selection, presign identity, absence/recovery rules: `backend/app/services/notes/storage.md`.
+Backend selection, presign identity, absence/recovery rules: `backend/app/services/storage/storage.md`.
 ## LLM features (optional)
 
-Provider facts (endpoint, auth, dialect, credential kind, catalog) live only in the registry `app/core/llm_providers.py`; never branch on a provider name. `ProviderSpec.requires_admin` (Vertex: it spends the server's identity) makes create/update/test admin-only via `assert_provider_allowed` in `api/endpoints/llm_config_helpers.py`; using an admin-shared connection stays open. `LLMService` is composed of `llm_*` mixins: `llm_transport.py` (endpoints, headers, pinned session, send), `llm_factory.py` (every `create_from_*`, credential/config resolution; refers to `LLMService` and its errors through function-local imports because `llm_service` imports it) plus the metering/payload/summarization/etc. mixins. `llm_vertex_auth.py` mints Vertex AI's bearer from Google Application Default Credentials (a process-wide token source; never log a token). Provider handling, per-model reasoning capability (measured, `llm_reasoning.py`, #64) and the measured context window (`llm_context_window.py`, #533/#833): `backend/app/services/notes/llm-features.md`. Both capabilities are MEASURED per model, never assumed from a name. **Every feature names its task** (`create_from_settings(user_id, task=LLMTask.X)`; the user's per-task connection beats their default; `test_llm_factory_task_param_everywhere.py` fails a call without `task=`), and each real call stamps its connection's health and usage (`llm_connection_health.py`, `usage_event.llm_config_id`): see the notes file.
+Provider facts (endpoint, auth, dialect, credential kind, catalog) live only in the registry `app/core/llm_providers.py`; never branch on a provider name. `ProviderSpec.requires_admin` (Vertex: it spends the server's identity) makes create/update/test admin-only via `assert_provider_allowed` in `api/endpoints/llm_config_helpers.py`; using an admin-shared connection stays open. `LLMService` is composed of `llm_*` mixins: `llm_transport.py` (endpoints, headers, pinned session, send), `llm_factory.py` (every `create_from_*`, credential/config resolution; refers to `LLMService` and its errors through function-local imports because `llm_service` imports it) plus the metering/payload/summarization/etc. mixins. `llm_vertex_auth.py` mints Vertex AI's bearer from Google Application Default Credentials (a process-wide token source; never log a token). Provider handling, per-model reasoning capability (measured, `llm_reasoning.py`, #64) and the measured context window (`llm_context_window.py`, #533/#833): `backend/app/services/llm/llm-features.md`. Both capabilities are MEASURED per model, never assumed from a name. **Every feature names its task** (`create_from_settings(user_id, task=LLMTask.X)`; the user's per-task connection beats their default; `test_llm_factory_task_param_everywhere.py` fails a call without `task=`), and each real call stamps its connection's health and usage (`llm_connection_health.py`, `usage_event.llm_config_id`): see the notes file.
 
 **Token limits (#790, D13) are enforced at ONE seam: `LLMService.chat_completion` and
 `chat_completion_stream`** (`llm_budget.py`). Every feature (chat and its planning calls,

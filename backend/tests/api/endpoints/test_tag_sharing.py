@@ -3,13 +3,13 @@
 Mirrors collection sharing (see ``test_media_collections.py``'s share tests) but
 a tag share grants vocabulary, not a permission level — there is no
 ``permission`` field, and revoking never touches the tag itself or any
-``FileTag`` association (``app/services/tag_sharing.py``'s module docstring).
+``FileTag`` association (``app/services/tags/tag_sharing.py``'s module docstring).
 
 Also covers the audit events wired up for issue #443's smaller half:
 RESOURCE_SHARE / RESOURCE_UNSHARE previously did not exist on
 ``AuditEventType`` and nothing was emitted for a tag grant or its revocation.
 Before this file, no test exercised ``app/api/endpoints/tags/sharing.py`` or
-``app/services/tag_sharing.py`` at all.
+``app/services/tags/tag_sharing.py`` at all.
 """
 
 from __future__ import annotations

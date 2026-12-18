@@ -26,8 +26,8 @@ import pytest
 from fastapi import status
 from fixtures.cursor_pages import api_rows
 
-from app.services import auth_config_keys
-from app.services.auth_config_service import MAX_AUDIT_LOG_LIMIT
+from app.services.auth import auth_config_keys
+from app.services.auth.auth_config_service import MAX_AUDIT_LOG_LIMIT
 
 BASE = "/api/admin/auth-config"
 
@@ -270,7 +270,7 @@ def test_a_category_with_no_connection_test_is_a_400(client, super_admin_token_h
 
 def _collect_audit(monkeypatch) -> list[dict]:
     """Collect the central audit records this module's endpoints emit."""
-    from app.api.endpoints import auth_config as auth_config_module
+    from app.api.endpoints.auth import auth_config as auth_config_module
 
     events: list[dict] = []
     monkeypatch.setattr(auth_config_module.audit_logger, "log", lambda **kw: events.append(kw))

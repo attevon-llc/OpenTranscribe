@@ -26,13 +26,13 @@ file and chain after whatever is actually there**; the name in this plan is
 - Ledger: `backend/app/models/erasure.py` (`ErasureLedgerEntry`, `LEDGER_STATUSES =
   ("pending","complete","deferred","failed")`, `SUBJECT_TYPES = ("user","org_member","organization")`,
   `deferred_reason String(20)`, `sla_due_at`, `resurrections_detected`, `last_resurrection_at`,
-  partial index on `status <> 'complete'`). Service: `backend/app/services/erasure_ledger_service.py`
+  partial index on `status <> 'complete'`). Service: `backend/app/services/privacy/erasure_ledger_service.py`
   (`record_request` commits FIRST, `record_outcome`, `record_resurrection`, `open_entries`,
   `completed_entries`, `overdue_entries`, on-disk/object journal + `restore_from_journal`).
-- Erasure: `backend/app/services/gdpr_erasure_service.py` `erase_user`, `erase_org_member_data`,
+- Erasure: `backend/app/services/privacy/gdpr_erasure_service.py` `erase_user`, `erase_org_member_data`,
   `erase_organization`, each taking `ledger_entry=`. Speaker-index enumeration lives in ONE place:
   `_speaker_index_names` / `delete_speaker_docs_by_query` (alias, v3, v4, v3_backup).
-- Reconcile: `backend/app/tasks/erasure_reconciliation.py`, task `gdpr.erasure_reconcile`
+- Reconcile: `backend/app/tasks/privacy/erasure_reconciliation.py`, task `gdpr.erasure_reconcile`
   (UTILITY queue, beat in `backend/app/core/celery.py`). Phase 1 short session decides work; phase 2
   one session per entry. `_subject_is_alive` checks **Postgres only** (user/org row by id AND uuid);
   `org_member` is never auto-re-erased (`manual_review += 1`).
@@ -113,7 +113,7 @@ single source for both the CHECK and the ORM (`test_orm_ddl_divergence.py` must 
 If the append-only plan has registered `erasure_ledger` in `PROTECTED_TABLES`, add the new columns
 to its `mutable_columns` (`cancelled_at`, `index_checked_at`, `status`).
 
-### 3.2 Service `backend/app/services/self_erasure_service.py` (new, one concern)
+### 3.2 Service `backend/app/services/privacy/self_erasure_service.py` (new, one concern)
 
 - `request_self_erasure(db, user, *, now) -> ErasureLedgerEntry`: checks D2, D5; computes
   `scheduled_for = now + grace_days`; calls `erasure_ledger_service.record_request(...,
@@ -132,7 +132,7 @@ to its `mutable_columns` (`cancelled_at`, `index_checked_at`, `status`).
   `scheduled_for > now` and all `cancelled` rows (test S3); `overdue_entries` must exclude
   `cancelled`.
 
-### 3.3 API `backend/app/api/endpoints/self_erasure.py` mounted at `/users/me/erasure-request`
+### 3.3 API `backend/app/api/endpoints/privacy/self_erasure.py` mounted at `/users/me/erasure-request`
 
 Mount before any `/users/{uuid}` router (see the `support_access.me_router` comment in
 `backend/app/api/router.py`). `get_current_active_user`; refuse support-access grants; rate limit
@@ -192,8 +192,8 @@ for `org_member`). Before coding, verify every index mapping carries `user_id` (
 <index>/_mapping`); a store without it is listed as `unverified` for index checks and named in
 the docs. `os.audit` is retained by design (receipt plan D3) and excluded.
 
-### 4.2 Algorithm (`backend/app/tasks/erasure_reconciliation.py`, new helper module
-`backend/app/services/erasure_index_reconcile.py` to keep the task file cohesive)
+### 4.2 Algorithm (`backend/app/tasks/privacy/erasure_reconciliation.py`, new helper module
+`backend/app/services/privacy/erasure_index_reconcile.py` to keep the task file cohesive)
 
 1. Phase 1 (short session) selects up to `MAX_INDEX_CHECK_ENTRIES = 500` completed entries ordered
    by `index_checked_at NULLS FIRST`, returning plain tuples `(id, subject_type, user_id,

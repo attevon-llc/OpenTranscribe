@@ -32,12 +32,12 @@ from app.core.task_config import RECOVERED_AFTER_STUCK
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
-from app.services import task_row_supersede
-from app.services.task_recovery_service import TaskRecoveryService
-from app.services.task_row_supersede import count_superseded_active_rows
-from app.services.task_row_supersede import is_active_row_conflict
-from app.services.task_row_supersede import resolve_superseded_task_rows
-from app.services.task_row_supersede import superseded_active_rows
+from app.services.jobs import task_row_supersede
+from app.services.jobs.task_recovery_service import TaskRecoveryService
+from app.services.jobs.task_row_supersede import count_superseded_active_rows
+from app.services.jobs.task_row_supersede import is_active_row_conflict
+from app.services.jobs.task_row_supersede import resolve_superseded_task_rows
+from app.services.jobs.task_row_supersede import superseded_active_rows
 from app.utils import task_utils
 from app.utils.task_utils import create_task_record
 from app.utils.task_utils import update_task_status
@@ -163,7 +163,7 @@ def test_rows_that_are_not_superseded_are_left_alone(db_session, normal_user):
 
 def test_the_gauge_counts_exactly_what_the_sweep_resolves(db_session, normal_user):
     """One predicate: an alert on the gauge always names rows the sweep can act on."""
-    from app.core.backup_metrics import update_task_row_metrics
+    from app.services.system.backup_metrics import update_task_row_metrics
 
     media_file = _file(db_session, normal_user)
     for step in ("summarization", "analytics", "topic_extraction"):
@@ -459,7 +459,7 @@ def _lock_held(*_args, **_kwargs):
 
 
 def _run_health_check(db_session, sweep) -> list[str]:
-    from app.tasks import recovery
+    from app.tasks.jobs import recovery
     from app.utils import task_lock
 
     order: list[str] = []

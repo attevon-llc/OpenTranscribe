@@ -34,7 +34,7 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 
 from app.models.erasure import ErasureLedgerEntry
-from app.services import erasure_ledger_service as ledger
+from app.services.privacy import erasure_ledger_service as ledger
 from tests.audit_maintenance import audit_maintenance
 
 #: The only textual columns the table is allowed to have, each backed by a CHECK.

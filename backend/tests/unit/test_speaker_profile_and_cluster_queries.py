@@ -9,8 +9,8 @@ from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerCollectionMember
 from app.models.speaker import SpeakerProfile
-from app.services import speaker_cluster_queries as clusters
-from app.services import speaker_profile_queries as profiles
+from app.services.clustering import speaker_cluster_queries as clusters
+from app.services.speakers import speaker_profile_queries as profiles
 from tests.fixtures.speaker_query_rows import file_row
 from tests.fixtures.speaker_query_rows import segment_rows
 from tests.fixtures.speaker_query_rows import speaker_row

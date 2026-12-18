@@ -8,9 +8,9 @@ outputs when a schema is supplied) and no ``temperature``.
 
 import pytest
 
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
 
 MESSAGES = [
     {"role": "system", "content": "You summarize."},
@@ -151,7 +151,7 @@ def test_non_claude_id_behind_the_anthropic_provider_is_unchanged():
 
 
 def _parse(content: str) -> dict:
-    from app.services.llm_types import LLMResponse
+    from app.services.llm.llm_types import LLMResponse
 
     response = LLMResponse(content=content, model="m", provider="anthropic", usage_tokens=1)
     return _service("claude-sonnet-5-5")._parse_summary_response(response, 10)

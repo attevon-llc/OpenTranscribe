@@ -14,8 +14,8 @@ import pytest
 from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
 from app.models.media import MediaFile
-from app.services import file_cleanup_service as fcs
-from app.services import gdpr_erasure_steps
+from app.services.files import file_cleanup_service as fcs
+from app.services.privacy import gdpr_erasure_steps
 from tests.query_budget import count_statements
 
 _SCAN = r"jsonb_array_elements"

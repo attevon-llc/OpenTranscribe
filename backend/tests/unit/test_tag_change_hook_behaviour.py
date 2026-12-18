@@ -12,7 +12,7 @@ import pytest
 from fixtures.tag_recorders import record_reindex
 from fixtures.tag_world import make_file
 
-from app.services.tag_service import TagChange
+from app.services.tags.tag_service import TagChange
 
 
 class _Task:
@@ -57,7 +57,7 @@ def task(monkeypatch):
 
 @pytest.fixture
 def cache(monkeypatch):
-    from app.services import redis_cache_service
+    from app.services.system import redis_cache_service
 
     fake = _Cache()
     for attr in ("invalidate_tags_global", "invalidate_tags", "invalidate_user_files"):
@@ -90,7 +90,7 @@ def test_no_files_enqueues_nothing_and_returns_an_empty_list(db_session, task, c
 def test_a_redis_failure_is_swallowed_and_the_reindex_is_still_enqueued(
     db_session, task, monkeypatch
 ):
-    from app.services import redis_cache_service
+    from app.services.system import redis_cache_service
 
     broken = _Cache(fail=True)
     for attr in ("invalidate_tags_global", "invalidate_tags", "invalidate_user_files"):
@@ -106,7 +106,7 @@ def test_a_redis_failure_is_swallowed_and_the_reindex_is_still_enqueued(
 def test_an_enqueue_failure_is_swallowed_and_the_ids_are_still_returned(
     db_session, monkeypatch, cache
 ):
-    from app.tasks import search_file_field_tasks
+    from app.tasks.search import search_file_field_tasks
 
     failing = _Task(fail=True)
     monkeypatch.setattr(search_file_field_tasks, "update_file_tags_index", failing)
@@ -119,8 +119,8 @@ def test_an_enqueue_failure_is_swallowed_and_the_ids_are_still_returned(
 
 
 def test_both_failing_still_returns_the_ids(db_session, monkeypatch):
-    from app.services import redis_cache_service
-    from app.tasks import search_file_field_tasks
+    from app.services.system import redis_cache_service
+    from app.tasks.search import search_file_field_tasks
 
     broken = _Cache(fail=True)
     for attr in ("invalidate_tags_global", "invalidate_tags", "invalidate_user_files"):

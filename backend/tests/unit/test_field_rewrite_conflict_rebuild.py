@@ -79,7 +79,7 @@ def _identity(media_file: Any, owner: Any) -> dict[str, Any]:
 def test_a_tag_rewrite_that_hit_conflicts_queues_the_file_rebuild(
     db_session, normal_user, monkeypatch, seams
 ):
-    from app.tasks.search_file_field_tasks import update_file_tags_index
+    from app.tasks.search.search_file_field_tasks import update_file_tags_index
 
     media_file = make_file(db_session, normal_user)
     _use(monkeypatch, _ConflictingClient(conflicts=3))
@@ -91,7 +91,7 @@ def test_a_tag_rewrite_that_hit_conflicts_queues_the_file_rebuild(
 
 
 def test_a_clean_tag_rewrite_queues_nothing(db_session, normal_user, monkeypatch, seams):
-    from app.tasks.search_file_field_tasks import update_file_tags_index
+    from app.tasks.search.search_file_field_tasks import update_file_tags_index
 
     media_file = make_file(db_session, normal_user)
     _use(monkeypatch, _ConflictingClient(conflicts=0))
@@ -106,7 +106,7 @@ def test_an_access_rewrite_that_hit_conflicts_queues_the_file_rebuild(
     db_session, normal_user, monkeypatch, seams
 ):
     """A share revoked during another rewrite must not stay searchable by the old grantee."""
-    from app.tasks.search_file_field_tasks import update_file_access_index
+    from app.tasks.search.search_file_field_tasks import update_file_access_index
 
     media_file = make_file(db_session, normal_user)
     _use(monkeypatch, _ConflictingClient(conflicts=2))
@@ -120,7 +120,7 @@ def test_an_access_rewrite_that_hit_conflicts_queues_the_file_rebuild(
 def test_a_rename_still_conflicting_after_its_retries_queues_the_file_rebuild(
     db_session, normal_user, monkeypatch, seams
 ):
-    from app.tasks.rename_propagation_task import propagate_speaker_rename
+    from app.tasks.search.rename_propagation_task import propagate_speaker_rename
 
     world = build_world(
         db_session, normal_user, organization=make_org(db_session, voiceprints=True)
@@ -143,7 +143,7 @@ def test_a_rename_still_conflicting_after_its_retries_queues_the_file_rebuild(
 def test_a_title_rename_still_conflicting_after_its_retries_queues_the_file_rebuild(
     db_session, normal_user, monkeypatch, seams
 ):
-    from app.tasks.rename_propagation_task import propagate_title_rename
+    from app.tasks.search.rename_propagation_task import propagate_title_rename
 
     media_file = make_file(db_session, normal_user)
     client = _ConflictingClient(conflicts=1)

@@ -44,7 +44,7 @@ from sampler import PG_SHELL, project_containers
 
 ENGINE_SERVICE = 'ot-engine'
 PG_SERVICE = 'postgres'
-#: The task types that park on an engine role (``app/tasks/engine_role_targets.py``).
+#: The task types that park on an engine role (``app/tasks/engine_roles/engine_role_targets.py``).
 TASK_TYPES = ('search_indexing', 'speaker_embedding', 'redaction_detection')
 COUNT_SQL = (
     "SELECT status, count(*) FROM task WHERE task_type IN ('"

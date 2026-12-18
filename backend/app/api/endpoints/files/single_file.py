@@ -34,12 +34,12 @@ from app.schemas.media import MediaFile as MediaFileSchema
 from app.schemas.media import MediaFileDetail
 from app.schemas.media import MediaFilePublicInfo
 from app.schemas.media import MediaFileUpdate
-from app.services.content_audit import KIND_STREAM_URL
-from app.services.content_audit import record_file_event
+from app.services.access.request_context import RequestContext
+from app.services.audit.content_audit import KIND_STREAM_URL
+from app.services.audit.content_audit import record_file_event
 from app.services.playback.delivery import original_content_type
 from app.services.playback.delivery import resolve_delivery
-from app.services.request_context import RequestContext
-from app.services.tag_scope import TagWriteRights
+from app.services.tags.tag_scope import TagWriteRights
 
 from .crud import get_media_file_by_uuid
 from .crud import update_media_file
@@ -125,7 +125,7 @@ def get_media_file_info(
     Returns core identity, status, and technical metadata fields only.
     Useful for integrations that need file context without heavy payloads.
     """
-    from app.services.uuid_helpers import get_file_by_uuid_with_permission
+    from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 
     current_user = ctx.user
     media_file = get_file_by_uuid_with_permission(
@@ -225,7 +225,7 @@ def get_media_file_stream_url(
     has not finished (the same condition that withholds the transcript).
     """
     from app.core.config import settings
-    from app.services.minio_service import get_file_url
+    from app.services.storage.minio_service import get_file_url
 
     # Validate media_type
     if media_type not in ("video", "thumbnail", "audio"):

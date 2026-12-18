@@ -95,7 +95,7 @@ def test_a_masking_outage_withholds_the_export_instead_of_dropping_the_summary(
     def down(summary, cfg):
         raise SummaryMaskingUnavailableError("detector down")
 
-    monkeypatch.setattr("app.services.transcript_export_summary.mask_summary", down)
+    monkeypatch.setattr("app.services.transcripts.transcript_export_summary.mask_summary", down)
 
     for fmt in ("md", "json"):
         response = _get(client, user_token_headers, media_file, format=fmt)
@@ -117,7 +117,7 @@ def test_other_formats_ignore_the_summary_and_the_outage(
     def down(summary, cfg):
         raise SummaryMaskingUnavailableError("detector down")
 
-    monkeypatch.setattr("app.services.transcript_export_summary.mask_summary", down)
+    monkeypatch.setattr("app.services.transcripts.transcript_export_summary.mask_summary", down)
 
     assert _get(client, user_token_headers, media_file, format=fmt).status_code == 200
 

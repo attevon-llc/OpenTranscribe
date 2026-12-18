@@ -29,7 +29,7 @@ from kombu import Producer
 from kombu import Queue
 
 from app.core.celery_metrics import queue_snapshot
-from app.utils.stats_helpers import get_queue_depths
+from app.services.system.stats_helpers import get_queue_depths
 from tests.fixtures.redis_accessors import route_redis_accessors
 from tests.stack_preflight import stack_port
 

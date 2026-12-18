@@ -24,8 +24,8 @@ from app.db.request_deadline import RequestDeadlineExceededError
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.file_route_queries import withdraw_pending_redaction
-from app.services.platform_bypass import PlatformBypass
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.files.file_route_queries import withdraw_pending_redaction
 from app.services.redaction.reveal_audit import audit_unredacted_reveal
 
 logger = logging.getLogger(__name__)
@@ -203,7 +203,7 @@ def claim_and_dispatch_redaction_scan(
         return RedactionScanDispatch(queued=False, task_id=None)
 
     try:
-        from app.tasks.redaction_task import redaction_detect_task
+        from app.tasks.redaction.redaction_task import redaction_detect_task
 
         task = redaction_detect_task.delay(file_id=int(db_file.id), user_id=int(db_file.user_id))
     except (KombuError, OSError) as e:

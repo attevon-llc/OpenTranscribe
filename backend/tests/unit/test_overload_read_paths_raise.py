@@ -22,10 +22,10 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
-from app.api.endpoints import embedding_migration
-from app.api.endpoints import search_reindex
+from app.api.endpoints.embeddings import embedding_migration
 from app.api.endpoints.files import detail_response
 from app.api.endpoints.files import redaction_gate
+from app.api.endpoints.search import search_reindex
 from app.db.request_deadline import RequestDeadlineExceededError
 
 pytestmark = pytest.mark.unit
@@ -68,7 +68,7 @@ def test_the_migration_status_ground_truth_raises_on_an_ordinary_failure():
 
 
 def _collections_raise(monkeypatch, error: BaseException) -> None:
-    import app.services.collection_visibility as visibility
+    import app.services.media_collections.collection_visibility as visibility
 
     def _raises(*_args: Any, **_kwargs: Any) -> Any:
         raise error

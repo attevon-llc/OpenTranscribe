@@ -5,12 +5,12 @@ from __future__ import annotations
 import uuid
 
 from app.models.content_hold import ContentHold
-from app.services.content_hold_queries import find_org_hold
-from app.services.content_hold_queries import org_files_by_uuid
-from app.services.org_audit_queries import org_member_user_ids
-from app.services.org_takedown_queries import find_org_file
-from app.services.org_takedown_queries import list_taken_down_files
+from app.services.audit.org_audit_queries import org_member_user_ids
+from app.services.holds.content_hold_queries import find_org_hold
+from app.services.holds.content_hold_queries import org_files_by_uuid
 from app.services.privacy import policy_admin
+from app.services.takedown.org_takedown_queries import find_org_file
+from app.services.takedown.org_takedown_queries import list_taken_down_files
 from tests.fixtures.tag_world import join
 from tests.fixtures.tag_world import make_file
 from tests.fixtures.tag_world import make_org

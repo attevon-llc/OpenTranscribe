@@ -17,8 +17,8 @@ from app.auth.audit import AuditLogger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.core.config import settings
-from app.services import audit_outbox
-from app.services import audit_spool
+from app.services.audit import audit_outbox
+from app.services.audit import audit_spool
 
 
 @pytest.fixture
@@ -149,7 +149,7 @@ def test_a_celery_worker_does_not_install_the_spool(monkeypatch):
     connection budget (test_db_connection_budget)."""
     import importlib
 
-    import app.tasks.audit_outbox_relay as relay_task
+    import app.tasks.audit.audit_outbox_relay as relay_task
     from app.auth.audit import audit_logger
 
     monkeypatch.setattr(audit_logger, "async_recorder", None)

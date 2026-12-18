@@ -43,7 +43,6 @@ from app.core.config import settings
 from app.core.constants import LLM_CONTEXT_WINDOW_MAX
 from app.core.constants import LLM_CONTEXT_WINDOW_MIN
 from app.core.enums import LLMTask
-from app.core.tenant_limits import resolve_allowed_models
 from app.db.base import get_db
 from app.models.chat import ROLE_USER
 from app.models.chat import STATUS_SUPERSEDED
@@ -57,7 +56,8 @@ from app.schemas.chat import Citation
 from app.schemas.chat import ContextEstimate
 from app.schemas.chat import MessageCreate
 from app.schemas.chat import MessageList
-from app.services import llm_reasoning
+from app.services.access.request_context import RequestContext
+from app.services.access.support_access_service import coded_error
 from app.services.chat import limits
 from app.services.chat.context_resolver import count_scope_files
 from app.services.chat.context_resolver import resolve_scope_file_uuids
@@ -81,12 +81,12 @@ from app.services.chat.service import ChatService
 from app.services.chat.settings import apply_tenant_limits
 from app.services.chat.settings import apply_user_preferences
 from app.services.chat.settings import get_chat_settings
-from app.services.llm_service import LLMConfigurationError
-from app.services.llm_service import LLMService
-from app.services.llm_settings_outage import llm_settings_outage_as_503
+from app.services.llm import llm_reasoning
+from app.services.llm.llm_service import LLMConfigurationError
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_settings_outage import llm_settings_outage_as_503
+from app.services.organizations.tenant_limits import resolve_allowed_models
 from app.services.redaction.llm_guard import is_local_provider
-from app.services.request_context import RequestContext
-from app.services.support_access_service import coded_error
 
 logger = logging.getLogger(__name__)
 
@@ -180,7 +180,7 @@ def list_messages(
     # history forever (issue #817). Applied here, after serialization, so it
     # covers the same field shape `export_conversation` masks.
     from app.api.endpoints.chat.citation_takedown import drop_quarantined_citations_bulk
-    from app.services.file_availability import unavailable_list_exempt
+    from app.services.files.file_availability import unavailable_list_exempt
 
     citation_lists = drop_quarantined_citations_bulk(
         db,

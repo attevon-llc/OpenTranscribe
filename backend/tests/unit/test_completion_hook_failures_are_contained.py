@@ -15,7 +15,7 @@ from unittest.mock import MagicMock
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.models.media import MediaFile
-from app.services import transcription_retry
+from app.services.transcription import transcription_retry
 from app.tasks.transcription import cancellation
 from app.tasks.transcription import hooks
 from app.tasks.transcription import postprocess

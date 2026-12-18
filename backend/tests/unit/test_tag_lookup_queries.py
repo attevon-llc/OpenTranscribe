@@ -13,9 +13,9 @@ from sqlalchemy.exc import NoResultFound
 from app.models.sharing import TagShare
 from app.models.tag import Tag
 from app.models.user import User
-from app.services.tag_scope import visible_tag_id
-from app.services.tag_sharing import get_share
-from app.services.tag_sharing import get_tag
+from app.services.tags.tag_scope import visible_tag_id
+from app.services.tags.tag_sharing import get_share
+from app.services.tags.tag_sharing import get_tag
 
 
 def _user(db) -> User:

@@ -10,10 +10,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.services.pipeline_plan import DiarizerConfigInfo
-from app.services.pipeline_plan import PipelinePlan
-from app.services.pipeline_plan import PlanInputs
-from app.services.pipeline_plan import resolve_pipeline_plan
+from app.services.transcription.pipeline_plan import DiarizerConfigInfo
+from app.services.transcription.pipeline_plan import PipelinePlan
+from app.services.transcription.pipeline_plan import PlanInputs
+from app.services.transcription.pipeline_plan import resolve_pipeline_plan
 
 #: Transcription profiles, by what matters to the stages.
 TRANSCRIPTION: dict[str, dict[str, Any]] = {

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services import storage_recovery_service
+from app.services.storage import storage_recovery_service
 from app.utils import file_validation
 from app.utils import media_types
 

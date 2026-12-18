@@ -46,7 +46,7 @@ def test_zero_installs_nothing():
 
 def test_the_coded_default_is_off():
     """Celery workers and scripts import the same engine and must stay unbounded."""
-    from app.core.settings_capacity import CapacitySettings
+    from app.core.settings.settings_capacity import CapacitySettings
 
     assert CapacitySettings.model_fields["DB_STATEMENT_TIMEOUT_MS"].default == 0
 

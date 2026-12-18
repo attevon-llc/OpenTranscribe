@@ -16,8 +16,8 @@ from pydantic import ValidationError
 
 from app.core.exceptions import EmailDeliveryError
 from app.schemas.email_notification import EmailConfigCreate
-from app.services import email_service as mod
-from app.services import watch_email_service as wes
+from app.services.auth import email_service as mod
+from app.services.watch_sources import watch_email_service as wes
 from app.utils.smtp_transport import is_loopback_host
 from app.utils.smtp_transport import smtp_transport_problem
 

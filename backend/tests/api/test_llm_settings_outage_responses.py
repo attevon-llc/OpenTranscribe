@@ -20,7 +20,7 @@ from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 
 UNREADABLE = "AI provider settings could not be read. Try again in a moment."
-RESOLVE = "app.services.llm_service.LLMService._resolve_user_llm_settings"
+RESOLVE = "app.services.llm.llm_service.LLMService._resolve_user_llm_settings"
 LEAK_MARKER = "SELECT secret_column FROM user_llm_settings"
 
 

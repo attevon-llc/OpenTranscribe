@@ -66,7 +66,7 @@ def _probe_if_in_use() -> None:
     """Gate on the DB, then probe. Runs entirely on the background thread."""
     from app.db.session_utils import session_scope
     from app.services.redaction.config import redaction_is_in_use
-    from app.services.system_settings_service import get_setting_bool
+    from app.services.system.system_settings_service import get_setting_bool
 
     try:
         with session_scope() as db:

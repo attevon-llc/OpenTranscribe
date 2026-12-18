@@ -18,8 +18,8 @@ from fixtures.media_rows import add_media_file
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.services import trash_service
 from app.services.search import availability_stamp
+from app.services.trash import trash_service
 
 
 @pytest.fixture

@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from app.models.collection import CollectionMember
 from app.models.sharing import CollectionShare
-from app.services import group_file_index_service as svc
+from app.services.access import group_file_index_service as svc
 
 
 class _Result:

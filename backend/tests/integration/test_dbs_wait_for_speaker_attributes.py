@@ -3,7 +3,7 @@
 
 ``scripts/release-tests/lib/db-snapshot.sh``'s ``dbs_wait_for_speaker_attributes`` used to
 poll only ``speaker.attributes_predicted_at IS NOT NULL`` — but LLM speaker-suggestion writes
-(``backend/app/tasks/speaker_identification_task.py``) dispatch AFTER gender-attribute
+(``backend/app/tasks/speakers/speaker_identification_task.py``) dispatch AFTER gender-attribute
 detection and can still be in flight once that predicate alone is satisfied. The function now
 also waits for (a) no ``task`` row of ``task_type='speaker_identification'`` in
 ``pending``/``in_progress`` for the given files, and (b) the speaker table's content digest to

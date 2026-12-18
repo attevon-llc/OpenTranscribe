@@ -252,7 +252,7 @@ class MediaFile(MediaFileBase, UUIDBaseSchema):
     diarization_disabled: bool = Field(default=False)
 
     # Error handling fields
-    # `UserErrorReason` (app.services.error_categorization_service) — the user-facing
+    # `UserErrorReason` (app.services.transcription.error_categorization_service) — the user-facing
     # vocabulary, NOT `media_file.error_category` (app.utils.error_classification.ErrorCategory,
     # retry policy). The rename off "error_category" is what makes the retry-policy column
     # physically unable to reach the wire under this field's old name (issue #843).

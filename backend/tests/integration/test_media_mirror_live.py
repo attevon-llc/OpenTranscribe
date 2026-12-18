@@ -40,7 +40,7 @@ MAX_OBJECT_BYTES = 5 * 1024 * 1024  # only mirror small objects in the test
 def _small_source(limit: int = MAX_OBJECT_BYTES) -> Iterator:
     """Source stream filtered to small objects (bounding bytes, not just count)."""
     from app.core.config import settings
-    from app.services import media_mirror_engine as eng
+    from app.services.backup import media_mirror_engine as eng
 
     for obj in eng.iter_source_objects(settings.MEDIA_BUCKET_NAME):
         if obj.size <= limit:
@@ -64,8 +64,8 @@ class _RecordingDestination:
 
 def test_bounded_live_mirror_roundtrip(tmp_path):
     from app.core.config import settings
-    from app.services import media_mirror_engine as eng
-    from app.services.minio_service import minio_client
+    from app.services.backup import media_mirror_engine as eng
+    from app.services.storage.minio_service import minio_client
 
     dest_root = tmp_path / "mirror-dest"
     dest_root.mkdir()
@@ -110,7 +110,7 @@ def test_bounded_live_mirror_roundtrip(tmp_path):
         assert (dest_root / key).is_file()
 
     # No excluded (regenerable) prefix ever landed in the destination.
-    from app.services.media_mirror_engine import EXCLUDED_PREFIXES
+    from app.services.backup.media_mirror_engine import EXCLUDED_PREFIXES
 
     for path in dest_root.rglob("*"):
         rel = path.relative_to(dest_root).as_posix()

@@ -35,7 +35,7 @@ from app.core.constants import AUTH_EMAIL_CONFIG_SETTING_KEY
 from app.models.auth_config import AuthConfig
 from app.models.email_notification_config import EmailNotificationConfig
 from app.models.system_settings import SystemSettings
-from app.services import auth_mail_config_service as designation
+from app.services.auth import auth_mail_config_service as designation
 
 # Every test here may insert auth_config rows (migrate_from_env seeds every absent key) in an
 # uncommitted transaction; two workers doing that deadlock on auth_config_config_key_key.
@@ -330,7 +330,7 @@ def test_readiness_is_readable_by_a_plain_admin_and_leaks_nothing_else(
 def test_readiness_reports_not_deliverable_when_nothing_can_send(
     client, admin_token_headers, no_designation, monkeypatch
 ):
-    from app.services import email_service as email_mod
+    from app.services.auth import email_service as email_mod
 
     monkeypatch.setattr(email_mod.settings, "SMTP_HOST", "")
     response = client.get(READINESS, headers=admin_token_headers)

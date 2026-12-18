@@ -45,7 +45,7 @@ def client(monkeypatch) -> _RecordingClient:
 
 
 def _service():
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
     return SpeakerMatchingService(MagicMock(name="db"))
 

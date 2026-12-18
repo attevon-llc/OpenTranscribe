@@ -18,7 +18,7 @@ import pytest
 
 from app.api.endpoints.files import subtitles
 from app.models.user import User
-from app.services.download_events import DOCUMENT_EXPORT_ERRORS
+from app.services.files.download_events import DOCUMENT_EXPORT_ERRORS
 
 pytestmark = pytest.mark.unit
 
@@ -63,7 +63,9 @@ def hidden(monkeypatch):
         answer["calls"].append((list(file_ids), requester_id))
         return answer["hidden"]
 
-    monkeypatch.setattr("app.services.media_revocation_cache.hidden_from_requester", _check)
+    monkeypatch.setattr(
+        "app.services.takedown.media_revocation_cache.hidden_from_requester", _check
+    )
     return answer
 
 

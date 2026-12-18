@@ -74,18 +74,20 @@ def test_a_voiceprint_purge_voids_the_open_reviews_of_its_speakers(db_session, n
 
 
 def _erase(db, user_id: int):
-    from app.services.gdpr_erasure_service import erase_user
+    from app.services.privacy.gdpr_erasure_service import erase_user
 
     with (
-        patch("app.services.gdpr_erasure_service._erase_speaker_voiceprints", return_value=0),
-        patch("app.services.gdpr_erasure_service.audit_logger", MagicMock()),
         patch(
-            "app.services.gdpr_erasure_service.receipt_flow.begin",
+            "app.services.privacy.gdpr_erasure_service._erase_speaker_voiceprints", return_value=0
+        ),
+        patch("app.services.privacy.gdpr_erasure_service.audit_logger", MagicMock()),
+        patch(
+            "app.services.privacy.gdpr_erasure_service.receipt_flow.begin",
             return_value=(MagicMock(), {}),
         ),
-        patch("app.services.gdpr_erasure_service.receipt_flow.finish"),
-        patch("app.services.gdpr_erasure_service.erase_extras"),
-        patch("app.services.gdpr_erasure_service.held_voices", MagicMock()),
+        patch("app.services.privacy.gdpr_erasure_service.receipt_flow.finish"),
+        patch("app.services.privacy.gdpr_erasure_service.erase_extras"),
+        patch("app.services.privacy.gdpr_erasure_service.held_voices", MagicMock()),
     ):
         return erase_user(db, user_id)
 

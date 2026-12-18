@@ -55,7 +55,7 @@ def _mean(*voices: list[float]) -> list[float]:
 
 
 def _service(db):
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
     return SpeakerClusteringService(db)
 
@@ -256,7 +256,7 @@ def test_naming_a_cluster_member_someone_else_takes_it_out_of_the_old_cluster(
     db_session, normal_user, speaker_os_seams
 ):
     """Typing "Alice" on a member of Bob's cluster: the section is Alice's, not Bob's."""
-    from app.api.endpoints.speakers_profile_workflow import auto_create_or_assign_profile
+    from app.api.endpoints.speakers.speakers_profile_workflow import auto_create_or_assign_profile
 
     group = _bob_cluster(db_session, normal_user, speaker_os_seams, c_voice=VX)
     c = db_session.get(Speaker, group["c"].id)
@@ -332,7 +332,7 @@ def test_a_moved_segment_leaves_the_old_speakers_voice_and_both_keep_their_tenan
 
     from app.models.media import TranscriptSegment
     from app.models.organization import Organization
-    from app.tasks import speaker_embedding_reassignment_task as seb
+    from app.tasks.speakers import speaker_embedding_reassignment_task as seb
 
     org = Organization(name=f"spk-review-{uuid_pkg.uuid4().hex[:8]}")
     db_session.add(org)
@@ -400,8 +400,8 @@ def test_a_voice_match_suggestion_skips_a_name_and_a_speaker_the_user_ruled_out(
     db_session, normal_user, speaker_os_seams, monkeypatch
 ):
     """The no-profile-match branch: a >=0.75 voice-match suggestion moves the label."""
-    from app.services.speaker_identity_rules import record_unassignment
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
+    from app.services.speakers.speaker_identity_rules import record_unassignment
 
     group = _bob_cluster(db_session, normal_user, speaker_os_seams)
     by_name = _voiced(db_session, normal_user, speaker_os_seams, VC)
@@ -442,8 +442,8 @@ def test_rejecting_a_profile_identification_is_honoured_by_retroactive_matching(
     db_session, normal_user, speaker_os_seams, monkeypatch
 ):
     """``verify?action=reject`` on a speaker auto-linked to Bob: Bob must not come back."""
-    from app.api.endpoints import speaker_update
-    from app.api.endpoints.speakers_suggestions import _reject_speaker_suggestion
+    from app.api.endpoints.speakers import speaker_update
+    from app.api.endpoints.speakers.speakers_suggestions import _reject_speaker_suggestion
 
     group = _bob_cluster(db_session, normal_user, speaker_os_seams)
     bob = group["profile"]
@@ -471,7 +471,7 @@ def test_rejecting_a_suggestion_blocks_the_profile_it_named(
     db_session, normal_user, speaker_os_seams
 ):
     """An unlinked speaker carrying a "Bob" suggestion: rejecting it means not Bob."""
-    from app.api.endpoints.speakers_suggestions import _reject_speaker_suggestion
+    from app.api.endpoints.speakers.speakers_suggestions import _reject_speaker_suggestion
 
     bob = make_profile(db_session, normal_user, BOB)
     s = _voiced(db_session, normal_user, speaker_os_seams, VA)

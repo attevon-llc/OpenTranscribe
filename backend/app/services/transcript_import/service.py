@@ -37,10 +37,11 @@ from app.core.enums import RecordedDateSource
 from app.core.media_origin import IMPORTED_CONTENT_TYPE
 from app.core.media_origin import SOURCE_KIND_IMPORT
 from app.core.media_origin import no_media_storage_path
+from app.services.files.upload_prepare_queries import add_file_to_collections
 from app.services.ingest_artifacts.recorded_date_service import set_manual_date
-from app.services.summary_envelope import ENVELOPE_KEYS
-from app.services.summary_envelope import ENVELOPE_SCHEMA_VERSION
-from app.services.summary_envelope import LEGACY_SCHEMA_VERSION
+from app.services.summaries.summary_envelope import ENVELOPE_KEYS
+from app.services.summaries.summary_envelope import ENVELOPE_SCHEMA_VERSION
+from app.services.summaries.summary_envelope import LEGACY_SCHEMA_VERSION
 from app.services.transcript_import import ids
 from app.services.transcript_import import rows as rowbuild
 from app.services.transcript_import import writer
@@ -48,7 +49,6 @@ from app.services.transcript_import.model import MeetingDoc
 from app.services.transcript_import.parsers.base import ParseHints
 from app.services.transcript_import.parsers.base import TranscriptParseError
 from app.services.transcript_import.parsers.registry import get_parser
-from app.services.upload_prepare_queries import add_file_to_collections
 
 #: ``metadata_important`` key holding what the importer recorded about the source.
 IMPORT_METADATA_KEY = "import"

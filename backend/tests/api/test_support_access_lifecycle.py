@@ -18,7 +18,7 @@ from sqlalchemy import update
 from app.core.config import settings
 from app.core.exceptions import DomainError
 from app.models.support_access import SupportAccessGrant
-from app.services import support_access_lifecycle as lifecycle
+from app.services.access import support_access_lifecycle as lifecycle
 from tests.state_resets import reset_tenancy_mode_cache
 
 

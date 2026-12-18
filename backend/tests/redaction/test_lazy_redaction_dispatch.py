@@ -98,7 +98,7 @@ def broker(monkeypatch):
     produces the permanent-withholding bug, and there is no way to reach it
     through a working stack.
     """
-    from app.tasks import redaction_task
+    from app.tasks.redaction import redaction_task
 
     class _Broker:
         def __init__(self) -> None:

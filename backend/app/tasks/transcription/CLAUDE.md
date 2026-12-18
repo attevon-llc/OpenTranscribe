@@ -1,6 +1,6 @@
 # tasks/transcription — the 3-stage chain, gates, and failure handling
 
-Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifetime rule and queue wiring stay in `backend/app/tasks/CLAUDE.md`; engine detail: `backend/app/transcription/CLAUDE.md`.
+Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifetime rule and queue wiring stay in `backend/app/tasks/CLAUDE.md`; engine detail: `backend/app/services/diarization/CLAUDE.md`.
 
 - `transcription/` — the 3-stage chain: `preprocess.py` (CPU: engine probe and WAV render, MinIO temp; no ffmpeg or exiftool in Python: `probe_metadata.py` maps `Media.Probe`, `waveform_peaks.py` stores the engine's peaks)
   → `core.py` (cloud) / `engine_task.py` + `engine_save.py` (local: transcription + inline speakers + DB save) → `postprocess.py`

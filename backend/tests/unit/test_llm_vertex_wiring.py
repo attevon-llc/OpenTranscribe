@@ -21,8 +21,8 @@ from google.auth.exceptions import DefaultCredentialsError
 from pydantic import ValidationError
 
 from app import schemas
-from app.api.endpoints.llm_config_helpers import _apply_credential_update
-from app.api.endpoints.llm_config_helpers import _apply_provider_options
+from app.api.endpoints.llm.llm_config_helpers import _apply_credential_update
+from app.api.endpoints.llm.llm_config_helpers import _apply_provider_options
 from app.core.config import settings
 from app.core.enums import LLMProvider
 from app.core.exceptions import LLMUnavailableError
@@ -32,10 +32,10 @@ from app.core.llm_providers import LLMModelDiscovery
 from app.core.llm_providers import effective_base_url
 from app.core.llm_providers import spec
 from app.core.llm_providers import validate_options
-from app.services import llm_budget
-from app.services import llm_vertex_auth
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
+from app.services.llm import llm_budget
+from app.services.llm import llm_vertex_auth
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
 
 GLOBAL = "https://aiplatform.googleapis.com/v1/projects/my-project-123/locations/global/endpoints/openapi"
 REGIONAL = (

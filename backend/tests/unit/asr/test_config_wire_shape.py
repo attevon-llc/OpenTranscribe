@@ -14,7 +14,7 @@ from datetime import UTC
 from datetime import datetime
 from types import SimpleNamespace
 
-from app.api.endpoints.asr_config_state import _config_to_dict
+from app.api.endpoints.asr.asr_config_state import _config_to_dict
 from app.models.user import User
 
 OWNER_PK = 48213

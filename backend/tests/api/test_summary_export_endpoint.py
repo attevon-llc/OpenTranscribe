@@ -26,10 +26,10 @@ import pytest
 from fastapi import status
 from fixtures.media_rows import add_collection_share
 
-from app.api.endpoints.summarization import export_summary
+from app.api.endpoints.summaries.summarization import export_summary
 from app.models.media import MediaFile
 from app.models.prompt import UserSetting
-from app.services.system_settings_service import set_setting
+from app.services.system.system_settings_service import set_setting
 
 # The admin floor lives in SystemSettings, whose key namespace is shared state — same group
 # test_summary_redaction.py uses, since these tests flip the same keys.

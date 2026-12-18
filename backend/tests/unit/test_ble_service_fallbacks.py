@@ -14,11 +14,11 @@ import pytest
 from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-from app.services import ai_insights_companion
-from app.services import analytics_service
-from app.services import embedding_mode_service
-from app.services import media_source_resolution
-from app.services import migration_lock_service
+from app.services.embeddings import embedding_mode_service
+from app.services.embeddings import migration_lock_service
+from app.services.files import analytics_service
+from app.services.media_sources import media_source_resolution
+from app.services.summaries import ai_insights_companion
 
 
 def _traceback_records(caplog, name):

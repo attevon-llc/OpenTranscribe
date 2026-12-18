@@ -37,17 +37,17 @@ from app.models.media import MediaFile
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
 from app.models.voiceprint_consent_record import VoiceprintConsentRecord
-from app.services.file_route_queries import list_comments_by_time
-from app.services.file_route_queries import list_file_speakers
-from app.services.file_route_queries import list_ordered_segments
+from app.services.files.file_route_queries import list_comments_by_time
+from app.services.files.file_route_queries import list_file_speakers
+from app.services.files.file_route_queries import list_ordered_segments
 from app.services.privacy import export_collect_queries as q
 from app.services.privacy.export import archive_schema as schema
 from app.services.redaction.export_policy import export_masking_is_pending
 from app.services.redaction.export_policy import resolve_export_reveal
 from app.services.redaction.summary_redaction import SummaryMaskingUnavailableError
-from app.services.transcript_export_markdown import MarkdownMeta
-from app.services.transcript_export_service import build_export_content
-from app.services.transcript_export_summary import summary_for_export
+from app.services.transcripts.transcript_export_markdown import MarkdownMeta
+from app.services.transcripts.transcript_export_service import build_export_content
+from app.services.transcripts.transcript_export_summary import summary_for_export
 from app.utils.download_names import download_base_name
 
 if TYPE_CHECKING:

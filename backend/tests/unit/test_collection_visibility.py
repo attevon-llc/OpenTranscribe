@@ -20,10 +20,10 @@ from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
 from app.models.sharing import CollectionShare
 from app.models.user import User
-from app.services.collection_visibility import NO_VISIBLE_COLLECTION
-from app.services.collection_visibility import collections_on_files
-from app.services.collection_visibility import resolve_collection_filter
-from app.services.collection_visibility import visible_collection_ids
+from app.services.media_collections.collection_visibility import NO_VISIBLE_COLLECTION
+from app.services.media_collections.collection_visibility import collections_on_files
+from app.services.media_collections.collection_visibility import resolve_collection_filter
+from app.services.media_collections.collection_visibility import visible_collection_ids
 from tests.unit._request_session import bridge_own_session
 
 
@@ -335,7 +335,9 @@ class TestSearchCollectionFilterUsesLiveMembership:
         assert {"terms": {"file_uuid": []}} in filters
 
     def test_membership_past_the_cap_is_reported_not_truncated(self, db_session):
-        from app.services.collection_visibility import collection_member_file_uuids
+        from app.services.media_collections.collection_visibility import (
+            collection_member_file_uuids,
+        )
 
         alice = _user(db_session, "alice")
         coll = _collection(db_session, "Big", alice)

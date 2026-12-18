@@ -14,7 +14,7 @@ from app.models.media import MediaFile
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.schemas.chat import ChatScope
-from app.services import hidden_media_service
+from app.services.access.request_context import RequestContext
 from app.services.chat import context_prep
 from app.services.chat.context_resolver import count_scope_files
 from app.services.chat.context_resolver import resolve_scope_file_uuids
@@ -22,7 +22,7 @@ from app.services.chat.context_resolver import unscoped_hidden_file_uuids
 from app.services.chat.redactor import MaskedChunk
 from app.services.chat.retrieval import RetrievalResult
 from app.services.chat.settings import ChatSettings
-from app.services.request_context import RequestContext
+from app.services.files import hidden_media_service
 from app.services.search.chunk_retrieval import ChunkHit
 
 

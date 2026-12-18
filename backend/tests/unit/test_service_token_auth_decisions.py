@@ -20,8 +20,8 @@ from fastapi import HTTPException
 
 from app.api.endpoints.auth import service_token_auth
 from app.auth import service_token_format as fmt
-from app.services import service_token_queries
-from app.services import service_token_service
+from app.services.accounts import service_token_queries
+from app.services.accounts import service_token_service
 
 _UUID = uuid.UUID("0190a5b2-7c1d-7e3f-8a9b-0c1d2e3f4a5b")
 _RAW = fmt.build(_UUID, "s" * 43)

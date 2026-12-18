@@ -1,4 +1,4 @@
-"""Tests for ``app/transcription/segment_dedup.py``.
+"""Tests for ``app/services/diarization/segment_dedup.py``.
 
 This module is WhisperX's segment cleanup pass: it merges the coarse VAD-chunked
 segments a batched transcription run also emits alongside their fine-grained
@@ -66,12 +66,12 @@ from typing import Any
 
 import pytest
 
-from app.transcription.segment_dedup import _EXACT_DUPLICATE_MAX_GAP_S
-from app.transcription.segment_dedup import _assign_words_to_sentences
-from app.transcription.segment_dedup import _clamp_overlapping_timestamps
-from app.transcription.segment_dedup import clean_segments
-from app.transcription.segment_dedup import deduplicate_segments
-from app.transcription.segment_dedup import split_sentences
+from app.services.diarization.segment_dedup import _EXACT_DUPLICATE_MAX_GAP_S
+from app.services.diarization.segment_dedup import _assign_words_to_sentences
+from app.services.diarization.segment_dedup import _clamp_overlapping_timestamps
+from app.services.diarization.segment_dedup import clean_segments
+from app.services.diarization.segment_dedup import deduplicate_segments
+from app.services.diarization.segment_dedup import split_sentences
 
 pytestmark = pytest.mark.usefixtures("fake_text_engine")
 

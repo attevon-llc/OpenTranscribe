@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from app.tasks import rediarize_task
+from app.tasks.diarization import rediarize_task
 
 
 def _traceback_logged(caplog, fragment: str) -> bool:
@@ -46,7 +46,7 @@ def test_temp_wav_fetch_outage_falls_back_to_the_engine_decode_with_a_traceback(
     def _original(url, path, **_kwargs):
         raise _ReachedOriginalFallbackError
 
-    from app.services import minio_service
+    from app.services.storage import minio_service
     from app.tasks.transcription import audio_processor
 
     monkeypatch.setattr(rediarize_task, "download_temp_audio", _down)

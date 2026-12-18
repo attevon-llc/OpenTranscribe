@@ -23,9 +23,9 @@ from fixtures.media_rows import add_media_file
 from sqlalchemy import text
 
 from app.models.media import MediaFile
-from app.services.task_list_query import TaskListFilters
-from app.services.task_list_query import list_task_page
-from app.services.task_list_query import visible_files_query
+from app.services.jobs.task_list_query import TaskListFilters
+from app.services.jobs.task_list_query import list_task_page
+from app.services.jobs.task_list_query import visible_files_query
 
 
 def test_a_file_uploaded_between_two_task_pages_is_neither_repeated_nor_skipped(

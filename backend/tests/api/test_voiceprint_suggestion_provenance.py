@@ -19,12 +19,12 @@ from app.core import constants
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
+from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 from app.services.privacy import purge
 from app.services.privacy.purge_residual import measure_voiceprint_residual
 from app.services.privacy.purge_voiceprints import VoiceprintTargets
 from app.services.privacy.purge_voiceprints import purge_voiceprints_postgres
 from app.services.privacy.redact_view import redact_speaker_rows
-from app.services.speaker_clustering_service import SpeakerClusteringService
 from app.utils.speaker_labels import canonical_speaker_label_for_row
 from tests.fixtures.fake_speaker_index import FakeOpenSearch
 from tests.fixtures.speaker_cleanup_seams import make_file

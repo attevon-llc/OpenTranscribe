@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.llm_service import LLMService
+from app.services.llm.llm_service import LLMService
 from app.utils.speaker_labels import looks_like_a_person_name
 
 pytestmark = pytest.mark.unit

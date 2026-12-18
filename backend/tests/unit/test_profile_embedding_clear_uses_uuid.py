@@ -21,7 +21,7 @@ pytestmark = pytest.mark.unit
 
 def test_profile_with_no_speakers_clears_the_embedding_by_uuid(monkeypatch):
     from app.services import opensearch_service
-    from app.services import profile_embedding_service as pes
+    from app.services.speakers import profile_embedding_service as pes
 
     calls: list[str] = []
     monkeypatch.setattr(opensearch_service, "remove_profile_embedding", calls.append)

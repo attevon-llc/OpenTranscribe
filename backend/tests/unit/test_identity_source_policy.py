@@ -97,7 +97,7 @@ class TestLocalEnabledDoesNotGateThePasswordResetChain:
     def test_the_reset_chain_is_not_gated_by_local_enabled(
         self, local_enabled, normal_user, db_session, monkeypatch, run_auth_mail_inline
     ):
-        from app.auth import password_reset as password_reset_module
+        from app.services.auth import password_reset as password_reset_module
 
         local_enabled(False)
         sent: list[str] = []
@@ -118,7 +118,7 @@ class TestLocalEnabledDoesNotGateThePasswordResetChain:
     ):
         """The composed claim nothing else asserts: request, confirm, AND the
         resulting login exemption, all under one local_enabled(False)."""
-        from app.auth import password_reset as password_reset_module
+        from app.services.auth import password_reset as password_reset_module
 
         local_enabled(False)
         sent: list[str] = []
@@ -146,7 +146,7 @@ class TestLocalEnabledDoesNotGateThePasswordResetChain:
     ):
         """Negative control for the test above: an ordinary account completes the
         identical reset chain and is still refused login — the dead end."""
-        from app.auth import password_reset as password_reset_module
+        from app.services.auth import password_reset as password_reset_module
 
         local_enabled(False)
         sent: list[str] = []

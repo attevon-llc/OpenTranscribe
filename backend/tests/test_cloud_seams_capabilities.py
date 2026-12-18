@@ -28,9 +28,9 @@ from app.core.exceptions import ResourceNotFoundError
 from app.models.media import MediaFile
 from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
-from app.services.request_context import RequestContext
-from app.services.tenant_scope import context_scope_criterion
-from app.services.usage_service import record_event
+from app.services.access.request_context import RequestContext
+from app.services.access.tenant_scope import context_scope_criterion
+from app.services.llm.usage_service import record_event
 from app.tasks.transcription.hooks import CompletionContext
 from app.tasks.transcription.hooks import DispatchBlockedError
 from app.tasks.transcription.hooks import DispatchContext

@@ -28,7 +28,7 @@ import pytest
 from app.auth import ldap_auth
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
 from app.models.user import User
-from app.services import idp_group_mapping_service
+from app.services.auth import idp_group_mapping_service
 
 
 def _uid() -> str:

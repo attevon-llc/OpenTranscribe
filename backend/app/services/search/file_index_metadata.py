@@ -59,8 +59,8 @@ class FileIndexMetadata:
         Tag names come from the ``file_tags`` association rows because the model
         exposes no direct ``tags`` relationship.
         """
-        from app.services.file_availability import index_availability
-        from app.services.permission_service import PermissionService
+        from app.services.access.permission_service import PermissionService
+        from app.services.files.file_availability import index_availability
 
         file_id = int(media_file.id)
         when = media_file.creation_date or media_file.upload_time

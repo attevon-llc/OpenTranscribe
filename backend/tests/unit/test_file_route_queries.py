@@ -1,4 +1,4 @@
-"""Pins for ``app/services/file_route_queries.py`` and ``upload_prepare_queries.py``.
+"""Pins for ``app/services/files/file_route_queries.py`` and ``upload_prepare_queries.py``.
 
 The statements the ``/api/files`` routes used to run inline. Each test runs against the real
 database; none of the helpers may commit, so every route keeps its own transaction boundary.
@@ -19,8 +19,8 @@ from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.upload_batch import UploadBatch
 from app.models.user import User
-from app.services import file_route_queries as q
-from app.services import upload_prepare_queries as up
+from app.services.files import file_route_queries as q
+from app.services.files import upload_prepare_queries as up
 
 
 @pytest.fixture
@@ -296,7 +296,7 @@ def test_attach_tags_to_file_skips_tags_already_attached(db_session, no_commit):
 def test_reprocess_clear_keeps_its_single_commit_per_clear(db_session, monkeypatch):
     """Transaction boundary: the clear commits once, after the deletes, as it did inline."""
     from app.api.endpoints.files import reprocess_clear
-    from app.tasks import search_file_field_tasks
+    from app.tasks.search import search_file_field_tasks
 
     monkeypatch.setattr(search_file_field_tasks.index_file_summary, "delay", lambda *_a: None)
     monkeypatch.setattr(reprocess_clear, "reconcile_speaker_impact", lambda *_a: [])

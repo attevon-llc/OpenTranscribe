@@ -60,7 +60,7 @@ def _acl_clause(user_id: int, organization_id: int | None, db: Session | None) -
     if organization_id is None:
         return by_user
 
-    from app.services.collection_visibility import org_readable_collection_ids
+    from app.services.media_collections.collection_visibility import org_readable_collection_ids
 
     with session_or_own(db) as session:
         collection_ids = org_readable_collection_ids(session, user_id, organization_id)

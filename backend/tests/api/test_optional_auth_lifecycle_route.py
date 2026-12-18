@@ -34,7 +34,7 @@ from app.main import app
 from app.models.auth_config import AuthConfig
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.auth_config_service import AuthConfigService
+from app.services.auth.auth_config_service import AuthConfigService
 
 pytestmark = pytest.mark.xdist_group("account_approval")
 

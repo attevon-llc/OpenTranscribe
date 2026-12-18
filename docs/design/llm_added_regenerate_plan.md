@@ -39,7 +39,7 @@ explicit `refreshStatus()` calls. The owner's exact flow defeats all three:
 2. **Saving a new configuration never refreshes the store.** `handleConfigSaved`
    (`LLMSettings.svelte:434-457`) updates the local list and calls `onSettingsChange`, which is an
    empty function in `SettingsModal.svelte:986-988`. The backend **auto-activates the first
-   configuration** (`backend/app/api/endpoints/llm_settings.py:820-828`), so after this save the
+   configuration** (`backend/app/api/endpoints/llm/llm_settings.py:820-828`), so after this save the
    server says "available" while the client store still says what step 1 left it at. The local
    `activeConfigurationId` is not updated either, so the panel itself shows no active config
    until a reload.
@@ -78,10 +78,10 @@ store or *destroy* it (`reset()`), and the store has no self-healing path once d
 
 ## (A) What "Generate summary" should do: findings
 
-- `POST /api/files/{uuid}/summarize` (`backend/app/api/endpoints/summarization.py:61-202`)
+- `POST /api/files/{uuid}/summarize` (`backend/app/api/endpoints/summaries/summarization.py:61-202`)
   dispatches **only** `summarize_transcript_task`. Nothing else.
 - Tags and collections come from a different step: `extract_topics_task`
-  (`backend/app/tasks/topic_extraction.py:251`, `ai.extract_topics`) writes a `TopicSuggestion`
+  (`backend/app/tasks/summaries/topic_extraction.py:251`, `ai.extract_topics`) writes a `TopicSuggestion`
   row and, inside the same write, `AutoLabelService.auto_apply_suggestions` applies the
   high-confidence ones as `source="auto_ai"` tags/collection memberships
   (`services/topic_extraction_service.py:726-747`). Auto-apply is **additive only**
@@ -154,8 +154,8 @@ with its own UX and tests, not a small addition to this fix, and it must never r
 ## File list
 
 Backend
-- `backend/app/services/ai_insights_companion.py` (new) — the decision + guard + dispatch.
-- `backend/app/api/endpoints/summarization.py` — call it after the summary dispatch, return
+- `backend/app/services/summaries/ai_insights_companion.py` (new) — the decision + guard + dispatch.
+- `backend/app/api/endpoints/summaries/summarization.py` — call it after the summary dispatch, return
   `topic_extraction`.
 - `backend/tests/api/test_summarize_topic_companion.py` (new) — the API tests below.
 

@@ -31,14 +31,14 @@ import pytest
 from fastapi import status
 from kombu.exceptions import OperationalError as BrokerOperationalError
 
-import app.api.endpoints.tasks_file_repair as tasks_file_repair
-import app.api.endpoints.tasks_recovery as tasks_recovery
+import app.api.endpoints.jobs.tasks_file_repair as tasks_file_repair
+import app.api.endpoints.jobs.tasks_recovery as tasks_recovery
 import app.tasks.transcription.dispatch as dispatch_module
 from app.core.config import settings
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task as TaskModel
-from app.services.pipeline_plan import ISSUE_MESSAGES
+from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
 from tests.unit._fake_liveness_redis import install_fake_redis
 
 pytestmark = pytest.mark.usefixtures("engine_deployed")
@@ -214,7 +214,7 @@ def test_recover_task_reports_that_dispatch_failed_without_echoing_the_error(
     media_file = _make_media_file(db_session, normal_user, file_status="processing")
     task = _stuck_transcription_task(db_session, normal_user, media_file)
 
-    with caplog.at_level("ERROR", logger="app.api.endpoints.tasks_recovery"):
+    with caplog.at_level("ERROR", logger="app.api.endpoints.jobs.tasks_recovery"):
         response = client.post(f"{RECOVER_TASK}/{task.id}", headers=admin_token_headers)
 
     assert response.status_code == status.HTTP_200_OK

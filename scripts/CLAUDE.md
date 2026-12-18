@@ -228,7 +228,7 @@ The tag grammar (capability in the repository, restated in the tag, issue #680),
 - `reset-retries.sh` — bare `UPDATE media_file SET retry_count = 0` on the live DB: **no WHERE clause,
   no confirmation, no dry-run.**
 - `fix-database-issues.sql` / `fix-false-error-files.sql` — mass status UPDATEs; both are stale one-offs
-  superseded by `backend/app/tasks/recovery.py`. (`comprehensive-database-review.sql` is read-only.)
+  superseded by `backend/app/tasks/jobs/recovery.py`. (`comprehensive-database-review.sql` is read-only.)
 - `cleanup-test-users.py` — `DELETE FROM "user"`; dry-run unless `--execute`. Targets
   `POSTGRES_HOST`/`POSTGRES_PORT` (env var, or `.env` fallback for the port only — `POSTGRES_HOST`
   is env-var-only, see the script's `_host_setting` docstring for why), never the orphaned
@@ -255,7 +255,7 @@ The tag grammar (capability in the repository, restated in the tag, issue #680),
   - **Media cannot be swept with SQL.** Child rows reference `media_file.id` with
     `ON DELETE NO ACTION`, and MinIO objects + OpenSearch documents are unreachable from
     Postgres at all — the only correct destroyer is `purge_media_file()`
-    (`backend/app/services/file_cleanup_service.py`), reached via `DELETE /api/files/{uuid}`
+    (`backend/app/services/files/file_cleanup_service.py`), reached via `DELETE /api/files/{uuid}`
     (falling back to `/force`). So every Tier A resource type here is deleted over the HTTP
     API, never direct SQL, even where a table has no external-store problem of its own —
     consistency, and so each resource's own cascade/embedding cleanup always runs.

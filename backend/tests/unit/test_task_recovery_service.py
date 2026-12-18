@@ -47,7 +47,7 @@ from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
 from app.models.media import TranscriptSegment
-from app.services.task_recovery_service import TaskRecoveryService
+from app.services.jobs.task_recovery_service import TaskRecoveryService
 
 NOW = datetime.now(UTC)
 
@@ -216,9 +216,9 @@ def test_abandoned_file_with_an_unfinished_transcription_is_reset_and_cleaned(
     renders each line twice with no way for the user to tell which is which.
     """
     # The reset refuses a file whose media is gone (#872); this fixture's media is present.
-    monkeypatch.setattr("app.utils.file_retry.media_object_is_resolvable", lambda mf: True)
+    monkeypatch.setattr("app.services.jobs.file_retry.media_object_is_resolvable", lambda mf: True)
     monkeypatch.setattr(
-        "app.tasks.search_file_field_tasks.index_file_summary.delay", lambda *a: None
+        "app.tasks.search.search_file_field_tasks.index_file_summary.delay", lambda *a: None
     )
     media_file = _file(db_session, normal_user)
     _segments(db_session, media_file, count=3)
@@ -371,7 +371,7 @@ def test_oom_exhaustion_log_reports_the_configured_ceiling_not_the_orm_default(
     """
     import logging
 
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.update_retry_config(db_session, max_retries=9)
 
@@ -442,7 +442,7 @@ class _InMemoryLocks:
 def test_a_long_pending_file_is_requeued_only_when_no_task_is_active(
     service, monkeypatch, active_tasks, expected
 ):
-    from app.services import task_recovery_retry
+    from app.services.jobs import task_recovery_retry
 
     dispatched: list[int] = []
 
@@ -467,7 +467,7 @@ def test_a_long_pending_file_is_requeued_only_when_no_task_is_active(
 
 def _wire_recovery(monkeypatch, locks, problem_files_by_user, recovered):
     """Point the task at in-memory locks, no database, and a per-user file finder."""
-    from app.tasks import recovery
+    from app.tasks.jobs import recovery
 
     def _find(_db, user_id, organization_id):
         if user_id:

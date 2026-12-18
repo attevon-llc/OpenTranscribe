@@ -27,13 +27,13 @@ from sqlalchemy.orm import Session
 
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.services.media_download_playlist import DOWNLOAD_DISPATCHED_KEY
-from app.services.media_download_playlist import DOWNLOAD_DUE_AT_KEY
-from app.services.media_download_playlist import DOWNLOAD_OPTIONS_KEY
-from app.services.media_download_playlist import DOWNLOAD_STARTED_KEY
-from app.services.media_download_playlist import DOWNLOAD_TASK_ID_KEY
-from app.tasks import media_playlist_processing as mpp
-from app.tasks import youtube_processing
+from app.services.media_sources.media_download_playlist import DOWNLOAD_DISPATCHED_KEY
+from app.services.media_sources.media_download_playlist import DOWNLOAD_DUE_AT_KEY
+from app.services.media_sources.media_download_playlist import DOWNLOAD_OPTIONS_KEY
+from app.services.media_sources.media_download_playlist import DOWNLOAD_STARTED_KEY
+from app.services.media_sources.media_download_playlist import DOWNLOAD_TASK_ID_KEY
+from app.tasks.media_sources import media_playlist_processing as mpp
+from app.tasks.media_sources import youtube_processing
 
 
 def _session(statements: list[Any], *, returns: int | None) -> Any:
@@ -181,7 +181,7 @@ class _Leases:
 
 def _found_by_the_finder(monkeypatch, claims: list[MediaFile], leases: _Leases) -> list[MediaFile]:
     from app.core import redis as core_redis
-    from app.services.task_detection_service import task_detection_service
+    from app.services.jobs.task_detection_service import task_detection_service
 
     monkeypatch.setattr(core_redis, "get_request_redis", lambda: leases)
     db = create_autospec(Session, instance=True)
@@ -280,7 +280,7 @@ def _age_claim(db_session: Any, mf: MediaFile, seconds_past_due: int) -> None:
 
 
 def test_a_stranded_claim_is_recovered_exactly_once(db_session, normal_user, sent):
-    from app.services.task_detection_service import task_detection_service
+    from app.services.jobs.task_detection_service import task_detection_service
 
     grace = task_detection_service.config.PLAYLIST_DISPATCH_GRACE_SECONDS
     stranded = placeholder(db_session, normal_user)
@@ -326,7 +326,7 @@ def test_a_started_claim_lost_before_downloading_is_resent_once_under_a_new_id(
 ):
     from app.core import redis as core_redis
     from app.core.task_liveness import download_run_id
-    from app.services.task_detection_service import task_detection_service
+    from app.services.jobs.task_detection_service import task_detection_service
 
     grace = task_detection_service.config.PLAYLIST_DISPATCH_GRACE_SECONDS
     lost, live, just_started = (placeholder(db_session, normal_user) for _ in range(3))

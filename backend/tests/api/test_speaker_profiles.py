@@ -121,7 +121,8 @@ def test_list_profiles_reports_a_presigned_avatar_url(
     db_session.commit()
 
     with patch(
-        "app.services.minio_service.get_file_url", return_value="https://signed.example/a.png"
+        "app.services.storage.minio_service.get_file_url",
+        return_value="https://signed.example/a.png",
     ) as mock_url:
         resp = client.get(f"{PREFIX}/profiles", headers=user_token_headers)
 
@@ -142,7 +143,8 @@ def test_list_profiles_survives_an_avatar_url_failure(
     db_session.commit()
 
     with patch(
-        "app.services.minio_service.get_file_url", side_effect=StorageUnavailableError("minio down")
+        "app.services.storage.minio_service.get_file_url",
+        side_effect=StorageUnavailableError("minio down"),
     ):
         resp = client.get(f"{PREFIX}/profiles", headers=user_token_headers)
 
@@ -437,7 +439,7 @@ def test_assign_profile_opensearch_failure_still_returns_200_and_writes_durably(
     _mf, spk = _make_file_and_speaker(db_session, normal_user)
 
     with patch(
-        "app.api.endpoints.speaker_profiles_matching.update_speaker_collections",
+        "app.api.endpoints.speakers.speaker_profiles_matching.update_speaker_collections",
         side_effect=RuntimeError("OpenSearch is down"),
     ):
         resp = client.post(
@@ -472,7 +474,7 @@ def test_assign_profile_opensearch_failure_response_does_not_claim_rollback(
     _mf, spk = _make_file_and_speaker(db_session, normal_user)
 
     with patch(
-        "app.api.endpoints.speaker_profiles_matching.update_speaker_collections",
+        "app.api.endpoints.speakers.speaker_profiles_matching.update_speaker_collections",
         side_effect=RuntimeError("OpenSearch is down"),
     ):
         resp = client.post(
@@ -516,7 +518,7 @@ def test_assign_profile_pre_commit_failure_still_500s_and_writes_nothing(
     _mf, spk = _make_file_and_speaker(db_session, normal_user)
 
     with patch(
-        "app.api.endpoints.speaker_profiles_matching.SpeakerMatchingService.assign_speaker_to_profile",
+        "app.api.endpoints.speakers.speaker_profiles_matching.SpeakerMatchingService.assign_speaker_to_profile",
         side_effect=RuntimeError("pre-commit failure"),
     ) as mock_assign:
         resp = client.post(

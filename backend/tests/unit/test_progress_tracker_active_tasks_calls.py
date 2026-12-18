@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from app.services.progress_tracker import ProgressTracker
+from app.services.jobs.progress_tracker import ProgressTracker
 
 
 class _CountingRedis:
@@ -63,7 +63,7 @@ class _CountingRedis:
 @pytest.fixture
 def redis_stub():
     stub = _CountingRedis()
-    with patch("app.services.progress_tracker.get_request_redis", return_value=stub):
+    with patch("app.services.jobs.progress_tracker.get_request_redis", return_value=stub):
         yield stub
 
 

@@ -1,7 +1,7 @@
 """Critical-path result processing: segments -> speakers -> database.
 
 Boundary smoothing is applied at the ``finalize_segments()`` chokepoint
-here (issue #193); see ``app/transcription/CLAUDE.md``.
+here (issue #193); see ``app/services/diarization/CLAUDE.md``.
 """
 
 from __future__ import annotations
@@ -129,7 +129,7 @@ def apply_garbage_cleanup(db: Session, user_id: int, segments: list) -> tuple[li
     The setting is user pref > system default > constant
     (``system_settings_service.get_effective_garbage_cleanup_config``). Disabled returns the segments untouched.
     """
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     config = system_settings_service.get_effective_garbage_cleanup_config(db, user_id)
     if not config["garbage_cleanup_enabled"]:
@@ -170,8 +170,8 @@ def _process_and_save_critical(
 
     # Boundary smoothing (issue #193) → resegment → merge, via the shared chokepoint. A result
     # whose segments are already final (the engine's ``ASSIGNED`` transcript) skips it.
-    from app.transcription.boundary_resolver import BoundarySmoothingConfig
-    from app.utils.segment_postprocess import finalize_segments
+    from app.services.diarization.boundary_resolver import BoundarySmoothingConfig
+    from app.services.diarization.segment_postprocess import finalize_segments
 
     send_progress_notification(
         ctx.user_id,
@@ -246,7 +246,7 @@ def _process_and_save_critical(
     diarization_provider = None if diarization_disabled else result.get("diarization_provider")
     diarization_model = None if diarization_disabled else result.get("diarization_model")
     try:
-        from app.services.embedding_mode_service import EmbeddingModeService
+        from app.services.embeddings.embedding_mode_service import EmbeddingModeService
 
         embedding_mode = EmbeddingModeService.get_current_mode()
     except SQLAlchemyError:

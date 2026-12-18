@@ -47,7 +47,7 @@ class _Pending:
 
 def _default_dispatch(source_id: int) -> None:
     """Enqueue the real scan task (imported lazily to avoid an import cycle)."""
-    from app.tasks.watch_source_tasks import scan_single
+    from app.tasks.watch_sources.watch_source_tasks import scan_single
 
     scan_single.delay(source_id)
 

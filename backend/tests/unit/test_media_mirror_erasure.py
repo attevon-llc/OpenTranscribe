@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 import pytest
 
-from app.services import media_mirror_erasure as mirror
+from app.services.privacy import media_mirror_erasure as mirror
 
 
 @pytest.fixture
@@ -27,7 +27,7 @@ def folder(tmp_path):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"x")
     cfg = {"enabled": True, "destination_type": "local", "destination": str(tmp_path)}
-    with patch("app.services.media_mirror_service.get_settings", return_value=cfg):
+    with patch("app.services.backup.media_mirror_service.get_settings", return_value=cfg):
         yield tmp_path
 
 
@@ -53,7 +53,7 @@ def test_an_unsafe_prefix_is_refused(folder, prefix):
 
 def test_a_deployment_without_a_mirror_has_nothing_to_count_or_delete():
     with patch(
-        "app.services.media_mirror_service.get_settings",
+        "app.services.backup.media_mirror_service.get_settings",
         return_value={"enabled": False, "destination_type": "local", "destination": ""},
     ):
         assert mirror.count_mirrored(["user_7/"]) == 0
@@ -62,7 +62,7 @@ def test_a_deployment_without_a_mirror_has_nothing_to_count_or_delete():
 
 def test_the_engine_still_has_no_delete_for_a_run():
     """The never-delete invariant of a mirror run is untouched by this module."""
-    from app.services import media_mirror_engine as engine
+    from app.services.backup import media_mirror_engine as engine
 
     for cls in (engine.FolderDestination, engine.S3Destination):
         assert not [n for n in dir(cls) if "delete" in n.lower() or "remove" in n.lower()]

@@ -22,7 +22,7 @@ from typing import TypedDict
 
 from app.core import local_asr_catalog
 from app.core.constants import ASR_MODEL_REPLACEMENT_RECORD_KEY
-from app.services import system_settings_service
+from app.services.system import system_settings_service
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

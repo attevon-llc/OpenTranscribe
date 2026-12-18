@@ -93,8 +93,8 @@ def matching_service(db_session, monkeypatch):
     The arithmetic under test is the service's own, so nothing about the count is
     faked — only the calls that would reach a cluster.
     """
-    from app.services import speaker_matching_service as sms
     from app.services.speaker_matching import match_handling
+    from app.services.speaker_matching import speaker_matching_service as sms
 
     stored: list[dict] = []
 

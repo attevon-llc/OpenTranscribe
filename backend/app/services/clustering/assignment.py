@@ -12,14 +12,14 @@ from app.models.speaker import SpeakerClusterMember
 from app.services.clustering.thresholds import CLUSTER_ASSIGNMENT_THRESHOLD
 from app.services.clustering.thresholds import GENDER_CROSS_THRESHOLD
 from app.services.opensearch_service.client import OpenSearchUnavailableError
-from app.services.smart_speaker_suggestion_service import media_file_org_id
-from app.services.speaker_cleanup import SpeakerImpact
-from app.services.speaker_cleanup import clusters_holding_speakers
-from app.services.speaker_identity_rules import identity_conflicts_with_cluster
-from app.services.speaker_identity_rules import speaker_blocked_from_cluster
+from app.services.speakers.smart_speaker_suggestion_service import media_file_org_id
+from app.services.speakers.speaker_cleanup import SpeakerImpact
+from app.services.speakers.speaker_cleanup import clusters_holding_speakers
+from app.services.speakers.speaker_identity_rules import identity_conflicts_with_cluster
+from app.services.speakers.speaker_identity_rules import speaker_blocked_from_cluster
 
 if TYPE_CHECKING:
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
 logger = logging.getLogger(__name__)
 

@@ -11,8 +11,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from app.core.exceptions import ResourceNotFoundError
-from app.services.uuid_helpers import _resource_in_tenant_scope
-from app.services.uuid_helpers import get_speaker_profile_by_uuid
+from app.services.access.uuid_helpers import _resource_in_tenant_scope
+from app.services.access.uuid_helpers import get_speaker_profile_by_uuid
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from app.models.speaker import SpeakerProfile
-    from app.services.request_context import RequestContext
+    from app.services.access.request_context import RequestContext
 
 NOT_FOUND = "Speaker profile not found"
 

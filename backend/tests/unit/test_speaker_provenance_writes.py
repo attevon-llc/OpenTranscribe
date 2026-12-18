@@ -29,13 +29,13 @@ import pytest
 from app.core import constants
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
+from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import redact_speaker_rows
-from app.services.speaker_clustering_service import SpeakerClusteringService
+from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 from app.services.speaker_matching.thresholds import MATCHING_ORIGIN_TASK
-from app.services.speaker_matching_service import SpeakerMatchingService
-from app.services.speaker_provenance_view import ProvenanceViewer
-from app.services.speaker_provenance_view import attach_speaker_provenance
+from app.services.speakers.speaker_provenance_view import ProvenanceViewer
+from app.services.speakers.speaker_provenance_view import attach_speaker_provenance
 from app.utils.speaker_identity_detail import llm_detail
 from app.utils.speaker_identity_detail import voiceprint_detail
 from tests.fixtures.speaker_cleanup_seams import VOICE_A
@@ -46,8 +46,8 @@ from tests.fixtures.speaker_cleanup_seams import make_speaker
 
 pytestmark = pytest.mark.usefixtures("speaker_os_seams", "speaker_assignment_seams")
 
-_RENAME_DELAY = "app.tasks.rename_propagation_task.propagate_speaker_rename.delay"
-_UPDATE_TASK = "app.tasks.speaker_update_task.process_speaker_update_background.delay"
+_RENAME_DELAY = "app.tasks.search.rename_propagation_task.propagate_speaker_rename.delay"
+_UPDATE_TASK = "app.tasks.speakers.speaker_update_task.process_speaker_update_background.delay"
 _MODEL = "pyannote/test-embedding"
 
 
@@ -55,7 +55,10 @@ _MODEL = "pyannote/test-embedding"
 def _fixed_embedding_model():
     """The model id is read from the embedding service; pin it so the record is comparable."""
     with (
-        patch("app.services.embedding_mode_service.voiceprint_model_id", return_value=_MODEL),
+        patch(
+            "app.services.embeddings.embedding_mode_service.voiceprint_model_id",
+            return_value=_MODEL,
+        ),
     ):
         yield
 
@@ -215,7 +218,7 @@ def test_creating_a_profile_while_renaming_records_the_profile_as_the_origin(as_
 
 def test_the_background_profile_step_keeps_the_record_the_request_made(db_session, normal_user):
     """``auto_create_or_assign_profile`` runs after the request cleared the suggestion."""
-    from app.api.endpoints.speakers_profile_workflow import auto_create_or_assign_profile
+    from app.api.endpoints.speakers.speakers_profile_workflow import auto_create_or_assign_profile
     from app.utils.speaker_identity_source import clear_suggestion
     from app.utils.speaker_identity_source import record_human_identity
 
@@ -226,7 +229,7 @@ def test_the_background_profile_step_keeps_the_record_the_request_made(db_sessio
     first = (speaker.identity_source_at, dict(speaker.identity_source_detail))
     db_session.commit()
 
-    with patch("app.api.endpoints.speakers_profile_workflow._update_profile_embedding"):
+    with patch("app.api.endpoints.speakers.speakers_profile_workflow._update_profile_embedding"):
         assert auto_create_or_assign_profile(speaker, "Alice", db_session, user_id=normal_user.id)
     db_session.commit()
 
@@ -352,7 +355,7 @@ def test_promoting_a_cluster_records_the_person_on_every_member(db_session, norm
     with (
         patch(_RENAME_DELAY),
         patch(
-            "app.services.profile_embedding_service.ProfileEmbeddingService.update_profile_embedding"
+            "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.update_profile_embedding"
         ),
     ):
         profile = SpeakerClusteringService(db_session).promote_cluster_to_profile(
@@ -451,7 +454,7 @@ def test_merging_two_speakers_leaves_the_survivors_record_alone(as_owner):
     as_owner.db.commit()
 
     with (
-        patch("app.tasks.speaker_merge_task.process_speaker_merge_background.delay"),
+        patch("app.tasks.speakers.speaker_merge_task.process_speaker_merge_background.delay"),
         patch("app.services.search.reindex_dispatch.dispatch_transcript_reindex"),
     ):
         response = as_owner.post(
@@ -465,8 +468,8 @@ def test_merging_two_speakers_leaves_the_survivors_record_alone(as_owner):
 
 
 def test_unlinking_the_profile_a_voiceprint_named_forgets_the_whole_record(db_session, normal_user):
-    from app.services.speaker_identity_moves import unlink_from_profile
-    from app.services.speaker_rename_tracker import SpeakerRenameTracker
+    from app.services.speakers.speaker_identity_moves import unlink_from_profile
+    from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 
     profile = make_profile(db_session, normal_user, "Alice")
     speaker = make_speaker(
@@ -506,8 +509,8 @@ def test_a_cluster_split_is_an_unassignment_that_clears_the_profiles_record(
     db_session, normal_user
 ):
     """``split_cluster`` unlinks the moved group from the promoted profile."""
-    from app.services.speaker_identity_moves import detach_from_cluster
-    from app.services.speaker_rename_tracker import SpeakerRenameTracker
+    from app.services.speakers.speaker_identity_moves import detach_from_cluster
+    from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 
     profile = make_profile(db_session, normal_user, "Alice")
     speaker = make_speaker(
@@ -524,7 +527,7 @@ def test_a_cluster_split_is_an_unassignment_that_clears_the_profiles_record(
     )
     cluster = make_cluster(db_session, normal_user, speaker, promoted_to=profile.id)
 
-    with patch("app.services.speaker_cleanup.reconcile_speaker_impact"):
+    with patch("app.services.speakers.speaker_cleanup.reconcile_speaker_impact"):
         detach_from_cluster(
             db_session,
             cluster,
@@ -660,8 +663,8 @@ def test_a_below_threshold_match_stores_no_suggestion_and_no_detail(db_session, 
 def test_retroactive_matching_records_the_speaker_a_person_labeled(
     db_session, normal_user, speaker_assignment_seams
 ):
-    from app.api.endpoints.speaker_update import RETROACTIVE_ORIGIN_TASK
-    from app.api.endpoints.speaker_update import trigger_retroactive_matching
+    from app.api.endpoints.speakers.speaker_update import RETROACTIVE_ORIGIN_TASK
+    from app.api.endpoints.speakers.speaker_update import trigger_retroactive_matching
 
     profile = make_profile(db_session, normal_user, "Alice")
     labelled = make_speaker(
@@ -680,8 +683,8 @@ def test_retroactive_matching_records_the_speaker_a_person_labeled(
     db_session.commit()
 
     with (
-        patch("app.api.endpoints.speaker_update._send_bulk_update_notification"),
-        patch("app.api.endpoints.speaker_update.voiceprint_model_id", return_value=_MODEL),
+        patch("app.api.endpoints.speakers.speaker_update._send_bulk_update_notification"),
+        patch("app.api.endpoints.speakers.speaker_update.voiceprint_model_id", return_value=_MODEL),
         patch(_RENAME_DELAY),
     ):
         result = trigger_retroactive_matching(labelled, db_session)
@@ -737,10 +740,9 @@ def test_propagation_records_the_link_and_the_profile_it_came_from(
 # --------------------------------------------------------------------------- #
 
 
-def test_an_llm_suggestion_records_its_provider_and_model_and_is_never_applied(
-    db_session, normal_user, monkeypatch
-):
-    from app.tasks import speaker_identification_task as sit
+def _one_speaker_for_the_llm_task(db_session, normal_user, monkeypatch):
+    """One file with one speaker, and the speaker-identification task bound to the test session."""
+    from app.tasks.speakers import speaker_identification_task as sit
 
     media_file = make_file(db_session, normal_user)
     speaker = make_speaker(db_session, normal_user, media_file, "SPEAKER_00")
@@ -752,8 +754,16 @@ def test_an_llm_suggestion_records_its_provider_and_model_and_is_never_applied(
 
     monkeypatch.setattr(sit, "session_scope", same_session)
     monkeypatch.setattr(
-        "app.services.speaker_rename_tracker.SpeakerRenameTracker.flush", lambda self, db: None
+        "app.services.speakers.speaker_rename_tracker.SpeakerRenameTracker.flush",
+        lambda self, db: None,
     )
+    return sit, media_file, speaker
+
+
+def test_an_llm_suggestion_records_its_provider_and_model_and_is_never_applied(
+    db_session, normal_user, monkeypatch
+):
+    sit, media_file, speaker = _one_speaker_for_the_llm_task(db_session, normal_user, monkeypatch)
 
     sit._store_speaker_predictions(
         int(media_file.id),
@@ -786,20 +796,7 @@ def test_an_llm_suggestion_records_its_provider_and_model_and_is_never_applied(
 def test_a_prediction_without_provenance_still_records_that_an_llm_made_it(
     db_session, normal_user, monkeypatch
 ):
-    from app.tasks import speaker_identification_task as sit
-
-    media_file = make_file(db_session, normal_user)
-    speaker = make_speaker(db_session, normal_user, media_file, "SPEAKER_00")
-    db_session.commit()
-
-    @contextmanager
-    def same_session():
-        yield db_session
-
-    monkeypatch.setattr(sit, "session_scope", same_session)
-    monkeypatch.setattr(
-        "app.services.speaker_rename_tracker.SpeakerRenameTracker.flush", lambda self, db: None
-    )
+    sit, media_file, speaker = _one_speaker_for_the_llm_task(db_session, normal_user, monkeypatch)
 
     sit._store_speaker_predictions(
         int(media_file.id),
@@ -992,8 +989,8 @@ def test_an_organization_admin_sees_the_person_only_in_their_own_organization(
 
 
 def test_a_platform_administrator_sees_the_person(db_session, normal_user, admin_user):
-    from app.services.platform_access import TenancyMode
-    from app.services.platform_bypass import PlatformBypass
+    from app.services.access.platform_access import TenancyMode
+    from app.services.access.platform_bypass import PlatformBypass
 
     speaker = _human_row(db_session, normal_user, normal_user)
     bypass = PlatformBypass(user=admin_user, mode=TenancyMode.SINGLE)
@@ -1008,8 +1005,8 @@ def test_a_bypass_that_carries_a_user_who_is_not_an_administrator_names_no_one(
     db_session, normal_user, other_user
 ):
     """Every request has a bypass with its user on it; only an administrator's confers reach."""
-    from app.services.platform_access import TenancyMode
-    from app.services.platform_bypass import PlatformBypass
+    from app.services.access.platform_access import TenancyMode
+    from app.services.access.platform_bypass import PlatformBypass
 
     speaker = _human_row(db_session, normal_user, normal_user)
     bypass = PlatformBypass(user=other_user, mode=TenancyMode.SINGLE)
@@ -1021,8 +1018,8 @@ def test_a_bypass_that_carries_a_user_who_is_not_an_administrator_names_no_one(
 def test_a_platform_admin_in_a_multi_tenant_deployment_is_named_no_one_without_a_grant(
     db_session, normal_user, admin_user
 ):
-    from app.services.platform_access import TenancyMode
-    from app.services.platform_bypass import PlatformBypass
+    from app.services.access.platform_access import TenancyMode
+    from app.services.access.platform_bypass import PlatformBypass
 
     speaker = _human_row(db_session, normal_user, normal_user)
     bypass = PlatformBypass(user=admin_user, mode=TenancyMode.MULTI)
@@ -1034,7 +1031,7 @@ def test_the_platform_role_is_asked_about_a_file_only_when_a_person_would_be_nam
     db_session, normal_user, other_user
 ):
     """Asking whether the role reaches a file is an audited act: not made for nothing."""
-    from app.services.platform_bypass import PlatformBypass
+    from app.services.access.platform_bypass import PlatformBypass
 
     asked: list[str] = []
 

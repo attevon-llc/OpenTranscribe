@@ -37,8 +37,8 @@ from app.models.media import Task
 from app.models.media import TranscriptSegment
 from app.services.diarization.types import DiarizeResult
 from app.services.diarization.types import DiarizeSegment
-from app.services.pipeline_plan import PYANNOTE_AI
-from app.services.pipeline_plan import post_stage_engine
+from app.services.transcription.pipeline_plan import PYANNOTE_AI
+from app.services.transcription.pipeline_plan import post_stage_engine
 from tests.unit._plan_contexts import TRANSCRIPTION
 from tests.unit._plan_contexts import make_plan
 
@@ -153,8 +153,8 @@ class _NoProfileMatching:
 @pytest.fixture
 def stage_seams(db_session, monkeypatch):
     """The out-of-process seams of postprocess and the post stage, recorded."""
-    from app.tasks import rediarize_task as rdz
-    from app.tasks import speaker_embedding_task
+    from app.tasks.diarization import rediarize_task as rdz
+    from app.tasks.speakers import speaker_embedding_task
     from app.tasks.transcription import embeddings
     from app.tasks.transcription import hooks
     from app.tasks.transcription import notifications
@@ -196,10 +196,11 @@ def stage_seams(db_session, monkeypatch):
     monkeypatch.setattr("app.services.privacy.gates.session_scope", lambda: _bridged(db_session))
     monkeypatch.setattr(embeddings, "SpeakerMatchingService", _NoProfileMatching)
     monkeypatch.setattr(
-        "app.services.speaker_matching_service.SpeakerMatchingService", _NoProfileMatching
+        "app.services.speaker_matching.speaker_matching_service.SpeakerMatchingService",
+        _NoProfileMatching,
     )
     monkeypatch.setattr(
-        "app.services.permission_service.PermissionService.get_accessible_profile_ids_for_file",
+        "app.services.access.permission_service.PermissionService.get_accessible_profile_ids_for_file",
         lambda *a, **k: [],
     )
     monkeypatch.setattr(embeddings, "_should_use_native_embeddings", lambda result: True)
@@ -454,7 +455,7 @@ class _FakeDetector:
         self.engine, self.native, self.turns, self.calls = engine, native, turns, 0
 
     def diarize(self, audio_path, config, progress_callback=None):
-        from app.transcription.speaker_assigner import diarize_segments_to_frame
+        from app.services.diarization.speaker_assigner import diarize_segments_to_frame
 
         self.calls += 1
         segments = [
@@ -480,7 +481,7 @@ class _FakeDetector:
 
 
 def _run_post_stage(monkeypatch, media, run, plan, detector) -> dict:
-    from app.tasks import rediarize_task as rdz
+    from app.tasks.diarization import rediarize_task as rdz
 
     monkeypatch.setattr(rdz, "_build_detector", lambda *a, **k: detector)
     result: dict = rdz.rediarize_task.apply(
@@ -581,7 +582,7 @@ def test_a_segment_timed_post_stage_gives_the_segment_its_dominant_speaker(
 def test_a_cloud_detector_failure_keeps_the_transcript_and_records_why(
     db_session, normal_user, stage_seams, monkeypatch
 ):
-    from app.tasks.rediarize_task import CLOUD_DIARIZATION_FAILED_MESSAGE
+    from app.tasks.diarization.rediarize_task import CLOUD_DIARIZATION_FAILED_MESSAGE
 
     class _VendorDown:
         def diarize(self, *a, **k):
@@ -613,7 +614,7 @@ def test_a_cloud_detector_failure_keeps_the_transcript_and_records_why(
 def test_lite_refuses_a_local_post_stage(db_session, normal_user, stage_seams, monkeypatch):
     """Defence in depth: lite has no local speaker detection, whatever reached the task."""
     from app.core.config import settings
-    from app.services.pipeline_plan import ISSUE_MESSAGES
+    from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
 
     monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "lite")
     media, run = _file_with_run(db_session, normal_user)
@@ -648,7 +649,7 @@ def test_local_whisper_with_another_providers_speakers_runs_end_to_end(
     vendor's turns survive: its text is never stored."""
     from app.models import UserSetting
     from app.models.user_asr_settings import UserASRSettings
-    from app.tasks import rediarize_task as rdz
+    from app.tasks.diarization import rediarize_task as rdz
     from app.tasks.transcription.postprocess import finalize_transcription
     from app.utils.encryption import encrypt_api_key
     from tests.helpers import stub_public_dns
@@ -673,7 +674,7 @@ def test_local_whisper_with_another_providers_speakers_runs_end_to_end(
         )
     )
     db_session.commit()
-    from app.services.pipeline_plan import DiarizerConfigInfo
+    from app.services.transcription.pipeline_plan import DiarizerConfigInfo
 
     plan = make_plan(
         "local_gpu",

@@ -96,7 +96,7 @@ def test_the_reaper_judges_no_run_lost_when_the_queues_cannot_be_read(
     local_model_redis, monkeypatch
 ):
     """A run first in line on an unreadable queue must not be re-dispatched as lost."""
-    from app.services import transcription_retry
+    from app.services.transcription import transcription_retry
 
     offered: list[set[str]] = []
 

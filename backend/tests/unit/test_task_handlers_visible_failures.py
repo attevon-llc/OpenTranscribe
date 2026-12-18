@@ -11,8 +11,8 @@ import pytest
 from kombu.exceptions import OperationalError as BrokerDown
 
 from app.models.media import MediaFile
-from app.tasks import erasure_reconciliation
-from app.tasks import ingest_artifacts_task
+from app.tasks.ingest_artifacts import ingest_artifacts_task
+from app.tasks.privacy import erasure_reconciliation
 
 
 def _traceback_logged(caplog, fragment: str) -> bool:

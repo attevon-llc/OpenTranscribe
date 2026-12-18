@@ -40,14 +40,14 @@ from plan_worlds import indexes_led_by
 from sqlalchemy import text
 
 from app.models.media import MediaFile
-from app.services import admin_file_queries as afq
-from app.services import content_hold_queries as chq
-from app.services import org_takedown_queries as otq
-from app.services import support_access_queries as saq
-from app.services import takedown_notice_queries as tnq
-from app.services.admin_file_search import search_files_for_admin
-from app.services.admin_file_search import title_or_filename_matches
-from app.services.permission_service import org_scope_pred
+from app.services.access import support_access_queries as saq
+from app.services.access.permission_service import org_scope_pred
+from app.services.files import admin_file_queries as afq
+from app.services.files.admin_file_search import search_files_for_admin
+from app.services.files.admin_file_search import title_or_filename_matches
+from app.services.holds import content_hold_queries as chq
+from app.services.takedown import org_takedown_queries as otq
+from app.services.takedown import takedown_notice_queries as tnq
 
 pytestmark = pytest.mark.unit
 
@@ -440,7 +440,7 @@ def test_an_organizations_files_by_uuid_are_index_reads(seed_session, seed_handl
 def test_the_retention_preview_counts_once_and_lists_a_bounded_sample(seed_session):
     """``GET /admin/settings/retention-config/preview`` used to load every eligible file with
     its speakers to count them; now one aggregate over the library and the oldest hundred."""
-    from app.tasks.cleanup import retention_guard_pred
+    from app.tasks.files.cleanup import retention_guard_pred
 
     db = seed_session
     eligible = afq.retention_eligible_pred(30, False, retention_guard_pred())

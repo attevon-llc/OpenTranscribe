@@ -1,4 +1,4 @@
-"""The opt-in anonymous usage report (issue #1019, ``app/services/telemetry.py``).
+"""The opt-in anonymous usage report (issue #1019, ``app/services/system/telemetry.py``).
 
 Every network call is intercepted at ``httpx.Client.send``; nothing here reaches a real host.
 The "sends nothing by default" proofs live in ``test_telemetry_disabled.py``; this file covers
@@ -20,7 +20,7 @@ import httpx
 import pytest
 
 from app.core import constants
-from app.services import telemetry
+from app.services.system import telemetry
 
 # Opting in writes the unique telemetry `system_settings` rows inside the test's open
 # transaction; every module that does so shares one xdist group (see test_admin_telemetry.py).
@@ -319,7 +319,7 @@ def test_the_request_timeout_is_short():
 def test_the_task_reports_instead_of_raising_on_a_database_error(monkeypatch):
     from sqlalchemy.exc import OperationalError
 
-    from app.tasks import telemetry as task_module
+    from app.tasks.system import telemetry as task_module
 
     def broken(_db):
         raise OperationalError("SELECT 1", {}, Exception("db down"))
@@ -340,7 +340,7 @@ def test_the_report_is_scheduled_routed_and_classified():
     from app.core.task_replay import is_replayable
 
     celery_app.loader.import_default_modules()
-    assert "app.tasks.telemetry" in celery_app.conf.include
+    assert "app.tasks.system.telemetry" in celery_app.conf.include
     assert "telemetry.usage_report" in celery_app.tasks
     assert BEAT_SCHEDULE["usage-report"]["task"] == "telemetry.usage_report"
     assert BEAT_SCHEDULE["usage-report"]["options"]["queue"] == "utility"

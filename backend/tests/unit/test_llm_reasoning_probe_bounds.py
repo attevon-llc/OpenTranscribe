@@ -54,9 +54,9 @@ def test_the_spa_answers_before_nginx_would_cut_it_off():
 
 def test_the_probe_runs_exactly_three_arms(monkeypatch: pytest.MonkeyPatch):
     """``_ARMS`` above is only true while ``probe`` makes three calls; count them."""
-    from app.services import llm_reasoning
-    from app.services.llm_types import LLMConfig
-    from app.services.llm_types import LLMProvider
+    from app.services.llm import llm_reasoning
+    from app.services.llm.llm_types import LLMConfig
+    from app.services.llm.llm_types import LLMProvider
 
     timeouts: list[float] = []
 

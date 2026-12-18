@@ -17,7 +17,7 @@ import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from app.api.endpoints import speaker_clusters
+from app.api.endpoints.clustering import speaker_clusters
 from app.schemas.speaker_cluster import ReclusterRequest
 
 pytestmark = pytest.mark.unit

@@ -642,7 +642,7 @@ def test_the_indexing_task_resets_the_pipeline_latch_before_stamping():
     import ast
     import inspect
 
-    from app.tasks import search_indexing_task
+    from app.tasks.search import search_indexing_task
 
     source = inspect.getsource(search_indexing_task.index_transcript_search_task)
     tree = ast.parse(inspect.cleandoc(source))

@@ -62,7 +62,7 @@ class _FakeRedis:
 @pytest.fixture
 def swept(monkeypatch) -> list[set[str]]:
     """Record every call the completion handler makes to the destructive sweep."""
-    from app.tasks import reindex_completion
+    from app.tasks.search import reindex_completion
 
     calls: list[set[str]] = []
 
@@ -83,7 +83,7 @@ def swept(monkeypatch) -> list[set[str]]:
 
 
 def _complete(redis: Any) -> None:
-    from app.tasks.reindex_completion import _handle_reindex_completion
+    from app.tasks.search.reindex_completion import _handle_reindex_completion
 
     _handle_reindex_completion(redis, 1, "reindex_state:1", "reindex_uuids:1")
 
@@ -163,7 +163,7 @@ class _FakeOpenSearch:
 
 
 def _sweep(monkeypatch, indexed_in_index: set[str], this_run: set[str]) -> _FakeOpenSearch:
-    from app.tasks import reindex_completion
+    from app.tasks.search import reindex_completion
 
     client = _FakeOpenSearch(indexed_in_index)
     monkeypatch.setattr("app.services.opensearch_service.opensearch_client", client)

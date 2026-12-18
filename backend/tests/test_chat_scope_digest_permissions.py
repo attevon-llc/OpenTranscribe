@@ -27,11 +27,11 @@ from app.models.file_facts import FileFacts
 from app.models.media import MediaFile
 from app.models.sharing import CollectionShare
 from app.schemas.chat import ChatScope
+from app.services.access.request_context import RequestContext
 from app.services.chat.context_resolver import resolve_scope_file_uuids
 from app.services.chat.mapreduce import build_file_summaries
 from app.services.chat.mapreduce import build_overview
 from app.services.chat.mapreduce import scope_digest_hits
-from app.services.request_context import RequestContext
 
 
 def _ctx(user, org_id=None) -> RequestContext:

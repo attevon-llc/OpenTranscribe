@@ -55,7 +55,7 @@ def reverify_payload(scope: ErasureScope, captured: Captured) -> dict[str, Any]:
 
 def _schedule_reverify(entry: ErasureLedgerEntry, scope: ErasureScope, captured: Captured) -> None:
     try:
-        from app.tasks.erasure_receipt_reverify import erasure_receipt_reverify
+        from app.tasks.erasure_receipt.erasure_receipt_reverify import erasure_receipt_reverify
 
         erasure_receipt_reverify.apply_async(
             kwargs={"ledger_uuid": str(entry.uuid), **reverify_payload(scope, captured)},

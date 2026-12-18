@@ -275,7 +275,7 @@ See the dedicated section in the planning doc and the `Edge Cases & Mitigations`
   completes cleanly. What it deliberately does NOT cover: backup
   `--encrypt` (unattended `gpg` needs a passphrase file the CLI does not
   support — filed as a follow-up), the in-app scheduled-backup system
-  (`app/services/backup_service.py` — a separate implementation, its own
+  (`app/services/backup/backup_service.py` — a separate implementation, its own
   end-to-end restore rehearsal is a follow-up), and MinIO/OpenSearch restore
   (the DB restore does not touch either — asserted, not merely unclaimed).
   Flags: `--no-rollback` (or `ROLLBACK_REHEARSAL=0`) skips phases 13-17;

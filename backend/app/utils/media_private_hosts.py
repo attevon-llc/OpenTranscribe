@@ -16,7 +16,7 @@ import logging
 from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
-from app.core import settings_cache
+from app.core.settings import settings_cache
 from app.utils.media_origin import same_source_origin
 
 if TYPE_CHECKING:

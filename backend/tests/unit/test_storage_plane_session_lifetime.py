@@ -54,13 +54,13 @@ from app.api.endpoints.files import complete_upload as cu
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
-from app.services import cache_management_service as cms
-from app.services import file_cleanup_service as fcs
-from app.services import media_download_service as mds
-from app.services import video_processing_service as vps
-from app.services.platform_bypass import PlatformBypass
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.files import file_cleanup_service as fcs
+from app.services.media import video_processing_service as vps
+from app.services.media_sources import media_download_service as mds
+from app.services.system import cache_management_service as cms
 from app.tasks import imohash_recompute as imo
-from app.tasks import thumbnail_migration as thumb
+from app.tasks.media import thumbnail_migration as thumb
 
 _ORM_TYPES = (Session, MediaFile, Speaker)
 
@@ -488,7 +488,7 @@ def test_purge_plan_returns_plain_data(db_session, normal_user):
 def test_delete_file_storage_artifacts_takes_no_session(monkeypatch):
     deleted: list[str] = []
     cleared: list[tuple] = []
-    monkeypatch.setattr("app.services.minio_service.delete_file", deleted.append)
+    monkeypatch.setattr("app.services.storage.minio_service.delete_file", deleted.append)
     monkeypatch.setattr(
         vps.VideoProcessingService, "_ensure_cache_bucket_exists", lambda self: None
     )
@@ -639,8 +639,8 @@ def test_complete_upload_touches_storage_after_ending_the_read(
         _assert_plain(path, "_fingerprint_object")
         return "fp-complete"
 
-    monkeypatch.setattr("app.services.minio_service.object_exists_and_size", _exists)
-    monkeypatch.setattr("app.services.minio_service.range_read", _range_read)
+    monkeypatch.setattr("app.services.storage.minio_service.object_exists_and_size", _exists)
+    monkeypatch.setattr("app.services.storage.minio_service.range_read", _range_read)
     monkeypatch.setattr(cu, "_fingerprint_object", _fingerprint)
 
     response = cu.complete_upload(

@@ -21,7 +21,7 @@ from sqlalchemy import text
 from app.models.collection import CollectionMember
 from app.models.tag import FileTag
 from app.models.topic import TopicSuggestion
-from app.services.auto_label_service import AutoLabelService
+from app.services.tags.auto_label_service import AutoLabelService
 
 
 def _u(prefix: str) -> str:
@@ -84,7 +84,7 @@ def test_a_database_error_is_a_failure_not_a_skip(gov, failing_name, caplog):
         ],
     )
 
-    with caplog.at_level(logging.ERROR, logger="app.services.auto_label_service"):
+    with caplog.at_level(logging.ERROR, logger="app.services.tags.auto_label_service"):
         result = AutoLabelService(gov.db).auto_apply_suggestions(
             f, suggestion, gov.alice.id, confidence_threshold=0.5
         )

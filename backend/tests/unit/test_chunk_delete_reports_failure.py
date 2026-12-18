@@ -123,7 +123,7 @@ def test_an_index_removed_mid_call_is_zero(install) -> None:
 
 def test_the_erasure_records_a_failed_delete_although_the_count_reads_zero(install) -> None:
     """The erasure must not audit as complete when the delete itself failed."""
-    from app.services.opensearch_erasure import _erase_transcript_chunks
+    from app.services.privacy.opensearch_erasure import _erase_transcript_chunks
 
     install(_Client(raises=_unreachable()))
     residual: list[tuple[str, str]] = []

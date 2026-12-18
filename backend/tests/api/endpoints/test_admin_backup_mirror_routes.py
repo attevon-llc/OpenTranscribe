@@ -37,9 +37,9 @@ from fastapi import status
 
 from app.core import constants
 from app.models.system_settings import SystemSettings
-from app.services import backup_config
-from app.services import media_mirror_service as mm
-from app.services import system_settings_service as sss
+from app.services.backup import backup_config
+from app.services.backup import media_mirror_service as mm
+from app.services.system import system_settings_service as sss
 from app.utils.encryption import decrypt_api_key
 
 pytestmark = pytest.mark.xdist_group("backup_system_settings")

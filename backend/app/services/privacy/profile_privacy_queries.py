@@ -19,7 +19,7 @@ from app.models.organization import Organization
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
-from app.services.hold_guard import held_pred
+from app.services.holds.hold_guard import held_pred
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

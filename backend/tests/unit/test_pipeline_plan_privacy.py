@@ -12,9 +12,9 @@ import json
 
 import pytest
 
-from app.services.pipeline_plan import ISSUE_MESSAGES
-from app.services.pipeline_plan import PipelinePlan
-from app.services.pipeline_plan import resolve_pipeline_plan
+from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
+from app.services.transcription.pipeline_plan import PipelinePlan
+from app.services.transcription.pipeline_plan import resolve_pipeline_plan
 from tests.unit.test_pipeline_plan import ASR
 from tests.unit.test_pipeline_plan import SOURCES
 from tests.unit.test_pipeline_plan import _inputs

@@ -2,7 +2,7 @@
  * Per-file post-processing state: the reducer behind the card's "Finishing up" / "Complete".
  *
  * The backend reports every task that runs after the transcript is committed through ONE
- * event, `post_processing_status` (`backend/app/services/post_processing_status.py`):
+ * event, `post_processing_status` (`backend/app/services/files/post_processing_status.py`):
  * a frame with `run_at` is a plan that opens a new run (each dispatch decision, queued or
  * skipped), a frame without it is one task's state. `GET /files/{uuid}/post-processing`
  * returns the same shape, so a snapshot read after a missed frame merges exactly like a plan.

@@ -812,7 +812,7 @@ def wait_until_safe_to_delete(
 ) -> bool:
     """Poll until *file_uuid* has no live ``active_task_id``, not merely ``completed``.
 
-    ``is_file_safe_to_delete`` (``app/utils/file_retry.py``) is deliberately NOT gated
+    ``is_file_safe_to_delete`` (``app/services/jobs/file_retry.py``) is deliberately NOT gated
     on ``status == PROCESSING``: a selective follow-on stage on an already-completed
     file (search_indexing/analytics/speaker_llm/summarization/topic_extraction/
     speaker_clustering) sets ``active_task_id`` via ``create_task_record`` without ever
@@ -1107,7 +1107,7 @@ def second_user(backend_url: str, admin_token: str) -> Iterator[dict[str, str]]:
     user_uuid = str(body["uuid"])
 
     # Admin-created local accounts always come back with must_change_password=True
-    # (app/api/endpoints/users.py create_user) — the created-by-admin path assumes an
+    # (app/api/endpoints/accounts/users.py create_user) — the created-by-admin path assumes an
     # admin knows the password and forces a change before the account is usable. A
     # browser login for this fixture would otherwise land on the forced-change screen
     # instead of the app, so clear the flag the same way an admin would from the UI.

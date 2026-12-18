@@ -28,7 +28,7 @@ from app.db.base import get_db
 from app.models.prompt import SummaryPrompt
 from app.models.tag import Tag
 from app.models.user import User
-from app.services.tag_service import normalize_tag_name
+from app.services.tags.tag_service import normalize_tag_name
 from app.utils.identity_email import normalize_identity_email
 
 # No module-level basicConfig: this module is imported during app startup and
@@ -308,7 +308,7 @@ def _seed_deprecated_env_settings(db: Session) -> None:
 
     Removed in a later release, together with the environment read.
     """
-    from app.services import youtube_policy
+    from app.services.media_sources import youtube_policy
 
     youtube_policy.seed_from_env(db)
 

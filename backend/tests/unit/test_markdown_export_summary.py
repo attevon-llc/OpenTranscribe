@@ -20,11 +20,11 @@ from app.core.redaction_config import EffectiveRedactionConfig
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.services.redaction.summary_redaction import SummaryMaskingUnavailableError
-from app.services.summary_envelope import ordered_sections
-from app.services.transcript_export_markdown import MarkdownMeta
-from app.services.transcript_export_service import build_export_content
-from app.services.transcript_export_summary import summary_for_export
-from app.services.transcript_export_summary_markdown import render_summary_markdown
+from app.services.summaries.summary_envelope import ordered_sections
+from app.services.transcripts.transcript_export_markdown import MarkdownMeta
+from app.services.transcripts.transcript_export_service import build_export_content
+from app.services.transcripts.transcript_export_summary import summary_for_export
+from app.services.transcripts.transcript_export_summary_markdown import render_summary_markdown
 
 pytestmark = pytest.mark.unit
 
@@ -198,7 +198,7 @@ def test_a_masking_outage_propagates_and_is_never_a_summary_less_export(monkeypa
     def down(summary, cfg):
         raise SummaryMaskingUnavailableError("pii detector down")
 
-    monkeypatch.setattr("app.services.transcript_export_summary.mask_summary", down)
+    monkeypatch.setattr("app.services.transcripts.transcript_export_summary.mask_summary", down)
     with pytest.raises(SummaryMaskingUnavailableError):
         summary_for_export({"bluf": "x"}, _cfg(), set())
 

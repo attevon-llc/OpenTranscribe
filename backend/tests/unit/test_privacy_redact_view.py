@@ -415,7 +415,7 @@ def _identity_view(speaker) -> tuple:
 def test_a_voiceprint_made_identity_is_hidden_in_memory_and_kept_in_the_database(
     db_session, normal_user
 ):
-    from app.services.speaker_status_service import SpeakerStatusService
+    from app.services.speakers.speaker_status_service import SpeakerStatusService
 
     speaker = _identified(
         db_session, normal_user, _org(db_session, voiceprints=False), source="voiceprint"
@@ -601,7 +601,7 @@ def test_machine_identity_clauses_cost_nothing_when_no_scope_is_off(db_session, 
 def test_a_stored_status_describes_the_data_and_a_response_the_policy(db_session, normal_user):
     """Hiding is decided per read and never written down (D5): the persisted
     ``resolved_display_name`` keeps the name while voiceprints are off, the response does not."""
-    from app.services.speaker_status_service import SpeakerStatusService
+    from app.services.speakers.speaker_status_service import SpeakerStatusService
 
     speaker = _identified(
         db_session, normal_user, _org(db_session, voiceprints=False), source="voiceprint"

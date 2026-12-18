@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import pytest
 
-from app.core import tenant_limits
 from app.core.config import settings
-from app.core.tenant_limits import TenantUploadLimits
-from app.core.tenant_limits import effective_upload_ceiling
+from app.services.organizations import tenant_limits
+from app.services.organizations.tenant_limits import TenantUploadLimits
+from app.services.organizations.tenant_limits import effective_upload_ceiling
 
 GLOBAL = 15 * 1024**3
 

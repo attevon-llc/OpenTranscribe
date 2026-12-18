@@ -13,9 +13,9 @@ import pytest
 from app.core.exceptions import ResourceNotFoundError
 from app.core.media_origin import NO_MEDIA_PREFIX
 from app.core.media_origin import is_no_media_key
-from app.services import minio_bucket_admin
-from app.services import minio_service
-from app.services import storage_presign_identity
+from app.services.storage import minio_bucket_admin
+from app.services.storage import minio_service
+from app.services.storage import storage_presign_identity
 
 pytestmark = pytest.mark.unit
 

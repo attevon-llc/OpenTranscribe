@@ -19,7 +19,7 @@ from app.core.media_origin import SOURCE_KIND_IMPORT
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
-from app.services import minio_service
+from app.services.storage import minio_service
 
 pytestmark = pytest.mark.unit
 

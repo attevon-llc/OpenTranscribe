@@ -20,14 +20,14 @@ from kombu.transport.redis import Channel
 from prometheus_client.parser import text_string_to_metric_families
 from sqlalchemy import event
 
-from app.core import backup_metrics
 from app.core.queues import CeleryQueues
+from app.services.system import backup_metrics
 
 
 @pytest.fixture
 def settings_reads(monkeypatch):
     """Count reads of persisted job state (both projections go through this call)."""
-    from app.services import system_settings_service as sss
+    from app.services.system import system_settings_service as sss
 
     calls: list[list[str]] = []
     original = sss.get_settings_map

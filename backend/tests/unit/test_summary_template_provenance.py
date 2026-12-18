@@ -14,12 +14,12 @@ import pytest
 
 from app.models.media import MediaFile
 from app.models.prompt import SummaryPrompt
-from app.services.summary_envelope import ENVELOPE_KEYS
+from app.services.summaries.summary_envelope import ENVELOPE_KEYS
 
 
 @pytest.fixture
 def persist(monkeypatch, db_session):
-    from app.tasks import summarization
+    from app.tasks.summaries import summarization
 
     @contextmanager
     def _scope():
@@ -134,7 +134,7 @@ def test_no_resolvable_template_stamps_nothing_and_keeps_version_one(persist, me
     # resolver falls back to the deployment's active default, and a database that holds a
     # curated default (any stack that was seeded) would resolve one and write the envelope.
     monkeypatch.setattr(
-        "app.utils.prompt_manager.resolve_active_prompt_record", lambda *_a, **_k: None
+        "app.services.summaries.prompt_manager.resolve_active_prompt_record", lambda *_a, **_k: None
     )
 
     stored = persist(media, _summary(), None)

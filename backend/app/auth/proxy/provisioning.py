@@ -134,7 +134,7 @@ def sync_proxy_user_to_db(db: Session, assertion: ProxyAssertion, cfg: ProxyConf
     from app.auth.account_linking import assert_email_link_permitted
     from app.core.auth_types import AUTH_TYPE_LOCAL
     from app.models.group import MAPPING_SOURCE_PROXY
-    from app.services.idp_group_mapping_service import reconcile_user
+    from app.services.auth.idp_group_mapping_service import reconcile_user
 
     user = find_user_by_identity_email(db, assertion.email)
 

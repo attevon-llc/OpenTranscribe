@@ -30,11 +30,11 @@ from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.organization import Organization
 from app.models.sharing import CollectionShare
-from app.services.delete_permissions import DELETE_FORBIDDEN_DETAIL
-from app.services.delete_permissions import get_deletable_file
-from app.services.permission_service import PermissionService
-from app.services.platform_bypass import PlatformBypass
-from app.services.uuid_helpers import get_collection_by_uuid_with_sharing
+from app.services.access.delete_permissions import DELETE_FORBIDDEN_DETAIL
+from app.services.access.delete_permissions import get_deletable_file
+from app.services.access.permission_service import PermissionService
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.uuid_helpers import get_collection_by_uuid_with_sharing
 
 REFUSAL = (HTTPException, DomainError)
 NOT_FOUND_BODY = json.dumps({"detail": "File not found"}, separators=(",", ":")).encode()
@@ -174,8 +174,8 @@ def test_collection_sharing_gate_refuses_no_access_and_low_permission(
 
 
 def test_deletable_file_quarantined_reads_as_missing(db_session, normal_user, super_admin_user):
-    from app.services.takedown_service import TakedownActor
-    from app.services.takedown_service import quarantine_file
+    from app.services.takedown.takedown_service import TakedownActor
+    from app.services.takedown.takedown_service import quarantine_file
 
     media_file = _file(db_session, normal_user)
     quarantine_file(
@@ -245,7 +245,7 @@ def test_require_deployment_scope_refuses_a_plain_user(normal_user, super_admin_
 
 @pytest.mark.parametrize("status", [400, 403, 409, 422, 503])
 def test_coded_error_shape_per_status(status):
-    from app.services.support_access_service import coded_error
+    from app.services.access.support_access_service import coded_error
 
     err = coded_error(status, "some_code", "Some message.")
     assert isinstance(err, REFUSAL)
@@ -253,7 +253,7 @@ def test_coded_error_shape_per_status(status):
 
 
 def test_resolve_active_grant_unknown_uuid_is_the_coded_403(db_session, admin_user):
-    from app.services.support_access_service import resolve_active_grant
+    from app.services.access.support_access_service import resolve_active_grant
 
     for bad in ("not-a-uuid", str(uuid.uuid4())):
         exc = _refusal(lambda bad=bad: resolve_active_grant(db_session, bad, admin_user))
@@ -265,7 +265,7 @@ def test_resolve_active_grant_unknown_uuid_is_the_coded_403(db_session, admin_us
 
 
 def test_record_use_fails_closed_with_the_coded_503():
-    from app.services.support_access_service import record_use
+    from app.services.access.support_access_service import record_use
 
     with patch(
         "app.db.session_utils.session_scope",
@@ -295,7 +295,7 @@ def test_record_use_fails_closed_with_the_coded_503():
 
 
 def test_invalid_target_is_the_coded_422():
-    from app.services.support_access_lifecycle import _invalid_target
+    from app.services.access.support_access_lifecycle import _invalid_target
 
     err = _invalid_target()
     assert isinstance(err, REFUSAL)
@@ -331,10 +331,10 @@ def test_voiceprints_disabled_error_is_the_coded_409():
 def test_a_refused_file_returns_the_refusal_detail_as_a_failed_result(
     db_session, normal_user, other_user
 ):
-    from app.services.tag_bulk import PERMISSION_ERROR
-    from app.services.tag_bulk import BulkTagger
-    from app.services.tag_bulk import BulkTagOutcome
-    from app.services.tag_scope import TagScope
+    from app.services.tags.tag_bulk import PERMISSION_ERROR
+    from app.services.tags.tag_bulk import BulkTagger
+    from app.services.tags.tag_bulk import BulkTagOutcome
+    from app.services.tags.tag_scope import TagScope
 
     media_file = _file(db_session, normal_user)
     stranger = BulkTagger(db_session, TagScope(other_user.id, None), PlatformBypass.none())
@@ -425,8 +425,8 @@ def test_bulk_delete_reports_forbidden_per_file_and_trashes_the_rest(
 def test_bulk_delete_of_a_quarantined_file_carries_the_not_found_detail(
     client, user_token_headers, normal_user, super_admin_user, db_session
 ):
-    from app.services.takedown_service import TakedownActor
-    from app.services.takedown_service import quarantine_file
+    from app.services.takedown.takedown_service import TakedownActor
+    from app.services.takedown.takedown_service import quarantine_file
 
     held = _file(db_session, normal_user)
     quarantine_file(
@@ -504,7 +504,7 @@ def test_bulk_export_prepare_skips_a_refused_file_and_exports_the_rest(
     mine = _file(db_session, other_user)
     captured: dict = {}
 
-    from app.tasks import media_download
+    from app.tasks.files import media_download
 
     monkeypatch.setattr(
         media_download.prepare_bulk_subtitles_task, "delay", lambda **kw: captured.update(kw)
@@ -533,10 +533,13 @@ def test_batch_extract_topics_skips_a_refused_file_and_keeps_the_rest(
     task = MagicMock(id="task-l2gd")
     with (
         patch(
-            "app.api.endpoints.topics.TopicExtractionService.create_from_settings",
+            "app.api.endpoints.summaries.topics.TopicExtractionService.create_from_settings",
             return_value=MagicMock(),
         ),
-        patch("app.tasks.topic_extraction.batch_extract_topics_task.delay", return_value=task),
+        patch(
+            "app.tasks.summaries.topic_extraction.batch_extract_topics_task.delay",
+            return_value=task,
+        ),
     ):
         response = client.post(
             "/api/files/batch-extract",

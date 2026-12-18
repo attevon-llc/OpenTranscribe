@@ -14,10 +14,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.api.endpoints import summarization
+from app.api.endpoints.summaries import summarization
 from app.core.enums import LLMTask
 from app.models.user import User
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
 
 pytestmark = pytest.mark.unit
 

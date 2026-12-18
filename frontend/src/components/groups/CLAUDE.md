@@ -37,7 +37,7 @@ are the group-typed share targets used by `$components/sharing/*`.
 ## Gotchas
 
 - **Role gating here is cosmetic.** Enforcement is `_require_group_admin` in
-  `backend/app/api/endpoints/groups.py` (owner/admin only, else 403). A hidden button is not a
+  `backend/app/api/endpoints/access/groups.py` (owner/admin only, else 403). A hidden button is not a
   permission — never rely on `canEdit` for security.
 - Group search/filtering is **client-side** (`filteredMyGroups` / `filteredMemberGroups`), which is
   fine because the full list is already loaded. Don't extend that pattern to media lists, which are

@@ -2,7 +2,7 @@
 
 from app.core.celery import celery_app
 
-REASSIGNMENT_MODULE = "app.tasks.speaker_embedding_reassignment_task"
+REASSIGNMENT_MODULE = "app.tasks.speakers.speaker_embedding_reassignment_task"
 
 
 def test_reassignment_module_is_in_celery_include():

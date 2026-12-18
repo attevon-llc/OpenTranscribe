@@ -24,8 +24,8 @@ from app.core.redaction_config import EffectiveRedactionConfig
 from app.services.chat import service as chat_service
 from app.services.chat.output_redactor import OutputRedactor
 from app.services.chat.turn import ChatTurn
-from app.services.llm_stream import LLMStreamEvent
-from app.services.llm_types import ChatLLM
+from app.services.llm.llm_stream import LLMStreamEvent
+from app.services.llm.llm_types import ChatLLM
 
 
 @pytest.fixture

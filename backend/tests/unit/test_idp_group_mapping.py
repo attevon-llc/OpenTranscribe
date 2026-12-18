@@ -35,7 +35,7 @@ from app.models.group import MAPPING_SOURCE_OIDC
 from app.models.group import MEMBERSHIP_SOURCE_MANUAL
 from app.models.group import GroupMapping
 from app.models.group import UserGroupMember
-from app.services import idp_group_mapping_service as svc
+from app.services.auth import idp_group_mapping_service as svc
 
 LEGAL_DN = "CN=Legal-Team,OU=Groups,DC=corp,DC=example"
 ENG_DN = "CN=Engineering,OU=Groups,DC=corp,DC=example"

@@ -30,7 +30,7 @@ def test_backslash_is_escaped_before_other_metacharacters():
 def test_support_access_org_search_escapes_a_trailing_backslash():
     from unittest.mock import MagicMock
 
-    from app.api.endpoints.support_access import search_target_organizations
+    from app.api.endpoints.access.support_access import search_target_organizations
 
     db = MagicMock()
     chain = db.query.return_value.filter.return_value

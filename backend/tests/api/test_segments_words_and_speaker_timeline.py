@@ -12,7 +12,7 @@ from app_plan import explain_last
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
-from app.services.speaker_timeline_queries import turns_statement
+from app.services.speakers.speaker_timeline_queries import turns_statement
 
 pytestmark = pytest.mark.usefixtures("speaker_os_seams")
 
@@ -138,7 +138,7 @@ def test_timeline_cap_limits_rows(db_session, normal_user):
     a = _speaker(db_session, normal_user, mf, "SPEAKER_00")
     for i in range(6):
         _seg(db_session, mf, i * 2.0, i * 2.0 + 1.0, f"s{i}", a)
-    from app.services.speaker_timeline_queries import merged_turns
+    from app.services.speakers.speaker_timeline_queries import merged_turns
 
     assert len(merged_turns(db_session, mf.id, limit=4)) == 4
 

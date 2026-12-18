@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 def availability_by_file(file_ids: set[Any]) -> dict[int, str]:
     """Each file's ``availability`` value, one query; files without a row are absent."""
     from app.db.session_utils import session_scope
-    from app.services.file_availability import index_availability_by_id
+    from app.services.files.file_availability import index_availability_by_id
 
     ids = {int(i) for i in file_ids if i is not None}
     if not ids:

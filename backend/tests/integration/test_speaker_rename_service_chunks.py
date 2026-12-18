@@ -95,10 +95,10 @@ def chunk_index(monkeypatch):
 @pytest.fixture
 def run_propagation_inline():
     """Execute the queued task in-process — the task body itself is under test."""
-    from app.tasks.rename_propagation_task import propagate_speaker_rename
+    from app.tasks.search.rename_propagation_task import propagate_speaker_rename
 
     with patch(
-        "app.tasks.rename_propagation_task.propagate_speaker_rename.delay",
+        "app.tasks.search.rename_propagation_task.propagate_speaker_rename.delay",
         side_effect=lambda **kwargs: propagate_speaker_rename.apply(kwargs=kwargs),
     ) as delay_mock:
         yield delay_mock
@@ -162,8 +162,8 @@ def test_batch_accept_makes_pre_rename_chunks_reachable_under_the_new_name(
     exact ``terms`` match. Before propagation, everything this speaker said is
     unreachable under the only name the user can ask about.
     """
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
     from app.services.search.chunk_retrieval import retrieve_chunks
-    from app.services.speaker_clustering_service import SpeakerClusteringService
 
     media_file = _media_file(db_session, normal_user, "batch-accept")
     speaker = _speaker(db_session, normal_user, media_file, "SPEAKER_01", suggested_name="Dana")
@@ -207,7 +207,7 @@ def test_cluster_promotion_rewrites_every_file_the_cluster_spans(
     db_session, normal_user, chunk_index, run_propagation_inline
 ):
     """One promotion, two files, one ``update_by_query`` each — and no collateral."""
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
     first = _media_file(db_session, normal_user, "promo-a")
     second = _media_file(db_session, normal_user, "promo-b")
@@ -240,7 +240,7 @@ def test_cluster_promotion_rewrites_every_file_the_cluster_spans(
     )
 
     with patch(
-        "app.services.profile_embedding_service.ProfileEmbeddingService.update_profile_embedding"
+        "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.update_profile_embedding"
     ):
         profile = SpeakerClusteringService(db_session).promote_cluster_to_profile(
             str(cluster.uuid), "Dana", int(normal_user.id)

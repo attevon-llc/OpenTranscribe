@@ -44,7 +44,7 @@ def _drift(file_uuid: str) -> dict:
     from app.models.media import MediaFile
     from app.services.privacy import label_reindex
     from app.services.search.reindex_dispatch import ReindexDispatch
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import set_setting
 
     db = SessionLocal()
     try:
@@ -72,7 +72,7 @@ def _drift(file_uuid: str) -> dict:
 def _thumbnail(file_uuid: str) -> dict:
     from app.db.base import SessionLocal
     from app.models.media import MediaFile
-    from app.services.minio_service import object_exists_and_size, range_read
+    from app.services.storage.minio_service import object_exists_and_size, range_read
 
     db = SessionLocal()
     try:
@@ -168,7 +168,7 @@ def _seed_docs(speaker_uuid: str) -> dict:
 
 
 def _count_docs(ids: list[str]) -> dict:
-    from app.services.gdpr_voiceprint_erasure import count_speaker_docs_by_ids
+    from app.services.privacy.gdpr_voiceprint_erasure import count_speaker_docs_by_ids
 
     counts: dict[str, int | None] = {}
     for doc_id in ids:
@@ -177,7 +177,7 @@ def _count_docs(ids: list[str]) -> dict:
 
 
 def _delete_doc(doc_id: str) -> dict:
-    from app.services.gdpr_voiceprint_erasure import delete_speaker_docs_by_ids
+    from app.services.privacy.gdpr_voiceprint_erasure import delete_speaker_docs_by_ids
 
     return {'deleted': delete_speaker_docs_by_ids([doc_id])}
 

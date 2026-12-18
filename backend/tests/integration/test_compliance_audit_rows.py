@@ -120,10 +120,10 @@ def audited(audit_index, monkeypatch, db_session):
     from app.core.constants import AUDIT_CONTENT_ACCESS_SETTING_KEY
     from app.db.base import SessionLocal
     from app.models.audit_outbox import AuditOutbox
-    from app.services import audit_outbox
-    from app.services import audit_spool
-    from app.services import content_audit
-    from app.services.system_settings_service import set_setting
+    from app.services.audit import audit_outbox
+    from app.services.audit import audit_spool
+    from app.services.audit import content_audit
+    from app.services.system.system_settings_service import set_setting
 
     monkeypatch.setattr(settings, "AUDIT_LOG_ENABLED", True)
     monkeypatch.setattr(settings, "AUDIT_LOG_TO_OPENSEARCH", True)
@@ -771,6 +771,8 @@ def test_without_its_emitter_the_action_leaves_no_row(audited, support_world, mo
     Proves a passing case is satisfied by the row its own action wrote, not by another case's
     row in the shared index or by anything else the request does.
     """
-    monkeypatch.setattr("app.services.takedown_service.audit_takedown", lambda *a, **k: None)
+    monkeypatch.setattr(
+        "app.services.takedown.takedown_service.audit_takedown", lambda *a, **k: None
+    )
     expect = case_quarantine(support_world, Helpers(document_export=None))
     assert _read(audited, event_type=expect.event.value, user_id=expect.actor_id) == []

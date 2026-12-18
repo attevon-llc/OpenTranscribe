@@ -15,12 +15,12 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.endpoints import engine_settings as es
+from app.api.endpoints.engine_roles import engine_settings as es
 from app.core.constants import FORCED_ALIGNMENT_LANGUAGES_KEY
 from app.engine_client import contract
 from app.engine_client import request_builder as rb
-from app.transcription.engine.config import EngineConfig
-from app.transcription.engine.config import parse_alignment_languages
+from app.engine_client.config import EngineConfig
+from app.engine_client.config import parse_alignment_languages
 
 pytestmark = pytest.mark.unit
 
@@ -68,7 +68,7 @@ def test_the_db_value_reaches_the_snapshot(monkeypatch):
         assert FORCED_ALIGNMENT_LANGUAGES_KEY in keys
         return {FORCED_ALIGNMENT_LANGUAGES_KEY: "en"}
 
-    monkeypatch.setattr("app.services.system_settings_service.get_settings_map", fake_map)
+    monkeypatch.setattr("app.services.system.system_settings_service.get_settings_map", fake_map)
     config = EngineConfig.from_db_with_env_fallback(MagicMock(spec=Session))
     assert config.forced_alignment_languages == ("en",)
     snapshot = config.to_snapshot()

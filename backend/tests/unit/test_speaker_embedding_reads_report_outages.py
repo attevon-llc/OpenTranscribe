@@ -7,8 +7,8 @@ from unittest.mock import patch
 import pytest
 
 from app.models.speaker import Speaker
-from app.services import profile_embedding_service as pes
 from app.services.opensearch_service.client import OpenSearchUnavailableError
+from app.services.speakers import profile_embedding_service as pes
 
 
 def test_profile_embedding_collection_asks_for_a_strict_read():

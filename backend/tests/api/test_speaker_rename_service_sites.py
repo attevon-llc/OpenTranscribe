@@ -42,7 +42,7 @@ from app.models.speaker import SpeakerProfile
 # behaviour is covered by test_deletion_residue_live.
 pytestmark = pytest.mark.usefixtures("speaker_os_seams")
 
-_DELAY = "app.tasks.rename_propagation_task.propagate_speaker_rename.delay"
+_DELAY = "app.tasks.search.rename_propagation_task.propagate_speaker_rename.delay"
 
 
 def _media_file(db_session, user, name: str) -> MediaFile:
@@ -118,7 +118,7 @@ class TestMatchingServiceAutoAccept:
         voiceprint-plane side effects; the chunk-plane dispatch under test is
         neither, and is left alone.
         """
-        from app.services.speaker_matching_service import SpeakerMatchingService
+        from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
         service = SpeakerMatchingService(db_session)
         with (
@@ -217,7 +217,7 @@ class TestClusterPromotion:
     @pytest.fixture(autouse=True)
     def _quiet_profile_embedding(self):
         with patch(
-            "app.services.profile_embedding_service.ProfileEmbeddingService.update_profile_embedding"
+            "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.update_profile_embedding"
         ):
             yield
 
@@ -225,7 +225,7 @@ class TestClusterPromotion:
         self, db_session, normal_user
     ):
         """A cluster spans files, and each file was indexed with its own label."""
-        from app.services.speaker_clustering_service import SpeakerClusteringService
+        from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
         first = _media_file(db_session, normal_user, "promo-a")
         second = _media_file(db_session, normal_user, "promo-b")
@@ -249,7 +249,7 @@ class TestClusterPromotion:
 
     def test_two_members_in_one_file_are_coalesced_into_one_task(self, db_session, normal_user):
         """Two tasks would each rewrite the same ``speakers`` array and race."""
-        from app.services.speaker_clustering_service import SpeakerClusteringService
+        from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
         media_file = _media_file(db_session, normal_user, "promo-same-file")
         alpha = _speaker(db_session, normal_user, media_file, "SPEAKER_00")
@@ -266,7 +266,7 @@ class TestClusterPromotion:
 
     def test_a_member_already_carrying_the_name_is_not_queued(self, db_session, normal_user):
         """Its chunks already say "Dana" — rewriting them bumps the cache for nothing."""
-        from app.services.speaker_clustering_service import SpeakerClusteringService
+        from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
         first = _media_file(db_session, normal_user, "promo-noop")
         second = _media_file(db_session, normal_user, "promo-real")
@@ -287,7 +287,7 @@ class TestBatchVerifySpeakers:
 
     def test_accept_keeps_each_speakers_own_suggestion(self, db_session, normal_user):
         """Two people in one file: the rename must not collapse them onto one name."""
-        from app.services.speaker_clustering_service import SpeakerClusteringService
+        from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
         media_file = _media_file(db_session, normal_user, "batch-accept")
         alpha = _speaker(db_session, normal_user, media_file, "SPEAKER_00", suggested_name="Dana")
@@ -308,7 +308,7 @@ class TestBatchVerifySpeakers:
         }
 
     def test_assign_to_a_profile_queues_the_pre_assignment_names(self, db_session, normal_user):
-        from app.services.speaker_clustering_service import SpeakerClusteringService
+        from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
         media_file = _media_file(db_session, normal_user, "batch-assign")
         speaker = _speaker(db_session, normal_user, media_file, "SPEAKER_02")
@@ -328,7 +328,7 @@ class TestBatchVerifySpeakers:
         assert _queued(delay_mock) == {(str(media_file.uuid), "Dana"): ["SPEAKER_02"]}
 
     def test_naming_queues_the_previous_display_name(self, db_session, normal_user):
-        from app.services.speaker_clustering_service import SpeakerClusteringService
+        from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
         media_file = _media_file(db_session, normal_user, "batch-name")
         speaker = _speaker(db_session, normal_user, media_file, "SPEAKER_00", display_name="Dana")
@@ -347,7 +347,7 @@ class TestBatchVerifySpeakers:
 
     def test_skip_renames_nothing_and_queues_nothing(self, db_session, normal_user):
         """ "Reviewed, leave it alone" must not touch the index."""
-        from app.services.speaker_clustering_service import SpeakerClusteringService
+        from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
         media_file = _media_file(db_session, normal_user, "batch-skip")
         speaker = _speaker(db_session, normal_user, media_file, "SPEAKER_00", suggested_name="Dana")
@@ -369,7 +369,7 @@ class TestJoiningAPromotedCluster:
     def test_the_inherited_profile_name_is_propagated_after_the_commit(
         self, db_session, normal_user
     ):
-        from app.services.speaker_clustering_service import SpeakerClusteringService
+        from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
         media_file = _media_file(db_session, normal_user, "join-promoted")
         speaker = _speaker(db_session, normal_user, media_file, "SPEAKER_04")
@@ -408,7 +408,7 @@ class TestAssignSpeakerToProfile:
     def test_confidence_crossing_the_threshold_queues_the_newly_confident_suggestion(
         self, db_session, normal_user
     ):
-        from app.services.speaker_matching_service import SpeakerMatchingService
+        from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
         media_file = _media_file(db_session, normal_user, "assign-confidence")
         # Below the 0.75 threshold — the chunk plane still holds the raw label.
@@ -439,7 +439,7 @@ class TestAssignSpeakerToProfile:
     ):
         """A profile assignment raises ``confidence``, but an LLM suggestion is never the
         canonical label, so raising its confidence moves nothing."""
-        from app.services.speaker_matching_service import SpeakerMatchingService
+        from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
         media_file = _media_file(db_session, normal_user, "assign-confidence-llm")
         speaker = _speaker(
@@ -467,7 +467,7 @@ class TestAssignSpeakerToProfile:
     def test_assigning_an_already_confident_speaker_queues_nothing(self, db_session, normal_user):
         """Chunks already carry the suggestion; the profile link alone changes
         nothing indexed."""
-        from app.services.speaker_matching_service import SpeakerMatchingService
+        from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
         media_file = _media_file(db_session, normal_user, "assign-noop")
         speaker = _speaker(
@@ -521,7 +521,7 @@ class TestBatchSpeakerMatchingScript:
         self, db_session, normal_user, monkeypatch
     ):
         from app.scripts import batch_speaker_matching
-        from app.services.speaker_matching_service import SpeakerMatchingService
+        from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
         media_file = _media_file(db_session, normal_user, "batch-script")
         speaker = _speaker(db_session, normal_user, media_file, "SPEAKER_00")

@@ -1,6 +1,6 @@
 """Characterization tests for the LLM status endpoints.
 
-Covers ``app/api/endpoints/llm_status.py`` mounted at ``/api/llm``:
+Covers ``app/api/endpoints/llm/llm_status.py`` mounted at ``/api/llm``:
 - ``GET  /llm/status``           (per-user availability shape)
 - ``POST /llm/test-connection``  (active-config connection probe)
 
@@ -72,9 +72,9 @@ def test_status_available_includes_provider_and_model(client, user_token_headers
     fake_service.config.model = "gpt-4o-mini"
 
     with (
-        patch("app.api.endpoints.llm_status.is_llm_available", return_value=True),
+        patch("app.api.endpoints.llm.llm_status.is_llm_available", return_value=True),
         patch(
-            "app.api.endpoints.llm_status.LLMService.create_from_settings",
+            "app.api.endpoints.llm.llm_status.LLMService.create_from_settings",
             return_value=fake_service,
         ),
     ):
@@ -91,9 +91,9 @@ def test_status_available_includes_provider_and_model(client, user_token_headers
 def test_status_available_but_unconfigured_service(client, user_token_headers):
     """is_llm_available True but create_from_settings None → 'not configured' branch."""
     with (
-        patch("app.api.endpoints.llm_status.is_llm_available", return_value=True),
+        patch("app.api.endpoints.llm.llm_status.is_llm_available", return_value=True),
         patch(
-            "app.api.endpoints.llm_status.LLMService.create_from_settings",
+            "app.api.endpoints.llm.llm_status.LLMService.create_from_settings",
             return_value=None,
         ),
     ):
@@ -109,7 +109,7 @@ def test_status_available_but_unconfigured_service(client, user_token_headers):
 def test_status_swallows_availability_error(client, user_token_headers):
     """An unexpected error from the availability check degrades to available=False."""
     with patch(
-        "app.api.endpoints.llm_status.is_llm_available",
+        "app.api.endpoints.llm.llm_status.is_llm_available",
         side_effect=RuntimeError("boom"),
     ):
         resp = client.get(f"{_BASE}/status", headers=user_token_headers)
@@ -143,7 +143,7 @@ def test_test_connection_success(client, user_token_headers):
     fake_service.validate_connection.return_value = (True, "Connection successful")
 
     with patch(
-        "app.api.endpoints.llm_status.LLMService.create_from_settings",
+        "app.api.endpoints.llm.llm_status.LLMService.create_from_settings",
         return_value=fake_service,
     ):
         resp = client.post(f"{_BASE}/test-connection", headers=user_token_headers)
@@ -165,7 +165,7 @@ def test_test_connection_failure(client, user_token_headers):
     fake_service.validate_connection.return_value = (False, "unreachable")
 
     with patch(
-        "app.api.endpoints.llm_status.LLMService.create_from_settings",
+        "app.api.endpoints.llm.llm_status.LLMService.create_from_settings",
         return_value=fake_service,
     ):
         resp = client.post(f"{_BASE}/test-connection", headers=user_token_headers)
@@ -224,9 +224,9 @@ def test_status_reports_context_window_when_available(client, user_token_headers
     fake_service.config.max_tokens = 128000
 
     with (
-        patch("app.api.endpoints.llm_status.is_llm_available", return_value=True),
+        patch("app.api.endpoints.llm.llm_status.is_llm_available", return_value=True),
         patch(
-            "app.api.endpoints.llm_status.LLMService.create_from_settings",
+            "app.api.endpoints.llm.llm_status.LLMService.create_from_settings",
             return_value=fake_service,
         ),
     ):

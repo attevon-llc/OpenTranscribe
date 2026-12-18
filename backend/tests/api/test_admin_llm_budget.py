@@ -27,7 +27,7 @@ def test_defaults_are_unlimited(client, admin_token_headers):
 def test_an_admin_sets_the_limits_and_the_change_is_audited(
     client, db_session, admin_token_headers
 ):
-    with patch("app.api.endpoints.admin_llm_budget.audit_logger") as audit:
+    with patch("app.api.endpoints.llm.admin_llm_budget.audit_logger") as audit:
         response = client.put(
             URL,
             json={"user_daily_tokens": 50_000, "instance_monthly_tokens": 2_000_000},

@@ -13,8 +13,8 @@ from types import SimpleNamespace
 import pytest
 
 from app.core import local_asr_catalog
-from app.services.file_provenance_view import local_model_that_ran
-from app.services.file_provenance_view import model_fallback_occurred
+from app.services.files.file_provenance_view import local_model_that_ran
+from app.services.files.file_provenance_view import model_fallback_occurred
 from app.tasks.transcription import finalize as finalize_mod
 from app.tasks.transcription.context import TranscriptionContext
 from tests.unit._plan_contexts import plan_context

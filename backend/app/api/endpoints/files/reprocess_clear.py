@@ -6,16 +6,16 @@ from collections.abc import Sequence
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
-from app.services.file_route_queries import delete_file_analytics
-from app.services.file_route_queries import delete_file_segments
-from app.services.file_route_queries import delete_file_speakers
-from app.services.file_route_queries import delete_file_topic_suggestions
-from app.services.file_route_queries import list_file_speaker_ids
-from app.services.file_route_queries import list_file_speakers
-from app.services.file_route_queries import unlink_segment_speakers
-from app.services.speaker_cleanup import SpeakerImpact
-from app.services.speaker_cleanup import capture_speaker_impact
-from app.services.speaker_cleanup import reconcile_speaker_impact
+from app.services.files.file_route_queries import delete_file_analytics
+from app.services.files.file_route_queries import delete_file_segments
+from app.services.files.file_route_queries import delete_file_speakers
+from app.services.files.file_route_queries import delete_file_topic_suggestions
+from app.services.files.file_route_queries import list_file_speaker_ids
+from app.services.files.file_route_queries import list_file_speakers
+from app.services.files.file_route_queries import unlink_segment_speakers
+from app.services.speakers.speaker_cleanup import SpeakerImpact
+from app.services.speakers.speaker_cleanup import capture_speaker_impact
+from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
 from app.utils.speaker_identity_source import clear_suggestion
 
 logger = logging.getLogger(__name__)
@@ -47,7 +47,7 @@ def clear_existing_transcription_data(db: Session, media_file: MediaFile) -> Non
         media_file.waveform_data = None  # Clear waveform data for regeneration
 
         # Clear existing transcript segments
-        from app.services.speaker_correction_carryover import stash_file_corrections
+        from app.services.speakers.speaker_correction_carryover import stash_file_corrections
 
         # The user's corrections of these speakers are kept by the audio they judged,
         # read while the speakers and their segments still exist (issue #1233).
@@ -73,7 +73,7 @@ def clear_existing_transcription_data(db: Session, media_file: MediaFile) -> Non
         # (issue #963) — a full transcription reprocess clears summary_data
         # unconditionally above and the new transcript may never gain a
         # fresh summary before this file is searched again.
-        from app.tasks.search_file_field_tasks import index_file_summary
+        from app.tasks.search.search_file_field_tasks import index_file_summary
 
         index_file_summary.delay(int(media_file.id))
 
@@ -96,7 +96,7 @@ def clear_selective_data(
 
     ``user_id`` is the person who asked for the reprocess, for the speaker identity history.
     """
-    from app.services.speaker_rename_tracker import SpeakerRenameTracker
+    from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
     from app.utils.speaker_labels import canonical_speaker_label_for_row
 
     # Only the "speaker_llm" branch below writes to it — declared here so the
@@ -111,7 +111,7 @@ def clear_selective_data(
             return  # Already clears everything
 
         if "rediarize" in stages:
-            from app.services.speaker_correction_carryover import stash_file_corrections
+            from app.services.speakers.speaker_correction_carryover import stash_file_corrections
 
             # The user's corrections of these speakers are kept by the audio they judged
             # (issue #1233) — read FIRST, while the segments still name their speakers.
@@ -160,7 +160,7 @@ def clear_selective_data(
         if "summarization" in stages:
             # Prune the OpenSearch summary plane to match the now-cleared
             # column (issue #963).
-            from app.tasks.search_file_field_tasks import index_file_summary
+            from app.tasks.search.search_file_field_tasks import index_file_summary
 
             index_file_summary.delay(int(media_file.id))
 

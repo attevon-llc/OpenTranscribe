@@ -1,7 +1,7 @@
 """Five read surfaces that showed a quarantined (taken-down) file to its owner (#1101 plan §1.3).
 
 Quarantine used to be a predicate placed by hand at each read site; these five never got it.
-They now route through ``app.services.file_availability``, the one availability rule, so each
+They now route through ``app.services.files.file_availability``, the one availability rule, so each
 test here is red on the tree before that rule and green after. Every test has a control (the
 same file not quarantined) so a route that is simply broken cannot pass it.
 

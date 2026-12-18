@@ -2,7 +2,7 @@
 
 Callers in ``app.auth`` and ``app.services`` queue mail by task name, the repo's late
 binding for Celery tasks, so the request path never imports the task layer. The tasks
-live in ``app/tasks/auth_mail_tasks.py``; their queue is set in ``core/celery_routing.py``.
+live in ``app/tasks/auth/auth_mail_tasks.py``; their queue is set in ``core/celery_routing.py``.
 Arguments are ids and plain values only: a single-use token is minted inside the task.
 """
 

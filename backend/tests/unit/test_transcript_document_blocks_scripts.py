@@ -15,7 +15,7 @@ from app.services.transcript_document.scripts import cjk_font_family
 from app.services.transcript_document.scripts import cjk_region
 from app.services.transcript_document.scripts import needs_shaping
 from app.services.transcript_document.scripts import sanitize_for_xml
-from app.services.transcript_export_turns import Turn
+from app.services.transcripts.transcript_export_turns import Turn
 
 pytestmark = pytest.mark.unit
 

@@ -17,7 +17,7 @@
 //   1. Field numbers and enum values are never reused. A removed field or value is listed
 //      with `reserved` (its number and its name).
 //   2. proto3 drops fields it does not know without telling anyone. That is the v0.7.0 sidecar
-//      `device` incident (backend/app/transcription/CLAUDE.md): an old server ignored a new
+//      `device` incident (backend/app/engine_client/contract.py): an old server ignored a new
 //      field and answered as if it had obeyed it. So every request carries
 //      `required_features`, the feature names its populated fields need, and the engine answers
 //      FAILED_PRECONDITION when it does not know one of them. An old engine cannot see a new
@@ -627,7 +627,7 @@ message JobError {
 message Cancelled {}
 
 // ---------------------------------------------------------------------------------------------
-// Job result (maps onto backend RawInferenceResult, app/transcription/engine/job.py)
+// Job result (maps onto backend RawInferenceResult, app/engine_client/job.py)
 // ---------------------------------------------------------------------------------------------
 
 // The result of a job.

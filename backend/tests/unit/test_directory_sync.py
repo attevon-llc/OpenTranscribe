@@ -37,7 +37,7 @@ from app.auth.ldap_probe import LdapProbe
 from app.auth.ldap_probe import probe_ldap_user
 from app.core import constants
 from app.models.system_settings import SystemSettings
-from app.services import directory_sync_service as svc
+from app.services.auth import directory_sync_service as svc
 
 # TestUpdateSettings below uses the real `db_session` fixture (a savepoint-backed
 # Postgres session), unlike the rest of this file's FakeSession-based tests, and

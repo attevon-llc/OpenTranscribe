@@ -24,7 +24,7 @@ from app.core.task_liveness import RunLiveness
 from app.core.task_liveness import RunState
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.services.task_detection_service import task_detection_service
+from app.services.jobs.task_detection_service import task_detection_service
 from tests.unit._fake_liveness_redis import FakeRedis
 from tests.unit._fake_liveness_redis import install_fake_redis
 
@@ -107,7 +107,7 @@ def url_task_seams(monkeypatch, db_session) -> Any:
     """The URL task against the test's savepoint, with no network, jitter or pipeline."""
     import contextlib
 
-    from app.tasks import youtube_processing
+    from app.tasks.media_sources import youtube_processing
     from tests.helpers import set_youtube_policy
 
     @contextlib.contextmanager

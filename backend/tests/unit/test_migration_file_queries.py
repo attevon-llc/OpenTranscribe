@@ -11,8 +11,8 @@ from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.user import User
-from app.services import migration_file_queries as mfq
-from app.services import search_reindex_queries as srq
+from app.services.embeddings import migration_file_queries as mfq
+from app.services.search import search_reindex_queries as srq
 
 
 @pytest.fixture

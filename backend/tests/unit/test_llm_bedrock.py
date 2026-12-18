@@ -16,14 +16,14 @@ from unittest.mock import patch
 import pytest
 from botocore.exceptions import ClientError
 
-from app.services.llm_bedrock import BedrockNotConfiguredError
-from app.services.llm_bedrock import BedrockStreamError
-from app.services.llm_bedrock import build_request_metadata
-from app.services.llm_bedrock import converse
-from app.services.llm_bedrock import resolve_model_id
-from app.services.llm_bedrock import split_system_messages
-from app.services.llm_bedrock import stream_converse
-from app.services.llm_bedrock import translate_stream_event
+from app.services.llm.llm_bedrock import BedrockNotConfiguredError
+from app.services.llm.llm_bedrock import BedrockStreamError
+from app.services.llm.llm_bedrock import build_request_metadata
+from app.services.llm.llm_bedrock import converse
+from app.services.llm.llm_bedrock import resolve_model_id
+from app.services.llm.llm_bedrock import split_system_messages
+from app.services.llm.llm_bedrock import stream_converse
+from app.services.llm.llm_bedrock import translate_stream_event
 
 MODEL = "anthropic.claude-haiku-4-5-20251001-v1:0"
 
@@ -298,7 +298,7 @@ def test_happy_path_yields_deltas_then_usage_then_done():
         {"messageStop": {"stopReason": "end_turn"}},
         {"metadata": {"usage": {"inputTokens": 10, "outputTokens": 2}}},
     ]
-    with patch("app.services.llm_bedrock._client", return_value=_fake_client(events)):
+    with patch("app.services.llm.llm_bedrock._client", return_value=_fake_client(events)):
         out = _drain()
 
     assert [e.type for e in out] == ["delta", "delta", "usage", "done"]
@@ -308,7 +308,7 @@ def test_happy_path_yields_deltas_then_usage_then_done():
 
 def test_stream_always_terminates_with_exactly_one_done_or_error():
     """The contract every other provider parser honours."""
-    with patch("app.services.llm_bedrock._client", return_value=_fake_client([])):
+    with patch("app.services.llm.llm_bedrock._client", return_value=_fake_client([])):
         out = _drain()
     terminals = [e for e in out if e.type in ("done", "error")]
     assert len(terminals) == 1
@@ -322,7 +322,7 @@ def test_stream_always_terminates_with_exactly_one_done_or_error():
 def _sent_inference_config(**overrides: Any) -> dict:
     """Run a stream and return the inferenceConfig Bedrock was actually given."""
     client = _fake_client([{"messageStop": {"stopReason": "end_turn"}}])
-    with patch("app.services.llm_bedrock._client", return_value=client):
+    with patch("app.services.llm.llm_bedrock._client", return_value=client):
         _drain(**overrides)
     config: dict = client.converse_stream.call_args.kwargs["inferenceConfig"]
     return config
@@ -357,7 +357,7 @@ def test_cancel_event_stops_the_stream_and_reports_cancelled():
     cancel = threading.Event()
     cancel.set()
     events = [{"contentBlockDelta": {"delta": {"text": "should not appear"}}}]
-    with patch("app.services.llm_bedrock._client", return_value=_fake_client(events)):
+    with patch("app.services.llm.llm_bedrock._client", return_value=_fake_client(events)):
         out = _drain(cancel_event=cancel)
 
     assert [e.type for e in out] == ["done"]
@@ -369,7 +369,7 @@ def test_client_construction_failure_is_reported_in_band():
     provider problems surface, so errors are relayed as events, never raised.
     """
     with patch(
-        "app.services.llm_bedrock._client",
+        "app.services.llm.llm_bedrock._client",
         side_effect=BedrockNotConfiguredError("No AWS region configured"),
     ):
         out = _drain()
@@ -384,7 +384,7 @@ def test_api_call_failure_is_reported_in_band():
         {"Error": {"Code": "AccessDeniedException", "Message": "AccessDeniedException"}},
         "ConverseStream",
     )
-    with patch("app.services.llm_bedrock._client", return_value=client):
+    with patch("app.services.llm.llm_bedrock._client", return_value=client):
         out = _drain()
 
     assert [e.type for e in out] == ["error"]
@@ -393,7 +393,7 @@ def test_api_call_failure_is_reported_in_band():
 
 def test_system_prompt_and_metadata_reach_the_request():
     client = _fake_client([{"messageStop": {"stopReason": "end_turn"}}])
-    with patch("app.services.llm_bedrock._client", return_value=client):
+    with patch("app.services.llm.llm_bedrock._client", return_value=client):
         _drain(
             messages=[
                 {"role": "system", "content": "Be terse."},
@@ -413,7 +413,7 @@ def test_temperature_is_omitted_when_unset():
     must not become an explicit default.
     """
     client = _fake_client([{"messageStop": {"stopReason": "end_turn"}}])
-    with patch("app.services.llm_bedrock._client", return_value=client):
+    with patch("app.services.llm.llm_bedrock._client", return_value=client):
         _drain()
 
     assert "temperature" not in client.converse_stream.call_args.kwargs["inferenceConfig"]
@@ -434,9 +434,9 @@ def test_non_streaming_bedrock_does_not_crash_on_a_missing_endpoint():
     `git archive HEAD` pre-fix (KeyError), green here (a clean, non-KeyError failure —
     or a real response — depending on what `stream_converse` does).
     """
-    from app.services.llm_service import LLMService
-    from app.services.llm_types import LLMConfig
-    from app.services.llm_types import LLMProvider
+    from app.services.llm.llm_service import LLMService
+    from app.services.llm.llm_types import LLMConfig
+    from app.services.llm.llm_types import LLMProvider
 
     service = LLMService(LLMConfig(provider=LLMProvider.BEDROCK, model=MODEL))
 
@@ -445,7 +445,7 @@ def test_non_streaming_bedrock_does_not_crash_on_a_missing_endpoint():
         {"messageStop": {"stopReason": "end_turn"}},
         {"metadata": {"usage": {"inputTokens": 5, "outputTokens": 2}}},
     ]
-    with patch("app.services.llm_bedrock._client", return_value=_fake_client(events)):
+    with patch("app.services.llm.llm_bedrock._client", return_value=_fake_client(events)):
         response = service.chat_completion([{"role": "user", "content": "hi"}])
 
     assert response.content == "Hello"
@@ -459,7 +459,7 @@ def test_converse_drains_the_stream_into_a_single_response():
         {"messageStop": {"stopReason": "end_turn"}},
         {"metadata": {"usage": {"inputTokens": 10, "outputTokens": 2}}},
     ]
-    with patch("app.services.llm_bedrock._client", return_value=_fake_client(events)):
+    with patch("app.services.llm.llm_bedrock._client", return_value=_fake_client(events)):
         content, usage_tokens, finish_reason = converse(
             model=MODEL,
             region="us-east-1",
@@ -477,7 +477,7 @@ def test_converse_raises_on_an_error_event_naming_the_provider_message():
     that hides what Bedrock actually said.
     """
     events = [{"throttlingException": {"message": "Too many requests"}}]
-    with patch("app.services.llm_bedrock._client", return_value=_fake_client(events)):
+    with patch("app.services.llm.llm_bedrock._client", return_value=_fake_client(events)):
         with pytest.raises(BedrockStreamError, match="throttled"):
             converse(
                 model=MODEL,
@@ -493,9 +493,9 @@ def test_chat_completion_raw_is_not_supported_for_bedrock():
     not a regression: `llm_reasoning.PROBEABLE_PROVIDERS` already deliberately excludes
     Bedrock.
     """
-    from app.services.llm_service import LLMService
-    from app.services.llm_types import LLMConfig
-    from app.services.llm_types import LLMProvider
+    from app.services.llm.llm_service import LLMService
+    from app.services.llm.llm_types import LLMConfig
+    from app.services.llm.llm_types import LLMProvider
 
     service = LLMService(LLMConfig(provider=LLMProvider.BEDROCK, model=MODEL))
 
@@ -507,9 +507,9 @@ def test_openai_config_still_reaches_send_llm_request_unchanged():
     """Control: the Bedrock branch in `chat_completion` must not affect any other
     provider's non-streaming path.
     """
-    from app.services.llm_service import LLMService
-    from app.services.llm_types import LLMConfig
-    from app.services.llm_types import LLMProvider
+    from app.services.llm.llm_service import LLMService
+    from app.services.llm.llm_types import LLMConfig
+    from app.services.llm.llm_types import LLMProvider
 
     service = LLMService(
         LLMConfig(provider=LLMProvider.OPENAI, model="gpt-test", api_key="sk-test")

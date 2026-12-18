@@ -15,10 +15,10 @@ from typing import cast
 import pytest
 from fastapi import HTTPException
 
-from app.api.endpoints import admin_settings as admin_api
 from app.api.endpoints import files as files_api
-from app.services import cache_management_service
-from app.services.storage_versions import StorageDeleteIncompleteError
+from app.api.endpoints.system import admin_settings as admin_api
+from app.services.storage.storage_versions import StorageDeleteIncompleteError
+from app.services.system import cache_management_service
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

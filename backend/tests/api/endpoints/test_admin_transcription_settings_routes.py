@@ -23,7 +23,7 @@ import pytest
 from fastapi import status
 
 from app.models.system_settings import SystemSettings
-from app.services import system_settings_service as sss
+from app.services.system import system_settings_service as sss
 
 RETRY = "/api/admin/settings/retry-config"
 GARBAGE = "/api/admin/settings/garbage-cleanup"
@@ -252,7 +252,7 @@ def test_fair_share_threshold_defaults_on_and_is_settable_alone(
     The written value is the one dispatch reads (``transcription_fairness``), and
     writing it leaves the retry fields alone.
     """
-    from app.services.transcription_fairness import fair_share_threshold
+    from app.services.transcription.transcription_fairness import fair_share_threshold
 
     assert client.get(RETRY, headers=admin_token_headers).json()["fair_share_threshold"] == 5
 

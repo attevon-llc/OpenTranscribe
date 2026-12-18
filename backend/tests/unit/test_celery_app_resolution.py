@@ -31,7 +31,7 @@ pytestmark = pytest.mark.xdist_group("celery_app_resolution")
 _THREAD_PROBE = """
 import threading
 from app.core.celery import celery_app
-from app.tasks.backup_tasks import run_backup
+from app.tasks.backup.backup_tasks import run_backup
 
 result = {}
 
@@ -53,7 +53,7 @@ _THREADPOOL_PROBE = """
 import anyio
 from starlette.concurrency import run_in_threadpool
 from app.core.celery import celery_app
-from app.tasks.backup_tasks import run_backup
+from app.tasks.backup.backup_tasks import run_backup
 
 
 async def main():
@@ -194,7 +194,7 @@ def test_session_cap_sweep_is_fully_wired(registered_task_names):
     """
     from app.core.celery import celery_app
 
-    assert "app.tasks.session_cap" in celery_app.conf.include
+    assert "app.tasks.auth.session_cap" in celery_app.conf.include
     assert "session.cap_sweep" in registered_task_names
 
     assert "session.cap_sweep" in celery_app.conf.task_routes

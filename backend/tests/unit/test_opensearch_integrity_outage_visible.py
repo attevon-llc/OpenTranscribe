@@ -9,7 +9,7 @@ from unittest.mock import patch
 from opensearchpy.exceptions import ConnectionError as OSConnectionError
 from sqlalchemy.exc import OperationalError
 
-from app.tasks import opensearch_integrity_task as sweeper
+from app.tasks.search import opensearch_integrity_task as sweeper
 
 _UUID = "11111111-1111-1111-1111-111111111111"
 _OTHER = "22222222-2222-2222-2222-222222222222"

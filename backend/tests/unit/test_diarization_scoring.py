@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.utils.rttm import words_to_rttm
+from app.services.transcription.rttm import words_to_rttm
 from tests.diarization_scoring import assign_words_from_turns
 from tests.diarization_scoring import boundary_prf
 from tests.diarization_scoring import count_bleed_islands

@@ -8,9 +8,9 @@ from app.core.env import env_str
 from app.core.queues import UtilityPriority
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
-from app.services.uuid_helpers import get_by_uuid_optional
-from app.utils.transcript_comparison import compare_transcripts
-from app.utils.transcript_comparison import export_baseline
+from app.services.access.uuid_helpers import get_by_uuid_optional
+from app.services.transcription.transcript_comparison import compare_transcripts
+from app.services.transcription.transcript_comparison import export_baseline
 
 logger = logging.getLogger(__name__)
 

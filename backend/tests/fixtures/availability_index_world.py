@@ -136,7 +136,7 @@ def make_media_file(db_session, user: User) -> MediaFile:
 def index_file(client, db_session, media_file: MediaFile) -> None:
     """Index every plane the way the indexing task does, availability from the row."""
     from app.core.config import settings
-    from app.services.file_availability import index_availability
+    from app.services.files.file_availability import index_availability
     from app.services.opensearch_service import index_transcript
     from app.services.search.indexing_service import TranscriptIndexingService
 

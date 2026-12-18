@@ -12,11 +12,11 @@ import uuid as uuid_pkg
 
 import pytest
 
-from app.services import gdpr_voiceprint_erasure as erasure
-from app.services import opensearch_erasure
 from app.services import opensearch_service as os_service
 from app.services.live import voiceprint_events as events
 from app.services.opensearch_service import speaker_maintenance
+from app.services.privacy import gdpr_voiceprint_erasure as erasure
+from app.services.privacy import opensearch_erasure
 
 pytestmark = pytest.mark.unit
 

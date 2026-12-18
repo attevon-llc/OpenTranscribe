@@ -115,7 +115,7 @@ def read_config(db: Session) -> GateConfig:
         Exception: Whatever the settings read raised; callers turn it into a refusal.
     """
     global _cached
-    from app.services.system_settings_service import get_settings_map
+    from app.services.system.system_settings_service import get_settings_map
 
     now = time.monotonic()
     use_cache = not _cache_disabled()

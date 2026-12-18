@@ -28,13 +28,6 @@ from app.api.rate_limit import get_auth_rate_limit
 from app.api.rate_limit import limiter
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
-from app.auth.invitations import GENERIC_INVALID
-from app.auth.invitations import INVALID_CODE
-from app.auth.invitations import accept_invitation
-from app.auth.invitations import create_invitation
-from app.auth.invitations import invitation_status
-from app.auth.invitations import lookup_invitation
-from app.auth.invitations import revoke_invitation
 from app.auth.roles import ELEVATED_ROLES
 from app.auth.roles import ROLE_SUPER_ADMIN
 from app.core.auth_types import AUTH_TYPE_LOCAL
@@ -47,8 +40,15 @@ from app.schemas.invitation import InvitationCreate
 from app.schemas.invitation import InvitationLookupRequest
 from app.schemas.invitation import InvitationLookupResponse
 from app.schemas.invitation import InvitationResponse
-from app.services.invitation_queries import list_invitations as list_invitations_query
-from app.services.uuid_helpers import get_by_uuid
+from app.services.access.uuid_helpers import get_by_uuid
+from app.services.auth.invitation_queries import list_invitations as list_invitations_query
+from app.services.auth.invitations import GENERIC_INVALID
+from app.services.auth.invitations import INVALID_CODE
+from app.services.auth.invitations import accept_invitation
+from app.services.auth.invitations import create_invitation
+from app.services.auth.invitations import invitation_status
+from app.services.auth.invitations import lookup_invitation
+from app.services.auth.invitations import revoke_invitation
 
 logger = logging.getLogger(__name__)
 

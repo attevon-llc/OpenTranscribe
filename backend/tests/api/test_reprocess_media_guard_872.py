@@ -35,7 +35,7 @@ from app.models.media import Analytics
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
-from app.utils.file_retry import reset_file_for_retry
+from app.services.jobs.file_retry import reset_file_for_retry
 
 
 def _make_file_with_transcript(db_session, owner, **overrides) -> MediaFile:
@@ -106,7 +106,7 @@ def storage_probe(monkeypatch):
             return result
 
         monkeypatch.setattr(
-            "app.services.minio_service.object_exists_and_size",
+            "app.services.storage.minio_service.object_exists_and_size",
             fake_object_exists_and_size,
         )
 

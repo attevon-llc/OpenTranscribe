@@ -293,8 +293,8 @@ def start_purge(
     """
     import uuid
 
-    from app.tasks.privacy_purge_task import TASK_TYPE
-    from app.tasks.privacy_purge_task import privacy_purge_task
+    from app.tasks.privacy.privacy_purge_task import TASK_TYPE
+    from app.tasks.privacy.privacy_purge_task import privacy_purge_task
     from app.utils.task_utils import TASK_STATUS_FAILED
     from app.utils.task_utils import create_task_record
     from app.utils.task_utils import update_task_status

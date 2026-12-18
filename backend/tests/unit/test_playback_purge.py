@@ -17,9 +17,9 @@ from kombu.exceptions import OperationalError
 
 from app.core.celery_routing import TASK_ROUTES
 from app.engine_client import playback as engine_playback
-from app.services import file_cleanup_service as cleanup
+from app.services.files import file_cleanup_service as cleanup
 from app.services.playback import purge_service
-from app.tasks import playback_purge
+from app.tasks.playback import playback_purge
 
 pytestmark = pytest.mark.unit
 
@@ -163,9 +163,9 @@ def test_a_file_purge_queues_the_cache_purge(queued, monkeypatch):
 
 def test_a_takedown_queues_the_cache_purge(admin_user, db_session, queued, monkeypatch):
     from app.models.media import MediaFile
-    from app.services import minio_service
-    from app.services.takedown_service import TakedownActor
-    from app.services.takedown_service import quarantine_file
+    from app.services.storage import minio_service
+    from app.services.takedown.takedown_service import TakedownActor
+    from app.services.takedown.takedown_service import quarantine_file
 
     monkeypatch.setattr(
         minio_service,
@@ -173,10 +173,10 @@ def test_a_takedown_queues_the_cache_purge(admin_user, db_session, queued, monke
         lambda *_a, **_k: minio_service.QuarantineTagWrite("absent"),
     )
     monkeypatch.setattr(
-        "app.services.storage_presign_identity.presign_identity_available", lambda: True
+        "app.services.storage.storage_presign_identity.presign_identity_available", lambda: True
     )
     monkeypatch.setattr(
-        "app.services.media_revocation_cache.remove_cache_copies", lambda *_a, **_k: []
+        "app.services.takedown.media_revocation_cache.remove_cache_copies", lambda *_a, **_k: []
     )
     row = MediaFile(
         filename="a.avi",
@@ -208,7 +208,7 @@ def test_a_track_change_queues_the_cache_purge(queued, monkeypatch):
     def _no_storage(*_a, **_k):
         raise RuntimeError("storage is not part of this test")
 
-    monkeypatch.setattr("app.services.minio_bucket_admin.MinIOService", _no_storage)
+    monkeypatch.setattr("app.services.storage.minio_bucket_admin.MinIOService", _no_storage)
 
     drop_stale_track_artifacts(
         TrackChange(file_id=1, file_uuid=FILE_UUID, filename="a.mkv", rendition=None)

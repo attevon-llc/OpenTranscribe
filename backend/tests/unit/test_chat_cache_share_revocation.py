@@ -31,7 +31,7 @@ from unittest.mock import MagicMock
 import pytest
 from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 
-from app.tasks import search_file_field_tasks
+from app.tasks.search import search_file_field_tasks
 from tests.fixtures.space_handles import original_space
 
 pytestmark = pytest.mark.unit
@@ -50,7 +50,7 @@ def _stub_opensearch_client(update_by_query_side_effect=None):
 def _stub_permission_service(monkeypatch):
     """Every file resolves to one accessible user, no DB needed."""
     monkeypatch.setattr(
-        "app.services.permission_service.PermissionService.get_users_with_file_access",
+        "app.services.access.permission_service.PermissionService.get_users_with_file_access",
         staticmethod(lambda db, file_id: [1]),
     )
 

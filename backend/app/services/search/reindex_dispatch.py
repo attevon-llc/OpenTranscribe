@@ -110,7 +110,7 @@ def queue_transcript_reindex(
     claimed = False
     try:
         from app.core.redis import get_request_redis
-        from app.tasks.search_indexing_task import index_transcript_search_task
+        from app.tasks.search.search_indexing_task import index_transcript_search_task
 
         redis = get_request_redis()
         claimed = bool(redis.set(key, "1", nx=True, ex=TRANSCRIPT_REINDEX_DEBOUNCE_SECONDS))
@@ -144,7 +144,7 @@ def _report_queued(file_id: int, db: Session | None) -> None:
     """The file's search index is outstanding again until the queued rebuild reports."""
     from app.core.enums import PostProcessingState
     from app.core.enums import PostProcessingTask
-    from app.services import post_processing_status
+    from app.services.files import post_processing_status
 
     post_processing_status.report(
         PostProcessingTask.SEARCH_INDEXING, PostProcessingState.QUEUED, file_id=file_id, db=db

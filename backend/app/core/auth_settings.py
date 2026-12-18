@@ -96,7 +96,7 @@ class DynamicAuthSettings:
         # Try database
         if self._db:
             try:
-                from app.services.auth_config_service import AuthConfigService
+                from app.services.auth.auth_config_service import AuthConfigService
 
                 db_value = AuthConfigService.get_effective_config(self._db, key)
                 if db_value is not None:

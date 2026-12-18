@@ -32,13 +32,13 @@ from app.schemas.media import MediaFile as MediaFileSchema
 from app.schemas.trash import TrashedFile
 from app.schemas.trash import TrashPage
 from app.schemas.trash import TrashPurgeQueued
-from app.services import trash_access
-from app.services import trash_service
-from app.services.hold_guard import hold_state
-from app.services.hold_guard import hold_states
-from app.services.hold_guard import refusal_detail
-from app.services.request_context import RequestContext
-from app.services.trash_queries import trash_page
+from app.services.access.request_context import RequestContext
+from app.services.holds.hold_guard import hold_state
+from app.services.holds.hold_guard import hold_states
+from app.services.holds.hold_guard import refusal_detail
+from app.services.trash import trash_access
+from app.services.trash import trash_service
+from app.services.trash.trash_queries import trash_page
 
 router = APIRouter()
 
@@ -112,7 +112,7 @@ def restore_file(
 
 def _not_in_trash_or_404(db: Session, file_uuid: str, ctx: RequestContext) -> None:
     """Raise 409 ``FILE_NOT_IN_TRASH`` for a live file the caller may delete, else 404."""
-    from app.services.delete_permissions import get_deletable_file
+    from app.services.access.delete_permissions import get_deletable_file
 
     try:
         get_deletable_file(

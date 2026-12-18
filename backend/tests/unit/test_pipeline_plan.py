@@ -17,11 +17,11 @@ import json
 import pytest
 
 from app.core.queues import CeleryQueues
-from app.services.pipeline_plan import ISSUE_MESSAGES
-from app.services.pipeline_plan import DiarizerConfigInfo
-from app.services.pipeline_plan import PipelinePlan
-from app.services.pipeline_plan import PlanInputs
-from app.services.pipeline_plan import resolve_pipeline_plan
+from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
+from app.services.transcription.pipeline_plan import DiarizerConfigInfo
+from app.services.transcription.pipeline_plan import PipelinePlan
+from app.services.transcription.pipeline_plan import PlanInputs
+from app.services.transcription.pipeline_plan import resolve_pipeline_plan
 
 #: Transcription profiles, named by what matters to the matrix.
 ASR = {
@@ -361,7 +361,7 @@ def test_lite_plans_no_local_speaker_detection_anywhere():
 
 def test_post_stage_queue_refuses_this_servers_engine_on_lite():
     from app.core.exceptions import PipelinePlanRefusedError
-    from app.services.pipeline_plan import post_stage_queue
+    from app.services.transcription.pipeline_plan import post_stage_queue
 
     assert post_stage_queue("local", "full") == CeleryQueues.ENGINE
     assert post_stage_queue("pyannote_ai", "lite") == CeleryQueues.CLOUD_ASR

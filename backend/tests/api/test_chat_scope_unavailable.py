@@ -16,8 +16,8 @@ from fastapi import status
 
 from app.models.media import MediaFile
 from app.schemas.chat import ChatScope
+from app.services.access.request_context import RequestContext
 from app.services.chat.context_resolver import scope_is_unavailable
-from app.services.request_context import RequestContext
 
 pytestmark = pytest.mark.xdist_group("chat_scope_unavailable")
 

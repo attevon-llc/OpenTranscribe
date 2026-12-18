@@ -14,7 +14,7 @@ from app.models.speaker import SpeakerClusterMember
 from app.services.privacy.policy import declined_file_ids
 
 if TYPE_CHECKING:
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
 logger = logging.getLogger(__name__)
 

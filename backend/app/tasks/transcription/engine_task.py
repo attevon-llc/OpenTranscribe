@@ -47,6 +47,7 @@ from app.core.task_liveness import run_heartbeat
 from app.core.worker_shutdown import TranscriptionAbortedError
 from app.db.session_utils import session_scope
 from app.engine_client._gen import engine_pb2 as pb
+from app.engine_client.audio_loader import cleanup_shared_volume_wav
 from app.engine_client.client import EngineClient
 from app.engine_client.client import get_client
 from app.engine_client.errors import EngineError
@@ -60,13 +61,12 @@ from app.engine_client.request_builder import translation_available
 from app.engine_client.stream import consume_job
 from app.models.media import MediaFile
 from app.models.user import User
+from app.services.diarization.boundary_resolver import BoundarySmoothingConfig
 from app.services.local_models.catalog_profile import HOSTED
 from app.services.local_models.catalog_profile import catalog_profile
 from app.services.local_models.catalog_profile import require_offered
 from app.services.local_models.licence_acceptance import require_accepted
-from app.services.transcription_defaults import get_deployment_verbatim_fillers
-from app.transcription.boundary_resolver import BoundarySmoothingConfig
-from app.transcription.engine.audio_loader import cleanup_shared_volume_wav
+from app.services.transcription.transcription_defaults import get_deployment_verbatim_fillers
 from app.utils.task_utils import update_task_status
 
 from .cancellation import finish_cancelled
@@ -247,7 +247,7 @@ def run_engine_job(
     # The engine has read the staged WAV; a retry before this point still finds it.
     cleanup_shared_volume_wav(inputs.scratch_path or None)
     provenance = _note_translate_fallback(_provenance(result), inputs)
-    from app.services.pipeline_stage_record_service import record_engine_timings
+    from app.services.transcription.pipeline_stage_record_service import record_engine_timings
 
     record_engine_timings(
         ctx.task_id,
@@ -369,8 +369,8 @@ def _on_engine_error(task: Any, ctx: TranscriptionContext, exc: EngineError) -> 
     if exc.outcome is Outcome.RETRY_ONCE and _first_deadline(ctx.task_id):
         _retry_engine_stage(task, exc, _DEADLINE_RETRY_S)
     if exc.outcome is Outcome.REQUEUE_INFRA:
-        from app.services.transcription_retry import allow_infra_requeue
-        from app.services.transcription_retry import fail_interrupted_run
+        from app.services.transcription.transcription_retry import allow_infra_requeue
+        from app.services.transcription.transcription_retry import fail_interrupted_run
 
         allowed, _count = allow_infra_requeue(ctx.file_uuid)
         if allowed:

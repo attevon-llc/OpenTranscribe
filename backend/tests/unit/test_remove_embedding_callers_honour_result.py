@@ -19,7 +19,7 @@ pytestmark = pytest.mark.unit
 
 def test_a_profile_embedding_that_was_not_removed_is_logged(monkeypatch, caplog):
     from app.services import opensearch_service
-    from app.services import profile_embedding_service as pes
+    from app.services.speakers import profile_embedding_service as pes
 
     monkeypatch.setattr(opensearch_service, "remove_profile_embedding", lambda _u: False)
     profile: Any = SimpleNamespace(
@@ -33,7 +33,7 @@ def test_a_profile_embedding_that_was_not_removed_is_logged(monkeypatch, caplog)
 
 
 def test_a_merge_source_voiceprint_that_stays_is_logged(monkeypatch, caplog):
-    from app.api.endpoints import speakers_merge
+    from app.api.endpoints.speakers import speakers_merge
     from app.services import opensearch_service
 
     monkeypatch.setattr(

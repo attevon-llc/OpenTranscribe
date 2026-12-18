@@ -25,8 +25,8 @@ from app.auth.audit_events import AuditEventType
 from app.auth.roles import ROLE_SUPER_ADMIN
 from app.core.config import settings
 from app.models.user import User
-from app.services import account_lifecycle_service
-from app.services.account_lifecycle_service import run_inactivity_sweep
+from app.services.accounts import account_lifecycle_service
+from app.services.accounts.account_lifecycle_service import run_inactivity_sweep
 
 # Shares a worker with test_last_super_admin_guard.py, whose concurrency test commits
 # active super_admins that this module's "lone super_admin" tests must not see.
@@ -242,7 +242,7 @@ def test_the_sweep_decides_through_the_shared_locking_count(
     ``test_last_super_admin_guard.py::TestConcurrentGuardsSerialize``); this pins that
     the sweep goes through it, with the accounts it already disabled excluded.
     """
-    from app.services import account_security_service
+    from app.services.accounts import account_security_service
 
     calls: list[tuple[int, frozenset[int]]] = []
     real = account_security_service.count_other_active_super_admins

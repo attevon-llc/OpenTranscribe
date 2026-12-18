@@ -31,8 +31,8 @@ from sqlalchemy.orm import Session
 
 from app.models.auth_config import AuthConfig
 from app.models.auth_config import AuthConfigAudit
-from app.services import auth_config_keys
-from app.services.auth_config_service import AuthConfigService
+from app.services.auth import auth_config_keys
+from app.services.auth.auth_config_service import AuthConfigService
 from app.utils.encryption import SecretDecryptionError
 from tests.helpers import does_not_raise
 
@@ -93,7 +93,7 @@ class TestAuthConfigServiceGetConfig:
         mock_config.is_sensitive = True
         mock_db.query.return_value.filter.return_value.first.return_value = mock_config
 
-        with patch("app.services.auth_config_service.decrypt_api_key") as mock_decrypt:
+        with patch("app.services.auth.auth_config_service.decrypt_api_key") as mock_decrypt:
             mock_decrypt.return_value = "decrypted_value"
             result = AuthConfigService.get_config(mock_db, "sensitive_key")
             assert result == "decrypted_value"
@@ -126,7 +126,7 @@ class TestAuthConfigServiceGetConfig:
         mock_config.is_sensitive = True
         mock_db.query.return_value.filter.return_value.first.return_value = mock_config
 
-        with patch("app.services.auth_config_service.decrypt_api_key") as mock_decrypt:
+        with patch("app.services.auth.auth_config_service.decrypt_api_key") as mock_decrypt:
             mock_decrypt.side_effect = SecretDecryptionError("Decryption failed")
             result = AuthConfigService.get_config(mock_db, "sensitive_key")
             assert result is None, "must not hand back the ciphertext"
@@ -143,7 +143,7 @@ class TestAuthConfigServiceGetConfig:
         mock_config.is_sensitive = True
         mock_db.query.return_value.filter.return_value.first.return_value = mock_config
 
-        with patch("app.services.auth_config_service.decrypt_api_key") as mock_decrypt:
+        with patch("app.services.auth.auth_config_service.decrypt_api_key") as mock_decrypt:
             mock_decrypt.return_value = None
             result = AuthConfigService.get_config(mock_db, "sensitive_key")
             assert result is None, "must not silently fall back to the ciphertext"
@@ -201,7 +201,7 @@ class TestAuthConfigServiceSetConfig:
 
     def test_set_config_encrypts_sensitive(self, mock_db):
         """Test that sensitive values are encrypted."""
-        with patch("app.services.auth_config_service.encrypt_api_key") as mock_encrypt:
+        with patch("app.services.auth.auth_config_service.encrypt_api_key") as mock_encrypt:
             mock_encrypt.return_value = "encrypted"
             config = AuthConfigService.set_config(
                 db=mock_db,
@@ -350,7 +350,7 @@ class TestAuthConfigServiceBulkUpdate:
         ``oidc_client_secret`` belongs to ``oidc`` and writing it through
         the LDAP tab is now a ValueError, so each goes to its own category.
         """
-        with patch("app.services.auth_config_service.encrypt_api_key") as mock_encrypt:
+        with patch("app.services.auth.auth_config_service.encrypt_api_key") as mock_encrypt:
             mock_encrypt.return_value = "encrypted"
 
             ldap = AuthConfigService.bulk_update_category(
@@ -403,7 +403,7 @@ class TestAuthConfigServiceEffectiveConfig:
         """Test fallback to environment settings."""
         mock_db.query.return_value.filter.return_value.first.return_value = None
 
-        with patch("app.services.auth_config_service.settings") as mock_settings:
+        with patch("app.services.auth.auth_config_service.settings") as mock_settings:
             mock_settings.LDAP_ENABLED = True
             result = AuthConfigService.get_effective_config(mock_db, "ldap_enabled")
 
@@ -528,7 +528,7 @@ class TestAuthConfigAudit:
 
     def test_sensitive_values_masked_in_audit(self, mock_db):
         """Test that sensitive values are masked in audit log."""
-        with patch("app.services.auth_config_service.encrypt_api_key") as mock_encrypt:
+        with patch("app.services.auth.auth_config_service.encrypt_api_key") as mock_encrypt:
             mock_encrypt.return_value = "encrypted"
             AuthConfigService.set_config(
                 db=mock_db,
@@ -667,7 +667,7 @@ class TestAuthConfigServiceMigration:
 
     def test_migrate_from_env(self, mock_db):
         """Test migrating settings from environment to database."""
-        with patch("app.services.auth_config_service.settings") as mock_settings:
+        with patch("app.services.auth.auth_config_service.settings") as mock_settings:
             mock_settings.LDAP_ENABLED = True
             mock_settings.LDAP_SERVER = "ldap.example.com"
             mock_settings.LDAP_PORT = 636
@@ -698,7 +698,7 @@ class TestAuthConfigServiceMigration:
         existing_config = MagicMock(spec=AuthConfig)
         mock_db.query.return_value.filter.return_value.first.return_value = existing_config
 
-        with patch("app.services.auth_config_service.settings") as mock_settings:
+        with patch("app.services.auth.auth_config_service.settings") as mock_settings:
             mock_settings.LDAP_ENABLED = True
 
             count = AuthConfigService.migrate_from_env(mock_db, user_id=1)

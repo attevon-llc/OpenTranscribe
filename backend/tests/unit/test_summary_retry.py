@@ -1,4 +1,4 @@
-"""``app/tasks/summary_retry.py`` -- the failed-AI-summary retry helpers.
+"""``app/tasks/summaries/summary_retry.py`` -- the failed-AI-summary retry helpers.
 
 ``reset_summary_for_retry`` / ``retry_summary_if_available`` are called from
 ``POST /files/{file_uuid}/retry-summary`` (``api/endpoints/files/summary_status.py``).
@@ -10,7 +10,7 @@
     if not media_file:
         return False
 
--- but ``get_file_by_uuid`` (``app/services/uuid_helpers.py``) raises
+-- but ``get_file_by_uuid`` (``app/services/access/uuid_helpers.py``) raises
 ``fastapi.HTTPException(404)`` on a missing row and ``HTTPException(400)`` on a
 malformed UUID string; it never returns a falsy value. The ``if not media_file``
 branch was dead code, and a missing/malformed ``file_uuid`` raised an uncaught
@@ -53,8 +53,8 @@ from sqlalchemy.exc import OperationalError
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.tasks import summarization
-from app.tasks import summary_retry
+from app.tasks.summaries import summarization
+from app.tasks.summaries import summary_retry
 
 
 @pytest.fixture
@@ -308,7 +308,7 @@ class TestRetrySummaryIfAvailable:
             return _Healthy() if user_id == owner else None
 
         monkeypatch.setattr(
-            "app.services.llm_service.LLMService.create_from_user_settings", _settings
+            "app.services.llm.llm_service.LLMService.create_from_user_settings", _settings
         )
         calls: list[str] = []
         monkeypatch.setattr(
@@ -330,7 +330,7 @@ class TestRetrySummaryIfAvailable:
         self, db_session, make_media_file, monkeypatch
     ):
         monkeypatch.setattr(
-            "app.services.llm_service.LLMService.create_from_user_settings",
+            "app.services.llm.llm_service.LLMService.create_from_user_settings",
             lambda user_id, task=None: None,
         )
         calls: list[str] = []

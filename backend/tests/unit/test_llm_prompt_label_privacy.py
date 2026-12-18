@@ -15,8 +15,8 @@ import uuid as uuid_pkg
 import pytest
 
 from app.services.privacy import policy
-from app.utils.transcript_builders import build_full_transcript
-from app.utils.transcript_builders import build_speaker_segments
+from app.services.transcripts.transcript_builders import build_full_transcript
+from app.services.transcripts.transcript_builders import build_speaker_segments
 from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.privacy_switches import set_instance_switch
 from tests.fixtures.provenance_world import ALICE
@@ -36,7 +36,7 @@ def _reset_ceiling():
 
 @pytest.fixture
 def summarization_inputs(monkeypatch, db_session):
-    from app.tasks import summarization_inputs
+    from app.tasks.summaries import summarization_inputs
 
     @contextlib.contextmanager
     def scope():

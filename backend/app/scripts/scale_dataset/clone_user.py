@@ -27,7 +27,7 @@ from app.scripts.scale_dataset.population import Population
 from app.scripts.scale_dataset.population import UserPlan
 from app.scripts.scale_dataset.population import rng
 from app.scripts.scale_dataset.roster import RosterCollector
-from app.services.tag_service import normalize_tag_name
+from app.services.tags.tag_service import normalize_tag_name
 
 
 @dataclass(frozen=True)

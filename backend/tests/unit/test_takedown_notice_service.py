@@ -24,23 +24,25 @@ from app.models.organization import Organization
 from app.models.takedown import TakedownNotice
 from app.models.takedown import TakedownNoticeFile
 from app.models.user import User
-from app.services.takedown_notice_service import TakedownNoticeError
-from app.services.takedown_notice_service import create_notice
-from app.services.takedown_notice_service import derive_notice_status
-from app.services.takedown_notice_service import transition_link
-from app.services.takedown_service import TakedownActor
-from app.services.takedown_service import quarantine_file
-from app.services.takedown_service import release_file
+from app.services.takedown.takedown_notice_service import TakedownNoticeError
+from app.services.takedown.takedown_notice_service import create_notice
+from app.services.takedown.takedown_notice_service import derive_notice_status
+from app.services.takedown.takedown_notice_service import transition_link
+from app.services.takedown.takedown_service import TakedownActor
+from app.services.takedown.takedown_service import quarantine_file
+from app.services.takedown.takedown_service import release_file
 
 
 @pytest.fixture(autouse=True)
 def _no_side_effects(monkeypatch):
     """Storage, cache and owner-notice side effects are not what these tests are about."""
     monkeypatch.setattr("app.services.chat.retrieval_cache.bump_corpus_version", MagicMock())
-    monkeypatch.setattr("app.services.takedown_service.notify_owner_takedown", MagicMock())
-    monkeypatch.setattr("app.services.takedown_service.notify_owner_release", MagicMock())
-    monkeypatch.setattr("app.services.takedown_service.audit_takedown", MagicMock())
-    monkeypatch.setattr("app.tasks.erasure_reconciliation.notify_hold_released", MagicMock())
+    monkeypatch.setattr("app.services.takedown.takedown_service.notify_owner_takedown", MagicMock())
+    monkeypatch.setattr("app.services.takedown.takedown_service.notify_owner_release", MagicMock())
+    monkeypatch.setattr("app.services.takedown.takedown_service.audit_takedown", MagicMock())
+    monkeypatch.setattr(
+        "app.tasks.privacy.erasure_reconciliation.notify_hold_released", MagicMock()
+    )
 
 
 def _file(db, owner, organization_id=None) -> MediaFile:
@@ -135,7 +137,7 @@ def test_a_link_that_cannot_be_written_leaves_the_file_untouched(
     savepoint = db_session.begin_nested()
     monkeypatch.setattr(db_session, "rollback", savepoint.rollback)
     boom = MagicMock(side_effect=RuntimeError("link insert failed"))
-    monkeypatch.setattr("app.services.takedown_service.record_quarantine", boom)
+    monkeypatch.setattr("app.services.takedown.takedown_service.record_quarantine", boom)
 
     with pytest.raises(RuntimeError):
         _quarantine(db_session, file, admin_user)

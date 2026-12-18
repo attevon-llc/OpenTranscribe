@@ -30,11 +30,11 @@ from typing import Any
 from typing import Final
 
 from app.core import constants
-from app.services import minio_service
 from app.services.playback.decision import PlaybackRoute
+from app.services.storage import minio_service
 
 if TYPE_CHECKING:
-    from app.services.storage_versions import RemovalResult
+    from app.services.storage.storage_versions import RemovalResult
 
 _PLAYLIST_TAIL = f"{constants.PLAYBACK_PRE_RENDER_SUFFIX}/{constants.PLAYBACK_PRE_RENDER_PLAYLIST}"
 

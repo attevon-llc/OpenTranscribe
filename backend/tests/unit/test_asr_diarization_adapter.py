@@ -621,8 +621,8 @@ def test_a_vendor_rate_limit_stays_retryable_with_a_fixed_sentence():
 
 
 def test_the_configuration_error_classifies_as_a_permanent_settings_problem():
-    from app.services.error_categorization_service import ErrorCategorizationService
-    from app.services.error_categorization_service import UserErrorReason
+    from app.services.transcription.error_categorization_service import ErrorCategorizationService
+    from app.services.transcription.error_categorization_service import UserErrorReason
     from app.utils.error_classification import ErrorCategory
 
     classified = ErrorCategorizationService.classify_failure(str(DiarizerConfigUnusableError()))
@@ -634,8 +634,8 @@ def test_the_configuration_error_classifies_as_a_permanent_settings_problem():
 
 def test_the_vendor_failure_sentence_reads_back_as_a_generic_failure_not_a_network_one():
     """If a caller ever stores it, it must not borrow a network/auth reason or retry class."""
-    from app.services.error_categorization_service import ErrorCategorizationService
-    from app.services.error_categorization_service import UserErrorReason
+    from app.services.transcription.error_categorization_service import ErrorCategorizationService
+    from app.services.transcription.error_categorization_service import UserErrorReason
     from app.utils.error_classification import ErrorCategory
 
     classified = ErrorCategorizationService.classify_failure(DiarizationProviderFailedError.MESSAGE)

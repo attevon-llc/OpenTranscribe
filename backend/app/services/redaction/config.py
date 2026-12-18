@@ -24,8 +24,8 @@ from sqlalchemy.orm import Session
 from app.core import redaction_defaults
 from app.core.env import parse_bool
 from app.core.redaction_config import EffectiveRedactionConfig
-from app.core.tenant_limits import RedactionFloor as TenantRedactionFloor
-from app.core.tenant_limits import resolve_redaction_floor
+from app.services.organizations.tenant_limits import RedactionFloor as TenantRedactionFloor
+from app.services.organizations.tenant_limits import resolve_redaction_floor
 
 # Re-imported, NOT redefined (issue #545). The copy that used to live here returned "en" for
 # every sentinel and echoed everything else verbatim, which is what made `detector_language_
@@ -135,7 +135,7 @@ def _load_admin_policy(db: Session) -> dict:
     Reads every policy key in a single SELECT (via ``get_settings_map``)
     instead of one round-trip per key.
     """
-    from app.services.system_settings_service import get_settings_map
+    from app.services.system.system_settings_service import get_settings_map
 
     policy = get_settings_map(db, list(_ADMIN_POLICY_KEYS))
 

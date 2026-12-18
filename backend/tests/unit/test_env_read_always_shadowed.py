@@ -18,7 +18,7 @@ from tests.fixtures.compose_tree import compose_files
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 APP_DIR = REPO_ROOT / "backend" / "app"
-CONFIG_SRC = APP_DIR / "transcription" / "config.py"
+CONFIG_SRC = APP_DIR / "services" / "transcription" / "config.py"
 PIPELINES_SRC = APP_DIR / "tasks" / "transcription" / "pipelines.py"
 
 _ENV_NAME = re.compile(r"[A-Z_][A-Z0-9_]*")

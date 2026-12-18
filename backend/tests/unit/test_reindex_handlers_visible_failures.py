@@ -7,9 +7,9 @@ import pytest
 from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-from app.tasks import reindex_completion
-from app.tasks import reindex_index_ops
-from app.tasks import reindex_run_state
+from app.tasks.search import reindex_completion
+from app.tasks.search import reindex_index_ops
+from app.tasks.search import reindex_run_state
 
 
 def _traceback_logged(caplog, fragment: str) -> bool:

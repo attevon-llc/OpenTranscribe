@@ -37,7 +37,7 @@ from sqlalchemy.orm import Session
 from app.api.endpoints.scim.errors import SCIMError
 from app.db.base import get_db
 from app.models.scim_token import SCIMToken
-from app.services.scim_token_service import verify_token
+from app.services.scim.scim_token_service import verify_token
 
 logger = logging.getLogger(__name__)
 

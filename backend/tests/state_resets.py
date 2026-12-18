@@ -10,7 +10,7 @@ from __future__ import annotations
 
 def reset_resolvers() -> None:
     """Restore the community tenant-limit resolvers."""
-    from app.core import tenant_limits as tl
+    from app.services.organizations import tenant_limits as tl
 
     tl._retention_resolver = tl._community_retention_resolver
     tl._min_retention_resolver = tl._community_min_retention_resolver
@@ -22,7 +22,7 @@ def reset_resolvers() -> None:
 
 def reset_tenancy_mode_cache() -> None:
     """Forget the cached tenancy-mode detection."""
-    from app.services import platform_access as pa
+    from app.services.access import platform_access as pa
 
     with pa._lock:
         pa._multi_latched = False

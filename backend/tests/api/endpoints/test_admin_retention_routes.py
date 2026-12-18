@@ -27,7 +27,7 @@ import pytest
 from fastapi import status
 
 from app.models.system_settings import SystemSettings
-from app.services import system_settings_service as sss
+from app.services.system import system_settings_service as sss
 
 BASE = "/api/admin/settings/retention-config"
 

@@ -21,13 +21,13 @@ from fixtures.tag_world import word
 
 from app.core.config import settings
 from app.models.tag import Tag
-from app.services.tag_catalog import TagKind
-from app.services.tag_collisions import colliding_ids
-from app.services.tag_collisions import repair_stored_forms
-from app.services.tag_operations import TagNotFoundError
-from app.services.tag_scope import TAG_OWNERSHIPS
-from app.services.tag_scope import TagScope
-from app.services.tag_service import normalize_tag_name
+from app.services.tags.tag_catalog import TagKind
+from app.services.tags.tag_collisions import colliding_ids
+from app.services.tags.tag_collisions import repair_stored_forms
+from app.services.tags.tag_operations import TagNotFoundError
+from app.services.tags.tag_scope import TAG_OWNERSHIPS
+from app.services.tags.tag_scope import TagScope
+from app.services.tags.tag_service import normalize_tag_name
 
 
 @pytest.fixture(autouse=True)

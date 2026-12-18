@@ -17,7 +17,7 @@ import pytest
 from sqlalchemy import text
 
 from app.models.audit_outbox import AuditOutbox
-from app.services import trash_purge
+from app.services.trash import trash_purge
 from tests.fixtures.trash_world import exists
 from tests.fixtures.trash_world import make_file
 from tests.fixtures.trash_world import trash
@@ -121,7 +121,7 @@ def test_the_purge_records_file_purge_with_no_person_as_actor(
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "AUDIT_LOG_ENABLED", True)
-    monkeypatch.setattr("app.services.audit_outbox.deliver_staged", lambda _db: None)
+    monkeypatch.setattr("app.services.audit.audit_outbox.deliver_staged", lambda _db: None)
     media_file = make_file(db_session, normal_user)
     trash(db_session, normal_user, media_file, overdue=True)
 
@@ -140,7 +140,7 @@ def test_the_purge_records_file_purge_with_no_person_as_actor(
 
 
 def test_the_beat_task_runs_the_purge(normal_user, db_session, destroyed):
-    from app.tasks.trash import purge_trash
+    from app.tasks.trash.trash import purge_trash
 
     media_file = make_file(db_session, normal_user)
     trash(db_session, normal_user, media_file, overdue=True)
@@ -156,10 +156,10 @@ def test_the_beat_task_runs_the_purge(normal_user, db_session, destroyed):
 
 @pytest.mark.usefixtures("no_receipt_measurement", "no_erasure_extras")
 def test_gdpr_erasure_destroys_a_trashed_file_at_once(db_session, monkeypatch):
-    import app.services.account_purge as account_purge
+    import app.services.accounts.account_purge as account_purge
     from app.core.security import get_password_hash
     from app.models.user import User
-    from app.services.gdpr_erasure_service import erase_user
+    from app.services.privacy.gdpr_erasure_service import erase_user
 
     monkeypatch.setattr(account_purge, "purge_account_external_copies", lambda _plan: [])
     subject = User(

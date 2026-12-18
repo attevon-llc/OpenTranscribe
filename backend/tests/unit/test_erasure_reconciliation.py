@@ -36,7 +36,7 @@ from app.models.erasure import ErasureReceipt
 from app.models.media import MediaFile
 from app.models.organization import Organization
 from app.models.user import User
-from app.services import erasure_ledger_service as ledger
+from app.services.privacy import erasure_ledger_service as ledger
 from tests.audit_maintenance import audit_maintenance
 
 # One worker for the whole module. The sweep walks EVERY committed ledger entry (the index
@@ -113,21 +113,23 @@ def quiet_stores(no_receipt_measurement):
     """
     with (
         patch(
-            "app.services.file_cleanup_service.delete_file_storage_artifacts",
+            "app.services.files.file_cleanup_service.delete_file_storage_artifacts",
             return_value=True,
         ),
         patch(
-            "app.services.file_cleanup_service._cleanup_opensearch_for_file",
+            "app.services.files.file_cleanup_service._cleanup_opensearch_for_file",
             return_value=[],
         ),
-        patch("app.services.gdpr_erasure_service._erase_speaker_voiceprints", return_value=0),
+        patch(
+            "app.services.privacy.gdpr_erasure_service._erase_speaker_voiceprints", return_value=0
+        ),
         patch("app.services.opensearch_service.remove_profile_embedding", return_value=True),
         # The extra deletes (object prefixes, derived cache, multipart, mirror, lockout) go
         # straight at MinIO/Redis; unreachable, each appends an error and the erasure stays
         # partial. Same stand-in the other erasure suites use.
-        patch("app.services.gdpr_erasure_service.erase_extras"),
-        patch("app.services.gdpr_erasure_service.audit_logger"),
-        patch("app.services.erasure_ledger_service.audit_logger"),
+        patch("app.services.privacy.gdpr_erasure_service.erase_extras"),
+        patch("app.services.privacy.gdpr_erasure_service.audit_logger"),
+        patch("app.services.privacy.erasure_ledger_service.audit_logger"),
     ):
         yield
 
@@ -151,7 +153,7 @@ def sweep(db_session, quiet_stores, tmp_path, monkeypatch):
         db_session.commit()
 
     def _run():
-        from app.tasks.erasure_reconciliation import erasure_reconciliation_sweep
+        from app.tasks.privacy.erasure_reconciliation import erasure_reconciliation_sweep
 
         with patch("app.db.session_utils.session_scope", _test_session_scope):
             return erasure_reconciliation_sweep.run()
@@ -164,7 +166,7 @@ def sweep(db_session, quiet_stores, tmp_path, monkeypatch):
 
 def test_a_legal_hold_defers_the_erasure_and_the_ledger_records_why(db_session, quiet_stores):
     """The pre-condition for everything below: the hold really does stop the erasure."""
-    from app.services.gdpr_erasure_service import erase_user
+    from app.services.privacy.gdpr_erasure_service import erase_user
 
     user = _mk_user(db_session, "held")
     _mk_file(db_session, user=user, legal_hold=True)
@@ -194,7 +196,7 @@ def test_the_sweep_finishes_the_erasure_once_the_hold_is_released(db_session, sw
     Note what is asserted: not "the sweep ran", but that the ``user`` row, which the FK
     kept alive through the deferral, is *gone* — and that the ledger now says complete.
     """
-    from app.services.gdpr_erasure_service import erase_user
+    from app.services.privacy.gdpr_erasure_service import erase_user
 
     user = _mk_user(db_session, "released")
     media = _mk_file(db_session, user=user, legal_hold=True)
@@ -226,7 +228,7 @@ def test_the_sweep_finishes_the_erasure_once_the_hold_is_released(db_session, sw
 def test_the_sweep_leaves_a_still_held_erasure_deferred(db_session, sweep):
     """The control. A sweep that completed everything it touched would pass the test
     above while destroying the evidence a live legal hold exists to preserve."""
-    from app.services.gdpr_erasure_service import erase_user
+    from app.services.privacy.gdpr_erasure_service import erase_user
 
     user = _mk_user(db_session, "stillheld")
     _mk_file(db_session, user=user, legal_hold=True)
@@ -250,7 +252,7 @@ def test_the_sweep_leaves_a_still_held_erasure_deferred(db_session, sweep):
 def test_a_retry_updates_the_original_entry_rather_than_opening_a_second(db_session, sweep):
     """A new entry per tick would restart the Art. 12(3) clock, so it could never expire —
     the exact failure the ledger exists to prevent, reintroduced by the fix for it."""
-    from app.services.gdpr_erasure_service import erase_user
+    from app.services.privacy.gdpr_erasure_service import erase_user
 
     user = _mk_user(db_session, "onerow")
     _mk_file(db_session, user=user, legal_hold=True)
@@ -281,8 +283,8 @@ def test_releasing_a_legal_hold_dispatches_the_sweep(db_session):
     Asserted on the dispatch AND on the row's state, so a hook that fired while failing
     to clear the hold could not pass.
     """
-    from app.services.takedown_service import TakedownActor
-    from app.services.takedown_service import release_file
+    from app.services.takedown.takedown_service import TakedownActor
+    from app.services.takedown.takedown_service import release_file
 
     admin = _mk_user(db_session, "admin", role="admin")
     owner = _mk_user(db_session, "owner")
@@ -291,10 +293,12 @@ def test_releasing_a_legal_hold_dispatches_the_sweep(db_session):
     db_session.commit()
 
     with (
-        patch("app.tasks.erasure_reconciliation.erasure_reconciliation_sweep.delay") as dispatch,
-        patch("app.services.takedown_notices.audit_logger"),
-        patch("app.services.takedown_service.notify_owner_release"),
-        patch("app.services.minio_service.set_object_legal_hold", return_value=True),
+        patch(
+            "app.tasks.privacy.erasure_reconciliation.erasure_reconciliation_sweep.delay"
+        ) as dispatch,
+        patch("app.services.takedown.takedown_notices.audit_logger"),
+        patch("app.services.takedown.takedown_service.notify_owner_release"),
+        patch("app.services.storage.minio_service.set_object_legal_hold", return_value=True),
     ):
         release_file(db_session, media, actor=TakedownActor.platform(admin), clear_legal_hold=True)
 
@@ -305,8 +309,8 @@ def test_releasing_a_legal_hold_dispatches_the_sweep(db_session):
 
 def test_releasing_without_clearing_the_hold_does_not_dispatch(db_session):
     """The control for the hook: a release that KEEPS the hold has unblocked nothing."""
-    from app.services.takedown_service import TakedownActor
-    from app.services.takedown_service import release_file
+    from app.services.takedown.takedown_service import TakedownActor
+    from app.services.takedown.takedown_service import release_file
 
     admin = _mk_user(db_session, "admin2", role="admin")
     owner = _mk_user(db_session, "owner2")
@@ -315,9 +319,11 @@ def test_releasing_without_clearing_the_hold_does_not_dispatch(db_session):
     db_session.commit()
 
     with (
-        patch("app.tasks.erasure_reconciliation.erasure_reconciliation_sweep.delay") as dispatch,
-        patch("app.services.takedown_notices.audit_logger"),
-        patch("app.services.takedown_service.notify_owner_release"),
+        patch(
+            "app.tasks.privacy.erasure_reconciliation.erasure_reconciliation_sweep.delay"
+        ) as dispatch,
+        patch("app.services.takedown.takedown_notices.audit_logger"),
+        patch("app.services.takedown.takedown_service.notify_owner_release"),
     ):
         release_file(db_session, media, actor=TakedownActor.platform(admin), clear_legal_hold=False)
 
@@ -454,7 +460,7 @@ def test_the_sweep_reopens_an_entry_the_database_lost_and_re_erases(db_session, 
     entries the database still records as ``complete``). Asserting on
     ``resurrections_reerased`` here would be asserting on the wrong mechanism.
     """
-    from app.services.gdpr_erasure_service import erase_user
+    from app.services.privacy.gdpr_erasure_service import erase_user
 
     user = _mk_user(db_session, "rollback")
     user_id, user_uuid = int(user.id), user.uuid
@@ -520,7 +526,7 @@ def test_content_handed_to_an_erased_member_survives_the_sweep(db_session, sweep
     from datetime import datetime
 
     from app.models.organization import OrganizationMembership
-    from app.services import org_content_transfer
+    from app.services.organizations import org_content_transfer
 
     monkeypatch.setattr("app.core.celery.celery_app.send_task", lambda *a, **k: None)
     org = _mk_org(db_session)

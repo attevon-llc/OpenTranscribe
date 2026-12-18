@@ -12,7 +12,7 @@ from typing import Any
 import ldap3
 import pytest
 
-from app.api.endpoints.auth_config_connection_tests import _test_ldap_connection
+from app.api.endpoints.auth.auth_config_connection_tests import _test_ldap_connection
 from app.auth import ldap_directory
 from app.auth.ldap_auth import LdapConfig
 from app.auth.ldap_directory import _connect_and_bind

@@ -58,11 +58,11 @@ def _cosine(u: list[float], v: list[float]) -> float:
 def test_a_file_purge_removes_its_voiceprints_and_recomputes_the_profile(
     db_session, normal_user, monkeypatch
 ):
-    from app.services.gdpr_voiceprint_erasure import delete_speaker_docs_by_ids
     from app.services.opensearch_service import add_speaker_embedding
     from app.services.opensearch_service import get_speaker_embedding
     from app.services.opensearch_service import store_profile_embedding
     from app.services.opensearch_service.profiles import get_profile_embedding
+    from app.services.privacy.gdpr_voiceprint_erasure import delete_speaker_docs_by_ids
 
     clear_write_backstop_cache()
     db = db_session

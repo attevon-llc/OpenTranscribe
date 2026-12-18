@@ -9,8 +9,8 @@ from unittest.mock import MagicMock
 
 from sqlalchemy.orm import Session
 
-from app.api.endpoints.engine_settings import _KEYS
-from app.transcription.engine.config import EngineConfig
+from app.api.endpoints.engine_roles.engine_settings import _KEYS
+from app.engine_client.config import EngineConfig
 
 DEAD_KEYS = {"engine.gpu_split", "engine.precompute_vad", "engine.shared_volume_path"}
 
@@ -22,7 +22,7 @@ def _requested_keys(monkeypatch) -> set[str]:
         requested.update(keys)
         return dict.fromkeys(keys, "true")
 
-    monkeypatch.setattr("app.services.system_settings_service.get_settings_map", fake_map)
+    monkeypatch.setattr("app.services.system.system_settings_service.get_settings_map", fake_map)
     EngineConfig.from_db_with_env_fallback(MagicMock(spec=Session))
     return requested
 

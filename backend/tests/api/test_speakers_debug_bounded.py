@@ -12,7 +12,7 @@ import uuid as uuid_pkg
 
 import pytest
 
-from app.api.endpoints import speakers_debug
+from app.api.endpoints.speakers import speakers_debug
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
 from tests.fixtures.speaker_cleanup_seams import make_speaker

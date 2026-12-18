@@ -32,7 +32,7 @@ import sys
 import time
 
 from app.db.session_utils import session_scope
-from app.services import storage_recovery_service as recovery
+from app.services.storage import storage_recovery_service as recovery
 
 logger = logging.getLogger("reingest_minio")
 
@@ -80,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = _parse_args(argv)
 
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     with session_scope() as db:
         try:

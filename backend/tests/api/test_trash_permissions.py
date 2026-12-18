@@ -22,7 +22,7 @@ from fixtures.media_rows import add_media_file
 from fixtures.media_rows import add_organization
 
 from app.models.media import MediaFile
-from app.services import trash_service
+from app.services.trash import trash_service
 
 TRASH = "/api/files/trash"
 
@@ -30,10 +30,11 @@ TRASH = "/api/files/trash"
 @pytest.fixture(autouse=True)
 def _no_external_destroy(monkeypatch):
     monkeypatch.setattr(
-        "app.services.file_cleanup_service.delete_file_storage_artifacts", lambda *_a, **_k: True
+        "app.services.files.file_cleanup_service.delete_file_storage_artifacts",
+        lambda *_a, **_k: True,
     )
     monkeypatch.setattr(
-        "app.services.file_cleanup_service._cleanup_opensearch_for_file", lambda *_a: []
+        "app.services.files.file_cleanup_service._cleanup_opensearch_for_file", lambda *_a: []
     )
 
 

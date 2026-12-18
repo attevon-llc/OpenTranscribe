@@ -32,13 +32,13 @@ from app.core.constants import GDPR_SELF_ERASURE_ENABLED_KEY
 from app.core.constants import GDPR_SELF_ERASURE_GRACE_DAYS_KEY
 from app.core.constants import LEGAL_ACCEPTANCE_RETENTION_DAYS_KEY
 from app.core.constants import TRASH_RETENTION_DAYS_KEY
-from app.services import removed_member_service
-from app.services import scheduled_erasure_service
-from app.services import self_erasure_service
-from app.services.content_audit import CONTENT_ACCESS_CAPABILITY
-from app.services.system_settings_service import get_retention_config
-from app.services.system_settings_service import get_setting_bool
-from app.services.system_settings_service import set_setting
+from app.services.audit.content_audit import CONTENT_ACCESS_CAPABILITY
+from app.services.organizations import removed_member_service
+from app.services.privacy import scheduled_erasure_service
+from app.services.privacy import self_erasure_service
+from app.services.system.system_settings_service import get_retention_config
+from app.services.system.system_settings_service import get_setting_bool
+from app.services.system.system_settings_service import set_setting
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

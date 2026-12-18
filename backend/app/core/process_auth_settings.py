@@ -169,7 +169,7 @@ def _read_effective_from_own_session(key: str) -> Any:
 
     try:
         from app.db.base import SessionLocal
-        from app.services.auth_config_service import AuthConfigService
+        from app.services.auth.auth_config_service import AuthConfigService
 
         db = SessionLocal()
         try:
@@ -210,7 +210,7 @@ def prime_process_auth_settings(db: Session, key: str) -> None:
         key: Configuration key that changed.
     """
     try:
-        from app.services.auth_config_service import AuthConfigService
+        from app.services.auth.auth_config_service import AuthConfigService
 
         value = AuthConfigService.get_effective_config(db, key)
     except Exception:

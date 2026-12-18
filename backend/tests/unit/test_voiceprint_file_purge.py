@@ -57,7 +57,9 @@ def _wire(monkeypatch, seams, index):
         return seams["voiceprints"].get(str(speaker_uuid))
 
     monkeypatch.setattr("app.services.opensearch_service.get_speaker_embedding", get)
-    monkeypatch.setattr("app.services.profile_embedding_service.get_speaker_embedding", get)
+    monkeypatch.setattr(
+        "app.services.speakers.profile_embedding_service.get_speaker_embedding", get
+    )
     clear_write_backstop_cache()
 
 

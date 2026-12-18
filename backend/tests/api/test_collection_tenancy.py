@@ -73,7 +73,7 @@ def _acting_as(user: User, org_id: int | None, org_role: str | None = "org:membe
     from app.api.deps_context import get_current_context
     from app.api.endpoints.auth import get_current_active_user
     from app.main import app
-    from app.services.request_context import RequestContext
+    from app.services.access.request_context import RequestContext
 
     app.dependency_overrides[get_current_active_user] = lambda: user
     app.dependency_overrides[get_current_context] = lambda: RequestContext(
@@ -299,7 +299,7 @@ def test_colleague_cannot_manage_shares_of_an_org_collection(client, org_world):
 
 
 def test_import_adds_files_only_to_collections_of_the_files_tenant(org_world):
-    from app.services.upload_prepare_queries import add_file_to_collections
+    from app.services.files.upload_prepare_queries import add_file_to_collections
 
     w = org_world
     personal = _mk_collection(w.db, _unique("Mine"), w.bob, None)
@@ -349,7 +349,7 @@ def _collections_of(db, media_file: MediaFile) -> list[Collection]:
 
 
 def test_auto_collections_land_in_the_files_tenant(org_world):
-    from app.services.auto_label_service import AutoLabelService
+    from app.services.tags.auto_label_service import AutoLabelService
 
     w = org_world
     name = _unique("Acquisition Talks")
@@ -384,7 +384,7 @@ def test_auto_collections_land_in_the_files_tenant(org_world):
 
 
 def test_auto_collection_on_a_personal_file_does_not_join_an_org_collection(org_world):
-    from app.services.auto_label_service import AutoLabelService
+    from app.services.tags.auto_label_service import AutoLabelService
 
     w = org_world
     name = _unique("Gardening")
@@ -407,7 +407,7 @@ def test_auto_collection_on_a_personal_file_does_not_join_an_org_collection(org_
 
 def test_batch_grouping_groups_per_tenant(org_world):
     from app.models.upload_batch import UploadBatch
-    from app.services.auto_label_service import AutoLabelService
+    from app.services.tags.auto_label_service import AutoLabelService
 
     w = org_world
     topic = _unique("quarterly review")
@@ -445,8 +445,8 @@ def test_batch_grouping_groups_per_tenant(org_world):
 
 
 def test_chat_scope_resolves_a_colleagues_org_collection(org_world):
+    from app.services.access.request_context import RequestContext
     from app.services.chat.context_resolver import _resolve_collections
-    from app.services.request_context import RequestContext
 
     w = org_world
     org_file = _mk_file(w.db, w.alice, w.org_a.id)
@@ -467,7 +467,7 @@ def test_chat_scope_resolves_a_colleagues_org_collection(org_world):
 
 
 def test_deleting_a_member_keeps_the_orgs_collections_and_drops_personal_ones(org_world):
-    from app.services.user_deletion_service import _delete_user_owned_records
+    from app.services.accounts.user_deletion_service import _delete_user_owned_records
 
     w = org_world
     org_coll = _mk_collection(w.db, _unique("Team"), w.bob, w.org_a.id)
@@ -487,8 +487,8 @@ def test_deleting_a_member_keeps_the_orgs_collections_and_drops_personal_ones(or
 def test_erasing_an_org_member_keeps_the_orgs_collections_de_attributed(
     org_world, monkeypatch, no_receipt_measurement
 ):
-    from app.services import gdpr_erasure_service
-    from app.services.gdpr_erasure_service import erase_org_member_data
+    from app.services.privacy import gdpr_erasure_service
+    from app.services.privacy.gdpr_erasure_service import erase_org_member_data
 
     monkeypatch.setattr(gdpr_erasure_service, "_erase_speaker_voiceprints", lambda **_kw: 0)
 
@@ -523,8 +523,8 @@ def test_unattributed_org_collection_stays_usable_by_members(client, org_world):
 def test_erasing_an_organization_removes_its_collections(
     org_world, monkeypatch, no_receipt_measurement
 ):
-    from app.services import gdpr_erasure_service
-    from app.services.gdpr_erasure_service import erase_organization
+    from app.services.privacy import gdpr_erasure_service
+    from app.services.privacy.gdpr_erasure_service import erase_organization
 
     monkeypatch.setattr(gdpr_erasure_service, "_erase_speaker_voiceprints", lambda **_kw: 0)
 

@@ -49,15 +49,15 @@ from sqlalchemy.dialects import postgresql
 from app.db.list_indexes import TAKEDOWN_REVIEW_INDEXES
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services import gallery_queries as gq
-from app.services.file_availability import exclude_unavailable
-from app.services.file_list_filters import apply_all_filters
-from app.services.file_route_queries import gallery_base_query
-from app.services.file_route_queries import gallery_page
-from app.services.hidden_media_service import apply_hidden_mode
-from app.services.platform_access import TenancyMode
-from app.services.platform_bypass import PlatformBypass
-from app.services.request_context import RequestContext
+from app.services.access.platform_access import TenancyMode
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.request_context import RequestContext
+from app.services.files import gallery_queries as gq
+from app.services.files.file_availability import exclude_unavailable
+from app.services.files.file_list_filters import apply_all_filters
+from app.services.files.file_route_queries import gallery_base_query
+from app.services.files.file_route_queries import gallery_page
+from app.services.files.hidden_media_service import apply_hidden_mode
 from tests.query_budget import count_at_two_sizes
 
 pytestmark = pytest.mark.unit

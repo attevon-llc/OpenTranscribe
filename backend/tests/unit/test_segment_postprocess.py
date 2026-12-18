@@ -4,8 +4,8 @@ from copy import deepcopy
 
 import pytest
 
-from app.utils.segment_postprocess import merge_consecutive_segments
-from app.utils.segment_postprocess import resegment_by_speaker
+from app.services.diarization.segment_postprocess import merge_consecutive_segments
+from app.services.diarization.segment_postprocess import resegment_by_speaker
 
 
 class TestResegmentBySpeaker:
@@ -205,14 +205,14 @@ def _import_finalize():
     ever masked a rename: 15 tests in this module would have silently reported as skipped
     while the feature went untested. A plain import fails loudly instead (issue #431).
     """
-    from app.utils.segment_postprocess import finalize_segments
+    from app.services.diarization.segment_postprocess import finalize_segments
 
     return finalize_segments
 
 
 def _import_smoothing_config():
     """Import ``BoundarySmoothingConfig`` — see ``_import_finalize`` on why not guarded."""
-    from app.transcription.boundary_resolver import BoundarySmoothingConfig
+    from app.services.diarization.boundary_resolver import BoundarySmoothingConfig
 
     return BoundarySmoothingConfig
 

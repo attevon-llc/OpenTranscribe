@@ -9,8 +9,8 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.services.collection_queries import labels_for_ids
-from app.services.collection_visibility import visible_collection_ids
+from app.services.media_collections.collection_queries import labels_for_ids
+from app.services.media_collections.collection_visibility import visible_collection_ids
 
 
 def label_collection_buckets(

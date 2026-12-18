@@ -12,11 +12,11 @@ import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.exc import OperationalError
 
-from app.services import platform_access
-from app.services import youtube_rate_limiter
-from app.services.llm_types import LLMProvider
-from app.services.redis_cache_service import RedisCacheService
-from app.services.topic_extraction_service import TopicExtractionService
+from app.services.access import platform_access
+from app.services.llm.llm_types import LLMProvider
+from app.services.media_sources import youtube_rate_limiter
+from app.services.summaries.topic_extraction_service import TopicExtractionService
+from app.services.system.redis_cache_service import RedisCacheService
 
 
 def _cache_with(client: MagicMock) -> RedisCacheService:
@@ -29,7 +29,7 @@ class TestRedisCacheService:
     def test_redis_outage_is_a_miss_with_traceback(self, caplog):
         client = MagicMock()
         client.get.side_effect = RedisConnectionError("down")
-        with caplog.at_level(logging.DEBUG, logger="app.services.redis_cache_service"):
+        with caplog.at_level(logging.DEBUG, logger="app.services.system.redis_cache_service"):
             assert _cache_with(client).get("k") is None
         assert any(r.exc_info for r in caplog.records)
 
@@ -42,7 +42,7 @@ class TestRedisCacheService:
     def test_delete_pattern_outage_reports_zero(self, caplog):
         client = MagicMock()
         client.delete.side_effect = RedisConnectionError("down")
-        with caplog.at_level(logging.WARNING, logger="app.services.redis_cache_service"):
+        with caplog.at_level(logging.WARNING, logger="app.services.system.redis_cache_service"):
             assert _cache_with(client).delete_pattern("plain-key") == 0
         assert any(r.exc_info for r in caplog.records)
 
@@ -62,7 +62,7 @@ class TestTenancyDetection:
     def test_database_outage_is_multi_and_not_positive(self, monkeypatch, caplog):
         monkeypatch.setattr(platform_access.settings, "DEPLOYMENT_EDITION", "community")
         db = self._db(OperationalError("select", {}, Exception("down")))
-        with caplog.at_level(logging.ERROR, logger="app.services.platform_access"):
+        with caplog.at_level(logging.ERROR, logger="app.services.access.platform_access"):
             assert platform_access._detect_auto(db) == (platform_access.TenancyMode.MULTI, False)
         assert any(r.exc_info for r in caplog.records)
 
@@ -99,7 +99,9 @@ class TestYoutubeRateLimiter:
         client = MagicMock()
         client.zadd.side_effect = RedisConnectionError("down")
         client.pipeline.side_effect = RedisConnectionError("down")
-        with caplog.at_level(logging.WARNING, logger="app.services.youtube_rate_limiter"):
+        with caplog.at_level(
+            logging.WARNING, logger="app.services.media_sources.youtube_rate_limiter"
+        ):
             self._limiter(client).record_download(1)
         assert any(r.exc_info for r in caplog.records)
 
@@ -119,7 +121,7 @@ class TestTopicParseLogHygiene:
         assert "ValidationError" in caplog.text
 
     def test_unexpected_exception_is_not_swallowed(self, monkeypatch):
-        import app.services.topic_extraction_service as mod
+        import app.services.summaries.topic_extraction_service as mod
 
         def boom(_s):
             raise RuntimeError("bug")

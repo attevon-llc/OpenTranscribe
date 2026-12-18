@@ -1,6 +1,6 @@
 """API tests for GET /usage/me (savepoint-rolled-back).
 
-These two routes (``app/api/endpoints/usage.py``) had zero real exercise. Pinned
+These two routes (``app/api/endpoints/llm/usage.py``) had zero real exercise. Pinned
 real behavior confirmed from source:
 
 - Cost is **omitted (None)**, never ``0.0``, for a model absent from the rate
@@ -195,7 +195,7 @@ class TestEveryEventType:
     def test_the_budget_shows_the_callers_day_against_the_limit(
         self, client, db_session, normal_user, user_token_headers
     ):
-        from app.services.system_settings_service import set_setting
+        from app.services.system.system_settings_service import set_setting
 
         set_setting(db_session, "llm.budget.user_daily_tokens", 5000)
         _add(db_session, normal_user, "summary.tokens", 1200)

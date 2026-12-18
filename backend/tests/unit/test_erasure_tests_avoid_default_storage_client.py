@@ -11,7 +11,7 @@ from unittest.mock import patch
 import pytest
 
 from app.models.user import User
-from app.services import gdpr_erasure_service
+from app.services.privacy import gdpr_erasure_service
 from tests import test_chat_gdpr_erasure
 from tests import test_gdpr_ledger_before_destroy
 
@@ -44,7 +44,7 @@ def test_the_fixtures_keep_erase_user_off_the_storage_client(db_session):
     user = User(email="storage-guard@example.com", hashed_password="x", full_name="g")
     db_session.add(user)
     db_session.flush()
-    with patch("app.services.storage_versions.versioning_state") as storage:
+    with patch("app.services.storage.storage_versions.versioning_state") as storage:
         gdpr_erasure_service.erase_user(db_session, int(user.id))
     assert storage.call_count == 0
     assert db_session.query(User).filter(User.email == "storage-guard@example.com").count() == 0

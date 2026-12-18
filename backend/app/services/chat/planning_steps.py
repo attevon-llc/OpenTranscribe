@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from app.services.chat.query_rewriter import RewriteResult
     from app.services.chat.router import Route
     from app.services.chat.speaker_resolver import SpeakerMentionResolution
-    from app.services.llm_types import ChatPrepLLM
+    from app.services.llm.llm_types import ChatPrepLLM
 
 logger = logging.getLogger(__name__)
 

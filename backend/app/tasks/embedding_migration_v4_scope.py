@@ -19,7 +19,7 @@ from app.core.embedding_models import get_speaker_index_v4
 from app.db.session_utils import session_or_own
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
-from app.services.embedding_mode_service import EmbeddingModeService
+from app.services.embeddings.embedding_mode_service import EmbeddingModeService
 from app.services.privacy.redact_view import PrivacyView
 
 logger = logging.getLogger(__name__)

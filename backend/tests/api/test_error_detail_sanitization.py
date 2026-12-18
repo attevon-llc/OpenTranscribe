@@ -83,7 +83,7 @@ def test_tag_cleanup_failure_does_not_echo_the_exception(
     def _raise(*args, **kwargs):
         raise RuntimeError(f"could not run SQL against {SENTINEL}")
 
-    monkeypatch.setattr("app.services.tag_operations.TagMutations.sweep_unused", _raise)
+    monkeypatch.setattr("app.services.tags.tag_operations.TagMutations.sweep_unused", _raise)
 
     with caplog.at_level(logging.ERROR):
         response = client.delete("/api/tags/cleanup", headers=admin_token_headers)
@@ -171,7 +171,8 @@ def test_process_url_failure_does_not_echo_ytdlp_output(
         )
 
     monkeypatch.setattr(
-        "app.services.media_download_service.MediaDownloadService.extract_video_info", _raise
+        "app.services.media_sources.media_download_service.MediaDownloadService.extract_video_info",
+        _raise,
     )
 
     with caplog.at_level(logging.ERROR):

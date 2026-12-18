@@ -19,8 +19,8 @@ from typing import Any
 
 def record_import_processing(db: Any, media_file_id: int, user_id: int) -> None:
     """Record the transcription step and a completed ``transcription`` task for the file."""
-    from app.services.file_provenance import record_stage
-    from app.services.file_provenance import transcription_facts
+    from app.services.files.file_provenance import record_stage
+    from app.services.files.file_provenance import transcription_facts
     from app.utils.task_utils import TASK_STATUS_COMPLETED
     from app.utils.task_utils import create_task_record
     from app.utils.task_utils import update_task_status
@@ -49,7 +49,7 @@ def generate_import_thumbnail(
     """
     if not content_type.startswith("video/"):
         return True
-    from app.tasks.thumbnail import generate_thumbnail_task
+    from app.tasks.media.thumbnail import generate_thumbnail_task
 
     result = generate_thumbnail_task.apply(
         kwargs={"file_id": media_file_id, "user_id": user_id, "storage_path": storage_path}

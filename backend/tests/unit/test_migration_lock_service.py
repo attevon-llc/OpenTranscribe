@@ -18,7 +18,7 @@ class TestMigrationLockService:
     @pytest.fixture(autouse=True)
     def _setup(self):
         """Create a fresh service instance with mocked Redis for each test."""
-        from app.services.migration_lock_service import MigrationLockService
+        from app.services.embeddings.migration_lock_service import MigrationLockService
 
         self.service = MigrationLockService()
         self.mock_redis = MagicMock()
@@ -58,29 +58,29 @@ class TestMigrationLockService:
 
     def test_a_redis_outage_reads_as_unknown_and_unknown_counts_as_active(self):
         """Fail closed: an unobservable lock must never read as "released"."""
-        from app.services.migration_lock_service import LockState
+        from app.services.embeddings.migration_lock_service import LockState
 
         self.service._client = None
-        with patch("app.services.migration_lock_service.get_request_redis") as mock_fn:
+        with patch("app.services.embeddings.migration_lock_service.get_request_redis") as mock_fn:
             mock_fn.side_effect = RedisConnectionError("down")
             assert self.service.state() is LockState.UNKNOWN
             assert self.service.is_active() is True
 
     def test_a_redis_error_on_the_read_itself_is_unknown_not_released(self):
-        from app.services.migration_lock_service import LockState
+        from app.services.embeddings.migration_lock_service import LockState
 
         self.mock_redis.get.side_effect = RedisConnectionError("dropped mid-read")
         # state() drops the client after the error and is_active() reconnects; keep that
         # reconnect failing too, whatever happens to answer on the default URL.
         with patch(
-            "app.services.migration_lock_service.get_request_redis",
+            "app.services.embeddings.migration_lock_service.get_request_redis",
             side_effect=RedisConnectionError("down"),
         ):
             assert self.service.state() is LockState.UNKNOWN
             assert self.service.is_active() is True
 
     def test_state_distinguishes_held_from_released(self):
-        from app.services.migration_lock_service import LockState
+        from app.services.embeddings.migration_lock_service import LockState
 
         self.mock_redis.get.return_value = "1"
         assert self.service.state() is LockState.ACTIVE

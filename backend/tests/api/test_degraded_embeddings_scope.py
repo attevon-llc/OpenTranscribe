@@ -41,10 +41,10 @@ def _call_with_org_grant(w, surveyed):
     unreachable over HTTP today. It is still code, and it is what would run the day that
     refusal is lifted, so its tenant predicate is pinned here rather than left to chance.
     """
-    from app.api.endpoints.search_reindex import get_degraded_embeddings
-    from app.services.platform_bypass import build_bypass
-    from app.services.request_context import RequestContext
-    from app.services.support_access_service import resolve_active_grant
+    from app.api.endpoints.search.search_reindex import get_degraded_embeddings
+    from app.services.access.platform_bypass import build_bypass
+    from app.services.access.request_context import RequestContext
+    from app.services.access.support_access_service import resolve_active_grant
 
     view = resolve_active_grant(w.db, w.active_grant(), w.admin)
     bypass = build_bypass(w.db, w.admin, view.organization_id, grant=view)
@@ -146,7 +146,7 @@ def test_a_single_tenant_admin_gets_the_deployment_wide_counts(support_world, mo
 
 REEMBED = "/api/search/reembed-degraded"
 LOCK = "app.utils.task_lock.task_lock_manager.is_locked"
-DISPATCH = "app.tasks.search_reembed_task.reembed_degraded_files_task.apply_async"
+DISPATCH = "app.tasks.search.search_reembed_task.reembed_degraded_files_task.apply_async"
 
 
 def _reembed(w, headers, *files):

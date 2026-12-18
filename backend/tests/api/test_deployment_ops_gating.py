@@ -61,7 +61,7 @@ OPS = (
         "/api/search/reindex",
         "app.services.search.model_switch.dispatch_reindex_for_every_owner",
     ),
-    Op("POST", "/api/search/reindex/stop", "app.api.endpoints.search_reindex.read_fanout"),
+    Op("POST", "/api/search/reindex/stop", "app.api.endpoints.search.search_reindex.read_fanout"),
     Op(
         "POST",
         "/api/search/rebuild",
@@ -90,7 +90,7 @@ OPS = (
     Op(
         "POST",
         "/api/search/repair-indices",
-        "app.api.endpoints.search_index_health._probe_index_health",
+        "app.api.endpoints.search.search_index_health._probe_index_health",
         extra_patches={"app.services.opensearch_service.opensearch_client": object()},
     ),
     Op(
@@ -101,7 +101,7 @@ OPS = (
     Op(
         "PUT",
         "/api/search/chunking",
-        "app.api.endpoints.search_chunking.validate_chunk_params",
+        "app.api.endpoints.search.search_chunking.validate_chunk_params",
         kwargs={"json": {"target_words": 200, "overlap_words": 40}},
     ),
     Op(
@@ -117,18 +117,18 @@ OPS = (
     Op(
         "POST",
         "/api/admin/data-integrity",
-        "app.tasks.opensearch_integrity_task.get_integrity_status",
+        "app.tasks.search.opensearch_integrity_task.get_integrity_status",
     ),
     Op(
         "POST",
         "/api/admin/data-integrity/storage",
-        "app.tasks.storage_orphan_sweep_task.get_storage_sweep_status",
+        "app.tasks.storage.storage_orphan_sweep_task.get_storage_sweep_status",
         kwargs={"params": {"confirm": "true"}},
     ),
     Op(
         "POST",
         "/api/admin/profile-embeddings/repair",
-        "app.services.profile_embedding_service.ProfileEmbeddingService.batch_update_profile_embeddings",
+        "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.batch_update_profile_embeddings",
         needs_profile=True,
     ),
     Op(
@@ -139,7 +139,7 @@ OPS = (
     Op(
         "POST",
         "/api/admin/settings/cache-config/clear",
-        "app.services.cache_management_service.clear_derived_cache",
+        "app.services.system.cache_management_service.clear_derived_cache",
     ),
     Op("POST", "/api/admin/settings/retention-config/run", "app.core.celery.celery_app.send_task"),
 )

@@ -16,10 +16,10 @@ from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
-from app.services import system_settings_service
-from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags
-from app.services.speaker_gender import GenderVerdict
-from app.tasks import speaker_attribute_task as sat
+from app.services.speakers.speaker_attribute_settings import resolve_speaker_attribute_flags
+from app.services.speakers.speaker_gender import GenderVerdict
+from app.services.system import system_settings_service
+from app.tasks.speakers import speaker_attribute_task as sat
 from app.tasks.transcription.speaker_processor import apply_sidecar_gender_for_user
 
 
@@ -188,7 +188,7 @@ def task_env(db_session, monkeypatch):
     monkeypatch.setattr(sat, "_dispatch_llm_speaker_identification", lambda file_uuid: None)
     monkeypatch.setattr(sat, "send_ws_event_for_file", lambda *a, **kw: None)
     monkeypatch.setattr(
-        "app.services.file_availability.is_notification_suppressed_for_uuid",
+        "app.services.files.file_availability.is_notification_suppressed_for_uuid",
         lambda *a, **kw: False,
     )
     calls = {"inference": 0}

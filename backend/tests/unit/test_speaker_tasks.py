@@ -6,11 +6,11 @@ list." Re-verified here with fresh eyes rather than trusting that comment: live 
 still import task objects through this module rather than their real implementation
 module —
 
-- ``app/api/endpoints/summarization.py`` and ``files/management.py``/``files/reprocess.py``
+- ``app/api/endpoints/summaries/summarization.py`` and ``files/management.py``/``files/reprocess.py``
   → ``identify_speakers_llm_task``
-- ``app/api/endpoints/transcript_segments.py`` → ``update_speaker_embedding_on_reassignment``
-- ``app/api/endpoints/speakers.py`` → ``process_speaker_update_background``
-- ``app/services/task_recovery_post_transcription.py`` and ``app/tasks/speaker_attribute_task.py`` →
+- ``app/api/endpoints/transcripts/transcript_segments.py`` → ``update_speaker_embedding_on_reassignment``
+- ``app/api/endpoints/speakers/speakers.py`` → ``process_speaker_update_background``
+- ``app/services/jobs/task_recovery_post_transcription.py`` and ``app/tasks/speakers/speaker_attribute_task.py`` →
   ``identify_speakers_llm_task``
 
 So a break here (a stale re-export, a rename in the origin module not mirrored, or the
@@ -37,11 +37,11 @@ Two things pinned:
 from celery.app.task import Task
 
 from app.core.celery import celery_app
-from app.tasks import speaker_embedding_reassignment_task
-from app.tasks import speaker_embedding_task
-from app.tasks import speaker_identification_task
 from app.tasks import speaker_tasks
-from app.tasks import speaker_update_task
+from app.tasks.speakers import speaker_embedding_reassignment_task
+from app.tasks.speakers import speaker_embedding_task
+from app.tasks.speakers import speaker_identification_task
+from app.tasks.speakers import speaker_update_task
 
 _REEXPORTS = [
     ("extract_speaker_embeddings_task", "extract_speaker_embeddings"),

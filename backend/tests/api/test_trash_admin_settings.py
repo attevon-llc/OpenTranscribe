@@ -14,7 +14,7 @@ from fixtures.media_rows import add_media_file
 
 from app.models.media import MediaFile
 from app.models.system_settings import SystemSettings
-from app.services import trash_service
+from app.services.trash import trash_service
 
 BASE = "/api/admin/settings/retention-config"
 

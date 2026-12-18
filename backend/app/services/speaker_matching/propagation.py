@@ -9,15 +9,15 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.constants import SPEAKER_CONFIDENCE_HIGH
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
-from app.services import embedding_mode_service
+from app.services.embeddings import embedding_mode_service
 from app.services.speaker_matching.thresholds import MATCHING_ORIGIN_TASK
-from app.services.speaker_profile_activity import touch_profile_interaction
+from app.services.speakers.speaker_profile_activity import touch_profile_interaction
 from app.utils.speaker_identity_detail import ORIGIN_PROFILE_PROPAGATION
 from app.utils.speaker_identity_detail import voiceprint_detail
 from app.utils.speaker_identity_source import record_machine_link
 
 if TYPE_CHECKING:
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
 logger = logging.getLogger(__name__)
 
@@ -117,7 +117,7 @@ def propagate_profile_assignment(
         if not embedding:
             return
 
-        from app.services.similarity_service import SimilarityService
+        from app.services.speakers.similarity_service import SimilarityService
 
         # Propagation stays within the profile's tenant: an org profile is
         # only propagated to that org's speaker docs, a personal profile
@@ -158,11 +158,11 @@ def propagate_profile_assignment(
             else []
         )
 
-        from app.services.speaker_cleanup import SpeakerImpact
-        from app.services.speaker_cleanup import clusters_holding_speakers
-        from app.services.speaker_cleanup import reconcile_speaker_impact
-        from app.services.speaker_identity_rules import has_other_identity
-        from app.services.speaker_identity_rules import speaker_blocked_from_profile
+        from app.services.speakers.speaker_cleanup import SpeakerImpact
+        from app.services.speakers.speaker_cleanup import clusters_holding_speakers
+        from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
+        from app.services.speakers.speaker_identity_rules import has_other_identity
+        from app.services.speakers.speaker_identity_rules import speaker_blocked_from_profile
 
         updated_speakers = []
         for speaker in candidate_speakers:

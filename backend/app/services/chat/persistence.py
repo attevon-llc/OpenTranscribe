@@ -14,19 +14,19 @@ import logging
 import time
 from typing import TYPE_CHECKING
 
-from app.core.chat_metadata_budget import cap_msg_metadata
 from app.core.threadpool import run_in_chat_thread
 from app.models.chat import ROLE_ASSISTANT
 from app.services.chat import citations as citations_mod
 from app.services.chat import limits
 from app.services.chat import message_source_queries
+from app.services.chat.chat_metadata_budget import cap_msg_metadata
 from app.services.chat.hooks import ChatCompletionContext
 from app.services.chat.hooks import fire_message_complete
 from app.services.chat.turn import ChatTurn
 from app.services.redaction.llm_guard import is_local_provider_async
 
 if TYPE_CHECKING:
-    from app.services.llm_types import TurnAccountingLLM
+    from app.services.llm.llm_types import TurnAccountingLLM
 
 logger = logging.getLogger(__name__)
 

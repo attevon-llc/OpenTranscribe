@@ -18,15 +18,15 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from app.auth.audit_events import AuditEventType
 from app.core.constants import AUDIT_CONTENT_ACCESS_SETTING_KEY
 from app.models.user import User
-from app.services import content_audit
-from app.services.content_audit import KIND_DOWNLOAD_PREPARE
-from app.services.content_audit import KIND_STREAM_URL
-from app.services.content_audit import AuditedResource
-from app.services.content_audit import content_audit_enabled
-from app.services.content_audit import record_content_event
-from app.services.platform_bypass import PlatformBypass
-from app.services.platform_bypass import SupportGrantView
-from app.services.system_settings_service import set_setting
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.platform_bypass import SupportGrantView
+from app.services.audit import content_audit
+from app.services.audit.content_audit import KIND_DOWNLOAD_PREPARE
+from app.services.audit.content_audit import KIND_STREAM_URL
+from app.services.audit.content_audit import AuditedResource
+from app.services.audit.content_audit import content_audit_enabled
+from app.services.audit.content_audit import record_content_event
+from app.services.system.system_settings_service import set_setting
 
 ACTOR = User(id=11, email="actor@example.com")
 OTHER_ACTOR = User(id=99, email="other@example.com")

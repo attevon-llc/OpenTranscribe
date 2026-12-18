@@ -20,7 +20,7 @@ from app.models.media import MediaFile
 from app.services.privacy import purge
 from app.services.privacy.policy import clear_write_backstop_cache
 from app.services.privacy.purge_file_guard import guard_files_scope
-from app.tasks.privacy_purge_task import privacy_purge_task
+from app.tasks.privacy.privacy_purge_task import privacy_purge_task
 from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.speaker_cleanup_seams import make_file as _make_file
 from tests.unit._fake_liveness_redis import install_fake_request_redis
@@ -176,7 +176,7 @@ def test_task_aborts_without_purging_when_every_file_is_held(db_session, normal_
 
     monkeypatch.setattr(purge, "run_purge_pass", lambda *a, **k: ran.append(a))
     monkeypatch.setattr(purge, "targets_still_enabled", lambda *a, **k: [])
-    monkeypatch.setattr("app.tasks.privacy_purge_task.session_scope", scope)
+    monkeypatch.setattr("app.tasks.privacy.privacy_purge_task.session_scope", scope)
 
     result = privacy_purge_task.run(
         {"kind": "files", "file_ids": [mf.id]}, ["voiceprints"], None, purge_reason="opt_out"
@@ -199,7 +199,7 @@ def test_the_all_protected_abort_is_readable_from_the_status_record(
         yield db_session
 
     monkeypatch.setattr(purge, "targets_still_enabled", lambda *a, **k: [])
-    monkeypatch.setattr("app.tasks.privacy_purge_task.session_scope", scope)
+    monkeypatch.setattr("app.tasks.privacy.privacy_purge_task.session_scope", scope)
     install_fake_request_redis(monkeypatch, store)
 
     privacy_purge_task.run(
@@ -213,7 +213,7 @@ def test_the_status_endpoint_exposes_the_abort_reason(
     client, user_token_headers, db_session, normal_user, monkeypatch
 ):
     from app.models.media import Task
-    from app.tasks.privacy_purge_task import TASK_TYPE
+    from app.tasks.privacy.privacy_purge_task import TASK_TYPE
 
     task_id = "purge-reason-test"
     db_session.add(Task(id=task_id, user_id=normal_user.id, task_type=TASK_TYPE, status="failed"))
@@ -268,8 +268,8 @@ def test_a_second_pass_that_finds_every_file_held_keeps_pass_one_counts_and_sett
             pass
 
     monkeypatch.setattr(purge, "targets_still_enabled", lambda *a, **k: [])
-    monkeypatch.setattr("app.tasks.privacy_purge_task.session_scope", scope)
-    monkeypatch.setattr("app.tasks.privacy_purge_task.SessionLocal", _KeepOpen)
+    monkeypatch.setattr("app.tasks.privacy.privacy_purge_task.session_scope", scope)
+    monkeypatch.setattr("app.tasks.privacy.privacy_purge_task.SessionLocal", _KeepOpen)
     install_fake_request_redis(monkeypatch, store)
 
     privacy_purge_task.apply(

@@ -23,12 +23,12 @@ from app.core.constants import GDPR_REMOVED_MEMBER_GRACE_DAYS_KEY
 from app.models.erasure import ErasureLedgerEntry
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services import audit_outbox
-from app.services import removed_member_service as removal
-from app.services import scheduled_erasure_service as scheduled
-from app.services import user_deletion_service
-from app.services.permission_service import PermissionService
-from app.services.system_settings_service import set_setting
+from app.services.access.permission_service import PermissionService
+from app.services.accounts import user_deletion_service
+from app.services.audit import audit_outbox
+from app.services.organizations import removed_member_service as removal
+from app.services.privacy import scheduled_erasure_service as scheduled
+from app.services.system.system_settings_service import set_setting
 
 
 @pytest.fixture(autouse=True)
@@ -37,7 +37,9 @@ def _isolated(monkeypatch):
     monkeypatch.setattr(
         user_deletion_service.token_service, "stamp_user_revocation_epoch", lambda uuid: None
     )
-    monkeypatch.setattr("app.services.account_purge.purge_account_external_copies", lambda plan: [])
+    monkeypatch.setattr(
+        "app.services.accounts.account_purge.purge_account_external_copies", lambda plan: []
+    )
     monkeypatch.setattr("app.core.celery.celery_app.send_task", lambda *a, **k: None)
 
 
@@ -50,7 +52,9 @@ def frames(monkeypatch) -> list[tuple[int, str]]:
         return True
 
     monkeypatch.setattr("app.utils.websocket_notify.send_ws_event", record)
-    monkeypatch.setattr("app.services.email_service.email_service.has_transport", lambda: False)
+    monkeypatch.setattr(
+        "app.services.auth.email_service.email_service.has_transport", lambda: False
+    )
     return seen
 
 
@@ -174,7 +178,7 @@ def test_expiry_erases_the_personal_files_and_a_held_file_is_skipped(gov, frames
 
 
 def test_expiry_runs_the_account_erasure_and_reports_completion(gov, frames, monkeypatch):
-    from app.services import gdpr_erasure_service
+    from app.services.privacy import gdpr_erasure_service
 
     ran: list[int] = []
 
@@ -209,7 +213,7 @@ def test_others_lose_access_through_shares_while_the_erase_is_pending(gov):
 
 
 def test_the_reminder_goes_out_for_a_removal(gov, frames, monkeypatch):
-    from app.services import erasure_notifications as notices
+    from app.services.privacy import erasure_notifications as notices
 
     class _Redis:
         def set(self, *a, **k):
@@ -269,7 +273,7 @@ def test_only_a_super_admin_restores_a_super_admin_or_undoes_a_super_admins_remo
     from fastapi import HTTPException
     from starlette.requests import Request
 
-    from app.api.endpoints import admin_removed_members as route
+    from app.api.endpoints.organizations import admin_removed_members as route
     from app.auth import refusal_audit
 
     subject = User(id=7, role=subject_role, email="subject@example.com")

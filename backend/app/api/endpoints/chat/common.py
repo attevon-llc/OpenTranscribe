@@ -22,13 +22,13 @@ from app.schemas.chat import ChatScope
 from app.schemas.chat import ConversationDetail
 from app.schemas.chat import ConversationSettings
 from app.schemas.chat import ConversationSummary
+from app.services.access.request_context import RequestContext
 from app.services.chat.context_resolver import available_scope_file_count
 from app.services.chat.context_resolver import scope_is_unavailable
 from app.services.chat.conversation_queries import find_user_conversation
 from app.services.chat.conversation_queries import llm_config_uuid_for_id
 from app.services.chat.conversation_queries import setting_rows
 from app.services.chat.conversation_queries import usable_llm_config_id
-from app.services.request_context import RequestContext
 
 logger = logging.getLogger(__name__)
 

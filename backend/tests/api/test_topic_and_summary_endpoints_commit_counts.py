@@ -63,7 +63,7 @@ def test_reading_suggestions_does_not_commit(client, user_token_headers, normal_
 def test_deleting_a_summary_commits_once(
     client, user_token_headers, normal_user, db_session, monkeypatch
 ):
-    from app.tasks import search_file_field_tasks
+    from app.tasks.search import search_file_field_tasks
 
     monkeypatch.setattr(search_file_field_tasks.index_file_summary, "delay", lambda *a, **k: None)
     mf = _file(db_session, normal_user, summary=True)

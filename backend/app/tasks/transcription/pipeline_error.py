@@ -37,8 +37,8 @@ def on_pipeline_error(file_uuid: str, task_id: str) -> None:
     - Postprocess failures: segments are already saved by GPU task, so
       the file is marked COMPLETED with a warning rather than ERROR
     """
-    from app.services.minio_service import cleanup_temp_audio
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
+    from app.services.storage.minio_service import cleanup_temp_audio
     from app.utils import benchmark_timing
 
     from .notifications import send_error_notification
@@ -72,7 +72,7 @@ def on_pipeline_error(file_uuid: str, task_id: str) -> None:
     # pipeline failed unexpectedly" and an error notification.
     cancelled_run = _cancelled_run_owner(file_uuid, task_id)
     if cancelled_run is not None:
-        from app.services.transcription_retry import finish_cancelled_run
+        from app.services.transcription.transcription_retry import finish_cancelled_run
 
         file_id, user_id = cancelled_run
         logger.info(
@@ -148,7 +148,7 @@ def _cancelled_run_owner(file_uuid: str, task_id: str) -> tuple[int, int] | None
     None also when the file or the cancel state cannot be read: the error handler then
     proceeds as it always has.
     """
-    from app.services.transcription_retry import run_cancel_requested
+    from app.services.transcription.transcription_retry import run_cancel_requested
 
     try:
         with session_scope() as db:
@@ -169,7 +169,7 @@ def _flush_error_timing(task_id: str, file_id: int | None, user_id: int | None) 
     the error wall-clock stays queryable. Best-effort: instrumentation
     failures never propagate.
     """
-    from app.services.pipeline_stage_record_service import persist_stage_records
+    from app.services.transcription.pipeline_stage_record_service import persist_stage_records
     from app.utils import benchmark_timing
 
     if file_id is None:
@@ -180,7 +180,7 @@ def _flush_error_timing(task_id: str, file_id: int | None, user_id: int | None) 
     if not benchmark_timing.benchmark_enabled():
         return
     try:
-        from app.services.pipeline_timing_service import record_pipeline_timing
+        from app.services.transcription.pipeline_timing_service import record_pipeline_timing
 
         record_pipeline_timing(task_id=task_id, file_id=file_id, user_id=user_id)
     except (SQLAlchemyError, RedisError, OSError):

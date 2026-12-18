@@ -21,13 +21,13 @@ documents at all. That is precisely the file whose digest most needs regeneratin
 import uuid as uuid_mod
 from unittest.mock import patch
 
-_CHUNK_DELAY = "app.tasks.rename_propagation_task.propagate_speaker_rename.delay"
-_DIGEST_DELAY = "app.tasks.rename_propagation_task.regenerate_rename_digests.delay"
+_CHUNK_DELAY = "app.tasks.search.rename_propagation_task.propagate_speaker_rename.delay"
+_DIGEST_DELAY = "app.tasks.search.rename_propagation_task.regenerate_rename_digests.delay"
 
 
 class TestDigestRegenerationDispatch:
     def test_a_single_file_rename_queues_one_digest_regeneration_batch(self):
-        from app.tasks.rename_propagation_task import dispatch_speaker_rename
+        from app.tasks.search.rename_propagation_task import dispatch_speaker_rename
 
         file_uuid = str(uuid_mod.uuid4())
         with patch(_CHUNK_DELAY), patch(_DIGEST_DELAY) as digest_mock:
@@ -40,7 +40,7 @@ class TestDigestRegenerationDispatch:
 
     def test_renames_across_many_files_are_coalesced_per_file_first(self):
         """Four labels collapsing onto one person in one file must not queue four regens."""
-        from app.tasks.rename_propagation_task import dispatch_speaker_rename
+        from app.tasks.search.rename_propagation_task import dispatch_speaker_rename
 
         file_a, file_b = str(uuid_mod.uuid4()), str(uuid_mod.uuid4())
         with patch(_CHUNK_DELAY), patch(_DIGEST_DELAY) as digest_mock:
@@ -66,8 +66,8 @@ class TestDigestRegenerationDispatch:
         files in one pass. Without batching, that would fan out one
         ``regenerate_rename_digests`` task per file onto the CPU queue.
         """
-        from app.tasks.rename_digest_task import _DIGEST_REGEN_BATCH_SIZE
-        from app.tasks.rename_propagation_task import dispatch_speaker_rename
+        from app.tasks.search.rename_digest_task import _DIGEST_REGEN_BATCH_SIZE
+        from app.tasks.search.rename_propagation_task import dispatch_speaker_rename
 
         file_count = _DIGEST_REGEN_BATCH_SIZE * 2 + 3
         renames = [(str(uuid_mod.uuid4()), "SPEAKER_00") for _ in range(file_count)]
@@ -89,7 +89,7 @@ class TestDigestRegenerationDispatch:
         whose chunk-plane rewrite happens to find zero stale documents, not about
         every call to ``dispatch_speaker_rename``.
         """
-        from app.tasks.rename_propagation_task import dispatch_speaker_rename
+        from app.tasks.search.rename_propagation_task import dispatch_speaker_rename
 
         file_uuid = str(uuid_mod.uuid4())
         with patch(_CHUNK_DELAY) as chunk_mock, patch(_DIGEST_DELAY) as digest_mock:
@@ -109,7 +109,7 @@ class TestDigestRegenerationDispatch:
         `.delay()` call returns is what pins that it is wired at the dispatch site,
         not chained off the chunk task's result.
         """
-        from app.tasks.rename_propagation_task import dispatch_speaker_rename
+        from app.tasks.search.rename_propagation_task import dispatch_speaker_rename
 
         file_uuid = str(uuid_mod.uuid4())
         with (
@@ -135,7 +135,7 @@ class TestDigestRegenerationTaskWiring:
     def test_task_name_and_argument_shape_survive_the_json_broker_serializer(self):
         import json
 
-        from app.tasks.rename_digest_task import regenerate_rename_digests
+        from app.tasks.search.rename_digest_task import regenerate_rename_digests
 
         assert regenerate_rename_digests.name == "regenerate_rename_digests"
         json.dumps(
@@ -148,7 +148,7 @@ class TestDigestRegenerationTaskWiring:
 
     def test_empty_file_list_is_a_no_op_and_never_calls_opensearch(self):
         """Guards the ``if not uuids: return`` short circuit at the top of the task."""
-        from app.tasks.rename_digest_task import regenerate_rename_digests
+        from app.tasks.search.rename_digest_task import regenerate_rename_digests
 
         with patch("app.services.search.indexing_service.TranscriptIndexingService") as svc:
             result = regenerate_rename_digests(file_uuids=[])

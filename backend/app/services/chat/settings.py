@@ -18,8 +18,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core import chat_defaults
-from app.core.chat_flag_registry import CHAT_FLAG_REGISTRY
 from app.core.env import is_truthy
+from app.services.chat.chat_flag_registry import CHAT_FLAG_REGISTRY
 
 logger = logging.getLogger(__name__)
 
@@ -207,7 +207,7 @@ def _coerce(field: str, raw: str | None) -> int | bool | float:
 
 def get_chat_settings(db: Session) -> ChatSettings:
     """Resolve all chat knobs in a single SELECT (coded defaults for unset keys)."""
-    from app.services.system_settings_service import get_settings_map
+    from app.services.system.system_settings_service import get_settings_map
 
     try:
         stored = get_settings_map(db, list(SETTING_KEYS.values()))
@@ -273,7 +273,7 @@ def apply_tenant_limits(base: ChatSettings, organization_id: int | None) -> Chat
     Returns ``base`` unchanged in the community edition, where the resolver is a
     no-op returning ``None``.
     """
-    from app.core.tenant_limits import resolve_chat_limits
+    from app.services.organizations.tenant_limits import resolve_chat_limits
 
     limits = resolve_chat_limits(organization_id)
     if limits is None:

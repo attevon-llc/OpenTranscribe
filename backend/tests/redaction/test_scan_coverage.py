@@ -37,7 +37,7 @@ from app.services.redaction.detectors import toxicity as tox
 from app.services.redaction.llm_guard import RedactionNotReadyError
 from app.services.redaction.llm_guard import resolve_llm_masking
 from app.services.redaction.service import RedactionService
-from app.utils.transcript_builders import build_full_transcript
+from app.services.transcripts.transcript_builders import build_full_transcript
 from tests.fixtures.fake_text_engine import FakeTextEngine
 from tests.fixtures.fake_text_engine import install_fake_text_engine
 

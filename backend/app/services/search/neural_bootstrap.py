@@ -15,7 +15,7 @@ with NO chunks, not files with text-only chunks.
 
 - ``app/startup/warmups.py``'s startup fast path calls :func:`ensure_neural_search_bootstrap` once, same
   as before, but is no longer the only attempt.
-- ``app/tasks/search_maintenance_task.neural_search_bootstrap_task`` calls the SAME function
+- ``app/tasks/search/search_maintenance_task.neural_search_bootstrap_task`` calls the SAME function
   every 10 minutes via Celery beat. A healthy deployment pays only the cheap probe
   (:func:`neural_search_ready`) on every tick, forever — see
   ``backend/app/services/search/CLAUDE.md``'s "The bootstrap self-heals" section for why this
@@ -341,7 +341,7 @@ def bootstrap_status() -> dict[str, Any]:
 def run_bootstrap_tick() -> dict[str, Any]:
     """One self-heal tick: probe, and only pay the expensive arm when unhealthy and due.
 
-    Called by ``app/tasks/search_maintenance_task.neural_search_bootstrap_task`` every 10
+    Called by ``app/tasks/search/search_maintenance_task.neural_search_bootstrap_task`` every 10
     minutes via beat. Backoff saturates at ``NEURAL_BOOTSTRAP_MAX_BACKOFF_SECONDS`` and never
     terminates — a deployment that cannot reach OpenSearch keeps retrying every 6h forever,
     which is the whole point of a self-heal: it never gives up the way the old one-shot did.

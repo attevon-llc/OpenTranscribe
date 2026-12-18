@@ -32,7 +32,7 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
-from app.services.file_availability import unavailable_among
+from app.services.files.file_availability import unavailable_among
 
 
 def drop_quarantined_citations_bulk(

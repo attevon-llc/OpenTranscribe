@@ -251,10 +251,10 @@ class TestPresignedPathsUnaffected:
         """The >5 GiB path never touches POST /api/files and must keep working."""
         monkeypatch.setattr(settings, "STORAGE_BACKEND", "s3")
         monkeypatch.setattr(
-            "app.services.multipart_upload.create_upload", lambda name, ctype: "upload-1"
+            "app.services.files.multipart_upload.create_upload", lambda name, ctype: "upload-1"
         )
         monkeypatch.setattr(
-            "app.services.multipart_upload.presign_parts",
+            "app.services.files.multipart_upload.presign_parts",
             lambda name, upload_id, numbers: ({n: f"https://s3/{n}" for n in numbers}, 3600),
         )
 

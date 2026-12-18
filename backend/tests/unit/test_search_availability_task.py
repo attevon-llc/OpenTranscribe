@@ -23,7 +23,7 @@ from app.core.celery_beat import BeatEffect
 from app.core.celery_routing import TASK_ROUTES
 from app.core.queues import CeleryQueues
 from app.services.search import availability_stamp
-from app.tasks import search_availability_task as mod
+from app.tasks.search import search_availability_task as mod
 
 NAME = "search.availability_reconcile"
 

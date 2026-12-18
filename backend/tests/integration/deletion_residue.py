@@ -337,7 +337,7 @@ def centroid_residue(cluster_uuid: str, remaining: list[list[float]]) -> list[st
 
 def minio_residue(sf: SeededFile, *, include_owner: bool) -> list[str]:
     """Objects in any bucket under the file's prefixes (or the owner's avatar prefix)."""
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     needles = [f"file_{sf.file_id}/", f"derived/{sf.file_id}_", sf.file_uuid]
     if include_owner:
@@ -500,7 +500,7 @@ class _Teardown:
         from sqlalchemy.orm import Session
 
         from app.models.media import MediaFile
-        from app.services.file_cleanup_service import purge_media_file
+        from app.services.files.file_cleanup_service import purge_media_file
 
         with Session(self.engine) as db:
             row = db.query(MediaFile).filter(MediaFile.id == sf.file_id).one_or_none()
@@ -527,7 +527,7 @@ class _Teardown:
                 logger.warning("Transient OpenSearch sweep failure for %s; retrying", sf.file_uuid)
 
     def sweep_minio(self, sf: SeededFile, *, throwaway: bool) -> None:
-        from app.services.minio_service import minio_client
+        from app.services.storage.minio_service import minio_client
 
         for finding in minio_residue(sf, include_owner=throwaway):
             bucket, _, key = finding.removeprefix("minio: ").partition("/")
@@ -744,11 +744,11 @@ def _delete_throwaway_user(engine: Any, user_id: int) -> None:
     from sqlalchemy.orm import Session
 
     from app.models.user import User
-    from app.services.account_purge import load_account_purge_plans
-    from app.services.account_purge import purge_account_external_copies
-    from app.services.user_deletion_service import _delete_user_media_files
-    from app.services.user_deletion_service import _delete_user_owned_records
-    from app.services.user_deletion_service import _delete_user_speakers
+    from app.services.accounts.account_purge import load_account_purge_plans
+    from app.services.accounts.account_purge import purge_account_external_copies
+    from app.services.accounts.user_deletion_service import _delete_user_media_files
+    from app.services.accounts.user_deletion_service import _delete_user_owned_records
+    from app.services.accounts.user_deletion_service import _delete_user_speakers
 
     with Session(engine) as db:
         user = db.query(User).filter(User.id == user_id).one_or_none()

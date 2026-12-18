@@ -25,11 +25,11 @@ from app.schemas.tag import TagMergeRequest
 from app.schemas.tag import TagMutationResult
 from app.schemas.tag import TagPromoteRequest
 from app.schemas.tag import TagRenameRequest
-from app.services.hold_guard import HoldRefusedError
-from app.services.platform_access import TenancyMode
-from app.services.request_context import RequestContext
-from app.services.tag_operations import TagMutations
-from app.services.tag_scope import TagWriteRights
+from app.services.access.platform_access import TenancyMode
+from app.services.access.request_context import RequestContext
+from app.services.holds.hold_guard import HoldRefusedError
+from app.services.tags.tag_operations import TagMutations
+from app.services.tags.tag_scope import TagWriteRights
 
 
 @router.get("/impact", response_model=TagImpact)

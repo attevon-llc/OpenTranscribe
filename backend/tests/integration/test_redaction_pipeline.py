@@ -126,7 +126,7 @@ def test_detect_and_mask(seeded_file):
         assert seg0.redactions and any(s["category"] == "profanity" for s in seg0.redactions)
 
         # Redaction is opt-out by default — enable it + give the user a custom word.
-        from app.services.user_setting_queries import upsert_user_setting
+        from app.services.accounts.user_setting_queries import upsert_user_setting
 
         upsert_user_setting(db, user_id, "redaction_enabled", "true")
         upsert_user_setting(db, user_id, "redaction_custom_words", json.dumps(["Bluefin"]))
@@ -172,7 +172,7 @@ def test_detect_and_mask(seeded_file):
 def test_admin_force_locks_reveal(seeded_file):
     from app.db.session_utils import session_scope
     from app.services.redaction.config import resolve_effective_config
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import set_setting
 
     user_id = seeded_file["user_id"]
     with session_scope() as db:

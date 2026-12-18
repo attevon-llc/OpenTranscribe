@@ -7,7 +7,9 @@ import uuid
 from typing import TYPE_CHECKING
 
 from app.core.exceptions import ASRConfigurationError
-from app.services.error_categorization_service import DIARIZATION_NOT_CONFIGURED_MESSAGE
+from app.services.transcription.error_categorization_service import (
+    DIARIZATION_NOT_CONFIGURED_MESSAGE,
+)
 
 from .base import DiarizationProvider
 from .errors import DiarizerConfigUnusableError
@@ -80,7 +82,7 @@ def get_diarizer_asr_config(
     if not capability_enabled("asr.user_providers", request):
         return None
     from app.models.user_asr_settings import UserASRSettings
-    from app.utils.tenant_sharing import shared_usable_by
+    from app.services.access.tenant_sharing import shared_usable_by
 
     cfg: UserASRSettings | None = (
         db.query(UserASRSettings)
@@ -164,7 +166,7 @@ class DiarizationProviderFactory:
                 plan produces, or ``local`` while the engine does not serve ``external``.
         """
         if engine == "local":
-            from app.services.engine_switch import enabled_families
+            from app.services.engine_roles.engine_switch import enabled_families
 
             if "external" not in enabled_families(db):
                 logger.warning(

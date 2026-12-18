@@ -264,7 +264,7 @@ idempotent/resumable, so this module reimplements none of that.
   `run_in_threadpool`, elected with `run_once_per_boot("neural_search_bootstrap")` so N
   replicas booting together don't all race the same expensive OpenSearch calls. This is no
   longer the ONLY attempt.
-- **Caller 2: the beat self-heal**, `app/tasks/search_maintenance_task.neural_search_bootstrap_task`,
+- **Caller 2: the beat self-heal**, `app/tasks/search/search_maintenance_task.neural_search_bootstrap_task`,
   every 10 minutes (`crontab(minute="3,13,23,33,43,53")`). A healthy deployment pays only
   `neural_search_ready()` — the cheap probe (`get_active_model_id()` +
   `is_neural_pipeline_available()`, no OpenSearch mutation) — on every tick, forever. Only a

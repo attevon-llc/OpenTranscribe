@@ -109,7 +109,9 @@ class TestPrepareWithoutAPresignedPlan:
     def test_is_503_and_leaves_no_row_when_the_fallback_is_disabled(
         self, client, user_token_headers, api_upload_off, monkeypatch, db_session
     ):
-        monkeypatch.setattr("app.services.multipart_upload.build_upload_plan", lambda *a, **k: None)
+        monkeypatch.setattr(
+            "app.services.files.multipart_upload.build_upload_plan", lambda *a, **k: None
+        )
         response = self._prepare(client, user_token_headers, "no-plan-off.wav")
 
         assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE, response.text
@@ -120,7 +122,9 @@ class TestPrepareWithoutAPresignedPlan:
     def test_still_hands_the_client_to_the_fallback_when_enabled(
         self, client, user_token_headers, monkeypatch
     ):
-        monkeypatch.setattr("app.services.multipart_upload.build_upload_plan", lambda *a, **k: None)
+        monkeypatch.setattr(
+            "app.services.files.multipart_upload.build_upload_plan", lambda *a, **k: None
+        )
         response = self._prepare(client, user_token_headers, "no-plan-on.wav")
 
         assert response.status_code == status.HTTP_200_OK, response.text

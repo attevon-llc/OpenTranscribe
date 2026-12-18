@@ -16,9 +16,9 @@ import pytest
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from app.api.endpoints import speakers_profile_workflow as spk
+from app.api.endpoints.speakers import speakers_profile_workflow as spk
 from app.models.speaker import Speaker
-from app.tasks import speaker_update_task as spt
+from app.tasks.speakers import speaker_update_task as spt
 
 
 @pytest.fixture
@@ -106,7 +106,7 @@ def test_genuinely_empty_matching_is_still_success(task_env, monkeypatch):
 
 
 def test_incomplete_suggestion_sync_reports_the_real_counts(task_env, monkeypatch):
-    from app.services.speaker_match_errors import SuggestionSyncIncompleteError
+    from app.services.speaker_matching.speaker_match_errors import SuggestionSyncIncompleteError
 
     def _partial_workflow(db, speaker_id, display_name, user_id=None):
         raise SuggestionSyncIncompleteError(3, 2)

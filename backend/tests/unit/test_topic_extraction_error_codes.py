@@ -11,7 +11,7 @@ pytestmark = pytest.mark.unit
 
 
 def test_batch_topic_results_carry_a_code_not_the_exception_text(monkeypatch):
-    from app.tasks import topic_extraction as mod
+    from app.tasks.summaries import topic_extraction as mod
 
     class _Boom:
         def get(self, timeout):
@@ -27,7 +27,7 @@ def test_batch_topic_results_carry_a_code_not_the_exception_text(monkeypatch):
 
 
 def test_a_task_level_topic_failure_returns_a_code(monkeypatch):
-    from app.tasks import topic_extraction as mod
+    from app.tasks.summaries import topic_extraction as mod
 
     monkeypatch.setattr(mod, "session_scope", _null_scope)
 

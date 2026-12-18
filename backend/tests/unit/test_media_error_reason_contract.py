@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.error_categorization_service import UserErrorReason
+from app.services.transcription.error_categorization_service import UserErrorReason
 
 pytestmark = pytest.mark.unit
 

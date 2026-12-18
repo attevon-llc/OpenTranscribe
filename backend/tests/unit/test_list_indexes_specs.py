@@ -105,8 +105,8 @@ def test_each_index_is_scope_then_sort_then_id_and_the_model_declares_it(spec):
 def test_the_speaker_index_holds_exactly_the_expression_the_list_sorts_on():
     from sqlalchemy.dialects import postgresql
 
-    from app.services.speaker_list_queries import SPEAKER_NUMBER
-    from app.services.speaker_list_queries import SPEAKER_NUMBER_PATTERN
+    from app.services.speakers.speaker_list_queries import SPEAKER_NUMBER
+    from app.services.speakers.speaker_list_queries import SPEAKER_NUMBER_PATTERN
 
     compiled = str(
         SPEAKER_NUMBER.element.compile(
@@ -143,7 +143,7 @@ def test_the_runner_builds_every_list_index():
 
 
 def test_every_gallery_sort_has_its_owner_index():
-    from app.services.file_route_queries import _GALLERY_SORTS
+    from app.services.files.file_route_queries import _GALLERY_SORTS
 
     led = {s.columns[1] for s in list_indexes.MEDIA_FILE_LIST_INDEXES if s.columns[0] == "user_id"}
     assert set(_GALLERY_SORTS) <= led, sorted(set(_GALLERY_SORTS) - led)
@@ -205,7 +205,7 @@ def test_the_review_lists_filter_on_the_review_index_predicate(with_holds):
     """Word for word the index predicate (or, takedowns only, one arm that implies it)."""
     from sqlalchemy.dialects import postgresql
 
-    from app.services.admin_file_queries import takedown_review_pred
+    from app.services.files.admin_file_queries import takedown_review_pred
 
     compiled = str(
         takedown_review_pred(include_legal_holds=with_holds).compile(dialect=postgresql.dialect())

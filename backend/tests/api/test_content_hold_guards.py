@@ -24,13 +24,13 @@ from app.core.exceptions import ConflictError
 from app.models.content_hold import ContentHold
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
-from app.services import content_hold_service as holds
-from app.services import file_cleanup_service
-from app.services.hold_guard import REPROCESS_REFUSAL
-from app.services.hold_guard import held_pred
-from app.services.hold_guard import hold_state
-from app.services.hold_guard import not_held_pred
-from app.services.minio_service import QuarantineTagWrite
+from app.services.files import file_cleanup_service
+from app.services.holds import content_hold_service as holds
+from app.services.holds.hold_guard import REPROCESS_REFUSAL
+from app.services.holds.hold_guard import held_pred
+from app.services.holds.hold_guard import hold_state
+from app.services.holds.hold_guard import not_held_pred
+from app.services.storage.minio_service import QuarantineTagWrite
 
 REASON = "Litigation matter 2026-14"
 
@@ -122,7 +122,7 @@ def test_a_collection_hold_covers_files_added_later_and_refuses_their_removal(go
     gov.put(gov.collection(gov.alice), late)  # a second membership elsewhere changes nothing
     assert hold_state(gov.db, late.id).org_hold_uuids == (str(change.hold.uuid),)
 
-    from app.services.content_hold_queries import held_by_collection_hold
+    from app.services.holds.content_hold_queries import held_by_collection_hold
 
     assert held_by_collection_hold(gov.db, collection.id, [early.id, late.id]) == {
         early.id,
@@ -225,7 +225,9 @@ def test_an_editor_share_never_grants_delete_so_a_hold_is_not_the_only_gate(clie
 
 
 def test_cancelling_a_pending_upload_is_refused_while_held(client, gov, monkeypatch):
-    monkeypatch.setattr("app.services.multipart_upload.abort_uploads_for_object", lambda path: None)
+    monkeypatch.setattr(
+        "app.services.files.multipart_upload.abort_uploads_for_object", lambda path: None
+    )
     f = gov.file(gov.alice, status=FileStatus.PENDING.value)
     _hold(gov, f)
     with gov.acting_as(gov.alice):
@@ -236,7 +238,7 @@ def test_cancelling_a_pending_upload_is_refused_while_held(client, gov, monkeypa
 
 
 def test_deleting_an_account_that_owns_an_org_held_file_is_refused(gov):
-    from app.services.user_deletion_service import assert_no_held_files
+    from app.services.accounts.user_deletion_service import assert_no_held_files
 
     f = gov.file(gov.alice)
     gov.file(gov.alice)  # an unheld sibling: only the held one counts
@@ -256,8 +258,8 @@ def test_deleting_an_account_that_owns_an_org_held_file_is_refused(gov):
 
 
 def test_retention_does_not_select_an_org_held_file(gov):
-    from app.core.tenant_limits import resolve_retention_days
-    from app.tasks import cleanup
+    from app.services.organizations.tenant_limits import resolve_retention_days
+    from app.tasks.files import cleanup
 
     old = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=400)
     held = gov.file(gov.alice, upload_time=old, completed_at=old)
@@ -276,7 +278,7 @@ def test_retention_does_not_select_an_org_held_file(gov):
 
 
 def test_gdpr_erasure_defers_an_org_held_file(gov):
-    from app.services import gdpr_erasure_service as gdpr
+    from app.services.privacy import gdpr_erasure_service as gdpr
 
     held, free = gov.file(gov.alice), gov.file(gov.alice)
     _hold(gov, held)
@@ -291,7 +293,7 @@ def test_gdpr_erasure_defers_an_org_held_file(gov):
 
 def test_erasing_an_organization_keeps_the_row_while_a_hold_is_active(gov):
     from app.models.organization import Organization
-    from app.services import gdpr_erasure_service as gdpr
+    from app.services.privacy import gdpr_erasure_service as gdpr
 
     held, free = gov.file(gov.alice), gov.file(gov.alice)
     hold = _hold(gov, held)
@@ -308,7 +310,7 @@ def test_erasing_an_organization_keeps_the_row_while_a_hold_is_active(gov):
 
 
 def test_the_duration_backfill_leaves_an_org_held_file_alone(gov, monkeypatch):
-    from app.tasks import recovery_tasks
+    from app.tasks.storage import recovery_tasks
 
     @contextlib.contextmanager
     def _scope():
@@ -330,7 +332,7 @@ def test_the_duration_backfill_leaves_an_org_held_file_alone(gov, monkeypatch):
 
 
 def test_a_held_file_keeps_its_completion_time_but_a_free_one_moves_it(gov):
-    from app.services.takedown_service import stamp_completion_time
+    from app.services.takedown.takedown_service import stamp_completion_time
 
     long_ago = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
     now = datetime.datetime.now(datetime.UTC)
@@ -373,7 +375,7 @@ def test_reprocess_and_retry_are_refused_while_held_and_say_so(client, gov):
 
 
 def test_the_retry_reset_backstop_refuses_a_held_file(gov):
-    from app.utils.file_retry import reset_file_for_retry
+    from app.services.jobs.file_retry import reset_file_for_retry
 
     f = gov.file(gov.alice, status=FileStatus.ERROR.value)
     hold = _hold(gov, f)
@@ -389,9 +391,9 @@ def test_the_retry_reset_backstop_refuses_a_held_file(gov):
 
 
 def test_releasing_the_platforms_hold_does_not_lift_the_object_lock_an_org_hold_needs(gov):
-    from app.services.takedown_service import TakedownActor
-    from app.services.takedown_service import quarantine_file
-    from app.services.takedown_service import release_file
+    from app.services.takedown.takedown_service import TakedownActor
+    from app.services.takedown.takedown_service import quarantine_file
+    from app.services.takedown.takedown_service import release_file
 
     f = gov.file(gov.alice)
     admin = gov.user("platform")
@@ -405,15 +407,15 @@ def test_releasing_the_platforms_hold_does_not_lift_the_object_lock_an_org_hold_
 
     with (
         patch(
-            "app.services.minio_service.write_object_quarantine_tag",
+            "app.services.storage.minio_service.write_object_quarantine_tag",
             return_value=QuarantineTagWrite("applied"),
         ),
         patch(
-            "app.services.storage_presign_identity.presign_identity_available",
+            "app.services.storage.storage_presign_identity.presign_identity_available",
             return_value=True,
         ),
-        patch("app.services.media_revocation_cache.remove_cache_copies", return_value=[]),
-        patch("app.services.minio_service.set_object_legal_hold", side_effect=_record_lock),
+        patch("app.services.takedown.media_revocation_cache.remove_cache_copies", return_value=[]),
+        patch("app.services.storage.minio_service.set_object_legal_hold", side_effect=_record_lock),
     ):
         quarantine_file(
             gov.db,

@@ -2,7 +2,7 @@
 
 The servicer (the internal-rpc lane) has checked the internal secret and the live token and
 holds the session row; :func:`handle_session_ended` is what it calls. The transcript writer and the
-pipeline dispatch live in ``app.tasks.live_handoff``, above the service layer.
+pipeline dispatch live in ``app.tasks.live.live_handoff``, above the service layer.
 """
 
 from __future__ import annotations
@@ -22,8 +22,8 @@ from app.services.live.archive_assembly import EngineReport
 from app.services.live.draft import DraftSegment
 from app.services.live.draft import DraftWord
 from app.services.live.heartbeat import REASON_REVOKED
-from app.tasks.live_handoff import PORTS
-from app.tasks.live_handoff import discard_file
+from app.tasks.live.live_handoff import PORTS
+from app.tasks.live.live_handoff import discard_file
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

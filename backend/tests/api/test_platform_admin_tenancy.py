@@ -198,7 +198,7 @@ def _reveal_via_export(db_session, media_file, user, bypass):
     ids=lambda f: f.__name__,
 )
 def test_admin_cannot_reveal_unredacted_other_tenant(db_session, admin_user, org_file, reveal):
-    from app.services.platform_bypass import build_bypass
+    from app.services.access.platform_bypass import build_bypass
 
     bypass = build_bypass(db_session, admin_user, None)
     with patch("app.services.redaction.config.resolve_effective_config", return_value=_fake_cfg()):
@@ -211,7 +211,7 @@ def test_admin_cannot_reveal_unredacted_other_tenant(db_session, admin_user, org
     ids=lambda f: f.__name__,
 )
 def test_owner_can_still_reveal_in_multi_mode(db_session, normal_user, org_file, reveal):
-    from app.services.platform_bypass import build_bypass
+    from app.services.access.platform_bypass import build_bypass
 
     bypass = build_bypass(db_session, normal_user, None)
     with patch("app.services.redaction.config.resolve_effective_config", return_value=_fake_cfg()):

@@ -66,14 +66,14 @@ def _smoothing_configs() -> tuple[Any, Any]:
     smoother "wasn't landed yet". It landed (issue #193, default ON), so the guard could only
     mask a rename — turning a real regression into a silent skip. Plain import (issue #431).
     """
-    from app.transcription.boundary_resolver import BoundarySmoothingConfig
+    from app.services.diarization.boundary_resolver import BoundarySmoothingConfig
 
     return BoundarySmoothingConfig(enabled=False), BoundarySmoothingConfig(**SMOOTHING_ON_KWARGS)
 
 
 def _finalize_segments() -> Any:
     """Import ``finalize_segments`` — see ``_smoothing_configs`` on why not guarded."""
-    from app.utils.segment_postprocess import finalize_segments
+    from app.services.diarization.segment_postprocess import finalize_segments
 
     return finalize_segments
 
@@ -82,7 +82,7 @@ def _score(
     segments: list[dict[str, Any]], ref_words: list[dict[str, Any]], tmp_dir: Path
 ) -> dict[str, Any]:
     """WSER + island count + collar-0 DER for one variant against parallel ref words."""
-    from app.utils.rttm import words_to_rttm
+    from app.services.transcription.rttm import words_to_rttm
     from scripts.der_metric import der
     from tests.diarization_scoring import count_bleed_islands
     from tests.diarization_scoring import flatten_words

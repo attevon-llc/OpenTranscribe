@@ -31,9 +31,9 @@ from app.engine_client.embed import EmbedItem
 from app.engine_client.embed import EmbedResult
 from app.engine_client.embed import Priority
 from app.engine_client.embed import embed_items
-from app.services.audio_segment_utils import group_segments_by_speaker
-from app.services.audio_segment_utils import merge_adjacent_segments
-from app.services.audio_segment_utils import select_top_segments
+from app.services.voiceprint_upgrade.audio_segment_utils import group_segments_by_speaker
+from app.services.voiceprint_upgrade.audio_segment_utils import merge_adjacent_segments
+from app.services.voiceprint_upgrade.audio_segment_utils import select_top_segments
 from app.services.voiceprint_upgrade.repository.worker_reads import FileSnapshot
 from app.services.voiceprint_upgrade.repository.worker_reads import SpeakerRow
 

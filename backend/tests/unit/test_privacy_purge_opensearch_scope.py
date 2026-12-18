@@ -548,9 +548,9 @@ def test_every_personal_speaker_search_carries_the_organization_file_exclusion(
     recording_cluster, monkeypatch, db_session, normal_user
 ):
     """The gate is only worth anything if each speaker kNN read passes the owners to it."""
-    from app.services import similarity_service
     from app.services.opensearch_service import matching
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
+    from app.services.speakers import similarity_service
 
     embedding = [0.1, 0.2, 0.3, 0.4]
     matching.find_matching_speaker(embedding, normal_user.id, organization_id=None)

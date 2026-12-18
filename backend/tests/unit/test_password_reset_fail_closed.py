@@ -23,7 +23,7 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy.orm import Session
 
-from app.auth import password_reset as pr_module
+from app.services.auth import password_reset as pr_module
 
 # Sentinel standing in for a stored hash. Assigned via a name rather than a
 # literal so the secrets scanner does not read `hashed_password = "..."` as a

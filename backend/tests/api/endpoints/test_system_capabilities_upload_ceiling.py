@@ -13,11 +13,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.api.endpoints import system
-from app.core import tenant_limits
+from app.api.endpoints.system import system
 from app.core.config import settings
-from app.core.tenant_limits import TenantUploadLimits
-from app.core.tenant_limits import set_upload_limits_resolver
+from app.services.organizations import tenant_limits
+from app.services.organizations.tenant_limits import TenantUploadLimits
+from app.services.organizations.tenant_limits import set_upload_limits_resolver
 from tests.state_resets import reset_resolvers
 
 GLOBAL = 15 * 1024**3
@@ -34,7 +34,7 @@ def _resolvers_restored():
 @pytest.fixture
 def _stubbed_capabilities(monkeypatch):
     from app.core import capabilities
-    from app.services import platform_access
+    from app.services.access import platform_access
 
     monkeypatch.setattr(settings, "MAX_UPLOAD_BYTES", GLOBAL)
     monkeypatch.setattr(capabilities, "get_capabilities_for_viewer", lambda *_: {})

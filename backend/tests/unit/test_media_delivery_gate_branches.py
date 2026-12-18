@@ -137,9 +137,9 @@ class _Service:
 
 @pytest.fixture
 def storage(monkeypatch):
-    from app.services import minio_bucket_admin
-    from app.services import minio_service
-    from app.services import video_processing_service
+    from app.services.media import video_processing_service
+    from app.services.storage import minio_bucket_admin
+    from app.services.storage import minio_service
 
     monkeypatch.setattr(video_processing_service, "VideoProcessingService", _Service)
     monkeypatch.setattr(minio_bucket_admin, "MinIOService", lambda: None)
@@ -192,7 +192,7 @@ class _Redis:
 @pytest.fixture
 def dispatch(monkeypatch) -> dict[str, Any]:
     from app.core import redis as core_redis
-    from app.tasks import media_download
+    from app.tasks.files import media_download
 
     state: dict[str, Any] = {"redis": _Redis(), "calls": []}
 

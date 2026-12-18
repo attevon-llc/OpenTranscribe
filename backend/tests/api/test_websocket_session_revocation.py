@@ -27,8 +27,8 @@ from app.api import websockets as ws_module
 from app.api.endpoints.auth import sessions
 from app.auth.token_service import TokenService
 from app.models.user import User
-from app.services import gdpr_erasure_service
-from app.services import user_deletion_service
+from app.services.accounts import user_deletion_service
+from app.services.privacy import gdpr_erasure_service
 from app.utils import websocket_notify
 from tests.fixtures.ws_handshake import INVALID_TOKEN_CLOSE
 from tests.fixtures.ws_handshake import access_token
@@ -247,7 +247,7 @@ def test_a_credential_or_status_change_closes_the_open_socket(
     Both reach the socket only through ``account_security_service.revoke_all_sessions``;
     this proves each route actually calls it, not just that the shared core closes sockets.
     """
-    from app.services import account_security_service
+    from app.services.accounts import account_security_service
 
     monkeypatch.setattr(account_security_service, "token_service", revocation)
     with client.websocket_connect("/ws", headers=cookie_header(access_token(owner))) as socket:

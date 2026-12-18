@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.auth_config_service import AuthConfigService
+from app.services.auth.auth_config_service import AuthConfigService
 
 
 @pytest.fixture

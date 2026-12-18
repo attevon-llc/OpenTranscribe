@@ -21,13 +21,13 @@ from app.core.capabilities import COMMUNITY_CAPABILITIES
 from app.core.capabilities import reset_capability_resolver
 from app.core.capabilities import set_capability_resolver
 from app.schemas import privacy_settings as wire
-from app.services import system_settings_service
 from app.services.privacy import presets
 from app.services.privacy import settings_linked as linked
 from app.services.privacy import settings_registry as registry
 from app.services.privacy.settings_bounds import PrivacySettingsBounds
 from app.services.privacy.settings_bounds import SettingBound
 from app.services.privacy.settings_bounds import reset_privacy_settings_bounds_resolver
+from app.services.system import system_settings_service
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

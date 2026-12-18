@@ -174,7 +174,7 @@ def stopwords_for(language: str) -> frozenset[str]:
     if language in _stopword_cache:
         return _stopword_cache[language]
 
-    from app.services.text_preprocessing import TRANSCRIPT_FILLER
+    from app.services.summaries.text_preprocessing import TRANSCRIPT_FILLER
 
     corpus_name = _STOPWORD_LANG_MAP.get(language, "english")
     words = set(

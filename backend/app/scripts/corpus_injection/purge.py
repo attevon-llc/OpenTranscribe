@@ -3,7 +3,7 @@
 An injected meeting is a real ``MediaFile`` with transcript segments, speakers and
 ``transcript_chunks`` documents in OpenSearch. Deleting only the rows (what the
 integration tests used to do) orphans the chunks, the speaker embeddings, any cluster
-the speakers formed, and the owner's caches. :func:`app.services.file_cleanup_service.purge_media_file`
+the speakers formed, and the owner's caches. :func:`app.services.files.file_cleanup_service.purge_media_file`
 is the single destroy every other delete path shares, so this module only decides WHICH
 files are injected ones and hands each to it.
 
@@ -92,7 +92,7 @@ def purge_injected(
     refuses (legal hold) or reports residue for lands in ``failed`` — residue means a copy
     of its data may remain in a store, so it is not counted as cleaned.
     """
-    from app.services.file_cleanup_service import purge_media_file
+    from app.services.files.file_cleanup_service import purge_media_file
 
     report = PurgeReport()
     for media_file in find_injected_files(db, user_id, corpus, seed):

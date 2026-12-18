@@ -11,9 +11,9 @@ from __future__ import annotations
 import pytest
 
 from app.engine_client import text as engine_text
-from app.services import text_preprocessing
 from app.services.ingest_artifacts import textrank
 from app.services.search import highlighting
+from app.services.summaries import text_preprocessing
 from tests.fixtures.fake_text_engine import FakeTextEngine
 from tests.fixtures.fake_text_engine import install_no_engine
 

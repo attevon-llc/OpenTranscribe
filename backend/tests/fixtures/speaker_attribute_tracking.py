@@ -15,8 +15,8 @@ from app.models.media import MediaFile
 from app.models.media import Task
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
-from app.services.speaker_gender import GenderVerdict
-from app.tasks import speaker_attribute_task as sat
+from app.services.speakers.speaker_gender import GenderVerdict
+from app.tasks.speakers import speaker_attribute_task as sat
 
 
 @contextmanager
@@ -113,7 +113,7 @@ def tracking_env(db_session, monkeypatch):
     # savepoint release is not visible across connections) — stub the check
     # itself rather than bridge a second session.
     monkeypatch.setattr(
-        "app.services.file_availability.is_notification_suppressed_for_uuid",
+        "app.services.files.file_availability.is_notification_suppressed_for_uuid",
         lambda *a, **kw: False,
     )
     monkeypatch.setattr(sat, "classify_speakers", fake_verdicts)

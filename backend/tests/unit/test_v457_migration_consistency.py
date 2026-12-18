@@ -21,8 +21,8 @@ from sqlalchemy import text
 from app.core.constants import GDPR_SELF_ERASURE_ENABLED_KEY
 from app.core.constants import GDPR_SELF_ERASURE_GRACE_DAYS_KEY
 from app.models.erasure import ErasureLedgerEntry
-from app.services import self_erasure_service as service
-from app.services.system_settings_service import set_setting
+from app.services.privacy import self_erasure_service as service
+from app.services.system.system_settings_service import set_setting
 from tests.unit._audit_rows import assert_refused
 from tests.unit._audit_rows import seed_audit_rows
 

@@ -17478,7 +17478,7 @@
         "type": "object"
       },
       "PostProcessingTask": {
-        "description": "A per-file task that runs after the transcript is committed.\n\nThe single source of truth for the ``tasks`` keys of the ``post_processing_status``\nWebSocket event and of ``GET /api/files/{uuid}/post-processing``\n(``app/services/post_processing_status.py``). The notification card files each key under\na tier (``frontend/src/lib/notifications/processingJob.ts`` ``POST_PROCESSING_TIERS``,\npinned to this enum by ``tests/unit/test_post_processing_status.py``), so a new member\nwithout a tier fails there rather than rendering nowhere.\n\nVoiceprints and speaker matching are not here: the stage that owns them sends\n``transcription_status`` frames (stage ``speakers``) and the run's completion.",
+        "description": "A per-file task that runs after the transcript is committed.\n\nThe single source of truth for the ``tasks`` keys of the ``post_processing_status``\nWebSocket event and of ``GET /api/files/{uuid}/post-processing``\n(``app/services/files/post_processing_status.py``). The notification card files each key under\na tier (``frontend/src/lib/notifications/processingJob.ts`` ``POST_PROCESSING_TIERS``,\npinned to this enum by ``tests/unit/test_post_processing_status.py``), so a new member\nwithout a tier fails there rather than rendering nowhere.\n\nVoiceprints and speaker matching are not here: the stage that owns them sends\n``transcription_status`` frames (stage ``speakers``) and the run's completion.",
         "enum": [
           "search_indexing",
           "file_facts",
@@ -37306,7 +37306,7 @@
     },
     "/api/admin/media-duration-backfill": {
       "post": {
-        "description": "Start the issue #969 media-duration provenance backfill. Super-admin only.\n\nRestores the container duration on rows the pre-#969 pipeline overwrote with\nthe transcript's speech extent. ``dry_run=true`` (the default) reports what\nwould change without writing anything or dispatching a reindex — see\n``app.tasks.recovery_tasks.media_duration_backfill`` for the full tiering,\nsafety guarantees, and why quarantined/legal-hold rows are never touched.",
+        "description": "Start the issue #969 media-duration provenance backfill. Super-admin only.\n\nRestores the container duration on rows the pre-#969 pipeline overwrote with\nthe transcript's speech extent. ``dry_run=true`` (the default) reports what\nwould change without writing anything or dispatching a reindex — see\n``app.tasks.storage.recovery_tasks.media_duration_backfill`` for the full tiering,\nsafety guarantees, and why quarantined/legal-hold rows are never touched.",
         "operationId": "start_media_duration_backfill_api_admin_media_duration_backfill_post",
         "parameters": [
           {

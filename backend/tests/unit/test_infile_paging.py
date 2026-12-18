@@ -70,7 +70,8 @@ def cluster(monkeypatch) -> _FakePitCluster:
     monkeypatch.setattr(infile_paging, "get_opensearch_client", lambda: fake)
     monkeypatch.setattr(infile_paging, "_redact_snippets", lambda *a, **k: None)
     monkeypatch.setattr(
-        "app.services.collection_visibility.org_readable_collection_ids", lambda *a, **k: []
+        "app.services.media_collections.collection_visibility.org_readable_collection_ids",
+        lambda *a, **k: [],
     )
     return fake
 

@@ -1,6 +1,6 @@
 """The precision choice of a native Whisper model, without a database or an engine.
 
-``app.core.local_asr_precision`` is the one table of measured trades; ``model_precision`` turns the
+``app.services.local_models.local_asr_precision`` is the one table of measured trades; ``model_precision`` turns the
 engine's ``ModelSetStatus.precisions`` into the options the library lists, each with its
 disclosure, and asks the engine for a choice (``SetModelPrecision``), mapping its refusals to the
 codes the SPA translates.
@@ -11,11 +11,11 @@ from __future__ import annotations
 import pytest
 
 from app.core import local_asr_catalog as catalog
-from app.core import local_asr_precision
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.errors import EnginePreconditionError
 from app.engine_client.errors import EngineUnavailableError
 from app.services.local_models import engine_install
+from app.services.local_models import local_asr_precision
 from app.services.local_models import model_precision
 
 

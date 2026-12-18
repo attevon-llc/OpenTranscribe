@@ -13,8 +13,8 @@ import pytest
 
 from app.core.constants import GDPR_SELF_ERASURE_ENABLED_KEY
 from app.models.erasure import ErasureLedgerEntry
-from app.services import erasure_ledger_service as ledger
-from app.services.system_settings_service import set_setting
+from app.services.privacy import erasure_ledger_service as ledger
+from app.services.system.system_settings_service import set_setting
 
 URL = "/api/users/me/erasure-request"
 GOOD = {"confirm": "ERASE", "password": "password123"}

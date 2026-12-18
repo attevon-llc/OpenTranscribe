@@ -37,11 +37,11 @@ from sqlalchemy import select
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
-from app.services.speaker_correction_carryover import Spans
-from app.services.speaker_correction_carryover import spans_by_speaker
-from app.services.speaker_correction_carryover import spans_length
-from app.services.speaker_correction_carryover import spans_overlap
-from app.services.speaker_profile_activity import touch_profile_interaction
+from app.services.speakers.speaker_correction_carryover import Spans
+from app.services.speakers.speaker_correction_carryover import spans_by_speaker
+from app.services.speakers.speaker_correction_carryover import spans_length
+from app.services.speakers.speaker_correction_carryover import spans_overlap
+from app.services.speakers.speaker_profile_activity import touch_profile_interaction
 from app.utils.speaker_identity_detail import ORIGIN_CONFIRMED
 from app.utils.speaker_identity_source import after_name_cleared
 from app.utils.speaker_identity_source import is_person_verified

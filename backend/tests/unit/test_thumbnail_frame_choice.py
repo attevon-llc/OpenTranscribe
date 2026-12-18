@@ -10,7 +10,7 @@ import pytest
 
 from app.core import constants
 from app.engine_client import errors
-from app.services import thumbnail as thumb
+from app.services.media import thumbnail as thumb
 from tests.fixtures.fake_media_engine import FAKE_WEBP
 
 

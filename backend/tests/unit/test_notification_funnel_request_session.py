@@ -27,7 +27,7 @@ def no_private_session(monkeypatch) -> None:
 
 
 def test_the_availability_check_reads_through_the_given_session():
-    from app.services import file_availability
+    from app.services.files import file_availability
 
     db = db_returning([(None, False)])
 
@@ -36,7 +36,7 @@ def test_the_availability_check_reads_through_the_given_session():
 
 
 def test_a_failed_availability_read_fails_closed_and_frees_the_borrowed_session():
-    from app.services import file_availability
+    from app.services.files import file_availability
 
     db = db_returning([])
     db.query.side_effect = OperationalError("SELECT", {}, Exception("gone"))
@@ -46,7 +46,7 @@ def test_a_failed_availability_read_fails_closed_and_frees_the_borrowed_session(
 
 
 def test_the_uuid_and_batch_checks_read_through_the_given_session(monkeypatch):
-    from app.services import file_availability
+    from app.services.files import file_availability
 
     monkeypatch.setattr(file_availability, "is_review_admin", lambda _db, _user: False)
     file_uuid = uuid.uuid4()
@@ -58,7 +58,7 @@ def test_the_uuid_and_batch_checks_read_through_the_given_session(monkeypatch):
 
 
 def test_the_file_scoped_event_hands_its_session_to_the_availability_check(monkeypatch):
-    from app.services import file_availability
+    from app.services.files import file_availability
     from app.utils import websocket_notify
 
     seen: list[object] = []
@@ -75,8 +75,8 @@ def test_the_file_scoped_event_hands_its_session_to_the_availability_check(monke
 
 
 def test_the_task_notification_reads_availability_and_metadata_through_the_session(monkeypatch):
-    from app.services import file_availability
-    from app.services import notification_service
+    from app.services.files import file_availability
+    from app.services.notifications import notification_service
     from app.tasks.transcription import notifications
 
     seen: dict[str, object] = {}
@@ -111,7 +111,7 @@ def test_the_file_metadata_reads_through_the_given_session():
 def test_a_status_report_resolves_and_publishes_through_the_given_session(monkeypatch):
     from app.core.enums import PostProcessingState
     from app.core.enums import PostProcessingTask
-    from app.services import post_processing_status as pps
+    from app.services.files import post_processing_status as pps
 
     ref = pps.FileRef(id=5, uuid="u", owner_id=2)
     seen: dict[str, object] = {}
@@ -134,7 +134,7 @@ def test_a_status_report_resolves_and_publishes_through_the_given_session(monkey
 
 
 def test_resolve_file_reads_through_the_given_session():
-    from app.services.post_processing_status import resolve_file
+    from app.services.files.post_processing_status import resolve_file
 
     db = db_returning([(5, uuid.uuid4(), 2)])
 
@@ -151,9 +151,12 @@ def test_a_reindex_dispatch_reports_its_status_through_the_given_session(monkeyp
     redis = MagicMock()
     redis.set.return_value = True
     monkeypatch.setattr("app.core.redis.get_request_redis", lambda: redis)
-    monkeypatch.setattr("app.tasks.search_indexing_task.index_transcript_search_task", MagicMock())
     monkeypatch.setattr(
-        "app.services.post_processing_status.report", lambda *_a, db=None, **_k: seen.append(db)
+        "app.tasks.search.search_indexing_task.index_transcript_search_task", MagicMock()
+    )
+    monkeypatch.setattr(
+        "app.services.files.post_processing_status.report",
+        lambda *_a, db=None, **_k: seen.append(db),
     )
     db = MagicMock()
 
@@ -164,8 +167,8 @@ def test_a_reindex_dispatch_reports_its_status_through_the_given_session(monkeyp
 
 
 def test_a_summary_mark_reports_through_the_given_session(monkeypatch):
-    from app.services import post_processing_status as pps
-    from app.services import summary_in_flight
+    from app.services.files import post_processing_status as pps
+    from app.services.summaries import summary_in_flight
 
     ref = pps.FileRef(id=5, uuid="u", owner_id=2)
     seen: list[tuple[str, object]] = []
@@ -195,7 +198,7 @@ def test_a_summary_mark_reports_through_the_given_session(monkeypatch):
 
 
 def test_the_youtube_policy_reads_through_the_given_session():
-    from app.services import youtube_policy
+    from app.services.media_sources import youtube_policy
 
     db = MagicMock()
     stored = replace(
@@ -209,7 +212,7 @@ def test_the_youtube_policy_reads_through_the_given_session():
 
 
 def test_an_unreadable_youtube_policy_rolls_back_the_borrowed_session():
-    from app.services import youtube_policy
+    from app.services.media_sources import youtube_policy
 
     db = MagicMock()
     failure = OperationalError("SELECT", {}, Exception("gone"))
@@ -220,8 +223,8 @@ def test_an_unreadable_youtube_policy_rolls_back_the_borrowed_session():
 
 
 def test_the_rate_limiter_reads_its_policy_through_the_given_session(monkeypatch):
-    from app.services import youtube_policy
-    from app.services.youtube_rate_limiter import YouTubeRateLimiter
+    from app.services.media_sources import youtube_policy
+    from app.services.media_sources.youtube_rate_limiter import YouTubeRateLimiter
 
     seen: list[object] = []
 

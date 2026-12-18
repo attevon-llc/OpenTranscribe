@@ -15,8 +15,8 @@ import pytest
 
 from app.schemas.processing_provenance import ROUTING_REASONS
 from app.schemas.processing_provenance import ProvenanceEntry
-from app.services.file_provenance import transcription_facts
-from app.services.file_provenance_view import build_processing_steps
+from app.services.files.file_provenance import transcription_facts
+from app.services.files.file_provenance_view import build_processing_steps
 
 STEPS = ["transcription", "diarization", "voiceprints", "summary", "topics", "speaker_names"]
 
@@ -287,7 +287,7 @@ def test_a_url_shaped_word_timing_is_refused():
 
 
 def test_a_saved_run_hands_alignment_to_transcription_and_window_rule_to_speakers(monkeypatch):
-    from app.services import file_provenance as fp
+    from app.services.files import file_provenance as fp
 
     calls: list = []
     monkeypatch.setattr(fp, "record_stage", lambda db, fid, stage, **f: calls.append((stage, f)))
@@ -335,7 +335,7 @@ def test_free_text_warnings_are_dropped_not_stored():
 
 
 def test_a_saved_run_hands_the_warnings_to_transcription(monkeypatch):
-    from app.services import file_provenance as fp
+    from app.services.files import file_provenance as fp
 
     calls: list = []
     monkeypatch.setattr(fp, "record_stage", lambda db, fid, stage, **f: calls.append((stage, f)))

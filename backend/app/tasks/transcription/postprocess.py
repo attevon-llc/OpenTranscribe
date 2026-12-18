@@ -34,7 +34,7 @@ from app.core.task_liveness import clear_infra_requeues
 from app.core.task_liveness import clear_run_markers
 from app.core.task_liveness import run_heartbeat
 from app.db.session_utils import session_scope
-from app.services.file_provenance import record_inline_voiceprints
+from app.services.files.file_provenance import record_inline_voiceprints
 from app.services.privacy.gates import voiceprints_allowed
 from app.utils import benchmark_timing
 from app.utils.task_utils import update_task_status
@@ -50,7 +50,7 @@ from .run_ownership import superseded_or_none
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from app.services.pipeline_plan import PipelinePlan
+    from app.services.transcription.pipeline_plan import PipelinePlan
 
 # How long to wait before folding the enrichment tail into the timing row. Long enough for
 # indexing, clustering, summary and redaction to finish on a normal file; the upsert merges,
@@ -130,8 +130,8 @@ def _record_postprocess_failure(gpu_result: dict, error: Exception) -> dict:
     A run whose cancellation was requested is recorded as cancelled instead (issue #1163): a
     user who stopped the file must not see it reported as a failure.
     """
-    from app.services.transcription_retry import finish_cancelled_run
-    from app.services.transcription_retry import run_cancel_requested
+    from app.services.transcription.transcription_retry import finish_cancelled_run
+    from app.services.transcription.transcription_retry import run_cancel_requested
 
     task_id = gpu_result["task_id"]
     file_id = gpu_result["file_id"]
@@ -316,7 +316,7 @@ def _finalize(gpu_result: dict) -> dict:
 
         # Background enrichment (search indexing + downstream tasks). The fan-out reports
         # what it dispatched as a post-processing plan, and each task reports its own
-        # outcome (app/services/post_processing_status.py).
+        # outcome (app/services/files/post_processing_status.py).
         enrich_and_dispatch.delay(
             file_id=file_id,
             file_uuid=file_uuid,
@@ -368,8 +368,8 @@ def _dispatch_post_stage(gpu_result: dict, plan: PipelinePlan) -> bool:
     ``gpu_preferred_queue()`` for this server's engine. It is the run's completion and
     metering terminus. Returns True when queued: it then owns the temp WAV.
     """
-    from app.services.pipeline_plan import post_stage_engine
-    from app.tasks.rediarize_task import rediarize_task
+    from app.services.transcription.pipeline_plan import post_stage_engine
+    from app.tasks.diarization.rediarize_task import rediarize_task
 
     file_id, user_id = gpu_result["file_id"], gpu_result["user_id"]
     send_progress_notification(
@@ -410,7 +410,7 @@ def _dispatch_embedding_stage(gpu_result: dict) -> bool:
     beside it (``parallel_cloud``). It completes, notifies and meters the run. Returns True
     when queued: it then owns the temp WAV.
     """
-    from app.tasks.speaker_embedding_task import extract_speaker_embeddings_task
+    from app.tasks.speakers.speaker_embedding_task import extract_speaker_embeddings_task
 
     file_id, user_id = gpu_result["file_id"], gpu_result["user_id"]
     if not voiceprints_allowed(file_id):
@@ -517,7 +517,7 @@ def _persist_stage_records(task_id: str, file_id: int) -> None:
     The buffer is taken atomically, so the tail flush after this one inserts only what was
     recorded in between. Best-effort: the service logs its own failures.
     """
-    from app.services.pipeline_stage_record_service import persist_stage_records
+    from app.services.transcription.pipeline_stage_record_service import persist_stage_records
 
     persist_stage_records(task_id, file_id)
 
@@ -531,7 +531,7 @@ def _persist_timing_row(task_id: str, file_id: int, user_id: int) -> None:
     if not benchmark_timing.benchmark_enabled():
         return
     try:
-        from app.services.pipeline_timing_service import record_pipeline_timing
+        from app.services.transcription.pipeline_timing_service import record_pipeline_timing
 
         record_pipeline_timing(task_id=task_id, file_id=file_id, user_id=user_id)
     except (SQLAlchemyError, RedisError, OSError):
@@ -553,9 +553,9 @@ def _process_native_embeddings(
         stage, which retries. Read as "no match", the outage would store every speaker as a
         new voice.
     """
+    from app.services.access.permission_service import PermissionService
     from app.services.opensearch_service.client import OpenSearchUnavailableError
-    from app.services.permission_service import PermissionService
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
     if not voiceprints_allowed(file_id):
         logger.info("Voiceprints are off by policy for file %s; no speaker matching", file_id)
@@ -640,7 +640,7 @@ def _cleanup_temp(file_uuid: str | None) -> None:
     if not file_uuid:
         return
     try:
-        from app.services.minio_service import cleanup_temp_audio
+        from app.services.storage.minio_service import cleanup_temp_audio
 
         cleanup_temp_audio(file_uuid)
     except OSError:

@@ -21,7 +21,7 @@ def _traceback_logged(caplog: pytest.LogCaptureFixture, logger_name: str) -> boo
 
 def test_admin_timing_redis_outage_is_503_not_404(monkeypatch, caplog):
     import app.core.redis as core_redis
-    from app.api.endpoints import admin_timing
+    from app.api.endpoints.transcription import admin_timing
 
     class _Down:
         def hgetall(self, _key):
@@ -39,7 +39,7 @@ def test_admin_timing_redis_outage_is_503_not_404(monkeypatch, caplog):
 
 def test_admin_timing_genuine_miss_is_still_404(monkeypatch):
     import app.core.redis as core_redis
-    from app.api.endpoints import admin_timing
+    from app.api.endpoints.transcription import admin_timing
 
     class _Empty:
         def hgetall(self, _key):
@@ -54,7 +54,7 @@ def test_admin_timing_genuine_miss_is_still_404(monkeypatch):
 
 
 def test_revoke_batch_tasks_redis_outage_is_reported_not_swallowed(caplog):
-    from app.api.endpoints import migration_stop
+    from app.api.endpoints.embeddings import migration_stop
 
     class _Down:
         def get(self, _key):
@@ -67,7 +67,7 @@ def test_revoke_batch_tasks_redis_outage_is_reported_not_swallowed(caplog):
 
 
 def test_revoke_batch_tasks_nothing_stored_is_not_a_failure():
-    from app.api.endpoints import migration_stop
+    from app.api.endpoints.embeddings import migration_stop
 
     class _Empty:
         def get(self, _key):
@@ -77,7 +77,7 @@ def test_revoke_batch_tasks_nothing_stored_is_not_a_failure():
 
 
 def test_revoke_batch_tasks_bug_propagates():
-    from app.api.endpoints import migration_stop
+    from app.api.endpoints.embeddings import migration_stop
 
     class _Bug:
         def get(self, _key):
@@ -90,7 +90,7 @@ def test_revoke_batch_tasks_bug_propagates():
 def test_ground_truth_status_outage_raises_instead_of_not_stalled(monkeypatch):
     from opensearchpy.exceptions import ConnectionError as OSConnectionError
 
-    from app.api.endpoints import embedding_migration
+    from app.api.endpoints.embeddings import embedding_migration
     from app.tasks import embedding_migration_v4_scope as scope
 
     def _down(_ids, _db):
@@ -106,7 +106,7 @@ def test_ground_truth_status_outage_raises_instead_of_not_stalled(monkeypatch):
 def test_index_health_probe_marks_unhealthy_and_logs_traceback(caplog):
     from opensearchpy.exceptions import ConnectionError as OSConnectionError
 
-    from app.api.endpoints import search_index_health
+    from app.api.endpoints.search import search_index_health
 
     client = MagicMock()
     client.indices.exists.side_effect = OSConnectionError("N/A", "down", Exception("down"))
@@ -116,7 +116,7 @@ def test_index_health_probe_marks_unhealthy_and_logs_traceback(caplog):
 
 
 def test_index_health_probe_bug_propagates():
-    from app.api.endpoints import search_index_health
+    from app.api.endpoints.search import search_index_health
 
     client = MagicMock()
     client.indices.exists.side_effect = AttributeError("bug")
@@ -172,7 +172,7 @@ def test_complete_upload_fingerprint_storage_error_logs_traceback(monkeypatch, c
     from minio.error import S3Error
     from urllib3 import HTTPResponse
 
-    import app.services.imohash_service as imohash
+    import app.services.files.imohash_service as imohash
     from app.api.endpoints.files import complete_upload
 
     def _down(*_a, **_k):
@@ -185,7 +185,7 @@ def test_complete_upload_fingerprint_storage_error_logs_traceback(monkeypatch, c
 
 
 def test_complete_upload_fingerprint_bug_propagates(monkeypatch):
-    import app.services.imohash_service as imohash
+    import app.services.files.imohash_service as imohash
     from app.api.endpoints.files import complete_upload
 
     def _bug(*_a, **_k):
@@ -230,7 +230,7 @@ def test_engine_model_sets_outage_is_none_with_traceback(monkeypatch, caplog):
 
 
 def test_asr_test_failure_logs_frames_but_never_the_api_key(caplog):
-    from app.api.endpoints import asr_connection_tests as asr_tests
+    from app.api.endpoints.asr import asr_connection_tests as asr_tests
 
     def _fail(message: str) -> None:
         raise RuntimeError(message)
@@ -258,7 +258,7 @@ def test_health_probe_failure_is_in_response_and_logged_with_traceback(caplog):
 
 
 def test_upload_header_read_outage_is_retryable_503_not_skipped_validation(monkeypatch, caplog):
-    import app.services.minio_service as minio_service
+    import app.services.storage.minio_service as minio_service
     from app.api.endpoints.files import complete_upload
 
     def _down(*_a, **_k):
@@ -274,7 +274,7 @@ def test_upload_header_read_outage_is_retryable_503_not_skipped_validation(monke
 
 
 def test_upload_header_read_returns_bytes_when_storage_is_up(monkeypatch):
-    import app.services.minio_service as minio_service
+    import app.services.storage.minio_service as minio_service
     from app.api.endpoints.files import complete_upload
 
     monkeypatch.setattr(minio_service, "range_read", lambda *_a, **_k: b"abc")

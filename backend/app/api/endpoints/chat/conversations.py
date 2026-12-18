@@ -32,9 +32,9 @@ from app.schemas.chat import ConversationCreate
 from app.schemas.chat import ConversationDetail
 from app.schemas.chat import ConversationList
 from app.schemas.chat import ConversationUpdate
+from app.services.access.request_context import RequestContext
 from app.services.chat.conversation_queries import list_conversation_page
 from app.services.chat.conversation_queries import message_counts
-from app.services.request_context import RequestContext
 from app.utils.client_ip import known_client_ip
 
 logger = logging.getLogger(__name__)

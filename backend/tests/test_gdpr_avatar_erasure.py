@@ -61,19 +61,19 @@ def _mk_org(db, user: User) -> Organization:
 
 
 def _erase_account(db, user: User, org: Organization) -> dict[str, Any]:
-    from app.services.gdpr_erasure_service import erase_user
+    from app.services.privacy.gdpr_erasure_service import erase_user
 
     return erase_user(db, int(user.id))
 
 
 def _erase_member(db, user: User, org: Organization) -> dict[str, Any]:
-    from app.services.gdpr_erasure_service import erase_org_member_data
+    from app.services.privacy.gdpr_erasure_service import erase_org_member_data
 
     return erase_org_member_data(db, int(user.id), int(org.id))
 
 
 def _erase_org(db, user: User, org: Organization) -> dict[str, Any]:
-    from app.services.gdpr_erasure_service import erase_organization
+    from app.services.privacy.gdpr_erasure_service import erase_organization
 
     return erase_organization(db, int(org.id))
 
@@ -107,21 +107,23 @@ def _run(
     db, scope: str, user: User, org: Organization, delete_file, embedding_removed: bool = True
 ) -> dict[str, Any]:
     with (
-        patch("app.services.minio_service.delete_file", delete_file),
+        patch("app.services.storage.minio_service.delete_file", delete_file),
         patch(
             "app.services.opensearch_service.remove_profile_embedding",
             return_value=embedding_removed,
         ),
-        patch("app.services.gdpr_erasure_service._erase_speaker_voiceprints", return_value=0),
-        patch("app.services.gdpr_erasure_service.audit_logger", MagicMock()),
+        patch(
+            "app.services.privacy.gdpr_erasure_service._erase_speaker_voiceprints", return_value=0
+        ),
+        patch("app.services.privacy.gdpr_erasure_service.audit_logger", MagicMock()),
         # The erasure receipt measures real stores in a fresh session (covered by
         # integration/test_erasure_receipt_e2e.py); this suite pins the destroy order only.
         patch(
-            "app.services.gdpr_erasure_service.receipt_flow.begin",
+            "app.services.privacy.gdpr_erasure_service.receipt_flow.begin",
             return_value=(MagicMock(), {}),
         ),
-        patch("app.services.gdpr_erasure_service.receipt_flow.finish"),
-        patch("app.services.gdpr_erasure_service.erase_extras"),
+        patch("app.services.privacy.gdpr_erasure_service.receipt_flow.finish"),
+        patch("app.services.privacy.gdpr_erasure_service.erase_extras"),
     ):
         return _SCOPES[scope](db, user, org)
 

@@ -7,7 +7,7 @@ from sqlalchemy import event
 from sqlalchemy import false
 
 from app.auth import identity_email_queries as ieq
-from app.services import user_queries
+from app.services.accounts import user_queries
 
 
 def found(user):

@@ -41,9 +41,9 @@ from sqlalchemy import text
 from app.auth import identity_email_queries as ieq
 from app.db import lookup_indexes
 from app.models.user import User
-from app.services import org_audit_queries as oaq
-from app.services import scim_queries as sq
-from app.services import user_queries as uq
+from app.services.accounts import user_queries as uq
+from app.services.audit import org_audit_queries as oaq
+from app.services.scim import scim_queries as sq
 
 pytestmark = pytest.mark.unit
 

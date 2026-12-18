@@ -14,7 +14,7 @@ import yaml
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.services import telemetry
+from app.services.system import telemetry
 
 _DB = MagicMock(spec=Session)
 REPO_ROOT = Path(__file__).resolve().parents[3]

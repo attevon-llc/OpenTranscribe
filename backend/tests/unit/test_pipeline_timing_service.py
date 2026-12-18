@@ -1,4 +1,4 @@
-"""Tests for ``app/services/pipeline_timing_service.py`` (issue #474).
+"""Tests for ``app/services/transcription/pipeline_timing_service.py`` (issue #474).
 
 Flushes a ``benchmark:{task_id}`` Redis hash into ``file_pipeline_timing``. Split by
 what's genuinely out-of-process:
@@ -25,7 +25,7 @@ from sqlalchemy import select
 
 from app.models.media import MediaFile
 from app.models.pipeline_timing import FilePipelineTiming
-from app.services import pipeline_timing_service as svc
+from app.services.transcription import pipeline_timing_service as svc
 
 pytestmark = pytest.mark.unit
 

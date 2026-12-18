@@ -69,7 +69,7 @@ def _make_row(db_session, source, **overrides) -> WatchSourceFile:
 @pytest.fixture
 def _no_scan():
     """Patch the scan dispatch — assert on the call, never queue real work."""
-    with patch("app.tasks.watch_source_tasks.scan_single.delay") as delay:
+    with patch("app.tasks.watch_sources.watch_source_tasks.scan_single.delay") as delay:
         yield delay
 
 

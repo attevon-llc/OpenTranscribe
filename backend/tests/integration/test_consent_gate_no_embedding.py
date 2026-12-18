@@ -25,7 +25,7 @@ from app.services.privacy import consent_service
 from app.services.privacy import notices
 from app.services.privacy.notices import NoticeRef
 from app.services.privacy.policy import clear_write_backstop_cache
-from app.services.profile_embedding_service import ProfileEmbeddingService
+from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
 from tests.fixtures.privacy_switches import upsert_system_setting
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
@@ -60,7 +60,7 @@ def world(db_session, normal_user, monkeypatch):
     db_session.commit()
     doc_ids = [str(speaker.uuid), f"profile_{profile.uuid}"]
     yield media_file, profile, speaker
-    from app.services.gdpr_voiceprint_erasure import delete_speaker_docs_by_ids
+    from app.services.privacy.gdpr_voiceprint_erasure import delete_speaker_docs_by_ids
 
     delete_speaker_docs_by_ids(doc_ids, errors=[], label="test teardown")
 

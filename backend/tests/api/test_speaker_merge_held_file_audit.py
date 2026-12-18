@@ -20,8 +20,8 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
-from app.services.hold_guard import LEGAL_HOLD_ERROR_CODE
-from app.services.hold_guard import HoldState
+from app.services.holds.hold_guard import LEGAL_HOLD_ERROR_CODE
+from app.services.holds.hold_guard import HoldState
 from tests.fixtures.speaker_cleanup_seams import make_pair
 from tests.fixtures.speaker_cleanup_seams import make_speaker
 

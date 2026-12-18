@@ -14,10 +14,10 @@ from app.services.transcript_document.model import DocumentLabels
 from app.services.transcript_document.model import DocumentOptions
 from app.services.transcript_document.model import TurnBlock
 from app.services.transcript_document.scripts import base_direction
-from app.services.transcript_export_turns import Turn
-from app.services.transcript_export_turns import comment_position
-from app.services.transcript_export_turns import format_clock
-from app.services.transcript_export_turns import merge_by_timestamp
+from app.services.transcripts.transcript_export_turns import Turn
+from app.services.transcripts.transcript_export_turns import comment_position
+from app.services.transcripts.transcript_export_turns import format_clock
+from app.services.transcripts.transcript_export_turns import merge_by_timestamp
 
 
 def turn_block(turn: Turn, options: DocumentOptions) -> TurnBlock:

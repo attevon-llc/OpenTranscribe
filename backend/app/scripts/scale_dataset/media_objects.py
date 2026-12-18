@@ -37,7 +37,7 @@ def materialize(mode: str, records: list[dict[str, Any]]) -> int:
     from minio.commonconfig import CopySource
 
     from app.core.config import settings
-    from app.services import minio_service
+    from app.services.storage import minio_service
 
     wav = stub_wav()
     bucket = settings.MEDIA_BUCKET_NAME

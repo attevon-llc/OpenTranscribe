@@ -13,8 +13,8 @@ from tests.unit.test_env_ui_setting_drift import _active_env_keys
 
 
 def _moved_env_names() -> set[str]:
-    from app.services.transcription_defaults import VAD_FIELDS
-    from app.services.youtube_policy import POLICY_KEYS
+    from app.services.media_sources.youtube_policy import POLICY_KEYS
+    from app.services.transcription.transcription_defaults import VAD_FIELDS
 
     youtube = {env for _key, env, _desc in POLICY_KEYS.values()}
     vad = {field.upper() for field in VAD_FIELDS}

@@ -21,7 +21,7 @@ def is_lite_deployment() -> bool:
 
 def plan_refusal(code: str) -> ConflictError:
     """The 409 for a pipeline-plan issue code: ``{"code", "message"}``."""
-    from app.services.pipeline_plan import ISSUE_MESSAGES
+    from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
 
     return ConflictError({"code": code, "message": ISSUE_MESSAGES[code]})
 

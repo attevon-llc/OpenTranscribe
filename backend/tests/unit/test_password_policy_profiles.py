@@ -650,7 +650,7 @@ class TestMfaProtectedFloorAtRealCallSites:
     def test_enforce_password_policy_uses_it(self, nist):
 
         from app.core.exceptions import InvalidInputError
-        from app.services.account_security_service import enforce_password_policy
+        from app.services.accounts.account_security_service import enforce_password_policy
 
         enforce_password_policy("xq3vw8zk", self._user(), cast(Any, _FakeDb(True)))  # 8 chars, MFA
         with pytest.raises(InvalidInputError):

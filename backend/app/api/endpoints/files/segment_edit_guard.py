@@ -12,7 +12,7 @@ from app.core.tenancy import OrgScope
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.user import User
-from app.services.platform_bypass import PlatformBypass
+from app.services.access.platform_bypass import PlatformBypass
 from app.services.redaction.edit_guard import echoed_mask_fragments
 from app.services.redaction.service import RedactionService
 

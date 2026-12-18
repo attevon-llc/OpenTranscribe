@@ -287,7 +287,7 @@ def test_a_successful_test_is_persisted_onto_the_config_with_a_standin_mailer(
     config = _make_email_config(db_session)
 
     with patch(
-        "app.services.watch_email_service.test_connection",
+        "app.services.watch_sources.watch_email_service.test_connection",
         return_value=(True, "Connected to smtp.invalid.example.com"),
     ):
         response = client.post(
@@ -318,7 +318,7 @@ def test_a_failed_test_is_a_200_body_not_an_error_status_with_a_standin_mailer(
     config = _make_email_config(db_session)
 
     with patch(
-        "app.services.watch_email_service.test_connection",
+        "app.services.watch_sources.watch_email_service.test_connection",
         return_value=(False, "Authentication failed"),
     ):
         response = client.post(

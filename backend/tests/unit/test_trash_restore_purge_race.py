@@ -28,9 +28,9 @@ from sqlalchemy.orm import sessionmaker
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services import file_cleanup_service
-from app.services import trash_purge
-from app.services import trash_service
+from app.services.files import file_cleanup_service
+from app.services.trash import trash_purge
+from app.services.trash import trash_service
 from tests.conftest import engine
 from tests.user_owned_rows import make_user
 
@@ -285,7 +285,7 @@ def _place_hold_in_own_session(file_id: int, user_id: int) -> int:
     than a hang: the hold's foreign key check needs ``FOR KEY SHARE`` on the row.
     """
     from app.models.content_hold import AUTHORITY_PLATFORM
-    from app.services import content_hold_service
+    from app.services.holds import content_hold_service
 
     s = Session()
     try:

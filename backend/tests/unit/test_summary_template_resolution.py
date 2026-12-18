@@ -11,10 +11,10 @@ from app.models.collection import Collection
 from app.models.collection import CollectionMember
 from app.models.media import MediaFile
 from app.models.prompt import SummaryPrompt
-from app.services.summary_template_resolution import recorded_template_uuid
-from app.services.summary_template_resolution import stamped_template_uuid
-from app.services.summary_template_resolution import template_for_redispatch
-from app.services.summary_template_resolution import template_stamp
+from app.services.summaries.summary_template_resolution import recorded_template_uuid
+from app.services.summaries.summary_template_resolution import stamped_template_uuid
+from app.services.summaries.summary_template_resolution import template_for_redispatch
+from app.services.summaries.summary_template_resolution import template_stamp
 
 
 @pytest.fixture

@@ -373,7 +373,7 @@ def write_privacy_settings(
     from app.services.privacy.label_reindex import ResyncScope
     from app.services.privacy.label_reindex import request_label_resync
     from app.services.privacy.policy import clear_write_backstop_cache
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import set_setting
 
     current = read_privacy_settings(db)
     records: list[ChangeRecord] = []

@@ -134,7 +134,7 @@ def restarted_node(monkeypatch):
 @pytest.fixture
 def actions(monkeypatch) -> dict[str, list[str]]:
     """Record what the sweep does instead of touching a real broker or database."""
-    from app.services import transcription_retry
+    from app.services.transcription import transcription_retry
 
     done: dict[str, list[str]] = {"restored": [], "discarded": []}
     monkeypatch.setattr(transcription_retry, "run_status", lambda run_id: "current")

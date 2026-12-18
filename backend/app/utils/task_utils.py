@@ -11,10 +11,10 @@ from app.db.session_utils import get_refreshed_object
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
-from app.services.task_row_supersede import is_active_row_conflict
-from app.services.task_row_supersede import record_superseded
-from app.services.task_row_supersede import reopen_if_slot_free
-from app.services.task_row_supersede import supersede_active_siblings
+from app.services.jobs.task_row_supersede import is_active_row_conflict
+from app.services.jobs.task_row_supersede import record_superseded
+from app.services.jobs.task_row_supersede import reopen_if_slot_free
+from app.services.jobs.task_row_supersede import supersede_active_siblings
 
 logger = logging.getLogger(__name__)
 
@@ -379,8 +379,8 @@ def update_media_file_status(db: Session, file_id: int, status: FileStatus) -> M
     # write, and this function would clobber QUARANTINED with COMPLETED/PROCESSING
     # moments later on the very same request. Function-local import: see
     # storage.py's identical note on why takedown_service isn't a module-level import.
-    from app.services.takedown_service import apply_processing_status
-    from app.services.takedown_service import stamp_completion_time
+    from app.services.takedown.takedown_service import apply_processing_status
+    from app.services.takedown.takedown_service import stamp_completion_time
 
     apply_processing_status(media_file, status)
 

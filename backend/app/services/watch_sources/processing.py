@@ -25,20 +25,22 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.tenant_limits import effective_upload_ceiling
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
-from app.services.file_created_event import notify_file_created as _notify_file_created
-from app.services.imohash_service import compute_from_path
+from app.services.files.file_hash import check_duplicate_by_imohash
+from app.services.files.file_hash import import_tenant_predicate
+from app.services.files.imohash_service import compute_from_path
+from app.services.notifications.file_created_event import (
+    notify_file_created as _notify_file_created,
+)
+from app.services.organizations.tenant_limits import effective_upload_ceiling
 from app.services.watch_sources.base import RemoteFileInfo
 from app.services.watch_sources.local_client import LocalWatchClient
 from app.utils.bounded_transfer import TransferBudget
 from app.utils.bounded_transfer import TransferLimitError
-from app.utils.file_hash import check_duplicate_by_imohash
-from app.utils.file_hash import import_tenant_predicate
 from app.utils.file_validation import validate_uploaded_file
 from app.utils.filename import get_safe_storage_filename
 from app.utils.filename import sanitize_filename
@@ -346,7 +348,7 @@ def _finalize_media_ingest(
     db.execute(sa_text("SET LOCAL idle_in_transaction_session_timeout = 0"))
 
     storage_path = get_safe_storage_filename(filename, owner_id, int(db_file.id))
-    from app.services.minio_service import upload_file_tuned
+    from app.services.storage.minio_service import upload_file_tuned
 
     with open(local_path, "rb") as fp:
         upload_file_tuned(
@@ -358,7 +360,7 @@ def _finalize_media_ingest(
     db_file.storage_path = storage_path
 
     # 6. Collections + tags (owned by / shared with the source user).
-    from app.services.upload_prepare_queries import add_file_to_collections
+    from app.services.files.upload_prepare_queries import add_file_to_collections
 
     if source.collection_ids:
         add_file_to_collections(db, int(db_file.id), owner_id, source.collection_ids)
@@ -509,7 +511,7 @@ def import_single_file(
 
 def _add_tags(db: Session, file_id: int, tag_names: list[str], user_id: int) -> None:
     """Apply a watch source's tags to an imported file, owned by ``user_id``."""
-    from app.services.upload_prepare_queries import add_tags_to_file
+    from app.services.files.upload_prepare_queries import add_tags_to_file
 
     add_tags_to_file(db, file_id, tag_names, user_id)
 

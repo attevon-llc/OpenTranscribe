@@ -427,7 +427,7 @@ services:
       # Shared scratch for cross-worker preprocessed-WAV handoff
       - pipeline_scratch:/scratch/opentranscribe
       # DATA_DIR (issue #870): the GDPR erasure journal
-      # (gdpr/erasure-journal.jsonl, app/services/erasure_ledger_service.py) is
+      # (gdpr/erasure-journal.jsonl, app/services/privacy/erasure_ledger_service.py) is
       # append-only and lives here. Before this, NO overlay mounted DATA_DIR at all —
       # only dev was durable, by the accident of deploy/compose/dev/docker-compose.dev.yml's
       # ./backend:/app bind covering this subpath too. prod/lite/nginx/offline had
@@ -737,7 +737,7 @@ services:
       # DATA_DIR (issue #870) and AUDIT_LOG_FALLBACK_PATH (issue #877). This worker
       # consumes the `utility`/`cpu` queues, which is where the GDPR erasure
       # journal is read/re-opened (`gdpr.erasure_reconcile`,
-      # app/tasks/erasure_reconciliation.py) and where the audit-writing sweeps
+      # app/tasks/privacy/erasure_reconciliation.py) and where the audit-writing sweeps
       # run (`session.cap_sweep`, `account.inactivity_sweep`, `directory.sync_run`
       # all call into app/auth/audit.py). Without these mounts here too, a
       # reconciliation pass or a sweep on THIS container would read/write a

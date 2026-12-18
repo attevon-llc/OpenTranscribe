@@ -16,11 +16,11 @@ from fastapi import status
 from app.core.exceptions import StorageError
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
-from app.services import minio_service
-from app.services import speaker_cleanup
 from app.services.live import voiceprint_events
-from app.services.speaker_rename_tracker import SpeakerRenameTracker
-from app.tasks.privacy_purge_task import privacy_purge_task
+from app.services.speakers import speaker_cleanup
+from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
+from app.services.storage import minio_service
+from app.tasks.privacy.privacy_purge_task import privacy_purge_task
 from tests.fixtures.speaker_cleanup_seams import make_speaker
 
 

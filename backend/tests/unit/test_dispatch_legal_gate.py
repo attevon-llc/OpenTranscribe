@@ -88,7 +88,7 @@ def test_the_refusal_is_a_dispatch_blocked_error_with_a_dict_detail():
 
 def test_recovery_never_reselects_a_refused_file(db_session, normal_user):
     """``check_for_stuck_files`` picks ERROR files for retry; a refused one is excluded."""
-    from app.utils.stuck_file_recovery import check_for_stuck_files
+    from app.services.jobs.stuck_file_recovery import check_for_stuck_files
 
     refused = MediaFile(
         uuid=str(uuid.uuid4()),

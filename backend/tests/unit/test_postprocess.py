@@ -20,7 +20,7 @@ _POSTPROCESS = "app.tasks.transcription.postprocess"
 @pytest.fixture
 def fanout(monkeypatch):
     """enrich_and_dispatch with every dispatcher recorded and the plan captured."""
-    from app.services import post_processing_status as pps
+    from app.services.files import post_processing_status as pps
     from app.tasks.transcription import enrich
 
     calls: dict[str, tuple] = {}
@@ -52,7 +52,8 @@ def fanout(monkeypatch):
         record("summarize", {PostProcessingTask.ANALYTICS: PostProcessingState.QUEUED}),
     )
     monkeypatch.setattr(
-        "app.tasks.ingest_artifacts_task.dispatch_file_facts", record("facts", True)
+        "app.tasks.ingest_artifacts.ingest_artifacts_task.dispatch_file_facts",
+        record("facts", True),
     )
     monkeypatch.setattr(
         enrich.post_processing_status,
@@ -154,14 +155,14 @@ class TestEnrichAndDispatch:
 
     def test_an_indexing_dispatch_failure_is_planned_failed_and_does_not_block(self, monkeypatch):
         """The REAL _index_transcript: a broker error becomes FAILED, never an exception."""
-        from app.services import post_processing_status as pps
+        from app.services.files import post_processing_status as pps
         from app.tasks.transcription import enrich
 
         def broken(*a, **k):
             raise ConnectionError("broker down")
 
         monkeypatch.setattr(
-            "app.tasks.search_indexing_task.index_transcript_search_task.delay", broken
+            "app.tasks.search.search_indexing_task.index_transcript_search_task.delay", broken
         )
         assert enrich._index_transcript(1, "uuid-1", 1) is PostProcessingState.FAILED
         assert pps.outcome_of({"status": "failed"}) is PostProcessingState.FAILED
@@ -209,7 +210,7 @@ class TestSpeakerEmbeddingQueueRouting:
     @patch(f"{_POSTPROCESS}.send_progress_notification")
     @patch(f"{_POSTPROCESS}.update_task_status")
     @patch(f"{_POSTPROCESS}.session_scope", new=_fake_session_scope)
-    @patch("app.tasks.speaker_embedding_task.extract_speaker_embeddings_task.apply_async")
+    @patch("app.tasks.speakers.speaker_embedding_task.extract_speaker_embeddings_task.apply_async")
     def test_cloud_asr_provider_diarization_routes_embedding_task_off_gpu(
         self,
         mock_apply_async,
@@ -246,7 +247,7 @@ class TestSpeakerEmbeddingQueueRouting:
     @patch(f"{_POSTPROCESS}.send_progress_notification")
     @patch(f"{_POSTPROCESS}.update_task_status")
     @patch(f"{_POSTPROCESS}.session_scope", new=_fake_session_scope)
-    @patch("app.tasks.rediarize_task.rediarize_task.apply_async")
+    @patch("app.tasks.diarization.rediarize_task.rediarize_task.apply_async")
     def test_cloud_asr_local_diarization_routes_rediarize_to_the_engine_queue(
         self,
         mock_apply_async,

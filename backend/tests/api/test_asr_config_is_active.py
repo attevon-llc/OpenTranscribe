@@ -306,15 +306,15 @@ def test_deleting_works_where_the_member_default_runs(
 
 def _refuse_every_holder(monkeypatch):
     """Make the plan say the member's pipeline would break once their pointer is cleared."""
-    from app.services.asr_switch_plan import SwitchOutcome
-    from app.services.pipeline_plan import PlanIssue
+    from app.services.asr.asr_switch_plan import SwitchOutcome
+    from app.services.transcription.pipeline_plan import PlanIssue
 
     issue = PlanIssue(code="diarizer_config_missing", severity="error", step="diarization")
 
     def _assess(db, user_id, target, *, request=None, refused_steps=None):
         return SwitchOutcome(plan=None, refusal=issue)
 
-    monkeypatch.setattr("app.api.endpoints.asr_settings.assess_asr_switch", _assess)
+    monkeypatch.setattr("app.api.endpoints.asr.asr_settings.assess_asr_switch", _assess)
 
 
 def test_delete_all_clears_the_pointers_of_members_of_a_shared_config(

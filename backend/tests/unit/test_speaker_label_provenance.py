@@ -176,11 +176,11 @@ def test_every_source_the_app_writes_is_classified():
 
 def test_every_writer_and_reader_plane_agrees_on_an_llm_speaker():
     from app.api.endpoints.files.crud import _resolve_segment_speaker_name
-    from app.services.formatting_service import FormattingService
-    from app.services.speaker_status_service import SpeakerStatusService
-    from app.tasks.reindex_task import _resolve_reindex_speaker_name
-    from app.tasks.search_indexing_task import resolve_chunk_speaker_name
-    from app.utils.transcript_builders import get_speaker_name
+    from app.services.files.formatting_service import FormattingService
+    from app.services.speakers.speaker_status_service import SpeakerStatusService
+    from app.services.transcripts.transcript_builders import get_speaker_name
+    from app.tasks.search.reindex_task import _resolve_reindex_speaker_name
+    from app.tasks.search.search_indexing_task import resolve_chunk_speaker_name
 
     speaker = _llm(0.95)
     assert resolve_chunk_speaker_name(speaker, voiceprint_names=True) == _PLACEHOLDER
@@ -195,11 +195,11 @@ def test_every_plane_names_a_voiceprint_matched_speaker():
     """The control: the same planes DO use a voiceprint match, so the test above is not
     passing because a plane ignores suggestions altogether."""
     from app.api.endpoints.files.crud import _resolve_segment_speaker_name
-    from app.services.formatting_service import FormattingService
-    from app.services.speaker_status_service import SpeakerStatusService
-    from app.tasks.reindex_task import _resolve_reindex_speaker_name
-    from app.tasks.search_indexing_task import resolve_chunk_speaker_name
-    from app.utils.transcript_builders import get_speaker_name
+    from app.services.files.formatting_service import FormattingService
+    from app.services.speakers.speaker_status_service import SpeakerStatusService
+    from app.services.transcripts.transcript_builders import get_speaker_name
+    from app.tasks.search.reindex_task import _resolve_reindex_speaker_name
+    from app.tasks.search.search_indexing_task import resolve_chunk_speaker_name
 
     speaker = _row(suggested_name="Priya Patel", confidence=0.8, suggestion_source="voice_match")
     assert resolve_chunk_speaker_name(speaker, voiceprint_names=True) == "Priya Patel"
@@ -214,7 +214,7 @@ def test_the_segment_formatter_applies_the_rule_when_no_status_was_stamped(db_se
     """``format_transcript_segment`` falls back to resolving the speaker itself when the
     persisted ``resolved_display_name`` is empty -- it must carry the provenance too."""
     from app.models.media import TranscriptSegment
-    from app.services.formatting_service import FormattingService
+    from app.services.files.formatting_service import FormattingService
 
     def resolve(source):
         media_file, speaker = _file_and_speakers(
@@ -260,7 +260,7 @@ def test_the_reindex_writer_reads_the_provenance_column(db_session, normal_user)
     reaches the resolver as 'unknown source'. Drive the real batch fetch: an LLM speaker
     stays on the placeholder and a voiceprint speaker is named."""
     from app.models.media import TranscriptSegment
-    from app.tasks import reindex_task
+    from app.tasks.search import reindex_task
     from tests.fixtures.speaker_cleanup_seams import make_speaker
 
     media_file, llm_speaker = _file_and_speakers(
@@ -306,7 +306,7 @@ def test_the_rename_propagation_task_resolves_the_label_with_the_provenance(
     that read, or the update_by_query it narrows would target a label nothing was indexed with."""
     from contextlib import contextmanager
 
-    from app.tasks import rename_propagation_task as rpt
+    from app.tasks.search import rename_propagation_task as rpt
 
     _, llm_speaker = _file_and_speakers(
         db_session,
@@ -372,7 +372,7 @@ def test_the_speaker_api_still_returns_the_llm_suggestion_but_not_as_the_name(
 ):
     """The suggestion stays visible (with its confidence and source) so the human can verify
     it; ``resolved_display_name`` -- what the SPA's name slot may render -- stays the placeholder."""
-    from app.api.endpoints.speakers_list import _process_single_speaker_with_suggestions
+    from app.api.endpoints.speakers.speakers_list import _process_single_speaker_with_suggestions
 
     _, speaker = _file_and_speakers(
         db_session,
@@ -395,7 +395,7 @@ def test_the_speaker_api_does_not_claim_a_voice_match_for_a_suggestion_of_unknow
 ):
     """A legacy suggestion v439 could not attribute stays unattributed on the wire: badging it
     ``voice_match`` claims the voiceprint evidence the canonical label itself refuses."""
-    from app.api.endpoints.speakers_list import _process_single_speaker_with_suggestions
+    from app.api.endpoints.speakers.speakers_list import _process_single_speaker_with_suggestions
 
     _, speaker = _file_and_speakers(
         db_session, normal_user, suggested_name="Joe Rogan", confidence=0.95
@@ -407,7 +407,7 @@ def test_the_speaker_api_does_not_claim_a_voice_match_for_a_suggestion_of_unknow
 
 
 def test_the_suggestion_service_still_offers_the_llm_suggestion(db_session, normal_user):
-    from app.services.smart_speaker_suggestion_service import SmartSpeakerSuggestionService
+    from app.services.speakers.smart_speaker_suggestion_service import SmartSpeakerSuggestionService
 
     _, speaker = _file_and_speakers(
         db_session,
@@ -434,7 +434,7 @@ def test_the_llm_task_stores_a_suggestion_without_moving_the_label(
 ):
     from contextlib import contextmanager
 
-    from app.tasks import speaker_identification_task as sit
+    from app.tasks.speakers import speaker_identification_task as sit
 
     media_file, speaker = _file_and_speakers(db_session, normal_user, name="SPEAKER_00")
 
@@ -445,7 +445,7 @@ def test_the_llm_task_stores_a_suggestion_without_moving_the_label(
     monkeypatch.setattr(sit, "session_scope", same_session)
     dispatched: list[tuple] = []
     monkeypatch.setattr(
-        "app.services.speaker_rename_tracker.SpeakerRenameTracker.flush",
+        "app.services.speakers.speaker_rename_tracker.SpeakerRenameTracker.flush",
         lambda self, db: dispatched.append(tuple(self.__dict__)),
     )
 
@@ -468,7 +468,7 @@ def test_the_llm_task_does_not_overwrite_a_voiceprint_suggestion(
     """Replacing a voice match with a guess would take away the label the voice earned."""
     from contextlib import contextmanager
 
-    from app.tasks import speaker_identification_task as sit
+    from app.tasks.speakers import speaker_identification_task as sit
 
     media_file, speaker = _file_and_speakers(
         db_session,
@@ -485,7 +485,8 @@ def test_the_llm_task_does_not_overwrite_a_voiceprint_suggestion(
 
     monkeypatch.setattr(sit, "session_scope", same_session)
     monkeypatch.setattr(
-        "app.services.speaker_rename_tracker.SpeakerRenameTracker.flush", lambda self, db: None
+        "app.services.speakers.speaker_rename_tracker.SpeakerRenameTracker.flush",
+        lambda self, db: None,
     )
     sit._store_speaker_predictions(
         int(media_file.id),
@@ -507,12 +508,12 @@ def test_the_llm_task_does_not_overwrite_a_voiceprint_suggestion(
 def backfill_world(db_session, normal_user, speaker_os_seams, monkeypatch):
     """A cursor parked past every pre-existing file, so only this test's files are eligible."""
     from app.models.media import MediaFile
-    from app.services import speaker_label_backfill as backfill
-    from app.services.system_settings_service import set_setting
+    from app.services.speakers import speaker_label_backfill as backfill
+    from app.services.system.system_settings_service import set_setting
 
     facts: list[int] = []
     monkeypatch.setattr(
-        "app.tasks.ingest_artifacts_task.dispatch_file_facts",
+        "app.tasks.ingest_artifacts.ingest_artifacts_task.dispatch_file_facts",
         lambda file_id, **kwargs: facts.append(file_id),
     )
     top = db_session.query(MediaFile.id).order_by(MediaFile.id.desc()).limit(1).scalar() or 0
@@ -592,7 +593,7 @@ def test_the_backfill_persists_the_policy_free_status_never_a_per_reader_answer(
     db_session, normal_user, backfill_world, monkeypatch
 ):
     """The column holds what the data says; whether to show it is decided on every read."""
-    from app.services.speaker_status_service import SpeakerStatusService
+    from app.services.speakers.speaker_status_service import SpeakerStatusService
 
     _with_segment(
         db_session,

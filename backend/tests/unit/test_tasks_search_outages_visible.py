@@ -10,7 +10,7 @@ from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 
 
 def test_speaker_id_backfill_survey_outage_is_not_reported_as_fully_covered(caplog):
-    from app.tasks.search_indexing_task import backfill_speaker_id_fields_task
+    from app.tasks.search.search_indexing_task import backfill_speaker_id_fields_task
 
     client = MagicMock()
     client.indices.exists.return_value = True
@@ -18,7 +18,7 @@ def test_speaker_id_backfill_survey_outage_is_not_reported_as_fully_covered(capl
 
     with (
         patch("app.services.opensearch_service.get_opensearch_client", return_value=client),
-        caplog.at_level(logging.ERROR, logger="app.tasks.search_indexing_task"),
+        caplog.at_level(logging.ERROR, logger="app.tasks.search.search_indexing_task"),
     ):
         result = backfill_speaker_id_fields_task.run(limit=10)
 
@@ -28,7 +28,7 @@ def test_speaker_id_backfill_survey_outage_is_not_reported_as_fully_covered(capl
 
 
 def test_indexed_uuid_lookup_outage_returns_none_with_traceback(caplog):
-    from app.tasks import search_maintenance_task as mod
+    from app.tasks.search import search_maintenance_task as mod
 
     client = MagicMock()
     client.indices.exists.return_value = True
@@ -47,10 +47,10 @@ def test_indexed_uuid_lookup_outage_returns_none_with_traceback(caplog):
 def test_reindex_dispatch_failures_are_counted_and_logged_with_traceback(caplog):
     from kombu.exceptions import OperationalError
 
-    from app.tasks import search_maintenance_task as mod
+    from app.tasks.search import search_maintenance_task as mod
 
     with (
-        patch("app.tasks.reindex_task.reindex_transcripts_task") as task,
+        patch("app.tasks.search.reindex_task.reindex_transcripts_task") as task,
         caplog.at_level(logging.ERROR, logger=mod.logger.name),
     ):
         task.delay.side_effect = OperationalError("broker down")

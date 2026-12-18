@@ -18,7 +18,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.services.speaker_cleanup import SpeakerImpact
+from app.services.speakers.speaker_cleanup import SpeakerImpact
 from app.services.voiceprint_upgrade import review_actions as ra
 from app.services.voiceprint_upgrade.repository.reviews import ReviewRow
 from app.services.voiceprint_upgrade.vocab import ReviewAction

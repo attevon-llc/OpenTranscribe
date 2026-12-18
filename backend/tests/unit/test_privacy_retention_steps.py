@@ -16,8 +16,8 @@ from typing import Any
 import pytest
 
 from app.core.exceptions import StorageError
-from app.services import system_settings_service
 from app.services.privacy import retention_steps as steps
+from app.services.system import system_settings_service
 
 NOW = datetime(2026, 12, 9, 5, 35, tzinfo=UTC)
 
@@ -144,7 +144,7 @@ def test_expired_consent_records_are_deleted_in_one_bounded_batch(monkeypatch, w
 
 
 def test_an_export_row_is_expired_only_after_its_archive_is_verifiably_gone(monkeypatch, world):
-    import app.services.minio_service as minio
+    import app.services.storage.minio_service as minio
 
     removed: list[str] = []
     marked: list[int] = []

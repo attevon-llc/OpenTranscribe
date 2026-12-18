@@ -1,4 +1,4 @@
-"""Tests for ``app.utils.transcript_comparison`` — vectorized transcript-diff for
+"""Tests for ``app.services.transcription.transcript_comparison`` — vectorized transcript-diff for
 pipeline benchmarking (issue #193/#474).
 
 ``compare_transcripts`` / ``_build_speaker_mapping`` / ``_empty_comparison`` are pure
@@ -21,11 +21,11 @@ from fixtures.media_rows import add_media_file
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
-from app.utils.transcript_comparison import _build_speaker_mapping
-from app.utils.transcript_comparison import _empty_comparison
-from app.utils.transcript_comparison import compare_transcripts
-from app.utils.transcript_comparison import export_baseline
-from app.utils.transcript_comparison import export_word_reference
+from app.services.transcription.transcript_comparison import _build_speaker_mapping
+from app.services.transcription.transcript_comparison import _empty_comparison
+from app.services.transcription.transcript_comparison import compare_transcripts
+from app.services.transcription.transcript_comparison import export_baseline
+from app.services.transcription.transcript_comparison import export_word_reference
 
 
 def _make_media_file(db_session, user_id: int) -> MediaFile:

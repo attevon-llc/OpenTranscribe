@@ -19,9 +19,9 @@ from app.core.config import settings
 from app.models.erasure import ErasureLedgerEntry
 from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
-from app.services import audit_outbox
-from app.services import gdpr_erasure_service
-from app.services import scheduled_erasure_service as scheduled
+from app.services.audit import audit_outbox
+from app.services.privacy import gdpr_erasure_service
+from app.services.privacy import scheduled_erasure_service as scheduled
 
 ERASE = "/api/org-admin/gdpr/erase-user/{}"
 LIST = "/api/org-admin/gdpr/erasures"
@@ -49,7 +49,9 @@ def frames(monkeypatch) -> list[tuple[int, dict]]:
         "app.utils.websocket_notify.send_ws_event",
         lambda user_id, event, data: _record(seen, (user_id, data)),
     )
-    monkeypatch.setattr("app.services.email_service.email_service.has_transport", lambda: False)
+    monkeypatch.setattr(
+        "app.services.auth.email_service.email_service.has_transport", lambda: False
+    )
     return seen
 
 

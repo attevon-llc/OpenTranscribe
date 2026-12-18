@@ -23,9 +23,9 @@ from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
 from app.db.base import get_db
 from app.models.user import User
-from app.services import hidden_media_service
-from app.services.request_context import RequestContext
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.files import hidden_media_service
 
 router = APIRouter()
 

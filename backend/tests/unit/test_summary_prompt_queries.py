@@ -7,7 +7,7 @@ import uuid
 from sqlalchemy import true
 
 from app import models
-from app.services import summary_prompt_queries as q
+from app.services.summaries import summary_prompt_queries as q
 from tests.fixtures.cursor_pages import walk_pages
 
 

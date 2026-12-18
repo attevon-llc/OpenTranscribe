@@ -75,8 +75,8 @@ class V070NativeProducer:
     ) -> dict[str, Product]:
         import os as _os
 
+        from app.services.transcription.config import TranscriptionConfig
         from app.transcription import diarizer_native
-        from app.transcription.config import TranscriptionConfig
 
         samples = audio.read_wav(recording.audio_path)
         client = diarizer_native.NativeSpeakerDiarizer(

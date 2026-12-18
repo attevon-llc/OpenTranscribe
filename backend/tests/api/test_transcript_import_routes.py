@@ -22,7 +22,7 @@ from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.services.transcript_import import staging
-from app.tasks import transcript_import_task
+from app.tasks.transcript_import import transcript_import_task
 
 pytestmark = pytest.mark.unit
 
@@ -74,7 +74,7 @@ def enrichment(monkeypatch):
         lambda *args, **kwargs: calls.append({"args": args, **kwargs}),
     )
     monkeypatch.setattr(
-        "app.services.file_created_event.send_ws_event_for_file", lambda *a, **k: True
+        "app.services.notifications.file_created_event.send_ws_event_for_file", lambda *a, **k: True
     )
     return calls
 

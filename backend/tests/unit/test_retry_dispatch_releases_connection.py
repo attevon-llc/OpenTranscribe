@@ -31,7 +31,7 @@ from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
 from app.models.user import User
-from app.services.error_categorization_service import ErrorCategorizationService
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from tests.unit._fake_liveness_redis import install_fake_redis
 
 pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("engine_deployed")]
@@ -111,8 +111,8 @@ def test_a_transient_engine_failure_dispatches_its_retry_on_a_two_connection_poo
     worker_engine, failed_run, monkeypatch
 ):
     from app.db.session_utils import session_scope
-    from app.services.transcription_retry import RunOutcome
-    from app.services.transcription_retry import finish_failed_run
+    from app.services.transcription.transcription_retry import RunOutcome
+    from app.services.transcription.transcription_retry import finish_failed_run
 
     install_fake_redis(monkeypatch)
     monkeypatch.setattr(

@@ -1,6 +1,6 @@
 """Every handler that persists or dials a caller-chosen LLM ``base_url`` must run the SSRF guard.
 
-The guard lives in ``app.api.endpoints.llm_endpoint_safety``. The endpoint file was split by
+The guard lives in ``app.api.endpoints.llm.llm_endpoint_safety``. The endpoint file was split by
 concern, so the handlers that need it are spread over several modules; this pins, from the
 source, that none of them stops calling it. Behaviour (the guard actually refusing a loopback
 URL) is covered by ``tests/api/endpoints/test_llm_settings_routes.py``.

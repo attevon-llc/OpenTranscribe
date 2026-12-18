@@ -121,8 +121,8 @@ The chunk plane in this package carries no voiceprint and is not gated.
 
 ## How it connects
 
-Written by `app/tasks/search_indexing_task.py` and `app/tasks/reindex_task.py`; chunks deleted
-by `opensearch_erasure._erase_transcript_chunks`. Queried from `app/api/endpoints/search.py`.
+Written by `app/tasks/search/search_indexing_task.py` and `app/tasks/search/reindex_task.py`; chunks deleted
+by `opensearch_erasure._erase_transcript_chunks`. Queried from `app/api/endpoints/search/search.py`.
 Snippets are masked at read time by `snippet_redaction.mask_snippets`, called from
 `_redact_snippets` — see below.
 
@@ -267,7 +267,7 @@ it cannot be sent, and it cannot reach the kNN reads. The Postgres post-filter
   (issue #405). Chat's speaker axis resolves the display name from **Postgres** and filters the
   index with an exact `terms` match on `speaker` (`filters._build_filters`), so an
   un-propagated rename makes every pre-rename chunk unreachable under the only name the user can
-  ask about — and the model answers from the remainder. `app/tasks/rename_propagation_task.py`
+  ask about — and the model answers from the remainder. `app/tasks/search/rename_propagation_task.py`
   owns both rewrites (`propagate_speaker_rename` / `propagate_title_rename`, cpu queue) and
   every rename path dispatches through its `dispatch_speaker_rename`, which coalesces per file.
   Both bump the chat corpus version, or chat keeps serving the pre-rename retrieval for the

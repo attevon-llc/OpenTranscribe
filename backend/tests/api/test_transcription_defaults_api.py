@@ -5,7 +5,7 @@ from __future__ import annotations
 from app.auth.audit_events import AuditEventType
 from app.core.constants import DEFAULT_VAD_MIN_SILENCE_MS
 from app.models import UserSetting
-from app.services.transcription_defaults import get_deployment_vad_defaults
+from app.services.transcription.transcription_defaults import get_deployment_vad_defaults
 from app.tasks.transcription.user_settings import _get_user_transcription_settings
 
 URL = "/api/admin/transcription-defaults"
@@ -21,7 +21,8 @@ def test_put_is_audited_and_changes_what_a_task_without_user_values_uses(
 ):
     events = []
     monkeypatch.setattr(
-        "app.api.endpoints.transcription_defaults.audit_logger.log", lambda **kw: events.append(kw)
+        "app.api.endpoints.transcription.transcription_defaults.audit_logger.log",
+        lambda **kw: events.append(kw),
     )
     assert (
         client.put(URL, json={"vad_min_silence_ms": 1234}, headers=admin_token_headers).status_code
@@ -64,7 +65,7 @@ def test_a_normal_user_cannot_write_the_defaults(client, user_token_headers):
 def test_fillers_are_filtered_by_default_and_verbatim_is_an_admin_opt_in(
     client, admin_token_headers, db_session
 ):
-    from app.services.transcription_defaults import get_deployment_verbatim_fillers
+    from app.services.transcription.transcription_defaults import get_deployment_verbatim_fillers
 
     assert client.get(URL, headers=admin_token_headers).json()["verbatim_fillers"] is False
     assert get_deployment_verbatim_fillers(db_session) is False

@@ -28,8 +28,8 @@ import pytest
 from fastapi import status
 
 from app.models.system_settings import SystemSettings
-from app.services import media_mirror_service as mm
-from app.services import system_settings_service as sss
+from app.services.backup import media_mirror_service as mm
+from app.services.system import system_settings_service as sss
 
 pytestmark = pytest.mark.xdist_group("backup_system_settings")
 

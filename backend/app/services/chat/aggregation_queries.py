@@ -24,8 +24,8 @@ from app.core.enums import RecordedDateSource
 from app.services.chat.aggregation import MAX_BUCKETS
 from app.services.chat.aggregation import buckets
 from app.services.chat.router import TemporalHint
-from app.services.file_availability import available_pred
-from app.services.file_availability import unavailable_among
+from app.services.files.file_availability import available_pred
+from app.services.files.file_availability import unavailable_among
 from app.utils.sql_like import escape_like
 
 if TYPE_CHECKING:
@@ -94,7 +94,7 @@ def _flag_enabled(session_factory: SessionFactory | None, key: str, default: boo
     with _short_session(session_factory) as db:
         if db is None:
             return default
-        from app.services.system_settings_service import get_setting_bool
+        from app.services.system.system_settings_service import get_setting_bool
 
         return get_setting_bool(db, key, default)
 
@@ -152,7 +152,7 @@ def _accessible_scoped_files(
     from sqlalchemy import select
 
     from app.models.media import MediaFile
-    from app.services.permission_service import PermissionService
+    from app.services.access.permission_service import PermissionService
 
     # A resolved scope names its files: the readable set is then built over those candidates
     # only, not over every file the caller may read.

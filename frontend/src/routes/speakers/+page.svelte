@@ -67,7 +67,7 @@
   // Rename-propagation progress. Every rename here — a cluster label edit, promoting a
   // cluster to a profile, or accepting an inbox suggestion — queues per-file digest
   // regeneration server-side, reported back as one `speaker-rename-propagation` WebSocket
-  // message per batch (backend/app/tasks/rename_propagation_task.py).
+  // message per batch (backend/app/tasks/search/rename_propagation_task.py).
   const renameTracker = createRenamePropagationTracker(RENAME_PROPAGATION_TIMEOUT_MS);
   const pendingRenamePropagations = renameTracker.pending;
 

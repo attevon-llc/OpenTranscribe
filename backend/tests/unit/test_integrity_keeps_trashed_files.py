@@ -20,7 +20,7 @@ from datetime import timedelta
 import pytest
 
 from app.models.media import MediaFile
-from app.tasks import opensearch_integrity_task as integrity
+from app.tasks.search import opensearch_integrity_task as integrity
 
 
 @pytest.fixture

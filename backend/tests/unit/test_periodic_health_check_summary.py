@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
-from app.tasks import recovery
+from app.tasks.jobs import recovery
 from app.utils import task_lock
 
 
@@ -57,12 +57,12 @@ def _run(det, rec, *, oom_enabled=True):
         patch.object(recovery, "_check_opensearch_health", lambda summary: summary.update(os=1)),
         patch.object(recovery.task_recovery_config, "OOM_RETRY_ENABLED", oom_enabled),
         patch(
-            "app.services.youtube_policy.get_youtube_policy",
+            "app.services.media_sources.youtube_policy.get_youtube_policy",
             return_value=MagicMock(recovery_batch_size=3),
         ),
         patch.object(task_lock.task_lock_manager, "acquire_lock", _lock_held),
         patch(
-            "app.tasks.media_playlist_processing.resend_stranded_playlist_downloads",
+            "app.tasks.media_sources.media_playlist_processing.resend_stranded_playlist_downloads",
             return_value=1,
         ),
     ):

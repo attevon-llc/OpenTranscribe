@@ -13,8 +13,8 @@ from typing import Any
 import pytest
 
 from app.auth.audit_events import AuditEventType
-from app.services import content_audit
-from app.services.content_audit import GATED_EVENTS
+from app.services.audit import content_audit
+from app.services.audit.content_audit import GATED_EVENTS
 from app.services.privacy import profile_access_log
 
 DB: Any = None

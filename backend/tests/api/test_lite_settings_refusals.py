@@ -25,7 +25,7 @@ from fixtures.engine_served import serve
 
 from app.models import UserSetting
 from app.models.user_asr_settings import UserASRSettings
-from app.services.pipeline_plan import ISSUE_MESSAGES
+from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
 from tests.helpers import detail_dict
 
 _ASR = "/api/asr-settings"
@@ -334,7 +334,7 @@ def transcribed_file(db_session, normal_user, monkeypatch):
     from app.models.media import FileStatus
     from app.models.media import MediaFile
     from app.models.speaker import Speaker
-    from app.utils import file_retry
+    from app.services.jobs import file_retry
 
     monkeypatch.setattr(file_retry, "transcript_is_regenerable", lambda db, media_file: True)
     media = MediaFile(
@@ -493,7 +493,7 @@ def test_lite_manual_re_detection_with_pyannote_ai_is_published_on_cloud_asr(
     """The post stage a lite re-detection publishes: pyannote.ai on cloud-asr, never cpu."""
     from app.api.endpoints.files import reprocess_dispatch
     from app.core.queues import CeleryQueues
-    from app.tasks.rediarize_task import rediarize_task
+    from app.tasks.diarization.rediarize_task import rediarize_task
 
     pipeline_env("lite")
     world.add_asr_config("deepgram", "nova-3", active=True)

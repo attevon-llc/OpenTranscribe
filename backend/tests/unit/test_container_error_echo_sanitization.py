@@ -41,12 +41,12 @@ from app.models.media import Comment
 from app.models.media import MediaFile
 from app.models.organization import Organization
 from app.models.user import User
-from app.services import gdpr_erasure_service as gdpr
-from app.services import media_mirror_engine as eng
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
-from app.services.media_mirror_engine import SourceObject
+from app.services.backup import media_mirror_engine as eng
+from app.services.backup.media_mirror_engine import SourceObject
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
+from app.services.privacy import gdpr_erasure_service as gdpr
 
 SENTINEL = "SENTINEL-svc-/srv/internal/secret-path-and-redis://:hunter2@broker:6379/0"
 

@@ -15,7 +15,7 @@ from pydantic import ValidationError
 from app.core.config import Settings
 from app.core.config import settings
 from app.core.exceptions import ASRConfigurationError
-from app.core.settings_deployment import VALID_DEPLOYMENT_MODES
+from app.core.settings.settings_deployment import VALID_DEPLOYMENT_MODES
 from app.services.asr.factory import _guard_local_allowed
 from app.utils.lite_mode import is_lite_deployment
 

@@ -112,7 +112,7 @@ def test_an_admin_force_floor_probes_even_with_every_user_opted_out(
     than inferred from user preferences.
     """
     from app import models
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     db_session.add(
         models.UserSetting(
@@ -195,7 +195,7 @@ def test_a_redacting_deployment_is_probed_with_its_gliner_setting(monkeypatch):
     probes: list[bool] = []
     monkeypatch.setattr("app.services.redaction.config.redaction_is_in_use", lambda _db: True)
     monkeypatch.setattr(
-        "app.services.system_settings_service.get_setting_bool", lambda _db, key, _d: True
+        "app.services.system.system_settings_service.get_setting_bool", lambda _db, key, _d: True
     )
     monkeypatch.setattr(
         detector_probe, "probe_detectors", lambda *, use_gliner: probes.append(use_gliner)

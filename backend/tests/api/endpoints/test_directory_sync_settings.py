@@ -2,7 +2,7 @@
 
 Before this router existed there was **no way to reach ``directory_sync.*`` SystemSettings
 from the API at all** — the periodic LDAP deprovisioning sweep
-(``app/tasks/directory_sync_task.py``) could only ever be turned on by an operator writing
+(``app/tasks/auth/directory_sync_task.py``) could only ever be turned on by an operator writing
 directly to the database, so `directory_sync.enabled` stayed at its coded ``False`` default
 in every real deployment. See the issue for the full gap analysis.
 
@@ -29,8 +29,8 @@ from fastapi import status
 
 from app.core import constants
 from app.models.system_settings import SystemSettings
-from app.services import directory_sync_service as dss
-from app.services import system_settings_service as sss
+from app.services.auth import directory_sync_service as dss
+from app.services.system import system_settings_service as sss
 
 pytestmark = pytest.mark.xdist_group("directory_sync_task_system_settings")
 

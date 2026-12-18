@@ -93,7 +93,7 @@ def _probe_opensearch() -> str:
 
 
 def _probe_minio() -> str:
-    from app.services.minio_service import get_probe_client
+    from app.services.storage.minio_service import get_probe_client
 
     get_probe_client().bucket_exists(settings.MEDIA_BUCKET_NAME)
     return "ok"

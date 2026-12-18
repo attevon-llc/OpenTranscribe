@@ -678,14 +678,14 @@ def run_auth_mail_inline(monkeypatch, db_session):
 
     from app.core.celery import celery_app
 
-    importlib.import_module("app.tasks.auth_mail_tasks")  # registers the tasks on celery_app
+    importlib.import_module("app.tasks.auth.auth_mail_tasks")  # registers the tasks on celery_app
 
     @contextlib.contextmanager
     def shared_scope():
         yield db_session
         db_session.commit()
 
-    monkeypatch.setattr("app.tasks.auth_mail_tasks.session_scope", shared_scope)
+    monkeypatch.setattr("app.tasks.auth.auth_mail_tasks.session_scope", shared_scope)
 
     other = celery_app.send_task
 
@@ -864,10 +864,10 @@ def no_receipt_measurement():
 
     with (
         patch(
-            "app.services.gdpr_erasure_service.receipt_flow.begin",
+            "app.services.privacy.gdpr_erasure_service.receipt_flow.begin",
             return_value=(MagicMock(), {}),
         ),
-        patch("app.services.gdpr_erasure_service.receipt_flow.finish"),
+        patch("app.services.privacy.gdpr_erasure_service.receipt_flow.finish"),
     ):
         yield
 
@@ -883,7 +883,7 @@ def no_erasure_extras():
     """
     from unittest.mock import patch
 
-    with patch("app.services.gdpr_erasure_service.erase_extras"):
+    with patch("app.services.privacy.gdpr_erasure_service.erase_extras"):
         yield
 
 
@@ -918,7 +918,7 @@ def db_session(request):
     can't leave the suite wedged).
 
     App code opens its own connections during a test (~20 paths call ``SessionLocal()``:
-    app/db/session_utils.py, app/utils/prompt_manager.py, …; app/auth/direct_auth.py uses a
+    app/db/session_utils.py, app/services/summaries/prompt_manager.py, …; app/auth/direct_auth.py uses a
     Core connection). ``tests/db_locks.py``'s ``install_connection_lock_hook`` (installed by
     ``pytest_configure``) makes each of them take the SHARED form at its first statement, so
     the drain waits for them too. While this process already holds the lock it does not block:

@@ -24,14 +24,14 @@ import pytest
 from fastapi import status
 from sqlalchemy.orm import Session
 
-from app.api.endpoints import auth_email_delivery
+from app.api.endpoints.auth import auth_email_delivery
 from app.core.constants import AUTH_EMAIL_CONFIG_SETTING_KEY
 from app.models.email_notification_config import EmailNotificationConfig
 from app.models.system_settings import SystemSettings
-from app.services import auth_mail_config_service as designation
-from app.services import email_service as email_mod
-from app.services.email_service import EmailDeliveryError
-from app.services.email_service import EmailService
+from app.services.auth import auth_mail_config_service as designation
+from app.services.auth import email_service as email_mod
+from app.services.auth.email_service import EmailDeliveryError
+from app.services.auth.email_service import EmailService
 
 DESIGNATION = "/api/admin/auth-config/email/designation"
 RESET_URL = "https://transcribe.example.org/reset-password?token=abc"

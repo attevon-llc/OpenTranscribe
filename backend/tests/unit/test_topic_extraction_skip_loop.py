@@ -35,9 +35,9 @@ from app.models.media import MediaFile
 from app.models.media import Task
 from app.models.prompt import UserSetting
 from app.models.user_llm_settings import UserLLMSettings
-from app.services.llm_service import LLMService
-from app.services.task_detection_service import TaskDetectionService
-from app.services.task_recovery_service import TaskRecoveryService
+from app.services.jobs.task_detection_service import TaskDetectionService
+from app.services.jobs.task_recovery_service import TaskRecoveryService
+from app.services.llm.llm_service import LLMService
 from app.utils.encryption import encrypt_api_key
 
 VERY_OLD = datetime(1000, 1, 1, tzinfo=UTC)
@@ -134,7 +134,7 @@ def _ours(incomplete, media_file):
 def test_skipped_topic_extraction_leaves_no_in_progress_row(
     db_session, normal_user, system_llm, monkeypatch
 ):
-    from app.tasks import topic_extraction as tex
+    from app.tasks.summaries import topic_extraction as tex
 
     system_llm(LLM_PROVIDER="anthropic")  # provider named, no API key
 

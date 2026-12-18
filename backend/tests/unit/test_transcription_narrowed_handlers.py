@@ -83,7 +83,7 @@ def test_run_completed_db_outage_logs_traceback(monkeypatch, caplog):
 
 
 def test_embedding_stage_broker_outage_logs_traceback(monkeypatch, caplog):
-    from app.tasks import speaker_embedding_task
+    from app.tasks.speakers import speaker_embedding_task
     from app.tasks.transcription import postprocess
 
     monkeypatch.setattr(postprocess, "voiceprints_allowed", lambda _f: True)
@@ -98,7 +98,7 @@ def test_embedding_stage_broker_outage_logs_traceback(monkeypatch, caplog):
 
 
 def test_embedding_stage_programming_error_propagates(monkeypatch):
-    from app.tasks import speaker_embedding_task
+    from app.tasks.speakers import speaker_embedding_task
     from app.tasks.transcription import postprocess
 
     monkeypatch.setattr(postprocess, "voiceprints_allowed", lambda _f: True)
@@ -147,7 +147,7 @@ def test_notification_redis_outage_logs_traceback(monkeypatch, caplog):
         lambda _f: {"file_uuid": "u", "filename": "f", "content_type": "c", "file_size": 1},
     )
     monkeypatch.setattr(
-        "app.services.file_availability.is_notification_suppressed", lambda *a: False
+        "app.services.files.file_availability.is_notification_suppressed", lambda *a: False
     )
 
     def down(*a, **k):

@@ -85,7 +85,7 @@ def knn(monkeypatch) -> dict[str, int]:
     monkeypatch.setattr("app.services.opensearch_service.msearch_profile_knn_batch", msearch)
     monkeypatch.setattr("app.services.opensearch_service.opensearch_client", object())
     monkeypatch.setattr(
-        "app.services.smart_speaker_suggestion_service._check_opensearch_profiles_exist",
+        "app.services.speakers.smart_speaker_suggestion_service._check_opensearch_profiles_exist",
         lambda *a, **k: True,
     )
     return calls
@@ -278,7 +278,7 @@ def profile_knn(monkeypatch) -> dict[str, int]:
         ]
 
     monkeypatch.setattr(
-        "app.services.profile_embedding_service.ProfileEmbeddingService.calculate_profile_similarity",
+        "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.calculate_profile_similarity",
         staticmethod(similarity),
     )
     return calls

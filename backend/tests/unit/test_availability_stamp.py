@@ -204,10 +204,10 @@ def test_the_beat_reconcile_maps_the_field_before_it_stamps(monkeypatch):
 
     monkeypatch.setattr("app.db.session_utils.session_scope", _no_db)
     monkeypatch.setattr(
-        "app.services.file_availability.unavailable_file_states", lambda _db: {7: TRASHED}
+        "app.services.files.file_availability.unavailable_file_states", lambda _db: {7: TRASHED}
     )
     monkeypatch.setattr(
-        "app.services.file_availability.index_availability_by_id", lambda _db, _ids: {}
+        "app.services.files.file_availability.index_availability_by_id", lambda _db, _ids: {}
     )
     client = _RecordingClient(unmapped={"chunks_t_all"})
 

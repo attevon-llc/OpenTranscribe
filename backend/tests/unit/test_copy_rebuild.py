@@ -20,7 +20,7 @@ from app.services.search import chunk_rebuild_run as runs
 from app.services.search import chunk_rebuild_verify as verify
 from app.services.search import copy_rebuild
 from app.services.search.copy_rebuild import CopyState
-from app.tasks import chunk_copy_task
+from app.tasks.search import chunk_copy_task
 from tests.unit._fake_liveness_redis import FakeRedis
 from tests.unit._rebuild_begin_world import stub_begin_world
 from tests.unit._rebuild_run_store import MemoryRunStore
@@ -270,7 +270,7 @@ def poll_world(monkeypatch: pytest.MonkeyPatch):
         "apply_async",
         lambda args, countdown: requeued.append({"args": args, "countdown": countdown}),
     )
-    from app.tasks import chunk_rebuild_task
+    from app.tasks.search import chunk_rebuild_task
 
     monkeypatch.setattr(
         chunk_rebuild_task.finalize_chunk_rebuild_task,

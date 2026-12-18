@@ -76,7 +76,7 @@ def test_create_stores_the_credentials_encrypted_and_returns_only_flags(
     assert stored
     for secret in SECRETS:
         assert secret not in stored
-    from app.services.bedrock_settings import connection_from_encrypted
+    from app.services.llm.bedrock_settings import connection_from_encrypted
 
     connection = connection_from_encrypted(stored)
     assert (connection.access_key_id, connection.secret_access_key) == (KEY_ID, SECRET)
@@ -159,7 +159,7 @@ def test_new_key_pair_replaces_the_stored_one_and_drops_the_old_token(
     )
 
     assert resp.status_code == status.HTTP_200_OK, resp.text
-    from app.services.bedrock_settings import connection_from_encrypted
+    from app.services.llm.bedrock_settings import connection_from_encrypted
 
     db_session.expire_all()
     connection = connection_from_encrypted(_stored_column(db_session, created["uuid"]))
@@ -184,7 +184,7 @@ def test_clear_aws_credentials_returns_to_the_server_chain_and_keeps_the_region(
     assert body["has_aws_credentials"] is False
     assert body["aws_region"] == "us-east-1"
     db_session.expire_all()
-    from app.services.bedrock_settings import connection_from_encrypted
+    from app.services.llm.bedrock_settings import connection_from_encrypted
 
     connection = connection_from_encrypted(_stored_column(db_session, created["uuid"]))
     assert not connection.has_credentials
@@ -309,7 +309,7 @@ def test_test_connection_failures_are_fixed_sentences_without_raw_text(client, u
 def test_the_first_run_failures_are_told_apart(code, message, expected):
     from botocore.exceptions import ClientError
 
-    from app.services.bedrock_settings import describe_failure
+    from app.services.llm.bedrock_settings import describe_failure
 
     exc = ClientError({"Error": {"Code": code, "Message": message}}, "ConverseStream")
 
@@ -351,7 +351,7 @@ def test_server_credential_status_is_admin_only(client, user_token_headers, admi
 def test_server_credential_status_reports_the_kind_never_the_values():
     from botocore.credentials import Credentials
 
-    from app.services import bedrock_settings
+    from app.services.llm import bedrock_settings
 
     creds = Credentials(KEY_ID, SECRET, TOKEN, method="env")
     session = MagicMock()
@@ -364,7 +364,7 @@ def test_server_credential_status_reports_the_kind_never_the_values():
 
 
 def test_server_credential_status_not_found():
-    from app.services import bedrock_settings
+    from app.services.llm import bedrock_settings
 
     session = MagicMock()
     session.get_credentials.return_value = None

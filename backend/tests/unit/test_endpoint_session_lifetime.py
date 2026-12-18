@@ -92,9 +92,9 @@ def _ctx(user):
 
 def _deployment_ctx(user):
     """A real context whose bypass holds the deployment-scope right (single-tenant admin)."""
-    from app.services.platform_access import TenancyMode
-    from app.services.platform_bypass import PlatformBypass
-    from app.services.request_context import RequestContext
+    from app.services.access.platform_access import TenancyMode
+    from app.services.access.platform_bypass import PlatformBypass
+    from app.services.access.request_context import RequestContext
 
     return RequestContext(
         user=user,
@@ -185,7 +185,7 @@ def test_repair_indices_probes_opensearch_outside_the_transaction(
     admin_user, tracked_db, repair_env
 ):
     """All eight probes run with the request transaction released."""
-    from app.api.endpoints import search_index_health as search_ep
+    from app.api.endpoints.search import search_index_health as search_ep
 
     repair_env(tracked_db, healthy=True)
 
@@ -211,7 +211,7 @@ def test_repair_indices_rebuilds_speakers_in_a_transaction_of_its_own(
     admin_user, tracked_db, repair_env
 ):
     """The Postgres rebuild is the LAST phase and does get a live transaction."""
-    from app.api.endpoints import search_index_health as search_ep
+    from app.api.endpoints.search import search_index_health as search_ep
 
     recorded = repair_env(tracked_db, healthy=False)
 
@@ -239,8 +239,8 @@ def test_backup_status_probes_opensearch_outside_the_transaction(
     db_session, admin_user, tracked_db, monkeypatch
 ):
     """The snapshot reachability probe must run with the request transaction released."""
-    from app.api.endpoints import backup_settings as bset
-    from app.services import opensearch_snapshot
+    from app.api.endpoints.backup import backup_settings as bset
+    from app.services.backup import opensearch_snapshot
 
     db_session.add(SystemSettings(key="backup.include_opensearch", value="true"))
     db_session.flush()
@@ -270,8 +270,8 @@ def test_backup_status_skips_the_probe_when_opensearch_is_excluded(
     db_session, admin_user, tracked_db, monkeypatch
 ):
     """No probe at all when the setting is off — the response contract is unchanged."""
-    from app.api.endpoints import backup_settings as bset
-    from app.services import opensearch_snapshot
+    from app.api.endpoints.backup import backup_settings as bset
+    from app.services.backup import opensearch_snapshot
 
     db_session.add(SystemSettings(key="backup.include_opensearch", value="false"))
     db_session.flush()
@@ -321,7 +321,7 @@ def test_llm_status_dials_the_provider_outside_the_transaction(
 ):
     import asyncio
 
-    from app.api.endpoints import llm_status as status_ep
+    from app.api.endpoints.llm import llm_status as status_ep
 
     monkeypatch.setattr(status_ep, "is_llm_available", _observing_llm_check(tracked_db, True))
     monkeypatch.setattr(
@@ -394,7 +394,7 @@ def test_summary_status_dials_the_provider_outside_the_transaction(
 # --------------------------------------------------------------------------- #
 def _watch_opensearch(monkeypatch, tracker: TrackedRequestSession) -> None:
     """Wrap every seam ``speaker_os_seams`` installed so each call reports the transaction."""
-    from app.services import opensearch_erasure as ose
+    from app.services.privacy import opensearch_erasure as ose
 
     targets = [
         (ose, "_erase_speaker_docs"),
@@ -403,7 +403,7 @@ def _watch_opensearch(monkeypatch, tracker: TrackedRequestSession) -> None:
     ]
     for module in (
         "app.services.opensearch_service",
-        "app.services.profile_embedding_service",
+        "app.services.speakers.profile_embedding_service",
     ):
         import importlib
 
@@ -453,7 +453,7 @@ def _profile_cluster_world(db, user, seams):
 def test_merge_cleanup_runs_opensearch_with_no_transaction_open(
     tracked_db, normal_user, speaker_os_seams, monkeypatch
 ):
-    from app.api.endpoints.speakers_merge import _reconcile_speakers_after_merge
+    from app.api.endpoints.speakers.speakers_merge import _reconcile_speakers_after_merge
     from app.models.speaker import SpeakerCluster
     from app.models.speaker import SpeakerProfile
 
@@ -484,7 +484,7 @@ def test_orphan_cleanup_runs_opensearch_with_no_transaction_open(
 ):
     from app.models.speaker import SpeakerCluster
     from app.models.speaker import SpeakerProfile
-    from app.services import speaker_cleanup as sc
+    from app.services.speakers import speaker_cleanup as sc
 
     sa, sb, cluster, profile = _profile_cluster_world(tracked_db, normal_user, speaker_os_seams)
     _watch_opensearch(monkeypatch, tracked_db)
@@ -513,8 +513,8 @@ def test_profile_deleted_while_opensearch_ran_gets_no_write_and_no_orphan_docume
     """The write phase re-addresses the row by key: a concurrent delete is neither an error
     nor a leaked profile document."""
     from app.models.speaker import SpeakerProfile
-    from app.services import speaker_cleanup as sc
     from app.services.opensearch_service import store_profile_embedding as recording_store
+    from app.services.speakers import speaker_cleanup as sc
 
     sa, sb, _cluster, profile = _profile_cluster_world(tracked_db, normal_user, speaker_os_seams)
     profile_id, profile_uuid = profile.id, str(profile.uuid)
@@ -531,7 +531,7 @@ def test_profile_deleted_while_opensearch_ran_gets_no_write_and_no_orphan_docume
         "app.services.opensearch_service.store_profile_embedding", store_then_lose_the_profile
     )
     monkeypatch.setattr(
-        "app.services.profile_embedding_service._clear_profile_embedding_from_opensearch",
+        "app.services.speakers.profile_embedding_service._clear_profile_embedding_from_opensearch",
         removed.append,
     )
     impact = sc.capture_speaker_impact(tracked_db, [sa.id], removed=False, reindex=False)
@@ -544,8 +544,8 @@ def test_profile_deleted_while_opensearch_ran_gets_no_write_and_no_orphan_docume
 def test_suggestions_read_queries_opensearch_with_no_transaction_open(
     tracked_db, normal_user, speaker_os_seams, monkeypatch
 ):
-    from app.api.endpoints import speaker_profiles_matching as matching
-    from app.services.profile_embedding_service import ProfileEmbeddingService
+    from app.api.endpoints.speakers import speaker_profiles_matching as matching
+    from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
     from tests.fixtures.speaker_cleanup_seams import make_file
     from tests.fixtures.speaker_cleanup_seams import make_speaker
 

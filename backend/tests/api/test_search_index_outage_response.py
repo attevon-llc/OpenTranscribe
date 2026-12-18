@@ -16,10 +16,10 @@ from fastapi import status
 from opensearchpy.exceptions import ConnectionError as OSConnectionError
 
 from app.services import opensearch_service
+from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 from app.services.opensearch_service import client as os_client
 from app.services.opensearch_service import speaker_read
 from app.services.opensearch_service.client import OpenSearchUnavailableError
-from app.services.speaker_clustering_service import SpeakerClusteringService
 
 LEAK = "https://opensearch.internal:9200 returned security_exception for user admin"
 

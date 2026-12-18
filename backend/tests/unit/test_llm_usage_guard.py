@@ -143,6 +143,6 @@ def test_guard_detects_an_uncovered_caller():
 
 @pytest.mark.parametrize("stage", ["summary", "topics", "speaker_id", "redaction"])
 def test_every_stage_has_an_event_type(stage):
-    from app.services.llm_usage import STAGE_EVENT_TYPES
+    from app.services.llm.llm_usage import STAGE_EVENT_TYPES
 
     assert STAGE_EVENT_TYPES[stage].endswith(".tokens")

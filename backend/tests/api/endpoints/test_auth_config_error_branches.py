@@ -19,7 +19,7 @@ from fastapi import status
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.core.exceptions import AccessDeniedError
-from app.services.auth_config_service import AuthConfigService
+from app.services.auth.auth_config_service import AuthConfigService
 
 BASE = "/api/admin/auth-config"
 INTERNAL_DETAIL = "An internal error occurred. Please try again."
@@ -31,7 +31,7 @@ def _boom(*_args, **_kwargs):
 
 
 def _collect_audit(monkeypatch) -> list[dict]:
-    from app.api.endpoints import auth_config as auth_config_module
+    from app.api.endpoints.auth import auth_config as auth_config_module
 
     events: list[dict] = []
     monkeypatch.setattr(auth_config_module.audit_logger, "log", lambda **kw: events.append(kw))

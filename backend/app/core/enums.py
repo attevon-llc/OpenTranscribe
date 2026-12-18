@@ -59,7 +59,7 @@ class PostProcessingTask(enum.StrEnum):
 
     The single source of truth for the ``tasks`` keys of the ``post_processing_status``
     WebSocket event and of ``GET /api/files/{uuid}/post-processing``
-    (``app/services/post_processing_status.py``). The notification card files each key under
+    (``app/services/files/post_processing_status.py``). The notification card files each key under
     a tier (``frontend/src/lib/notifications/processingJob.ts`` ``POST_PROCESSING_TIERS``,
     pinned to this enum by ``tests/unit/test_post_processing_status.py``), so a new member
     without a tier fails there rather than rendering nowhere.

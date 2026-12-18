@@ -14,7 +14,7 @@ import pytest
 from minio.error import S3Error
 from urllib3.response import HTTPResponse
 
-from app.services import storage_versions as sv
+from app.services.storage import storage_versions as sv
 
 
 def _denied(op: str, code: str = "AccessDenied") -> S3Error:

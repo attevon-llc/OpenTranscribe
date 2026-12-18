@@ -26,10 +26,10 @@ import pytest
 
 from app.core.config import settings
 from app.core.constants import STORAGE_QUARANTINE_TAG_KEY
-from app.core.settings_storage import DEFAULT_CACHE_BUCKET_NAME
-from app.services import storage_presign_identity as pid
-from app.services.minio_bucket_admin import MinIOService
-from app.services.video_processing_service import VideoProcessingService
+from app.core.settings.settings_storage import DEFAULT_CACHE_BUCKET_NAME
+from app.services.media.video_processing_service import VideoProcessingService
+from app.services.storage import storage_presign_identity as pid
+from app.services.storage.minio_bucket_admin import MinIOService
 
 #: Deliberately unlike the shipped default, so a test can only pass by reading the setting.
 CONFIGURED_BUCKET = "acme-ot-derived-cache"

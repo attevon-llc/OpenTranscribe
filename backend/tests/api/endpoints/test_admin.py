@@ -23,7 +23,7 @@ def _spy_storage_reclaim_phase(monkeypatch):
     received is shaped like an ``AccountPurgePlan`` (every file entry carries the
     keys the real destroy depends on) before reporting a clean sweep.
     """
-    import app.services.account_purge as ap
+    import app.services.accounts.account_purge as ap
 
     calls: list[ap.AccountPurgePlan] = []
 
@@ -88,7 +88,7 @@ def test_admin_stats_gpu_stays_a_list_when_collection_fails(client, admin_token_
     def _boom():
         raise RuntimeError("psutil unavailable")
 
-    with patch("app.api.endpoints.admin.get_cpu_usage", _boom):
+    with patch("app.api.endpoints.system.admin.get_cpu_usage", _boom):
         response = client.get("/api/admin/stats", headers=admin_token_headers)
 
     assert response.status_code == status.HTTP_200_OK

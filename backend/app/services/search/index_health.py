@@ -88,8 +88,8 @@ def notify_corruption(index_name: str, probe: KnnProbeResult) -> None:
         probe: The verdict that produced the alarm.
     """
     from app.db.base import SessionLocal
-    from app.services import system_settings_service as sss
-    from app.services.backup_alerts import _notify_admins
+    from app.services.backup.backup_alerts import _notify_admins
+    from app.services.system import system_settings_service as sss
 
     key = corruption_notice_key(index_name)
     try:
@@ -144,7 +144,7 @@ def clear_corruption_notice(index_name: str) -> None:
         index_name: Index that has just probed serviceable.
     """
     from app.db.base import SessionLocal
-    from app.services import system_settings_service as sss
+    from app.services.system import system_settings_service as sss
 
     key = corruption_notice_key(index_name)
     try:
@@ -208,7 +208,7 @@ def rebuild_chunks_index() -> bool:
         True if the index was recreated and reindexing was dispatched.
     """
     from app.db.base import SessionLocal
-    from app.services.backup_alerts import _admin_user_ids
+    from app.services.backup.backup_alerts import _admin_user_ids
     from app.services.opensearch_service import opensearch_client
     from app.services.search.model_switch import dispatch_reindex_for_every_owner
     from app.utils.task_lock import task_lock_manager

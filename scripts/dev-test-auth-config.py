@@ -4,7 +4,7 @@
 Bringing up the keycloak-test / ldap-test containers is necessary but not
 sufficient: `test_auth_buttons.py`'s TestLDAPLogin class reads
 `ldap_enabled` from the DB-backed `auth_config` table (see
-`AuthConfigService.get_effective_config`, `backend/app/services/auth_config_service.py`)
+`AuthConfigService.get_effective_config`, `backend/app/services/auth/auth_config_service.py`)
 and skips cleanly rather than failing when the flag reads false — so an overlay container
 running with the DB flag off produces a quiet, misleading "pass" (0 real assertions),
 never a loud failure. The inverse also happens: the flag can be left on from a
@@ -48,7 +48,7 @@ from sqlalchemy import create_engine, text
 _env = dotenv_values(Path(__file__).resolve().parent.parent / '.env')
 
 #: key -> category, matching AuthConfigService.set_config's convention exactly
-#: (backend/app/services/auth_config_service.py) — data_type is always "bool" and
+#: (backend/app/services/auth/auth_config_service.py) — data_type is always "bool" and
 #: is_sensitive is always false for both keys this tool touches.
 _KEY_CATEGORY = {
     'ldap_enabled': 'ldap',

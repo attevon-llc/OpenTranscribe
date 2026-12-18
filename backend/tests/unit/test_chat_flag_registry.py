@@ -18,12 +18,12 @@ import dataclasses
 import pytest
 
 from app.api.endpoints.chat.admin_settings import _DESCRIPTIONS as ENDPOINT_DESCRIPTIONS
-from app.core.chat_flag_registry import BY_FIELD
-from app.core.chat_flag_registry import CHAT_FLAG_REGISTRY
-from app.core.chat_flag_registry import DESCRIPTIONS
-from app.core.chat_flag_registry import SETTING_KEYS as REGISTRY_SETTING_KEYS
-from app.core.chat_flag_registry import find_missing_pieces
 from app.schemas.chat import ChatAdminSettingsUpdate
+from app.services.chat.chat_flag_registry import BY_FIELD
+from app.services.chat.chat_flag_registry import CHAT_FLAG_REGISTRY
+from app.services.chat.chat_flag_registry import DESCRIPTIONS
+from app.services.chat.chat_flag_registry import SETTING_KEYS as REGISTRY_SETTING_KEYS
+from app.services.chat.chat_flag_registry import find_missing_pieces
 from app.services.chat.settings import DEFAULTS as SETTINGS_DEFAULTS
 from app.services.chat.settings import SETTING_KEYS as REAL_SETTING_KEYS
 from app.services.chat.settings import ChatSettings

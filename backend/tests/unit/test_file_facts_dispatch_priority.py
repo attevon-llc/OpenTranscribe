@@ -16,8 +16,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from app.core.queues import NLPPriority
-from app.tasks import ingest_artifacts_task
-from app.tasks import search_maintenance_task
+from app.tasks.ingest_artifacts import ingest_artifacts_task
+from app.tasks.search import search_maintenance_task
 
 
 def test_the_backfill_queues_behind_files_a_user_just_transcribed(monkeypatch) -> None:

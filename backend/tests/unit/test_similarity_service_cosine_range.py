@@ -28,7 +28,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from app.services.similarity_service import SimilarityService
+from app.services.speakers.similarity_service import SimilarityService
 
 pytestmark = pytest.mark.unit
 
@@ -130,7 +130,7 @@ def test_float32_arrays_and_plain_lists_score_the_same_cosine():
 
 def test_the_module_imports_no_torch():
     """The pairwise cosine is numpy: the engine owns every model runtime (RF-R5)."""
-    import app.services.similarity_service as module
+    import app.services.speakers.similarity_service as module
 
     tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
     roots = {

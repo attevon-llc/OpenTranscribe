@@ -572,6 +572,12 @@ repos:
       # The queue map page is generated from TASK_ROUTES, CeleryQueues and each worker's -Q in the
       # compose files; it also fails when a queue has no consumer, or two, in a layout (JOB-3).
       # Push stage like the other generated-artifact gates: it imports app.core.celery (~5 s).
+      - id: footprints-page-current
+        name: footprints page matches deploy/footprints.tsv and the recorded rehearsal results
+        entry: backend/venv/bin/python scripts/build/generate-footprints-page.py --check
+        language: system
+        pass_filenames: false
+        files: ^(deploy/footprints\.tsv|docs-site/docs/operations/(footprints\.md|_generated/footprints\.tsv)|scripts/build/generate-footprints-page\.py)$
       - id: queue-map-current
         name: queue map page matches the task routes and the worker -Q of every compose layout
         entry: backend/venv/bin/python scripts/build/generate-queue-map.py --check

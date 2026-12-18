@@ -150,6 +150,7 @@ const sidebars: SidebarsConfig = {
         'operations/live-capacity',
         'operations/performance-tuning',
         'operations/scaling-and-sizing',
+        'operations/footprints',
         'operations/runbooks',
         'operations/security-hardening',
         'operations/verify-images',

@@ -17,6 +17,8 @@ class SharedCredential(BaseModel):
 
 
 class ProviderPolicyEntry(BaseModel):
+    """One cloud ASR provider with whether users may use it."""
+
     id: str
     display_name: str
     allowed_for_users: bool
@@ -24,11 +26,15 @@ class ProviderPolicyEntry(BaseModel):
 
 
 class ProviderPolicyResponse(BaseModel):
+    """The cloud ASR provider policy of the deployment."""
+
     providers: list[ProviderPolicyEntry]
     users_may_add_own_keys: bool
 
 
 class ProviderPolicyUpdate(BaseModel):
+    """A change to the provider policy; ``None`` fields are left as they are."""
+
     allowed_for_users: list[str] | None = Field(
         default=None,
         description="Cloud provider ids users may choose. null allows every provider.",

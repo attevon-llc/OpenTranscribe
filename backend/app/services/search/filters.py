@@ -127,8 +127,10 @@ def facet_selection_clauses(
     speaker_field: str = "speaker",
     db: Session | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
-    """The clauses of each FACETED selection, keyed by facet (``speakers``, ``tags``,
-    ``file_type``, ``collection``, ``language``, ``date``); a facet with no selection is absent.
+    """Return the clauses of each FACETED selection, keyed by facet.
+
+    The facets are ``speakers``, ``tags``, ``file_type``, ``collection``, ``language`` and
+    ``date``; a facet with no selection is absent.
 
     The one place a selection becomes a clause: :func:`_build_filters` applies them all to
     the hit query, and the facet request (``facets.py``) applies all but a facet's own to

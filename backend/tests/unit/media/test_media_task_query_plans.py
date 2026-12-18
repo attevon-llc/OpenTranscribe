@@ -32,6 +32,7 @@ def assert_indexed(db, call: Callable[[], Any], statements: int = 1) -> None:
 
 def test_single_file_reads_and_writes_use_an_index(db_session):
     assert_indexed(db_session, lambda: q.waveform_target(db_session, 1))
+    assert_indexed(db_session, lambda: q.media_filename(db_session, 1))
     assert_indexed(db_session, lambda: q.audio_stream_index(db_session, 1))
     assert_indexed(db_session, lambda: q.file_duration(db_session, 1))
     assert_indexed(db_session, lambda: q.set_waveform_data(db_session, 1, {"waveform_500": {}}))

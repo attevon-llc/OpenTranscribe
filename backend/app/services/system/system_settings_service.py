@@ -1,5 +1,4 @@
-"""
-Service for managing system-wide settings.
+"""Service for managing system-wide settings.
 
 Provides a clean interface for getting and setting system configuration
 with type conversion and caching support.
@@ -38,8 +37,7 @@ def _db_get_setting(db: Session, key: str, default: str | None = None) -> str | 
 
 
 def get_setting(db: Session, key: str, default: str | None = None) -> str | None:
-    """
-    Get a system setting by key.
+    """Get a system setting by key.
 
     Reads are served from the in-process TTL cache
     (``app.core.settings.settings_cache``), which falls through to the database on a miss
@@ -62,8 +60,7 @@ def get_setting(db: Session, key: str, default: str | None = None) -> str | None
 
 
 def get_setting_int(db: Session, key: str, default: int = 0) -> int:
-    """
-    Get a system setting as an integer.
+    """Get a system setting as an integer.
 
     Args:
         db: Database session
@@ -86,8 +83,7 @@ def get_setting_int(db: Session, key: str, default: int = 0) -> int:
 
 
 def get_setting_bool(db: Session, key: str, default: bool = False) -> bool:
-    """
-    Get a system setting as a boolean.
+    """Get a system setting as a boolean.
 
     Args:
         db: Database session
@@ -151,8 +147,7 @@ def _int_val(v: str | None, default: int) -> int:
 def set_setting(
     db: Session, key: str, value: Any, description: str | None = None
 ) -> SystemSettings:
-    """
-    Set a system setting.
+    """Set a system setting.
 
     Args:
         db: Database session
@@ -194,13 +189,13 @@ def insert_setting_if_absent(
 
 
 def _set_settings_batch(db: Session, updates: dict[str, tuple[Any, str | None]]) -> None:
-    """
-    Update multiple settings in a single round-trip.
+    """Update multiple settings in a single round-trip.
 
     One ``INSERT ... ON CONFLICT DO UPDATE`` for every key, then one commit.
 
     Args:
         updates: Mapping of {key: (value, description)} to write.
+        db: Database session.
     """
     queries.upsert_settings(
         db, {key: (_to_stored(value), description) for key, (value, description) in updates.items()}
@@ -215,8 +210,7 @@ def _set_settings_batch(db: Session, updates: dict[str, tuple[Any, str | None]])
 
 
 def get_retry_config(db: Session) -> dict:
-    """
-    Get retry configuration as a structured dict.
+    """Get retry configuration as a structured dict.
 
     Returns:
         Dictionary with retry configuration:
@@ -235,8 +229,7 @@ def get_retry_config(db: Session) -> dict:
 
 
 def should_retry_file(db: Session, retry_count: int) -> bool:
-    """
-    Check if a file should be retried based on system settings.
+    """Check if a file should be retried based on system settings.
 
     Args:
         db: Database session
@@ -296,8 +289,7 @@ def update_retry_config(
     retry_limit_enabled: bool | None = None,
     fair_share_threshold: int | None = None,
 ) -> dict:
-    """
-    Update retry configuration.
+    """Update retry configuration.
 
     Args:
         db: Database session
@@ -337,8 +329,7 @@ def update_retry_config(
 
 
 def get_garbage_cleanup_config(db: Session) -> dict:
-    """
-    Get garbage cleanup configuration as a structured dict.
+    """Get garbage cleanup configuration as a structured dict.
 
     Returns:
         Dictionary with garbage cleanup configuration:
@@ -391,8 +382,7 @@ def update_garbage_cleanup_config(
     garbage_cleanup_enabled: bool | None = None,
     max_word_length: int | None = None,
 ) -> dict:
-    """
-    Update garbage cleanup configuration.
+    """Update garbage cleanup configuration.
 
     Args:
         db: Database session
@@ -422,8 +412,7 @@ def update_garbage_cleanup_config(
 
 
 def get_retention_config(db: Session) -> dict:
-    """
-    Get file retention configuration as a structured dict.
+    """Get file retention configuration as a structured dict.
 
     Fetches all seven retention keys in a single database query.
 
@@ -490,8 +479,7 @@ def update_retention_config(
     timezone: str | None = None,
     trash_retention_days: int | None = None,
 ) -> dict:
-    """
-    Update file retention configuration.
+    """Update file retention configuration.
 
     All provided (non-None) fields are written in a single database round-trip.
 

@@ -100,9 +100,11 @@ def _looks_like_our_artifact(data: bytes, filename: str) -> bool:
 
 
 def _do_list(cfg: dict[str, Any]) -> int:
-    """List available backups. Takes no session — ``list_backups_s3(cfg, db=None)`` opens
-    its own short-lived session just for the secret lookup, closed before the slow S3
-    listing begins (``scheduled_job_settings.session_scope``), so nothing is held open here either.
+    """List available backups.
+
+    Takes no session — ``list_backups_s3(cfg, db=None)`` opens its own short-lived session just
+    for the secret lookup, closed before the slow S3 listing begins
+    (``scheduled_job_settings.session_scope``), so nothing is held open here either.
     """
     backups = backup_s3.list_backups_s3(cfg, None)
     print(json.dumps(backups, indent=2))  # intentional CLI output
@@ -182,6 +184,7 @@ def _fetch(cfg: dict[str, Any], secret: str | None, filename: str, *, force: boo
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the backup fetch command; return the exit code."""
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",

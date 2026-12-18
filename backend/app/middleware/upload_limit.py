@@ -138,9 +138,11 @@ class UploadBodyLimitMiddleware:
     """Pure ASGI middleware: it has to wrap ``receive``, which BaseHTTPMiddleware hides."""
 
     def __init__(self, app: ASGIApp) -> None:
+        """Wrap the ASGI application ``app``."""
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Refuse an upload whose declared or streamed size exceeds its route's limit."""
         if scope["type"] != "http" or scope["method"] != "POST":
             await self.app(scope, receive, send)
             return

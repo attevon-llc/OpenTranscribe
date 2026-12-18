@@ -81,9 +81,10 @@ def format_timestamp_simple(seconds: float) -> str:
 
 
 def format_timestamp_with_tenths(seconds: float) -> str:
-    """Format seconds as MM:SS.f or H:MM:SS.f — ``format_timestamp_simple`` plus
-    one decimal place of sub-second precision, sharing its hour-carrying via
-    :func:`_split_hms` so the two can never drift apart the way
+    """Format seconds as MM:SS.f or H:MM:SS.f.
+
+    ``format_timestamp_simple`` plus one decimal place of sub-second precision, sharing its
+    hour-carrying via :func:`_split_hms` so the two can never drift apart the way
     ``formatting_service``'s pre-fix duration formatters did (see ``_split_hms``).
 
     Args:

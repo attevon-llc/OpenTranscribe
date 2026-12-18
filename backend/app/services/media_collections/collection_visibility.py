@@ -32,6 +32,9 @@ from app.services.access import permission_queries as q
 from app.services.access.permission_queries import ORG_ADMIN_ROLE
 from app.services.access.permission_service import PERMISSION_LEVELS
 from app.services.access.permission_service import PERMISSION_NAMES
+from app.services.media_collections.collection_visibility_queries import (
+    collections_on_files_in_own_tenant,
+)
 
 #: Search filter value for a collection the caller cannot see. No row has a negative id, so
 #: the filter matches nothing: it neither widens to every file nor errors, which would let
@@ -161,33 +164,26 @@ def collections_on_files(
     The membership rule is the file page's: the caller's own collections in the file's tenant
     (their personal collections for a personal file, the organization's collections for an
     organization file, v422), restricted to :func:`visible_collection_ids`. Batched for a
-    whole result page: a constant number of queries however many files are passed (one more
-    per distinct tenant when ``organization_id`` is ``UNSCOPED``). Collections are sorted by
+    whole result page: a constant number of queries however many files and tenants are
+    passed (``UNSCOPED`` reads each file's own tenant in the same statement). Collections are sorted by
     name; a file in no visible collection is absent from the result.
     """
     wanted = sorted({int(file_id) for file_id in file_ids})
     if not wanted:
         return {}
 
-    files_by_tenant: dict[int | None, list[int]]
-    if isinstance(organization_id, _Unscoped):
-        files_by_tenant = {}
-        for file_id, file_org in q.file_tenants(db, wanted):
-            files_by_tenant.setdefault(file_org, []).append(file_id)
-    else:
-        files_by_tenant = {organization_id: wanted}
-
     visible = visible_collection_ids(db, user_id, organization_id)
     if not visible:
         return {}
 
     result: dict[int, list[Collection]] = {}
-    for tenant, tenant_file_ids in files_by_tenant.items():
-        for file_id, collection in q.tenant_collections_on_files(
-            db, tenant_file_ids, user_id, tenant
-        ):
-            if collection.id in visible:
-                result.setdefault(file_id, []).append(collection)
+    if isinstance(organization_id, _Unscoped):
+        pairs = collections_on_files_in_own_tenant(db, wanted, user_id)
+    else:
+        pairs = q.tenant_collections_on_files(db, wanted, user_id, organization_id)
+    for file_id, collection in pairs:
+        if collection.id in visible:
+            result.setdefault(file_id, []).append(collection)
     return result
 
 

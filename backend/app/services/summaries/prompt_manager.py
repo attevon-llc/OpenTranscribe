@@ -1,6 +1,4 @@
-"""
-Prompt management utilities for AI summarization
-"""
+"""Prompt management utilities for AI summarization."""
 
 import logging
 import uuid
@@ -26,12 +24,12 @@ def get_user_active_prompt(
     db: Session | None = None,
     prompt_uuid: str | None = None,
 ) -> str:
-    """
-    Get the active summary prompt for a user, falling back to system default
+    """Get the active summary prompt for a user, falling back to system default.
 
     Args:
         user_id: User ID to get prompt for (None for system default)
         db: Optional database session (creates new one if not provided)
+        prompt_uuid: UUID of the prompt to use; ``None`` selects the user's active prompt.
 
     Returns:
         The prompt text to use for summarization
@@ -44,12 +42,12 @@ def get_user_active_prompt_info(
     db: Session | None = None,
     prompt_uuid: str | None = None,
 ) -> tuple[str, bool]:
-    """
-    Get the active summary prompt and whether it is a system default.
+    """Get the active summary prompt and whether it is a system default.
 
     Args:
         user_id: User ID to get prompt for (None for system default)
         db: Optional database session (creates new one if not provided)
+        prompt_uuid: UUID of the prompt to use; ``None`` selects the user's active prompt.
 
     Returns:
         Tuple of (prompt_text, is_system_default)
@@ -172,8 +170,7 @@ def increment_prompt_usage(db: Session, prompt_id_or_uuid: int | str | uuid.UUID
 
 
 def get_system_default_prompt_record(db: Session) -> SummaryPrompt | None:
-    """
-    Get the system default prompt row from database with intelligent fallback.
+    """Get the system default prompt row from database with intelligent fallback.
 
     Args:
         db: Database session

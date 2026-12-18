@@ -1,5 +1,4 @@
-"""
-Shared audio segment utilities for speaker analysis pipelines.
+"""Shared audio segment utilities for speaker analysis pipelines.
 
 Pure functions — no model or DB dependencies. Used by the voiceprint upgrade's per-file embedding step.
 """

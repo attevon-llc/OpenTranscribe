@@ -48,6 +48,10 @@ _REVOCATION = (
 #: ``"<path under app/>"`` (the whole module) or ``"<path>::<function>"`` -> reason.
 ALLOWED: dict[str, str] = {
     "services/files/file_availability.py": "The module that answers 'is this file available'.",
+    "services/files/file_availability_queries.py": (
+        "The statements of file_availability (the SQL layer split out of it): it selects the "
+        "flags and takes the unavailable predicate from file_availability."
+    ),
     "services/takedown/takedown_service.py::apply_processing_status": _TAKEDOWN_ACTION,
     "services/takedown/takedown_service.py::stamp_completion_time": _TAKEDOWN_ACTION,
     "services/takedown/takedown_record_queries.py::is_quarantined": _TAKEDOWN_ACTION,

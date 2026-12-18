@@ -44,6 +44,7 @@ class TakedownRefusedError(Exception):
     """The actor's authority does not cover this action. Nothing was changed."""
 
     def __init__(self, code: str, status_code: int, message: str) -> None:
+        """Carry the stable ``code``, the HTTP ``status_code`` and the message."""
         super().__init__(message)
         self.code = code
         self.status_code = status_code

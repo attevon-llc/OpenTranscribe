@@ -23,12 +23,16 @@ class SearchSynonymsUpdate(BaseModel):
 
 
 class SearchSynonymsLimits(BaseModel):
+    """The limits on synonym rules."""
+
     max_rules: int
     max_rule_chars: int
     max_terms_per_rule: int
 
 
 class SearchSynonymsResponse(BaseModel):
+    """The synonym rules with their limits."""
+
     enabled: bool
     rules: list[str]
     #: False on a managed OpenSearch domain, where the rule file cannot be placed.
@@ -37,6 +41,7 @@ class SearchSynonymsResponse(BaseModel):
 
 
 def current_limits() -> SearchSynonymsLimits:
+    """The synonym limits currently in force."""
     return SearchSynonymsLimits(
         max_rules=SEARCH_SYNONYMS_MAX_RULES,
         max_rule_chars=SEARCH_SYNONYMS_MAX_RULE_CHARS,

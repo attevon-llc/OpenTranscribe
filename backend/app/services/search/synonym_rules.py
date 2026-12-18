@@ -45,6 +45,7 @@ class SynonymRuleError(ValueError):
     """
 
     def __init__(self, code: str, line: int | None = None) -> None:
+        """Carry the stable ``code`` and, when known, the rule's ``line`` number."""
         super().__init__(code if line is None else f"{code} (rule {line})")
         self.code = code
         self.line = line

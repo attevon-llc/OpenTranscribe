@@ -107,6 +107,8 @@ class Tag(OwnerSinceMixin, Base):
 
 
 class FileTag(Base):
+    """A tag attached to a media file."""
+
     __tablename__ = "file_tag"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)

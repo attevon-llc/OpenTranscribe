@@ -113,6 +113,7 @@ class TagResolver:
     """
 
     def __init__(self, db: Session, scope: TagScope) -> None:
+        """Resolve names within ``scope`` only."""
         self.db = db
         self.scope = scope
 

@@ -104,6 +104,7 @@ def split_shared_storage_paths(*, apply: bool) -> dict[str, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the storage path split command; return the exit code."""
     parser = argparse.ArgumentParser(prog="split_shared_storage_paths", description=__doc__)
     parser.add_argument("--apply", action="store_true", help="Copy and repoint (default: dry run).")
     args = parser.parse_args(argv)

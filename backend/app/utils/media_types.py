@@ -60,7 +60,7 @@ def normalize_media_content_type(content_type: str | None) -> str | None:
 
 
 def file_extension(name: str | None) -> str:
-    """Return the lowercase extension of a file name or object key, with its dot, or ``""``.
+    r"""Return the lowercase extension of a file name or object key, with its dot, or ``""``.
 
     Only the last path component counts, with ``/`` and ``\\`` both separators, so a dot in a
     directory name (``dir.v2/song``) is never an extension. A leading-dot name (``.mp3``) has

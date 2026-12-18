@@ -1,6 +1,4 @@
-"""
-SQLAlchemy models for user LLM provider settings
-"""
+"""SQLAlchemy models for user LLM provider settings."""
 
 import uuid as uuid_pkg
 from datetime import datetime
@@ -36,8 +34,7 @@ ERROR_CODES: tuple[str, ...] = tuple(c.value for c in LLMErrorCode)
 
 
 class UserLLMSettings(Base):
-    """
-    Model for storing user-specific LLM provider configurations
+    """Model for storing user-specific LLM provider configurations.
 
     Each user can have multiple LLM provider configurations. The active configuration
     is tracked via the UserSetting table with key 'active_llm_config_id'.
@@ -145,4 +142,5 @@ class UserLLMSettings(Base):
         return bool(self.api_key) and not uses_aws_credentials(self.provider)
 
     def __repr__(self) -> str:
+        """Render the settings without the API key, for logs."""
         return f"<UserLLMSettings(user_id={self.user_id}, name={self.name}, provider={self.provider}, model={self.model_name})>"

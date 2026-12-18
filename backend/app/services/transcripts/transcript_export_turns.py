@@ -30,8 +30,10 @@ SpeakerNamer = Callable[[dict[str, Any]], str]
 
 
 def format_duration(total_seconds: float) -> str:
-    """``HH:MM:SS`` (or ``MM:SS`` under an hour) — matches the retired
-    ``formatDuration`` in ``frontend/src/lib/utils/formatting.ts``."""
+    """``HH:MM:SS`` (or ``MM:SS`` under an hour).
+
+    Matches the retired ``formatDuration`` in ``frontend/src/lib/utils/formatting.ts``.
+    """
     if total_seconds != total_seconds or total_seconds < 0:  # NaN check
         return "00:00"
     total_seconds = int(total_seconds)
@@ -158,8 +160,10 @@ def voiceprint_names_for(speakers: list[Speaker]) -> bool:
 def speaker_namer(
     speakers: list[Speaker], default_label: str, *, voiceprint_names: bool
 ) -> SpeakerNamer:
-    """A :data:`SpeakerNamer` over ``speakers``: a segment with no (or an unknown) speaker gets
-    ``default_label``, every other one its canonical label under the file's decision.
+    """A :data:`SpeakerNamer` over ``speakers``.
+
+    A segment with no (or an unknown) speaker gets ``default_label``, every other one its canonical
+    label under the file's decision.
 
     ``voiceprint_names`` is required: False leaves out a name a voiceprint made while the
     file's voiceprints are off. Resolve it once with :func:`voiceprint_names_for`.

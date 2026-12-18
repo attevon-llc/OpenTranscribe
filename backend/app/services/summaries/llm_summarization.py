@@ -59,8 +59,7 @@ class LLMSummarizationMixin(LLMChunkingMixin, LLMJsonExtractMixin):
         organization_context: str = "",
         prompt_uuid: str | None = None,
     ) -> dict[str, Any]:
-        """
-        Generate structured summary from transcript.
+        """Generate structured summary from transcript.
 
         Args:
             transcript: Full transcript text with speaker labels
@@ -68,6 +67,7 @@ class LLMSummarizationMixin(LLMChunkingMixin, LLMJsonExtractMixin):
             user_id: Optional user ID for loading custom prompts
             output_language: ISO 639-1 code for output language (default: "en")
             organization_context: Organization/project context to inject into prompts
+            prompt_uuid: UUID of the prompt to use; ``None`` selects the user's active prompt.
 
         Returns:
             Structured summary dict with metadata
@@ -123,7 +123,7 @@ class LLMSummarizationMixin(LLMChunkingMixin, LLMJsonExtractMixin):
         output_language_name: str = "English",
         organization_context: str = "",
     ) -> dict[str, Any]:
-        """Process single transcript chunk"""
+        """Process single transcript chunk."""
         formatted_prompt = prompt_template.format(
             transcript=transcript,
             speaker_data=json.dumps(speaker_data or {}, indent=2),
@@ -272,7 +272,7 @@ class LLMSummarizationMixin(LLMChunkingMixin, LLMJsonExtractMixin):
         output_language_name: str = "English",
         organization_context: str = "",
     ) -> dict[str, Any]:
-        """Summarize a single section"""
+        """Summarize a single section."""
         formatted_prompt = prompt_template.format(
             transcript=chunk,
             speaker_data=json.dumps(speaker_data or {}, indent=2),
@@ -352,7 +352,7 @@ class LLMSummarizationMixin(LLMChunkingMixin, LLMJsonExtractMixin):
         output_language_name: str = "English",
         organization_context: str = "",
     ) -> dict[str, Any]:
-        """Combine multiple section summaries into final summary"""
+        """Combine multiple section summaries into final summary."""
         # Numbering the slices explicitly is what lets the model tell "nothing in
         # this span" apart from "nothing in the whole recording".
         labelled_sections = [

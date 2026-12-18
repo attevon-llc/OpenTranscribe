@@ -56,15 +56,8 @@ class UserCreateBase(UserBase):
     ``backend/pyproject.toml``). Take a body as ``UserCreate``, never as this
     class, or the policy is not checked.
 
-    ``auth_type`` is settable so an admin can pre-provision an LDAP/OIDC/PKI
-    account that the external provider matches at first login. Without it every
-    admin-created account was ``local`` — and therefore unable to log in at all
-    on a deployment that had turned local passwords off.
-
-    ``password`` is required only for ``auth_type == "local"``. An external
-    account must NOT carry a local password (``app/auth/utils.py:
-    local_password_allowed``), so demanding one would mean storing a credential
-    that is, by policy, never accepted.
+    Why ``auth_type`` is settable and why ``password`` is optional is written on
+    ``UserCreate``.
     """
 
     password: str | None = Field(default=None, min_length=8)

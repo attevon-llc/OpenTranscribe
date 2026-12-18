@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # each phase function is run by name through `phase NN fn` (lib/scenario.sh), which ShellCheck cannot follow
 # Scenario C — lite-mode full pipeline rehearsal (mocked cloud ASR + mocked LLM).
 #
 # Where test-fresh-install.sh proves the one-liner install path and

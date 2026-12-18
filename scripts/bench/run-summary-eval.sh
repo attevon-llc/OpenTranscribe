@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # the cleanup function is installed with `trap` and ShellCheck 0.12 reports a trap handler as never invoked when the script also calls `exit` (inventory/shell.md F6)
 # Measure the multi-slice summary scope and merge rules on a real local model: the quality gate
 # for any change to SECTION_SCOPE_RULES / SECTION_MERGE_RULES.
 # Design and the reasons for every step: the "Summary-merge quality gate" section of backend/tests/eval/CLAUDE.md.

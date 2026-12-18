@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # _rit_remove_scratch is passed by name to tds_sweep_at_exit, which ShellCheck cannot follow
 # OpenTranscribe — canonical local test gate (issue #21)
 #
 # Runs the COMPLETE backend test suite against the live dev stack. Phase numbers match the

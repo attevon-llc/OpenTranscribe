@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # the cleanup function is installed with `trap` and ShellCheck 0.12 reports a trap handler as never invoked when the script also calls `exit` (inventory/shell.md F6)
 # Validate that every documented deployment permutation produces a compose
 # configuration Docker will actually accept.
 #

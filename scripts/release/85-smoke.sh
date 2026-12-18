@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # the cleanup function is installed with `trap` and ShellCheck 0.12 reports a trap handler as never invoked when the script also calls `exit` (inventory/shell.md F6)
 # Install from Docker Hub and verify capability, post-publish.
 #
 # This is the first stage that tests what a user will actually pull, rather than

@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # the functions replace sourced ones on purpose as test stubs, and the helpers only they call
 # Regression test for issue #681 — "a component that was never scanned must never
 # read as a component that was scanned and found clean".
 #

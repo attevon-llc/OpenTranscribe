@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # _rdt_exit_cleanup is passed by name as an exit callback, which ShellCheck cannot follow
 #
 # scripts/test/run-dev-tests.sh — chained local dev-cycle test runner, one command, one report.
 #

@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # each phase function is run by name through `phase NN fn` (lib/scenario.sh), which ShellCheck cannot follow
 # Scenario B — in-place upgrade from the previous published release to this one.
 #
 # What this proves:

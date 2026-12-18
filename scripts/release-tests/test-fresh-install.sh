@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # each phase function is run by name through `phase NN fn` (lib/scenario.sh), which ShellCheck cannot follow
 # Scenario A — fresh-install via the one-liner setup script.
 #
 # Validates the documented one-liner end-to-end:

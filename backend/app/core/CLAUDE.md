@@ -259,8 +259,8 @@ should import `app.api` or `app.services` at module scope.
   lease (a worker killed while holding it) is counted in `orphaned` instead — before, it stayed
   "reserved" for the whole 6 h visibility timeout and kept autoscaled GPUs up for nothing.
   Other `acks_late` tasks have no lease to check and still count as reserved.
-- `broker_orphans.py` — the orphan reaper (beat `system.reclaim_orphaned_deliveries`, every
-  `BROKER_ORPHAN_SWEEP_INTERVAL_SECONDS`). Restores a dead worker's stage to the **head** of its
+- `broker_orphans.py` — orphan-reaper plumbing; the sweep is `services/transcription/orphan_reaper.py`
+  (beat `system.reclaim_orphaned_deliveries`, every `BROKER_ORPHAN_SWEEP_INTERVAL_SECONDS`). Restores a dead worker's stage to the **head** of its
   queue with kombu's own `QoS.restore_by_tag(leftmost=False)` (so it is also gone from
   `unacked` and can never come back as a 6 h duplicate), and re-dispatches runs whose message
   is gone too. Never act on an `unacked` entry without the three checks it makes: no live lease,

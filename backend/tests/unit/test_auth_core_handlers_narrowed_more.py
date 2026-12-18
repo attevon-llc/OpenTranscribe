@@ -122,7 +122,7 @@ def test_broker_unreadable_queues_are_none_with_traceback(
 ) -> None:
     with (
         caplog.at_level(logging.WARNING),
-        patch.object(broker_orphans, "_broker_connection", side_effect=OSError("refused")),
+        patch.object(broker_orphans, "broker_connection", side_effect=OSError("refused")),
     ):
         assert broker_orphans.queued_run_ids() is None
     assert _logged_with_traceback(caplog, "Could not read the queued stages")
@@ -130,7 +130,7 @@ def test_broker_unreadable_queues_are_none_with_traceback(
 
 def test_broker_bug_propagates() -> None:
     with (
-        patch.object(broker_orphans, "_broker_connection", side_effect=RuntimeError("bug")),
+        patch.object(broker_orphans, "broker_connection", side_effect=RuntimeError("bug")),
         pytest.raises(RuntimeError),
     ):
         broker_orphans.queued_run_ids()

@@ -554,7 +554,7 @@ def recover_lost_run(db: Session, task: Task) -> RunOutcome | None:
 def recover_lost_runs(exclude: set[str]) -> int:
     """Re-dispatch (or fail) every in-flight transcription with no lease and nothing queued.
 
-    The reaper's second half (``core/broker_orphans.reclaim_orphaned_deliveries``): the run's
+    The reaper's second half (``services/transcription/orphan_reaper.reclaim_orphaned_deliveries``): the run's
     worker is gone and so is its message -- lost with a broker that dropped its data (a cold
     shutdown no longer qualifies: billiard >= 4.3.1 hands the stage back to its queue).
     ``exclude`` holds the runs that still have a message in the broker, unacked or waiting on

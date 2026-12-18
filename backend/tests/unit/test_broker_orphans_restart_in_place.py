@@ -30,6 +30,7 @@ import pytest
 
 from app.core import broker_orphans
 from app.core.task_config import task_recovery_config
+from app.services.transcription import orphan_reaper
 from tests.unit._fake_liveness_redis import FakeRedis
 from tests.unit._fake_liveness_redis import install_fake_redis
 
@@ -177,7 +178,7 @@ def test_a_restarted_process_does_not_shield_its_predecessors_stage(
     )
     restarted_node(["stage-new"])
 
-    summary = broker_orphans.reclaim_orphaned_deliveries(connection=_Conn(broker), now=now)
+    summary = orphan_reaper.reclaim_orphaned_deliveries(connection=_Conn(broker), now=now)
 
     assert actions["restored"] == ["tag-old"]
     assert summary["orphaned"] == 1, summary
@@ -200,7 +201,7 @@ def test_a_restarted_process_does_not_shield_its_predecessors_untracked_task(
     fake_redis.setex("task_heartbeat:job-new", 120, "1")
     restarted_node(["job-new"])
 
-    summary = broker_orphans.reclaim_orphaned_deliveries(connection=_Conn(broker), now=now)
+    summary = orphan_reaper.reclaim_orphaned_deliveries(connection=_Conn(broker), now=now)
 
     assert actions["restored"] == ["tag-old"]
     assert summary["requeued"] == 1, summary
@@ -217,7 +218,7 @@ def test_a_delivery_the_restarted_process_really_holds_is_left_alone(
     )
     restarted_node(["stage-held"])
 
-    summary = broker_orphans.reclaim_orphaned_deliveries(connection=_Conn(broker), now=now)
+    summary = orphan_reaper.reclaim_orphaned_deliveries(connection=_Conn(broker), now=now)
 
     assert actions["restored"] == []
     assert summary["orphaned"] == 0, summary

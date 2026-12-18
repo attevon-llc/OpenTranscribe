@@ -136,6 +136,15 @@ pub struct Attention<'a> {
     pub heads: usize,
 }
 
+impl std::fmt::Debug for Attention<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Attention")
+            .field("d", &self.d)
+            .field("heads", &self.heads)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Attention<'_> {
     /// `softmax((q · s) kᵀ) v` per head, with `s = head_dim^-0.5` applied to the projected
     /// queries first, as `WhisperAttention` does (`modeling_whisper.py:309`). When `probs` is

@@ -378,6 +378,7 @@ Sizes from `docker image ls` on the build host (amd64, local uncompressed size).
 - Committed drivers for the engine ASR runs and the app-level GPU runs (`engine-asr-runs.py`, `stack-app-runs.py`), live-session tests under both commit policies, and a check that every dashboard metric exists.
 - `scripts/run-backend-tests.sh --affected` for the dev loop, per-run output directories, and `--print-overlay-flags` and `--overlay-only` for the dev test gate.
 - Visual baselines photographed against public-domain demo content; e2e coverage for the mobile drawer, file menus, chat rendering and search surfaces.
+- CI installs `backend/requirements.txt` plus `backend/requirements-test.txt`, the pins the images ship; the hand-kept copy `backend/requirements-ci.txt` is deleted.
 
 ### Removed
 

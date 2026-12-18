@@ -3,7 +3,6 @@ endpoint-no-caller::DELETE /api/speaker-attributes/migration/progress	1	endpoint
 endpoint-no-caller::DELETE /api/tags/cleanup	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/admin/imohash-recompute/status	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/admin/settings/media-sources	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
-endpoint-no-caller::GET /api/admin/timing	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/asr-settings/local-models	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/custom-vocabulary/export	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/embeddings/migration/mode	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
@@ -98,7 +97,6 @@ endpoint-no-caller::DELETE /api/files/{file_uuid}/suggestions	1	no caller reache
 endpoint-no-caller::DELETE /api/user-settings/chat	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
 endpoint-no-caller::GET /api/admin/auth-config/status	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
 endpoint-no-caller::GET /api/admin/stats	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
-endpoint-no-caller::GET /api/admin/timing-summary/recent	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
 endpoint-no-caller::GET /api/files/management/stuck	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
 endpoint-no-caller::GET /api/files/{file_uuid}/info	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
 endpoint-no-caller::GET /api/files/{file_uuid}/status-detail	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller

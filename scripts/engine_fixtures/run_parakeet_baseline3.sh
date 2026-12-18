@@ -1,6 +1,6 @@
 #!/bin/bash
 # Baseline-3 through the engine's Parakeet backend (L2-A): the three whole files of
-# docs/benchmark-corpus/parity_baseline3.json (Karpathy, AMI ES2004a, AMI IS1009a) decoded by
+# docs/results/benchmark-corpus/parity_baseline3.json (Karpathy, AMI ES2004a, AMI IS1009a) decoded by
 # `asr_file --backend parakeet-tdt-0_6b-v{2,3}`, then scored against the hand labels with
 # scripts/score_asr_parity.py next to the v0.7.0 Whisper baseline.
 #

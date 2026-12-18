@@ -4,7 +4,7 @@
 # `bench_parity` is the whole parity arm. It starts no stack, builds nothing and touches no GPU:
 # it reads the run's uploaded transcripts out of the run's database container
 # (scripts/export_hypotheses.py), scores them on the CPU, and compares the scores with the
-# committed baseline under docs/benchmark-corpus/parity_thresholds.json.
+# committed baseline under docs/results/benchmark-corpus/parity_thresholds.json.
 #
 #   ./opentr.sh bench parity --set ami_test16 --family diar --system v080-w1 \
 #       --run benchmark/results/v080/<run> --db-container otfresh-<name>-postgres-1 \
@@ -56,7 +56,7 @@ bench_parity_default_refs() {
 
 bench_parity() {
     local set="" family="" system="" run="" db="" refs="" rttm_root=""
-    local thresholds="docs/benchmark-corpus/parity_thresholds.json"
+    local thresholds="docs/results/benchmark-corpus/parity_thresholds.json"
     local with_eff=0 eff_url="" eff_container="" eff_before="" eff_gpu="" eff_peaks=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
@@ -121,7 +121,7 @@ bench_parity() {
         return 2
     fi
 
-    local corpus_map="docs/benchmark-corpus/parity_${set}.json"
+    local corpus_map="docs/results/benchmark-corpus/parity_${set}.json"
     [[ -f "$corpus_map" ]] || {
         bench_parity_fail "$corpus_map not found."; return 2
     }

@@ -3,7 +3,7 @@
 
 Embeddings, reference labels and v0.7.0's outputs for the labelled voice sets are computed once,
 stored under the main checkout's git-ignored ``benchmark/speaker_bank/`` and pinned by the
-committed ``docs/benchmark-corpus/speaker_bank.sha256``. Nothing is overwritten and nothing is
+committed ``docs/results/benchmark-corpus/speaker_bank.sha256``. Nothing is overwritten and nothing is
 recomputed: a new model, policy or producer is a new ``key_id`` directory.
 
     backend/venv/bin/python scripts/speaker_bank/bank.py                      # verify: exit 1 on any mismatch

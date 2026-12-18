@@ -325,6 +325,12 @@ impl TransferSink for PinnedTransfers {
 #[derive(Clone)]
 pub struct GovernorCapacity(pub Arc<dyn Governor>);
 
+impl std::fmt::Debug for GovernorCapacity {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GovernorCapacity").finish_non_exhaustive()
+    }
+}
+
 impl DeviceCapacity for GovernorCapacity {
     fn available_bytes(&self) -> Option<u64> {
         let s = self.0.snapshot();

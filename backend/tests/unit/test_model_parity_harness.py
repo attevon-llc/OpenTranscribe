@@ -32,7 +32,7 @@ import parity_manifest as manifest_rules
 from parity_common import SEED
 from parity_common import seeded_sample
 
-_MANIFEST = _REPO / "docs" / "benchmark-corpus" / "model_parity_sets.json"
+_MANIFEST = _REPO / "docs" / "results" / "benchmark-corpus" / "model_parity_sets.json"
 _FIXTURES = _REPO / "backend" / "tests" / "fixtures" / "model_parity"
 
 
@@ -70,7 +70,7 @@ def test_a_tier_b_path_under_docs_is_reported() -> None:
     doc = copy.deepcopy(_doc())
     tox_ml = next(s for s in doc["sets"] if s["id"] == "TOX-ML")
     assert tox_ml["tier"] == "B"
-    tox_ml["sources"].append({"path": "docs/benchmark-results/tox_ml.json", "sha256": "0" * 64})
+    tox_ml["sources"].append({"path": "docs/results/benchmarks/tox_ml.json", "sha256": "0" * 64})
     assert any("tier B path under docs/" in p for p in manifest_rules.validate(doc))
 
 
@@ -673,7 +673,7 @@ def test_neighbours_can_differ_while_every_row_still_meets_the_cosine_bar() -> N
 
 # --- the thresholds and the runner end to end --------------------------------------------------
 
-_THRESHOLDS = _REPO / "docs" / "benchmark-corpus" / "parity_thresholds.json"
+_THRESHOLDS = _REPO / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
 # The compare parameter each gated metric's bound must equal (one number, two files).
 _PARAM_OF_METRIC = {
     ("scores", "max_abs_delta"): "abs_tol",

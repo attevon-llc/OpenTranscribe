@@ -122,7 +122,7 @@ max_queue_delay_us = 0
 [live]
 max_redecode_sessions = { parakeet = 2, whisper = 1 }
 # Row LIVE-CAP, 2026-12-08, measured by `ot-engine-bench live-capacity --profile a6000-48g
-# --mix docs/benchmark-corpus/load_mix_g5.json --vram nvml:0 --engines parakeet,whisper
+# --mix docs/results/benchmark-corpus/load_mix_g5.json --vram nvml:0 --engines parakeet,whisper
 # --max-sessions 64 --seconds 180 --runs 2 --write-tune <out>/live-capacity.toml` on this card
 # (idle, with an operator file with the 3080 Ti model rows): a count is kept when every run holds every
 # bound. Parakeet: 2 sessions kept every bound, 3 broke (live.client.partial_lag_ms p95 1842.2 ms

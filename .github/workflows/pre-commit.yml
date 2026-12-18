@@ -327,11 +327,11 @@ jobs:
 
   # Resolves every backend requirements file with `pip install --dry-run` (nothing is
   # installed, no torch download beyond metadata) and fails on ResolutionImpossible. No
-  # other job resolves requirements.txt: backend-tests installs requirements-ci.txt, and
+  # other job resolves requirements.txt: backend-tests installs it without the resolver's report, and
   # dependency-audit.yml's pip-audit reads the pins without resolving them. That gap let `typer==0.27.3` sit beside
   # `huggingface-hub==1.17.0` (which caps typer<0.26) so the prod file could not be
-  # installed. It also fails when requirements-lite/-ci resolve a different version of any
-  # package requirements.txt resolves (CI testing starlette 1.10 while the image ships 1.9).
+  # installed. It also fails when requirements-lite/-dev resolve a different version of any
+  # package requirements.txt resolves (lite shipping starlette 1.10 while prod ships 1.9).
   # Same script runs locally: python3 scripts/check-requirements-resolve.py
   requirements-resolve:
     name: Requirements resolve
@@ -351,14 +351,14 @@ jobs:
       - name: Set up Python
         uses: ./.github/actions/setup-backend-python
 
-      - name: Resolve every requirements file and compare lite/CI/dev to prod
+      - name: Resolve every requirements file and compare lite/dev to prod
         run: |
           python -m pip install --upgrade pip
           python scripts/check-requirements-resolve.py
 
   backend-test-shard:
     # Best-effort safety net: runs the unit/API suite (the FIPS_MODE re-run is the sibling backend-fips-tests job)
-    # against a fresh Postgres with CPU-only deps (requirements-ci.txt — no
+    # against a fresh Postgres with the shipped pins (requirements.txt plus requirements-test.txt — no
     # Docker app images, no GPU wheels). The COMPLETE suite (S3/OpenSearch/
     # integration/E2E) runs locally via scripts/run-integration-tests.sh,
     # which remains the pre-merge source of truth.
@@ -428,7 +428,7 @@ jobs:
         with:
           cache: 'pip'
           cache-dependency-path: |
-            backend/requirements-ci.txt
+            backend/requirements.txt
             backend/requirements-test.txt
 
       # Downloaded .deb files, so a warm run does not re-download ffmpeg and its ~100 dependencies
@@ -445,7 +445,7 @@ jobs:
       - name: Install system dependencies
         # Bounded separately from the job: a mirror that stops answering should fail this
         # step in minutes, not consume the whole job budget retrying (issue #493).
-        # libpq-dev: requirements-ci.txt pins psycopg2 (source build), not
+        # libpq-dev: requirements.txt pins psycopg2 (source build), not
         # psycopg2-binary -- the binary wheel vendors its own bundled libpq/pcre2
         # via auditwheel, which is how a stale, CVE-flagged pcre2 ended up baked
         # into the arm64 lite image (issue #951). Building against the system
@@ -466,9 +466,9 @@ jobs:
       - name: Install Python dependencies (CPU wheels)
         run: |
           python -m pip install --upgrade pip
-          # requirements-test.txt carries the test-only scorers (pyannote.metrics, scipy, scikit-learn,
-          # meeteval) the DER parity tests need; one pip call so the resolver sees both files together.
-          pip install -r backend/requirements-ci.txt -r backend/requirements-test.txt
+          # requirements.txt is what the image ships; requirements-test.txt adds pytest, coverage and
+          # the test-only scorers. One pip call so the resolver sees both files together.
+          pip install -r backend/requirements.txt -r backend/requirements-test.txt
 
       - name: Verify app imports
         working-directory: backend
@@ -612,15 +612,15 @@ jobs:
         with:
           cache: 'pip'
           cache-dependency-path: |
-            backend/requirements-ci.txt
+            backend/requirements.txt
             backend/requirements-test.txt
 
       - name: Install Python dependencies (CPU wheels)
         run: |
           python -m pip install --upgrade pip
-          # requirements-test.txt carries the test-only scorers (pyannote.metrics, scipy, scikit-learn,
-          # meeteval) the DER parity tests need; one pip call so the resolver sees both files together.
-          pip install -r backend/requirements-ci.txt -r backend/requirements-test.txt
+          # requirements.txt is what the image ships; requirements-test.txt adds pytest, coverage and
+          # the test-only scorers. One pip call so the resolver sees both files together.
+          pip install -r backend/requirements.txt -r backend/requirements-test.txt
 
       - name: Collect the whole suite, unsplit
         working-directory: backend
@@ -741,7 +741,9 @@ jobs:
         with:
           python-version: '3.13'
           cache: 'pip'
-          cache-dependency-path: backend/requirements-ci.txt
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-test.txt
 
       # Downloaded .deb files, so a warm run does not re-download ffmpeg and its ~100 dependencies
       # (actions/cache docs: caching dependencies). `apt-get update` still runs, so the index is
@@ -757,7 +759,7 @@ jobs:
       - name: Install system dependencies
         # Bounded separately from the job: a mirror that stops answering should fail this
         # step in minutes, not consume the whole job budget retrying (issue #493).
-        # libpq-dev: requirements-ci.txt pins psycopg2 (source build), not
+        # libpq-dev: requirements.txt pins psycopg2 (source build), not
         # psycopg2-binary -- the binary wheel vendors its own bundled libpq/pcre2
         # via auditwheel, which is how a stale, CVE-flagged pcre2 ended up baked
         # into the arm64 lite image (issue #951). Building against the system
@@ -778,7 +780,7 @@ jobs:
       - name: Install Python dependencies (CPU wheels)
         run: |
           python -m pip install --upgrade pip
-          pip install -r backend/requirements-ci.txt
+          pip install -r backend/requirements.txt -r backend/requirements-test.txt
 
       - name: Verify app imports
         working-directory: backend

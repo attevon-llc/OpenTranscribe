@@ -5,12 +5,16 @@
 # `requirements-dev.txt` includes this file, so the pins live in exactly one place
 # and the venv and any test image cannot drift apart the way #492 describes.
 #
-# Deliberately NOT here: pytest-cov, mutmut, pytest-playwright, ruff/mypy/black.
-# Those are developer-workstation tools; baking them into a production-adjacent
-# image adds attack surface for something no test run in that image needs.
+# Deliberately NOT here: mutmut, pytest-playwright, ruff/mypy. Those are
+# developer-workstation tools; baking them into a production-adjacent image adds
+# attack surface for something no test run in that image needs.
+#
+# No pin of requirements.txt is repeated here: every consumer installs this file on top
+# of requirements.txt (tests/unit/tooling/test_requirements_consumers.py).
 #
 # Install (image): pip install --user -r requirements-test.txt  — see Dockerfile.test.
 # Install (venv):  covered by requirements-dev.txt.
+# Install (CI):    pip install -r backend/requirements.txt -r backend/requirements-test.txt
 
 # pytest 9.2.0 moved node ids to Node._id; pytest-xdist 3.8.0 still sets item._nodeid, so every
 # xdist_group is silently ignored under --dist loadgroup (pytest-dev/pytest#15303,
@@ -26,10 +30,21 @@ pytest-xdist==3.8.0  # Parallel execution — pyproject addopts uses "-n auto"
 # instead of failing (issue #431).
 pytest-timeout==2.4.0
 # The REAL plugin whose ini/option interaction unit/test_e2e_base_url_precedence.py proves (#965).
-# On a workstation pytest-playwright pulls it in and requirements-ci.txt pins it for CI; the gate's
-# test image installs neither playwright nor CI's list, so without it `--base-url` does not exist
-# there and the second test of that file dies with "unrecognized arguments". Same pin as CI.
+# On a workstation pytest-playwright pulls it in; CI and the gate's test image install no
+# playwright, so without it `--base-url` does not exist there and the second test of that file
+# dies with "unrecognized arguments".
 pytest-base-url==2.1.0
+# Coverage: the gate's --coverage and the CI `backend-tests` job. coverage is pinned so the
+# per-shard data files and the `coverage combine` of that job come from one version
+# (pytest-cov would otherwise resolve the latest on each runner).
+pytest-cov==7.1.0
+coverage==7.16.1
+# CI sharding (issue #1099, .github/workflows/pre-commit.yml backend-test-shard): splits the suite
+# into duration-balanced groups, one matrix leg each.
+pytest-split==0.11.0
+# unit/test_import_contracts.py runs lint-imports (the layer contracts and the app ↛ cloud seam in
+# pyproject.toml) and fails, not skips, under CI without it. The import-linter hook pins the same.
+import-linter==2.17
 
 # The accuracy scorers (tests/diarization_scoring.py, scripts/parity/): cpWER and WER through meeteval,
 # the optimal speaker mapping of WSER through scipy.optimize.linear_sum_assignment (scipy docs:

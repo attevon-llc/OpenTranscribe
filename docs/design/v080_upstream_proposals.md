@@ -12,7 +12,7 @@
   evidence, change summary, and "upstream may prefer…". A design change is opened as an issue
   first (diar-native `docs/UPSTREAM_PRS.md`, PR-4).
 - **Where the evidence comes from.** Each number cited is a row of
-  `docs/benchmark-results/v080/go-no-go.md` from M0, or a row of M1. Until M0 has run, the cells
+  `docs/results/benchmarks/v080/go-no-go.md` from M0, or a row of M1. Until M0 has run, the cells
   hold `⟨Sx: what⟩` placeholders. A maintainer fills them from those rows before anything is
   opened. **No number in this document was guessed.**
 - **Code paths** are file and line at the pinned tags (scriptrs `v0.5.1` = `859cea0`, speakrs

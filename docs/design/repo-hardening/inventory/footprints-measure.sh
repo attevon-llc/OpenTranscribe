@@ -430,4 +430,6 @@ for phase in $PHASES; do
     esac
 done
 print_info "wrote $SERVICES and $RUNS"
+trap - EXIT
+restore_all
 exit "$failed"

@@ -28,7 +28,7 @@ COVERAGE_MIN = 0.95
 PASS, FAIL, INSUFFICIENT = 'pass', 'fail', 'insufficient'
 NO_TIMING = (
     'no pipeline timing rows in the window: the backend and the celery workers need '
-    'ENABLE_BENCHMARK_TIMING=true (docs/PIPELINE_TIMING.md); nothing here can be reported'
+    'ENABLE_BENCHMARK_TIMING=true (docs-site/docs/developer-guide/performance-testing.md); nothing here can be reported'
 )
 
 

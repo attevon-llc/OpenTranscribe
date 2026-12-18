@@ -229,7 +229,8 @@ mod tests {
     use super::*;
 
     fn g5() -> (LoadMix, PathBuf) {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs/benchmark-corpus");
+        let dir =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs/results/benchmark-corpus");
         (
             LoadMix::from_file(&dir.join("load_mix_g5.json")).unwrap(),
             dir,

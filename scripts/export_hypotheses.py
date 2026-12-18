@@ -11,7 +11,7 @@ Usage::
 
     python3 scripts/export_hypotheses.py --db-container otfresh-v080-postgres-1 \\
         --run-metrics benchmark/results/v080/<run>/metrics.json \\
-        --map docs/benchmark-corpus/parity_ami_test16.json \\
+        --map docs/results/benchmark-corpus/parity_ami_test16.json \\
         --system v070-baseline --out benchmark/results/v080/<run>/hyp
 """
 

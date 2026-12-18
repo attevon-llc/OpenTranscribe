@@ -33,7 +33,7 @@ owner's go. Companions:
 5. `scripts/safe-precommit.sh run --all-files` and `... --hook-stage pre-push` are green on the head.
 
 ## Stages (each independently runnable and resumable; see `release.sh explain <stage>`)
-```
+```text
 ./scripts/release.sh reset 0.7.0         # clear rehearsal history before a REAL run
 ./scripts/release.sh preflight 0.7.0     # seconds, fails fast
 ./scripts/release.sh bump 0.7.0          # makes the version-bump commit; do not edit VERSION by hand

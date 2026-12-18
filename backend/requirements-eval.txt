@@ -1,6 +1,6 @@
 # Retrieval-evaluation dependencies — TEST/EVAL ENVIRONMENT ONLY.
 #
-# ⚠️ NEVER merge this file into requirements.txt, requirements-ci.txt or any
+# ⚠️ NEVER merge this file into requirements.txt, requirements-test.txt or any
 # Dockerfile. This is a LICENCE boundary, not tidiness.
 #
 # `pytrec_eval_terrier` is MIT for the Python wrapper, but the wheel embeds the

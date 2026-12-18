@@ -179,7 +179,7 @@ Optional overlays and flags: `--gpu-device N`, `--gpu-scale` (several parallel w
 | Area | Where |
 |---|---|
 | Engine, GPU profile, models, secret | [Engine](docs-site/docs/operations/engine-preview.md), `OT_ENGINE__*` variables |
-| Authentication | Settings, Authentication; guides for [LDAP](docs/LDAP_AUTH.md), [OIDC](docs/OIDC_SETUP.md), [PKI](docs/PKI_SETUP.md), [SAML](docs-site/docs/authentication/saml.md), [trusted-header proxy](docs-site/docs/authentication/proxy.md) |
+| Authentication | Settings, Authentication; guides for [LDAP](docs-site/docs/authentication/ldap.md), [OIDC](docs-site/docs/authentication/oidc.md), [PKI](docs-site/docs/authentication/pki.md), [SAML](docs-site/docs/authentication/saml.md), [trusted-header proxy](docs-site/docs/authentication/proxy.md) |
 | Language models | Settings, AI & Chat; [Bring your own model](docs-site/docs/features/bring-your-own-model.md) |
 | Whisper model | `WHISPER_MODEL` (default `large-v3-turbo`), or Settings, Transcription |
 | Model cache | `MODEL_CACHE_DIR` (default `./models`) |

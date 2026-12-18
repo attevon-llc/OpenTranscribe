@@ -196,7 +196,7 @@ def run_tool_session(
         (opts.raw_root or main / 'benchmark' / 'results' / 'v080' / 'paper') / leg / opts.window_id
     )
     docs = (
-        (opts.docs_root or REPO / 'docs' / 'benchmark-results' / 'v080' / 'paper')
+        (opts.docs_root or REPO / 'docs' / 'results' / 'benchmarks' / 'v080' / 'paper')
         / leg
         / opts.window_id
     )

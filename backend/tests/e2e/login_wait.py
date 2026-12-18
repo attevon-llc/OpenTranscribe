@@ -11,7 +11,12 @@ Playwright: https://playwright.dev/python/docs/api/class-page#page-wait-for-url
 
 from __future__ import annotations
 
-from playwright.sync_api import Page
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    # Annotation only: unit tests import this module (through `_visual_capture`) in the gate
+    # image, which has no playwright.
+    from playwright.sync_api import Page
 
 
 def wait_until_logged_in(page: Page, timeout: int = 20000) -> None:

@@ -29,6 +29,14 @@ pub struct SpeakrsInference {
     stage: Stage,
 }
 
+impl std::fmt::Debug for SpeakrsInference {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SpeakrsInference")
+            .field("file_id", &self.file_id)
+            .finish_non_exhaustive()
+    }
+}
+
 enum Stage {
     /// Inference only: clustering is still to do.
     Artifacts(Box<InferenceArtifacts>),
@@ -46,6 +54,14 @@ pub struct SpeakrsBackend {
     pub(crate) models_dir: std::path::PathBuf,
     /// The ledger leases, released when the models are dropped.
     pub(crate) _leases: Option<Vec<Lease>>,
+}
+
+impl std::fmt::Debug for SpeakrsBackend {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SpeakrsBackend")
+            .field("models_dir", &self.models_dir)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Sorts a speakrs failure into what the engine does about it: an allocation failure fails the

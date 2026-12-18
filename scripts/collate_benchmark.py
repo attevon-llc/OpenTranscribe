@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Collate per-level benchmark metrics into master tables for the whitepaper.
 
-Reads every ``docs/engine-benchmark-results/<label>/metrics.json`` produced by
+Reads every ``docs/results/engine-benchmarks/<label>/metrics.json`` produced by
 ``run_benchmark.py`` (old runs without metrics.json are ignored, so stale data
 never pollutes the output) and emits:
 
   - master_results.csv  — one row per (level, batch) with all metrics
   - summary.md          — markdown tables grouped by phase, ready for the
-                          whitepaper / docs/BENCHMARK_RESULTS.md
+                          whitepaper / docs/results/BENCHMARK_RESULTS.md
 
 Usage:
     backend/venv/bin/python scripts/collate_benchmark.py [--results-dir DIR]
@@ -21,7 +21,7 @@ import json
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-DEFAULT_DIR = REPO / 'docs' / 'engine-benchmark-results'
+DEFAULT_DIR = REPO / 'docs' / 'results' / 'engine-benchmarks'
 
 # (csv key, markdown header) for the columns we surface in summary tables.
 # 'speedup_vs_conc1' is computed here (RTF at conc N / RTF at conc 1 within a phase),

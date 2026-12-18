@@ -39,6 +39,12 @@ pub enum EmbedAudio {
     },
 }
 
+impl std::fmt::Debug for EmbedAudio {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EmbedAudio").finish_non_exhaustive()
+    }
+}
+
 /// What the embed pipeline consumes.
 pub struct EmbedIn {
     /// The audio.
@@ -47,6 +53,15 @@ pub struct EmbedIn {
     pub items: Vec<EmbedItemSpec>,
     /// Classify each item's gender too (the caller's gates apply).
     pub request_gender: bool,
+}
+
+impl std::fmt::Debug for EmbedIn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EmbedIn")
+            .field("items", &self.items.len())
+            .field("request_gender", &self.request_gender)
+            .finish_non_exhaustive()
+    }
 }
 
 struct EmbedIngest {
@@ -109,6 +124,14 @@ pub struct Embedder {
     rule: WindowRule,
     limits: EmbedLimits,
     serves_gender: bool,
+}
+
+impl std::fmt::Debug for Embedder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Embedder")
+            .field("serves_gender", &self.serves_gender)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Embedder {

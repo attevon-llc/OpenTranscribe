@@ -1,10 +1,10 @@
 # v0.6.0 owner decisions (2026-10-25)
 
 These answers supersede the "open questions" sections of the five v0.6.0 plans
-(`v060_org_content_governance_plan.md`, `v060_privacy_controls_plan.md`,
-`v060_docx_pdf_export_plan.md`, `v060_capabilities_and_about_plan.md`,
-`v060_perf_and_precommit_health_plan.md`). Implementers follow this file where a plan
-disagrees with it.
+(`v060_org_content_governance_plan.md`, `v060_privacy_controls_plan.md`, and the plans for
+DOCX/PDF export, capabilities and the About page, and performance and pre-commit health; those
+three shipped in v0.6.0 and were removed from the tree, `git log --diff-filter=D -- docs/design/`
+finds them). Implementers follow this file where a plan disagrees with it.
 
 | # | Decision | Effect on the plans |
 |---|---|---|

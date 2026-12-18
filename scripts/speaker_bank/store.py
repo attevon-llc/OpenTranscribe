@@ -37,7 +37,7 @@ from speaker_bank.errors import BankError
 from speaker_bank.keys import KINDS, PRIMARY_TENSOR, validate_key_document
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-CORPUS_DIR = REPO_ROOT / 'docs' / 'benchmark-corpus'
+CORPUS_DIR = REPO_ROOT / 'docs' / 'results' / 'benchmark-corpus'
 DEFAULT_MANIFEST = CORPUS_DIR / 'speaker_bank.sha256'
 DEFAULT_KEYS = CORPUS_DIR / 'speaker_bank_keys.json'
 ENV_ROOT = 'OT_SPEAKER_BANK_ROOT'

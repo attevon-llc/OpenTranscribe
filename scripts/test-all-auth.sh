@@ -190,7 +190,7 @@ test_keycloak() {
         echo "     KEYCLOAK_CALLBACK_URL=http://localhost:5174/api/auth/keycloak/callback"
         echo "  4. Restart backend: ./opentr.sh restart-backend"
         echo ""
-        echo "  See docs/KEYCLOAK_SETUP.md for detailed instructions"
+        echo "  See docs-site/docs/authentication/oidc.md for detailed instructions"
         return
     fi
 
@@ -251,7 +251,7 @@ test_pki() {
         echo "     PKI_VERIFY_REVOCATION=false"
         echo "  3. Restart backend: ./opentr.sh restart-backend"
         echo ""
-        echo "  See docs/PKI_SETUP.md for detailed instructions"
+        echo "  See docs-site/docs/authentication/pki.md for detailed instructions"
         return
     fi
 

@@ -179,7 +179,7 @@ def _selected(root: Path, tmp: Path, *extra: str) -> list[str]:
 def test_real_pytest_split_runs_every_test_in_exactly_one_group(
     splits: int, tmp_path: Path
 ) -> None:
-    pytest.importorskip("pytest_split", reason="pytest-split is in requirements-ci.txt")
+    pytest.importorskip("pytest_split", reason="pytest-split is in requirements-test.txt")
     suite = tmp_path / "suite"
     suite.mkdir()
     _write_suite(suite)

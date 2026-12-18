@@ -44,8 +44,8 @@ __all__ = [
 
 BACKEND = REPO / 'backend'
 FIXTURES = BACKEND / 'tests' / 'fixtures' / 'model_parity'
-SETS_MANIFEST = REPO / 'docs' / 'benchmark-corpus' / 'model_parity_sets.json'
-THRESHOLDS = REPO / 'docs' / 'benchmark-corpus' / 'parity_thresholds.json'
+SETS_MANIFEST = REPO / 'docs' / 'results' / 'benchmark-corpus' / 'model_parity_sets.json'
+THRESHOLDS = REPO / 'docs' / 'results' / 'benchmark-corpus' / 'parity_thresholds.json'
 
 # One fixed seed for every sampled set: a change is a deliberate re-cut of the sets, recorded in the
 # manifest's ``build.seed`` and caught by the derived-input checksums.

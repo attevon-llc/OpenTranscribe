@@ -19,6 +19,8 @@ pytestmark = pytest.mark.unit
 REPO_ROOT = Path(__file__).resolve().parents[3]
 HOOK_CONFIG = REPO_ROOT / ".pre-commit-config.yaml"
 REQUIREMENTS_DEV = REPO_ROOT / "backend" / "requirements-dev.txt"
+#: requirements-dev.txt includes it; import-linter is pinned there because CI needs it too.
+REQUIREMENTS_TEST = REPO_ROOT / "backend" / "requirements-test.txt"
 
 RUFF_REPO = "https://github.com/astral-sh/ruff-pre-commit"
 
@@ -63,9 +65,9 @@ def test_ruff_hook_rev_equals_requirements_dev_pin() -> None:
 
 
 def test_import_linter_hook_dependency_is_exact_dev_pin() -> None:
-    config, req = _load()
+    config, _ = _load()
     assert _import_linter_dependencies(config) == [
-        f"import-linter=={_dev_pin(req, 'import-linter')}"
+        f"import-linter=={_dev_pin(REQUIREMENTS_TEST.read_text(), 'import-linter')}"
     ]
 
 

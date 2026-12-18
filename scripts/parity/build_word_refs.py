@@ -44,10 +44,10 @@ ICSI_ANN = Path('/mnt/nas/opentranscribe-benchmarks/icsi/ICSI_plus_NXT/ICSIplus'
 # The git-ignored benchmark/ tree lives in the main checkout, also when run from a worktree.
 BENCHMARK = main_checkout(REPO_ROOT) / 'benchmark'
 DEFAULT_OUT = BENCHMARK / 'parity_refs'
-DEFAULT_SHA_MANIFEST = REPO_ROOT / 'docs' / 'benchmark-corpus' / 'parity_refs.sha256'
+DEFAULT_SHA_MANIFEST = REPO_ROOT / 'docs' / 'results' / 'benchmark-corpus' / 'parity_refs.sha256'
 KARPATHY_DIR = BENCHMARK / 'diarization-boundary' / 'karpathy' / 'karpathy_kwSVtQ7dziU'
 DEFAULT_KARPATHY_SHA_MANIFEST = (
-    REPO_ROOT / 'docs' / 'benchmark-corpus' / 'parity_refs_karpathy.sha256'
+    REPO_ROOT / 'docs' / 'results' / 'benchmark-corpus' / 'parity_refs_karpathy.sha256'
 )
 
 _BUILDERS: dict[str, tuple[Callable[..., dict[str, Any]], Path]] = {

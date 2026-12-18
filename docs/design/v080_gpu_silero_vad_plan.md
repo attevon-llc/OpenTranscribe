@@ -27,7 +27,7 @@ point, for one item and the forward direction.
   (`examples/vad_segments.rs`; the research note found the same with 32.8 s).
 - The accuracy contract is the existing one: per-frame |dp| <= 1e-4 against faster-whisper 1.2.1,
   no 0.5 flip outside a 1e-4 tie band, identical speech regions
-  (`docs/benchmark-corpus/parity_thresholds.json`, `mp.silero-vad.*`). Rounding-size changes pass
+  (`docs/results/benchmark-corpus/parity_thresholds.json`, `mp.silero-vad.*`). Rounding-size changes pass
   it (the FFT moved probabilities by at most 1.0e-5 and flipped none of 125,967 frames). Changes of
   about 1e-3 do not (research note, section 6.3).
 

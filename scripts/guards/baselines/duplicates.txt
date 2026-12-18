@@ -241,9 +241,7 @@ engine/crates/ot-nn/src/kernels/leg/relattn.rs	2	Rust clone present when the gua
 engine/crates/ot-nn/src/kernels/leg/span.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-nn/tests/kernel_entries.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-nn/tests/kernels_gpu.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-pii/src/unicode.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-ptx-sm75/src/lib.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-spacy/src/unicode.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-whisper-ptx-sm75/src/lib.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-whisper-ptx-sm80/src/lib.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-whisper/src/align/dtw.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4

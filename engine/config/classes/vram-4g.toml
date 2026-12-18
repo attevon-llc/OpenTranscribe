@@ -13,7 +13,7 @@
 
 [gpu]
 # GPUM, 2026-12-06, measured by `[gpu] vram_budget_mb` steps on the RTX 3080 Ti
-# (docs/benchmark-results/v080/gpum/closing-511.md, "Diarization alone runs on a 4 GB card's
+# (docs/results/benchmarks/v080/gpum/closing-511.md, "Diarization alone runs on a 4 GB card's
 # budget"): 4096 MiB minus the 380 MiB the driver reserves (the card-reserved figure measured
 # there by `nvidia-smi -i 1 --query-gpu=memory.reserved`) is 3716 MiB.
 vram_budget_mb = 3716

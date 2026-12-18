@@ -19,7 +19,7 @@ This directory holds the build and release tooling (Docker images, offline packa
 nohup ./scripts/build-all.sh > build-$(date +%Y%m%d-%H%M%S).log 2>&1 &
 ```
 
-See [docs/BUILD_PIPELINE.md](../docs/BUILD_PIPELINE.md) for complete documentation.
+See [Complete Build Pipeline](#complete-build-pipeline) below.
 
 ## Testing & dev-cycle scripts
 
@@ -148,7 +148,7 @@ Start build pipeline? (y/N) y
 
 ### Documentation
 
-- [docs/BUILD_PIPELINE.md](../docs/BUILD_PIPELINE.md) - Complete documentation
+- [Releasing](../docs-site/docs/developer-guide/releasing.md) - the release pipeline, stage by stage
 
 ---
 

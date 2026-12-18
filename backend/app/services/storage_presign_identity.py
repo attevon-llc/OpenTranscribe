@@ -4,7 +4,7 @@ A presigned MinIO URL is valid for ``MEDIA_URL_EXPIRE_SECONDS`` (6 h default). I
 quarantined via takedown while that window is still open, the already-minted URL keeps
 working — a takedown revokes read *access* going forward, not a signature already handed to a
 browser. Four cheaper mitigations were considered and rejected (measured, not re-litigated
-here — see ``docs/abuse-and-takedown.md``): shortening the TTL breaks in-flight playback,
+here — see ``docs/security/abuse-and-takedown.md``): shortening the TTL breaks in-flight playback,
 a bucket-policy Deny is bypassed by root-signed URLs, rotating the signing credential revokes
 every URL including bystanders', and renaming the object key is blocked by legal-hold and
 isn't cleanly reversible.
@@ -19,7 +19,7 @@ also measured (case sensitivity, the write/read action split, least privilege).
 
 **MinIO-only.** There is no admin API on native AWS S3 (``STORAGE_BACKEND=s3``): the tag is
 still written but nothing here can enforce it — see
-:func:`ensure_presign_identity`'s docstring and ``docs/abuse-and-takedown.md`` for the
+:func:`ensure_presign_identity`'s docstring and ``docs/security/abuse-and-takedown.md`` for the
 equivalent bucket-policy JSON an S3 operator would attach by hand. At startup
 :func:`report_native_s3_revocation_posture` checks whether that policy is attached and logs a
 single WARNING (not a per-presign ERROR) if it isn't: until it is, an already-minted URL stays
@@ -208,7 +208,7 @@ def ensure_presign_identity() -> bool:
     (:func:`storage_backend.is_native_s3`): there is no MinIO admin API on AWS, so the
     quarantine tag is still written by ``minio_service.write_object_quarantine_tag`` (harmless)
     but nothing here can enforce it. An operator on native S3 attaches the equivalent
-    bucket-policy JSON by hand — see ``docs/abuse-and-takedown.md``.
+    bucket-policy JSON by hand — see ``docs/security/abuse-and-takedown.md``.
 
     Otherwise builds a ``MinioAdmin`` client from the root credentials
     (``MINIO_ROOT_USER``/``MINIO_ROOT_PASSWORD``) and the configured storage endpoint, and
@@ -243,7 +243,7 @@ def ensure_presign_identity() -> bool:
             "Presign identity skipped: STORAGE_BACKEND=s3 has no admin API to create a "
             "restricted signing identity, so presigned URLs are signed with the configured "
             "S3 credentials. Quarantine tags are still written to objects; revoking "
-            "presigned URLs relies on the bucket policy in docs/abuse-and-takedown.md."
+            "presigned URLs relies on the bucket policy in docs/security/abuse-and-takedown.md."
         )
         _ensure_result = False
         return False
@@ -530,7 +530,7 @@ def report_native_s3_revocation_posture(client: BucketPolicyReader) -> bool:
     """Log, once at startup, whether quarantine can revoke presigned URLs on native S3.
 
     The MinIO presign identity doesn't exist on S3, so revocation depends on the operator
-    having attached the bucket policy from ``docs/abuse-and-takedown.md``. This reads the
+    having attached the bucket policy from ``docs/security/abuse-and-takedown.md``. This reads the
     media bucket's policy and logs INFO if the quarantine Deny is present, otherwise a
     single WARNING naming the exposure window (``MEDIA_URL_EXPIRE_SECONDS``) — replacing a
     MinIO-worded ERROR that used to fire from every process on its first presign (#1005).
@@ -551,7 +551,7 @@ def report_native_s3_revocation_posture(client: BucketPolicyReader) -> bool:
         f"an already-minted presigned URL for a quarantined file stays valid until it "
         f"expires (MEDIA_URL_EXPIRE_SECONDS={settings.MEDIA_URL_EXPIRE_SECONDS}s, capped by "
         f"PRESIGNED_URL_MAX_SECONDS={settings.PRESIGNED_URL_MAX_SECONDS}s). Attach the "
-        f"quarantine Deny bucket policy from docs/abuse-and-takedown.md to revoke such URLs "
+        f"quarantine Deny bucket policy from docs/security/abuse-and-takedown.md to revoke such URLs "
         f"immediately, or lower MEDIA_URL_EXPIRE_SECONDS to shorten the window."
     )
     state, code = read_native_s3_revocation_policy(client)

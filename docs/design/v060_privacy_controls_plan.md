@@ -169,7 +169,7 @@ notice UI as core's own built-in hook, enabled by `privacy.voiceprint_consent_re
 first-name inference plus the voice/name cross-reference (G6). When gender is **on** but the speaker-ID
 LLM is remote (`redaction.llm_guard.is_local_provider(config)` is False), the gender cross-reference is
 never added to the prompt. That keys off the provider, matching the redaction egress rule, and closes
-#1132 item 6. Default stays on (Q1).
+\#1132 item 6. Default stays on (Q1).
 
 **D8. API contract when disabled.** Existing list endpoints keep their response models and return `[]`
 (documented in their docstrings and OpenAPI descriptions). Mutations that would create or recompute

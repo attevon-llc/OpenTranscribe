@@ -143,7 +143,7 @@ def component_plan(where: Where) -> ToolPlan:
     """U: the Whisper pipeline sweep and the speakrs diarizer on baseline-3, on the card, no stack."""
     opts = where.opts
     gpu = str(opts.gpu)
-    out = REPO / 'docs' / 'benchmark-results' / 'v080' / 'paper' / 'U' / opts.window_id
+    out = REPO / 'docs' / 'results' / 'benchmarks' / 'v080' / 'paper' / 'U' / opts.window_id
     spike_dir = (
         opts.spike_bin_dir or where.worktree / 'tools' / 'engine-spikes' / 'target' / 'release'
     )

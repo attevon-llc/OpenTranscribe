@@ -46,6 +46,12 @@ pub struct Envelope<T, R> {
     reply: ReplyTx<R>,
 }
 
+impl<T, R> std::fmt::Debug for Envelope<T, R> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Envelope").finish_non_exhaustive()
+    }
+}
+
 impl<T, R> Envelope<T, R> {
     /// Ends the job with `result`. The context is dropped first, so the job's budget is not
     /// reported as deferred while the reply is in flight.
@@ -229,6 +235,12 @@ pub struct Pipeline<In, R> {
     tracker: TaskTracker,
 }
 
+impl<In, R> std::fmt::Debug for Pipeline<In, R> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Pipeline").finish_non_exhaustive()
+    }
+}
+
 impl<In: Send + 'static, R: Send + 'static> Pipeline<In, R> {
     /// Starts a pipeline whose first stage is `stage`, fed by a head edge of `head_capacity`.
     pub fn builder<S>(
@@ -291,6 +303,12 @@ pub struct HeadSlot<'a, In, R> {
     depth: &'a Gauge,
 }
 
+impl<In, R> std::fmt::Debug for HeadSlot<'_, In, R> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HeadSlot").finish_non_exhaustive()
+    }
+}
+
 impl<In, R> HeadSlot<'_, In, R> {
     /// Puts the job on the head edge and returns where its result arrives.
     pub fn send(self, ctx: JobCtx, input: In) -> ReplyRx<R> {
@@ -334,6 +352,12 @@ pub struct PipelineBuilder<In, Cur, R> {
     last: StageName,
     spawn_last: SpawnLast<Cur, R>,
     _marker: PhantomData<fn() -> Cur>,
+}
+
+impl<In, Cur, R> std::fmt::Debug for PipelineBuilder<In, Cur, R> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PipelineBuilder").finish_non_exhaustive()
+    }
 }
 
 impl<In: Send + 'static, Cur: Send + 'static, R: Send + 'static> PipelineBuilder<In, Cur, R> {

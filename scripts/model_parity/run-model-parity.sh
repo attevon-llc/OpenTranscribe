@@ -26,12 +26,12 @@
 #      and expected to write the oracle's layout (outputs.json, tensors.safetensors). A target whose
 #      tool is not set or not built is reported "not built yet" and counts as exit 3.
 #   3. compare.py, then scripts/parity_gate.py --family model --key-prefix mp.<target>. against
-#      docs/benchmark-corpus/parity_thresholds.json.
-#   4. reports: docs/benchmark-results/v080/parity/<target>/<date>.{json,md}. Tier B targets
+#      docs/results/benchmark-corpus/parity_thresholds.json.
+#   4. reports: docs/results/benchmarks/v080/parity/<target>/<date>.{json,md}. Tier B targets
 #      (multilingual toxicity) write under <work>/reports-local/ instead, never into docs/.
 #
 # Environment: MODEL_PARITY_WORK (default <main checkout>/.claude/work/model-parity),
-# MODEL_PARITY_REPORTS (default docs/benchmark-results/v080/parity), HOST_COORD_DIR (the shared
+# MODEL_PARITY_REPORTS (default docs/results/benchmarks/v080/parity), HOST_COORD_DIR (the shared
 # host lock directory; unset = no lock), PARITY_PYTHON (default the backend venv), OT_FORBIDDEN_GPUS
 # (default 0), OT_ENCODER_BENCH,
 # OT_SPACY_EXAMPLE, OT_VAD_PARITY, OT_VAD_DEVICE.
@@ -172,7 +172,7 @@ for target in "${models[@]}"; do
     if [[ "$tier" == B ]]; then
         out="$work/reports-local/$target"
     else
-        out="${MODEL_PARITY_REPORTS:-$LEG_REPO/docs/benchmark-results/v080/parity}/$target"
+        out="${MODEL_PARITY_REPORTS:-$LEG_REPO/docs/results/benchmarks/v080/parity}/$target"
     fi
     mkdir -p "$out"
     rc=0
@@ -184,7 +184,7 @@ for target in "${models[@]}"; do
     }
     gate_rc=0
     leg_step "$step_timeout" "$venv_python" -I "$LEG_REPO/scripts/parity_gate.py" \
-        --scores "$out/$stamp.json" --thresholds "$LEG_REPO/docs/benchmark-corpus/parity_thresholds.json" \
+        --scores "$out/$stamp.json" --thresholds "$LEG_REPO/docs/results/benchmark-corpus/parity_thresholds.json" \
         --family model --key-prefix "mp.$target." --report "$out/$stamp.gate.md" || gate_rc=$?
     if ((rc == 0 && gate_rc == 0)); then passed+=("$target"); else failed+=("$target: compare $rc, gate $gate_rc"); fi
 done

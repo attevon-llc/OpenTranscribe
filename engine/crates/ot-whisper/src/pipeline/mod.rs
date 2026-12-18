@@ -49,6 +49,12 @@ pub struct Transcriber<D, S, T> {
     order: Reorder<T>,
 }
 
+impl<D, S, T> std::fmt::Debug for Transcriber<D, S, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Transcriber").finish_non_exhaustive()
+    }
+}
+
 impl<D: LaneDevice, S: AdmissionSource<T>, T> Transcriber<D, S, T> {
     /// A pipeline over `lane` taking windows from `source`.
     pub fn new(lane: WhisperLane<D, Origin<T>>, source: S) -> Self {

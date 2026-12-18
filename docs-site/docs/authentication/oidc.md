@@ -180,6 +180,151 @@ OIDC_ADMIN_ROLE=opentranscribe-admins
 OIDC_SCOPES="openid email profile groups"
 ```
 
+## Provider-specific gotchas
+
+These are the ones that produce support tickets. None of them is a bug in
+OpenTranscribe; all of them look like one.
+
+**Any provider**
+- The redirect URI you register at the provider is the **frontend** `/login` route,
+  never a backend path. `/api/auth/oidc/{login,callback}` are internal to this
+  application and no provider ever calls them.
+- `openid` must be in the requested scopes. It is added automatically if you leave it
+  out, because without it the provider issues no ID token — and the ID token is the
+  only credential this application authenticates on. There is deliberately no fallback
+  to the access token: on most providers it is opaque, and RFC 9068 §6 forbids a client
+  inspecting one.
+
+**Keycloak**
+- Realm roles are **not in the ID token by default**. Enable "Add to ID token" on the
+  `roles` client-scope mappers, or point `oidc_roles_claim` somewhere that is populated.
+- The default Audience Resolve mapper emits `aud: account` and does not add your own
+  client id.
+- The `/auth` path prefix was removed in Keycloak 17 — read `issuer` from discovery
+  rather than assuming a path.
+
+**Authentik**
+- Discovery is **per application**:
+  `https://<host>/application/o/<slug>/.well-known/openid-configuration`.
+- The signing algorithm follows the signing **key type**: an RSA key gives RS256, an
+  EC P-256 key gives **ES256**. With no signing key selected at all it signs HS256 with
+  the client secret and serves an empty JWKS — always select a signing key.
+- Groups arrive in a flat `groups` claim emitted by the `profile` scope. Set
+  `oidc_roles_claim=groups`.
+- `email_verified` is hardcoded `false`, which matters for [account linking](#account-linking).
+
+**Okta**
+- The org authorization server and a custom authorization server have **literally
+  different issuer strings**; a misconfigured RP fails `iss` validation.
+- Groups need a Groups claim on the authorization server **and** the `groups` scope.
+- Access tokens from the org AS are opaque. Irrelevant here — only the ID token is
+  validated — but it is why other integrations break.
+
+**Microsoft Entra ID**
+- Multitenant metadata returns the literal placeholder
+  `https://login.microsoftonline.com/{tenantid}/v2.0` as the issuer. Use a
+  tenant-specific discovery URL.
+- App roles arrive in `roles`; `groups` holds object GUIDs unless `optionalClaims`
+  asks for names. Above 200 groups the claim is **omitted entirely** and replaced by
+  `_claim_names`/`_claim_sources` — so a naive reader sees zero groups for exactly the
+  most privileged users.
+- `email_verified` is not emitted at all.
+
+**Google**
+- No groups claim of any kind, and **no `end_session_endpoint`** — federated logout
+  degrades to clearing the local session.
+- Two valid issuer spellings (`https://accounts.google.com` and `accounts.google.com`).
+- A refresh token is issued only on the **first** code exchange; recover with
+  `prompt=consent`.
+
+## Government / FedRAMP: Keycloak as X.509 PKI Broker
+
+For government deployments (DoD, federal agencies) Keycloak can act as the
+X.509/PKI broker — it validates CAC/PIV certificates via mTLS at the edge and
+injects certificate metadata into the OIDC token as claims. OpenTranscribe
+consumes those claims to populate the user record and enforce PKI-based admin
+access.
+
+### How it works
+
+```text
+Browser/CAC Reader → Keycloak (mTLS) → OIDC token with cert claims → OpenTranscribe
+```
+
+1. The user authenticates to Keycloak using their CAC/PIV certificate
+2. Keycloak's X.509 authenticator validates the certificate chain
+3. Cert metadata is injected into the OIDC access token as claims
+4. OpenTranscribe extracts those claims and stores them on the user record
+5. Admin status is granted if the cert DN is in `PKI_ADMIN_DNS` **or** the
+   Keycloak realm role matches `OIDC_ADMIN_ROLE`
+
+### Keycloak X.509 Authenticator Setup
+
+1. In the Keycloak admin console, go to **Authentication → Flows**
+2. Copy the **browser** flow and name it (e.g. `browser-x509`)
+3. Add the **X509/Validate Username Form** execution to the form
+4. Set it to **ALTERNATIVE** (allows fallback to password for non-PKI users)
+5. Configure the execution:
+   - **User Identity Source**: Subject's Common Name
+   - **Canonical DN representation enabled**: off (pass DN as-is)
+   - **Certificate revocation checking**: OCSP or CRL per your PKI policy
+6. Bind the flow to your realm under **Authentication → Bindings → Browser Flow**
+
+### Certificate claim names
+
+Keycloak injects cert metadata using either the short names or the `x509_cert_*`
+prefix — OpenTranscribe handles both automatically:
+
+| Short name | x509_cert_* alias | Stored on user |
+|---|---|---|
+| `cert_dn` | `x509_cert_dn` | `pki_subject_dn` |
+| `cert_serial` | `x509_cert_serial` | `pki_serial_number` |
+| `cert_issuer` | `x509_cert_issuer` | `pki_issuer_dn` |
+| `cert_org` | `x509_cert_org` | `pki_organization` |
+| `cert_ou` | `x509_cert_ou` | `pki_organizational_unit` |
+| `cert_valid_from` | `x509_cert_not_before` | `pki_not_before` |
+| `cert_valid_until` | `x509_cert_not_after` | `pki_not_after` |
+| `cert_fingerprint` | `x509_cert_sha256_fingerprint` | `pki_fingerprint_sha256` |
+
+Add a **Protocol Mapper** to your client to include these claims in the access token.
+
+### Government DN format
+
+Government certificates use a space-separated CN: `CN=LastName FirstName emailusername`
+
+Example: `CN=Doe John jdoe,OU=Agency,O=U.S. Government,C=US`
+
+OpenTranscribe parses this format automatically — the display name will be
+rendered as `John Doe` and the email username token (`jdoe`) is used for
+account lookup only.
+
+### PKI-based admin access
+
+Users whose certificate DN appears in `PKI_ADMIN_DNS` receive admin access
+regardless of their Keycloak realm role. This allows government system owners
+to control admin access via PKI policy rather than requiring manual Keycloak
+role assignments.
+
+**Important:** Use semicolons to separate multiple DNs — commas are part of DN
+syntax and cannot be used as a list separator:
+
+```env
+# Single admin DN
+PKI_ADMIN_DNS=CN=Doe John jdoe,OU=Agency,O=U.S. Government,C=US
+
+# Multiple admin DNs — semicolon separated
+PKI_ADMIN_DNS=CN=Doe John jdoe,OU=Agency,O=U.S. Government,C=US;CN=Smith Jane jsmith,OU=Agency,O=U.S. Government,C=US
+```
+
+### Environment variables
+
+| Variable | Description |
+|---|---|
+| `PKI_ADMIN_DNS` | Semicolon-separated list of cert DNs that grant admin access |
+| `OIDC_ADMIN_ROLE` | Keycloak realm role that grants admin (default: `admin`) |
+| `OIDC_VERIFY_ISSUER` | Validate token issuer against realm URL (default: `true`) |
+| `OIDC_VERIFY_AUDIENCE` | Validate token audience against client ID (default: `true`) |
+
 ## Admission control
 
 Point OIDC at a corporate realm and, without these, **every identity in that realm gets an

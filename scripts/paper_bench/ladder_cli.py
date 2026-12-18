@@ -27,7 +27,7 @@ from paper_bench import (
 )
 from paper_bench.systems import ACCURACY_SETS, REPO, main_checkout
 
-DOCS_ROOT = REPO / 'docs' / 'benchmark-results' / 'v080' / 'ladder'
+DOCS_ROOT = REPO / 'docs' / 'results' / 'benchmarks' / 'v080' / 'ladder'
 EXIT_USAGE = 2
 EXIT_PRECISION = 1
 

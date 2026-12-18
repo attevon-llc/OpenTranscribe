@@ -152,7 +152,7 @@ Scipy-partition match (not byte-equal dendrogram) is the correctness criterion: 
 
 **Result**: the GPU Lance-Williams implementation is **slower than scipy** on the actual pyannote-community-1 workload. Benchmark on 2.2h with probe instrumentation:
 
-```
+```text
 PROBE: _gpu_linkage_centroid called N=10023 D=256 device=cuda
 PROBE: returned dendrogram in 14.17s
 ```

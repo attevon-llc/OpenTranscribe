@@ -1,7 +1,7 @@
 """Abuse / DMCA / safe-harbor takedown service — the one place quarantine lives.
 
 This is the enforcement mechanism behind the abuse-intake / DMCA policy (see
-``docs/abuse-and-takedown.md``). A **quarantine** (takedown) hides a ``MediaFile``
+``docs/security/abuse-and-takedown.md``). A **quarantine** (takedown) hides a ``MediaFile``
 from every read surface for non-admins while keeping the row, the media, and the
 transcript intact (so the action is reversible and leaves an audit + appeal
 trail). It is deliberately INDEPENDENT of the processing ``status`` so a fully
@@ -262,7 +262,7 @@ def quarantine_file(
     the tag (no presign identity, no bucket policy), the file is still quarantined and
     ``file.media_revocation`` says what did not happen and why (``media_revocation``
     module). It also cannot un-download bytes a client already fetched before the tag
-    landed. See ``docs/abuse-and-takedown.md`` for the full writeup, the admin-review 403
+    landed. See ``docs/security/abuse-and-takedown.md`` for the full writeup, the admin-review 403
     consequence, and the S3-operator bucket-policy equivalent.
 
     Args:

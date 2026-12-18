@@ -207,7 +207,7 @@ Manual frontend check: `./scripts/frontend-check.sh [--no-claude] [--check-only]
 
 ## Testing
 
-**Local-first.** GitHub Actions runs the unit/API suite (`backend-tests` job, fresh Postgres + CPU-only `requirements-ci.txt`) and vitest as a safety net; the COMPLETE suite needs the live stack and runs locally:
+**Local-first.** GitHub Actions runs the unit/API suite (`backend-tests` job, fresh Postgres + `backend/requirements.txt` plus `backend/requirements-test.txt`) and vitest as a safety net; the COMPLETE suite needs the live stack and runs locally:
 
 ```bash
 ./scripts/run-integration-tests.sh        # THE pre-merge gate: unit/API suite, the

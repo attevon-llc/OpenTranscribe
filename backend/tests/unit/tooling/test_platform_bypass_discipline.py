@@ -203,6 +203,18 @@ ALLOWLIST: dict[str, str] = {
         "N: passes legacy_admin from an LDAP probe result to the group-mapping resolver; not "
         "the User flag"
     ),
+    "services/auth/idp_login_sync.py::sync_ldap_user_to_db": (
+        "N: reads the admin field of an LDAP login assertion to provision the account and pass "
+        "legacy_admin to the group-mapping resolver; not a tenant-gate bypass"
+    ),
+    "services/auth/idp_login_sync.py::sync_oidc_user_to_db": (
+        "N: reads the admin field of an OIDC login assertion to provision the account and pass "
+        "legacy_admin to the group-mapping resolver; not a tenant-gate bypass"
+    ),
+    "services/auth/idp_login_sync.py::sync_proxy_user_to_db": (
+        "N: reads the admin field of a proxy login assertion to provision the account and pass "
+        "legacy_admin to the group-mapping resolver; not a tenant-gate bypass"
+    ),
     "services/takedown/takedown_predicates.py::is_review_admin": (
         "Q: defines who may review quarantined content (the Q class itself); never consulted "
         "for tenant scope"

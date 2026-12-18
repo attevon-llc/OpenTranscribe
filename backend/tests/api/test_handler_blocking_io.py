@@ -75,6 +75,7 @@ import app.api.endpoints.media_collections.media_collections_listing as media_co
 import app.api.endpoints.media_collections.media_collections_membership as media_collections_membership
 import app.api.endpoints.media_collections.media_collections_shares as media_collections_shares
 import app.api.endpoints.summaries.summarization as summarization
+import app.api.endpoints.summaries.summary_access as summary_access
 import app.api.endpoints.summaries.topics as topics
 import app.api.endpoints.system.admin as admin
 import app.api.endpoints.system.admin_maintenance as admin_maintenance
@@ -136,6 +137,7 @@ HARDENED_MODULES = [
     speaker_attribute_migration,
     subtitles,
     summarization,
+    summary_access,
     system_endpoints,
     tags_crud,
     tags_discovery,
@@ -260,8 +262,8 @@ HARDENED_HANDLERS = [
     (llm_status, "test_llm_connection"),
     (speaker_attribute_migration, "get_attribute_migration_status"),
     (subtitles, "bulk_export_stream"),
-    (summarization, "get_file_summary"),
-    (summarization, "delete_summary"),
+    (summary_access, "get_file_summary"),
+    (summary_access, "delete_summary"),
     (system_endpoints, "get_system_stats"),
     (tags_crud, "add_tag_to_file"),
     (user_files, "request_user_recovery"),

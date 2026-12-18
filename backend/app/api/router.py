@@ -84,6 +84,7 @@ from .endpoints.speakers import speakers
 from .endpoints.storage import admin_storage_integrity
 from .endpoints.summaries import prompts
 from .endpoints.summaries import summarization
+from .endpoints.summaries import summary_access
 from .endpoints.summaries import topics
 from .endpoints.system import admin
 from .endpoints.system import admin_maintenance
@@ -465,6 +466,7 @@ include_router_with_consistency(
 include_router_with_consistency(groups.router, prefix="/groups", tags=["groups"])
 include_router_with_consistency(user_files.router, prefix="/my-files", tags=["user-files"])
 include_router_with_consistency(summarization.router, prefix="/files", tags=["summarization"])
+include_router_with_consistency(summary_access.router, prefix="/files", tags=["summarization"])
 include_router_with_consistency(prompts.router, prefix="/prompts", tags=["prompts"])
 include_router_with_consistency(
     llm_settings.router,

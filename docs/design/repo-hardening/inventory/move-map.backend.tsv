@@ -1765,3 +1765,5 @@ backend/app/api/websockets/redis_bridge.py	keep	keep	-	-	-	keep	added by BE-4: a
 backend/app/api/websockets/handshake.py	keep	keep	-	-	-	keep	added by BE-4: api/websockets.py split by concern into the api/websockets package	BE-4b-api: checked against the tree
 backend/app/api/websockets/endpoint.py	keep	keep	-	-	-	keep	added by BE-4: api/websockets.py split by concern into the api/websockets package	BE-4b-api: checked against the tree
 backend/app/api/endpoints/chat/budget.py	keep	keep	-	-	-	keep	added by BE-4: chat/messages.py split: the context estimate and answer budget routes	BE-4b-api: checked against the tree
+backend/app/api/endpoints/summaries/summary_access.py	keep	keep	-	-	-	keep	added by BE-4: summarization.py split: read, export and delete of a summary; the trigger's one query	BE-4b-api: checked against the tree
+backend/app/services/summaries/summary_trigger_queries.py	keep	keep	-	-	-	keep	added by BE-4: summarization.py split: read, export and delete of a summary; the trigger's one query	BE-4b-api: checked against the tree

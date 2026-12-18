@@ -12,6 +12,8 @@ from app.core.celery import celery_app
 from app.core.enums import PostProcessingTask
 from app.core.queues import EmbeddingPriority
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
+from app.core.task_policy import TransientTask
 from app.services.files.post_processing_status import tracks_post_processing
 from app.services.search.chunk_index_topology import all_alias
 from app.services.search.file_index_metadata import FileIndexMetadata
@@ -66,6 +68,7 @@ class FileGoneError(ValueError):
 @celery_app.task(
     bind=True,
     name="index_transcript_search",
+    base=TransientTask,
     priority=EmbeddingPriority.PIPELINE_CRITICAL,
     # The real budget is horizon-based (see index_retry.max_retry_attempts) and is passed to
     # self.retry() per attempt; this is only the fallback for a direct .retry() call.
@@ -438,6 +441,7 @@ def _wait_for_embedder(
 
 @celery_app.task(
     name="backfill_speaker_id_fields",
+    base=OneShotTask,
     priority=UtilityPriority.ROUTINE,
 )
 def backfill_speaker_id_fields_task(limit: int = 200) -> dict[str, Any]:

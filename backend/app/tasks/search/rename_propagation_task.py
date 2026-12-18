@@ -80,6 +80,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
+from app.core.task_policy import TransientTask
 from app.services.search.chunk_index_topology import all_alias
 from app.tasks.search.rename_digest_task import _DIGEST_REGEN_BATCH_SIZE
 from app.tasks.search.rename_digest_task import regenerate_rename_digests
@@ -319,6 +320,7 @@ def _finish(index_name: str, file_uuid: str, updated: int) -> None:
 @celery_app.task(
     bind=True,
     name="propagate_speaker_rename",
+    base=TransientTask,
     priority=CPUPriority.USER_TRIGGERED,
     max_retries=3,
     default_retry_delay=10,
@@ -474,6 +476,7 @@ def propagate_speaker_rename(
 @celery_app.task(
     bind=True,
     name="propagate_title_rename",
+    base=TransientTask,
     priority=CPUPriority.USER_TRIGGERED,
     max_retries=3,
     default_retry_delay=10,

@@ -28,6 +28,7 @@ from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v4
 from app.core.queues import CPUPriority
 from app.core.redis import get_redis
+from app.core.task_policy import OneShotTask
 from app.services.search.chunk_index_topology import all_alias
 from app.utils.task_lock import task_lock_manager
 from app.utils.websocket_notify import send_ws_event
@@ -482,7 +483,9 @@ def run_orphan_cleanup(
     return results
 
 
-@celery_app.task(name="opensearch_orphan_cleanup", priority=CPUPriority.MAINTENANCE)
+@celery_app.task(
+    name="opensearch_orphan_cleanup", base=OneShotTask, priority=CPUPriority.MAINTENANCE
+)
 def opensearch_orphan_cleanup_task(
     user_id: int | None = None,
     force: bool = False,

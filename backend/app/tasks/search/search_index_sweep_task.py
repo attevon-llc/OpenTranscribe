@@ -21,6 +21,7 @@ from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.queues import EmbeddingPriority
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 from app.services.search.reindex_dispatch import SWEEP_COOLDOWN_KEY_TEMPLATE
 from app.utils.task_lock import with_task_lock
 
@@ -69,7 +70,7 @@ def run_search_index_sweep(db: Session) -> dict[str, Any]:
     return {"status": "ok", "found": len(candidates), "dispatched": dispatched}
 
 
-@celery_app.task(name="search_index_sweep", priority=UtilityPriority.ROUTINE)
+@celery_app.task(name="search_index_sweep", base=OneShotTask, priority=UtilityPriority.ROUTINE)
 @with_task_lock(SWEEP_LOCK_KEY, timeout=300)
 def search_index_sweep_task() -> dict[str, Any]:
     """Beat entry point: run one sweep in its own short-lived session."""

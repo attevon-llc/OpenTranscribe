@@ -9,6 +9,7 @@ from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.queues import CPUPriority
 from app.core.redis import get_redis
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.services.search.reindex_cancel import consume_pending_cancel
 from app.services.search.reindex_lock import REINDEX_LOCK_KEY
@@ -190,7 +191,9 @@ def _extract_file_metadata(db: Any, media_file: Any) -> dict[str, Any] | None:
     }
 
 
-@celery_app.task(bind=True, name="reindex_transcripts", priority=CPUPriority.MAINTENANCE)
+@celery_app.task(
+    bind=True, name="reindex_transcripts", base=OneShotTask, priority=CPUPriority.MAINTENANCE
+)
 def reindex_transcripts_task(
     self: Any,
     user_id: int,
@@ -414,7 +417,7 @@ def _load_reindex_page(file_ids: list[int]) -> list[tuple[str, dict[str, Any] | 
     return page
 
 
-@celery_app.task(name="reindex_batch", priority=CPUPriority.MAINTENANCE)
+@celery_app.task(name="reindex_batch", base=OneShotTask, priority=CPUPriority.MAINTENANCE)
 def reindex_batch_task(
     file_ids: list[int],
     user_id: int,

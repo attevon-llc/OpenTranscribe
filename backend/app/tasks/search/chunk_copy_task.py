@@ -18,6 +18,7 @@ from opensearchpy.exceptions import OpenSearchException
 
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 from app.services.search import chunk_rebuild
 from app.services.search import chunk_rebuild_run as runs
 from app.services.search import copy_rebuild
@@ -55,7 +56,9 @@ def begin_copy(run: RebuildRun) -> dict[str, Any]:
     return {"status": "copying", "run_id": run.run_id}
 
 
-@celery_app.task(name="search.chunk_copy_poll", priority=UtilityPriority.BACKGROUND)
+@celery_app.task(
+    name="search.chunk_copy_poll", base=OneShotTask, priority=UtilityPriority.BACKGROUND
+)
 def poll_chunk_copy_task(run_id: str, os_task_id: str, deadline: float) -> dict[str, Any]:
     """One tick: finalize when the copy is done, fail it past the deadline, else poll again."""
     from app.tasks.search.chunk_rebuild_task import finalize_chunk_rebuild_task

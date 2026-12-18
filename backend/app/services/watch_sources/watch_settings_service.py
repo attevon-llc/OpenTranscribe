@@ -46,11 +46,13 @@ LEGACY_KEY_MAX_CONCURRENT_IMPORTS = "watch.max_concurrent_imports"
 
 
 def is_enabled(db: Session | None = None) -> bool:
+    """Whether watch sources are enabled."""
     with session_scope(db) as s:
         return system_settings_service.get_setting_bool(s, KEY_ENABLED, DEFAULT_WATCH_ENABLED)
 
 
 def file_stability_seconds(db: Session | None = None) -> int:
+    """Seconds a file must stay unchanged before it is imported."""
     with session_scope(db) as s:
         return system_settings_service.get_setting_int(
             s, KEY_FILE_STABILITY_SECONDS, DEFAULT_WATCH_FILE_STABILITY_SECONDS
@@ -67,6 +69,7 @@ def max_imports_per_scan(db: Session | None = None) -> int:
 
 
 def fs_events_enabled(db: Session | None = None) -> bool:
+    """Whether filesystem-event watching is enabled."""
     with session_scope(db) as s:
         return system_settings_service.get_setting_bool(
             s, KEY_FS_EVENTS_ENABLED, DEFAULT_WATCH_FS_EVENTS_ENABLED

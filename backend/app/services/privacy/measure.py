@@ -34,6 +34,7 @@ class Residual:
         return not self.unverified and all(v == 0 for v in self.counts.values())
 
     def merge(self, other: Residual) -> None:
+        """Fold ``other``'s counts and unverified measures into this one."""
         self.counts.update(other.counts)
         self.unverified.extend(other.unverified)
 

@@ -69,6 +69,7 @@ class RemovalResult(int):
     unverified: bool
 
     def __new__(cls, count: int, unverified: bool = False) -> RemovalResult:
+        """Carry the removed ``count`` and whether it is ``unverified``."""
         obj = super().__new__(cls, count)
         obj.unverified = unverified
         return obj
@@ -78,6 +79,7 @@ class StorageDeleteIncompleteError(Exception):
     """At least one object version survived a delete. ``remaining`` names each one."""
 
     def __init__(self, bucket: str, remaining: list[str], reason: str) -> None:
+        """Name the ``bucket``, the object keys ``remaining`` and the ``reason`` the delete stopped."""
         self.bucket = bucket
         self.remaining = remaining
         shown = ", ".join(remaining[:20]) + (" ..." if len(remaining) > 20 else "")

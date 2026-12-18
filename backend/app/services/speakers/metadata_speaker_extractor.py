@@ -23,6 +23,7 @@ class MetadataSpeakerHint:
     confidence: float = 0.5
 
     def to_dict(self) -> dict:
+        """The speaker as JSON-safe data."""
         return {
             "name": self.name,
             "role": self.role,

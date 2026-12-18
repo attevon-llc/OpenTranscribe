@@ -26,12 +26,15 @@ class MLModelHost:
 
         def _ensure_client(self) -> bool: ...
 
-        def configure_ml_settings(self) -> bool: ...
+        def configure_ml_settings(self) -> bool:
+            """Apply the cluster settings ML workloads need."""
 
         def get_model_status(
             self, model_id: str, *, raise_on_error: bool = False
-        ) -> dict[str, Any]: ...
+        ) -> dict[str, Any]:
+            """Status of one model; errors raise when ``raise_on_error``."""
 
         def list_models(
             self, deployed_only: bool = False, *, raise_on_error: bool = False
-        ) -> list[dict[str, Any]]: ...
+        ) -> list[dict[str, Any]]:
+            """List models, only deployed ones when ``deployed_only``."""

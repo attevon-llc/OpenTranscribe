@@ -70,6 +70,8 @@ ORG_MEMBER_RERUN_UNTIMED: dict[str, str] = {}
 
 @dataclass(frozen=True)
 class RerunState:
+    """How many rows a re-run would erase and how many it must leave alone."""
+
     #: Rows created at or before the cutoff: what a re-run would erase.
     old_rows: int
     #: Rows whose timestamp is NULL: left alone and reported.

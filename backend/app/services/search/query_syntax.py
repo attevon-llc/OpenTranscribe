@@ -60,6 +60,7 @@ class QuerySyntaxError(InvalidInputError):
     """
 
     def __init__(self, key: str, operator: str) -> None:
+        """Name the offending ``key`` and ``operator``."""
         super().__init__({"code": key, "operator": operator})
         self.key = key
         self.operator = operator
@@ -141,6 +142,7 @@ class SyntaxQuery(str):
     parsed: ParsedQuery
 
     def __new__(cls, parsed: ParsedQuery) -> SyntaxQuery:
+        """Build the string from the parsed query's text and keep the parse on it."""
         obj = super().__new__(cls, parsed.text)
         obj.parsed = parsed
         return obj

@@ -74,6 +74,7 @@ class RedisCacheService:
     """
 
     def __init__(self) -> None:
+        """Start without a connection; one is made on first use."""
         self._redis: Any = None
         #: Monotonic deadline before which no further connection is attempted.
         self._unavailable_until: float | None = None

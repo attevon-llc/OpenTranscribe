@@ -206,7 +206,6 @@ class ChunkPlaneMixin(OrphanProbeMixin):
         Args:
             file_uuid: UUID of the media file just indexed.
             keep_count: Number of chunks the new chunking produced.
-            organization_id: Tenant scope of the file (``None`` for personal scope).
 
         Returns:
             Number of stale chunks deleted.

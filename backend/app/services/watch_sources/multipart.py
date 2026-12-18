@@ -33,19 +33,21 @@ class MultipartGroup:
 
     @property
     def ordered_files(self) -> list[RemoteFileInfo]:
+        """The parts in part-number order."""
         return [fi for _, fi in sorted(self.parts, key=lambda p: p[0])]
 
     @property
     def max_part(self) -> int:
+        """The highest part number."""
         return max((n for n, _ in self.parts), default=0)
 
 
 def parse_part(regex: str, filename: str) -> tuple[str, int, str] | None:
-    """Return ``(base_name, part_number, extension)`` or None if no match.
+    r"""Return ``(base_name, part_number, extension)`` or None if no match.
 
     The regex must expose three groups: base name, zero-padded part number,
     and extension (including the dot) — the default
-    ``^(.+?)_P(\\d{3})(\\.[^.]+)$`` does.
+    ``^(.+?)_P(\d{3})(\.[^.]+)$`` does.
     """
     try:
         m = re.match(regex, filename)

@@ -100,6 +100,7 @@ class TransferError(Exception):
     """
 
     def __init__(self, code: str, message: str):
+        """Carry the stable ``code`` and the human-readable ``message``."""
         super().__init__(message)
         self.code = code
         self.message = message
@@ -126,6 +127,7 @@ class TransferResult:
 
     @property
     def total(self) -> int:
+        """Rows moved, across every kind."""
         return sum(self.counts.values())
 
 

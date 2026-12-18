@@ -54,6 +54,7 @@ class SMBWatchClient(BaseWatchSourceClient):
         port: int = 445,
         connect_host: str | None = None,
     ) -> None:
+        """Connect to ``share`` on ``server``; ``path`` is the folder watched within it."""
         if not server or not share:
             raise ValueError("SMB source requires server and share")
         self._server = server
@@ -107,6 +108,7 @@ class SMBWatchClient(BaseWatchSourceClient):
         self._registered = True
 
     def test_connection(self) -> tuple[bool, str]:
+        """Check the share is reachable and say why not."""
         try:
             import smbclient
 
@@ -130,6 +132,7 @@ class SMBWatchClient(BaseWatchSourceClient):
         recursive: bool = True,
         min_modified: datetime | None = None,
     ) -> list[RemoteFileInfo]:
+        """List files under the path, filtered by extension and modification time."""
         import smbclient
 
         self._register()
@@ -161,6 +164,7 @@ class SMBWatchClient(BaseWatchSourceClient):
         return results
 
     def download_file(self, remote_path: str, local_path: str, max_bytes: int | None = None) -> int:
+        """Download a file to ``local_path``, refusing more than ``max_bytes``; returns the size."""
         import smbclient
 
         self._register()
@@ -186,6 +190,7 @@ class SMBWatchClient(BaseWatchSourceClient):
         return written
 
     def upload_file(self, local_path: str, remote_path: str) -> bool:
+        """Upload ``local_path`` as ``remote_path``; True on success."""
         import smbclient
 
         self._register()
@@ -199,6 +204,7 @@ class SMBWatchClient(BaseWatchSourceClient):
         return True
 
     def close(self) -> None:
+        """Release the connection."""
         if not self._registered:
             return
         try:

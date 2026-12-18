@@ -104,6 +104,7 @@ class RedactionNotReadyError(Exception):
         file_id: int | None = None,
         never_started: bool = False,
     ) -> None:
+        """Say whether the refusal is ``retryable``, which file it concerns, and whether the file never started."""
         super().__init__(message)
         self.retryable = retryable
         self.file_id = file_id

@@ -42,9 +42,11 @@ class HeldGap:
     cluster_uuids: list[str] = field(default_factory=list)
 
     def __bool__(self) -> bool:
+        """True when any speaker, profile or cluster is held."""
         return bool(self.speakers or self.profiles or self.clusters)
 
     def to_json(self) -> dict[str, object]:
+        """The held counts and uuids as JSON-safe data."""
         return {
             "held_speakers_unmigrated": self.speakers,
             "held_profiles_unmigrated": self.profiles,

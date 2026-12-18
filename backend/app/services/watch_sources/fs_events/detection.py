@@ -89,7 +89,7 @@ class DeliveryCheck:
 
 
 def _unescape(field: str) -> str:
-    """Decode mountinfo's octal escapes (``\\040`` for space, etc.)."""
+    r"""Decode mountinfo's octal escapes (``\040`` for space, etc.)."""
     return _OCTAL_ESCAPE.sub(lambda m: chr(int(m.group(1), 8)), field)
 
 

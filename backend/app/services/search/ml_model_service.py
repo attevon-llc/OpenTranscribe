@@ -41,6 +41,7 @@ class OpenSearchMLModelService(
     """
 
     def __init__(self) -> None:
+        """Connect to OpenSearch; ML cluster settings are applied on first use."""
         self._client = get_opensearch_client()
         self._ml_settings_configured = False
 

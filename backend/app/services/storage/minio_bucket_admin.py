@@ -41,6 +41,7 @@ class MinIOService:
     """
 
     def __init__(self) -> None:
+        """Use the shared MinIO client."""
         self.client = client_minio_service.minio_client
 
     def upload_file(

@@ -315,10 +315,10 @@ def _render_standard_bluf(data: dict[str, Any], labels: SummaryExportLabels) -> 
 
 
 def _title_case_key(key: str) -> str:
-    """Snake/space-separated key -> Title Case.
+    r"""Snake/space-separated key -> Title Case.
 
     Matches the retired ``formatCustomSummaryMarkdown``'s
-    ``key.replace(/_/g, ' ').replace(/\\b\\w/g, l => l.toUpperCase())`` — only the FIRST
+    ``key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())`` — only the FIRST
     character of each word is uppercased; unlike ``str.title()`` the rest of each word is left
     untouched, so an already-mixed-case key is not mangled.
     """

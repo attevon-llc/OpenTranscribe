@@ -112,6 +112,7 @@ class Outcome:
         reason: ItemReason | None = None,
         quality: float | None = None,
     ) -> None:
+        """Queue a status update for ``speaker`` (a row or its id)."""
         sid = speaker if isinstance(speaker, int) else speaker.id
         self.updates.append(ItemUpdate(sid, status, reason, quality))
 
@@ -133,6 +134,7 @@ class Outcome:
     def review(
         self, speaker: SpeakerRow, reason: ReviewReason, confidence: float | None = None
     ) -> None:
+        """Queue a review question for ``speaker``."""
         self.reviews.append(
             NewReview(
                 speaker_id=speaker.id,

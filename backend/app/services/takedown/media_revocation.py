@@ -84,22 +84,28 @@ class MediaRef(Protocol):
     """What revocation reads of a file: a ``MediaFile`` row or a :class:`MediaSnapshot`."""
 
     @property
-    def id(self) -> int: ...
+    def id(self) -> int:
+        """Internal id."""
 
     @property
-    def uuid(self) -> object: ...
+    def uuid(self) -> object:
+        """Public UUID."""
 
     @property
-    def storage_path(self) -> str | None: ...
+    def storage_path(self) -> str | None:
+        """Object key of the media, or None."""
 
     @property
-    def thumbnail_path(self) -> str | None: ...
+    def thumbnail_path(self) -> str | None:
+        """Object key of the thumbnail, or None."""
 
     @property
-    def playback_path(self) -> str | None: ...
+    def playback_path(self) -> str | None:
+        """Object key of the playback copy, or None."""
 
     @property
-    def filename(self) -> str | None: ...
+    def filename(self) -> str | None:
+        """Original filename, or None."""
 
 
 @dataclasses.dataclass(frozen=True)

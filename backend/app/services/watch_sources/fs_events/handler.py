@@ -49,6 +49,7 @@ class WatchEventHandler:
         extensions: Sequence[str] | None,
         on_event: Callable[[int], None],
     ) -> None:
+        """Watch ``source_id`` for files with one of ``extensions`` (all when None) and call ``on_event``."""
         self.source_id = int(source_id)
         self._extensions = tuple(extensions) if extensions else None
         self._on_event = on_event
@@ -63,6 +64,7 @@ class WatchEventHandler:
         return self._probe_event
 
     def disarm_probe(self) -> None:
+        """Stop expecting the probe file."""
         self._probe_name = None
 
     # ----- watchdog entry point ------------------------------------------ #

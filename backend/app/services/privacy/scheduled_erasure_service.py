@@ -61,6 +61,7 @@ class ScheduledErasureError(Exception):
     """A refusal with a stable ``code`` the API maps to a 409 (or 503 for ``ledger_unavailable``)."""
 
     def __init__(self, code: str, message: str, *, entry: ErasureLedgerEntry | None = None):
+        """Carry the stable ``code``, the message and the ledger ``entry`` the refusal concerns, if any."""
         super().__init__(message)
         self.code = code
         self.message = message

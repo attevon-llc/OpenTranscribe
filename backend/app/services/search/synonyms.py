@@ -49,6 +49,7 @@ class SynonymsUnavailableError(RuntimeError):
     """The change could not be applied; ``code`` is a translation key the UI renders."""
 
     def __init__(self, code: str, detail: str = "") -> None:
+        """Carry the stable ``code`` and an optional ``detail``."""
         super().__init__(f"{code} {detail}".strip())
         self.code = code
 

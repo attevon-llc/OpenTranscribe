@@ -113,6 +113,7 @@ class StampOutcome:
 
     @property
     def complete(self) -> bool:
+        """True when no index was left incomplete."""
         return not self.incomplete
 
 
@@ -209,6 +210,7 @@ class ReconcileOutcome:
     incomplete: list[str] = field(default_factory=list)
 
     def add(self, value: str, result: StampOutcome) -> None:
+        """Count ``result``'s updated documents under the availability ``value`` stamped."""
         if value == TRASHED:
             self.stamped_trashed += result.updated
         elif value == QUARANTINED:
@@ -219,9 +221,11 @@ class ReconcileOutcome:
 
     @property
     def changed(self) -> bool:
+        """True when any document was stamped."""
         return bool(self.stamped_trashed or self.stamped_quarantined or self.stamped_available)
 
     def as_dict(self) -> dict[str, Any]:
+        """The counts as JSON-safe data."""
         return {
             "stamped_trashed": self.stamped_trashed,
             "stamped_quarantined": self.stamped_quarantined,

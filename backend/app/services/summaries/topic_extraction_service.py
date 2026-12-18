@@ -179,6 +179,7 @@ IMPORTANT GUIDELINES:
 """
 
     def __init__(self, db: Session | None = None):
+        """Use ``db`` for DB-only helpers; phases that open their own sessions need none."""
         self.db = db
 
     def _session(self, db: Session | None) -> Session:

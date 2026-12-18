@@ -70,6 +70,7 @@ class MoveRefusedError(ValueError):
     """A request was refused (HTTP 409). ``reason`` is a ``MoveRefusalReason``."""
 
     def __init__(self, reason: str) -> None:
+        """Carry the refusal ``reason`` (a key of ``REFUSAL_TEXT``)."""
         super().__init__(REFUSAL_TEXT[reason])
         self.reason = reason
 
@@ -255,6 +256,7 @@ def claim_rollback(
 
 
 def space_ref(space: Any) -> SpaceRef:
+    """Describe a space row as the plain ``SpaceRef`` the API returns."""
     return SpaceRef(
         uuid=space.uuid,
         space_key=space.space_key,

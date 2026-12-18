@@ -153,6 +153,7 @@ class ChunkHit:
 
     @property
     def is_digest(self) -> bool:
+        """True for a digest hit rather than a chunk hit."""
         return self.digest_section is not None
 
     def to_cache_dict(self) -> dict[str, Any]:
@@ -173,6 +174,7 @@ class ChunkHit:
 
     @classmethod
     def from_cache_dict(cls, raw: dict[str, Any]) -> ChunkHit:
+        """Rebuild a hit from :meth:`to_cache_dict`'s output."""
         section = raw.get("digest_section")
         return cls(
             file_uuid=str(raw.get("file_uuid", "")),

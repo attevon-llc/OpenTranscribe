@@ -80,10 +80,12 @@ class MoveRequest:
 
     @property
     def space_key(self) -> str:
+        """The space's key."""
         return self.space_identity.space_key()
 
     @property
     def spec(self) -> EmbeddingSpec:
+        """The embedding spec of the space's model."""
         from app.services.embeddings.factory import spec_for
 
         return spec_for(self.model_name, PROVIDER_REMOTE)
@@ -348,6 +350,7 @@ def _flip(run: RebuildRun) -> None:
 
 
 def after_flip() -> None:
+    """Bump the chat corpus version so cached retrievals from before the flip are dropped."""
     from app.services.chat.retrieval_cache import bump_corpus_version
 
     bump_corpus_version()

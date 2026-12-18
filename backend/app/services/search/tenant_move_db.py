@@ -67,12 +67,14 @@ def pin_tenant(organization_id: int | None) -> list[int]:
 
 
 def space_by_key(space_key: str) -> SpaceRow | None:
+    """The space with this key, or None."""
     with session_scope() as db:
         found = spaces.space_by_key(db, space_key)
         return _row(found) if found is not None else None
 
 
 def space_by_id(space_id: int) -> SpaceRow | None:
+    """The space with this id, or None."""
     with session_scope() as db:
         found = queries.space_by_id(db, space_id)
         return _row(found) if found is not None else None
@@ -95,6 +97,7 @@ def open_space(space_key: str, spec: dict[str, Any]) -> SpaceRow:
 
 
 def set_space_state(space_key: str, state: str) -> None:
+    """Set a space's state, stamping ``retired_at`` when it becomes ``retired``."""
     from sqlalchemy import func
 
     with session_scope() as db:
@@ -103,11 +106,13 @@ def set_space_state(space_key: str, state: str) -> None:
 
 
 def claim_pending(organization_id: int | None, space_id: int, user_id: int | None) -> bool:
+    """Claim the tenant for a move; False when a move is already pending."""
     with session_scope() as db:
         return spaces.assign_pending(db, organization_id, space_id, user_id)
 
 
 def clear_pending(organization_id: int | None, space_id: int) -> bool:
+    """Release the tenant's pending space; False when none was reserved."""
     with session_scope() as db:
         return queries.clear_pending(db, organization_id, space_id)
 
@@ -138,11 +143,13 @@ def flip(
 
 
 def tenants_on(space_id: int) -> int:
+    """Number of tenants currently served from the space."""
     with session_scope() as db:
         return spaces.tenant_count(db, space_id)
 
 
 def open_move_run_id(organization_id: int | None) -> str | None:
+    """UUID of the tenant's open move run, or None."""
     with session_scope() as db:
         run = queries.open_move(db, organization_id)
         return str(run.uuid) if run is not None else None
@@ -160,6 +167,7 @@ class SwappedMove:
 
 
 def swapped_moves(limit: int = 200) -> list[SwappedMove]:
+    """The most recent moves still inside their rollback window, at most ``limit``."""
     with session_scope() as db:
         return [
             SwappedMove(
@@ -170,6 +178,7 @@ def swapped_moves(limit: int = 200) -> list[SwappedMove]:
 
 
 def corpus_bounds(organization_id: int | None) -> tuple[int, int]:
+    """``(highest completed file id, how many completed files)`` of the tenant."""
     with session_scope() as db:
         return queries.corpus_bounds(db, organization_id)
 
@@ -177,6 +186,7 @@ def corpus_bounds(organization_id: int | None) -> tuple[int, int]:
 def completed_ids_after(
     organization_id: int | None, *, last_id: int, max_id: int, limit: int
 ) -> list[int]:
+    """Completed file ids after ``last_id`` up to ``max_id``, at most ``limit``, ascending."""
     with session_scope() as db:
         return queries.completed_ids_after(
             db, organization_id, last_id=last_id, max_id=max_id, limit=limit
@@ -184,5 +194,6 @@ def completed_ids_after(
 
 
 def file_standing(file_uuids: list[str]) -> dict[str, FileStanding]:
+    """What Postgres says about each named file, keyed by UUID; a missing UUID has no row."""
     with session_scope() as db:
         return queries.file_standing(db, file_uuids)

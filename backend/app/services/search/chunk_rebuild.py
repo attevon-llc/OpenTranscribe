@@ -449,6 +449,7 @@ def fail(run: RebuildRun, sentence: str) -> None:
 
 
 def audit_retired(index: str, actor: int | None, reason: str) -> None:
+    """Log and audit the deletion of a retired chunk index."""
     from app.auth.audit import audit_logger
     from app.auth.audit_events import AuditEventType
     from app.auth.audit_events import AuditOutcome

@@ -75,6 +75,7 @@ class RemovalResult:
 
     @property
     def scheduled(self) -> bool:
+        """Whether an erasure was scheduled (there is a ledger entry)."""
         return self.entry is not None
 
 

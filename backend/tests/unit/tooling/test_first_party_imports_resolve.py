@@ -24,10 +24,10 @@ SKIPPED_PARTS = ("backend/app/engine_client/_gen/",)
 #: (file, module) pairs that name a module of the v0.7.0 tree on purpose: the script runs in
 #: the v0.7.0 backend image (its module docstring says so), where that module still exists.
 RUNS_IN_V070_TREE = {
-    ("scripts/speaker_bank/producers/v070_native.py", "app.transcription"),
-    ("scripts/speaker_bank/producers/v070_pyannote.py", "app.transcription.diarizer"),
-    ("scripts/pii_oracle/dump_patterns.py", "app.services.redaction.detectors"),
-    ("scripts/pii_oracle/gliner_real.py", "app.services.redaction.detectors"),
+    ("scripts/bench/speaker_bank/producers/v070_native.py", "app.transcription"),
+    ("scripts/bench/speaker_bank/producers/v070_pyannote.py", "app.transcription.diarizer"),
+    ("scripts/bench/pii_oracle/dump_patterns.py", "app.services.redaction.detectors"),
+    ("scripts/bench/pii_oracle/gliner_real.py", "app.services.redaction.detectors"),
 }
 
 

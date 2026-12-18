@@ -5652,7 +5652,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <h3>Lite has no gpu consumers</h3>
         </div>
         <ul>
-          <li>docker-compose.lite.yml sets DEPLOYMENT_MODE=lite and scales both gpu workers to 0; gpu_preferred_queue() then resolves to cpu</li>
+          <li>deploy/compose/docker-compose.lite.yml sets DEPLOYMENT_MODE=lite and scales both gpu workers to 0; gpu_preferred_queue() then resolves to cpu</li>
           <li>The plan never routes local transcription or local speaker detection on lite: it refuses them before dispatch</li>
         </ul>
       </div>
@@ -14856,4 +14856,4 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   </script>
 </body>
 </html>
-<!-- spec-sha256: 36d913b594015cf1d860af0c2836bd6b34330341ecc751ad3df7d395d0d64237 -->
+<!-- spec-sha256: b8d36c738615603f9912c115317bf1f77d5857f045612d898eb251cb8447307d -->

@@ -120,7 +120,7 @@ class _CountingProbe:
     """A real stand-in for ``get_redis_client`` that counts how often it was asked.
 
     A ``Mock`` would do this, but then the assertion is on ``mock.call_count`` — mock
-    bookkeeping, which ``scripts/audit-tests.py``'s ``mock-only`` detector correctly flags,
+    bookkeeping, which ``scripts/guards/audit-tests.py``'s ``mock-only`` detector correctly flags,
     because a test whose every assertion is about a mock proves wiring rather than
     behaviour. Here the probe count IS the behaviour under test (each probe is a connection
     setup plus a PING on an unauthenticated path), so it is counted on a real object.

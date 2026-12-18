@@ -1,4 +1,4 @@
-"""``scripts/pki/run-pki-e2e-leg.sh`` must stop the PKI prod stack on EVERY exit path (#1222).
+"""``scripts/ops/pki/run-pki-e2e-leg.sh`` must stop the PKI prod stack on EVERY exit path (#1222).
 
 The stop used to be the script's last statement, so Ctrl-C/SIGTERM between ``opentr.sh start``
 and that line left a prod+nginx+PKI stack bound to the stock ports. A real PKI run needs a
@@ -21,7 +21,7 @@ from fixtures.sigint import assert_signal_is_caught
 from fixtures.sigint import with_default_sigint
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-LEG = REPO_ROOT / "scripts" / "pki" / "run-pki-e2e-leg.sh"
+LEG = REPO_ROOT / "scripts" / "ops" / "pki" / "run-pki-e2e-leg.sh"
 
 
 def _write(path: Path, body: str) -> None:
@@ -33,7 +33,7 @@ def _write(path: Path, body: str) -> None:
 @pytest.fixture
 def fake_repo(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
-    dest = root / "scripts" / "pki" / LEG.name
+    dest = root / "scripts" / "ops" / "pki" / LEG.name
     dest.parent.mkdir(parents=True)
     shutil.copy(LEG, dest)
     log = root / "calls.log"
@@ -43,7 +43,7 @@ def fake_repo(tmp_path: Path) -> Path:
         '[[ "$1" == start && -n "${STUB_START_FAIL:-}" ]] && exit 1\nexit 0\n',
     )
     _write(
-        root / "scripts" / "pki" / "setup-test-pki.sh",
+        root / "scripts" / "ops" / "pki" / "setup-test-pki.sh",
         f'#!/bin/bash\necho setup >> "{log}"\n[[ -n "${{STUB_SETUP_FAIL:-}}" ]] && exit 1\nexit 0\n',
     )
     _write(
@@ -74,7 +74,9 @@ st_require() {{ echo "require $*" >> "{log}"; [[ -z "${{STUB_REQUIRE_FAIL:-}}" ]
 def _run(root: Path, *args: str, **env: str) -> subprocess.Popen[str]:
     full = {**os.environ, "PATH": f"{root / 'stubs'}:{os.environ['PATH']}", **env}
     return subprocess.Popen(
-        with_default_sigint(["bash", str(root / "scripts" / "pki" / LEG.name), "--yes", *args]),
+        with_default_sigint(
+            ["bash", str(root / "scripts" / "ops" / "pki" / LEG.name), "--yes", *args]
+        ),
         env=full,
         text=True,
         stdout=subprocess.PIPE,

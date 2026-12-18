@@ -141,15 +141,7 @@ function isFocusable(node: Node): boolean {
  * Child components the scan reports that are not fixed yet, as `<file>::<child>`, each with
  * its reason. An entry that no longer matches fails the run, so the list only shrinks.
  */
-const KNOWN: Record<string, string> = {
-  'components/gallery/VirtualList.svelte::HiddenBadge':
-    'not a finding: the row passes showUnhide={false}, so the badge renders no button here',
-  'components/gallery/VirtualList.svelte::FileRowStatus':
-    'real: the error state is a role="button" inside the row link; needs the stretched-link ' +
-    'row (gallery lane, reported by FE-7 2026-12-18)',
-  'components/gallery/VirtualGrid.svelte::FileRowStatus':
-    'real: same error-state control inside the card link (gallery lane, reported by FE-7)',
-};
+const KNOWN: Record<string, string> = {};
 const knownSeen = new Set<string>();
 let scanning = '';
 

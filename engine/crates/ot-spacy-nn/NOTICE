@@ -1,6 +1,6 @@
 ot-spacy-nn ports the inference semantics of the projects below. No source file is copied; the
 behaviour of the cited functions is reimplemented and tested against recorded runs of the
-originals (scripts/spacy_oracle/dump_nn.py). Their licences are reproduced as they require.
+originals (scripts/bench/spacy_oracle/dump_nn.py). Their licences are reproduced as they require.
 
 spaCy 3.8.18 (https://github.com/explosion/spaCy, the PyPI release read from backend/venv)
   spacy/ml/models/tok2vec.py, spacy/ml/models/parser.py, spacy/ml/tb_framework.py,

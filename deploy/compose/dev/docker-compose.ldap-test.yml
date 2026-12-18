@@ -21,7 +21,7 @@
 #   LDAP_CA_CERT_FILE=/etc/opentranscribe/ldap-test-ca.crt
 #
 # The certificate is issued from the repo's test CA by
-# scripts/pki/issue-test-server-cert.sh (SANs: lldap-test, lldap, localhost, 127.0.0.1);
+# scripts/ops/pki/issue-test-server-cert.sh (SANs: lldap-test, lldap, localhost, 127.0.0.1);
 # opentr.sh runs it before compose starts, because a missing bind-mount source would
 # otherwise be created as an empty directory.
 #
@@ -55,8 +55,8 @@ services:
       - LLDAP_LDAPS_OPTIONS__KEY_FILE=/certs/server.key
     volumes:
       - lldap_data:/data
-      - ./scripts/pki/test-certs/servers/ldap-test/server.crt:/certs/server.crt:ro
-      - ./scripts/pki/test-certs/servers/ldap-test/server.key:/certs/server.key:ro
+      - ./scripts/ops/pki/test-certs/servers/ldap-test/server.crt:/certs/server.crt:ro
+      - ./scripts/ops/pki/test-certs/servers/ldap-test/server.key:/certs/server.key:ro
     networks:
       # The project's implicit default network. The alias keeps ldap://lldap-test
       # resolvable no matter what container_name this service ends up with, so a

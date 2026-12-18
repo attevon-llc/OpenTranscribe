@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="../assets/logo-banner.png" alt="OpenTranscribe Logo" width="400">
+  <img src="../.github/assets/logo-banner.png" alt="OpenTranscribe Logo" width="400">
 
   # Backend
 </div>
@@ -29,7 +29,7 @@ curl http://localhost:5174/health
 - **API Base URL**: http://localhost:5174/api
 - **Interactive Docs**: http://localhost:5174/api/docs
 - **ReDoc**: http://localhost:5174/api/redoc
-- **OpenAPI snapshot**: `backend/openapi.json` (regenerate from the repo root with `backend/venv/bin/python scripts/generate-openapi.py --write`; CI runs `--check`)
+- **OpenAPI snapshot**: `backend/openapi.json` (regenerate from the repo root with `backend/venv/bin/python scripts/build/generate-openapi.py --write`; CI runs `--check`)
 - **Flower Dashboard**: http://localhost:5175/flower (basic auth: `FLOWER_USER` / `FLOWER_PASSWORD` from `.env`)
 
 The interactive docs are mounted only when the deployment is not hardened; set `ENABLE_API_DOCS=true` to publish them on a hardened one (`_resolve_docs_urls()` in `app/main.py`).
@@ -100,7 +100,7 @@ Main environment variables for AI processing (`.env.example` is the authoritativ
 #### Model Caching
 OpenTranscribe automatically caches AI models for persistence across container restarts:
 
-- **Engine models** (Whisper, alignment, diarization weights): provisioned and sha256-verified by `scripts/download-models.sh` (`engine/models/manifest.toml`)
+- **Engine models** (Whisper, alignment, diarization weights): provisioned and sha256-verified by `scripts/ops/download-models.sh` (`engine/models/manifest.toml`)
 - **Sentence Transformers**: For neural search (~80MB)
 - **OpenSearch ML Models**: `all-MiniLM-L6-v2` for hybrid search (~80MB)
 - **Total Storage**: ~2.5GB for complete model cache
@@ -108,7 +108,7 @@ OpenTranscribe automatically caches AI models for persistence across container r
 Models are downloaded once on first use and automatically reused. Set `MODEL_CACHE_DIR` in your `.env` to specify the host directory for model storage.
 
 #### HuggingFace
-No HuggingFace account or token is needed: every model the engine provisions is ungated (`scripts/download-models.sh` fetches and verifies them).
+No HuggingFace account or token is needed: every model the engine provisions is ungated (`scripts/ops/download-models.sh` fetches and verifies them).
 
 #### Troubleshooting AI Processing
 - **High GPU Memory Usage**: the engine sizes its batches from the card's profile (`engine/config/profiles/`); pick a smaller Whisper model in the admin UI
@@ -214,7 +214,7 @@ backend/
 - **Imports**: stdlib → third-party → local (ruff handles ordering)
 - **Error Handling**: Use the `app/core/exceptions.py` hierarchy; endpoints raise `HTTPException` (responses carry FastAPI's standard `{"detail": ...}` body)
 - **Async/Await**: Prefer async functions for I/O operations
-- **Pre-commit**: run `scripts/safe-precommit.sh run --all-files` from the repo root before committing
+- **Pre-commit**: run `scripts/dev/safe-precommit.sh run --all-files` from the repo root before committing
 
 ### Adding New Features
 
@@ -225,7 +225,7 @@ backend/
 5. **Background Tasks**: Add to `app/tasks/`; declare any new queue in `CeleryQueues` (`app/core/queues.py`) because Celery runs with `task_create_missing_queues=False`
 6. **Core Components**: Add config, constants and enums to `app/core/`; shared helpers go in `app/utils/`
 7. **Tests**: Add to `tests/` (see Testing below)
-8. **API snapshot**: regenerate `openapi.json` when routes or schemas change (`scripts/generate-openapi.py --write`)
+8. **API snapshot**: regenerate `openapi.json` when routes or schemas change (`scripts/build/generate-openapi.py --write`)
 
 ## 📚 API Documentation
 
@@ -349,9 +349,9 @@ Tests run against the **live dev stack** (real PostgreSQL on `localhost:5176`, M
 ### Test Suite
 ```bash
 # Whole backend suite (no e2e); keeps the log and JUnit XML so results can be re-read without re-running
-./scripts/run-backend-tests.sh
-./scripts/run-backend-tests.sh tests/unit      # a subset (path relative to backend/)
-./scripts/run-backend-tests.sh --summary       # re-report the last run
+./scripts/test/run-backend-tests.sh
+./scripts/test/run-backend-tests.sh tests/unit      # a subset (path relative to backend/)
+./scripts/test/run-backend-tests.sh --summary       # re-report the last run
 
 # Direct pytest from the host venv (parallelism, timeout and marker filters come from pyproject addopts)
 cd backend && source venv/bin/activate
@@ -360,10 +360,10 @@ pytest tests/api/endpoints/test_auth_comprehensive.py -v
 pytest --cov=app tests/ --ignore=tests/e2e
 
 # Pre-merge gate (unit/API + security suites + integration-marked tests)
-./scripts/run-integration-tests.sh
+./scripts/test/run-integration-tests.sh
 
 # E2E (Playwright; requires the dev stack)
-./scripts/e2e/run-e2e.sh
+./scripts/test/e2e/run-e2e.sh
 ```
 
 ### Test Structure
@@ -446,7 +446,7 @@ OpenTranscribe backend follows Docker security best practices:
 **Migration for Existing Deployments:**
 ```bash
 # Fix permissions for existing model cache
-./scripts/fix-model-permissions.sh
+./scripts/ops/fix-model-permissions.sh
 
 # Restart the backend and workers
 ./opentr.sh restart-backend
@@ -458,7 +458,7 @@ OpenTranscribe backend follows Docker security best practices:
 1. **Fork** the repository
 2. **Create** a feature branch: `git checkout -b feature/amazing-feature`
 3. **Follow** the code style and add tests
-4. **Commit** with a conventional commit message (`<type>(<scope>): <summary>`), after `scripts/safe-precommit.sh run --all-files` passes
+4. **Commit** with a conventional commit message (`<type>(<scope>): <summary>`), after `scripts/dev/safe-precommit.sh run --all-files` passes
 5. **Push** the branch and open a Pull Request
 
 ### Code Review Checklist
@@ -501,7 +501,7 @@ OpenTranscribe backend follows Docker security best practices:
 ./opentr.sh reset dev           # Reset database (deletes data)
 
 # Testing
-./scripts/run-backend-tests.sh  # Run the backend suite
+./scripts/test/run-backend-tests.sh  # Run the backend suite
 ```
 
 ---

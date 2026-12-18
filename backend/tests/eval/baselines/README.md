@@ -73,10 +73,10 @@ which is a claim a later comparison can check, where silence was not.
 
 ## `probe-chat-live-2026-08-20` — a different instrument, a different schema
 
-Every baseline above is scored by `scripts/benchmark_rag.py` against `retrieve_chunks`/
+Every baseline above is scored by `scripts/bench/benchmark_rag.py` against `retrieve_chunks`/
 `retrieve_digests` in-process, and their `metrics.json` share one schema (`rows`, `qrels`, the
 `index`/`retrieval` provenance blocks). `probe-chat-live-2026-08-20/metrics.json` is NOT that
-schema — it comes from `scripts/probe_chat_rag.py` (issue #72), which drives the **real chat HTTP
+schema — it comes from `scripts/bench/probe_chat_rag.py` (issue #72), which drives the **real chat HTTP
 path** end to end against a **real LLM**, and its `metrics.json` carries `rows`/`summary`/`target`
 as `tests/eval/harness/probe_metrics.py` defines them: per-turn query id, category, scope size,
 files consulted, chunks used, retrieved count, warning codes, and the derived coverage ratio
@@ -126,13 +126,13 @@ not apply to them until someone assesses each.
 |---|---|
 | `miracl-es-english`, `miracl-es-multilingual`, `miracl-es-bm25-default-506`, `miracl-es-bm25-nostem-506` | `metrics.json`/`metrics.md` for the MIRACL Spanish retrieval corpus (the first two are named in `docs-site/docs/developer-guide/rag-evaluation.md`; the `-506` pair carry the issue number in their name) |
 | `probe-523-*`, `probe-ctxexp-clean-00229bdf` | Chat-probe outputs (`metrics.*` plus `traceability.*`); the `523` names refer to issue #523 |
-| `probe-532-control`, `probe-532-armd`, `probe-532h-*` | Chat-probe outputs for the issue #532 hybrid-summary experiment arms (see `docs/design/532_hybrid_summary_synthesis_plan.md` and `docs/design/532_gpu_run_runbook.md`); `probe-532h-compare` and `probe-532h-compare-tool` hold arm-comparison results (`scripts/compare_probe_arms.py`) |
-| `probe-532-oracle` | Output of the offline content oracle (`scripts/overview_content_oracle.py`): `oracle.json`/`oracle.md` |
+| `probe-532-control`, `probe-532-armd`, `probe-532h-*` | Chat-probe outputs for the issue #532 hybrid-summary experiment arms (see `docs/design/532_hybrid_summary_synthesis_plan.md` and `docs/design/532_gpu_run_runbook.md`); `probe-532h-compare` and `probe-532h-compare-tool` hold arm-comparison results (`scripts/bench/compare_probe_arms.py`) |
+| `probe-532-oracle` | Output of the offline content oracle (`scripts/bench/overview_content_oracle.py`): `oracle.json`/`oracle.md` |
 | `probe-ami81-candidate-pool-fix-2026-09-21`, `probe-ami81-corpus-scale-2026-09-21`, `probe-ami81-shipped-defaults-2026-08-21` | AMI-81 chat-probe runs; the last is described in its own section above, the corpus-scale one in `rag-evaluation.md` |
 | `probe-chat-live-2026-08-20` | Described in its own section above |
 
 The `probe-*` directories that hold `metrics.json` come from the chat-probe instrument
-(`scripts/probe_chat_rag.py`), not from `benchmark_rag.py`, so they follow the probe schema and must not be diffed against a
+(`scripts/bench/probe_chat_rag.py`), not from `benchmark_rag.py`, so they follow the probe schema and must not be diffed against a
 retrieval baseline. `ls backend/tests/eval/baselines` is the current inventory.
 
 ## Re-deriving one

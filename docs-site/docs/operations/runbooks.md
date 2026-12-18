@@ -75,6 +75,11 @@ recreated), or `./opentr.sh stop` then `./opentr.sh start dev|prod` in a checkou
      -H "Authorization: Bearer <admin-access-token>"
    ```
 
+2. For cron jobs and runbooks, `GET /api/files/management/stuck` lists the stuck files and
+   `POST /api/files/management/cleanup-orphaned` recovers them (admin only; despite the name it
+   recovers stuck files and does not delete orphans, and it takes a `dry_run` flag). The interface
+   does not call either route.
+
 *Option C: Cancel and retry individual files*
 
 1. In the UI, click **Cancel** on the stuck file and wait for it to reach `cancelled`
@@ -542,7 +547,7 @@ find backups/ -name "opentranscribe_backup_*" -mtime +30 -delete
 MODEL_CACHE_DIR=/mnt/large-disk/opentranscribe-models
 
 # Fix permissions and restart
-./scripts/fix-model-permissions.sh
+./scripts/ops/fix-model-permissions.sh
 ./opentranscribe.sh restart
 ```
 
@@ -957,7 +962,7 @@ stack. `flower` and `frontend` (and `nginx` when HTTPS is set up) must agree, or
 ./opentr.sh engine models pull --set diar && ./opentr.sh engine models verify --set diar
 
 # Clear all of the engine's models (ENGINE_MODELS_DIR if set); the engine is not ready and
-# jobs fail until they are provisioned again with ./scripts/download-models.sh
+# jobs fail until they are provisioned again with ./scripts/ops/download-models.sh
 rm -rf ${MODEL_CACHE_DIR:-./models}/engine/
 
 # Clear sentence transformer models
@@ -975,7 +980,7 @@ rm -rf ${MODEL_CACHE_DIR:-./models}/sentence-transformers/
 rm -rf ${MODEL_CACHE_DIR:-./models}/*
 
 # Fix permissions
-./scripts/fix-model-permissions.sh
+./scripts/ops/fix-model-permissions.sh
 
 # Provision the engine's models again, then restart (the engine is not ready without them)
 ./opentranscribe.sh download-models

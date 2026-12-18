@@ -2,7 +2,7 @@
 
 No storage and no database: the listing, the two queries and the discard are recorders, so what
 is asserted is which file's archive is discarded. The queries themselves run against Postgres in
-``test_live_sweeper.py`` (``scripts/run-backend-tests.sh --throwaway-db``).
+``test_live_sweeper.py`` (``scripts/test/run-backend-tests.sh --throwaway-db``).
 """
 
 from __future__ import annotations

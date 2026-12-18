@@ -22,7 +22,7 @@ background can fail AA even where the same token passes on a plain surface — m
 Regenerate paste-ready allowlist lines (never a silent overwrite — see that script's module
 docstring) with::
 
-    python3 scripts/update-a11y-baseline.py
+    python3 scripts/dev/update-a11y-baseline.py
 
 Run (headless)::
 
@@ -157,7 +157,7 @@ def _assert_surface_clean(
             f"(allowlist: {ALLOWLIST_PATH.name}):\n"
             + "\n".join(outcome.failures)
             + "\n\nIf these are intentional/accepted, regenerate allowlist lines with "
-            "python3 scripts/update-a11y-baseline.py and paste them in with a reason."
+            "python3 scripts/dev/update-a11y-baseline.py and paste them in with a reason."
         )
 
 
@@ -476,7 +476,7 @@ class TestAccessibility:
         treating an intentional deselection as staleness would delete every entry for that
         surface the moment the marker excludes it (issue #785 §11.3).
 
-        Regenerate with ``python3 scripts/update-a11y-baseline.py`` (prints paste-ready
+        Regenerate with ``python3 scripts/dev/update-a11y-baseline.py`` (prints paste-ready
         lines; never writes the file — see that script and ``a11y_lib.py`` for why).
         """
         allowlist = load_allowlist()
@@ -504,5 +504,5 @@ class TestAccessibility:
             + ("\n".join(stale) or "  (none)")
             + "\nRegressed (observed more than allowlisted — should have failed above):\n"
             + ("\n".join(regressed) or "  (none)")
-            + "\nRegenerate with: python3 scripts/update-a11y-baseline.py"
+            + "\nRegenerate with: python3 scripts/dev/update-a11y-baseline.py"
         )

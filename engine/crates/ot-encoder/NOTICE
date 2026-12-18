@@ -1,6 +1,6 @@
 ot-encoder ports model semantics from the projects below. No source file is copied; the
 behaviour of the cited functions is reimplemented and tested against recorded runs of the
-originals (tests/fixtures, scripts/encoder_oracle/).
+originals (tests/fixtures, scripts/bench/encoder_oracle/).
 
 Hugging Face transformers 5.10.4 (https://github.com/huggingface/transformers, tag v5.10.4)
   src/transformers/models/bert/modeling_bert.py

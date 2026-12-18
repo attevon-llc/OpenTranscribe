@@ -196,7 +196,7 @@ def test_the_recording_check_actually_fires_on_an_unrecorded_criterion():
 def test_every_declared_criterion_has_a_description_and_severity(stage):
     criteria = _doc()["stages"][stage]["criteria"]
     # Asserted OUTSIDE the loop first: a stage whose `criteria:` list somehow came back empty
-    # would run this loop zero times and pass, which is the shape scripts/audit-tests.py's
+    # would run this loop zero times and pass, which is the shape scripts/guards/audit-tests.py's
     # loop-only detector exists to catch. criteria-lib.sh exits 3 on an empty list at runtime,
     # so an empty one here is a real defect, not a vacuous case.
     assert criteria, f"stage '{stage}' has an empty criteria list"

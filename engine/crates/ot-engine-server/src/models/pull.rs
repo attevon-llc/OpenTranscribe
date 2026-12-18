@@ -5,7 +5,7 @@
 //! check applies (such a set is always locked; the manifest refuses it otherwise).
 //!
 //! This is the only code of the engine that touches the network. It runs from the model-download
-//! step in a one-shot container (`./opentr.sh engine models pull`, `scripts/download-models.sh`),
+//! step in a one-shot container (`./opentr.sh engine models pull`, `scripts/ops/download-models.sh`),
 //! and from the serving process only when an administrator installs a set through the admin
 //! surface ([`super::install`]), never on its own. Each file is fetched from the
 //! Hub's documented `resolve` URL at the manifest's commit

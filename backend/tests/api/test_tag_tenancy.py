@@ -169,9 +169,6 @@ def test_tag_created_in_one_org_is_not_listed_in_another_or_personal(client, org
 
     with acting_as(w.alice, w.org_b.id):
         assert name not in _listed_names(client)
-        unused = client.get("/api/tags/unused")
-        assert unused.status_code == 200
-        assert name not in {row["name"] for row in unused.json()}
 
     with acting_as(w.alice, None):
         assert name not in _listed_names(client)

@@ -88,7 +88,7 @@ def test_transcript_export_with_a_non_ascii_name(
 
 
 @pytest.mark.parametrize(
-    ("subtitle_format", "extension"), [("srt", "srt"), ("webvtt", "webvtt"), ("txt", "txt")]
+    ("subtitle_format", "extension"), [("srt", "srt"), ("vtt", "vtt"), ("txt", "txt")]
 )
 @pytest.mark.parametrize("stem", NON_ASCII_STEMS.values(), ids=NON_ASCII_STEMS.keys())
 def test_subtitle_export_with_a_non_ascii_name(
@@ -96,9 +96,9 @@ def test_subtitle_export_with_a_non_ascii_name(
 ):
     media_file = _make_file(db_session, normal_user, stem)
     response = client.get(
-        f"/api/files/{media_file.uuid}/subtitles",
+        f"/api/files/{media_file.uuid}/export",
         headers=user_token_headers,
-        params={"subtitle_format": subtitle_format},
+        params={"format": subtitle_format},
     )
     assert _decoded_filename(response) == f"{stem}.{extension}"
 

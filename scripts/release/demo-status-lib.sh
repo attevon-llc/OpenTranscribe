@@ -2,7 +2,7 @@
 # The public demo's upgrade record, as the `finish` stage reads it (issue #628, criterion
 # `demo-upgraded`). Sourced by 95-finish.sh; no side effects on load.
 #
-# The record is `demo-status.json`, written on the demo host by scripts/demo/demo-upgrade.sh:
+# The record is `demo-status.json`, written on the demo host by scripts/ops/demo/demo-upgrade.sh:
 #   {"tag": "<tag the demo now runs>", "previous_tag": "<tag it came from>",
 #    "result": "upgraded" | "rolled-back" | "rollback-failed", "at": "<iso8601>"}
 # On a rollback `tag` is the OLD tag and `previous_tag` is the one that failed.

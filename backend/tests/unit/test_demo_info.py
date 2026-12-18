@@ -14,7 +14,9 @@ from app.core.demo_info import DEMO_RESET_HOUR_UTC
 from app.core.demo_info import last_upgrade_at
 from app.core.demo_info import next_reset_at
 
-TIMER = Path(__file__).resolve().parents[3] / "scripts/demo/systemd/opentranscribe-demo-reset.timer"
+TIMER = (
+    Path(__file__).resolve().parents[3] / "scripts/ops/demo/systemd/opentranscribe-demo-reset.timer"
+)
 
 
 def test_the_constant_is_the_hour_the_systemd_timer_fires():

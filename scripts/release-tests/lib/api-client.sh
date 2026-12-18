@@ -256,7 +256,7 @@ for k in sorted(interesting):
 # each of the two current callers makes that call.
 #
 # Deliberately does NOT prove GPU residency — that is
-# scripts/engine-smoke.sh's job (device-memory residency via
+# scripts/engine/engine-smoke.sh's job (device-memory residency via
 # nvidia-smi), and it proves the opposite half of this question: the engine
 # process is alive and pinned to the right GPU, not that any job was routed
 # to it. Callers that want both should run both.

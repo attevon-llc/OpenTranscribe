@@ -165,7 +165,7 @@ nvidia-smi (measured here: nvidia-smi `0=A6000/1=RTX3080Ti/2=A6000` vs CUDA
 must be set before the first CUDA call, and because the API and every Celery worker
 all run from that one image with only their CMD replaced.
 
-**Check, never assume, which card you got:** `scripts/gpu-device-order-probe.py` prints the
+**Check, never assume, which card you got:** `scripts/engine/gpu-device-order-probe.py` prints the
 ordinal -> PCI bus mapping using the driver API only — no context, no VRAM, safe against cards
 other work owns (unlike `torch.cuda.get_device_name()`, which opens a ~300 MiB context on every
 device it touches). NVML indices (`nvml_monitor.py`) are always PCI-ordered and are **not**
@@ -179,7 +179,7 @@ The backend has no `nltk` dependency. Sentence splitting (`Text.Sentences`, and
 3.10.4 by the goldens under `backend/tests/fixtures/engine_*`. None of them has a Python
 fallback: with no engine the call raises `engine_client.text.TextUnavailableError`, so a result
 can never depend on which process ran it. The only thing left of NLTK on disk is `punkt_tab`,
-plain data the engine reads (`scripts/model_download/nltk.py` fetches it, pinned by sha256).
+plain data the engine reads (`scripts/ops/model_download/nltk.py` fetches it, pinned by sha256).
 
 ## Gotchas
 

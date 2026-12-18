@@ -71,9 +71,9 @@ def test_subtitle_export_keeps_the_dotted_title(
 ):
     media_file = _live_recording(db_session, normal_user)
     response = client.get(
-        f"/api/files/{media_file.uuid}/subtitles",
+        f"/api/files/{media_file.uuid}/export",
         headers=user_token_headers,
-        params={"subtitle_format": "srt"},
+        params={"format": "srt"},
     )
     assert _saved_name(response) == f"{TITLE}.srt"
 

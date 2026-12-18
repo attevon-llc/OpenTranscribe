@@ -34,8 +34,8 @@ except three small classification tables inside that module, each entry with a w
 Regenerate after a change and **read the diff** (a new row is a new way to reach a tenant):
 
 ```bash
-backend/venv/bin/python scripts/generate-platform-access-matrix.py --write
-backend/venv/bin/python scripts/generate-platform-access-matrix.py --check
+backend/venv/bin/python scripts/build/generate-platform-access-matrix.py --write
+backend/venv/bin/python scripts/build/generate-platform-access-matrix.py --check
 ```
 
 Self-scoped routes (a signed-in user acting on their own data) and public routes are not

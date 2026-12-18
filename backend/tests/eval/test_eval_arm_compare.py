@@ -1,4 +1,4 @@
-"""#532 U7: ``harness/arm_compare.py`` and ``scripts/compare_probe_arms.py``.
+"""#532 U7: ``harness/arm_compare.py`` and ``scripts/bench/compare_probe_arms.py``.
 
 Synthetic probe fixtures only, shaped like one entry of ``probe_chat_rag.py``'s
 ``results.json``. Each case builds whole arms whose USED coverage is controlled
@@ -378,7 +378,7 @@ def test_report_is_deterministic_and_carries_no_prose() -> None:
 
 
 def _cli() -> Any:
-    path = Path(__file__).resolve().parents[3] / "scripts" / "compare_probe_arms.py"
+    path = Path(__file__).resolve().parents[3] / "scripts" / "bench" / "compare_probe_arms.py"
     spec = importlib.util.spec_from_file_location("compare_probe_arms_under_test", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

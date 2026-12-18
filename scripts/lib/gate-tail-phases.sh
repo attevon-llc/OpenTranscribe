@@ -8,9 +8,9 @@
 #: policed by tests/unit/test_gate_t4_background_phases.py (STACK_INDEPENDENT_PHASES).
 t4_stack_independent_phases() {
     run_phase "Dependency parity: venv vs container" \
-        "$PROJECT_ROOT/scripts/check-dependency-parity.sh"
+        "$PROJECT_ROOT/scripts/guards/check-dependency-parity.sh"
     run_phase "DB session lifetime (no transaction across slow work)" \
-        python3 "$SCRIPT_DIR/audit-session-lifetime.py" "$PROJECT_ROOT/backend/app"
+        python3 "$PROJECT_ROOT/scripts/guards/audit-session-lifetime.py" "$PROJECT_ROOT/backend/app"
 
     run_phase "Collection determinism (two processes, same test ids)" \
         bash -c '
@@ -45,7 +45,7 @@ t4_stack_independent_phases() {
 
     run_phase "Mutation ratchet (last run vs baselines)" \
         env OT_MUTATION_OUT_DIR="${OT_MUTATION_OUT_DIR:-$(mutation_evidence_dir "$PROJECT_ROOT")}" \
-        "$SCRIPT_DIR/run-mutation-tests.sh" --check-baseline
+        "$PROJECT_ROOT/scripts/test/run-mutation-tests.sh" --check-baseline
 }
 
 #: The main checkout's .mutation/, where the operator's 30-90 minute runs leave their evidence.

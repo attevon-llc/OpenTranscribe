@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Print the ``entry`` of local pre-commit hooks, so other tools run the exact hook command.
 
-``scripts/lane-check.sh`` uses this instead of copying hook commands: a copied command drifts the
+``scripts/dev/lane-check.sh`` uses this instead of copying hook commands: a copied command drifts the
 moment someone edits the hook, and the drift is silent (the copy keeps passing while the hook
 checks something else). A ``language: python`` hook's entry starts with ``python``, which
 pre-commit resolves inside the hook's own environment; ``--python`` substitutes the interpreter

@@ -39,10 +39,10 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-TEST_MATRIX = REPO_ROOT / "scripts" / "test-matrix.sh"
+TEST_MATRIX = REPO_ROOT / "scripts" / "test" / "test-matrix.sh"
 
 pytestmark = pytest.mark.skipif(
-    not TEST_MATRIX.exists(), reason="scripts/test-matrix.sh not present in this checkout"
+    not TEST_MATRIX.exists(), reason="scripts/test/test-matrix.sh not present in this checkout"
 )
 
 

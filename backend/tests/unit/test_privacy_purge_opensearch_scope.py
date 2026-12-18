@@ -364,7 +364,7 @@ def test_the_not_in_scope_test_plans_as_an_anti_join(gov, index, speaker_os_seam
     from sqlalchemy import select
     from sqlalchemy import text
 
-    from app.services.privacy.purge_voiceprints import not_in_scope
+    from app.services.privacy.purge_voiceprints_queries import not_in_scope
 
     _world(gov, index, speaker_os_seams)
     scope = purge.PurgeScope("organization", organization_id=gov.org.id)
@@ -384,7 +384,7 @@ def test_the_not_in_scope_test_plans_as_an_anti_join(gov, index, speaker_os_seam
 def test_not_in_scope_selects_exactly_the_members_outside_the_scope(gov, index, speaker_os_seams):
     from sqlalchemy import select
 
-    from app.services.privacy.purge_voiceprints import not_in_scope
+    from app.services.privacy.purge_voiceprints_queries import not_in_scope
 
     world = _world(gov, index, speaker_os_seams)
     scope = purge.PurgeScope("organization", organization_id=gov.org.id)
@@ -665,12 +665,12 @@ def test_cross_scope_match_delete_plans_without_a_subplan(gov, index, speaker_os
     from sqlalchemy import or_
 
     from app.models.speaker import SpeakerMatch
-    from app.services.privacy.purge_voiceprints import _scope_speaker_ids
-    from app.services.privacy.purge_voiceprints import matches_touching
+    from app.services.privacy.purge_voiceprints_queries import matches_touching
+    from app.services.privacy.purge_voiceprints_queries import scope_speaker_ids
 
     _world(gov, index, speaker_os_seams)
     scope = purge.PurgeScope("organization", organization_id=gov.org.id)
-    in_scope = _scope_speaker_ids(scope)
+    in_scope = scope_speaker_ids(scope)
 
     old_shape = delete(SpeakerMatch).where(
         or_(SpeakerMatch.speaker1_id.in_(in_scope), SpeakerMatch.speaker2_id.in_(in_scope))

@@ -1,4 +1,4 @@
-"""scripts/dependency-diff.py and the parsers in scripts/lib/dependency_*.py.
+"""scripts/security/dependency-diff.py and the parsers in scripts/lib/dependency_*.py.
 
 Two layers. Parser tests feed manifest text straight in. End-to-end tests build a throwaway git
 repo, commit two states and run the real ``main`` against the two refs, so they exercise the
@@ -29,7 +29,7 @@ import dependency_model as model
 
 def _load_cli() -> ModuleType:
     spec = importlib.util.spec_from_file_location(
-        "dependency_diff_under_test", ROOT / "scripts" / "dependency-diff.py"
+        "dependency_diff_under_test", ROOT / "scripts" / "security" / "dependency-diff.py"
     )
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
@@ -649,7 +649,7 @@ def test_real_repo_manifests_all_parse_and_cover_the_expected_files() -> None:
     inventory = inv.collect(model.WorktreeSource(ROOT))
     paths = set(inventory.manifests)
     assert len([p for p in paths if p.startswith("backend/requirements")]) == 6
-    for lock in ("package-lock.json", "frontend/package-lock.json", "docs-site/package-lock.json"):
+    for lock in ("frontend/package-lock.json", "docs-site/package-lock.json"):
         assert lock in paths
         assert lock.replace("package-lock", "package") in paths
     assert "backend/Dockerfile.prod" in paths and "docker-compose.yml" in paths

@@ -4,7 +4,7 @@
 //! Every pin is written out in full rather than taken from `Pins::CURRENT`, as cudakit's guide
 //! asks: a cudakit-build release that moves its defaults must never make committed artifacts
 //! stale. The pins move only together with a rebuild in the builder image, whose build
-//! arguments (engine/docker/Dockerfile.kernel-builder) carry the same values.
+//! arguments (engine/Dockerfile.kernel-builder) carry the same values.
 
 use cudakit_build::{Area, CubinArch, Pins, Project, Tier, TierCrate};
 
@@ -25,7 +25,7 @@ pub(crate) struct KernelProject {
     pub launched_by: &'static [(&'static str, &'static str)],
 }
 
-/// The feature lists the CUDA images build `ot-engine-server` with (engine/docker/Dockerfile's
+/// The feature lists the CUDA images build `ot-engine-server` with (engine/Dockerfile.prod's
 /// `ENGINE_FEATURES`: `cuda-rtx30` by default, one per card family in
 /// scripts/lib/component-platforms.sh, `cuda` for the portable flavour). Each is checked
 /// on its own against every project's `launched_by`.

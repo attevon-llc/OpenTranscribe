@@ -1,5 +1,5 @@
 //! Run the whole en_core_web_sm pipeline over JSONL documents, print the documents in the format
-//! of `scripts/spacy_oracle/dump_pipeline.py`, and report throughput on stderr.
+//! of `scripts/bench/spacy_oracle/dump_pipeline.py`, and report throughput on stderr.
 //!
 //!     cargo run --release -p ot-spacy --example spacy_pipeline -- \
 //!         PACKAGE INPUTS.jsonl [--threads N] > OUT.jsonl

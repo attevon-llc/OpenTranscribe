@@ -1,27 +1,27 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
   import { translateSpeakerLabel } from '$lib/i18n';
 
   const speakerNames = (names: string[]) => names.map(translateSpeakerLabel).join(', ');
   import './file-list-grid.css';
-  import { onMount, onDestroy, createEventDispatcher } from 'svelte';
+  import type { MediaFile } from '$lib/types/media';
+  import { onMount, onDestroy } from 'svelte';
   import { locale, t } from '$stores/locale';
-  import { activateFileRow, prefetchOnMouseDown, uploadDate } from '$lib/gallery/fileRowActions';
-  import { prefetchFileDetails, cancelPrefetch } from '$lib/gallery/prefetch';
+  import {
+    forwardRowClicks,
+    NO_SELECTION,
+    uploadDate,
+    type RowSelection,
+  } from '$lib/gallery/fileRowActions';
+  import FileRowLink from './FileRowLink.svelte';
   import FileSelectCheckbox from './FileSelectCheckbox.svelte';
   import FileRowStatus from './FileRowStatus.svelte';
   import HiddenBadge from './HiddenBadge.svelte';
   import HoldBadge from '$components/ui/HoldBadge.svelte';
-  import type { MediaFile } from '$lib/types/media';
 
   export let items: MediaFile[] = [];
   export let scrollContainer: HTMLElement | null = null;
-  export let isSelecting: boolean = false;
-  export let selectedFiles: Set<string> = new Set();
-  export let pendingNewFiles: Set<string> = new Set();
-  export let pendingDeletions: Set<string> = new Set();
-
-  const dispatch = createEventDispatcher<{ errorclick: MediaFile }>();
+  export let selection: RowSelection = NO_SELECTION;
+  $: ({ isSelecting, selectedFiles, pendingNewFiles, pendingDeletions } = selection);
 
   // Virtual scrolling config
   const ROW_HEIGHT = 44;
@@ -127,14 +127,6 @@
 
   // Track which row is currently navigating (double-click guard + visual feedback)
   let navigatingTo: string | null = null;
-
-  function handleRowClick(file: MediaFile, e: MouseEvent) {
-    navigatingTo = activateFileRow(file, e, isSelecting, navigatingTo);
-  }
-
-  function handleErrorClick(file: MediaFile) {
-    dispatch('errorclick', file);
-  }
 </script>
 
 <div class="file-list" role="grid" aria-rowcount={items.length}>
@@ -189,14 +181,10 @@
           />
         {/if}
 
-        <a
-          href={isSelecting ? '#' : resolve('/files/[id]', { id: file.uuid })}
-          class="file-list-link"
-          on:click={(e) => handleRowClick(file, e)}
-          on:mousedown={() => prefetchOnMouseDown(file, isSelecting)}
-          on:mouseenter={() => !isSelecting && prefetchFileDetails(file.uuid, file.status)}
-          on:mouseleave={cancelPrefetch}
-        >
+        <!-- Stretched link: the row's one anchor is the title; its ::after covers the row so a
+             click anywhere opens the file, and the error-state status button sits above it
+             instead of nested inside a link. -->
+        <div class="file-list-link" use:forwardRowClicks>
           <!-- Type Icon -->
           <div class="list-cell list-cell-type">
             {#if file.content_type && file.content_type.startsWith('video/')}
@@ -254,7 +242,11 @@
 
           <!-- Title -->
           <div class="list-cell list-cell-title">
-            <span class="file-title" dir="auto">{file.title || file.filename}</span>
+            <span class="file-title" dir="auto">
+              <FileRowLink {file} {isSelecting} bind:navigatingTo>
+                {file.title || file.filename}
+              </FileRowLink>
+            </span>
             <HiddenBadge {file} showUnhide={false} />
             <HoldBadge hold={file.hold} />
           </div>
@@ -295,9 +287,9 @@
 
           <!-- Status -->
           <div class="list-cell list-cell-status">
-            <FileRowStatus {file} showLabel on:errorclick={(e) => handleErrorClick(e.detail)} />
+            <FileRowStatus {file} showLabel on:errorclick />
           </div>
-        </a>
+        </div>
       </div>
     {/each}
 
@@ -356,6 +348,7 @@
     color: inherit;
     align-items: center;
     height: 100%;
+    position: relative;
   }
 
   .file-list-row.navigating .file-list-link {
@@ -461,6 +454,16 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* Everything with its own tooltip sits above the stretched link, so the tooltip shows;
+     a click on it is forwarded to the row's anchor (forwardRowClicks). */
+  .monologue-label,
+  .speaker-names,
+  .file-list-link :global(.badge) {
+    position: relative;
+    z-index: var(--z-base);
+    cursor: pointer;
   }
 
   .list-cell-speakers {

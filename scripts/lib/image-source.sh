@@ -189,7 +189,7 @@ image_source_prepare() {
     if [ "${#missing[@]}" -gt 0 ]; then
         echo "❌ --local-images ${LOCAL_IMAGES_TAG}: these images are not in the local daemon:" >&2
         printf '     - %s\n' "${missing[@]}" >&2
-        echo "   Build them once: ./scripts/release.sh build ${LOCAL_IMAGES_TAG}" >&2
+        echo "   Build them once: ./scripts/release/release.sh build ${LOCAL_IMAGES_TAG}" >&2
         exit 1
     fi
     [ "${ENVIRONMENT:-}" = "dev" ] || return 0

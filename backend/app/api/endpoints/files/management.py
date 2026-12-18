@@ -10,7 +10,6 @@ from fastapi import HTTPException
 from fastapi import Query
 from fastapi import Request
 from fastapi import status
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
@@ -24,146 +23,23 @@ from app.db.base import get_db
 from app.legal.processing_gate import require_processing_allowed_for_file
 from app.models.media import FileStatus
 from app.models.user import User
+from app.schemas.media import CancelFileResponse
 from app.services.access.request_context import RequestContext
-from app.services.jobs.file_retry import is_file_safe_to_delete
 from app.services.jobs.stuck_file_recovery import check_for_stuck_files
-from app.services.jobs.stuck_file_recovery import is_file_stuck
 from app.services.jobs.stuck_file_recovery import recover_stuck_file
 from app.services.jobs.task_cancel import cancel_active_task
-from app.services.system import system_settings_service
-from app.services.transcription.error_categorization_service import ErrorCategorizationService
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-class FileStatusDetail(BaseModel):
-    """Detailed file status information."""
-
-    file_uuid: str
-    filename: str
-    status: str
-    can_delete: bool
-    can_retry: bool
-    can_cancel: bool
-    is_stuck: bool
-    retry_count: int
-    max_retries: int
-    active_task_id: str | None = None
-    task_started_at: str | None = None
-    task_last_update: str | None = None
-    last_error_message: str | None = None
-    recovery_attempts: int = 0
-    force_delete_eligible: bool = False
-    actions_available: list[str] = []
-    recommendations: list[str] = []
-
-
-@router.get("/{file_uuid}/status-detail", response_model=FileStatusDetail)
-def get_file_status_detail(
-    file_uuid: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-    ctx: RequestContext = Depends(get_current_context),
-):
-    """Get detailed status information for a file."""
-    try:
-        is_admin = current_user.is_admin
-        db_file = get_media_file_by_uuid(
-            db, file_uuid, current_user.id, bypass=ctx.bypass, organization_id=ctx.org_id
-        )
-        file_id = db_file.id  # Get internal ID for task operations
-
-        # The effective ceiling is the admin-tunable SystemSettings value, never
-        # `MediaFile.max_retries` — nothing writes that column (see the retry-endpoint
-        # comment below), so reading it here reported a ceiling this file's own retry
-        # button did not enforce.
-        retry_config = system_settings_service.get_retry_config(db)
-
-        is_safe, delete_reason = is_file_safe_to_delete(db, file_id)
-
-        # This one file, read-only: the deployment-wide scan (which commits) is the sweep's job.
-        is_stuck = is_file_stuck(db, file_id, stuck_threshold_hours=1)
-
-        # Determine available actions
-        actions = []
-        recommendations = []
-
-        if db_file.status == FileStatus.PROCESSING and db_file.active_task_id:
-            actions.append("cancel")
-            if is_stuck:
-                recommendations.append("This file appears stuck. Consider cancelling and retrying.")
-
-        if db_file.status in [
-            FileStatus.ERROR,
-            FileStatus.CANCELLED,
-            FileStatus.ORPHANED,
-        ]:
-            actions.append("retry")
-            if system_settings_service.should_retry_file(db, int(db_file.retry_count or 0)):
-                recommendations.append("This file can be retried for processing.")
-            else:
-                recommendations.append(
-                    "This file has reached maximum retry attempts. Consider force deletion or admin intervention."
-                )
-
-        if is_safe or db_file.force_delete_eligible:
-            actions.append("delete")
-        elif is_admin:
-            actions.append("force_delete")
-
-        if is_stuck:
-            actions.append("recover")
-            recommendations.append("Auto-recovery may help resolve stuck processing.")
-
-        return FileStatusDetail(
-            file_uuid=str(db_file.uuid),
-            filename=str(db_file.filename),
-            status=str(db_file.status),
-            can_delete=is_safe,
-            can_retry=db_file.status
-            in [FileStatus.ERROR, FileStatus.CANCELLED, FileStatus.ORPHANED],
-            can_cancel=bool(
-                db_file.status == FileStatus.PROCESSING and db_file.active_task_id is not None
-            ),
-            is_stuck=is_stuck,
-            retry_count=int(db_file.retry_count or 0),
-            max_retries=int(retry_config["max_retries"]),
-            active_task_id=str(db_file.active_task_id) if db_file.active_task_id else None,
-            task_started_at=db_file.task_started_at.isoformat()
-            if db_file.task_started_at
-            else None,
-            task_last_update=db_file.task_last_update.isoformat()
-            if db_file.task_last_update
-            else None,
-            # Never put the raw exception text on the wire (issue #786) — a fixed,
-            # user-facing sentence from ErrorCategorizationService, not the raw message.
-            last_error_message=ErrorCategorizationService.user_message_for(
-                db_file.last_error_message
-            ),
-            recovery_attempts=int(db_file.recovery_attempts or 0),
-            force_delete_eligible=bool(db_file.force_delete_eligible),
-            actions_available=actions,
-            recommendations=recommendations,
-        )
-
-    except (HTTPException, DomainError):
-        raise
-    except Exception as e:
-        logger.exception(f"Error getting file status detail for {file_uuid}: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error retrieving file status details",
-        ) from e
-
-
-@router.post("/{file_uuid}/cancel")
+@router.post("/{file_uuid}/cancel", response_model=CancelFileResponse)
 def cancel_file_processing(
     file_uuid: str,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
-):
+) -> CancelFileResponse:
     """Cancel active processing for a file."""
     try:
         db_file = get_media_file_by_uuid(
@@ -195,7 +71,9 @@ def cancel_file_processing(
                 detail="Failed to cancel file processing",
             )
 
-        return {"message": "File processing cancelled successfully", "file_id": str(db_file.uuid)}
+        return CancelFileResponse(
+            message="File processing cancelled successfully", file_id=str(db_file.uuid)
+        )
 
     except (HTTPException, DomainError):
         raise

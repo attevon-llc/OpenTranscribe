@@ -651,9 +651,9 @@ and release a hold. Clean up everything created, per the dev-data rule.
 
 1. All the §6 tests are green; each must-fail-first test was observed red on an `ot-redcheck.`
    tree.
-2. `scripts/safe-precommit.sh run --all-files` plus `--hook-stage pre-push`.
-   `python3 scripts/audit-tests.py backend/tests` has 0 open findings.
-3. `./scripts/run-integration-tests.sh` passes on a stack started with `./opentr.sh start dev`.
+2. `scripts/dev/safe-precommit.sh run --all-files` plus `--hook-stage pre-push`.
+   `python3 scripts/guards/audit-tests.py backend/tests` has 0 open findings.
+3. `./scripts/test/run-integration-tests.sh` passes on a stack started with `./opentr.sh start dev`.
 4. Frontend `npm run check`, `npm run check:i18n`, build (budget gate) all pass.
 5. Manual pass in a browser on the dev stack, light and dark, en and ar:
    - restricted create/switch, seen as a second member;

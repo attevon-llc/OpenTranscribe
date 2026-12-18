@@ -43,7 +43,7 @@ WHITELIST = 'scripts/guards/vulture_whitelist.py'
 WHITELIST_GLOB = '*/guards/vulture_whitelist.py'
 STALE_KIND = 'whitelist'
 TARGETS = ('backend/app', 'backend/scripts', 'scripts', '.claude/skills', 'engine/crates')
-# Generated code: grpcio-tools stubs (scripts/gen-engine-proto.sh) define servicers and
+# Generated code: grpcio-tools stubs (scripts/build/gen-engine-proto.sh) define servicers and
 # registration helpers that are dispatched by gRPC, never called by name in this tree.
 EXCLUDE = ('*/engine_client/_gen/*',)
 PINNED_VULTURE = '2.16'
@@ -51,7 +51,7 @@ MIN_CONFIDENCE = '60'
 IGNORE_DECORATORS = (
     '@*router.*,@app.*,@celery_app.task,@*.connect,@field_validator,@model_validator,'
     '@computed_field,@event.listens_for,'
-    # Locust (scripts/perf/load/locustfile.py) registers tasks and event hooks by decorator.
+    # Locust (scripts/bench/perf/load/locustfile.py) registers tasks and event hooks by decorator.
     '@task,@tag,@events.*'
 )
 TAGS = (

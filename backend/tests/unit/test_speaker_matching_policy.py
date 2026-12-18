@@ -244,27 +244,6 @@ def test_a_strict_rebuild_raises_while_off_so_the_caller_erases_the_stale_voice(
     assert writes == []
 
 
-@pytest.mark.parametrize("allowed", [True, False])
-def test_the_batch_rebuild_skips_a_profile_whose_scope_is_off(db_session, profile_world, allowed):
-    build, writes = profile_world
-    profile = build(allowed=allowed)
-
-    result = ProfileEmbeddingService.batch_update_profile_embeddings(db_session, [profile.id])
-
-    assert result == {profile.id: allowed}
-    assert writes == ([profile.id] if allowed else [])
-
-
-def test_profiles_off_by_policy_names_the_layer_that_turned_each_off(db_session, profile_world):
-    build, _ = profile_world
-    off = build(allowed=False)
-    on = build(allowed=True)
-
-    reported = ProfileEmbeddingService.profiles_off_by_policy(db_session, [off.id, on.id])
-
-    assert {pid: d.locked_by for pid, d in reported.items()} == {off.id: "organization"}
-
-
 def test_the_instance_switch_skips_every_profile(db_session, profile_world):
     build, writes = profile_world
     profile = build(allowed=True)

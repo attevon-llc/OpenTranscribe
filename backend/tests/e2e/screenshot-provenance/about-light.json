@@ -6,7 +6,7 @@
   "git_dirty": false,
   "git_dirty_paths": 0,
   "reason": "v0.7.0 settings/privacy spacing restyle (SUI-FIN), purge dialog checkbox, About copy now names the Rust engine and its models (FECOPY)",
-  "captured_by": "scripts/e2e/update-visual-baselines.sh",
+  "captured_by": "scripts/test/e2e/update-visual-baselines.sh",
   "stack": {
     "compose_project": "otfresh-visual",
     "port_offset": 100,

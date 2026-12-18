@@ -286,7 +286,7 @@ There is no hybrid mode. A card too small for Whisper is refused for transcripti
 
 3. Upload a test file. While it processes, `nvidia-smi` shows memory held by the `ot-engine` process.
 
-If the file stays in processing, the engine is probably not ready: its log says which model set is missing; run `./scripts/download-models.sh` to provision it (source checkout: `./opentr.sh engine models status` shows each set).
+If the file stays in processing, the engine is probably not ready: its log says which model set is missing; run `./scripts/ops/download-models.sh` to provision it (source checkout: `./opentr.sh engine models status` shows each set).
 
 ## Next Steps
 

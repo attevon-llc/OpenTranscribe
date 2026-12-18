@@ -82,7 +82,7 @@ a small CPU instance, and chat is limited to the canned conversations in the bun
 ## Instance size and cost
 
 Target an AWS Graviton (arm64) `t4g.large` (2 vCPU, 8 GiB). The lite image is multi-arch
-(`./scripts/docker-build-push.sh list-platforms` prints `lite  cpu  linux/amd64,linux/arm64`),
+(`./scripts/build/docker-build-push.sh list-platforms` prints `lite  cpu  linux/amd64,linux/arm64`),
 so it runs natively on Graviton. Move to `t4g.xlarge` (4 vCPU, 16 GiB) only if OpenSearch (the
 largest consumer) runs short of memory: watch `docker stats` and `free -m` after a reset and
 under a few visitors. Resize **vertically** (stop, change instance type, start); do not add
@@ -136,13 +136,13 @@ alarm on `CPUSurplusCreditsCharged` too, or choose standard mode.
 4. Run the first reset, which seeds the library and opens the site:
 
    ```bash
-   DEMO_SEED_BUNDLE=/opt/opentranscribe-demo-seed/current scripts/demo/demo-reset.sh
+   DEMO_SEED_BUNDLE=/opt/opentranscribe-demo-seed/current scripts/ops/demo/demo-reset.sh
    ```
 
-5. Install the timers (both units ship in `scripts/demo/systemd/`; edit the paths first):
+5. Install the timers (both units ship in `scripts/ops/demo/systemd/`; edit the paths first):
 
    ```bash
-   sudo cp scripts/demo/systemd/opentranscribe-demo-*.{service,timer} /etc/systemd/system/
+   sudo cp scripts/ops/demo/systemd/opentranscribe-demo-*.{service,timer} /etc/systemd/system/
    sudo systemctl daemon-reload
    sudo systemctl enable --now opentranscribe-demo-reset.timer opentranscribe-demo-upgrade.timer
    ```
@@ -191,8 +191,8 @@ cloud). Visitors reach Cloudflare, Cloudflare reaches nginx on the instance.
    the diff and commit:
 
    ```bash
-   scripts/demo/refresh-cloudflare-ips.sh           # rewrite from Cloudflare's lists
-   scripts/demo/refresh-cloudflare-ips.sh --check   # exit 1 when the snapshot is stale
+   scripts/ops/demo/refresh-cloudflare-ips.sh           # rewrite from Cloudflare's lists
+   scripts/ops/demo/refresh-cloudflare-ips.sh --check   # exit 1 when the snapshot is stale
    ```
 
    Run the same lists into the security-group prefix list when they change. Cloudflare rarely
@@ -224,7 +224,7 @@ could then pick their own address with an `X-Forwarded-For` header.
 
 ## Nightly reset
 
-`scripts/demo/demo-reset.sh` puts the demo back to its seed every night at 04:00 UTC and after
+`scripts/ops/demo/demo-reset.sh` puts the demo back to its seed every night at 04:00 UTC and after
 every upgrade:
 
 1. stops nginx, so the site is closed while it works;
@@ -240,7 +240,7 @@ is nothing to close, so it refuses and changes nothing. The reset takes 10 to 20
 
 ## Upgrades
 
-`scripts/demo/demo-upgrade.sh` runs every 15 minutes. It reads the latest published release
+`scripts/ops/demo/demo-upgrade.sh` runs every 15 minutes. It reads the latest published release
 from GitHub (or `DEMO_TARGET_TAG`, to run a pre-release), and when it differs from
 `OT_IMAGE_TAG` it:
 
@@ -251,7 +251,7 @@ from GitHub (or `DEMO_TARGET_TAG`, to run a pre-release), and when it differs fr
 If the check fails it rolls back with `./opentranscribe.sh update --rollback`, resets again and
 exits with an error. Across a release that added a service or moved a data service forward (0.6.x
 to 0.7.0), that rollback refuses before stopping anything; see
-[Rolling back to 0.6.x](./upgrading-to-0-7-0.md#rolling-back-to-06x). It writes the outcome to `demo-status.json` in the install directory; the API reads it (mounted read-only) to show the last upgrade time on the login page. To have `./scripts/release.sh finish` wait for the demo to reach the new tag, set `DEMO_STATUS_CMD` (for example `ssh demo cat /opt/opentranscribe/demo-status.json`) or `DEMO_STATUS_FILE` in the releaser's environment.
+[Rolling back to 0.6.x](./upgrading-to-0-7-0.md#rolling-back-to-06x). It writes the outcome to `demo-status.json` in the install directory; the API reads it (mounted read-only) to show the last upgrade time on the login page. To have `./scripts/release/release.sh finish` wait for the demo to reach the new tag, set `DEMO_STATUS_CMD` (for example `ssh demo cat /opt/opentranscribe/demo-status.json`) or `DEMO_STATUS_FILE` in the releaser's environment.
 `--dry-run` prints every command without running any. Exit codes: `0` upgraded or already
 current, `1` upgrade failed and rolled back, `2` bad input, `3` another reset or upgrade is
 running, `4` the rollback failed too.
@@ -274,7 +274,7 @@ Each item in `manifest.json` records its source, licence, licence page and attri
 these licences are accepted: CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0, the Public Domain Mark, and works
 of the US federal government. Every item must declare that it contains no private individual;
 any personal details used to show redaction must be invented and marked `synthetic_pii`.
-`demo/seed-catalog.json` lists the candidate sources. Check a bundle before copying it to the
+`deploy/demo/seed-catalog.json` lists the candidate sources. Check a bundle before copying it to the
 host:
 
 ```bash
@@ -298,7 +298,7 @@ writing a partial bundle.
 
 ### What goes in the bundle
 
-`demo/seed-catalog.json` lists the candidate sources by collection. Each item in a bundle names
+`deploy/demo/seed-catalog.json` lists the candidate sources by collection. Each item in a bundle names
 its `collection`, one of: News, Government meetings & public talks, Business & finance, Training & education,
 Science & briefings, Privacy demo. The seeder creates each collection for the demo user and files
 the item in it; `demo_seed validate` refuses an item whose collection is missing or unknown.
@@ -330,13 +330,13 @@ throwaway stack:
 
 1. Seed the bundle's recordings into a `--fresh` stack with `DEMO_MODE=false` and configure a
    real model for the demo user (for example a vLLM server).
-2. Write the questions in `demo/conversation-prompts.json` (conversation id, title, the bundle
+2. Write the questions in `deploy/demo/conversation-prompts.json` (conversation id, title, the bundle
    item ids it covers, the questions).
 3. Run the generator, which asks each question over the chat API and writes the answers, with
    their citations, into the bundle:
 
    ```bash
-   DEMO_USER_PASSWORD=... python3 scripts/demo/generate_demo_conversations.py \
+   DEMO_USER_PASSWORD=... python3 scripts/ops/demo/generate_demo_conversations.py \
        --bundle /path/to/bundle --base-url http://localhost:<frontend port> \
        --email demo@example.com
    ```
@@ -412,7 +412,7 @@ Run every item once before the demo is public, and again after the first upgrade
 - [ ] The finished conversations open in the chat sidebar, with citations; sending a message
       is refused.
 - [ ] `systemctl list-timers 'opentranscribe-demo-*'` shows both timers, and
-      `scripts/demo/demo-reset.sh --dry-run` and `scripts/demo/demo-upgrade.sh --dry-run`
+      `scripts/ops/demo/demo-reset.sh --dry-run` and `scripts/ops/demo/demo-upgrade.sh --dry-run`
       print their plans.
 - [ ] After a reset (run it once by hand), the site is open again and the library is seeded.
 - [ ] `demo-status.json` exists after the first upgrade and has the contract below.
@@ -442,7 +442,7 @@ To roll back by hand (for example after a bad release that passed `/health`):
 sudo systemctl stop opentranscribe-demo-upgrade.timer     # stop it re-upgrading
 cd /opt/opentranscribe
 ./opentranscribe.sh update --rollback && ./opentranscribe.sh update-full
-DEMO_SEED_BUNDLE=/opt/opentranscribe-demo-seed/current scripts/demo/demo-reset.sh
+DEMO_SEED_BUNDLE=/opt/opentranscribe-demo-seed/current scripts/ops/demo/demo-reset.sh
 ```
 
 Pin the good release with `DEMO_TARGET_TAG=<tag>` in the service environment before enabling the
@@ -457,7 +457,7 @@ the site is closed on purpose, so fix the cause and run the reset.
 | Site closed after a reset, nginx stopped | A reset step failed on purpose. Read `journalctl -u opentranscribe-demo-reset.service`, fix, rerun `demo-reset.sh`. |
 | Reset takes more than 20 minutes | The search model is still loading; the `up --wait` allows `DEMO_UP_TIMEOUT` (900 s). If it times out, check memory (`free -m`): resize to `t4g.xlarge`. |
 | `demo-reset.sh` exits 3 | Another reset or upgrade holds the lock. Wait; do not delete the lock while one runs. |
-| All visitors share one rate limit | The Cloudflare overlay is not in use: `DEMO_MODE=true`, the nginx overlay and `nginx/cloudflare-real-ip.conf` must all be present. Run `./opentranscribe.sh update-full`, refresh with `scripts/demo/refresh-cloudflare-ips.sh`. |
+| All visitors share one rate limit | The Cloudflare overlay is not in use: `DEMO_MODE=true`, the nginx overlay and `nginx/cloudflare-real-ip.conf` must all be present. Run `./opentranscribe.sh update-full`, refresh with `scripts/ops/demo/refresh-cloudflare-ips.sh`. |
 | Cloudflare 525 or 526 | Origin certificate missing or wrong: `nginx/ssl/server.crt` and `.key` must be the Origin CA pair for the hostname, SSL mode Full (strict). |
 | Cloudflare 522 | The security group does not allow Cloudflare's ranges (refresh the prefix list), or nginx is stopped. |
 | Seeder refuses | `DEMO_USER_EMAIL` or `DEMO_USER_PASSWORD` is not set, or the bundle fails `demo_seed validate`; the message names the item. |

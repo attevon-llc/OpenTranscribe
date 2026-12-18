@@ -2,7 +2,7 @@
 "compute_type": "float32",
 "ctranslate2": "4.8.4",
 "device": "cpu",
-"generator": "scripts/wn_oracle/search_semantics_ct2.py",
+"generator": "scripts/bench/wn_oracle/search_semantics_ct2.py",
 "models": {
 "flat": {
 "cases": [

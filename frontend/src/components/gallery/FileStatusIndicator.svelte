@@ -116,6 +116,10 @@
     width: fit-content;
     max-width: 100%;
     white-space: nowrap;
+    /* Above the row link's stretched ::after: the error control is its own target, and the
+       tooltip of every status stays reachable. */
+    position: relative;
+    z-index: var(--z-base);
   }
 
   /* A long label ("Click for error details") must clip inside a fixed-width list column

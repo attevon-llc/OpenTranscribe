@@ -1,5 +1,5 @@
 """Which voiceprints a live session may be matched against (issue #69). Real Postgres
-(``scripts/run-backend-tests.sh --throwaway-db``); the vectors are not read here."""
+(``scripts/test/run-backend-tests.sh --throwaway-db``); the vectors are not read here."""
 
 from __future__ import annotations
 

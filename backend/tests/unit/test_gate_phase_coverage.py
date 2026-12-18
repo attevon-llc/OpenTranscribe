@@ -1,6 +1,6 @@
 """Every marked test must live where the pre-merge gate's phase for that marker looks.
 
-``scripts/run-integration-tests.sh`` runs its marker phases over an explicit path list rather
+``scripts/test/run-integration-tests.sh`` runs its marker phases over an explicit path list rather
 than all of ``tests/``: collecting the full tree to find a couple of dozen tests costs tens of
 seconds per phase. That is a worthwhile saving, but it introduces a way to be silently wrong —
 a marked test added anywhere else would simply never run, and the gate would still report
@@ -28,7 +28,7 @@ from pathlib import Path
 import pytest
 
 _TESTS_ROOT = Path(__file__).resolve().parents[1]
-_GATE_SCRIPT = _TESTS_ROOT.parents[1] / "scripts" / "run-integration-tests.sh"
+_GATE_SCRIPT = _TESTS_ROOT.parents[1] / "scripts" / "test" / "run-integration-tests.sh"
 
 #: (marker, phase title in the gate script). One row per narrowed phase. Adding a phase that
 #: selects by marker over an explicit path list means adding a row here, or the narrowing is

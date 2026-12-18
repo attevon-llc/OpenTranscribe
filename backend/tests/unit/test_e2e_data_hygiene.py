@@ -8,7 +8,7 @@ indexed, and stored for good.
 
 Until now that rule was enforced by nothing, and it had already been broken: a
 registration test with a hard-coded ``test@example.com`` created a real account on the
-live stack that had to be deleted by hand. ``scripts/cleanup-test-users.py`` exists
+live stack that had to be deleted by hand. ``scripts/dev/cleanup-test-users.py`` exists
 because of that class of leak, and its own keep-list still carries ``test@example.com``
 as though it were a legitimate dev account.
 
@@ -1173,7 +1173,7 @@ def test_export_srt_via_api(api_token, backend_url):
     listing = requests.get(f"{backend_url}/api/files", headers=h, timeout=30)
     file_uuid = listing.json()["items"][0]["uuid"]
     resp = requests.get(
-        f"{backend_url}/api/files/{file_uuid}/subtitles", params={"subtitle_format": "srt"}
+        f"{backend_url}/api/files/{file_uuid}/export", params={"format": "srt"}
     )
 """
 

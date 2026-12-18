@@ -1,4 +1,4 @@
-# The ONE place a known npm or pip advisory may be tolerated (scripts/dependency-audit.py).
+# The ONE place a known npm or pip advisory may be tolerated (scripts/security/dependency-audit.py).
 #
 # Every entry needs: advisory (the GHSA id npm/pip-audit prints), ecosystem (npm | pip), package,
 # a written reason (why it does not apply or why no fix exists, and what retires it) and an

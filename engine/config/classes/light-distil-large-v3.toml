@@ -1,6 +1,6 @@
 # Class light-distil-large-v3: the engine's one Whisper slot serves distil-whisper/distil-large-v3, English only, 32 encoder and 2 decoder layers instead of
 # large-v3-turbo. Apply it with gpu.classes = ["light-distil-large-v3"] (OT_ENGINE__GPU__CLASSES='["light-distil-large-v3"]'),
-# after provisioning the model with OT_ENGINE_OPTIONAL_SETS=whisper-distil-large-v3-native (scripts/download-models.sh).
+# after provisioning the model with OT_ENGINE_OPTIONAL_SETS=whisper-distil-large-v3-native (scripts/ops/download-models.sh).
 #
 # The lane and VRAM values below are PROVISIONAL, derived, not measured: the model's accuracy was measured
 # (AMI dev, 2026-12-08) but its lane shape was not tuned. The catalog offers the model only when its id is

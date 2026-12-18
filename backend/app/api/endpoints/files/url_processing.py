@@ -337,24 +337,3 @@ def process_media_url(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Internal server error processing media URL",
         ) from e
-
-
-@router.get("/youtube/quota")
-def get_youtube_download_quota(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-):
-    """Get user's remaining YouTube download quota.
-
-    Sync handler: the quota lookup is a blocking Redis read (issue #284 A2.4).
-
-    Returns:
-        dict: Quota information with hourly/daily remaining and limits.
-            - hourly_remaining: Downloads left this hour (-1 if unlimited)
-            - daily_remaining: Downloads left today (-1 if unlimited)
-            - hourly_limit: Max downloads per hour (-1 if unlimited)
-            - daily_limit: Max downloads per day (-1 if unlimited)
-    """
-    from app.services.media_sources.youtube_rate_limiter import youtube_rate_limiter
-
-    return youtube_rate_limiter.get_remaining_quota(current_user.id, db)

@@ -53,7 +53,7 @@ _IGNORED_DATA = {
     ),
     "docs/results/benchmark-corpus/speaker_bank.sha256": (
         "pins the speaker bank under the main checkout's git-ignored benchmark/speaker_bank/ "
-        "(scripts/speaker_bank/CLAUDE.md); committed empty until the first bank run fills it"
+        "(scripts/bench/speaker_bank/CLAUDE.md); committed empty until the first bank run fills it"
     ),
     "engine/crates/ot-encoder/tests/fixtures/real/MANIFEST.sha256": (
         "pins the real-model encoder oracle outputs that reference_real.rs reads from "
@@ -77,18 +77,18 @@ _IGNORED_DATA = {
     ),
     "engine/crates/ot-engine-text/tests/fixtures/gliner_real.sha256": (
         "pins the recorded real GLiNER-PII calls over PII-300, PII-ADV, Nemotron-PII and the "
-        "baseline-3 and Earnings-21 transcripts that scripts/pii_oracle/dump_patterns.py "
+        "baseline-3 and Earnings-21 transcripts that scripts/bench/pii_oracle/dump_patterns.py "
         "--gliner real writes to .claude/work/model-parity/gliner-real; third-party text, so "
         "only the sha256 lines are committed (gliner_parity.rs header)"
     ),
     "engine/crates/ot-engine-text/tests/fixtures/gliner_refs.sha256": (
-        "pins the GLiNER forward-pass oracle (pii, e21, edge) that scripts/encoder_oracle/"
+        "pins the GLiNER forward-pass oracle (pii, e21, edge) that scripts/bench/encoder_oracle/"
         "gliner_refs.py writes to .claude/work/model-parity/gliner-refs; the e21 case is "
         "Earnings-21 text (CC BY-SA 4.0), so the outputs stay outside git"
     ),
     "engine/crates/ot-pii/tests/fixtures/third_party.sha256": (
         "pins the third-party pattern-oracle sets (b3, b3v070, e21, nemo500) that "
-        "scripts/pii_oracle/dump_patterns.py writes outside git; its header says only the "
+        "scripts/bench/pii_oracle/dump_patterns.py writes outside git; its header says only the "
         "sha256 is committed for them, the in-house sets beside it are committed in full"
     ),
     "engine/crates/ot-spacy/tests/fixtures/pipeline_parity.sha256": (

@@ -16,7 +16,7 @@ DOCKERFILES = {
     "backend-full": ROOT / "backend/Dockerfile.prod",
     "backend-lite": ROOT / "backend/Dockerfile.lite",
     "frontend": ROOT / "frontend/Dockerfile.prod",
-    "docs": ROOT / "docs-site/Dockerfile",
+    "docs": ROOT / "docs-site/Dockerfile.prod",
 }
 LOCAL = (ROOT / "scripts/lib/prod-images.sh").read_text()
 COMPONENT_BUILDS = (ROOT / "scripts/lib/component-builds.sh").read_text()
@@ -33,7 +33,7 @@ def test_dockerfile_declares_git_sha(name):
         "backend/Dockerfile.prod",
         "backend/Dockerfile.lite",
         "frontend/Dockerfile.prod",
-        "docs-site/Dockerfile",
+        "docs-site/Dockerfile.prod",
     ],
 )
 def test_local_build_passes_git_sha_for_every_dockerfile(dockerfile):

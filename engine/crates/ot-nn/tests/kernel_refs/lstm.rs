@@ -1,5 +1,5 @@
 //! The `nlstm` references against `torch.nn.LSTM(bidirectional=True, batch_first=True)` over
-//! `pack_padded_sequence` (`scripts/encoder_oracle/lstm_refs.py`): the layer in PyTorch's layout,
+//! `pack_padded_sequence` (`scripts/bench/encoder_oracle/lstm_refs.py`): the layer in PyTorch's layout,
 //! and the packed path the device runs (gate rows packed per unit, the projection rounded to FP32,
 //! then one recurrence per direction).
 

@@ -7,7 +7,7 @@ Each entry names the licence it claims and where that claim is proven; ``--check
 proof and fails when it disagrees, so a licence changed at the source cannot go unnoticed.
 
 Proof kinds (``proof.kind``, ``proof.ref``):
-    pip       package row of ``security-reports/license-compliance/pinned-requirements-licenses.csv``
+    pip       package row of ``security/reports/license-compliance/pinned-requirements-licenses.csv``
     npm       the same file, npm rows (both are the licence gate's own output)
     cargo     ``engine/THIRD_PARTY_LICENSES.md``: the crate sits under that licence's heading
     model     ``engine/models/manifest.toml``: ``license`` of the named set
@@ -35,7 +35,7 @@ from pathlib import Path
 CREDITS = Path('frontend/src/lib/data/credits.json')
 PAGE = Path('docs-site/docs/legal/acknowledgements.md')
 NOTICE = Path('NOTICE')
-LICENCE_CSV = Path('security-reports/license-compliance/pinned-requirements-licenses.csv')
+LICENCE_CSV = Path('security/reports/license-compliance/pinned-requirements-licenses.csv')
 CARGO_LICENCES = Path('engine/THIRD_PARTY_LICENSES.md')
 MANIFEST = Path('engine/models/manifest.toml')
 COMPOSE = Path('docker-compose.yml')

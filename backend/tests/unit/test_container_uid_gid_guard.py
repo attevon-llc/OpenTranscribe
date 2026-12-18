@@ -43,7 +43,7 @@ _OWNERSHIP_RE = re.compile(r"\b(chown|chgrp|--chown)\b[^\n]*\b1000:1000\b")
 #: The shape issue #580 actually shipped: a variable DEFAULT, with no chown on the line.
 #: `_OWNERSHIP_RE` requires a chown/chgrp/--chown token, so it scored the real offending
 #: line -- `UID_GID="${SHARED_VOLUME_OWNER:-1000:1000}"` -- clean. Recovered from git:
-#:   git log -p --follow -- scripts/fix-shared-volume-perms.sh
+#:   git log -p --follow -- scripts/ops/fix-shared-volume-perms.sh
 _ASSIGNMENT_RE = re.compile(r"^\s*(?:export\s+)?\w*(?:UID|GID|OWNER)\w*\s*=[^\n]*\b1000:1000\b")
 
 #: ``<relative path>:<line number>`` -> written reason. Empty on purpose: every offender was
@@ -91,7 +91,7 @@ def test_no_shell_script_hardcodes_the_wrong_container_gid() -> None:
     assert not offenders, (
         "These lines chown to 1000:1000, but the container user is "
         f"{_EXPECTED} (appuser: useradd -u 1000 + groupadd -r). Use "
-        '"$CONTAINER_UID_GID" (scripts/common.sh) or "${CONTAINER_UID_GID:-1000:999}" '
+        '"$CONTAINER_UID_GID" (scripts/lib/common.sh) or "${CONTAINER_UID_GID:-1000:999}" '
         f"in a standalone script:\n  " + "\n  ".join(offenders)
     )
 
@@ -155,10 +155,10 @@ def test_scanner_stays_silent_on_clean_shapes(label: str, line: str) -> None:
 #: Widened from a single common.sh check (issue #602) so a regression in any ONE of the
 #: four standalone-default sites can't hide behind the other three staying correct.
 _DEFAULT_SITES = {
-    "scripts/common.sh": 'CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"',
+    "scripts/lib/common.sh": 'CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"',
     "opentranscribe.sh": 'CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"',
-    "scripts/fix-model-permissions.sh": 'CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"',
-    "scripts/fix-shared-volume-perms.sh": 'UID_GID="${SHARED_VOLUME_OWNER:-1000:999}"',
+    "scripts/ops/fix-model-permissions.sh": 'CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"',
+    "scripts/ops/fix-shared-volume-perms.sh": 'UID_GID="${SHARED_VOLUME_OWNER:-1000:999}"',
 }
 
 

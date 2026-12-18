@@ -121,7 +121,7 @@ Matching: the password is NFKC-normalised and its SHA-1 compared. Because the ha
 case-exact, the lowercased and case-folded forms are checked too, so `PASSWORD` is caught by the
 entry for `password`.
 
-**Air-gapped installs.** `scripts/build-offline-package.sh` builds the list into the package (set
+**Air-gapped installs.** `scripts/build/build-offline-package.sh` builds the list into the package (set
 `INCLUDE_PASSWORD_BLOCKLIST=false` to skip it) and `install-offline-package.sh` installs it under
 `models/password-blocklist/`. Or build it on a connected machine and copy that directory.
 

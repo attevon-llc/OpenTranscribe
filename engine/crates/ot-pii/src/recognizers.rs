@@ -2,7 +2,7 @@
 //! `v0.6.1:backend/app/services/redaction/detectors/pii_presidio.py`), in registry order.
 //!
 //! Their patterns, scores, context words and flags are data, `data/presidio.json`, recorded
-//! from the app's own `_build_analyzer(use_gliner=False)` by `scripts/pii_oracle/gen_data.py`
+//! from the app's own `_build_analyzer(use_gliner=False)` by `scripts/bench/pii_oracle/gen_data.py`
 //! (Presidio is MIT-licensed; see NOTICE). What each recognizer does with a match (Luhn, IBAN,
 //! SSN and IP rules, the email suffix check, phone matching) is code, chosen by name.
 

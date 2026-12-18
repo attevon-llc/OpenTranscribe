@@ -11,7 +11,7 @@
 #
 # The secret comes from the container environment at start; nothing is baked into the image.
 # With no FLOWER_PASSWORD the header is cleared, so Flower keeps refusing (fail closed).
-# FLOWER_AUTH_CONF moves the output, for a host-run nginx (scripts/pki/nginx-pki-dev.conf).
+# FLOWER_AUTH_CONF moves the output, for a host-run nginx (scripts/ops/pki/nginx-pki-dev.conf).
 set -eu
 
 out="${FLOWER_AUTH_CONF:-/etc/nginx/flower-auth/authorization.conf}"

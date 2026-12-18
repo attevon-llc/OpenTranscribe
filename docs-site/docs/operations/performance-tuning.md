@@ -29,7 +29,7 @@ WHISPER_BEAM_SIZE=1   # fastest, slightly less accurate
 
 **On the CPU** (a host without a card, or the `cpu` profile) the engine runs the same Whisper model graph on its own CPU threads. Two things keep that path fast, with no setting: the decoder's weights are packed once when the model loads, so each decoding step reads them in the layout the matrix kernel wants instead of repacking them on every call (this costs some extra RAM for the packed copy), and the voice-activity model runs on the engine's shared CPU pool rather than a single thread. Both give bit-identical results to the unpacked path on x86-64 with FMA (other CPU kernels are not yet checked). How much of the machine the engine takes is `cpu.profile`: `server` (the default) uses every core, `desktop` half of them at a lower priority (`OT_ENGINE__CPU__PROFILE=desktop`).
 
-**INT8 weights** are chosen per installed Whisper model in **Settings → Transcription & Speakers → Model library** (see [Model precision](../features/model-precision.md)); for the main slot the operator switch is `models.whisper-large-v3-turbo.native.weights`: `"f16"` (the default) or `"i8"`, which serves an export whose encoder linear layers are INT8 (on a card only; the CPU path computes in FP32 from the FP16 export). It stays `f16`: INT8 was measured against FP16 on 2026-12-08 (RTX 3080 Ti, AMI dev, 18 meetings, 9.67 h, 94,430 reference words, speaker detection off, one engine job at a time) and gives up accuracy for its speed. With `"i8"` set, `./scripts/download-models.sh` also writes the INT8 export.
+**INT8 weights** are chosen per installed Whisper model in **Settings → Transcription & Speakers → Model library** (see [Model precision](../features/model-precision.md)); for the main slot the operator switch is `models.whisper-large-v3-turbo.native.weights`: `"f16"` (the default) or `"i8"`, which serves an export whose encoder linear layers are INT8 (on a card only; the CPU path computes in FP32 from the FP16 export). It stays `f16`: INT8 was measured against FP16 on 2026-12-08 (RTX 3080 Ti, AMI dev, 18 meetings, 9.67 h, 94,430 reference words, speaker detection off, one engine job at a time) and gives up accuracy for its speed. With `"i8"` set, `./scripts/ops/download-models.sh` also writes the INT8 export.
 
 | Whisper large-v3-turbo, AMI dev | FP16 (default) | INT8 | INT8 minus FP16 |
 |---|---|---|---|
@@ -200,7 +200,7 @@ an embedding**. Any health check that reads model *state* calls that cluster hea
 you shrink the heap, verify with a real prediction:
 
 ```bash
-python3 scripts/verify-embedding-models.py --url http://localhost:9200
+python3 scripts/guards/verify-embedding-models.py --url http://localhost:9200
 ```
 
 ### ⚠️ A high heap percentage is usually NOT a problem
@@ -319,7 +319,7 @@ tasks just queue inside vLLM and per-summary latency rises with no throughput ga
 If vLLM runs out of memory, reduce `--max-num-seqs` or `--gpu-memory-utilization`. For slow first
 tokens add `--enable-prefix-caching`, and for requests that time out raise `--swap-space`.
 
-For evaluation runs, `scripts/run-summary-eval.sh --concurrency N` applies the same reasoning to the
+For evaluation runs, `scripts/bench/run-summary-eval.sh --concurrency N` applies the same reasoning to the
 summary-quality harness. See [Testing](../developer-guide/testing.md#summary-evaluation-concurrency).
 
 ## Celery Worker Tuning
@@ -431,7 +431,7 @@ orchestrator you can run more, provided the deployment does three things:
    The old warning on this page, that concurrent `search_index_maintenance` dispatches could
    corrupt a reindex, was about these steps before they were elected.
 3. **Engine models are provisioned once.** Replicas share one `ENGINE_MODELS_DIR`; provision it
-   once with `./scripts/download-models.sh` before starting them, so replicas never write the
+   once with `./scripts/ops/download-models.sh` before starting them, so replicas never write the
    same files, and check each engine with `./opentr.sh engine healthcheck --ready`.
 
 Multi-replica operation is not yet part of the release test matrix. Scaling the **workers**

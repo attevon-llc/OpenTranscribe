@@ -28,6 +28,8 @@
    */
   export let filtersActive = false;
 
+  $: selection = { isSelecting, selectedFiles, pendingNewFiles, pendingDeletions };
+
   const dispatch = createEventDispatcher();
 
   // Infinite scroll sentinel — bound here, surfaced to the parent so its
@@ -78,26 +80,10 @@
   <div data-testid="gallery-files-loaded">
     {#if $galleryViewMode === 'list'}
       <!-- List View (Virtual Scrolling) -->
-      <VirtualList
-        items={files}
-        {scrollContainer}
-        {isSelecting}
-        {selectedFiles}
-        {pendingNewFiles}
-        {pendingDeletions}
-        on:errorclick
-      />
+      <VirtualList items={files} {scrollContainer} {selection} on:errorclick />
     {:else}
       <!-- Grid View (Virtual Scrolling) -->
-      <VirtualGrid
-        items={files}
-        {scrollContainer}
-        {isSelecting}
-        {selectedFiles}
-        {pendingNewFiles}
-        {pendingDeletions}
-        on:errorclick
-      />
+      <VirtualGrid items={files} {scrollContainer} {selection} on:errorclick />
     {/if}
   </div>
 

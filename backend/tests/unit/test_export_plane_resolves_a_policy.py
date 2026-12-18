@@ -295,7 +295,6 @@ def test_the_export_plane_is_not_empty():
     keys = {key for key, _, _ in plane}
     # The three surfaces #673 / #85 / #863 each converted must be in the scan's sights.
     assert "GET /api/files/{file_uuid}/export" in keys
-    assert "GET /api/files/{file_uuid}/subtitles" in keys
     assert "GET /api/chat/conversations/{conversation_uuid}/export" in keys
 
 

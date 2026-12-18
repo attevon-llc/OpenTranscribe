@@ -1,6 +1,6 @@
 """Dockle's apt-cache rule is ignored only while hadolint still checks our own layers.
 
-``scripts/lib/scan-dockle.sh`` (sourced by ``scripts/security-scan.sh``) passes
+``scripts/lib/scan-dockle.sh`` (sourced by ``scripts/security/security-scan.sh``) passes
 ``--ignore DKL-DI-0005`` to dockle: the rule fails on the python:3.13-slim-trixie base layer,
 which clears the apt lists with apt 3's ``apt-get dist-clean`` that dockle v0.4.15 does not
 recognise (goodwithtech/dockle#282). That ignore is

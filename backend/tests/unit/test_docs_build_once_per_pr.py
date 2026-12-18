@@ -44,7 +44,7 @@ def test_the_one_pr_build_is_the_pre_push_hook_ci_runs() -> None:
     config = yaml.safe_load((REPO / ".pre-commit-config.yaml").read_text(encoding="utf-8"))
     hooks = [h for repo in config["repos"] for h in repo["hooks"] if h["id"] == "docs-build"]
     assert len(hooks) == 1 and hooks[0]["stages"] == ["pre-push"]
-    assert hooks[0]["entry"] == "scripts/docs-build.sh"
+    assert hooks[0]["entry"] == "scripts/build/docs-build.sh"
     push = next(
         s
         for s in _load("pre-commit.yml")["jobs"]["pre-commit-stage"]["steps"]

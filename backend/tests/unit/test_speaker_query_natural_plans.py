@@ -309,10 +309,6 @@ def test_owners_profiles_and_the_promoted_clusters_are_keyed_reads(seed_session,
     plan = plan_of(db, lambda: spq.clusters_promoted_to(db, promoted))
     assert scanned(plan) < POINT, render(plan)
 
-    total = sql_one(db, "SELECT count(*) FROM speaker_profile")
-    assert len(spq.list_all_speaker_profiles(db)) == total
-    plan_of(db, lambda: spq.list_all_speaker_profiles(db))
-
 
 def test_speaker_collections_of_a_tenant_and_their_member_counts(seed_session, seed_handle):
     db, h = seed_session, seed_handle
@@ -329,11 +325,6 @@ def test_speaker_collections_of_a_tenant_and_their_member_counts(seed_session, s
 
     assert [c.id for c in spq.user_collections(db, me, cast(Any, ctx))] == [mine.id]
     plan_of(db, lambda: spq.user_collections(db, me, cast(Any, ctx)))
-    assert spq.collection_member_counts(db, [mine.id]) == {mine.id: 3}
-    plan_of(db, lambda: spq.collection_member_counts(db, [mine.id]))
-    assert spq.collection_by_exact_name(db, me, "lib speaker set", org) is mine
-    assert spq.collection_by_exact_name(db, me, "lib speaker set", None) is None
-    plan_of(db, lambda: spq.collection_by_exact_name(db, me, "lib speaker set", org))
     in_set = spq.list_profiles(db, None, collection_id=mine.id)
     assert sorted(p.id for p in in_set) == profiles
     plan_of(db, lambda: spq.list_profiles(db, None, collection_id=mine.id))
@@ -366,23 +357,8 @@ def test_a_speaker_by_uuid_and_its_longest_segment_are_point_reads(seed_session,
     assert scanned(plan) < POINT * pw.SEGMENTS_PER_FILE, render(plan)
 
 
-def test_the_clustering_stats_count_one_owners_rows(seed_session, seed_handle):
+def test_a_cluster_is_found_by_uuid_within_one_owner(seed_session, seed_handle):
     db, h = seed_session, seed_handle
-    me, org = h["small_member_a"], h["org_a"]
-    criteria = [Speaker.user_id == me, Speaker.media_file_id.in_(file_ids_in_scope(org))]
-
-    total, clustered = scq.speaker_totals(db, criteria)
-    assert total == pw.SMALL_FILES * 9 // 10 * pw.SPEAKERS_PER_FILE
-    assert 0 < clustered < total
-    plan = plan_of(db, lambda: scq.speaker_totals(db, criteria))
-    assert_scope_in_index_cond(plan, "speaker", "user_id")
-
-    big = [
-        SpeakerCluster.user_id == h["big_a"],
-        org_scope_pred(SpeakerCluster.organization_id, org),
-    ]
-    assert scq.count_clusters(db, big) == pw.CLUSTERS_BIG
-    plan_of(db, lambda: scq.count_clusters(db, big))
     uuid = sql_one(db, "SELECT uuid FROM speaker_cluster WHERE id = :c", c=h["cluster_a"])
     by_uuid = [SpeakerCluster.uuid == uuid, SpeakerCluster.user_id == h["big_a"]]
     found = scq.cluster_matching(db, by_uuid)

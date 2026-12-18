@@ -143,7 +143,7 @@ before T-1, not after.
 *Decision and reason.* The "Protocol" bullet says energy is the trapezoid of sampled power. The
 approved NVML binding (O-7) is now pinned (`nvidia-ml-py==13.615.71` in
 `backend/requirements-dev.txt`) and installed in the shared venv, and the sampler
-(`scripts/bench_parallel/gpu_telemetry.py`) reads the device's cumulative energy counter
+(`scripts/bench/bench_parallel/gpu_telemetry.py`) reads the device's cumulative energy counter
 (`nvmlDeviceGetTotalEnergyConsumption`). Energy is therefore **the difference of the device energy
 counter over the window**, falling back to the sampled-power trapezoid only when the counter is
 missing; each run file's `energy_method` says which. Energy stays device-level, never per process.

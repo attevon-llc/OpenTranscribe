@@ -1,7 +1,7 @@
 <script lang="ts">
   import FiltersIcon from '$components/ui/FiltersIcon.svelte';
   import { resolve } from '$app/paths';
-  import { onMount, onDestroy, tick } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
   import { pageStore } from '$stores/app/pageStore';
   import { goto, beforeNavigate } from '$app/navigation';
   import axiosInstance, { isRequestCancelled } from '$lib/axios';
@@ -14,6 +14,8 @@
     type SearchSource,
     SEARCH_SOURCES,
   } from '$stores/search/search';
+  import SearchPreview from '$components/search/SearchPreview.svelte';
+  import SearchResultsInfo from '$components/search/SearchResultsInfo.svelte';
   import SearchResultsBody from '$components/search/SearchResultsBody.svelte';
   import TranscriptViewModal from '$components/transcript/TranscriptViewModal.svelte';
   import SearchPagination from '$components/search/SearchPagination.svelte';
@@ -27,8 +29,6 @@
   import DidYouMean from '$components/search/DidYouMean.svelte';
   import { addRecentSearch } from '$lib/search/recentSearches';
   import SearchSyntaxHelp from '$components/search/SearchSyntaxHelp.svelte';
-  import SortDropdown, { type SortOption } from '$components/ui/SortDropdown.svelte';
-  import type { PlayerHandle } from '$lib/player/types';
   import {
     parseSearchUrl,
     buildPageUrlParams,
@@ -39,22 +39,11 @@
     resetStoreFilters,
     type FilterSidebarDetail,
   } from '$lib/mediaSearch/searchParams';
-  import { openPreviewMedia, speakerAtTime } from '$lib/mediaSearch/previewMedia';
   import { dateRangeFromStore, searchRestoreAction } from '$lib/mediaSearch/restoreState';
   import { watchPanelViewport } from '$lib/mediaSearch/viewport';
   import CardGridSkeleton from '$components/ui/CardGridSkeleton.svelte';
 
-  const searchSortOptions: SortOption[] = [
-    { value: 'relevance', label: 'search.sort.relevance', noDirection: true },
-    { value: 'upload_time', label: 'gallery.sort.uploadDate' },
-    { value: 'completed_at', label: 'gallery.sort.completedDate' },
-    { value: 'filename', label: 'gallery.sort.filename' },
-    { value: 'duration', label: 'gallery.sort.duration' },
-    { value: 'file_size', label: 'gallery.sort.fileSize' },
-  ];
-
   let searchInput = '';
-  let previewMediaUrl = '';
   let showFilters = true;
   let sidebarMounted = false;
   let neuralSearchActive: boolean | null = null; // null = loading/unknown
@@ -88,50 +77,15 @@
     filterDurationRange.min !== null ||
     filterDurationRange.max !== null;
 
-  // Sticky preview player state
-  let previewData: {
-    fileUuid: string;
-    title: string;
-    startTime: number;
-    speaker: string;
-    contentType: string;
-  } | null = null;
-  // `playing` follows the real player (native play/pause; `ended` also reports pause), so a
-  // result card shows pause only while audio is actually running.
+  // The clip the preview player has loaded, kept in sync by SearchPreview.
   let activePreview: { fileUuid: string; startTime: number; playing: boolean } | null = null;
-  let previewPlayer: { getPlayer(): PlayerHandle | null } | null = null;
-  // The player brings Video.js (about 56 KB gzip), so it is fetched with the first preview, in
-  // parallel with that preview's stream URL, not with the page (issue #1327). The bundle gate
-  // fails if it ever becomes a static import of this route again.
-  type PreviewPlayerComponent =
-    typeof import('$components/player/FloatingPreviewPlayer.svelte').default;
-  let FloatingPreviewPlayer: PreviewPlayerComponent | null = null;
-  let previewPlayerLoad: Promise<PreviewPlayerComponent | null> | null = null;
-
-  /** The player component, loaded once; resolves null (and retries next time) if the fetch fails. */
-  function loadPreviewPlayer(): Promise<PreviewPlayerComponent | null> {
-    previewPlayerLoad ??= import('$components/player/FloatingPreviewPlayer.svelte').then(
-      (m) => (FloatingPreviewPlayer = m.default),
-      (err) => {
-        console.error('Failed to load the preview player:', err);
-        previewPlayerLoad = null;
-        return null;
-      }
-    );
-    return previewPlayerLoad;
-  }
-  // Each click bumps this; a stream-URL fetch that resolves after a newer click is dropped.
-  let previewRequest = 0;
+  let preview: SearchPreview;
 
   // The knowledge-panel aside needs ~44rem column + 2rem gap + 19rem panel of CONTENT width;
   // the filter sidebar takes 320px open / 50px collapsed (docs/design/search_results_ux_audit.md).
   let wideViewport = false;
   let midViewport = false;
   $: panelMode = showFilters ? wideViewport : midViewport;
-  let previewCurrentTime = 0;
-  let previewCurrentSpeaker = '';
-  let previewUrlRefresher: { stop: () => void } | null = null;
-
   // Search transcript modal state
   let transcriptModalOpen = false;
   let transcriptModalFileUuid = '';
@@ -167,14 +121,6 @@
       case 'summary':
         return $t('search.sourceSummary');
     }
-  }
-
-  function findSpeakerAtTime(time: number): string {
-    if (!previewData) return '';
-    // Find the matching file in results to get all occurrences
-    const hit = $searchStore.results.find((r) => r.file_uuid === previewData!.fileUuid);
-    if (!hit) return previewData.speaker || '';
-    return speakerAtTime(hit.occurrences, time, previewData.speaker || '');
   }
 
   // Read initial state from URL
@@ -443,97 +389,12 @@
     void performSearch(event.detail, 1);
   }
 
-  // Sticky preview player
-  async function handlePreview(event: CustomEvent) {
-    const data = event.detail;
-    if (!data) {
-      closePreview();
-      return;
-    }
-
-    // Mark the new occurrence active right away (not playing yet), so the previous card
-    // drops its pause state at the click rather than after the URL round trip.
-    const request = ++previewRequest;
-    activePreview = { fileUuid: data.fileUuid, startTime: data.startTime, playing: false };
-    const playerLoad = loadPreviewPlayer();
-
-    // Tear down existing preview to force full re-render
-    previewData = null;
-    await tick();
-
-    // Stop any existing URL refresher
-    if (previewUrlRefresher) {
-      previewUrlRefresher.stop();
-      previewUrlRefresher = null;
-    }
-
-    // Fetch presigned URL before rendering the media element
-    let media: Awaited<ReturnType<typeof openPreviewMedia>>;
-    try {
-      media = await openPreviewMedia(data.fileUuid, (newUrl) => {
-        previewMediaUrl = newUrl;
-      });
-    } catch (err) {
-      console.error('Failed to get media stream URL:', err);
-      if (request === previewRequest) activePreview = null;
-      return;
-    }
-    if (request !== previewRequest) {
-      // A newer click won while the URL was in flight: don't leave its refresher running.
-      media.refresher.stop();
-      return;
-    }
-    if (!(await playerLoad) || request !== previewRequest) {
-      media.refresher.stop();
-      if (request === previewRequest) activePreview = null;
-      return;
-    }
-    previewMediaUrl = media.url;
-    previewUrlRefresher = media.refresher;
-
-    previewData = data;
-    previewCurrentTime = data.startTime;
-    previewCurrentSpeaker = data.speaker || '';
-  }
-
-  function setPreviewPlaying(playing: boolean) {
-    if (activePreview && activePreview.playing !== playing) {
-      activePreview = { ...activePreview, playing };
-    }
-  }
-
-  // The result card's control for the clip already loaded: pause it, or resume it.
-  function handleTogglePlayback() {
-    const player = previewPlayer?.getPlayer();
-    if (!player || !activePreview) return;
-    if (activePreview.playing) {
-      player.pause();
-    } else {
-      void player.play();
-    }
-  }
-
   function handleViewTranscript(event: CustomEvent) {
     const { fileUuid, title, occurrences } = event.detail;
     transcriptModalFileUuid = fileUuid;
     transcriptModalFileName = title;
     transcriptModalOccurrences = occurrences;
     transcriptModalOpen = true;
-  }
-
-  function handlePreviewTimeUpdate(event: CustomEvent<{ currentTime: number }>) {
-    previewCurrentTime = event.detail.currentTime;
-    previewCurrentSpeaker = findSpeakerAtTime(previewCurrentTime);
-  }
-
-  function closePreview() {
-    if (previewUrlRefresher) {
-      previewUrlRefresher.stop();
-      previewUrlRefresher = null;
-    }
-    previewRequest++;
-    previewData = null;
-    activePreview = null;
   }
 
   // Save all transient state before navigating away
@@ -550,19 +411,11 @@
     saveState();
   });
 
-  function formatSearchTime(ms: number): string {
-    return (ms / 1000).toFixed(2);
-  }
-
   onDestroy(() => {
     saveState();
     searchController?.abort();
     searchController = null;
     removeViewportListeners?.();
-    if (previewUrlRefresher) {
-      previewUrlRefresher.stop();
-      previewUrlRefresher = null;
-    }
   });
 </script>
 
@@ -694,68 +547,12 @@
           </div>
         {/if}
 
-        <!-- Results Info Bar (transcript-plane only — the mode toggle/neural status/sort
-             below are all transcript-specific; the summary section has its own count line). -->
-        {#if showTranscriptSection && $searchStore.query && !$searchStore.isLoading && $searchStore.totalResults >= 0 && $searchStore.results.length > 0}
-          <div class="results-info">
-            <span class="result-summary">
-              {$t($searchStore.totalFilesEstimated ? 'search.results' : 'search.resultsExact', {
-                count: $searchStore.totalFiles,
-                time: formatSearchTime($searchStore.searchTimeMs),
-              })}
-            </span>
-            <div class="results-controls">
-              <!-- Neural search status indicator -->
-              {#if neuralSearchActive !== null}
-                <div
-                  class="neural-status"
-                  class:active={neuralSearchActive}
-                  title={neuralSearchActive
-                    ? $t('search.neuralActive')
-                    : $t('search.neuralInactiveTooltip')}
-                >
-                  <span class="neural-dot"></span>
-                  <span class="neural-label">
-                    {neuralSearchActive ? $t('search.neuralActive') : $t('search.neuralInactive')}
-                  </span>
-                </div>
-              {/if}
-              <!-- Search Mode Toggle -->
-              <div class="mode-toggle">
-                <button
-                  class="mode-btn"
-                  class:active={$searchStore.searchMode === 'hybrid'}
-                  on:click={() => handleSearchModeChange('hybrid')}
-                  title={$t('search.smartModeDesc')}
-                >
-                  {$t('search.smartMode')}
-                </button>
-                <button
-                  class="mode-btn"
-                  class:active={$searchStore.searchMode === 'keyword'}
-                  on:click={() => handleSearchModeChange('keyword')}
-                  title={$t('search.exactModeDesc')}
-                >
-                  {$t('search.exactMode')}
-                </button>
-              </div>
-              <SortDropdown
-                sortOptions={searchSortOptions}
-                sortBy={$searchStore.sortBy}
-                sortOrder={$searchStore.sortOrder}
-                ariaLabelKey="search.sort.label"
-                align="end"
-                on:change={handleSortChange}
-              />
-            </div>
-          </div>
-          {#if $searchStore.resultsCapped}
-            <!-- No silent cap (#1076 Q12): the pages walk the top N of a longer list. -->
-            <p class="results-cap-notice" role="status">
-              {$t('search.resultsCapped', { count: $searchStore.reachableFiles })}
-            </p>
-          {/if}
-        {/if}
+        <SearchResultsInfo
+          {neuralSearchActive}
+          {showTranscriptSection}
+          on:modechange={(e) => handleSearchModeChange(e.detail)}
+          on:sortchange={handleSortChange}
+        />
         {#if $searchStore.query}
           <DidYouMean
             query={$searchStore.query}
@@ -854,8 +651,8 @@
             on:filterTag={handleFilterByTag}
             on:filterCollection={handleFilterByCollection}
             on:openMatch={handleOpenSummaryMatch}
-            on:preview={handlePreview}
-            on:togglePlayback={handleTogglePlayback}
+            on:preview={(e) => preview.open(e.detail)}
+            on:togglePlayback={() => preview.togglePlayback()}
             on:viewTranscript={handleViewTranscript}
           />
 
@@ -873,29 +670,7 @@
     </div>
   </div>
 
-  <!-- Sticky Floating Preview Player -->
-  {#if previewData && FloatingPreviewPlayer}
-    <svelte:component
-      this={FloatingPreviewPlayer}
-      bind:this={previewPlayer}
-      title={previewData.title}
-      subtitle={previewCurrentSpeaker}
-      currentTime={previewCurrentTime}
-      jumpToFileId={previewData.fileUuid}
-      jumpToTime={previewCurrentTime || previewData.startTime}
-      closeTitle={$t('search.closePreview')}
-      closeAriaLabel={$t('search.closePreviewAriaLabel')}
-      mediaUrl={previewMediaUrl}
-      contentType={previewData.contentType}
-      startTime={previewData.startTime}
-      fileId={previewData.fileUuid}
-      autoplay={true}
-      on:close={closePreview}
-      on:timeupdate={handlePreviewTimeUpdate}
-      on:play={() => setPreviewPlaying(true)}
-      on:pause={() => setPreviewPlaying(false)}
-    />
-  {/if}
+  <SearchPreview bind:this={preview} bind:activePreview />
 
   <TranscriptViewModal
     mode="search"
@@ -963,26 +738,6 @@
     margin-bottom: var(--space-4);
   }
 
-  .back-to-gallery {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius-md);
-    color: var(--text-secondary);
-    text-decoration: none;
-    flex-shrink: 0;
-    transition:
-      background var(--duration-fast),
-      color var(--duration-fast);
-  }
-
-  .back-to-gallery:hover {
-    background: var(--hover-color);
-    color: var(--text-color);
-  }
-
   .search-title {
     font-size: var(--font-size-2xl);
     font-weight: var(--font-weight-semibold);
@@ -1031,65 +786,6 @@
   }
 
   /* Results Info */
-  .results-info {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    margin-top: var(--space-4);
-    padding-bottom: var(--space-3);
-    border-bottom: 1px solid var(--border-color);
-  }
-
-  .results-cap-notice {
-    margin: var(--space-1) 0 var(--space-2);
-    font-size: var(--font-size-sm);
-    color: var(--text-secondary);
-  }
-
-  .result-summary {
-    font-size: var(--font-size-sm);
-    color: var(--text-secondary);
-  }
-
-  .results-controls {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
-  /* Search Mode Toggle - sliding pill style */
-  .mode-toggle {
-    display: flex;
-    background: var(--hover-color);
-    border-radius: var(--radius-lg);
-    padding: var(--space-0-5);
-    gap: 0;
-  }
-
-  .mode-btn {
-    padding: var(--space-1-5) var(--space-3);
-    background: transparent;
-    border: none;
-    border-radius: var(--radius-md);
-    color: var(--text-secondary);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-medium);
-    cursor: pointer;
-    transition: all var(--duration-base) ease;
-    white-space: nowrap;
-  }
-
-  .mode-btn.active {
-    background: var(--primary-color);
-    color: var(--text-on-solid);
-    box-shadow: var(--shadow-sm);
-  }
-
-  .mode-btn:hover:not(.active) {
-    color: var(--text-color);
-  }
 
   /* Multi-select source toggle (issue #760, replaces the exclusive
      transcripts/summaries tab strip from #462). Independent, combinable
@@ -1223,16 +919,6 @@
       overflow-x: hidden;
     }
 
-    .results-info {
-      flex-direction: column;
-      align-items: flex-start;
-    }
-
-    .results-controls {
-      flex-wrap: wrap;
-      gap: var(--space-2);
-    }
-
     .search-title {
       font-size: var(--font-size-xl);
     }
@@ -1245,57 +931,5 @@
     .results {
       min-width: 0;
     }
-  }
-
-  /* Neural search status indicator */
-  .neural-status {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    padding: var(--space-1) var(--space-2-5);
-    border-radius: var(--radius-pill);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-medium);
-    border: 1px solid;
-    cursor: default;
-    white-space: nowrap;
-  }
-
-  .neural-status.active {
-    background: rgba(var(--success-color-rgb), 0.08);
-    border-color: rgba(var(--success-color-rgb), 0.25);
-    color: var(--success-text);
-  }
-
-  .neural-status:not(.active) {
-    background: rgba(var(--warning-color-rgb), 0.08);
-    border-color: rgba(var(--warning-color-rgb), 0.25);
-    color: var(--warning-text);
-  }
-
-  .neural-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: var(--radius-round);
-    background: currentcolor;
-    flex-shrink: 0;
-  }
-
-  .neural-status.active .neural-dot {
-    animation: pulse-dot 2s ease-in-out infinite;
-  }
-
-  @keyframes pulse-dot {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.4;
-    }
-  }
-
-  .neural-label {
-    line-height: 1;
   }
 </style>

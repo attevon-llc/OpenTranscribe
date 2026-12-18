@@ -16,7 +16,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 _REPO = Path(__file__).resolve().parents[4]
-_HOOK = _REPO / "scripts" / "engine-cargo-hook.sh"
+_HOOK = _REPO / "scripts" / "engine" / "engine-cargo-hook.sh"
 
 #: Every manifest under engine/ that opens its own workspace, relative to engine/.
 _WORKSPACES = (

@@ -1,7 +1,6 @@
 """Characterization tests for ``files/url_processing.py``.
 
-Covers ``POST /api/files/process-url`` validation paths and the
-``GET /api/files/youtube/quota`` endpoint.
+Covers ``POST /api/files/process-url`` validation paths.
 
 IMPORTANT: these tests NEVER hit YouTube/yt-dlp. They submit URLs that fail at
 the in-process validation gate (``is_valid_media_url`` — pure regex + SSRF guard)
@@ -135,16 +134,3 @@ def test_process_url_unauthorized(client):
 # ---------------------------------------------------------------------------
 # GET /api/files/youtube/quota
 # ---------------------------------------------------------------------------
-
-
-def test_youtube_quota_owner(client, user_token_headers):
-    response = client.get("/api/files/youtube/quota", headers=user_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    body = response.json()
-    for key in ("hourly_remaining", "daily_remaining", "hourly_limit", "daily_limit"):
-        assert key in body
-
-
-def test_youtube_quota_unauthorized(client):
-    response = client.get("/api/files/youtube/quota")
-    assert response.status_code == status.HTTP_401_UNAUTHORIZED

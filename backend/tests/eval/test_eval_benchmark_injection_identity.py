@@ -8,8 +8,8 @@ footgun this module closes: ``runinfo.json`` records every corpus actually prese
 measured index (scored or not), and ``--compare-only`` REFUSES rather than warns when two
 committed baselines' identities disagree.
 
-Imports the ``scripts/rag_bench`` package the same way ``test_eval_fusion_arm.py`` does for the CLI half of
-``scripts/benchmark_rag.py`` — it lives outside the ``tests.eval`` package tree.
+Imports the ``scripts/bench/rag_bench`` package the same way ``test_eval_fusion_arm.py`` does for the CLI half of
+``scripts/bench/benchmark_rag.py`` — it lives outside the ``tests.eval`` package tree.
 """
 
 from __future__ import annotations
@@ -24,8 +24,8 @@ import pytest
 
 
 def _benchmark_rag():
-    """Gather the ``scripts/rag_bench`` package's modules under one name."""
-    scripts_dir = Path(__file__).resolve().parents[3] / "scripts"
+    """Gather the ``scripts/bench/rag_bench`` package's modules under one name."""
+    scripts_dir = Path(__file__).resolve().parents[3] / "scripts" / "bench"
     sys.path.insert(0, str(scripts_dir))
     try:
         from rag_bench import baselines

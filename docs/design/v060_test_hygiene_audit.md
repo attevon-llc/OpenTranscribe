@@ -4,7 +4,7 @@
 buckets and objects, Postgres rows and databases, users/tags/collections/watch sources/speaker
 profiles/clusters/chat conversations, Redis keys, docker containers/networks/volumes, `/tmp`
 trees), including when a run fails or is interrupted. One tool sweeps what an interrupted run
-did leave: `scripts/cleanup-test-data.py`, run unattended by `./opentr.sh test-cleanup`.
+did leave: `scripts/dev/cleanup-test-data.py`, run unattended by `./opentr.sh test-cleanup`.
 
 Audited 2026-10-11 on branch `chore/v060-test-hygiene` (from `feat/v0.6.0-frontend-ux`).
 Follow-up of 2026-10-11 (issue #1222, branch `chore/1222-test-hygiene-leftovers`) closed the
@@ -168,7 +168,7 @@ a LEAK if it left something behind on failure or interruption before this branch
 
 ## The sweep
 
-`scripts/cleanup-test-data.py` (planes in `scripts/lib/test_artifact_sweep.py`):
+`scripts/dev/cleanup-test-data.py` (planes in `scripts/lib/test_artifact_sweep.py`):
 
 | plane | what | Tier A | Tier B | refused |
 |---|---|---|---|---|

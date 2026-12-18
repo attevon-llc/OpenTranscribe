@@ -31,7 +31,9 @@ def _load(name: str, path: Path) -> ModuleType:
     return module
 
 
-cleanup = _load("cleanup_test_data_owner_delete", _REPO / "scripts" / "cleanup-test-data.py")
+cleanup = _load(
+    "cleanup_test_data_owner_delete", _REPO / "scripts" / "dev" / "cleanup-test-data.py"
+)
 users = cleanup._load_cleanup_users_module()
 
 OWNER = "delres-e2e-0a1b2c3d@example.com"

@@ -1,4 +1,4 @@
-"""``scripts/cleanup-test-leftovers.sh`` (``./opentr.sh test-cleanup``), driven for real.
+"""``scripts/dev/cleanup-test-leftovers.sh`` (``./opentr.sh test-cleanup``), driven for real.
 
 The script runs unattended against a live stack, so each of its safety claims is exercised
 end to end with a fake ``docker`` and a fake sweep interpreter on ``PATH``/``OT_VENV_PY`` —
@@ -28,7 +28,7 @@ from pathlib import Path
 import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_SCRIPT = _REPO_ROOT / "scripts" / "cleanup-test-leftovers.sh"
+_SCRIPT = _REPO_ROOT / "scripts" / "dev" / "cleanup-test-leftovers.sh"
 _PROJECT = "otfresh-pytest-leftovers"
 _BASH = shutil.which("bash") or "/bin/bash"
 _SLEEP = shutil.which("sleep") or "/bin/sleep"

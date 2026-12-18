@@ -27,7 +27,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 CONFIGS = (
     "frontend/nginx.conf",
     "frontend/nginx-pki.conf",
-    "scripts/pki/nginx-pki-dev.conf",
+    "scripts/ops/pki/nginx-pki-dev.conf",
     "nginx/site.conf.template",
 )
 #: Formats an access_log may name: the token-free API format and the live socket's own.

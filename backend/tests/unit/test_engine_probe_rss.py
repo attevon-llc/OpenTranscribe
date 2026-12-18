@@ -1,4 +1,4 @@
-"""``scripts/engine_probe_rss.py``: anonymous memory per job from a (fake) ``/proc``."""
+"""``scripts/engine/engine_probe_rss.py``: anonymous memory per job from a (fake) ``/proc``."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ pytestmark = pytest.mark.unit
 
 _REPO = Path(__file__).resolve().parents[3]
 _spec = importlib.util.spec_from_file_location(
-    "engine_probe_rss", _REPO / "scripts" / "engine_probe_rss.py"
+    "engine_probe_rss", _REPO / "scripts" / "engine" / "engine_probe_rss.py"
 )
 assert _spec and _spec.loader
 rss = importlib.util.module_from_spec(_spec)
@@ -93,7 +93,7 @@ def test_a_job_that_leaks_with_duration_fails_the_committed_gate(tmp_path):
         "aggregate": {"per_job_mb": {"value": got["per_job_mb"], "n": n}},
     }))  # fmt: skip
     gate = subprocess.run(
-        [sys.executable, str(_REPO / "scripts" / "parity_gate.py"), "--scores", str(out),
+        [sys.executable, str(_REPO / "scripts" / "bench" / "parity_gate.py"), "--scores", str(out),
          "--thresholds", str(_REPO / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"),
          "--family", "rss"],
         capture_output=True, text=True, timeout=60, check=False,

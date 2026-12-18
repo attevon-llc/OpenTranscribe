@@ -1,8 +1,8 @@
-"""Fast, DB-free safety proofs for ``scripts/cleanup-test-users.py`` (issue #601).
+"""Fast, DB-free safety proofs for ``scripts/dev/cleanup-test-users.py`` (issue #601).
 
 The script had ZERO test coverage — 14 hits for its name across the whole test tree, every
 one prose (docstrings/comments). Nothing imports it, invokes it, or statically inspects it.
-Its only caller is ``scripts/run-integration-tests.sh``'s dry-run cleanup phase, wrapped in
+Its only caller is ``scripts/test/run-integration-tests.sh``'s dry-run cleanup phase, wrapped in
 ``|| true``, which swallows a crash.
 
 Investigating the "zero coverage" framing surfaced three real bugs, fixed alongside these
@@ -46,7 +46,7 @@ from typing import NamedTuple
 import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_SCRIPT = _REPO_ROOT / "scripts" / "cleanup-test-users.py"
+_SCRIPT = _REPO_ROOT / "scripts" / "dev" / "cleanup-test-users.py"
 _E2E_CONFTEST = _REPO_ROOT / "backend" / "tests" / "e2e" / "conftest.py"
 
 

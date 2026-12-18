@@ -278,7 +278,7 @@ Watch each red in a `git archive HEAD` tree (`mktemp -d -t ot-redcheck.XXXXXX`),
 | M2 | `::test_rows_created_after_erasure_survive` | the core safety property; mutant `<=` → no filter must fail it |
 | M3 | `::test_untimed_tables_are_reported_not_deleted` | |
 
-Run `python3 scripts/audit-tests.py backend/tests` to 0 findings; `npm run test:audit` for vitest.
+Run `python3 scripts/guards/audit-tests.py backend/tests` to 0 findings; `npm run test:audit` for vitest.
 
 ## 8. Upgrade and rollback
 

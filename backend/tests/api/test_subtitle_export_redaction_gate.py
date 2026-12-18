@@ -136,9 +136,9 @@ def _add_segments(db_session, media_file, *, with_cached_spans: bool) -> None:
 
 def _export(client, headers, media_file, fmt: str = "srt"):
     return client.get(
-        f"/api/files/{media_file.uuid}/subtitles",
+        f"/api/files/{media_file.uuid}/export",
         headers=headers,
-        params={"subtitle_format": fmt},
+        params={"format": fmt},
     )
 
 
@@ -147,7 +147,7 @@ def _export(client, headers, media_file, fmt: str = "srt"):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("fmt", ["srt", "webvtt", "txt"])
+@pytest.mark.parametrize("fmt", ["srt", "vtt", "txt"])
 @pytest.mark.parametrize(
     "redaction_status",
     [redaction_defaults.REDACTION_STATUS_PENDING, redaction_defaults.REDACTION_STATUS_PROCESSING],
@@ -215,7 +215,7 @@ def test_an_owner_reveal_request_cannot_bypass_the_gate(
     _add_segments(db_session, media_file, with_cached_spans=False)
 
     response = client.get(
-        f"/api/files/{media_file.uuid}/subtitles",
+        f"/api/files/{media_file.uuid}/export",
         headers=user_token_headers,
         params={"redact": "false"},
     )

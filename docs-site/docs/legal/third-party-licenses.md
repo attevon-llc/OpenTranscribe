@@ -8,12 +8,12 @@ OpenTranscribe's own code is licensed under the **GNU Affero General Public Lice
 This page covers the ones that are not: copyleft, vendor, or otherwise unusual terms. The
 copyright holder of the project's own code is "OpenTranscribe". Third-party attribution is in
 `NOTICE`, and the full machine-generated inventory is in
-`security-reports/license-compliance/` (`pinned-requirements-licenses.csv`).
+`security/reports/license-compliance/` (`pinned-requirements-licenses.csv`).
 
 :::note This page is checked, not trusted
 `backend/tests/unit/test_third_party_license_doc.py` reads the generated inventory and fails
 when a package classified REVIEW, BLOCKER, PROPRIETARY-REVIEW or UNKNOWN is not named on this
-page. Regenerate the inventory with `scripts/check-licenses.py` after changing a pin, then add
+page. Regenerate the inventory with `scripts/security/check-licenses.py` after changing a pin, then add
 the new package here.
 :::
 
@@ -37,7 +37,7 @@ the new package here.
 
 | Package | What | Why we use it | Where | License | Compatibility and compliance |
 |---|---|---|---|---|---|
-| `mutagen` | Audio tag reader/writer | Optional `yt-dlp[default]` dependency that lets yt-dlp read and embed media metadata when importing URLs | Backend URL ingestion only (yt-dlp, `backend/requirements.txt`); never imported by our code | GPL-2.0-or-later | Used under GPL-3.0, which section 13 allows with AGPL-3.0. Unmodified, installed from PyPI, source on PyPI. Recorded as an owner-reviewed exception in `scripts/licenses-allowlist.txt` |
+| `mutagen` | Audio tag reader/writer | Optional `yt-dlp[default]` dependency that lets yt-dlp read and embed media metadata when importing URLs | Backend URL ingestion only (yt-dlp, `backend/requirements.txt`); never imported by our code | GPL-2.0-or-later | Used under GPL-3.0, which section 13 allows with AGPL-3.0. Unmodified, installed from PyPI, source on PyPI. Recorded as an owner-reviewed exception in `scripts/security/licenses-allowlist.txt` |
 | `fpdf2` | PDF generation | Renders PDF transcript documents with numbered lines | `backend/app/services/transcript_document/pdf_renderer.py` | LGPL-3.0-only | Unmodified, separately installed package, dynamically imported; replaceable by the user |
 | `ldap3` | Pure-Python LDAP client | LDAP and Active Directory sign-in | `backend/app/auth/ldap_*.py`, `direct_auth.py` | LGPL-3.0 | Unmodified and replaceable as above |
 | `psycopg2` | PostgreSQL driver (built from source, not the `-binary` wheel) | Database access for migrations and role setup | `backend/app/db/` | LGPL-2.1-or-later | Unmodified shared library, replaceable; source build keeps it linked against the system libpq |

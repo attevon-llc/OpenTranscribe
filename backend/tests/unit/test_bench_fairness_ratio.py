@@ -1,4 +1,4 @@
-"""``scripts/bench_parallel/fairness.py``: the short file's speed in a mix over its solo speed."""
+"""``scripts/bench/bench_parallel/fairness.py``: the short file's speed in a mix over its solo speed."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ import pytest
 pytestmark = pytest.mark.unit
 
 _REPO = Path(__file__).resolve().parents[3]
-_SCRIPT = _REPO / "scripts" / "bench_parallel" / "fairness.py"
-_GATE = _REPO / "scripts" / "parity_gate.py"
+_SCRIPT = _REPO / "scripts" / "bench" / "bench_parallel" / "fairness.py"
+_GATE = _REPO / "scripts" / "bench" / "parity_gate.py"
 _THRESHOLDS = _REPO / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
 
 _spec = importlib.util.spec_from_file_location("bench_fairness", _SCRIPT)

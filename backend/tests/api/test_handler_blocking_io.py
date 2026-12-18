@@ -224,7 +224,6 @@ def test_no_awaitless_async_handlers(module) -> None:
 HARDENED_HANDLERS = [
     # A2.4 — yt-dlp metadata fetch + Redis rate limiting
     (url_processing, "process_media_url"),
-    (url_processing, "get_youtube_download_quota"),
     # A2.5 — sync SQLAlchemy in async handlers
     (media_collections_listing, "list_collections"),
     (media_collections_membership, "get_collection_media"),
@@ -240,7 +239,6 @@ HARDENED_HANDLERS = [
     (admin_identity, "admin_search_users"),
     (admin_audit_logs, "get_account_status_report"),
     (admin_settings, "preview_retention_deletion"),
-    (admin_maintenance, "repair_profile_embeddings"),
     (auth_config, "get_all_configs"),
     (auth_config, "update_config_category"),
     # NOTE: `oidc_login` used to be here. It became `async def` for OIDC
@@ -260,7 +258,6 @@ HARDENED_HANDLERS = [
     (llm_connection_tests, "test_specific_configuration"),
     (llm_status, "test_llm_connection"),
     (speaker_attribute_migration, "get_attribute_migration_status"),
-    (subtitles, "get_subtitles"),
     (subtitles, "bulk_export_stream"),
     (summarization, "get_file_summary"),
     (summarization, "delete_summary"),

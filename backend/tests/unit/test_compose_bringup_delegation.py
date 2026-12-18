@@ -41,14 +41,14 @@ SCRIPTS = REPO_ROOT / "scripts"
 # The choice is per-script and follows who runs the command in real life — see the module
 # docstring. Adding a script here is the point: it is how a new one inherits the rule.
 DELEGATING_SCRIPTS = {
-    "run-auth-e2e.sh": "opentr.sh",
-    "run-dev-tests.sh": "opentr.sh",
+    "test/run-auth-e2e.sh": "opentr.sh",
+    "test/run-dev-tests.sh": "opentr.sh",
     "lib/dev-test-overlays.sh": "opentr.sh",
     "release-tests/test-fresh-install.sh": "opentranscribe.sh",
     "release-tests/test-upgrade.sh": "opentranscribe.sh",
     # An offline install's front end is opentr-offline.sh, installed as opentr.sh; the installer
     # stops a previous install through it before the layout migration moves anything.
-    "install-offline-package.sh": "opentr.sh",
+    "ops/install-offline-package.sh": "opentr.sh",
 }
 
 # Scripts that legitimately still name a compose file inline, each with a written reason. A

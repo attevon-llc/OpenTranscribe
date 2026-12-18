@@ -53,6 +53,8 @@ import pytest
 
 APP = Path(__file__).resolve().parents[2] / "app"
 HELPER_MODULE = "app.utils.speaker_identity_source"
+#: Where the SQL twin of the suggestion helpers lives.
+SUGGESTION_VALUES_MODULE = "app.services.speakers.speaker_suggestion_values"
 HISTORY_MODULE = "app.services.speakers.speaker_identity_history"
 #: What records the history of a bulk write (#1336).
 HISTORY_HELPERS = frozenset({"record_bulk_identity_events"})
@@ -334,7 +336,10 @@ def _helper_names(tree: ast.AST) -> dict[str, str]:
     """Local alias -> helper name, for every helper imported from HELPER_MODULE / HISTORY_MODULE."""
     names: dict[str, str] = {}
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module == HELPER_MODULE:
+        if isinstance(node, ast.ImportFrom) and node.module in (
+            HELPER_MODULE,
+            SUGGESTION_VALUES_MODULE,
+        ):
             for alias in node.names:
                 if alias.name in IDENTITY_HELPERS | SUGGESTION_HELPERS:
                     names[alias.asname or alias.name] = alias.name
@@ -422,7 +427,7 @@ def test_the_scan_sees_the_known_writers():
         "services/speaker_matching/match_handling.py::handle_no_speaker_match",
         "tasks/speakers/speaker_identification_task.py::_store_speaker_predictions",
         "scripts/batch_speaker_matching.py::batch_process_speaker_matches",
-        "services/privacy/purge_voiceprints.py::_revert_machine_identities",
+        "services/privacy/purge_voiceprints_queries.py::revert_voiceprint_identities",
     ):
         assert known in writers, f"the scan no longer finds {known}"
 
@@ -710,8 +715,9 @@ def test_the_scan_sees_the_bulk_writers_and_their_history():
     """Guard the guard: the purge's bulk writes are found AND found recorded."""
     flagged, writers = _scan()
     for known in (
-        "services/privacy/purge_voiceprints.py::_revert_machine_identities",
-        "services/privacy/purge_voiceprints.py::purge_voiceprints_postgres",
+        "services/privacy/purge_voiceprints_queries.py::revert_voiceprint_identities",
+        "services/privacy/purge_voiceprints_queries.py::unlink_voiceprint_links",
+        "services/privacy/purge_voiceprints_queries.py::clear_remaining_suggestions",
     ):
         assert known in writers
         assert known not in flagged

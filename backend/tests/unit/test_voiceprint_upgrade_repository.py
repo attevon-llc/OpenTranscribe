@@ -2,7 +2,7 @@
 
 Covers what the query-plan test does not: the phase rule, the up-front privacy skips, idempotent
 creation, atomic totals, the claim cursor and the review queue. Needs Postgres
-(``scripts/run-backend-tests.sh --throwaway-db``).
+(``scripts/test/run-backend-tests.sh --throwaway-db``).
 """
 
 from __future__ import annotations

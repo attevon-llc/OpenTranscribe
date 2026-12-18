@@ -54,7 +54,7 @@ no kernel spills on either toolchain).
 | `engine/crates/ot-ptx-sm75`, `-sm80`, `-sm120` | Generated tier crates carrying `ptx/<area>.<tier>.ptx` and `<area>.<tier>.sm_XY.cubin` |
 | `engine/crates/ot-engine-gpu/src/embedded.rs` | Generated embed module: which artifacts each `kernels-*` feature embeds |
 | `engine/xtask/src/kernels/` | `cargo xtask kernels build \| build-cubins \| embeds \| check` |
-| `engine/docker/Dockerfile.kernel-builder` | The pinned builder image |
+| `engine/Dockerfile.kernel-builder` | The pinned builder image |
 
 An **area** is one PTX module. Each area ships an `sm75` baseline variant (Turing and newer)
 and may add `sm80` or `sm120` variants when a measurement shows a win. Every variant gets cubins
@@ -84,7 +84,7 @@ changes it everywhere in the table and rebuilds every area.
 ## Rebuilding the artifacts
 
 The builder needs no GPU: cuda-oxide and ptxas only compile, and it needs no network either.
-`scripts/kernel-builder.sh` runs every build and check in the pinned image with
+`scripts/engine/kernel-builder.sh` runs every build and check in the pinned image with
 `--network none` and `cargo --offline --locked`, against crates fetched once by its `fetch`
 step (`cargo fetch --locked` of `engine/Cargo.lock` and of each kernel crate's lock, into
 `.claude/tmp/kernel-builder-cargo/`; see
@@ -94,18 +94,18 @@ repository root:
 
 ```bash
 # 1. The builder image (once per pin change; the probe build warms cuda-oxide's backend).
-docker build -f engine/docker/Dockerfile.kernel-builder -t ot-kernel-builder:32b93c1 engine/docker
+docker build -f engine/Dockerfile.kernel-builder -t ot-kernel-builder:32b93c1 engine
 
 # 2. The one step with network: fetch the crates (again after any Cargo.lock change).
-scripts/kernel-builder.sh fetch
+scripts/engine/kernel-builder.sh fetch
 
 # 3. Build every area (or name areas: `... build --project ot-engine topk`). This writes the
 #    PTX, cubins, per-area manifests and tier crates, flips the areas to `state = "built"`,
 #    regenerates the embed module, and ends with the full check.
-scripts/kernel-builder.sh build
+scripts/engine/kernel-builder.sh build
 
 # 4. Byte-for-byte proof: rebuild the cubins from the committed PTX and compare.
-scripts/kernel-builder.sh check --rebuild
+scripts/engine/kernel-builder.sh check --rebuild
 
 # 5. On the host: the workspace builds with the kernels on, and the gates pass.
 (cd engine && cargo build -p ot-engine-gpu --features kernels && cargo xtask kernels check)
@@ -121,7 +121,7 @@ move or a new cubin architecture.
 ## What `cargo xtask kernels check` proves
 
 It reads files only, so it runs in CI (`engine.yml`) and as the `engine-kernels` pre-commit
-hook (`scripts/engine-cargo-hook.sh kernels`):
+hook (`scripts/engine/engine-cargo-hook.sh kernels`):
 
 - **cudakit-build's check** over every built area (a project may mix built and source-only
   areas: cudakit-build sees only the built ones, on a staging copy of the kernel crate without
@@ -138,7 +138,7 @@ hook (`scripts/engine-cargo-hook.sh kernels`):
   features on before anything is built, and loading the area fails with a typed error.
 - **The feature gate:** while any area of a project is `source-only`, no default build of a
   workspace crate, no dependency declaration and no `ENGINE_FEATURES` default of
-  `engine/docker/Dockerfile` may turn that project's `kernels*` features on.
+  `engine/Dockerfile.prod` may turn that project's `kernels*` features on.
 
 ## Adding an area
 
@@ -205,7 +205,7 @@ change to drop it is a kernel change with its own parity run. Upstream reference
   rev must equal the installed `cargo-oxide` rev. The toolchain is stable 1.99.1 (no nightly),
   and its backend loads only into that rustc. The new `cuda-device` adds `cuda-repr`,
   `oxide-tile-export` and their serde dependencies to the kernel crates' `Cargo.lock`, so run
-  `scripts/kernel-builder.sh fetch` once after the move. Every area built with no source change;
+  `scripts/engine/kernel-builder.sh fetch` once after the move. Every area built with no source change;
   registers and spills old against new are in
   `docs/results/benchmarks/v080/oxide-v0.5.0-kernels.md`.
 
@@ -259,15 +259,15 @@ Build and check them like the engine's, naming the project. Areas build one batc
 the rest stay source-only and keep changing without breaking the build or the check:
 
 ```bash
-scripts/kernel-builder.sh fetch
-scripts/kernel-builder.sh build --project whisper wenc wgelu wattn
-scripts/kernel-builder.sh check --project whisper --rebuild
+scripts/engine/kernel-builder.sh fetch
+scripts/engine/kernel-builder.sh build --project whisper wenc wgelu wattn
+scripts/engine/kernel-builder.sh check --project whisper --rebuild
 ```
 
 Every kernel has a host reference in `ot-whisper/src/reference/` and a kernel-leg case in
 `ot_whisper::kernels::leg`, judged with its class in `ot-whisper/tests/kernel_tolerances.toml`.
 The GELU's oracle is PyTorch's own CUDA table of all 65,536 FP16 inputs
-(`scripts/wn_oracle/oracle_gelu_table.py`), because no other `erff` reproduces it bit for bit.
+(`scripts/bench/wn_oracle/oracle_gelu_table.py`), because no other `erff` reproduces it bit for bit.
 On a card other than GPU 0:
 
 ```bash
@@ -303,14 +303,14 @@ order; a hand value (2^24 followed by ones, which a sequential sum loses) and a 
 the first-conv group norm at 63,999 frames pin it.
 
 Each kernel has a host reference in `ot-nn/src/reference/`, checked against PyTorch CPU outputs
-(`scripts/encoder_oracle/kernel_refs.py`, fixtures in `ot-nn/tests/fixtures/kernel_refs/`);
+(`scripts/bench/encoder_oracle/kernel_refs.py`, fixtures in `ot-nn/tests/fixtures/kernel_refs/`);
 planted defects in `ot-nn/tests/kernel_numerics/` must fail the committed tolerances
 (`ot-nn/tests/kernel_tolerances.toml`) by at least twice. Build, then run the kernel leg on GPU 1
 (never GPU 0):
 
 ```bash
-scripts/kernel-builder.sh build --project nn
-scripts/kernel-builder.sh check --project nn --rebuild
+scripts/engine/kernel-builder.sh build --project nn
+scripts/engine/kernel-builder.sh check --project nn --rebuild
 CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OT_NN_REQUIRE_GPU=1 \
   cargo test -p ot-nn --features kernels --test kernels_gpu -- --nocapture
 # or, with a JSON report:
@@ -321,7 +321,7 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 \
   cargo run --release -p ot-nn --features kernels --bin ot-nn-bench -- lstm --batch 1 --steps 128
 ```
 
-LSTM parity has its own oracle, `scripts/encoder_oracle/lstm_refs.py` (fixtures in
+LSTM parity has its own oracle, `scripts/bench/encoder_oracle/lstm_refs.py` (fixtures in
 `ot-nn/tests/fixtures/lstm_refs/`): `torch.nn.LSTM` over packed lengths as GLiNER runs it, at a
 small width with stored weights and at width 384 with weights both sides draw from one integer
 hash.

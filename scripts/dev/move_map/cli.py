@@ -26,6 +26,12 @@ EXCLUDED = (
     'scripts/dev/move_map/',
     'backend/tests/unit/tooling/test_apply_move_map',
     'backend/tests/unit/tooling/_move_map_tree.py',
+    # Kernel sources are hash-pinned (`cargo xtask kernels check`): a comment edit changes the
+    # hash. Their old script paths are updated at the next PTX rebuild.
+    'engine/kernels/',
+    # Vendored legal documents, held byte for byte to MANIFEST.json's sha256 (they change only
+    # through a new vendored version, never by a path rewrite).
+    'backend/app/legal/documents/',
 )
 EXIT_OK, EXIT_FOUND, EXIT_LEDGER = 0, 1, 2
 
@@ -150,7 +156,7 @@ def rewritten(
             continue
         new = text
         if path in moves.moving:
-            new = self_paths.shift(new, path, moves.moving[path])
+            new = self_paths.shift(new, path, moves.moving[path], moves.paths)
         from_tree = None
         if path.endswith('.py') and python_refs.needs_tree(new, path, moves):
             from_tree = python_refs.rewrite_python(new, path, moves)
@@ -163,17 +169,22 @@ def rewritten(
     return changed, lost, review
 
 
-def select(rows: list[Row], work_item: str | None, under: str | None) -> list[Row]:
-    """The rows of one work item (all when None), narrowed to the old paths under a prefix."""
+def select(
+    rows: list[Row], work_item: str | None, under: str | None, into: str | None = None
+) -> list[Row]:
+    """The rows of one work item (all when None), narrowed by an old and a new path prefix."""
     return [
         row
         for row in rows
         if (work_item is None or row.work_item == work_item)
         and (under is None or row.old.startswith(under))
+        and (into is None or row.new.startswith(into))
     ]
 
 
-def apply(tree: Tree, work_item: str, under: str | None, dry_run: bool) -> int:
+def apply(
+    tree: Tree, work_item: str, under: str | None, dry_run: bool, into: str | None = None
+) -> int:
     """``--rows``: move what is not moved yet, then rewrite every reference to the rows' old paths.
 
     Rows that are already applied are not moved again, and references to their old paths are
@@ -181,7 +192,7 @@ def apply(tree: Tree, work_item: str, under: str | None, dry_run: bool) -> int:
     the job instead of failing.
     """
     files = tree.tracked()
-    selected = select(tree.rows, work_item, under)
+    selected = select(tree.rows, work_item, under, into)
     pending, applied, problems = split_by_state(selected, set(files))
     problems += destination_problems(tree, pending)
     if problems:
@@ -220,6 +231,11 @@ def apply(tree: Tree, work_item: str, under: str | None, dry_run: bool) -> int:
     return EXIT_OK
 
 
+def _lives_on(deleted: str, files: list[str]) -> bool:
+    """True for a deleted root file whose bare name still names a tracked file in a folder."""
+    return '/' not in deleted and any(path.endswith(f'/{deleted}') for path in files)
+
+
 def check(tree: Tree) -> int:
     """``--check``: no tracked file still names the old path of an applied row.
 
@@ -233,7 +249,7 @@ def check(tree: Tree) -> int:
     paths |= {
         row.old: f'<deleted>/{row.old}'
         for row in tree.rows
-        if row.action == 'DELETE' and row.old not in files
+        if row.action == 'DELETE' and row.old not in files and not _lives_on(row.old, files)
     }
     changed, _lost, review = rewritten(tree, Moves.of(paths, {}, files, tree.aliases()), files)
     problems += review
@@ -298,6 +314,9 @@ def main(argv: list[str] | None, usage: str) -> int:
     parser.add_argument(
         '--under', metavar='PREFIX', help='with --rows: only rows whose OLD path starts so'
     )
+    parser.add_argument(
+        '--into', metavar='PREFIX', help='with --rows: only rows whose NEW path starts so'
+    )
     parser.add_argument('--dry-run', action='store_true', help='with --rows: print, change nothing')
     parser.add_argument(
         '--repo', type=Path, default=Path.cwd(), help='checkout to work in (default: here)'
@@ -330,4 +349,4 @@ def main(argv: list[str] | None, usage: str) -> int:
         return rehearse.run(
             options.repo, items, lambda copy, arguments: main(['--repo', str(copy), *arguments], '')
         )
-    return apply(tree, options.rows, options.under, options.dry_run)
+    return apply(tree, options.rows, options.under, options.dry_run, options.into)

@@ -11,11 +11,9 @@ from __future__ import annotations
 import logging
 import subprocess
 from types import SimpleNamespace
-from unittest.mock import Mock
 
 import pytest
 from redis.exceptions import RedisError
-from sqlalchemy.orm import Session
 
 import app.services.jobs.file_retry as file_retry
 import app.services.system.gpu_stats as gpu_stats
@@ -46,23 +44,6 @@ class _StateRaises:
 def _file_with_task(monkeypatch):
     mf = SimpleNamespace(active_task_id="t-1", status=None)
     monkeypatch.setattr(file_retry, "get_refreshed_object", lambda *_a, **_k: mf)
-
-
-def test_unreadable_result_backend_means_not_safe_to_delete(monkeypatch, caplog):
-    _file_with_task(monkeypatch)
-    monkeypatch.setattr(file_retry, "AsyncResult", _StateRaises(RedisError("backend down")))
-    with caplog.at_level(logging.WARNING, logger=file_retry.__name__):
-        safe, reason = file_retry.is_file_safe_to_delete(Mock(spec=Session), 1)
-    assert safe is False
-    assert "t-1" in reason
-    assert _traceback_logged(caplog, file_retry.__name__)
-
-
-def test_programming_error_in_task_check_propagates(monkeypatch):
-    _file_with_task(monkeypatch)
-    monkeypatch.setattr(file_retry, "AsyncResult", _StateRaises(TypeError("bug")))
-    with pytest.raises(TypeError):
-        file_retry.is_file_safe_to_delete(Mock(spec=Session), 1)
 
 
 def test_boot_election_redis_outage_runs_step_and_logs_traceback(monkeypatch, caplog):

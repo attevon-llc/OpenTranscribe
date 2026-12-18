@@ -24,7 +24,6 @@ from app.services.access.tenant_scope import context_scope_criterion
 from app.services.files.file_availability import available_pred
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import machine_identity_clauses
-from app.utils.db_helpers import org_stamp_is
 
 
 def users_with_ids(db: Session, user_ids: Collection[int]) -> list[User]:
@@ -116,36 +115,3 @@ def user_collections(db: Session, user_id: int, ctx: RequestContext) -> list[Spe
         .filter(SpeakerCollection.user_id == user_id)
         .all()
     )
-
-
-def collection_member_counts(db: Session, collection_ids: Collection[int]) -> dict[int, int]:
-    """Profiles per collection in one query; collections with no member are absent."""
-    if not collection_ids:
-        return {}
-    rows = (
-        db.query(SpeakerCollectionMember.collection_id, func.count().label("cnt"))
-        .filter(SpeakerCollectionMember.collection_id.in_(collection_ids))
-        .group_by(SpeakerCollectionMember.collection_id)
-        .all()
-    )
-    return {row.collection_id: row.cnt for row in rows}
-
-
-def collection_by_exact_name(
-    db: Session, user_id: int, name: str, organization_id: int | None
-) -> SpeakerCollection | None:
-    """The user's collection with exactly this name in the tenant."""
-    return (
-        db.query(SpeakerCollection)
-        .filter(
-            SpeakerCollection.user_id == user_id,
-            SpeakerCollection.name == name,
-            org_stamp_is(SpeakerCollection.organization_id, organization_id),
-        )
-        .first()
-    )
-
-
-def list_all_speaker_profiles(db: Session) -> list[SpeakerProfile]:
-    """Every speaker profile, across all owners (deployment-scope maintenance only)."""
-    return db.query(SpeakerProfile).all()

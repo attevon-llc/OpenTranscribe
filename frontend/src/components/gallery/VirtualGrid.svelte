@@ -1,10 +1,14 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
-  import { onMount, onDestroy, createEventDispatcher, tick } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import { cachedThumbnail } from '$lib/gallery/thumbnailCache';
   import { locale, t } from '$stores/locale';
-  import { activateFileRow, prefetchOnMouseDown, uploadDate } from '$lib/gallery/fileRowActions';
-  import { prefetchFileDetails, cancelPrefetch } from '$lib/gallery/prefetch';
+  import {
+    forwardRowClicks,
+    NO_SELECTION,
+    uploadDate,
+    type RowSelection,
+  } from '$lib/gallery/fileRowActions';
+  import FileRowLink from './FileRowLink.svelte';
   import FileSelectCheckbox from './FileSelectCheckbox.svelte';
   import FileRowStatus from './FileRowStatus.svelte';
   import HiddenBadge from './HiddenBadge.svelte';
@@ -13,12 +17,8 @@
 
   export let items: MediaFile[] = [];
   export let scrollContainer: HTMLElement | null = null;
-  export let isSelecting: boolean = false;
-  export let selectedFiles: Set<string> = new Set();
-  export let pendingNewFiles: Set<string> = new Set();
-  export let pendingDeletions: Set<string> = new Set();
-
-  const dispatch = createEventDispatcher<{ errorclick: MediaFile }>();
+  export let selection: RowSelection = NO_SELECTION;
+  $: ({ isSelecting, selectedFiles, pendingNewFiles, pendingDeletions } = selection);
 
   // Virtual scrolling config — compact Apple-like cards
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
@@ -161,14 +161,6 @@
   // Track which file is currently navigating to prevent double-clicks and
   // provide immediate visual feedback while the route change is in flight.
   let navigatingTo: string | null = null;
-
-  function handleCardClick(file: MediaFile, e: MouseEvent) {
-    navigatingTo = activateFileRow(file, e, isSelecting, navigatingTo);
-  }
-
-  function handleErrorClick(file: MediaFile) {
-    dispatch('errorclick', file);
-  }
 </script>
 
 <div bind:this={gridContainerEl} class="virtual-grid-wrapper" role="grid" aria-rowcount={totalRows}>
@@ -200,13 +192,12 @@
               {#if isSelecting}
                 <FileSelectCheckbox fileId={file.uuid} checked={selectedFiles.has(file.uuid)} />
               {/if}
-              <a
-                href={isSelecting ? '#' : resolve('/files/[id]', { id: file.uuid })}
+              <!-- Stretched link: the card's one anchor is the title; its ::after covers the card
+                   so a click anywhere opens the file, and the error-state status button sits
+                   above it instead of nested inside a link. -->
+              <div
                 class="file-card-link"
-                on:click={(e) => handleCardClick(file, e)}
-                on:mousedown={() => prefetchOnMouseDown(file, isSelecting)}
-                on:mouseenter={() => !isSelecting && prefetchFileDetails(file.uuid, file.status)}
-                on:mouseleave={cancelPrefetch}
+                use:forwardRowClicks
                 aria-busy={navigatingTo === file.uuid}
               >
                 <!-- Thumbnail area — edge-to-edge -->
@@ -315,7 +306,11 @@
 
                 <!-- Text area -->
                 <div class="card-text">
-                  <h2 class="file-name" dir="auto">{file.title || file.filename}</h2>
+                  <h2 class="file-name" dir="auto">
+                    <FileRowLink {file} {isSelecting} bind:navigatingTo>
+                      {file.title || file.filename}
+                    </FileRowLink>
+                  </h2>
 
                   <div class="meta-line">
                     <!-- Only this text truncates: the hold badge and status stay whole. Inside
@@ -338,11 +333,11 @@
                     </span>
                     <HoldBadge hold={file.hold} />
                     <span class="status-slot">
-                      <FileRowStatus {file} on:errorclick={(e) => handleErrorClick(e.detail)} />
+                      <FileRowStatus {file} on:errorclick />
                     </span>
                   </div>
                 </div>
-              </a>
+              </div>
               {#if file.is_hidden}
                 <div class="card-hidden" class:selecting={isSelecting}>
                   <HiddenBadge {file} />
@@ -425,6 +420,7 @@
     text-decoration: none;
     color: inherit;
     height: 100%;
+    position: relative;
   }
 
   .file-card.navigating .file-card-link {
@@ -621,6 +617,12 @@
   .meta-line :global(.badge) {
     flex-shrink: 0;
     margin-inline-start: var(--space-1);
+  }
+
+  /* Badges carry their own tooltip: above the stretched link, clicks forwarded to its anchor. */
+  .file-card-link :global(.badge) {
+    position: relative;
+    z-index: var(--z-base);
   }
 
   .status-slot {

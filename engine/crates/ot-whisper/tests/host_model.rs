@@ -1,5 +1,5 @@
 //! The FP32 host reference model against O-synth-T, `transformers` 5.10.4 FP32 on the synthetic
-//! Whisper (fixtures from `scripts/wn_oracle/oracle_synth_transformers.py`).
+//! Whisper (fixtures from `scripts/bench/wn_oracle/oracle_synth_transformers.py`).
 //!
 //! The model is loaded from an FP32 export of the fixture checkpoint, so these tests check the
 //! exporter's layout as well as the arithmetic. Every stage of input 1 must agree to a relative

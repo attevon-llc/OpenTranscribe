@@ -539,35 +539,3 @@ def test_profile_deleted_while_opensearch_ran_gets_no_write_and_no_orphan_docume
     sc.reconcile_speaker_impact(tracked_db, impact)
 
     assert removed == [profile_uuid]
-
-
-def test_suggestions_read_queries_opensearch_with_no_transaction_open(
-    tracked_db, normal_user, speaker_os_seams, monkeypatch
-):
-    from app.api.endpoints.speakers import speaker_profiles_matching as matching
-    from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
-    from tests.fixtures.speaker_cleanup_seams import make_file
-    from tests.fixtures.speaker_cleanup_seams import make_speaker
-
-    speaker = make_speaker(tracked_db, normal_user, make_file(tracked_db, normal_user))
-    speaker_os_seams["voiceprints"][str(speaker.uuid)] = [1.0, 0.0, 0.0, 0.0]
-    tracked_db.commit()
-    speaker_id = int(speaker.id)
-    _watch_opensearch(monkeypatch, tracked_db)
-
-    def similarity(*args, **kwargs):
-        tracked_db.observe("profile_knn")
-        return []
-
-    monkeypatch.setattr(ProfileEmbeddingService, "calculate_profile_similarity", similarity)
-    tracked_db.query(User).filter(User.id == -1).first()  # the auth dependency's transaction
-
-    matching._get_embedding_suggestions(
-        tracked_db, speaker_id, normal_user, 0.5, accessible_profile_ids=set()
-    )
-
-    assert {label for label, _ in tracked_db.observations} >= {
-        "get_speaker_embedding",
-        "profile_knn",
-    }
-    _all_opensearch_calls_tx_free(tracked_db)

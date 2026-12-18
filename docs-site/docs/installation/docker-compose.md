@@ -153,7 +153,7 @@ Pre-download models to avoid first-use delays:
 
 ```bash
 ./opentranscribe.sh download-models     # production install
-bash scripts/download-models.sh         # source checkout
+bash scripts/ops/download-models.sh         # source checkout
 ```
 
 Either fetches the whole set: the engine's pinned model sets (several GB, ungated: no Hugging Face account or token) and the NLTK corpora. See [Hardware Requirements](./hardware-requirements.md#model-cache) and, for airgapped hosts, [Offline Installation](./offline-installation.md).
@@ -184,7 +184,7 @@ Check that all services are running:
 ./opentranscribe.sh health
 ```
 
-Every container should show `Up`, and those with a health check should report `(healthy)`: `opentranscribe-postgres`, `-redis`, `-minio`, `-opensearch`, `-backend`, `-celery-worker` and the other `-celery-*` workers, `-flower`, `-frontend` and `-docs`. Every deployment also runs an `ot-engine` container; check it with `./opentr.sh engine healthcheck --ready` (the engine models come from `./scripts/download-models.sh`).
+Every container should show `Up`, and those with a health check should report `(healthy)`: `opentranscribe-postgres`, `-redis`, `-minio`, `-opensearch`, `-backend`, `-celery-worker` and the other `-celery-*` workers, `-flower`, `-frontend` and `-docs`. Every deployment also runs an `ot-engine` container; check it with `./opentr.sh engine healthcheck --ready` (the engine models come from `./scripts/ops/download-models.sh`).
 
 Check logs for any errors:
 

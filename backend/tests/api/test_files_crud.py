@@ -5,7 +5,6 @@ Covers ``files/crud.py`` plus the list/get/update/delete routes wired in
 
 - ``GET  /api/files``                     (list, pagination, filters)
 - ``GET  /api/files/{uuid}``              (detail, incl. the #326 tag wire contract)
-- ``GET  /api/files/{uuid}/info``         (lightweight metadata)
 - ``PUT  /api/files/{uuid}``              (metadata update)
 - ``DELETE /api/files/{uuid}``            (delete via cancel_upload fall-through)
 
@@ -305,40 +304,6 @@ def test_file_list_still_has_no_tags_field(client, user_token_headers, normal_us
 
 
 # ---------------------------------------------------------------------------
-# GET /api/files/{uuid}/info  (lightweight metadata)
-# ---------------------------------------------------------------------------
-
-
-def test_get_file_info_owner_200(client, user_token_headers, normal_user, db_session):
-    """The info endpoint returns core identity fields for the owner."""
-    media_file = _make_file(db_session, normal_user, filename="info.wav")
-    response = client.get(f"/api/files/{media_file.uuid}/info", headers=user_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    body = response.json()
-    assert body["uuid"] == str(media_file.uuid)
-    assert body["filename"] == "info.wav"
-    assert body["status"] == "completed"
-    # user_id is exposed as the OWNER's UUID, never the integer PK.
-    assert body["user_id"] == str(normal_user.uuid)
-
-
-def test_get_file_info_other_user_forbidden(
-    client, other_user_auth_headers, normal_user, db_session
-):
-    """Non-owner info read is 403 with the same permission detail as detail."""
-    media_file = _make_file(db_session, normal_user)
-    response = client.get(f"/api/files/{media_file.uuid}/info", headers=other_user_auth_headers)
-    assert response.status_code == status.HTTP_404_NOT_FOUND
-    assert response.json()["detail"] == "File not found"
-
-
-def test_get_file_info_nonexistent_404(client, user_token_headers):
-    response = client.get(f"/api/files/{uuid.uuid4()}/info", headers=user_token_headers)
-    assert response.status_code == status.HTTP_404_NOT_FOUND
-    assert response.json()["detail"] == "File not found"
-
-
-# ---------------------------------------------------------------------------
 # PUT /api/files/{uuid}  (metadata update)
 # ---------------------------------------------------------------------------
 
@@ -499,7 +464,7 @@ def test_file_hash_persisted_for_dedup(client, user_token_headers, normal_user, 
     assert response.json()["file_hash"] == digest
 
 
-@pytest.mark.parametrize("suffix", ["info", "analytics", "status-detail"])
+@pytest.mark.parametrize("suffix", ["analytics"])
 def test_subresource_other_user_forbidden(
     client, other_user_auth_headers, normal_user, db_session, suffix
 ):

@@ -28,7 +28,7 @@ an allowlist entry with no violation left fails as stale and is deleted by hand.
 - `guard-query-bounds` (commit stage, ~8 s): `check_query_bounds.py`, three rules (`unordered_page`, `unbounded_read`,
   `query_in_loop`), `--sites` lists `path:line`; rules and fixes in `backend/app/db/README.md` ("Query bounds").
 
-## Running them all: `scripts/lane-check.sh`
+## Running them all: `scripts/dev/lane-check.sh`
 
 One command for every FAST whole-tree guard (the ratchets above plus `guard-hidden-mypy`, `i18n-parity`,
 `audit-tests` and the frontend `test:audit`), run in parallel at `nice 10`, one `PASS`/`FAIL` line each, exit 1 on

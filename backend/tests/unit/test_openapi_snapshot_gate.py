@@ -16,7 +16,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BACKEND_DIR = REPO_ROOT / "backend"
 SNAPSHOT_PATH = BACKEND_DIR / "openapi.json"
-GENERATOR_SCRIPT = REPO_ROOT / "scripts" / "generate-openapi.py"
+GENERATOR_SCRIPT = REPO_ROOT / "scripts" / "build" / "generate-openapi.py"
 WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "pre-commit.yml"
 
 MIN_PATHS = 300

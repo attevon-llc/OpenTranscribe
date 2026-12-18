@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sourced by scripts/security-scan.sh: the trivy leg of a scan. Needs print_header/print_info/
+# Sourced by scripts/security/security-scan.sh: the trivy leg of a scan. Needs print_header/print_info/
 # print_success/print_warning/print_error, OUTPUT_DIR, SEVERITY_THRESHOLD, FAIL_ON_CRITICAL and
 # EXIT_COULD_NOT_SCAN from the caller, and scan_report_count (lib/scan-verdict.sh).
 

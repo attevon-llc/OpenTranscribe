@@ -114,7 +114,7 @@ def llm_config_factory(api_session: requests.Session, backend_url: str) -> Itera
         # ever (`create_user_llm_configuration`). The shared e2e account accumulates
         # configs across runs, so this is essentially never true here, and the
         # ChatComposer's disabled state is driven by that global "active" pointer
-        # (`llmStatusStore` -> GET /api/llm-settings/status), not by the
+        # (`llmStatusStore` -> GET /api/llm/status), not by the
         # conversation's own pinned `llm_config_uuid`. Without this, the composer
         # stays disabled with "Chat needs a language model" even though the
         # conversation this config is about to be pinned to is fully usable —
@@ -126,10 +126,10 @@ def llm_config_factory(api_session: requests.Session, backend_url: str) -> Itera
         # just as much as a created row does — captured once, before the first
         # activation, and restored in the teardown below.
         if not prior_active_uuid:
-            status = api_session.get(f"{backend_url}/api/llm-settings/status", timeout=30)
+            status = api_session.get(f"{backend_url}/api/llm-settings", timeout=30)
             assert status.ok, f"Could not read prior LLM status: {status.status_code} {status.text}"
-            active = status.json().get("active_configuration")
-            prior_active_uuid.append(active["uuid"] if active else None)
+            active = status.json().get("active_configuration_id")
+            prior_active_uuid.append(active)
 
         activate = api_session.post(
             f"{backend_url}/api/llm-settings/set-active",

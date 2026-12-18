@@ -11,7 +11,7 @@
 //! Any rule that activates ends the utterance. Comparisons are in `f32`, as the C++ `float`s are.
 //!
 //! Parity: `tests/endpoint_rules.rs` checks every row of `tests/fixtures/live/endpoint_rules.json`
-//! (`scripts/live_goldens/gen_endpoint_rules.py`, which reads the defaults out of `endpoint.h`).
+//! (`scripts/bench/live_goldens/gen_endpoint_rules.py`, which reads the defaults out of `endpoint.h`).
 //!
 //! # Deviations
 //!

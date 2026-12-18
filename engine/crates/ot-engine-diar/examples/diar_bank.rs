@@ -2,13 +2,13 @@
 //! a TSV and writes its `chunk` key set (plan A.4, the speaker clustering design notes).
 //!
 //! ```text
-//! scripts/speaker_bank/bank.py recordings --set small > small.tsv
+//! scripts/bench/speaker_bank/bank.py recordings --set small > small.tsv
 //! cargo run --release -p ot-engine-diar --features cuda-rtx30 --example diar_bank -- export \
 //!     --models-dir <speakrs model dir> --recordings small.tsv \
 //!     --bank-root <main checkout>/benchmark/speaker_bank --mode cuda --code-commit <sha>
 //! ```
 //!
-//! Run it through `scripts/speaker_bank/run-bank.sh` (host lock, GPU guard, verify before and
+//! Run it through `scripts/bench/speaker_bank/run-bank.sh` (host lock, GPU guard, verify before and
 //! after). A recording whose files already exist is skipped; a partial set stops the run; nothing
 //! is ever overwritten. The `cluster` subcommand (stored artifacts through Rust clustering) is
 //! added with the cross-file clustering.

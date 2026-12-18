@@ -10,7 +10,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-_DIR = Path(__file__).resolve().parents[3] / "scripts" / "wn_oracle"
+_DIR = Path(__file__).resolve().parents[3] / "scripts" / "bench" / "wn_oracle"
 if str(_DIR) not in sys.path:
     sys.path.insert(0, str(_DIR))
 

@@ -5,7 +5,6 @@ Covers ``summarization.py`` (mounted at ``/api/files`` + ``/api/files/...``):
 - ``POST   /api/files/{uuid}/summarize``          (trigger; unconfigured-LLM 503)
 - ``GET    /api/files/{uuid}/summary``            (get; no-summary 404)
 - ``DELETE /api/files/{uuid}/summary``            (delete; no-summary 404)
-- ``POST   /api/files/{uuid}/identify-speakers``  (LLM speaker-id)
 - ``GET    /api/files/analytics``                 (handler removed — still 422, shadowed)
 
 ``POST /api/files/search`` used to be covered here. It searched the retired
@@ -34,7 +33,6 @@ from fastapi import status
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.prompt import SummaryPrompt
-from app.models.speaker import Speaker
 
 
 def _make_file(db_session, owner, *, with_transcript: bool = False) -> MediaFile:
@@ -338,56 +336,6 @@ def test_delete_summary_postgres(client, user_token_headers, normal_user, db_ses
 def test_delete_summary_other_user_403(client, other_user_auth_headers, normal_user, db_session):
     mf = _make_file(db_session, normal_user)
     response = client.delete(f"/api/files/{mf.uuid}/summary", headers=other_user_auth_headers)
-    assert response.status_code == status.HTTP_404_NOT_FOUND
-
-
-# ---------------------------------------------------------------------------
-# POST /{uuid}/identify-speakers
-# ---------------------------------------------------------------------------
-
-
-def test_identify_speakers_no_speakers_400(client, user_token_headers, normal_user, db_session):
-    mf = _make_file(db_session, normal_user)
-    response = client.post(f"/api/files/{mf.uuid}/identify-speakers", headers=user_token_headers)
-    assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert response.json()["detail"] == "No speakers found in this file to identify"
-
-
-def test_identify_speakers_llm_unconfigured_503(
-    client, user_token_headers, normal_user, db_session
-):
-    mf = _make_file(db_session, normal_user)
-    db_session.add(Speaker(user_id=normal_user.id, media_file_id=mf.id, name="SPEAKER_00"))
-    db_session.commit()
-    with _llm(False):
-        response = client.post(
-            f"/api/files/{mf.uuid}/identify-speakers", headers=user_token_headers
-        )
-    assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
-    assert "AI speaker identification is currently unavailable" in response.json()["detail"]
-
-
-def test_identify_speakers_llm_configured_dispatches(
-    client, user_token_headers, normal_user, db_session
-):
-    mf = _make_file(db_session, normal_user)
-    db_session.add(Speaker(user_id=normal_user.id, media_file_id=mf.id, name="SPEAKER_00"))
-    db_session.commit()
-    with _llm(True):
-        response = client.post(
-            f"/api/files/{mf.uuid}/identify-speakers", headers=user_token_headers
-        )
-    assert response.status_code == status.HTTP_200_OK
-    body = response.json()
-    assert body["message"] == "Speaker identification task started"
-    assert body["speaker_count"] == 1
-
-
-def test_identify_speakers_other_user_403(client, other_user_auth_headers, normal_user, db_session):
-    mf = _make_file(db_session, normal_user)
-    response = client.post(
-        f"/api/files/{mf.uuid}/identify-speakers", headers=other_user_auth_headers
-    )
     assert response.status_code == status.HTTP_404_NOT_FOUND
 
 

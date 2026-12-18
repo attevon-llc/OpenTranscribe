@@ -329,11 +329,11 @@ def check_asset(stack: Stack, name: str) -> None:
                 for p in (root / 'nginx/ssl/server.crt', root / 'nginx/ssl/server.key')
                 if p.is_file()
             ],
-            'scripts/generate-ssl-cert.sh',
+            'scripts/ops/generate-ssl-cert.sh',
         ),
         'pki-test-certs': (
-            sorted((root / 'scripts/pki/test-certs').glob('*')),
-            'scripts/pki/generate-test-env.sh',
+            sorted((root / 'scripts/ops/pki/test-certs').glob('*')),
+            'scripts/ops/pki/generate-test-env.sh',
         ),
         'env-file': ([p for p in (root / '.env',) if p.exists()], 'cp .env.example .env'),
     }

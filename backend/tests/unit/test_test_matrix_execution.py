@@ -1,4 +1,4 @@
-"""`scripts/test-matrix.sh` must RUN its legs, not print a placeholder that reads like coverage.
+"""`scripts/test/test-matrix.sh` must RUN its legs, not print a placeholder that reads like coverage.
 
 Stages 2, 3 and 4 used to check a precondition (is the stack up / down / are the scanners
 installed) and then write ``NOT-MEASURED … execution is a separate, future effort`` to the report
@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-MATRIX = REPO_ROOT / "scripts" / "test-matrix.sh"
+MATRIX = REPO_ROOT / "scripts" / "test" / "test-matrix.sh"
 DOC = REPO_ROOT / "docs-site" / "docs" / "developer-guide" / "full-test-matrix.md"
 
 # The three scripts that use the smoke convention (`0 pass · 1 fail · 4 NOT MEASURED`) rather
@@ -31,15 +31,15 @@ DOC = REPO_ROOT / "docs-site" / "docs" / "developer-guide" / "full-test-matrix.m
 # (`0 pass · 1 gate · 2 misuse · 3 precondition · 4 operator abort`). Exit 4 means different
 # things in the two, which is exactly why each leg has to declare which one it follows.
 SMOKE_CONTRACT_SCRIPTS = {
-    "scripts/gpu-scale-smoke.sh",
-    "scripts/engine-smoke.sh",
-    "scripts/lite-smoke.sh",
+    "scripts/test/gpu-scale-smoke.sh",
+    "scripts/engine/engine-smoke.sh",
+    "scripts/test/lite-smoke.sh",
 }
 
 KNOWN_CONTRACTS = {"standard", "smoke"}
 
 pytestmark = pytest.mark.skipif(
-    not MATRIX.exists(), reason="scripts/test-matrix.sh not present in this checkout"
+    not MATRIX.exists(), reason="scripts/test/test-matrix.sh not present in this checkout"
 )
 
 
@@ -572,7 +572,7 @@ def test_a_clean_interleg_cleanup_stays_quiet(tmp_path: Path):
 
 _GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
 # Replaced with `true` in the scratch copy so one leg can PASS without the repo's tooling.
-_PASSING_LEG_CMD = "backend/venv/bin/python3 scripts/audit-route-coverage.py --json"
+_PASSING_LEG_CMD = "backend/venv/bin/python3 scripts/guards/audit-route-coverage.py --json"
 
 
 def _git(root: Path, *args: str) -> str:
@@ -586,9 +586,10 @@ def _scratch_repo(tmp_path: Path, *, drop_doc_text: str | None = None) -> Path:
     """A committed, clean copy of the dispatcher, its one library, its doc page and the workflow it reads."""
     root = tmp_path / "repo"
     (root / "scripts" / "lib").mkdir(parents=True)
+    (root / "scripts" / "test").mkdir()
     (root / DOC.relative_to(REPO_ROOT)).parent.mkdir(parents=True)
     script = MATRIX.read_text(encoding="utf-8").replace(_PASSING_LEG_CMD, "true")
-    (root / "scripts" / "test-matrix.sh").write_text(script, encoding="utf-8")
+    (root / "scripts" / "test" / "test-matrix.sh").write_text(script, encoding="utf-8")
     shutil.copy(REPO_ROOT / "scripts" / "lib" / "stack-target.sh", root / "scripts" / "lib")
     workflow = root / ".github" / "workflows" / "pre-commit.yml"
     workflow.parent.mkdir(parents=True)
@@ -607,7 +608,7 @@ def _scratch_repo(tmp_path: Path, *, drop_doc_text: str | None = None) -> Path:
 
 def _matrix(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["bash", "scripts/test-matrix.sh", *args],
+        ["bash", "scripts/test/test-matrix.sh", *args],
         cwd=root,
         capture_output=True,
         text=True,
@@ -623,7 +624,7 @@ def _status_rows(root: Path) -> list[list[str]]:
 
 def test_a_dry_run_lists_the_pre_push_leg_and_the_dependency_audit_leg():
     done = subprocess.run(
-        ["bash", "scripts/test-matrix.sh", "--dry-run", "1"],
+        ["bash", "scripts/test/test-matrix.sh", "--dry-run", "1"],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -631,15 +632,17 @@ def test_a_dry_run_lists_the_pre_push_leg_and_the_dependency_audit_leg():
     )
     assert done.returncode == 0, done.stderr
     assert re.search(
-        r"^\[dry-run\] 1\.1b .*scripts/safe-precommit\.sh run --all-files --hook-stage pre-push",
+        r"^\[dry-run\] 1\.1b .*scripts/dev/safe-precommit\.sh run --all-files --hook-stage pre-push",
         done.stderr,
         re.MULTILINE,
     ), done.stderr
     assert re.search(
-        r"^\[dry-run\] 1\.9 .*python3 scripts/dependency-audit\.py", done.stderr, re.MULTILINE
+        r"^\[dry-run\] 1\.9 .*python3 scripts/security/dependency-audit\.py",
+        done.stderr,
+        re.MULTILINE,
     ), done.stderr
     assert re.search(
-        r"^\[dry-run\] 1\.10 .*scripts/run-backend-tests\.sh --throwaway-db "
+        r"^\[dry-run\] 1\.10 .*scripts/test/run-backend-tests\.sh --throwaway-db "
         r"tests/integration/test_migrations\.py -m integration",
         done.stderr,
         re.MULTILINE,
@@ -650,10 +653,11 @@ def test_a_dry_run_lists_the_pre_push_leg_and_the_dependency_audit_leg():
     "missing_row",
     [
         pytest.param(
-            "| 1b | `scripts/safe-precommit.sh run --all-files --hook-stage pre-push`", id="1.1b"
+            "| 1b | `scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push`",
+            id="1.1b",
         ),
-        pytest.param("| 9 | `python3 scripts/dependency-audit.py`", id="1.9"),
-        pytest.param("| 10 | `scripts/run-backend-tests.sh --throwaway-db", id="1.10"),
+        pytest.param("| 9 | `python3 scripts/security/dependency-audit.py`", id="1.9"),
+        pytest.param("| 10 | `scripts/test/run-backend-tests.sh --throwaway-db", id="1.10"),
     ],
 )
 def test_a_leg_with_no_doc_row_still_fails_the_run(tmp_path: Path, missing_row: str):
@@ -729,7 +733,7 @@ def test_an_aborted_leg_is_written_to_status_tsv_as_abort(tmp_path: Path):
 def test_a_removed_stage_1_leg_names_the_hook_that_runs_its_check(leg: str):
     """`--only 1.4` must say where the check went, not "unknown leg" and not run something else."""
     done = subprocess.run(
-        ["bash", "scripts/test-matrix.sh", "--dry-run", "--only", leg],
+        ["bash", "scripts/test/test-matrix.sh", "--dry-run", "--only", leg],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

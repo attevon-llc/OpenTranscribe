@@ -20,6 +20,8 @@ The ledger is every ``docs/design/repo-hardening/inventory/move-map*.tsv`` read 
     brought in. A moving Python file's ``parents[N]`` and ``.parent`` chains after ``__file__``
     are shifted in the same step. DELETE rows are printed, not removed. Nothing is staged
     except the moves: read ``git diff``, then ``git add``.
+    ``--into PREFIX`` narrows the rows to those whose NEW path starts with PREFIX (loose files
+    that go to different folders, one destination per commit).
     ``--under PREFIX`` narrows the rows to those whose OLD path starts with PREFIX; a row that
     moves a file from elsewhere INTO the prefix is not taken.
     Guard baselines (``scripts/guards/baselines/*.txt``) are rewritten like any other file, so

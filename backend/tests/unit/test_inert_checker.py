@@ -38,7 +38,6 @@ GET_ROUTES_THAT_ENQUEUE: dict[str, str] = {
         "detail_response.py: queue missing analytics (skipped in DEMO_MODE)"
     ),
     "GET /api/files/{file_uuid}/segments": "redaction_gate.py: lazy redaction scan",
-    "GET /api/files/{file_uuid}/subtitles": "redaction_gate.py: lazy redaction scan",
     "GET /api/files/{file_uuid}/captions": "redaction_gate.py: lazy redaction scan",
     "GET /api/files/{file_uuid}/export": "redaction_gate.py: lazy redaction scan",
     "GET /api/files/{file_uuid}/download-stream": "media_delivery.py: prepare_media_download",
@@ -53,15 +52,8 @@ GET_ROUTES_THAT_ENQUEUE: dict[str, str] = {
         "waveform.py: queue generate_waveform_data_task for a file with no stored waveform "
         "(at most once per 120 s window)"
     ),
-    "GET /api/files/{file_uuid}/waveform/peaks": (
-        "waveform.py: the same lazy waveform generation as /waveform"
-    ),
-    "GET /api/admin/stats": "admin_system_metrics.py: on-demand system.update_gpu_stats",
     "GET /api/system/stats": "admin_system_metrics.py: on-demand system.update_gpu_stats",
     "GET /api/auth/oidc/callback": "group_file_index_service.py: access reindex on group sync",
-    "GET /api/speaker-profiles/speakers/{speaker_uuid}/suggestions": (
-        "repair.py: index self-heal after a failed kNN read (skipped in DEMO_MODE)"
-    ),
 }
 
 #: Safe-method routes that must stay clean: if one of these is flagged, the model over-reaches.

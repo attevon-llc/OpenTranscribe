@@ -41,7 +41,7 @@ def _delete_user_by_email(api_helper, email: str) -> None:
                 api_helper.delete(f"/api/admin/users/{user['uuid']}")
                 return
     except Exception:
-        pass  # cleanup is best-effort; scripts/cleanup-test-users.py catches strays
+        pass  # cleanup is best-effort; scripts/dev/cleanup-test-users.py catches strays
 
 
 @pytest.fixture

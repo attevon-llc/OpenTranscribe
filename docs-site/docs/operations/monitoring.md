@@ -231,7 +231,7 @@ report CLI. It reads `GET /api/files/{uuid}/stage-timings` and prints runs, fail
 max, total seconds and mean realtime factor per stage; `--json` and `--csv` export the rows:
 
 ```bash
-scripts/stage_timing_report.py <file-uuid> [<file-uuid> ...] [--files-from uuids.txt] --csv stages.csv
+scripts/bench/stage_timing_report.py <file-uuid> [<file-uuid> ...] [--files-from uuids.txt] --csv stages.csv
 ```
 
 ### Worker-loss metrics (alert on these, never scale on them)
@@ -629,7 +629,7 @@ your agent, or configure Docker's `syslog` logging driver to forward to a centra
 ## Alerting rules and Alertmanager
 
 The monitoring overlay ships working alerting, not just metrics. Prometheus loads
-`monitoring/prometheus/rules/opentranscribe.yml`
+`deploy/monitoring/prometheus/rules/opentranscribe.yml`
 ([alerting rules](https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/)) and
 sends firing alerts to the bundled Alertmanager
 ([configuration](https://prometheus.io/docs/alerting/latest/configuration/)).
@@ -652,11 +652,11 @@ endpoint requires `Authorization: Bearer <token>`. Set `ALERTMANAGER_WEBHOOK_TOK
 (`openssl rand -hex 32`); the same value reaches Alertmanager as a compose secret and the backend as
 an environment variable. With it unset the endpoint refuses every request. The proxy in
 `nginx/site.conf.template` denies `/internal/` outright, and Alertmanager reaches the backend over the
-compose network. Add further receivers (email, Slack, PagerDuty) in `monitoring/alertmanager/alertmanager.yml`.
+compose network. Add further receivers (email, Slack, PagerDuty) in `deploy/monitoring/alertmanager/alertmanager.yml`.
 
 **Testing the rules.** Every alert has a [`promtool test rules`](https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/)
-case that fires and one that stays quiet (`monitoring/prometheus/tests/`). Run
-`scripts/check-prometheus-rules.sh` to run `promtool check config`, `check rules`, `test rules` and
+case that fires and one that stays quiet (`deploy/monitoring/prometheus/tests/`). Run
+`scripts/guards/check-prometheus-rules.sh` to run `promtool check config`, `check rules`, `test rules` and
 `amtool check-config` from the same digest-pinned images the overlay deploys; CI runs it in the
 pre-commit job.
 

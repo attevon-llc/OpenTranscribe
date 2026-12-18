@@ -17,7 +17,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[3]
 SCRIPTS = (
     "opentranscribe.sh",
-    "scripts/common.sh",
+    "scripts/lib/common.sh",
     "setup-opentranscribe.sh",
     "scripts/release-tests/test-lite-mode.sh",
 )

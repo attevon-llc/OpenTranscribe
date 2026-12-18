@@ -25,9 +25,9 @@ _EXPECTED_COUNTS = {
 
 
 def _gate_families() -> tuple[str, ...]:
-    """The families ``scripts/parity_gate.py`` accepts: the one list, so the two cannot drift."""
+    """The families ``scripts/bench/parity_gate.py`` accepts: the one list, so the two cannot drift."""
     spec = importlib.util.spec_from_file_location(
-        "parity_gate", _ROOT / "scripts" / "parity_gate.py"
+        "parity_gate", _ROOT / "scripts" / "bench" / "parity_gate.py"
     )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

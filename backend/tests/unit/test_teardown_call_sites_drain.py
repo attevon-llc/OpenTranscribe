@@ -42,8 +42,8 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 _SCRIPTS = (
     "opentr.sh",
     "opentranscribe.sh",
-    "scripts/common.sh",
-    "scripts/uninstall-offline-package.sh",
+    "scripts/lib/common.sh",
+    "scripts/ops/uninstall-offline-package.sh",
 )
 
 _DRAIN_CALL_RE = re.compile(r"\bot_drain_gpu_workers(?:_by_container)?\b")

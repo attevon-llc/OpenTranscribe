@@ -1,4 +1,4 @@
-"""`scripts/release-tidy.sh` (issue #1370): dry-run by default, and every deletion is one of
+"""`scripts/release/release-tidy.sh` (issue #1370): dry-run by default, and every deletion is one of
 three registered shapes, each delegated to an existing scoped tool.
 
 Runs the REAL script in a throwaway git repo with a FAKE `opentr.sh` (OT_TIDY_OPENTR) that
@@ -15,11 +15,11 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-TIDY_SH = REPO_ROOT / "scripts" / "release-tidy.sh"
+TIDY_SH = REPO_ROOT / "scripts" / "release" / "release-tidy.sh"
 GIT = shutil.which("git") or "git"
 
 pytestmark = [
-    pytest.mark.skipif(not TIDY_SH.exists(), reason="scripts/release-tidy.sh missing"),
+    pytest.mark.skipif(not TIDY_SH.exists(), reason="scripts/release/release-tidy.sh missing"),
     pytest.mark.skipif(shutil.which("git") is None, reason="needs git"),
 ]
 
@@ -43,11 +43,11 @@ def _git(repo: Path, *args: str) -> str:
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
     r = tmp_path / "repo"
-    (r / "scripts").mkdir(parents=True)
-    shutil.copy(TIDY_SH, r / "scripts" / "release-tidy.sh")
+    (r / "scripts" / "release").mkdir(parents=True)
+    shutil.copy(TIDY_SH, r / "scripts" / "release" / "release-tidy.sh")
     (r / "scripts" / "release-tests" / "lib").mkdir(parents=True)
     shutil.copy(
-        TIDY_SH.parent / "release-tests" / "lib" / "main-checkout.sh",
+        TIDY_SH.parents[1] / "release-tests" / "lib" / "main-checkout.sh",
         r / "scripts" / "release-tests" / "lib" / "main-checkout.sh",
     )
     _git(r, "init", "-q", "-b", "master")
@@ -97,7 +97,7 @@ def _run(
     }
     (tmp_path / "scratch").mkdir(exist_ok=True)
     proc = subprocess.run(
-        [str(repo / "scripts" / "release-tidy.sh"), *args],
+        [str(repo / "scripts" / "release" / "release-tidy.sh"), *args],
         cwd=repo,
         env=env,
         capture_output=True,

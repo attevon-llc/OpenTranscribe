@@ -70,7 +70,7 @@ PREFLIGHT_WHY="$(fresh_stack_preflight_before "$FRESH_NAME" 2>&1)" ||
 # The legs `build` recorded: the images this stage runs and must find running.
 LEGS_FILE=".release/${VERSION}/legs.tsv"
 [[ -s "$LEGS_FILE" ]] || fail_precondition "no ${LEGS_FILE}: the test stage runs on the built legs" \
-    "./scripts/release.sh build ${VERSION}"
+    "./scripts/release/release.sh build ${VERSION}"
 # Every opentr.sh start this stage causes (run-dev-tests.sh's overlay start included) runs the
 # legs and never builds: dev-test-overlays.sh's start_stack_or_die appends these flags.
 export OT_GATE_START_FLAGS="--local-images ${VERSION}"
@@ -86,9 +86,9 @@ echo -e "${BLUE}Starting isolated fresh stack '${FRESH_NAME}' (port offset +${PO
 OVERLAY_FLAGS=()
 for _phases in "--backend-only --e2e-smoke" "--e2e-release"; do
     # shellcheck disable=SC2086  # the phase list is a fixed, space-separated flag set
-    _flags="$(./scripts/run-dev-tests.sh $_phases --print-overlay-flags)" ||
+    _flags="$(./scripts/test/run-dev-tests.sh $_phases --print-overlay-flags)" ||
         fail_precondition "could not resolve the overlay set for: $_phases" \
-            "./scripts/run-dev-tests.sh $_phases --print-overlay-flags"
+            "./scripts/test/run-dev-tests.sh $_phases --print-overlay-flags"
     for _f in $_flags; do
         case " ${OVERLAY_FLAGS[*]:-} " in *" $_f "*) ;; *) OVERLAY_FLAGS+=("$_f") ;; esac
     done
@@ -115,20 +115,20 @@ PREFLIGHT_WHY="$(fresh_stack_preflight_after "$FRESH_NAME" 2>&1)" ||
     fail_precondition "preflight: ${PREFLIGHT_WHY}" "fix the cause above, then re-run the test stage"
 record dev-stack-up pass
 
-# Record WHICH images this gate tests (scripts/stack-images.py, resolved by compose labels), and
+# Record WHICH images this gate tests (scripts/test/stack-images.py, resolved by compose labels), and
 # prove the backend and engine among them are the host-arch legs `build` recorded, by image ID.
 # `tag` compares the same two IDs again, against legs.tsv as it stands then.
 TESTED_FILE=".release/${VERSION}/tested-images.tsv"
 # shellcheck source=scripts/release/tested-legs-lib.sh
 source "$SCRIPT_DIR/tested-legs-lib.sh"
 HOST_ARCH="$(docker version --format '{{.Server.Arch}}' 2>/dev/null || echo amd64)"
-if ! python3 scripts/stack-images.py record --project "$ST_PROJECT" --out "$TESTED_FILE" >&2; then
+if ! python3 scripts/test/stack-images.py record --project "$ST_PROJECT" --out "$TESTED_FILE" >&2; then
     record tested-images-recorded not-measured "could not list the running images of ${ST_PROJECT}" \
-        "python3 scripts/stack-images.py show --project ${ST_PROJECT}"
+        "python3 scripts/test/stack-images.py show --project ${ST_PROJECT}"
     parity_rc=1
 elif ! legs_why="$(tested_images_are_built_legs "$LEGS_FILE" "$TESTED_FILE" "$HOST_ARCH")"; then
     record tested-images-recorded fail "the stack does not run the built legs: ${legs_why}" \
-        "./scripts/release.sh build ${VERSION}, then re-run test (it starts with --local-images ${VERSION})"
+        "./scripts/release/release.sh build ${VERSION}, then re-run test (it starts with --local-images ${VERSION})"
     parity_rc=1
 else
     record tested-images-recorded pass "backend and engine are the ${HOST_ARCH} legs of legs.tsv; all services in ${TESTED_FILE}"
@@ -137,13 +137,13 @@ fi
 # First, on the untouched stack: run-e2e.sh excludes the `first_run` marker from every phase and
 # the gates below dismiss the wizard, so this is the only place the wizard itself is exercised.
 wizard_rc=0
-./scripts/e2e/run-e2e-first-run.sh || wizard_rc=$?
+./scripts/test/e2e/run-e2e-first-run.sh || wizard_rc=$?
 fresh_stack_complete_first_run
 if ((wizard_rc == 0)); then
     record first-run-wizard-e2e pass
 else
     record first-run-wizard-e2e fail "run-e2e-first-run.sh exited $wizard_rc" \
-        "read the failing step above; re-run ./scripts/e2e/run-e2e-first-run.sh --fresh ${FRESH_NAME} on a new fresh stack"
+        "read the failing step above; re-run ./scripts/test/e2e/run-e2e-first-run.sh --fresh ${FRESH_NAME} on a new fresh stack"
 fi
 
 echo -e "${BLUE}Running the canonical pre-merge gate${NC}" >&2
@@ -163,7 +163,7 @@ rc=0
 # set; this stage must not keep a second copy of that knowledge.
 #
 # Same delegation argument as this file's header, applied one level out.
-./scripts/run-dev-tests.sh --backend-only --e2e-smoke || rc=$?
+./scripts/test/run-dev-tests.sh --backend-only --e2e-smoke || rc=$?
 
 # ⚠️ run-dev-tests.sh reports NOT MEASURED as **5**, not 4 — deliberately, because 4 already
 # means "operator abort" in the repo-wide release contract this stage runs under. Translate
@@ -184,7 +184,7 @@ elif ((rc == 4)); then
         "read the ⊘ phases above; each names what it declined to count and why"
 else
     record integration-gate fail "run-integration-tests.sh exited $rc" \
-        "read the per-phase output above; re-run ./scripts/run-integration-tests.sh"
+        "read the per-phase output above; re-run ./scripts/test/run-integration-tests.sh"
 fi
 
 # The v0.6.0 browser journeys (#1282 item A), on the SAME fresh stack. Through run-dev-tests.sh
@@ -197,13 +197,13 @@ fi
 journeys_rc=0
 # Same stack, so the engine smoke the first call ran (engine-smoke-phase.sh) is not repeated.
 export OT_ENGINE_SMOKE_AT_ENTRY=parent
-./scripts/run-dev-tests.sh --e2e-release || journeys_rc=$?
+./scripts/test/run-dev-tests.sh --e2e-release || journeys_rc=$?
 # 5 = NOT MEASURED (see above): the journeys verified nothing, so this blocking criterion fails.
 if ((journeys_rc == 0)); then
     record release-e2e-journeys pass
 else
     record release-e2e-journeys fail "run-dev-tests.sh --e2e-release exited $journeys_rc" \
-        "read the failing journey above; re-run ./scripts/e2e/run-e2e-release.sh --fresh ${FRESH_NAME}"
+        "read the failing journey above; re-run ./scripts/test/e2e/run-e2e-release.sh --fresh ${FRESH_NAME}"
     ((rc == 0)) && rc=1
 fi
 

@@ -1,5 +1,5 @@
 //! One ASR backend on one 16 kHz WAV, written as an `ot-parity-hyp/v1` hypothesis, so a model
-//! family can be scored against the baseline (`scripts/score_asr_parity.py`) before the job
+//! family can be scored against the baseline (`scripts/bench/score_asr_parity.py`) before the job
 //! service exists.
 //!
 //! The file goes through the same stages a job does: it is exposed through a growing

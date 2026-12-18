@@ -127,7 +127,8 @@ class _Imports:
             new = node.with_changes(
                 relative=dots, module=cst.parse_expression(rest) if rest else None
             )
-            if aliases:
+            if aliases and len(groups) > 1:
+                # A split puts a name last that had a comma after it; one group keeps its own.
                 last = aliases[-1].with_changes(comma=cst.MaybeSentinel.DEFAULT)
                 new = new.with_changes(names=[*aliases[:-1], last])
             statements.append(new)

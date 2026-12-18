@@ -131,16 +131,6 @@ class TestLLMSettingsAPI:
         assert "supports_custom_url" in provider
         assert "description" in provider
 
-    def test_get_status_no_settings(self, client, user_token_headers):
-        """A fresh user has no settings and uses the system default"""
-        response = client.get("/api/llm-settings/status", headers=user_token_headers)
-
-        assert response.status_code == 200
-        data = response.json()
-        assert data["has_settings"] is False
-        assert data["using_system_default"] is True
-        assert data["total_configurations"] == 0
-
     def test_list_configurations_empty(self, client, user_token_headers):
         """A fresh user has an empty configurations list"""
         response = client.get("/api/llm-settings", headers=user_token_headers)
@@ -169,10 +159,9 @@ class TestLLMSettingsAPI:
         assert "sk-test123456789" not in response.text
 
         # First configuration becomes the active one
-        status_response = client.get("/api/llm-settings/status", headers=user_token_headers)
-        status = status_response.json()
-        assert status["has_settings"] is True
-        assert status["total_configurations"] == 1
+        listing = client.get("/api/llm-settings", headers=user_token_headers).json()
+        assert listing["total"] == 1
+        assert listing["active_configuration_id"] == data["uuid"]
 
     def test_create_duplicate_name_rejected(self, client, user_token_headers):
         """Creating two configurations with the same name is rejected"""
@@ -363,7 +352,6 @@ class TestLLMSettingsAPI:
     def test_endpoints_require_auth(self, client):
         """All LLM settings endpoints require authentication"""
         assert client.get("/api/llm-settings").status_code == 401
-        assert client.get("/api/llm-settings/status").status_code == 401
         assert client.post("/api/llm-settings", json=_create_config_payload()).status_code == 401
 
 
@@ -552,9 +540,6 @@ class TestLLMSettingsIntegration:
         assert data["total"] == 1
         assert data["configurations"][0]["uuid"] == config_uuid
         assert data["configurations"][0]["max_tokens"] == 4000
-
-        status = client.get("/api/llm-settings/status", headers=user_token_headers)
-        assert status.json()["has_settings"] is True
 
 
 if __name__ == "__main__":

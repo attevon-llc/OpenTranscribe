@@ -5,7 +5,7 @@ docker-build-push.sh's post-push `run_security_scan` scans AGAIN, unconditionall
 against the tag it just pushed -- roughly 25 minutes of the v0.5.0 publish spent
 re-measuring content that had already been measured 07:10-07:18 the same morning.
 
-The fix (`scan_try_reuse_report` in scripts/security-scan.sh) is a digest-equality
+The fix (`scan_try_reuse_report` in scripts/security/security-scan.sh) is a digest-equality
 check, which is a STRONGER claim than a second scan, not a weaker one: nothing before
 this proved the image that got PUSHED is the image that got SCANNED -- both stages
 merely said "v0.5.0". Comparing the local image's digest (`docker image inspect --format
@@ -31,11 +31,11 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCAN_SH = REPO_ROOT / "scripts" / "security-scan.sh"
+SCAN_SH = REPO_ROOT / "scripts" / "security" / "security-scan.sh"
 REUSE_SH = REPO_ROOT / "scripts" / "lib" / "scan-reuse.sh"
 
 pytestmark = pytest.mark.skipif(
-    not SCAN_SH.exists(), reason="scripts/security-scan.sh not present in this checkout"
+    not SCAN_SH.exists(), reason="scripts/security/security-scan.sh not present in this checkout"
 )
 
 FAKE_DIGEST = "sha256:" + "a" * 64
@@ -285,7 +285,8 @@ def test_the_policy_sha_moves_with_every_policy_file(tmp_path: Path) -> None:
     scripts = tmp_path / "scripts"
     (scripts / "lib").mkdir(parents=True)
     (tmp_path / "security" / "vex").mkdir(parents=True)
-    (scripts / "security-scan.sh").write_text("main\n")
+    (scripts / "security").mkdir()
+    (scripts / "security" / "security-scan.sh").write_text("main\n")
     (scripts / "lib" / "scan-dockle.sh").write_text("--ignore A\n")
     vex = tmp_path / "security" / "vex" / "x.openvex.json"
     vex.write_text("{}\n")

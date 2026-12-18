@@ -28,5 +28,5 @@ What went away with the in-process `CrossEncoder`: the cold-load warm-up (#1269,
 9.9-12.3 s), the torch thread cap `CHAT_RERANKER_TORCH_THREADS` and its scoring pool (#1270), the
 `chat.rag.rerank_warmup_enabled` row, the `/system/stats` `chat_reranker_threads` row and the
 `reranker` model-download group. Score parity with the Python model is the engine's oracle
-(`scripts/model_parity/oracle_rerank.py`); the live check is
+(`scripts/bench/model_parity/oracle_rerank.py`); the live check is
 `tests/integration/test_reranker_engine_live.py`.

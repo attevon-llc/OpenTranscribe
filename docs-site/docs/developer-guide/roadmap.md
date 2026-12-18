@@ -82,7 +82,7 @@ So `0.x.y` patch releases run **between** the minors, on their own rhythm.
 image**. If reverting needs a migration, a data fix, or a config change, it was never a patch and
 should not have been numbered as one.
 
-Cutting one uses the same `scripts/release.sh` pipeline as a minor. Nothing is hand-run.
+Cutting one uses the same `scripts/release/release.sh` pipeline as a minor. Nothing is hand-run.
 
 ## Requirements every release carries
 
@@ -405,7 +405,7 @@ Do not add issue numbers, counts or dates here. Those live in the tracker and ar
 
 1. Change the **issue's milestone** on GitHub, and its `Target` on the
    [Roadmap project board](https://github.com/orgs/attevon-llc/projects/1).
-2. Run `python3 scripts/generate-roadmap.py` to refresh the committed snapshot. The published site
+2. Run `python3 scripts/build/generate-roadmap.py` to refresh the committed snapshot. The published site
    regenerates `/roadmap` itself on every docs deploy (`deploy-docs.yml`), and `release.sh bump`
    refreshes the snapshot the docs image ships.
 3. Update the theme, goal or exit criteria **here** only if the *meaning* of the release changed.

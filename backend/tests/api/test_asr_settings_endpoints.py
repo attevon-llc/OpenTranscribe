@@ -52,10 +52,6 @@ def test_providers_requires_auth(client):
     assert client.get(f"{_BASE}/providers").status_code == status.HTTP_401_UNAUTHORIZED
 
 
-def test_local_models_requires_auth(client):
-    assert client.get(f"{_BASE}/local-models").status_code == status.HTTP_401_UNAUTHORIZED
-
-
 def test_status_requires_auth(client):
     assert client.get(f"{_BASE}/status").status_code == status.HTTP_401_UNAUTHORIZED
 

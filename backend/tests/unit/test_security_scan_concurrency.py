@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCAN_SH = REPO_ROOT / "scripts" / "security-scan.sh"
+SCAN_SH = REPO_ROOT / "scripts" / "security" / "security-scan.sh"
 
 pytestmark = pytest.mark.unit
 

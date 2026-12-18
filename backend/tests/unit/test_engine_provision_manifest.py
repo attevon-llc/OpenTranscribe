@@ -137,7 +137,7 @@ def _live_slots() -> dict[str, Any]:
 def test_the_live_engines_with_slots_are_served_by_sets_provisioning_pulls():
     """A config that gives live no slots, or slots on a model nobody pulls, runs no live session. Live must work on the models a default install
     pulls, so every engine the defaults give slots to runs on a set `models list` names, which is
-    every set without an `[acceptance]` table (scripts/download-models.sh pulls exactly those)."""
+    every set without an `[acceptance]` table (scripts/ops/download-models.sh pulls exactly those)."""
     live = _live_slots()
     sets = _manifest()["sets"]
     served = [e for e, n in live["max_redecode_sessions"].items() if n > 0]

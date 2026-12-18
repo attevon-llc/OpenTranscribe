@@ -5,7 +5,7 @@
 WHY THIS EXISTS — three facts, each measured against syft 1.33.0 rather than assumed:
 
 1. **The final `nginx:*-alpine` stages of `frontend/Dockerfile.prod` and
-   `docs-site/Dockerfile` contain ZERO `package.json` files.** Verified by
+   `docs-site/Dockerfile.prod` contain ZERO `package.json` files.** Verified by
    `find / -name package.json` inside the published `davidamacey/opentranscribe-frontend:v0.5.0`
    and `-docs:v0.5.0` images: count 0 in both. Only the built static output and `nginx.conf`
    are copied. So the `license` field those manifests now declare cannot reach an image scan.

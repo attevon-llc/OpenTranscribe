@@ -1,7 +1,7 @@
 """v481 (model licence acceptance) migration, model and detection-arm consistency.
 
 The first tests are static; the last two run the revision's real ``upgrade()`` / ``downgrade()``
-in a private scratch database and need Postgres (``scripts/run-backend-tests.sh --throwaway-db``).
+in a private scratch database and need Postgres (``scripts/test/run-backend-tests.sh --throwaway-db``).
 """
 
 from __future__ import annotations

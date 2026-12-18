@@ -1,5 +1,5 @@
 //! libphonenumber metadata as python-phonenumbers 9.0.43 loads it (`data/phone_metadata.json`,
-//! recorded by `scripts/pii_oracle/gen_data.py`), with its patterns compiled on first use.
+//! recorded by `scripts/bench/pii_oracle/gen_data.py`), with its patterns compiled on first use.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;

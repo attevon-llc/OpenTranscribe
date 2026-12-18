@@ -14,7 +14,7 @@
 #     given ONLY to GPU phases). Container mode resolves the image the stack's backend runs,
 #     refuses one older than the checkout's environment files, builds the gate test image once
 #     (skipped when its inputs label already matches) and exports the OT_GC_* configuration
-#     scripts/gate-container-python.sh reads. Returns non-zero, with the reason, on refusal.
+#     scripts/test/gate-container-python.sh reads. Returns non-zero, with the reason, on refusal.
 #
 # The image: backend/Dockerfile.test --target gate over the stack's own image tag
 # (opentranscribe-backend:latest, :otfresh-<name>, ...), tagged
@@ -183,7 +183,7 @@ gc_setup() {
         /tmp/* | "$PROJECT_ROOT"/*) ;;
         *) OT_GC_EXTRA_MOUNTS="$(realpath -m -- "$GATE_ARTIFACT_DIR")" ;;
     esac
-    PYTEST_PY="$PROJECT_ROOT/scripts/gate-container-python.sh"
+    PYTEST_PY="$PROJECT_ROOT/scripts/test/gate-container-python.sh"
     GPU_ENV=(env "OT_GC_GPU=$gpu")
     echo "pytest runtime: container $tag via $PYTEST_PY (GPU phases only: ${GPU_ENV[*]})"
 }

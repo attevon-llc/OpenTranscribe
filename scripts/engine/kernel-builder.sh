@@ -1,10 +1,10 @@
 #!/bin/bash
 # Runs `cargo xtask kernels ...` in the pinned kernel builder image with no network.
 #
-# Usage: scripts/kernel-builder.sh fetch
-#        scripts/kernel-builder.sh <kernels args>     e.g. build --project whisper wenc wgelu
+# Usage: scripts/engine/kernel-builder.sh fetch
+#        scripts/engine/kernel-builder.sh <kernels args>     e.g. build --project whisper wenc wgelu
 #                                                          check --project whisper --rebuild
-#        scripts/kernel-builder.sh -h | --help
+#        scripts/engine/kernel-builder.sh -h | --help
 #
 # `fetch` is the one step with network: it runs `cargo fetch --locked` for engine/Cargo.lock
 # (host target only) and for each kernel crate's own Cargo.lock (with the pinned kernel toolchain), in the
@@ -61,7 +61,7 @@ if [[ "$1" == fetch ]]; then
 fi
 
 if [[ -z "$(ls -A "$cache/registry")" ]]; then
-    echo "kernel-builder: $cache is empty; run scripts/kernel-builder.sh fetch first" >&2
+    echo "kernel-builder: $cache is empty; run scripts/engine/kernel-builder.sh fetch first" >&2
     exit 2
 fi
 exec "${docker_run[@]}" --network none -e CARGO_NET_OFFLINE=true -e CARGO_TARGET_DIR="$target" \

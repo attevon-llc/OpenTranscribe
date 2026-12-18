@@ -982,7 +982,7 @@ repos:
         files: ^(docs-site/(architecture-diagrams/specs|static/architecture)/|scripts/(check-architecture-diagram-drift\.py|generate-architecture-diagrams\.sh)$)
 
   # Rust gates for the engine measurement spike workspace (tools/engine-spikes/).
-  # One hook per gate so a failure names it; all call scripts/engine-spikes-gate.sh, the single
+  # One hook per gate so a failure names it; all call scripts/engine/engine-spikes-gate.sh, the single
   # home of the cargo invocations. `language: system` needs cargo (rustup stable >= the workspace
   # rust-version) and, for the deny hook, `cargo install cargo-deny --locked`: a missing tool
   # fails the hook, it does not skip.
@@ -990,42 +990,42 @@ repos:
     hooks:
       - id: engine-spikes-fmt
         name: engine spikes - cargo fmt --check
-        entry: scripts/engine-spikes-gate.sh fmt
+        entry: scripts/engine/engine-spikes-gate.sh fmt
         language: system
         files: ^tools/engine-spikes/.*\.(rs|toml)$
         pass_filenames: false
       - id: engine-spikes-clippy
         name: engine spikes - cargo clippy -D warnings
-        entry: scripts/engine-spikes-gate.sh clippy
+        entry: scripts/engine/engine-spikes-gate.sh clippy
         language: system
         files: ^tools/engine-spikes/
         pass_filenames: false
       - id: engine-spikes-test
         name: engine spikes - cargo test --locked
-        entry: scripts/engine-spikes-gate.sh test
+        entry: scripts/engine/engine-spikes-gate.sh test
         language: system
         files: ^tools/engine-spikes/
         pass_filenames: false
       - id: engine-spikes-doc
         name: engine spikes - cargo doc (warnings denied)
-        entry: scripts/engine-spikes-gate.sh doc
+        entry: scripts/engine/engine-spikes-gate.sh doc
         language: system
         files: ^tools/engine-spikes/
         pass_filenames: false
       - id: engine-spikes-deny
         name: engine spikes - cargo deny check
-        entry: scripts/engine-spikes-gate.sh deny
+        entry: scripts/engine/engine-spikes-gate.sh deny
         language: system
-        files: ^tools/engine-spikes/.*(Cargo\.(toml|lock)|deny\.toml)$|^scripts/engine-spikes-gate\.sh$
+        files: ^tools/engine-spikes/.*(Cargo\.(toml|lock)|deny\.toml)$|^scripts/engine/engine-spikes-gate\.sh$
         pass_filenames: false
       # cargo-shear (https://github.com/Boshen/cargo-shear): a dependency no source line uses, or
       # one only tests use. `cargo install cargo-shear --locked --version <pin>`; the pin is
       # CARGO_SHEAR_VERSION in .github/workflows/engine.yml. Reads manifests and sources only.
       - id: engine-spikes-shear
         name: engine spikes - cargo shear (unused dependencies)
-        entry: scripts/engine-spikes-gate.sh shear
+        entry: scripts/engine/engine-spikes-gate.sh shear
         language: system
-        files: ^tools/engine-spikes/.*(\.rs|Cargo\.(toml|lock))$|^scripts/engine-spikes-gate\.sh$
+        files: ^tools/engine-spikes/.*(\.rs|Cargo\.(toml|lock))$|^scripts/engine/engine-spikes-gate\.sh$
         pass_filenames: false
 
   # The committed Python stubs of the ot-engine contract equal what engine/proto generates.
@@ -1199,7 +1199,7 @@ repos:
         entry: scripts/tests/test-publish-platforms.sh
         language: system
         pass_filenames: false
-        files: ^(setup-opentranscribe\.sh|backend/(Dockerfile\.(prod|lite)|app/services/asr/factory\.py)|scripts/(docker-build-push\.sh|engine-image-build\.sh|security-scan\.sh|lib/(manifest_platform_check\.py|component-builds\.sh)|release/(80-publish|85-smoke|90-promote|95-finish|published-repos)\.sh|tests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$
+        files: ^(setup-opentranscribe\.sh|backend/(Dockerfile\.(prod|lite)|app/services/asr/factory\.py)|scripts/(docker-build-push\.sh|engine/engine-image-build\.sh|security-scan\.sh|lib/(manifest_platform_check\.py|component-builds\.sh)|release/(80-publish|85-smoke|90-promote|95-finish|published-repos)\.sh|tests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$
 
   # Rust gates of the native Whisper spike crate (fmt, clippy -D warnings, test --locked, doc,
   # deny). Scoped to that crate only: workspace-wide hooks for `tools/engine-spikes/` replace
@@ -1241,7 +1241,7 @@ repos:
 
   # Rust gates of the engine workspace (engine/): fmt and clippy at commit stage, test, doc and
   # deny at pre-push. One hook per gate so a failure names it; every hook calls
-  # scripts/engine-cargo-hook.sh, the single home of the cargo invocations (CI calls it too).
+  # scripts/engine/engine-cargo-hook.sh, the single home of the cargo invocations (CI calls it too).
   # Distinct from the tools/engine-spikes/ and whisper-native hooks above, which gate the
   # throwaway measurement crates and stay until those are deleted. `language: system` needs
   # cargo (the version engine/rust-toolchain.toml pins) and `cargo install cargo-deny --locked`:
@@ -1251,13 +1251,13 @@ repos:
     hooks:
       - id: engine-fmt
         name: engine cargo fmt --check
-        entry: scripts/engine-cargo-hook.sh fmt
+        entry: scripts/engine/engine-cargo-hook.sh fmt
         language: system
         files: ^engine/
         pass_filenames: false
       - id: engine-clippy
         name: engine cargo clippy -D warnings
-        entry: scripts/engine-cargo-hook.sh clippy
+        entry: scripts/engine/engine-cargo-hook.sh clippy
         language: system
         files: ^engine/
         pass_filenames: false
@@ -1265,7 +1265,7 @@ repos:
       # No compile: it reads manifests and sources, about two seconds.
       - id: engine-shear
         name: engine cargo shear (unused dependencies)
-        entry: scripts/engine-cargo-hook.sh shear
+        entry: scripts/engine/engine-cargo-hook.sh shear
         language: system
         files: ^engine/
         pass_filenames: false
@@ -1274,28 +1274,28 @@ repos:
       # clippy build with the lints on, so push stage.
       - id: engine-lint-ratchet
         name: engine rustc lint ratchet (baselined)
-        entry: scripts/engine-cargo-hook.sh ratchet
+        entry: scripts/engine/engine-cargo-hook.sh ratchet
         language: system
         files: ^engine/
         pass_filenames: false
         stages: [pre-push]
       - id: engine-test
         name: engine cargo test --locked
-        entry: scripts/engine-cargo-hook.sh test
+        entry: scripts/engine/engine-cargo-hook.sh test
         language: system
         files: ^engine/
         pass_filenames: false
         stages: [pre-push]
       - id: engine-doc
         name: engine cargo doc (warnings denied)
-        entry: scripts/engine-cargo-hook.sh doc
+        entry: scripts/engine/engine-cargo-hook.sh doc
         language: system
         files: ^engine/
         pass_filenames: false
         stages: [pre-push]
       - id: engine-deny
         name: engine cargo deny check
-        entry: scripts/engine-cargo-hook.sh deny
+        entry: scripts/engine/engine-cargo-hook.sh deny
         language: system
         files: ^engine/
         pass_filenames: false
@@ -1305,7 +1305,7 @@ repos:
       # (engine/xtask/src/kernels/). Reads files only: no GPU, CUDA toolkit or nightly.
       - id: engine-kernels
         name: engine cargo xtask kernels check
-        entry: scripts/engine-cargo-hook.sh kernels
+        entry: scripts/engine/engine-cargo-hook.sh kernels
         language: system
         files: ^engine/
         pass_filenames: false

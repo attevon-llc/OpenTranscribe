@@ -1,5 +1,5 @@
 //! `regions()` equals faster-whisper 1.2.1's `get_speech_timestamps` on its own recorded
-//! probabilities (fixture written by scripts/engine_fixtures/record_silero_probs.py).
+//! probabilities (fixture written by scripts/engine/fixtures/record_silero_probs.py).
 
 #[path = "common/fixture.rs"]
 mod fixture;

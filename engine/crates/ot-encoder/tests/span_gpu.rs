@@ -6,7 +6,7 @@
 //!
 //! Runs only with `OT_ENCODER_REQUIRE_GPU=1` (then it fails rather than skips without a GPU or
 //! the oracle files), never on GPU 0; the `nspan` and `nlstm` kernel areas must be built
-//! (`scripts/kernel-builder.sh build --project nn`):
+//! (`scripts/engine/kernel-builder.sh build --project nn`):
 //!
 //! ```text
 //! CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OT_ENCODER_REQUIRE_GPU=1 \

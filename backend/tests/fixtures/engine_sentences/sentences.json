@@ -1,6 +1,6 @@
 {
  "schema": "ot-sentences-golden/v1",
- "command": "backend/venv/bin/python scripts/engine_fixtures/gen_sentence_goldens.py",
+ "command": "backend/venv/bin/python scripts/engine/fixtures/gen_sentence_goldens.py",
  "oracle": {
   "nltk": "3.10.4",
   "punkt_tab_sha256": {

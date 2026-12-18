@@ -3,8 +3,8 @@
 # crates.io package plus the patch files committed under engine/upstream/patches/ (applied inside
 # the build by `cargo xtask upstream vendor`), so by default no host path is involved.
 #
-#     scripts/engine-image-build.sh [--component <name>] [--tag <image:tag>] [--dry-run] [-- <extra buildx args>]
-#     scripts/engine-image-build.sh [--component <name>] --print-build-args
+#     scripts/engine/engine-image-build.sh [--component <name>] [--tag <image:tag>] [--dry-run] [-- <extra buildx args>]
+#     scripts/engine/engine-image-build.sh [--component <name>] --print-build-args
 #
 # --component picks one image leg from scripts/lib/component-platforms.sh (engine, engine-lite,
 # engine-rtx40, engine-rtx50, engine-sm90, engine-sm75): its cargo features and Dockerfile stage
@@ -13,9 +13,9 @@
 #
 # While a patch is being developed, a local clone can replace a crate's committed patches:
 #
-#     ENGINE_PATCH_SCRIPTRS=../scriptrs scripts/engine-image-build.sh
-#     ENGINE_PATCH_SPEAKRS=../speakrs  scripts/engine-image-build.sh
-#     ENGINE_PATCH_CUDAKIT=../cudakit  scripts/engine-image-build.sh
+#     ENGINE_PATCH_SCRIPTRS=../scriptrs scripts/engine/engine-image-build.sh
+#     ENGINE_PATCH_SPEAKRS=../speakrs  scripts/engine/engine-image-build.sh
+#     ENGINE_PATCH_CUDAKIT=../cudakit  scripts/engine/engine-image-build.sh
 #
 # A variable that is set and non-empty must name a git clone (anything else is an error); it
 # becomes `--build-context <crate>-src=<path>`, and the branch and commit (with `-dirty` for
@@ -37,7 +37,7 @@ usage() {
     sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
 }
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=scripts/lib/component-platforms.sh
 source "${REPO_ROOT}/scripts/lib/component-platforms.sh"
 component="engine"

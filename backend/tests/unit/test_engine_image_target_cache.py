@@ -21,7 +21,7 @@ pytestmark = pytest.mark.unit
 ROOT = Path(__file__).resolve().parents[3]
 DOCKERFILE = ROOT / "engine" / "docker" / "Dockerfile"
 COMPOSE = ROOT / "docker-compose.yml"
-BUILD_SCRIPT = ROOT / "scripts" / "engine-image-build.sh"
+BUILD_SCRIPT = ROOT / "scripts" / "engine" / "engine-image-build.sh"
 
 
 def _target_mounts() -> list[str]:

@@ -1,8 +1,8 @@
 #!/bin/bash
 # Builds (once) and prints the path of the pinned FFmpeg the engine's tests run against.
 #
-# Usage: scripts/engine-test-ffmpeg.sh
-#        scripts/engine-test-ffmpeg.sh -h | --help
+# Usage: scripts/engine/engine-test-ffmpeg.sh
+#        scripts/engine/engine-test-ffmpeg.sh -h | --help
 #
 # The engine's media tests make their fixtures with `-f lavfi -i sine=...`, and the image's
 # FFmpeg (the `engine` profile of backend/docker/ffmpeg.sh) has no devices at all. The `test`
@@ -15,8 +15,8 @@
 #
 # The directory is keyed by the script that defines the build, so a changed pin, flag or
 # component list builds a new one and an unchanged one is reused by every worktree. The last
-# stdout line is the path of bin/ffmpeg: `export OT_ENGINE_TEST_FFMPEG="$(scripts/engine-test-ffmpeg.sh)"`.
-# `scripts/engine-cargo-hook.sh test` does that itself when the variable is unset, and CI caches
+# stdout line is the path of bin/ffmpeg: `export OT_ENGINE_TEST_FFMPEG="$(scripts/engine/engine-test-ffmpeg.sh)"`.
+# `scripts/engine/engine-cargo-hook.sh test` does that itself when the variable is unset, and CI caches
 # the directory on the same key.
 #
 # Environment: FFMPEG_MAKE_JOBS (parallel make jobs of the build; empty = every core; a shared

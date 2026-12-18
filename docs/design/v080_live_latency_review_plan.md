@@ -528,7 +528,7 @@ mkdir -p $T
 # builds (CPU): bench binaries and the engine image from the integration tree
 (cd $W/engine && CARGO_TARGET_DIR=$R/.claude/tmp/cargo-target/live-lat \
   timeout 3600 cargo build --release --locked -j 12 -p ot-engine-bench --bins) > $T/build-bench.log 2>&1
-(cd $W && timeout 5400 scripts/engine-image-build.sh) > $T/build-image.log 2>&1
+(cd $W && timeout 5400 scripts/engine/engine-image-build.sh) > $T/build-image.log 2>&1
 ```
 
 The engine for alone cells is a standalone container on GPU 1 with local tokens: copy the pattern

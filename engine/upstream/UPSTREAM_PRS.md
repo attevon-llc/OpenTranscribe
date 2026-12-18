@@ -89,7 +89,7 @@ biased FP32 encoder against them at the 0.6B bound (relative L2 below 1e-4). The
 per-version body moved into a shared `encoder_parity` helper; its sets and bound are unchanged.
 Checked on the patched tree, no GPU: `cargo fmt --check`, `cargo clippy --locked --all
 --all-targets --all-features -- -D warnings`. The references are made in a container by
-`scripts/nemo-parity-refs.sh` (its header says how); only a GPU run proves the
+`scripts/engine/nemo-parity-refs.sh` (its header says how); only a GPU run proves the
 parity itself.
 
 U5–U11 and U13 (scriptrs: per-request config on `submit`, a language in the result, a cancel
@@ -227,7 +227,7 @@ Docker takes the clone as a build context: the branch must be checked out and cl
 1. **How CI and other machines get the patched code.** **Decided: local repos + build contexts,
    2026-12-05; the image changed to the committed patch files, 2026-12-06.** The engine image
    applies the patch files in `patches/` to the crates.io package itself (`cargo xtask upstream
-   vendor`, in `engine/docker/Dockerfile`), so `docker build`, `scripts/engine-image-build.sh` and
+   vendor`, in `engine/docker/Dockerfile`), so `docker build`, `scripts/engine/engine-image-build.sh` and
    compose build it on any machine with no host path. A local clone of the crate
    is only for developing a patch: `ENGINE_PATCH_<CRATE>=<clone>` passes it as a named build
    context instead, and the image label records its branch and commit. No fork is published and

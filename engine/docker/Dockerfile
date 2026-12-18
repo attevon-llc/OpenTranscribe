@@ -16,7 +16,7 @@
 # crates.io package plus the patch files committed under engine/upstream/patches/, applied in the
 # build stage below, so a plain `docker build` (and compose's build) needs no host path. A named
 # build context, `--build-context scriptrs-src=<clone>`, replaces that for a crate whose patch is
-# being developed (scripts/engine-image-build.sh with ENGINE_PATCH_SCRIPTRS=<clone>).
+# being developed (scripts/engine/engine-image-build.sh with ENGINE_PATCH_SCRIPTRS=<clone>).
 #
 # Every FROM (except `scratch`) is pinned by digest; the rust tag must equal engine/rust-toolchain.toml
 # (backend/tests/unit/test_engine_gates_wired.py checks both). To bump a base, resolve the tag
@@ -41,7 +41,7 @@ RUN ot-ffmpeg build engine
 # The `test` profile (never part of the image): the engine's build plus the lavfi device and the
 # fixture components the engine's tests make their media with. `engine`'s package list is the
 # test profile's too, so the apt layer above is shared. Built only on request:
-# scripts/engine-test-ffmpeg.sh runs `docker build --target ffmpeg-test-export` and unpacks the
+# scripts/engine/engine-test-ffmpeg.sh runs `docker build --target ffmpeg-test-export` and unpacks the
 # result for OT_ENGINE_TEST_FFMPEG (engine-cargo-hook.sh test, CI).
 FROM ffmpeg-deps AS ffmpeg-test
 ARG FFMPEG_MAKE_JOBS=""
@@ -99,13 +99,13 @@ ARG ENGINE_BUILD_JOBS=""
 # /src/engine/target, and cargo's mtime fingerprints of path crates then trusted another tree's
 # artifacts: a crate whose content changed but whose files were not newer than the cached output
 # shipped STALE (two engine stack starts failed on it). ENGINE_TARGET_CACHE_ID names the tree
-# (scripts/engine-image-build.sh and docker-compose.yml pass the checkout's path); an empty one is
+# (scripts/engine/engine-image-build.sh and docker-compose.yml pass the checkout's path); an empty one is
 # refused rather than falling back to the shared cache. `sharing=locked` makes two builds of one
 # tree take turns instead of writing the same target dir at once. The registry and git caches hold
 # content-addressed downloads, so they stay shared.
 ARG ENGINE_TARGET_CACHE_ID=""
 RUN test -n "${ENGINE_TARGET_CACHE_ID}" \
-    || { echo "ENGINE_TARGET_CACHE_ID is empty: build with scripts/engine-image-build.sh or compose" >&2; exit 1; }
+    || { echo "ENGINE_TARGET_CACHE_ID is empty: build with scripts/engine/engine-image-build.sh or compose" >&2; exit 1; }
 # git: `cargo xtask upstream vendor` applies the committed upstream patches with `git apply`.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git \

@@ -84,7 +84,7 @@ markers = ["gpu", "multi_gpu"]
 
 [tier.engine]
 description = "Rust engine crate and xtask tests; the ignored GPU ones run only through the script named here."
-runs = "CI job gates in engine.yml (scripts/engine-cargo-hook.sh test); ignored tests: scripts/run-diarization-gpu-tests.sh"
+runs = "CI job gates in engine.yml (scripts/engine/engine-cargo-hook.sh test); ignored tests: scripts/run-diarization-gpu-tests.sh"
 needs = []
 paths = ["engine/crates/**", "engine/xtask/**"]
 markers = []

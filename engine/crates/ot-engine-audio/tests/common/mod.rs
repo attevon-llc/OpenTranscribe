@@ -2,7 +2,7 @@
 //! supervisor and an in-memory source.
 //!
 //! The ffmpeg is the pinned build (`backend/docker/ffmpeg.sh`), never the host's: its path comes
-//! from `OT_ENGINE_TEST_FFMPEG`, the build's `test` profile that `scripts/engine-test-ffmpeg.sh`
+//! from `OT_ENGINE_TEST_FFMPEG`, the build's `test` profile that `scripts/engine/engine-test-ffmpeg.sh`
 //! prints (the image's own ffmpeg has no `lavfi`, which the fixtures are made with). A missing
 //! binary or another version FAILS the test instead of skipping it (owner rule, 2026-12-06).
 
@@ -42,7 +42,7 @@ pub(crate) fn ffmpeg() -> PathBuf {
         .output()
         .unwrap_or_else(|e| {
             panic!(
-                "the pinned ffmpeg {PINNED_VERSION} is required at {} (set OT_ENGINE_TEST_FFMPEG to scripts/engine-test-ffmpeg.sh's output): {e}",
+                "the pinned ffmpeg {PINNED_VERSION} is required at {} (set OT_ENGINE_TEST_FFMPEG to scripts/engine/engine-test-ffmpeg.sh's output): {e}",
                 path.display()
             )
         });

@@ -585,8 +585,8 @@ and 6, and `ot-engine config check` green on the measured profile.
 
 Rules for every lane (owner's standing rules): one lane = one worktree under
 `<repo>/.claude/worktrees/<name>` on its own branch from the integration branch; light checks
-only (unit tests of touched crates through `scripts/engine-cargo-hook.sh test` with
-`OT_ENGINE_TEST_FFMPEG="$(scripts/engine-test-ffmpeg.sh)"`, hooks through
+only (unit tests of touched crates through `scripts/engine/engine-cargo-hook.sh test` with
+`OT_ENGINE_TEST_FFMPEG="$(scripts/engine/engine-test-ffmpeg.sh)"`, hooks through
 `scripts/safe-precommit.sh run --files <paths>`); no GPU, container or stack; conventional
 commits, one scope; never `--no-verify`; build output in
 `CARGO_TARGET_DIR=<repo>/.claude/tmp/cargo-target/<lane>`; shared dependencies, no installs in a

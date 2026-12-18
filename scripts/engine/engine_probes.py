@@ -7,11 +7,11 @@ engine's secret file mounted), with this file piped in as the other probes of th
 
     ID=$(python3 scripts/bench_identity.py --gpu 1)          # on the host
     docker exec -i "$BACKEND" python3 - cancel --s3 BUCKET/KEY --family whisper \\
-        --identity-json "$ID" --system v080-w2-cancel < scripts/engine_probes.py > cancel.json
+        --identity-json "$ID" --system v080-w2-cancel < scripts/engine/engine_probes.py > cancel.json
 
 ``rss`` runs on the host (it reads ``/proc`` of the engine's container) while a job runs::
 
-    python3 scripts/engine_probes.py rss --container "$ENGINE" --duration 1800 --identity-json "$ID" \\
+    python3 scripts/engine/engine_probes.py rss --container "$ENGINE" --duration 1800 --identity-json "$ID" \\
         --system v080-w2-rss --out rss.json
 
 What each measures (all write an ``ot-parity-score/v1`` file that ``scripts/parity_gate.py`` reads):

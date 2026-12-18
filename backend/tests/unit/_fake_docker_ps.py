@@ -1,6 +1,6 @@
 """The shared head of the fake ``docker`` executables the smoke-script tests put on ``PATH``.
 
-``scripts/engine-smoke.sh`` and ``scripts/lite-smoke.sh`` both list a compose project's containers
+``scripts/engine/engine-smoke.sh`` and ``scripts/lite-smoke.sh`` both list a compose project's containers
 with ``docker ps``; the fake answers that the same way for both and each test appends the branches
 (``elif a[0] == ...``) its script also calls.
 """

@@ -32,8 +32,8 @@ is re-derived from the live Python functions, with ``Text.Sentences`` answered f
 spans, so ``split`` and ``clean`` still check the Python word and time mapping. A new case has no
 recorded spans and is refused. CPU only, offline::
 
-    backend/venv/bin/python scripts/engine_fixtures/gen_assembly_goldens.py            # write
-    backend/venv/bin/python scripts/engine_fixtures/gen_assembly_goldens.py --check    # diff only
+    backend/venv/bin/python scripts/engine/fixtures/gen_assembly_goldens.py            # write
+    backend/venv/bin/python scripts/engine/fixtures/gen_assembly_goldens.py --check    # diff only
 """
 
 from __future__ import annotations
@@ -52,9 +52,9 @@ from typing import Any
 import numpy as np
 from assembly_cases import KARPATHY_FIXTURES, SMOOTHING_ON, synthetic_cases
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[3]
 DEFAULT_OUT = REPO / 'backend' / 'tests' / 'fixtures' / 'engine_assembly'
-COMMAND = 'backend/venv/bin/python scripts/engine_fixtures/gen_assembly_goldens.py'
+COMMAND = 'backend/venv/bin/python scripts/engine/fixtures/gen_assembly_goldens.py'
 IN_SCHEMA = 'ot-assembly-golden-in/v1'
 OUT_SCHEMA = 'ot-assembly-golden-out/v1'
 

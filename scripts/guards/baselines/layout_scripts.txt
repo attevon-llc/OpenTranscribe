@@ -46,14 +46,7 @@ scripts/download-models.py	1	a loose or mis-named script that ROOT-3 moves into 
 scripts/download-models.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/download-password-blocklist.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/engine-asr-runs.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/engine-cargo-hook.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/engine-image-build.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/engine-smoke.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/engine-spikes-gate.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/engine-test-ffmpeg.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/engine_metrics_snapshot.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/engine_probe_rss.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/engine_probes.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/export_hypotheses.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/feature_inventory.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/feature_inventory_backend.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
@@ -73,13 +66,11 @@ scripts/generate-roadmap.py	1	a loose or mis-named script that ROOT-3 moves into
 scripts/generate-sbom-report.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/generate-ssl-cert.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/generate-transcript-schema.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/gpu-device-order-probe.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/gpu-scale-smoke.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/inject-eval-corpus.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/install-cosign.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/install-offline-package.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/judge_chat_answers.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/kernel-builder.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/lane-check.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/licenses-allowlist.txt	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/link-shared-node-modules.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
@@ -92,7 +83,6 @@ scripts/mutation-baselines.tsv	1	a loose or mis-named script that ROOT-3 moves i
 scripts/mutation-verify-apply.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/mypy-hook-negative-control.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/mypy_negative_control_fixture.py.txt	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/nemo-parity-refs.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/offline-common.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/opentr-info.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/opentr-offline.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty

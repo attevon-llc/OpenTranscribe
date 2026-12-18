@@ -21,8 +21,8 @@ Outputs:
 The Rust tests (``tests/lexical_goldens.rs``) compare the engine to the JSON;
 ``backend/tests/unit/test_engine_lexical_goldens_current.py`` runs ``--check``::
 
-    backend/venv/bin/python scripts/engine_fixtures/gen_lexical_goldens.py            # write
-    backend/venv/bin/python scripts/engine_fixtures/gen_lexical_goldens.py --check    # diff only
+    backend/venv/bin/python scripts/engine/fixtures/gen_lexical_goldens.py            # write
+    backend/venv/bin/python scripts/engine/fixtures/gen_lexical_goldens.py --check    # diff only
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ from sentence_cases import REPO
 
 OUT = REPO / 'backend' / 'tests' / 'fixtures' / 'engine_lexical' / 'lexical.json'
 DATA = REPO / 'engine' / 'crates' / 'ot-engine-text' / 'src' / 'native' / 'lexical' / 'stopwords'
-COMMAND = 'backend/venv/bin/python scripts/engine_fixtures/gen_lexical_goldens.py'
+COMMAND = 'backend/venv/bin/python scripts/engine/fixtures/gen_lexical_goldens.py'
 SCHEMA = 'ot-lexical-golden/v1'
 TREEBANK = NLTKWordTokenizer()
 
@@ -52,7 +52,7 @@ README = """# NLTK stopword lists
 
 Byte-for-byte copies of NLTK's `stopwords` corpus (NLTK 3.10.4's data package), one file per
 language, embedded in the engine by `native/lexical/mod.rs`. Written by
-`scripts/engine_fixtures/gen_lexical_goldens.py`; do not edit by hand.
+`scripts/engine/fixtures/gen_lexical_goldens.py`; do not edit by hand.
 
 Source: the lists come from the Snowball project's stopword files as distributed in
 `nltk_data` (`corpora/stopwords/README`: PostgreSQL's snowball stopword directory; Romanian from

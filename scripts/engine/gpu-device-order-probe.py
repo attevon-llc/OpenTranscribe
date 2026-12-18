@@ -11,8 +11,8 @@ initialises the driver but creates no context and allocates no device memory, so
 safe to run against cards owned by other work — unlike `torch.cuda.get_device_name()`,
 which opens a ~300 MiB primary context on every device it touches.
 
-    python3 scripts/gpu-device-order-probe.py
-    CUDA_DEVICE_ORDER=PCI_BUS_ID python3 scripts/gpu-device-order-probe.py
+    python3 scripts/engine/gpu-device-order-probe.py
+    CUDA_DEVICE_ORDER=PCI_BUS_ID python3 scripts/engine/gpu-device-order-probe.py
 
 Inside a container, to check what a given reservation actually handed over:
 

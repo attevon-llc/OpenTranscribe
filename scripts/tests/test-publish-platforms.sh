@@ -46,7 +46,7 @@ SUBJECT_FILES=(
     backend/Dockerfile.lite
     backend/app/services/asr/factory.py
     scripts/docker-build-push.sh
-    scripts/engine-image-build.sh
+    scripts/engine/engine-image-build.sh
     scripts/security-scan.sh
     scripts/lib/manifest_platform_check.py
     scripts/lib/component-builds.sh

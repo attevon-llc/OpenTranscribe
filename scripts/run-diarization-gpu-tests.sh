@@ -15,7 +15,7 @@
 #                                     card, the separate Embed agrees with the inline centroid,
 #                                     and the backend's smoke run passes.
 #   3. models_cpu   (ot-engine-diar)  the same scenarios on the CPU (the lite shape).
-#   --smoke                           scripts/engine-smoke.sh against the running stack: the
+#   --smoke                           scripts/engine/engine-smoke.sh against the running stack: the
 #                                     engine is ready, every model set verified, and (GPU
 #                                     profile) it holds device memory. Needs a stack.
 #   --parity RUN_DIR DB_CONTAINER     the AMI DER/JER gate (`./opentr.sh bench parity --set
@@ -148,7 +148,7 @@ step "models_cpu (ot-engine-diar)" OT_ENGINE_TEST_MODELS="$models_dir" -- \
 
 if ((smoke)); then
     echo "=== engine-smoke"
-    if ((dry_run == 0)) && ! "${PROJECT_ROOT}/scripts/engine-smoke.sh"; then
+    if ((dry_run == 0)) && ! "${PROJECT_ROOT}/scripts/engine/engine-smoke.sh"; then
         failed+=("engine-smoke")
     fi
 fi

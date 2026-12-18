@@ -15,7 +15,7 @@ longer than 30 s, so the max-duration split is exercised, and stretches of silen
 end windows. faster-whisper's VAD model is replaced by one that returns this stream, so only
 the rules under test run. CPU only and offline::
 
-    backend/venv/bin/python scripts/engine_fixtures/record_whisper_windows.py \\
+    backend/venv/bin/python scripts/engine/fixtures/record_whisper_windows.py \\
         engine/crates/ot-engine-vad/tests/fixtures/silero_v6_sample_short.json \\
         engine/crates/ot-engine-asr/tests/fixtures/whisper_windows.json
 """

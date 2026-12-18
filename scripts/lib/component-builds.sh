@@ -105,7 +105,7 @@ build_backend_lite() {
 # (component_repo) with its own capability and platforms in COMPONENT_PLATFORMS, and the same
 # leg/index scheme as the backend. The build arguments (patched-crate contexts,
 # ENGINE_TARGET_CACHE_ID, ENGINE_BUILD_JOBS, the component's cargo features and Dockerfile stage)
-# come from scripts/engine-image-build.sh --component, so a published engine is built the way a
+# come from scripts/engine/engine-image-build.sh --component, so a published engine is built the way a
 # local one is. The build context is the repository root (engine/docker/Dockerfile copies from it).
 build_engine() {
     local component="${1:-engine}"
@@ -114,7 +114,7 @@ build_engine() {
     build_announce "Building ${component} image" "${component}" || return 0
 
     local engine_build_args
-    mapfile -t engine_build_args < <(./scripts/engine-image-build.sh --component "${component}" --print-build-args) || return 1
+    mapfile -t engine_build_args < <(./scripts/engine/engine-image-build.sh --component "${component}" --print-build-args) || return 1
 
     local legs=()
     local arch leg_tag

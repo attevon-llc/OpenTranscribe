@@ -3,7 +3,7 @@
 # Starting point: tools/engine-spikes/deny.toml (same house rules). Docs:
 # https://embarkstudios.github.io/cargo-deny/
 #
-# Run: `cargo deny check` from engine/ (scripts/engine-cargo-hook.sh deny). House rules: no
+# Run: `cargo deny check` from engine/ (scripts/engine/engine-cargo-hook.sh deny). House rules: no
 # blanket allows; every exception names ONE crate, says why, and states what retires it.
 
 [graph]

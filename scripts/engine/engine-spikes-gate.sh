@@ -5,7 +5,7 @@
 # The pre-commit hooks `engine-spikes-*` call this, one gate per hook, so a failure names its
 # gate. Run it by hand the same way:
 #
-#     scripts/engine-spikes-gate.sh fmt|clippy|test|doc|deny|shear|all
+#     scripts/engine/engine-spikes-gate.sh fmt|clippy|test|doc|deny|shear|all
 #
 # The gates are the standard Rust ones: `cargo fmt --check`, `cargo clippy
 # --all-targets -D warnings`, `cargo test --locked`, `cargo doc` with warnings (broken links)
@@ -31,7 +31,7 @@ case "${1:-}" in
         ;;
 esac
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 WORKSPACE="$REPO_ROOT/tools/engine-spikes"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$REPO_ROOT/.claude/tmp/cargo-target/engine-spikes}"
 cd "$WORKSPACE"

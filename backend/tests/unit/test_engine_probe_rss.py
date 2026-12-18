@@ -1,4 +1,4 @@
-"""``scripts/engine_probe_rss.py``: anonymous memory per job from a (fake) ``/proc``."""
+"""``scripts/engine/engine_probe_rss.py``: anonymous memory per job from a (fake) ``/proc``."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ pytestmark = pytest.mark.unit
 
 _REPO = Path(__file__).resolve().parents[3]
 _spec = importlib.util.spec_from_file_location(
-    "engine_probe_rss", _REPO / "scripts" / "engine_probe_rss.py"
+    "engine_probe_rss", _REPO / "scripts" / "engine" / "engine_probe_rss.py"
 )
 assert _spec and _spec.loader
 rss = importlib.util.module_from_spec(_spec)

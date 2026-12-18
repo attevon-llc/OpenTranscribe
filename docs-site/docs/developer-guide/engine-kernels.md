@@ -84,7 +84,7 @@ changes it everywhere in the table and rebuilds every area.
 ## Rebuilding the artifacts
 
 The builder needs no GPU: cuda-oxide and ptxas only compile, and it needs no network either.
-`scripts/kernel-builder.sh` runs every build and check in the pinned image with
+`scripts/engine/kernel-builder.sh` runs every build and check in the pinned image with
 `--network none` and `cargo --offline --locked`, against crates fetched once by its `fetch`
 step (`cargo fetch --locked` of `engine/Cargo.lock` and of each kernel crate's lock, into
 `.claude/tmp/kernel-builder-cargo/`; see
@@ -97,15 +97,15 @@ repository root:
 docker build -f engine/docker/Dockerfile.kernel-builder -t ot-kernel-builder:32b93c1 engine/docker
 
 # 2. The one step with network: fetch the crates (again after any Cargo.lock change).
-scripts/kernel-builder.sh fetch
+scripts/engine/kernel-builder.sh fetch
 
 # 3. Build every area (or name areas: `... build --project ot-engine topk`). This writes the
 #    PTX, cubins, per-area manifests and tier crates, flips the areas to `state = "built"`,
 #    regenerates the embed module, and ends with the full check.
-scripts/kernel-builder.sh build
+scripts/engine/kernel-builder.sh build
 
 # 4. Byte-for-byte proof: rebuild the cubins from the committed PTX and compare.
-scripts/kernel-builder.sh check --rebuild
+scripts/engine/kernel-builder.sh check --rebuild
 
 # 5. On the host: the workspace builds with the kernels on, and the gates pass.
 (cd engine && cargo build -p ot-engine-gpu --features kernels && cargo xtask kernels check)
@@ -121,7 +121,7 @@ move or a new cubin architecture.
 ## What `cargo xtask kernels check` proves
 
 It reads files only, so it runs in CI (`engine.yml`) and as the `engine-kernels` pre-commit
-hook (`scripts/engine-cargo-hook.sh kernels`):
+hook (`scripts/engine/engine-cargo-hook.sh kernels`):
 
 - **cudakit-build's check** over every built area (a project may mix built and source-only
   areas: cudakit-build sees only the built ones, on a staging copy of the kernel crate without
@@ -205,7 +205,7 @@ change to drop it is a kernel change with its own parity run. Upstream reference
   rev must equal the installed `cargo-oxide` rev. The toolchain is stable 1.99.1 (no nightly),
   and its backend loads only into that rustc. The new `cuda-device` adds `cuda-repr`,
   `oxide-tile-export` and their serde dependencies to the kernel crates' `Cargo.lock`, so run
-  `scripts/kernel-builder.sh fetch` once after the move. Every area built with no source change;
+  `scripts/engine/kernel-builder.sh fetch` once after the move. Every area built with no source change;
   registers and spills old against new are in
   `docs/results/benchmarks/v080/oxide-v0.5.0-kernels.md`.
 
@@ -259,9 +259,9 @@ Build and check them like the engine's, naming the project. Areas build one batc
 the rest stay source-only and keep changing without breaking the build or the check:
 
 ```bash
-scripts/kernel-builder.sh fetch
-scripts/kernel-builder.sh build --project whisper wenc wgelu wattn
-scripts/kernel-builder.sh check --project whisper --rebuild
+scripts/engine/kernel-builder.sh fetch
+scripts/engine/kernel-builder.sh build --project whisper wenc wgelu wattn
+scripts/engine/kernel-builder.sh check --project whisper --rebuild
 ```
 
 Every kernel has a host reference in `ot-whisper/src/reference/` and a kernel-leg case in
@@ -309,8 +309,8 @@ planted defects in `ot-nn/tests/kernel_numerics/` must fail the committed tolera
 (never GPU 0):
 
 ```bash
-scripts/kernel-builder.sh build --project nn
-scripts/kernel-builder.sh check --project nn --rebuild
+scripts/engine/kernel-builder.sh build --project nn
+scripts/engine/kernel-builder.sh check --project nn --rebuild
 CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OT_NN_REQUIRE_GPU=1 \
   cargo test -p ot-nn --features kernels --test kernels_gpu -- --nocapture
 # or, with a JSON report:

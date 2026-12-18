@@ -2,13 +2,13 @@
 #
 # NeMo reference dumps for the engine's GPU parity tests, made inside a container.
 #
-#   ./scripts/nemo-parity-refs.sh fetch-data [--work DIR] [--data-url URL] [--dry-run]
-#   ./scripts/nemo-parity-refs.sh setup      [--work DIR] [--scriptrs DIR] [--dry-run]
-#   ./scripts/nemo-parity-refs.sh smoke      [--work DIR] [--scriptrs DIR] [--dry-run]
-#   ./scripts/nemo-parity-refs.sh run --gpu N [--set p110m|stream-en|stream-35]...
+#   ./scripts/engine/nemo-parity-refs.sh fetch-data [--work DIR] [--data-url URL] [--dry-run]
+#   ./scripts/engine/nemo-parity-refs.sh setup      [--work DIR] [--scriptrs DIR] [--dry-run]
+#   ./scripts/engine/nemo-parity-refs.sh smoke      [--work DIR] [--scriptrs DIR] [--dry-run]
+#   ./scripts/engine/nemo-parity-refs.sh run --gpu N [--set p110m|stream-en|stream-35]...
 #                                     [--nemo-110m F] [--nemo-stream-en F] [--nemo-stream-35 F]
 #                                     [--dump N] [--work DIR] [--scriptrs DIR] [--dry-run]
-#   ./scripts/nemo-parity-refs.sh env [--work DIR]
+#   ./scripts/engine/nemo-parity-refs.sh env [--work DIR]
 #
 # What it makes (the tests that read each are printed by `env` and at the end of `run`):
 #   p110m      scriptrs dev-tools/nemo/dump_ref.py --version tdt-ctc-110m: b1 and b8 for the
@@ -45,9 +45,9 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # shellcheck source=scripts/lib/model-cache-dir.sh
-source "$SCRIPT_DIR/lib/model-cache-dir.sh"
+source "$SCRIPT_DIR/../lib/model-cache-dir.sh"
 MAIN_ROOT="$(model_cache_main_root "$PROJECT_ROOT")"
 
 IMAGE="ghcr.io/astral-sh/uv:0.9.30-python3.12-bookworm-slim@sha256:e5b65587bce7de595f299855d7385fe7fca39b8a74baa261ba1b7147afa78e58"
@@ -139,7 +139,7 @@ cmd_fetch_data() {
     do_cmd rm -rf "$target.partial"
     do_cmd mkdir -p "$target.partial"
     do_cmd tar --no-same-owner --no-same-permissions -xzf "$archive" -C "$target.partial"
-    do_cmd python3 -I "$SCRIPT_DIR/lib/librispeech_manifest.py" --root "$target.partial" \
+    do_cmd python3 -I "$SCRIPT_DIR/../lib/librispeech_manifest.py" --root "$target.partial" \
         --prefix "$DATA_MOUNT" --out "$target.partial/manifest.jsonl"
     do_cmd rm -rf "$target"
     do_cmd mv "$target.partial" "$target"

@@ -72,7 +72,7 @@ def test_host_arch_only_detection():
 
 def _prod_build_driver(failing: str, stub_dir: Path) -> str:
     """Run the real build_prod_images with `docker` stubbed twice: as a shell function for the
-    builds it runs itself, and on PATH for scripts/engine-image-build.sh, a child process that
+    builds it runs itself, and on PATH for scripts/engine/engine-image-build.sh, a child process that
     cannot see the function (and must never reach the real daemon from a unit test)."""
     stub_dir.mkdir(exist_ok=True)
     stub = stub_dir / "docker"

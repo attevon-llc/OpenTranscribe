@@ -12,7 +12,7 @@ backend venv with ``CUDA_VISIBLE_DEVICES=`` and ``HF_HUB_OFFLINE=1``; the model 
 the faster-whisper wheel, so nothing is downloaded::
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python \\
-        scripts/engine_fixtures/record_silero_probs.py \\
+        scripts/engine/fixtures/record_silero_probs.py \\
         backend/tests/fixtures/media/sample_short.wav \\
         engine/crates/ot-engine-vad/tests/fixtures/silero_v6_sample_short.json
 """

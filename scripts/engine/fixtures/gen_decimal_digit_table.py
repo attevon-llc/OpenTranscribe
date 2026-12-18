@@ -7,8 +7,8 @@ no Nd predicate (``char::is_numeric`` also accepts fractions, superscripts and R
 ``ot-engine-assemble`` carries the start of every run of ten digits, generated here from the same
 ``regex`` build the oracle uses::
 
-    backend/venv/bin/python scripts/engine_fixtures/gen_decimal_digit_table.py          # write
-    backend/venv/bin/python scripts/engine_fixtures/gen_decimal_digit_table.py --check  # diff only
+    backend/venv/bin/python scripts/engine/fixtures/gen_decimal_digit_table.py          # write
+    backend/venv/bin/python scripts/engine/fixtures/gen_decimal_digit_table.py --check  # diff only
 """
 
 from __future__ import annotations
@@ -20,10 +20,10 @@ from pathlib import Path
 import regex
 
 TARGET = (
-    Path(__file__).resolve().parents[2]
+    Path(__file__).resolve().parents[3]
     / 'engine/crates/ot-engine-assemble/src/punkt/decimal_digits.rs'
 )
-COMMAND = 'backend/venv/bin/python scripts/engine_fixtures/gen_decimal_digit_table.py'
+COMMAND = 'backend/venv/bin/python scripts/engine/fixtures/gen_decimal_digit_table.py'
 
 
 def digit_run_starts() -> list[int]:

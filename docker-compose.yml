@@ -1246,7 +1246,7 @@ services:
     # Built by `./opentr.sh build` / `start` in dev and `start prod --build`; prod pulls
     # davidamacey/opentranscribe-engine (deploy/compose/docker-compose.prod.yml).
     # The build applies the upstream patches committed under engine/upstream/patches itself; a
-    # local clone replaces them only through scripts/engine-image-build.sh (ENGINE_PATCH_<CRATE>).
+    # local clone replaces them only through scripts/engine/engine-image-build.sh (ENGINE_PATCH_<CRATE>).
     build:
       context: .
       dockerfile: engine/docker/Dockerfile

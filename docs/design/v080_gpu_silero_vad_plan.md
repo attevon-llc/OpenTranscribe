@@ -63,7 +63,7 @@ new entry points or new flags.
   in one launch.
 - Bars for the kernel lane: an f64 oracle of the fused head; byte-identical GLiNER outputs
   (existing `kernels_gpu` legs); the planted-defect suites still fail by at least 2x; then
-  `scripts/kernel-builder.sh check --rebuild`.
+  `scripts/engine/kernel-builder.sh check --rebuild`.
 
 ## 4. Host side (no kernel; the lane after K1)
 

@@ -340,7 +340,7 @@ A flapping backend and similar stack faults mimic a flaky test (the runner only 
   It runs the engine's `#[ignore]`d `real_device` (ot-engine-gpu) and `models_cuda` / `models_cpu`
   (ot-engine-diar) tests with `--include-ignored` on one idle card (never GPU 0), and refuses
   (exit 3) rather than pass when the speakrs models or `nvidia-smi` are missing. `--smoke` adds
-  `scripts/engine-smoke.sh` against the running stack; `--parity` adds the AMI DER/JER gate for a
+  `scripts/engine/engine-smoke.sh` against the running stack; `--parity` adds the AMI DER/JER gate for a
   finished benchmark run. No test image, no compose project, no pytest.
 - **`tests/integration/test_scheduled_backup_restore_roundtrip.py` needs the backend image
   built** (`./opentr.sh build` or `./opentr.sh start dev --build`) — its Tier-1 "trustworthy

@@ -35,7 +35,7 @@ pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 FRESH_INSTALL = REPO_ROOT / "scripts" / "release-tests" / "test-fresh-install.sh"
-ENGINE_SMOKE = REPO_ROOT / "scripts" / "engine-smoke.sh"
+ENGINE_SMOKE = REPO_ROOT / "scripts" / "engine" / "engine-smoke.sh"
 
 
 def test_the_files_this_scans_exist():

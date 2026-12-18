@@ -4,7 +4,7 @@
 # `asr_file --backend parakeet-tdt-0_6b-v{2,3}`, then scored against the hand labels with
 # scripts/score_asr_parity.py next to the v0.7.0 Whisper baseline.
 #
-# Usage: scripts/engine_fixtures/run_parakeet_baseline3.sh --model-dir DIR --out DIR [options]
+# Usage: scripts/engine/fixtures/run_parakeet_baseline3.sh --model-dir DIR --out DIR [options]
 #
 #   --model v3|v2        checkpoint (default v3); the engine id is parakeet-tdt-0_6b-<model>
 #   --model-dir DIR      the pinned files: model.safetensors and the vocabulary (required)
@@ -74,7 +74,7 @@ case "$model" in v2 | v3) ;; *)
     ;;
 esac
 
-repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 main="$(git -C "$repo" worktree list --porcelain | sed -n '1s/^worktree //p')"
 refs="${refs:-$main/benchmark/parity_refs}"
 baseline="${baseline:-$main/benchmark/results/v080/baseline3/v070-app/scores/asr_b3_pooled.json}"

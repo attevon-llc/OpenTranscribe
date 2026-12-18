@@ -83,10 +83,10 @@ fmt::scripts/bench_parallel/fairness.py	1	suppression-reasons: sites that predat
 fmt::scripts/encoder_oracle/gliner_refs.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::scripts/encoder_oracle/relpos_refs.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::scripts/encoder_oracle/wav2vec2_refs.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-fmt::scripts/engine_fixtures/lexical_cases.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-fmt::scripts/engine_fixtures/record_whisper_windows.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-fmt::scripts/engine_probe_rss.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-fmt::scripts/engine_probes.py	10	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
+fmt::scripts/engine/fixtures/lexical_cases.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
+fmt::scripts/engine/fixtures/record_whisper_windows.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
+fmt::scripts/engine/engine_probe_rss.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
+fmt::scripts/engine/engine_probes.py	10	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::scripts/guards/check_suppressions.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::scripts/model_parity/compare_targets.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::scripts/model_parity/convert_for_mirror.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3

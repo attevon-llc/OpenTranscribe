@@ -8,7 +8,7 @@ through the model registry and a VRAM governor, on the three whole baseline-3 fi
 `avencera/parakeet-tdt-0.6b-v{3,2}-cuda` revisions of `engine/models/manifest.toml`
 (sha256 checked against the Hub's LFS ids). Raw hypotheses and logs:
 `benchmark/results/v080/baseline3/l2a-parakeet-v3/`, `l2a-parakeet-v2/`, `l2a-parakeet-v3-raw/`
-(offset 0). Reproduce: `scripts/engine_fixtures/run_parakeet_baseline3.sh`.
+(offset 0). Reproduce: `scripts/engine/fixtures/run_parakeet_baseline3.sh`.
 
 **Every timing below ran on a shared host (1-minute load 25 to 47, `nice -n 19`, other lanes on
 the CPU and on the same card).** They show the order of magnitude; the quiet-window numbers are M2's.

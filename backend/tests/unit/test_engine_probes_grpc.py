@@ -1,4 +1,4 @@
-"""The gRPC probes of ``scripts/engine_probes.py`` against an in-process fake ``Jobs`` servicer.
+"""The gRPC probes of ``scripts/engine/engine_probes.py`` against an in-process fake ``Jobs`` servicer.
 
 The fake follows engine.proto's contract: ``Submit`` is idempotent on ``job_id`` (a second call
 reattaches), ``Cancel`` ends the stream with ``cancelled``, and a dropped stream does not stop the
@@ -29,7 +29,7 @@ pytestmark = pytest.mark.unit
 
 _REPO = Path(__file__).resolve().parents[3]
 _spec = importlib.util.spec_from_file_location(
-    "engine_probes", _REPO / "scripts" / "engine_probes.py"
+    "engine_probes", _REPO / "scripts" / "engine" / "engine_probes.py"
 )
 assert _spec and _spec.loader
 probes = importlib.util.module_from_spec(_spec)

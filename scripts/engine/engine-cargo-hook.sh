@@ -4,13 +4,13 @@
 # The one entry point for the pre-commit hooks `engine-*` and for .github/workflows/engine.yml,
 # so a hook, CI and a human run the same command. Each arm is one of the Rust gates:
 #
-#     scripts/engine-cargo-hook.sh fmt|clippy|test|doc|deny|shear|ratchet|kernels|all
+#     scripts/engine/engine-cargo-hook.sh fmt|clippy|test|doc|deny|shear|ratchet|kernels|all
 #
 #   fmt     cargo fmt --all -- --check
 #   clippy  cargo clippy --workspace --all-targets --locked -- -D warnings, then the same on every
 #           feature leg below
 #   test    cargo test --workspace --locked, then two crates with `kernels` on, with
-#           OT_ENGINE_TEST_FFMPEG = the pinned FFmpeg's `test` profile (scripts/engine-test-ffmpeg.sh
+#           OT_ENGINE_TEST_FFMPEG = the pinned FFmpeg's `test` profile (scripts/engine/engine-test-ffmpeg.sh
 #           builds it through the engine Dockerfile on first use; needs Docker)
 #   doc     cargo doc --workspace --no-deps --locked, rustdoc warnings denied, then the same on
 #           every feature leg below
@@ -65,7 +65,7 @@ case "${1:-}" in
         ;;
 esac
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$REPO_ROOT/.claude/tmp/cargo-target/hooks}"
 cd "$REPO_ROOT/engine"
 
@@ -105,7 +105,7 @@ run_clippy() {
 # found by key: an unset OT_ENGINE_TEST_FFMPEG is resolved here, a set one is the caller's choice.
 run_test() {
     if [[ -z "${OT_ENGINE_TEST_FFMPEG:-}" ]]; then
-        OT_ENGINE_TEST_FFMPEG="$("$REPO_ROOT/scripts/engine-test-ffmpeg.sh")"
+        OT_ENGINE_TEST_FFMPEG="$("$REPO_ROOT/scripts/engine/engine-test-ffmpeg.sh")"
         export OT_ENGINE_TEST_FFMPEG
     fi
     cargo test --workspace --locked

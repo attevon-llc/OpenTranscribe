@@ -25,7 +25,7 @@
 #            with `-f lavfi -i sine=...` / `testsrc=...`) and the few extra encoders, muxers and
 #            filters that fixture commands name (TEST_FIXTURE_* below). Same version, same
 #            sources, same configure flags otherwise, so a test sees the codecs, muxers and
-#            protocols the engine image has. scripts/engine-test-ffmpeg.sh builds it (through the
+#            protocols the engine image has. scripts/engine/engine-test-ffmpeg.sh builds it (through the
 #            image's `ffmpeg-test-export` stage) for `engine-cargo-hook.sh test` and CI; tests find
 #            it through OT_ENGINE_TEST_FFMPEG. Why not checked-in fixtures: the tests need ~50
 #            differently shaped sources, and a generated fixture can be made to fail by design

@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[3]
 KARPATHY = REPO / 'backend' / 'tests' / 'fixtures' / 'boundary' / 'karpathy_10m.ref.words.json'
 
 #: One paragraph per punkt language; each has at least one abbreviation and one number.

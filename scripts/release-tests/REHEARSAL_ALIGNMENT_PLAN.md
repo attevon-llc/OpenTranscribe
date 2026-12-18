@@ -145,7 +145,7 @@ cannot outlive its subject. Left for the owner to decide the other way.
 Historical: the sidecar overlay was correctly absent from `release-manifest.txt` and every
 rehearsal chain. v0.8.0 deleted the overlay and the sidecar; the engine (`ot-engine`) is a
 service of `docker-compose.yml`, so every chain carries it and the rehearsals wait on it with
-`ac_wait_for_engine_ready` (lib/api-client.sh) and check it with `scripts/engine-smoke.sh`.
+`ac_wait_for_engine_ready` (lib/api-client.sh) and check it with `scripts/engine/engine-smoke.sh`.
 
 ## Change set, in commit order
 

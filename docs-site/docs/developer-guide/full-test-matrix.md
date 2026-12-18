@@ -17,7 +17,7 @@ matrix on a branch before opening a PR; run `release.sh` when you are actually c
 
 Every leg here wraps an existing script. This doc does not introduce new test logic — it
 sequences `scripts/validate-deployments.sh`, `scripts/run-integration-tests.sh`,
-`scripts/run-auth-e2e.sh`, `scripts/engine-smoke.sh`,
+`scripts/run-auth-e2e.sh`, `scripts/engine/engine-smoke.sh`,
 `scripts/release-tests/{test-fresh-install,test-upgrade}.sh`, and `scripts/release.sh` itself.
 `scripts/test-matrix.sh` is a thin dispatcher over exactly this table — see
 ["Anti-staleness"](#anti-staleness) below.
@@ -281,7 +281,7 @@ The engine is a service of every stack, so Cycle 2A already exercises it; this l
 questions a completed job does not answer. Run:
 
 ```
-./scripts/engine-smoke.sh
+./scripts/engine/engine-smoke.sh
 ```
 
 Pass: the container has never restarted, `ot-engine healthcheck --ready` exits 0, every set

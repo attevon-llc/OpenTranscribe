@@ -20,7 +20,7 @@
 #      A role the engine does not advertise fails; a probe that reports no role ok fails.
 #
 # Usage:
-#   scripts/engine-smoke.sh [--json] [--fresh NAME | --project P | --stock]
+#   scripts/engine/engine-smoke.sh [--json] [--fresh NAME | --project P | --stock]
 # The target is resolved through compose labels (scripts/lib/stack_target.py), like lite-smoke.sh.
 #
 # Exit codes: 0 pass · 1 check failed · 4 NOT MEASURED (no stack, no engine or backend container,
@@ -30,7 +30,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/lib/stack-target.sh
-source "$SCRIPT_DIR/lib/stack-target.sh"
+source "$SCRIPT_DIR/../lib/stack-target.sh"
 
 JSON=0
 TARGET_ARGS=()
@@ -105,7 +105,7 @@ BACKEND="$(st_container backend)" || BACKEND=""
 # The fixture is copied in (not read from a bind mount) so a production image, which ships no
 # tests, is probed the same way. Bounded twice: the probe's own per-role budget and this timeout.
 PROBE_AUDIO_IN_CONTAINER=/tmp/engine-role-probe.wav
-docker cp "$SCRIPT_DIR/../backend/tests/fixtures/media/fox_speech.wav" "$BACKEND:$PROBE_AUDIO_IN_CONTAINER" >/dev/null 2>&1 ||
+docker cp "$SCRIPT_DIR/../../backend/tests/fixtures/media/fox_speech.wav" "$BACKEND:$PROBE_AUDIO_IN_CONTAINER" >/dev/null 2>&1 ||
     verdict fail "could not copy the probe audio into $BACKEND"
 probe_err="$(mktemp)"
 trap 'rm -f "$probe_err"' EXIT

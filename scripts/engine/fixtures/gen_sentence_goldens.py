@@ -19,8 +19,8 @@ part of the contract, so the test slices the input by them and compares). The Ru
 ``engine/crates/ot-engine-text/tests/sentences_goldens.rs`` compares the engine's reply to them
 exactly; ``backend/tests/unit/test_engine_sentences_goldens_current.py`` runs ``--check``::
 
-    backend/venv/bin/python scripts/engine_fixtures/gen_sentence_goldens.py            # write
-    backend/venv/bin/python scripts/engine_fixtures/gen_sentence_goldens.py --check    # diff only
+    backend/venv/bin/python scripts/engine/fixtures/gen_sentence_goldens.py            # write
+    backend/venv/bin/python scripts/engine/fixtures/gen_sentence_goldens.py --check    # diff only
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ from nltk.data import load as nltk_load
 from sentence_cases import REPO, all_cases
 
 OUT = REPO / 'backend' / 'tests' / 'fixtures' / 'engine_sentences' / 'sentences.json'
-COMMAND = 'backend/venv/bin/python scripts/engine_fixtures/gen_sentence_goldens.py'
+COMMAND = 'backend/venv/bin/python scripts/engine/fixtures/gen_sentence_goldens.py'
 SCHEMA = 'ot-sentences-golden/v1'
 
 #: ISO 639-1 to NLTK's ``punkt_tab`` language directory.

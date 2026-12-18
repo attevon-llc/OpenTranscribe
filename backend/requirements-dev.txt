@@ -5,7 +5,6 @@
 -r requirements.txt
 
 # Code Quality & Formatting
-black==26.10.1
 ruff==0.17.6
 mypy==2.4.1
 mypy-extensions==1.2.0
@@ -68,10 +67,6 @@ python-slugify==8.0.4  # tests/e2e/trace_capture.py names trace folders the way 
 # (scripts/bench_parallel/gpu_telemetry.py): per-process VRAM and the device energy counter. Venv
 # only; no app code and no image imports it.
 nvidia-ml-py==13.615.71
-
-# Development Utilities
-ipython==9.18.1  # Enhanced Python shell
-ipdb==0.13.13  # IPython debugger
 
 # Dev-loop only change-aware selection (scripts/run-backend-tests.sh --affected). MIT licence,
 # never installed in CI or an image, never used by a gate (-p no:testmon on every gate call).

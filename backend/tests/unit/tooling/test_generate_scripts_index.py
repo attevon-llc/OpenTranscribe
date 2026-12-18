@@ -3,37 +3,31 @@
 from __future__ import annotations
 
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
+
+from tests.unit.tooling._guard_harness import git_tree
+from tests.unit.tooling._guard_harness import run_script
 
 _SCRIPT = Path(__file__).resolve().parents[4] / "scripts" / "build" / "generate-scripts-index.py"
 _README = "# Scripts\n\n<!-- BEGIN GENERATED -->\n<!-- END GENERATED -->\n"
 
 
 def _tree(root: Path) -> Path:
-    files = {
-        "scripts/README.md": _README,
-        "scripts/ops/run.sh": "#!/bin/bash\n# Runs the thing.\n# More detail.\nset -e\n",
-        "scripts/guards/check.py": '"""Check the thing.\n\nLong text.\n"""\n',
-        "scripts/lib/helper.sh": "# sourced, never listed\n",
-    }
-    subprocess.run(["git", "-C", str(root), "init", "-q"], check=True, capture_output=True)
-    for rel, text in files.items():
-        (root / rel).parent.mkdir(parents=True, exist_ok=True)
-        (root / rel).write_text(text, encoding="utf-8")
-    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, capture_output=True)
-    return root
+    return git_tree(
+        root,
+        {
+            "scripts/README.md": _README,
+            "scripts/ops/run.sh": "#!/bin/bash\n# Runs the thing.\n# More detail.\nset -e\n",
+            "scripts/guards/check.py": '"""Check the thing.\n\nLong text.\n"""\n',
+            "scripts/lib/helper.sh": "# sourced, never listed\n",
+        },
+    )
 
 
 def _run(root: Path, *extra: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, str(_SCRIPT), "--root", str(root), *extra],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    return run_script(_SCRIPT, root, *extra)
 
 
 @pytest.mark.unit

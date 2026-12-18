@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
+
+from tests.unit.tooling._guard_harness import git_tree
+from tests.unit.tooling._guard_harness import run_script
 
 _REPO = Path(__file__).resolve().parents[4]
 _SCRIPT = _REPO / "scripts" / "guards" / "check_readme_budget.py"
@@ -18,23 +20,11 @@ def _lines(n: int) -> str:
 
 
 def _tree(root: Path, files: dict[str, str]) -> Path:
-    subprocess.run(["git", "-C", str(root), "init", "-q"], check=True, capture_output=True)
-    files = {"scripts/guards/_baseline.py": "", **files}
-    for rel, text in files.items():
-        path = root / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, capture_output=True)
-    return root
+    return git_tree(root, {"scripts/guards/_baseline.py": "", **files})
 
 
 def _run(root: Path, *extra: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, str(_SCRIPT), "--root", str(root), *extra],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    return run_script(_SCRIPT, root, *extra)
 
 
 @pytest.mark.unit

@@ -34,7 +34,6 @@ font-size::frontend/src/styles/form-elements.css	2	waits on #125 (UX audit): no 
 font-weight::frontend/src/components/auth/LoginBanner.svelte	2	waits on #125 (UX audit): the weight scale stops at 600 on purpose; 700/bold has no token
 font-weight::frontend/src/components/auth/ClassificationBanner.svelte	1	waits on #125 (UX audit): the weight scale stops at 600 on purpose; 700/bold has no token
 physical::frontend/src/components/settings/PromptSettings.svelte	1	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands
-physical::frontend/src/components/settings/RetentionSettings.svelte	1	waits on #125 (UX audit): the check mark is placed with left: 3px; a logical property would move it in RTL
 physical::frontend/src/components/ui/Spinner.svelte	1	waits on #125 (UX audit): border-right-color of a rotating ring; a logical property would change the ring in RTL
 shadow::frontend/src/components/navbar/Navbar.svelte	3	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands
 shadow::frontend/src/components/transcript/SegmentSpeakerDropdown.svelte	2	waits on #125 (UX audit): no --shadow-* token of equal value (rings and tinted glows)

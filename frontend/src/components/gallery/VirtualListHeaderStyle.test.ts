@@ -15,7 +15,7 @@ const style = source.slice(source.indexOf('<style'));
 function ruleBody(selector: string): string | null {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const match = new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(style);
-  return match ? match[1] : null;
+  return match?.[1] ?? null;
 }
 
 describe('gallery list header typography', () => {

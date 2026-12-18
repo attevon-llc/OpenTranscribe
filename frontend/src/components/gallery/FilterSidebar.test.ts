@@ -206,7 +206,7 @@ describe('FilterSidebar — unlabeled speakers (#743)', () => {
 
     await fireEvent.click(facet);
 
-    expect(events[events.length - 1].speaker).toEqual(['SPEAKER_00', 'SPEAKER_01']);
+    expect(events.at(-1)?.speaker).toEqual(['SPEAKER_00', 'SPEAKER_01']);
   });
 });
 
@@ -493,7 +493,7 @@ describe('FilterSidebar — duration quick chips (#750)', () => {
       container.querySelectorAll('.duration-chip-list button')
     ) as HTMLElement[];
     expect(chips).toHaveLength(1);
-    expect(chips[0].textContent).toContain('filter.duration1to10');
+    expect(chips[0]?.textContent).toContain('filter.duration1to10');
   });
 
   /**
@@ -555,8 +555,8 @@ describe('FilterSidebar — facet selection', () => {
     await waitFor(() => expect(container.querySelectorAll('.tag-button').length).toBe(2));
 
     const buttons = Array.from(container.querySelectorAll('.tag-button')) as HTMLElement[];
-    await fireEvent.click(buttons[0]); // urgent
-    await fireEvent.click(buttons[1]); // empty-tag
+    await fireEvent.click(buttons[0]!); // urgent
+    await fireEvent.click(buttons[1]!); // empty-tag
 
     const last = events[events.length - 1] as { tags: string[] };
     expect(last.tags).toEqual(['urgent', 'empty-tag']);
@@ -711,8 +711,8 @@ describe('FilterSidebar — reset', () => {
     await waitFor(() => expect(container.querySelectorAll('.tag-button').length).toBe(2));
 
     const buttons = Array.from(container.querySelectorAll('.tag-button')) as HTMLElement[];
-    await fireEvent.click(buttons[0]);
-    expect(buttons[0].classList.contains('selected')).toBe(true);
+    await fireEvent.click(buttons[0]!);
+    expect(buttons[0]?.classList.contains('selected')).toBe(true);
 
     const resetBtn = container.querySelector('.reset-button') as HTMLElement;
     await fireEvent.click(resetBtn);
@@ -720,7 +720,7 @@ describe('FilterSidebar — reset', () => {
     expect(resetFired).toBe(true);
     // Source of truth is the button's reactive `selected` class, driven by
     // the component's own `selectedTags` array.
-    await waitFor(() => expect(buttons[0].classList.contains('selected')).toBe(false));
+    await waitFor(() => expect(buttons[0]?.classList.contains('selected')).toBe(false));
   });
 });
 
@@ -798,7 +798,7 @@ describe('FilterSidebar — designer-review layout (#750)', () => {
     );
     expect(headings).toHaveLength(1);
     expect(sectionHeadings(container)).not.toContain('filter.owners');
-    const section = headings[0].closest('.filter-section') as HTMLElement;
+    const section = headings[0]?.closest('.filter-section') as HTMLElement;
     expect(section.querySelectorAll('.ownership-button')).toHaveLength(3);
     expect(section.querySelector('.multiselect-container')).not.toBeNull();
   });

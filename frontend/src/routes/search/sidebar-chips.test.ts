@@ -81,13 +81,13 @@ describe('search/+page — source chips (issue #1197)', () => {
       expect(chip.querySelector('.filter-chip-check')).not.toBeNull();
     }
 
-    await fireEvent.click(chips[1]);
+    await fireEvent.click(chips[1]!);
     await settle();
     // Re-query: a search round-trip may re-render the row, so the old node is stale.
     const after = Array.from(container.querySelectorAll('.source-toggle button'));
     expect(after[1]).toHaveAttribute('aria-pressed', 'false');
     expect(after[1]).not.toHaveClass('selected');
-    expect(after[1].querySelector('.filter-chip-check')).toBeNull();
+    expect(after[1]!.querySelector('.filter-chip-check')).toBeNull();
     expect(after[0]).toHaveAttribute('aria-pressed', 'true');
   });
 });

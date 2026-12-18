@@ -39,6 +39,7 @@ _ASSIGN = re.compile(
     rf'^[ \t]*(?:(?:readonly|local|export|typeset|declare(?:[ \t]+-\w+)*)[ \t]+)?({_NAME})=(.*)$',
     re.M,
 )
+_SHEBANG = re.compile(r'\b(?:ba|da|k|z)?sh\b')
 _SHAPES = (
     (re.compile(rf'"?\$\(\s*cd\s+(?:--\s+)?{_FROM}\s*&&\s*pwd(?:\s+-P)?\s*\)"?'), 0),
     (re.compile(_FROM), 0),
@@ -49,7 +50,7 @@ _SHAPES = (
 def is_shell(holder: str, text: str) -> bool:
     """A shell script: by its suffix, or by a ``#!`` line that names a shell."""
     first = text[: text.find('\n')] if text.startswith('#!') else ''
-    return holder.endswith(('.sh', '.bash')) or first.rstrip().endswith(('sh', 'bash'))
+    return holder.endswith(('.sh', '.bash')) or _SHEBANG.search(first) is not None
 
 
 def _join(folder: str, path: str) -> str | None:

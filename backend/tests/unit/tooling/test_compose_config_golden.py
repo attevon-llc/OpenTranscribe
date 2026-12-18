@@ -153,10 +153,16 @@ def _flatten(node: Any, prefix: str = "") -> dict[str, Any]:
     return flat
 
 
-def resolved(root: Path, chain: tuple[str, ...]) -> dict[str, Any]:
-    """The flattened, normalised ``docker compose config`` of one chain of the tree at ``root``."""
+def compose_config_json(root: Path, chain: tuple[str, ...], *, all_profiles: bool) -> str:
+    """``docker compose config`` (JSON text) of one chain of the tree at ``root``.
+
+    Every ``${VAR:?}`` the files require gets a stand-in value, and no ``.env`` is read, so the
+    output is the files' own configuration. ``all_profiles`` adds ``--profile *``.
+    """
     files = compose_files(root)
-    command = ["docker", "compose", "-p", "golden", "--env-file", os.devnull, "--profile", "*"]
+    command = ["docker", "compose", "-p", "golden", "--env-file", os.devnull]
+    if all_profiles:
+        command += ["--profile", "*"]
     for name in chain:
         command += ["-f", files[name]]
     command += ["config", "--no-env-resolution", "--format", "json"]
@@ -168,7 +174,13 @@ def resolved(root: Path, chain: tuple[str, ...]) -> dict[str, Any]:
         command, cwd=root, env=environment, capture_output=True, text=True, timeout=120, check=False
     )
     assert done.returncode == 0, f"{' '.join(command)}\n{done.stderr}"
-    return _flatten(json.loads(done.stdout.replace(str(root), "<repo>")))
+    return done.stdout
+
+
+def resolved(root: Path, chain: tuple[str, ...]) -> dict[str, Any]:
+    """The flattened, normalised ``docker compose config`` of one chain of the tree at ``root``."""
+    text = compose_config_json(root, chain, all_profiles=True)
+    return _flatten(json.loads(text.replace(str(root), "<repo>")))
 
 
 def differences(golden: dict[str, Any], now: dict[str, Any]) -> list[str]:

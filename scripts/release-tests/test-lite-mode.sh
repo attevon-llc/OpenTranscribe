@@ -350,7 +350,7 @@ phase_03_pin_and_layer_overlays() {
     # Fail fast, before `up`: phase 07's engine wait would otherwise spend its whole budget.
     mc_require_engine_models "$model_cache_dir"
 
-    docker run --rm -v "$model_cache_dir:/m" busybox sh -c \
+    docker run --rm -v "$model_cache_dir:/m" busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028 sh -c \
         "$(mc_scoped_chown_script /m u+w)" >/dev/null 2>&1 || \
         gr_warn "could not chown $model_cache_dir to 1000:999 (model downloads may fail)"
 

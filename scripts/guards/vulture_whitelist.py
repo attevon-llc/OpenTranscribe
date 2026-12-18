@@ -91,7 +91,6 @@ WHITELIST = (
     _.generic_guard_tables,
     _.trigger_arguments,
     _.find_missing_pieces,
-    _.ChatWarningCode,
     # [extension-seam] Vector-space layer of #978 phase 2: built, unit-tested and (for the SQL) query-plan-tested here, but the callers are later steps of the same plan (the search phase 2 design notes): SM-B routing calls resolve_tenant_space, space_by_key, pick_url and mismatched_spaces; SM-C tenant moves call insert_space, update_space, tenant_count, ensure_organization_row, assign_pending and flip; SM-E admin UI and API call language_mix, set_allowed_models, effective_allow_list and select_model. Delete each entry as its caller lands.
     # [extension-seam] Restore-default and register halves of the privacy settings bounds seam (#1132, CLOUD_SEAM_VERSION 15); both are listed in tests/fixtures/extension_surface.txt, so an out-of-tree extension calls them and they are not test-only.
     _.set_privacy_settings_bounds_resolver,

@@ -7,7 +7,6 @@ backend/app/services/chat/redactor_digest_plans.py (query_in_loop)	1	pre-existin
 backend/app/services/clustering/assignment.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/clustering/recluster.py (query_in_loop)	2	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/media_collections/collection_visibility.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/holds/content_hold_records.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/engine_roles/redrive.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/erasure_index_reconcile.py (query_in_loop)	2	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/erasure_ledger_service.py (unbounded_read)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes

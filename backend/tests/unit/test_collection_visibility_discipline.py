@@ -152,7 +152,7 @@ ALLOWLIST: dict[str, str] = {
     "services/privacy/gdpr_erasure_service.py::erase_organization": (
         "W: Art. 17 erasure of an organization deletes its collections"
     ),
-    "services/holds/content_hold_records.py::collection_by_uuid": (
+    "services/holds/content_hold_queries.py::collection_by_uuid": (
         "A: the target of a platform legal hold, looked up by the uuid the operator submitted; "
         "its one caller (api/endpoints/holds/admin_holds.py::place_admin_hold) is behind "
         "get_current_admin_user, and a platform hold reaches every tenant by design"

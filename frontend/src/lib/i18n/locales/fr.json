@@ -3360,6 +3360,7 @@
   "speakers.clusters.openReview": "Ouvrir la vérification",
   "speakers.profiles.empty": "Aucun profil de locuteur. Promouvez des groupes pour créer des profils.",
   "speakers.profiles.unnamed": "Sans nom",
+  "speakers.profiles.avatarAlt": "Avatar du locuteur",
   "speakers.inbox.suggestion": "Suggestion :",
   "speakers.inbox.source.profile_match": "Correspondance de profil",
   "speakers.inbox.source.voice_match": "Correspondance vocale",

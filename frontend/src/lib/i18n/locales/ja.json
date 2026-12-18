@@ -3277,6 +3277,7 @@
   "speakers.verified": "確認済み",
   "speakers.members.loading": "メンバーを読み込み中...",
   "speakers.profiles.unnamed": "名前なし",
+  "speakers.profiles.avatarAlt": "話者のアバター",
   "speakers.keyboard.hint": "キーボード：A 承認 · S/N スキップ · P 再生",
   "speakers.searchPlaceholder": "グループを検索...",
   "speakers.pagination.prev": "前へ",

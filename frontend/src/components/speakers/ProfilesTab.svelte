@@ -81,7 +81,7 @@
                 <img
                   class="profile-avatar"
                   src={profile.avatar_url}
-                  alt={profile.name || 'Speaker avatar'}
+                  alt={profile.name || $t('speakers.profiles.avatarAlt')}
                   loading="lazy"
                   decoding="async"
                 />

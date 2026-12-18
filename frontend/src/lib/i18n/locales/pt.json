@@ -3383,6 +3383,7 @@
   "speakers.verified": "Verificado",
   "speakers.members.loading": "Carregando membros...",
   "speakers.profiles.unnamed": "Sem nome",
+  "speakers.profiles.avatarAlt": "Avatar do falante",
   "speakers.keyboard.hint": "Teclado: A Aceitar · S/N Pular · P Reproduzir",
   "speakers.searchPlaceholder": "Pesquisar grupos...",
   "speakers.pagination.prev": "Anterior",

@@ -3561,6 +3561,7 @@
   "speakers.verified": "موثّق",
   "speakers.members.loading": "جارٍ تحميل الأعضاء...",
   "speakers.profiles.unnamed": "بلا اسم",
+  "speakers.profiles.avatarAlt": "صورة المتحدث",
   "speakers.keyboard.hint": "اختصارات لوحة المفاتيح: A قبول · S/N تخطي · P تشغيل",
   "speakers.searchPlaceholder": "ابحث في المجموعات الصوتية...",
   "speakers.pagination.prev": "السابق",

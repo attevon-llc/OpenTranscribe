@@ -3310,6 +3310,7 @@
   "speakers.clusters.openReview": "Überprüfung öffnen",
   "speakers.profiles.empty": "Noch keine Sprecherprofile. Befördern Sie Gruppen, um Profile zu erstellen.",
   "speakers.profiles.unnamed": "Unbenannt",
+  "speakers.profiles.avatarAlt": "Sprecher-Avatar",
   "speakers.inbox.suggestion": "Vorschlag:",
   "speakers.inbox.source.profile_match": "Profilübereinstimmung",
   "speakers.inbox.source.voice_match": "Stimmabgleich",

@@ -3285,6 +3285,7 @@
   "speakers.verified": "已验证",
   "speakers.members.loading": "加载成员...",
   "speakers.profiles.unnamed": "未命名",
+  "speakers.profiles.avatarAlt": "说话人头像",
   "speakers.keyboard.hint": "快捷键：A 接受 · S/N 跳过 · P 播放",
   "speakers.searchPlaceholder": "搜索聚类...",
   "speakers.pagination.prev": "上一页",

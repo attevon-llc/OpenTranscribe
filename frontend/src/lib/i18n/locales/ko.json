@@ -3316,6 +3316,7 @@
   "speakers.verified": "확인됨",
   "speakers.members.loading": "구성원을 불러오는 중...",
   "speakers.profiles.unnamed": "이름 없음",
+  "speakers.profiles.avatarAlt": "화자 아바타",
   "speakers.keyboard.hint": "키보드 단축키: A 수락 · S/N 건너뛰기 · P 재생",
   "speakers.searchPlaceholder": "클러스터 검색...",
   "speakers.pagination.prev": "이전",

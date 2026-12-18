@@ -3414,6 +3414,7 @@
   "speakers.verified": "Verificato",
   "speakers.members.loading": "Caricamento dei membri in corso...",
   "speakers.profiles.unnamed": "Senza nome",
+  "speakers.profiles.avatarAlt": "Avatar del parlante",
   "speakers.keyboard.hint": "Scorciatoie da tastiera: A Accetta · S/N Salta · P Riproduci",
   "speakers.searchPlaceholder": "Cerca cluster...",
   "speakers.pagination.prev": "Prec",

@@ -3360,6 +3360,7 @@
   "speakers.clusters.openReview": "Abrir Revisión",
   "speakers.profiles.empty": "Aún no hay perfiles de hablantes. Promueva grupos para crear perfiles.",
   "speakers.profiles.unnamed": "Sin nombre",
+  "speakers.profiles.avatarAlt": "Avatar del hablante",
   "speakers.inbox.suggestion": "Sugerencia:",
   "speakers.inbox.source.profile_match": "Coincidencia de perfil",
   "speakers.inbox.source.voice_match": "Coincidencia de voz",

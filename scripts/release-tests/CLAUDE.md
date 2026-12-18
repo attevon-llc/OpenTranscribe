@@ -191,5 +191,5 @@ seeds itself, never a real embedding it did not write; the GPU check does not
 compare transcript text with a reference (quality is `benchmark_rag`/the DER gates); the v448 index
 build is exercised on a corpus of a few rows, so its lock time on a large `task` table is unmeasured.
 Decisions live in `lib/feature-checks.py` (a good and a bad
-case each: `backend/tests/unit/test_release_feature_checks.py`); `selftest-feature-checks.sh` runs every
+case each: `backend/tests/unit/tooling/test_release_feature_checks.py`); `selftest-feature-checks.sh` runs every
 check against an in-memory backend model, clean and then with one defect injected at a time.

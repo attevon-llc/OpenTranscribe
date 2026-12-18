@@ -84,7 +84,8 @@ def test_warm_cache_still_catches_a_cross_module_type_change(tmp_path: Path) -> 
     root = _repo(tmp_path, "def f() -> int:\n    return 1\n")
     (root / "scripts/guards/user.py").write_text("from m import f\n\nx: int = f()\n")
     assert guard.scripts_errors(root) == {}
-    assert (root / ".cache/ot-guards/scripts-mypy/mypy").is_dir()
+    # One cache per package layout (mypy-<crc32 of the targets>), so warm runs reuse it.
+    assert [p.is_dir() for p in (root / ".cache/ot-guards/scripts-mypy").glob("mypy-*")] == [True]
     (root / "scripts/guards/m.py").write_text("def f() -> str:\n    return 'a'\n")
     assert guard.scripts_errors(root) == {"scripts/guards/user.py::assignment": 1}
     (root / "scripts/guards/m.py").write_text("def f() -> int:\n    return 1\n")

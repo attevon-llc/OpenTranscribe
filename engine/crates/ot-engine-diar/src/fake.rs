@@ -149,6 +149,14 @@ pub struct FakeBackend {
     queued_failures: VecDeque<String>,
 }
 
+impl std::fmt::Debug for FakeBackend {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FakeBackend")
+            .field("queued_failures", &self.queued_failures.len())
+            .finish_non_exhaustive()
+    }
+}
+
 impl Drop for FakeBackend {
     fn drop(&mut self) {
         self.log.unloads.fetch_add(1, Ordering::SeqCst);

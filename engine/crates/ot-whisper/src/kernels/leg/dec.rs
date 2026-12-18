@@ -130,6 +130,17 @@ pub struct SelfInputs {
     pub hist: Vec<i32>,
 }
 
+impl std::fmt::Debug for SelfInputs {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SelfInputs")
+            .field("kc", &self.kc.len())
+            .field("vc", &self.vc.len())
+            .field("qkv", &self.qkv.len())
+            .field("hist", &self.hist.len())
+            .finish_non_exhaustive()
+    }
+}
+
 /// The self-attention case's inputs for the lane `s` at positions `pos`.
 #[must_use]
 pub fn self_inputs(s: &StepShape, pos: &[i32], seed: u32) -> SelfInputs {

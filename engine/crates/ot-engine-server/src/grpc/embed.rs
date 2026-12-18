@@ -30,6 +30,12 @@ pub struct EmbedService {
     cluster: ClusterService,
 }
 
+impl std::fmt::Debug for EmbedService {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EmbedService").finish_non_exhaustive()
+    }
+}
+
 /// The tonic server for `embedder`, with message sizes set from `server.max_message_bytes`.
 #[must_use]
 pub fn service(

@@ -105,6 +105,14 @@ pub struct DiarRequest {
     pub opts: DiarOptions,
 }
 
+impl std::fmt::Debug for DiarRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DiarRequest")
+            .field("file_id", &self.file_id)
+            .finish_non_exhaustive()
+    }
+}
+
 type DiarReply = oneshot::Sender<Result<Diarization, DiarError>>;
 type EmbedResponse = oneshot::Sender<Vec<Result<Vector, DiarError>>>;
 
@@ -284,6 +292,12 @@ pub struct RunnerHandle {
     inner: Arc<Inner>,
 }
 
+impl std::fmt::Debug for RunnerHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RunnerHandle").finish_non_exhaustive()
+    }
+}
+
 impl RunnerHandle {
     /// What the loaded models are.
     #[must_use]
@@ -368,6 +382,14 @@ pub struct Runner {
     /// Sent once by the thread when it has freed the backend, so a drop can bound its wait.
     done: Mutex<Receiver<()>>,
     live: Option<Box<Runner>>,
+}
+
+impl std::fmt::Debug for Runner {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Runner")
+            .field("live", &self.live.is_some())
+            .finish_non_exhaustive()
+    }
 }
 
 /// How long dropping a runner waits for its unit in flight (the compose stop grace period,

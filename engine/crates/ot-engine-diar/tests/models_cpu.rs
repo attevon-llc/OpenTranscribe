@@ -18,9 +18,7 @@ fn the_model_directory_is_complete_when_the_variable_is_set() {
 #[test]
 fn an_empty_directory_fails_the_load_and_names_what_is_missing() {
     let empty = tempfile::tempdir().unwrap();
-    let err = load(&spec(empty.path(), Mode::Cpu), None, None)
-        .err()
-        .expect("a load error");
+    let err = load(&spec(empty.path(), Mode::Cpu), None, None).expect_err("a load error");
     let text = err.to_string();
     assert!(
         text.contains("lacks") && text.contains("provision"),
@@ -46,7 +44,7 @@ fn a_refused_lease_fails_the_load_before_any_file_is_read() {
     let empty = tempfile::tempdir().unwrap();
     let mut s = spec(empty.path(), Mode::Cuda);
     s.weights_bytes = 3_000 << 20;
-    let err = load(&s, Some(&ledger), None).err().expect("a load error");
+    let err = load(&s, Some(&ledger), None).expect_err("a load error");
     let text = err.to_string();
     assert!(text.contains("ledger refused"), "{text}");
     assert!(!text.contains("lacks"), "no file was looked at: {text}");

@@ -30,7 +30,7 @@ pub enum SpoolError {
 }
 
 /// The spool directory and the byte budget shared by every spool in it.
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct SpoolDir {
     dir: PathBuf,
     budget: Arc<Semaphore>,
@@ -86,6 +86,15 @@ pub struct SpoolWriter {
     dir: SpoolDir,
     charged_units: u64,
     finished: bool,
+}
+
+impl std::fmt::Debug for SpoolWriter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SpoolWriter")
+            .field("charged_units", &self.charged_units)
+            .field("finished", &self.finished)
+            .finish_non_exhaustive()
+    }
 }
 
 impl SpoolWriter {
@@ -190,6 +199,14 @@ pub struct SpoolReader {
     pub(super) shared: Arc<Shared>,
     pub(super) rx: watch::Receiver<Mark>,
     pos: u64,
+}
+
+impl std::fmt::Debug for SpoolReader {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SpoolReader")
+            .field("pos", &self.pos)
+            .finish_non_exhaustive()
+    }
 }
 
 impl SpoolReader {

@@ -84,6 +84,14 @@ pub struct ObjectRangeSource {
     read: Arc<ByteCounter>,
 }
 
+impl std::fmt::Debug for ObjectRangeSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ObjectRangeSource")
+            .field("size", &self.size)
+            .finish_non_exhaustive()
+    }
+}
+
 impl ObjectRangeSource {
     /// Looks up the object's size and returns a source for it.
     ///

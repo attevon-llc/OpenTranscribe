@@ -30,12 +30,22 @@ pub struct FetchedJob {
     pub params: DecodeParams,
 }
 
+impl std::fmt::Debug for FetchedJob {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FetchedJob")
+            .field("fetched", &self.fetched)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Opens the source and learns its size.
+#[derive(Debug)]
 pub struct FetchStage {
     ingest: Arc<Ingest>,
 }
 
 /// Decodes the recording into the host spool.
+#[derive(Debug)]
 pub struct DecodeStage {
     ingest: Arc<Ingest>,
 }

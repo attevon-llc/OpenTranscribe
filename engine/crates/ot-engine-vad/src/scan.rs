@@ -26,6 +26,15 @@ pub struct VadScan<M> {
     block_frames: usize,
 }
 
+impl<M> std::fmt::Debug for VadScan<M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("VadScan")
+            .field("block_frames", &self.block_frames)
+            .field("buffered", &self.buf.len())
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M: VadModel> VadScan<M> {
     /// A scan reading up to `block_frames` frames (at least 1) per model call.
     pub fn new(model: M, block_frames: usize) -> Self {

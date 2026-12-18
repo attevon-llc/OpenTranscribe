@@ -70,6 +70,19 @@ pub struct IngestConfig {
     pub max_samples: u64,
 }
 
+impl std::fmt::Debug for IngestConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("IngestConfig")
+            .field("scratch_root", &self.scratch_root)
+            .field("upload_root", &self.upload_root)
+            .field("min_rt_factor", &self.min_rt_factor)
+            .field("address_space_mib", &self.address_space_mib)
+            .field("wall_clock", &self.wall_clock)
+            .field("max_samples", &self.max_samples)
+            .finish_non_exhaustive()
+    }
+}
+
 /// What a stage tells ingest about its job: cancellation, the deadline, and two callbacks.
 pub struct JobHandle {
     /// Fired when the job is cancelled.
@@ -80,6 +93,14 @@ pub struct JobHandle {
     pub progress: Box<dyn Fn(f32) + Send + Sync>,
     /// `JobCtx::correct_duration`.
     pub correct_duration: Box<dyn Fn(AudioSeconds) + Send + Sync>,
+}
+
+impl std::fmt::Debug for JobHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("JobHandle")
+            .field("deadline", &self.deadline)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A failure of fetch or decode.
@@ -106,6 +127,14 @@ pub struct Fetched {
     size: u64,
     started: Instant,
     tap: Option<SpoolTap>,
+}
+
+impl std::fmt::Debug for Fetched {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Fetched")
+            .field("size", &self.size)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Fetched {
@@ -172,6 +201,12 @@ pub struct Decoded {
     _gauge: HostPcmGauge,
 }
 
+impl std::fmt::Debug for Decoded {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Decoded").finish_non_exhaustive()
+    }
+}
+
 struct HostPcmGauge {
     metrics: Arc<dyn DecodeMetrics>,
     format: PcmFormat,
@@ -190,6 +225,14 @@ pub struct Ingest {
     decoder: Arc<dyn Decoder>,
     spool: SpoolDir,
     metrics: Arc<dyn DecodeMetrics>,
+}
+
+impl std::fmt::Debug for Ingest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Ingest")
+            .field("cfg", &self.cfg)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Ingest {

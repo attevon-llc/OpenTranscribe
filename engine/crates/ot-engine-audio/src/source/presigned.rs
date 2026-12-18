@@ -37,6 +37,14 @@ pub struct PresignedUrlSource {
     read: Arc<ByteCounter>,
 }
 
+impl std::fmt::Debug for PresignedUrlSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PresignedUrlSource")
+            .field("size", &self.size)
+            .finish_non_exhaustive()
+    }
+}
+
 impl PresignedUrlSource {
     /// Checks the URL against `policy`, then learns the object size with a one-byte range read.
     ///
@@ -258,6 +266,18 @@ mod tests {
         assert_eq!(&src.read_at(190, 100).await.unwrap()[..], &data[190..]);
         assert!(src.read_at(200, 5).await.unwrap().is_empty());
         assert_eq!(counter.total(), 1 + 20 + 10);
+    }
+
+    #[tokio::test]
+    async fn debug_output_never_shows_the_signed_url() {
+        let (url, _) = serve(vec![0; 10], Mode::Ranges).await;
+        let signed = format!("{url}?X-Amz-Signature=sekret");
+        let src = PresignedUrlSource::open(&signed, policy(), TIMEOUTS, Arc::default())
+            .await
+            .unwrap();
+        let shown = format!("{src:?}");
+        assert!(!shown.contains("sekret"), "{shown}");
+        assert!(shown.contains("size: 10"), "{shown}");
     }
 
     #[tokio::test]

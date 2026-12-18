@@ -65,12 +65,6 @@ pub fn tanh(x: f32) -> f32 {
     f64::from(x).tanh() as f32
 }
 
-/// `1 / (1 + e^-x)`, rounded once from `f64`.
-#[must_use]
-pub fn sigmoid(x: f32) -> f32 {
-    (1.0 / (1.0 + (-f64::from(x)).exp())) as f32
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -5,9 +5,11 @@
 //! other names; `DistilBertForSequenceClassification`: `classifier(relu(pre_classifier(h[:, 0])))`.
 //! The first position is taken whatever the padding, as all three do.
 
+use ot_nn::reference::head::sigmoid_one as sigmoid;
+
 use crate::head::{Activation, PoolerActivation};
 use crate::reference::bert::Linear;
-use crate::reference::ops::{linear, sigmoid, softmax_inplace, tanh};
+use crate::reference::ops::{linear, softmax_inplace, tanh};
 
 /// Row 0 of every sequence: `[rows][d]` out of `[rows][seq][d]`.
 #[must_use]

@@ -14,6 +14,8 @@
 //! and the kernel's boundary, so a packing defect shows as a difference between the two paths.
 //! Outputs are `f32`; the kernel rounds them once to FP16.
 
+use super::head::sigmoid_f64 as sigmoid;
+
 /// Gates per hidden unit, in PyTorch's order `i, f, g, o`.
 pub const GATES: usize = 4;
 
@@ -73,10 +75,6 @@ pub struct Weights<'a> {
     pub b_ih: &'a [f32],
     /// `bias_hh_l0`: `[4H]`.
     pub b_hh: &'a [f32],
-}
-
-fn sigmoid(x: f64) -> f64 {
-    1.0 / (1.0 + (-x).exp())
 }
 
 /// One LSTM cell step in `f64` from the four pre-activations `i, f, g, o`; returns `h'` and

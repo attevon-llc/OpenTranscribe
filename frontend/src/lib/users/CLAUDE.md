@@ -7,17 +7,14 @@ component so each rule is testable without rendering it.
 
 ## Key files
 
-- `rowPermissions.ts` — **the single place the UI mirrors the server's user-admin gates**: which
-  actions a row offers per viewer and target (role change, MFA reset, identity link and the
-  local-fallback flag are super_admin-only; lock, session termination, account edits and delete
-  refuse a super_admin target unless the caller is one; a local password exists only where
-  `auth.utils.local_password_allowed` allows it). The server stays the authority. **When a backend
-  gate changes, change the matching line here and its row in `rowPermissions.test.ts` in the same
-  commit.**
+- `rowPermissions.ts` — the viewer-level role checks (`isSuperAdmin`, `canAssignElevatedRoles`).
+  **Which actions a row offers is the server's**: `GET /admin/users` sends `allowed_actions` per
+  row (`backend/app/services/accounts/admin_row_actions.py`, tested there), and the table renders
+  them; there is no copy of the gates here.
 - `accountActions.ts` — `createAccountActions(confirmDialog, onRefresh)`: the per-row mutations
   (role, delete, local-fallback flag, expiry, lock/unlock, force logout, MFA reset). Each reports
   through a toast, surfaces the backend `detail` verbatim, and refetches only when the rendered row
-  is now wrong. Which actions a row _offers_ is `rowPermissions.ts`, not this module. The
+  is now wrong. Which actions a row _offers_ is the row's `allowed_actions`, not this module. The
   lock/unlock/force-logout/MFA-reset group lives in `accountSessionActions.ts`; both share the
   `AccountActionContext` (translator, dialog, pending-row marker, refetch) from
   `accountActionContext.ts`.

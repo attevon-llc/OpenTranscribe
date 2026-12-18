@@ -18,11 +18,13 @@ from app.core.role_names import ROLE_SUPER_ADMIN
 from app.core.role_names import ROLE_USER
 from app.db.base import get_db
 from app.models.user import User
+from app.schemas.user import AdminUser
 from app.schemas.user import User as UserSchema
 from app.schemas.user import UserPage
 from app.services.accounts.account_security_service import DeletedUser
 from app.services.accounts.account_security_service import assert_not_last_super_admin
 from app.services.accounts.account_security_service import audit_user_deleted
+from app.services.accounts.admin_row_actions import allowed_row_actions
 from app.services.accounts.user_queries import list_users_by_name
 from app.services.organizations import removed_member_service
 
@@ -71,9 +73,13 @@ def get_admin_users(
     """
     try:
         users, next_cursor = list_users_by_name(db, cursor, limit)
-        return UserPage.model_validate(
-            {"items": users, "limit": limit, "next_cursor": next_cursor}, from_attributes=True
-        )
+        items = [
+            AdminUser.model_validate(u, from_attributes=True).model_copy(
+                update={"allowed_actions": allowed_row_actions(current_user, u)}
+            )
+            for u in users
+        ]
+        return UserPage(items=items, limit=limit, next_cursor=next_cursor)
     except (HTTPException, DomainError):
         # Re-raise deliberate HTTP responses unchanged. The broad handler below turns
         # anything it catches into a 500, which would report a deliberate 401/403/404/422

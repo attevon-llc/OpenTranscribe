@@ -13911,6 +13911,77 @@ export interface components {
             targets: ("voiceprints" | "inferred_gender")[];
         };
         /**
+         * AdminUser
+         * @description An account as the admin user list shows it, with what the caller may do to it.
+         */
+        AdminUser: {
+            /** Account Expires At */
+            account_expires_at?: string | null;
+            /**
+             * Allow Local Fallback
+             * @default false
+             */
+            allow_local_fallback: boolean;
+            /** Allowed Actions */
+            allowed_actions?: ("change_role" | "toggle_local_fallback" | "reset_password" | "lock" | "force_logout" | "reset_mfa" | "link_identity" | "edit_expiration" | "delete")[];
+            /**
+             * Approval Status
+             * @default approved
+             */
+            approval_status: string;
+            /** Approved At */
+            approved_at?: string | null;
+            /** Auth Type */
+            auth_type: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Email */
+            email: string;
+            /**
+             * Email Verified
+             * @default false
+             */
+            email_verified: boolean;
+            /** Email Verified At */
+            email_verified_at?: string | null;
+            /** Full Name */
+            full_name?: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Is Superuser */
+            is_superuser: boolean;
+            /** Last Login At */
+            last_login_at?: string | null;
+            /** Ldap Uid */
+            ldap_uid?: string | null;
+            /**
+             * Must Change Password
+             * @default false
+             */
+            must_change_password: boolean;
+            /** Oidc Subject */
+            oidc_subject?: string | null;
+            /** Password Changed At */
+            password_changed_at?: string | null;
+            /** Pki Subject Dn */
+            pki_subject_dn?: string | null;
+            /** Role */
+            role: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+        };
+        /**
          * AiSummaryPreference
          * @description The caller's auto-summary preference and the deployment-wide switch above it.
          */
@@ -27033,7 +27104,7 @@ export interface components {
          */
         UserPage: {
             /** Items */
-            items: components["schemas"]["User"][];
+            items: components["schemas"]["AdminUser"][];
             /** Limit */
             limit: number;
             /** Next Cursor */

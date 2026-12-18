@@ -15,7 +15,6 @@ from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.speakers import speakers_history
 from app.api.endpoints.speakers import speakers_merge
 from app.api.endpoints.speakers import speakers_occurrences
-from app.api.endpoints.speakers import speakers_suggestions
 from app.api.endpoints.speakers.speakers_list import list_speakers
 from app.api.hold_refusal import refuse_if_frozen
 from app.db.base import get_db
@@ -152,7 +151,6 @@ router.get(
 # in definition order: static routes first, then nested parameterized routes, then the
 # single-param catch-alls (get/update/delete below). Do not reorder.
 router.include_router(speakers_occurrences.router)
-router.include_router(speakers_suggestions.router)
 router.include_router(speakers_merge.router)
 router.include_router(speakers_history.router)
 

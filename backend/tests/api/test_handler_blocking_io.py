@@ -231,7 +231,6 @@ HARDENED_HANDLERS = [
     (media_collections_shares, "create_collection_share"),
     (topics, "batch_extract_topics"),
     (topics, "get_topic_suggestions"),
-    (topics, "extract_topics"),
     (tasks_system_health, "task_system_health"),
     (tasks_recovery, "recover_all_stuck_tasks"),
     (tasks_file_repair, "retry_file_processing"),

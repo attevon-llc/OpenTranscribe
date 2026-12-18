@@ -1300,7 +1300,6 @@ backend/tests/test_profile_ids_org_scoping.py	backend/tests/api/test_profile_ids
 backend/tests/test_search_quality.py	backend/tests/api/test_search_quality.py	move	TST-8	-	no	proposed	rule: a loose test runs in the api tier (L4 rule 2)
 backend/tests/test_selective_reprocess.py	backend/tests/api/test_selective_reprocess.py	move	TST-8	-	yes:parent-chain+parents	proposed	rule: a loose test runs in the api tier (L4 rule 2); self-paths: parent-chain x1, parents x1
 backend/tests/test_speaker_constraints.py	backend/tests/api/test_speaker_constraints.py	move	TST-8	-	no	proposed	rule: a loose test runs in the api tier (L4 rule 2)
-backend/tests/test_speaker_gender_confirm.py	backend/tests/api/test_speaker_gender_confirm.py	move	TST-8	-	no	proposed	rule: a loose test runs in the api tier (L4 rule 2)
 backend/tests/test_speaker_profile_sharing.py	backend/tests/api/test_speaker_profile_sharing.py	move	TST-8	-	no	proposed	rule: a loose test runs in the api tier (L4 rule 2)
 backend/tests/test_speaker_tenant_gating.py	backend/tests/api/test_speaker_tenant_gating.py	move	TST-8	-	no	proposed	rule: a loose test runs in the api tier (L4 rule 2)
 backend/tests/test_subtitle_archive.py	backend/tests/api/test_subtitle_archive.py	move	TST-8	-	no	proposed	rule: a loose test runs in the api tier (L4 rule 2)

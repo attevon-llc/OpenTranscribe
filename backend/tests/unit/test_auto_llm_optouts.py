@@ -344,14 +344,6 @@ def test_speaker_attributes_api_rejects_a_non_boolean(client, user_token_headers
     assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
 
-def test_speaker_attributes_system_defaults_expose_the_new_default(
-    client, user_token_headers, db_session
-):
-    _system_pref(db_session, "auto_llm.speaker_identification", "false")
-    resp = client.get(f"{_BASE}/speaker-attributes/system-defaults", headers=user_token_headers)
-    assert resp.json()["auto_llm_speaker_identification"] is False
-
-
 def test_auto_label_api_round_trip(client, user_token_headers):
     assert (
         client.get(f"{_BASE}/auto-label", headers=user_token_headers).json()[

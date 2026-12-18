@@ -189,13 +189,6 @@ CASES: dict[str, Case] = {
         lambda w: {"name": "SPEAKER_09"},
         succeeds=True,
     ),
-    # W7
-    "speaker_gender": Case(
-        "speaker_gender",
-        "POST",
-        lambda w: f"/api/speakers/{w.sp2.uuid}/confirm-gender?gender=male",
-        succeeds=True,
-    ),
     # W9
     "file_update": Case(
         "file_update",
@@ -210,7 +203,6 @@ CASES: dict[str, Case] = {
         "summary_generate", "POST", lambda w: f"/api/files/{_f(w)}/retry-summary"
     ),
     # W13-W17
-    "topic_extract": Case("topic_extract", "POST", lambda w: f"/api/files/{_f(w)}/extract"),
     "topic_dismiss": Case(
         "topic_dismiss", "DELETE", lambda w: f"/api/files/{_f(w)}/suggestions", succeeds=True
     ),

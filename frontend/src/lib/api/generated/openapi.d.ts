@@ -6284,38 +6284,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/files/{file_uuid}/extract": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Extract Topics
-         * @description Extract AI suggestions from a transcript (or regenerate existing)
-         *
-         *     This endpoint triggers the Celery task for extraction.
-         *     Results will be delivered via WebSocket notification.
-         *
-         *     Args:
-         *         file_uuid: Media file UUID
-         *         request_data: Extraction request parameters
-         *         db: Database session
-         *         current_user: Authenticated user
-         *
-         *     Returns:
-         *         Acknowledgment that extraction has been triggered
-         */
-        post: operations["extract_topics_api_files__file_uuid__extract_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/files/{file_uuid}/force": {
         parameters: {
             query?: never;
@@ -10584,26 +10552,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/speakers/{speaker_uuid}/confirm-gender": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Confirm Speaker Gender
-         * @description Confirm or set the predicted gender for a speaker.
-         */
-        post: operations["confirm_speaker_gender_api_speakers__speaker_uuid__confirm_gender_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/speakers/{speaker_uuid}/cross-media": {
         parameters: {
             query?: never;
@@ -12116,26 +12064,6 @@ export interface paths {
          * @description Reset speaker attribute settings to defaults.
          */
         delete: operations["reset_speaker_attribute_settings_api_user_settings_speaker_attributes_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/user-settings/speaker-attributes/system-defaults": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Speaker Attribute System Defaults
-         * @description Get system-level speaker attribute defaults.
-         */
-        get: operations["get_speaker_attribute_system_defaults_api_user_settings_speaker_attributes_system_defaults_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -17220,21 +17148,6 @@ export interface components {
             items: components["schemas"]["ExportOut"][];
             /** Next Cursor */
             next_cursor?: string | null;
-        };
-        /**
-         * ExtractTopicsRequest
-         * @description Request to extract AI suggestions from transcript
-         *
-         *     Attributes:
-         *         force_regenerate: Force re-extraction even if suggestions exist
-         */
-        ExtractTopicsRequest: {
-            /**
-             * Force Regenerate
-             * @description Force re-extraction
-             * @default false
-             */
-            force_regenerate: boolean;
         };
         /**
          * FacetBucket
@@ -23908,20 +23821,6 @@ export interface components {
             gender_detection_enabled?: boolean | null;
             /** Show Attributes On Cards */
             show_attributes_on_cards?: boolean | null;
-        };
-        /**
-         * SpeakerAttributeSystemDefaults
-         * @description System-level defaults for speaker attribute settings.
-         */
-        SpeakerAttributeSystemDefaults: {
-            /** Auto Llm Speaker Identification */
-            auto_llm_speaker_identification: boolean;
-            /** Detection Enabled */
-            detection_enabled: boolean;
-            /** Gender Detection Enabled */
-            gender_detection_enabled: boolean;
-            /** Show Attributes On Cards */
-            show_attributes_on_cards: boolean;
         };
         /**
          * SpeakerClusterUpdate
@@ -36807,43 +36706,6 @@ export interface operations {
             };
         };
     };
-    extract_topics_api_files__file_uuid__extract_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ExtractTopicsRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     force_delete_file_api_files__file_uuid__force_delete: {
         parameters: {
             query?: never;
@@ -43467,42 +43329,6 @@ export interface operations {
             };
         };
     };
-    confirm_speaker_gender_api_speakers__speaker_uuid__confirm_gender_post: {
-        parameters: {
-            query: {
-                /** @description Gender value: 'male' or 'female' */
-                gender: string;
-            };
-            header?: never;
-            path: {
-                speaker_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_speaker_cross_media_occurrences_api_speakers__speaker_uuid__cross_media_get: {
         parameters: {
             query?: never;
@@ -45831,26 +45657,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-        };
-    };
-    get_speaker_attribute_system_defaults_api_user_settings_speaker_attributes_system_defaults_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SpeakerAttributeSystemDefaults"];
                 };
             };
         };

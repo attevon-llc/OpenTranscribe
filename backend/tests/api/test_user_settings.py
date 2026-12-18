@@ -481,12 +481,6 @@ def test_speaker_attributes_reset(client, user_token_headers):
     assert "default_settings" in resp.json()
 
 
-def test_speaker_attributes_system_defaults(client, user_token_headers):
-    resp = client.get(f"{_BASE}/speaker-attributes/system-defaults", headers=user_token_headers)
-    assert resp.status_code == status.HTTP_200_OK
-    assert "detection_enabled" in resp.json()
-
-
 # ===========================================================================
 # Download settings
 # ===========================================================================

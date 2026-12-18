@@ -9,16 +9,12 @@ from sqlalchemy.orm import Session
 from app import models
 from app.api.deps_context import get_base_context
 from app.api.endpoints.auth import get_current_active_user
-from app.core.env import env_bool
-from app.core.env import is_truthy
 from app.db.base import get_db
 from app.schemas.speaker_attribute_settings import SpeakerAttributeSettings
 from app.schemas.speaker_attribute_settings import SpeakerAttributeSettingsUpdate
-from app.schemas.speaker_attribute_settings import SpeakerAttributeSystemDefaults
 from app.services.access.request_context import RequestContext
 from app.services.accounts.user_setting_queries import delete_user_settings
 from app.services.accounts.user_setting_queries import upsert_user_settings
-from app.services.llm.auto_llm_settings import SPEAKER_ID_SYSTEM_KEY
 from app.services.llm.auto_llm_settings import SPEAKER_ID_USER_KEY
 from app.services.llm.auto_llm_settings import resolve_auto_llm_flags
 from app.services.speakers.speaker_attribute_settings import resolve_speaker_attribute_flags
@@ -108,40 +104,3 @@ def reset_speaker_attribute_settings(
         "message": (f"Speaker attribute settings reset. Removed {deleted_count} custom settings."),
         "default_settings": SpeakerAttributeSettings().model_dump(),
     }
-
-
-@router.get(
-    "/speaker-attributes/system-defaults",
-    response_model=SpeakerAttributeSystemDefaults,
-)
-def get_speaker_attribute_system_defaults(
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_active_user),
-) -> SpeakerAttributeSystemDefaults:
-    """Get system-level speaker attribute defaults."""
-
-    from app.services.system.system_settings_service import get_settings_map
-
-    env_enabled = env_bool("SPEAKER_ATTRIBUTE_DETECTION_ENABLED", True)
-
-    # Single SELECT for all four keys instead of four round-trips.
-    vals = get_settings_map(
-        db,
-        [
-            "speaker_attribute.detection_enabled",
-            "speaker_attribute.gender_detection_enabled",
-            "speaker_attribute.show_on_cards",
-            SPEAKER_ID_SYSTEM_KEY,
-        ],
-    )
-
-    def _b(key: str, default: bool) -> bool:
-        v = vals.get(key)
-        return is_truthy(v) if v is not None else default
-
-    return SpeakerAttributeSystemDefaults(
-        detection_enabled=_b("speaker_attribute.detection_enabled", env_enabled),
-        gender_detection_enabled=_b("speaker_attribute.gender_detection_enabled", True),
-        show_attributes_on_cards=_b("speaker_attribute.show_on_cards", True),
-        auto_llm_speaker_identification=_b(SPEAKER_ID_SYSTEM_KEY, True),
-    )

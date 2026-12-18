@@ -9028,19 +9028,6 @@
         "title": "ExportPage",
         "type": "object"
       },
-      "ExtractTopicsRequest": {
-        "description": "Request to extract AI suggestions from transcript\n\nAttributes:\n    force_regenerate: Force re-extraction even if suggestions exist",
-        "properties": {
-          "force_regenerate": {
-            "default": false,
-            "description": "Force re-extraction",
-            "title": "Force Regenerate",
-            "type": "boolean"
-          }
-        },
-        "title": "ExtractTopicsRequest",
-        "type": "object"
-      },
       "FacetBucket": {
         "description": "One facet value and the number of distinct FILES (not chunks) that carry it.",
         "properties": {
@@ -25055,35 +25042,6 @@
           }
         },
         "title": "SpeakerAttributeSettingsUpdate",
-        "type": "object"
-      },
-      "SpeakerAttributeSystemDefaults": {
-        "description": "System-level defaults for speaker attribute settings.",
-        "properties": {
-          "auto_llm_speaker_identification": {
-            "title": "Auto Llm Speaker Identification",
-            "type": "boolean"
-          },
-          "detection_enabled": {
-            "title": "Detection Enabled",
-            "type": "boolean"
-          },
-          "gender_detection_enabled": {
-            "title": "Gender Detection Enabled",
-            "type": "boolean"
-          },
-          "show_attributes_on_cards": {
-            "title": "Show Attributes On Cards",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "detection_enabled",
-          "gender_detection_enabled",
-          "show_attributes_on_cards",
-          "auto_llm_speaker_identification"
-        ],
-        "title": "SpeakerAttributeSystemDefaults",
         "type": "object"
       },
       "SpeakerClusterUpdate": {
@@ -49057,70 +49015,6 @@
         ]
       }
     },
-    "/api/files/{file_uuid}/extract": {
-      "post": {
-        "description": "Extract AI suggestions from a transcript (or regenerate existing)\n\nThis endpoint triggers the Celery task for extraction.\nResults will be delivered via WebSocket notification.\n\nArgs:\n    file_uuid: Media file UUID\n    request_data: Extraction request parameters\n    db: Database session\n    current_user: Authenticated user\n\nReturns:\n    Acknowledgment that extraction has been triggered",
-        "operationId": "extract_topics_api_files__file_uuid__extract_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "title": "File Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ExtractTopicsRequest",
-                "default": {
-                  "force_regenerate": false
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Extract Topics Api Files  File Uuid  Extract Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Extract Topics",
-        "tags": [
-          "topics"
-        ]
-      }
-    },
     "/api/files/{file_uuid}/force": {
       "delete": {
         "description": "Move a file to the trash even while a task is running on it (admin only).\n\nSince issue #1101 every delete is reversible, so this is the same move to the trash as\n``DELETE /files/{uuid}`` (whose in-flight refusal is gone too); it no longer destroys\nanything. ``DELETE /files/{uuid}/purge`` is the explicit destroy, from the trash only.",
@@ -61012,67 +60906,6 @@
         ]
       }
     },
-    "/api/speakers/{speaker_uuid}/confirm-gender": {
-      "post": {
-        "description": "Confirm or set the predicted gender for a speaker.",
-        "operationId": "confirm_speaker_gender_api_speakers__speaker_uuid__confirm_gender_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "speaker_uuid",
-            "required": true,
-            "schema": {
-              "title": "Speaker Uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Gender value: 'male' or 'female'",
-            "in": "query",
-            "name": "gender",
-            "required": true,
-            "schema": {
-              "description": "Gender value: 'male' or 'female'",
-              "title": "Gender",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Confirm Speaker Gender Api Speakers  Speaker Uuid  Confirm Gender Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Confirm Speaker Gender",
-        "tags": [
-          "speakers"
-        ]
-      }
-    },
     "/api/speakers/{speaker_uuid}/cross-media": {
       "get": {
         "description": "Get all media files of the active tenant where this speaker (or their profile) appears.",
@@ -64780,33 +64613,6 @@
           }
         ],
         "summary": "Update Speaker Attribute Settings",
-        "tags": [
-          "user-settings"
-        ]
-      }
-    },
-    "/api/user-settings/speaker-attributes/system-defaults": {
-      "get": {
-        "description": "Get system-level speaker attribute defaults.",
-        "operationId": "get_speaker_attribute_system_defaults_api_user_settings_speaker_attributes_system_defaults_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SpeakerAttributeSystemDefaults"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Speaker Attribute System Defaults",
         "tags": [
           "user-settings"
         ]

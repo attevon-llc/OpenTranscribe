@@ -332,7 +332,6 @@ MUTATING_ENDPOINTS: list[SiteKey] = [
     ("files/summary_status.py", "_retry_preconditions"),
     # Speaker writes: a speaker is reached through its file (``require_speaker_access``).
     ("speakers/speakers.py", "create_speaker"),
-    ("speakers/speakers_suggestions.py", "confirm_speaker_gender"),
     ("speakers/speakers_merge.py", "merge_speakers"),  # source and target
     ("speakers/speakers_merge.py", "merge_speakers"),
     ("speakers/speakers.py", "update_speaker"),
@@ -345,7 +344,6 @@ MUTATING_ENDPOINTS: list[SiteKey] = [
     # the module is half the key, so the three never collapse into one row.
     ("jobs/tasks_file_repair.py", "retry_file_processing"),
     ("summaries/topics.py", "batch_extract_topics"),
-    ("summaries/topics.py", "extract_topics"),
     ("summaries/topics.py", "dismiss_topic_suggestions"),
     ("files/user_files.py", "retry_file_processing"),
 ]

@@ -154,7 +154,6 @@ CONTENT_GUARDS: dict[str, str] = {
     "POST /api/speaker-profiles/profiles/{profile_uuid}/avatar": "caller",
     "POST /api/speaker-profiles/profiles/{profile_uuid}/confirm-gender": "caller",
     "POST /api/speakers": "bypass",
-    "POST /api/speakers/{speaker_uuid}/confirm-gender": "bypass",
     "POST /api/speakers/{speaker_uuid}/merge/{target_speaker_uuid}": "bypass",
     "POST /api/tasks/retry/{file_uuid}": "bypass",
     "POST /api/user-settings/organization-context/use-shared": "caller",

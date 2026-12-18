@@ -71,10 +71,6 @@ ROUTE_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
     # W4, W5 speaker update / create.
     _r("speakers/speakers.py::update_speaker"): (_r("speakers/speakers.py::update_speaker"),),
     _r("speakers/speakers.py::create_speaker"): (_r("speakers/speakers.py::create_speaker"),),
-    # W7 confirm gender.
-    _r("speakers/speakers_suggestions.py::confirm_speaker_gender"): (
-        _r("speakers/speakers_suggestions.py::confirm_speaker_gender"),
-    ),
     # W8 link a speaker to a profile.
     # W8b answer a voiceprint-upgrade review (keep / accept / unlink / reembed a speaker).
     _r("voiceprint_upgrade/speaker_reviews.py::resolve_speaker_review"): (
@@ -93,7 +89,6 @@ ROUTE_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
         _r("files/summary_status.py::_retry_preconditions"),
     ),
     # W13-W18 topics and auto-label.
-    _r("summaries/topics.py::extract_topics"): (_r("summaries/topics.py::extract_topics"),),
     _r("summaries/topics.py::dismiss_topic_suggestions"): (
         _r("summaries/topics.py::dismiss_topic_suggestions"),
     ),

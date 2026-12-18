@@ -134,7 +134,6 @@ GET	/api/search/occurrences	list_file_matches
 POST	/api/speakers	create_speaker
 GET	/api/speakers	list_speakers
 GET	/api/speakers/{speaker_uuid}/cross-media	get_speaker_cross_media_occurrences
-POST	/api/speakers/{speaker_uuid}/confirm-gender	confirm_speaker_gender
 POST	/api/speakers/{speaker_uuid}/merge/{target_speaker_uuid}	merge_speakers
 GET	/api/speakers/{speaker_uuid}/identity-history	get_speaker_identity_history
 GET	/api/speakers/{speaker_uuid}	get_speaker
@@ -553,7 +552,6 @@ POST	/api/user-settings/organization-context/use-shared	use_shared_organization_
 GET	/api/user-settings/speaker-attributes	get_speaker_attribute_settings
 PUT	/api/user-settings/speaker-attributes	update_speaker_attribute_settings
 DELETE	/api/user-settings/speaker-attributes	reset_speaker_attribute_settings
-GET	/api/user-settings/speaker-attributes/system-defaults	get_speaker_attribute_system_defaults
 GET	/api/user-settings/download	get_download_settings
 PUT	/api/user-settings/download	update_download_settings
 DELETE	/api/user-settings/download	reset_download_settings
@@ -615,7 +613,6 @@ POST	/api/files/batch-extract	batch_extract_topics
 GET	/api/files/retroactive-auto-label/status	get_retroactive_auto_label_status
 POST	/api/files/retroactive-auto-label	retroactive_auto_label
 GET	/api/files/{file_uuid}/suggestions	get_topic_suggestions
-POST	/api/files/{file_uuid}/extract	extract_topics
 DELETE	/api/files/{file_uuid}/suggestions	dismiss_topic_suggestions
 GET	/api/usage/me	get_my_usage
 GET	/api/usage/me/daily	get_my_daily_usage

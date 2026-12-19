@@ -289,6 +289,23 @@ SKIPPED_PHASES=() # phases that exited 4 = NOT MEASURED (verified nothing, but d
 phase_clock_start() {
     PHASE_T0=$SECONDS
     echo "started $(date -u +%FT%TZ)"
+    # Load and workers make runs comparable (one suite took 20, 38 and 44 min in a day). Workers:
+    # the last `-n` after `pytest`; else `-o addopts=` is serial, and neither means `-n auto`.
+    local workers=n/a prev='' arg seen_pytest=0 no_addopts=0
+    for arg in "$@"; do
+        if ((seen_pytest)); then
+            [[ $prev == -n || $prev == --numprocesses ]] && workers=$arg
+            [[ $arg == addopts=* ]] && no_addopts=1
+        fi
+        [[ $arg == pytest ]] && seen_pytest=1
+        prev=$arg
+    done
+    if [[ $workers == n/a ]] && ((seen_pytest)); then
+        if ((no_addopts)); then workers=1; else workers='auto (pyproject addopts)'; fi
+    fi
+    local load
+    load=$(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null) || load='unknown'
+    echo "host load_1_5_15=$load cpus=$(nproc 2>/dev/null || echo 0) pytest_workers=$workers"
 }
 phase_clock_end() {
     echo "duration_s=$((SECONDS - PHASE_T0))"
@@ -298,7 +315,7 @@ run_phase() {
     local title=$1; shift
     local rc=0
     echo -e "${BLUE}--- $title ---${NC}"
-    phase_clock_start
+    phase_clock_start "$@"
     "$@" || rc=$?
     phase_clock_end
     # Exit 4 is "NOT MEASURED", distinct from both pass and fail. Only the mutation ratchet
@@ -503,7 +520,7 @@ run_phase_watching_skips() {
     # so a genuinely failing phase was recorded as neither failed nor skipped.
     # Caught by this function's own self-test; disable errexit around the pipe
     # instead, which leaves PIPESTATUS intact.
-    phase_clock_start
+    phase_clock_start "$@"
     set +e
     "$@" 2>&1 | tee "$out"
     rc=${PIPESTATUS[0]}

@@ -32,12 +32,9 @@ These tests are static — no docker, no stack.
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
-
-import pytest
 
 from tests.fixtures.compose_tree import compose_files
 from tests.fixtures.compose_tree import copy_compose_files
@@ -150,9 +147,6 @@ def test_cp_inject_labels_all_labels_an_overlay_the_old_code_missed(tmp_path: Pa
     Static checks above prove the scenarios *call* it; this proves the call does the work —
     specifically that the third file, the one no scenario named, comes back labelled.
     """
-    if shutil.which("python3") is None:  # python3 runs this test
-        pytest.skip("python3 unavailable")
-
     stage = tmp_path / "stage"
     stage.mkdir()
     (stage / "docker-compose.yml").write_text(

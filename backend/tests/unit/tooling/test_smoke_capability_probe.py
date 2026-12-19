@@ -19,7 +19,6 @@ PATH, so a rewritten copy cannot pass while the script is wrong.
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -150,12 +149,6 @@ def probe(tmp_path: Path, mode: str) -> dict[str, int]:
         ("assert_no_torch",),
     )
     return verdict(out)
-
-
-@pytest.fixture(autouse=True)
-def _needs_bash():
-    if shutil.which("bash") is None:  # bash is present everywhere here
-        pytest.skip("bash not available")
 
 
 def test_the_script_and_functions_still_exist():

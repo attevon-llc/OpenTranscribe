@@ -28,11 +28,11 @@ from unittest.mock import patch
 
 import pytest
 
-from app.models.media import MediaFile
-from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
 from tests.fixtures.chunks_plane import point_chunks_plane
+from tests.fixtures.media_rows import add_flushed_mp4
+from tests.fixtures.media_rows import add_flushed_speaker
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 
@@ -126,33 +126,6 @@ def _speakers_of(client, file_uuid: str) -> list[str]:
     return [hit["_source"]["speaker"] for hit in response["hits"]["hits"]]
 
 
-def _media_file(db_session, user, name: str) -> MediaFile:
-    media_file = MediaFile(
-        uuid=str(uuid_mod.uuid4()),
-        user_id=user.id,
-        filename=f"{name}.mp4",
-        storage_path=f"test/{name}.mp4",
-        content_type="video/mp4",
-        file_size=1000,
-    )
-    db_session.add(media_file)
-    db_session.flush()
-    return media_file
-
-
-def _speaker(db_session, user, media_file, name: str, **kwargs) -> Speaker:
-    speaker = Speaker(
-        uuid=str(uuid_mod.uuid4()),
-        media_file_id=media_file.id,
-        user_id=user.id,
-        name=name,
-        **kwargs,
-    )
-    db_session.add(speaker)
-    db_session.flush()
-    return speaker
-
-
 def test_batch_accept_makes_pre_rename_chunks_reachable_under_the_new_name(
     db_session, normal_user, chunk_index, run_propagation_inline
 ):
@@ -165,8 +138,10 @@ def test_batch_accept_makes_pre_rename_chunks_reachable_under_the_new_name(
     from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
     from app.services.search.chunk_retrieval import retrieve_chunks
 
-    media_file = _media_file(db_session, normal_user, "batch-accept")
-    speaker = _speaker(db_session, normal_user, media_file, "SPEAKER_01", suggested_name="Dana")
+    media_file = add_flushed_mp4(db_session, normal_user, "batch-accept")
+    speaker = add_flushed_speaker(
+        db_session, normal_user, media_file, "SPEAKER_01", suggested_name="Dana"
+    )
     file_uuid = str(media_file.uuid)
     _index_docs(
         chunk_index,
@@ -209,11 +184,13 @@ def test_cluster_promotion_rewrites_every_file_the_cluster_spans(
     """One promotion, two files, one ``update_by_query`` each — and no collateral."""
     from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
-    first = _media_file(db_session, normal_user, "promo-a")
-    second = _media_file(db_session, normal_user, "promo-b")
-    untouched = _media_file(db_session, normal_user, "promo-unrelated")
-    alpha = _speaker(db_session, normal_user, first, "SPEAKER_00")
-    beta = _speaker(db_session, normal_user, second, "SPEAKER_03", display_name="Unknown 3")
+    first = add_flushed_mp4(db_session, normal_user, "promo-a")
+    second = add_flushed_mp4(db_session, normal_user, "promo-b")
+    untouched = add_flushed_mp4(db_session, normal_user, "promo-unrelated")
+    alpha = add_flushed_speaker(db_session, normal_user, first, "SPEAKER_00")
+    beta = add_flushed_speaker(
+        db_session, normal_user, second, "SPEAKER_03", display_name="Unknown 3"
+    )
 
     cluster = SpeakerCluster(uuid=str(uuid_mod.uuid4()), user_id=normal_user.id, member_count=2)
     db_session.add(cluster)

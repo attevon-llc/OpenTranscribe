@@ -175,6 +175,10 @@ echo -e "${GREEN}E2E target stack:${NC} frontend=${E2E_FRONTEND_URL} backend=${E
 # run_phase already translates into a `NOT MEASURED` row (and its own exit 5). Reusing it
 # means the e2e phase needs no special case there.
 EXIT_NOT_MEASURED=4
+# pytest ends 1 when a test failed and 2-4 when it did not run to a verdict (interrupted, internal
+# error, usage error). The second kind is the harness failing: 70, sysexits EX_SOFTWARE, as in
+# scripts/test/run-backend-tests.sh. run-dev-tests.sh renders it as HARNESS FAILED.
+EXIT_HARNESS=70
 
 # Where per-phase junit XML lands, so a skip can be attributed after the fact and
 # scripts/test/analyze-test-timing.py has something to read. Same convention (and same
@@ -448,6 +452,22 @@ resolve_phase() {
     fi
 }
 
+# The failure exit from the three phase statuses: 0 if none failed, 1 if any phase has a failed test
+# (pytest 1), else EXIT_HARNESS (a phase ended 2-4 or above 5 without a verdict).
+e2e_failure_code() {
+    local code=0 st
+    for st in "$@"; do
+        case "$st" in
+            0) ;;
+            1)
+                echo 1; return
+                ;;
+            *) code=$EXIT_HARNESS ;;
+        esac
+    done
+    echo "$code"
+}
+
 # Records a phase as NOT MEASURED when it PASSED but skipped past its ceiling.
 #
 # Only for the WHOLE tree: a caller-selected subset legitimately holds a different, unknown
@@ -526,10 +546,13 @@ echo -e "${GREEN}junit reports and failure traces (playwright-<phase>/):${NC} $E
 
 # A real failure outranks a not-measured phase, and collapses to 1 rather than propagating
 # pytest's own code: pytest's exit 4 means "usage error", which under this script's contract
-# is now NOT MEASURED — propagating it would turn a broken invocation into a green-ish
-# "verified nothing" instead of a failure.
-if [[ $status -ne 0 || $chat_status -ne 0 || $visual_status -ne 0 ]]; then
-    exit 1
+# is NOT MEASURED, so propagating it would turn a broken invocation into a green-ish
+# "verified nothing". A phase that did not reach a verdict at all is the harness failing (70).
+final_failure=$(e2e_failure_code "$status" "$chat_status" "$visual_status")
+if [[ $final_failure -ne 0 ]]; then
+    [[ $final_failure -ne 1 ]] && echo -e "${RED}HARNESS FAILED: a pytest phase ended without a verdict" \
+        "(statuses $status/$chat_status/$visual_status); not a verdict on the code.${NC}" >&2
+    exit "$final_failure"
 fi
 if [[ ${#NOT_MEASURED_PHASES[@]} -gt 0 ]]; then
     echo -e "${YELLOW}NOT MEASURED — the e2e suite ran without failing, but did not verify" \

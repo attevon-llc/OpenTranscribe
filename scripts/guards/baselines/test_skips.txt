@@ -220,7 +220,7 @@ backend/tests/unit/auth/test_runtime_role_least_privilege.py	1	conditional skips
 backend/tests/unit/tooling/test_schema_drift.py	2	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/tooling/test_security_scan_schedule.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/tooling/test_seed_fresh_deployment_idempotent.py	2	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
-backend/tests/unit/system/test_settings_cache.py	2	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
+backend/tests/unit/system/test_settings_cache.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/tooling/test_speaker_bank_attributes.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/tooling/test_speaker_bank_labels.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/search/test_speaker_id_fields.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall

@@ -1,6 +1,30 @@
 #!/bin/bash
-# Sourced by run-integration-tests.sh: T4 tail phases and D4 argv recording.
+# Sourced by run-integration-tests.sh: T4 tail phases, D4 argv recording, the gate's verdict helpers.
 # Uses that script's run_phase, PYTEST_PY, SCRIPT_DIR and PROJECT_ROOT.
+
+# Exit code from the phase lists: failed (1) over harness failure (70) over NOT MEASURED (4) over 0.
+gate_exit_code() {
+    if ((${#FAILED_PHASES[@]})); then
+        echo 1
+    elif ((${#HARNESS_PHASES[@]})); then
+        echo 70
+    elif ((${#SKIPPED_PHASES[@]})); then
+        echo 4
+    else echo 0; fi
+}
+
+# A lane subshell loses array appends, so it reports its phase lists through files in DIR.
+lane_save() {
+    printf '%s\n' "${FAILED_PHASES[@]}" >"$1/failed"
+    printf '%s\n' "${SKIPPED_PHASES[@]}" >"$1/skipped"
+    printf '%s\n' "${HARNESS_PHASES[@]}" >"$1/harness"
+}
+lane_load() {
+    local _l
+    while IFS= read -r _l; do [ -n "$_l" ] && FAILED_PHASES+=("$_l"); done <"$1/failed" || true
+    while IFS= read -r _l; do [ -n "$_l" ] && SKIPPED_PHASES+=("$_l"); done <"$1/skipped" || true
+    while IFS= read -r _l; do [ -n "$_l" ] && HARNESS_PHASES+=("$_l"); done <"$1/harness" || true
+}
 
 #: T4: the stack-independent tail phases. They read no live service (parity compares installed
 #: packages, the rest are static or collect-only), so with a complete stack they run beside the

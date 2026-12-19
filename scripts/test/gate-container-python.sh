@@ -151,6 +151,15 @@ fi
 if [[ -n "$_gc_bank" && -d "$_gc_bank" && "$_gc_bank" != "$root"/* ]]; then
     args+=(--mount "type=bind,src=$_gc_bank,dst=$_gc_bank,readonly")
 fi
+# One shared bytecode cache. The image sets PYTHONDONTWRITEBYTECODE=1, which also stops pytest
+# caching its assertion-rewritten test modules, so every gate pytest process recompiled app/ and
+# every test file. PYTHONPYCACHEPREFIX keeps the .pyc files out of the tree and, anchored in the
+# MAIN checkout, shares them across worktrees (docs.python.org/3/using/cmdline.html).
+_gc_main="$root"
+[[ -n "${OT_GC_GIT_COMMON_DIR:-}" ]] && _gc_main="$(dirname "$OT_GC_GIT_COMMON_DIR")"
+_gc_pycache="$_gc_main/.claude/tmp/gate-pycache"
+mkdir -p -- "$_gc_pycache"
+[[ "$_gc_pycache" == "$root"/* ]] || _gc_mount "$_gc_pycache" "$_gc_pycache"
 if [[ -n "${OT_GC_EXTRA_MOUNTS:-}" ]]; then
     IFS=: read -r -a _gc_extra <<<"$OT_GC_EXTRA_MOUNTS"
     for d in "${_gc_extra[@]}"; do
@@ -191,6 +200,10 @@ fi
 while IFS= read -r name; do
     _gc_forwardable "$name" && args+=(-e "$name")
 done < <(compgen -e | sort -u)
+
+# After the forwarding loop: docker applies -e in order, so these beat a forwarded host value. An
+# empty PYTHONDONTWRITEBYTECODE counts as unset to Python.
+args+=(-e PYTHONDONTWRITEBYTECODE= -e "PYTHONPYCACHEPREFIX=$_gc_pycache")
 
 args+=("$OT_GC_IMAGE" python "$@")
 

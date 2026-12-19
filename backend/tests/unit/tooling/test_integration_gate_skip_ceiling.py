@@ -270,7 +270,9 @@ def test_the_gate_exits_4_when_a_phase_was_not_measured():
             BLUE='' GREEN='' RED='' YELLOW='' NC=''
             FAILED_PHASES=({" ".join(f'"{p}"' for p in failed)})
             SKIPPED_PHASES=({" ".join(f'"{p}"' for p in skipped)})
+            HARNESS_PHASES=()
         """)
+            + _extract("gate_exit_code")
             + summary_block
         )
         return _bash(harness).returncode

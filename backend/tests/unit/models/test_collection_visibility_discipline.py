@@ -19,6 +19,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from tests.unit.tooling._app_scan import enclosing_function_names
+
 _APP_ROOT = Path(__file__).resolve().parents[3] / "app"
 
 #: Where the rule is implemented; it reads the table by definition.
@@ -28,21 +30,6 @@ _EXCLUDED_FILES = {
     "services/access/permission_service.py",
     "services/access/permission_queries.py",
 }
-
-
-def _enclosing_function_names(tree: ast.AST) -> dict[int, str]:
-    names: dict[int, str] = {}
-
-    def visit(node: ast.AST, current: str) -> None:
-        for child in ast.iter_child_nodes(node):
-            inner = current
-            if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
-                inner = child.name
-            names[id(child)] = inner
-            visit(child, inner)
-
-    visit(tree, "<module>")
-    return names
 
 
 #: Modules the ORM class is imported from; an ``as`` alias of it is the same table.
@@ -82,7 +69,7 @@ def _is_table_read(node: ast.AST, names: set[str]) -> bool:
 def scan_source(source: str, rel_path: str) -> set[str]:
     """Return the ``"<path>::<function>"`` keys of every table read in ``source``."""
     tree = ast.parse(source)
-    enclosing = _enclosing_function_names(tree)
+    enclosing = enclosing_function_names(tree)
     names = _collection_names(tree)
     return {
         f"{rel_path}::{enclosing.get(id(node), '<module>')}"

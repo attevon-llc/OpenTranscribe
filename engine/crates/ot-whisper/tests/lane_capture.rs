@@ -6,14 +6,18 @@
 //! fed back), and the decode itself must not change because of it.
 
 mod common;
+mod lane_drive;
+mod lane_ref;
 
 use std::sync::{Arc, OnceLock};
 
 use common::{Loaded, TestResult, features, greedy_oracle, loaded, logit_rules};
+use lane_drive::drive;
+use lane_ref::head_probs;
 use ot_whisper::align::HeadAttention;
 use ot_whisper::lane::host::{EncodeMemo, HostLane, ModelStepper};
 use ot_whisper::lane::{
-    AlignRequest, LaneConfig, LaneError, LaneRules, LaneShape, LaneWindow, OpenGate, WhisperLane,
+    AlignRequest, LaneConfig, LaneError, LaneRules, LaneShape, LaneWindow, WhisperLane,
 };
 use ot_whisper::reference::search::{Strategy, WindowResult, WindowSearch};
 
@@ -92,50 +96,25 @@ fn run(loaded: &Loaded, capture: bool) -> TestResult<Vec<Outcome>> {
     let search = search(loaded, 1)?;
     let mut lane = lane(loaded, capture)?;
     let oracle = greedy_oracle()?;
-    let mut out: Vec<Option<Outcome>> = vec![None; INPUTS];
-    let mut queue = (0..INPUTS).peekable();
-    while queue.peek().is_some() || !lane.is_idle() {
-        while lane.free_groups() > 0 {
-            let Some(i) = queue.next() else { break };
-            let window = LaneWindow {
+    drive(
+        &mut lane,
+        INPUTS,
+        0..INPUTS,
+        |i| {
+            Ok(LaneWindow {
                 input: Arc::<[f32]>::from(features(oracle.sequences[i].input)?).into(),
                 prompt: oracle.sequences[i].prompt.clone(),
                 search: search.clone(),
                 align: None,
                 capture,
                 tag: i,
-            };
-            lane.admit(window).map_err(|r| r.error)?;
-        }
-        for done in lane.advance(&mut OpenGate)?.finished {
+            })
+        },
+        |done| {
             assert!(done.alignment.is_none());
-            out[done.tag] = Some((done.result?, done.capture));
-        }
-    }
-    out.into_iter()
-        .map(|o| o.ok_or_else(|| "a window never finished".into()))
-        .collect()
-}
-
-/// The reference's alignment-head probabilities of `sequence` on input `i`,
-/// `[positions][heads][frames]`.
-fn reference(loaded: &Loaded, i: usize, sequence: &[u32]) -> TestResult<Vec<f32>> {
-    let oracle = greedy_oracle()?;
-    let model = &loaded.model;
-    let enc = model.encode(&features(oracle.sequences[i].input)?, None)?;
-    let stages = model.teacher_forced(&model.cross_kv(&enc), sequence)?;
-    let (n, frames) = (sequence.len(), model.dims().max_source_positions);
-    let heads = &loaded.weights.manifest().alignment_heads;
-    let mut probs = vec![0.0f32; n * heads.len() * frames];
-    for (a, [layer, head]) in heads.iter().enumerate() {
-        let attn = &stages[&format!("dec_cross_attn{layer}")];
-        for p in 0..n {
-            let src = (head * n + p) * frames;
-            let dst = (p * heads.len() + a) * frames;
-            probs[dst..dst + frames].copy_from_slice(&attn[src..src + frames]);
-        }
-    }
-    Ok(probs)
+            Ok((done.result?, done.capture))
+        },
+    )
 }
 
 #[test]
@@ -173,7 +152,7 @@ fn a_captured_decode_is_the_reference_attention_of_every_fed_position() -> TestR
         assert_eq!(capture.positions, fed, "input {i}");
         assert_eq!(capture.heads, manifest.alignment_heads.len());
         assert_eq!(capture.frames, loaded.model.dims().max_source_positions);
-        let expected = reference(loaded, i, &sequence[..fed])?;
+        let expected = head_probs(loaded, i, &sequence[..fed])?;
         assert_eq!(capture.values.len(), expected.len());
         let worst = capture
             .values

@@ -2,6 +2,7 @@
 //! emits one word per chunk of audio it encodes, as scriptrs' `process` does it: every chunk a
 //! stream has audio for, one chunk per stream per batch.
 
+use crate::common::collect_until;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -298,18 +299,6 @@ fn open_with(
         asr,
         _lease: lease,
     })
-}
-
-/// Drains `sink` until `done` accepts what has arrived; fails after five seconds.
-fn collect_until(sink: &EventSink, done: impl Fn(&[ServerEvent]) -> bool) -> Vec<ServerEvent> {
-    let mut got = Vec::new();
-    let give_up = Instant::now() + Duration::from_secs(5);
-    while !done(&got) {
-        assert!(Instant::now() < give_up, "timed out; got {got:?}");
-        got.extend(sink.drain().into_iter().map(|f| f.event));
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    got
 }
 
 fn finals(events: &[ServerEvent]) -> Vec<String> {

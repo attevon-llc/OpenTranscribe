@@ -358,13 +358,32 @@ async fn a_set_that_does_not_verify_is_never_handed_to_the_hooks() {
     assert!(inst.activated().is_empty());
 }
 
-#[tokio::test]
-async fn a_removed_set_is_withdrawn_first_then_its_files_and_marker_line_go() {
+/// A running install of the `plain` set that activates through a [`Recorder`].
+struct Installed {
+    endpoint: String,
+    root: tempfile::TempDir,
+    hook: Arc<Recorder>,
+    inst: Arc<Installer>,
+}
+
+/// Serves the two files of `plain` and installs it.
+async fn installed_plain() -> Installed {
     let (endpoint, _hub) = serve(&[("a.bin", A), ("b.bin", B)], None).await;
     let root = tempfile::tempdir().unwrap();
     let hook = Arc::new(Recorder::default());
     let inst = activating(root.path(), &endpoint, &hook);
     assert_eq!(install(&inst, "plain").await.phase, Phase::Installed);
+    Installed {
+        endpoint,
+        root,
+        hook,
+        inst,
+    }
+}
+
+#[tokio::test]
+async fn a_removed_set_is_withdrawn_first_then_its_files_and_marker_line_go() {
+    let Installed { root, inst, .. } = installed_plain().await;
     let served = inst.activated();
 
     assert!(inst.uninstall("plain", &served).await.unwrap());
@@ -393,11 +412,13 @@ async fn a_removed_set_is_withdrawn_first_then_its_files_and_marker_line_go() {
 
 #[tokio::test]
 async fn a_model_the_engine_cannot_stop_serving_keeps_its_files() {
-    let (endpoint, _hub) = serve(&[("a.bin", A), ("b.bin", B)], None).await;
-    let root = tempfile::tempdir().unwrap();
-    let hook = Arc::new(Recorder::default());
-    let inst = activating(root.path(), &endpoint, &hook);
-    assert_eq!(install(&inst, "plain").await.phase, Phase::Installed);
+    let Installed {
+        endpoint,
+        root,
+        hook,
+        inst,
+        ..
+    } = installed_plain().await;
     hook.1.store(true, Ordering::Relaxed);
 
     let refused = inst.uninstall("plain", &inst.activated()).await;
@@ -436,11 +457,7 @@ async fn a_default_or_unknown_set_is_never_removed() {
 #[cfg(unix)]
 #[tokio::test]
 async fn a_store_that_cannot_lose_the_files_is_found_before_the_model_stops_serving() {
-    let (endpoint, _hub) = serve(&[("a.bin", A), ("b.bin", B)], None).await;
-    let root = tempfile::tempdir().unwrap();
-    let hook = Arc::new(Recorder::default());
-    let inst = activating(root.path(), &endpoint, &hook);
-    assert_eq!(install(&inst, "plain").await.phase, Phase::Installed);
+    let Installed { root, inst, .. } = installed_plain().await;
     // The `--fresh` stack: the set's directory is a link to a shared cache outside the root.
     let cache = tempfile::tempdir().unwrap();
     std::fs::rename(root.path().join("plain"), cache.path().join("plain")).unwrap();
@@ -463,11 +480,9 @@ async fn a_store_that_cannot_lose_the_files_is_found_before_the_model_stops_serv
 
 #[tokio::test]
 async fn a_removal_that_fails_after_the_model_stopped_serving_serves_it_again() {
-    let (endpoint, _hub) = serve(&[("a.bin", A), ("b.bin", B)], None).await;
-    let root = tempfile::tempdir().unwrap();
-    let hook = Arc::new(Recorder::default());
-    let inst = activating(root.path(), &endpoint, &hook);
-    assert_eq!(install(&inst, "plain").await.phase, Phase::Installed);
+    let Installed {
+        root, hook, inst, ..
+    } = installed_plain().await;
     let activations = hook.0.lock().unwrap().len();
     // The provisioning record cannot be rewritten, so the removal fails after the files went.
     std::fs::create_dir(root.path().join(format!("{MARKER}.tmp"))).unwrap();

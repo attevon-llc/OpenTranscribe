@@ -7,6 +7,9 @@
     reason = "test helpers outside #[test] fns: any failure must fail the test"
 )]
 
+#[path = "common/fake_media.rs"]
+mod fake_media;
+
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -34,8 +37,7 @@ struct Fake {
 #[async_trait::async_trait]
 impl MediaBackend for Fake {
     async fn fetch(&self, _: &str, dest: &Path, _: u64) -> Result<u64, BackendError> {
-        tokio::fs::write(dest, b"source").await.unwrap();
-        Ok(6)
+        fake_media::fetch_source(dest).await
     }
 
     fn free_bytes(&self, _: &Path) -> std::io::Result<u64> {
@@ -43,14 +45,7 @@ impl MediaBackend for Fake {
     }
 
     async fn probe(&self, _: &Path) -> Result<Probe, BackendError> {
-        Ok(Probe {
-            duration_s: 11.0,
-            has_video: true,
-            video_codec: Some(VideoCodec::Other),
-            pix_fmt: None,
-            resolution: Some((1280, 720)),
-            audio_streams: 1,
-        })
+        Ok(fake_media::probe_of(Some(VideoCodec::Other), None))
     }
 
     async fn start(
@@ -78,31 +73,7 @@ impl MediaBackend for Fake {
 }
 
 fn settings(dir: &Path) -> PlaybackSettings {
-    PlaybackSettings {
-        cache_dir: dir.to_owned(),
-        cache_max_bytes: 1 << 30,
-        cache_min_free_bytes: 1 << 30,
-        cache_idle_ttl: Duration::from_secs(3600),
-        sweep_interval: Duration::from_secs(60),
-        source_max_bytes: 1 << 30,
-        segment_seconds: 2,
-        max_sessions: 1,
-        restart_gap_segments: 1,
-        // A viewer's job would stop two segments ahead; a render must not.
-        ahead_segments: 1,
-        session_idle: Duration::from_secs(30),
-        session_ttl: Duration::from_secs(300),
-        manifest_wait: Duration::from_secs(5),
-        segment_wait: Duration::from_secs(5),
-        max_box_bytes: 64 << 20,
-        max_segment_bytes: 64 << 20,
-        copy_max_segment_s: 30,
-        threads_per_session: 1,
-        cpu_rt_factor: 3.0,
-        address_space_mib: 3072,
-        gpu_address_space_mib: 16384,
-        nice: 10,
-    }
+    fake_media::settings(dir, 1, 1, 30)
 }
 
 async fn service(dir: &Path, stall: bool) -> Arc<Playback> {

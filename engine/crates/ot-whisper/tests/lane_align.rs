@@ -14,15 +14,19 @@
 //! spend no group-step on a replay.
 
 mod common;
+mod lane_drive;
+mod lane_ref;
 
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use common::{Loaded, TestResult, features, greedy_oracle, loaded, logit_rules};
+use lane_drive::drive;
+use lane_ref::head_probs;
 use ot_whisper::align::AlignMatrix;
 use ot_whisper::cpu::{Compute, CpuModel, CpuStepper};
 use ot_whisper::lane::host::{EncodeMemo, HostLane, ModelStepper, RowStepper};
 use ot_whisper::lane::{
-    AlignRequest, LaneConfig, LaneError, LaneRules, LaneShape, LaneWindow, OpenGate, WhisperLane,
+    AlignRequest, LaneConfig, LaneError, LaneRules, LaneShape, LaneWindow, WhisperLane,
 };
 use ot_whisper::observe::{Direction, Memory, ModelObserver, StepKind, TransferKind};
 use ot_whisper::reference::align::{AlignItem, AlignPost, post, token_prob};
@@ -144,13 +148,13 @@ fn run_on<S: RowStepper>(
     let observer: Arc<dyn ModelObserver> = steps.clone();
     let mut lane = WhisperLane::new(device, config)?.with_observer(observer);
     let oracle = greedy_oracle()?;
-    let mut out: Vec<Option<Outcome>> = vec![None; INPUTS];
-    let mut queue = (0..INPUTS).peekable();
-    while queue.peek().is_some() || !lane.is_idle() {
-        while lane.free_groups() > 0 {
-            let Some(i) = queue.next() else { break };
+    let out = drive(
+        &mut lane,
+        INPUTS,
+        0..INPUTS,
+        |i| {
             let prompt = oracle.sequences[i].prompt.clone();
-            let window = LaneWindow {
+            Ok(LaneWindow {
                 input: Arc::<[f32]>::from(features(oracle.sequences[i].input)?).into(),
                 align: align.then(|| AlignRequest {
                     start_sequence: prompt[..prompt.len() - 1].to_vec(),
@@ -160,17 +164,10 @@ fn run_on<S: RowStepper>(
                 prompt,
                 search: search.clone(),
                 tag: i,
-            };
-            lane.admit(window).map_err(|r| r.error)?;
-        }
-        for done in lane.advance(&mut OpenGate)?.finished {
-            out[done.tag] = Some((done.result?, done.alignment));
-        }
-    }
-    let out = out
-        .into_iter()
-        .map(|o| o.ok_or_else(|| "a window never finished".into()))
-        .collect::<TestResult<Vec<_>>>()?;
+            })
+        },
+        |done| Ok((done.result?, done.alignment)),
+    )?;
     Ok((out, steps))
 }
 
@@ -237,15 +234,7 @@ fn reference(loaded: &Loaded, i: usize, text: &[u32]) -> TestResult<AlignMatrix>
     let stages = model.teacher_forced(&model.cross_kv(&enc), &sequence)?;
     let (n, frames) = (sequence.len(), model.dims().max_source_positions);
     let heads = &manifest.alignment_heads;
-    let mut probs = vec![0.0f32; n * heads.len() * frames];
-    for (a, [layer, head]) in heads.iter().enumerate() {
-        let attn = &stages[&format!("dec_cross_attn{layer}")];
-        for p in 0..n {
-            let src = (head * n + p) * frames;
-            let dst = (p * heads.len() + a) * frames;
-            probs[dst..dst + frames].copy_from_slice(&attn[src..src + frames]);
-        }
-    }
+    let probs = head_probs(loaded, i, &sequence)?;
     let logits = &stages["logits"];
     let vocab = logits.len() / n;
     Ok(AlignMatrix {

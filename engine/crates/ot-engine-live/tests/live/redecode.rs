@@ -1,6 +1,7 @@
 //! The re-decode engine end to end on a scripted decoder: a real ring, sink, worker thread and
 //! `OldestFormer`, no model.
 
+use crate::common::collect_until;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -8,13 +9,13 @@ use std::time::{Duration, Instant};
 use ot_engine_live::asr::decoder::{DecodeRequest, Decoded, FamilyDecoder, TimedWord};
 use ot_engine_live::asr::redecode::{RedecodeEngine, SpeechFactory, SpeechSource, WindowTimes};
 use ot_engine_live::asr::window::{RedecodeConfig, SpeechPoll};
-use ot_engine_live::asr::{AsrSessionCfg, LanguageCover, LiveAsr};
+use ot_engine_live::asr::{AsrSession, AsrSessionCfg, LanguageCover, LiveAsr};
 use ot_engine_live::clock::SessionTime;
 use ot_engine_live::error::LiveError;
 use ot_engine_live::protocol::{Captions, DegradedWhat, LiveEngineKind, ServerEvent};
 use ot_engine_live::ring::PcmRing;
 use ot_engine_live::sink::EventSink;
-use ot_engine_live::slots::SlotTable;
+use ot_engine_live::slots::{SlotLease, SlotTable};
 
 /// One word per half second of the window: the answer grows with the audio, so consecutive
 /// answers agree on everything but the newest words.
@@ -99,16 +100,45 @@ fn cfg(captions: Captions, ring: &Arc<PcmRing>, sink: &EventSink) -> AsrSessionC
     }
 }
 
-/// Drains `sink` until `done` accepts what has arrived; fails after five seconds.
-fn collect_until(sink: &EventSink, done: impl Fn(&[ServerEvent]) -> bool) -> Vec<ServerEvent> {
-    let mut got = Vec::new();
-    let give_up = Instant::now() + Duration::from_secs(5);
-    while !done(&got) {
-        assert!(Instant::now() < give_up, "timed out; got {got:?}");
-        got.extend(sink.drain().into_iter().map(|f| f.event));
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    got
+/// Opens session `s1` on `engine` over a one-slot table; the lease must outlive the session.
+fn open_session(
+    engine: &RedecodeEngine,
+    kind: LiveEngineKind,
+    captions: Captions,
+    ring: &Arc<PcmRing>,
+    sink: &EventSink,
+) -> (Box<dyn AsrSession>, SlotLease<LiveEngineKind>) {
+    let slots = SlotTable::new([(kind, 1)], Duration::from_secs(30));
+    let lease = slots.reserve(kind, "s1", Instant::now()).unwrap();
+    let session = engine.open(&cfg(captions, ring, sink), &lease).unwrap();
+    (session, lease)
+}
+
+/// A ring holding `samples` of silence, so the window has audio to cut.
+fn ring_with(samples: usize) -> Arc<PcmRing> {
+    let ring = Arc::new(PcmRing::new(16_000 * 60));
+    ring.write(0, &vec![0; samples], Instant::now()).unwrap();
+    ring
+}
+
+/// Makes the next poll report speech starting at the session's origin.
+fn speech_starts(voice: &Voice) {
+    *voice.0.lock().unwrap() = SpeechPoll {
+        started_at: Some(SessionTime(0)),
+        ended_at: None,
+    };
+}
+
+/// Starts a [`RedecodeEngine`] on `decoder` with a speech source nobody drives.
+fn start_idle(decoder: Arc<dyn FamilyDecoder>) -> RedecodeEngine {
+    let speech: SpeechFactory = Arc::new(|| Ok(Box::new(Voice::default())));
+    RedecodeEngine::start(
+        decoder,
+        RedecodeConfig::default(),
+        LanguageCover::every(),
+        speech,
+    )
+    .unwrap()
 }
 
 fn words(e: &ServerEvent) -> String {
@@ -130,21 +160,17 @@ fn words(e: &ServerEvent) -> String {
 #[test]
 fn a_session_commits_what_two_answers_agree_on_and_flushes_at_the_speech_end() {
     let Rig { engine, voice } = rig();
-    let ring = Arc::new(PcmRing::new(16_000 * 60));
-    ring.write(0, &vec![0; 48_000], Instant::now()).unwrap();
+    let ring = ring_with(48_000);
     let sink = EventSink::new();
-    let slots = SlotTable::new([(LiveEngineKind::Parakeet, 1)], Duration::from_secs(30));
-    let lease = slots
-        .reserve(LiveEngineKind::Parakeet, "s1", Instant::now())
-        .unwrap();
-    let mut session = engine
-        .open(&cfg(Captions::Live, &ring, &sink), &lease)
-        .unwrap();
+    let (mut session, _lease) = open_session(
+        &engine,
+        LiveEngineKind::Parakeet,
+        Captions::Live,
+        &ring,
+        &sink,
+    );
 
-    *voice.0.lock().unwrap() = SpeechPoll {
-        started_at: Some(SessionTime(0)),
-        ended_at: None,
-    };
+    speech_starts(&voice);
     session.on_audio(&ring, SessionTime(16_000));
     let got = collect_until(&sink, |g| !g.is_empty());
     assert_eq!(got.iter().map(words).collect::<Vec<_>>(), ["partial:w0 w1"]);
@@ -173,20 +199,16 @@ fn a_session_commits_what_two_answers_agree_on_and_flushes_at_the_speech_end() {
 #[test]
 fn a_session_stop_flushes_the_open_utterance() {
     let Rig { engine, voice } = rig();
-    let ring = Arc::new(PcmRing::new(16_000 * 60));
-    ring.write(0, &vec![0; 24_000], Instant::now()).unwrap();
+    let ring = ring_with(24_000);
     let sink = EventSink::new();
-    let slots = SlotTable::new([(LiveEngineKind::Parakeet, 1)], Duration::from_secs(30));
-    let lease = slots
-        .reserve(LiveEngineKind::Parakeet, "s1", Instant::now())
-        .unwrap();
-    let mut session = engine
-        .open(&cfg(Captions::Live, &ring, &sink), &lease)
-        .unwrap();
-    *voice.0.lock().unwrap() = SpeechPoll {
-        started_at: Some(SessionTime(0)),
-        ended_at: None,
-    };
+    let (mut session, _lease) = open_session(
+        &engine,
+        LiveEngineKind::Parakeet,
+        Captions::Live,
+        &ring,
+        &sink,
+    );
+    speech_starts(&voice);
     session.on_audio(&ring, SessionTime(24_000));
     collect_until(&sink, |g| !g.is_empty());
     session.on_stop();
@@ -223,20 +245,16 @@ impl FamilyDecoder for Slow {
 #[tokio::test]
 async fn a_stopped_session_is_flushed_only_once_its_last_final_is_sent() {
     let Rig { engine, voice } = rig_on(Arc::new(Slow(Duration::from_millis(150))));
-    let ring = Arc::new(PcmRing::new(16_000 * 60));
-    ring.write(0, &vec![0; 24_000], Instant::now()).unwrap();
+    let ring = ring_with(24_000);
     let sink = EventSink::new();
-    let slots = SlotTable::new([(LiveEngineKind::Parakeet, 1)], Duration::from_secs(30));
-    let lease = slots
-        .reserve(LiveEngineKind::Parakeet, "s1", Instant::now())
-        .unwrap();
-    let mut session = engine
-        .open(&cfg(Captions::Live, &ring, &sink), &lease)
-        .unwrap();
-    *voice.0.lock().unwrap() = SpeechPoll {
-        started_at: Some(SessionTime(0)),
-        ended_at: None,
-    };
+    let (mut session, _lease) = open_session(
+        &engine,
+        LiveEngineKind::Parakeet,
+        Captions::Live,
+        &ring,
+        &sink,
+    );
+    speech_starts(&voice);
     session.on_audio(&ring, SessionTime(24_000));
     session.on_stop();
     tokio::time::timeout(Duration::from_secs(5), session.stopped())
@@ -253,15 +271,15 @@ async fn a_stopped_session_is_flushed_only_once_its_last_final_is_sent() {
 #[tokio::test]
 async fn a_session_that_shows_no_captions_is_flushed_at_once() {
     let Rig { engine, .. } = rig();
-    let ring = Arc::new(PcmRing::new(16_000 * 60));
+    let ring = ring_with(0);
     let sink = EventSink::new();
-    let slots = SlotTable::new([(LiveEngineKind::Parakeet, 1)], Duration::from_secs(30));
-    let lease = slots
-        .reserve(LiveEngineKind::Parakeet, "s1", Instant::now())
-        .unwrap();
-    let mut session = engine
-        .open(&cfg(Captions::AfterSession, &ring, &sink), &lease)
-        .unwrap();
+    let (mut session, _lease) = open_session(
+        &engine,
+        LiveEngineKind::Parakeet,
+        Captions::AfterSession,
+        &ring,
+        &sink,
+    );
     session.on_stop();
     tokio::time::timeout(Duration::from_secs(1), session.stopped())
         .await
@@ -271,20 +289,16 @@ async fn a_session_that_shows_no_captions_is_flushed_at_once() {
 #[test]
 fn a_session_that_shows_no_captions_decodes_nothing() {
     let Rig { engine, voice } = rig();
-    let ring = Arc::new(PcmRing::new(16_000 * 60));
-    ring.write(0, &vec![0; 48_000], Instant::now()).unwrap();
+    let ring = ring_with(48_000);
     let sink = EventSink::new();
-    let slots = SlotTable::new([(LiveEngineKind::Parakeet, 1)], Duration::from_secs(30));
-    let lease = slots
-        .reserve(LiveEngineKind::Parakeet, "s1", Instant::now())
-        .unwrap();
-    let mut session = engine
-        .open(&cfg(Captions::AfterSession, &ring, &sink), &lease)
-        .unwrap();
-    *voice.0.lock().unwrap() = SpeechPoll {
-        started_at: Some(SessionTime(0)),
-        ended_at: None,
-    };
+    let (mut session, _lease) = open_session(
+        &engine,
+        LiveEngineKind::Parakeet,
+        Captions::AfterSession,
+        &ring,
+        &sink,
+    );
+    speech_starts(&voice);
     session.on_audio(&ring, SessionTime(48_000));
     session.on_stop();
     assert_eq!((engine.windows_decoded(), sink.drain().len()), (0, 0));
@@ -335,23 +349,16 @@ impl FamilyDecoder for Watching {
 #[test]
 fn a_session_that_is_released_tells_the_decoder_once() {
     let watching = Watching::default();
-    let speech: SpeechFactory = Arc::new(|| Ok(Box::new(Voice::default())));
-    let engine = RedecodeEngine::start(
-        Arc::new(watching.clone()),
-        RedecodeConfig::default(),
-        LanguageCover::every(),
-        speech,
-    )
-    .unwrap();
-    let ring = Arc::new(PcmRing::new(16_000 * 60));
+    let engine = start_idle(Arc::new(watching.clone()));
+    let ring = ring_with(0);
     let sink = EventSink::new();
-    let slots = SlotTable::new([(LiveEngineKind::Whisper, 1)], Duration::from_secs(30));
-    let lease = slots
-        .reserve(LiveEngineKind::Whisper, "s1", Instant::now())
-        .unwrap();
-    let mut session = engine
-        .open(&cfg(Captions::Live, &ring, &sink), &lease)
-        .unwrap();
+    let (mut session, _lease) = open_session(
+        &engine,
+        LiveEngineKind::Whisper,
+        Captions::Live,
+        &ring,
+        &sink,
+    );
     session.on_stop();
     assert!(watching.ended.lock().unwrap().is_empty(), "still held");
     drop(session);
@@ -363,23 +370,16 @@ fn a_session_that_is_released_tells_the_decoder_once() {
 #[test]
 fn a_session_holds_its_model_until_it_is_released() {
     let watching = Watching::default();
-    let speech: SpeechFactory = Arc::new(|| Ok(Box::new(Voice::default())));
-    let engine = RedecodeEngine::start(
-        Arc::new(watching.clone()),
-        RedecodeConfig::default(),
-        LanguageCover::every(),
-        speech,
-    )
-    .unwrap();
-    let ring = Arc::new(PcmRing::new(16_000 * 60));
+    let engine = start_idle(Arc::new(watching.clone()));
+    let ring = ring_with(0);
     let sink = EventSink::new();
-    let slots = SlotTable::new([(LiveEngineKind::Whisper, 1)], Duration::from_secs(30));
-    let lease = slots
-        .reserve(LiveEngineKind::Whisper, "s1", Instant::now())
-        .unwrap();
-    let mut session = engine
-        .open(&cfg(Captions::Live, &ring, &sink), &lease)
-        .unwrap();
+    let (mut session, lease) = open_session(
+        &engine,
+        LiveEngineKind::Whisper,
+        Captions::Live,
+        &ring,
+        &sink,
+    );
     assert_eq!(watching.held.load(Ordering::SeqCst), 1, "held from open");
     session.on_stop();
     assert_eq!(
@@ -465,20 +465,16 @@ fn a_run_of_skipped_windows_is_said_once_and_a_decoded_window_ends_the_run() {
         speech,
     )
     .unwrap();
-    let ring = Arc::new(PcmRing::new(16_000 * 60));
-    ring.write(0, &vec![0; 16_000 * 6], Instant::now()).unwrap();
+    let ring = ring_with(16_000 * 6);
     let sink = EventSink::new();
-    let slots = SlotTable::new([(LiveEngineKind::Parakeet, 1)], Duration::from_secs(30));
-    let lease = slots
-        .reserve(LiveEngineKind::Parakeet, "s1", Instant::now())
-        .unwrap();
-    let mut session = engine
-        .open(&cfg(Captions::Live, &ring, &sink), &lease)
-        .unwrap();
-    *voice.0.lock().unwrap() = SpeechPoll {
-        started_at: Some(SessionTime(0)),
-        ended_at: None,
-    };
+    let (mut session, _lease) = open_session(
+        &engine,
+        LiveEngineKind::Parakeet,
+        Captions::Live,
+        &ring,
+        &sink,
+    );
+    speech_starts(&voice);
     let mut seen = Vec::new();
     for second in 1..=4_u64 {
         let want = engine.windows_decoded() + 1;
@@ -506,20 +502,16 @@ fn each_decoded_window_reports_how_long_it_waited_for_its_answer() {
     let record = Arc::clone(&seen);
     let Rig { engine, voice } = rig_on(Arc::new(Slow(Duration::from_millis(60))));
     let engine = engine.with_window_latency(Arc::new(move |d| record.lock().unwrap().push(d)));
-    let ring = Arc::new(PcmRing::new(16_000 * 60));
-    ring.write(0, &vec![0; 32_000], Instant::now()).unwrap();
+    let ring = ring_with(32_000);
     let sink = EventSink::new();
-    let slots = SlotTable::new([(LiveEngineKind::Parakeet, 1)], Duration::from_secs(30));
-    let lease = slots
-        .reserve(LiveEngineKind::Parakeet, "s1", Instant::now())
-        .unwrap();
-    let mut session = engine
-        .open(&cfg(Captions::Live, &ring, &sink), &lease)
-        .unwrap();
-    *voice.0.lock().unwrap() = SpeechPoll {
-        started_at: Some(SessionTime(0)),
-        ended_at: None,
-    };
+    let (mut session, _lease) = open_session(
+        &engine,
+        LiveEngineKind::Parakeet,
+        Captions::Live,
+        &ring,
+        &sink,
+    );
+    speech_starts(&voice);
     session.on_audio(&ring, SessionTime(16_000));
     collect_until(&sink, |g| !g.is_empty());
     session.on_audio(&ring, SessionTime(32_000));

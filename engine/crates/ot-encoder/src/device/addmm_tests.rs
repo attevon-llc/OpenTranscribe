@@ -79,6 +79,16 @@ const CASES: &[Case] = &[
     ("whisper turbo qkv", 40, 3840, 1280, false),
 ];
 
+/// The FP16 linear layer's matmul, with a ReLU epilogue when `relu`.
+fn linear_spec(rows: usize, outputs: usize, inputs: usize, relu: bool) -> Matmul {
+    let spec = Matmul::linear(rows, outputs, inputs, Operands::F16).with_output(Output::F16);
+    if relu {
+        spec.with_epilogue(Epilogue::Relu)
+    } else {
+        spec
+    }
+}
+
 /// The pre-epilogue form: fill, then β = 1.
 fn fill_form(
     device: &EncoderDevice,
@@ -87,10 +97,7 @@ fn fill_form(
 ) -> Vec<u16> {
     let gpu = device.runtime.gpu();
     let stream = gpu.stream();
-    let mut spec = Matmul::linear(rows, outputs, inputs, Operands::F16).with_output(Output::F16);
-    if relu {
-        spec = spec.with_epilogue(Epilogue::Relu);
-    }
+    let spec = linear_spec(rows, outputs, inputs, relu);
     let plan = device.plans.plan(gpu, spec).unwrap();
     let mut y = stream.alloc_zeros::<u16>(rows * outputs).unwrap();
     device
@@ -111,10 +118,7 @@ fn addmm(
 ) -> Vec<u16> {
     let gpu = device.runtime.gpu();
     let stream = gpu.stream();
-    let mut spec = Matmul::linear(rows, outputs, inputs, Operands::F16).with_output(Output::F16);
-    if relu {
-        spec = spec.with_epilogue(Epilogue::Relu);
-    }
+    let spec = linear_spec(rows, outputs, inputs, relu);
     let mut y = stream.alloc_zeros::<u16>(rows * outputs).unwrap();
     let plan = device.plans.plan(gpu, spec).unwrap();
     addmm_f16(

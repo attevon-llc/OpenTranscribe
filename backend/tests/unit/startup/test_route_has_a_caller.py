@@ -83,13 +83,13 @@ NO_FRONTEND_CALLER: dict[str, str] = {
     # field, so no call site spells the path.
     "/api/files/{file_uuid}/thumbnail": "Real caller: frontend/src/lib/gallery/thumbnailCache.ts, fetching the server-provided thumbnail_url",
     # Operator API of the documented chunk-index rebuild and neural-model deploy; the admin panel
-    # for them is phase-2 lane SM-E's. Documented in docs-site/docs/operations/embedding-spaces.md,
-    # configuration/neural-search-setup.md and developer-guide/neural-search-internals.md.
+    # for them waits on the owner's UX audit (#125). Documented in docs-site/docs/operations/embedding-spaces.md
+    # and configuration/neural-search-hybrid.md.
     "/api/search/rebuild": "Operator API: POST starts a whole-deployment rebuild with another model (documented in embedding-spaces.md and neural-search-setup.md), GET reports its status",
     "/api/search/rebuild/cancel": "Operator API: stops a documented POST /api/search/rebuild while it is still building",
     "/api/search/rebuild/finish": "Operator API: ends the rollback window of a documented rebuild now, deleting the previous index",
     "/api/search/rebuild/rollback": "Operator API: swaps back to the index a documented rebuild replaced, inside the rollback window",
-    "/api/search/models/neural/{model_name:path}/deploy": "Operator API: documented in neural-search-internals.md and neural-search-setup.md",
+    "/api/search/models/neural/{model_name:path}/deploy": "Operator API: documented in neural-search-hybrid.md",
     "/api/search/models/neural/{model_name:path}/undeploy": "Operator API: the counterpart of the documented deploy route",
     "/api/ws": "Real caller: frontend/src/stores/websocket/websocket.ts (WebSocket, not axios/fetch)",
     # HLS playback: server-provided URLs, never path literals in frontend/src. The playlist URL

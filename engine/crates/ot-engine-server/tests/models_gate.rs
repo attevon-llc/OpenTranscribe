@@ -8,33 +8,23 @@
 
 mod common;
 
-use common::{SECRET, http_get, settings};
+use common::{http_get, serving_registered, settings};
 use ot_engine_server::models::manifest::Manifest;
-use ot_engine_server::routes;
-use ot_engine_server::secret::Secret;
-use ot_engine_server::serve;
-use tokio::sync::oneshot;
 
 async fn healthz_and_readyz(dir: &std::path::Path) -> (serde_json::Value, (u16, String)) {
     let mut s = settings();
     s.config.models.speakrs_community1.dir = dir.display().to_string();
-    let secret = Secret::from_bytes(SECRET.as_bytes()).unwrap();
-    let bound = serve::bind(s, secret, routes::register).await.unwrap();
-    let http = bound.http_addr().unwrap();
-    let (stop, stopped) = oneshot::channel::<()>();
-    let done = tokio::spawn(bound.run(async move {
-        let _ = stopped.await;
-    }));
-    let health = serde_json::from_str(&http_get(http, "/healthz", None).await.1).unwrap();
-    let ready = http_get(http, "/readyz", None).await;
-    assert_eq!(
-        http_get(http, "/startupz", None).await.0,
-        200,
-        "missing models finish startup: the startup probe must not restart the pod in a loop"
-    );
-    let _ = stop.send(());
-    done.await.unwrap();
-    (health, ready)
+    serving_registered(s, |http| async move {
+        let health = serde_json::from_str(&http_get(http, "/healthz", None).await.1).unwrap();
+        let ready = http_get(http, "/readyz", None).await;
+        assert_eq!(
+            http_get(http, "/startupz", None).await.0,
+            200,
+            "missing models finish startup: the startup probe must not restart the pod in a loop"
+        );
+        (health, ready)
+    })
+    .await
 }
 
 fn pinned_dir(root: &std::path::Path) -> std::path::PathBuf {

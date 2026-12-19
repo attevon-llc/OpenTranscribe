@@ -352,7 +352,8 @@ UPGRADE_VARIANT_VERDICT_FILE=""
 # at all) still has it defined under `set -u`.
 lite_teardown_rc=0
 # Scenario H's two installs (deploy/helm/tests). 0 here, like the others, so a --patch waiver has them.
-helm_cpu_rc=0; helm_gpu_rc=0
+helm_cpu_rc=0
+helm_gpu_rc=0
 
 # Names still held by a previous scenario's stack, as a single string ("" = none).
 #
@@ -617,7 +618,8 @@ else
             helm_gpu_rc=3
         fi
     else
-        helm_cpu_rc=3; helm_gpu_rc=3
+        helm_cpu_rc=3
+        helm_gpu_rc=3
     fi
     hr_remove_aliases "$helm_aliases"
 fi

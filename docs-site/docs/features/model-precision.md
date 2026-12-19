@@ -1,9 +1,11 @@
 ---
 sidebar_label: Model precision (FP16, INT8)
 ---
-{/*shot: settings-model-precision*/}
+![Model library: Precision choice with the measured trade](/img/screenshots/settings/settings-model-precision.png)
 
 # Model precision: FP16 and INT8
+
+![/settings > Transcription > Model library: Install, Set active, Recommended, progress](/img/screenshots/settings/settings-model-library.png)
 
 A Whisper model can be served at more than one **precision**, the number format its weights and
 arithmetic use. **FP16 is the default** and stays the default. **INT8** is an opt-in, per model,

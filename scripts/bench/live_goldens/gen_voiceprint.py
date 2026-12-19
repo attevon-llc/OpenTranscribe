@@ -107,7 +107,7 @@ def build(_refs_dir: Path) -> dict[str, dict[str, Any]]:
 
 def main(argv: list[str] | None = None) -> int:
     """Generates or checks the golden; returns the exit code."""
-    return cast(int, golden_io.main(__doc__ or '', OUT, build, COMMAND, argv))
+    return golden_io.main(__doc__ or '', OUT, build, COMMAND, argv)
 
 
 if __name__ == '__main__':

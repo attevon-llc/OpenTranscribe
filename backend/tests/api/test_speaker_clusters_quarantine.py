@@ -19,44 +19,26 @@ you may not see it" is itself a disclosure about a taken-down file.
 
 from __future__ import annotations
 
-import uuid
-
 from fastapi import status
 
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
+from tests.fixtures.media_rows import add_media_file
+from tests.fixtures.media_rows import add_speaker_row
 
 
 def _make_file_and_speaker(db_session, owner, **file_overrides) -> tuple[MediaFile, Speaker]:
     """A completed file owned by ``owner``, plus one diarized speaker on it."""
-    file_uuid = str(uuid.uuid4())
-    defaults = {
-        "uuid": file_uuid,
-        "filename": "cluster_preview.wav",
-        "title": "cluster_preview",
-        "storage_path": f"media/test/{file_uuid}.wav",
-        "content_type": "audio/wav",
-        "file_size": 4096,
-        "status": "completed",
-        "is_public": False,
-        "user_id": owner.id,
-    }
-    defaults.update(file_overrides)
-    media_file = MediaFile(**defaults)
-    db_session.add(media_file)
-    db_session.commit()
-    db_session.refresh(media_file)
-
-    speaker = Speaker(
-        uuid=uuid.uuid4(),
-        user_id=owner.id,
-        media_file_id=media_file.id,
-        name="SPEAKER_00",
-        display_name="Alex",
+    media_file = add_media_file(
+        db_session,
+        owner.id,
+        filename="cluster_preview.wav",
+        title="cluster_preview",
+        file_size=4096,
+        is_public=False,
+        **file_overrides,
     )
-    db_session.add(speaker)
-    db_session.commit()
-    db_session.refresh(speaker)
+    speaker = add_speaker_row(db_session, media_file, owner, display_name="Alex", verified=False)
     return media_file, speaker
 
 

@@ -26,7 +26,7 @@ later it comes back as cancelled; reprocess it to finish the job.
 
 ## What the trash shows
 
-![Trash page listing a deleted file with who deleted it, when, how long it stays, and Restore and Delete forever buttons](/img/screenshots/trash/01-trash-page.png)
+![Trash page listing a deleted file with who deleted it, when, how long it stays, and Restore and Delete forever buttons](/img/screenshots/gallery/trash-page.png)
 
 | Column | Meaning |
 |---|---|

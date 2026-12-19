@@ -3,7 +3,7 @@ title: "Embedding spaces and model moves"
 description: Serve several embedding models, give each tenant its own, and move a tenant between them with a rollback window
 sidebar_label: "Embedding Spaces and Model Moves"
 ---
-{/*shot: settings-search-spaces*/}
+![/settings > Data & Storage > Search & Indexing: Served models and Spaces panels](/img/screenshots/settings/settings-search-spaces.png)
 
 Semantic search compares vectors, and vectors from two different embedding models cannot be
 compared. OpenTranscribe therefore keeps the vectors of one model together in a **space**, and a
@@ -170,6 +170,10 @@ down, and a public id (uuid) for every space and run.
 | `PUT /api/search/personal-model` | platform admin | move the personal scope |
 | `GET /api/search/space-runs?cursor=` | platform admin | runs, cursor-paged |
 | `POST /api/search/space-runs/{uuid}/cancel`, `/rollback` | platform admin | cancel or roll back one run |
+| `GET`, `POST /api/search/rebuild` | administrator | whole-deployment rebuild: report the index topology and the active run, or start a rebuild (optionally with another `model_name`) |
+| `POST /api/search/rebuild/cancel` | administrator | stop a whole-deployment rebuild while it is still building |
+| `POST /api/search/rebuild/rollback` | administrator | swap back to the previous index inside the rollback window |
+| `POST /api/search/rebuild/finish` | administrator | end the rollback window now and delete the previous index |
 | `GET`, `PUT /api/org-admin/search-model` | organization admin | view, or move the organization |
 | `GET /api/org-admin/search-model/language-mix` | organization admin | the language mix and committed scores |
 | `POST /api/org-admin/search-model/cancel`, `/rollback` | organization admin | act on the organization's own open move |

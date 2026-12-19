@@ -1,5 +1,5 @@
 # Fast constant-time file fingerprint (app/services/files/imohash_service.py), imported
-# unconditionally by app/tasks/imohash_recompute.py — every Celery worker's default
+# unconditionally by app/tasks/files/imohash_recompute.py — every Celery worker's default
 # task-module import (including celery-cloud-asr-worker) fails without it.
 imohash==1.1.0
 mmh3==5.3.1  # via imohash — see requirements.txt for the version-drift note (issue #492)

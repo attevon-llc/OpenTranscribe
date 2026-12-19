@@ -7,6 +7,7 @@ as a keyword. The helpers commit (unless told not to), so the rows are visible i
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 from collections.abc import Sequence
 from typing import Any
@@ -17,7 +18,9 @@ from app.models.collection import CollectionMember
 from app.models.media import MediaFile
 from app.models.organization import Organization
 from app.models.sharing import CollectionShare
+from app.models.speaker import Speaker
 from app.models.watch_source import WatchSource
+from app.models.watch_source import WatchSourceFile
 
 
 def add_organization(db, prefix: str = "org") -> Organization:
@@ -160,3 +163,110 @@ def add_watch_source(
     else:
         db.flush()
     return source
+
+
+def add_titled_video(
+    db,
+    owner,
+    *,
+    title: str = "Recording",
+    organization_id: int | None = None,
+    quarantined: bool = False,
+) -> MediaFile:
+    """A completed ``.mp4`` named after ``title``, owned by ``owner``, optionally quarantined."""
+    return add_media_file(
+        db,
+        owner.id,
+        organization_id=organization_id,
+        suffix="mp4",
+        filename=f"{title}.mp4",
+        title=title,
+        content_type="video/mp4",
+        file_size=1000,
+        upload_time=dt.datetime.now(dt.UTC),
+        is_quarantined=quarantined,
+    )
+
+
+def add_speaker_row(
+    db,
+    media_file: MediaFile,
+    owner,
+    *,
+    display_name: str | None,
+    name: str = "SPEAKER_00",
+    verified: bool = True,
+    commit: bool = True,
+    **columns: Any,
+) -> Speaker:
+    """A speaker on ``media_file`` named ``display_name``, committed unless ``commit`` is false."""
+    speaker = Speaker(
+        uuid=uuid.uuid4(),
+        user_id=owner.id,
+        media_file_id=media_file.id,
+        name=name,
+        display_name=display_name,
+        verified=verified,
+        **columns,
+    )
+    db.add(speaker)
+    if commit:
+        db.commit()
+        db.refresh(speaker)
+    return speaker
+
+
+def seed_speaker_files(
+    db, owner, count: int, offset: int = 0, *, verified: bool, named: bool
+) -> None:
+    """``count`` titled videos from ``offset``, each with one speaker (named ``Person i`` if ``named``)."""
+    for i in range(offset, offset + count):
+        media = add_titled_video(db, owner, title=f"f{i}")
+        add_speaker_row(
+            db,
+            media,
+            owner,
+            display_name=f"Person {i}" if named else None,
+            verified=verified,
+            commit=False,
+        )
+    db.commit()
+
+
+def add_watch_tracking_row(db, source: WatchSource, filename: str) -> WatchSourceFile:
+    """An ``importing`` tracking row for ``filename`` under ``source``, flushed only."""
+    row = WatchSourceFile(
+        uuid=uuid.uuid4(),
+        watch_source_id=source.id,
+        remote_path=f"/watch/{filename}",
+        filename=filename,
+        status="importing",
+    )
+    db.add(row)
+    db.flush()
+    return row
+
+
+def add_flushed_mp4(db, owner, name: str) -> MediaFile:
+    """An ``<name>.mp4`` row with the model's default status, flushed but not committed."""
+    media_file = MediaFile(
+        uuid=uuid.uuid4(),
+        user_id=owner.id,
+        filename=f"{name}.mp4",
+        storage_path=f"test/{name}.mp4",
+        content_type="video/mp4",
+        file_size=1000,
+    )
+    db.add(media_file)
+    db.flush()
+    return media_file
+
+
+def add_flushed_speaker(db, owner, media_file: MediaFile, name: str, **columns: Any) -> Speaker:
+    """A speaker called ``name`` on ``media_file`` with the model defaults, flushed only."""
+    speaker = Speaker(
+        uuid=uuid.uuid4(), media_file_id=media_file.id, user_id=owner.id, name=name, **columns
+    )
+    db.add(speaker)
+    db.flush()
+    return speaker

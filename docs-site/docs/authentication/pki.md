@@ -13,7 +13,7 @@ bootstrap seed and fallback.
 
 ## How it works
 
-{/*shot: auth-pki*/}
+![/settings > Authentication > PKI tab: Mode and revocation toggles](/img/screenshots/auth/auth-pki.png)
 
 ```text
  Client (with cert)  ──▶  Reverse proxy (mTLS termination)  ──▶  OpenTranscribe backend

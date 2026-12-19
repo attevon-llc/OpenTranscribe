@@ -27,7 +27,7 @@ import sys
 from argparse import Namespace
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -69,16 +69,13 @@ def score(
         rid: asr_metrics.count_recording(ref, hyp, normalise, args.tcpwer_collar)
         for rid, (ref, hyp) in pairs.items()
     }
-    return cast(
-        dict[str, Any],
-        report.score_document(
-            'asr',
-            system,
-            aggregate=asr_metrics.summarize(list(counts.values())),
-            recordings={rid: asr_metrics.summarize([c]) for rid, c in counts.items()},
-            regions={rid: c.region for rid, c in counts.items()},
-            options=options or None,
-        ),
+    return report.score_document(
+        'asr',
+        system,
+        aggregate=asr_metrics.summarize(list(counts.values())),
+        recordings={rid: asr_metrics.summarize([c]) for rid, c in counts.items()},
+        regions={rid: c.region for rid, c in counts.items()},
+        options=options or None,
     )
 
 
@@ -104,7 +101,7 @@ def add_args(ap: Any) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     """Run the ASR parity scorer and return its exit code."""
-    return cast(int, run(__doc__ or '', argv, score, extra_args=add_args))
+    return run(__doc__ or '', argv, score, extra_args=add_args)
 
 
 if __name__ == '__main__':

@@ -44,6 +44,8 @@ from parity_common import (
 )
 
 FIXTURES_DIR = FIXTURES
+#: What a ``compute`` callback returns: ``(outputs, tensors or None, extra run fields)``.
+OracleResult = tuple[dict[str, Any], dict[str, Any] | None, dict[str, Any]]
 TEXT_CAP = 2000  # characters of a turn the app scores or analyses per call (detectors' _MAX_CHARS)
 
 
@@ -176,7 +178,7 @@ def run_cached(
     inputs: list[Path],
     script: str,
     args: argparse.Namespace,
-    compute: Callable[[], tuple[dict[str, Any], dict[str, Any] | None, dict[str, Any]]],
+    compute: Callable[[], OracleResult],
 ) -> Path:
     """Run ``compute`` unless the cache holds this key; write the outputs and return the directory.
 

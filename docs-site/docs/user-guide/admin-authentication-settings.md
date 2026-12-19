@@ -7,8 +7,8 @@ These sections of the [Admin Panel](./admin-panel.md) configure how people sign 
 
 ## Authentication Configuration
 
-{/*shot: auth-settings-tabs*/}
-{/*shot: auth-service-tokens*/}
+![/settings > Authentication: Tab list](/img/screenshots/auth/auth-settings-tabs.png)
+![/settings > Authentication > Service tokens: Token list with status chips](/img/screenshots/auth/auth-service-tokens.png)
 
 **Super Admin only.** The **Authentication** section (re-run the first-run wizard from its header) configures every identity source at
 runtime, without restarting services. Precedence is **database → environment variable → coded

@@ -201,7 +201,7 @@ class Handler(BaseHTTPRequestHandler):
 
     protocol_version = 'HTTP/1.1'
 
-    def log_message(self, fmt, *args):  # quieter console
+    def log_message(self, fmt: str, *args: object) -> None:  # quieter console
         """Print request log lines to stdout instead of stderr."""
         print(f'  {self.address_string()} {fmt % args}')
 

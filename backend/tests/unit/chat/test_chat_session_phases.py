@@ -40,6 +40,9 @@ from app.services.chat.retrieval import RetrievalResult
 from app.services.chat.settings import ChatSettings
 from app.services.llm.llm_stream import LLMStreamEvent
 from app.services.search.chunk_retrieval import ChunkHit
+from tests.fixtures.chat_stream_fakes import FakeConfig
+from tests.fixtures.chat_stream_fakes import FakeLLM
+from tests.fixtures.chat_stream_fakes import stub_policy_and_cancel
 from tests.fixtures.space_handles import original_space
 
 pytestmark = pytest.mark.unit
@@ -89,32 +92,6 @@ class _CountingClient:
         self._ledger.note("aggregation-search")
         self.searches += 1
         return {"aggregations": {"files": {"sum_other_doc_count": 0, "buckets": []}}}
-
-
-class _FakeProvider:
-    value = "custom"
-
-
-class _FakeConfig:
-    provider = _FakeProvider()
-    model = "test-model"
-
-
-class _FakeLLM:
-    def __init__(self) -> None:
-        self.config = _FakeConfig()
-        self.user_context_window = 32000
-        self.response_tokens = 1000
-
-    def chat_completion(self, messages, **_kwargs):
-        raise NotImplementedError("the turn under test makes no non-streaming call")
-
-    async def chat_completion_stream(self, messages, cancel_event=None, **_kwargs):
-        yield LLMStreamEvent(type="delta", text="An answer.")
-        yield LLMStreamEvent(type="done", finish_reason="stop")
-
-    def estimate_tokens(self, text: str) -> int:
-        return len(text) // 4
 
 
 def _hit(index: int) -> ChunkHit:
@@ -189,14 +166,7 @@ async def _run_turn(monkeypatch, *, file_uuids=None, history=None) -> tuple[_Led
     # A disabled policy makes OutputRedactor a byte-identical pass-through. The
     # `None` this would otherwise resolve to means "mask everything", which runs
     # real detectors — not what is under test here.
-    monkeypatch.setattr(
-        chat_service,
-        "_resolve_output_policy",
-        lambda _user_id, _organization_id=None: SimpleNamespace(
-            enabled=False, enabled_categories=set()
-        ),
-    )
-    monkeypatch.setattr(chat_service.limits, "is_cancelled", lambda _uuid: False)
+    stub_policy_and_cancel(monkeypatch)
 
     async def _fake_finalize(**kwargs):
         seen["turn"] = kwargs["turn"]
@@ -220,7 +190,7 @@ async def _run_turn(monkeypatch, *, file_uuids=None, history=None) -> tuple[_Led
         temperature=None,
         max_tokens=None,
         top_p=None,
-        llm=_FakeLLM(),
+        llm=FakeLLM(),
         assistant_message_uuid="00000000-0000-0000-0000-0000000000aa",
         user_message_uuid="00000000-0000-0000-0000-0000000000bb",
         is_first_exchange=True,
@@ -331,11 +301,11 @@ async def test_an_empty_scope_still_means_match_nothing(monkeypatch):
 
 
 class _FakeLLMWithPlan:
-    """A `_FakeLLM` that also answers the standalone planner call (turn 1,
+    """A `FakeLLM` that also answers the standalone planner call (turn 1,
     no history) with a well-formed two-subquestion plan."""
 
     def __init__(self) -> None:
-        self.config = _FakeConfig()
+        self.config = FakeConfig()
         self.user_context_window = 32000
         self.response_tokens = 1000
 
@@ -379,14 +349,7 @@ async def _run_fanout_turn(monkeypatch) -> tuple[_Ledger, dict]:
         return [MaskedChunk(source=chunk, content=chunk.content) for chunk in chunks]
 
     monkeypatch.setattr(context_prep, "mask_chunks", _mask)
-    monkeypatch.setattr(
-        chat_service,
-        "_resolve_output_policy",
-        lambda _user_id, _organization_id=None: SimpleNamespace(
-            enabled=False, enabled_categories=set()
-        ),
-    )
-    monkeypatch.setattr(chat_service.limits, "is_cancelled", lambda _uuid: False)
+    stub_policy_and_cancel(monkeypatch)
 
     async def _fake_finalize(**_kwargs):
         return None

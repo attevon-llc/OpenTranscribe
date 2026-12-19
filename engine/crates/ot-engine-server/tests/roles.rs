@@ -9,12 +9,8 @@
 
 mod common;
 
-use common::{SECRET, http_get, settings};
+use common::{http_get, serving_registered, settings};
 use ot_engine_config::EngineRole;
-use ot_engine_server::routes;
-use ot_engine_server::secret::Secret;
-use ot_engine_server::serve;
-use tokio::sync::oneshot;
 
 /// `/healthz` and `/readyz` of the real registration serving `roles`, with no model provisioned
 /// (the models root is an empty directory) and no `Text` capability.
@@ -24,18 +20,12 @@ async fn serving(roles: &[EngineRole]) -> (serde_json::Value, u16) {
     s.config.server.roles = roles.to_vec();
     s.config.text.roles = Vec::new();
     s.config.models.speakrs_community1.dir = root.path().join("speakrs").display().to_string();
-    let secret = Secret::from_bytes(SECRET.as_bytes()).unwrap();
-    let bound = serve::bind(s, secret, routes::register).await.unwrap();
-    let http = bound.http_addr().unwrap();
-    let (stop, stopped) = oneshot::channel::<()>();
-    let done = tokio::spawn(bound.run(async move {
-        let _ = stopped.await;
-    }));
-    let health = serde_json::from_str(&http_get(http, "/healthz", None).await.1).unwrap();
-    let ready = http_get(http, "/readyz", None).await.0;
-    let _ = stop.send(());
-    done.await.unwrap();
-    (health, ready)
+    serving_registered(s, |http| async move {
+        let health = serde_json::from_str(&http_get(http, "/healthz", None).await.1).unwrap();
+        let ready = http_get(http, "/readyz", None).await.0;
+        (health, ready)
+    })
+    .await
 }
 
 #[tokio::test]

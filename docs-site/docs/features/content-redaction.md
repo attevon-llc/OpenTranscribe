@@ -97,7 +97,7 @@ languages are shown in **Settings → Privacy & Redaction → Content Redaction*
 
 ## Settings
 
-{/*shot: settings-content-redaction*/}
+![/settings > Privacy & Redaction > Content Redaction: Detectors, mask style, mask audio](/img/screenshots/settings/settings-content-redaction.png)
 
 ### Per-user (Settings → Privacy & Redaction → Content Redaction)
 
@@ -114,7 +114,7 @@ Off by default (opt-in). Each user controls, for their **own** uploads:
 
 ### Admin governance (Settings → Privacy & Redaction → Redaction Policy)
 
-{/*shot: settings-redaction-policy*/}
+![/settings > Privacy & Redaction > Redaction Policy: Floor and remote-LLM masking](/img/screenshots/settings/settings-redaction-policy.png)
 
 Administrators can **force** redaction for everyone (compliance floor). Forced categories
 cannot be disabled by individual users — they may only add *more* redaction. Admins can:

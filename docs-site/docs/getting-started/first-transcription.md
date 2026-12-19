@@ -23,8 +23,8 @@ quiet nor clipping.
 3. **Select your file** from your computer
 4. Watch the upload progress in the **floating upload manager**
 
-{/*shot: upload-add-media-file*/}
-![Drag and drop upload interface](/img/screenshots/upload/upload-file-drop.png)
+![Gallery > Add Media dialog, Upload File tab: Drop zone, no file chosen](/img/screenshots/upload/upload-add-media-file.png)
+![Drag and drop upload interface](/img/screenshots/upload/upload-add-media-file.png)
 
 ### Via URL (YouTube)
 
@@ -35,21 +35,21 @@ OpenTranscribe can download and process YouTube videos:
 3. Click "**Process Video**"
 4. The video will be downloaded and queued for transcription
 
-{/*shot: upload-add-media-url*/}
-![URL import - paste YouTube or video URL](/img/screenshots/upload/upload-url.png)
+![Add Media dialog, Media URL tab: A public-domain video URL filled in](/img/screenshots/upload/upload-add-media-url.png)
+![URL import - paste YouTube or video URL](/img/screenshots/upload/upload-add-media-url.png)
 
 ### Via Recording
 
 Open the **Record Audio** tab, choose your microphone, click **Start Recording**, watch the level
 meter, then click **Stop**; the recording is uploaded and processed automatically.
 
-{/*shot: upload-add-media-record*/}
-![Add Media dialog with the Record Audio tab](/img/screenshots/upload/03-add-media-modal-tabs-overview.png)
+![Add Media dialog, Record Audio tab: Microphone list and Start Recording](/img/screenshots/upload/upload-add-media-record.png)
+![Add Media dialog with the Record Audio tab](/img/screenshots/upload/upload-add-media-file.png)
 
 The dialog is a short stepper. After the file, you can add tags and collections, choose options, then check everything on the **Review** step before you click **Upload**.
 
-{/*shot: upload-add-media-review*/}
-![Add Media dialog on the Review step with a file chosen](/img/screenshots/upload/04-add-media-review-step.png)
+![Add Media dialog, Review step: File chosen, upload consent notice, Upload button](/img/screenshots/upload/upload-add-media-review.png)
+![Add Media dialog on the Review step with a file chosen](/img/screenshots/upload/upload-add-media-review.png)
 
 ## Step 3: Monitor Processing
 
@@ -65,7 +65,7 @@ The dialog is a short stepper. After the file, you can add tags and collections,
 
 To see, before you upload, where each step will run for you (this server or a named cloud provider) and whether anything blocks it, open **Settings → Transcription & Speakers → Processing pipeline**.
 
-{/*shot: settings-processing-pipeline*/}
+![/settings > Transcription & Speakers > Processing pipeline: Rows showing where each step runs](/img/screenshots/settings/settings-processing-pipeline.png)
 
 If an AI provider is configured, summaries, topics and speaker name suggestions follow once the
 transcript is ready. To see which provider and model handled each step of a finished file, open
@@ -79,7 +79,7 @@ the processing badge on each file card, and the Flower dashboard (`http://localh
 default; `FLOWER_PORT` in `.env`).
 
 {/*shot: gallery-processing-notifications*/}
-![Notifications panel showing transcription progress](/img/screenshots/workflow/notifications-multiple.png)
+![Notifications panel showing transcription progress](/img/screenshots/info/notifications-panel.png)
 
 :::info[Processing speed]
 With a GPU and Whisper `large-v3-turbo` the full pipeline ran at roughly 80 to 130 times realtime on a 12 GB RTX 3080 Ti in a preliminary measurement (a 1-hour file in under a minute); on a CPU it is far slower (not measured yet). Your times depend on the hardware, model and file; see [Hardware Requirements](../installation/hardware-requirements.md).
@@ -91,8 +91,8 @@ Once processing completes, click on the file to view the transcript.
 
 ### Transcript Features
 
-{/*shot: transcript-file-page*/}
-![File detail page with video player and synchronized transcript](/img/screenshots/transcript/file-detail-video.png)
+![/files/file: Player, waveform and transcript with named speakers](/img/screenshots/transcript/transcript-file-page.png)
+![File detail page with video player and synchronized transcript](/img/screenshots/transcript/transcript-file-page.png)
 
 Click any word to jump to that moment; the waveform, speed control and shortcuts are described in
 [Playing media](../user-guide/playing-media.md).
@@ -109,12 +109,12 @@ OpenTranscribe automatically detects speakers but labels them generically. You c
 4. **Press Enter** or click outside to save
 5. The name **updates throughout the transcript** instantly
 
-{/*shot: speakers-editor-panel*/}
-![Edit Speaker Names panel with the name Narrator being typed for one speaker](/img/screenshots/speakers/07-edit-speaker-name.png)
+![/files/file > Edit Speakers: One name being typed](/img/screenshots/speakers/speakers-editor-panel.png)
+![Edit Speaker Names panel with the name Narrator being typed for one speaker](/img/screenshots/speakers/speakers-editor-panel.png)
 
-{/*shot: speakers-editor-panel*/}
+![/files/file > Edit Speakers: One name being typed](/img/screenshots/speakers/speakers-editor-panel.png)
 {/*shot: speakers-voice-match-suggestions*/}
-![Speaker editor with identified speakers and voice match suggestions](/img/screenshots/speakers/speaker-editor-panel.png)
+![Speaker editor with identified speakers and voice match suggestions](/img/screenshots/speakers/speakers-editor-panel.png)
 
 Naming a speaker also creates a global profile with a voiceprint, so that person can be suggested in
 future recordings. See [Speaker Management](../user-guide/speaker-management.md).
@@ -147,8 +147,8 @@ analysis; see [AI Summarization](../user-guide/ai-summarization.md).
 - [Collections](../user-guide/collections.md): group related files
 - Comments: type in the Comments box under the transcript and press Enter (untick **Timestamp** for a comment on the whole file)
 
-{/*shot: transcript-export-menu*/}
-![Export format options dropdown](/img/screenshots/transcript/export-options.png)
+![/files/file > Export: Format list open](/img/screenshots/transcript/transcript-export-menu.png)
+![Export format options dropdown](/img/screenshots/transcript/transcript-export-menu.png)
 
 ## Troubleshooting
 

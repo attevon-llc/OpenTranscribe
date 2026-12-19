@@ -9,7 +9,7 @@ figure: files over the hard cap, lines above the hard cap, lines above the soft 
 Suggestions (soft near p95, hard about twice the soft, rounded to 50) are advice only. Changing a
 cap is a reviewed edit to ``check_file_size.py`` and its tests.
 
-``baselines/size_stats.json`` is the committed snapshot. The default run compares against it,
+``reports/size_stats.json`` is the committed snapshot. The default run compares against it,
 prints the deltas, and exits 1 only when a group's *lines above hard* grew. ``--write-snapshot``
 regenerates it (the date is refreshed only when the figures change, so re-running is a no-op).
 
@@ -31,7 +31,7 @@ import _baseline
 import check_file_size as cfs
 
 REPO_ROOT = cfs.REPO_ROOT
-SNAPSHOT_PATH = REPO_ROOT / 'scripts' / 'guards' / 'baselines' / 'size_stats.json'
+SNAPSHOT_PATH = REPO_ROOT / 'scripts' / 'guards' / 'reports' / 'size_stats.json'
 SNAPSHOT_VERSION = 1
 SUGGEST_STEP = 50
 HARD_OVER_SOFT = 2

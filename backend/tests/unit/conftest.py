@@ -138,3 +138,21 @@ def revisions_at_or_after():
         return {rev.revision for rev in scripts.iterate_revisions("heads", base)}
 
     return _at_or_after
+
+
+@pytest.fixture
+def media_file_stubs(monkeypatch, tmp_path):
+    """Stub the storage/validation externals of ingest_prepared_file."""
+    import app.services.watch_sources.processing as processing
+
+    monkeypatch.setattr(
+        processing, "validate_uploaded_file", lambda fp, mime, fn: (True, "video/mp4")
+    )
+    import app.services.storage.objects as objects_minio_service
+
+    monkeypatch.setattr(objects_minio_service, "upload_file_tuned", lambda **kwargs: None)
+    monkeypatch.setattr(processing, "_notify_file_created", lambda *a, **k: None)
+
+    local_file = tmp_path / "sample.mp4"
+    local_file.write_bytes(b"\x00" * 128)
+    return str(local_file)

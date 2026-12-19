@@ -56,7 +56,7 @@ Speaker detection on this server is done by the Rust engine (`ot-engine`), the o
 
 **Settings → Processing pipeline** is a read-only view of how your next file will be processed: transcription, speaker detection, speaker identification and AI features, where each runs (this server or a named cloud vendor), whether audio leaves the server, and every problem with a link to the tab that fixes it. A choice that cannot run is refused when you save it, and a file whose plan cannot run fails before any work starts, with the same message. The Speaker Detection card uses the same labels as the model pickers (*Speakers included* or *Text only*; *Word timing*, *Segment timing* or *No timing*; *Speakers via adapter (extra billing)*); see [What the labels mean](./cloud-asr-providers.md#what-the-model-labels-mean).
 
-{/*shot: settings-speaker-detection*/}
+![/settings > Speaker Identification > Speaker Detection: Automatic selected and the option list](/img/screenshots/settings/settings-speaker-detection.png)
 
 ## Speakers, profiles and matching
 
@@ -72,7 +72,7 @@ When several people talk at once, overlapping segments are highlighted in the tr
 
 ### Speaker attributes
 
-{/*shot: settings-speaker-voice-attributes*/}
+![/settings > Speaker Identification > Voice Attributes: Both switches](/img/screenshots/settings/settings-speaker-voice-attributes.png)
 
 Under **Settings → Speaker Identification → Voice Attributes** you can switch on or off **Enable speaker attribute detection**, **Predict gender from voice** and **Show predictions on speaker cards**. Gender is an estimate from voice, always labelled as one, and is never used to name a speaker. A switch-off at the deployment or organization level takes precedence over a user's own setting.
 

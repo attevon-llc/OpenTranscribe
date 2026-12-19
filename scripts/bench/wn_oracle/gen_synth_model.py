@@ -30,6 +30,7 @@ import argparse
 import os
 import random
 from pathlib import Path
+from typing import Any
 
 from wn_common import SYNTH_LANGUAGES, SYNTH_N_MELS, SYNTH_VOCAB, synth_layout, write_manifest
 
@@ -91,7 +92,7 @@ def suppress_lists(layout: dict, seed: int) -> tuple[list[int], list[int]]:
     return suppress, begin
 
 
-def eot_row(model, layout: dict, seed: int):
+def eot_row(model: Any, layout: dict, seed: int) -> Any:
     """An end-of-text embedding that wins on about one step in fifteen.
 
     A random embedding row is as likely to be anti-correlated with the decoder's output as not, so
@@ -117,7 +118,7 @@ def eot_row(model, layout: dict, seed: int):
     return direction * (best_text.median() / torch.quantile(proj, 0.93))
 
 
-def build_model(layout: dict, seed: int, init_std: float, timestamp_scale: float):
+def build_model(layout: dict, seed: int, init_std: float, timestamp_scale: float) -> Any:
     """Build the seeded, randomly initialised tiny Whisper model for ``layout``."""
     import torch
     from transformers import GenerationConfig, WhisperConfig, WhisperForConditionalGeneration

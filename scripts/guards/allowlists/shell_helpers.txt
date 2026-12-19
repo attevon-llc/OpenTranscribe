@@ -1,1 +1,2 @@
 setup-opentranscribe.sh	5	single-file-installer: downloaded and run alone on a user machine, so it cannot source scripts/lib/log.sh and carries its own print_* helpers
+backend/docker/ffmpeg.sh	1	single-file-installer: copied alone into the image build stage without scripts/, so it cannot source scripts/lib/log.sh; its die() prefixes the script name

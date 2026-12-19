@@ -1,7 +1,7 @@
 ---
 title: LLM Integration
 ---
-{/*shot: llm-connections-list*/}
+![/settings > AI connections: Saved connection with badges and health](/img/screenshots/settings/llm-connections-list.png)
 
 OpenTranscribe uses a Large Language Model (LLM) provider for AI features: summaries, topic and tag
 suggestions, speaker name suggestions and chat. Transcription, speaker detection and search work

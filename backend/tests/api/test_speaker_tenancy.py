@@ -19,7 +19,6 @@ the pattern ``test_collection_tenancy.py`` uses.
 from __future__ import annotations
 
 import uuid as uuid_pkg
-from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
@@ -36,6 +35,7 @@ from app.models.speaker import SpeakerClusterMember
 from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
+from tests.fixtures.tag_world import acting_as
 from tests.fixtures.tag_world import join
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user
@@ -131,23 +131,8 @@ def _share_file(db, owner: User, media_file: MediaFile, target: User, permission
     db.commit()
 
 
-@contextmanager
 def _acting_as(user: User, org_id: int | None):
-    """Run requests as ``user`` in tenant ``org_id`` (None = personal workspace)."""
-    from app.api.deps_context import get_current_context
-    from app.api.endpoints.auth import get_current_active_user
-    from app.main import app
-    from app.services.access.request_context import RequestContext
-
-    app.dependency_overrides[get_current_active_user] = lambda: user
-    app.dependency_overrides[get_current_context] = lambda: RequestContext(
-        user=user, org_id=org_id, org_role="org:member" if org_id is not None else None
-    )
-    try:
-        yield
-    finally:
-        app.dependency_overrides.pop(get_current_active_user, None)
-        app.dependency_overrides.pop(get_current_context, None)
+    return acting_as(user, org_id, "org:member")
 
 
 @dataclass

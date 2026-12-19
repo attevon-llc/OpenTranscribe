@@ -28,13 +28,14 @@ import argparse
 import platform
 import sys
 from pathlib import Path
+from typing import Any
 
 from wn_common import dump_json, refuse_forbidden_gpu, require_gpu_selection, write_manifest
 
 TABLE = 'gelu_f16.bin'
 
 
-def gelu_table():
+def gelu_table() -> tuple[bytes, dict[str, Any]]:
     """``(table, facts)``: PyTorch's CUDA GELU of every FP16 bit pattern, as little-endian bytes."""
     import numpy as np
     import torch

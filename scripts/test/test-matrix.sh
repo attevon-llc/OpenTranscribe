@@ -54,6 +54,10 @@ EXIT_ABORT=4
 # security-scan.sh's 1-vs-2 split (issue #681) — "measured, and fine" and "never measured"
 # are different outcomes and must not share an exit code.
 EXIT_NOT_MEASURED=5
+# 70 = the wrapped runner's own harness broke (sysexits.h EX_SOFTWARE; run-backend-tests.sh,
+# run-integration-tests.sh, run-dev-tests.sh and run-e2e.sh use it): no test verdict exists. A red
+# leg, labelled HARNESS FAILED so it is not read as a product failure, never a pass or a SKIP.
+EXIT_HARNESS=70
 
 DOC="docs-site/docs/developer-guide/full-test-matrix.md"
 # Stage 3 (prod deployment mode) has its own page, split out of $DOC.
@@ -66,6 +70,13 @@ OT_SUPERSEDED_COMMIT_HOOKS="$(sed -n 's/^  SUPERSEDED_COMMIT_HOOKS: //p' .github
     echo "test-matrix: SUPERSEDED_COMMIT_HOOKS not found in .github/workflows/pre-commit.yml" >&2; exit 1
 }
 export OT_SUPERSEDED_COMMIT_HOOKS
+# The engine Rust gate hooks, which CI SKIPs in both pre-commit legs because engine.yml runs them:
+# leg 1.1b skips them the same way and leg 1.1e runs their push-stage arms (H-3).
+OT_ENGINE_GATE_HOOKS="$(sed -n 's/^  ENGINE_GATE_HOOKS: //p' .github/workflows/pre-commit.yml)"
+[[ -n "$OT_ENGINE_GATE_HOOKS" ]] || {
+    echo "test-matrix: ENGINE_GATE_HOOKS not found in .github/workflows/pre-commit.yml" >&2; exit 1
+}
+export OT_ENGINE_GATE_HOOKS
 
 # shellcheck source=scripts/lib/log.sh
 source "$SCRIPT_DIR/../lib/log.sh"
@@ -100,7 +111,9 @@ EXPECT_HEAD=""
 # sequence (stage 3 -> scripts/release/65-rehearse.sh, which is the same thing
 # `scripts/release/release.sh rehearse` runs; stage 4 -> scripts/release/50-scan.sh).
 # Those stage scripts are pure: only release.sh writes the .release/<v>/ ledger,
-# so running them from here cannot corrupt a real release's recorded state.
+# so running them from here cannot corrupt a real release's recorded state. Leg 2a is the one
+# exception, on purpose: it runs `release.sh test`, so its ledger entry is the round's single
+# gate run on the built legs and `tag` accepts it instead of running the gate a second time.
 #
 # exit-contract selects how the leg's exit code is READ, because this repo has
 # two conventions and conflating them would misreport results:
@@ -130,30 +143,39 @@ LEGS=(
     "1.1|1|safe-precommit full run|SKIP=\$OT_SUPERSEDED_COMMIT_HOOKS scripts/dev/safe-precommit.sh run --all-files|standard"
     # The push-stage tier (frontend production build, whole-tree bandit): `--all-files` alone runs
     # default-stage hooks only, so leg 1.1 does not prove what CI's second pre-commit step proves.
-    "1.1b|1|safe-precommit push-stage run|scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push|standard"
+    # The engine gate hooks are skipped, as CI's push leg skips them: leg 1.1e runs them.
+    "1.1b|1|safe-precommit push-stage run|SKIP=\$OT_ENGINE_GATE_HOOKS scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push|standard"
+    # The push-stage engine arms, through the entry engine.yml and the hooks call. Started first
+    # and in the background (BACKGROUND_LEGS): the engine compile is the longest part of stage 1
+    # and shares nothing with the other legs but the cargo target dir, whose lock serialises
+    # writers. Every arm runs, and any failure fails the leg. The commit-stage arms (fmt, shear,
+    # kernels) stay in leg 1.1. test_test_matrix_engine_leg.py proves 1.1b + 1.1e = the push stage.
+    "1.1e|1|engine Rust gates, push-stage arms (background)|rc=0; for arm in clippy check patched test doc deny; do scripts/engine/engine-cargo-hook.sh \"\$arm\" && continue; rc=1; echo \"engine arm \$arm failed\" >&2; done; exit \$rc|standard"
     # Legs 1.3, 1.4, 1.5 and 1.7 are not here: each ran a check one of the two hook legs above
     # already runs, so a stage-1 run executed it twice or three times (REMOVED_LEGS names the
     # covering hook). A check lives in exactly one leg of a stage-1 run.
-    "1.2|1|backend test summary|scripts/test/run-backend-tests.sh --require-fresh --summary|standard"
-    "1.6|1|deployment matrix validation|scripts/guards/validate-deployments.sh --json|standard"
+    # The backend unit/API suite, run here, not re-reported: a stage-1 run has no stack, so it
+    # migrates a throwaway Postgres with this tree's alembic, as leg 1.10 does. (It used to be
+    # `--require-fresh --summary`, which needed a run nobody had made and ran no test itself.)
+    "1.2|1|backend unit/API suite (throwaway DB)|scripts/test/run-backend-tests.sh --throwaway-db|standard"
+    # No --json: the flag changes only the output, and without it the command is the one `verify` runs.
+    "1.6|1|deployment matrix validation|scripts/guards/validate-deployments.sh|standard"
     "1.8|1|route coverage|backend/venv/bin/python3 scripts/guards/audit-route-coverage.py --json|standard"
     "1.9|1|dependency advisory audit|python3 scripts/security/dependency-audit.py|standard"
     # Needs no stack: --throwaway-db migrates a disposable Postgres with this tree's own alembic.
     "1.10|1|migration gate (throwaway DB)|scripts/test/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration|standard"
     # Step 1 of the chart test leg, from pinned images; no cluster. The two installs are Scenario H of leg 3.
     "1.11|1|helm chart static checks|deploy/helm/tests/static.sh|standard"
-    "2a|2|Cycle 2A — integration gate + full e2e + frontend + auth e2e (real vLLM leg excluded, see doc)|scripts/test/run-dev-tests.sh --full --all-overlays --search-quality && scripts/test/run-auth-e2e.sh --cleanup --skip-pki|standard"
-    # ─── `pre-release` selector (R8): the legs `release.sh` does NOT run ───────────────────────
-    # Stage "pre" keeps them out of stages 1-4 and `all` (leg 2a already runs the whole of this
-    # once), so they run only under `test-matrix.sh pre-release`. `release.sh test` runs the
-    # backend gate + smoke e2e + first-run + journeys; these two add what it
-    # lacks. 2a-overlays runs only the `overlay_gated` tests (watch, mock-asr) plus the search
-    # harness, not the whole backend gate again, so it is safe to keep out of the stage-2 loop.
-    "2a-overlays|pre|Pre-release — overlay-gated tests (watch, mock-asr) + --search-quality|scripts/test/run-dev-tests.sh --overlay-only --search-quality|standard"
-    "2a-auth|pre|Pre-release — auth e2e (LDAP, Keycloak, Authentik)|scripts/test/run-auth-e2e.sh --cleanup --skip-pki|standard"
     "2b|2|Cycle 2B — GPU scaling|scripts/test/gpu-scale-smoke.sh|smoke"
     "2c|2|Cycle 2C — engine readiness|scripts/engine/engine-smoke.sh|smoke"
     "2d|2|Cycle 2D — lite/cpu-only topology|scripts/test/lite-smoke.sh|smoke"
+    # Leg 2a IS the release `test` stage (R-4): on the legs `build` made, its own fresh stack runs
+    # run-dev-tests.sh --full --all-overlays --search-quality, then run-auth-e2e.sh --cleanup
+    # --skip-pki and the first-run wizard (60-test.sh). One gate run per round: the
+    # `test` entry it records in .release/<v>/ is the one `tag` reads, so `release.sh run` does
+    # not run the gate again. Last in stage 2 because it needs the dev stack STOPPED (its fresh
+    # stack takes the same GPU), while 2b-2d need it up; see check_release_test_precondition.
+    "2a|2|Cycle 2A — release.sh test on the built legs: integration gate + full e2e + frontend + auth e2e + first-run (real vLLM leg excluded, see doc)|scripts/release/release.sh test \"\$(tr -d '[:space:]' < VERSION)\"|standard"
     # Leg 3 runs Scenario A (fresh install), B (upgrade) AND C (lite) — 65-rehearse.sh:141-163.
     # There used to be a separate "3-lite" leg invoking test-lite-mode.sh --yes as well, so
     # `test-matrix.sh 3` ran the ~30-45 minute lite rehearsal TWICE. It was not always
@@ -174,6 +196,8 @@ REMOVED_LEGS=(
     "1.4|leg 1.1b (hook frontend-build: i18n, svelte-check, vitest with floors, the frontend audits and the vite build; hook guard-eslint-ratchet: eslint). Leg 1.1 skips the commit-stage frontend-check that 1.1b supersedes"
     "1.5|leg 1.1b (hook docs-build)"
     "1.7|leg 1.1 (hook version-consistency, the same --mode ci)"
+    "2a-overlays|leg 2a (release.sh test runs run-dev-tests.sh --full --all-overlays --search-quality, so every overlay-dependent test runs with its overlay up)"
+    "2a-auth|leg 2a (release.sh test runs run-auth-e2e.sh --cleanup --skip-pki on its fresh stack)"
 )
 
 usage() {
@@ -181,8 +205,11 @@ usage() {
 Usage: scripts/test/test-matrix.sh <1|2|3|4|all|pre-release> [options]
        scripts/test/test-matrix.sh --list
 
-  1|2|3|4|all   Run the named stage (or all four) from full-test-matrix.md
-  pre-release   Only the legs `release.sh run` does not repeat (1.1b, 1.10, 1.11, 2a-overlays, 2a-auth, 2b, 2c, 2d, 3-pki)
+  1|2|3|4|all   Run the named stage (or all four, in order) from full-test-matrix.md. A gated
+                round whose G0 already ran stage 1 runs `2` then `3`, never `all`, which
+                starts at stage 1 again (release-run-details.md, "Before you start")
+  pre-release   Beside `release.sh run` only: the legs no release stage runs (1.1, 1.1b, 1.1e,
+                1.2, 1.8, 1.10, 1.11, 2b, 2c, 2d, 3-pki)
   --only <leg>  Run a single leg id (e.g. 1.2, 2b, 3-pki)
   --expect-head <sha>
                 Refuse (exit 3, no leg runs) unless the tree is clean and HEAD is <sha>
@@ -193,7 +220,7 @@ Usage: scripts/test/test-matrix.sh <1|2|3|4|all|pre-release> [options]
   --dry-run     Print every command that would run, execute nothing
   --yes         Bypass confirmation prompts (required for stage 3)
   --auto-stop-stack
-                Let stage 3 run `./opentr.sh stop` when the dev stack is up.
+                Let leg 2a and stage 3 run `./opentr.sh stop` when the dev stack is up.
                 DEFAULT OFF, and NOT implied by --yes. Stage 2 requires the dev
                 stack UP and stage 3 requires it STOPPED, so without this flag
                 `test-matrix.sh all` reports every stage-3 leg BLOCKED — by
@@ -268,11 +295,11 @@ check_doc_sync() {
 
     # Stage 1: doc has a "| N | \`cmd\`" row for each numbered leg (1b is leg 1.1b).
     local stage1_rows
-    stage1_rows="$(grep -cE '^\| [0-9]+b? \| ' "$DOC" || true)"
-    for n in 1 1b 2 6 8 9 10 11; do
+    stage1_rows="$(grep -cE '^\| [0-9]+[be]? \| ' "$DOC" || true)"
+    for n in 1 1b 1e 2 6 8 9 10 11; do
         grep -qE "^\| $n \| " "$DOC" || missing_in_doc+=("1.$n")
     done
-    [[ "$stage1_rows" -ge 8 ]] || missing_in_doc+=("stage1-table-incomplete(${stage1_rows}/8)")
+    [[ "$stage1_rows" -ge 9 ]] || missing_in_doc+=("stage1-table-incomplete(${stage1_rows}/9)")
 
     # Stage 2/3/4: doc has the matching header/anchor text.
     grep -q "Cycle 2A" "$DOC" || missing_in_doc+=("2a")
@@ -283,11 +310,9 @@ check_doc_sync() {
     grep -qi "PKI/mTLS is prod" "$DOC_PROD" || missing_in_doc+=("3-pki")
     grep -q "## Stage 4" "$DOC" || missing_in_doc+=("4")
     grep -q "test-matrix.sh pre-release" "$DOC" || missing_in_doc+=("pre-release")
-    grep -q '`2a-overlays`' "$DOC" || missing_in_doc+=("2a-overlays")
-    grep -q '`2a-auth`' "$DOC" || missing_in_doc+=("2a-auth")
 
     # Reverse direction: every doc leg id has a LEGS entry.
-    local doc_leg_ids=(1.1 1.1b 1.2 1.6 1.8 1.9 1.10 1.11 2a 2a-overlays 2a-auth 2b 2c 2d 3 3-pki 4)
+    local doc_leg_ids=(1.1 1.1b 1.1e 1.2 1.6 1.8 1.9 1.10 1.11 2a 2b 2c 2d 3 3-pki 4)
     for id in "${doc_leg_ids[@]}"; do
         local found=false
         for entry in "${LEGS[@]}"; do
@@ -339,6 +364,26 @@ check_stage2_precondition() {
         log_error "Stage 2 needs the dev stack healthy and at this checkout's schema head (see the stack-target line above)"
         return $EXIT_PRECONDITION
     }
+    return 0
+}
+
+# Leg 2a is `release.sh test`: it builds nothing and brings up its own fresh stack on the built
+# legs, whose preflight refuses another OpenTranscribe stack holding its GPU
+# (fresh_stack_check_gpu_exclusive). Asked here, before the fresh stack spends minutes starting,
+# with the same explicit --auto-stop-stack consent as stage 3. A missing legs.tsv is the stage's
+# own exit 3 ("run release.sh build first"), read as BLOCKED like any other.
+check_release_test_precondition() {
+    if [[ "$AUTO_STOP_STACK" == "true" ]] && service_reachable localhost 5174; then
+        log_note "${YELLOW}--auto-stop-stack: stopping the dev stack so leg 2a's fresh stack can take its GPU${NC}"
+        log_note "${YELLOW}  restart it afterwards with: ./opentr.sh start dev${NC}"
+        ./opentr.sh stop >/dev/null 2>&1 || log_note "  ${YELLOW}warn${NC}: ./opentr.sh stop reported a problem; continuing to the port check"
+        STACK_WAS_STOPPED_BY_US=true
+    fi
+    if service_reachable localhost 5174; then
+        log_error "Leg 2a (release.sh test) needs the dev stack STOPPED: its fresh stack takes the same GPU. Run: ./opentr.sh stop"
+        log_error "  (or pass --auto-stop-stack to let this script do it; it is deliberately not implied by --yes)"
+        return $EXIT_PRECONDITION
+    fi
     return 0
 }
 
@@ -504,14 +549,35 @@ run_leg_inner() {
     fi
     contract="${contract:-standard}"
 
+    # T-13: leg 2a's frontend phase is the check leg 1.1b's frontend-build hook runs. When this
+    # round already has 1.1b PASS on this clean commit, 60-test.sh is told where (it re-checks the
+    # row) and runs the gate without it; otherwise the full gate runs.
+    local leg_env=()
+    if [[ "$id" == "2a" ]]; then
+        local proof
+        proof="$(frontend_proof_file)"
+        if [[ -n "$proof" ]]; then
+            leg_env=("OT_FRONTEND_PROVEN_BY=$proof")
+            log_note "  2a: leg 1.1b PASS on $PINNED_COMMIT ($proof): the frontend phase is not repeated"
+        else
+            log_note "  2a: no leg 1.1b PASS on $PINNED_COMMIT under .test-matrix/ (a dirty tree never matches): the frontend phase runs"
+        fi
+    fi
+
     if [[ "$MODE_DRY_RUN" == "true" ]]; then
-        log_note "[dry-run] $id ($desc) [$contract]: $cmd"
+        log_note "[dry-run] $id ($desc) [$contract]: ${leg_env[*]:+${leg_env[*]} }$cmd"
         return 0
     fi
 
     case "$stage" in
         1) ;;
-        2 | pre) check_stage2_precondition || return $? ;;
+        2)
+            if [[ "$id" == "2a" ]]; then
+                check_release_test_precondition || return $?
+            else
+                check_stage2_precondition || return $?
+            fi
+            ;;
         3)
             [[ "$ASSUME_YES" == "true" ]] || {
                 log_error "Stage 3 leg $id needs --yes (it rebuilds images and rehearses real deployments for hours)"; return $EXIT_ABORT
@@ -530,7 +596,7 @@ run_leg_inner() {
 
     log_note "→ $id: $desc"
     started=$(date +%s)
-    bash -c "$cmd" >"$log_file" 2>&1 || leg_rc=$?
+    env ${leg_env[@]+"${leg_env[@]}"} bash -c "$cmd" >"$log_file" 2>&1 || leg_rc=$?
     elapsed=$(($(date +%s) - started))
     LEG_SECONDS=$elapsed
 
@@ -582,9 +648,25 @@ run_leg_inner() {
     fi
 
     LEG_VERDICT=FAIL
-    echo "FAIL  $id  $desc  (exit $leg_rc, ${elapsed}s — see $log_file)" >>"$REPORT_FILE"
-    log_note "  ${RED}FAIL${NC} exit $leg_rc (${elapsed}s) — see $log_file"
+    local harness=""
+    [[ $leg_rc -eq $EXIT_HARNESS ]] && harness=" HARNESS FAILED: the runner broke, so no test verdict exists;"
+    echo "FAIL  $id  $desc ${harness} (exit $leg_rc, ${elapsed}s — see $log_file)" >>"$REPORT_FILE"
+    log_note "  ${RED}FAIL${NC}${harness} exit $leg_rc (${elapsed}s) — see $log_file"
     return $EXIT_GATE
+}
+
+# frontend_proof_file: the newest status.tsv of this checkout's runs with leg 1.1b PASS on the pinned
+# commit, or nothing. A run on a dirty tree records "<sha>-dirty", so it never matches; neither does
+# this run when its own tree is dirty.
+frontend_proof_file() {
+    [[ "$PINNED_COMMIT" != *-dirty && "$PINNED_COMMIT" != unknown ]] || return 0
+    local f
+    while IFS= read -r f; do
+        if awk -F'\t' -v c="$PINNED_COMMIT" '$1 == "1.1b" && $2 == "PASS" && $3 == c { found = 1 } END { exit !found }' "$f" 2>/dev/null; then
+            echo "$f"
+            return 0
+        fi
+    done < <(printf '%s\n' "$REPO_ROOT"/.test-matrix/*/status.tsv | sort -r)
 }
 
 # Writes the machine-readable verdict line for a leg, whatever way run_leg_inner ended: a
@@ -609,25 +691,101 @@ run_leg() {
     return $rc
 }
 
+# Legs that start before the rest of their stage and are collected at its end (H-3).
+BACKGROUND_LEGS=(1.1e)
+
+# The background legs still running, by pid; each is also its process group (see below).
+BG_RUNNING=()
+
+# start_background_leg ID: run the leg in a subshell, its notes kept aside to replay in order.
+# Sets BG_PID. The subshell appends its own REPORT.md and status.tsv lines. Job control is on for
+# the launch only, so the subshell leads its own process group: an interrupt can then stop the
+# whole leg (bash -c, the hook script, cargo) with one signal, and the terminal's SIGINT does not
+# reach it unasked.
+start_background_leg() {
+    mkdir -p "$LEDGER_DIR"
+    set -m
+    (run_leg "$1") 2>"$LEDGER_DIR/$1.notes" &
+    BG_PID=$!
+    set +m
+    BG_RUNNING+=("$BG_PID")
+    log_note "→ $1 started in the background (pid $BG_PID); its notes follow when it ends"
+}
+
+# term_background_legs: SIGTERM to every running background leg's process group (the jobs this
+# script started, nothing else), then wait for each to end. Never SIGKILL: a leg that needs time
+# to stop gets it. On INT or TERM the trap below calls it and exits as an operator abort; a
+# foreground leg has already received the terminal's SIGINT itself, and bash runs the trap once
+# that leg has returned. The end of the script calls it too, so no leg outlives a normal exit.
+term_background_legs() {
+    local pid
+    for pid in "${BG_RUNNING[@]}"; do
+        log_note "${YELLOW}stopping background leg process group $pid with SIGTERM and waiting for it${NC}"
+        kill -TERM -- "-$pid" 2>/dev/null || true
+    done
+    for pid in "${BG_RUNNING[@]}"; do
+        wait "$pid" 2>/dev/null || true
+    done
+    BG_RUNNING=()
+}
+trap 'term_background_legs; exit "$EXIT_ABORT"' INT TERM
+
+# finish_background_leg ID PID: wait for it (GNU Bash `wait <pid>` returns that child's status),
+# replay its notes, and count a SKIP the subshell could not count for this shell.
+finish_background_leg() {
+    local rc=0 verdict pid still=()
+    wait "$2" || rc=$?
+    for pid in "${BG_RUNNING[@]}"; do [[ "$pid" == "$2" ]] || still+=("$pid"); done
+    BG_RUNNING=(${still[@]+"${still[@]}"})
+    cat "$LEDGER_DIR/$1.notes" >&2
+    verdict="$(awk -F'\t' -v id="$1" '$1 == id { v = $2 } END { print v }' "$STATUS_FILE")"
+    if [[ "$verdict" == SKIP ]]; then
+        SKIP_COUNT=$((SKIP_COUNT + 1))
+        SKIPPED_LEGS+=("$1: $(not_measured_reason "$LEDGER_DIR/$1.log")")
+    fi
+    return $rc
+}
+
+# run_stage STAGE [ID...]: the stage's legs in LEGS order, or only the listed ones. Background legs
+# start first and are waited for before the stage returns, so they never overlap the next stage.
 run_stage() {
-    local stage="$1" rc=0
+    local stage="$1" rc=0 id s i
+    shift
+    local only=" $* " bg_ids=() bg_pids=()
     for entry in "${LEGS[@]}"; do
         IFS='|' read -r id s _ _ <<<"$entry"
-        [[ "$s" == "$stage" ]] || continue
+        [[ "$s" == "$stage" && ("$only" == "  " || "$only" == *" $id "*) ]] || continue
+        case " ${BACKGROUND_LEGS[*]:-} " in *" $id "*) ;; *) continue ;; esac
+        if [[ "$MODE_DRY_RUN" == "true" ]]; then
+            run_leg "$id" || rc=$?
+            continue
+        fi
+        start_background_leg "$id"
+        bg_ids+=("$id")
+        bg_pids+=("$BG_PID")
+    done
+    for entry in "${LEGS[@]}"; do
+        IFS='|' read -r id s _ _ <<<"$entry"
+        [[ "$s" == "$stage" && ("$only" == "  " || "$only" == *" $id "*) ]] || continue
+        case " ${BACKGROUND_LEGS[*]:-} " in *" $id "*) continue ;; esac
         run_leg "$id" || rc=$?
+    done
+    for i in "${!bg_ids[@]}"; do
+        finish_background_leg "${bg_ids[$i]}" "${bg_pids[$i]}" || rc=$?
     done
     return $rc
 }
 
-# R8: what to run BEFORE cutting a release. `release.sh run` already re-runs preflight/verify
-# (stage 1), the backend gate + e2e smoke (`test`), the rehearsal (leg 3) and the scan (leg 4),
-# so repeating those from the matrix runs the release twice. This is the remainder.
-# Union check: tests/unit/tooling/test_test_matrix_pre_release.py proves PRE_RELEASE_LEGS plus the release
-# stages cover every LEGS id.
-PRE_RELEASE_LEGS=(1.1b 1.10 1.11 2a-overlays 2a-auth 2b 2c 2d 3-pki)
+# R8: what to run BESIDE `release.sh run`, never beside `test-matrix.sh all`. A leg is left out only
+# when a release stage runs its exact command: `verify` runs 1.6 and 1.9, `test` IS leg 2a,
+# `rehearse` IS leg 3 and `scan` IS leg 4. 1.1, 1.2 and 1.8 are here because no release stage runs
+# them: 30-verify.sh runs neither hook tier, no backend summary and no route-coverage audit.
+# Union check: tests/unit/tooling/test_test_matrix_pre_release.py proves PRE_RELEASE_LEGS plus the
+# release stages cover every LEGS id, and that each covered leg's command text is in its stage.
+PRE_RELEASE_LEGS=(1.1 1.1b 1.1e 1.2 1.8 1.10 1.11 2b 2c 2d 3-pki)
 run_pre_release() {
-    local id rc=0
-    for id in "${PRE_RELEASE_LEGS[@]}"; do run_leg "$id" || rc=$?; done
+    local s rc=0
+    for s in 1 2 3 4; do run_stage "$s" "${PRE_RELEASE_LEGS[@]}" || rc=$?; done
     return $rc
 }
 
@@ -651,11 +809,12 @@ fi
 # One pinned commit: with --expect-head, nothing runs unless the tree is clean and HEAD is the
 # commit the round was planned against. Resolved through git so an abbreviated id works; a name
 # that is not a commit refuses too.
-PINNED_COMMIT="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+HEAD_COMMIT="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+PINNED_COMMIT="$HEAD_COMMIT"
 if [[ -n "$EXPECT_HEAD" ]]; then
     expected_full="$(git rev-parse --verify --quiet "${EXPECT_HEAD}^{commit}" 2>/dev/null || true)"
-    if [[ -z "$expected_full" || "$expected_full" != "$PINNED_COMMIT" ]]; then
-        log_error "--expect-head $EXPECT_HEAD does not match HEAD ($PINNED_COMMIT); no leg was run"
+    if [[ -z "$expected_full" || "$expected_full" != "$HEAD_COMMIT" ]]; then
+        log_error "--expect-head $EXPECT_HEAD does not match HEAD ($HEAD_COMMIT); no leg was run"
         exit $EXIT_PRECONDITION
     fi
     if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
@@ -663,6 +822,10 @@ if [[ -n "$EXPECT_HEAD" ]]; then
         exit $EXIT_PRECONDITION
     fi
 fi
+
+# A dirty tree's legs do not test the commit, and status.tsv must not say they did (T-13 trusts a
+# 1.1b PASS row only for its exact, clean commit).
+[[ -z "$(git status --porcelain 2>/dev/null)" ]] || PINNED_COMMIT="${HEAD_COMMIT}-dirty"
 
 TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 LEDGER_DIR="$REPO_ROOT/.test-matrix/$TIMESTAMP"
@@ -721,4 +884,5 @@ if [[ "$MODE_DRY_RUN" != "true" ]]; then
     log_note "Report: $REPORT_FILE"
 fi
 
+term_background_legs
 exit "$RC"

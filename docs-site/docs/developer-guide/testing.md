@@ -53,7 +53,7 @@ backend/venv/bin/pytest backend/tests/api/test_auth_config_service.py -v     # o
 DISPLAY=:11 backend/venv/bin/pytest backend/tests/e2e/test_login.py::TestLoginSuccess -v --headed
 ```
 
-E2E needs the dev stack (`./opentr.sh start dev`). `run-e2e-first-run.sh`, `run-e2e-release.sh` and
+E2E needs the dev stack (`./opentr.sh start dev`). `run-e2e-first-run.sh` and
 `update-visual-baselines.sh` are described in `scripts/test/e2e/CLAUDE.md`. Visual baselines:
 [Visual regression baselines](./visual-baselines.md).
 
@@ -91,7 +91,6 @@ alone.
 
 ```bash
 ./scripts/test/run-dev-tests.sh --all-overlays    # also --with-watch and --with-mock-asr
-./scripts/test/run-dev-tests.sh --overlay-only    # only the overlay_gated tests, with their overlays up
 ./scripts/test/run-dev-tests.sh --with-gpu-scale  # multi-GPU topology; skips on a single-GPU host
 ./scripts/test/run-dev-tests.sh --no-overlays     # the stack is already configured; skip detection
 ./scripts/test/run-dev-tests.sh --list-overlays   # print the resolved set, start nothing

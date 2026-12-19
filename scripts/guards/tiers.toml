@@ -55,16 +55,16 @@ markers = ["ddl_exclusive"]
 
 [tier.integration]
 description = "Tests against the live stack (Postgres, Redis, OpenSearch, MinIO); once per wave on the merged tree."
-runs = "leg 2a (scripts/test/run-dev-tests.sh --full); overlay legs 2a-overlays and 2a-auth"
+runs = "leg 2a (release.sh test: scripts/test/run-dev-tests.sh --full phases with every overlay)"
 needs = ["database", "redis", "opensearch", "minio", "stack"]
 # backend/scripts/test_cloud_asr.py is a one-off live probe run by hand against a configured key;
 # it is a script, not a suite, and belongs here until it is renamed.
 paths = ["backend/tests/integration/**", "backend/scripts/test_*.py"]
-markers = ["integration", "overlay_gated"]
+markers = ["integration"]
 
 [tier.e2e]
 description = "Browser and API-driven end-to-end suites against the live stack; own pytest.ini."
-runs = "leg 2a (scripts/test/e2e/run-e2e.sh); leg 2a-auth (scripts/test/run-auth-e2e.sh); leg 3-pki"
+runs = "leg 2a (release.sh test: scripts/test/e2e/run-e2e.sh, then scripts/test/run-auth-e2e.sh); leg 3-pki"
 needs = ["stack", "browser"]
 paths = ["backend/tests/e2e/**"]
 markers = [

@@ -1,7 +1,7 @@
 """The engine role smoke runs once per release ``test`` stage, not once per run-dev-tests.sh call.
 
-``60-test.sh`` calls ``run-dev-tests.sh`` twice against one stack (the gate, then the release
-journeys) and each call began with ``engine_smoke_phase``. The real function is sourced from
+``run-dev-tests.sh`` runs the smoke once and marks it done for the gate it calls; ``60-test.sh``
+calls ``run-dev-tests.sh`` once, so the stage runs it once. The real function is sourced from
 ``scripts/lib/engine-smoke-phase.sh`` with ``run_phase`` stubbed.
 """
 
@@ -44,17 +44,17 @@ def test_a_call_whose_caller_already_ran_it_skips_it_and_says_so() -> None:
     assert "already run against this stack" in proc.stderr
 
 
-def test_the_release_stage_marks_only_its_second_call() -> None:
+def test_the_release_stage_calls_the_gate_once_and_leaves_the_smoke_to_it() -> None:
+    """One run-dev-tests.sh call per stage, so it runs the smoke itself; marking it done
+    beforehand would skip the only smoke of the stage."""
     lines = STAGE.read_text(encoding="utf-8").splitlines()
     calls = [
-        i
-        for i, ln in enumerate(lines)
+        ln
+        for ln in lines
         if ln.lstrip().startswith("./scripts/test/run-dev-tests.sh --")
         and "print-overlay" not in ln
     ]
-    assert len(calls) == 2, calls
-    mark = [
-        i for i, ln in enumerate(lines) if ln.strip() == "export OT_ENGINE_SMOKE_AT_ENTRY=parent"
+    assert len(calls) == 1, calls
+    assert not [
+        ln for ln in lines if "OT_ENGINE_SMOKE_AT_ENTRY" in ln and not ln.lstrip().startswith("#")
     ]
-    assert len(mark) == 1, "exactly one place marks the smoke done"
-    assert calls[0] < mark[0] < calls[1], "after the first call (which runs it), before the second"

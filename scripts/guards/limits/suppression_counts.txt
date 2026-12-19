@@ -16,7 +16,7 @@ pragma-no-cover::backend/app	3	suppression-counts: count at the rule landing, on
 rust-expect::engine/crates	130	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 rust-expect::engine/other	48	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 rust-expect::tools	5	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
-shellcheck-disable::scripts	77	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
+shellcheck-disable::scripts	76	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 stylelint-disable::frontend	2	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 svelte-ignore::frontend	4	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 ts-expect-error::frontend	8	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry

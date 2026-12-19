@@ -154,7 +154,10 @@ LEGS=(
     # Legs 1.3, 1.4, 1.5 and 1.7 are not here: each ran a check one of the two hook legs above
     # already runs, so a stage-1 run executed it twice or three times (REMOVED_LEGS names the
     # covering hook). A check lives in exactly one leg of a stage-1 run.
-    "1.2|1|backend test summary|scripts/test/run-backend-tests.sh --require-fresh --summary|standard"
+    # The backend unit/API suite, run here, not re-reported: a stage-1 run has no stack, so it
+    # migrates a throwaway Postgres with this tree's alembic, as leg 1.10 does. (It used to be
+    # `--require-fresh --summary`, which needed a run nobody had made and ran no test itself.)
+    "1.2|1|backend unit/API suite (throwaway DB)|scripts/test/run-backend-tests.sh --throwaway-db|standard"
     # No --json: the flag changes only the output, and without it the command is the one `verify` runs.
     "1.6|1|deployment matrix validation|scripts/guards/validate-deployments.sh|standard"
     "1.8|1|route coverage|backend/venv/bin/python3 scripts/guards/audit-route-coverage.py --json|standard"

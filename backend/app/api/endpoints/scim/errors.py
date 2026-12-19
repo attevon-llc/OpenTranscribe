@@ -11,11 +11,14 @@ Content type is ``application/scim+json`` throughout, as RFC 7644 §3.1 requires
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import Request
 from fastapi import status
 from fastapi.responses import JSONResponse
 
 from app.schemas.scim import SCHEMA_ERROR
+from app.services.scim import scim_service
 
 #: RFC 7644 §3.12's ``scimType`` vocabulary, restricted to the values this server
 #: can actually produce.
@@ -35,6 +38,11 @@ class SCIMJSONResponse(JSONResponse):
     """A JSON response carrying the SCIM media type, so the OpenAPI contract names it too."""
 
     media_type = SCIM_CONTENT_TYPE
+
+
+def scim_json(body: dict[str, Any], status_code: int = status.HTTP_200_OK) -> JSONResponse:
+    """Render a SCIM body with the media type RFC 7644 §3.1 requires."""
+    return SCIMJSONResponse(status_code=status_code, content=body)
 
 
 class SCIMError(Exception):
@@ -98,6 +106,13 @@ def not_found(resource: str, resource_id: str) -> SCIMError:
 def conflict(detail: str) -> SCIMError:
     """409 with ``scimType=uniqueness`` — the response an IdP retries correctly."""
     return SCIMError(status.HTTP_409_CONFLICT, detail, scim_type=SCIM_TYPE_UNIQUENESS)
+
+
+def translate_refusal(exc: Exception) -> SCIMError:
+    """Map a service-layer refusal onto its SCIM error."""
+    if isinstance(exc, scim_service.SCIMConflictError):
+        return conflict(str(exc))
+    return SCIMError(status.HTTP_403_FORBIDDEN, str(exc), scim_type=SCIM_TYPE_MUTABILITY)
 
 
 def bad_request(detail: str, scim_type: str = SCIM_TYPE_INVALID_VALUE) -> SCIMError:

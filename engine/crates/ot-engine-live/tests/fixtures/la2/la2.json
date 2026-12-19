@@ -12,7 +12,7 @@
  },
  "generator": {
   "path": "scripts/bench/live_goldens/gen_la2.py",
-  "sha256": "b81076cb762c82778bda0995988627db362d613b16d66a75ce2b5a615ef20bae"
+  "sha256": "e25a0ae496a15c0b448c466f2a299554fb22ed9ec92eff458bd96a7d3f5dc646"
  },
  "versions": {
   "python": "3.12",

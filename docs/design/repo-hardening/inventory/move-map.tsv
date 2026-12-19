@@ -347,12 +347,12 @@ scripts/guards/baselines/rust_unused_pub.txt	keep	keep	-	-	-	keep	-	added after 
 scripts/guards/baselines/scripts_mypy.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/baselines/shell_dead_code.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/baselines/shell_helpers.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-scripts/guards/baselines/size_stats.json	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/guards/baselines/size_stats.json	scripts/guards/reports/size_stats.json	move	-	-	-	applied	moved out of baselines (c881370a6d), not a ratchet	wavefix-14: checked against git log on hardening/phase-2
 scripts/guards/baselines/sql_layer.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/baselines/sql_lint.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/baselines/style_literals.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/baselines/stylelint.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-scripts/guards/baselines/suppression_counts.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/guards/baselines/suppression_counts.txt	scripts/guards/limits/suppression_counts.txt	move	-	-	-	applied	moved out of baselines (c881370a6d), a limit not a ratchet	wavefix-14: checked against git log on hardening/phase-2
 scripts/guards/baselines/suppression_reasons.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/baselines/suppressions.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/baselines/svelte_unused.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1166,7 +1166,7 @@ scripts/build/generate-scripts-index.py	keep	keep	-	-	-	keep	added by AUD-2 (676
 scripts/cli/doctor.sh	keep	keep	-	-	-	keep	added by FP-4 (2b2c95f9f)	tst-8 s2: checked against git log on hardening/phase-2
 scripts/cli/footprint.sh	keep	keep	-	-	-	keep	added by FP-4 (2b2c95f9f)	tst-8 s2: checked against git log on hardening/phase-2
 scripts/guards/baselines/docs_pages.txt	keep	keep	-	-	-	keep	added by AUD-3 (b7af8bfde)	tst-8 s2: checked against git log on hardening/phase-2
-scripts/guards/baselines/docs_routes.txt	keep	keep	-	-	-	keep	added by AUD-3 (f001164e1)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/guards/baselines/docs_routes.txt	scripts/guards/contracts/docs_routes.txt	move	-	-	-	applied	moved out of baselines (c881370a6d), a contract not a ratchet	wavefix-14: checked against git log on hardening/phase-2
 scripts/guards/baselines/readme_budget.txt	keep	keep	-	-	-	keep	added by AUD-2 (804ad856c)	tst-8 s2: checked against git log on hardening/phase-2
 scripts/guards/check_docs_pages.py	keep	keep	-	-	-	keep	added by AUD-3 (b7af8bfde)	tst-8 s2: checked against git log on hardening/phase-2
 scripts/guards/check_readme_budget.py	keep	keep	-	-	-	keep	added by AUD-2 (804ad856c)	tst-8 s2: checked against git log on hardening/phase-2
@@ -1186,3 +1186,9 @@ scripts/bench/rag-eval-datasets.tsv	keep	keep	-	-	-	keep	added by wavefix-13 (EN
 scripts/build/generate-cli-reference.py	keep	keep	-	-	-	keep	added by wavefix-13 (ENV-3, K8S-3 and later lanes)	wavefix-13: tracked file with no row
 scripts/build/generate-env-reference.py	keep	keep	-	-	-	keep	added by wavefix-13 (ENV-3, K8S-3 and later lanes)	wavefix-13: tracked file with no row
 scripts/lib/admin-editable-env.txt	keep	keep	-	-	-	keep	added by wavefix-13 (ENV-3, K8S-3 and later lanes)	wavefix-13: tracked file with no row
+scripts/guards/allowlists/duplicates.txt	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
+scripts/guards/allowlists/plan_coverage.txt	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
+scripts/guards/allowlists/query_bounds.txt	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
+scripts/guards/allowlists/sql_layer.txt	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
+scripts/guards/allowlists/style_literals.txt	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
+scripts/test/mock_http.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2

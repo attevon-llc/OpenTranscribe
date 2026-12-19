@@ -8,7 +8,6 @@ role writes, deactivation revokes sessions, delete means disable).
 from __future__ import annotations
 
 import logging
-from typing import Any
 
 from fastapi import APIRouter
 from fastapi import Depends
@@ -20,13 +19,12 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.api.endpoints.scim.auth import require_scim_token
-from app.api.endpoints.scim.errors import SCIMError
 from app.api.endpoints.scim.errors import SCIMJSONResponse
 from app.api.endpoints.scim.errors import bad_request
-from app.api.endpoints.scim.errors import conflict
 from app.api.endpoints.scim.errors import not_found
-from app.api.endpoints.scim.filters import parse_eq_filter
-from app.api.endpoints.scim.filters import parse_pagination
+from app.api.endpoints.scim.errors import scim_json
+from app.api.endpoints.scim.errors import translate_refusal
+from app.api.endpoints.scim.filters import parse_list_query
 from app.api.endpoints.scim.patch_ops import build_user_update
 from app.auth.service_accounts import is_service_account
 from app.db.base import get_db
@@ -53,11 +51,6 @@ logger = logging.getLogger(__name__)
 USER_FILTER_ATTRS = ("userName", "externalId")
 
 
-def _scim_json(body: dict[str, Any], status_code: int = status.HTTP_200_OK) -> JSONResponse:
-    """Render a SCIM body with the media type RFC 7644 §3.1 requires."""
-    return SCIMJSONResponse(status_code=status_code, content=body)
-
-
 def _group_refs(db: Session, user: User) -> list[dict[str, str]]:
     """The user's group memberships, as SCIM resource references."""
     rows = get_groups_of_user(db, user.id)
@@ -66,27 +59,11 @@ def _group_refs(db: Session, user: User) -> list[dict[str, str]]:
 
 def _load_user(db: Session, user_id: str) -> User:
     """Resolve a SCIM ``id`` (our account UUID) or raise 404."""
-    user = get_user_by_uuid(db, user_id) if _is_uuid(user_id) else None
+    user = get_user_by_uuid(db, user_id) if parse_uuid_or_none(user_id) is not None else None
     # A service account (issue #1393) is invisible to SCIM: GET, PATCH and DELETE are 404.
     if user is None or is_service_account(user):
         raise not_found("User", user_id)
     return user
-
-
-def _is_uuid(value: str) -> bool:
-    """Whether *value* parses as a UUID.
-
-    A malformed id must be a clean 404, not a ``DataError`` wrapped in a 500 — an IdP
-    retries a 404 and escalates a 500.
-    """
-    return parse_uuid_or_none(value) is not None
-
-
-def _translate(exc: Exception) -> SCIMError:
-    """Map a service-layer refusal onto its SCIM error."""
-    if isinstance(exc, scim_service.SCIMConflictError):
-        return conflict(str(exc))
-    return SCIMError(status.HTTP_403_FORBIDDEN, str(exc), scim_type="mutability")
 
 
 @router.get("/Users", response_model=SCIMUserList, response_class=SCIMJSONResponse)
@@ -100,11 +77,10 @@ def list_users(
 ) -> JSONResponse:
     """List or search users. Supports ``userName eq`` / ``externalId eq``."""
     del request
-    offset, limit = parse_pagination(startIndex, count)
+    offset, limit, parsed = parse_list_query(startIndex, count, filter, allowed=USER_FILTER_ATTRS)
     email: str | None = None
     external_id: str | None = None
 
-    parsed = parse_eq_filter(filter, allowed=USER_FILTER_ATTRS)
     if parsed:
         attribute, value = parsed
         if attribute == "userName":
@@ -115,7 +91,7 @@ def list_users(
     rows, total = list_users_page(
         db, email=email, external_id=external_id, offset=offset, limit=limit
     )
-    return _scim_json(
+    return scim_json(
         list_response(
             [user_resource(u, groups=_group_refs(db, u)) for u in rows],
             total=total,
@@ -132,7 +108,7 @@ def get_user(
 ) -> JSONResponse:
     """Fetch one user by SCIM id."""
     user = _load_user(db, user_id)
-    return _scim_json(user_resource(user, groups=_group_refs(db, user)))
+    return scim_json(user_resource(user, groups=_group_refs(db, user)))
 
 
 @router.post(
@@ -166,8 +142,8 @@ def create_user(
             actor=str(token.name),
         )
     except (scim_service.SCIMConflictError, scim_service.SCIMForbiddenError) as exc:
-        raise _translate(exc) from exc
-    return _scim_json(user_resource(user, groups=[]), status.HTTP_201_CREATED)
+        raise translate_refusal(exc) from exc
+    return scim_json(user_resource(user, groups=[]), status.HTTP_201_CREATED)
 
 
 @router.put("/Users/{user_id}", response_model=SCIMUserResource, response_class=SCIMJSONResponse)
@@ -201,8 +177,8 @@ def replace_user(
             full_replace=True,
         )
     except (scim_service.SCIMConflictError, scim_service.SCIMForbiddenError) as exc:
-        raise _translate(exc) from exc
-    return _scim_json(user_resource(updated, groups=_group_refs(db, updated)))
+        raise translate_refusal(exc) from exc
+    return scim_json(user_resource(updated, groups=_group_refs(db, updated)))
 
 
 @router.patch("/Users/{user_id}", response_model=SCIMUserResource, response_class=SCIMJSONResponse)
@@ -239,8 +215,8 @@ def patch_user(
     try:
         updated = scim_service.update_user(db, user, actor=str(token.name), **updates)
     except (scim_service.SCIMConflictError, scim_service.SCIMForbiddenError) as exc:
-        raise _translate(exc) from exc
-    return _scim_json(user_resource(updated, groups=_group_refs(db, updated)))
+        raise translate_refusal(exc) from exc
+    return scim_json(user_resource(updated, groups=_group_refs(db, updated)))
 
 
 @router.delete("/Users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -261,5 +237,5 @@ def delete_user(
     try:
         scim_service.update_user(db, user, active=False, actor=str(token.name))
     except (scim_service.SCIMConflictError, scim_service.SCIMForbiddenError) as exc:
-        raise _translate(exc) from exc
+        raise translate_refusal(exc) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)

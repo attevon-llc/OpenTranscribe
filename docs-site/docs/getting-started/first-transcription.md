@@ -78,7 +78,7 @@ The floating **Upload Manager** (bottom right), the **Notifications Panel** (bel
 the processing badge on each file card, and the Flower dashboard (`http://localhost:5175/flower` by
 default; `FLOWER_PORT` in `.env`).
 
-{/*shot: gallery-processing-notifications*/}
+![Gallery with the notifications panel open: A new file finishing processing, with its card and the upload manager](/img/screenshots/gallery/gallery-processing-notifications.png)
 ![Notifications panel showing transcription progress](/img/screenshots/info/notifications-panel.png)
 
 :::info[Processing speed]
@@ -113,7 +113,7 @@ OpenTranscribe automatically detects speakers but labels them generically. You c
 ![Edit Speaker Names panel with the name Narrator being typed for one speaker](/img/screenshots/speakers/speakers-editor-panel.png)
 
 ![/files/file > Edit Speakers: One name being typed](/img/screenshots/speakers/speakers-editor-panel.png)
-{/*shot: speakers-voice-match-suggestions*/}
+![Transcript > speaker menu: Matching speaker profiles listed as a name is typed](/img/screenshots/speakers/speakers-voice-match-suggestions.png)
 ![Speaker editor with identified speakers and voice match suggestions](/img/screenshots/speakers/speakers-editor-panel.png)
 
 Naming a speaker also creates a global profile with a voiceprint, so that person can be suggested in

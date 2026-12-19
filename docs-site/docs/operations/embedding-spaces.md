@@ -170,6 +170,10 @@ down, and a public id (uuid) for every space and run.
 | `PUT /api/search/personal-model` | platform admin | move the personal scope |
 | `GET /api/search/space-runs?cursor=` | platform admin | runs, cursor-paged |
 | `POST /api/search/space-runs/{uuid}/cancel`, `/rollback` | platform admin | cancel or roll back one run |
+| `GET`, `POST /api/search/rebuild` | administrator | whole-deployment rebuild: report the index topology and the active run, or start a rebuild (optionally with another `model_name`) |
+| `POST /api/search/rebuild/cancel` | administrator | stop a whole-deployment rebuild while it is still building |
+| `POST /api/search/rebuild/rollback` | administrator | swap back to the previous index inside the rollback window |
+| `POST /api/search/rebuild/finish` | administrator | end the rollback window now and delete the previous index |
 | `GET`, `PUT /api/org-admin/search-model` | organization admin | view, or move the organization |
 | `GET /api/org-admin/search-model/language-mix` | organization admin | the language mix and committed scores |
 | `POST /api/org-admin/search-model/cancel`, `/rollback` | organization admin | act on the organization's own open move |

@@ -311,6 +311,7 @@ fails when it is stale.
 | `scripts/test/lite-smoke.sh` | Smoke check for --lite / --cpu dev deployments (full-test-matrix.md, Stage 2, Cycle 2D). |
 | `scripts/test/mock-asr-server.py` | A fake Gladia (cloud ASR) API v2 endpoint, for exercising cloud ASR without a vendor. |
 | `scripts/test/mock-llm-server.py` | A fake OpenAI-compatible LLM, for exercising chat and the JSON-shaped LLM tasks without a model. |
+| `scripts/test/mock_http.py` | Shared JSON request handler base for the mock ASR and mock LLM servers. |
 | `scripts/test/mutation-verify-apply.py` | Apply one mutmut diff (read from stdin, `mutmut show <id>` format) to live source. |
 | `scripts/test/rerun-failed.sh` | Re-run ONLY the failed tests of a gate run, for the fix loop. |
 | `scripts/test/run-auth-e2e.sh` | Master Auth E2E Test Runner |

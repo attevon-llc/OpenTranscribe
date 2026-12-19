@@ -39,6 +39,7 @@ from app.api.endpoints.chat.common import resolve_effective_scope
 from app.api.endpoints.chat.common import resolve_use_context
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
+from app.api.response_docs import event_stream_response
 from app.core.config import settings
 from app.db.base import get_db
 from app.models.chat import ROLE_USER
@@ -487,7 +488,11 @@ def _streaming_response(kwargs: dict, user_id: int) -> StreamingResponse:
     return StreamingResponse(guarded(), media_type="text/event-stream", headers=STREAM_HEADERS)
 
 
-@router.post("/conversations/{conversation_uuid}/messages")
+@router.post(
+    "/conversations/{conversation_uuid}/messages",
+    response_class=Response,
+    responses=event_stream_response("The answer as a Server-Sent Events stream."),
+)
 @limiter.shared_limit(CHAT_TURN_LIMIT, scope="chat-turn", key_func=user_or_ip_key)
 def send_message(
     request: Request,
@@ -517,7 +522,11 @@ def send_message(
     return _streaming_response(kwargs, user_id)
 
 
-@router.post("/conversations/{conversation_uuid}/regenerate")
+@router.post(
+    "/conversations/{conversation_uuid}/regenerate",
+    response_class=Response,
+    responses=event_stream_response("The answer as a Server-Sent Events stream."),
+)
 @limiter.shared_limit(CHAT_TURN_LIMIT, scope="chat-turn", key_func=user_or_ip_key)
 def regenerate(
     request: Request,
@@ -560,7 +569,11 @@ class MessageEdit(BaseModel):
     content: str = Field(..., min_length=1, max_length=MAX_MESSAGE_CHARS)
 
 
-@router.post("/conversations/{conversation_uuid}/messages/{message_uuid}/edit")
+@router.post(
+    "/conversations/{conversation_uuid}/messages/{message_uuid}/edit",
+    response_class=Response,
+    responses=event_stream_response("The answer as a Server-Sent Events stream."),
+)
 @limiter.shared_limit(CHAT_TURN_LIMIT, scope="chat-turn", key_func=user_or_ip_key)
 def edit_message(
     request: Request,

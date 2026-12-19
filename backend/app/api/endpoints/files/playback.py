@@ -37,6 +37,7 @@ from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.files.media_less_guard import require_media
 from app.api.masked_media_delivery import OfferKind
 from app.api.masked_media_delivery import masked_media_offer
+from app.api.response_docs import body_response
 from app.auth.audit_events import AuditEventType
 from app.core.config import settings
 from app.core.exceptions import StorageError
@@ -240,7 +241,11 @@ async def hls_release(file_uuid: str, token: str) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/{file_uuid}/hls/{token}/main.m3u8")
+@router.get(
+    "/{file_uuid}/hls/{token}/main.m3u8",
+    response_class=Response,
+    responses=body_response("The VOD playlist.", "application/vnd.apple.mpegurl"),
+)
 async def hls_playlist(
     file_uuid: str, token: str, range_header: str | None = Header(default=None, alias="Range")
 ) -> Response:
@@ -248,7 +253,11 @@ async def hls_playlist(
     return await _proxy(file_uuid, token, "main.m3u8", None, range_header)
 
 
-@router.get("/{file_uuid}/hls/{token}/init.mp4")
+@router.get(
+    "/{file_uuid}/hls/{token}/init.mp4",
+    response_class=Response,
+    responses=body_response("The fMP4 initialisation segment.", "video/mp4"),
+)
 async def hls_init(
     file_uuid: str, token: str, range_header: str | None = Header(default=None, alias="Range")
 ) -> Response:
@@ -256,7 +265,11 @@ async def hls_init(
     return await _proxy(file_uuid, token, "init.mp4", None, range_header)
 
 
-@router.get("/{file_uuid}/hls/{token}/seg/{number}.m4s")
+@router.get(
+    "/{file_uuid}/hls/{token}/seg/{number}.m4s",
+    response_class=Response,
+    responses=body_response("One media segment.", "video/iso.segment"),
+)
 async def hls_segment(
     file_uuid: str,
     token: str,

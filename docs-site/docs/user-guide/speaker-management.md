@@ -140,7 +140,7 @@ As you type, matching [speaker profiles](#speaker-profiles) are listed under the
 The menu's **New speaker for this segment…** option is a different action: it creates an additional speaker and assigns only the segment you clicked to it. Use it when a segment was attributed to the wrong person, not to name the speaker you already have.
 
 ![/files/file > Edit Speakers: One name being typed](/img/screenshots/speakers/speakers-editor-panel.png)
-{/*shot: speakers-voice-match-suggestions*/}
+![Transcript > speaker menu: Matching speaker profiles listed as a name is typed](/img/screenshots/speakers/speakers-voice-match-suggestions.png)
 ![Speaker editor showing identified speakers with voice match confidence](/img/screenshots/speakers/speakers-editor-panel.png)
 
 ### Jump-to-Timestamp in Speaker Editor
@@ -151,7 +151,7 @@ The speaker editor includes jump-to-timestamp links next to each segment ([#147]
 - Useful for quickly verifying speaker assignments by listening to the actual audio
 - Works for both named profiles and unnamed clusters
 
-{/*shot: speakers-merge-dialog*/}
+![Speaker editor > Merge Speakers: Target speaker choice and the confirm button](/img/screenshots/speakers/speakers-merge-dialog.png)
 ### Merge Speakers
 
 If diarization split one speaker into several, open **Merge Speakers** in the speaker editor, select two or more speakers, choose **Merge Selected (N)**, pick the **Target Speaker** to keep and choose **Confirm Merge into \<name>**. All their segments move to that speaker. On the Speakers page, a cluster card also has a **Merge** button.

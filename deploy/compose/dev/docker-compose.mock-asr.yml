@@ -61,6 +61,7 @@ services:
       MOCK_ASR_SCENARIO: ${MOCK_ASR_SCENARIO:-ok}
     volumes:
       - ./scripts/test/mock-asr-server.py:/app/mock-asr-server.py:ro
+      - ./scripts/test/mock_http.py:/app/mock_http.py:ro
       - ./backend/tests/fixtures/media/sample_transcript.json:/app/fixtures/sample_transcript.json:ro
     ports:
       # Loopback only: it accepts any audio with no authentication, so it must

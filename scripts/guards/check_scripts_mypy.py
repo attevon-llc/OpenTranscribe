@@ -37,6 +37,7 @@ IMPORT_ROOTS = (
     'scripts/lib',
     'scripts/ops',
     'scripts/dev',
+    'scripts/test',
     'scripts/bench',
     'scripts/bench/live_goldens',
     'scripts/bench/perf/load',

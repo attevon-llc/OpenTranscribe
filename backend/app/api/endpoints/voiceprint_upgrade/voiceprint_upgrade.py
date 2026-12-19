@@ -24,6 +24,7 @@ from app.api.endpoints.auth.lifecycle_gates import _get_client_info
 from app.api.endpoints.voiceprint_upgrade.voiceprint_upgrade_wire import ThrottleRequest
 from app.api.endpoints.voiceprint_upgrade.voiceprint_upgrade_wire import VoiceprintUpgradeBanner
 from app.api.endpoints.voiceprint_upgrade.voiceprint_upgrade_wire import VoiceprintUpgradeStatus
+from app.api.response_docs import body_response
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.core.role_names import ROLE_SUPER_ADMIN
@@ -123,7 +124,7 @@ def set_upgrade_throttle(
 @admin_router.get(
     "/export.csv",
     response_class=StreamingResponse,
-    responses={200: {"content": {"text/csv": {}}}},
+    responses=body_response("The run's skipped items or reviews as CSV.", "text/csv"),
 )
 def export_upgrade_csv(
     request: Request,

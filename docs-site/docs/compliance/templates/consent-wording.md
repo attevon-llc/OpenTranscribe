@@ -14,7 +14,7 @@ open-source core; a text you adopt for it needs its own review.
 
 ## The shipped texts
 
-{/*shot: privacy-notice-override*/}
+![/settings > Privacy & data rights > Policy: Replacing a consent notice with your own text](/img/screenshots/settings/privacy-notice-override.png)
 
 | Notice key | Version | Purpose | Used by | Written for |
 |---|---|---|---|---|

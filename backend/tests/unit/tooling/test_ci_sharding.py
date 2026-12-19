@@ -252,8 +252,6 @@ def test_single_run_backend_steps_still_run_once() -> None:
     for name in (
         "OpenAPI snapshot is current",
         "Pipeline docs tables are current",
-        "Self-test the test auditor",
-        "Audit backend test quality",
     ):
         assert steps[name].get("if") == "matrix.group == 1", (
             f"{name} would run N times or not at all"

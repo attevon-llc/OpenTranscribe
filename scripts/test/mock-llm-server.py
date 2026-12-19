@@ -37,8 +37,10 @@ import os
 import re
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any
+from http.server import ThreadingHTTPServer
+from typing import Any, override
+
+from mock_http import JsonHandler
 
 MODEL_ID = 'mock-gpt'
 
@@ -296,23 +298,10 @@ def _reply_text(model: str, messages: list[dict], system_sha256: str) -> str:
     return REPLY_TEMPLATE.format(topic=_topic_from(messages))
 
 
-class Handler(BaseHTTPRequestHandler):
+class Handler(JsonHandler):
     """HTTP handler serving scripted OpenAI-style chat responses."""
 
-    protocol_version = 'HTTP/1.1'
-
-    def log_message(self, fmt: str, *args: object) -> None:  # quieter console
-        """Print request log lines to stdout instead of stderr."""
-        print(f'  {self.address_string()} {fmt % args}')
-
-    def _json(self, payload: dict, status: int = 200) -> None:
-        body = json.dumps(payload).encode()
-        self.send_response(status)
-        self.send_header('Content-Type', 'application/json')
-        self.send_header('Content-Length', str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-
+    @override
     def do_GET(self) -> None:
         # Model discovery — the app lists models for OpenAI-compatible providers.
         """Serve the model list and request log endpoints."""
@@ -331,6 +320,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._json({'status': 'ok', 'model': MODEL_ID})
 
+    @override
     def do_POST(self) -> None:
         """Serve chat completions according to the selected scenario, plus the request-log reset."""
         length = int(self.headers.get('Content-Length') or 0)

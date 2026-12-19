@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.api.deps_context import get_current_context
 from app.api.deps_context import refuse_under_support_grant
 from app.api.endpoints.auth import get_current_active_user
+from app.api.response_docs import event_stream_response
 from app.auth.audit_events import AuditEventType
 from app.core.exceptions import DomainError
 from app.db.base import get_db
@@ -217,7 +218,12 @@ def _cached_outcome_frame(cached: bytes | str, requester_id: int) -> str:
     return sse("ready", {k: v for k, v in outcome.items() if k != "file_ids"})
 
 
-@router.get("/bulk-export-stream", dependencies=[Depends(refuse_under_support_grant)])
+@router.get(
+    "/bulk-export-stream",
+    dependencies=[Depends(refuse_under_support_grant)],
+    response_class=StreamingResponse,
+    responses=event_stream_response("Progress of the bulk export as Server-Sent Events."),
+)
 def bulk_export_stream(
     job: str = Query(..., description="Job id returned by /bulk-export/prepare"),
     db: Session = Depends(get_db),

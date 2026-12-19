@@ -33,6 +33,7 @@ from app.api.deps_context import get_current_context
 from app.api.endpoints.chat.common import get_owned_conversation
 from app.api.endpoints.chat.export_redaction import mask_citations
 from app.api.endpoints.chat.export_redaction import resolve_export_policy
+from app.api.response_docs import body_response
 from app.auth.audit_events import AuditEventType
 from app.db.base import get_db
 from app.models.chat import ROLE_USER
@@ -236,7 +237,11 @@ def _render_json(conversation: _ExportConversation, messages: list[_ExportMessag
     return json.dumps(payload, indent=2, ensure_ascii=False)
 
 
-@router.get("/conversations/{conversation_uuid}/export")
+@router.get(
+    "/conversations/{conversation_uuid}/export",
+    response_class=Response,
+    responses=body_response("The conversation as a download.", "text/markdown", "application/json"),
+)
 def export_conversation(
     conversation_uuid: str,
     request: Request,

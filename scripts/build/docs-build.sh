@@ -11,7 +11,9 @@
 #      else <main checkout>/docs-site/node_modules)       -> link it with
 #                                                           scripts/dev/link-shared-node-modules.sh.
 #   3. this is a linked worktree and there is none        -> skip with a message, exit 0 (the
-#                                                           main checkout's push run and CI build).
+#                                                           main checkout's push run and CI build);
+#      in a whole-tree run (OT_PRECOMMIT_ALL_FILES=1, set by safe-precommit.sh for --all-files)
+#      exit 4, NOT MEASURED: a wave leg must not report a build it skipped as green.
 #   4. the main checkout or CI                            -> `npm ci --ignore-scripts`; CI's
 #      pre-push setup never installs docs-site, so this fallback is what keeps the build covered.
 set -euo pipefail
@@ -41,6 +43,10 @@ if [[ ! -d node_modules ]]; then
             echo "docs-build: skipped. $repo is a linked worktree with no docs-site/node_modules and" \
                 "no shared one at $shared (set OT_SHARED_DOCS_NODE_MODULES). Worktrees never run" \
                 "npm ci; the main checkout's push run and CI build the docs." >&2
+            if [[ "${OT_PRECOMMIT_ALL_FILES:-}" == 1 ]]; then
+                echo "docs-build: NOT MEASURED in a whole-tree run (exit 4): nothing was built." >&2
+                exit 4
+            fi
             exit 0
         fi
         "$here/../dev/link-shared-node-modules.sh" --package-dir docs-site "$shared"

@@ -137,6 +137,12 @@ main() {
         exit 0
     fi
 
+    # Tell the hooks this run claims the whole tree: a hook that cannot measure (docs-build in
+    # a worktree with no node_modules) then exits NOT MEASURED instead of a silent 0.
+    local arg
+    for arg in "$@"; do
+        [[ $arg == --all-files || $arg == -a ]] && export OT_PRECOMMIT_ALL_FILES=1
+    done
     echo -e "${GREEN}safe-precommit: guards clear -- running pre-commit${NC}"
     "$pre_commit_bin" "$@"
 }

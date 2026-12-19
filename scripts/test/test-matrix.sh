@@ -597,7 +597,7 @@ run_leg_inner() {
     fi
 
     local reuse_key="" reuse_tree="" reused_from
-    if [[ "$REUSE" == "true" ]] && reuse_key_for "$id" "$cmd"; then
+    if [[ "${REUSE:-false}" == "true" ]] && reuse_key_for "$id" "$cmd"; then
         if reused_from="$(result_cache lookup "$reuse_key" --field run_dir)"; then
             LEG_VERDICT=PASS
             LEG_REUSED_FROM="${reused_from:-unknown}"

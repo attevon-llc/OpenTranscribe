@@ -123,6 +123,7 @@ fails when it is stale.
 | `scripts/dev/feature_inventory.py` | Feature-parity inventory: prove the externally visible surface is unchanged between two refs. |
 | `scripts/dev/feature_inventory_backend.py` | Backend half of the feature-inventory tool (see feature_inventory.py). |
 | `scripts/dev/feature_inventory_diff.py` | Diff and accept-file logic for the feature inventory (see feature_inventory.py). |
+| `scripts/dev/frontend-check-selftest.sh` | Self-test for scripts/dev/frontend-check.sh (speed plan H-5: parallel steps). |
 | `scripts/dev/frontend-check.sh` | Frontend Build Verification Script Runs eslint, i18n parity, svelte-check, vitest, the test-quality auditors, and vite build, with optional Claude Code auto-fix |
 | `scripts/dev/lane-check.sh` | lane-check.sh: the fast whole-tree guards, in one command, before a change is handed in. |
 | `scripts/dev/link-shared-node-modules.sh` | Gives a worktree's frontend (or docs-site) the packages of another checkout's node_modules without `npm ci`. |

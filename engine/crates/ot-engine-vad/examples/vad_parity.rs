@@ -12,7 +12,7 @@
 //!
 //! `<inputs>/b3/<name>.json` names each recording's WAV (`audio`); `<out>/outputs.json` holds, per
 //! recording, one probability per 512-sample frame and the speech regions under the app's
-//! defaults (`DEFAULT_VAD_*` of `backend/app/core/constants.py`), exactly as
+//! defaults (`DEFAULT_VAD_*` of `backend/app/core/constants/transcription.py`), exactly as
 //! `oracle_vad.py` writes them for faster-whisper 1.2.1, plus the scan's wall time.
 
 use std::error::Error;

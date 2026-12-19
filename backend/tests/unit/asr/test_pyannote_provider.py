@@ -149,23 +149,26 @@ def test_model_resolution_uses_correct_pyannote_ids():
     assert _provider("bogus")._resolve_models()[1] == "parakeet-tdt-0.6b-v3"
 
 
+_TWO_SPEAKER_OUTPUT = {
+    "turnLevelTranscription": [
+        {"start": 0.5, "end": 2.3, "text": "Hello, how are you?", "speaker": "SPEAKER_00"},
+        {"start": 2.5, "end": 4.0, "text": "I am fine thanks", "speaker": "SPEAKER_01"},
+    ],
+    "wordLevelTranscription": [
+        {"start": 0.5, "end": 0.8, "text": "Hello,", "speaker": "SPEAKER_00"},
+        {"start": 0.9, "end": 1.2, "text": "how", "speaker": "SPEAKER_00"},
+        {"start": 1.3, "end": 1.6, "text": "are", "speaker": "SPEAKER_00"},
+        {"start": 1.7, "end": 2.3, "text": "you?", "speaker": "SPEAKER_00"},
+        {"start": 2.5, "end": 2.8, "text": "I", "speaker": "SPEAKER_01"},
+        {"start": 2.9, "end": 3.2, "text": "am", "speaker": "SPEAKER_01"},
+        {"start": 3.3, "end": 3.6, "text": "fine", "speaker": "SPEAKER_01"},
+        {"start": 3.7, "end": 4.0, "text": "thanks", "speaker": "SPEAKER_01"},
+    ],
+}
+
+
 def test_parse_response_reads_text_field_and_attaches_words():
-    output = {
-        "turnLevelTranscription": [
-            {"start": 0.5, "end": 2.3, "text": "Hello, how are you?", "speaker": "SPEAKER_00"},
-            {"start": 2.5, "end": 4.0, "text": "I am fine thanks", "speaker": "SPEAKER_01"},
-        ],
-        "wordLevelTranscription": [
-            {"start": 0.5, "end": 0.8, "text": "Hello,", "speaker": "SPEAKER_00"},
-            {"start": 0.9, "end": 1.2, "text": "how", "speaker": "SPEAKER_00"},
-            {"start": 1.3, "end": 1.6, "text": "are", "speaker": "SPEAKER_00"},
-            {"start": 1.7, "end": 2.3, "text": "you?", "speaker": "SPEAKER_00"},
-            {"start": 2.5, "end": 2.8, "text": "I", "speaker": "SPEAKER_01"},
-            {"start": 2.9, "end": 3.2, "text": "am", "speaker": "SPEAKER_01"},
-            {"start": 3.3, "end": 3.6, "text": "fine", "speaker": "SPEAKER_01"},
-            {"start": 3.7, "end": 4.0, "text": "thanks", "speaker": "SPEAKER_01"},
-        ],
-    }
+    output = _TWO_SPEAKER_OUTPUT
     segments = _provider()._parse_response(output)
 
     assert len(segments) == 2
@@ -430,7 +433,15 @@ def test_transcribe_job_submission_error_surfaces_response_body_via_err_detail(t
 # ── transcribe(): step 4 (polling loop) ─────────────────────────────────────────────────
 
 
-def test_transcribe_poll_error_is_retried_not_fatal(tmp_path, caplog):
+@pytest.mark.parametrize(
+    "blip",
+    [
+        pytest.param("transient network blip", id="transient_network_blip"),
+        pytest.param("connection refused", id="typed_transport_error_still_transient"),
+    ],
+)
+def test_transcribe_poll_error_is_retried_not_fatal(tmp_path, caplog, blip):
+    """A typed httpx transport failure must stay transient, never terminal (anti-over-fix guard)."""
     audio_path = _make_audio_file(tmp_path)
     provider = _provider()
     config = ASRConfig(language="en")
@@ -444,9 +455,7 @@ def test_transcribe_poll_error_is_retried_not_fatal(tmp_path, caplog):
     with (
         patch("httpx.post", side_effect=_dispatch_post(upload_url_resp, job_resp, job_capture)),
         patch("httpx.put", return_value=_FakeResponse()),
-        patch(
-            "httpx.get", side_effect=[httpx.ConnectError("transient network blip"), succeeded_resp]
-        ) as mock_get,
+        patch("httpx.get", side_effect=[httpx.ConnectError(blip), succeeded_resp]) as mock_get,
         patch("time.sleep"),
         caplog.at_level(logging.WARNING),
     ):
@@ -534,22 +543,7 @@ def test_transcribe_full_success_assembles_result_and_progress_sequence(tmp_path
     job_capture: dict[str, dict] = {}
     upload_url_resp = _FakeResponse(json_data={"url": "https://upload.example.com/put-url"})
     job_resp = _FakeResponse(json_data={"jobId": "job-abc123"})
-    output = {
-        "turnLevelTranscription": [
-            {"start": 0.5, "end": 2.3, "text": "Hello, how are you?", "speaker": "SPEAKER_00"},
-            {"start": 2.5, "end": 4.0, "text": "I am fine thanks", "speaker": "SPEAKER_01"},
-        ],
-        "wordLevelTranscription": [
-            {"start": 0.5, "end": 0.8, "text": "Hello,", "speaker": "SPEAKER_00"},
-            {"start": 0.9, "end": 1.2, "text": "how", "speaker": "SPEAKER_00"},
-            {"start": 1.3, "end": 1.6, "text": "are", "speaker": "SPEAKER_00"},
-            {"start": 1.7, "end": 2.3, "text": "you?", "speaker": "SPEAKER_00"},
-            {"start": 2.5, "end": 2.8, "text": "I", "speaker": "SPEAKER_01"},
-            {"start": 2.9, "end": 3.2, "text": "am", "speaker": "SPEAKER_01"},
-            {"start": 3.3, "end": 3.6, "text": "fine", "speaker": "SPEAKER_01"},
-            {"start": 3.7, "end": 4.0, "text": "thanks", "speaker": "SPEAKER_01"},
-        ],
-    }
+    output = _TWO_SPEAKER_OUTPUT
     processing_resp = _FakeResponse(json_data={"status": "processing"})
     succeeded_resp = _FakeResponse(json_data={"status": "succeeded", "output": output})
     cb, calls = _progress_recorder()
@@ -759,38 +753,6 @@ def test_poll_canceled_status_raises_immediately(tmp_path):
         provider.transcribe(audio_path, config)
 
     assert mock_get.call_count == 1
-
-
-def test_poll_transport_error_still_retried_then_succeeds(tmp_path):
-    """Anti-over-fix guard, with a TYPED httpx error (unlike the existing generic-Exception
-    poll-retry test) — a transport failure must still be transient after the fail-fast
-    rewrite, not accidentally promoted to terminal.
-    """
-    import httpx
-
-    audio_path = _make_audio_file(tmp_path)
-    provider = _provider()
-    config = ASRConfig(language="en")
-    job_capture: dict[str, dict] = {}
-    upload_url_resp = _FakeResponse(json_data={"url": "https://upload.example.com/put-url"})
-    job_resp = _FakeResponse(json_data={"jobId": "job-1"})
-    succeeded_resp = _FakeResponse(
-        json_data={"status": "succeeded", "output": _quick_succeed_output()}
-    )
-
-    with (
-        patch("httpx.post", side_effect=_dispatch_post(upload_url_resp, job_resp, job_capture)),
-        patch("httpx.put", return_value=_FakeResponse()),
-        patch(
-            "httpx.get",
-            side_effect=[httpx.ConnectError("connection refused"), succeeded_resp],
-        ) as mock_get,
-        patch("time.sleep"),
-    ):
-        result = provider.transcribe(audio_path, config)
-
-    assert mock_get.call_count == 2
-    assert result.segments[0].text == "hi"
 
 
 def test_poll_http_500_retried_then_succeeds(tmp_path):

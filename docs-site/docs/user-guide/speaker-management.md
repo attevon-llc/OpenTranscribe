@@ -11,40 +11,23 @@ OpenTranscribe provides powerful speaker diarization and management features to 
 
 ### Choosing who detects speakers
 
-Speaker detection is chosen separately from transcription, under **Settings → Speaker Identification → Speaker Detection**:
-
-- **Automatic (recommended)**: speakers are detected on this server when the built-in model transcribes, by the cloud provider when it returns speakers, and on this server when a cloud model returns text only (on a lite deployment that last case is refused; pick another option).
-- **Always on this server's GPU**: this server detects speakers whichever model transcribes. Not available on a lite deployment.
-- **pyannote.ai cloud service**: the audio is sent to pyannote.ai, which bills your own API key.
-- **Another provider's speaker detection**: another saved transcription provider that returns speakers labels who spoke (it transcribes the whole recording and receives the audio).
-- **Off (one speaker for the whole recording)**: no speaker detection.
-
-Details, timing rules and the lite limits are on [Speaker Diarization](../features/speaker-diarization.md#where-speakers-are-detected).
-
-Detecting speakers **on this server** needs the engine's speaker models, which `scripts/ops/download-models.sh` provisions (ungated: no HuggingFace account or token). Cloud speaker detection does not.
+Speaker detection is chosen separately from transcription, under **Settings > Speaker Identification >
+Speaker Detection**: **Automatic (recommended)**, **Always on this server's GPU**, **pyannote.ai cloud
+service**, **Another provider's speaker detection** or **Off (one speaker for the whole recording)**.
+What each option does, the timing rules and the lite limits are on
+[Speaker Diarization](../features/speaker-diarization.md#where-speakers-are-detected). Detecting on
+this server needs the engine's speaker models (`./scripts/ops/download-models.sh`, no account or token
+needed); see [Engine](../operations/engine-preview.md).
 
 ### Turning Speaker Detection Off
 
-Choose **Off (one speaker for the whole recording)** in **Settings → Speaker Identification → Speaker Detection** when you do not need speaker labels (dictation, voicemail, single-speaker recordings). Every segment is assigned to one speaker, and speaker profiles and cross-file matching do not run for those files; the transcript is otherwise complete. The upload dialog has no per-file switch for this.
+Choose **Off (one speaker for the whole recording)** for dictation, voicemail or single-speaker audio.
+Every segment gets one speaker, and profiles and cross-file matching do not run for those files. The
+upload dialog has no per-file switch.
 
 ### Re-detecting Speakers
 
 To detect speakers again without re-transcribing, open the file's reprocess dialog and choose **Re-diarize Only (v4)**. It uses your **current** Speaker Detection choice: pyannote.ai if you chose it, otherwise this server's engine (a cloud transcription provider's own speakers cannot be fetched again without transcribing again). On a lite deployment, a re-run that would use this server's engine is refused before anything is changed. The dialog currently offers this stage only while your active transcription provider is the built-in model.
-
-## Speaker Identification Workflow
-
-```mermaid
-flowchart TD
-    A[New Transcription] --> B[Speaker Detection\nthis server or cloud]
-    B --> C[Extract Speaker Embeddings\nalways on this server]
-    C --> D[Match Against Global Profiles]
-    D --> E{Match of 75% or more?}
-    E -->|Yes| F[Auto-Assign Speaker Name]
-    E -->|No| H[Create New Unknown Speaker]
-    F & H --> I[Gender Estimate, can be switched off]
-    I --> J[LLM Speaker ID Optional]
-    J --> K[User Verification]
-```
 
 ## Speaker Profiles
 
@@ -64,13 +47,9 @@ Speaker profiles support profile avatars for easy visual identification. Avatars
 
 ### Cross-Video Speaker Recognition
 
-OpenTranscribe uses **voice fingerprinting** to identify the same speaker across different media files:
-
-- Voice embeddings analyzed for similarity
-- High-confidence matches auto-linked
-- Speaker labels propagate across videos
-- View all appearances of a speaker
-- Speaker profiles are automatically shared when collections are shared with other users
+OpenTranscribe compares voice embeddings across files. Matches of 75% similarity or more are linked
+automatically, labels carry across files, and a profile lists all its appearances. Profiles are shared
+when collections are shared.
 
 ### LLM-Powered Identification
 
@@ -80,11 +59,7 @@ exports comes from a name you typed or verified, or from a voice match to a prof
 confident it is: it appears in the speaker editor with its confidence, and the speaker takes the
 name only when you accept it.
 
-If LLM is configured, get AI-powered speaker name suggestions based on:
-- Conversation context
-- Topics discussed
-- Speaking patterns
-- Professional role indicators
+If an LLM is configured, it suggests names from conversation context, topics and roles.
 
 ## Global Speakers Page
 
@@ -109,7 +84,8 @@ The dedicated **Speakers** page (the **Speakers** link in the top navigation bar
 ### Review Tab
 Speakers waiting for a decision, each with a suggestion from a profile match, a voice match or an AI suggestion, and a voice sample you can play. Use **Accept** (A), **Skip** (S) or **Assign to profile…**; a suggestion changes the speaker only when you accept it.
 
-![Review tab listing speakers waiting for a decision with a Skip button and keyboard shortcuts](/img/screenshots/speakers/08-review-tab.png)
+![/speakers > Review: Voice review queue with a needs-sample chip](/img/screenshots/speakers/speakers-review-tab.png)
+![Review tab listing speakers waiting for a decision with a Skip button and keyboard shortcuts](/img/screenshots/speakers/speakers-review-tab.png)
 
 ### What removing a speaker removes
 
@@ -124,67 +100,28 @@ repair.
 
 ### What unassigning a speaker means
 
-Unassigning a speaker from a cluster tells OpenTranscribe that this section is **not that
-person**:
-
-- The speaker leaves the cluster. If the cluster has been promoted to a named profile, the
-  speaker also leaves that profile, and the name it got from the profile is removed. A name
-  you typed yourself is kept.
-- With **Prevent from rejoining this cluster** ticked (the default), the correction is
-  remembered: the speaker is marked as "not the same person" as each speaker still in the
-  cluster, and as "not this profile".
-- With it unticked, the speaker still leaves the cluster and its profile, but nothing is
-  remembered, so later matching may put it back.
-- The cluster and the profile stay for everyone else. Their stored voice average is rebuilt
-  from the speakers that remain.
-
-Nothing automatic puts a corrected speaker back: upload-time matching, **Re-cluster All**,
-voice matching after you label someone, profile suggestions, AI speaker-name suggestions and
-merges all skip it, and the speaker is no longer offered that name as a suggestion. Reprocessing
-the file (re-running speaker detection, re-transcribing, or retrying it) keeps the correction
-too: the new speaker that holds the same stretch of audio inherits it. A bulk action that
-includes a corrected speaker skips it and says so, and merging a cluster into the one the
-speaker was removed from leaves that speaker where it was, with a message saying how many
-stayed behind. Splitting speakers out of a cluster is treated the same way as unassigning
-them: the group that moves out forms a new cluster. When you merge two speakers, the
-corrections recorded on the one being merged away carry over to the speaker that remains.
-Rejecting a suggested identity for a speaker counts as a correction as well.
-
-Unassigning only acts on the cluster's own members: a speaker that is linked to the cluster's
-profile but is not in the cluster is left as it is.
-
-Automatic matching also never renames a speaker that already has a name: a speaker you named,
-or whose suggestion you accepted, keeps that name even if its voice sounds like someone else's
-cluster. Giving a cluster member a different name (or assigning it to a different profile)
-takes it out of that cluster.
+Unassigning a speaker from a cluster tells OpenTranscribe this section is **not that person**. The
+speaker leaves the cluster (and its profile, losing the name that came from the profile; a name you
+typed is kept), and the cluster's voice average is rebuilt from the rest. With **Prevent from rejoining
+this cluster** ticked (the default) the correction is remembered, and nothing automatic puts the
+speaker back: upload-time matching, **Re-cluster All**, voice matching, profile and AI suggestions,
+merges and reprocessing all honour it. Bulk actions skip a corrected speaker and say so. With it
+unticked, later matching may put the speaker back. Automatic matching also never renames a speaker
+that already has a name.
 
 To undo a correction, name that one speaker yourself: type the profile's name on it in the
 transcript, or use **Accept** or **Assign to profile…** on it in the **Review** tab (an unassigned
 speaker appears there). That clears the "not this profile" mark, and the "not the same person"
 marks against that profile's speakers, for that one speaker. Bulk actions never clear it.
 
-![Speaker management clusters view with identified speakers across all files](/img/screenshots/speakers/speaker-management-clusters.png)
+![/speakers > Clusters: Two clusters with members](/img/screenshots/speakers/speakers-clusters.png)
+![Speaker management clusters view with identified speakers across all files](/img/screenshots/speakers/speakers-clusters.png)
 
-### How accurate is clustering?
-
-Measured over every speaker of the AMI and ICSI meeting corpora (1,166 speakers, 248 people),
-with clean per-speaker voiceprints: at the default threshold a cluster almost never holds two
-different people (B-cubed precision 0.997), and the usual mistake is one person split across
-several clusters, which a **Merge** fixes. The measurement with the voiceprints the app itself
-stores is still to run, so treat clusters as suggestions to review. Numbers and method:
-`docs/results/benchmarks/v080/bank/README.md` in the repository.
-
-### Gender Classification
-
-OpenTranscribe predicts a speaker's gender from voice characteristics (pitch and timbre). It is an
-**estimate**, not a fact about the person, and it is never used to name anyone. On 116 meeting
-speakers it was right for every man and for 39 of 44 women, so a "male" estimate for a woman is
-the error to expect:
-
-- **Gender badges** appear on speaker cards, always labeled as AI estimates; a **Confirm male** / **Confirm female** control on a profile records a human confirmation
-- Used for **gender-informed cluster validation**: a cluster whose members have mixed predicted genders is flagged (**Mixed genders - review cluster**)
-- The prediction runs during transcription and can be switched off. In **Settings → Speaker Identification → Voice Attributes**, turn off **Enable speaker attribute detection** (or just **Predict gender from voice**), and use **Show predictions on speaker cards** to hide the badges
-- Administrators can run detection on existing files from the **Maintenance** tab of the same section
+Cluster quality and the gender estimate are covered in
+[Speaker Diarization](../features/speaker-diarization.md). In short: a cluster almost never holds two
+different people (B-cubed precision 0.997 on AMI and ICSI), the usual mistake is one person split across
+clusters (fix with **Merge**), and gender badges are labelled AI estimates that can be hidden or switched
+off under **Settings > Speaker Identification > Voice Attributes**. Treat clusters as suggestions to review.
 
 ## Speaker Analytics
 
@@ -202,7 +139,9 @@ As you type, matching [speaker profiles](#speaker-profiles) are listed under the
 
 The menu's **New speaker for this segment…** option is a different action: it creates an additional speaker and assigns only the segment you clicked to it. Use it when a segment was attributed to the wrong person, not to name the speaker you already have.
 
-![Speaker editor showing identified speakers with voice match confidence](/img/screenshots/speakers/speaker-editor-panel.png)
+![/files/file > Edit Speakers: One name being typed](/img/screenshots/speakers/speakers-editor-panel.png)
+{/*shot: speakers-voice-match-suggestions*/}
+![Speaker editor showing identified speakers with voice match confidence](/img/screenshots/speakers/speakers-editor-panel.png)
 
 ### Jump-to-Timestamp in Speaker Editor
 
@@ -212,11 +151,10 @@ The speaker editor includes jump-to-timestamp links next to each segment ([#147]
 - Useful for quickly verifying speaker assignments by listening to the actual audio
 - Works for both named profiles and unnamed clusters
 
+{/*shot: speakers-merge-dialog*/}
 ### Merge Speakers
 
 If diarization split one speaker into several, open **Merge Speakers** in the speaker editor, select two or more speakers, choose **Merge Selected (N)**, pick the **Target Speaker** to keep and choose **Confirm Merge into \<name>**. All their segments move to that speaker. On the Speakers page, a cluster card also has a **Merge** button.
-
-## Configuration
 
 ## Troubleshooting
 
@@ -226,7 +164,7 @@ If diarization split one speaker into several, open **Merge Speakers** in the sp
 - Speaker Detection is set to **Off** (every segment gets one speaker)
 - Single speaker in audio
 - Poor audio quality
-- For detection on this server: the engine's models are not downloaded (run `./opentranscribe.sh download-models`)
+- For detection on this server: the engine's models are not downloaded (run `./scripts/ops/download-models.sh`)
 
 **Solutions**:
 - Check **Settings → Speaker Identification → Speaker Detection**, then re-detect speakers (see [Re-detecting Speakers](#re-detecting-speakers))

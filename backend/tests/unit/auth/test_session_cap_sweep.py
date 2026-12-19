@@ -12,64 +12,17 @@ Celery task shell's overlap lock against fakes (matching
 from __future__ import annotations
 
 import contextlib
-import uuid
-from datetime import UTC
-from datetime import datetime
-from datetime import timedelta
 
 import pytest
-from sqlalchemy.orm import Session
 
 from app.auth.audit_events import AuditEventType
-from app.auth.auth_config_service import AuthConfigService
-from app.models.refresh_token import RefreshToken
-from app.models.user import User
 from app.services.auth import session_cap_service
+from tests.fixtures.refresh_token_rows import active_count
+from tests.fixtures.refresh_token_rows import active_jtis
+from tests.fixtures.refresh_token_rows import save_session_config
+from tests.fixtures.refresh_token_rows import seed_session
 
 pytestmark = pytest.mark.xdist_group("auth_config_behaviour")
-
-
-def _save_session_config(db: Session, user: User, **config) -> None:
-    AuthConfigService.bulk_update_category(
-        db=db, category="session", config_dict=config, user_id=user.id
-    )
-
-
-def _seed_session(db: Session, user: User) -> RefreshToken:
-    now = datetime.now(UTC)
-    unique = uuid.uuid4().hex
-    row = RefreshToken(
-        user_id=user.id,
-        token_hash=f"hash-{unique}",
-        jti=str(uuid.uuid4()),
-        expires_at=now + timedelta(days=7),
-        revoked_at=None,
-        last_activity_at=now,
-        absolute_expires_at=now + timedelta(hours=8),
-        user_agent="pytest",
-        ip_address="127.0.0.1",
-    )
-    db.add(row)
-    db.commit()
-    db.refresh(row)
-    return row
-
-
-def _active_count(db: Session, user: User) -> int:
-    return (
-        db.query(RefreshToken)
-        .filter(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
-        .count()
-    )
-
-
-def _active_jtis(db: Session, user: User) -> set[str]:
-    rows = (
-        db.query(RefreshToken)
-        .filter(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
-        .all()
-    )
-    return {str(r.jti) for r in rows}
 
 
 # ── 8. only the offending user is touched ──────────────────────────────────────────
@@ -88,35 +41,35 @@ def test_sweep_touches_only_the_user_over_the_limit(
     sets belonging to these three brand-new fixture users, which the sweep must
     get right regardless of what else it also touched.
     """
-    _save_session_config(db_session, super_admin_user, max_concurrent_sessions=3)
+    save_session_config(db_session, super_admin_user, max_concurrent_sessions=3)
 
-    over_rows = [_seed_session(db_session, normal_user) for _ in range(5)]  # over
-    at_rows = [_seed_session(db_session, admin_user) for _ in range(3)]  # exactly at
-    under_rows = [_seed_session(db_session, super_admin_user)]  # under
+    over_rows = [seed_session(db_session, normal_user) for _ in range(5)]  # over
+    at_rows = [seed_session(db_session, admin_user) for _ in range(3)]  # exactly at
+    under_rows = [seed_session(db_session, super_admin_user)]  # under
 
     report = session_cap_service.run_session_cap_sweep(db_session)
 
     assert report["status"] == "ok"
     # The over-limit user: exactly the newest 3 (highest id) survive.
-    live_over = _active_jtis(db_session, normal_user)
+    live_over = active_jtis(db_session, normal_user)
     assert live_over == {str(r.jti) for r in sorted(over_rows, key=lambda r: r.id)[-3:]}
     # The at-limit and under-limit users are untouched, by exact JTI set.
-    assert _active_jtis(db_session, admin_user) == {str(r.jti) for r in at_rows}
-    assert _active_jtis(db_session, super_admin_user) == {str(r.jti) for r in under_rows}
+    assert active_jtis(db_session, admin_user) == {str(r.jti) for r in at_rows}
+    assert active_jtis(db_session, super_admin_user) == {str(r.jti) for r in under_rows}
 
 
 # ── 9. limit == 0 is unlimited, and touches nothing ─────────────────────────────────
 
 
 def test_sweep_is_disabled_at_limit_zero(db_session, normal_user):
-    _save_session_config(db_session, normal_user, max_concurrent_sessions=0)
+    save_session_config(db_session, normal_user, max_concurrent_sessions=0)
     for _ in range(10):
-        _seed_session(db_session, normal_user)
+        seed_session(db_session, normal_user)
 
     report = session_cap_service.run_session_cap_sweep(db_session)
 
     assert report == {"status": "disabled", "reason": "unlimited"}
-    assert _active_count(db_session, normal_user) == 10
+    assert active_count(db_session, normal_user) == 10
 
 
 # ── 10. lock contention: the task must not even try ─────────────────────────────────
@@ -158,9 +111,9 @@ def test_sweep_emits_one_audit_event_per_offending_user(
     events: list[dict] = []
     monkeypatch.setattr(session_cap_service.audit_logger, "log", lambda **kw: events.append(kw))
 
-    _save_session_config(db_session, super_admin_user, max_concurrent_sessions=2)
+    save_session_config(db_session, super_admin_user, max_concurrent_sessions=2)
     for _ in range(4):
-        _seed_session(db_session, normal_user)
+        seed_session(db_session, normal_user)
 
     session_cap_service.run_session_cap_sweep(db_session)
 

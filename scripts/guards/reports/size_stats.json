@@ -1,0 +1,122 @@
+{
+  "date": "2026-12-18",
+  "version": 1,
+  "groups": {
+    "Python (non-test)": {
+      "files": 2539,
+      "median": 144,
+      "p90": 412,
+      "p95": 509,
+      "max": 999,
+      "over_soft": 132,
+      "over_hard": 0,
+      "debt": {
+        "files_over_hard": 0,
+        "lines_above_hard": 0,
+        "lines_above_soft": 13854
+      }
+    },
+    "TypeScript/JS (non-test)": {
+      "files": 560,
+      "median": 70,
+      "p90": 221,
+      "p95": 298,
+      "max": 991,
+      "over_soft": 9,
+      "over_hard": 0,
+      "debt": {
+        "files_over_hard": 0,
+        "lines_above_hard": 0,
+        "lines_above_soft": 1664
+      }
+    },
+    "Shell (non-test)": {
+      "files": 287,
+      "median": 156,
+      "p90": 537,
+      "p95": 750,
+      "max": 986,
+      "over_soft": 32,
+      "over_hard": 0,
+      "debt": {
+        "files_over_hard": 0,
+        "lines_above_hard": 0,
+        "lines_above_soft": 6918
+      },
+      "allowlisted": {
+        "files": 2,
+        "lines_above_hard": 3626
+      }
+    },
+    "Rust (non-test)": {
+      "files": 906,
+      "median": 196,
+      "p90": 460,
+      "p95": 557,
+      "max": 963,
+      "over_soft": 70,
+      "over_hard": 0,
+      "debt": {
+        "files_over_hard": 0,
+        "lines_above_hard": 0,
+        "lines_above_soft": 9502
+      }
+    },
+    "Tests (py/ts/js/sh)": {
+      "files": 4858,
+      "median": 140,
+      "p90": 405,
+      "p95": 550,
+      "max": 1478,
+      "over_soft": 25,
+      "over_hard": 0,
+      "debt": {
+        "files_over_hard": 0,
+        "lines_above_hard": 0,
+        "lines_above_soft": 4338
+      }
+    },
+    "Svelte <script> logic": {
+      "files": 617,
+      "median": 42,
+      "p90": 171,
+      "p95": 297,
+      "max": 596,
+      "over_soft": 11,
+      "over_hard": 0,
+      "debt": {
+        "files_over_hard": 0,
+        "lines_above_hard": 0,
+        "lines_above_soft": 848
+      }
+    },
+    "Svelte total file": {
+      "files": 617,
+      "median": 163,
+      "p90": 520,
+      "p95": 673,
+      "max": 1350,
+      "over_soft": 7,
+      "over_hard": 0,
+      "debt": {
+        "files_over_hard": 0,
+        "lines_above_hard": 0,
+        "lines_above_soft": 942
+      }
+    },
+    "CLAUDE.md": {
+      "files": 105,
+      "median": 67,
+      "p90": 145,
+      "p95": 177,
+      "max": 199,
+      "over_soft": 10,
+      "over_hard": 0,
+      "debt": {
+        "files_over_hard": 0,
+        "lines_above_hard": 0,
+        "lines_above_soft": 324
+      }
+    }
+  }
+}

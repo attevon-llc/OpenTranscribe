@@ -2,7 +2,7 @@
 title: "Transcription engine"
 description: "How local transcription works in OpenTranscribe: models, languages, word timestamps, audio preprocessing, cleanup and custom vocabulary."
 ---
-{/*shot: settings-asr-engine*/}
+![/settings > Transcription > Model: ASR engine selector](/img/screenshots/settings/settings-asr-engine.png)
 
 OpenTranscribe transcribes with the **engine** (`ot-engine`), a Rust service that runs Whisper and NVIDIA Parakeet natively on your GPU (or on the CPU when there is none). The same engine detects speakers, times words and computes voiceprints. Cloud ASR providers are an alternative. See [Engine](../operations/engine-preview.md) for how it runs and [Local transcription models](./local-transcription-models.md) for the model list and the Whisper-or-Parakeet routing.
 

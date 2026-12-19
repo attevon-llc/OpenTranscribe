@@ -3,6 +3,8 @@ title: "Hybrid search and neural search internals"
 description: "How OpenTranscribe merges keyword and neural search results with Reciprocal Rank Fusion, how scores are filtered, and the HNSW index parameters and search administration endpoints."
 ---
 
+![/settings > Data & Storage > Search & Indexing: Health, model chips, re-index and repair](/img/screenshots/settings/admin-search-indexing.png)
+
 Part of [OpenSearch neural search setup](./neural-search-setup.md).
 
 

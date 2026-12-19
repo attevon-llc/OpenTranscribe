@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import uuid as uuid_pkg
 from collections.abc import Callable
-from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
@@ -37,6 +36,7 @@ from app.models.user import User
 from app.models.user_asr_settings import UserASRSettings
 from app.models.user_llm_settings import UserLLMSettings
 from app.models.user_media_source import UserMediaSource
+from tests.fixtures.tag_world import acting_as
 from tests.fixtures.tag_world import join
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user
@@ -68,23 +68,8 @@ def world(db_session) -> World:
     return World(db=db, org_a=org_a, org_b=org_b, users=users)
 
 
-@contextmanager
 def _acting_as(user: User, org_id: int | None):
-    """Run requests as ``user`` in tenant ``org_id`` (None = personal workspace)."""
-    from app.api.deps_context import get_current_context
-    from app.api.endpoints.auth import get_current_active_user
-    from app.main import app
-    from app.services.access.request_context import RequestContext
-
-    app.dependency_overrides[get_current_active_user] = lambda: user
-    app.dependency_overrides[get_current_context] = lambda: RequestContext(
-        user=user, org_id=org_id, org_role="org:member" if org_id is not None else None
-    )
-    try:
-        yield
-    finally:
-        app.dependency_overrides.pop(get_current_active_user, None)
-        app.dependency_overrides.pop(get_current_context, None)
+    return acting_as(user, org_id, "org:member")
 
 
 def _set_setting(db, user: User, key: str, value: str) -> None:

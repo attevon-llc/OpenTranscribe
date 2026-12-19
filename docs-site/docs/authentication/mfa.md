@@ -3,6 +3,8 @@ title: "Multi-factor authentication"
 description: "TOTP multi-factor authentication with backup codes: enabling it, requiring it, and how it is enforced."
 ---
 
+![/settings > Profile and Security: Erase my account card](/img/screenshots/settings/settings-erase-my-account.png)
+
 Part of [Authentication Overview](./overview.md).
 
 OpenTranscribe supports time-based one-time passwords (TOTP, RFC 6238) with one-time backup

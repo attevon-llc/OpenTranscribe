@@ -19,40 +19,50 @@ Two rules hold everywhere:
 
 ## The table
 
-| Language | Format | Lint | Types and contracts | Dead code and unused dependencies | Comments and docs |
+| Language | Format | Lint | Types and contracts | Dead code, duplicates, unused deps | Comments and docs |
 |---|---|---|---|---|---|
-| **Python** | ruff-format 0.17.6 | ruff 0.17.6 (`E F W I N UP B A S SIM PIE`), bandit 1.7.7, ratchets for complexity and broad `except` | mypy 2.4.1, scripts and hidden-mypy ratchets, import-linter | vulture, deptry | Google docstrings: `guard-docstrings` ratchet over ruff `D` |
-| **TypeScript, Svelte, JS** | prettier 3.1.0 | eslint (plain and type-aware), stylelint, a11y via svelte | svelte-check, `noUncheckedIndexedAccess` ratchet | knip, svelte-unused, unused-css, madge cycles | no JSDoc rule (see below) |
-| **Rust** (`engine/`) | rustfmt | clippy `-D warnings` plus the workspace lint table in `engine/Cargo.toml` | rustc | cargo-shear 1.14.1, `unreachable_pub`, `unused_qualifications` | `missing_docs`, `missing_errors_doc`, `missing_panics_doc`, rustdoc broken links denied |
-| **Rust** (`tools/engine-spikes/`) | rustfmt | clippy `-D warnings` | rustc | cargo-shear 1.14.1 | rustdoc warnings denied |
-| **Protobuf** (`engine/proto/`) | `buf format` 1.76.0 | `buf lint` (STANDARD, ratcheted) | `buf breaking` (FILE) against the merge base; generated Python stubs must match | n/a | n/a |
-| **Shell** | shfmt 3.15.0 | shellcheck 0.9.0 (warning level) | n/a | n/a | n/a |
-| **Dockerfile** | n/a | hadolint 2.17.0 | n/a | n/a | n/a |
-| **GitHub workflows** | n/a | actionlint 1.7.12, zizmor 1.31.1, check-jsonschema | n/a | n/a | n/a |
-| **Markdown** | prettier (frontend only) | markdownlint-cli2 0.24.2, narrow rule set, ratcheted | docusaurus build checks links | `guard-doc-references` (paths that no longer exist) | n/a |
-| **TOML, YAML, JSON** | prettier (frontend only) | check-toml, check-yaml, check-json | cargo-deny for `Cargo.toml` sources and licences | n/a | n/a |
-| **SQL** | none, see below | none | each query file is planned against the live schema by a unit test | n/a | n/a |
-| **CUDA** | none, see below | none | PTX and cubin freshness checked by `cargo xtask kernels check` | n/a | n/a |
-| **Everywhere** | trailing whitespace, line endings, final newline | gitleaks, conventional commits, large files, merge markers | n/a | n/a | n/a |
+| **Python** | ruff-format 0.17.6 | ruff 0.17.6, bandit 1.9.4 (`backend/`), ruff `S` for `scripts/`; ratchets for complexity, broad `except`, rule families | mypy 2.4.1, scripts and hidden-mypy ratchets, import-linter | vulture, deptry, jscpd | `guard-docstrings` (ruff `D`, Google) |
+| **TypeScript, Svelte, JS** | prettier 3.1.0 with prettier-plugin-svelte 4.2.0 | eslint 10 (plain and type-aware), stylelint 18, style-literals ratchet | svelte-check, TypeScript 6, `noUncheckedIndexedAccess` ratchet | knip (and `--production`), svelte-unused, unused-css, madge cycles, jscpd | no JSDoc rule (see below) |
+| **Rust** (`engine/`) | rustfmt | clippy `-D warnings` plus the workspace lint table | rustc | cargo-shear, `unreachable_pub`, `guard-rust-unused-pub`, jscpd | `missing_docs`, rustdoc broken links denied |
+| **Rust** (`tools/engine-spikes/`) | rustfmt | clippy `-D warnings` | rustc | cargo-shear | rustdoc warnings denied |
+| **Protobuf** | `buf format` 1.76.0 | `buf lint` (STANDARD, ratcheted) | `buf breaking`; generated stubs must match | n/a | n/a |
+| **Shell** | shfmt 3.15.0, no excluded file | shellcheck (shellcheck-py 0.12.0.1, warning level) | n/a | shell dead-code and shared-helper guards, jscpd | header comment, `scripts-index-current` |
+| **Dockerfile** | n/a | hadolint 2.17.0 (by digest) | n/a | jscpd | n/a |
+| **Compose, YAML** | prettier (frontend only) | yamllint 1.38.0 ratchet, check-yaml | `docker compose config` goldens in tests | jscpd | n/a |
+| **Helm chart** | n/a | `helm-lint` (chart-testing), `helm-static` (kubeconform, schema) | `values.schema.json` | n/a | `helm-docs-current` |
+| **GitHub workflows** | n/a | actionlint 1.7.12, zizmor 1.31.1, check-jsonschema 0.39.0 | every `uses:` pinned to a SHA | n/a | n/a |
+| **SQL** | n/a | sqlfluff 4.6.1 ratchet (postgres) | query files planned against the schema by a unit test | jscpd | n/a |
+| **Markdown, docs site** | prettier (frontend only) | markdownlint-cli2 0.24.2 ratchet | Docusaurus build, `docs-typecheck` | `guard-doc-references`, `check-cited-paths`, `docs-vs-code` | page budget (`guard-docs-pages`), README budget |
+| **CUDA** | none, see below | none | PTX and cubin freshness (`cargo xtask kernels check`) | n/a | n/a |
+| **Everywhere** | whitespace, line endings, final newline | gitleaks 8.30.1 (staged and whole tree), conventional commits with one scope, large files | n/a | layout guards per tree | n/a |
+
+## Baselines and allowlists
+
+A baseline (`scripts/guards/baselines/`) freezes old findings and may only shrink; an allowlist
+(`scripts/guards/allowlists/`) holds an exception with a written reason a review accepted. A baseline
+that reaches zero is named in `baselines/ZERO`, and `guard-baseline-zero` keeps it empty. Every
+ratchet guard takes `--empty`, which ignores the baseline and prints the true state. The live count of open entries,
+per file, with the lane that empties each, is in
+`docs/design/repo-hardening/inventory/convergence.md` (on 2026-12-18: 23 of 50 baselines on `ZERO`).
+
+## Repository security posture
+
+- Secret scanning: gitleaks on staged files and over the whole tree (`check_gitleaks_tree.py`); no
+  `.gitleaksignore` entries. GitHub secret scanning and push protection are repository settings,
+  switched on when the repository is public.
+- OpenSSF Scorecard: `.github/workflows/scorecard.yml` runs on the default branch. No score is recorded
+  yet: the workflow has not run on the default branch.
+- Dependency audits block on fixable HIGH and CRITICAL (pip-audit, `npm audit`, cargo-deny, Trivy on
+  images); an ignore lives in `security/dependency-audit-allowlist.yaml` (empty) or a VEX statement.
 
 ## Where each check runs
 
 The hooks are tiered. The commit stage is the fast edit loop; the push stage carries the whole-tree
-jobs. CI runs **both** tiers (`pre-commit.yml`), except the Rust gates of `engine/`, which `engine.yml`
-runs through the same `scripts/engine/engine-cargo-hook.sh` arms (`backend/tests/unit/tooling/test_engine_gates_wired.py`
-fails when a hook and its CI step drift apart). `scripts/dev/lane-check.sh` runs the fast Python and
-frontend guards in one command; the guards that need a toolchain pre-commit provisions (buf, markdownlint,
-cargo) are run by their hooks.
-
-| Check | Hook id | Stage |
-|---|---|---|
-| shfmt | `shfmt` | commit |
-| buf format, buf lint ratchet | `buf-format`, `buf-lint-ratchet` | commit |
-| buf breaking | `buf-breaking` | push (needs history; CI checks out all of it) |
-| cargo-shear | `engine-shear`, `engine-spikes-shear`, `whisper-native-shear` | commit |
-| docstring ratchet | `guard-docstrings` | commit |
-| Markdown ratchet | `guard-markdown` | commit |
-| eslint ratchet (now includes `frontend/scripts/`) | `guard-eslint-ratchet` | push |
+jobs (the frontend build, `bandit -r`, `docs-vs-code`, `check-cited-paths`, the eslint ratchet). CI runs
+**both** tiers (`pre-commit.yml`), except the Rust gates of `engine/`, which `engine.yml` runs through
+the same `scripts/engine/engine-cargo-hook.sh` arms (`test_engine_gates_wired.py` fails when they
+drift). `scripts/dev/lane-check.sh` runs the fast guards in one command; it does not run the push
+stage, so run `scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push` before a merge.
 
 ## Rust
 
@@ -100,10 +110,7 @@ else `origin/master`.
 
 ## Shell
 
-`shfmt -i 4 -ci`. 29 scripts are excluded in `.pre-commit-config.yaml`, each for a measured reason: unit
-tests read their text with regexes (the `case` arms of `opentr.sh`, indentation-anchored function bodies),
-or formatting would push them past their `file_size` baseline. To bring one in, update the tests that
-parse it or split it, then delete it from the exclude list. shfmt reads `[key]=` in an array literal as
+`shfmt -i 4 -ci` over every tracked shell file; the exclude list is empty. shfmt reads `[key]=` in an array literal as
 an arithmetic subscript, so an unquoted hyphenated key (`[mock-asr]=`) is rewritten into a different
 key; quote such keys.
 
@@ -161,9 +168,6 @@ code, never in a baseline (a baseline freezes what existed when the gate arrived
 - **TOML formatting (taplo).** It rewrites the hand-aligned, commented arrays in `pyproject.toml`,
   `backend/deptry.toml` and a few others (about 800 changed lines in five files even with every
   auto-expand option off) and adds nothing `check-toml` does not already prove.
-- **SQL (sqlfluff).** There are 23 `.sql` files: 20 are replayable perf queries that
-  `test_query_review_sql_files.py` plans against the current schema, and 3 are superseded one-offs.
-  Migrations are Python (ruff) with raw SQL strings (bandit and the migration-safety guard).
 - **CUDA.** One `.cu` file, in a throwaway spike whose build records the source hash; the engine's own
   kernels are Rust. Reformatting would invalidate the recorded hash for no gain.
 - **TypeScript and Svelte documentation rules.** `eslint-plugin-jsdoc` is not a dependency of the

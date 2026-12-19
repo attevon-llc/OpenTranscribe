@@ -2,7 +2,7 @@
 title: "OpenSearch neural search setup"
 description: "Set up neural (semantic) search in OpenTranscribe: the engine's embeddings, the embedding model catalog, choosing a model, reindexing, offline use and scaling."
 ---
-{/*shot: admin-search-indexing*/}
+![/settings > Data & Storage > Search & Indexing: Health, model chips, re-index and repair](/img/screenshots/settings/admin-search-indexing.png)
 
 Neural search enables AI-powered semantic search capabilities in OpenTranscribe, allowing users to find transcripts based on meaning and context rather than just keywords.
 

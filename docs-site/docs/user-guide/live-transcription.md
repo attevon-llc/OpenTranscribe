@@ -4,6 +4,8 @@ description: Transcribe a microphone while you speak, see who is speaking, and w
 
 # Live transcription
 
+![/live: Start screen with microphone and model](/img/screenshots/workflow/live-start.png)
+
 **Live transcription** turns what a microphone hears into text while it is spoken, with a label
 for each speaker. When you stop, the recording is saved as a normal file and gets a full
 transcript, which replaces the live draft. The speech recognition runs on this server's engine
@@ -13,6 +15,8 @@ transcript, which replaces the live draft. The speech recognition runs on this s
 Everyone you record should know they are being recorded and transcribed. The setup page says so
 before you start.
 :::
+
+![/live: Start screen with microphone and model](/img/screenshots/workflow/live-start.png)
 
 ## Start a session
 
@@ -43,6 +47,8 @@ A language one engine does not cover goes to the next one under **Automatic**.
 
 If live text is not available for your language, speakers are still tracked and the transcript is
 ready after you stop.
+
+{/*shot: live-session*/}
 
 ## While you speak
 

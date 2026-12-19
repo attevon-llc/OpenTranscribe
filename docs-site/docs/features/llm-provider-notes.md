@@ -2,7 +2,7 @@
 title: "LLM provider notes"
 description: "LLM provider notes"
 ---
-{/*shot: llm-connections-provider-picker*/}
+![Add connection > Provider: Cloud and self-hosted groups](/img/screenshots/settings/llm-connections-provider-picker.png)
 
 Part of [LLM Integration](./llm-integration.md).
 

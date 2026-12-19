@@ -52,28 +52,9 @@ from app.services.chat import evidence as chat_evidence
 from app.services.chat.retrieval import RetrievalResult
 from app.services.chat.settings import ChatSettings
 from app.services.search.chunk_retrieval import ChunkHit
+from tests.fixtures.media_rows import add_titled_video
 
 pytestmark = pytest.mark.unit
-
-
-def _make_file(db, user, *, quarantined=False, title="Recording"):
-    from app.models.media import MediaFile
-
-    media = MediaFile(
-        uuid=uuid_pkg.uuid4(),
-        user_id=user.id,
-        filename=f"{title}.mp4",
-        title=title,
-        storage_path=f"media/test/{uuid_pkg.uuid4()}.mp4",
-        content_type="video/mp4",
-        file_size=1000,
-        status="completed",
-        is_quarantined=quarantined,
-    )
-    db.add(media)
-    db.commit()
-    db.refresh(media)
-    return media
 
 
 def _hit(file_uuid: str, *, index: int = 0, digest_section: int | None = None) -> ChunkHit:
@@ -94,7 +75,7 @@ def _hit(file_uuid: str, *, index: int = 0, digest_section: int | None = None) -
 
 def test_drop_quarantined_hits_removes_a_quarantined_files_chunk(db_session, normal_user):
     """LEAK: a quarantined file's chunk hit must not survive the filter."""
-    blocked = _make_file(db_session, normal_user, quarantined=True, title="Blocked")
+    blocked = add_titled_video(db_session, normal_user, quarantined=True, title="Blocked")
 
     kept = chat_evidence._drop_quarantined_hits(db_session, [_hit(str(blocked.uuid))])
 
@@ -104,7 +85,7 @@ def test_drop_quarantined_hits_removes_a_quarantined_files_chunk(db_session, nor
 def test_drop_quarantined_hits_removes_a_quarantined_files_digest(db_session, normal_user):
     """LEAK, digest plane: `mask_chunks`/`mask_digests` are two different callers,
     and the earlier version of this fix only ran the check on one of them."""
-    blocked = _make_file(db_session, normal_user, quarantined=True, title="Blocked")
+    blocked = add_titled_video(db_session, normal_user, quarantined=True, title="Blocked")
 
     kept = chat_evidence._drop_quarantined_hits(
         db_session, [_hit(str(blocked.uuid), digest_section=0)]
@@ -119,7 +100,7 @@ def test_drop_quarantined_hits_keeps_an_ordinary_accessible_hit(db_session, norm
     A leak fix that also drops ordinary content is a failure, not a pass — this
     repo has shipped incidents in both directions.
     """
-    ok = _make_file(db_session, normal_user, quarantined=False, title="Fine")
+    ok = add_titled_video(db_session, normal_user, quarantined=False, title="Fine")
 
     kept = chat_evidence._drop_quarantined_hits(db_session, [_hit(str(ok.uuid))])
 
@@ -128,8 +109,8 @@ def test_drop_quarantined_hits_keeps_an_ordinary_accessible_hit(db_session, norm
 
 def test_drop_quarantined_hits_filters_a_mixed_list(db_session, normal_user):
     """One quarantined hit must not take down the rest of the batch with it."""
-    blocked = _make_file(db_session, normal_user, quarantined=True, title="Blocked")
-    ok = _make_file(db_session, normal_user, quarantined=False, title="Fine")
+    blocked = add_titled_video(db_session, normal_user, quarantined=True, title="Blocked")
+    ok = add_titled_video(db_session, normal_user, quarantined=False, title="Fine")
 
     kept = chat_evidence._drop_quarantined_hits(
         db_session, [_hit(str(blocked.uuid), index=0), _hit(str(ok.uuid), index=1)]
@@ -232,7 +213,7 @@ def test_unscoped_turn_retrieves_zero_chunk_hits_from_a_quarantined_file(
     pipeline enforced it either, so a quarantined recording's chunks were fully
     retrievable through an ordinary "ask about anything" turn.
     """
-    blocked = _make_file(db_session, normal_user, quarantined=True, title="Blocked")
+    blocked = add_titled_video(db_session, normal_user, quarantined=True, title="Blocked")
 
     masked, _meta, _counted, _overview, _synthesis, _recurrence = _run_prepare_context(
         monkeypatch, db_session, normal_user, chunks=[_hit(str(blocked.uuid))], digests=[]
@@ -250,7 +231,7 @@ def test_unscoped_turn_retrieves_zero_digest_hits_from_a_quarantined_file(
     not interchangeable), so the drop has to run over `result.digests` too, not
     just `result.chunks`.
     """
-    blocked = _make_file(db_session, normal_user, quarantined=True, title="Blocked")
+    blocked = add_titled_video(db_session, normal_user, quarantined=True, title="Blocked")
 
     masked, meta, _counted, _overview, _synthesis, _recurrence = _run_prepare_context(
         monkeypatch,
@@ -274,7 +255,7 @@ def test_quarantine_drop_does_not_impersonate_a_masking_failure(
     masking == 0` — two facts that contradicted each other and pointed the
     reader at masking, which never ran on this chunk at all.
     """
-    blocked = _make_file(db_session, normal_user, quarantined=True, title="Blocked")
+    blocked = add_titled_video(db_session, normal_user, quarantined=True, title="Blocked")
 
     _masked, meta, _counted, _overview, _synthesis, _recurrence = _run_prepare_context(
         monkeypatch, db_session, normal_user, chunks=[_hit(str(blocked.uuid))], digests=[]
@@ -292,7 +273,7 @@ def test_quarantine_drop_counter_absent_when_nothing_was_quarantined(
 ):
     """Control: an ordinary turn must not carry the new key at all — it is
     documented (`service.py`) as present only when a drop actually happened."""
-    ok = _make_file(db_session, normal_user, quarantined=False, title="Fine")
+    ok = add_titled_video(db_session, normal_user, quarantined=False, title="Fine")
 
     _masked, meta, _counted, _overview, _synthesis, _recurrence = _run_prepare_context(
         monkeypatch, db_session, normal_user, chunks=[_hit(str(ok.uuid))], digests=[]
@@ -310,7 +291,7 @@ def test_unscoped_turn_still_retrieves_an_ordinary_accessible_file(
     the unscoped path unchanged. A quarantine fix that also drops ordinary
     content is a failure, not a pass.
     """
-    ok = _make_file(db_session, normal_user, quarantined=False, title="Fine")
+    ok = add_titled_video(db_session, normal_user, quarantined=False, title="Fine")
 
     masked, _meta, _counted, _overview, _synthesis, _recurrence = _run_prepare_context(
         monkeypatch, db_session, normal_user, chunks=[_hit(str(ok.uuid))], digests=[]
@@ -333,7 +314,7 @@ def test_scope_digest_hits_excludes_a_quarantined_file(db_session, normal_user):
     permission profile than the one that ends up reading the map."""
     from app.services.chat.mapreduce import scope_digest_hits
 
-    blocked = _make_file(db_session, normal_user, quarantined=True, title="Blocked")
+    blocked = add_titled_video(db_session, normal_user, quarantined=True, title="Blocked")
 
     hits = scope_digest_hits(db_session, [str(blocked.uuid)])
 
@@ -345,7 +326,7 @@ def test_scope_digest_hits_still_covers_an_ordinary_accessible_file(db_session, 
     from app.models.file_facts import FileFacts
     from app.services.chat.mapreduce import scope_digest_hits
 
-    ok = _make_file(db_session, normal_user, quarantined=False, title="Fine")
+    ok = add_titled_video(db_session, normal_user, quarantined=False, title="Fine")
     db_session.add(
         FileFacts(
             media_file_id=ok.id,
@@ -376,7 +357,6 @@ def test_scope_resolution_has_no_admin_bypass_on_any_axis(db_session, admin_user
     file to nothing — agreeing with phase 3.5's unconditional drop, which
     `test_unscoped_turn_retrieves_zero_chunk_hits_from_a_quarantined_file`
     above already covers for the unscoped case."""
-    import uuid as uuid_pkg
 
     from app.models.collection import Collection
     from app.models.collection import CollectionMember
@@ -387,7 +367,7 @@ def test_scope_resolution_has_no_admin_bypass_on_any_axis(db_session, admin_user
     from app.services.chat.context_resolver import resolve_scope_file_uuids
 
     ctx = RequestContext(user=admin_user, org_id=None)
-    blocked = _make_file(db_session, admin_user, quarantined=True, title="Blocked")
+    blocked = add_titled_video(db_session, admin_user, quarantined=True, title="Blocked")
 
     # Explicit files axis.
     explicit_scope = ChatScope(file_uuids=[str(blocked.uuid)])
@@ -426,8 +406,8 @@ def test_count_scope_files_matches_retrieval_for_an_admin_with_a_quarantined_fil
     from app.services.chat.context_resolver import count_scope_files
 
     ctx = RequestContext(user=admin_user, org_id=None)
-    _make_file(db_session, admin_user, quarantined=False, title="Fine")
-    _make_file(db_session, admin_user, quarantined=True, title="Blocked")
+    add_titled_video(db_session, admin_user, quarantined=False, title="Fine")
+    add_titled_video(db_session, admin_user, quarantined=True, title="Blocked")
 
     count = count_scope_files(db_session, ctx, ChatScope())
 
@@ -445,7 +425,7 @@ def test_scope_resolution_admin_bypass_removal_does_not_block_real_admin_access(
     from app.services.chat.context_resolver import resolve_scope_file_uuids
 
     ctx = RequestContext(user=admin_user, org_id=None)
-    ok = _make_file(db_session, admin_user, quarantined=False, title="Fine")
+    ok = add_titled_video(db_session, admin_user, quarantined=False, title="Fine")
 
     resolved = resolve_scope_file_uuids(db_session, ctx, ChatScope(file_uuids=[str(ok.uuid)]))
 

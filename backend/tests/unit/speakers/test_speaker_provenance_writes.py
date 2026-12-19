@@ -23,7 +23,6 @@ from datetime import datetime
 from typing import Any
 from unittest.mock import patch
 
-import numpy as np
 import pytest
 
 import app.core.constants.privacy as privacy_constants
@@ -32,21 +31,23 @@ from app.models.speaker import Speaker
 from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import redact_speaker_rows
-from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 from app.services.speaker_matching.thresholds import MATCHING_ORIGIN_TASK
 from app.services.speakers.speaker_provenance_view import ProvenanceViewer
 from app.services.speakers.speaker_provenance_view import attach_speaker_provenance
 from app.utils.speaker_identity_detail import llm_detail
 from app.utils.speaker_identity_detail import voiceprint_detail
+from tests.fixtures.speaker_cleanup_seams import RENAME_DELAY
 from tests.fixtures.speaker_cleanup_seams import VOICE_A
+from tests.fixtures.speaker_cleanup_seams import auto_accept_match
+from tests.fixtures.speaker_cleanup_seams import labelled_and_unlabelled
 from tests.fixtures.speaker_cleanup_seams import make_cluster
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
 from tests.fixtures.speaker_cleanup_seams import make_speaker
+from tests.fixtures.speaker_cleanup_seams import propagate_onto_typed_name
 
 pytestmark = pytest.mark.usefixtures("speaker_os_seams", "speaker_assignment_seams")
 
-_RENAME_DELAY = "app.tasks.search.rename_propagation_task.propagate_speaker_rename.delay"
 _UPDATE_TASK = "app.tasks.speakers.speaker_update_task.process_speaker_update_background.delay"
 _MODEL = "pyannote/test-embedding"
 
@@ -137,7 +138,7 @@ def test_a_typed_rename_records_the_person_the_time_and_the_origin(as_owner):
     as_owner.db.commit()
     before = datetime.now(UTC)
 
-    with patch(_UPDATE_TASK), patch(_RENAME_DELAY):
+    with patch(_UPDATE_TASK), patch(RENAME_DELAY):
         response = as_owner.put(
             f"/api/speakers/{speaker.uuid}",
             json={"display_name": "Zed"},
@@ -153,7 +154,7 @@ def test_typing_the_suggested_name_records_which_voice_suggestion_was_accepted(a
     speaker = _voice_suggested(as_owner.db, as_owner.user)
     as_owner.db.commit()
 
-    with patch(_UPDATE_TASK), patch(_RENAME_DELAY):
+    with patch(_UPDATE_TASK), patch(RENAME_DELAY):
         response = as_owner.put(
             f"/api/speakers/{speaker.uuid}",
             json={"display_name": "Alice"},
@@ -169,7 +170,7 @@ def test_accepting_an_llm_suggestion_records_the_provider_and_model(as_owner):
     speaker = _llm_suggested(as_owner.db, as_owner.user)
     as_owner.db.commit()
 
-    with patch(_UPDATE_TASK), patch(_RENAME_DELAY):
+    with patch(_UPDATE_TASK), patch(RENAME_DELAY):
         response = as_owner.put(
             f"/api/speakers/{speaker.uuid}",
             json={"display_name": "Alice"},
@@ -188,7 +189,7 @@ def test_typing_a_different_name_does_not_claim_to_have_accepted_the_suggestion(
     speaker = _llm_suggested(as_owner.db, as_owner.user)
     as_owner.db.commit()
 
-    with patch(_UPDATE_TASK), patch(_RENAME_DELAY):
+    with patch(_UPDATE_TASK), patch(RENAME_DELAY):
         as_owner.put(
             f"/api/speakers/{speaker.uuid}",
             json={"display_name": "Someone Else"},
@@ -201,7 +202,7 @@ def test_creating_a_profile_while_renaming_records_the_profile_as_the_origin(as_
     speaker = make_speaker(as_owner.db, as_owner.user, make_file(as_owner.db, as_owner.user))
     as_owner.db.commit()
 
-    with patch(_UPDATE_TASK), patch(_RENAME_DELAY):
+    with patch(_UPDATE_TASK), patch(RENAME_DELAY):
         response = as_owner.put(
             f"/api/speakers/{speaker.uuid}",
             json={"display_name": "Zed", "profile_action": "create_new_profile"},
@@ -262,7 +263,7 @@ def test_creating_a_named_speaker_records_the_creator(as_owner):
 
 
 def _batch(actor, body):
-    with patch(_RENAME_DELAY):
+    with patch(RENAME_DELAY):
         return actor.post("/api/speaker-clusters/batch-verify", json=body)
 
 
@@ -335,7 +336,7 @@ def test_promoting_a_cluster_records_the_person_on_every_member(db_session, norm
     cluster = make_cluster(db_session, normal_user, *members)
 
     with (
-        patch(_RENAME_DELAY),
+        patch(RENAME_DELAY),
         patch(
             "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.update_profile_embedding"
         ),
@@ -367,7 +368,7 @@ def test_a_cluster_merge_is_a_persons_act_and_an_upload_join_is_the_voiceprints(
     speaker_assignment_seams["clusters"][str(promoted.uuid)] = VOICE_A
     service = SpeakerClusteringService(db_session)
 
-    with patch(_RENAME_DELAY):
+    with patch(RENAME_DELAY):
         service._join(joiner, promoted, 0.9, None)
         db_session.commit()
         assert service.merge_clusters(str(loose.uuid), str(promoted.uuid), normal_user.id)
@@ -530,29 +531,12 @@ def test_a_cluster_split_is_an_unassignment_that_clears_the_profiles_record(
 # --------------------------------------------------------------------------- #
 
 
-def _auto_accept(db, user, speaker, match: dict[str, Any]) -> None:
-    service = SpeakerMatchingService(db)
-    with (
-        patch("app.services.speaker_matching.match_handling.add_speaker_embedding"),
-        patch("app.services.speaker_matching.match_handling.update_speaker_profile", create=True),
-        patch.object(SpeakerMatchingService, "find_and_store_speaker_matches"),
-        patch.object(SpeakerMatchingService, "_propagate_profile_assignment"),
-        patch.object(SpeakerMatchingService, "match_speaker_to_known_speakers", return_value=match),
-        patch(_RENAME_DELAY),
-    ):
-        service.process_speaker_embeddings_native(
-            media_file_id=int(speaker.media_file_id),
-            user_id=int(user.id),
-            native_embeddings={int(speaker.id): np.ones(256, dtype=np.float32) / 16.0},
-        )
-
-
 def test_a_profile_match_auto_accept_records_the_match_and_no_person(db_session, normal_user):
     profile = make_profile(db_session, normal_user, "Alice")
     speaker = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
     db_session.commit()
 
-    _auto_accept(
+    auto_accept_match(
         db_session,
         normal_user,
         speaker,
@@ -593,7 +577,7 @@ def test_a_voice_match_auto_accept_names_the_speaker_it_matched(db_session, norm
     speaker = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
     db_session.commit()
 
-    _auto_accept(
+    auto_accept_match(
         db_session,
         normal_user,
         speaker,
@@ -616,7 +600,7 @@ def test_a_below_threshold_match_stores_no_suggestion_and_no_detail(db_session, 
     speaker = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
     db_session.commit()
 
-    _auto_accept(
+    auto_accept_match(
         db_session,
         normal_user,
         speaker,
@@ -633,26 +617,14 @@ def test_retroactive_matching_records_the_speaker_a_person_labeled(
     from app.services.speakers.speaker_update import RETROACTIVE_ORIGIN_TASK
     from app.services.speakers.speaker_update import trigger_retroactive_matching
 
-    profile = make_profile(db_session, normal_user, "Alice")
-    labelled = make_speaker(
-        db_session,
-        normal_user,
-        make_file(db_session, normal_user),
-        display_name="Alice",
-        profile_id=profile.id,
-        verified=True,
-        identity_source="human",
+    profile, labelled, other = labelled_and_unlabelled(
+        db_session, normal_user, speaker_assignment_seams
     )
-    other = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
-    speaker_assignment_seams["voiceprints"].update(
-        {str(labelled.uuid): VOICE_A, str(other.uuid): VOICE_A}
-    )
-    db_session.commit()
 
     with (
         patch("app.services.speakers.speaker_update._send_bulk_update_notification"),
         patch("app.services.speakers.speaker_update.voiceprint_model_id", return_value=_MODEL),
-        patch(_RENAME_DELAY),
+        patch(RENAME_DELAY),
     ):
         result = trigger_retroactive_matching(labelled, db_session)
 
@@ -674,25 +646,9 @@ def test_retroactive_matching_records_the_speaker_a_person_labeled(
 def test_propagation_records_the_link_and_the_profile_it_came_from(
     db_session, normal_user, speaker_assignment_seams
 ):
-    profile = make_profile(db_session, normal_user, "Alice")
-    seen = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
-    named = make_speaker(
-        db_session,
-        normal_user,
-        make_file(db_session, normal_user),
-        display_name="Alice",
-        identity_source="human",
+    profile, seen, named = propagate_onto_typed_name(
+        db_session, normal_user, speaker_assignment_seams
     )
-    db_session.commit()
-    speaker_assignment_seams["voiceprints"].update(
-        {str(seen.uuid): VOICE_A, str(named.uuid): VOICE_A}
-    )
-    service = SpeakerMatchingService(db_session)
-
-    with patch.object(
-        service, "_get_speaker_embedding_for_propagation", return_value=(VOICE_A, "x")
-    ):
-        service._propagate_profile_assignment(int(seen.id), int(profile.id), int(normal_user.id))
 
     row = _fresh(db_session, named.id)
     assert row.identity_source == "voiceprint_link"

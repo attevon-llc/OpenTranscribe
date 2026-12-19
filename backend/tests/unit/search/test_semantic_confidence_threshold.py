@@ -31,6 +31,7 @@ import pytest
 from app.core.config import Settings
 from app.core.config import settings
 from app.services.search.hybrid_search_service import HybridSearchService
+from tests.fixtures.collapsed_search_response import collapsed_response
 
 SETTING_NAME = "SEARCH_SEMANTIC_HIGH_CONFIDENCE"
 
@@ -147,51 +148,6 @@ def test_both_confidence_call_sites_read_the_setting_directly():
     )
 
 
-def _collapsed_response(score: float) -> dict:
-    """A one-file collapsed response whose single inner hit is semantic-only.
-
-    No ``highlight`` on the inner hit and an empty query mean ``_process_inner_hits`` records
-    ``keyword_count == 0``, which is the ``is_semantic_only`` branch under test.
-    """
-    return {
-        "hits": {
-            "hits": [
-                {
-                    "_score": score,
-                    "_source": {
-                        "file_uuid": "file-under-test",
-                        "file_id": 1,
-                        "title": "Quarterly planning",
-                        "speakers": [],
-                        "tags": [],
-                        "language": "en",
-                        "content_type": "audio/wav",
-                    },
-                    "inner_hits": {
-                        "segments": {
-                            "hits": {
-                                "total": {"value": 1},
-                                "hits": [
-                                    {
-                                        "_score": score,
-                                        "_source": {
-                                            "content": "we should revisit the roadmap",
-                                            "speaker": "SPEAKER_00",
-                                            "start_time": 0.0,
-                                            "end_time": 3.0,
-                                            "chunk_index": 0,
-                                        },
-                                    }
-                                ],
-                            }
-                        }
-                    },
-                }
-            ]
-        }
-    }
-
-
 def _bucket_and_phase2(score: float) -> tuple[dict, dict]:
     """A Phase-1 bucket plus the Phase-2 lookup entry for the same file, semantic-only."""
     bucket = {
@@ -219,7 +175,7 @@ def _bucket_and_phase2(score: float) -> tuple[dict, dict]:
 
 def _confidence_from_collapsed_path(score: float, *, is_fused_rrf: bool = True) -> str:
     hits, _ = HybridSearchService()._process_collapsed_results(
-        _collapsed_response(score), "", is_fused_rrf=is_fused_rrf
+        collapsed_response(score), "", is_fused_rrf=is_fused_rrf
     )
     assert len(hits) == 1, "fixture should yield exactly one collapsed file group"
     return hits[0].semantic_confidence

@@ -15,66 +15,45 @@ Using `opentranscribe.sh`:
 ./opentranscribe.sh restore backups/opentranscribe_backup_20260310_020000.sql
 ```
 
-:::warning[Destructive — full replace, not a merge]
-This **replaces the database entirely**. A plain `pg_dump` file has no `DROP`/`--clean`
-statements, so replaying it into an already-populated database used to fail on every
-statement while `psql` still reported success (issue #599) — and worse, could leave the
-migration-tracking table with two conflicting rows. `restore` now guarantees an exact
-restore instead.
+:::warning[Destructive: full replace, not a merge]
+This **replaces the database entirely**. A plain `pg_dump` file has no `DROP` statements, so replaying
+it into a populated database fails on every statement while `psql` still reports success.
 :::
 
-This command automatically:
-1. **Confirms** — shows the current database's row counts and alembic head vs. the
-   backup's, and requires typing the database name to proceed (skip with `--yes` for
-   scripted use)
-2. **Takes a safety dump** of the *current* database first (`--no-safety-dump` to skip —
-   not recommended), so the pre-restore state is recoverable if anything goes wrong
-3. Stops backend and all Celery workers
-4. **Drops and recreates** the database (`DROP DATABASE ... WITH (FORCE)` + `CREATE
-   DATABASE`), guaranteeing an empty target regardless of schema drift since the backup
-5. **Replays** the dump inside a single transaction — a failure rolls back to nothing
-   rather than leaving a half-restored, hybrid schema
-6. **Verifies** the result (row/table counts, exactly one migration-version row matching
-   the backup) before reporting success
-7. **Restarts services only if it is safe to** — compares the backup's own alembic head
-   against the head the database had immediately before the restore (i.e. what the
-   currently-running application expects). If they match, services restart as before. If
-   they **don't** — the common shape when restoring an older, pre-upgrade backup while a
-   newer application is still running — services are left **stopped** instead, because
-   restarting would immediately run every migration between the two heads and silently
-   carry the backup forward, defeating the point of restoring it (issue #610). The command
-   prints the two next moves: roll the app back to the version that matches the backup
-   (`./opentranscribe.sh update --rollback`; it refuses across a release that added a service
-   or moved a data service forward, such as 0.7.0 to 0.6.x, see
-   [Rolling back to 0.6.x](./upgrading-to-0-7-0.md#rolling-back-to-06x)), or explicitly accept the forward migration
-   with `--migrate-forward` if that's genuinely what you want (a "recover data, stay on
-   the current version" restore, not a version rollback).
+The command:
+1. **Confirms**: shows the current row counts and alembic head against the backup's, and requires
+   typing the database name (`--yes` skips this for scripts).
+2. **Takes a safety dump** of the current database (`--no-safety-dump` skips it; not recommended).
+3. Stops the backend and all Celery workers.
+4. **Drops and recreates** the database (`DROP DATABASE ... WITH (FORCE)`), so the target is empty.
+5. **Replays** the dump in a single transaction: a failure rolls back to nothing, not a hybrid schema.
+6. **Verifies** row and table counts and exactly one migration-version row matching the backup.
+7. **Restarts services only if safe.** If the backup's alembic head matches what the database had
+   before the restore, services restart. If not (an older, pre-upgrade backup under a newer
+   application), they stay **stopped**, because restarting would run every migration between the two
+   heads and carry the backup forward. Either roll the app back to match
+   (`./opentranscribe.sh update --rollback`; it refuses across a release that added a service or moved a
+   data service forward, such as 0.7.0 to 0.6.x, see
+   [Rolling back to 0.6.x](./upgrading-to-0-7-0.md#rolling-back-to-06x)), or accept the forward
+   migration with `--migrate-forward`.
 
-`opentranscribe.sh restore --help`-equivalent usage:
-`./opentranscribe.sh restore [--yes] [--no-safety-dump] [--from-s3] [--migrate-forward|--no-restart] <file>`.
+Usage: `./opentranscribe.sh restore [--yes] [--no-safety-dump] [--from-s3] [--migrate-forward|--no-restart] <file>`.
+`--migrate-forward` restarts unconditionally (a "recover data, stay on the current version" restore);
+`--no-restart` never restarts, for orchestrated callers, and excludes `--migrate-forward`.
 
-- `--migrate-forward` — accept that the currently-running (newer) application will
-  migrate this restored backup forward on restart. Restarts unconditionally.
-- `--no-restart` — never restart services after this restore, regardless of whether the
-  heads match. Escape hatch for scripted/orchestrated callers that manage the restart
-  themselves. Mutually exclusive with `--migrate-forward`.
-
-:::note[MinIO / OpenSearch are not rolled back]
-`opentranscribe.sh backup`/`restore` cover **PostgreSQL and the speaker voiceprints** (the
-`.voiceprints.ndjson` artifact), not media or the transcript search indices. After a restore, MinIO (media
-files) and the transcript indices in OpenSearch may be ahead of or behind the restored database —
-media with no row, rows with no media, stale search hits. Reindex from **Settings → Data & Storage → Search & Indexing**
-if the restored database's file list differs from what MinIO/OpenSearch currently have.
+:::note[MinIO and OpenSearch are not rolled back]
+`backup` and `restore` cover **PostgreSQL and the speaker voiceprints** (the `.voiceprints.ndjson`
+artifact), not media or the transcript search indexes. After a restore, media and search hits may be
+ahead of or behind the database. Reindex from **Settings > Data & Storage > Search & Indexing** if the
+file lists differ.
 :::
 
 ### Restoring a custom-format (`-Fc`) or scheduled-backup dump
 
-`./opentranscribe.sh restore` above handles **both** dump formats — it's the same command for
-either, not a separate procedure. It sniffs the file's `PGDMP` magic bytes and, for a
-custom-format `.dump`/`.dump.gpg` (what the in-app scheduled/S3 backup produces, and what
-`pg_dump -Fc` produces manually), replays it with `pg_restore --exit-on-error
---single-transaction --no-owner --no-privileges` instead of `psql` — reusing the exact same
-confirm / safety-dump / drop-recreate / verify sequence described above (issue #600):
+The same command handles **both** dump formats. It sniffs the `PGDMP` magic bytes and, for a
+custom-format `.dump` or `.dump.gpg` (the in-app scheduled and S3 backup, or `pg_dump -Fc`), replays it
+with `pg_restore --exit-on-error --single-transaction --no-owner --no-privileges` through the same
+confirm, safety-dump, drop-recreate and verify sequence:
 
 ```bash
 ./opentranscribe.sh restore backups/opentranscribe-20260827-030000.dump
@@ -95,18 +74,17 @@ An S3-destination scheduled backup exists **only in the bucket** — the local a
 deleted right after upload. The S3 credentials needed to fetch it back are encrypted in the
 database, so:
 
-☠️ **Fetch the artifact BEFORE anything destructive happens** — the credentials to reach
-your bucket live inside the very database a restore is about to drop.
+**Fetch the artifact before anything destructive**: the credentials to reach your bucket live inside
+the database a restore is about to drop.
 
 ```bash
 ./opentranscribe.sh restore --from-s3 opentranscribe-20260827-030000.dump
 ```
 
-This fetches the named object out of the configured S3 destination (via
-`app.scripts.fetch_backup` inside the backend container, the only place the decryption key
-is available) into `${BACKUP_HOST_PATH:-./backups}`, verifying its size and magic bytes,
-*then* runs the normal restore flow above. It refuses (naming the manual two-step below) if
-the backend container isn't running. Manual fallback:
+`--from-s3` fetches the named object out of the configured destination (via `app.scripts.fetch_backup`
+in the backend container, the only place the decryption key is available) into
+`${BACKUP_HOST_PATH:-./backups}`, verifies size and magic bytes, then runs the normal restore. It
+refuses if the backend container is not running; the manual fallback is:
 
 ```bash
 $DC exec -T backend python -m app.scripts.fetch_backup --list
@@ -116,12 +94,8 @@ $DC exec -T backend python -m app.scripts.fetch_backup opentranscribe-20260827-0
 
 #### If you specifically need `pg_restore`'s parallel restore (`-j`)
 
-`./opentranscribe.sh restore`'s safe path uses `--single-transaction`, which is **mutually
-exclusive** with `-j`/`--jobs` (measured: `pg_restore: error: cannot specify both
---single-transaction and multiple jobs`) — so it deliberately forfeits parallel restore for
-the atomicity guarantee (a failure rolls back to nothing, not a hybrid schema). An operator
-who knowingly wants `-j` for a very large database can run it by hand, accepting that
-tradeoff explicitly:
+The safe path uses `--single-transaction`, which is mutually exclusive with `-j`. For a very large
+database you can run a parallel restore by hand, accepting that a failure leaves a hybrid schema:
 
 ```bash
 # Stop services that use the database
@@ -164,17 +138,9 @@ $DC start minio
 
 ### Restoring OpenSearch
 
-If you have a snapshot:
-
-```bash
-# Close indices first
-curl -X POST "http://localhost:5180/_all/_close"
-
-# Restore from snapshot
-curl -X POST "http://localhost:5180/_snapshot/backup_repo/snapshot_20260310/_restore?wait_for_completion=true"
-```
-
-If you do not have a snapshot, reindex from the database using the Admin UI after PostgreSQL is restored.
+With a snapshot (see [Scheduled backups](./scheduled-backups.md#opensearch-snapshots-optional)), close
+the indexes (`curl -X POST "http://localhost:5180/_all/_close"`) and restore it. Without one, reindex
+from the database in the admin UI after PostgreSQL is restored.
 
 ### Restoring Configuration
 

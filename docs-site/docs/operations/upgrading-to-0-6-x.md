@@ -83,8 +83,8 @@ refuses when the older version cannot read the newer schema. See [Rolling back](
   Speaker Identification > Speaker Detection** (default **Automatic**). **Check this if** you had it
   `false` (for example CPU-only): choose **Off (one speaker for the whole recording)** to keep it off.
 - **Lite is cloud-only for transcription and speaker detection.** **Check this if** you run lite: users
-  with a text-only cloud model or no cloud provider see a blocking problem in **Settings > Processing
-  pipeline**; choose pyannote.ai or another provider that returns speakers. See
+  with a text-only cloud model or no cloud provider see a blocking problem in
+  **Settings > Processing pipeline**; choose pyannote.ai or another provider that returns speakers. See
   [Deployment variants](../installation/deployment-variants.md#which-combinations-are-valid).
 - **Amazon Transcribe needs `AWS_TRANSCRIBE_BUCKET`.** The guessable built-in bucket fallback is
   removed. Create a private bucket in your account in the `AWS_REGION` region and set the variable, or

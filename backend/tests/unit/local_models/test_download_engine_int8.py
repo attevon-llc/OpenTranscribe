@@ -42,6 +42,7 @@ def _step(tmp_path: Path, env: dict[str, str] | None = None) -> subprocess.Compl
                     "int8_disclosure",
                     "env_or_dotenv",
                     "export_int8_whisper",
+                    "pull_engine_sets",
                     "download_engine_models",
                 )
             ),

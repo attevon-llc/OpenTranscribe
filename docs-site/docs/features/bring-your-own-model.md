@@ -27,19 +27,19 @@ The server decides local or cloud from where the address leads, never from a set
 
 Open **Settings, AI & Chat, AI connections** and choose **Add connection**. With no connection yet the page explains what a model is used for and says transcription works without one.
 
-![AI connections page with no connection](/img/screenshots/llm-connections/empty-state.png)
+![AI connections page with no connection](/img/screenshots/settings/llm-connections-list.png)
 
 The dialog has five steps (**Provider**, **Connect**, **Model**, **Test**, **Save**), with **Back** and **Next**, and works from the keyboard.
 
 ### Step 1: Provider
 
-![Provider picker with Cloud providers and Self-hosted groups](/img/screenshots/llm-connections/provider-picker.png)
+![Provider picker with Cloud providers and Self-hosted groups](/img/screenshots/settings/llm-connections-provider-picker.png)
 
 Search or pick a card, grouped as **Cloud providers** and **Self-hosted and OpenAI-compatible**. Each shows what it needs (**API key**, **AWS credentials**, **Google Cloud credentials** or **No credentials needed**) and the local or cloud badge; a provider needing server-side setup says **Needs setup by an administrator on the server.**
 
 ### Step 2: Connect
 
-![Connect step for an API-key provider](/img/screenshots/llm-connections/connect-step.png)
+![Connect step for an API-key provider](/img/screenshots/settings/llm-connections-connect.png)
 
 Give the connection a **Connection name** (shown in lists and task menus), then fill what the
 provider needs.
@@ -114,7 +114,7 @@ If you change a setting after a test, the result is marked stale; test again.
 
 ### Step 5: Save
 
-![Saved connection list with badges and health](/img/screenshots/llm-connections/connection-list.png)
+![Saved connection list with badges and health](/img/screenshots/settings/llm-connections-list.png)
 
 **Save** is the normal path after a passing test. **Save without testing** is available if the test
 failed or you skipped it; the connection then shows **Not tested**, and features that use it may

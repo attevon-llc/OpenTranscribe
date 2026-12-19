@@ -15,12 +15,15 @@ import subprocess
 import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 # Isolated mode (python -I) drops the script directory, so put scripts/ on the path for the shared reader.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from bench_parallel.gpu_policy import forbidden_gpus_from_env
+
+if TYPE_CHECKING:
+    import numpy as np
 
 # The synthetic model is the real layout shrunk: text ids, then `<|endoftext|>`, `<|startoftranscript|>`,
 # the languages, the two tasks, the three markers, `<|notimestamps|>` and 1,501 timestamp tokens.
@@ -166,7 +169,7 @@ def ensure_cuda12_runtime() -> None:
 SYNTH_VALID_FRAMES = (3000, 3000, 1800, 2400, 3000, 1000, 2700, 3000)
 
 
-def synth_features(seed: int = 1234):
+def synth_features(seed: int = 1234) -> np.ndarray:
     """``[8, 80, 3000]`` float32 features whose values are exactly representable in FP16.
 
     Smooth positive-and-negative fields (a moving average of Gaussian noise plus a per-mel offset),

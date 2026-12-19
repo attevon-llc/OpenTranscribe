@@ -1,4 +1,4 @@
-"""Characterization tests for ``app/tasks/speaker_embedding_migration.py``.
+"""Characterization tests for ``app/tasks/embeddings/speaker_embedding_migration.py``.
 
 **Superseded in part (concurrency audit M12):** startup no longer runs this task inline;
 it ``.delay()``s it, and the task itself records ``embedding_normalization_done`` only
@@ -57,12 +57,12 @@ from typing import Any
 
 import pytest
 
-from app.tasks.speaker_embedding_migration import NORM_TOLERANCE
-from app.tasks.speaker_embedding_migration import _is_normalized
-from app.tasks.speaker_embedding_migration import _normalize_embeddings_batch
-from app.tasks.speaker_embedding_migration import _normalize_index
-from app.tasks.speaker_embedding_migration import _run_normalize_embeddings
-from app.tasks.speaker_embedding_migration import _sample_check_normalized
+from app.tasks.embeddings.speaker_embedding_migration import NORM_TOLERANCE
+from app.tasks.embeddings.speaker_embedding_migration import _is_normalized
+from app.tasks.embeddings.speaker_embedding_migration import _normalize_embeddings_batch
+from app.tasks.embeddings.speaker_embedding_migration import _normalize_index
+from app.tasks.embeddings.speaker_embedding_migration import _run_normalize_embeddings
+from app.tasks.embeddings.speaker_embedding_migration import _sample_check_normalized
 
 pytestmark = pytest.mark.unit
 
@@ -143,7 +143,9 @@ def test_return_shape_when_opensearch_client_unavailable(monkeypatch: pytest.Mon
     condition this shape satisfies — the call site cannot tell "infra unavailable"
     apart from "genuinely nothing to normalize" without also checking for "error".
     """
-    monkeypatch.setattr("app.tasks.speaker_embedding_migration.get_opensearch_client", lambda: None)
+    monkeypatch.setattr(
+        "app.tasks.embeddings.speaker_embedding_migration.get_opensearch_client", lambda: None
+    )
 
     summary = _run_normalize_embeddings(batch_size=500)
 
@@ -166,10 +168,12 @@ def test_return_shape_when_vectors_are_normalized(monkeypatch: pytest.MonkeyPatc
         ],
     )
     monkeypatch.setattr(
-        "app.tasks.speaker_embedding_migration.get_opensearch_client", lambda: fake_client
+        "app.tasks.embeddings.speaker_embedding_migration.get_opensearch_client",
+        lambda: fake_client,
     )
     monkeypatch.setattr(
-        "app.tasks.speaker_embedding_migration.get_speaker_index", lambda: "speakers_test"
+        "app.tasks.embeddings.speaker_embedding_migration.get_speaker_index",
+        lambda: "speakers_test",
     )
     monkeypatch.setattr(
         "app.services.opensearch_service.get_active_speaker_index", lambda: "speakers_test"

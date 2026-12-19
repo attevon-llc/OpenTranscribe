@@ -30,9 +30,11 @@ def matched_pairs(
     matcher = difflib.SequenceMatcher(a=ref_text, b=cand_text, autojunk=False)
     pairs = []
     for block in matcher.get_matching_blocks():
-        for k in range(block.size):
-            if ref_text[block.a + k]:
-                pairs.append((reference[block.a + k], candidate[block.b + k]))
+        pairs.extend(
+            (reference[block.a + k], candidate[block.b + k])
+            for k in range(block.size)
+            if ref_text[block.a + k]
+        )
     return pairs
 
 

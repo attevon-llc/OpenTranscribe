@@ -22,7 +22,6 @@ dependencies — the shape ``test_tag_tenancy.py`` uses.
 from __future__ import annotations
 
 import uuid as uuid_pkg
-from contextlib import contextmanager
 
 import pytest
 from fixtures.cursor_pages import api_rows
@@ -32,6 +31,7 @@ from app.models.collection import CollectionMember
 from app.models.media import MediaFile
 from app.models.topic import TopicSuggestion
 from app.models.user import User
+from tests.fixtures.tag_world import acting_as
 from tests.fixtures.tag_world import join
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user
@@ -67,23 +67,8 @@ def _mk_collection(db, name: str, user: User | None, org_id: int | None) -> Coll
     return coll
 
 
-@contextmanager
 def _acting_as(user: User, org_id: int | None, org_role: str | None = "org:member"):
-    """Run requests as ``user`` in tenant ``org_id`` (None = personal workspace)."""
-    from app.api.deps_context import get_current_context
-    from app.api.endpoints.auth import get_current_active_user
-    from app.main import app
-    from app.services.access.request_context import RequestContext
-
-    app.dependency_overrides[get_current_active_user] = lambda: user
-    app.dependency_overrides[get_current_context] = lambda: RequestContext(
-        user=user, org_id=org_id, org_role=org_role if org_id is not None else None
-    )
-    try:
-        yield
-    finally:
-        app.dependency_overrides.pop(get_current_active_user, None)
-        app.dependency_overrides.pop(get_current_context, None)
+    return acting_as(user, org_id, org_role)
 
 
 def _listed(client, ownership: str = "mine") -> dict[str, dict]:

@@ -28,6 +28,8 @@ import pytest
 
 from app.services.chat.aggregation_service import answer_aggregation
 from app.services.chat.router import route
+from tests.fixtures.media_rows import add_collection_share
+from tests.fixtures.media_rows import add_titled_video
 from tests.unit.chat.test_chat_aggregation import _RecordingClient
 
 # Both flags live in one SystemSettings key namespace
@@ -55,49 +57,6 @@ def _set_flag(db, key: str, value: bool) -> None:
     from app.models.system_settings import SystemSettings
 
     db.add(SystemSettings(key=key, value="true" if value else "false"))
-    db.commit()
-
-
-def _make_file(db, user, *, title="Recording", quarantined=False):
-    from app.models.media import MediaFile
-
-    media = MediaFile(
-        uuid=uuid_pkg.uuid4(),
-        user_id=user.id,
-        filename=f"{title}.mp4",
-        title=title,
-        storage_path=f"media/test/{uuid_pkg.uuid4()}.mp4",
-        content_type="video/mp4",
-        file_size=1000,
-        status="completed",
-        is_quarantined=quarantined,
-    )
-    db.add(media)
-    db.commit()
-    db.refresh(media)
-    return media
-
-
-def _share_with(db, owner, recipient, media_file, *, permission="viewer") -> None:
-    from app.models.collection import Collection
-    from app.models.collection import CollectionMember
-    from app.models.sharing import CollectionShare
-
-    collection = Collection(
-        user_id=owner.id, name=f"share-{uuid_pkg.uuid4().hex[:8]}", description="w2.4 test"
-    )
-    db.add(collection)
-    db.commit()
-    db.add(CollectionMember(collection_id=collection.id, media_file_id=media_file.id))
-    db.add(
-        CollectionShare(
-            collection_id=collection.id,
-            shared_by_id=owner.id,
-            target_type="user",
-            target_user_id=recipient.id,
-            permission=permission,
-        )
-    )
     db.commit()
 
 
@@ -256,7 +215,7 @@ def test_flag_on_declines_when_only_the_unknown_bucket_matched(db_session, norma
 
 def test_t7_leak_content_scoped_facet_excludes_a_quarantined_files_speaker(db_session, normal_user):
     _set_flag(db_session, FACET_FLAG_KEY, True)
-    blocked = _make_file(db_session, normal_user, quarantined=True, title="Blocked")
+    blocked = add_titled_video(db_session, normal_user, quarantined=True, title="Blocked")
     people_agg = {
         "aggregations": {
             "people": {
@@ -293,8 +252,8 @@ def test_t7_shared_content_scoped_facet_includes_a_shared_files_speaker(
     db_session, normal_user, other_user
 ):
     _set_flag(db_session, FACET_FLAG_KEY, True)
-    shared = _make_file(db_session, other_user, title="Shared with me")
-    _share_with(db_session, other_user, normal_user, shared)
+    shared = add_titled_video(db_session, other_user, title="Shared with me")
+    add_collection_share(db_session, other_user, shared, normal_user)
     people_agg = {
         "aggregations": {
             "people": {

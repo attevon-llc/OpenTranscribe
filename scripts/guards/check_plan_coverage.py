@@ -247,6 +247,7 @@ def main(argv: list[str] | None = None) -> int:
         here=_HERE,
         marker='backend/app',
         baseline_name='plan_coverage.txt',
+        allowlist_name='plan_coverage.txt',
         scan=scan,
         unit='uncovered SQL site(s)',
         heading=(

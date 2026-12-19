@@ -1,7 +1,0 @@
-backend/alembic/env.py::ERA001	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
-backend/alembic/env.py::PTH118	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
-backend/alembic/env.py::PTH120	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
-scripts/guards/check_usage.py::S105	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
-tools/engine-spikes/py/compare_words.py::PERF401	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
-tools/engine-spikes/py/light_candidates.py::PERF401	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
-tools/engine-spikes/whisper-native/py/make_fixtures.py::S311	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file

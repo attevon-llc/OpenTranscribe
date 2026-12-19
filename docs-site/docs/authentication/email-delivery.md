@@ -10,7 +10,7 @@ not enough, and how to set up a sender that actually delivers.
 
 ## What stops working without a mail transport
 
-{/*shot: auth-email-designated*/}
+![/settings > Authentication > Auth Email: Configuration designated](/img/screenshots/auth/auth-email-designated.png)
 {/*shot: auth-email-warning*/}
 {/*shot: admin-invite-user*/}
 

@@ -34,7 +34,6 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from types import ModuleType
-from typing import cast
 
 # scripts/ is sys.path[0] when this file runs as a script (and the tests put it there).
 from bench_parallel.checkout import main_checkout
@@ -679,12 +678,9 @@ def fetch_provenance() -> list[list[str]]:
         from bench_parallel import backend_api
     finally:
         sys.path.remove(str(REPO / 'scripts'))
-    return cast(
-        list[list[str]],
-        backend_api.db_query(
-            "SELECT COALESCE(diarization_provider, '') FROM media_file "
-            "WHERE status = 'completed' AND NOT diarization_disabled"
-        ),
+    return backend_api.db_query(
+        "SELECT COALESCE(diarization_provider, '') FROM media_file "
+        "WHERE status = 'completed' AND NOT diarization_disabled"
     )
 
 

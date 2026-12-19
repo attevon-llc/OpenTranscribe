@@ -7,26 +7,15 @@ count as dead fails here.
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 from pathlib import Path
-from types import ModuleType
 
 import pytest
 
-_GUARD_PATH = Path(__file__).resolve().parents[4] / "scripts" / "guards" / "check_vulture.py"
+from tests.unit.tooling._guard_harness import GUARDS_DIR
+from tests.unit.tooling._guard_harness import load_guard
+from tests.unit.tooling._guard_harness import target_tree
 
-
-def _load_guard() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("check_vulture_under_test", _GUARD_PATH)
-    assert spec is not None and spec.loader is not None, f"cannot load {_GUARD_PATH}"
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-guard = _load_guard()
+guard = load_guard("check_vulture.py")
 
 UNUSED = "def _unused_probe_function():\n    pass\n"
 KEY = "backend/app/_probe.py::function::_unused_probe_function"
@@ -39,13 +28,7 @@ REASON = "residual after the dead-code pass; delete or whitelist when touched"
 
 
 def _tree(tmp_path: Path, files: dict[str, str] | None = None) -> Path:
-    for target in guard.TARGETS:
-        (tmp_path / target).mkdir(parents=True, exist_ok=True)
-    for rel, body in (files or {}).items():
-        path = tmp_path / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(body, encoding="utf-8")
-    return tmp_path
+    return target_tree(tmp_path, guard.TARGETS, files)
 
 
 def _run(root: Path, baseline: str = "", *extra: str, stale: str = "") -> int:
@@ -206,7 +189,7 @@ def test_second_block_is_checked_independently(tmp_path: Path) -> None:
 
 
 def test_shipped_whitelist_is_fully_tagged() -> None:
-    path = _GUARD_PATH.parent / "vulture_whitelist.py"
+    path = GUARDS_DIR / "vulture_whitelist.py"
     assert guard.whitelist_problems(path.read_text(encoding="utf-8")) == []
 
 

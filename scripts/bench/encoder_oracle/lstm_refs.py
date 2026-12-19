@@ -39,6 +39,10 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    import numpy as np
 
 SEED = 20261206
 WIDE_SEED = 2026
@@ -46,7 +50,7 @@ PROBE = 256
 MASK = 0xFFFFFFFF
 
 
-def synthetic(n: int, seed: int, bound: float):
+def synthetic(n: int, seed: int, bound: float) -> np.ndarray:
     """Mirror ``ot_nn::reference::lstm::synthetic``.
 
     A 32-bit hash of (index, seed) maps to ``(2u - 1) * bound`` in float64, rounded once to float32.
@@ -96,7 +100,7 @@ def main() -> int:
     cases: dict[str, dict] = {}
     names = ('w_ih', 'w_hh', 'b_ih', 'b_hh')
 
-    def run(case, x, lens, params, store_weights):
+    def run(case: Any, x: Any, lens: Any, params: Any, store_weights: Any) -> None:
         batch, steps, inp = x.shape
         hidden = params[0]['w_hh'].shape[1]
         lstm = torch.nn.LSTM(inp, hidden, bidirectional=True, batch_first=True)

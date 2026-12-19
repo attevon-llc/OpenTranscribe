@@ -33,7 +33,7 @@ def main() -> int:
     loaded = {name: units.set_units(name) for name in wanted}
     paths = sorted({p for ps, _ in loaded.values() for p in ps})
 
-    def compute():
+    def compute() -> oc.OracleResult:
         oc.bootstrap_app()
         oc.set_threads(args.threads)
         analyzer = v070_analyzer.build_analyzer(use_gliner=True)

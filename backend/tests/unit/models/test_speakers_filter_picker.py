@@ -14,74 +14,14 @@ for a genuinely shared file) — asserted against real share rows.
 
 from __future__ import annotations
 
-import datetime as dt
 import uuid as uuid_pkg
 
 import pytest
+from fixtures.media_rows import add_collection_share
+from fixtures.media_rows import add_speaker_row
+from fixtures.media_rows import add_titled_video
 
 pytestmark = pytest.mark.unit
-
-
-def _make_file(db, user, *, title="Recording", quarantined=False):
-    from app.models.media import MediaFile
-
-    media = MediaFile(
-        uuid=uuid_pkg.uuid4(),
-        user_id=user.id,
-        filename=f"{title}.mp4",
-        title=title,
-        storage_path=f"media/test/{uuid_pkg.uuid4()}.mp4",
-        content_type="video/mp4",
-        file_size=1000,
-        status="completed",
-        upload_time=dt.datetime.now(dt.UTC),
-        is_quarantined=quarantined,
-    )
-    db.add(media)
-    db.commit()
-    db.refresh(media)
-    return media
-
-
-def _share_with(db, owner, recipient, media_file, *, permission="viewer") -> None:
-    from app.models.collection import Collection
-    from app.models.collection import CollectionMember
-    from app.models.sharing import CollectionShare
-
-    collection = Collection(
-        user_id=owner.id, name=f"share-{uuid_pkg.uuid4().hex[:8]}", description="w2.2 test"
-    )
-    db.add(collection)
-    db.commit()
-    db.add(CollectionMember(collection_id=collection.id, media_file_id=media_file.id))
-    db.add(
-        CollectionShare(
-            collection_id=collection.id,
-            shared_by_id=owner.id,
-            target_type="user",
-            target_user_id=recipient.id,
-            permission=permission,
-        )
-    )
-    db.commit()
-
-
-def _add_speaker(db, media_file, owner, *, display_name, name="SPEAKER_00", profile_id=None):
-    from app.models.speaker import Speaker
-
-    speaker = Speaker(
-        uuid=uuid_pkg.uuid4(),
-        user_id=owner.id,
-        media_file_id=media_file.id,
-        name=name,
-        display_name=display_name,
-        profile_id=profile_id,
-        verified=True,
-    )
-    db.add(speaker)
-    db.commit()
-    db.refresh(speaker)
-    return speaker
 
 
 def _names(response_json) -> set[str]:
@@ -91,8 +31,8 @@ def _names(response_json) -> set[str]:
 def test_t4_leak_the_picker_excludes_an_unshared_speaker(
     client, db_session, normal_user, other_user, user_token_headers
 ):
-    unshared = _make_file(db_session, other_user, title="Not shared")
-    _add_speaker(db_session, unshared, other_user, display_name="Priya Patel")
+    unshared = add_titled_video(db_session, other_user, title="Not shared")
+    add_speaker_row(db_session, unshared, other_user, display_name="Priya Patel")
 
     response = client.get("/api/speakers", params={"for_filter": True}, headers=user_token_headers)
     assert response.status_code == 200
@@ -102,8 +42,8 @@ def test_t4_leak_the_picker_excludes_an_unshared_speaker(
 def test_t4_leak_the_picker_excludes_a_quarantined_speaker(
     client, db_session, normal_user, user_token_headers
 ):
-    quarantined = _make_file(db_session, normal_user, title="Quarantined", quarantined=True)
-    _add_speaker(db_session, quarantined, normal_user, display_name="Quinn Zhao")
+    quarantined = add_titled_video(db_session, normal_user, title="Quarantined", quarantined=True)
+    add_speaker_row(db_session, quarantined, normal_user, display_name="Quinn Zhao")
 
     response = client.get("/api/speakers", params={"for_filter": True}, headers=user_token_headers)
     assert response.status_code == 200
@@ -113,9 +53,9 @@ def test_t4_leak_the_picker_excludes_a_quarantined_speaker(
 def test_t4_shared_the_picker_lists_the_owners_speakers_for_a_shared_file(
     client, db_session, normal_user, other_user, user_token_headers
 ):
-    shared = _make_file(db_session, other_user, title="Shared with me")
-    _add_speaker(db_session, shared, other_user, display_name="Priya Patel")
-    _share_with(db_session, other_user, normal_user, shared)
+    shared = add_titled_video(db_session, other_user, title="Shared with me")
+    add_speaker_row(db_session, shared, other_user, display_name="Priya Patel")
+    add_collection_share(db_session, other_user, shared, normal_user)
 
     response = client.get("/api/speakers", params={"for_filter": True}, headers=user_token_headers)
     assert response.status_code == 200
@@ -126,9 +66,9 @@ def test_t4_shared_the_picker_lists_the_owners_speakers_for_a_shared_file(
 def test_q_narrows_to_a_substring_case_insensitively(
     client, db_session, normal_user, user_token_headers
 ):
-    media = _make_file(db_session, normal_user)
-    _add_speaker(db_session, media, normal_user, display_name="Priya Patel", name="SPEAKER_00")
-    _add_speaker(db_session, media, normal_user, display_name="Quinn Zhao", name="SPEAKER_01")
+    media = add_titled_video(db_session, normal_user)
+    add_speaker_row(db_session, media, normal_user, display_name="Priya Patel", name="SPEAKER_00")
+    add_speaker_row(db_session, media, normal_user, display_name="Quinn Zhao", name="SPEAKER_01")
 
     response = client.get(
         "/api/speakers", params={"for_filter": True, "q": "priy"}, headers=user_token_headers
@@ -138,9 +78,9 @@ def test_q_narrows_to_a_substring_case_insensitively(
 
 
 def test_limit_bounds_the_page_size(client, db_session, normal_user, user_token_headers):
-    media = _make_file(db_session, normal_user)
+    media = add_titled_video(db_session, normal_user)
     for i in range(5):
-        _add_speaker(
+        add_speaker_row(
             db_session, media, normal_user, display_name=f"Speaker {i}", name=f"SPEAKER_{i:02d}"
         )
 
@@ -161,8 +101,8 @@ def test_is_profile_true_restricts_to_profile_linked_speakers(
     db_session.commit()
     db_session.refresh(profile)
 
-    media = _make_file(db_session, normal_user)
-    _add_speaker(
+    media = add_titled_video(db_session, normal_user)
+    add_speaker_row(
         db_session,
         media,
         normal_user,
@@ -170,7 +110,7 @@ def test_is_profile_true_restricts_to_profile_linked_speakers(
         name="SPEAKER_00",
         profile_id=profile.id,
     )
-    _add_speaker(db_session, media, normal_user, display_name="Quinn Zhao", name="SPEAKER_01")
+    add_speaker_row(db_session, media, normal_user, display_name="Quinn Zhao", name="SPEAKER_01")
 
     response = client.get(
         "/api/speakers",
@@ -191,8 +131,8 @@ def test_is_profile_false_restricts_to_unlinked_speakers(
     db_session.commit()
     db_session.refresh(profile)
 
-    media = _make_file(db_session, normal_user)
-    _add_speaker(
+    media = add_titled_video(db_session, normal_user)
+    add_speaker_row(
         db_session,
         media,
         normal_user,
@@ -200,7 +140,7 @@ def test_is_profile_false_restricts_to_unlinked_speakers(
         name="SPEAKER_00",
         profile_id=profile.id,
     )
-    _add_speaker(db_session, media, normal_user, display_name="Quinn Zhao", name="SPEAKER_01")
+    add_speaker_row(db_session, media, normal_user, display_name="Quinn Zhao", name="SPEAKER_01")
 
     response = client.get(
         "/api/speakers",
@@ -223,8 +163,8 @@ def test_profile_id_filters_to_a_specific_profile(
     db_session.refresh(wanted)
     db_session.refresh(other)
 
-    media = _make_file(db_session, normal_user)
-    _add_speaker(
+    media = add_titled_video(db_session, normal_user)
+    add_speaker_row(
         db_session,
         media,
         normal_user,
@@ -232,7 +172,7 @@ def test_profile_id_filters_to_a_specific_profile(
         name="SPEAKER_00",
         profile_id=wanted.id,
     )
-    _add_speaker(
+    add_speaker_row(
         db_session,
         media,
         normal_user,
@@ -260,8 +200,8 @@ def test_profile_id_belonging_to_another_user_resolves_to_empty(
     db_session.commit()
     db_session.refresh(someone_elses)
 
-    media = _make_file(db_session, normal_user)
-    _add_speaker(db_session, media, normal_user, display_name="Priya Patel", name="SPEAKER_00")
+    media = add_titled_video(db_session, normal_user)
+    add_speaker_row(db_session, media, normal_user, display_name="Priya Patel", name="SPEAKER_00")
 
     response = client.get(
         "/api/speakers",
@@ -282,10 +222,10 @@ def test_t4_leak_the_general_listing_excludes_a_quarantined_speaker(
     exclusion at all — so a caller's OWN quarantined file's speakers stayed
     fully visible through the default listing, even though the file itself
     404s everywhere else."""
-    quarantined = _make_file(db_session, normal_user, title="Quarantined", quarantined=True)
-    _add_speaker(db_session, quarantined, normal_user, display_name="Quinn Zhao")
-    visible = _make_file(db_session, normal_user, title="Visible")
-    _add_speaker(db_session, visible, normal_user, display_name="Priya Patel")
+    quarantined = add_titled_video(db_session, normal_user, title="Quarantined", quarantined=True)
+    add_speaker_row(db_session, quarantined, normal_user, display_name="Quinn Zhao")
+    visible = add_titled_video(db_session, normal_user, title="Visible")
+    add_speaker_row(db_session, visible, normal_user, display_name="Priya Patel")
 
     response = client.get("/api/speakers", headers=user_token_headers)
 

@@ -8,7 +8,7 @@ use std::path::Path;
 use ot_engine_audio::spool::{PcmError, PcmRead, check_range};
 use ot_engine_vad::RegionParams;
 
-/// The app's VAD options (`DEFAULT_VAD_*` of `backend/app/core/constants.py`).
+/// The app's VAD options (`DEFAULT_VAD_*` of `backend/app/core/constants/transcription.py`).
 pub(crate) const PARAMS: RegionParams = RegionParams {
     threshold: 0.5,
     neg_threshold: None,

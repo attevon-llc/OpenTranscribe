@@ -94,11 +94,9 @@
 
 set -euo pipefail
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-NC='\033[0m'
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/lib/log.sh
+source "$SCRIPT_DIR/../../lib/log.sh"
 
 EXIT_FAIL=1
 EXIT_MISUSE=2
@@ -106,7 +104,6 @@ EXIT_PRECONDITION=3
 EXIT_ABORT=4
 EXIT_CHANGED=5
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 OPENTR="$REPO_ROOT/opentr.sh"
 TEST_MODULE="$REPO_ROOT/backend/tests/e2e/test_visual_regression.py"
@@ -208,11 +205,6 @@ one that does not is refused with the remedy named.
 EOF
 }
 
-log() { echo -e "$*" >&2; }
-die() {
-    log "${RED}❌ $1${NC}"; exit "${2:-$EXIT_FAIL}"
-}
-
 # ---------------------------------------------------------------------------
 # Values DERIVED from the code that owns them, never transcribed.
 #
@@ -294,10 +286,10 @@ assert_offset_is_not_the_shared_stack() {
     local offset="$1"
 
     if [[ "$offset" == "0" ]]; then
-        log "${RED}❌ --port-offset 0 puts the capture stack on the SHARED dev stack's ports.${NC}"
-        log "   Baselines captured there record the developer's own library content, which is"
-        log "   how this suite's baselines rotted for 28 frontend commits. Use a non-zero offset:"
-        log "     $0 --reason \"...\" --port-offset 100"
+        log_note "${RED}❌ --port-offset 0 puts the capture stack on the SHARED dev stack's ports.${NC}"
+        log_note "   Baselines captured there record the developer's own library content, which is"
+        log_note "   how this suite's baselines rotted for 28 frontend commits. Use a non-zero offset:"
+        log_note "     $0 --reason \"...\" --port-offset 100"
         return 1
     fi
     return 0
@@ -313,8 +305,8 @@ assert_project_is_not_live() {
     local project="$1" live
     for live in "${OPENTR_LIVE_PROJECTS[@]}"; do
         if [[ "$project" == "$live" ]]; then
-            log "${RED}❌ Capture project '${project}' is one of this repo's LIVE stack projects.${NC}"
-            log "   A '--fresh <name>' deployment must run under otfresh-<name>. Refusing."
+            log_note "${RED}❌ Capture project '${project}' is one of this repo's LIVE stack projects.${NC}"
+            log_note "   A '--fresh <name>' deployment must run under otfresh-<name>. Refusing."
             return 1
         fi
     done
@@ -339,16 +331,16 @@ observe_capture_stack() {
     local rc=0
     st_target --fresh "$FRESH_NAME" || rc=$?
     if [[ "$rc" -ne 0 ]]; then
-        log "${RED}❌ The capture stack otfresh-${FRESH_NAME} could not be resolved (stack-target exit ${rc}).${NC}"
+        log_note "${RED}❌ The capture stack otfresh-${FRESH_NAME} could not be resolved (stack-target exit ${rc}).${NC}"
         return "$rc"
     fi
     st_require isolated healthy code=bind asset:frontend-fonts || rc=$?
     if [[ "$rc" -ne 0 ]]; then
-        log "${RED}❌ The capture stack failed its checks (stack-target exit ${rc}); refusing to capture.${NC}"
-        log "   Capture from a dev-shaped stack: ${OPENTR} start dev --fresh ${FRESH_NAME} …"
+        log_note "${RED}❌ The capture stack failed its checks (stack-target exit ${rc}); refusing to capture.${NC}"
+        log_note "   Capture from a dev-shaped stack: ${OPENTR} start dev --fresh ${FRESH_NAME} …"
         return "$rc"
     fi
-    log "${GREEN}✔ Capture stack ${ST_PROJECT}: ports observed, dev source bind-mounted, fonts present.${NC}"
+    log_note "${GREEN}✔ Capture stack ${ST_PROJECT}: ports observed, dev source bind-mounted, fonts present.${NC}"
     return 0
 }
 
@@ -360,13 +352,13 @@ assert_gpu_device_allowed() {
     local device="$1"
     [[ -z "$device" ]] && return 0
     if ! [[ "$device" =~ ^[0-9]+$ ]]; then
-        log "${RED}❌ --gpu-device must be a non-negative integer (got '${device}')${NC}"
+        log_note "${RED}❌ --gpu-device must be a non-negative integer (got '${device}')${NC}"
         return 1
     fi
     if [[ "$device" == "0" ]]; then
-        log "${RED}❌ --gpu-device 0 is refused. GPU 0 runs unrelated work on this host and"
-        log "   must never be touched (root CLAUDE.md). Omit the flag to use this project's"
-        log "   card from .env, or name a different index.${NC}"
+        log_note "${RED}❌ --gpu-device 0 is refused. GPU 0 runs unrelated work on this host and"
+        log_note "   must never be touched (root CLAUDE.md). Omit the flag to use this project's"
+        log_note "   card from .env, or name a different index.${NC}"
         return 1
     fi
     return 0
@@ -491,9 +483,9 @@ start_capture_stack() {
             --with-mock-llm)
         [[ -n "$GPU_DEVICE" ]] && start_args+=(--gpu-device "$GPU_DEVICE")
 
-        log "${BLUE}▶ ${OPENTR} ${start_args[*]}${NC}"
+        log_note "${BLUE}▶ ${OPENTR} ${start_args[*]}${NC}"
         if $DRY_RUN; then
-            log "${YELLOW}(dry run — nothing started)${NC}"
+            log_note "${YELLOW}(dry run — nothing started)${NC}"
             return 0
         fi
 
@@ -517,7 +509,7 @@ start_capture_stack() {
         if [[ "$out" == *"already bound"* && $attempt -lt $MAX_OFFSET_RETRIES ]]; then
             attempt=$((attempt + 1))
             PORT_OFFSET=$((PORT_OFFSET + 100))
-            log "${YELLOW}⚠ Ports were taken — retrying at --port-offset ${PORT_OFFSET} \
+            log_note "${YELLOW}⚠ Ports were taken — retrying at --port-offset ${PORT_OFFSET} \
 (attempt ${attempt}/${MAX_OFFSET_RETRIES})${NC}"
             continue
         fi
@@ -530,7 +522,7 @@ stop_capture_stack() {
     $DRY_RUN && return 0
     $STACK_STARTED_BY_US || return 0
     if $KEEP_STACK; then
-        log "${YELLOW}Capture stack left running (--keep): \
+        log_note "${YELLOW}Capture stack left running (--keep): \
 ${OPENTR} stop --fresh ${FRESH_NAME}${NC}"
         return 0
     fi
@@ -539,12 +531,12 @@ ${OPENTR} stop --fresh ${FRESH_NAME}${NC}"
     # exactly the seed corpus before a capture -- this comment used to say the kept corpus
     # "reproduces this one", which was false while every start re-uploaded the seed (#1238).
     # --destroy is the opt-in for a pristine next run.
-    log "${BLUE}▶ ${OPENTR} stop --fresh ${FRESH_NAME}${NC}"
-    "$OPENTR" stop --fresh "$FRESH_NAME" || log "${YELLOW}⚠ stop --fresh reported an error${NC}"
+    log_note "${BLUE}▶ ${OPENTR} stop --fresh ${FRESH_NAME}${NC}"
+    "$OPENTR" stop --fresh "$FRESH_NAME" || log_note "${YELLOW}⚠ stop --fresh reported an error${NC}"
     if $DESTROY_STACK; then
         destroy_capture_project || DESTROY_FAILED=true
     else
-        log "   Volumes kept. Remove them with: ${OPENTR} fresh-destroy ${FRESH_NAME} --yes"
+        log_note "   Volumes kept. Remove them with: ${OPENTR} fresh-destroy ${FRESH_NAME} --yes"
     fi
 }
 
@@ -559,22 +551,22 @@ ${OPENTR} stop --fresh ${FRESH_NAME}${NC}"
 # Only ever addresses the named fresh project; callers assert it is not a live one first.
 destroy_capture_project() {
     local project="otfresh-${FRESH_NAME}" listing="" name left=""
-    log "${BLUE}▶ ${OPENTR} fresh-destroy ${FRESH_NAME} --yes${NC}"
+    log_note "${BLUE}▶ ${OPENTR} fresh-destroy ${FRESH_NAME} --yes${NC}"
     "$OPENTR" fresh-destroy "$FRESH_NAME" --yes ||
-        log "${YELLOW}⚠ fresh-destroy reported an error${NC}"
+        log_note "${YELLOW}⚠ fresh-destroy reported an error${NC}"
     if ! listing="$(docker volume ls --format '{{.Name}}' 2>/dev/null)"; then
-        log "${RED}❌ Could not list docker volumes, so the destroy cannot be verified.${NC}"
+        log_note "${RED}❌ Could not list docker volumes, so the destroy cannot be verified.${NC}"
         return 1
     fi
     while IFS= read -r name; do
         [[ "$name" == "${project}_"* ]] && left="${left} ${name}"
     done <<<"$listing"
     if [[ -n "$left" ]]; then
-        log "${RED}❌ fresh-destroy did not remove the volumes of ${project}:${left}${NC}"
-        log "   Inspect with: ${OPENTR} fresh-list"
+        log_note "${RED}❌ fresh-destroy did not remove the volumes of ${project}:${left}${NC}"
+        log_note "   Inspect with: ${OPENTR} fresh-list"
         return 1
     fi
-    log "${GREEN}✔ ${project}: no volumes remain.${NC}"
+    log_note "${GREEN}✔ ${project}: no volumes remain.${NC}"
     return 0
 }
 
@@ -585,7 +577,7 @@ rebuild_capture_project() {
     local project="otfresh-${FRESH_NAME}"
     assert_project_is_not_live "$project" || exit "$EXIT_MISUSE"
     if $DRY_RUN; then
-        log "${YELLOW}(dry run — would destroy ${project} first: --rebuild)${NC}"
+        log_note "${YELLOW}(dry run — would destroy ${project} first: --rebuild)${NC}"
         return 0
     fi
     destroy_capture_project || die "--rebuild could not remove ${project}'s volumes" \
@@ -617,7 +609,7 @@ snapshot_baselines() {
 capture that overwrites baselines it cannot put back" "$EXIT_PRECONDITION"
         count=$((count + 1))
     done
-    log "${BLUE}📸 Snapshotted ${count} existing baseline(s) to ${BEFORE_DIR}${NC}"
+    log_note "${BLUE}📸 Snapshotted ${count} existing baseline(s) to ${BEFORE_DIR}${NC}"
 }
 
 # Restore the previous baselines unless the operator explicitly accepted the new
@@ -633,12 +625,12 @@ capture that overwrites baselines it cannot put back" "$EXIT_PRECONDITION"
 restore_baselines_unless_accepted() {
     local rc=$?
     if ! $ACCEPTED && $CAPTURE_ATTEMPTED && [[ -n "$BEFORE_DIR" && -d "$BEFORE_DIR" ]]; then
-        log "${YELLOW}↩ Restoring the previous baselines (nothing was accepted).${NC}"
+        log_note "${YELLOW}↩ Restoring the previous baselines (nothing was accepted).${NC}"
         local png name
         # Put every snapshotted image back...
         for png in "$BEFORE_DIR"/*.png; do
             [[ -e "$png" ]] || continue
-            cp -p "$png" "$SCREENSHOT_DIR/" || log "${RED}   could not restore ${png}${NC}"
+            cp -p "$png" "$SCREENSHOT_DIR/" || log_note "${RED}   could not restore ${png}${NC}"
         done
         # ...and drop only the images THIS RUN created, which have no snapshot.
         for png in "$SCREENSHOT_DIR"/*.png; do
@@ -663,12 +655,12 @@ capture() {
         k_expr="${k_expr}${surface}"
     done
 
-    log ""
-    log "${BLUE}▶ Capturing: ${SELECTED_SURFACES[*]}${NC}"
-    log "  base-url    http://localhost:${FRONTEND_PORT}"
-    log "  backend-url http://localhost:${BACKEND_PORT}"
-    log "  MOCK_LLM_PORT=${MOCK_LLM_PORT}"
-    log "  POSTGRES_PORT=${POSTGRES_PORT} MINIO_PORT=${MINIO_PORT} OPENSEARCH_PORT=${OPENSEARCH_PORT}"
+    log_note ""
+    log_note "${BLUE}▶ Capturing: ${SELECTED_SURFACES[*]}${NC}"
+    log_note "  base-url    http://localhost:${FRONTEND_PORT}"
+    log_note "  backend-url http://localhost:${BACKEND_PORT}"
+    log_note "  MOCK_LLM_PORT=${MOCK_LLM_PORT}"
+    log_note "  POSTGRES_PORT=${POSTGRES_PORT} MINIO_PORT=${MINIO_PORT} OPENSEARCH_PORT=${OPENSEARCH_PORT}"
 
     $DRY_RUN && return 0
 
@@ -720,26 +712,26 @@ check_verdict() {
     [[ -f "$report" ]] || die "no change report at ${report} — nothing was measured" "$EXIT_FAIL"
     bad="$(awk -F'\t' '$2 == "CHANGED" || $2 == "NEW" || $2 == "NOT CAPTURED" { print $1 " (" $2 ")" }' "$report")"
     if [[ -n "$bad" ]]; then
-        log "${RED}❌ --check: these surfaces differ from the committed baselines:${NC}"
-        log "$bad"
+        log_note "${RED}❌ --check: these surfaces differ from the committed baselines:${NC}"
+        log_note "$bad"
         return "$EXIT_CHANGED"
     fi
-    log "${GREEN}✔ --check: every selected surface matches its committed baseline.${NC}"
+    log_note "${GREEN}✔ --check: every selected surface matches its committed baseline.${NC}"
     return 0
 }
 
 confirm() {
     $DRY_RUN && return 1
     if $ASSUME_YES; then
-        log "${YELLOW}--yes: accepting without an interactive review.${NC}"
+        log_note "${YELLOW}--yes: accepting without an interactive review.${NC}"
         return 0
     fi
     if [[ ! -t 0 ]]; then
-        log "${RED}❌ No tty to read a confirmation from (backgrounded or piped shell).${NC}"
-        log "   Review the images above, then re-run with --yes, or run interactively."
+        log_note "${RED}❌ No tty to read a confirmation from (backgrounded or piped shell).${NC}"
+        log_note "   Review the images above, then re-run with --yes, or run interactively."
         return 1
     fi
-    log "${YELLOW}Look at the images listed above before answering.${NC}"
+    log_note "${YELLOW}Look at the images listed above before answering.${NC}"
     printf '%s' "Accept these baselines? Type ACCEPT to confirm: " >&2
     local answer=""
     read -r answer
@@ -786,12 +778,12 @@ main() {
     start_capture_stack
 
     if $DRY_RUN; then
-        log "${GREEN}Dry run: declared-intent checks passed (offset ${PORT_OFFSET}, project \
+        log_note "${GREEN}Dry run: declared-intent checks passed (offset ${PORT_OFFSET}, project \
 otfresh-${FRESH_NAME}).${NC}"
-        log "  Expected library: exactly the seed corpus listed above (checked after the stack is up)"
-        log "  Not evaluated, because they are OBSERVATIONS of a running stack:"
-        log "    · which compose project owns ports ${FRONTEND_PORT}/${BACKEND_PORT}"
-        log "    · whether that stack serves local source or a baked image"
+        log_note "  Expected library: exactly the seed corpus listed above (checked after the stack is up)"
+        log_note "  Not evaluated, because they are OBSERVATIONS of a running stack:"
+        log_note "    · which compose project owns ports ${FRONTEND_PORT}/${BACKEND_PORT}"
+        log_note "    · whether that stack serves local source or a baked image"
         ACCEPTED=true # nothing was overwritten, so nothing needs restoring
         exit 0
     fi
@@ -821,17 +813,17 @@ now would record the stack's history, not the UI (see the message above)" "$EXIT
     if confirm; then
         ACCEPTED=true
         record_provenance
-        log "${GREEN}✔ Baselines updated. Commit ${SCREENSHOT_DIR#"$REPO_ROOT"/} and \
+        log_note "${GREEN}✔ Baselines updated. Commit ${SCREENSHOT_DIR#"$REPO_ROOT"/} and \
 ${PROVENANCE_DIR#"$REPO_ROOT"/} TOGETHER — an image without its sidecar is a baseline \
 nobody can attribute to a commit.${NC}"
-        log "  Verify by re-running WITHOUT update mode:"
-        log "    ${VENV_PY#"$REPO_ROOT"/} -m pytest ${TEST_MODULE#"$REPO_ROOT"/} \\"
-        log "      --base-url=http://localhost:${FRONTEND_PORT} \\"
-        log "      --backend-url=http://localhost:${BACKEND_PORT}   # needs --keep"
+        log_note "  Verify by re-running WITHOUT update mode:"
+        log_note "    ${VENV_PY#"$REPO_ROOT"/} -m pytest ${TEST_MODULE#"$REPO_ROOT"/} \\"
+        log_note "      --base-url=http://localhost:${FRONTEND_PORT} \\"
+        log_note "      --backend-url=http://localhost:${BACKEND_PORT}   # needs --keep"
         exit 0
     fi
 
-    log "${YELLOW}Declined — the previous baselines are being restored.${NC}"
+    log_note "${YELLOW}Declined — the previous baselines are being restored.${NC}"
     exit "$EXIT_ABORT"
 }
 

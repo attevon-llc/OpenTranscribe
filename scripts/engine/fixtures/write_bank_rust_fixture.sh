@@ -2,7 +2,7 @@
 #
 # Rewrites backend/tests/fixtures/speaker_bank/rust_written.safetensors from the Rust writer.
 #
-#   scripts/engine_fixtures/write_bank_rust_fixture.sh
+#   scripts/engine/fixtures/write_bank_rust_fixture.sh
 #
 # Run when the speaker bank's container format changes (engine/crates/ot-engine-diar/src/bank),
 # then commit the fixture: backend/tests/unit/tooling/test_speaker_bank_rust_format.py reads it from

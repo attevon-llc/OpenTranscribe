@@ -33,12 +33,9 @@ the exception CLASS and logs the rest, so the three assertions below are:
 from __future__ import annotations
 
 import logging
-import uuid as uuid_pkg
 
-import pytest
-
-from app.models.watch_source import WatchSource
-from app.models.watch_source import WatchSourceFile
+from fixtures.media_rows import add_watch_source
+from fixtures.media_rows import add_watch_tracking_row
 
 PROCESSING_LOGGER = "app.services.watch_sources.processing"
 
@@ -49,52 +46,6 @@ BROKER_CREDENTIAL = "hunter2-broker-secret"  # fake sentinel, not a credential
 LEAKY_DISPATCH_ERROR = (
     f"Error 111 connecting to redis://:{BROKER_CREDENTIAL}@redis:6379/0. Connection refused."
 )
-
-
-def _mk_source(db, owner) -> WatchSource:
-    source = WatchSource(
-        uuid=uuid_pkg.uuid4(),
-        name=f"src_{uuid_pkg.uuid4().hex[:8]}",
-        source_type="local",
-        user_id=owner.id,
-        created_by=owner.id,
-        auto_transcribe=True,
-    )
-    db.add(source)
-    db.commit()
-    db.refresh(source)
-    return source
-
-
-def _mk_tracking_row(db, source: WatchSource, filename: str) -> WatchSourceFile:
-    row = WatchSourceFile(
-        uuid=uuid_pkg.uuid4(),
-        watch_source_id=source.id,
-        remote_path=f"/watch/{filename}",
-        filename=filename,
-        status="importing",
-    )
-    db.add(row)
-    db.flush()
-    return row
-
-
-@pytest.fixture
-def media_file_stubs(monkeypatch, tmp_path):
-    """Stub the storage/validation externals of ingest_prepared_file."""
-    import app.services.watch_sources.processing as processing
-
-    monkeypatch.setattr(
-        processing, "validate_uploaded_file", lambda fp, mime, fn: (True, "video/mp4")
-    )
-    import app.services.storage.objects as objects_minio_service
-
-    monkeypatch.setattr(objects_minio_service, "upload_file_tuned", lambda **kwargs: None)
-    monkeypatch.setattr(processing, "_notify_file_created", lambda *a, **k: None)
-
-    local_file = tmp_path / "sample.mp4"
-    local_file.write_bytes(b"\x00" * 128)
-    return str(local_file)
 
 
 class TestWatchImportDispatchFailureVisibility:
@@ -110,8 +61,8 @@ class TestWatchImportDispatchFailureVisibility:
             lambda *a, **k: (_ for _ in ()).throw(RuntimeError(LEAKY_DISPATCH_ERROR)),
         )
 
-        source = _mk_source(db_session, normal_user)
-        row = _mk_tracking_row(db_session, source, "sample.mp4")
+        source = add_watch_source(db_session, normal_user.id, auto_transcribe=True)
+        row = add_watch_tracking_row(db_session, source, "sample.mp4")
 
         with caplog.at_level(logging.ERROR, logger=PROCESSING_LOGGER):
             result = ingest_prepared_file(
@@ -153,8 +104,8 @@ class TestWatchImportDispatchFailureVisibility:
 
         monkeypatch.setattr(upload_module, "dispatch_upload_pipeline", lambda *a, **k: "task-id")
 
-        source = _mk_source(db_session, normal_user)
-        row = _mk_tracking_row(db_session, source, "sample.mp4")
+        source = add_watch_source(db_session, normal_user.id, auto_transcribe=True)
+        row = add_watch_tracking_row(db_session, source, "sample.mp4")
 
         result = ingest_prepared_file(
             db_session, source, media_file_stubs, filename="sample.mp4", row=row

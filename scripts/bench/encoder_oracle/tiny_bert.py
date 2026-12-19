@@ -97,7 +97,7 @@ def common(kind: str) -> dict:
     }
 
 
-def randomise(model, seed: int) -> None:
+def randomise(model: Any, seed: int) -> None:
     """Weights far from the default init, so attention and the norms do real work."""
     import torch
 
@@ -131,7 +131,7 @@ def inputs(kind: str, seed: int) -> dict:
     return doc
 
 
-def forward_base(base, doc: dict):
+def forward_base(base: Any, doc: dict) -> tuple[dict[str, Any], dict[str, Any]]:
     """Hidden states of the bare encoder: ``emb`` and one entry per layer."""
     import torch
 
@@ -147,7 +147,7 @@ def forward_base(base, doc: dict):
     return stages, kwargs
 
 
-def make_classifier(kind: str, labels: int, problem: str | None, seed: int):
+def make_classifier(kind: str, labels: int, problem: str | None, seed: int) -> Any:
     """Build a seeded, randomly initialised tiny sequence classifier of architecture ``kind``."""
     import torch
     from transformers import (
@@ -178,7 +178,7 @@ def make_classifier(kind: str, labels: int, problem: str | None, seed: int):
     return model
 
 
-def make_base(kind: str, seed: int):
+def make_base(kind: str, seed: int) -> Any:
     """Build a seeded, randomly initialised tiny encoder (no head) of architecture ``kind``."""
     import torch
     from transformers import (
@@ -205,7 +205,9 @@ def make_base(kind: str, seed: int):
     return model
 
 
-def classifier_case(out: Path, name: str, kind: str, labels: int, problem, seed: int, ce=False):
+def classifier_case(
+    out: Path, name: str, kind: str, labels: int, problem: Any, seed: int, ce: bool = False
+) -> None:
     """Write one tiny classifier case (weights, fixtures, expected outputs) under ``out/name``."""
     import torch
 
@@ -238,7 +240,9 @@ def classifier_case(out: Path, name: str, kind: str, labels: int, problem, seed:
     finish(target, doc, stages)
 
 
-def st_case(out: Path, name: str, kind: str, pooling: str, normalize: bool, dense: int, seed: int):
+def st_case(
+    out: Path, name: str, kind: str, pooling: str, normalize: bool, dense: int, seed: int
+) -> None:
     """Write one tiny sentence-transformer case (pooling, dense, normalize) under ``out/name``."""
     import torch
     from sentence_transformers import SentenceTransformer

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 from typing import Any
 
 from rag_bench.config import logger
@@ -47,7 +48,9 @@ def latency_summary(samples: list[float], workers: int) -> dict[str, Any]:
     }
 
 
-def score_answers(args, queries: list, user_id: int, client, settings):
+def score_answers(
+    args: argparse.Namespace, queries: list, user_id: int, client: Any, settings: Any
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Score the answer-scored queries, and record what produced each answer.
 
     Returns:

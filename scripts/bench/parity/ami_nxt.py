@@ -9,7 +9,7 @@ global id (``global_name``, e.g. ``FEE005``). A channel with no mapping falls ba
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from parity._reuse import nxt_module
 from parity.nxt_words import (
@@ -58,6 +58,4 @@ def build_reference(
             _segment_info,
             speaker,
         )
-    return cast(
-        dict[str, Any], reference_doc(meeting, 'ami', order_words(segments), turns_rttm, duration_s)
-    )
+    return reference_doc(meeting, 'ami', order_words(segments), turns_rttm, duration_s)

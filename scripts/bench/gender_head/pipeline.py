@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 from speaker_bank import catalog, store
@@ -43,9 +43,7 @@ def leg_command(dataset: str) -> str:
 
 
 def _recordings(dataset: str) -> list[Recording]:
-    return cast(
-        list[Recording], catalog.resolve_set(dataset, catalog.load_sets(), catalog.load_catalog())
-    )
+    return catalog.resolve_set(dataset, catalog.load_sets(), catalog.load_catalog())
 
 
 def _concat(parts: list[Labelled]) -> Labelled:

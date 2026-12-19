@@ -3,6 +3,8 @@ title: Organization content on member removal
 description: What moves to an organization administrator, what is erased after a grace period, and what is left alone when an organization member's account is removed
 ---
 
+![/settings > User Management: User table with actions](/img/screenshots/settings/admin-users.png)
+
 Organization content belongs to the organization. When a member's account is deleted, or an
 organization administrator hands it over, the organization-stamped rows the person owns are
 re-owned by an administrator first, so deleting the account no longer destroys them. Personal

@@ -84,8 +84,8 @@ The dedicated **Speakers** page (the **Speakers** link in the top navigation bar
 ### Review Tab
 Speakers waiting for a decision, each with a suggestion from a profile match, a voice match or an AI suggestion, and a voice sample you can play. Use **Accept** (A), **Skip** (S) or **Assign to profile…**; a suggestion changes the speaker only when you accept it.
 
-{/*shot: speakers-review-tab*/}
-![Review tab listing speakers waiting for a decision with a Skip button and keyboard shortcuts](/img/screenshots/speakers/08-review-tab.png)
+![/speakers > Review: Voice review queue with a needs-sample chip](/img/screenshots/speakers/speakers-review-tab.png)
+![Review tab listing speakers waiting for a decision with a Skip button and keyboard shortcuts](/img/screenshots/speakers/speakers-review-tab.png)
 
 ### What removing a speaker removes
 
@@ -114,8 +114,8 @@ transcript, or use **Accept** or **Assign to profile…** on it in the **Review*
 speaker appears there). That clears the "not this profile" mark, and the "not the same person"
 marks against that profile's speakers, for that one speaker. Bulk actions never clear it.
 
-{/*shot: speakers-clusters*/}
-![Speaker management clusters view with identified speakers across all files](/img/screenshots/speakers/speaker-management-clusters.png)
+![/speakers > Clusters: Two clusters with members](/img/screenshots/speakers/speakers-clusters.png)
+![Speaker management clusters view with identified speakers across all files](/img/screenshots/speakers/speakers-clusters.png)
 
 Cluster quality and the gender estimate are covered in
 [Speaker Diarization](../features/speaker-diarization.md). In short: a cluster almost never holds two
@@ -139,9 +139,9 @@ As you type, matching [speaker profiles](#speaker-profiles) are listed under the
 
 The menu's **New speaker for this segment…** option is a different action: it creates an additional speaker and assigns only the segment you clicked to it. Use it when a segment was attributed to the wrong person, not to name the speaker you already have.
 
-{/*shot: speakers-editor-panel*/}
+![/files/file > Edit Speakers: One name being typed](/img/screenshots/speakers/speakers-editor-panel.png)
 {/*shot: speakers-voice-match-suggestions*/}
-![Speaker editor showing identified speakers with voice match confidence](/img/screenshots/speakers/speaker-editor-panel.png)
+![Speaker editor showing identified speakers with voice match confidence](/img/screenshots/speakers/speakers-editor-panel.png)
 
 ### Jump-to-Timestamp in Speaker Editor
 

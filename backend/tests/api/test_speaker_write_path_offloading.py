@@ -21,37 +21,11 @@ from unittest.mock import patch
 
 import pytest
 
-from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.transcript_segment import TranscriptSegment
-
-
-def _make_media_file(db_session, user, name: str) -> MediaFile:
-    media_file = MediaFile(
-        uuid=str(uuid_mod.uuid4()),
-        user_id=user.id,
-        filename=f"{name}.mp4",
-        storage_path=f"test/{name}.mp4",
-        content_type="video/mp4",
-        file_size=1000,
-    )
-    db_session.add(media_file)
-    db_session.flush()
-    return media_file
-
-
-def _make_speaker(db_session, user, media_file, name: str, **kwargs) -> Speaker:
-    speaker = Speaker(
-        uuid=str(uuid_mod.uuid4()),
-        media_file_id=media_file.id,
-        user_id=user.id,
-        name=name,
-        **kwargs,
-    )
-    db_session.add(speaker)
-    db_session.flush()
-    return speaker
+from tests.fixtures.media_rows import add_flushed_mp4
+from tests.fixtures.media_rows import add_flushed_speaker
 
 
 @pytest.fixture
@@ -104,12 +78,12 @@ class TestProfileRenameOffloading:
         db_session.add(profile)
         db_session.flush()
 
-        media_file = _make_media_file(db_session, normal_user, "rename")
-        edited = _make_speaker(
+        media_file = add_flushed_mp4(db_session, normal_user, "rename")
+        edited = add_flushed_speaker(
             db_session, normal_user, media_file, "SPEAKER_00", profile_id=profile.id
         )
-        other_file = _make_media_file(db_session, normal_user, "rename-other")
-        linked = _make_speaker(
+        other_file = add_flushed_mp4(db_session, normal_user, "rename-other")
+        linked = add_flushed_speaker(
             db_session,
             normal_user,
             other_file,
@@ -152,8 +126,8 @@ class TestProfileRenameOffloading:
         self, client, db_session, normal_user, user_token_headers, no_opensearch
     ):
         """Without profile_action there is no profile to replay."""
-        media_file = _make_media_file(db_session, normal_user, "plain")
-        speaker = _make_speaker(db_session, normal_user, media_file, "SPEAKER_00")
+        media_file = add_flushed_mp4(db_session, normal_user, "plain")
+        speaker = add_flushed_speaker(db_session, normal_user, media_file, "SPEAKER_00")
 
         headers = {"Authorization": user_token_headers["Authorization"]}
         with patch(
@@ -174,8 +148,8 @@ class TestMergeOffloading:
     def test_merge_commits_postgres_and_dispatches_the_task(
         self, client, db_session, normal_user, user_token_headers, no_opensearch
     ):
-        source_file = _make_media_file(db_session, normal_user, "merge-source")
-        target_file = _make_media_file(db_session, normal_user, "merge-target")
+        source_file = add_flushed_mp4(db_session, normal_user, "merge-source")
+        target_file = add_flushed_mp4(db_session, normal_user, "merge-target")
 
         source_profile = SpeakerProfile(
             uuid=str(uuid_mod.uuid4()), user_id=normal_user.id, name="Source Profile"
@@ -186,10 +160,10 @@ class TestMergeOffloading:
         db_session.add_all([source_profile, target_profile])
         db_session.flush()
 
-        source = _make_speaker(
+        source = add_flushed_speaker(
             db_session, normal_user, source_file, "SPEAKER_00", profile_id=source_profile.id
         )
-        target = _make_speaker(
+        target = add_flushed_speaker(
             db_session, normal_user, target_file, "SPEAKER_01", profile_id=target_profile.id
         )
 

@@ -38,8 +38,12 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from wn_common import dump_json, sha256_file, write_manifest
+
+if TYPE_CHECKING:
+    import numpy as np
 
 SR = 16_000
 HOP = 160
@@ -47,14 +51,14 @@ FRAMES = 3000
 MEL_BINS = (80, 128)
 
 
-def clips(np):
+def clips(np: Any) -> dict[str, np.ndarray]:
     """The seeded test clips as ``name -> int16 array``."""
     rng = np.random.default_rng(20261205)
 
-    def t(n):
+    def t(n: Any) -> np.ndarray:
         return np.arange(n, dtype=np.float64) / SR
 
-    def s16(x):
+    def s16(x: Any) -> np.ndarray:
         return np.clip(np.round(x * 32768.0), -32768, 32767).astype(np.int16)
 
     out = {}

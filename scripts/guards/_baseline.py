@@ -100,6 +100,8 @@ ALLOWLIST_CLASSES = (
     'bootstrap-before-settings',
     'single-file-installer',
     'intentional-parallel',
+    'reasoned-exemption',
+    'ux-audit-pending',
 )
 _URL = re.compile(r'https?://\S+')
 

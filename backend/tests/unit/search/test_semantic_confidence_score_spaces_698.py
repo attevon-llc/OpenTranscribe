@@ -23,56 +23,11 @@ import pytest
 import app.services.search.hybrid_search_service as hss
 from app.core.config import settings
 from app.services.search.hybrid_search_service import HybridSearchService
+from tests.fixtures.collapsed_search_response import collapsed_response
 from tests.fixtures.space_handles import ServerSideProvider
 from tests.fixtures.space_handles import original_space
 
 SETTING_NAME = "SEARCH_SEMANTIC_HIGH_CONFIDENCE"
-
-
-def _collapsed_response(score: float) -> dict:
-    """A one-file collapsed response whose single inner hit is semantic-only.
-
-    No ``highlight`` on the inner hit and an empty query mean ``_process_inner_hits`` records
-    ``keyword_count == 0`` — the ``is_semantic_only`` branch under test — regardless of which
-    OpenSearch body actually produced the score.
-    """
-    return {
-        "hits": {
-            "hits": [
-                {
-                    "_score": score,
-                    "_source": {
-                        "file_uuid": "file-under-test",
-                        "file_id": 1,
-                        "title": "Quarterly planning",
-                        "speakers": [],
-                        "tags": [],
-                        "language": "en",
-                        "content_type": "audio/wav",
-                    },
-                    "inner_hits": {
-                        "segments": {
-                            "hits": {
-                                "total": {"value": 1},
-                                "hits": [
-                                    {
-                                        "_score": score,
-                                        "_source": {
-                                            "content": "we should revisit the roadmap",
-                                            "speaker": "SPEAKER_00",
-                                            "start_time": 0.0,
-                                            "end_time": 3.0,
-                                            "chunk_index": 0,
-                                        },
-                                    }
-                                ],
-                            }
-                        }
-                    },
-                }
-            ]
-        }
-    }
 
 
 class _CountingClient:
@@ -100,7 +55,7 @@ def test_fused_rrf_path_labels_confidence_and_a_genuinely_high_score_reads_high(
     not be indistinguishable from "always low".
     """
     hits, _ = HybridSearchService()._process_collapsed_results(
-        _collapsed_response(0.02), "", is_fused_rrf=True
+        collapsed_response(0.02), "", is_fused_rrf=True
     )
     assert len(hits) == 1
     assert hits[0].semantic_confidence == "high"
@@ -108,7 +63,7 @@ def test_fused_rrf_path_labels_confidence_and_a_genuinely_high_score_reads_high(
 
 def test_fused_rrf_path_reports_low_below_threshold():
     hits, _ = HybridSearchService()._process_collapsed_results(
-        _collapsed_response(0.005), "", is_fused_rrf=True
+        collapsed_response(0.005), "", is_fused_rrf=True
     )
     assert len(hits) == 1
     assert hits[0].semantic_confidence == "low"
@@ -152,7 +107,7 @@ def test_starved_bm25_arm_is_reachable_and_never_labels_confidence(monkeypatch):
     # Orthogonal cosinesimil score: the worst possible match, and >= the 0.010 threshold, which
     # is exactly the shape that used to read "high" for essentially every unfused semantic hit.
     hits, _ = svc._process_collapsed_results(
-        _collapsed_response(0.5), "space exploration", is_fused_rrf=needs_pipeline
+        collapsed_response(0.5), "space exploration", is_fused_rrf=needs_pipeline
     )
     assert len(hits) == 1
     assert hits[0].semantic_confidence == "", (
@@ -186,7 +141,7 @@ def test_starved_bm25_arm_high_raw_cosine_still_unlabeled(monkeypatch):
     assert needs_pipeline is False
 
     hits, _ = svc._process_collapsed_results(
-        _collapsed_response(0.9), "artificial intelligence", is_fused_rrf=needs_pipeline
+        collapsed_response(0.9), "artificial intelligence", is_fused_rrf=needs_pipeline
     )
     assert hits[0].semantic_confidence == ""
 
@@ -273,7 +228,7 @@ def test_backfill_starved_groups_never_labels_confidence(monkeypatch):
         """Answers both halves of the split BM25 execution (#1064)."""
 
         def search(self, index: str, body: dict) -> dict:
-            response = _collapsed_response(15.0)
+            response = collapsed_response(15.0)
             if "files" not in body.get("aggs", {}):
                 return response
             outer = response["hits"]["hits"][0]

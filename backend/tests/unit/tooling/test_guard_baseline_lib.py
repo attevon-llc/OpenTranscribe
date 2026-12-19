@@ -170,12 +170,13 @@ def test_load_rejects_a_placeholder_reason_a_hand_edit_could_add(tmp_path, reaso
 
 def test_every_committed_baseline_and_allowlist_loads():
     guards = _LIB.parent
-    # doc_references: its allowlist has its own parser; docs_routes: a one-route-per-line snapshot
-    own_format = {"doc_references.txt", "docs_routes.txt"}
+    # doc_references: its allowlist has its own parser
+    own_format = {"doc_references.txt"}
     files = [
         p
         for p in sorted((guards / "baselines").glob("*.txt"))
         + sorted((guards / "allowlists").glob("*.txt"))
+        + sorted((guards / "limits").glob("*.txt"))
         if p.name not in own_format
     ]
     assert "usage.txt" in {p.name for p in files}, "the glob found no baselines"

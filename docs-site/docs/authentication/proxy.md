@@ -19,7 +19,7 @@ trusted-peer implementation, shared by both.
 
 ## Trust configuration — read this first
 
-{/*shot: auth-proxy*/}
+![/settings > Authentication > Trusted Header: Headers and trusted proxies](/img/screenshots/auth/auth-proxy.png)
 
 :::danger[`proxy_trusted_proxies` is required whenever proxy auth is enabled]
 An **empty** allowlist **refuses every header-sourced assertion outright** — it does not mean

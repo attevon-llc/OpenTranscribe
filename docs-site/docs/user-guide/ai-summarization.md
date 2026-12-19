@@ -91,7 +91,7 @@ Summaries use the provider you activate under **Settings > LLM Provider Configur
 Configuration**, then **Activate**); providers and what each receives are in
 [LLM Integration](../features/llm-integration.md).
 
-{/*shot: settings-ai-summarization-prompts*/}
+![/settings > AI Summarization Prompts: Prompt list and editor with sharing](/img/screenshots/settings/settings-ai-summarization-prompts.png)
 
 ### Custom Prompts
 
@@ -113,8 +113,8 @@ weak model (70B+ is recommended locally) or a poor transcript; labelled speakers
 
 **Settings → AI & Chat → AI usage** shows the tokens you used today (UTC) by feature, with an estimated cost. An administrator can set a daily limit per user and a monthly limit for the server (see [AI usage and token limits](./admin-panel.md#ai-usage-and-token-limits)). A request that would go over a limit is refused before it is sent, so a summary can fail with a limit message until the limit resets. Chat is subject to the same limits ([Chatting with transcripts](./chatting-with-transcripts.md)).
 
-{/*shot: settings-ai-usage*/}
-![AI usage page with tokens used today, a per-feature table for the last 30 days and the administrator token-limits card](/img/screenshots/settings/17-ai-usage.png)
+![/settings > AI usage: Usage cards and Spend per user](/img/screenshots/settings/settings-ai-usage.png)
+![AI usage page with tokens used today, a per-feature table for the last 30 days and the administrator token-limits card](/img/screenshots/settings/settings-ai-usage.png)
 
 ## Next Steps
 

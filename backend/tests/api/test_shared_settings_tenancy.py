@@ -14,7 +14,6 @@ download worker performs, and the summarization task's shared-context resolution
 from __future__ import annotations
 
 import uuid as uuid_pkg
-from contextlib import contextmanager
 from unittest.mock import patch
 
 import pytest
@@ -22,6 +21,7 @@ import pytest
 from app.models.prompt import UserSetting
 from app.models.user import User
 from app.models.user_media_source import UserMediaSource
+from tests.fixtures.tag_world import acting_as
 from tests.fixtures.tag_world import join
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user
@@ -57,23 +57,8 @@ def _share_context(db, owner: User) -> str:
     return text
 
 
-@contextmanager
 def _acting_as(user: User, org_id: int | None):
-    """Run requests as ``user`` in tenant ``org_id`` (None = personal workspace)."""
-    from app.api.deps_context import get_current_context
-    from app.api.endpoints.auth import get_current_active_user
-    from app.main import app
-    from app.services.access.request_context import RequestContext
-
-    app.dependency_overrides[get_current_active_user] = lambda: user
-    app.dependency_overrides[get_current_context] = lambda: RequestContext(
-        user=user, org_id=org_id, org_role="org:member" if org_id is not None else None
-    )
-    try:
-        yield
-    finally:
-        app.dependency_overrides.pop(get_current_active_user, None)
-        app.dependency_overrides.pop(get_current_context, None)
+    return acting_as(user, org_id, "org:member")
 
 
 @pytest.fixture

@@ -28,7 +28,7 @@ from scipy.cluster.hierarchy import fcluster
 from scipy.spatial.distance import squareform
 
 RULES = ('scipy', 'root-height')
-DTYPES = {'f32': np.float32, 'f64': np.float64}
+DTYPES: dict[str, type[np.floating]] = {'f32': np.float32, 'f64': np.float64}
 
 
 def centroid_linkage(condensed: np.ndarray, dtype: type[np.floating]) -> np.ndarray:

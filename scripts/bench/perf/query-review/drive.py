@@ -29,7 +29,11 @@ import time
 from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
+
+if TYPE_CHECKING:
+    import httpx
 
 PASSWORD = os.environ.get('OTLOAD_SEED_PASSWORD') or 'loadtest-password'
 IDENTITIES = {  # seeded by app.scripts.scale_dataset: 1 admin, 2 heavy owner, 3 ordinary user
@@ -81,7 +85,7 @@ ACCESS_RE = re.compile(
 )
 
 
-def _client(base_url: str, email: str, timeout: float):
+def _client(base_url: str, email: str, timeout: float) -> httpx.Client:
     import httpx
 
     client = httpx.Client(base_url=base_url, timeout=timeout, follow_redirects=False)
@@ -90,7 +94,7 @@ def _client(base_url: str, email: str, timeout: float):
     return client
 
 
-def _first_uuid(resp) -> str | None:
+def _first_uuid(resp: Any) -> str | None:
     body = resp.json()
     rows = body if isinstance(body, list) else body.get('items') or body.get('results') or []
     return rows[0].get('uuid') if rows else None
@@ -127,7 +131,9 @@ def run(args: argparse.Namespace) -> int:
     writer = csv.DictWriter(fh, fieldnames=fields)
     writer.writeheader()
 
-    def call(client, who, name, path, params, i):
+    def call(
+        client: Any, who: Any, name: Any, path: Any, params: Any, i: Any
+    ) -> tuple[float, httpx.Response | None]:
         """One GET, one flushed CSV row; a timeout is recorded as status 599, never raised."""
         state['seq'] += 1
         started = time.perf_counter()

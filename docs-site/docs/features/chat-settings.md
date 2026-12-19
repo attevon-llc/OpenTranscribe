@@ -3,6 +3,8 @@ title: "Chat settings for administrators"
 description: "Chat settings for administrators"
 ---
 
+![/settings > Chat: Chat settings and reranking](/img/screenshots/settings/admin-chat-settings.png)
+
 Part of [AI Chat (RAG)](./rag-chat.md).
 
 ## Administration

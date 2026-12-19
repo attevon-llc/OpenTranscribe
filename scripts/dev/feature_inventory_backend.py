@@ -21,7 +21,14 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Any
+from types import ModuleType
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from celery import Celery
+    from fastapi import FastAPI
+    from fastapi.dependencies.models import Dependant
+    from sqlalchemy.orm import DeclarativeBase
 
 BACKEND = Path.cwd()
 APP = BACKEND / 'app'
@@ -29,7 +36,7 @@ SECRETISH = re.compile(r'secret|password|passwd|token|api_?key|private|credentia
 _STABLE = re.compile(r' at 0x[0-9a-fA-F]+')
 
 
-def _jsonable(v):
+def _jsonable(v: object) -> Any:
     if isinstance(v, (str, int, float, bool)) or v is None:
         return v
     if isinstance(v, (list, tuple, set, frozenset)):
@@ -40,14 +47,14 @@ def _jsonable(v):
     return _STABLE.sub('', repr(v))
 
 
-def _mask(name: str, value):
+def _mask(name: str, value: Any) -> Any:
     """Secret-looking defaults are stored as a hash, never as the literal."""
     if SECRETISH.search(name) and isinstance(value, str) and value:
         return 'sha256:' + hashlib.sha256(value.encode()).hexdigest()[:16]
     return value
 
 
-def _py_files(sub: Path):
+def _py_files(sub: Path) -> list[Path]:
     return sorted(p for p in sub.rglob('*.py') if '__pycache__' not in p.parts)
 
 
@@ -73,7 +80,7 @@ OPTIONAL_DEPS = frozenset(
 SKIPPED: dict[str, str] = {}
 
 
-def _import(mod: str, *, preferred: bool = False):
+def _import(mod: str, *, preferred: bool = False) -> ModuleType | None:
     """Import ``mod``; a failure raises, except two explicit, recorded cases.
 
     * ``preferred`` and the module itself does not exist (it moved): returns None so the
@@ -91,11 +98,11 @@ def _import(mod: str, *, preferred: bool = False):
         raise
 
 
-def routes_and_openapi(app) -> tuple[dict, dict]:
+def routes_and_openapi(app: FastAPI) -> tuple[dict, dict]:
     """Collect every API route with its dependencies, plus the OpenAPI operations."""
     from fastapi.routing import APIRoute
 
-    def dep_names(dependant, out):
+    def dep_names(dependant: Dependant, out: list[str]) -> list[str]:
         for d in dependant.dependencies:
             out.append(getattr(d.call, '__name__', None) or type(d.call).__name__)
             dep_names(d, out)
@@ -126,7 +133,7 @@ def routes_and_openapi(app) -> tuple[dict, dict]:
     return routes, _jsonable(ops)
 
 
-def find_celery_app():
+def find_celery_app() -> Celery:
     """Locate the Celery application object, preferring ``app.core.celery``."""
     from celery import Celery
 
@@ -167,13 +174,14 @@ def celery_sections() -> dict:
     return {'celery.tasks': tasks, 'celery.beat': beat, 'celery.queues': queues}
 
 
-def find_base():
+def find_base() -> type[DeclarativeBase]:
     """Locate the SQLAlchemy declarative ``Base``."""
     from sqlalchemy.orm import DeclarativeBase
 
     m = _import('app.db.base', preferred=True)
     if m is not None and hasattr(m, 'Base'):
-        return m.Base
+        base: type[DeclarativeBase] = m.Base
+        return base
     for m in list(sys.modules.values()):
         for v in list(vars(m).values()) if m and m.__name__.startswith('app.') else []:
             if (
@@ -229,13 +237,14 @@ def alembic_head() -> dict:
         vals: dict[str, Any] = {}
         for node in ast.parse(p.read_text('utf-8')).body:
             tgt = node.targets[0] if isinstance(node, ast.Assign) else getattr(node, 'target', None)
+            value = getattr(node, 'value', None)
             if (
                 isinstance(tgt, ast.Name)
                 and tgt.id in ('revision', 'down_revision')
-                and getattr(node, 'value', None) is not None
+                and value is not None
             ):
                 with contextlib.suppress(ValueError):
-                    vals[tgt.id] = ast.literal_eval(node.value)
+                    vals[tgt.id] = ast.literal_eval(value)
         if 'revision' in vals:
             revs[vals['revision']] = p.name
             d = vals.get('down_revision')
@@ -326,7 +335,7 @@ def ws_events() -> dict:
     return dict(sorted(events.items()))
 
 
-def load_app():
+def load_app() -> FastAPI:
     """Import and return the FastAPI application object."""
     for mod, preferred in [
         ('app.main', True),
@@ -334,7 +343,8 @@ def load_app():
     ]:
         m = _import(mod, preferred=preferred)
         if m is not None and type(getattr(m, 'app', None)).__name__ == 'FastAPI':
-            return m.app
+            app: FastAPI = m.app
+            return app
     raise RuntimeError('FastAPI app not importable')
 
 

@@ -24,6 +24,7 @@ from __future__ import annotations
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'pii_oracle'))
@@ -32,7 +33,7 @@ import oracle_pii_units as units
 import v070_analyzer
 
 
-def nlp_row(artifacts) -> dict:
+def nlp_row(artifacts: Any) -> dict:
     """Return the tokens, offsets, lemmas and stop/punctuation flags of a Presidio NLP artifact."""
     doc = artifacts.tokens
     return {
@@ -56,7 +57,7 @@ def main() -> int:
     loaded = {name: units.set_units(name) for name in wanted}
     paths = sorted({p for ps, _ in loaded.values() for p in ps})
 
-    def compute():
+    def compute() -> oc.OracleResult:
         oc.bootstrap_app()
         oc.set_threads(args.threads)
         full = v070_analyzer.build_analyzer(use_gliner=False)

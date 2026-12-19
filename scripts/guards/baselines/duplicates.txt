@@ -71,8 +71,6 @@ backend/tests/unit/tooling/test_release_manifest.py	1	pre-existing duplicated bl
 backend/tests/unit/diarization/test_segment_postprocess.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/search/test_semantic_confidence_score_spaces_698.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/search/test_semantic_confidence_threshold.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/auth/test_session_cap_sweep.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/auth/test_session_ceiling.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/speakers/test_speaker_identity_provenance_writes.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/speakers/test_speaker_identity_rules_moves.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/speakers/test_speaker_provenance_writes.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced

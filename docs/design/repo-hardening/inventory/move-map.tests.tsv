@@ -1,4 +1,5 @@
 old_path	new_path	action	work_item	contract_row	self_paths	status	reason
+backend/tests/.test_durations	backend/tests/fixtures/.test_durations	move	TST-8	-	no	proposed	rule: helper of 3 folders across tiers (4 users)
 backend/tests/AUTH_TEST_SETUP.md	backend/tests/notes/AUTH_TEST_SETUP.md	move	TST-8	-	no	applied	by hand: a guide for the auth suites; notes/ holds the test guides
 backend/tests/CLAUDE.md	keep	keep	-	-	-	keep	-
 backend/tests/README.md	keep	keep	-	-	-	keep	-
@@ -104,6 +105,7 @@ backend/tests/api/test_admin_holds.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_admin_link_identity.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_admin_llm_budget.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_admin_locked_accounts_malformed.py	keep	keep	-	-	-	keep	-
+backend/tests/api/test_admin_lockout_counter_reset.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_admin_privacy_policy_settings.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_admin_telemetry.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_admin_timing.py	keep	keep	-	-	-	keep	-
@@ -334,6 +336,7 @@ backend/tests/api/test_saml_acs_endpoint.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_saml_metadata_endpoint.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_scim.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_search_count_quarantine.py	keep	keep	-	-	-	keep	-
+backend/tests/api/test_search_did_you_mean_and_rebuild_status.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_search_facets_endpoint.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_search_filters_quarantine_exclusion.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_search_index_outage_response.py	keep	keep	-	-	-	keep	-
@@ -404,6 +407,7 @@ backend/tests/api/test_tag_stored_names_tenancy.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_tag_tenancy.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_tags_files_quarantine.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_task_and_user_file_routes_commit_counts.py	keep	keep	-	-	-	keep	-
+backend/tests/api/test_tasks_fix_inconsistent_files.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_tasks_keyset_paging.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_tasks_quarantine.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_thumbnail_gate_branches.py	keep	keep	-	-	-	keep	-
@@ -855,7 +859,9 @@ backend/tests/fixtures/boundary/karpathy_10m.ref.words.json	keep	keep	-	-	-	keep
 backend/tests/fixtures/boundary/karpathy_10m_native.baseline.json	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/boundary/karpathy_10m_native.rawinfer.json	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/boundary/karpathy_10m_native.ref.words.json	keep	keep	-	-	-	keep	-
+backend/tests/fixtures/chat_stream_fakes.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/chunks_plane.py	keep	keep	-	-	-	keep	-
+backend/tests/fixtures/collapsed_search_response.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/compliance_audit_routes.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/compose_tree.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/cursor_pages.py	keep	keep	-	-	-	keep	-
@@ -1027,6 +1033,7 @@ backend/tests/fixtures/redaction/segments.json	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/redaction_export_world.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/redis_accessors.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/redis_fakes.py	keep	keep	-	-	-	keep	-
+backend/tests/fixtures/refresh_token_rows.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/released_schemas/v0.6.0.sql.txt	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/released_schemas/v0.6.1.sql.txt	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/scale_seed_bundle.py	keep	keep	-	-	-	keep	-
@@ -1223,6 +1230,7 @@ backend/tests/parity/ledger/fe-2.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fe-3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fe-8.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fe-9.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/fix-docs.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fx-0b-harness.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fx-0b-moves.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fx-0l.tsv	keep	keep	-	-	-	keep	-
@@ -1481,13 +1489,17 @@ backend/tests/unit/ingest_artifacts/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/ingest_artifacts/test_ingest_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/internal_rpc/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/jobs/test_beat_task_bodies.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/jobs/test_file_task_bodies.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_job_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_job_survives_worker_restart.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_queue_map.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_recover_user_files_requeue.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_recovery_sweep_bounds.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_recovery_task_query_plans.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/jobs/test_retention_sweep_task_bodies.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_session_utils_query_plans.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/jobs/test_system_recovery_task_bodies.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/legal/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/legal/test_legal_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/legal/test_processing_gate_statement_count.py	keep	keep	-	-	-	keep	-
@@ -1555,10 +1567,12 @@ backend/tests/unit/scripts/test_operator_script_query_plans.py	keep	keep	-	-	-	k
 backend/tests/unit/scripts/test_scale_dataset_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_chunk_plane_write_lock.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/search/test_chunk_rebuild_task_bodies.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_language_filter.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_reindex_lock_lease.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_reindex_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_search_task_query_plans.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/search/test_tenant_move_task_bodies.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/settings_sources/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/settings_sources/test_derived_cache_retention_source.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/settings_sources/test_engine_gpu_card_follows_installer_pick.py	keep	keep	-	-	-	keep	-
@@ -1572,6 +1586,7 @@ backend/tests/unit/snapshots/contracts/v0.6.1.txt	keep	keep	-	-	-	keep	-
 backend/tests/unit/speaker_matching/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/speakers/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/speakers/_world.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/speakers/conftest.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/speakers/test_profile_similarity_characterisation.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/speakers/test_speaker_cleanup_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/speakers/test_speaker_cluster_query_plans.py	keep	keep	-	-	-	keep	-
@@ -1588,6 +1603,7 @@ backend/tests/unit/summaries/test_summary_statement_plans.py	keep	keep	-	-	-	kee
 backend/tests/unit/summaries/test_summary_task_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/summaries/test_summary_trigger_queries.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/support/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/support/_fake_task_lock.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/support/_quarantine_rows.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/system/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/system/test_system_query_plans.py	keep	keep	-	-	-	keep	-
@@ -3880,6 +3896,7 @@ backend/tests/unit/tooling/test_contract_snapshots.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_dockerfile_rules.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_docs_folder_layout.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_docs_heading_id_syntax.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_docs_screenshots.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_doctor.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_deny_gate.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_shear_every_workspace.py	keep	keep	-	-	-	keep	-

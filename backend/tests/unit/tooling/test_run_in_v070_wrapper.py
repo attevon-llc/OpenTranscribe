@@ -105,3 +105,22 @@ def test_the_container_python_keeps_the_user_site_where_the_packages_live() -> N
     assert python_args == ["-P", "-c", "x", "-I"]  # only the leading -I is an interpreter flag
     assert "-s" not in python_args
     assert "PYTHONNOUSERSITE=1" not in argv
+
+
+def test_the_main_checkouts_git_ignored_data_is_mounted_read_only_from_a_worktree() -> None:
+    common = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    main = Path(common).parent
+    sources = [Path(a.split(":")[0]) for a in _argv("x.py") if a.endswith(":ro")]
+    assert any((main / "benchmark").is_relative_to(source) for source in sources)
+
+
+def test_the_pytest_layer_builds_from_a_local_tag_never_a_bare_image_id() -> None:
+    dockerfile = (WRAPPER.parent / "v070-oracle" / "Dockerfile").read_text()
+    assert "ARG BASE=opentranscribe-v070-ml:" in dockerfile
+    assert "sha256:" not in dockerfile.split("FROM", 1)[0]
+    assert "--builder default" in WRAPPER.read_text()

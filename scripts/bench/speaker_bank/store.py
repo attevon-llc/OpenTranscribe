@@ -47,7 +47,13 @@ _ROW_REQUIRED = ('row', 'kind', 'key_id', 'dataset', 'split', 'recording_id', 'r
 
 
 def main_checkout() -> Path:
-    """The main checkout (where ``benchmark/`` lives), from any worktree."""
+    """The main checkout (where ``benchmark/`` lives), from any worktree.
+
+    ``OT_MAIN_CHECKOUT`` wins: the v0.7.0 image has no git (scripts/bench/run-in-v070.sh sets it).
+    """
+    given = os.environ.get('OT_MAIN_CHECKOUT')
+    if given:
+        return Path(given)
     common = subprocess.run(
         ['git', '-C', str(REPO_ROOT), 'rev-parse', '--path-format=absolute', '--git-common-dir'],
         check=True,

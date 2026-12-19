@@ -7,7 +7,7 @@ through a synthetic PLDA (identity-like transforms), so no model weights are nee
 The fork lives only in the pinned v0.7.0 image, not in the host venv. The tests that need it carry
 ``v070_image`` and run there (the bench and release path)::
 
-    scripts/bench/run-in-v070.sh --pytest -m pytest --noconftest -p no:cacheprovider \\
+    scripts/bench/run-in-v070.sh --pytest -m pytest --noconftest -p no:cacheprovider -o addopts= \\
         -m v070_image backend/tests/unit/tooling/test_speaker_bank_swap.py
 
 On a host without the fork they skip, and the container gate deselects them (``host_venv_only``).

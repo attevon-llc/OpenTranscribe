@@ -1,20 +1,24 @@
-"""Every checkout of the repo builds the engine hooks into ONE kept target dir (pipeline-review N3).
+"""Each checkout builds the engine hooks into its OWN kept target dir under the main checkout.
 
-The engine spike gate (``engine-spikes-gate.sh``) follows the same rule (speed plan H-4): its
-default was ``<this checkout>/.claude/tmp/cargo-target/engine-spikes``, so every wave worktree
-compiled the spike workspace from cold (``engine-spikes-test`` 107.9 s, ``-clippy`` 70.4 s).
-The native-Whisper spike gate is the one deliberate exception, pinned below.
+History: the push leg took 39 to 49 min locally because each wave worktree compiled the engine
+from cold into ``<worktree>/.claude/tmp/cargo-target/hooks`` (pipeline-review N3); one dir shared by
+every checkout fixed that, until a measurement (same commit, same ``CARGO_TARGET_DIR``) showed the
+shared dir thrashes: cargo's fingerprints include the workspace members' absolute paths, so the
+main checkout then a worktree (884 s) rebuilt all 41 crates, and a re-run from the main checkout
+rebuilt them again (cargo build cache guide, "Fingerprints": doc.rust-lang.org/cargo/guide/build-cache.html).
 
-The push leg took 39 to 49 min locally and 7 to 8 min in CI: each wave worktree compiled the
-engine from cold into its own ``<worktree>/.claude/tmp/cargo-target/hooks``. The default is now
-the main checkout's ``.claude/tmp/cargo-target/hooks`` (registry crates are built once and reused;
-cargo's build-directory lock serialises two writers), an exported ``CARGO_TARGET_DIR`` still wins,
-and ``release-tidy.sh --yes`` (run at every wave end) cleans it. The real script runs against a
-stub ``cargo`` that records the target dir it was given.
+So: the main checkout keeps ``<main>/.claude/tmp/cargo-target/<name>``; a worktree gets
+``<name>-<first 12 hex of sha256 of its absolute root>`` beside it (the pattern of
+``whisper-native/scripts/gate.sh``), so a checkout never evicts another's state and each stays
+warm. The engine hooks (``hooks``) and the spike gates (``engine-spikes``) both use the helper
+``ot_cargo_target_dir`` in ``main-checkout.sh``. An exported ``CARGO_TARGET_DIR`` still wins, and
+``release-tidy.sh --yes`` removes the dirs of checkouts that no longer exist. The real scripts
+run against a stub ``cargo`` that records the target dir it was given.
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import subprocess
@@ -66,37 +70,35 @@ def _fmt(checkout: Path, tmp_path: Path, script: str = "engine-cargo-hook.sh", *
     return (tmp_path / "cargo.log").read_text().splitlines()[-1]
 
 
-def test_a_worktree_builds_into_the_main_checkouts_kept_target_dir(tmp_path: Path) -> None:
-    main, wt = _checkout(tmp_path)
-    shared = str((main / ".claude/tmp/cargo-target/hooks").resolve())
-    assert _fmt(wt, tmp_path) == shared
-    assert _fmt(main, tmp_path) == shared
+def _key(root: Path) -> str:
+    return hashlib.sha256(str(root.resolve()).encode()).hexdigest()[:12]
 
 
-def test_an_exported_target_dir_still_wins(tmp_path: Path) -> None:
-    _, wt = _checkout(tmp_path)
-    own = str(tmp_path / "lane-target")
-    assert _fmt(wt, tmp_path, CARGO_TARGET_DIR=own) == own
-
-
-def test_release_tidy_cleans_the_kept_dir_at_wave_end() -> None:
-    tidy = (REPO / "scripts/release/release-tidy.sh").read_text(encoding="utf-8")
-    assert '"$MAIN_ROOT/.claude/tmp/cargo-target/hooks"' in tidy
-
-
-def test_a_worktree_builds_the_spike_gates_into_the_main_checkouts_kept_target_dir(
-    tmp_path: Path,
+@pytest.mark.parametrize(
+    ("script", "name"),
+    [("engine-cargo-hook.sh", "hooks"), ("engine-spikes-gate.sh", "engine-spikes")],
+)
+def test_main_keeps_the_plain_dir_and_a_worktree_gets_a_dir_keyed_by_its_root(
+    tmp_path: Path, script: str, name: str
 ) -> None:
     main, wt = _checkout(tmp_path)
-    shared = str((main / ".claude/tmp/cargo-target/engine-spikes").resolve())
-    assert _fmt(wt, tmp_path, "engine-spikes-gate.sh") == shared
-    assert _fmt(main, tmp_path, "engine-spikes-gate.sh") == shared
+    base = (main / ".claude/tmp/cargo-target").resolve()
+    assert _fmt(main, tmp_path, script) == str(base / name)
+    assert _fmt(wt, tmp_path, script) == str(base / f"{name}-{_key(wt)}")
 
 
-def test_an_exported_target_dir_still_wins_for_the_spike_gates(tmp_path: Path) -> None:
+def test_two_worktrees_never_share_a_target_dir(tmp_path: Path) -> None:
+    main, wt = _checkout(tmp_path)
+    other = main / ".claude" / "worktrees" / "other"
+    subprocess.run([*GIT, "worktree", "add", "-q", str(other), "-b", "other"], cwd=main, check=True)
+    assert _fmt(wt, tmp_path) != _fmt(other, tmp_path)
+
+
+@pytest.mark.parametrize("script", ["engine-cargo-hook.sh", "engine-spikes-gate.sh"])
+def test_an_exported_target_dir_still_wins(tmp_path: Path, script: str) -> None:
     _, wt = _checkout(tmp_path)
     own = str(tmp_path / "lane-target")
-    assert _fmt(wt, tmp_path, "engine-spikes-gate.sh", CARGO_TARGET_DIR=own) == own
+    assert _fmt(wt, tmp_path, script, CARGO_TARGET_DIR=own) == own
 
 
 def test_the_native_whisper_gate_keeps_its_per_checkout_target_key() -> None:

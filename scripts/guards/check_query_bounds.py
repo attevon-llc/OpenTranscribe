@@ -379,6 +379,7 @@ def main(argv: list[str] | None = None) -> int:
         here=Path(__file__).resolve(),
         marker=APP_DIR,
         baseline_name='query_bounds.txt',
+        allowlist_name='query_bounds.txt',
         scan=scan,
         unit='site(s)',
         heading=(

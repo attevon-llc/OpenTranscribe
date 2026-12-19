@@ -90,7 +90,7 @@ Shipped as a bundle. End-to-end: ~noise on 2.2h, unchanged VRAM, DER bit-identic
 
 ### Phase 5 — research memos (no commits this round)
 
-Five memos written in `docs/upstream-patches/`:
+Five memos written in `docs/research/upstream-patches/`:
 
 - `phase-5-1-cuda-graphs.md` — **do not implement** (0.15-0.3% E2E win doesn't justify complexity)
 - `phase-5-2-gpu-aggregate-and-reconstruct.md` — **recommended next**, 4.5% E2E projected
@@ -314,7 +314,7 @@ From lessons-learned across all phases:
 
 ## Artifacts inventory
 
-### Documentation in `docs/upstream-patches/`
+### Documentation in `docs/research/upstream-patches/`
 
 | File | Purpose |
 |---|---|

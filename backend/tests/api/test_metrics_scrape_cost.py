@@ -13,7 +13,6 @@ histogram series in the process.
 from __future__ import annotations
 
 import json
-import time
 
 import pytest
 from kombu.transport.redis import Channel
@@ -22,6 +21,7 @@ from sqlalchemy import event
 
 from app.core.queues import CeleryQueues
 from app.services.system import backup_metrics
+from tests.fixtures.redis_fakes import QueueDepthsPipeline
 
 
 @pytest.fixture
@@ -60,54 +60,16 @@ def test_job_metrics_are_read_from_the_db_at_most_once_per_ttl(client, monkeypat
     assert len(settings_reads) == first + 2, "the first scrape after the TTL refreshes"
 
 
-class _FakePipeline:
-    def __init__(self, llen_map, unacked):
-        self.commands: list[tuple[str, str]] = []
-        self._llen_map = llen_map
-        self._unacked = unacked
-
-    def llen(self, key):
-        self.commands.append(("llen", key))
-        return self
-
-    def lindex(self, key, index):
-        self.commands.append(("lindex", key))
-        return self
-
-    def hgetall(self, key):
-        self.commands.append(("hgetall", key))
-        return self
-
-    def zrange(self, key, start, end, withscores=False):
-        self.commands.append(("zrange", key))
-        return self
-
-    def execute(self):
-        # LLEN -> int, HGETALL -> {tag: entry}, ZRANGE -> [(tag, delivery time)].
-        unacked = {f"tag-{i}": value for i, value in enumerate(self._unacked)}
-        results: list = []
-        for cmd, key in self.commands:
-            if cmd == "llen":
-                results.append(self._llen_map.get(key, 0))
-            elif cmd == "lindex":
-                results.append(None)  # LINDEX on an empty list
-            elif cmd == "hgetall":
-                results.append(unacked)
-            else:
-                results.append([(tag, time.time()) for tag in unacked])
-        return results
-
-
 class _FakeBroker:
     """Only ``pipeline()`` is offered: any direct command would be an extra round trip."""
 
     def __init__(self, llen_map, unacked):
         self._llen_map = llen_map
         self._unacked = unacked
-        self.pipelines: list[_FakePipeline] = []
+        self.pipelines: list[QueueDepthsPipeline] = []
 
     def pipeline(self, transaction=False):
-        pipe = _FakePipeline(self._llen_map, self._unacked)
+        pipe = QueueDepthsPipeline(self._llen_map, self._unacked)
         self.pipelines.append(pipe)
         return pipe
 

@@ -25,10 +25,6 @@ than what came back.
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-from types import SimpleNamespace
-
 import pytest
 
 from app.services.search.fusion import FusionConfig
@@ -41,6 +37,7 @@ from tests.eval.harness.runner import DEFAULT_SIZE
 from tests.eval.harness.runner import RetrievalConfig
 from tests.eval.harness.runner import RouteRecord
 from tests.eval.harness.runner import execute
+from tests.eval.rag_bench_modules import benchmark_rag
 
 pytestmark = pytest.mark.unit
 
@@ -212,31 +209,8 @@ def test_a_run_that_asks_for_no_timings_still_works(legs) -> None:
 # --------------------------------------------------------------------------
 
 
-def _benchmark_rag():
-    """Gather the ``scripts/bench/rag_bench`` package's modules under one name."""
-    scripts_dir = Path(__file__).resolve().parents[3] / "scripts" / "bench"
-    sys.path.insert(0, str(scripts_dir))
-    try:
-        from rag_bench import baselines
-        from rag_bench import compare
-        from rag_bench import corpus
-        from rag_bench import fusion
-        from rag_bench import parser
-        from rag_bench import scoring
-    finally:
-        sys.path.remove(str(scripts_dir))
-    return SimpleNamespace(
-        baselines=baselines,
-        compare=compare,
-        corpus=corpus,
-        fusion=fusion,
-        parser=parser,
-        scoring=scoring,
-    )
-
-
 def _parse(argv: list[str]):
-    module = _benchmark_rag()
+    module = benchmark_rag()
     return module, module.parser.build_parser().parse_args(argv)
 
 
@@ -324,7 +298,7 @@ def test_an_unset_budget_flag_leaves_the_shipped_value_alone() -> None:
 
 def test_the_latency_quantiles_are_values_that_were_actually_observed() -> None:
     """Nearest-rank, not interpolated: an arm's p95 must be a real measurement."""
-    module = _benchmark_rag()
+    module = benchmark_rag()
     summary = module.scoring.latency_summary([float(n) for n in range(1, 101)], workers=4)
     assert summary["p50"] == 50.0
     assert summary["p95"] == 95.0
@@ -336,6 +310,6 @@ def test_the_latency_quantiles_are_values_that_were_actually_observed() -> None:
 
 def test_no_latency_samples_says_so_rather_than_reporting_zero() -> None:
     """A ``p95: 0`` would read as "this arm is free" — the opposite of no data."""
-    module = _benchmark_rag()
+    module = benchmark_rag()
     summary = module.scoring.latency_summary([], workers=4)
     assert summary == {"samples": 0}

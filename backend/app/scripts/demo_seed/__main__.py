@@ -43,8 +43,8 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from app.auth.identity_email_queries import find_user_by_identity_email
 from app.core.demo_info import DEMO_LICENSE_KEY
+from app.scripts.cli_db import release_cli_statement_timeout
 from app.scripts.corpus_injection.model import InjectionRecord
 from app.scripts.demo_seed import processing
 from app.scripts.demo_seed.bundle import BundleError
@@ -61,6 +61,7 @@ EXIT_USAGE = 2
 
 
 def _ensure_demo_user(db: Session, email: str, password: str) -> int:
+    from app.auth.identity_email_queries import find_user_by_identity_email
     from app.auth.roles import role_implies_superuser
     from app.core.role_names import ROLE_USER
     from app.core.security import get_password_hash
@@ -388,6 +389,10 @@ def _relabel(bundle: Path, out: Path | None, names: Path | None) -> int:
     return EXIT_OK
 
 
+# `validate`, `subset` and `relabel` are DB-free: they run on a host with no database or /app.
+DB_COMMANDS = frozenset({"import", "export"})
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point; returns the exit code."""
     parser = argparse.ArgumentParser(prog="python -m app.scripts.demo_seed")
@@ -404,6 +409,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--names", type=Path, help="relabel: JSON {item id: {label: name}}")
     args = parser.parse_args(argv)
+    if args.command in DB_COMMANDS:
+        release_cli_statement_timeout()
     try:
         if args.command == "subset":
             return _subset(args)

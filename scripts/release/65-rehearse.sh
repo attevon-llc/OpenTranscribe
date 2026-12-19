@@ -24,8 +24,9 @@
 # Lite is the ONLY deployment those users can install, and it was the one shape the
 # rehearsal never exercised.
 #
-# It publishes nothing: test-lite-mode.sh builds the lite image locally and pins
-# pull_policy: never, so it needs no Docker Hub artifact and creates none.
+# It publishes nothing: test-lite-mode.sh runs the build stage's lite legs (a missing tag is built
+# by scripts/build/docker-build-push.sh, BUILD_MODE=local) and pins pull_policy: never, so it
+# needs no Docker Hub artifact and creates none.
 #
 # Scenario D (test-cold-model-download.sh) needs no stopped stack and binds nothing; it is
 # here because a fresh install is the moment a real user runs the downloader, and every
@@ -154,7 +155,8 @@ purge_cold_cache() {
 }
 
 restore_live_stack() {
-    rls_stop # the local file server, when RELEASE_REHEARSE_SOURCE=local started one
+    stop_scenario_h # an interrupt (INT/TERM/HUP exit through here) must not leave H's cluster up
+    rls_stop        # the local file server, when RELEASE_REHEARSE_SOURCE=local started one
     purge_cold_cache
     # Runs before the dev-stack restart on purpose: the scenario stack binds the SAME stock
     # ports the dev stack wants, so starting dev first would race it.
@@ -168,6 +170,89 @@ restore_live_stack() {
     STACK_STOPPED_BY_US=false # idempotent: EXIT fires after an explicit call
     lsl_restore_after_stage "$VERSION" "$stopped_by_us"
 }
+# --- BEGIN scenario-h-background ---
+# Scenario H (RH-2) runs BESIDE A, B and C: it binds no stock port (k3d `--no-lb`, `kubectl
+# port-forward` to an ephemeral port) and creates its own uniquely named cluster
+# (deploy/helm/tests/lib/cluster.sh), so nothing makes it wait for them. CPU then GPU, never two
+# clusters at once, as one background job. Job control is on for the launch only, so the job leads
+# its own process group: an interrupt stops the whole of it (the installers, k3d, helm) with one
+# SIGTERM, and the terminal's SIGINT does not reach it unasked (the pattern of test-matrix.sh's
+# background legs). Its output goes to a log replayed in one block when it is collected.
+H_PID=""
+H_LOG=""
+H_RC_FILE=""
+helm_aliases=""
+
+# The job itself: each install's rc goes to H_RC_FILE, the only way out of a background subshell.
+scenario_h_run() {
+    local cpu_rc=0 gpu_rc=0
+    echo -e "${BLUE}Scenario H — Helm chart, CPU install${NC}" >&2
+    rehearse_timed "Scenario H (cpu)" deploy/helm/tests/install-cpu.sh --yes "${helm_images[@]}" || cpu_rc=$?
+    if [[ -n "${OT_HELM_GPU_UUID:-}" ]]; then
+        echo -e "${BLUE}Scenario H — Helm chart, GPU install on ${OT_HELM_GPU_UUID}${NC}" >&2
+        rehearse_timed "Scenario H (gpu)" deploy/helm/tests/install-gpu.sh --yes "${helm_images[@]}" || gpu_rc=$?
+    else
+        echo -e "${YELLOW}Scenario H: OT_HELM_GPU_UUID is not set; the GPU install did not run${NC}" >&2
+        gpu_rc=3
+    fi
+    printf '%s %s\n' "$cpu_rc" "$gpu_rc" >"$H_RC_FILE"
+}
+
+# Resolve the release's own host legs (aliases created here stay until the end: they ARE the built
+# legs, the same images A, B and C run) and start the job. No legs: H did not run (rc 3).
+start_scenario_h() {
+    helm_aliases="$(mktemp -t ot-helm-aliases.XXXXXX)"
+    # shellcheck source=deploy/helm/tests/lib/release-images.sh
+    source "$REPO_ROOT/deploy/helm/tests/lib/release-images.sh"
+    if ! mapfile -t helm_images < <(hr_chart_images "$REPO_ROOT/.release/${VERSION}/legs.tsv" "$VERSION" "$helm_aliases") ||
+        ((${#helm_images[@]} != 3)); then
+        helm_cpu_rc=3
+        helm_gpu_rc=3
+        return 0
+    fi
+    H_LOG="$(mktemp -t ot-scenario-h.XXXXXX)"
+    H_RC_FILE="$(mktemp -t ot-scenario-h-rc.XXXXXX)"
+    set -m
+    scenario_h_run >"$H_LOG" 2>&1 &
+    H_PID=$!
+    set +m
+    echo -e "${BLUE}Scenario H started in the background (process group ${H_PID}); its log follows Scenario C${NC}" >&2
+}
+
+# Collect the job: GNU Bash `wait <pid>` returns once that child has ended. The verdicts come from
+# H_RC_FILE; a job that wrote none (it died) is a failure of both installs, never a pass.
+finish_scenario_h() {
+    [[ -n "$H_PID" ]] || return 0
+    wait "$H_PID" || true
+    H_PID=""
+    cat "$H_LOG" >&2
+    if ! read -r helm_cpu_rc helm_gpu_rc <"$H_RC_FILE" || [[ -z "$helm_cpu_rc" || -z "$helm_gpu_rc" ]]; then
+        echo -e "${RED}Scenario H ended without recording its verdicts${NC}" >&2
+        helm_cpu_rc=1
+        helm_gpu_rc=1
+    fi
+    rm -f "$H_LOG" "$H_RC_FILE"
+    hr_remove_aliases "$helm_aliases"
+}
+
+# SIGTERM to the job's process group (only what this stage started), then wait for it: never
+# SIGKILL, so cluster.sh's own trap can delete the cluster. Its log is still printed.
+stop_scenario_h() {
+    if [[ -n "$H_PID" ]]; then
+        echo -e "${YELLOW}stopping Scenario H's process group ${H_PID} with SIGTERM and waiting for it${NC}" >&2
+        kill -TERM -- "-$H_PID" 2>/dev/null || true
+        wait "$H_PID" 2>/dev/null || true
+        H_PID=""
+        cat "$H_LOG" >&2 || true
+        rm -f "$H_LOG" "$H_RC_FILE"
+    fi
+    if [[ -n "$helm_aliases" ]] && declare -F hr_remove_aliases >/dev/null; then
+        hr_remove_aliases "$helm_aliases"
+    fi
+    return 0
+}
+# --- END scenario-h-background ---
+
 # On EXIT so an aborted or failed scenario still puts the host back. INT/TERM too: a
 # Ctrl-C mid-rehearsal used to leave the operator's stack down with no hint why.
 # INT/TERM must END the run: a handler that returns hands control back to the interrupted
@@ -550,6 +635,7 @@ else
     mkdir -p "$(dirname "$FOOTPRINT_RECORDS")"
     rm -f "$FOOTPRINT_RECORDS"
     export FOOTPRINT_RECORDS_FILE="$FOOTPRINT_RECORDS"
+    start_scenario_h
     echo -e "${BLUE}Scenario A — fresh install${NC}" >&2
     rehearse_timed "Scenario A" ./scripts/release-tests/test-fresh-install.sh --yes || fresh_rc=$?
     # A has copied (hardlinked or real-copied) what it needed; D's evidence stays, its GB go.
@@ -618,31 +704,12 @@ else
         echo -e "${YELLOW}    ./scripts/release-tests/test-lite-mode.sh --cleanup --yes${NC}" >&2
     fi
 
-    # Scenario H — the Helm chart (plan 14 "Test leg", steps 2 and 3): deploy/helm/tests/install-cpu.sh,
-    # then install-gpu.sh, back to back, never two clusters at once. Each creates a uniquely named,
-    # labelled k3d cluster, loads this release's own host legs (no first-party pull), installs with
-    # `helm install --wait`, runs the smoke and `helm test`, uninstalls, and deletes only its cluster.
-    # The GPU is the one UUID in OT_HELM_GPU_UUID, reserved by the operator first (host lock); unset,
+    # Scenario H (plan 14 "Test leg", steps 2 and 3), started before A: collected here, after C.
+    # Each install loads this release's own host legs (no first-party pull), installs with `helm
+    # install --wait`, runs the smoke and `helm test`, uninstalls and deletes only its cluster. The
+    # GPU is the one UUID in OT_HELM_GPU_UUID, reserved by the operator first (host lock); unset,
     # the GPU install did not run, which is not-measured and blocks like a failure.
-    helm_aliases="$(mktemp -t ot-helm-aliases.XXXXXX)"
-    # shellcheck source=deploy/helm/tests/lib/release-images.sh
-    source "$REPO_ROOT/deploy/helm/tests/lib/release-images.sh"
-    if mapfile -t helm_images < <(hr_chart_images "$REPO_ROOT/.release/${VERSION}/legs.tsv" "$VERSION" "$helm_aliases") &&
-        ((${#helm_images[@]} == 3)); then
-        echo -e "${BLUE}Scenario H — Helm chart, CPU install${NC}" >&2
-        rehearse_timed "Scenario H (cpu)" deploy/helm/tests/install-cpu.sh --yes "${helm_images[@]}" || helm_cpu_rc=$?
-        if [[ -n "${OT_HELM_GPU_UUID:-}" ]]; then
-            echo -e "${BLUE}Scenario H — Helm chart, GPU install on ${OT_HELM_GPU_UUID}${NC}" >&2
-            rehearse_timed "Scenario H (gpu)" deploy/helm/tests/install-gpu.sh --yes "${helm_images[@]}" || helm_gpu_rc=$?
-        else
-            echo -e "${YELLOW}Scenario H: OT_HELM_GPU_UUID is not set; the GPU install did not run${NC}" >&2
-            helm_gpu_rc=3
-        fi
-    else
-        helm_cpu_rc=3
-        helm_gpu_rc=3
-    fi
-    hr_remove_aliases "$helm_aliases"
+    finish_scenario_h
 fi
 
 # Gap 2 (RELEASE_SPEED_PLAN section 6): the frontend/docs arm64 legs were scanned and

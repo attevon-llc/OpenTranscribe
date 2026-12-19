@@ -1,0 +1,156 @@
+"""Per-hook pipeline legs partition exactly what test-matrix legs 1.1 and 1.1b run (lane P3).
+
+Leg 1.1 is ``SKIP=$SUPERSEDED_COMMIT_HOOKS safe-precommit.sh run --all-files`` and leg 1.1b is
+``SKIP=$ENGINE_GATE_HOOKS safe-precommit.sh run --all-files --hook-stage pre-push``; both skip
+lists are read from ``.github/workflows/pre-commit.yml`` by ``test-matrix.sh``. The pipeline
+shards those two runs into one leg per hook id (``pre-commit run <hook-id>``, documented at
+https://pre-commit.com/#pre-commit-run and the stage rules at
+https://pre-commit.com/#confining-hooks-to-run-at-certain-stages). The proof here is a
+partition: the legs plus the skipped ids are exactly the hooks pre-commit itself would select
+for the stage, with nothing twice and nothing missing.
+
+The oracle is pre-commit's own loader (``all_hooks``), not the YAML reader under test.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+HOOKS_PY = REPO_ROOT / "scripts" / "pipeline" / "hooks.py"
+CONFIG = REPO_ROOT / ".pre-commit-config.yaml"
+WORKFLOW = REPO_ROOT / ".github" / "workflows" / "pre-commit.yml"
+TEST_MATRIX = REPO_ROOT / "scripts" / "test" / "test-matrix.sh"
+
+
+def _load() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("pipeline_hooks", HOOKS_PY)
+    assert spec and spec.loader, HOOKS_PY
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="module")
+def hooks() -> ModuleType:
+    return _load()
+
+
+def _workflow_list(name: str) -> set[str]:
+    """Read ``  NAME: a,b`` the way test-matrix.sh's sed does."""
+    match = re.search(rf"^  {name}: (.*)$", WORKFLOW.read_text(), re.MULTILINE)
+    assert match, name
+    return {item for item in match.group(1).split(",") if item}
+
+
+def _oracle_ids(stage: str) -> set[str]:
+    """Hook ids pre-commit itself selects for ``stage`` (its loader; clones into its store if needed)."""
+    from pre_commit.clientlib import load_config
+    from pre_commit.repository import all_hooks
+    from pre_commit.store import Store
+
+    config = load_config(str(CONFIG))
+    store = Store()
+    return {h.id for h in all_hooks(config, store) if stage in h.stages}
+
+
+def test_commit_legs_partition_leg_1_1(hooks: ModuleType) -> None:
+    legs = {leg.hook_id for leg in hooks.hook_legs(stage="pre-commit")}
+    skipped = _workflow_list("SUPERSEDED_COMMIT_HOOKS")
+    oracle = _oracle_ids("pre-commit")
+    assert legs == oracle - skipped
+    assert not legs & skipped
+    assert skipped <= oracle, "a SKIP id that no commit-stage hook has would hide a rename"
+
+
+def test_push_legs_partition_leg_1_1b_and_exclude_engine_hooks(hooks: ModuleType) -> None:
+    legs = {leg.hook_id for leg in hooks.hook_legs(stage="pre-push")}
+    engine = _workflow_list("ENGINE_GATE_HOOKS")
+    oracle = _oracle_ids("pre-push")
+    assert legs == oracle - engine
+    assert not legs & engine
+    assert not {i for i in legs if i.startswith("engine-")}
+
+
+def test_skip_sources_are_the_ones_test_matrix_reads(hooks: ModuleType) -> None:
+    text = TEST_MATRIX.read_text()
+    assert "s/^  SUPERSEDED_COMMIT_HOOKS: //p" in text
+    assert "s/^  ENGINE_GATE_HOOKS: //p" in text
+    assert hooks.skip_hooks("pre-commit") == _workflow_list("SUPERSEDED_COMMIT_HOOKS")
+    assert hooks.skip_hooks("pre-push") == _workflow_list("ENGINE_GATE_HOOKS")
+
+
+def test_leg_ids_and_commands_are_unique_and_stage_correct(hooks: ModuleType) -> None:
+    legs = hooks.hook_legs()
+    assert len({leg.leg_id for leg in legs}) == len(legs)
+    assert len({tuple(leg.argv) for leg in legs}) == len(legs)
+    for leg in legs:
+        assert (
+            leg.leg_id == f"hooks-{'commit' if leg.stage == 'pre-commit' else 'push'}:{leg.hook_id}"
+        )
+        assert leg.argv.count("--all-files") == 1
+        assert leg.hook_id in leg.argv
+        assert ("--hook-stage" in leg.argv) == (leg.stage == "pre-push")
+        assert leg.cpu >= 1
+
+
+def test_each_leg_runs_one_hook_through_the_guarded_entry(hooks: ModuleType) -> None:
+    leg = next(x for x in hooks.hook_legs(stage="pre-push") if x.hook_id == "frontend-build")
+    assert leg.argv[-4:] == ["frontend-build", "--all-files", "--hook-stage", "pre-push"]
+    assert "scripts/dev/safe-precommit.sh" in leg.argv
+    assert leg.cpu > 2 and leg.expected_s > 100
+
+
+def test_planted_config_changes_the_partition(hooks: ModuleType, tmp_path: Path) -> None:
+    config = tmp_path / "cfg.yaml"
+    config.write_text(
+        "default_stages: [pre-commit]\n"
+        "repos:\n"
+        "  - repo: local\n"
+        "    hooks:\n"
+        "      - {id: a, name: a, entry: 'true', language: system}\n"
+        "      - {id: b, name: b, entry: 'true', language: system, stages: [pre-push]}\n"
+        "      - {id: both, name: both, entry: 'true', language: system, stages: [pre-commit, pre-push]}\n"
+        "      - {id: both, name: both2, entry: 'true', language: system, stages: [pre-push]}\n"
+        "      - {id: engine-x, name: e, entry: 'true', language: system, stages: [pre-push]}\n"
+        "      - {id: sup, name: s, entry: 'true', language: system}\n"
+    )
+    workflow = tmp_path / "wf.yml"
+    workflow.write_text("env:\n  SUPERSEDED_COMMIT_HOOKS: sup\n  ENGINE_GATE_HOOKS: engine-x\n")
+    legs = hooks.hook_legs(config_path=config, workflow_path=workflow)
+    assert sorted(x.leg_id for x in legs) == [
+        "hooks-commit:a",
+        "hooks-commit:both",
+        "hooks-push:b",
+        "hooks-push:both",
+    ]
+
+
+def test_missing_skip_list_is_an_error(hooks: ModuleType, tmp_path: Path) -> None:
+    workflow = tmp_path / "wf.yml"
+    workflow.write_text("env:\n  SUPERSEDED_COMMIT_HOOKS: x\n")
+    with pytest.raises(ValueError, match="ENGINE_GATE_HOOKS"):
+        hooks.skip_hooks("pre-push", workflow_path=workflow)
+
+
+def test_cli_lists_the_same_legs_as_json(hooks: ModuleType) -> None:
+    out = subprocess.run(
+        [sys.executable, "-I", str(HOOKS_PY), "list", "--json"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    ).stdout
+    rows = json.loads(out)
+    assert [r["id"] for r in rows] == [leg.leg_id for leg in hooks.hook_legs()]
+    assert all(r["command"][0] for r in rows)

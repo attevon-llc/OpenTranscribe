@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.scripts.cli_db import release_cli_statement_timeout
 from app.scripts.split_shared_storage_paths_queries import filename_and_owner
 from app.scripts.split_shared_storage_paths_queries import protected_ids
 from app.scripts.split_shared_storage_paths_queries import repoint_unprotected
@@ -108,6 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="split_shared_storage_paths", description=__doc__)
     parser.add_argument("--apply", action="store_true", help="Copy and repoint (default: dry run).")
     args = parser.parse_args(argv)
+    release_cli_statement_timeout()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     report = split_shared_storage_paths(apply=args.apply)
     print(json.dumps(report, indent=2, sort_keys=True))

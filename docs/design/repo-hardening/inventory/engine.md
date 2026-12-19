@@ -259,7 +259,7 @@ None is over the file-size cap (`scripts/guards/check_file_size.py`).
 | `scripts/generate-engine-model-catalog.py` | Python (imports the backend catalog) | stays | - | confirmed (inserts backend/ on sys.path, imports the catalog) |
 | `scripts/engine_fixtures/*.py` (10) | Python oracles (NLTK, faster-whisper, `regex`) | stay | - | corrected: 9 .py files in scripts/engine\_fixtures (10 files with run\_parakeet\_baseline3.sh), not 10 .py |
 | `scripts/engine_fixtures/run_parakeet_baseline3.sh`, `scripts/wn_oracle/run-*.sh`, `scripts/voiceprint-short-clip-eval.sh` | cargo plus a Python scorer and a GPU | stay | - | confirmed (run\_parakeet\_baseline3.sh, wn\_oracle run-\*.sh x4, voiceprint-short-clip-eval.sh exist) |
-| `engine/crates/ot-engine-audio/tests/golden/make_waveform_golden.py`, `engine/crates/ot-whisper/tests/fixtures/synth/crisper/make_layout.py` | Python | stay beside their fixtures | - | confirmed (both files exist) |
+| `engine/crates/ot-whisper/tests/fixtures/synth/crisper/make_layout.py` | Python | stays beside their fixtures | - | confirmed (file exists) |
 
 Plan finding: RS-5's "Done: every remaining engine script needs Docker or the stack" is false for
 the Python oracle generators, which need neither and cannot become `xtask`. The line should read

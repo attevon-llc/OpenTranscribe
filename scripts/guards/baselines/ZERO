@@ -26,3 +26,13 @@ readme_budget.txt
 layout_backend.txt
 docstrings.txt
 ruff_families.txt
+complexity.txt
+doc_references.txt
+layout_frontend.txt
+scripts_mypy.txt
+shell_dead_code.txt
+sql_lint.txt
+sql_layer.txt
+query_bounds.txt
+plan_coverage.txt
+style_literals.txt

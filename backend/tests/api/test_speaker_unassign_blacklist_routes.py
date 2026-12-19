@@ -14,37 +14,21 @@ import pytest
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCannotLink
 from app.models.speaker import SpeakerCluster
-from app.models.speaker import SpeakerProfileBlacklist
 from tests.fixtures.speaker_cleanup_seams import VOICE_A
 from tests.fixtures.speaker_cleanup_seams import VOICE_B
 from tests.fixtures.speaker_cleanup_seams import VOICE_C
 from tests.fixtures.speaker_cleanup_seams import cosine
+from tests.fixtures.speaker_cleanup_seams import is_blacklisted
 from tests.fixtures.speaker_cleanup_seams import make_cluster
 from tests.fixtures.speaker_cleanup_seams import make_file
-from tests.fixtures.speaker_cleanup_seams import make_profile
 from tests.fixtures.speaker_cleanup_seams import make_speaker
+from tests.fixtures.speaker_cleanup_seams import plain_headers
+from tests.fixtures.speaker_cleanup_seams import promoted_trio
 
 pytestmark = pytest.mark.usefixtures("speaker_os_seams", "speaker_assignment_seams")
 
 MATCH = 0.99999
 NAME = "Dana"
-
-
-def _headers(user_token_headers: dict) -> dict:
-    return {k: v for k, v in user_token_headers.items() if not k.startswith("_")}
-
-
-def _promoted_pair_plus_victim(db, user, seams):
-    """Speakers a, b, c linked to ``Dana`` and grouped in its promoted cluster."""
-    profile = make_profile(db, user, NAME)
-    speakers = []
-    for voice in (VOICE_A, VOICE_B, VOICE_C):
-        sp = make_speaker(db, user, make_file(db, user))
-        sp.profile_id, sp.display_name, sp.verified = profile.id, NAME, True
-        seams["voiceprints"][str(sp.uuid)] = voice
-        speakers.append(sp)
-    cluster = make_cluster(db, user, *speakers, promoted_to=profile.id, label=NAME)
-    return profile, cluster, speakers
 
 
 def _unassign(client, headers, cluster, victim, blacklist=True):
@@ -55,32 +39,18 @@ def _unassign(client, headers, cluster, victim, blacklist=True):
     )
 
 
-def _blacklisted(db, speaker_id: int, profile_id: int) -> bool:
-    rows: int = (
-        db.query(SpeakerProfileBlacklist)
-        .filter(
-            SpeakerProfileBlacklist.speaker_id == speaker_id,
-            SpeakerProfileBlacklist.profile_id == profile_id,
-        )
-        .count()
-    )
-    return rows == 1
-
-
 def test_unassign_route_unlinks_the_profile_and_records_both_blacklists(
     client, user_token_headers, db_session, normal_user, speaker_os_seams
 ):
-    profile, cluster, (a, b, c) = _promoted_pair_plus_victim(
-        db_session, normal_user, speaker_os_seams
-    )
+    profile, cluster, (a, b, c) = promoted_trio(db_session, normal_user, speaker_os_seams)
 
-    resp = _unassign(client, _headers(user_token_headers), cluster, c)
+    resp = _unassign(client, plain_headers(user_token_headers), cluster, c)
 
     assert resp.status_code == 200, resp.text
     db_session.expire_all()
     c = db_session.get(Speaker, c.id)
     assert (c.profile_id, c.display_name, c.cluster_id) == (None, None, None)
-    assert _blacklisted(db_session, c.id, profile.id)
+    assert is_blacklisted(db_session, c.id, profile.id)
     assert (
         db_session.query(SpeakerCannotLink).filter(SpeakerCannotLink.speaker_id == c.id).count()
         == 2
@@ -94,25 +64,21 @@ def test_unassign_route_without_blacklist_still_unlinks_but_records_nothing(
     client, user_token_headers, db_session, normal_user, speaker_os_seams
 ):
     """``blacklist: false`` is the user's explicit opt-out of the blacklist, not of the rule."""
-    profile, cluster, (_a, _b, c) = _promoted_pair_plus_victim(
-        db_session, normal_user, speaker_os_seams
-    )
+    profile, cluster, (_a, _b, c) = promoted_trio(db_session, normal_user, speaker_os_seams)
 
-    resp = _unassign(client, _headers(user_token_headers), cluster, c, blacklist=False)
+    resp = _unassign(client, plain_headers(user_token_headers), cluster, c, blacklist=False)
 
     assert resp.status_code == 200, resp.text
     db_session.expire_all()
     assert db_session.get(Speaker, c.id).profile_id is None
-    assert not _blacklisted(db_session, c.id, profile.id)
+    assert not is_blacklisted(db_session, c.id, profile.id)
 
 
 def test_cluster_merge_route_reports_the_member_it_refused_to_move(
     client, user_token_headers, db_session, normal_user, speaker_os_seams
 ):
-    headers = _headers(user_token_headers)
-    profile, cluster, (_a, _b, c) = _promoted_pair_plus_victim(
-        db_session, normal_user, speaker_os_seams
-    )
+    headers = plain_headers(user_token_headers)
+    profile, cluster, (_a, _b, c) = promoted_trio(db_session, normal_user, speaker_os_seams)
     assert _unassign(client, headers, cluster, c).status_code == 200
     db_session.expire_all()
     c = db_session.get(Speaker, c.id)
@@ -130,10 +96,8 @@ def test_cluster_merge_route_reports_the_member_it_refused_to_move(
 def test_merging_a_corrected_speaker_carries_its_blacklist_to_the_target(
     client, user_token_headers, db_session, normal_user, speaker_os_seams
 ):
-    headers = _headers(user_token_headers)
-    profile, cluster, (a, b, c) = _promoted_pair_plus_victim(
-        db_session, normal_user, speaker_os_seams
-    )
+    headers = plain_headers(user_token_headers)
+    profile, cluster, (a, b, c) = promoted_trio(db_session, normal_user, speaker_os_seams)
     assert _unassign(client, headers, cluster, c).status_code == 200
     db_session.expire_all()
     target = make_speaker(
@@ -146,7 +110,7 @@ def test_merging_a_corrected_speaker_carries_its_blacklist_to_the_target(
 
     assert resp.status_code == 200, resp.text
     db_session.expire_all()
-    assert _blacklisted(db_session, target.id, profile.id), (
+    assert is_blacklisted(db_session, target.id, profile.id), (
         "the merged-away correction died with the source row"
     )
     partners = {
@@ -161,10 +125,8 @@ def test_merging_a_corrected_speaker_carries_its_blacklist_to_the_target(
 def test_batch_assign_route_refuses_the_corrected_speaker(
     client, user_token_headers, db_session, normal_user, speaker_os_seams
 ):
-    headers = _headers(user_token_headers)
-    profile, cluster, (_a, _b, c) = _promoted_pair_plus_victim(
-        db_session, normal_user, speaker_os_seams
-    )
+    headers = plain_headers(user_token_headers)
+    profile, cluster, (_a, _b, c) = promoted_trio(db_session, normal_user, speaker_os_seams)
     assert _unassign(client, headers, cluster, c).status_code == 200
 
     resp = client.post(
@@ -182,7 +144,7 @@ def test_batch_assign_route_refuses_the_corrected_speaker(
     assert (body["updated_count"], body["failed_count"]) == (0, 1), body
     db_session.expire_all()
     assert db_session.get(Speaker, c.id).profile_id is None
-    assert _blacklisted(db_session, c.id, profile.id)
+    assert is_blacklisted(db_session, c.id, profile.id)
 
 
 def test_unassign_refuses_a_speaker_that_is_not_in_the_cluster(
@@ -192,20 +154,18 @@ def test_unassign_refuses_a_speaker_that_is_not_in_the_cluster(
     unassign: it keeps its profile and name, gets no blacklist and no cannot-links, and the
     route answers 404 ("No valid speakers found"): none of the listed speakers is a member
     (pending wave run)."""
-    profile, cluster, _members = _promoted_pair_plus_victim(
-        db_session, normal_user, speaker_os_seams
-    )
+    profile, cluster, _members = promoted_trio(db_session, normal_user, speaker_os_seams)
     outsider = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
     outsider.profile_id, outsider.display_name, outsider.verified = profile.id, NAME, True
     db_session.commit()
 
-    resp = _unassign(client, _headers(user_token_headers), cluster, outsider)
+    resp = _unassign(client, plain_headers(user_token_headers), cluster, outsider)
 
     assert resp.status_code == 404, resp.text
     db_session.expire_all()
     outsider = db_session.get(Speaker, outsider.id)
     assert (outsider.profile_id, outsider.display_name) == (profile.id, NAME)
-    assert not _blacklisted(db_session, outsider.id, profile.id)
+    assert not is_blacklisted(db_session, outsider.id, profile.id)
     assert (
         db_session.query(SpeakerCannotLink)
         .filter(SpeakerCannotLink.speaker_id == outsider.id)

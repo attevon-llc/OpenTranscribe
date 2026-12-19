@@ -643,6 +643,9 @@ def main(argv: list[str] | None = None) -> int:
             root / 'scripts' / 'guards' / 'baselines' / 'style_literals.txt'
         )
         findings = scan(root)
+        allowlist = bl.load_allowlist(
+            root / 'scripts' / 'guards' / 'allowlists' / 'style_literals.txt'
+        )
         if args.report:
             for cat in CATEGORIES:
                 total = sum(v for k, v in findings.items() if k.startswith(f'{cat}::'))
@@ -667,6 +670,7 @@ def main(argv: list[str] | None = None) -> int:
             f'style literals: {sum(findings.values())} in {len(findings)} entries,'
             ' within the baseline'
         ),
+        allowlist=allowlist,
     )
 
 

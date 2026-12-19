@@ -1,0 +1,99 @@
+path	shot_id	pages	source_commit	stack	date	viewport_theme
+ai-features/08-summary-panel-light.png	-	user-guide/ai-summarization.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
+ai-features/ai-summary.png	-	getting-started/first-transcription.md;user-guide/ai-summarization.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
+auth/auth-change-history.png	auth-change-history	authentication/overview.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+auth/auth-directory-sync.png	auth-directory-sync	authentication/ldap.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+auth/auth-email-designated.png	auth-email-designated	authentication/email-delivery.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+auth/auth-first-run-wizard.png	auth-first-run-wizard	user-guide/admin-panel.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+auth/auth-group-mappings.png	auth-group-mappings	authentication/groups.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+auth/auth-ldap.png	auth-ldap	authentication/ldap.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+auth/auth-local-tab.png	auth-local-tab	authentication/overview.md;configuration/password-policy.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+auth/auth-login.png	auth-login	getting-started/quick-start.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+auth/auth-oidc.png	auth-oidc	authentication/oidc.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+auth/auth-pki.png	auth-pki	authentication/pki.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+auth/auth-proxy.png	auth-proxy	authentication/proxy.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+auth/auth-saml.png	auth-saml	authentication/saml.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+auth/auth-scim.png	auth-scim	authentication/scim.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+auth/auth-service-tokens.png	auth-service-tokens	authentication/service-tokens.md;user-guide/admin-authentication-settings.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+auth/auth-sessions-tab.png	auth-sessions-tab	authentication/overview.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+auth/auth-settings-tabs.png	auth-settings-tabs	user-guide/admin-authentication-settings.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+auth/legal-operator-acknowledgment.png	legal-operator-acknowledgment	legal/legal-documents.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+chat/02-chat-conversation-with-citations.png	-	features/rag-chat.md;user-guide/chatting-with-transcripts.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
+chat/03-chat-scope-picker.png	-	features/rag-chat.md;user-guide/chatting-with-transcripts.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
+chat/04-projects-sidebar.png	-	user-guide/chatting-with-transcripts.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
+chat/chat-empty-state.png	chat-empty-state	features/rag-chat.md;user-guide/chatting-with-transcripts.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+chat/chat-scope-picker.png	chat-scope-picker	features/rag-chat.md;user-guide/chatting-with-transcripts.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+gallery/34-legal-hold-badge.png	-	user-guide/legal-holds.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
+gallery/collections-manage.png	collections-manage	user-guide/collections.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+gallery/gallery-overview.png	gallery-overview	installation/small-business-lan.md;user-guide/search-and-filters.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+gallery/tags-manager.png	tags-manager	user-guide/tags.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+gallery/trash-page.png	trash-page	user-guide/trash.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+info/05-about-dialog.png	-	user-guide/notifications-and-about.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
+info/file-status-dashboard.png	file-status-dashboard	user-guide/managing-files.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+info/notifications-panel.png	notifications-panel	getting-started/first-transcription.md;user-guide/notifications-and-about.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+llm-connections/delete-confirmation.png	-	features/bring-your-own-model.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
+llm-connections/model-step.png	-	features/bring-your-own-model.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
+llm-connections/task-panel.png	-	features/bring-your-own-model.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
+llm-connections/test-failure.png	-	features/bring-your-own-model.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
+llm-connections/test-success.png	-	features/bring-your-own-model.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
+processing/file-processing-details.png	file-processing-details	user-guide/uploading-files.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+search/search-empty.png	search-empty	user-guide/search-and-filters.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+search/search-results.png	search-results	user-guide/search-and-filters.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/24-tag-delete-confirmation.png	-	user-guide/tags.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
+settings/admin-chat-settings.png	admin-chat-settings	features/chat-settings.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/admin-data-integrity.png	admin-data-integrity	user-guide/admin-search-and-data.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/admin-file-retention.png	admin-file-retention	user-guide/admin-search-and-data.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/admin-legal-hold-place.png	admin-legal-hold-place	user-guide/legal-holds.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/admin-legal-holds-list.png	admin-legal-holds-list	user-guide/legal-holds.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/admin-search-indexing.png	admin-search-indexing	configuration/neural-search-hybrid.md;configuration/neural-search-setup.md;configuration/neural-search-troubleshooting.md;user-guide/admin-search-and-data.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/admin-settings-sidebar.png	admin-settings-sidebar	operations/support-access.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/admin-system-stats.png	admin-system-stats	user-guide/admin-panel.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/admin-task-health.png	admin-task-health	user-guide/admin-search-and-data.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/admin-users.png	admin-users	operations/org-content-transfer.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/admin-voiceprint-upgrade.png	admin-voiceprint-upgrade	operations/voiceprint-upgrade.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/legal-documents-settings.png	legal-documents-settings	legal/legal-documents.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/llm-connections-connect.png	llm-connections-connect	features/bring-your-own-model.md;operations/self-hosted-llm.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/llm-connections-list.png	llm-connections-list	features/bring-your-own-model.md;features/llm-integration.md;user-guide/without-an-ai-model.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/llm-connections-provider-picker.png	llm-connections-provider-picker	features/bring-your-own-model.md;features/llm-provider-notes.md;operations/self-hosted-llm.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/privacy-consent-tab.png	privacy-consent-tab	compliance/admin-guide.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/privacy-my-data.png	privacy-my-data	compliance/user-guide.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/privacy-policy-tab.png	privacy-policy-tab	compliance/admin-guide.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/privacy-requests-tab.png	privacy-requests-tab	compliance/admin-guide.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/privacy-retention-tab.png	privacy-retention-tab	compliance/admin-guide.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/settings-ai-summarization-prompts.png	settings-ai-summarization-prompts	operations/prompt-engineering.md;user-guide/ai-summarization.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/settings-ai-usage.png	settings-ai-usage	features/usage-tracking.md;user-guide/ai-summarization.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/settings-asr-engine.png	settings-asr-engine	features/transcription.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/settings-cloud-asr-providers.png	-	features/cloud-asr-providers.md;features/cloud-asr-setup-api-key.md;features/cloud-asr-setup-openai.md;features/cloud-asr-setup-platforms.md;features/cloud-asr-testing.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
+settings/settings-content-redaction.png	settings-content-redaction	features/content-redaction.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/settings-erase-my-account.png	settings-erase-my-account	authentication/mfa.md;user-guide/erase-my-account.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/settings-interface-language.png	settings-interface-language	user-guide/admin-panel.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/settings-model-library.png	settings-model-library	features/local-transcription-models.md;features/model-precision.md;features/whisper-models.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/settings-model-precision.png	settings-model-precision	features/model-precision.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/settings-processing-pipeline.png	settings-processing-pipeline	getting-started/first-transcription.md;user-guide/uploading-files.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/settings-redaction-policy.png	settings-redaction-policy	features/content-redaction.md;features/privacy-controls.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/settings-search-spaces.png	settings-search-spaces	operations/embedding-spaces.md;operations/embeddings-server.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/settings-speaker-detection.png	settings-speaker-detection	features/speaker-diarization.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/settings-speaker-engine-boundary.png	settings-speaker-engine-boundary	features/boundary-correction.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/settings-speaker-voice-attributes.png	settings-speaker-voice-attributes	features/privacy-controls.md;features/speaker-diarization.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/settings-usage-report.png	settings-usage-report	operations/telemetry.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/watch-sources-add.png	watch-sources-add	user-guide/watch-sources.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/watch-sources-global-settings.png	watch-sources-global-settings	user-guide/watch-sources.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+settings/watch-sources-list.png	watch-sources-list	user-guide/watch-sources.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+speakers/speakers-clusters.png	speakers-clusters	user-guide/speaker-management.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+speakers/speakers-editor-panel.png	speakers-editor-panel	getting-started/first-transcription.md;user-guide/speaker-management.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+speakers/speakers-review-tab.png	speakers-review-tab	user-guide/speaker-management.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+transcript/09-legal-hold-banner.png	-	user-guide/legal-holds.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
+transcript/10-comment-with-timestamp.png	-	user-guide/search-and-filters.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
+transcript/12-document-export-dialog.png	-	user-guide/exporting-transcripts.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
+transcript/transcript-collections-panel.png	transcript-collections-panel	user-guide/collections.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+transcript/transcript-export-menu.png	transcript-export-menu	getting-started/first-transcription.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+transcript/transcript-file-page.png	transcript-file-page	getting-started/first-transcription.md;user-guide/playing-media.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+transcript/transcript-tag-editor.png	transcript-tag-editor	user-guide/tags.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+trash/02-move-to-trash-confirm.png	-	user-guide/trash.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
+upload/import-transcript-dialog.png	import-transcript-dialog	features/transcript-import.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+upload/upload-add-media-file.png	upload-add-media-file	getting-started/first-transcription.md;user-guide/uploading-files.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+upload/upload-add-media-record.png	upload-add-media-record	getting-started/first-transcription.md;user-guide/uploading-files.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+upload/upload-add-media-review.png	upload-add-media-review	getting-started/first-transcription.md;user-guide/uploading-files.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+upload/upload-add-media-url.png	upload-add-media-url	getting-started/first-transcription.md;user-guide/uploading-files.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+upload/upload-speakers-consent-step.png	upload-speakers-consent-step	features/privacy-controls.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+workflow/live-start.png	live-start	user-guide/live-transcription.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark

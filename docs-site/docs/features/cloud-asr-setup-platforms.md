@@ -2,7 +2,7 @@
 title: "Cloud ASR setup: Google, Azure and AWS"
 description: "Set up Google Cloud Speech, Azure Speech and Amazon Transcribe as cloud transcription providers: credentials, regions, the S3 bucket, models and common errors."
 ---
-{/*shot: settings-cloud-asr-providers*/}
+![Settings > Transcription > Cloud providers: Cloud ASR provider list (none configured)](/img/screenshots/settings/settings-cloud-asr-providers.png)
 
 Part of [Cloud transcription providers](./cloud-asr-providers.md). These three use cloud-platform credentials rather than a single key. The others are on [Cloud ASR setup: API-key providers](./cloud-asr-setup-api-key.md) and [Cloud ASR setup: OpenAI](./cloud-asr-setup-openai.md). Prices and languages come from `backend/app/services/asr/catalog.py`.
 

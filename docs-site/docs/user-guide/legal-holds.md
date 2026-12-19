@@ -145,11 +145,11 @@ hold on a collection covers every file in it now **and every file added later**.
   files are included, because a hold still applies to them.
 - **By collection:** in the same dialog choose **A whole collection** and pick the collection.
 
-![Place a legal hold dialog with one file chosen and a reason typed](/img/screenshots/settings/16-place-legal-hold-dialog.png)
+![Place a legal hold dialog with one file chosen and a reason typed](/img/screenshots/settings/admin-legal-hold-place.png)
 
 Once placed, the hold appears in the list under **Settings > Legal holds** with its reason, who placed it, the number of files and its status.
 
-![Legal holds list showing one hold in force with its reason, placement date, file count and a Release button](/img/screenshots/settings/15-legal-holds-list.png)
+![Legal holds list showing one hold in force with its reason, placement date, file count and a Release button](/img/screenshots/settings/admin-legal-holds-list.png)
 
 The file page has no hold button: its header shows the recording, and holds are placed from the
 gallery or from Settings.

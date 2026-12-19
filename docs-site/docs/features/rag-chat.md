@@ -11,8 +11,8 @@ and gives the model only those, along with instructions to cite them. For how to
 see [Chatting with transcripts](../user-guide/chatting-with-transcripts.md). For the retrieval
 pipeline and the query trace, see the [developer guide](../developer-guide/rag-chat.md).
 
-{/*shot: chat-empty-state*/}
-![Chat empty state with suggested questions and conversation history](/img/screenshots/chat/01-chat-empty-state-suggestions.png)
+![/chat: Empty state with suggested questions](/img/screenshots/chat/chat-empty-state.png)
+![Chat empty state with suggested questions and conversation history](/img/screenshots/chat/chat-empty-state.png)
 
 ## What you can scope a conversation to
 
@@ -23,7 +23,7 @@ The **Speakers** filter is exact: transcripts are indexed as speaker turns, so i
 person's own words, and the assistant is told about an active speaker filter so it says a person is
 out of scope rather than claiming they were never discussed.
 
-{/*shot: chat-scope-picker*/}
+![/chat > Add context: Scope picker with its four tabs](/img/screenshots/chat/chat-scope-picker.png)
 ![Chat scope picker with recordings, collections, tags, and speakers tabs](/img/screenshots/chat/03-chat-scope-picker.png)
 
 ## What the assistant actually sees

@@ -2,7 +2,7 @@
 title: "Cloud ASR: vocabulary, lite mode and testing a provider"
 description: "Custom vocabulary support per transcription provider, lite (cloud-only) mode, testing a provider connection through the UI or API, test audio and a capability quick reference."
 ---
-{/*shot: settings-cloud-asr-providers*/}
+![Settings > Transcription > Cloud providers: Cloud ASR provider list (none configured)](/img/screenshots/settings/settings-cloud-asr-providers.png)
 
 Part of [Cloud transcription providers](./cloud-asr-providers.md). Provider setup is on [API-key providers](./cloud-asr-setup-api-key.md), [OpenAI](./cloud-asr-setup-openai.md) and [Google, Azure and AWS](./cloud-asr-setup-platforms.md).
 

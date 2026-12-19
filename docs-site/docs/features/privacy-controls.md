@@ -13,9 +13,9 @@ inventory and enforcement details are in the
 ## What the two switches control
 
 {/*shot: settings-speaker-recognition-card*/}
-{/*shot: settings-speaker-voice-attributes*/}
-{/*shot: upload-speakers-consent-step*/}
-{/*shot: settings-redaction-policy*/}
+![/settings > Speaker Identification > Voice Attributes: Both switches](/img/screenshots/settings/settings-speaker-voice-attributes.png)
+![Add Media dialog, Speakers step: Unchecked voice-identification consent box](/img/screenshots/upload/upload-speakers-consent-step.png)
+![/settings > Privacy & Redaction > Redaction Policy: Floor and remote-LLM masking](/img/screenshots/settings/settings-redaction-policy.png)
 
 | Switch | When on (the default) | When off |
 |---|---|---|

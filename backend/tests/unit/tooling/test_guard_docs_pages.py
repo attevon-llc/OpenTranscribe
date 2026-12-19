@@ -33,13 +33,14 @@ def _tree(tmp_path: Path, routes: list[str]) -> Path:
     (root / "docs-site" / "docs" / "guide").mkdir(parents=True)
     (root / "docs-site" / "docs" / "dev").mkdir()
     (root / "scripts" / "guards" / "baselines").mkdir(parents=True)
+    (root / "scripts" / "guards" / "contracts").mkdir()
     (root / "docs-site" / "docusaurus.config.ts").write_text(CONFIG)
     (root / "docs-site" / "sidebars.ts").write_text(SIDEBARS)
     docs = root / "docs-site" / "docs"
     (docs / "guide" / "page.md").write_text("# Page\n\n![x](/img/a.png)\n")
     (docs / "guide" / "shot.md").write_text("# Shot\n\n![x](/img/b.png)\n")
     (docs / "dev" / "long.md").write_text("# Long\n" + "line\n" * 150)
-    (root / "scripts" / "guards" / "baselines" / "docs_routes.txt").write_text(
+    (root / "scripts" / "guards" / "contracts" / "docs_routes.txt").write_text(
         "# snapshot\n" + "".join(f"{r}\n" for r in routes)
     )
     (root / "scripts" / "guards" / "baselines" / "docs_pages.txt").write_text("")

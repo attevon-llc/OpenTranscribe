@@ -13,7 +13,7 @@ bootstrap seed and fallback.
 
 ## How it works
 
-{/*shot: auth-saml*/}
+![/settings > Authentication > SAML 2.0: SP and IdP fields](/img/screenshots/auth/auth-saml.png)
 
 Assertion parsing and XML signature verification are handled entirely by `python3-saml` — never
 hand-rolled — so the class of XML-signature-wrapping bugs that has affected Shibboleth and

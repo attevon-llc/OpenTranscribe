@@ -138,7 +138,7 @@ the reasoning in full.
 **~45-90 min. Mostly already automated — this stage is "confirm existing automation covers it,"
 not new work.**
 
-```
+```bash
 ./scripts/release/release.sh build <v>       # local images, every declared arch leg; non-host arches need USE_REMOTE_BUILDER=true, else 2-3h under QEMU
 ./scripts/release/release.sh scan <v>        # scans what build just produced
 ./scripts/release/release.sh publish <v> --yes
@@ -151,7 +151,7 @@ stage. Verify all three are installed before starting Stage 4.
 
 `scripts/test/test-matrix.sh --only 4` runs the scan for real:
 
-```
+```bash
 scripts/release/50-scan.sh "$(tr -d '[:space:]' < VERSION)"
 ```
 

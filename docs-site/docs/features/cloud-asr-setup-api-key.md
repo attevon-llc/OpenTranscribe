@@ -2,7 +2,7 @@
 title: "Cloud ASR setup: API-key providers"
 description: "Set up Deepgram, AssemblyAI, Speechmatics, Gladia and pyannote.ai as cloud transcription providers: keys, environment variables, models, limits and common errors."
 ---
-{/*shot: settings-cloud-asr-providers*/}
+![Settings > Transcription > Cloud providers: Cloud ASR provider list (none configured)](/img/screenshots/settings/settings-cloud-asr-providers.png)
 
 Part of [Cloud transcription providers](./cloud-asr-providers.md). These five providers authenticate with one API key. The platform providers are on [Cloud ASR setup: Google, Azure and AWS](./cloud-asr-setup-platforms.md), OpenAI on [Cloud ASR setup: OpenAI](./cloud-asr-setup-openai.md).
 

@@ -2,7 +2,7 @@
 title: "Cloud transcription providers"
 description: "Cloud transcription providers"
 ---
-{/*shot: settings-cloud-asr-providers*/}
+![Settings > Transcription > Cloud providers: Cloud ASR provider list (none configured)](/img/screenshots/settings/settings-cloud-asr-providers.png)
 
 Part of [Transcription](./transcription.md).
 

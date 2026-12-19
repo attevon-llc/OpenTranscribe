@@ -31,6 +31,7 @@ const sidebars: SidebarsConfig = {
         'faq',
         'operations/upgrading-to-0-7-0-sign-in',
         'operations/upgrading-to-0-7-0-compose',
+        'operations/upgrading-to-0-7-0-removed-settings',
         'operations/upgrading-to-0-7-0-api',
         'operations/restore',
         'operations/scheduled-backups',

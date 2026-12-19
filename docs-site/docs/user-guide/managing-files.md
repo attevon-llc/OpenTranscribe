@@ -3,6 +3,8 @@ title: "Managing your files"
 description: "Managing your files"
 ---
 
+![/file-status: Files with tasks waiting on the engine and done](/img/screenshots/info/file-status-dashboard.png)
+
 Part of [user-guide/uploading-files](./uploading-files.md).
 
 ## File Management

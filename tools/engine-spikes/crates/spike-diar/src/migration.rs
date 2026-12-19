@@ -1,7 +1,7 @@
 //! The speaker-vector window rule of the v4 embedding migration, ported from
 //! `backend/app/services/voiceprint_upgrade/audio_segment_utils.py` (`merge_adjacent_segments`,
 //! `select_top_segments`, `center_window`) and `SpeakerEmbeddingService.
-//! extract_embeddings_for_segments`, with the constants of `backend/app/core/constants.py`.
+//! extract_embeddings_for_segments`, with the constants of `backend/app/core/constants/transcription.py`.
 //!
 //! For one speaker: merge same-speaker segments whose gap is at most 0.5 s, keep the five longest
 //! of at least [`MIN_DURATION_S`], shrink each to at most 10 s around its midpoint, embed each

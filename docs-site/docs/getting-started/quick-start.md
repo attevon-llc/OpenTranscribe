@@ -63,7 +63,7 @@ Open your browser and navigate to:
 
 ### 1. Sign In as the Bootstrap Administrator
 
-{/*shot: auth-login*/}
+![/login: Empty sign-in form](/img/screenshots/auth/auth-login.png)
 
 On first start the backend creates one `super_admin` account, `admin@example.com` (or the
 address in `INITIAL_ADMIN_EMAIL`). What its password is depends on the deployment:

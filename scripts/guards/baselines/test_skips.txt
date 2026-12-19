@@ -223,6 +223,7 @@ backend/tests/unit/tooling/test_seed_fresh_deployment_idempotent.py	2	conditiona
 backend/tests/unit/system/test_settings_cache.py	2	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/tooling/test_speaker_bank_attributes.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/tooling/test_speaker_bank_labels.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
+backend/tests/unit/tooling/test_speaker_bank_swap.py	1	one fixture skips when pyannote.audio is absent from the host venv; those four tests run in the pinned v0.7.0 image (scripts/bench/run-in-v070.sh) and the container gate deselects them
 backend/tests/unit/search/test_speaker_id_fields.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/opensearch_service/test_speaker_maintenance.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/opensearch_service/test_speaker_metadata.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall

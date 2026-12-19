@@ -3,6 +3,14 @@ label-matched agreement, and the cells that run a clustering over stored embeddi
 
 CPU only. The Python cell runs the PyAnnote fork's own ``VBxClustering`` on synthetic embeddings
 through a synthetic PLDA (identity-like transforms), so no model weights are needed.
+
+The fork lives only in the pinned v0.7.0 image, not in the host venv. The tests that need it carry
+``v070_image`` and run there (the bench and release path)::
+
+    scripts/bench/run-in-v070.sh --pytest -m pytest --noconftest -p no:cacheprovider \\
+        -m v070_image backend/tests/unit/tooling/test_speaker_bank_swap.py
+
+On a host without the fork they skip, and the container gate deselects them (``host_venv_only``).
 """
 
 from __future__ import annotations
@@ -32,6 +40,15 @@ from speaker_bank.agreement import matched_slots
 from speaker_bank.centroid_ahc import centroid_linkage
 from speaker_bank.centroid_ahc import flat_cut
 from speaker_bank.errors import BankError
+
+
+@pytest.fixture
+def pyannote_fork() -> None:
+    """Skip inside the test, never at module level: the fork exists only in the v0.7.0 image."""
+    pytest.importorskip(
+        "pyannote.audio",
+        reason="the PyAnnote fork is in the v0.7.0 image: scripts/bench/run-in-v070.sh",
+    )
 
 
 def _points(seed: int = 7, n: int = 60) -> np.ndarray:
@@ -154,6 +171,8 @@ def _artifacts(tmp_path: Path) -> tuple[cluster_cells.Artifacts, np.ndarray]:
 
 
 @pytest.mark.host_venv_only
+@pytest.mark.v070_image
+@pytest.mark.usefixtures("pyannote_fork")
 @pytest.mark.parametrize("cell", ["pyannote", "pyannote:root-height", "pyannote:scipy:f32"])
 def test_python_cell_recovers_three_speakers_with_the_forks_clustering(
     tmp_path: Path, cell: str
@@ -169,6 +188,8 @@ def test_python_cell_recovers_three_speakers_with_the_forks_clustering(
 
 
 @pytest.mark.host_venv_only
+@pytest.mark.v070_image
+@pytest.mark.usefixtures("pyannote_fork")
 def test_ahc_primitives_are_swapped_for_the_run_and_restored_after(tmp_path: Path) -> None:
     """The fork's module globals change inside the context and are the originals afterwards."""
     import pyannote.audio.pipelines.clustering as fork
@@ -191,6 +212,8 @@ def test_cell_specs_are_validated() -> None:
 
 
 @pytest.mark.host_venv_only
+@pytest.mark.v070_image
+@pytest.mark.usefixtures("pyannote_fork")
 def test_turns_are_rebuilt_from_hard_clusters(tmp_path: Path) -> None:
     """One chunk, slot 0 on for frames 100-199 in cluster 4: one SPEAKER turn of about 1.7 s."""
     segmentation = np.zeros((1, FRAMES, 3), dtype=np.uint8)
@@ -285,6 +308,8 @@ def bank(tmp_path: Path) -> Bank:
 
 
 @pytest.mark.host_venv_only
+@pytest.mark.v070_image
+@pytest.mark.usefixtures("pyannote_fork")
 def test_the_tool_reports_agreement_between_every_pair_of_cells(
     bank: Bank, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -102,3 +102,14 @@ def test_the_throwaway_runner_opts_in_after_migrating() -> None:
     runner = (Path(__file__).resolve().parents[4] / "scripts/test/run-backend-tests.sh").read_text()
     provision = runner.index('tpg_provision "$PY_BIN"')
     assert runner.index('export OT_TEST_PREBUILD_SEEDS="${OT_TEST_PREBUILD_SEEDS:-1}"') > provision
+
+
+def test_the_gate_unit_phase_prebuilds_the_seeds_on_the_migrated_stack_database() -> None:
+    gate = (
+        Path(__file__).resolve().parents[4] / "scripts/test/run-integration-tests.sh"
+    ).read_text()
+    unit = gate.index('run_phase_watching_skips "Unit/API suite"')
+    fips = gate.index('run_phase_watching_skips "Security suites (FIPS_MODE=true)"')
+    assert "OT_TEST_PREBUILD_SEEDS=1" in gate[unit:fips].split("--junitxml")[0]
+    # The FIPS subset builds no plan world, so a prebuild there would only cost a build.
+    assert "OT_TEST_PREBUILD_SEEDS" not in gate[fips : fips + 600]

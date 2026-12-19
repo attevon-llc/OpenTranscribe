@@ -624,8 +624,11 @@ if ! $OVERLAY_ONLY; then
     # it had NO skip ceiling at all, so a stack outage that made thousands of suites skip still
     # printed `✓ Unit/API suite passed` and exited 0. It is also the phase whose `-rs` output is the
     # only attribution any of those skips has.
+    # OT_TEST_PREBUILD_SEEDS=1: the stack's database is migrated, so the xdist controller builds the
+    # shared plan world while the workers collect (tests/fixtures/seed_cache.py pytest_sessionstart;
+    # plan setup went 80.7 s to 25.2 s in the host wave). Only this phase: FIPS builds no plan world.
     run_phase_watching_skips "Unit/API suite" "$UNIT_SKIP_CEILING" \
-        "${UNIT_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/ "${UNIT_SELECTION[@]}" "${COV_ARGS[@]}" "${SKIP_REASONS[@]}" \
+        "${UNIT_ENV[@]}" OT_TEST_PREBUILD_SEEDS=1 "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/ "${UNIT_SELECTION[@]}" "${COV_ARGS[@]}" "${SKIP_REASONS[@]}" \
         --junitxml="$GATE_ARTIFACT_DIR/unit.xml"
 
     # 2. The security suites again, this time under FIPS_MODE=true.

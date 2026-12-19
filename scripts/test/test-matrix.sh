@@ -54,6 +54,10 @@ EXIT_ABORT=4
 # security-scan.sh's 1-vs-2 split (issue #681) — "measured, and fine" and "never measured"
 # are different outcomes and must not share an exit code.
 EXIT_NOT_MEASURED=5
+# 70 = the wrapped runner's own harness broke (sysexits.h EX_SOFTWARE; run-backend-tests.sh,
+# run-integration-tests.sh, run-dev-tests.sh and run-e2e.sh use it): no test verdict exists. A red
+# leg, labelled HARNESS FAILED so it is not read as a product failure, never a pass or a SKIP.
+EXIT_HARNESS=70
 
 DOC="docs-site/docs/developer-guide/full-test-matrix.md"
 # Stage 3 (prod deployment mode) has its own page, split out of $DOC.
@@ -610,8 +614,10 @@ run_leg_inner() {
     fi
 
     LEG_VERDICT=FAIL
-    echo "FAIL  $id  $desc  (exit $leg_rc, ${elapsed}s — see $log_file)" >>"$REPORT_FILE"
-    log_note "  ${RED}FAIL${NC} exit $leg_rc (${elapsed}s) — see $log_file"
+    local harness=""
+    [[ $leg_rc -eq $EXIT_HARNESS ]] && harness=" HARNESS FAILED: the runner broke, so no test verdict exists;"
+    echo "FAIL  $id  $desc ${harness} (exit $leg_rc, ${elapsed}s — see $log_file)" >>"$REPORT_FILE"
+    log_note "  ${RED}FAIL${NC}${harness} exit $leg_rc (${elapsed}s) — see $log_file"
     return $EXIT_GATE
 }
 

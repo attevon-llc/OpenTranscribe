@@ -61,6 +61,17 @@ fail_precondition() {
     exit 3
 }
 
+# rc_reason <what> <rc>: the failure detail for a runner's exit code. 70 (sysexits.h EX_SOFTWARE)
+# is the runners' "harness failed": no test verdict exists, so it is said, never read as a product
+# failure, a pass or not-measured.
+rc_reason() {
+    if [[ "$2" == 70 ]]; then
+        echo "HARNESS FAILED: $1 exited 70 (the runner broke; no test verdict)"
+    else
+        echo "$1 exited $2"
+    fi
+}
+
 teardown_fresh() {
     if [[ "${RELEASE_TEST_KEEP:-0}" == "1" ]]; then
         echo "RELEASE_TEST_KEEP=1: leaving fresh deployment '$FRESH_NAME' up" >&2
@@ -155,7 +166,7 @@ fresh_stack_complete_first_run
 if ((wizard_rc == 0)); then
     record first-run-wizard-e2e pass
 else
-    record first-run-wizard-e2e fail "run-e2e-first-run.sh exited $wizard_rc" \
+    record first-run-wizard-e2e fail "$(rc_reason run-e2e-first-run.sh "$wizard_rc")" \
         "read the failing step above; re-run ./scripts/test/e2e/run-e2e-first-run.sh --fresh ${FRESH_NAME} on a new fresh stack"
 fi
 
@@ -196,7 +207,7 @@ elif ((rc == 4)); then
     record integration-gate not-measured "run-integration-tests.sh exited 4 (NOT MEASURED)" \
         "read the ⊘ phases above; each names what it declined to count and why"
 else
-    record integration-gate fail "run-integration-tests.sh exited $rc" \
+    record integration-gate fail "$(rc_reason run-dev-tests.sh "$rc")" \
         "read the per-phase output above; re-run ./scripts/test/run-integration-tests.sh"
 fi
 
@@ -208,7 +219,7 @@ auth_rc=0
 ./scripts/test/run-auth-e2e.sh --fresh "$FRESH_NAME" --cleanup --skip-pki || auth_rc=$?
 AFTER_AUTH_FILE=".release/${VERSION}/tested-images.after-auth.tsv"
 if ((auth_rc != 0)); then
-    record auth-e2e fail "run-auth-e2e.sh exited $auth_rc" \
+    record auth-e2e fail "$(rc_reason run-auth-e2e.sh "$auth_rc")" \
         "read the per-method summary above; re-run ./scripts/test/run-auth-e2e.sh --fresh ${FRESH_NAME} --cleanup --skip-pki"
 elif ! python3 scripts/test/stack-images.py record --project "$ST_PROJECT" --out "$AFTER_AUTH_FILE" >&2; then
     record auth-e2e not-measured "could not list the running images of ${ST_PROJECT} after the auth run" \
@@ -237,7 +248,7 @@ export OT_ENGINE_SMOKE_AT_ENTRY=parent
 if ((journeys_rc == 0)); then
     record release-e2e-journeys pass
 else
-    record release-e2e-journeys fail "run-dev-tests.sh --e2e-release exited $journeys_rc" \
+    record release-e2e-journeys fail "$(rc_reason "run-dev-tests.sh --e2e-release" "$journeys_rc")" \
         "read the failing journey above; re-run ./scripts/test/e2e/run-e2e-release.sh --fresh ${FRESH_NAME}"
     ((rc == 0)) && rc=1
 fi

@@ -298,6 +298,7 @@ phase_03_pin_and_layer_overlays() {
     mkdir -p "$target/scripts" "$target/backend/tests/fixtures/media"
     cp "$REPO_ROOT/scripts/test/mock-asr-server.py" "$target/scripts/test/mock-asr-server.py"
     cp "$REPO_ROOT/scripts/test/mock-llm-server.py" "$target/scripts/test/mock-llm-server.py"
+    cp "$REPO_ROOT/scripts/test/mock_http.py" "$target/scripts/test/mock_http.py"
     cp "$REPO_ROOT/backend/tests/fixtures/media/sample_transcript.json" \
         "$target/backend/tests/fixtures/media/sample_transcript.json"
 

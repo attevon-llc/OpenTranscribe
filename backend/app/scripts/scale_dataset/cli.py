@@ -28,7 +28,10 @@ def _bundle_path(root: Path, bundle: str) -> Path:
 def _stack() -> tuple[Any, Any]:
     """The target's database engine and OpenSearch client (settings are read from the environment)."""
     from app.db.base import engine
+    from app.scripts.cli_db import release_cli_statement_timeout
     from app.services.opensearch_service import client as os_client
+
+    release_cli_statement_timeout()
 
     if os_client.opensearch_client is None:
         raise SystemExit("OpenSearch client is not available on this target")

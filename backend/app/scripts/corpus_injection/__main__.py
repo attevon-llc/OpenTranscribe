@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from app.scripts.cli_db import release_cli_statement_timeout
 from app.scripts.corpus_injection.env import LiveStackRefusedError
 from app.scripts.corpus_injection.env import bootstrap
 from app.scripts.corpus_injection.env import describe_target
@@ -124,6 +125,7 @@ def _run_purge(args: argparse.Namespace) -> int:
     from app.db.base import engine
     from app.scripts.corpus_injection.purge import purge_injected
 
+    release_cli_statement_timeout()
     target = describe_target()
     logger.info("Target: postgres=%s opensearch=%s", target["postgres"], target["opensearch"])
     with Session(engine) as db:
@@ -168,6 +170,7 @@ def main(argv: list[str] | None = None) -> int:  # a CLI, read top to bottom
     from app.scripts.corpus_injection.injector import dispatch_redaction
     from app.scripts.corpus_injection.injector import inject_meeting
 
+    release_cli_statement_timeout()
     target = describe_target()
     logger.info("Target: postgres=%s opensearch=%s", target["postgres"], target["opensearch"])
 

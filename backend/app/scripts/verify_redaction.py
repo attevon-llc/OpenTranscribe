@@ -31,7 +31,10 @@ def main() -> int:
     from app.db.session_utils import session_scope
     from app.models.media import MediaFile
     from app.models.transcript_segment import TranscriptSegment
+    from app.scripts.cli_db import release_cli_statement_timeout
     from app.scripts.verify_redaction_queries import find_media_file
+
+    release_cli_statement_timeout()
     from app.scripts.verify_redaction_queries import first_user
     from app.scripts.verify_redaction_queries import ordered_segments
     from app.services.redaction import read_mask

@@ -245,3 +245,28 @@ def add_watch_tracking_row(db, source: WatchSource, filename: str) -> WatchSourc
     db.add(row)
     db.flush()
     return row
+
+
+def add_flushed_mp4(db, owner, name: str) -> MediaFile:
+    """An ``<name>.mp4`` row with the model's default status, flushed but not committed."""
+    media_file = MediaFile(
+        uuid=uuid.uuid4(),
+        user_id=owner.id,
+        filename=f"{name}.mp4",
+        storage_path=f"test/{name}.mp4",
+        content_type="video/mp4",
+        file_size=1000,
+    )
+    db.add(media_file)
+    db.flush()
+    return media_file
+
+
+def add_flushed_speaker(db, owner, media_file: MediaFile, name: str, **columns: Any) -> Speaker:
+    """A speaker called ``name`` on ``media_file`` with the model defaults, flushed only."""
+    speaker = Speaker(
+        uuid=uuid.uuid4(), media_file_id=media_file.id, user_id=owner.id, name=name, **columns
+    )
+    db.add(speaker)
+    db.flush()
+    return speaker

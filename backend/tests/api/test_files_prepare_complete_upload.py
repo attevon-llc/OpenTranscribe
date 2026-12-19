@@ -426,6 +426,42 @@ def test_complete_object_never_uploaded_400(client, user_token_headers, normal_u
     assert "did not complete successfully" in response.json()["detail"]
 
 
+def _pending_upload(db_session, normal_user, tag: str) -> str:
+    """A pending upload row for ``tag``; returns its uuid."""
+    file_uuid = str(uuid.uuid4())
+    media_file = MediaFile(
+        uuid=file_uuid,
+        filename=f"{tag}.wav",
+        storage_path=f"media/test/{tag}-{file_uuid}.wav",
+        content_type="audio/wav",
+        file_size=4096,
+        status="pending",
+        is_public=False,
+        user_id=normal_user.id,
+    )
+    db_session.add(media_file)
+    db_session.commit()
+    return file_uuid
+
+
+def _complete_during_a_storage_outage(
+    client, user_token_headers, db_session, file_uuid: str, outage: Exception
+):
+    """Call ``/complete`` while stat_object raises ``outage``; returns ``(response, row)``."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(
+            "app.services.storage.client.minio_client.stat_object",
+            lambda *a, **k: (_ for _ in ()).throw(outage),
+        )
+        response = client.post(
+            "/api/files/complete", headers=user_token_headers, json={"file_id": file_uuid}
+        )
+
+    db_session.expire_all()
+    still_there = db_session.query(MediaFile).filter(MediaFile.uuid == file_uuid).first()
+    return response, still_there
+
+
 def test_a_stat_object_outage_does_not_delete_the_file_row(
     client, user_token_headers, normal_user, db_session
 ):
@@ -437,19 +473,7 @@ def test_a_stat_object_outage_does_not_delete_the_file_row(
     from minio.error import S3Error
     from urllib3 import HTTPResponse
 
-    file_uuid = str(uuid.uuid4())
-    media_file = MediaFile(
-        uuid=file_uuid,
-        filename="outage.wav",
-        storage_path=f"media/test/outage-{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=4096,
-        status="pending",
-        is_public=False,
-        user_id=normal_user.id,
-    )
-    db_session.add(media_file)
-    db_session.commit()
+    file_uuid = _pending_upload(db_session, normal_user, "outage")
 
     outage = S3Error(
         response=HTTPResponse(status=500),
@@ -459,18 +483,11 @@ def test_a_stat_object_outage_does_not_delete_the_file_row(
         request_id="test",
         host_id="test",
     )
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(
-            "app.services.storage.client.minio_client.stat_object",
-            lambda *a, **k: (_ for _ in ()).throw(outage),
-        )
-        response = client.post(
-            "/api/files/complete", headers=user_token_headers, json={"file_id": file_uuid}
-        )
+    response, still_there = _complete_during_a_storage_outage(
+        client, user_token_headers, db_session, file_uuid, outage
+    )
 
     assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
-    db_session.expire_all()
-    still_there = db_session.query(MediaFile).filter(MediaFile.uuid == file_uuid).first()
     assert still_there is not None
     assert still_there.status == "pending"
 
@@ -494,36 +511,17 @@ def test_a_minio_unreachable_outage_does_not_delete_the_file_row(
     from urllib3.exceptions import MaxRetryError
     from urllib3.exceptions import NewConnectionError
 
-    file_uuid = str(uuid.uuid4())
-    media_file = MediaFile(
-        uuid=file_uuid,
-        filename="unreachable.wav",
-        storage_path=f"media/test/unreachable-{file_uuid}.wav",
-        content_type="audio/wav",
-        file_size=4096,
-        status="pending",
-        is_public=False,
-        user_id=normal_user.id,
-    )
-    db_session.add(media_file)
-    db_session.commit()
+    file_uuid = _pending_upload(db_session, normal_user, "unreachable")
 
     pool_error = NewConnectionError(
         HTTPConnection("localhost"), "Failed to establish a new connection: refused"
     )
     outage = MaxRetryError(HTTPConnectionPool("localhost"), "/bucket/object", reason=pool_error)
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(
-            "app.services.storage.client.minio_client.stat_object",
-            lambda *a, **k: (_ for _ in ()).throw(outage),
-        )
-        response = client.post(
-            "/api/files/complete", headers=user_token_headers, json={"file_id": file_uuid}
-        )
+    response, still_there = _complete_during_a_storage_outage(
+        client, user_token_headers, db_session, file_uuid, outage
+    )
 
     assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
-    db_session.expire_all()
-    still_there = db_session.query(MediaFile).filter(MediaFile.uuid == file_uuid).first()
     assert still_there is not None
     assert still_there.status == "pending"
 

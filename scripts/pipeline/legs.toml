@@ -1,0 +1,293 @@
+# The leg table of scripts/pipeline/ot-pipeline. Read only by scripts/pipeline/model.py, which
+# validates it (unknown keys of a leg are ignored; a bad value, an unknown dependency, a cycle or a
+# dependency outside a leg's modes is an error). Operator guide:
+# docs-site/docs/developer-guide/test-pipeline.md.
+#
+# A leg's command is an existing script, never test logic. A leg that is a test-matrix leg names
+# it in `matrix`; for stage-1 legs the command is test-matrix's own, character for character,
+# except the two hook groups (backend/tests/unit/tooling/test_pipeline_legs_sync.py checks both).
+#
+#   id           unique; also the log file name (<out>/<id>.log)
+#   command      run as `bash -c`; {version} and {head} are replaced, shell-quoted
+#   group        pre-commit | pre-push instead of a command: the hook shards of that stage
+#   modes        check | prep | round
+#   deps         legs that must end PASS (or REUSED) first; otherwise this leg is NOT-RUN
+#   cpu, track   cores taken from a track ([tracks]); no track: the best-fitting one
+#   resources    gpu | gpu2 (one slot on each of two cards) | stock | docker-build | browser |
+#                release-gate | ports:<block>; all but gpu and gpu2 are held by one leg at a time
+#   contract     standard (0 pass, 3 blocked, 4 abort, 5 not measured, 70 harness failed) or
+#                smoke (0 pass, 4 not measured)
+#   inputs       what a result-reuse key covers: L1 tree, L2 input_globs, S tree plus images, none
+#   env_class    python | node | rust | hooks | stack | none (the key's toolchain fingerprint)
+#   cacheable    false: the leg reads state outside the tree and always runs
+#   pending      the reason the leg cannot run yet; it is reported NOT-RUN, never PASS
+#   proof_env    VAR = leg: when that leg passed in this run on a clean tree, VAR names this
+#                run's status.tsv (the frontend proof 60-test.sh re-checks)
+#   timeout_s    the bound: on expiry the leg's process group gets SIGTERM and the leg FAILs
+#   expected_s   for `plan` and the longest-first order
+#
+# release-gate: fresh_stack_check_no_competitors (scripts/release/fresh-stack-lib.sh) refuses a
+# second release.sh stage (other than build, scan, status, explain) beside a gate run, so the legs
+# that run one hold this singleton. Drop it from a leg when that guard allows its siblings.
+
+[tracks]
+A = { cores = "0-15", pin = true }
+B = { cores = "16-25", pin = true }
+C = { cores = "26-37", pin = true }
+# Stacks: docker and browsers run in containers, so this track is a core budget, not a pin.
+D = { cores = "38-47", pin = false }
+
+# --------------------------------------------------------------------------- stage 1: no stack
+
+# Legs 1.1 and 1.1b are groups: the loader adds one leg per pre-commit hook of the stage
+# (`hooks-commit:<id>`, `hooks-push:<id>`, from scripts/pipeline/hooks.py, each on its own
+# safe-precommit lock) and the group passes when every shard passed. Its status.tsv row is what
+# 60-test.sh reads as the frontend proof (proof_env of `test`).
+[[leg]]
+id = "1.1"
+matrix = "1.1"
+description = "pre-commit, commit stage, all files: every hook shard passed"
+group = "pre-commit"
+modes = ["prep", "round"]
+expected_s = 1
+timeout_s = 1
+
+[[leg]]
+id = "1.1b"
+matrix = "1.1b"
+description = "pre-commit, push stage, all files: every hook shard passed (engine hooks: 1.1e)"
+group = "pre-push"
+modes = ["prep", "round"]
+expected_s = 1
+timeout_s = 1
+
+[[leg]]
+id = "1.1e"
+matrix = "1.1e"
+description = "engine Rust gates, push-stage arms"
+command = 'rc=0; for arm in clippy check patched test doc deny; do scripts/engine/engine-cargo-hook.sh "$arm" && continue; rc=1; echo "engine arm $arm failed" >&2; done; exit $rc'
+modes = ["prep", "round"]
+cpu = 10
+track = "B"
+inputs = "L2"
+input_globs = ["engine/**", "rust-toolchain*", "scripts/engine/**", ".github/workflows/engine.yml", ".pre-commit-config.yaml"]
+env_class = "rust"
+expected_s = 900
+timeout_s = 5400
+
+[[leg]]
+id = "1.2"
+matrix = "1.2"
+description = "backend unit/API suite (throwaway DB)"
+command = 'scripts/test/run-backend-tests.sh --throwaway-db'
+modes = ["prep", "round"]
+cpu = 16
+track = "A"
+env_class = "python"
+expected_s = 600
+timeout_s = 3600
+
+[[leg]]
+id = "1.6"
+matrix = "1.6"
+description = "deployment matrix validation"
+command = 'scripts/guards/validate-deployments.sh'
+modes = ["check", "prep", "round"]
+cpu = 2
+expected_s = 50
+timeout_s = 600
+
+[[leg]]
+id = "1.8"
+matrix = "1.8"
+description = "route coverage"
+command = 'backend/venv/bin/python3 scripts/guards/audit-route-coverage.py --json'
+modes = ["check", "prep", "round"]
+cpu = 2
+env_class = "python"
+expected_s = 156
+timeout_s = 900
+
+[[leg]]
+id = "1.9"
+matrix = "1.9"
+description = "dependency advisory audit"
+command = 'python3 scripts/security/dependency-audit.py'
+modes = ["prep", "round"]
+cpu = 2
+expected_s = 20
+timeout_s = 600
+
+[[leg]]
+id = "1.10"
+matrix = "1.10"
+description = "migration gate (throwaway DB)"
+command = 'scripts/test/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration'
+modes = ["prep", "round"]
+cpu = 2
+env_class = "python"
+expected_s = 93
+timeout_s = 900
+
+[[leg]]
+id = "1.11"
+matrix = "1.11"
+description = "helm chart static checks"
+command = 'deploy/helm/tests/static.sh'
+modes = ["check", "prep", "round"]
+cpu = 2
+inputs = "L2"
+input_globs = ["deploy/helm/**"]
+expected_s = 56
+timeout_s = 600
+
+# --------------------------------------------------------------------- release stages and stacks
+
+[[leg]]
+id = "preflight"
+description = "release preflight (signing keyring, registry, test media)"
+command = 'scripts/release/release.sh preflight {version}'
+modes = ["round"]
+cpu = 2
+track = "D"
+resources = ["release-gate"]
+inputs = "none"
+cacheable = false
+expected_s = 31
+timeout_s = 900
+
+[[leg]]
+id = "verify"
+description = "release verify"
+command = 'scripts/release/release.sh verify {version}'
+modes = ["prep", "round"]
+cpu = 2
+track = "D"
+resources = ["release-gate"]
+inputs = "none"
+cacheable = false
+expected_s = 90
+timeout_s = 1800
+
+[[leg]]
+id = "build"
+description = "release build: the image legs every later leg runs"
+command = 'scripts/release/release.sh build {version}'
+modes = ["prep", "round"]
+cpu = 6
+track = "D"
+resources = ["docker-build"]
+env_class = "stack"
+expected_s = 600
+timeout_s = 5400
+
+[[leg]]
+id = "scan"
+matrix = "4"
+description = "release scan of the built legs"
+command = 'scripts/release/release.sh scan {version}'
+modes = ["prep", "round"]
+deps = ["build"]
+cpu = 2
+track = "D"
+inputs = "S"
+env_class = "stack"
+expected_s = 348
+timeout_s = 3600
+
+[[leg]]
+id = "test"
+matrix = "2a"
+description = "release test on the built legs: integration gate, e2e, frontend, auth, first run"
+command = 'scripts/release/release.sh test {version}'
+modes = ["prep", "round"]
+deps = ["build"]
+cpu = 4
+track = "D"
+resources = ["gpu", "ports:test-1", "browser", "release-gate"]
+inputs = "S"
+env_class = "stack"
+proof_env = { OT_FRONTEND_PROVEN_BY = "1.1b" }
+expected_s = 7600
+timeout_s = 14400
+
+[[leg]]
+id = "2b"
+matrix = "2b"
+description = "GPU scaling smoke on its own fresh stack"
+command = 'scripts/test/gpu-scale-smoke.sh --fresh smoke2b'
+modes = ["prep", "round"]
+deps = ["build"]
+cpu = 2
+track = "D"
+resources = ["gpu2", "ports:smoke-b"]
+contract = "smoke"
+inputs = "S"
+env_class = "stack"
+pending = "no step starts the fresh stack of the built legs on its port block yet"
+expected_s = 480
+timeout_s = 2700
+
+[[leg]]
+id = "2c"
+matrix = "2c"
+description = "engine readiness smoke on its own fresh stack"
+command = 'scripts/engine/engine-smoke.sh --fresh smoke2c'
+modes = ["prep", "round"]
+deps = ["build"]
+cpu = 2
+track = "D"
+resources = ["gpu", "ports:smoke-c"]
+contract = "smoke"
+inputs = "S"
+env_class = "stack"
+pending = "no step starts the fresh stack of the built legs on its port block yet"
+expected_s = 180
+timeout_s = 1800
+
+[[leg]]
+id = "2d"
+matrix = "2d"
+description = "lite (CPU-only) topology smoke on its own fresh stack"
+command = 'scripts/test/lite-smoke.sh --fresh smoke2d'
+modes = ["prep", "round"]
+deps = ["build"]
+cpu = 2
+track = "D"
+resources = ["ports:smoke-d"]
+contract = "smoke"
+inputs = "S"
+env_class = "stack"
+pending = "no step starts the fresh stack of the built legs on its port block yet"
+expected_s = 300
+timeout_s = 1800
+
+[[leg]]
+id = "rehearse"
+matrix = "3"
+description = "deployment rehearsal: fresh install, upgrade, lite, helm (stock names and ports)"
+command = 'scripts/release/release.sh rehearse {version}'
+modes = ["round"]
+deps = ["build", "preflight"]
+cpu = 4
+track = "D"
+resources = ["stock", "gpu", "release-gate"]
+inputs = "S"
+env_class = "stack"
+expected_s = 5300
+timeout_s = 14400
+
+[[leg]]
+id = "3-pki"
+matrix = "3-pki"
+description = "PKI/mTLS e2e on prod + nginx with the built legs"
+command = 'scripts/ops/pki/run-pki-e2e-leg.sh --yes --local-images {version}'
+modes = ["round"]
+deps = ["build", "preflight"]
+cpu = 2
+track = "D"
+resources = ["stock", "browser"]
+inputs = "S"
+env_class = "stack"
+expected_s = 300
+timeout_s = 3600

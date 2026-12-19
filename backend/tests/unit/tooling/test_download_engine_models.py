@@ -69,6 +69,7 @@ def _step(tmp_path: Path, stub: Path, env: dict[str, str] | None = None):
             extract_function(DOWNLOADER, "int8_disclosure"),
             extract_function(DOWNLOADER, "env_or_dotenv"),
             extract_function(DOWNLOADER, "export_int8_whisper"),
+            extract_function(DOWNLOADER, "pull_engine_sets"),
             extract_function(DOWNLOADER, "download_engine_models"),
             f'MODEL_CACHE_DIR="{tmp_path / "models"}"',
             "download_engine_models",
@@ -339,3 +340,63 @@ def test_a_failed_tune_is_a_warning_and_never_a_failed_install(tmp_path: Path) -
         docker_body='case "$*" in *"models tune"*) exit 5 ;; esac\n',
     )
     assert "rc=0" in done.stdout and "WARN" in done.stdout, done.stdout + done.stderr
+
+
+def _timed_pull(fail: str = "") -> str:
+    """A stub body: each `models pull --set X` logs start/end around a short sleep (and may fail)."""
+    exit_line = f'    [ "$s" = "{fail}" ] && exit 1\n' if fail else ""
+    return (
+        'case "$*" in *"models pull --set "*)\n'
+        '    s="${@: -1}"; echo "start $s" >> "$(dirname "$0")/../events"; sleep 0.3\n'
+        f"{exit_line}"
+        '    echo "end $s" >> "$(dirname "$0")/../events" ;;\n'
+        "esac\n"
+    )
+
+
+def _max_concurrent(tmp_path: Path) -> int:
+    running = peak = 0
+    for line in (tmp_path / "events").read_text().splitlines():
+        running += 1 if line.startswith("start ") else -1
+        peak = max(peak, running)
+    return peak
+
+
+def test_sets_are_pulled_three_at_a_time_by_default(tmp_path: Path) -> None:
+    done = _step(tmp_path, _stub_docker(tmp_path, _timed_pull()))
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert _max_concurrent(tmp_path) == 3
+    calls = (tmp_path / "calls").read_text().splitlines()
+    for name in SETS:
+        assert sum(c.endswith(f"models pull --set {name}") for c in calls) == 1, (name, calls)
+
+
+def test_ot_model_pull_jobs_bounds_the_concurrency(tmp_path: Path) -> None:
+    done = _step(tmp_path, _stub_docker(tmp_path, _timed_pull()), {"OT_MODEL_PULL_JOBS": "2"})
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert _max_concurrent(tmp_path) == 2
+
+
+def test_one_job_is_the_old_serial_loop(tmp_path: Path) -> None:
+    done = _step(tmp_path, _stub_docker(tmp_path, _timed_pull()), {"OT_MODEL_PULL_JOBS": "1"})
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert _max_concurrent(tmp_path) == 1
+
+
+def test_a_bad_job_count_is_reported_and_replaced_by_the_default(tmp_path: Path) -> None:
+    done = _step(tmp_path, _stub_docker(tmp_path, _timed_pull()), {"OT_MODEL_PULL_JOBS": "lots"})
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARN OT_MODEL_PULL_JOBS='lots'" in done.stdout
+    assert _max_concurrent(tmp_path) == 3
+
+
+def test_a_failed_concurrent_pull_is_named_and_stops_the_step_before_conversion(
+    tmp_path: Path,
+) -> None:
+    """Must fire: a failure in a background pull that nobody waits on would let the step go on to
+    convert and verify sets that were never downloaded."""
+    done = _step(tmp_path, _stub_docker(tmp_path, _timed_pull(fail="gender")))
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "ERR engine set(s) failed to download: gender" in done.stdout, done.stdout
+    calls = (tmp_path / "calls").read_text()
+    assert " models convert " not in calls and " models verify " not in calls

@@ -53,6 +53,20 @@ At the end the script asks `Do you want to compress the package now? (y/n)`.
 
 Image pulling takes 10-20 minutes and model downloading 30-60 minutes, so a full build is 1-2 hours with compression and 30-90 minutes without. Sizes are dominated by the model sets (the script's banner estimates 5-40 GB of models); check `du -sh` on the output.
 
+### Reusing an earlier model cache
+
+A build downloads any model set its cache does not already hold. To start from the cache of an
+earlier build, point `OFFLINE_MODEL_CACHE_SOURCE` at it (the directory that contains `engine/`):
+
+```bash
+OFFLINE_MODEL_CACHE_SOURCE=/path/to/earlier/models ./scripts/build/build-offline-package.sh 2.0.1
+```
+
+The builder hard-links the files into this build's `MODEL_CACHE_DIR` (a copy across filesystems), never
+overwrites a file that is already there, and leaves out the licence acceptances, the tune and CUDA caches
+and the provisioning marker. Then the normal download step runs: it fetches whatever is missing or does not
+match its pinned checksum, and `models verify` re-hashes every set. Without the variable nothing changes.
+
 To compress later:
 
 ```bash

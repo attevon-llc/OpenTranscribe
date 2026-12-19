@@ -31,3 +31,13 @@ MinIO/OpenSearch-backed tests **auto-enable** when the dev stack is reachable (c
 ## Four tools that keep the suite honest (issue #431)
 
 A test that cannot fail is worse than no test. `python3 scripts/guards/audit-tests.py backend/tests` (21 AST detectors, exits 1 on new offenders), `cd frontend && npm run test:audit`, `python3 scripts/test/analyze-test-timing.py <junit.xml>`, and the opt-in `./scripts/test/run-mutation-tests.sh --module <m>`. Allowlists are keyed `<file>::<test>::<category>` with a written reason; never loosen a test to kill a mutant. Detail and the measured lessons: `scripts/guards/audit_tests/CLAUDE.md` (root text moved intact to its end).
+
+## The test and release pipeline
+
+`scripts/pipeline/ot-pipeline` runs the test-matrix legs and the release stages as one DAG with
+CPU tracks, GPU slots, exclusive resources and the host-coordination gates, and writes a
+per-leg `timeline.tsv`. `check` is advisory on any tree; `prep --expect-head <sha>` is the
+merged-tree evidence run; `round <version> --expect-head <sha>` adds the release checks and stops
+before `tag`. `plan <mode>` prints the predicted timeline and `--dry-run` the commands. `prep` and
+`round` own the checkout: do not commit in it while they run. Guide:
+`docs-site/docs/developer-guide/test-pipeline.md`.

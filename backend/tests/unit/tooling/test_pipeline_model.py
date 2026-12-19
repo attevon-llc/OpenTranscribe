@@ -1,0 +1,117 @@
+"""scripts/pipeline/model.py: the leg table loader refuses every malformed table, naming the fault."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+from tests.unit.tooling._pipeline_pkg import PIPELINE
+from tests.unit.tooling._pipeline_pkg import load
+from tests.unit.tooling._pipeline_pkg import write_table
+
+model = load("model")
+
+GOOD = """
+[[leg]]
+id = "a"
+command = "true"
+modes = ["check"]
+expected_s = 1
+timeout_s = 10
+
+[[leg]]
+id = "b"
+command = "echo {version}"
+modes = ["check"]
+deps = ["a"]
+expected_s = 1
+timeout_s = 10
+"""
+
+
+def _row(leg_id: str, extra: str = "", modes: str = '["check"]') -> str:
+    return (
+        f'\n[[leg]]\nid = "{leg_id}"\ncommand = "echo {leg_id}"\nmodes = {modes}\n'
+        f"expected_s = 1\ntimeout_s = 10\n{extra}\n"
+    )
+
+
+def test_the_shipped_table_is_valid() -> None:
+    table = model.load(PIPELINE / "legs.toml")
+    assert {"prep", "round"} <= {m for leg in table.legs.values() for m in leg.modes}
+    assert table.tracks["A"].cores == tuple(range(16))
+
+
+def test_a_good_table_loads_with_its_deps(tmp_path: Path) -> None:
+    table = model.load(write_table(tmp_path / "legs.toml", GOOD))
+    assert table.legs["b"].deps == ("a",)
+    assert table.closure(["b"]) == ["a", "b"]
+
+
+@pytest.mark.parametrize(
+    ("legs", "message"),
+    [
+        (_row("a", 'deps = ["b"]') + _row("b", 'deps = ["a"]'), "dependency cycle"),
+        (_row("a", 'deps = ["nope"]'), "unknown dependency 'nope'"),
+        (_row("a") + _row("a"), "duplicate leg ids: a"),
+        (_row("a", 'resources = ["gpu3"]'), "unknown resource 'gpu3'"),
+        (_row("a", 'resources = ["gpu", "gpu2"]'), "name one of gpu, gpu2"),
+        (_row("a", 'track = "A"\ncpu = 5'), "cpu 5 exceeds track A (4)"),
+        (_row("a", 'track = "Z"'), "unknown track 'Z'"),
+        (_row("a", 'contract = "loose"'), "contract 'loose'"),
+        (_row("a", 'inputs = "L2"'), "inputs L2 needs input_globs"),
+        (
+            _row("a", "expected_s = 20", modes='["check"]').replace("expected_s = 1\n", ""),
+            "expected_s <= timeout_s",
+        ),
+        (_row("a", modes='["nightly"]'), "unknown mode 'nightly'"),
+        (
+            _row("a", modes='["prep"]') + _row("b", 'deps = ["a"]', modes='["check"]'),
+            "dependency a is not in mode check",
+        ),
+        (_row("a").replace("echo a", "echo {branch}"), "unknown placeholder {branch}"),
+        (_row("a", 'proof_env = { X = "ghost" }'), "proof_env names unknown leg 'ghost'"),
+        (_row("a", 'group = "pre-merge"'), "group 'pre-merge' is not one of"),
+        (_row("a", 'group = "pre-push"'), "needs a command, or a group (and then no command)"),
+    ],
+)
+def test_a_bad_table_is_refused_with_the_reason(tmp_path: Path, legs: str, message: str) -> None:
+    with pytest.raises(model.TableError, match=re.escape(message)):
+        model.load(write_table(tmp_path / "legs.toml", legs))
+
+
+def test_placeholders_are_shell_quoted() -> None:
+    leg = model.Leg("x", "", "release.sh test {version}", ("check",), 10, 1)
+    assert (
+        leg.expand({"version": "1.0; rm -rf ~", "head": "h"}) == "release.sh test '1.0; rm -rf ~'"
+    )
+
+
+def test_duplicate_command_lines_are_found_after_expansion() -> None:
+    one = model.Leg("one", "", "x {version}", ("check",), 10, 1)
+    two = model.Leg("two", "", "x 1.0", ("check",), 10, 1)
+    found = model.duplicate_commands([one, two], {"version": "1.0", "head": "h"})
+    assert found == ["legs one and two both run: x 1.0"]
+
+
+def test_core_lists_use_taskset_syntax() -> None:
+    assert model.parse_cores("0-2,5") == (0, 1, 2, 5)
+    with pytest.raises(model.TableError):
+        model.parse_cores("0-")
+
+
+def test_a_group_leg_gets_one_shard_per_hook_of_its_stage(tmp_path: Path) -> None:
+    hooks = load("hooks")
+    legs = (
+        '\n[[leg]]\nid = "g"\ngroup = "pre-push"\nmodes = ["prep"]\nexpected_s = 1\ntimeout_s = 1\n'
+    )
+    wide = '[tracks]\nA = { cores = "0-15", pin = false }\n'
+    table = model.load(write_table(tmp_path / "legs.toml", legs, wide))
+    shards = [h.leg_id for h in hooks.hook_legs("pre-push")]
+    assert list(table.legs["g"].deps) == shards
+    first = table.legs[shards[0]]
+    assert first.modes == ("prep",)
+    assert first.command.startswith("env OT_PRECOMMIT_LOCK=.test-matrix/pipeline/locks/")
+    assert model.duplicate_commands(list(table.legs.values()), {"version": "1", "head": "h"}) == []

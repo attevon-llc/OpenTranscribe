@@ -119,8 +119,19 @@ def test_the_main_checkouts_git_ignored_data_is_mounted_read_only_from_a_worktre
     assert any((main / "benchmark").is_relative_to(source) for source in sources)
 
 
-def test_the_pytest_layer_builds_from_a_local_tag_never_a_bare_image_id() -> None:
-    dockerfile = (WRAPPER.parent / "v070-oracle" / "Dockerfile").read_text()
-    assert "ARG BASE=opentranscribe-v070-ml:" in dockerfile
-    assert "sha256:" not in dockerfile.split("FROM", 1)[0]
-    assert "--builder default" in WRAPPER.read_text()
+def test_pytest_comes_from_a_hash_pinned_read_only_wheelhouse_not_a_derived_image() -> None:
+    sums = (WRAPPER.parent / "v070-oracle" / "pytest-wheels.sha256").read_text().split("\n")
+    wheels = [line.split()[1] for line in sums if line.strip()]
+    assert all(re.fullmatch(r"[0-9a-f]{64}  \S+\.whl", line) for line in sums if line.strip())
+    assert any(w.startswith("pytest-") for w in wheels)
+    argv = _argv("--pytest", "-m", "pytest")
+    assert argv[argv.index(PIN) + 1 :] == [
+        "-m",
+        "pytest",
+    ]  # the pinned image itself, no derived tag
+    pythonpath = next(a for a in argv if a.startswith("PYTHONPATH=")).split("=", 1)[1].split(":")
+    assert [Path(p).name for p in pythonpath] == wheels
+    mounts = [argv[i + 1] for i, token in enumerate(argv) if token == "-v"]
+    assert any(m.endswith("/v070-wheelhouse:ro") for m in mounts)
+    assert not any(a.startswith("PYTHONPATH=") for a in _argv("x.py"))
+    assert not (WRAPPER.parent / "v070-oracle" / "Dockerfile").exists()

@@ -149,8 +149,8 @@ def test_run_profile_prepares_statement_statistics_itself_and_never_in_a_shipped
 def test_snapshot_flags_every_one_time_migration_done_with_the_codes_own_keys():
     """The flags are read from code, so a renamed key fails here instead of re-running the pass."""
     import app.core.constants.media as media_constants
-    from app.tasks.imohash_recompute import RECOMPUTE_FLAG_KEY
-    from app.tasks.speaker_embedding_migration import NORMALIZATION_DONE_KEY
+    from app.tasks.embeddings.speaker_embedding_migration import NORMALIZATION_DONE_KEY
+    from app.tasks.files.imohash_recompute import RECOMPUTE_FLAG_KEY
 
     text = SCRIPT.read_text()
     for key in (

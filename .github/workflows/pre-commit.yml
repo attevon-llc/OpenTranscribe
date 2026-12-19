@@ -375,7 +375,7 @@ jobs:
     # pytest-xdist inside it (`-n auto` from pyproject). backend-shard-proof shows the groups
     # are disjoint and together equal the full collection, and backend-tests (the REQUIRED
     # check) merges the per-leg coverage and applies the pyproject fail_under floor.
-    # backend/.test_durations only balances the groups; a stale file never drops a test.
+    # backend/tests/.test_durations only balances the groups; a stale file never drops a test.
     name: Backend test shard ${{ matrix.group }}/8
     needs: changes
     permissions:
@@ -528,7 +528,7 @@ jobs:
           # merged report in backend-tests.
           python -m pytest tests/ -p tests.shard_manifest \
             --splits 8 --group ${{ matrix.group }} \
-            --splitting-algorithm duration_based_chunks --durations-path .test_durations \
+            --splitting-algorithm duration_based_chunks --durations-path tests/.test_durations \
             --cov=app --cov-report= --cov-fail-under=0 | tee pytest-output.txt
           {
             echo "## Backend test shard ${{ matrix.group }}/8"

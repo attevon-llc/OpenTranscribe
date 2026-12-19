@@ -1,0 +1,21 @@
+# Integration modules the gate runs in its PARALLEL lane (scripts/test/run-integration-tests.sh,
+# `-n 4 --dist loadfile`, beside the serial live-stack lane). A module belongs here only when it
+# owns all of its data: throwaway containers, tmp_path, subprocesses, never the live stack.
+# Guards: tests/unit/tooling/test_integration_split_is_a_partition.py (the two lanes together
+# run the unsplit selection, disjoint) and
+# tests/unit/db/test_self_contained_integration_modules_touch_no_live_stack.py (AST check).
+# One backend-relative path per line; `#` starts a comment.
+tests/integration/test_dbs_wait_for_speaker_attributes.py
+tests/integration/test_dbs_wait_for_table_settled.py
+tests/integration/test_scheduled_backup_restore_roundtrip.py
+tests/integration/test_opentr_restore_roundtrip.py
+tests/integration/test_image_hygiene_real_docker.py
+tests/integration/test_cleanup_test_data_isolated.py
+tests/integration/test_cleanup_test_users_isolated_db.py
+tests/integration/test_schema_detection_untracked_legacy_db.py
+tests/integration/test_v436_lite_settings_migration.py
+tests/integration/test_chown_scripts_real_tree.py
+# Moved from the serial lane by pipeline-review N10 (each runs its own throwaway container).
+tests/integration/test_voiceprint_backup_roundtrip.py
+tests/integration/test_minio_init_real_docker.py
+tests/integration/test_schema_catalog_postgres.py

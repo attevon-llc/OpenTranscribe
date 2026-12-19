@@ -1,7 +1,7 @@
 """The integration phase's two lanes together run exactly the unsplit selection.
 
 ``scripts/test/run-integration-tests.sh`` runs the throwaway-container integration modules
-(``INTEGRATION_SELF_CONTAINED``) in a parallel xdist lane and the rest serially with one
+(``INTEGRATION_SELF_CONTAINED``, read from ``tests/integration/self_contained.txt``) in a parallel xdist lane and the rest serially with one
 ``--ignore`` per listed module. A split is only a speed-up if it is lossless, so this collects all
 three selections and checks, with the checker CI sharding uses, that serial + parallel is the
 unsplit set, disjoint. It also pins the structural facts the partition depends on: every listed
@@ -23,17 +23,19 @@ _BACKEND = Path(__file__).resolve().parents[3]
 _REPO = _BACKEND.parent
 _GATE_SCRIPT = _REPO / "scripts" / "test" / "run-integration-tests.sh"
 _SHARD_CHECK = _REPO / "scripts" / "guards" / "check_shard_coverage.py"
+#: The parallel lane's module list, read by the gate script and by these tests.
+_LIST_FILE = _BACKEND / "tests" / "integration" / "self_contained.txt"
 _LIVE_PATHS = ["tests/integration/", "tests/api/test_selective_reprocess.py", "tests/eval/"]
 
 pytestmark = pytest.mark.unit
 
 
 def self_contained_modules(source: str | None = None) -> list[str]:
-    """Paths in the script's ``INTEGRATION_SELF_CONTAINED=( ... )`` array, backend-relative."""
-    text = _GATE_SCRIPT.read_text(encoding="utf-8") if source is None else source
-    match = re.search(r"^\s*INTEGRATION_SELF_CONTAINED=\(\n(.*?)\n\s*\)", text, re.M | re.S)
-    assert match, "run-integration-tests.sh no longer defines INTEGRATION_SELF_CONTAINED"
-    return re.findall(r"^\s*(tests/\S+\.py)\s*$", match.group(1), re.M)
+    """Paths listed in ``tests/integration/self_contained.txt``, backend-relative."""
+    text = _LIST_FILE.read_text(encoding="utf-8") if source is None else source
+    return [
+        ln.strip() for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith("#")
+    ]
 
 
 def _collect(args: list[str]) -> list[str]:
@@ -76,12 +78,35 @@ def test_the_array_is_nonempty_unique_and_every_path_exists() -> None:
 
 def test_the_live_lane_ignores_are_derived_from_the_array() -> None:
     source = _GATE_SCRIPT.read_text(encoding="utf-8")
+    assert "backend/tests/integration/self_contained.txt" in source, (
+        "the gate no longer reads its parallel lane from tests/integration/self_contained.txt"
+    )
+    assert "INTEGRATION_SELF_CONTAINED=(" not in source, (
+        "a second, inline copy of the list is back in the gate script"
+    )
     assert re.search(
         r'for _sc in "\$\{INTEGRATION_SELF_CONTAINED\[@\]\}"; do\s*\n'
         r'\s*INTEGRATION_LIVE_IGNORES\+=\("--ignore=\$_sc"\)',
         source,
     ), "the live lane's --ignore list is no longer built from INTEGRATION_SELF_CONTAINED"
     assert '"${INTEGRATION_LIVE_IGNORES[@]}"' in source, "the live lane does not apply the ignores"
+
+
+def test_the_gate_parses_the_list_file_like_these_tests() -> None:
+    """The script's own parse of the file, run under bash, yields the same paths in order."""
+    source = _GATE_SCRIPT.read_text(encoding="utf-8")
+    line = next(ln for ln in source.splitlines() if "mapfile -t INTEGRATION_SELF_CONTAINED" in ln)
+    out = subprocess.run(
+        [
+            "bash",
+            "-c",
+            f'set -euo pipefail; PROJECT_ROOT={_REPO}; {line.strip()}; printf "%s\\n" "${{INTEGRATION_SELF_CONTAINED[@]}}"',
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    assert out == self_contained_modules()
 
 
 def test_serial_plus_parallel_is_exactly_the_unsplit_selection() -> None:

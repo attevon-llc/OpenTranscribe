@@ -693,6 +693,108 @@ gr_preflight() {
     gr_ok "all preflight checks passed"
 }
 
+# ─── Stage preflight: the host residue every scenario refuses, asked once ───
+#
+# gr_preflight_stage_residue
+#   Asks, before 65-rehearse.sh starts Scenario D, the host questions every scenario's gr_preflight
+#   (and ensure_live_deployment_stopped) refuses on, after the same reap of stacks whose recorded
+#   owner is dead: stock data volumes gr_check_stale_stock_volumes would refuse or could not remove,
+#   running containers gr_check_container_names refuses, and listeners on the stock ports
+#   gr_check_ports_free refuses. Rehearsal run 5 found that residue in Scenario A, after D had spent
+#   448 s, and every later scenario failed the same way.
+#
+#   OT_REHEARSE_LIVE_NAMES: the live stack's container names, one per line. The stage stops that
+#   stack itself before Scenario A, so its containers and the ports they publish are not residue.
+#   Removes nothing but what gr_reap_abandoned_stacks removes. Prints each finding with its cleanup
+#   command; returns 0 clean, 1 residue found.
+GR_STAGE_PORTS="${GR_STAGE_PORTS:-5173 5174 5175 5176 5177 5178 5179 5180}"
+
+# The command that takes down container $1's compose project (or the container itself).
+gr_preflight_down_hint() {
+    local project
+    project="$(docker inspect "$1" --format '{{index .Config.Labels "com.docker.compose.project"}}' 2>/dev/null)" || project=""
+    if [[ "$project" == "transcribe-app" ]]; then
+        printf './opentr.sh stop\n'
+    elif [[ -n "$project" && "$project" != "<no value>" ]] && gr_project_reapable "$project"; then
+        printf 'docker compose -p %s down --remove-orphans\n' "$project"
+    else
+        printf 'docker stop %s && docker rm %s\n' "$1" "$1"
+    fi
+}
+
+gr_preflight_stage_residue() {
+    local live proj="${GR_STOCK_PROJECT:-opentranscribe}" name vol holder label port marker_rc
+    local -a findings=() fixes=() stale=()
+    live="$(printf '%s\n' "${OT_REHEARSE_LIVE_NAMES:-}" | sed '/^$/d' | sort -u)"
+
+    gr_reap_abandoned_stacks || true
+
+    local running
+    running="$({
+        gr_colliding_container_names "" || true
+        docker ps --filter "label=com.docker.compose.project=${OPENTR_STOP_PROJECT_LABEL:-opentranscribe}" --format '{{.Names}}' 2>/dev/null || true
+        docker ps --filter "label=com.docker.compose.project=${OPENTR_STOP_PROJECT_LABEL_ALT:-transcribe-app}" --format '{{.Names}}' 2>/dev/null || true
+    } | sed '/^$/d' | sort -u)"
+    while IFS= read -r name; do
+        [[ -n "$name" ]] || continue
+        findings+=("running container $name: every scenario creates the stock names and refuses to start beside it")
+        fixes+=("$(gr_preflight_down_hint "$name")")
+    done < <(comm -23 <(printf '%s\n' "$running" | sed '/^$/d') <(printf '%s\n' "$live" | sed '/^$/d'))
+
+    for vol in "${GR_PROTECTED_VOLUMES[@]}"; do
+        docker volume inspect "${proj}_${vol}" >/dev/null 2>&1 && stale+=("${proj}_${vol}")
+    done
+    for vol in ${stale[@]+"${stale[@]}"}; do
+        # A holder without the release-test label is never removed by a scenario, so the volume
+        # cannot go while it exists, opt-in or not (gr_reclaim_aborted_run_holders).
+        for holder in $(gr_volume_holders "$vol"); do
+            label="$(docker inspect "$holder" --format '{{index .Config.Labels "com.opentranscribe.release-test"}}' 2>/dev/null)" || label=""
+            if [[ -z "$label" || "$label" == "<no value>" ]]; then
+                findings+=("$vol is held by $holder, which no release test recorded or labelled")
+                fixes+=("$(gr_preflight_down_hint "$holder")")
+            fi
+        done
+        if [[ "${OT_RELEASE_TEST_RESET_VOLUMES:-}" == "1" ]]; then
+            if gr_volume_has_live_marker "$vol"; then marker_rc=0; else marker_rc=$?; fi
+            if ((marker_rc != 1)); then
+                findings+=("$vol: $(gr_live_marker_reason "$marker_rc"); the scenarios will not remove it")
+                fixes+=("confirm $vol is not a live deployment's data, then remove it by hand")
+            fi
+        fi
+    done
+    if ((${#stale[@]})) && [[ "${OT_RELEASE_TEST_RESET_VOLUMES:-}" != "1" ]]; then
+        findings+=("stock volumes left by an unrecorded run: ${stale[*]} (a fresh install on them is not fresh)")
+        fixes+=("re-run with OT_RELEASE_TEST_RESET_VOLUMES=1 (each volume is re-checked for the live-data marker first)")
+    fi
+
+    # Ports: the same `ss` question as gr_check_ports_free, minus what the live stack publishes.
+    local listening live_ports=""
+    listening="$(ss -tlnH 2>/dev/null | awk '{print $4}')" || listening=""
+    while IFS= read -r name; do
+        [[ -n "$name" ]] || continue
+        live_ports+="$(docker port "$name" 2>/dev/null | sed -n 's/.*:\([0-9][0-9]*\)$/\1/p' || true)"$'\n'
+    done <<<"$live"
+    for port in $GR_STAGE_PORTS; do
+        [[ "$(grep -cE "[:.]${port}$" <<<"$listening" || true)" -gt 0 ]] || continue
+        [[ "$(grep -cx "$port" <<<"$live_ports" || true)" -gt 0 ]] && continue
+        findings+=("port $port is in use by something other than the live stack")
+        fixes+=("stop whatever listens on $port (ss -tlnp 'sport = :$port')")
+    done
+
+    if ((${#findings[@]} == 0)); then
+        gr_ok "no release-test residue on this host: every scenario's preflight can pass"
+        return 0
+    fi
+    gr_warn "this host holds residue every scenario's preflight refuses; nothing was started:"
+    local i
+    for i in "${!findings[@]}"; do
+        echo "           - ${findings[$i]}" >&2
+    done
+    gr_warn "clean up with:"
+    printf '%s\n' "${fixes[@]}" | awk '!seen[$0]++' | sed 's/^/               /' >&2
+    return 1
+}
+
 # ─── Rollback-tail guardrails (issue #598) ──────────────────────────────────
 #
 # test-upgrade.sh's rollback phases run `DROP DATABASE`, which none of the

@@ -139,6 +139,9 @@ if any `opentranscribe-*` container exists or any of those ports is bound. It
 also refuses any path under the live data directories and requires an
 `I UNDERSTAND` confirmation.
 
+`rehearse` asks those questions once, before Scenario D: see
+[Residue is refused before Scenario D](./release-rehearsal-cleanup.md#residue-is-refused-before-scenario-d).
+
 For a stack that runs *beside* the live one, use
 `./opentr.sh start dev --fresh <name> --port-offset N` instead.
 :::

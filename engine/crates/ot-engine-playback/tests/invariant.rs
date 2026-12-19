@@ -41,7 +41,11 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
-use mp4_atom::{Buf as _, DecodeMaybe as _, FourCC, Header, Moof, Moov};
+#[path = "common/mp4.rs"]
+mod mp4;
+
+use mp4::{Track, ffmpeg, init_of, segments, tracks};
+use mp4_atom::{DecodeMaybe as _, Moof};
 use ot_engine_audio::ffmpeg::args::PLAYBACK_TIMELINE_ORIGIN_S as TIMELINE_ORIGIN_S;
 use ot_engine_audio::ffmpeg::args::PlaybackPipeline;
 use ot_engine_audio::ffmpeg::runner::{Runner, RunnerSettings};
@@ -58,19 +62,6 @@ use tokio::io::AsyncReadExt as _;
 const SEG: u32 = 2;
 const RESTART: u32 = 5;
 const DURATION: f64 = 14.0;
-
-fn ffmpeg() -> PathBuf {
-    let path = PathBuf::from(
-        std::env::var("OT_ENGINE_TEST_FFMPEG").unwrap_or_else(|_| "/opt/ffmpeg/bin/ffmpeg".into()),
-    );
-    assert!(
-        path.is_file(),
-        "the pinned test ffmpeg is required at {}: set OT_ENGINE_TEST_FFMPEG to `scripts/engine/engine-test-ffmpeg.sh`'s output",
-        path.display()
-    );
-    path
-}
-
 fn command(program: &Path) -> Command {
     let mut c = Command::new(program);
     if let Some(lib) = program
@@ -188,36 +179,6 @@ async fn job(source: &Path, route: Route, pipeline: PlaybackPipeline, start: u32
     pieces.extend(s.finish().unwrap());
     pieces
 }
-
-struct Track {
-    id: u32,
-    timescale: u32,
-    video: bool,
-}
-
-fn tracks(init: &[u8]) -> Vec<Track> {
-    let mut view = init;
-    while view.has_remaining() {
-        let mut peek = view;
-        let h = Header::decode_maybe(&mut peek).unwrap().unwrap();
-        let len = (view.remaining() - peek.remaining()) + h.size.unwrap();
-        if h.kind == FourCC::new(b"moov") {
-            let moov = Moov::decode_maybe(&mut &view[..len]).unwrap().unwrap();
-            return moov
-                .trak
-                .iter()
-                .map(|t| Track {
-                    id: t.tkhd.track_id,
-                    timescale: t.mdia.mdhd.timescale,
-                    video: t.mdia.hdlr.handler == FourCC::new(b"vide"),
-                })
-                .collect();
-        }
-        view = &view[len..];
-    }
-    panic!("no moov")
-}
-
 /// The first `moof` of a segment: (track id -> start seconds, first-sample flags).
 fn first_fragment(segment: &[u8], tracks: &[Track]) -> Vec<(u32, f64, Option<u32>)> {
     let moof = Moof::decode_maybe(&mut &segment[..]).unwrap().unwrap();
@@ -238,24 +199,6 @@ fn first_fragment(segment: &[u8], tracks: &[Track]) -> Vec<(u32, f64, Option<u32
         })
         .collect()
 }
-
-fn init_of(pieces: &[Piece]) -> &ot_engine_playback::splitter::Init {
-    match pieces.first() {
-        Some(Piece::Init(i)) => i,
-        other => panic!("no init first: {other:?}"),
-    }
-}
-
-fn segments(pieces: &[Piece]) -> Vec<(u32, &[u8])> {
-    pieces
-        .iter()
-        .filter_map(|p| match p {
-            Piece::Segment { n, bytes } => Some((*n, bytes.as_slice())),
-            Piece::Init(_) => None,
-        })
-        .collect()
-}
-
 fn decodes_cleanly(dir: &Path, name: &str, bytes: &[u8]) {
     let path = dir.join(name);
     std::fs::write(&path, bytes).unwrap();

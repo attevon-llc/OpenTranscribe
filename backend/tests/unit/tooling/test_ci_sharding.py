@@ -34,7 +34,7 @@ BACKEND = REPO_ROOT / "backend"
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "pre-commit.yml"
 GUARD = REPO_ROOT / "scripts" / "guards" / "check_shard_coverage.py"
 PRECOMMIT_CONFIG = REPO_ROOT / ".pre-commit-config.yaml"
-DURATIONS = BACKEND / ".test_durations"
+DURATIONS = BACKEND / "tests" / ".test_durations"
 
 pytestmark = pytest.mark.skipif(
     not WORKFLOW.is_file() or not GUARD.is_file(),

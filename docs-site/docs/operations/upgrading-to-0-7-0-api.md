@@ -39,10 +39,8 @@ Every route except the file-upload routes now refuses a request body over `MAX_R
 
 ### Adding a tag that is already on the file
 
-**Check this if...** two clients or a bulk action can add the same tag to the same file at once.
-
-Manual adds, bulk tag actions and auto-labelling now share one attach step. When two requests race,
-the second no longer fails: it reports that the file already carries the tag.
+Manual adds, bulk tag actions and auto-labelling share one attach step; when two requests race, the
+second reports that the file already carries the tag instead of failing.
 
 ### Speaker list API is paged
 
@@ -72,18 +70,12 @@ come back empty; it now fails visibly and can be retried.
 | A sign-in through OpenID Connect whose ID token has no `sub` claim | Refused as an invalid token (the claim is now required); was an internal error |
 | A Microsoft 365 email source whose token request is refused | Reported as a failed send or connection test; was an unhandled error |
 
-Two response bodies gained fields: the three migration `stop` endpoints add
-`"warnings": ["batch_task_revocation_failed"]` to a `stopped` answer when in-flight batch tasks
-could not be revoked, and the embedding-migration status adds `stalled_check_failed: true` when
-the stalled check could not read the database or OpenSearch. The web app retries a read answered
-`503` with `Retry-After` once and shows "The server is busy" for writes; it never signs the user
-out for a `503`. It also replays a read once when the request got no response at all (the
-browser reports a network error when the host's network interfaces change while a request is
-queued); writes are never replayed, so an upload or an edit is never sent twice.
-
-`GET /api/admin/engine-settings/metrics` now answers `{"metrics_collected": false, "workers": {}}`
-with an explanation instead of an unexplained `{}`; live worker metrics are the Prometheus
-endpoints (see [Monitoring](./monitoring.md)).
+The three migration `stop` endpoints add `"warnings": ["batch_task_revocation_failed"]` to a `stopped`
+answer when in-flight batch tasks could not be revoked, and the embedding-migration status adds
+`stalled_check_failed: true`. The web app retries a `503` read with `Retry-After` once and never signs
+the user out for a `503`; writes are never replayed. `GET /api/admin/engine-settings/metrics` answers
+`{"metrics_collected": false, "workers": {}}`; live worker metrics are the Prometheus endpoints
+([Monitoring](./monitoring.md)).
 
 ### Organization erasures are scheduled, not immediate
 
@@ -116,15 +108,11 @@ every community-edition account, are unchanged.
 **Check this if...** you delete files through the API or a script, rely on a delete freeing
 storage straight away, or use `DELETE /api/files/{uuid}/force`.
 
-Before 0.7.0 a delete destroyed the file at once: the media in object storage, its search and
-chat documents, and its database row, with no way back. From 0.7.0 every delete a person makes
-moves the file to the trash instead.
-The file disappears from the gallery, search, chat, exports and every other view straight away,
-but nothing is destroyed until its time in the trash ends: 30 days by default. Change it in
-**Settings -> Data & Storage -> File Retention** (1 to 90 days). The new length applies to files
-deleted from then on; a file already in the trash keeps the date it was given. Deleted files are
-listed, restored and deleted forever on the new **Trash** page, linked from the gallery toolbar
-(see [Trash](../user-guide/trash.md)).
+Before 0.7.0 a delete destroyed the file at once. Now every delete a person makes moves the file to
+the trash: it disappears from every view straight away, but nothing is destroyed until its time in the
+trash ends (30 days by default; **Settings -> Data & Storage -> File Retention**, 1 to 90 days, applied
+to files deleted from then on). The **Trash** page lists, restores and deletes forever; see
+[Trash](../user-guide/trash.md).
 
 What changes for API clients and scripts:
 
@@ -155,13 +143,9 @@ restored, and is never destroyed while the hold lasts; once the hold is released
 on the next hourly check if its time is up. A file under takedown review is never destroyed from
 the trash either.
 
-What does not change:
-
-- Retention (**Settings -> Data & Storage -> File Retention**) still deletes expired files
-  permanently at the end of the retention period, without passing through the trash. It skips
-  files that are already in the trash, which are destroyed when their own time ends.
-- A GDPR erasure or an account deletion destroys the person's files at once, including any in
-  the trash. It does not wait for the trash period.
+What does not change: retention (**Settings -> Data & Storage -> File Retention**) still deletes
+expired files permanently, skipping files already in the trash, and a GDPR erasure or account deletion
+destroys the person's files at once, including trashed ones.
 
 Trashed files keep their storage until they are destroyed. The administrator dashboard's file
 statistics now show how many files are in the trash and how much space they use
@@ -173,34 +157,21 @@ statistics now show how many files are in the trash and how much space they use
 an administrator has placed under a legal hold (an organization hold, or the hold that comes with
 a takedown).
 
-Before 0.7.0 a legal hold blocked deleting and reprocessing a file, but its transcript, speakers,
-title, tags and the rest could still be edited; a transcript edit was recorded as
-`content.transcript.edit`. This deployment keeps no earlier versions of a transcript, so such an
-edit overwrote the only copy of what was held. From 0.7.0 a hold preserves the file exactly as it
-was: every change to a held file's content is refused with `409` and
-`detail.error = "FILE_UNDER_LEGAL_HOLD"` (the same answer a delete of a held file already gave),
-and each refusal is recorded as `content.hold.refused` with the action that was tried.
+Before 0.7.0 a hold blocked deleting and reprocessing, but transcript, speakers, title and tags could
+still be edited, overwriting the only copy. From 0.7.0 every change to a held file's content is refused
+with `409` and `detail.error = "FILE_UNDER_LEGAL_HOLD"`, and each refusal is audited as
+`content.hold.refused`. `content.transcript.edit` is no longer written; earlier rows keep their label.
 
 For what a hold means for users and administrators, see [Legal holds](../user-guide/legal-holds.md).
 
-Routes that used to succeed on a held file and now answer `409 FILE_UNDER_LEGAL_HOLD`:
-
-- Transcript and speakers: segment text and speaker edits (`PUT /api/files/{uuid}/transcript/segments/...`,
-  `PUT /api/transcripts/segments/{uuid}/speaker`), creating, editing, merging, verifying and
-  gender-confirming speakers, and assigning or deleting a speaker profile that is linked to a speaker
-  on a held file.
-- File details: `PUT /api/files/{uuid}` (every field).
-- AI features: summarize, retry-summary, identify-speakers, extract, apply, delete suggestions and
-  auto-label on a held file. `POST /api/files/batch-extract` skips held files (its answer gains
-  `held_skipped`) and answers 409 only when every file asked for is held.
-- Tags: adding or removing a tag on a held file, and merging, deleting, promoting or renaming with
-  `confirm_merge` a tag that would remove or fold a tag on a held file. A plain tag rename still works.
-- Collections: adding or removing a held file, and deleting a collection that contains one.
-- Comments: editing or deleting a comment on a held file.
-- Recovery: `POST /api/files/{uuid}/recover`, `POST /api/tasks/retry/{uuid}` and
-  `POST /api/my-files/{uuid}/retry` answer 409 up front instead of failing later.
-- The bulk action (`POST /api/files/management/bulk-action`) answers `200` as before; a held file's
-  row carries `error: "FILE_UNDER_LEGAL_HOLD"`.
+Refused with `409`: transcript segment and speaker edits, creating, editing, merging, verifying and
+gender-confirming speakers, `PUT /api/files/{uuid}` (every field), AI features (summarize, retry-summary,
+identify-speakers, extract, apply, suggestions, auto-label), tag and collection membership changes,
+comment edits and deletes, and recovery or retry (`POST /api/files/{uuid}/recover`,
+`POST /api/tasks/retry/{uuid}`, `POST /api/my-files/{uuid}/retry`). `POST /api/files/batch-extract`
+skips held files (its answer gains `held_skipped`) and answers 409 only when every file is held; the
+bulk action answers `200` with `error: "FILE_UNDER_LEGAL_HOLD"` on a held file's row. A plain tag
+rename still works.
 
 Operations that span many files leave a held file's speaker as it was instead of refusing (renaming
 a speaker profile, confirming a profile's gender, and the speaker-cluster batch operations); their

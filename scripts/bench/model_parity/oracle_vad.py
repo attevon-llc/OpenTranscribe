@@ -4,7 +4,7 @@
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/bench/model_parity/oracle_vad.py [--limit N]
 
 Production policy (``transcription/transcriber.py``): ``VadOptions(threshold, min_silence_duration_ms,
-min_speech_duration_ms, speech_pad_ms)`` with the app's defaults (``core/constants.py``
+min_speech_duration_ms, speech_pad_ms)`` with the app's defaults (``core/constants/transcription.py``
 ``DEFAULT_VAD_*``) over the whole 16 kHz recording; the model is the one inside the faster-whisper
 wheel (ONNX Runtime on the CPU, one thread). Inputs: the three baseline-3 recordings named by
 ``b3/*.json`` (Karpathy full, AMI ES2004a, IS1009a). Output ``outputs.json``:
@@ -21,11 +21,16 @@ import wave
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from typing import TYPE_CHECKING
+
 import oracle_common as oc
+
+if TYPE_CHECKING:
+    import numpy as np
 
 NAMES = ('karpathy', 'ES2004a', 'IS1009a')
 FRAME = 512
-# Mirrors the VAD defaults in backend/app/core/constants.py (threshold, min speech/silence, pad).
+# Mirrors the VAD defaults in backend/app/core/constants/transcription.py (threshold, min speech/silence, pad).
 OPTIONS = {
     'threshold': 0.5,
     'min_speech_duration_ms': 250,
@@ -34,7 +39,7 @@ OPTIONS = {
 }
 
 
-def read_wav(path: Path):
+def read_wav(path: Path) -> np.ndarray:
     """A 16 kHz mono 16-bit WAV as float32 in [-1, 1), the samples faster-whisper decodes it to."""
     import numpy as np
 
@@ -54,7 +59,7 @@ def main() -> int:
     audio_paths = {n: Path(oc.load_json(listings[n])['audio']) for n in names}
     inputs = [listings[n] for n in names] + list(audio_paths.values())
 
-    def compute():
+    def compute() -> oc.OracleResult:
         import numpy as np
         from faster_whisper.vad import VadOptions, get_speech_timestamps, get_vad_model
 

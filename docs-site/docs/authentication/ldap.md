@@ -13,7 +13,7 @@ restart; the `LDAP_*` environment variables remain a bootstrap seed and fallback
 
 ## Configuration reference
 
-{/*shot: auth-ldap*/}
+![/settings > Authentication > LDAP/AD: Fields and a Test Connection result](/img/screenshots/auth/auth-ldap.png)
 
 Every field is an `ldap_*` key with an `LDAP_*` environment spelling. See
 [Environment variables](../configuration/environment-variables).
@@ -111,7 +111,7 @@ Four rules shape it:
 
 ### Settings
 
-{/*shot: auth-directory-sync*/}
+![/settings > Authentication > Directory sync: Dry run on, last result](/img/screenshots/auth/auth-directory-sync.png)
 
 There are **no directory-sync environment variables** — all of it is `SystemSettings`,
 configurable in the admin panel's Directory sync tab (`Settings → Authentication →

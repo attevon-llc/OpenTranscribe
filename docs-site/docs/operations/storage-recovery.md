@@ -91,11 +91,30 @@ video** (so there's no risk of rate-limiting or IP blocks):
   by matching on duration (±2 s, unique-match-only in both directions, so an
   ambiguous match is left untitled rather than mistitled).
 
+Run them by hand from a shell in a worker container (`./opentr.sh shell celery-worker`), fetch first
+and backfill second. `<USER_ID>` is the owner's numeric user id:
+
+```bash
+celery -A app.core.celery call recovery.youtube_metadata_fetch --args='[<USER_ID>]'
+celery -A app.core.celery call recovery.youtube_metadata_backfill --args='[<USER_ID>]'
+```
+
+`recovery.youtube_metadata_fetch` also takes an optional `limit` (the second argument) to stop after
+that many video ids and resume on the next run.
+
 :::note[Honest expectation]
 Durations collide on a large library, so duration-matching auto-titles only the
 files with distinctive lengths. Everything else is recovered and processed with
 its object-key filename as a placeholder title — lossless, just unlabelled.
 :::
+
+## Repair shortened durations
+
+Before the #969 fix, a transcript's speech extent could overwrite a file's container duration. A
+`super_admin` repairs those rows with `POST /api/admin/media-duration-backfill`. It is a dry run by
+default (`dry_run=true` reports what would change and writes nothing); pass `dry_run=false` to apply
+it. The repair never lowers a duration, skips quarantined and legal-hold files, and re-indexes every
+file it changes so search filters and result cards show the restored length.
 
 ## Preventing the loss in the first place
 

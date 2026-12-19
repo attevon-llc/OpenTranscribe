@@ -3,7 +3,7 @@
 //! `backend/tests/fixtures/speaker_bank/py_written.*` is written by `scripts/bench/speaker_bank/store.py`
 //! (six real ES2004a reference turns as rows; integer-valued placeholder vectors, because the
 //! round trip tests the container and not a model). `rust_written.safetensors` is written by
-//! `scripts/engine_fixtures/write_bank_rust_fixture.sh` and read back by `backend/tests/unit/tooling/test_speaker_bank_rust_format.py`.
+//! `scripts/engine/fixtures/write_bank_rust_fixture.sh` and read back by `backend/tests/unit/tooling/test_speaker_bank_rust_format.py`.
 //! Logical content: `vectors[i][j] = i * 256 + j` (f32, 6x256), `window_count = 1..=6` (u16),
 //! `quality = i / 4` (f32).
 
@@ -111,7 +111,7 @@ fn what_rust_writes_rust_reads_back_equal() {
 }
 
 /// With `OT_BANK_FIXTURE_WRITE=1` the fixture is written first
-/// (`scripts/engine_fixtures/write_bank_rust_fixture.sh`, when the container format changes).
+/// (`scripts/engine/fixtures/write_bank_rust_fixture.sh`, when the container format changes).
 #[test]
 fn the_rust_written_fixture_holds_the_logical_content() {
     let path = fixtures().join("rust_written.safetensors");

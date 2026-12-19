@@ -3,6 +3,8 @@ title: "The voiceprint upgrade"
 description: "The voiceprint upgrade"
 ---
 
+![/settings > Voiceprint upgrade: Running, per-phase progress, pause](/img/screenshots/settings/admin-voiceprint-upgrade.png)
+
 Part of [Upgrading to 0.7.0](./upgrading-to-0-7-0.md).
 
 ## Voiceprint upgrade

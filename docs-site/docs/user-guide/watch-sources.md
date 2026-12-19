@@ -1,7 +1,7 @@
----
----
 
 # Watch Sources
+
+![/settings > Watch Sources: Source cards with status badges](/img/screenshots/settings/watch-sources-list.png)
 
 This guide walks through setting up automatic media import from a local folder, an S3 bucket,
 or an SMB share. For a conceptual overview see [Watch Sources (feature)](#watch-sources-auto-import).
@@ -22,16 +22,16 @@ This mounts your host folder to `/watch` inside the containers and creates it if
 the **Local Folder** type is hidden and only S3 and SMB sources are available (those need no
 mount).
 
-S3 and SMB need no special startup — just the connection details below. By default they may point
-at private or LAN addresses (a NAS is the normal case). An operator who wants S3 and SMB sources
-limited to publicly reachable hosts sets `WATCH_ALLOW_PRIVATE_ENDPOINTS=false` in `.env`; a source
-that targets an internal address is then refused when it is saved or tested. In both modes a
-source that points at a cloud instance-metadata address (for example `169.254.169.254` or
-`metadata.google.internal`) is refused, and the server name must resolve in DNS when the source is
-checked: an SMB server known only by its NetBIOS name needs a DNS entry or its IP address.
+S3 and SMB need no special startup. They may point at private or LAN addresses by default; set
+`WATCH_ALLOW_PRIVATE_ENDPOINTS=false` in `.env` to limit them to public hosts. Cloud metadata
+addresses are always refused, and the server name must resolve in DNS (an SMB server known only by
+NetBIOS name needs a DNS entry or its IP).
+
+![/settings > Watch Sources: Source cards with status badges](/img/screenshots/settings/watch-sources-list.png)
 
 ## Adding a watch source
 
+![Watch Sources > Add source: Connection step](/img/screenshots/settings/watch-sources-add.png)
 Open **Settings → Watch Sources** and click **Add Watch Source**. The editor is a short wizard;
 use **Next** / **Back** to move through the steps so nothing gets missed.
 
@@ -83,57 +83,30 @@ source card.
 
 ### Near-instant pickup (local folders)
 
-A local folder can also be watched for filesystem events, so a new recording is picked up
-seconds after it lands instead of at the next scan. An administrator turns on **Allow
-file-system event watching** in Global Settings; each local source then gets a **Use instant file-system
-events (local only)** checkbox.
-
-The source card shows which method is actually in use, so this is never a silent promise:
-
-| Badge | Meaning |
-| --- | --- |
-| **FS events** | Native OS notifications — the fastest path. |
-| **FS polling** | The folder is re-checked every few seconds instead. This is normal and expected on a NAS/network share, and on Docker Desktop for macOS or a Windows drive, where the operating system does not forward change notifications into the container. |
-| **Watch failed** / **Watch unavailable** | The watcher could not start; hover for the reason. |
-| **Every N min** | Nothing is watching — the scheduled scan is the only mechanism. |
-
-The scheduled scan keeps running in every case, so imports still happen even if watching is
-unavailable.
+With **Allow file-system event watching** on (Global Settings), each local source gets a **Use instant
+file-system events (local only)** checkbox, and its card badge shows what is really in use:
+**FS events** (native, fastest), **FS polling** (re-checked every few seconds; normal on a NAS or
+Docker Desktop, which do not forward change events), **Watch failed** / **Watch unavailable** (hover
+for the reason) or **Every N min** (only the scheduled scan runs). The scheduled scan always keeps
+running.
 
 ## Per-file history: what a source imported, skipped, or failed on
 
-Click **Files** on a source card to open its import history. Each row is a *tracking record* —
-what the scanner observed at a path — not a library file:
+Click **Files** on a source card to open its import history. Each row is a tracking record of what
+the scanner saw at a path: **File** (hover for the full path; imported rows link to the library entry),
+**Status** (`Imported`, `Error`, a `Skipped` variant or a multipart state), **Reason** (error or
+plain-language skip reason), **Attempts** (failed attempts, or **scans waited** for a multi-part row)
+and **First seen**. The search box and status dropdown filter on the server, so they work on sources
+tracking thousands of files.
 
-| Column | What it tells you |
-| --- | --- |
-| **File** | The file name; hover for its full path in the source. An imported row links straight to the library entry it produced. |
-| **Status** | `Imported`, `Error`, a `Skipped — …` variant, or a multipart state. |
-| **Reason** | The error message, or a plain-language skip reason (already in your library, too old, unsupported type…). |
-| **Attempts** | How many import attempts failed. On a row waiting for multi-part siblings this column reads **scans waited** instead — it is a different counter, not a failure count. |
-| **First seen** | When the scanner first observed the file. |
-
-Use the search box to find a file by name and the status dropdown to narrow the list; both
-filter on the server, so they work on a source tracking thousands of files.
+{/*shot: watch-sources-history*/}
 
 ### Retrying a file
 
-**Retry** re-queues a file for import. It is available on failed and skipped rows, and is the
-only way to bring back a file that was skipped — a skipped record is otherwise final, so
-fixing the underlying problem alone would never re-import it. Retry is deliberately not
-offered on a file that already imported (that would duplicate it), on one currently in flight,
-or on a part already folded into a stitched recording.
-
-:::info[Retry queues; it does not import immediately]
-The row moves to **Pending** and a scan is requested. That scan may wait behind one already
-running, may not reach your file if a lot is queued ahead of it (see **Max imports per scan**),
-and can only re-import a file still present in the source. The list refreshes itself as soon as
-a scan finishes, so the real outcome replaces **Pending** on its own — you do not need to
-reload.
-:::
-
-Select several rows to **Retry selected** or **Delete selected** in one go. A batch reports per
-file, so if one row is refused the rest still proceed.
+**Retry** re-queues a failed or skipped file; it is the only way to bring back a skipped file. It is not
+offered for a file that already imported, one in flight, or a part folded into a stitched recording.
+The row moves to **Pending** and a scan is requested; the list refreshes itself when the scan ends.
+Select several rows to **Retry selected** or **Delete selected**; each file is reported separately.
 
 ### Deleting a record
 
@@ -144,36 +117,25 @@ clear noise, not to delete media.
 ## Email notifications (experimental)
 
 :::warning[Experimental]
-Email delivery has not yet been verified against a live provider. Test before relying on it.
+Email delivery has not been verified against a live provider. Test before relying on it.
 :::
 
-Super admins create the email configurations (SMTP, Microsoft 365, Exchange) under **Settings → Watch Sources → Email Notifications**; setup for each provider is in [Email delivery](../authentication/email-delivery.md). Use **Test** on a saved configuration to check its connection.
-
-Click **Notifications** on a source card to attach a configuration to a source you own; you do not need to be a super admin. Per link, set:
-
-- **Notify on a successful scan** and **Notify when a scan has errors**, evaluated per scan, not per file.
-- **Additional recipients**, a comma-separated list sent in addition to the configuration's own recipients.
-
-The panel warns when a link would send nothing (both options off, a disabled configuration, or no recipients). Deleting a configuration detaches it from every source.
+Super admins create email configurations (SMTP, Microsoft 365, Exchange) under **Settings > Watch
+Sources > Email Notifications**; see [Email delivery](../authentication/email-delivery.md). Any source
+owner can click **Notifications** on a card to attach one and set **Notify on a successful scan**,
+**Notify when a scan has errors** and **Additional recipients**. The panel warns when a link would
+send nothing.
 
 ## Admin: global settings
 
-The Global Settings panel and the email configurations above need the **super_admin** role. Managing your own watch sources is unaffected. Super admins see a **Global Settings** panel:
+Super admins see a **Global Settings** panel (stored in the database, effective on the next scan):
 
-- **Watch Sources enabled** — master on/off.
-- **File stability wait (seconds)** — files modified within this many seconds are treated as
-  "still being written" and skipped until the next scan (default 30).
-- **Max imports per scan** — bounds how many files one scan imports at once.
-- **Allow file-system event watching** — lets local sources opt into near-instant pickup. When
-  enabled, two more controls appear:
-  - **Watch method** — *Automatic* (default) checks whether the operating system really
-    delivers change notifications for each folder and quietly switches to periodic re-checking
-    when it does not. *Native events only* / *Polling observer only* force one method; *Off*
-    disables watching entirely.
-  - **Fallback sweep interval (seconds)** — how often a folder is re-checked when native events
-    are unavailable. Lower means faster pickup; raise it for very large or network folders.
+![Watch Sources > Global settings: Controls](/img/screenshots/settings/watch-sources-global-settings.png)
 
-All of these are stored in the database and take effect on the next scan — no restart.
+- **Watch Sources enabled**: master switch.
+- **File stability wait (seconds)**: files modified more recently are skipped until the next scan (default 30).
+- **Max imports per scan**: bounds one scan.
+- **Allow file-system event watching**: enables near-instant pickup for local sources, and shows **Watch method** (*Automatic*, *Native events only*, *Polling observer only*, *Off*) and **Fallback sweep interval (seconds)**.
 
 ## Troubleshooting
 
@@ -184,22 +146,8 @@ All of these are stored in the database and take effect on the next scan — no 
   another source, or under a different name in **this** source. Open **Files** on the card to
   see which. If it really is content you want, **Retry** it after removing the copy that is
   shadowing it.
-- **I retried a file and nothing happened** — retry queues the file; the scan it requests may be
-  waiting behind one already running, or the file may be beyond **Max imports per scan** for
-  this pass. Leave the Files list open: it refreshes when a scan completes.
-- **A retried file goes straight back to "skipped — too old"** — the source still limits imports
-  by age. Clear **Skip files older than** on the source, then retry again; the Files list warns
-  about this on the row.
-- **I attached an email configuration but receive nothing** — check the warnings in the
-  **Notifications** panel: both notify options may be off, the configuration may be disabled, or
-  neither the configuration nor the link may name a recipient.
-- **A source shows "FS polling" instead of "FS events"** — expected on network shares and on
-  Docker Desktop for macOS/Windows: the host does not forward change notifications into the
-  container, so the folder is re-checked on a short interval instead. Hover the badge for the
-  exact reason.
-- **A local source shows "Every N min" although the box is ticked** — nothing is watching it.
-  Check that the stack was started with `--with-watch` (celery-beat needs the folder mounted
-  too) and look at `./opentr.sh logs celery-beat`.
+- **I retried a file and nothing happened**, or it goes straight back to "skipped, too old": retry only queues the file. The scan may be waiting behind another or beyond **Max imports per scan**; clear **Skip files older than** if the age filter is the cause.
+- **I attached an email configuration but receive nothing**: check the warnings in the **Notifications** panel.
 - **Connection test fails** — re-check credentials, endpoint/SSL (S3), and that the server/path
   is reachable from the container network.
 

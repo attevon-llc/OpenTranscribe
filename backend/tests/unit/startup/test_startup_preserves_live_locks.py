@@ -96,7 +96,7 @@ def _ttl_seen_inside(r, key: str, run) -> int:
 
 
 def _run_normalize(r, monkeypatch, body):
-    from app.tasks import speaker_embedding_migration as normalize
+    from app.tasks.embeddings import speaker_embedding_migration as normalize
 
     monkeypatch.setattr(normalize, "_run_normalize_embeddings", body)
     with pytest.raises(RuntimeError):

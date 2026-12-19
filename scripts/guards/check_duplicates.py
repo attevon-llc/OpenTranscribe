@@ -257,6 +257,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.write_baseline:
             written: int = bl.run_write_baseline(args, args.baseline, current)
             return written
+        allowlist = bl.load_allowlist(args.baseline.parent.parent / 'allowlists' / 'duplicates.txt')
         baseline = bl.load_baseline(args, args.baseline)
         if args.tighten:
             print(f'tightened {bl.tighten(args.baseline, current, baseline)} line(s)')
@@ -264,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
     except (bl.ScanError, ValueError, OSError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2
-    problems = bl.compare(current, baseline, unit='clone fragment(s)')
+    problems = bl.compare(current, baseline, unit='clone fragment(s)', allowlist=allowlist)
     if problems:
         print('\n'.join(problems), file=sys.stderr)
         print(f'{len(problems)} duplicate-code ratchet problem(s)', file=sys.stderr)

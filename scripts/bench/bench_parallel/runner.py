@@ -109,7 +109,9 @@ def _collect_task_ids(result: BatchResult) -> None:
                 print(f'    {fr.filename[:50]}: WARNING - no task_id found')
 
 
-def _finish_file(result: BatchResult, uuid: str, status: str, done_count: int, batch_size: int):
+def _finish_file(
+    result: BatchResult, uuid: str, status: str, done_count: int, batch_size: int
+) -> None:
     """Record the end time and final status of the file with ``uuid`` and announce it."""
     for fr in result.file_results:
         if fr.uuid != uuid:

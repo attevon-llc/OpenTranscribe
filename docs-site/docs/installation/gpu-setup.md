@@ -10,17 +10,7 @@ A GPU makes the engine tens of times faster than realtime; the CPU path's speed 
 
 ### Supported GPUs
 
-OpenTranscribe supports NVIDIA GPUs with CUDA capability:
-
-**Consumer GPUs**:
-- RTX 30 Series: 3060 (12GB), 3070 (8GB), 3080 (10-12GB), 3090 (24GB)
-- RTX 40 Series: 4060 Ti (16GB), 4070 (12GB), 4080 (16GB), 4090 (24GB)
-- GTX 16 Series: 1660 (6GB), 1660 Ti (6GB) - Limited performance
-
-**Professional GPUs**:
-- RTX A Series: A2000 (6GB), A4000 (16GB), A5000 (24GB), A6000 (48GB)
-- Tesla Series: T4 (16GB), P40 (24GB)
-- Data Center: V100 (16-32GB), A100 (40-80GB), H100 (80GB)
+Any recent NVIDIA GPU works; the card lists and sizing are in [Hardware Requirements](./hardware-requirements.md).
 
 **Minimum VRAM**: 8GB for everything at full speed. The engine runs with less VRAM using smaller Whisper lanes, down to about 6.2GB; below that it refuses transcription (speaker detection alone fits in about 4GB). See [Hardware Requirements](./hardware-requirements.md).
 
@@ -41,15 +31,7 @@ NVIDIA GPUs are not supported on macOS (Apple deprecated CUDA support). Docker o
 
 **Ubuntu/Debian**:
 ```bash
-# Add NVIDIA driver PPA
-sudo add-apt-repository ppa:graphics-drivers/ppa
-sudo apt update
-
-# Install recommended driver
-sudo ubuntu-drivers autoinstall
-
-# Or install specific version
-sudo apt install nvidia-driver-570
+sudo ubuntu-drivers autoinstall   # or: sudo apt install nvidia-driver-570
 
 # Reboot required
 sudo reboot
@@ -57,23 +39,7 @@ sudo reboot
 
 For other distributions follow NVIDIA's [driver installation guide](https://docs.nvidia.com/datacenter/tesla/driver-installation-guide/).
 
-**Verify driver installation**:
-```bash
-nvidia-smi
-```
-
-Expected output:
-```text
-+-----------------------------------------------------------------------------+
-| NVIDIA-SMI 570.86.15    Driver Version: 570.86.15    CUDA Version: 12.8    |
-|-------------------------------+----------------------+----------------------+
-| GPU  Name        Persistence-M| Bus-Id        Disp.A | Volatile Uncorr. ECC |
-| Fan  Temp  Perf  Pwr:Usage/Cap|         Memory-Usage | GPU-Util  Compute M. |
-|===============================+======================+======================|
-|   0  NVIDIA RTX 3080    Off  | 00000000:01:00.0  On |                  N/A |
-| 30%   45C    P8    25W / 320W |    512MiB / 12288MiB |      0%      Default |
-+-------------------------------+----------------------+----------------------+
-```
+Verify with `nvidia-smi`; it must list your card and a driver of 570 or newer.
 
 ### Step 2: Install NVIDIA Container Toolkit
 
@@ -121,12 +87,7 @@ The one-liner installer automatically detects and configures GPU settings:
 curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | bash
 ```
 
-The installer will:
-- Detect the NVIDIA GPU
-- Test GPU accessibility
-- Configure optimal settings in `.env`
-- Set the CUDA device ID
-- Enable GPU processing
+The installer detects the NVIDIA GPU, tests access and writes the settings to `.env`.
 
 ### Manual Configuration
 
@@ -147,18 +108,7 @@ Precision, batch size and device placement are not settings. The engine reads th
 
 ### Selecting GPU Device
 
-For systems with multiple GPUs:
-
-```bash
-# Check available GPUs
-nvidia-smi -L
-```
-
-`nvidia-smi -L` lists the cards by index. Configure which GPU to use:
-```bash
-# Use the second GPU
-GPU_DEVICE_ID=1
-```
+`nvidia-smi -L` lists the cards by index; set `GPU_DEVICE_ID=1` to use the second.
 
 ### Multi-GPU Scaling
 
@@ -174,45 +124,11 @@ ENGINE_GPU_DEVICE_IDS=1,2   # One engine per card (unset: ENGINE_GPU_DEVICE_ID, 
 ./opentr.sh start dev --gpu-scale
 ```
 
-**Performance**: each engine adds its card's worth of jobs and live sessions; one file is not made faster. See [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md#throughput).
-
-See [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md) for detailed configuration.
+Each engine adds its card's worth of jobs and live sessions; one file is not made faster. See [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md).
 
 ## Sharing the card
 
 The engine samples what other processes hold on its card and takes only the rest of its VRAM budget, giving it back when they exit, so a local LLM or another service can share the GPU. Idle models are evicted (background work first, live sessions last) when a new one needs room. `ENGINE_RESERVED_EXTERNAL_MB` reserves more for a neighbour that bursts faster than the sample. A job that cannot fit is refused with its reason (`RESOURCE_EXHAUSTED`, `device_bytes`) before it decodes, instead of failing midway.
-
-:::tip[Recommended Settings]
-- **8GB GPU**: `large-v3-turbo` (the default), the default lane
-- **12GB GPU**: the same, with several jobs at once
-- **24GB+ GPU**: leave room beside the engine for a local LLM, or use `--gpu-scale` to run an engine on each card
-:::
-
-## Monitoring GPU Usage
-
-### Real-Time Monitoring
-
-```bash
-# Watch GPU usage continuously
-watch -n 1 nvidia-smi
-```
-
-### Check GPU Memory During Transcription
-
-```bash
-# Monitor specific GPU
-nvidia-smi -i 0 -l 1
-
-# Show only memory usage
-nvidia-smi --query-gpu=memory.used,memory.total --format=csv -l 1
-```
-
-### Docker Container GPU Stats
-
-```bash
-# Check GPU usage by container
-docker stats $(docker compose ps -q ot-engine)
-```
 
 ## Troubleshooting
 
@@ -265,28 +181,11 @@ If GPU utilization is low (less than 50%):
 
 ### Low-VRAM cards
 
-There is no hybrid mode. A card too small for Whisper is refused for transcription with the reason, rather than switching to a CPU model; speaker detection still fits in about 4GB. See [Hardware Requirements](./hardware-requirements.md) for the measured floors.
+There is no hybrid mode: a card too small for Whisper is refused for transcription with the reason. See [Hardware Requirements](./hardware-requirements.md) for the floors.
 
 ## Verification
 
-### Test GPU Transcription
-
-1. Start OpenTranscribe:
-   ```bash
-   ./opentranscribe.sh start
-   ```
-
-2. Check the engine is ready and on the card:
-   ```bash
-   ./opentranscribe.sh status
-   ./opentranscribe.sh logs ot-engine
-   nvidia-smi
-   ```
-   In a source checkout, `./opentr.sh engine healthcheck --ready` is the readiness check.
-
-3. Upload a test file. While it processes, `nvidia-smi` shows memory held by the `ot-engine` process.
-
-If the file stays in processing, the engine is probably not ready: its log says which model set is missing; run `./scripts/ops/download-models.sh` to provision it (source checkout: `./opentr.sh engine models status` shows each set).
+Start the stack, then check `./opentranscribe.sh status`, `./opentranscribe.sh logs ot-engine` and `nvidia-smi` (source checkout: `./opentr.sh engine healthcheck --ready`). Upload a test file; `nvidia-smi` shows memory held by `ot-engine`. If the file stays in processing, the engine log names the missing model set: run `./opentranscribe.sh download-models` (source checkout: `./scripts/ops/download-models.sh`; `./opentr.sh engine models status` shows each set).
 
 ## Next Steps
 

@@ -30,7 +30,7 @@ DECIMALS = 6
 
 
 def metric(
-    value: float | None, n: int, **extra: float | int | None
+    value: float | None, n: float, **extra: float | int | None
 ) -> dict[str, float | int | None]:
     """One metric object: ``value`` (``None`` when ``n`` is 0), its denominator ``n``, extras."""
     return {'value': value, 'n': n, **extra}

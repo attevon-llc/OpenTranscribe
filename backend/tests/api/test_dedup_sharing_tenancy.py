@@ -40,6 +40,7 @@ from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
 from app.services.files.imohash_service import compute_from_path
 from app.services.watch_sources import processing
+from tests.fixtures.tag_world import acting_as
 from tests.fixtures.tag_world import join
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user
@@ -122,22 +123,8 @@ def _stage_audio(tmp_path: Path) -> Path:
     return dest
 
 
-@contextmanager
 def _acting_as(user: User, org_id: int | None, org_role: str | None = "org:member"):
-    from app.api.deps_context import get_current_context
-    from app.api.endpoints.auth import get_current_active_user
-    from app.main import app
-    from app.services.access.request_context import RequestContext
-
-    app.dependency_overrides[get_current_active_user] = lambda: user
-    app.dependency_overrides[get_current_context] = lambda: RequestContext(
-        user=user, org_id=org_id, org_role=org_role if org_id is not None else None
-    )
-    try:
-        yield
-    finally:
-        app.dependency_overrides.pop(get_current_active_user, None)
-        app.dependency_overrides.pop(get_current_context, None)
+    return acting_as(user, org_id, org_role)
 
 
 @pytest.fixture

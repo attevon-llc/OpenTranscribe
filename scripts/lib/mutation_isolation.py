@@ -40,11 +40,15 @@ import tempfile
 import urllib.parse
 import uuid
 from pathlib import Path
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
+
+if TYPE_CHECKING:
+    import redis
 
 from stack_core import (
     MIGRATE_ALLOWED_PREFIXES,
     WRONG_PROJECT,
+    Stack,
     StackError,
     container_exec,
     resolve,
@@ -136,11 +140,11 @@ def mask_url(url: str) -> str:
 # --------------------------------------------------------------------------- docker / redis seams
 
 
-def _stack():
+def _stack() -> Stack:
     return resolve(project=os.environ.get('COMPOSE_PROJECT_NAME') or None)
 
 
-def _require_fresh(stack) -> None:
+def _require_fresh(stack: Stack) -> None:
     if not stack.project.startswith(MIGRATE_ALLOWED_PREFIXES):
         raise StackError(
             WRONG_PROJECT,
@@ -155,7 +159,7 @@ def _pg(pg_container: str, sql: str, dbname: str = 'postgres') -> tuple[int, str
     return container_exec(pg_container, 'sh', '-c', script)
 
 
-def _redis_client(index: int):
+def _redis_client(index: int) -> redis.Redis:
     import redis
 
     return redis.Redis(
@@ -188,10 +192,13 @@ def _flush(index: int) -> None:
 
 def _redis_databases() -> int:
     got = _redis_client(0).config_get('databases')
-    return int(got['databases'])
+    count = got['databases']
+    if count is None:
+        raise IsolationError('redis CONFIG GET databases returned no value')
+    return int(count)
 
 
-def _head(stack) -> str:
+def _head(stack: Stack) -> str:
     from stack_checks import alembic_head
 
     return alembic_head(stack)
@@ -269,7 +276,7 @@ def probe(modules: list[str]) -> list[str]:
     a, b = keys[0], keys[1]
     log: list[str] = []
 
-    def conn(key: str):
+    def conn(key: str) -> sa.engine.Connection:
         url = sa.engine.URL.create(
             'postgresql+psycopg2',
             username=os.environ['POSTGRES_USER'],
@@ -328,7 +335,7 @@ def probe(modules: list[str]) -> list[str]:
     return log
 
 
-def _check_settings_honour_env(planned) -> None:
+def _check_settings_honour_env(planned: dict[str, Slot]) -> None:
     """Import app Settings in a host subprocess per module and assert it honours the isolation env.
 
     Settings.__init__ mkdirs TEMP_DIR (default /app/temp, a container path), which fails on the

@@ -8,7 +8,7 @@ units are single tests and groups. The collection order is therefore the order w
 ordering the collection by file weight puts the slowest files at the front of the queue and the
 cheap ones last, which fills the tail of the run instead of leaving one worker alone on a 120 s file.
 
-Weights come from ``backend/.test_durations`` (the pytest-split JSON the CI shards already use).
+Weights come from ``backend/tests/.test_durations`` (the pytest-split JSON the CI shards already use).
 Per-file sums; a file with no timing gets the median of the known sums. Order inside a file is kept
 (stable sort), so an ``xdist_group`` stays contiguous, and every xdist worker computes the same
 permutation from the same file, which xdist requires (it aborts on differing collections). With no
@@ -26,7 +26,7 @@ from typing import Any
 
 import pytest
 
-DURATIONS_FILE = Path(__file__).resolve().parents[2] / ".test_durations"
+DURATIONS_FILE = Path(__file__).resolve().parents[1] / ".test_durations"
 
 
 def file_weights(durations: Mapping[str, float]) -> dict[str, float]:

@@ -38,9 +38,8 @@
 //! | final centre rows | 1e-5 | The golden embeddings are f64, the port takes the f32 a model emits, so each is rounded once (at most 2^-24 of a value below 6, 3.6e-7); a centre sums at most a few dozen of them. Measured: both goldens pass at 1e-5, the plan's figure; a larger gap is a bug to find |
 //! | sum of all centres (`centers_checksum`) | 1e-5 | The same rounding, summed over every centre; passes at the plan's 1e-5 on all 42-speaker steps too |
 //!
-//! These tests carry `#[ignore]` only while the goldens are not on this branch; they are
-//! un-ignored by the merge that brings them in (a missing directory is then a failure, not a
-//! skip).
+//! The goldens are committed (`ot-engine-live/tests/fixtures/diart`), so a missing file is a
+//! failure, not a skip.
 //!
 //! # The second, independent check (a GPU test run)
 //!
@@ -186,7 +185,6 @@ fn pairs(v: &Value) -> Vec<(usize, usize)> {
 }
 
 #[test]
-#[ignore = "needs the diart goldens from scripts/bench/live_goldens/gen_diart.py"]
 fn clustering_matches_diart() {
     let cases = ["clustering.json", "clustering_many.json"].map(load);
     for case in cases.iter().flat_map(|g| g["cases"].as_array().unwrap()) {
@@ -275,7 +273,6 @@ fn check_clustering_case(case: &Value, max_speakers: Option<usize>) {
 }
 
 #[test]
-#[ignore = "needs the diart goldens from scripts/bench/live_goldens/gen_diart.py"]
 fn aggregation_and_binarise_match_diart() {
     let golden = load("aggregation.json");
     let (window_s, step_s) = (f(&golden["window_s"]), f(&golden["step_s"]));

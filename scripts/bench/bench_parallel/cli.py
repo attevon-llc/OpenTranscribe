@@ -9,7 +9,7 @@ import random
 import sys
 import time
 from pathlib import Path
-from typing import cast
+from typing import Any
 
 import redis
 from bench_common import load_redis_url, sql_fill
@@ -27,6 +27,7 @@ from bench_parallel.backend_api import (
 from bench_parallel.config import BACKEND_URL, GPU_DEVICE_ID
 from bench_parallel.engine_backend import (
     EXIT_FALLBACK,
+    Selection,
     SelectionError,
     add_arguments,
     apply_selection,
@@ -40,7 +41,9 @@ from bench_parallel.report_files import write_reports
 from bench_parallel.runner import run_batch
 
 
-def _selection_and_identity(parser: argparse.ArgumentParser, args: argparse.Namespace):
+def _selection_and_identity(
+    parser: argparse.ArgumentParser, args: argparse.Namespace
+) -> tuple[Selection, dict[str, Any]]:
     """The requested ASR selection and the commit and card this run is recorded against."""
     try:
         return selection_from(args), run_identity(None if args.dry_run else args.gpu_id)
@@ -48,7 +51,7 @@ def _selection_and_identity(parser: argparse.ArgumentParser, args: argparse.Name
         parser.error(str(exc))
 
 
-def _apply_selection_or_exit(selection, token: str) -> None:
+def _apply_selection_or_exit(selection: Selection, token: str) -> None:
     """Write the engine settings the run asked for; exit 1 when the stack refuses them."""
     try:
         apply_selection(selection, token, BACKEND_URL)
@@ -58,7 +61,13 @@ def _apply_selection_or_exit(selection, token: str) -> None:
     print(f'Engine selection: {selection.record()}')
 
 
-def _write_run_reports(args, all_batches, files, selection, identity) -> str:
+def _write_run_reports(
+    args: argparse.Namespace,
+    all_batches: list[BatchResult],
+    files: list[dict],
+    selection: Selection,
+    identity: dict[str, Any],
+) -> str:
     """Write the reports with the selection, card and ASR provenance; returns the verdict."""
     corpus_total_h = sum(f['duration'] for f in files) / 3600 if args.corpus_file else None
     corpus_label = Path(args.corpus_file).name if args.corpus_file else None
@@ -76,10 +85,10 @@ def _write_run_reports(args, all_batches, files, selection, identity) -> str:
             'asr_provenance': verdict,
         },
     )
-    return cast(str, verdict)
+    return verdict
 
 
-def _exit_on_fallback(verdict: str, selection) -> None:
+def _exit_on_fallback(verdict: str, selection: Selection) -> None:
     """Exit ``EXIT_FALLBACK`` when a file was not served by the engine runtime that was asked for."""
     if verdict != 'yes':
         print(
@@ -89,7 +98,7 @@ def _exit_on_fallback(verdict: str, selection) -> None:
         sys.exit(EXIT_FALLBACK)
 
 
-def _files_from_corpus(args) -> list[dict]:
+def _files_from_corpus(args: argparse.Namespace) -> list[dict]:
     """Load the fixed file list from a corpus JSON, in profile order (optionally shuffled)."""
     corpus_path = Path(args.corpus_file)
     if not corpus_path.exists():
@@ -144,7 +153,7 @@ def _files_from_corpus(args) -> list[dict]:
     return files
 
 
-def _files_from_uuids(args) -> list[dict]:
+def _files_from_uuids(args: argparse.Namespace) -> list[dict]:
     """Read the explicitly named files from the database, longest first."""
     uuids = [u.strip() for u in args.file_uuids.split(',') if u.strip()]
     print(f'\nUsing {len(uuids)} specified files...')
@@ -166,7 +175,7 @@ def _files_from_uuids(args) -> list[dict]:
     return files
 
 
-def _select_files(args, max_files: int) -> list[dict]:
+def _select_files(args: argparse.Namespace, max_files: int) -> list[dict]:
     """Files to run — corpus file (preferred) > explicit UUIDs > auto-select from the DB."""
     if args.corpus_file:
         return _files_from_corpus(args)
@@ -184,7 +193,15 @@ def _select_files(args, max_files: int) -> list[dict]:
     return selected
 
 
-def _run_batches(args, token, r, files, batch_sizes, stats_containers, selection) -> list:
+def _run_batches(
+    args: argparse.Namespace,
+    token: str,
+    r: redis.Redis,
+    files: list[dict],
+    batch_sizes: list[int],
+    stats_containers: list[str],
+    selection: Selection,
+) -> list[BatchResult]:
     """Run every batch (one file at a time in sequential mode), cooling down between them."""
     all_batches: list[BatchResult] = []
     file_offset = 0
@@ -218,7 +235,7 @@ def _run_batches(args, token, r, files, batch_sizes, stats_containers, selection
     return all_batches
 
 
-def _delete_uploads(args) -> None:
+def _delete_uploads(args: argparse.Namespace) -> None:
     """Delete the benchmark uploads unless ``--keep-uploads``; they exist even after a failed run."""
     if args.upload and UPLOADED_UUIDS and not args.keep_uploads:
         print(f'\nDeleting {len(UPLOADED_UUIDS)} uploaded benchmark file(s)...')
@@ -351,7 +368,7 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main():
+def main() -> None:
     """Parse arguments and run the progressive parallel transcription benchmark."""
     parser = _build_parser()
     args = parser.parse_args()

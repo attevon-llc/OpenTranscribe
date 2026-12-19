@@ -22,7 +22,9 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
 DUMMY_ENV = {
@@ -117,7 +119,7 @@ def frontend_sections(root: Path) -> dict:
     }
     locales = fe / 'lib' / 'i18n' / 'locales'
 
-    def flat(d, prefix=''):
+    def flat(d: dict[str, Any], prefix: str = '') -> Iterator[str]:
         for k, v in d.items():
             if isinstance(v, dict):
                 yield from flat(v, f'{prefix}{k}.')

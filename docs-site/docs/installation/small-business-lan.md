@@ -1,5 +1,7 @@
 # Install for a small business (HTTPS on your office network)
 
+![Gallery: Demo library with filters](/img/screenshots/gallery/gallery-overview.png)
+
 This page gets OpenTranscribe running on one server so everyone in the office can open it from
 their own computer or phone, sign in, upload recordings, see live progress and record from the
 microphone. It uses a certificate authority (CA) that the installer creates on the server, so no public domain

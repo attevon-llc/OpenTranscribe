@@ -27,7 +27,7 @@ def main() -> int:
     paths = oc.read_inputs('rerank_pools.json')
     pools = oc.limited(oc.load_json(paths[0])['pools'], args.limit)
 
-    def compute():
+    def compute() -> oc.OracleResult:
         import torch
         from sentence_transformers import CrossEncoder
 

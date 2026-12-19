@@ -124,11 +124,11 @@ def audio_comparison(
     truth = [r.sex for r in head_res]
     head_recall = metrics.recall_by_class(truth, [r.label for r in head_res])
     audio_recall = metrics.recall_by_class(truth, audio_label)
-    gaps = [
-        audio_recall[k] - head_recall[k]
-        for k in ('M', 'F')
-        if audio_recall[k] is not None and head_recall[k] is not None
-    ]
+    gaps: list[float] = []
+    for k in ('M', 'F'):
+        audio_k, head_k = audio_recall[k], head_recall[k]
+        if audio_k is not None and head_k is not None:
+            gaps.append(audio_k - head_k)
     n = len(common)
     out: dict[str, Any] = {
         f'{name}.common_pairs': _metric(n, n),

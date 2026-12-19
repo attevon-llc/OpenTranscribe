@@ -18,7 +18,7 @@ role cap, the manual-membership protection) is live regardless of how a row was 
 
 ## What a mapping is
 
-{/*shot: auth-group-mappings*/}
+![/settings > Authentication > Group mappings: An LDAP and an OIDC mapping, test dialog](/img/screenshots/auth/auth-group-mappings.png)
 
 | Field | Meaning |
 |---|---|

@@ -91,7 +91,7 @@ def test_ground_truth_status_outage_raises_instead_of_not_stalled(monkeypatch):
     from opensearchpy.exceptions import ConnectionError as OSConnectionError
 
     from app.api.endpoints.embeddings import embedding_migration
-    from app.tasks import embedding_migration_v4_scope as scope
+    from app.tasks.embeddings import embedding_migration_v4_scope as scope
 
     def _down(_ids, _db):
         raise OSConnectionError("N/A", "down", Exception("down"))

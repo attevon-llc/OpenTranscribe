@@ -36,7 +36,7 @@ regardless of file size and is identical whether the file is local, a stream, or
 
 :::note[Breaking change]
 Switching from the previous hand-rolled blake2b stand-in to the `imohash` package changes every
-existing `media_file.imohash`. `tasks/imohash_recompute.py` runs once on first startup (gated by
+existing `media_file.imohash`. `tasks/files/imohash_recompute.py` runs once on first startup (gated by
 the `imohash_package_recompute_complete` system-settings flag, dispatched from `main.py` lifespan)
 to regenerate all rows; an admin button can re-trigger it.
 :::

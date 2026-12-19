@@ -1,8 +1,12 @@
 # Diarization Boundary Correction
 
+![/settings > Speaker Identification > Speaker Engine: Boundary smoothing on, re-check off](/img/screenshots/settings/settings-speaker-engine-boundary.png)
+
 Even with good diarization, speaker labels can drift by a word or two right at the moment one person stops talking and another begins. OpenTranscribe ships two post-processing stages that clean up these turn-boundary mistakes, so the transcript reads the way the conversation actually happened.
 
 Both stages are controlled from **Settings → Speaker Identification → Speaker Engine** (super admin). Changes are saved to the database and take effect on the next transcription — no restart required.
+
+![/settings > Speaker Identification > Speaker Engine: Boundary smoothing on, re-check off](/img/screenshots/settings/settings-speaker-engine-boundary.png)
 
 ## The two problems it solves
 
@@ -51,14 +55,7 @@ The acoustic re-check listens to the disputed word again and reassigns it to the
 
 Boundary smoothing fixes wrong-speaker islands. It is:
 
-- **On by default** — and it matters *more* under the current diarizer, not less. Measured on the same hand-labeled podcast clip, per diarization backend:
-
-  | Diarizer | WSER off | WSER on | Reduction | Bleed islands |
-  |---|---|---|---|---|
-  | `diar-native` (speakrs, now inside the engine) — **the current diarizer** | 0.01152 | 0.00266 | **−76.9%** | 13 → 3 |
-  | PyAnnote (the v0.6.x in-process diarizer, removed in v0.7.0) | 0.00932 | 0.00621 | −33.3% | 7 → 1 |
-
-  The default diarizer's raw boundaries are noisier (more short bleed islands) than PyAnnote's, and the smoother removes them very effectively, so the smoothed result is **better** than PyAnnote's even though the unsmoothed one is worse. There is no regression on the AMI meeting benchmark (diarization error rate unchanged).
+- **On by default.** On the same hand-labeled podcast clip it cut word-level speaker error (WSER) from 0.01152 to 0.00266 (-76.9%) and bleed islands from 13 to 3, with no regression on the AMI meeting benchmark.
 - **Fast and pure-CPU** — it only inspects the per-word speaker labels and timings. It never touches the audio or loads a model, so it adds negligible time.
 - **Conservative** — it only collapses a short run (1–3 words by default) when it is flanked on *both* sides by genuine, longer runs of the *same* other speaker, and there is *no real pause* at either seam. A pause is treated as evidence of a true turn and left alone.
 
@@ -74,7 +71,7 @@ The fine-grained knobs (maximum island length, maximum island duration, minimum 
 
 The acoustic re-check fixes absorbed backchannels. It is **off by default** and **experimental**.
 
-When enabled, it runs during the GPU stage while the audio and the per-speaker voiceprints are still in memory. For each short, disputed word it:
+When enabled, it runs inside the engine while the audio and the per-speaker voiceprints are still in memory. For each short, disputed word it:
 
 1. Re-embeds just that word's audio with the same voice-fingerprint model the diarizer uses.
 2. Compares the result against every speaker's voiceprint.
@@ -88,11 +85,11 @@ The acoustic re-check **never invents, adds, or removes a word**. It only change
 
 Consider turning it on for content with a lot of conversational backchannel — two-person interviews and podcasts, where one host frequently affirms the other ("yeah", "right", "exactly"). In validation it removed roughly another **15% of WSER** on top of the smoother.
 
-The cost is modest but real: it adds about **1.9 seconds per 10-minute file**, because it has to re-embed each disputed word. For single-speaker recordings, lectures, or any audio without overlapping backchannel, there is no benefit — leave it off.
+The cost is modest: it has to re-embed each disputed word, so it adds a little time per file. For single-speaker recordings, lectures, or any audio without overlapping backchannel, there is no benefit — leave it off.
 
 ### Toggle and settings
 
-In **Settings → Speaker Identification → Speaker Engine**. These controls apply to transcription on this server's GPU (the fast path and GPU-split mode); they are not used for files transcribed by a cloud ASR provider:
+In **Settings → Speaker Identification → Speaker Engine**. These controls apply to transcription on this server's GPU; they are not used for files transcribed by a cloud ASR provider:
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -106,7 +103,7 @@ If you see the re-check making changes you disagree with, raise the cosine margi
 
 The two stages are complementary and run at different points in the pipeline:
 
-1. **Acoustic re-check** runs first, inside the GPU stage, correcting absorbed backchannels by voiceprint while the audio is still loaded.
+1. **Acoustic re-check** runs first, inside the engine, correcting absorbed backchannels by voiceprint while the audio is still loaded.
 2. **Boundary smoothing** runs at the final post-processing chokepoint, collapsing any remaining wrong-speaker islands before the transcript is split into speaker turns.
 
 Because the corrected labels flow into the same resegmentation step, the cleaned-up speaker assignment is what drives the final segment boundaries you see in the transcript.

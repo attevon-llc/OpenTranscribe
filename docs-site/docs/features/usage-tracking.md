@@ -11,7 +11,7 @@ customer does: where did it go?
 
 ## What is recorded
 
-{/*shot: settings-ai-usage*/}
+![/settings > AI usage: Usage cards and Spend per user](/img/screenshots/settings/settings-ai-usage.png)
 
 Every LLM-backed run records its token usage, not only chat. Chat writes one event per assistant
 message (`chat.tokens`); the background features write one event per task run:

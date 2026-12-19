@@ -112,6 +112,26 @@ def _tracked(root: Path) -> list[str]:
     return [f for f in out.split('\0') if f and (root / f).is_file()]
 
 
+def _vendored(root: Path, files: list[str]) -> set[str]:
+    """Documents a tracked ``MANIFEST.json`` pins by hash: copied verbatim, not ours to fix.
+
+    A manifest is ``{"files": {<name>: {...}}}`` and names files beside itself. One that does not
+    have that shape vendors nothing.
+    """
+    out: set[str] = set()
+    for rel in files:
+        if posixpath.basename(rel) != 'MANIFEST.json':
+            continue
+        text = _read(root, rel)
+        try:
+            names = json.loads(text or '')['files']
+        except (ValueError, KeyError, TypeError):
+            continue
+        if isinstance(names, dict):
+            out.update(posixpath.join(posixpath.dirname(rel), str(n)) for n in names)
+    return out
+
+
 def _read(root: Path, rel: str) -> str | None:
     try:
         return (root / rel).read_text(encoding='utf-8')
@@ -219,8 +239,9 @@ def scan(root: Path, config_path: Path) -> dict[str, int]:
     known_routes = openapi_paths(root / cfg.openapi) | {_norm(r) for r in cfg.route_extra}
     code = _code_names(root, files, cfg.env_template_globs)
     ports = service_ports(root, tracked_set)
+    vendored = _vendored(root, files)
     found: dict[str, int] = {}
-    for rel in (f for f in files if f.endswith(DOC_SUFFIXES)):
+    for rel in (f for f in files if f.endswith(DOC_SUFFIXES) and f not in vendored):
         text = _read(root, rel)
         if text is None:
             msg = f'{rel} cannot be read'

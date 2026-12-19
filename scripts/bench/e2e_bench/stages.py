@@ -80,7 +80,9 @@ _LEGACY_TOTALS = (
 )
 
 
-def _add_spans(stages: dict[str, float], data: dict, spans: tuple[tuple[str, str, str], ...]):
+def _add_spans(
+    stages: dict[str, float], data: dict, spans: tuple[tuple[str, str, str], ...]
+) -> None:
     """Add ``end - start`` for each span whose two markers are both present."""
     for name, start_key, end_key in spans:
         start = data.get(start_key)

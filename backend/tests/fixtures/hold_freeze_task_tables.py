@@ -120,7 +120,7 @@ TASK_EXEMPT: dict[str, str] = {
     **dict.fromkeys(
         (
             "tasks/files/analytics.py::analyze_transcript_task",
-            "tasks/imohash_recompute.py::recompute_all",
+            "tasks/files/imohash_recompute.py::recompute_all",
             "tasks/ingest_artifacts/ingest_artifacts_task.py::generate_file_facts_task",
             "tasks/search/opensearch_integrity_task.py::opensearch_orphan_cleanup_task",
             "tasks/playback/playback_migration.py::retire_legacy_playback_renditions",
@@ -160,7 +160,7 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/search/search_reembed_task.py::reembed_degraded_files_task",
             "tasks/clustering/speaker_clustering.py::cluster_speakers_for_file",
             "tasks/clustering/speaker_clustering.py::recluster_all_speakers",
-            "tasks/speaker_embedding_migration.py::normalize_speaker_embeddings_task",
+            "tasks/embeddings/speaker_embedding_migration.py::normalize_speaker_embeddings_task",
             "tasks/media/thumbnail.py::generate_thumbnail_task",
             "tasks/media/thumbnail_migration.py::migrate_thumbnails_to_webp",
             "tasks/media/thumbnail_migration.py::backfill_missing_thumbnails",

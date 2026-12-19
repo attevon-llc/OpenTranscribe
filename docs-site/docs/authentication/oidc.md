@@ -37,7 +37,7 @@ default, never `false`.
 
 ## Configuration reference
 
-{/*shot: auth-oidc*/}
+![/settings > Authentication > OIDC: Filled panel with discovered claims](/img/screenshots/auth/auth-oidc.png)
 
 Settings → Authentication → **OIDC** (super_admin). Each field is an `oidc_*` key with an
 `OIDC_*` environment spelling (`oidc_server_url` is `OIDC_SERVER_URL`); the historical `KEYCLOAK_*`

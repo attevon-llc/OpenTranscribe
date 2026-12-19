@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import importlib
 import os
 import sys
 import tempfile
@@ -38,7 +39,9 @@ def _prepare_environment() -> None:
 
 def _generate() -> str:
     _prepare_environment()
-    from fixtures import platform_access_matrix as matrix
+    # By module name: `fixtures` is backend/tests' package (on sys.path from _prepare_environment),
+    # which the scripts type check cannot tell from scripts/engine/fixtures.
+    matrix = importlib.import_module('fixtures.platform_access_matrix')
 
     from app.main import app
 

@@ -10,8 +10,8 @@ PKI/Certificate, Trusted Header, SAML 2.0, Group mappings, SCIM provisioning, Di
 Sessions, Auth Email, Change history), **super_admin-only**. Configuration lives in the `auth_config`
 table, secrets are encrypted with AES-256-GCM, and changes apply without a restart.
 
-{/*shot: auth-local-tab*/}
-{/*shot: auth-sessions-tab*/} {/*shot: auth-change-history*/}
+![/settings > Authentication > Local Auth: Registration, approval, lockout toggles](/img/screenshots/auth/auth-local-tab.png)
+![/settings > Authentication > Sessions: Timeout fields](/img/screenshots/auth/auth-sessions-tab.png) ![/settings > Authentication > Change history: Rows with actor](/img/screenshots/auth/auth-change-history.png)
 
 ## Where a setting comes from
 

@@ -23,11 +23,14 @@ from __future__ import annotations
 import sys
 import time
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gender_sets
 import oracle_common as oc
+
+if TYPE_CHECKING:
+    import numpy as np
 
 
 def _set_inputs(names: str) -> list[Path]:
@@ -44,7 +47,7 @@ def _set_inputs(names: str) -> list[Path]:
     return cast(list[Path], gender_sets.build_inputs(list(recordings.values()), bank, out))
 
 
-def extract_audio_segment_np(source: str, start: float, duration: float):
+def extract_audio_segment_np(source: str, start: float, duration: float) -> np.ndarray | None:
     """The reference clip fetch: ffmpeg seeks to ``start`` and decodes ``duration`` s as 16 kHz f32 mono.
 
     The app's own copy of this function went with its last caller (v0.8.0: the engine decodes);
@@ -93,7 +96,7 @@ def main() -> int:
     args = parser.parse_args()
     paths = _set_inputs(args.set) if args.set else oc.read_inputs('b3/*.json')
 
-    def compute():
+    def compute() -> oc.OracleResult:
         oc.bootstrap_app()
         import torch
         from transformers import Wav2Vec2FeatureExtractor, Wav2Vec2ForSequenceClassification
@@ -114,14 +117,14 @@ def main() -> int:
         model.register_forward_hook(lambda _m, _i, out: logits_seen.append(out.logits))
         extracted: dict[tuple[float, float], int] = {}
 
-        def center_window(segment, max_duration):
+        def center_window(segment: Any, max_duration: Any) -> dict[str, Any]:
             duration = segment['end'] - segment['start']
             if duration <= max_duration:
                 return dict(segment)
             start = segment['start'] + (duration - max_duration) / 2
             return {**segment, 'start': start, 'end': start + max_duration}
 
-        def run_gender_inference(source, items):
+        def run_gender_inference(source: Any, items: Any) -> tuple[Any, Any]:
             """The vote over a speaker's clips: ``({speaker: {label: summed prob}}, {speaker: n})``."""
             probs: dict[int, dict[str, float]] = {}
             counts: dict[int, int] = {}

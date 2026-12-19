@@ -182,7 +182,7 @@ def _print_quick_projections(audio_duration: float, rt_factor: float, total_mean
 
 def print_detailed_report(
     all_results: list[dict],
-    all_vram: list[dict],
+    all_vram: list[dict | None],
     file_meta: dict,
     file_uuid: str,
 ) -> None:
@@ -246,7 +246,7 @@ def print_detailed_report(
     print('=' * 76)
 
 
-def print_vram_summary(all_vram: list[dict]) -> None:
+def print_vram_summary(all_vram: list[dict | None]) -> None:
     """Print VRAM profiler summary (compact mode)."""
     valid = [v for v in all_vram if v is not None]
     if not valid:

@@ -52,8 +52,8 @@ fi
 # A migrated install has every one-time pass flagged done; seeded rows have no media objects, so an
 # unflagged snapshot makes the stack re-run the imohash/thumbnail/normalization passes during the load
 # run (loadrun2 R1: 34k NoSuchKey failures, Redis 77% CPU). Keys are the code's own constants:
-# tasks/imohash_recompute.py RECOMPUTE_FLAG_KEY, core/constants.py THUMBNAIL_*_DONE_KEY,
-# tasks/speaker_embedding_migration.py NORMALIZATION_DONE_KEY.
+# tasks/files/imohash_recompute.py RECOMPUTE_FLAG_KEY, core/constants.py THUMBNAIL_*_DONE_KEY,
+# tasks/embeddings/speaker_embedding_migration.py NORMALIZATION_DONE_KEY.
 psql_in -c "INSERT INTO system_settings (key, value, description) VALUES
   ('imohash_package_recompute_complete','true','load seed: one-time pass marked done'),
   ('thumbnail_webp_migration_done','true','load seed: one-time pass marked done'),

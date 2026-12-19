@@ -14,7 +14,7 @@ shrinking, share one scan:
   ``hadolint ignore``, ``stylelint-disable``, ``markdownlint-disable``, ``gitleaks:allow``,
   ``trivy:ignore`` and ``dockerfile-exempt: <reason>``. A shell, hadolint, stylelint, markdownlint
   or trivy directive with no rule id counts here too. Key ``kind::path``.
-* ``baselines/suppression_counts.txt``: every suppression of every kind (a ``# mypy: disable-error-code=`` file pragma is the kind ``mypy-pragma``) (also the reasoned ones)
+* ``limits/suppression_counts.txt``: every suppression of every kind (a ``# mypy: disable-error-code=`` file pragma is the kind ``mypy-pragma``) (also the reasoned ones)
   per ``kind::tree``, plus Rust ``#[expect(`` outside test code. A new suppression fails unless
   ``allowlists/suppressions.txt`` holds ``kind::tree<TAB>extra<TAB>phase-review <reason>``.
 
@@ -582,7 +582,7 @@ def main(argv: list[str] | None = None) -> int:
         paths = {
             'hard': args.baseline or guards / 'baselines' / 'suppressions.txt',
             'reasons': args.reasons_baseline or guards / 'baselines' / 'suppression_reasons.txt',
-            'counts': args.counts_baseline or guards / 'baselines' / 'suppression_counts.txt',
+            'counts': args.counts_baseline or guards / 'limits' / 'suppression_counts.txt',
             'type-ignore': args.type_ignore_baseline or guards / 'baselines' / 'type_ignore.txt',
         }
         ti_allow = bl.load_allowlist(

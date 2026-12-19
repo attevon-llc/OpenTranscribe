@@ -7,13 +7,9 @@
 
 mod common;
 
-use common::{SECRET, http_get};
+use common::{http_get, serving_registered};
 use ot_engine_config::{LoadInputs, MapEnv, load};
-use ot_engine_server::routes;
-use ot_engine_server::secret::Secret;
-use ot_engine_server::serve;
 use ot_engine_server::settings::Settings;
-use tokio::sync::oneshot;
 
 async fn health_with(classes: &str) -> serde_json::Value {
     health_of("rtx3080ti-12g", classes).await
@@ -40,17 +36,10 @@ async fn health_over(
     let mut s = Settings::from_loaded(&loaded).unwrap();
     s.http_bind = "127.0.0.1:0".parse().unwrap();
     s.grpc_bind = "127.0.0.1:0".parse().unwrap();
-    let secret = Secret::from_bytes(SECRET.as_bytes()).unwrap();
-    let bound = serve::bind(s, secret, routes::register).await.unwrap();
-    let http = bound.http_addr().unwrap();
-    let (stop, stopped) = oneshot::channel::<()>();
-    let done = tokio::spawn(bound.run(async move {
-        let _ = stopped.await;
-    }));
-    let health = serde_json::from_str(&http_get(http, "/healthz", None).await.1).unwrap();
-    let _ = stop.send(());
-    done.await.unwrap();
-    health
+    serving_registered(s, |http| async move {
+        serde_json::from_str(&http_get(http, "/healthz", None).await.1).unwrap()
+    })
+    .await
 }
 
 #[tokio::test]

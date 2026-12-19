@@ -65,6 +65,27 @@ context).
 `rehearse` also runs `nginx -t` in the frontend and docs arm64 legs on the arm64 host before anything is
 pushed (criterion `arm64-web-legs-run`, blocking: with no reachable `remote-arm64` context it fails with a clear message and the recorded way past it is `--force-rehearse "reason"`).
 
+## Reusing a stage that passed on the same content
+
+`test`, `scan` and `rehearse` record the content key they passed on (`key=` in
+`.release/<version>/steps/<stage>`). When the stage is asked to run again and its entry is
+`status=done` with the same key, `release.sh` records `status=done` with `reused_from=<when it ran>`
+and does not run it. The key (`scripts/pipeline/cache.py`) covers:
+
+- the tree (`git rev-parse HEAD^{tree}`), so any content change runs the stage;
+- every leg image ID in `legs.tsv`, so a reused `test` still describes the images `tag` compares;
+- the stage command and the scripts that run it;
+- the declared environment (`OT_*`, `RELEASE_*`, `SKIP` and the other families `cache.py` lists);
+- the tool versions of the stage: Docker, Compose, the NVIDIA driver and GPUs, the backend venv and
+  `node_modules`, and for `scan` the scanner versions and the UTC day, since advisories change daily.
+
+The stage runs when the tree is dirty (untracked files included), `legs.tsv` is missing, the earlier
+entry failed or was overridden, the rehearsal was waived by `--patch` (no key is recorded then), or
+`--no-reuse` (`RELEASE_NO_REUSE=1`) is passed. `preflight` and `verify` are never reused: they read
+state outside the tree (the signing keyring, the registry, test media). The rehearsal's key does not
+cover the published images it upgrades from or the test media outside the tree; run
+`release.sh rehearse <v> --no-reuse` when either changed.
+
 ## Running the test stage
 
 The `test` stage runs the dev gate on its own isolated `--fresh` stack, never the dev stack or live data

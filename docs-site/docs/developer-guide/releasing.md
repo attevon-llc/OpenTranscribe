@@ -36,11 +36,13 @@ Useful flags on `run`:
 | `--yes` | Required for `tag`, `publish`, `promote` and `finish`; also approves `rehearse` and `smoke` stopping and restarting the live stack |
 | `--serial` | `run` only: keep the strictly ordered schedule (also `RELEASE_SERIAL=1`). Default: `build` first, then `test` beside `scan` when both are selected |
 | `--host-arch-only` | Build, scan and rehearse only the host-architecture (linux/amd64) legs (also `RELEASE_HOST_ARCH_ONLY=1`). See [Release run details](./release-run-details.md#host-arch-only-builds) |
+| `--no-reuse` | Run `test`, `scan` and `rehearse` even when their ledger entry passed on the same content key (also `RELEASE_NO_REUSE=1`). See [Release run details](./release-run-details.md#reusing-a-stage-that-passed-on-the-same-content) |
 | `--patch` | Verify the version delta is a patch and, if the diff allows, waive the rehearsal scenarios — see [Cutting a patch release](./release-run-details.md#cutting-a-patch-release) |
 
 State lives in `.release/<version>/steps/` (gitignored) and records status,
 operator, git SHA, when the stage started, how long it took (`started=`, `duration_s=`),
-and any override — so a release that dies at hour three
+the content key a passing `test`, `scan` or `rehearse` ran on (`key=`), `reused_from=` for a stage
+that was not run again because it passed on that key, and any override — so a release that dies at hour three
 resumes rather than restarting.
 
 **Start a real run from a clean ledger.** After rehearsals the table accumulates

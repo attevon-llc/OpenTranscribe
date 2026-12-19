@@ -30,6 +30,10 @@ gr_capture_stack_diagnostics() {
     mkdir -p "$dir" || return 0
     docker ps -a --filter "label=com.docker.compose.project=${project}" \
         --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}' >"$dir/ps.txt" 2>&1 || true
+    # Name, project and published host ports, read while the stack is up: the stock chain's
+    # stock-install-on-stock-ports criterion is judged from this file (65-rehearse.sh).
+    docker ps -a --filter "label=com.docker.compose.project=${project}" \
+        --format '{{.Names}}\t{{.Label "com.docker.compose.project"}}\t{{.Ports}}' >"$dir/published.tsv" 2>&1 || true
     : >"$dir/state.txt"
     while IFS= read -r name; do
         [[ -n "$name" ]] || continue

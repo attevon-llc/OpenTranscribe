@@ -807,6 +807,14 @@ record footprint-small "${fp_small_line%%$'\t'*}" "${fp_small_line#*$'\t'}" \
     "read the REPORT.md and footprints.tsv of the --footprint small run" "${PATCH_SKIP_REASON:+waived}"
 record footprint-standard "${fp_standard_line%%$'\t'*}" "${fp_standard_line#*$'\t'}" \
     "read the REPORT.md and footprints.tsv of Scenario A" "${PATCH_SKIP_REASON:+waived}"
+# The stock chain's proof of a stock install on stock names and ports (plan 7.1).
+if [[ -n "$PATCH_SKIP_REASON" ]]; then
+    stock_line="not-measured"$'\t'"$PATCH_SKIP_REASON"
+else
+    stock_line="$(rh_stock_install_outcome)"
+fi
+record stock-install-on-stock-ports "${stock_line%%$'\t'*}" "${stock_line#*$'\t'}" \
+    "read diagnostics/published.tsv under Scenario A-std's run root" "${PATCH_SKIP_REASON:+waived}"
 record upgrade-from-previous "$(scenario_outcome "$upgrade_rc" "$PATCH_SKIP_REASON")" \
     "${PATCH_SKIP_REASON:-test-upgrade.sh rc=$upgrade_rc}" \
     "read the REPORT.md under its TEST_ROOT" "${PATCH_SKIP_REASON:+waived}"

@@ -27,6 +27,8 @@ RH_STATE_DIR="${OT_REHEARSE_STATE_DIR:-$REPO_ROOT/.release/${VERSION:-unknown}/r
 source "$REPO_ROOT/scripts/lib/port-blocks.sh"
 # shellcheck source=scripts/release-tests/lib/scenario-names.sh
 source "$REPO_ROOT/scripts/release-tests/lib/scenario-names.sh"
+# shellcheck source=scripts/release-tests/lib/test-runs-dir.sh
+source "$REPO_ROOT/scripts/release-tests/lib/test-runs-dir.sh"
 
 rh_head() { git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown; }
 
@@ -270,6 +272,8 @@ rh_run_scenario() {
                 rh_gpu_allowed || exit $?
                 rehearse_timed "Scenario ${id}" ./scripts/release-tests/test-fresh-install.sh --yes ${fp[@]+"${fp[@]}"}
             ) || rc=$?
+            # The run root (its REPORT.md and diagnostics), as test-fresh-install.sh recorded it.
+            cp "$OT_TEST_RUNS_DIR/.last-${ns:-ot-reltest-fresh}" "$RH_STATE_DIR/$id.root" 2>/dev/null || true
             teardown_scenario "Scenario ${id}" "${ns:-$SC_STOCK_PROJECT}" env OT_SCENARIO_NS="$ns" ./scripts/release-tests/test-fresh-install.sh || teardown_rc=$?
             ;;
         B-*)
@@ -355,6 +359,41 @@ rh_upgrade_rc() {
     done < <(rh_scenario_ids)
     ((any)) || agg=3
     echo "$agg"
+}
+
+# stock-install-on-stock-ports: what the stock chain's A-std published while it was up
+# (diagnostics/published.tsv, written before its teardown). Every container must be the stock
+# project's, under a stock name, publishing only stock ports, the frontend on its stock port.
+# Prints "<outcome><TAB><detail>".
+rh_stock_install_outcome() {
+    local root file name project ports port kv n=0 seen=" " frontend="${SC_PORT_VARS[0]#*=}"
+    local -a bad=() stock=()
+    for kv in "${SC_PORT_VARS[@]}"; do stock+=("${kv#*=}"); done
+    [[ -s "$RH_STATE_DIR/A-std.root" ]] || {
+        printf 'not-measured\tScenario A-std recorded no run root\n'; return
+    }
+    root="$(<"$RH_STATE_DIR/A-std.root")"
+    file="$root/diagnostics/published.tsv"
+    [[ -s "$file" ]] || {
+        printf 'not-measured\tno %s (the stack never came up)\n' "$file"; return
+    }
+    while IFS=$'\t' read -r name project ports; do
+        [[ -n "$name" ]] || continue
+        n=$((n + 1))
+        [[ "$project" == "$SC_STOCK_PROJECT" ]] || bad+=("${name} runs under project ${project}")
+        [[ "$name" == "${SC_STOCK_PREFIX}-"* ]] || bad+=("${name} is not a stock name")
+        for port in $(grep -oE ':[0-9]+->' <<<"$ports" | tr -d ':>-' | sort -u); do
+            [[ " ${stock[*]} " == *" ${port} "* ]] || bad+=("${name} publishes ${port}")
+            seen+="${port} "
+        done
+    done <"$file"
+    [[ "$seen" == *" ${frontend} "* ]] || bad+=("nothing published the stock frontend port ${frontend}")
+    if ((${#bad[@]})); then
+        printf 'fail\t%s\n' "${bad[*]}"
+    else
+        printf 'pass\t%d containers of project %s on stock names, host ports%s\n' "$n" "$SC_STOCK_PROJECT" \
+            "$(tr ' ' '\n' <<<"$seen" | sed '/^$/d' | sort -un | tr '\n' ' ' | sed 's/^/ /;s/ $//')"
+    fi
 }
 
 # live-stack-stopped for a run recorded scenario by scenario: each stock scenario wrote whether it

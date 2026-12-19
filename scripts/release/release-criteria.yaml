@@ -319,7 +319,7 @@ stages:
 
   # ─── The scenarios that prove a real user can install and upgrade. ──────
   rehearse:
-    description: The three deployment scenarios, run under the installer's stock names and ports
+    description: The release scenarios; the stock chain (B newest hop, A standard) on the installer's stock names and ports, the rest each in a namespace
     criteria:
       - id: live-stack-stopped
         description: The live deployment is down, so the scenarios can bind ports 5173-5180
@@ -344,6 +344,16 @@ stages:
 
       - id: footprint-standard
         description: Scenario A with the `standard` footprint (today's layout, the default) installs, transcribes the test clip, and leaves a measured record for this commit
+        severity: blocking
+
+      - id: stock-install-on-stock-ports
+        description: >-
+          The stock chain's Scenario A (standard footprint) ran as a real install does: every
+          container of the installer's `opentranscribe` project carries a stock
+          `opentranscribe-*` name, and every host port it publishes is a stock one (5173-5199),
+          the frontend on 5173. Read from the run's diagnostics/published.tsv, captured while the
+          stack was up. The namespaced scenarios (A tiny and small, the older B hops, C) prove
+          everything else; this is the one proof of the stock names and ports.
         severity: blocking
 
       - id: upgrade-from-previous

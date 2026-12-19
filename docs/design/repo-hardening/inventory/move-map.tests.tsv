@@ -4002,3 +4002,4 @@ backend/tests/unit/watch_sources/test_scan_tracking_statements.py	keep	keep	-	-	
 backend/tests/unit/watch_sources/test_watch_source_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/watch_sources/test_watch_source_task_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/user_owned_rows.py	backend/tests/fixtures/user_owned_rows.py	move	TST-8	-	no	applied	rule: helper of 8 folders across tiers (18 users)
+backend/tests/unit/tooling/test_run_in_v070_wrapper.py	keep	keep	-	-	-	keep	-

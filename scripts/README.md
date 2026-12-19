@@ -69,6 +69,7 @@ fails when it is stale.
 | `scripts/bench/rag_corpus_agreement.py` | Do the two evaluation corpora AGREE about which retrieval change is an improvement? |
 | `scripts/bench/reindex_eval_corpus.py` | Re-index an injected eval corpus through the production path, and wait for it. |
 | `scripts/bench/rttm_io.py` | RTTM reading shared by the diarization DER scripts. |
+| `scripts/bench/run-in-v070.sh` | Run Python inside the pinned v0.7.0 backend image: the comparison baseline for every Python-vs-Rust oracle. |
 | `scripts/bench/run-summary-eval.sh` | Measure the multi-slice summary scope and merge rules on a real local model: the quality gate for any change to SECTION_SCOPE_RULES / SECTION_MERGE_RULES. |
 | `scripts/bench/run_benchmark.py` | End-to-end engine-optimization benchmark orchestrator. |
 | `scripts/bench/run_report.py` | A human-readable report of labelled benchmark runs: accuracy beside speed (issue #880 tooling). |

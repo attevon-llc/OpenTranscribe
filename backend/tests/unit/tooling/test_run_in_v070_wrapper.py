@@ -1,0 +1,98 @@
+"""The v0.7.0 oracle wrapper builds a locked-down ``docker run`` and never reaches GPU 0.
+
+``--dry-run`` prints the command without Docker, so these tests need neither the image nor a card.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shlex
+import subprocess
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.unit
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+WRAPPER = REPO_ROOT / "scripts" / "bench" / "run-in-v070.sh"
+PIN = (REPO_ROOT / "scripts" / "bench" / "v070-oracle" / "IMAGE").read_text().strip()
+
+
+def _run(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    inherited = {k: v for k, v in os.environ.items() if k not in ("OT_V070_RO", "OT_V070_RW")}
+    merged = {**inherited, "MODEL_CACHE_DIR": str(REPO_ROOT / "models"), **(env or {})}
+    return subprocess.run(
+        [str(WRAPPER), "--dry-run", *args],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=merged,
+        timeout=60,
+    )
+
+
+def _argv(*args: str, env: dict[str, str] | None = None) -> list[str]:
+    result = _run(*args, env=env)
+    assert result.returncode == 0, result.stderr
+    return shlex.split(result.stdout)
+
+
+def test_the_image_is_pinned_by_sha256() -> None:
+    assert re.fullmatch(r"sha256:[0-9a-f]{64}", PIN)
+    argv = _argv("-I", "x.py")
+    assert PIN in argv
+    assert argv[argv.index(PIN) + 1 :] == ["-I", "x.py"]
+
+
+def test_the_default_run_is_cpu_only_offline_non_root_and_read_only_on_the_checkout() -> None:
+    argv = _argv("x.py")
+    assert argv[argv.index("--network") + 1] == "none"
+    assert "--gpus" not in argv
+    assert "CUDA_VISIBLE_DEVICES=" in argv
+    assert argv[argv.index("--user") + 1] != "0:0"
+    assert not argv[argv.index("--user") + 1].startswith("0:")
+    assert argv[argv.index("--cap-drop") + 1] == "ALL"
+    assert f"{REPO_ROOT}:{REPO_ROOT}:ro" in argv
+
+
+def test_gpu_zero_is_refused() -> None:
+    result = _run("--gpu", "0", "x.py")
+    assert result.returncode == 2
+    assert "never GPU 0" in result.stderr
+    assert "docker" not in result.stdout
+
+
+def test_a_forbidden_gpu_from_the_environment_is_refused() -> None:
+    assert _run("--gpu", "2", "x.py", env={"OT_FORBIDDEN_GPUS": "0,2"}).returncode == 2
+
+
+def test_an_allowed_gpu_is_passed_by_index() -> None:
+    argv = _argv("--gpu", "1", "x.py")
+    assert argv[argv.index("--gpus") + 1] == "device=1"
+    assert "CUDA_DEVICE_ORDER=PCI_BUS_ID" in argv
+    assert "CUDA_VISIBLE_DEVICES=" not in argv
+
+
+def test_rw_and_env_mounts_are_read_write_and_everything_else_stays_read_only() -> None:
+    argv = _argv("--rw", "/some/out", "--ro", "/some/in", "x.py", env={"OT_V070_RW": "/more/out"})
+    mounts = [argv[i + 1] for i, token in enumerate(argv) if token == "-v"]
+    assert "/some/in:/some/in:ro" in mounts
+    assert [m for m in mounts if m.endswith(":rw")] == [
+        "/some/out:/some/out:rw",
+        "/more/out:/more/out:rw",
+    ]
+    assert f"{REPO_ROOT}:{REPO_ROOT}:ro" in mounts
+
+
+def test_network_is_opt_in_and_python_arguments_are_required() -> None:
+    argv = _argv("--net", "x.py")
+    assert argv[argv.index("--network") + 1] != "none"
+    assert _run().returncode == 2
+
+
+def test_an_unpinned_image_override_is_refused() -> None:
+    result = _run("x.py", env={"OT_V070_IMAGE": "davidamacey/opentranscribe-backend:v0.7.0"})
+    assert result.returncode == 2
+    assert "pinned by sha256" in result.stderr

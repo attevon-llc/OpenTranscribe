@@ -266,6 +266,7 @@ def test_must_fire_when_a_step_reruns_the_auditor() -> None:
 PATH_GATED: dict[str, str] = {
     "FRONTEND_ONLY_HOOKS": "frontend",
     "RUST_HOOKS": "rust",
+    "DOCS_HOOKS": "docs",
 }
 #: hooks that need the Rust toolchain in this workflow (the engine gates run in engine.yml).
 RUST_ENTRY_MARKERS = ("engine-spikes", "check_unused_pub.py")
@@ -343,3 +344,23 @@ def test_toolchain_and_cargo_cache_steps_run_only_for_rust_changes() -> None:
         assert "needs.changes.outputs.rust == 'true'" in steps[name].get("if", ""), name
     paths = steps["Cache cargo registry and the hook build output"]["with"]["path"]
     assert "~/.cargo/registry/cache" in paths and ".claude/tmp/cargo-target" in paths
+
+
+def test_docs_hooks_are_exactly_the_ones_that_install_docs_site() -> None:
+    cfg, wf = _load()
+    installs = {
+        h["id"]
+        for h in _hooks(cfg)
+        if "docs-build.sh" in str(h.get("entry", ""))
+        or "cd docs-site && npm ci" in str(h.get("entry", ""))
+    }
+    assert set(wf["env"]["DOCS_HOOKS"].split(",")) == installs
+
+
+def test_docs_site_lock_keys_the_npm_cache_when_the_docs_hooks_run() -> None:
+    _, wf = _load()
+    node = next(
+        s for s in wf["jobs"]["pre-commit-stage"]["steps"] if s.get("name") == "Set up Node.js"
+    )
+    path = node["with"]["cache-dependency-path"]
+    assert "needs.changes.outputs.docs == 'true'" in path and "*/package-lock.json" in path

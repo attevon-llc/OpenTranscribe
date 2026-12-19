@@ -79,6 +79,10 @@ env:
   # with them, so a PR that touches no Rust pays for none of it (pipeline review row N7).
   # test_superseded_hook_skips.py fails if the list or the filter stops covering a hook's files.
   RUST_HOOKS: engine-spikes-fmt,engine-spikes-clippy,engine-spikes-test,engine-spikes-doc,engine-spikes-deny,engine-spikes-shear,whisper-native-fmt,whisper-native-clippy,whisper-native-shear,whisper-native-test,whisper-native-doc-deny,guard-rust-unused-pub
+  # The two hooks that install docs-site (docs-build at the push stage, docs-typecheck at the commit
+  # stage) are skipped unless the PR touches the `docs` paths: a backend-only PR no longer pays an
+  # uncached `npm ci` of docs-site and a Docusaurus build (pipeline review row N8).
+  DOCS_HOOKS: docs-build,docs-typecheck
 
 jobs:
   # The two hook tiers run in PARALLEL legs of one matrix (issue #1099): measured on master PR
@@ -110,8 +114,13 @@ jobs:
         with:
           cache: "pip"
 
+      # When the docs hooks run (they `npm ci` docs-site), its lock keys the npm cache too, so the
+      # cache entry they save holds the docs-site packages; otherwise the frontend lock alone, as
+      # before (pipeline review row N8).
       - name: Set up Node.js
         uses: ./.github/actions/setup-frontend-node
+        with:
+          cache-dependency-path: ${{ (needs.changes.outputs.docs == 'true' || github.event_name == 'workflow_dispatch') && '*/package-lock.json' || 'frontend/package-lock.json' }}
 
       - name: Install system dependencies
         run: |
@@ -201,7 +210,7 @@ jobs:
           # scripts/guards/) cannot find anything on a PR that touches neither; `--all-files`
           # would still run them, which is what made a backend-only PR pay for npm and vite.
           # The `changes` job's frontend filter includes the same roots, plus the hook config.
-          SKIP: ${{ format('{0},{1},{2},{3},{4},{5}', env.SUPERSEDED_COMMIT_HOOKS, env.VACUOUS_COMMIT_HOOKS, env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && env.FRONTEND_ONLY_HOOKS || '', needs.changes.outputs.rust != 'true' && github.event_name != 'workflow_dispatch' && env.RUST_HOOKS || '') }}
+          SKIP: ${{ format('{0},{1},{2},{3},{4},{5},{6}', env.SUPERSEDED_COMMIT_HOOKS, env.VACUOUS_COMMIT_HOOKS, env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && env.FRONTEND_ONLY_HOOKS || '', needs.changes.outputs.rust != 'true' && github.event_name != 'workflow_dispatch' && env.RUST_HOOKS || '', needs.changes.outputs.docs != 'true' && github.event_name != 'workflow_dispatch' && env.DOCS_HOOKS || '') }}
 
       # The check-parity-ledger hook compares the staged change with HEAD; in CI the index IS HEAD,
       # so the `--all-files` run above passes it vacuously. This step is the real check: the
@@ -240,7 +249,7 @@ jobs:
           # Needs the backend venv's torch; the backend-tests job runs the same
           # `generate-openapi.py --check` as a required step. The frontend-only hooks are also
           # skipped when the PR does not touch the frontend (see the pre-commit stage above).
-          SKIP: ${{ format('openapi-snapshot,{0},{1},{2},{3},{4}', env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, env.CHART_GATE_HOOKS, needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && env.FRONTEND_ONLY_HOOKS || '', needs.changes.outputs.rust != 'true' && github.event_name != 'workflow_dispatch' && env.RUST_HOOKS || '') }}
+          SKIP: ${{ format('openapi-snapshot,{0},{1},{2},{3},{4},{5}', env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, env.CHART_GATE_HOOKS, needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && env.FRONTEND_ONLY_HOOKS || '', needs.changes.outputs.rust != 'true' && github.event_name != 'workflow_dispatch' && env.RUST_HOOKS || '', needs.changes.outputs.docs != 'true' && github.event_name != 'workflow_dispatch' && env.DOCS_HOOKS || '') }}
 
       # Loads the FFmpeg.wasm core cached above in Chromium through @ffmpeg/ffmpeg's own worker
       # and extracts audio from a committed MP4. It proves what no other step does: the core
@@ -318,6 +327,7 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
       rust: ${{ steps.filter.outputs.rust }}
+      docs: ${{ steps.filter.outputs.docs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -374,6 +384,15 @@ jobs:
               - '.pre-commit-config.yaml'
               - '.github/workflows/pre-commit.yml'
               - '.github/actions/setup-cargo-tools/**'
+            # Everything the DOCS_HOOKS build or are defined in; the site reads ../VERSION.
+            docs:
+              - 'docs-site/**'
+              - 'VERSION'
+              - 'scripts/build/docs-build.sh'
+              - 'scripts/dev/link-shared-node-modules.sh'
+              - '.pre-commit-config.yaml'
+              - '.github/workflows/pre-commit.yml'
+              - '.github/actions/setup-frontend-node/**'
 
   # Resolves every backend requirements file with `pip install --dry-run` (nothing is
   # installed, no torch download beyond metadata) and fails on ResolutionImpossible. No

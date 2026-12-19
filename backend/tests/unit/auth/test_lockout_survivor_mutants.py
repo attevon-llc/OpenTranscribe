@@ -47,6 +47,7 @@ full wire shape.
 
 from __future__ import annotations
 
+import contextlib
 import json
 from datetime import UTC
 from datetime import datetime
@@ -62,32 +63,7 @@ from app.auth import lockout_store
 from app.auth.lockout_store import InMemoryLockoutStore
 from app.core.config import settings
 
-
-@pytest.fixture(autouse=True)
-def lockout_settings(monkeypatch):
-    """Pin lockout tunables so dev/CI env overrides cannot change the expectations.
-
-    Mirrors ``test_lockout_atomicity.py``'s fixture of the same name/shape.
-    """
-    monkeypatch.setattr(settings, "ACCOUNT_LOCKOUT_ENABLED", True)
-    monkeypatch.setattr(settings, "ACCOUNT_LOCKOUT_THRESHOLD", 3)
-    monkeypatch.setattr(settings, "ACCOUNT_LOCKOUT_DURATION_MINUTES", 15)
-    monkeypatch.setattr(settings, "ACCOUNT_LOCKOUT_MAX_DURATION_MINUTES", 1440)
-    monkeypatch.setattr(settings, "ACCOUNT_LOCKOUT_PROGRESSIVE", True)
-
-
-@pytest.fixture(autouse=True)
-def reset_module_state(monkeypatch):
-    """Clear the module singletons so each test starts on a known store."""
-    monkeypatch.setattr(lockout_store, "_redis_client", None)
-    monkeypatch.setattr(lockout_store, "_in_memory_store", None)
-    monkeypatch.setattr(lockout_store, "_store_initialized", False)
-    monkeypatch.setattr(lockout, "_cas_script", None)
-    monkeypatch.setattr(lockout, "_cas_script_client", None)
-    # issue #810: this fixture set five cached globals but missed `_last_redis_probe`,
-    # so monkeypatch (which only restores what it itself set) left a live
-    # `time.monotonic()` reading behind for whichever test reaches `_get_store()` next.
-    monkeypatch.setattr(lockout_store, "_last_redis_probe", 0.0)
+pytestmark = pytest.mark.usefixtures("lockout_settings", "reset_module_state")
 
 
 @pytest.fixture
@@ -673,6 +649,27 @@ class TestRedisDegradationFallback:
 # ── unlock_account: the boundary ───────────────────────────────────────────────────
 
 
+@contextlib.contextmanager
+def _at_the_exact_expiry_instant(memory_store, identifier: str):
+    """A locked record whose ``locked_until`` equals the clock ``lockout_admin`` reads."""
+    frozen = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
+    record = lockout.LockoutRecord(
+        identifier=identifier,
+        failed_attempts=3,
+        lockout_count=1,
+        locked_until=frozen.isoformat(),
+    )
+    memory_store.set(lockout._lockout_key(identifier), json.dumps(record.to_dict()))
+
+    class _Frozen(datetime):
+        @classmethod
+        def now(cls, tz=None):  # signature must match
+            return frozen
+
+    with patch.object(lockout_admin, "datetime", _Frozen):
+        yield
+
+
 class TestUnlockAccountBoundary:
     def test_at_the_exact_expiry_instant_is_a_no_op(self, memory_store) -> None:
         """``now >= locked_until_dt`` -> ``now > locked_until_dt``: at the exact
@@ -680,21 +677,7 @@ class TestUnlockAccountBoundary:
         "unlock" must report False and touch nothing -- not stamp an audit marker
         for an action that did not do anything."""
         identifier = "unlock-boundary@example.com"
-        frozen = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
-        record = lockout.LockoutRecord(
-            identifier=identifier,
-            failed_attempts=3,
-            lockout_count=1,
-            locked_until=frozen.isoformat(),
-        )
-        memory_store.set(lockout._lockout_key(identifier), json.dumps(record.to_dict()))
-
-        class _Frozen(datetime):
-            @classmethod
-            def now(cls, tz=None):  # signature must match
-                return frozen
-
-        with patch.object(lockout_admin, "datetime", _Frozen):
+        with _at_the_exact_expiry_instant(memory_store, identifier):
             result = lockout_admin.unlock_account(identifier)
 
         assert result is False
@@ -756,21 +739,7 @@ class TestGetLockoutInfoShape:
 
     def test_is_locked_is_false_at_the_exact_expiry_instant(self, memory_store) -> None:
         identifier = "info-boundary@example.com"
-        frozen = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
-        record = lockout.LockoutRecord(
-            identifier=identifier,
-            failed_attempts=3,
-            lockout_count=1,
-            locked_until=frozen.isoformat(),
-        )
-        memory_store.set(lockout._lockout_key(identifier), json.dumps(record.to_dict()))
-
-        class _Frozen(datetime):
-            @classmethod
-            def now(cls, tz=None):  # signature must match
-                return frozen
-
-        with patch.object(lockout_admin, "datetime", _Frozen):
+        with _at_the_exact_expiry_instant(memory_store, identifier):
             info = lockout_admin.get_lockout_info(identifier)
 
         assert info["is_locked"] is False

@@ -26,30 +26,12 @@ import pytest
 
 from app.auth import lockout
 from app.auth import lockout_store
-from app.core.config import settings
+
+pytestmark = pytest.mark.usefixtures("lockout_settings", "reset_module_state")
 
 LOGGER = "app.auth.lockout"
 ALICE = "alice@example.com"
 ALICE_MASKED = "a***@example.com"  # mask_identifier(ALICE); mask_identifier(None) is "***"
-
-
-@pytest.fixture(autouse=True)
-def lockout_settings(monkeypatch):
-    monkeypatch.setattr(settings, "ACCOUNT_LOCKOUT_ENABLED", True)
-    monkeypatch.setattr(settings, "ACCOUNT_LOCKOUT_THRESHOLD", 3)
-    monkeypatch.setattr(settings, "ACCOUNT_LOCKOUT_DURATION_MINUTES", 15)
-    monkeypatch.setattr(settings, "ACCOUNT_LOCKOUT_MAX_DURATION_MINUTES", 1440)
-    monkeypatch.setattr(settings, "ACCOUNT_LOCKOUT_PROGRESSIVE", True)
-
-
-@pytest.fixture(autouse=True)
-def reset_module_state(monkeypatch):
-    monkeypatch.setattr(lockout_store, "_redis_client", None)
-    monkeypatch.setattr(lockout_store, "_in_memory_store", None)
-    monkeypatch.setattr(lockout_store, "_store_initialized", False)
-    monkeypatch.setattr(lockout, "_cas_script", None)
-    monkeypatch.setattr(lockout, "_cas_script_client", None)
-    monkeypatch.setattr(lockout_store, "_last_redis_probe", 0.0)
 
 
 class _CasRedis:

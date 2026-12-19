@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import argparse
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.services.search.fusion import FusionConfig
 
 FUSION_FLAGS = (
     'fusion',
@@ -56,7 +60,7 @@ def add_fusion_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def build_fusion(args):
+def build_fusion(args: argparse.Namespace) -> FusionConfig | None:
     """Resolve the fusion flags into a ``FusionConfig``, or None for the default.
 
     Unspecified parameters inherit from the *configured* default rather than
@@ -100,7 +104,7 @@ def build_fusion(args):
         raise SystemExit(f'Unusable --fusion configuration: {exc}') from exc
 
 
-def build_budget(args) -> dict[str, int]:
+def build_budget(args: argparse.Namespace) -> dict[str, int]:
     """The 48/12/4 sweep's overrides, omitting anything the caller did not set.
 
     Omitted rather than defaulted here so the harness's own defaults — which

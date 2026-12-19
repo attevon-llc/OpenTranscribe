@@ -17,40 +17,13 @@ from unittest.mock import patch
 
 import pytest
 
-from app.models.media import MediaFile
-from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
+from tests.fixtures.media_rows import add_flushed_mp4
+from tests.fixtures.media_rows import add_flushed_speaker
 
 _DELAY = "app.tasks.search.rename_propagation_task.propagate_speaker_rename.delay"
 _TITLE_DELAY = "app.tasks.search.rename_propagation_task.propagate_title_rename.delay"
 _DIGEST_DELAY = "app.tasks.search.rename_propagation_task.regenerate_rename_digests.delay"
-
-
-def _make_media_file(db_session, user, name: str) -> MediaFile:
-    media_file = MediaFile(
-        uuid=str(uuid_mod.uuid4()),
-        user_id=user.id,
-        filename=f"{name}.mp4",
-        storage_path=f"test/{name}.mp4",
-        content_type="video/mp4",
-        file_size=1000,
-    )
-    db_session.add(media_file)
-    db_session.flush()
-    return media_file
-
-
-def _make_speaker(db_session, user, media_file, name: str, **kwargs) -> Speaker:
-    speaker = Speaker(
-        uuid=str(uuid_mod.uuid4()),
-        media_file_id=media_file.id,
-        user_id=user.id,
-        name=name,
-        **kwargs,
-    )
-    db_session.add(speaker)
-    db_session.flush()
-    return speaker
 
 
 @pytest.fixture
@@ -90,8 +63,8 @@ class TestSpeakerRenameEndpoint:
         self, client, db_session, normal_user, user_token_headers, quiet_opensearch
     ):
         """An unlabelled speaker's chunks carry ``name`` — that is the string to match."""
-        media_file = _make_media_file(db_session, normal_user, "first-label")
-        speaker = _make_speaker(db_session, normal_user, media_file, "SPEAKER_00")
+        media_file = add_flushed_mp4(db_session, normal_user, "first-label")
+        speaker = add_flushed_speaker(db_session, normal_user, media_file, "SPEAKER_00")
 
         with patch(_DELAY) as delay_mock:
             resp = client.put(
@@ -115,8 +88,8 @@ class TestSpeakerRenameEndpoint:
         self, client, db_session, normal_user, user_token_headers, quiet_opensearch
     ):
         """Once labelled, chunks carry the display name — matching ``name`` finds nothing."""
-        media_file = _make_media_file(db_session, normal_user, "relabel")
-        speaker = _make_speaker(
+        media_file = add_flushed_mp4(db_session, normal_user, "relabel")
+        speaker = add_flushed_speaker(
             db_session, normal_user, media_file, "SPEAKER_00", display_name="Dana"
         )
 
@@ -143,8 +116,8 @@ class TestSpeakerRenameEndpoint:
         forever and the search facet went on offering a name that existed
         nowhere else.
         """
-        media_file = _make_media_file(db_session, normal_user, "cleared-label")
-        speaker = _make_speaker(
+        media_file = add_flushed_mp4(db_session, normal_user, "cleared-label")
+        speaker = add_flushed_speaker(
             db_session, normal_user, media_file, "SPEAKER_00", display_name="Dana"
         )
 
@@ -173,8 +146,8 @@ class TestSpeakerRenameEndpoint:
         so ``old_names`` computed the raw diarizer label — a filter the
         ``update_by_query`` never matched, silently leaving the drift in place.
         """
-        media_file = _make_media_file(db_session, normal_user, "suggestion-relabel")
-        speaker = _make_speaker(
+        media_file = add_flushed_mp4(db_session, normal_user, "suggestion-relabel")
+        speaker = add_flushed_speaker(
             db_session,
             normal_user,
             media_file,
@@ -205,8 +178,8 @@ class TestSpeakerRenameEndpoint:
         speaker with no display name changes what the chunks should carry — but
         dispatch keyed solely off ``display_name`` and propagated nothing.
         """
-        media_file = _make_media_file(db_session, normal_user, "name-only")
-        speaker = _make_speaker(db_session, normal_user, media_file, "SPEAKER_00")
+        media_file = add_flushed_mp4(db_session, normal_user, "name-only")
+        speaker = add_flushed_speaker(db_session, normal_user, media_file, "SPEAKER_00")
 
         with patch(_DELAY) as delay_mock:
             resp = client.put(
@@ -228,8 +201,8 @@ class TestSpeakerRenameEndpoint:
         Without this, the two tests above would also pass if dispatch fired on
         every update regardless of whether the indexed value moved.
         """
-        media_file = _make_media_file(db_session, normal_user, "name-under-label")
-        speaker = _make_speaker(
+        media_file = add_flushed_mp4(db_session, normal_user, "name-under-label")
+        speaker = add_flushed_speaker(
             db_session, normal_user, media_file, "SPEAKER_00", display_name="Dana"
         )
 
@@ -247,8 +220,8 @@ class TestSpeakerRenameEndpoint:
         self, client, db_session, normal_user, user_token_headers, quiet_opensearch
     ):
         """No rewrite means no work and no cache invalidation."""
-        media_file = _make_media_file(db_session, normal_user, "no-op")
-        speaker = _make_speaker(
+        media_file = add_flushed_mp4(db_session, normal_user, "no-op")
+        speaker = add_flushed_speaker(
             db_session, normal_user, media_file, "SPEAKER_00", display_name="Dana"
         )
 
@@ -272,8 +245,8 @@ class TestSpeakerRenameEndpoint:
         db_session.add(profile)
         db_session.flush()
 
-        edited_file = _make_media_file(db_session, normal_user, "profile-edited")
-        edited = _make_speaker(
+        edited_file = add_flushed_mp4(db_session, normal_user, "profile-edited")
+        edited = add_flushed_speaker(
             db_session,
             normal_user,
             edited_file,
@@ -281,8 +254,8 @@ class TestSpeakerRenameEndpoint:
             profile_id=profile.id,
             display_name="Old Name",
         )
-        other_file = _make_media_file(db_session, normal_user, "profile-other")
-        _make_speaker(
+        other_file = add_flushed_mp4(db_session, normal_user, "profile-other")
+        add_flushed_speaker(
             db_session,
             normal_user,
             other_file,
@@ -340,8 +313,8 @@ class TestSpeakerProfileUpdateEndpoint:
         db_session.add(profile)
         db_session.flush()
 
-        labelled_file = _make_media_file(db_session, normal_user, "profile-put-labelled")
-        _make_speaker(
+        labelled_file = add_flushed_mp4(db_session, normal_user, "profile-put-labelled")
+        add_flushed_speaker(
             db_session,
             normal_user,
             labelled_file,
@@ -349,12 +322,12 @@ class TestSpeakerProfileUpdateEndpoint:
             profile_id=profile.id,
             display_name="Bob",
         )
-        unlabelled_file = _make_media_file(db_session, normal_user, "profile-put-unlabelled")
-        unlabelled = _make_speaker(
+        unlabelled_file = add_flushed_mp4(db_session, normal_user, "profile-put-unlabelled")
+        unlabelled = add_flushed_speaker(
             db_session, normal_user, unlabelled_file, "SPEAKER_07", profile_id=profile.id
         )
-        suggested_file = _make_media_file(db_session, normal_user, "profile-put-suggested")
-        _make_speaker(
+        suggested_file = add_flushed_mp4(db_session, normal_user, "profile-put-suggested")
+        add_flushed_speaker(
             db_session,
             normal_user,
             suggested_file,
@@ -366,7 +339,7 @@ class TestSpeakerProfileUpdateEndpoint:
         )
         # Shares a file with a member but belongs to no profile: a profile rename
         # must not sweep it along, or an unrelated speaker's chunks get rewritten.
-        bystander = _make_speaker(
+        bystander = add_flushed_speaker(
             db_session,
             normal_user,
             labelled_file,
@@ -407,8 +380,8 @@ class TestSpeakerProfileUpdateEndpoint:
         db_session.add(profile)
         db_session.flush()
 
-        media_file = _make_media_file(db_session, normal_user, "profile-put-coalesce")
-        _make_speaker(
+        media_file = add_flushed_mp4(db_session, normal_user, "profile-put-coalesce")
+        add_flushed_speaker(
             db_session,
             normal_user,
             media_file,
@@ -416,7 +389,9 @@ class TestSpeakerProfileUpdateEndpoint:
             profile_id=profile.id,
             display_name="Bob",
         )
-        _make_speaker(db_session, normal_user, media_file, "SPEAKER_07", profile_id=profile.id)
+        add_flushed_speaker(
+            db_session, normal_user, media_file, "SPEAKER_07", profile_id=profile.id
+        )
 
         resp = client.put(
             f"/api/speaker-profiles/profiles/{profile.uuid}?name=Robert",
@@ -446,8 +421,8 @@ class TestSpeakerProfileUpdateEndpoint:
         db_session.add(profile)
         db_session.flush()
 
-        media_file = _make_media_file(db_session, normal_user, "profile-put-desc-only")
-        member = _make_speaker(
+        media_file = add_flushed_mp4(db_session, normal_user, "profile-put-desc-only")
+        member = add_flushed_speaker(
             db_session, normal_user, media_file, "SPEAKER_00", profile_id=profile.id
         )
 
@@ -477,8 +452,8 @@ class TestProfileRenameCapture:
         db_session.add(profile)
         db_session.flush()
 
-        labelled_file = _make_media_file(db_session, normal_user, "capture-labelled")
-        _make_speaker(
+        labelled_file = add_flushed_mp4(db_session, normal_user, "capture-labelled")
+        add_flushed_speaker(
             db_session,
             normal_user,
             labelled_file,
@@ -486,8 +461,8 @@ class TestProfileRenameCapture:
             profile_id=profile.id,
             display_name="Bob",
         )
-        unlabelled_file = _make_media_file(db_session, normal_user, "capture-unlabelled")
-        unlabelled = _make_speaker(
+        unlabelled_file = add_flushed_mp4(db_session, normal_user, "capture-unlabelled")
+        unlabelled = add_flushed_speaker(
             db_session, normal_user, unlabelled_file, "SPEAKER_07", profile_id=profile.id
         )
 
@@ -533,8 +508,8 @@ class TestProfileRenameCapture:
         db_session.add(profile)
         db_session.flush()
 
-        media_file = _make_media_file(db_session, normal_user, "suggestion-linked")
-        _make_speaker(
+        media_file = add_flushed_mp4(db_session, normal_user, "suggestion-linked")
+        add_flushed_speaker(
             db_session,
             normal_user,
             media_file,
@@ -571,13 +546,15 @@ class TestRetroactiveAutoApply:
         from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
         from app.services.speakers.speaker_update import _apply_high_confidence_match
 
-        source_file = _make_media_file(db_session, normal_user, "auto-source")
-        target_file = _make_media_file(db_session, normal_user, "auto-target")
-        labelled = _make_speaker(
+        source_file = add_flushed_mp4(db_session, normal_user, "auto-source")
+        target_file = add_flushed_mp4(db_session, normal_user, "auto-target")
+        labelled = add_flushed_speaker(
             db_session, normal_user, source_file, "SPEAKER_00", display_name="Dana"
         )
         # ``_process_speaker_match`` stamps the similarity before calling this.
-        matched = _make_speaker(db_session, normal_user, target_file, "SPEAKER_03", confidence=0.91)
+        matched = add_flushed_speaker(
+            db_session, normal_user, target_file, "SPEAKER_03", confidence=0.91
+        )
 
         # `trigger` is plain data, never an ORM instance: the session-lifetime rule
         # (backend/app/tasks/CLAUDE.md) requires the read phase to hand on values,
@@ -603,7 +580,7 @@ class TestTitleRename:
         from app.api.endpoints.files.crud import update_media_file
         from app.schemas.media import MediaFileUpdate
 
-        media_file = _make_media_file(db_session, normal_user, "titled")
+        media_file = add_flushed_mp4(db_session, normal_user, "titled")
         media_file.title = "Old title"
         db_session.flush()
 
@@ -631,7 +608,7 @@ class TestTitleRename:
         from app.api.endpoints.files.crud import update_media_file
         from app.schemas.media import MediaFileUpdate
 
-        media_file = _make_media_file(db_session, normal_user, "same-title")
+        media_file = add_flushed_mp4(db_session, normal_user, "same-title")
         media_file.title = "Same title"
         db_session.flush()
 
@@ -706,8 +683,8 @@ class TestReprocessSpeakerLLMStageClear:
     ):
         from app.api.endpoints.files.reprocess_clear import clear_selective_data
 
-        media_file = _make_media_file(db_session, normal_user, "reprocess-speaker-llm")
-        moved = _make_speaker(
+        media_file = add_flushed_mp4(db_session, normal_user, "reprocess-speaker-llm")
+        moved = add_flushed_speaker(
             db_session,
             normal_user,
             media_file,
@@ -718,7 +695,7 @@ class TestReprocessSpeakerLLMStageClear:
         )
         # Controls, same call: neither a sub-threshold suggestion nor a confident LLM
         # one was ever the canonical label, so clearing them must not dispatch a no-op.
-        _make_speaker(
+        add_flushed_speaker(
             db_session,
             normal_user,
             media_file,
@@ -727,7 +704,7 @@ class TestReprocessSpeakerLLMStageClear:
             confidence=0.95,
             suggestion_source="llm_analysis",
         )
-        unmoved = _make_speaker(
+        unmoved = add_flushed_speaker(
             db_session,
             normal_user,
             media_file,
@@ -764,8 +741,8 @@ class TestSpeakerIdentificationPredictionPropagation:
 
         from app.tasks.speakers.speaker_identification_task import _store_speaker_predictions
 
-        media_file = _make_media_file(db_session, normal_user, "llm-prediction")
-        speaker = _make_speaker(db_session, normal_user, media_file, "SPEAKER_01")
+        media_file = add_flushed_mp4(db_session, normal_user, "llm-prediction")
+        speaker = add_flushed_speaker(db_session, normal_user, media_file, "SPEAKER_01")
 
         predictions = {
             "speaker_predictions": [
@@ -808,8 +785,8 @@ class TestSpeakerIdentificationPredictionPropagation:
 
         from app.tasks.speakers.speaker_identification_task import _store_speaker_predictions
 
-        media_file = _make_media_file(db_session, normal_user, "llm-weak-prediction")
-        speaker = _make_speaker(db_session, normal_user, media_file, "SPEAKER_01")
+        media_file = add_flushed_mp4(db_session, normal_user, "llm-weak-prediction")
+        speaker = add_flushed_speaker(db_session, normal_user, media_file, "SPEAKER_01")
 
         predictions = {
             "speaker_predictions": [

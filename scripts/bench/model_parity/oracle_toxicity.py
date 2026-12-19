@@ -50,7 +50,7 @@ def main() -> int:
     paths, items = inputs_for(args.model)
     items = oc.limited(items, args.limit)
 
-    def compute():
+    def compute() -> oc.OracleResult:
         oc.bootstrap_app()
         import torch
         from transformers import pipeline

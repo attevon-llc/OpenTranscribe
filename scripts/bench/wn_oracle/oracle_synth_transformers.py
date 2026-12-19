@@ -31,7 +31,9 @@ from __future__ import annotations
 
 import argparse
 import os
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from wn_common import (
     SYNTH_VALID_FRAMES,
@@ -46,7 +48,9 @@ FULL_INPUT = 1  # the input whose every activation is stored: full length, 40 gr
 ENCODER_ONLY_INPUTS = (2, 3, 4)  # inputs whose encoder output is stored
 
 
-def greedy(model, enc, prompt: list[int], suppress: list[int], begin: list[int], eot: int):
+def greedy(
+    model: Any, enc: Any, prompt: list[int], suppress: list[int], begin: list[int], eot: int
+) -> tuple[list[int], float]:
     """Greedy decode with the baseline's rules; returns ``(tokens, smallest margin)``."""
     import torch
 
@@ -71,7 +75,7 @@ def greedy(model, enc, prompt: list[int], suppress: list[int], begin: list[int],
     return out[len(prompt) :], margin
 
 
-def stage_activations(model, features, tokens: list[int]) -> dict:
+def stage_activations(model: Any, features: Any, tokens: list[int]) -> dict:
     """Encoder and decoder activations of one input, channel-last as the kernels see them.
 
     Keys: ``conv1`` and ``conv2`` (after GELU), ``enc_in`` (conv2 plus positions),
@@ -86,8 +90,8 @@ def stage_activations(model, features, tokens: list[int]) -> dict:
     dec_model = model.model.decoder
     seen: dict[str, torch.Tensor] = {}
 
-    def keep(name):
-        def hook(_module, _args, output):
+    def keep(name: Any) -> Callable[..., None]:
+        def hook(_module: Any, _args: Any, output: Any) -> None:
             seen[name] = (output[0] if isinstance(output, tuple) else output)[0]
 
         return hook
@@ -128,7 +132,7 @@ def stage_activations(model, features, tokens: list[int]) -> dict:
     return {k: v.detach().float().contiguous() for k, v in out.items()}
 
 
-def token_timestamps(model, features, valid: int) -> dict:
+def token_timestamps(model: Any, features: Any, valid: int) -> dict:
     """`generate(return_token_timestamps=True)` for one input: its token ids and timestamps."""
     import torch
 

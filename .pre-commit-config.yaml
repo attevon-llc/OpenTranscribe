@@ -514,19 +514,19 @@ repos:
         entry: python3 scripts/guards/check_plan_coverage.py
         language: system
         pass_filenames: false
-        files: ^(backend/app/.*\.py|backend/tests/.*\.py|scripts/guards/(check_plan_coverage|_baseline|_ast_scan)\.py|scripts/guards/baselines/plan_coverage\.txt)$
+        files: ^(backend/app/.*\.py|backend/tests/.*\.py|scripts/guards/(check_plan_coverage|_baseline|_ast_scan)\.py|scripts/guards/(baselines|allowlists)/plan_coverage\.txt)$
       - id: guard-sql-layer
         name: SQL, execution and connections stay in the repository layer; no OFFSET paging (baselined)
         entry: python3 scripts/guards/check_sql_layer.py
         language: system
         pass_filenames: false
-        files: ^(backend/app/.*\.py|scripts/guards/(check_sql_layer|_baseline|_ast_scan)\.py|scripts/guards/baselines/sql_layer\.txt)$
+        files: ^(backend/app/.*\.py|scripts/guards/(check_sql_layer|_baseline|_ast_scan)\.py|scripts/guards/(baselines|allowlists)/sql_layer\.txt)$
       - id: guard-query-bounds
         name: pages have a total order, reads a bound, no query per row (baselined)
         entry: python3 scripts/guards/check_query_bounds.py
         language: system
         pass_filenames: false
-        files: ^(backend/app/.*\.py|scripts/guards/(check_query_bounds|check_sql_layer|_baseline|_ast_scan)\.py|scripts/guards/baselines/query_bounds\.txt)$
+        files: ^(backend/app/.*\.py|scripts/guards/(check_query_bounds|check_sql_layer|_baseline|_ast_scan)\.py|scripts/guards/(baselines|allowlists)/query_bounds\.txt)$
       - id: guard-raw-env
         name: environment reads go through the settings module (baselined)
         entry: python3 scripts/guards/check_raw_env.py
@@ -834,7 +834,7 @@ repos:
         entry: python3 scripts/guards/check_docs_pages.py
         language: system
         pass_filenames: false
-        files: ^(docs-site/(docs/|sidebars\.ts|docusaurus\.config\.ts)|scripts/guards/(check_docs_pages\.py|_baseline\.py|baselines/docs_(pages|routes)\.txt))
+        files: ^(docs-site/(docs/|sidebars\.ts|docusaurus\.config\.ts)|scripts/guards/(check_docs_pages\.py|_baseline\.py|(baselines/docs_pages|contracts/docs_routes)\.txt))
       - id: guard-readme-budget
         name: README budget (root 80 lines, others 60; generated blocks not counted; baselined)
         entry: python3 scripts/guards/check_readme_budget.py

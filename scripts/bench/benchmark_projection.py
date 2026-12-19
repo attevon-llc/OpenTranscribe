@@ -227,7 +227,7 @@ def read_benchmark_csv(csv_path: str) -> dict:
         return {}
 
 
-def main():
+def main() -> None:
     """Analyse the database and print the reprocessing-time projection."""
     parser = argparse.ArgumentParser(
         description='Database analysis and reprocessing time projection',

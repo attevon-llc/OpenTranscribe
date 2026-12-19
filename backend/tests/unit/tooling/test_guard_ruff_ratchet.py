@@ -6,26 +6,14 @@ against it, so a guard that scans nothing or lets a ``noqa`` hide a handler fail
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 from pathlib import Path
-from types import ModuleType
 
 import pytest
 
-_GUARD_PATH = Path(__file__).resolve().parents[4] / "scripts" / "guards" / "check_ruff_ratchet.py"
+from tests.unit.tooling._guard_harness import load_guard
+from tests.unit.tooling._guard_harness import target_tree
 
-
-def _load_guard() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("check_ruff_ratchet_under_test", _GUARD_PATH)
-    assert spec is not None and spec.loader is not None, f"cannot load {_GUARD_PATH}"
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-guard = _load_guard()
+guard = load_guard("check_ruff_ratchet.py")
 
 COMPLEX_16 = "def probe(x):\n" + "".join(
     f"    if x == {i}:\n        return {i}\n" for i in range(15)
@@ -35,13 +23,7 @@ BROAD = "def f():\n    try:\n        return 1\n    except Exception:  # noqa: BL
 
 
 def _tree(tmp_path: Path, files: dict[str, str] | None = None) -> Path:
-    for target in guard.TARGETS:
-        (tmp_path / target).mkdir(parents=True, exist_ok=True)
-    for rel, body in (files or {}).items():
-        path = tmp_path / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(body, encoding="utf-8")
-    return tmp_path
+    return target_tree(tmp_path, guard.TARGETS, files)
 
 
 def _run(root: Path, *extra: str) -> tuple[int, str]:

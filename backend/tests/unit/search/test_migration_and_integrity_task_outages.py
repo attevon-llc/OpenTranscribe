@@ -9,7 +9,7 @@ import pytest
 from opensearchpy.exceptions import ConnectionError as OSConnectionError
 from sqlalchemy.exc import OperationalError
 
-from app.tasks import embedding_migration_v4_scope as scope
+from app.tasks.embeddings import embedding_migration_v4_scope as scope
 from app.tasks.search import opensearch_integrity_task as integrity
 
 

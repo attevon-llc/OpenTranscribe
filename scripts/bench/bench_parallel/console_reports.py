@@ -7,7 +7,7 @@ from bench_parallel.formatting import fmt_duration
 from bench_parallel.models import BatchResult, FileResult
 
 
-def print_batch_summary(result: BatchResult):
+def print_batch_summary(result: BatchResult) -> None:
     """Print summary for a single batch."""
     completed = [fr for fr in result.file_results if fr.status == 'completed']
     errored = [fr for fr in result.file_results if fr.status == 'error']
@@ -69,7 +69,7 @@ def print_batch_summary(result: BatchResult):
     print()
 
 
-def print_queue_analysis(completed: list[FileResult]):
+def print_queue_analysis(completed: list[FileResult]) -> None:
     """Analyze GPU queue contention — how much time files spent waiting."""
     files_with_gpu = [
         fr for fr in completed if fr.stages.get('_gpu_recv') and fr.stages.get('_gpu_end')
@@ -104,7 +104,7 @@ def print_final_summary(
     single_wall: float | None,
     corpus_total_audio_h: float | None = None,
     corpus_name: str | None = None,
-):
+) -> None:
     """Print the final scaling comparison."""
     print(f'\n{"=" * 100}')
     print('PARALLEL SCALING SUMMARY')
@@ -246,7 +246,7 @@ def _print_projected_times(
             )
 
 
-def print_reprocess_projection(all_batches: list[BatchResult]):
+def print_reprocess_projection(all_batches: list[BatchResult]) -> None:
     """Query DB for total audio hours and project reprocessing time."""
     rows = db_query(
         'SELECT COUNT(*), COALESCE(SUM(duration), 0), '

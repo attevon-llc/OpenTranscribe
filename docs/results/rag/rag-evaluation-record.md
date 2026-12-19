@@ -9,7 +9,7 @@ page: stage-by-stage results, bake-off arms, corpus-agreement analysis and probe
 working record, not a published result. Section names are cited from code comments, so rename
 them with care. Relative links to site pages below refer to `docs-site/docs/developer-guide/`.
 
-[`rag-chat.md`](./rag-chat.md) documents how retrieval *works*. This page documents how we know
+[`rag-chat.md`](../../../docs-site/docs/developer-guide/rag-chat.md) documents how retrieval *works*. This page documents how we know
 whether it works **well** — and, just as importantly, the ways a retrieval benchmark can quietly
 lie to you.
 

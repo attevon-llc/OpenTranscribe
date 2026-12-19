@@ -78,7 +78,7 @@ OPTION_SETS: dict[str, dict] = {
 OWN_KEYS = {'language', 'task', 'timestamps', 'hotwords'}
 
 
-def prompt_for(layout: dict, tok, option: dict) -> list[int]:
+def prompt_for(layout: dict, tok: Any, option: dict) -> list[int]:
     """The decoder prompt faster-whisper's ``get_prompt`` builds for these options."""
     prompt: list[int] = []
     if option.get('hotwords'):

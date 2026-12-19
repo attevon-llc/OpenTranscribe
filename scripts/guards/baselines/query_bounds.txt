@@ -1,2 +1,0 @@
-backend/app/services/live/sweeper.py (query_in_loop)	1	three fixed states, each with its own cutoff and keyset cursor, one indexed page per statement (not per row), 2026-12-18 BE-9b.4
-backend/app/services/trash/trash_service.py (query_in_loop)	1	cancelling the in-flight task of a trashed file is jobs.task_cancel.cancel_active_task, a per-file state machine (Redis arm, status write, reconcile dispatch) run only for files that have an active task and isolated per file by its own except; batching it is a jobs-domain change (BE-9a.7)

@@ -30,6 +30,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import Any
 
 SEED = 20261206
 CASES = 64
@@ -41,7 +42,7 @@ def refuse_gpu() -> None:
         sys.exit('refused: run with CUDA_VISIBLE_DEVICES= (CPU oracle)')
 
 
-def case(g, k: int) -> dict:
+def case(g: Any, k: int) -> dict:
     """Return one seeded case and torchaudio's alignment of it."""
     import torch
     import torchaudio.functional as F

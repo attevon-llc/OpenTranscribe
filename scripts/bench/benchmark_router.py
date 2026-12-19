@@ -25,6 +25,10 @@ import json
 import logging
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from tests.eval.harness.routing import RoutingCase
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BACKEND = REPO_ROOT / 'backend'
@@ -57,7 +61,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _qmsum_cases(manifest_root: Path):
+def _qmsum_cases(manifest_root: Path) -> list[RoutingCase]:
     """QMSum's 1,576 human queries, labelled by the harness's own surface rule."""
     from tests.eval.harness import corpora as corpora_mod
     from tests.eval.harness.routing import EXPECTED_INTENT_BY_CLASS, SURFACE_RULE, RoutingCase
@@ -103,7 +107,7 @@ def _synthetic_dates(manifest_root: Path) -> dict[str, str]:
     return dates
 
 
-def _synthetic_cases(manifest_root: Path, data_dir: Path):
+def _synthetic_cases(manifest_root: Path, data_dir: Path) -> list[RoutingCase]:
     """The generator's whole labelled query population, labels true by construction."""
     from tests.eval.harness import corpora as corpora_mod
     from tests.eval.harness.routing import BY_CONSTRUCTION, EXPECTED_INTENT_BY_CLASS, RoutingCase

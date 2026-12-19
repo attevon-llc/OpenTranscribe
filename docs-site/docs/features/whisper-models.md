@@ -2,7 +2,7 @@
 title: "Whisper models: catalog and measurements"
 description: "Whisper models: catalog and measurements"
 ---
-{/*shot: settings-model-library*/}
+![/settings > Transcription > Model library: Install, Set active, Recommended, progress](/img/screenshots/settings/settings-model-library.png)
 
 Part of [features/local-transcription-models](./local-transcription-models.md).
 

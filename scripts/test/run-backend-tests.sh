@@ -138,7 +138,6 @@ assert_summary_is_fresh() {
         return 1
     fi
     local ran_sha ran_epoch age
-    # shellcheck disable=SC1090
     ran_sha=$(sed -n 's/^sha=//p' "$META")
     ran_epoch=$(sed -n 's/^epoch=//p' "$META")
     age=$(($(date +%s) - ${ran_epoch:-0}))

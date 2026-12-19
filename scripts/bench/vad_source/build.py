@@ -16,11 +16,14 @@ Both feed the same packer, faster-whisper's ``collect_chunks`` (``packing.window
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import cast
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from vad_source.activity import SR, WINDOW_SAMPLES, Activity, speech_chunks, window_scores
+
+if TYPE_CHECKING:
+    from faster_whisper.vad import VadOptions
 
 CHUNK_S = 30
 WX_LOWER_S = 15
@@ -53,11 +56,11 @@ class Arm:
 def track_of(activity: Activity, detector: str) -> np.ndarray:
     """The per-frame score the detector thresholds."""
     if detector == 'count':
-        return cast(np.ndarray, (activity.count >= 1).astype(np.float64))
-    return cast(np.ndarray, activity.share)
+        return (activity.count >= 1).astype(np.float64)
+    return activity.share
 
 
-def vad_options(arm: Arm):
+def vad_options(arm: Arm) -> VadOptions:
     """``VadOptions``: A1 opens and closes at 0.5 (no hysteresis), A2 at WhisperX's 0.5 / 0.363."""
     from faster_whisper.vad import VadOptions
 
@@ -100,7 +103,7 @@ def arm_chunks(activity: Activity, n_samples: int, arm: Arm) -> list[dict[str, i
     if arm.split == 'wx':
         score = window_scores(activity.share, n_samples // WINDOW_SAMPLES + 1)
         chunks = split_whisperx(chunks, score)
-    return cast(list[dict[str, int]], chunks)
+    return chunks
 
 
 def study_arms() -> list[Arm]:

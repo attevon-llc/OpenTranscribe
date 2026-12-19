@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sourced by scripts/test/e2e/update-visual-baselines.sh: the library every baseline is photographed
-# against. Needs the caller's log(), die(), colours, REPO_ROOT, REPORT_PY, WORKDIR, DRY_RUN and
+# against. Needs the caller's log_note (scripts/lib/log.sh), die(), colours, REPO_ROOT, REPORT_PY, WORKDIR, DRY_RUN and
 # EXIT_PRECONDITION, and (for seed_capture_corpus) stack-target.sh's st_container on a resolved
 # capture stack.
 #
@@ -66,11 +66,11 @@ ${lines}"
         count=$((count + 1))
     done <<<"$SEED_MANIFEST"
     [[ $count -gt 0 ]] || die "corpus ${CORPUS_ID} selects no file" "$EXIT_PRECONDITION"
-    log "${BLUE}🌱 Expected seed corpus: ${count} file(s), ${CORPUS_ID} v${CORPUS_VERSION} \
+    log_note "${BLUE}🌱 Expected seed corpus: ${count} file(s), ${CORPUS_ID} v${CORPUS_VERSION} \
 from demo bundle ${CORPUS_BUNDLE_VERSION}${NC}"
     while IFS= read -r line; do
         [[ -z "$line" || "$line" == "#"* ]] && continue
-        log "     ${line//$'\t'/  }  bytes"
+        log_note "     ${line//$'\t'/  }  bytes"
     done <<<"$SEED_MANIFEST"
 }
 
@@ -82,13 +82,13 @@ from demo bundle ${CORPUS_BUNDLE_VERSION}${NC}"
 seed_capture_corpus() {
     $DRY_RUN && return 0
     local slice="$WORKDIR/seed-bundle" ctr dest
-    log "${BLUE}🌱 Importing ${CORPUS_ID} v${CORPUS_VERSION} into ${VISUAL_SEED_EMAIL} (no transcription)…${NC}"
+    log_note "${BLUE}🌱 Importing ${CORPUS_ID} v${CORPUS_VERSION} into ${VISUAL_SEED_EMAIL} (no transcription)…${NC}"
     _demo_seed_subset --out "$slice" >/dev/null || {
-        log "${RED}❌ could not write the corpus slice${NC}"; return 1
+        log_note "${RED}❌ could not write the corpus slice${NC}"; return 1
     }
     ctr="$(st_container backend)" || ctr=""
     [[ -n "$ctr" ]] || {
-        log "${RED}❌ no running backend container in ${ST_PROJECT:-?}${NC}"; return 1
+        log_note "${RED}❌ no running backend container in ${ST_PROJECT:-?}${NC}"; return 1
     }
     dest="/tmp/ot-visual-seed-$(basename "$WORKDIR")"
     docker cp "$slice" "$ctr:$dest" || return 1

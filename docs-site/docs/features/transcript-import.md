@@ -4,12 +4,14 @@ description: Bring a transcript you already have (SRT, WebVTT, SBV or an OpenTra
 
 # Transcript import
 
+![Import transcript: Format list and Import](/img/screenshots/upload/import-transcript-dialog.png)
+
 If you already have a transcript, such as captions from another tool or an OpenTranscribe export from
 another server, you can add it to your library without any audio or video. Choose **Import
 transcript** beside Upload. The result is a normal library file you can search, read, summarize, chat
 about, tag and export.
 
-{/*shot: import-transcript-dialog*/}
+![Gallery > Import transcript: Format list and Import](/img/screenshots/upload/import-transcript-dialog.png)
 
 ## Formats
 

@@ -40,7 +40,7 @@ for _handler in (
     _FETCH_OPENER.add_handler(_handler())
 
 
-def _fetch(url, dest):
+def _fetch(url: str, dest: Path) -> str:
     """Download ``url`` to ``dest`` and return its sha256 (the stream is hashed as written)."""
     if urllib.parse.urlparse(url).scheme not in ('https', 'file'):
         raise ValueError(f'refusing to fetch {url!r}: only https and file URLs are allowed')
@@ -52,7 +52,7 @@ def _fetch(url, dest):
     return digest.hexdigest()
 
 
-def _unpack(archive, root):
+def _unpack(archive: Path, root: Path) -> None:
     """Extract ``archive`` under ``root``, refusing any member that would land outside it."""
     base = os.path.realpath(root)
     with zipfile.ZipFile(archive) as zf:
@@ -63,7 +63,9 @@ def _unpack(archive, root):
         zf.extractall(base)
 
 
-def download_nltk_data(url=PUNKT_TAB_URL, sha256=PUNKT_TAB_SHA256):
+def download_nltk_data(
+    url: str = PUNKT_TAB_URL, sha256: str = PUNKT_TAB_SHA256
+) -> dict[str, dict[str, object]]:
     """Fetch ``punkt_tab`` into ``$NLTK_DATA`` (default ``~/.cache/nltk_data``) unless present.
 
     Args:

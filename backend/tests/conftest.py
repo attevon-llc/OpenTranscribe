@@ -562,9 +562,6 @@ pytest_plugins = [
     # `local_model_redis`: one throwaway redis:7-alpine per xdist worker on a free loopback
     # port, for the model-download lock/state/supervisor/endpoint suites (#1246). Opt-in.
     "fixtures.throwaway_redis",
-    # `local_model_redis`: one throwaway redis:7-alpine per xdist worker on a free loopback
-    # port, for the model-download lock/state/supervisor/endpoint suites (#1246). Opt-in.
-    "fixtures.throwaway_redis",
     # `migration_state_store`: an in-memory Redis for the migration lock and progress records, so
     # the migration endpoints (which refuse to start when Redis is unreadable) can be exercised.
     # Opt-in; nothing autouse.
@@ -597,6 +594,9 @@ pytest_plugins = [
     # `as_owner` / `as_guest`: the two test users bundled with the client, session and auth
     # headers, so a request reads `as_guest.post(url)`. Opt-in; nothing autouse.
     "fixtures.api_actor",
+    # Collection with the cyclic garbage collector off, then the collected items frozen out of
+    # every later collection (gc.freeze). Contributes no fixtures.
+    "fixtures.collection_gc",
     # Collection order: heaviest files first (from .test_durations), so the xdist work queue starts
     # the long files at t=0. A no-op without the durations file. Contributes no fixtures.
     "fixtures.heaviest_first",

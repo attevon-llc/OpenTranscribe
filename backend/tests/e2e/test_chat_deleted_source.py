@@ -39,7 +39,7 @@ from timeouts import APP_SHELL_READY_MS
 
 from tests.fixtures.mock_llm import mock_llm_serving
 
-pytestmark = pytest.mark.chat
+pytestmark = [pytest.mark.chat, pytest.mark.xdist_group("chat-ingest")]
 
 MOCK_BACKEND_URL = "http://mock-llm:5199/v1"
 STATE_POLL_TIMEOUT_S = 90.0

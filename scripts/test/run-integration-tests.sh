@@ -289,6 +289,23 @@ SKIPPED_PHASES=() # phases that exited 4 = NOT MEASURED (verified nothing, but d
 phase_clock_start() {
     PHASE_T0=$SECONDS
     echo "started $(date -u +%FT%TZ)"
+    # Load and workers make runs comparable (one suite took 20, 38 and 44 min in a day). Workers:
+    # the last `-n` after `pytest`; else `-o addopts=` is serial, and neither means `-n auto`.
+    local workers=n/a prev='' arg seen_pytest=0 no_addopts=0
+    for arg in "$@"; do
+        if ((seen_pytest)); then
+            [[ $prev == -n || $prev == --numprocesses ]] && workers=$arg
+            [[ $arg == addopts=* ]] && no_addopts=1
+        fi
+        [[ $arg == pytest ]] && seen_pytest=1
+        prev=$arg
+    done
+    if [[ $workers == n/a ]] && ((seen_pytest)); then
+        if ((no_addopts)); then workers=1; else workers='auto (pyproject addopts)'; fi
+    fi
+    local load
+    load=$(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null) || load='unknown'
+    echo "host load_1_5_15=$load cpus=$(nproc 2>/dev/null || echo 0) pytest_workers=$workers"
 }
 phase_clock_end() {
     echo "duration_s=$((SECONDS - PHASE_T0))"
@@ -298,7 +315,7 @@ run_phase() {
     local title=$1; shift
     local rc=0
     echo -e "${BLUE}--- $title ---${NC}"
-    phase_clock_start
+    phase_clock_start "$@"
     "$@" || rc=$?
     phase_clock_end
     # Exit 4 is "NOT MEASURED", distinct from both pass and fail. Only the mutation ratchet
@@ -503,7 +520,7 @@ run_phase_watching_skips() {
     # so a genuinely failing phase was recorded as neither failed nor skipped.
     # Caught by this function's own self-test; disable errexit around the pipe
     # instead, which leaves PIPESTATUS intact.
-    phase_clock_start
+    phase_clock_start "$@"
     set +e
     "$@" 2>&1 | tee "$out"
     rc=${PIPESTATUS[0]}
@@ -721,22 +738,16 @@ else
     # module-scoped container fixtures and module-level xdist_group marks need), at nice 10 so it
     # cannot starve the timing-sensitive live lane. The live lane is the previous command plus one
     # `--ignore` per self-contained module, DERIVED from the same array, so a module is in exactly
-    # one lane and a new integration module is live (serial) by default. Both guards are unit
+    # one lane and a new integration module is live (serial) by default. The list is
+    # backend/tests/integration/self_contained.txt. Both guards are unit
     # tests: test_integration_split_is_a_partition (ids: serial + parallel == unsplit, disjoint)
     # and test_self_contained_integration_modules_touch_no_live_stack (AST). Never add the
     # interfering modules named in the long comment above.
-    INTEGRATION_SELF_CONTAINED=(
-        tests/integration/test_dbs_wait_for_speaker_attributes.py
-        tests/integration/test_dbs_wait_for_table_settled.py
-        tests/integration/test_scheduled_backup_restore_roundtrip.py
-        tests/integration/test_opentr_restore_roundtrip.py
-        tests/integration/test_image_hygiene_real_docker.py
-        tests/integration/test_cleanup_test_data_isolated.py
-        tests/integration/test_cleanup_test_users_isolated_db.py
-        tests/integration/test_schema_detection_untracked_legacy_db.py
-        tests/integration/test_v436_lite_settings_migration.py
-        tests/integration/test_chown_scripts_real_tree.py
-    )
+    mapfile -t INTEGRATION_SELF_CONTAINED < <(grep -Ev '^[[:space:]]*(#|$)' "$PROJECT_ROOT/backend/tests/integration/self_contained.txt")
+    # An empty array would hand pytest no path, and pytest would then run all of `testpaths`.
+    ((${#INTEGRATION_SELF_CONTAINED[@]})) || {
+        echo "self_contained.txt lists no module (harness failure)" >&2; exit 70
+    }
     INTEGRATION_LIVE_IGNORES=()
     for _sc in "${INTEGRATION_SELF_CONTAINED[@]}"; do
         INTEGRATION_LIVE_IGNORES+=("--ignore=$_sc")

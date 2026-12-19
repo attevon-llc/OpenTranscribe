@@ -30,7 +30,7 @@
     "test:coverage": "NODE_OPTIONS=--no-experimental-webstorage vitest run --coverage",
     "lint": "eslint . --cache --cache-strategy content --cache-location .cache/eslint/${ESLINT_CACHE_KEY:-default}/",
     "lint:fix": "eslint . --fix",
-    "lint:types": "eslint -c eslint.typed.config.js src",
+    "lint:types": "eslint -c eslint.typed.config.js src --concurrency ${ESLINT_TYPED_CONCURRENCY:-4}",
     "lint:css": "python3 ../scripts/guards/check_stylelint_ratchet.py",
     "format": "prettier --write --ignore-unknown --plugin prettier-plugin-svelte .",
     "format:check": "prettier --check --ignore-unknown --plugin prettier-plugin-svelte .",

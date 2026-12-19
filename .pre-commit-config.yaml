@@ -778,6 +778,7 @@ repos:
       # Type-aware ESLint (frontend/eslint.typed.config.js: unhandled promises, async callbacks
       # where a void one is expected, non-exhaustive switches). Building the TypeScript program
       # takes minutes, so it is push stage; `npm run lint` at commit stage stays untyped.
+      # `lint:types` lints on 4 threads (ESLint --concurrency): 442 s serial, 153 s threaded.
       # `svelte-kit sync` writes the tsconfig the program extends (node_modules/$app).
       - id: eslint-typed
         name: frontend type-aware lint (typescript-eslint projectService)
@@ -897,7 +898,7 @@ repos:
       # ShellCheck's dead-code findings, SC2329 (function never invoked) and SC2317 (unreachable
       # command), are `info`, below the shellcheck hook's --severity=warning, and ShellCheck has no
       # baseline; this ratchet counts them per path::code (baselines/shell_dead_code.txt). Same
-      # shellcheck-py pin as the shellcheck hook. About 75 s over every tracked script, so push stage.
+      # shellcheck-py pin as the shellcheck hook. About 5 s over every tracked script (one shellcheck batch per core); push stage.
       - id: guard-shell-dead-code
         name: shell dead code ratchet (shellcheck SC2329/SC2317, baselined)
         entry: python scripts/guards/check_shell_dead_code.py

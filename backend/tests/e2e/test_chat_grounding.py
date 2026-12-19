@@ -50,7 +50,7 @@ from tests.fixtures.mock_llm import CONTAINER_HOSTNAME as MOCK_LLM_CONTAINER_HOS
 from tests.fixtures.mock_llm import CONTAINER_PORT as MOCK_LLM_CONTAINER_PORT
 from tests.fixtures.mock_llm import mock_llm_serving
 
-pytestmark = pytest.mark.chat
+pytestmark = [pytest.mark.chat, pytest.mark.xdist_group("chat-turns")]
 
 # This module used to define its own ``FRONTEND_URL``/``BACKEND_URL`` constants here.
 # A module constant is evaluated at import time, so it could not see ``--base-url`` /

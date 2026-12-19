@@ -117,8 +117,8 @@ git init -q "$CASE6/main"
 git -C "$CASE6/main" -c user.email=selftest@example.com -c user.name=selftest \
     commit -q --allow-empty -m "root"
 git -C "$CASE6/main" worktree add -q -b selftest-wt "$CASE6/wt" >/dev/null 2>&1
-mkdir -p "$CASE6/wt/scripts"
-cp "$WRAPPER" "$CASE6/wt/scripts/safe-precommit.sh"
+mkdir -p "$CASE6/wt/scripts/dev"
+cp "$WRAPPER" "$CASE6/wt/scripts/dev/safe-precommit.sh"
 
 [[ -f "$CASE6/wt/.git" ]] || {
     echo "  FAIL - fixture: worktree .git is not a file"
@@ -127,7 +127,7 @@ cp "$WRAPPER" "$CASE6/wt/scripts/safe-precommit.sh"
 
 OT_MUTATION_OUT_DIR="$CASE6/mutation" SAFE_PRECOMMIT_DRY_RUN=1 \
     run_case "inside a git worktree, default lock path: guards clear" 0 \
-    "$CASE6/wt/scripts/safe-precommit.sh" run --all-files
+    "$CASE6/wt/scripts/dev/safe-precommit.sh" run --all-files
 
 # ...and the lock must land in the worktree's OWN git dir, not the shared common dir:
 # serialising lanes that cannot interfere would throw away the isolation worktrees exist for.

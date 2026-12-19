@@ -58,8 +58,11 @@
 # Only the `kernels` code is also run by `test` (two crates, on a host with no card); the image
 # legs are compiled and linted, since running speakrs needs models.
 #
-# Runs from engine/. CARGO_TARGET_DIR defaults to <repo>/.claude/tmp/cargo-target/hooks (never
-# into the tree); a lane exports its own. Incremental builds are off (engine/.cargo/config.toml) so the
+# Runs from engine/. CARGO_TARGET_DIR defaults to <main checkout>/.claude/tmp/cargo-target/hooks,
+# one kept dir for the main checkout and every worktree (never into the tree): a wave worktree
+# reuses the built registry crates instead of compiling the engine from cold, and cargo's lock on
+# the build directory serialises two writers. A lane exports its own; `release-tidy.sh --yes` at
+# the wave end cleans the shared one. Incremental builds are off (engine/.cargo/config.toml) so the
 # target dir stays small. No gate needs a GPU, CUDA or a container.
 set -euo pipefail
 
@@ -78,7 +81,9 @@ case "${1:-}" in
 esac
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$REPO_ROOT/.claude/tmp/cargo-target/hooks}"
+# shellcheck source=scripts/release-tests/lib/main-checkout.sh
+source "$REPO_ROOT/scripts/release-tests/lib/main-checkout.sh"
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$(ot_main_checkout_root "$REPO_ROOT")/.claude/tmp/cargo-target/hooks}"
 cd "$REPO_ROOT/engine"
 
 # The feature legs (header): cargo arguments after the subcommand, one string per leg.

@@ -23,7 +23,7 @@ from timeouts import APP_SHELL_READY_MS
 from tests.fixtures.mock_llm import HOST_PORT as MOCK_LLM_HOST_PORT
 from tests.fixtures.mock_llm import mock_llm_serving
 
-pytestmark = pytest.mark.chat
+pytestmark = [pytest.mark.chat, pytest.mark.xdist_group("chat-turns")]
 
 STREAM_TIMEOUT_MS = 90_000
 MOCK_BACKEND_URL = "http://mock-llm:5199/v1"

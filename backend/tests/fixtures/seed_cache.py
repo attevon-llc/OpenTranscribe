@@ -49,11 +49,15 @@ the real path is proven by ``unit/core/test_seed_cache_db.py``.
 
 from __future__ import annotations
 
+import functools
 import hashlib
+import importlib
 import inspect
 import json
 import os
 import re
+import sys
+import threading
 import time
 import types
 from collections.abc import Callable
@@ -72,19 +76,23 @@ from typing import NamedTuple
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.pool import NullPool
 
 from tests.fixtures.db_locks import register_private_engine
 from tests.fixtures.db_session_support import rolled_back_session
 from tests.fixtures.db_template import BUILD_LOCK_TIMEOUT
 from tests.fixtures.db_template import EVICT_AFTER_S
+from tests.fixtures.db_template import MIGRATE_TIMEOUT_S
 from tests.fixtures.db_template import AdminSql
 from tests.fixtures.db_template import ConnectionAdmin
+from tests.fixtures.db_template import TemplateUnavailableError
 from tests.fixtures.db_template import _admin_engine
 from tests.fixtures.db_template import _drop
 from tests.fixtures.db_template import _ident
 from tests.fixtures.db_template import check_can_create_databases
 from tests.fixtures.db_template import clone
+from tests.fixtures.db_template import ensure_ready_template
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import Connection
@@ -499,6 +507,81 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 
 
 # --- fixtures -------------------------------------------------------------------------------
+
+
+# --- controller prebuild ----------------------------------------------------------------------
+
+#: Set by ``scripts/test/run-backend-tests.sh --throwaway-db`` once its database is migrated.
+PREBUILD_ENV = "OT_TEST_PREBUILD_SEEDS"
+#: The shared world most plan modules declare as ``PLAN_SEED`` (33 of them on 2026-12-18).
+PREBUILD_SEEDS = ("plan_worlds:LIBRARY_SEED",)
+_PREBUILD: list[threading.Thread] = []
+
+
+def prebuild_seeds(specs: Iterable[str] = PREBUILD_SEEDS) -> list[str]:
+    """Build the bare template, then each ``module:attribute`` seed; return the ready names."""
+    from app.core.config import settings
+
+    base = ensure_ready_template()
+    ready: list[str] = []
+    admin = _admin_engine(settings.MIGRATION_DATABASE_URL)
+    try:
+        for spec in specs:
+            module, attribute = spec.split(":")
+            seed = getattr(importlib.import_module(module), attribute)
+            with admin.connect() as conn:
+                built = ensure_seed(
+                    ConnectionAdmin(conn),
+                    seed,
+                    key_for(seed, base),
+                    base,
+                    functools.partial(
+                        _build_on, seed=seed, migration_url=settings.MIGRATION_DATABASE_URL
+                    ),
+                )
+            ready.append(built.name)
+    finally:
+        admin.dispose()
+    return ready
+
+
+def pytest_sessionstart(session: pytest.Session) -> None:
+    """In the xdist controller, build the shared plan world in a thread while workers collect.
+
+    Wave I (48 workers): 25 plan modules each spent 60 to 90 s in setup waiting for ONE build of
+    the library world (``unit/jobs/test_job_query_plans.py`` alone: 76 s setup, 0.25 s of calls),
+    about 2,000 worker-seconds. Every worker first collects the whole suite (about a minute) and
+    the controller collects nothing, so the build moves into time no worker was using. The
+    workers' ``ensure_seed`` finds it ready, or waits on the same build lock as before. A failure
+    is only reported here; the fixture repeats the build and fails the test with the reason.
+    """
+    config = session.config
+    if os.environ.get(PREBUILD_ENV) != "1" or hasattr(config, "workerinput"):
+        return
+    if not getattr(config.option, "numprocesses", None) or config.option.collectonly:
+        return
+
+    def _build() -> None:
+        try:
+            prebuild_seeds()
+        except (
+            TemplateUnavailableError,
+            SeedUnavailableError,
+            SQLAlchemyError,
+            ImportError,
+        ) as exc:
+            sys.stderr.write(f"seed_cache: controller prebuild failed ({exc}); workers build\n")
+
+    thread = threading.Thread(target=_build, name="seed-prebuild", daemon=True)
+    thread.start()
+    _PREBUILD.append(thread)
+
+
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    """Wait for a controller prebuild so its connections close before the server goes away."""
+    del session
+    for thread in _PREBUILD:
+        thread.join(timeout=MIGRATE_TIMEOUT_S)
 
 
 @pytest.fixture(scope="module")

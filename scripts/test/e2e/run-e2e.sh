@@ -494,16 +494,19 @@ status=$(resolve_phase "$status" "Phase 1 (-m 'not visual and not chat and not s
 enforce_skip_ceiling "Phase 1 (-m 'not visual and not chat and not support_access and not first_run')" "$status" \
     "$E2E_ARTIFACT_DIR/e2e-phase1.xml" "$E2E_SKIP_CEILING"
 
-# The chat family runs serially: each test is a full RAG turn (retrieval +
+# The chat family's RAG turns run serially: each is a full turn (retrieval +
 # rerank + LLM stream) against the one shared stack, and measured under
-# 3 parallel workers the stack occasionally pushes a turn past the 90s
-# stream watchdog — failing a RANDOM chat test each run. Serial is the
-# honest fix: the flake was contention, never the tests or the app.
-echo -e "${GREEN}Running E2E (chat, serial):${NC}"
+# 3 parallel workers the stack occasionally pushed a turn past the 90s
+# stream watchdog, failing a RANDOM chat test each run. They are the
+# `chat-turns` xdist group (one worker). Beside them runs the `chat-ingest`
+# group, test_chat_deleted_source.py, which spends its time waiting for the
+# transcription of files it uploads itself (257 of 509 s, W0 run 5). Every
+# chat test is in one group: backend/tests/unit/tooling/test_e2e_chat_lanes.py.
+echo -e "${GREEN}Running E2E (chat, two lanes: turns serial, ingest beside them):${NC}"
 chat_status=0
 "$VENV_PY" -m pytest --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
     --output "$E2E_ARTIFACT_DIR/playwright-chat" \
-    "${ARGS[@]}" -m chat \
+    "${ARGS[@]}" -m chat -n 2 --dist loadgroup \
     "${SKIP_REASONS[@]}" --junitxml="$E2E_ARTIFACT_DIR/e2e-chat.xml" || chat_status=$?
 chat_status=$(resolve_phase "$chat_status" "Phase 2 (-m chat)")
 enforce_skip_ceiling "Phase 2 (-m chat)" "$chat_status" \

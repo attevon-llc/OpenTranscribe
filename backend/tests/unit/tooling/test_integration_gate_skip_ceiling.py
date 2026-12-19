@@ -27,6 +27,8 @@ import tempfile
 import textwrap
 from pathlib import Path
 
+import pytest
+
 GATE = Path(__file__).resolve().parents[4] / "scripts" / "test" / "run-integration-tests.sh"
 #: ``record_phase_argv`` (called by ``run_phase_watching_skips``) moved into the sourced tail-phase
 #: library in 025397df8, so the harness has to lift it from there.
@@ -323,3 +325,34 @@ def test_every_phase_dispatcher_prints_a_start_stamp_and_its_duration():
     assert out.returncode == 0, out.stderr
     assert re.search(r"^started \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", out.stdout, re.M)
     assert re.search(r"^duration_s=[1-9]\d*$", out.stdout, re.M)
+
+
+@pytest.mark.parametrize(
+    ("argv", "workers"),
+    [
+        ("python -m pytest tests/ -n 4", "4"),
+        ("nice -n 10 python -m pytest tests/integration/ -n 6", "6"),
+        ("nice -n 10 python -m pytest tests/ -o addopts= -q", "1"),
+        ("python -m pytest tests/", "auto"),
+        ("bash engine-smoke.sh", "n/a"),
+    ],
+)
+def test_every_phase_header_records_host_load_and_pytest_workers(argv, workers):
+    """N11: a 20-minute and a 44-minute run of one suite are comparable only with load and workers."""
+    harness = textwrap.dedent(f"""
+        set -euo pipefail
+        BLUE='' GREEN='' RED='' YELLOW='' NC=''
+        FAILED_PHASES=(); SKIPPED_PHASES=()
+        {_extract("phase_clock_start")}
+        {_extract("phase_clock_end")}
+        {_extract("run_phase")}
+        run_phase "stand-in" true {argv}
+    """)
+    out = _bash(harness)
+    assert out.returncode == 0, out.stderr
+    line = re.search(
+        r"^host load_1_5_15=(\S+ \S+ \S+) cpus=(\d+) pytest_workers=(.+)$", out.stdout, re.M
+    )
+    assert line, out.stdout
+    assert all(re.fullmatch(r"\d+\.\d+", v) for v in line[1].split())
+    assert line[3].split()[0] == workers

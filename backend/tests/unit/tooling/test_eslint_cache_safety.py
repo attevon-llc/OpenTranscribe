@@ -82,3 +82,17 @@ def test_cached_run_still_reports_an_edit_that_introduces_a_violation(tmp_path: 
     assert lint() == 0  # replayed from the cache
     target.write_text("let a = 1;\nexport default a;\n", encoding="utf-8")
     assert lint() == 1
+
+
+def test_type_aware_lint_runs_threaded_with_a_bounded_default() -> None:
+    """ESLint's `--concurrency` (multithread linting) instead of the unsafe cache (pipeline XL-5b).
+
+    Same config, same `src` file set, same rules: serial took 442 s here, four threads 153 s.
+    Each thread builds its own TypeScript program (about 2.5 GB), so the default is a fixed 4
+    (a GitHub runner's core count), never `auto` (24 threads on this host, about 40 GB measured
+    at 16), overridable with ESLINT_TYPED_CONCURRENCY.
+    """
+    script = _scripts()["lint:types"]
+    assert script.startswith("eslint -c eslint.typed.config.js src ")
+    assert "--concurrency ${ESLINT_TYPED_CONCURRENCY:-4}" in script
+    assert "auto" not in script

@@ -24,7 +24,7 @@ GitHub Actions `backend-tests` is a safety net only: fresh Postgres, `backend/re
 ## Markers and gates (detail: `backend/tests/notes/markers-and-gates.md`)
 
 - ⚠️ **A test that cannot run here is DESELECTED by marker, never left to skip.** Skips count toward `run-integration-tests.sh`'s ceiling (now **0**); past it the phase reports NOT MEASURED and buries the skips that mean something. Never raise the ceiling to make room. Markers for this: `multi_gpu` (needs `--gpu-scale` topology, selected back in when up), `opt_in_gate` (own `RUN_*` variable), `host_venv_only` (package the gate image lacks; skip inside the test, never module-level `pytest.importorskip`).
-- A new integration module is serial by default; list it in `INTEGRATION_SELF_CONTAINED` only if it touches no live service (`test_integration_split_is_a_partition.py`, `test_self_contained_integration_modules_touch_no_live_stack.py`).
+- A new integration module is serial by default; list it in `tests/integration/self_contained.txt` (the gate's `INTEGRATION_SELF_CONTAINED`) only if it touches no live service (`test_integration_split_is_a_partition.py`, `test_self_contained_integration_modules_touch_no_live_stack.py`).
 - The gate resolves Redis host/port/password per phase; unit and FIPS phases UNSET them. A bare `pytest tests/integration` outside the gate needs the three `REDIS_*` variables set yourself.
 - Registered markers live in `pyproject` and `--strict-markers` makes an unregistered one a collection error: register new ones. The e2e markers live in `e2e/pytest.ini`.
 - **No module-level `import torch` under `tests/unit` or `tests/api`**: import inside the test or fixture (`test_no_module_level_torch_import.py`).

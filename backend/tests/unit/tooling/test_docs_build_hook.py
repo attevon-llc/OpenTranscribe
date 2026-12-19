@@ -128,3 +128,55 @@ def test_installed_modules_are_used_as_they_are(checkout: Path, tmp_path: Path) 
 
     assert result.returncode == 0, result.stderr
     assert _npm_calls(tmp_path) == ["run build"]
+
+
+def test_an_all_files_run_in_a_worktree_without_modules_is_not_measured(
+    checkout: Path, tmp_path: Path
+) -> None:
+    """A wave leg (`safe-precommit.sh run --all-files`) must not read a docs build it skipped as green."""
+    worktree = _worktree(checkout, tmp_path)
+
+    result = _run(worktree, tmp_path, OT_PRECOMMIT_ALL_FILES="1")
+
+    assert result.returncode == 4, (result.returncode, result.stderr)
+    assert "NOT MEASURED" in result.stderr
+    assert _npm_calls(tmp_path) == []
+
+
+def test_the_wrapper_marks_an_all_files_run_for_the_hooks(tmp_path: Path) -> None:
+    """safe-precommit.sh exports OT_PRECOMMIT_ALL_FILES=1 to pre-commit only for --all-files / -a."""
+    seen = tmp_path / "seen"
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    fake = bin_dir / "pre-commit"
+    fake.write_text(f'#!/bin/sh\necho "${{OT_PRECOMMIT_ALL_FILES:-unset}} $*" >> "{seen}"\n')
+    fake.chmod(0o755)
+    # A copy outside any checkout: no backend/venv beside it, so the PATH stub is the pre-commit.
+    wrapper = tmp_path / "repo" / "scripts" / "dev" / "safe-precommit.sh"
+    wrapper.parent.mkdir(parents=True)
+    shutil.copy(SCRIPTS / "dev" / "safe-precommit.sh", wrapper)
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "OT_PRECOMMIT_LOCK": str(tmp_path / "lock"),
+        "OT_MUTATION_OUT_DIR": str(tmp_path / "mutation"),
+    }
+    env.pop("OT_PRECOMMIT_ALL_FILES", None)
+    for args in (
+        ["run", "--all-files"],
+        ["run", "-a", "--hook-stage", "pre-push"],
+        ["run", "--files", "x"],
+    ):
+        subprocess.run(
+            [str(wrapper), *args],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+        )
+    assert seen.read_text().splitlines() == [
+        "1 run --all-files",
+        "1 run -a --hook-stage pre-push",
+        "unset run --files x",
+    ]

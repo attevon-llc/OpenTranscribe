@@ -381,9 +381,11 @@ def _admin_engine(url: str) -> Engine:
     return engine
 
 
-@pytest.fixture(scope="session")
-def ddl_template() -> str:
-    """This worker's handle on the ready template (built by whichever worker got there first)."""
+def ensure_ready_template() -> str:
+    """Return the ready template of the configured server, building it if no one has.
+
+    Raises ``TemplateUnavailableError`` with a fix line when it cannot be built or used.
+    """
     from app.core.config import settings
 
     shared = create_engine(
@@ -402,11 +404,18 @@ def ddl_template() -> str:
                     build, settings.DATABASE_URL, settings.MIGRATION_DATABASE_URL
                 ),
             )
-    except TemplateUnavailableError as exc:
-        pytest.fail(str(exc), pytrace=False)
     finally:
         shared.dispose()
         admin.dispose()
+
+
+@pytest.fixture(scope="session")
+def ddl_template() -> str:
+    """This worker's handle on the ready template (built by whichever process got there first)."""
+    try:
+        return ensure_ready_template()
+    except TemplateUnavailableError as exc:
+        pytest.fail(str(exc), pytrace=False)
 
 
 @pytest.fixture(scope="module")

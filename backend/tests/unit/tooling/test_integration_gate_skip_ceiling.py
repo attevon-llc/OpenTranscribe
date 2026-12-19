@@ -27,6 +27,8 @@ import tempfile
 import textwrap
 from pathlib import Path
 
+import pytest
+
 GATE = Path(__file__).resolve().parents[4] / "scripts" / "test" / "run-integration-tests.sh"
 #: ``record_phase_argv`` (called by ``run_phase_watching_skips``) moved into the sourced tail-phase
 #: library in 025397df8, so the harness has to lift it from there.

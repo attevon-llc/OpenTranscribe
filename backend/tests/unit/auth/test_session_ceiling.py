@@ -20,74 +20,21 @@ in for.
 
 from __future__ import annotations
 
-import uuid
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 
 import pytest
-from sqlalchemy.orm import Session
 
-from app.auth.auth_config_service import AuthConfigService
 from app.auth.session_ceiling import enforce_session_ceiling
 from app.auth.token_service import TokenService
-from app.models.refresh_token import RefreshToken
-from app.models.user import User
 from tests.fixtures.query_budget import count_statements
+from tests.fixtures.refresh_token_rows import active_count
+from tests.fixtures.refresh_token_rows import active_jtis
+from tests.fixtures.refresh_token_rows import save_session_config
+from tests.fixtures.refresh_token_rows import seed_session
 
 pytestmark = pytest.mark.xdist_group("auth_config_behaviour")
-
-
-def _save_session_config(db: Session, user: User, **config) -> None:
-    """Write the ``session`` auth-config category the way the admin endpoint does."""
-    AuthConfigService.bulk_update_category(
-        db=db, category="session", config_dict=config, user_id=user.id
-    )
-
-
-def _seed_session(db: Session, user: User, **overrides) -> RefreshToken:
-    """Insert one active ``refresh_token`` row directly, bypassing token minting.
-
-    Used where the test cares about the SET of rows the SQL statement operates
-    over, not about producing a real signed JWT.
-    """
-    now = datetime.now(UTC)
-    unique = uuid.uuid4().hex
-    attrs = {
-        "user_id": user.id,
-        "token_hash": f"hash-{unique}",
-        "jti": str(uuid.uuid4()),
-        "expires_at": now + timedelta(days=7),
-        "revoked_at": None,
-        "created_at": now,
-        "last_activity_at": now,
-        "absolute_expires_at": now + timedelta(hours=8),
-        "user_agent": "pytest",
-        "ip_address": "127.0.0.1",
-    }
-    attrs.update(overrides)
-    row = RefreshToken(**attrs)
-    db.add(row)
-    db.commit()
-    db.refresh(row)
-    return row
-
-
-def _active_count(db: Session, user: User) -> int:
-    return (
-        db.query(RefreshToken)
-        .filter(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
-        .count()
-    )
-
-
-def _active_jtis(db: Session, user: User) -> set[str]:
-    rows = (
-        db.query(RefreshToken)
-        .filter(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
-        .all()
-    )
-    return {str(r.jti) for r in rows}
 
 
 # ── 1. the headline convergence test ──────────────────────────────────────────────
@@ -100,14 +47,14 @@ def test_login_converges_an_existing_backlog_to_the_cap(client, db_session, norm
     active sessions before the call and 20 after (one of the original 20 gone, the
     freshly minted one added).
     """
-    _save_session_config(
+    save_session_config(
         db_session,
         normal_user,
         max_concurrent_sessions=5,
         concurrent_session_policy="terminate_oldest",
     )
     for i in range(20):
-        _seed_session(db_session, normal_user, created_at=datetime.now(UTC) - timedelta(minutes=i))
+        seed_session(db_session, normal_user, created_at=datetime.now(UTC) - timedelta(minutes=i))
 
     response = client.post(
         "/api/auth/token",
@@ -116,7 +63,7 @@ def test_login_converges_an_existing_backlog_to_the_cap(client, db_session, norm
     )
     assert response.status_code == 200, response.text
 
-    assert _active_count(db_session, normal_user) == 5
+    assert active_count(db_session, normal_user) == 5
 
 
 # ── 2. idempotent / absolute ───────────────────────────────────────────────────────
@@ -124,17 +71,17 @@ def test_login_converges_an_existing_backlog_to_the_cap(client, db_session, norm
 
 def test_enforce_session_ceiling_is_idempotent(db_session, normal_user):
     for _ in range(7):
-        _seed_session(db_session, normal_user)
+        seed_session(db_session, normal_user)
 
     revoked_first = enforce_session_ceiling(db_session, normal_user.id, 5)
     db_session.commit()
     assert len(revoked_first) == 2
-    assert _active_count(db_session, normal_user) == 5
+    assert active_count(db_session, normal_user) == 5
 
     revoked_second = enforce_session_ceiling(db_session, normal_user.id, 5)
     db_session.commit()
     assert revoked_second == []
-    assert _active_count(db_session, normal_user) == 5
+    assert active_count(db_session, normal_user) == 5
 
 
 # ── 3. the newest row is never the one evicted ─────────────────────────────────────
@@ -146,14 +93,14 @@ def test_the_newest_row_survives_identical_created_at(db_session, normal_user):
     tiebreaker, the row just inserted could be the one evicted.
     """
     same_instant = datetime.now(UTC)
-    rows = [_seed_session(db_session, normal_user, created_at=same_instant) for _ in range(5)]
+    rows = [seed_session(db_session, normal_user, created_at=same_instant) for _ in range(5)]
     # ids are assigned in insertion order by the serial PK.
     newest = max(rows, key=lambda r: r.id)
 
     enforce_session_ceiling(db_session, normal_user.id, 1)
     db_session.commit()
 
-    live = _active_jtis(db_session, normal_user)
+    live = active_jtis(db_session, normal_user)
     assert live == {str(newest.jti)}, f"expected only the highest-id row to survive, got {live}"
 
 
@@ -162,17 +109,17 @@ def test_the_newest_row_survives_identical_created_at(db_session, normal_user):
 
 def test_batch_limit_bounds_a_single_call(db_session, normal_user):
     for _ in range(105):
-        _seed_session(db_session, normal_user)
+        seed_session(db_session, normal_user)
 
     revoked_first = enforce_session_ceiling(db_session, normal_user.id, 5, batch_limit=50)
     db_session.commit()
     assert len(revoked_first) == 50
-    assert _active_count(db_session, normal_user) == 55
+    assert active_count(db_session, normal_user) == 55
 
     revoked_second = enforce_session_ceiling(db_session, normal_user.id, 5, batch_limit=50)
     db_session.commit()
     assert len(revoked_second) == 50
-    assert _active_count(db_session, normal_user) == 5
+    assert active_count(db_session, normal_user) == 5
 
 
 def test_batched_eviction_revokes_each_surplus_session_exactly_once(db_session, normal_user):
@@ -183,7 +130,7 @@ def test_batched_eviction_revokes_each_surplus_session_exactly_once(db_session, 
     """
     now = datetime.now(UTC)
     rows = [
-        _seed_session(db_session, normal_user, created_at=now - timedelta(minutes=i))
+        seed_session(db_session, normal_user, created_at=now - timedelta(minutes=i))
         for i in range(25)
     ]
     newest_five = {str(r.jti) for r in rows[:5]}
@@ -201,7 +148,7 @@ def test_batched_eviction_revokes_each_surplus_session_exactly_once(db_session, 
     assert [len(b) for b in batches] == [10, 10, 0]
     revoked = [jti for batch in batches for jti in batch]
     assert len(revoked) == len(set(revoked)) == 20
-    assert _active_jtis(db_session, normal_user) == newest_five
+    assert active_jtis(db_session, normal_user) == newest_five
 
     with count_statements(db_session.connection()) as small:
         enforce_session_ceiling(db_session, user_id, 5, batch_limit=10)
@@ -215,7 +162,7 @@ def test_rotation_does_not_evict_other_sessions(db_session, normal_user, monkeyp
     service = TokenService()
     monkeypatch.setattr(service, "revoke_token", lambda db, jti, expires_at=None: True)
 
-    _save_session_config(db_session, normal_user, max_concurrent_sessions=3)
+    save_session_config(db_session, normal_user, max_concurrent_sessions=3)
 
     rows = [
         service.create_refresh_token(
@@ -235,7 +182,7 @@ def test_rotation_does_not_evict_other_sessions(db_session, normal_user, monkeyp
         role="user",
     )
 
-    live = _active_jtis(db_session, normal_user)
+    live = active_jtis(db_session, normal_user)
     assert other_jtis <= live, f"rotation evicted an unrelated session: {other_jtis - live}"
 
 
@@ -248,25 +195,25 @@ def test_create_refresh_token_enforces_the_cap_directly(db_session, normal_user)
     against the pre-#632 code, which enforced nothing at all outside ``login.py``.
     """
     service = TokenService()
-    _save_session_config(db_session, normal_user, max_concurrent_sessions=4)
+    save_session_config(db_session, normal_user, max_concurrent_sessions=4)
 
     for _ in range(4 + 3):
         service.create_refresh_token(
             db=db_session, user_id=normal_user.id, user_uuid=str(normal_user.uuid), role="user"
         )
 
-    assert _active_count(db_session, normal_user) == 4
+    assert active_count(db_session, normal_user) == 4
 
 
 # ── 7. reject policy still rejects, exactly ────────────────────────────────────────
 
 
 def test_reject_policy_still_refuses_with_429(client, db_session, normal_user):
-    _save_session_config(
+    save_session_config(
         db_session, normal_user, max_concurrent_sessions=2, concurrent_session_policy="reject"
     )
     for _ in range(2):
-        _seed_session(db_session, normal_user)
+        seed_session(db_session, normal_user)
 
     response = client.post(
         "/api/auth/token",

@@ -45,6 +45,7 @@ from app.models.topic import TopicSuggestion
 from app.models.usage_event import UsageEvent
 from app.models.user import User
 from app.services.chat.usage import EVENT_TYPE_CHAT_TOKENS
+from tests.fixtures.tag_world import acting_as
 from tests.fixtures.tag_world import join
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user
@@ -80,23 +81,8 @@ def _mk_file(
     return media_file
 
 
-@contextmanager
 def _acting_as(user: User, org_id: int | None, org_role: str | None = "org:member"):
-    """Run requests as ``user`` in tenant ``org_id`` (None = personal workspace)."""
-    from app.api.deps_context import get_current_context
-    from app.api.endpoints.auth import get_current_active_user
-    from app.main import app
-    from app.services.access.request_context import RequestContext
-
-    app.dependency_overrides[get_current_active_user] = lambda: user
-    app.dependency_overrides[get_current_context] = lambda: RequestContext(
-        user=user, org_id=org_id, org_role=org_role if org_id is not None else None
-    )
-    try:
-        yield
-    finally:
-        app.dependency_overrides.pop(get_current_active_user, None)
-        app.dependency_overrides.pop(get_current_context, None)
+    return acting_as(user, org_id, org_role)
 
 
 @pytest.fixture

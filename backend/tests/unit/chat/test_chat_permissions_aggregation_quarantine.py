@@ -33,31 +33,12 @@ import pytest
 from app.services.chat.aggregation_queries import _occurrence_count
 from app.services.chat.aggregation_service import answer_aggregation
 from app.services.chat.router import route
+from tests.fixtures.media_rows import add_titled_video
 from tests.unit.chat.test_chat_aggregation import _file_agg
 from tests.unit.chat.test_chat_aggregation import _people_agg
 from tests.unit.chat.test_chat_aggregation import _RecordingClient
 
 pytestmark = pytest.mark.unit
-
-
-def _make_file(db, user, *, quarantined=False, title="Recording"):
-    from app.models.media import MediaFile
-
-    media = MediaFile(
-        uuid=uuid_pkg.uuid4(),
-        user_id=user.id,
-        filename=f"{title}.mp4",
-        title=title,
-        storage_path=f"media/test/{uuid_pkg.uuid4()}.mp4",
-        content_type="video/mp4",
-        file_size=1000,
-        status="completed",
-        is_quarantined=quarantined,
-    )
-    db.add(media)
-    db.commit()
-    db.refresh(media)
-    return media
 
 
 def _add_segment(db, media_file, text):
@@ -115,7 +96,7 @@ def _file_agg_with_titles(*pairs: tuple[str, str]) -> dict:
 
 def test_occurrence_count_excludes_a_quarantined_files_segments(db_session, normal_user):
     """LEAK: a taken-down file's occurrences of the subject must not count."""
-    blocked = _make_file(db_session, normal_user, quarantined=True, title="Blocked")
+    blocked = add_titled_video(db_session, normal_user, quarantined=True, title="Blocked")
     _add_segment(db_session, blocked, "gizmo gizmo gizmo")
 
     count = _occurrence_count(db_session, "gizmo", normal_user.id, None, None)
@@ -125,7 +106,7 @@ def test_occurrence_count_excludes_a_quarantined_files_segments(db_session, norm
 
 def test_occurrence_count_still_counts_an_ordinary_accessible_file(db_session, normal_user):
     """SHARED-VISIBILITY control: an accessible, non-quarantined file still counts."""
-    ok = _make_file(db_session, normal_user, quarantined=False, title="Fine")
+    ok = add_titled_video(db_session, normal_user, quarantined=False, title="Fine")
     _add_segment(db_session, ok, "gizmo gizmo")
 
     count = _occurrence_count(db_session, "gizmo", normal_user.id, None, None)
@@ -137,9 +118,9 @@ def test_occurrence_count_excludes_only_the_quarantined_file_in_a_mixed_set(
     db_session, normal_user
 ):
     """One quarantined file must not take the rest of the count down with it."""
-    blocked = _make_file(db_session, normal_user, quarantined=True, title="Blocked")
+    blocked = add_titled_video(db_session, normal_user, quarantined=True, title="Blocked")
     _add_segment(db_session, blocked, "gizmo")
-    ok = _make_file(db_session, normal_user, quarantined=False, title="Fine")
+    ok = add_titled_video(db_session, normal_user, quarantined=False, title="Fine")
     _add_segment(db_session, ok, "gizmo gizmo")
 
     count = _occurrence_count(db_session, "gizmo", normal_user.id, None, None)
@@ -155,7 +136,9 @@ def test_occurrence_count_excludes_only_the_quarantined_file_in_a_mixed_set(
 def test_list_files_shape_drops_a_quarantined_files_uuid_and_title(db_session, normal_user):
     """LEAK: `<counted>` must never carry a taken-down file's uuid or title —
     base rule 10 tells the model to report the block exactly."""
-    blocked = _make_file(db_session, normal_user, quarantined=True, title="Secret Merger Call")
+    blocked = add_titled_video(
+        db_session, normal_user, quarantined=True, title="Secret Merger Call"
+    )
 
     question = "Which meetings mention the Atlas migration? List them."
     client = _RecordingClient(_file_agg_with_titles((str(blocked.uuid), "Secret Merger Call")))
@@ -177,7 +160,7 @@ def test_list_files_shape_drops_a_quarantined_files_uuid_and_title(db_session, n
 
 def test_list_files_shape_still_returns_an_ordinary_accessible_file(db_session, normal_user):
     """SHARED-VISIBILITY control: an accessible, non-quarantined file is untouched."""
-    ok = _make_file(db_session, normal_user, quarantined=False, title="Fine Meeting")
+    ok = add_titled_video(db_session, normal_user, quarantined=False, title="Fine Meeting")
 
     question = "Which meetings mention the Atlas migration? List them."
     client = _RecordingClient(_file_agg_with_titles((str(ok.uuid), "Fine Meeting")))
@@ -200,8 +183,8 @@ def test_list_files_shape_still_returns_an_ordinary_accessible_file(db_session, 
 def test_list_files_shape_drops_only_the_quarantined_entry_from_a_mixed_result(
     db_session, normal_user
 ):
-    blocked = _make_file(db_session, normal_user, quarantined=True, title="Blocked")
-    ok = _make_file(db_session, normal_user, quarantined=False, title="Fine")
+    blocked = add_titled_video(db_session, normal_user, quarantined=True, title="Blocked")
+    ok = add_titled_video(db_session, normal_user, quarantined=False, title="Fine")
 
     question = "Which meetings mention the Atlas migration? List them."
     client = _RecordingClient(_file_agg(str(blocked.uuid), str(ok.uuid)))
@@ -227,7 +210,7 @@ def test_list_files_shape_drops_only_the_quarantined_entry_from_a_mixed_result(
 def test_speaker_facet_excludes_a_quarantined_files_session_from_the_tally(db_session, normal_user):
     """LEAK: a taken-down recording's session must not count toward any
     speaker's attendance tally."""
-    blocked = _make_file(db_session, normal_user, quarantined=True, title="Blocked")
+    blocked = add_titled_video(db_session, normal_user, quarantined=True, title="Blocked")
     # Bo's two ordinary sessions — real (non-existent-in-DB) uuids, since
     # `_unavailable_among` runs a real Postgres `.in_(...)` query against the
     # `MediaFile.uuid` column, which is UUID-typed: a non-uuid placeholder
@@ -280,7 +263,7 @@ def test_speaker_facet_excludes_a_quarantined_files_session_from_the_tally(db_se
 
 def test_speaker_facet_still_tallies_an_ordinary_accessible_files_session(db_session, normal_user):
     """SHARED-VISIBILITY control: an ordinary file's session still counts."""
-    ok = _make_file(db_session, normal_user, quarantined=False, title="Fine")
+    ok = add_titled_video(db_session, normal_user, quarantined=False, title="Fine")
 
     question = "Who attended the most design review sessions?"
     client = _RecordingClient(_people_agg(("Ada", 1)))

@@ -14,10 +14,12 @@ Three groups:
 
 from __future__ import annotations
 
-import datetime as dt
 import uuid as uuid_pkg
 
 import pytest
+from fixtures.media_rows import add_collection_share
+from fixtures.media_rows import add_speaker_row
+from fixtures.media_rows import add_titled_video
 
 from app.services.chat.speaker_mention_extract import extract_candidates
 from app.services.chat.speaker_name_match import match_candidate
@@ -312,73 +314,11 @@ def test_as_meta_shape():
 # ---------------------------------------------------------------------------
 
 
-def _make_file(db, user, *, title="Recording", organization_id=None, quarantined=False):
-    from app.models.media import MediaFile
-
-    media = MediaFile(
-        uuid=uuid_pkg.uuid4(),
-        user_id=user.id,
-        organization_id=organization_id,
-        filename=f"{title}.mp4",
-        title=title,
-        storage_path=f"media/test/{uuid_pkg.uuid4()}.mp4",
-        content_type="video/mp4",
-        file_size=1000,
-        status="completed",
-        upload_time=dt.datetime.now(dt.UTC),
-        is_quarantined=quarantined,
-    )
-    db.add(media)
-    db.commit()
-    db.refresh(media)
-    return media
-
-
-def _share_with(db, owner, recipient, media_file, *, permission="viewer") -> None:
-    from app.models.collection import Collection
-    from app.models.collection import CollectionMember
-    from app.models.sharing import CollectionShare
-
-    collection = Collection(
-        user_id=owner.id, name=f"share-{uuid_pkg.uuid4().hex[:8]}", description="w2.2 test"
-    )
-    db.add(collection)
-    db.commit()
-    db.add(CollectionMember(collection_id=collection.id, media_file_id=media_file.id))
-    db.add(
-        CollectionShare(
-            collection_id=collection.id,
-            shared_by_id=owner.id,
-            target_type="user",
-            target_user_id=recipient.id,
-            permission=permission,
-        )
-    )
-    db.commit()
-
-
-def _add_speaker(db, media_file, owner, *, display_name, name="SPEAKER_00"):
-    from app.models.speaker import Speaker
-
-    speaker = Speaker(
-        uuid=uuid_pkg.uuid4(),
-        user_id=owner.id,
-        media_file_id=media_file.id,
-        name=name,
-        display_name=display_name,
-        verified=True,
-    )
-    db.add(speaker)
-    db.commit()
-    db.refresh(speaker)
-    return speaker
-
-
 def test_t3_leak_an_unshared_speaker_is_unresolvable_and_absent(
     db_session, normal_user, other_user
 ):
-    unshared = _make_file(db_session, other_user, title="Not shared")
-    _add_speaker(db_session, unshared, other_user, display_name="Priya Patel")
+    unshared = add_titled_video(db_session, other_user, title="Not shared")
+    add_speaker_row(db_session, unshared, other_user, display_name="Priya Patel")
 
     roster = build_candidate_roster(db_session, normal_user.id, ["Priya Patel"])
     assert "Priya Patel" not in {e.name for e in roster.entries}
@@ -391,9 +331,9 @@ def test_t3_leak_an_unshared_speaker_is_unresolvable_and_absent(
 
 
 def test_t3_shared_resolves_on_a_genuinely_shared_file(db_session, normal_user, other_user):
-    shared = _make_file(db_session, other_user, title="Shared with me")
-    _add_speaker(db_session, shared, other_user, display_name="Priya Patel")
-    _share_with(db_session, other_user, normal_user, shared)
+    shared = add_titled_video(db_session, other_user, title="Shared with me")
+    add_speaker_row(db_session, shared, other_user, display_name="Priya Patel")
+    add_collection_share(db_session, other_user, shared, normal_user)
 
     roster = build_candidate_roster(db_session, normal_user.id, ["Priya Patel"])
     assert "Priya Patel" in {e.name for e in roster.entries}
@@ -425,7 +365,7 @@ def test_a_speaker_resolves_even_when_the_account_owns_hundreds_of_others(db_ses
     """
     from app.models.speaker import Speaker
 
-    media = _make_file(db_session, normal_user)
+    media = add_titled_video(db_session, normal_user)
     db_session.add_all(
         [
             Speaker(
@@ -467,18 +407,18 @@ def test_roster_never_uses_speaker_user_id_as_the_access_gate(db_session, normal
     files) would silently drop every speaker on a shared recording. This test
     fails if `build_candidate_roster` is ever rewritten to filter on
     `Speaker.user_id == user_id` instead of the accessible-files subquery."""
-    shared = _make_file(db_session, other_user, title="Shared with me")
-    speaker = _add_speaker(db_session, shared, other_user, display_name="Priya Patel")
+    shared = add_titled_video(db_session, other_user, title="Shared with me")
+    speaker = add_speaker_row(db_session, shared, other_user, display_name="Priya Patel")
     assert speaker.user_id == other_user.id  # owner-attributed, not the reader's id
-    _share_with(db_session, other_user, normal_user, shared)
+    add_collection_share(db_session, other_user, shared, normal_user)
 
     roster = build_candidate_roster(db_session, normal_user.id, ["Priya Patel"])
     assert "Priya Patel" in {e.name for e in roster.entries}
 
 
 def test_roster_excludes_quarantined_files(db_session, normal_user):
-    quarantined = _make_file(db_session, normal_user, title="Quarantined", quarantined=True)
-    _add_speaker(db_session, quarantined, normal_user, display_name="Priya Patel")
+    quarantined = add_titled_video(db_session, normal_user, title="Quarantined", quarantined=True)
+    add_speaker_row(db_session, quarantined, normal_user, display_name="Priya Patel")
 
     roster = build_candidate_roster(db_session, normal_user.id, ["Priya Patel"])
     assert "Priya Patel" not in {e.name for e in roster.entries}
@@ -493,8 +433,8 @@ def test_candidate_roster_file_uuids_cannot_widen_past_accessible_files(
     intersection (accessible-files subquery AND ``file_uuids``) is applied
     unconditionally, so a scope containing a file the user cannot access
     contributes nothing from it, exactly as if it were never in scope."""
-    unshared = _make_file(db_session, other_user, title="Not shared")
-    _add_speaker(db_session, unshared, other_user, display_name="Priya Patel")
+    unshared = add_titled_video(db_session, other_user, title="Not shared")
+    add_speaker_row(db_session, unshared, other_user, display_name="Priya Patel")
 
     roster = build_candidate_roster(
         db_session,
@@ -517,10 +457,10 @@ def test_candidate_roster_scopes_to_the_files_passed_in_file_uuids(db_session, n
     """#524 design direction #3: an explicit turn scope narrows the lookup to
     those files, not the caller's whole accessible library — a speaker that
     exists on an ACCESSIBLE but OUT-OF-SCOPE file must not resolve."""
-    in_scope = _make_file(db_session, normal_user, title="In scope")
-    out_of_scope = _make_file(db_session, normal_user, title="Out of scope")
-    _add_speaker(db_session, in_scope, normal_user, display_name="Priya Patel")
-    _add_speaker(db_session, out_of_scope, normal_user, display_name="Priya Patel")
+    in_scope = add_titled_video(db_session, normal_user, title="In scope")
+    out_of_scope = add_titled_video(db_session, normal_user, title="Out of scope")
+    add_speaker_row(db_session, in_scope, normal_user, display_name="Priya Patel")
+    add_speaker_row(db_session, out_of_scope, normal_user, display_name="Priya Patel")
 
     roster = build_candidate_roster(
         db_session,
@@ -540,10 +480,10 @@ def test_roster_reports_profile_id_and_file_count(db_session, normal_user):
     db_session.commit()
     db_session.refresh(profile)
 
-    file_one = _make_file(db_session, normal_user, title="One")
-    file_two = _make_file(db_session, normal_user, title="Two")
+    file_one = add_titled_video(db_session, normal_user, title="One")
+    file_two = add_titled_video(db_session, normal_user, title="Two")
     for f in (file_one, file_two):
-        speaker = _add_speaker(db_session, f, normal_user, display_name="Priya Patel")
+        speaker = add_speaker_row(db_session, f, normal_user, display_name="Priya Patel")
         speaker.profile_id = profile.id
         db_session.commit()
 
@@ -558,8 +498,8 @@ def test_roster_excludes_unknown_speaker_labels(db_session, normal_user):
     raw diarization name itself is literally "Unknown" — an unlabeled speaker
     whose raw name is a real diarization slot (e.g. "SPEAKER_00") legitimately
     surfaces under that raw name, which is correct and NOT what this guards."""
-    media = _make_file(db_session, normal_user)
-    _add_speaker(db_session, media, normal_user, display_name=None, name="Unknown")
+    media = add_titled_video(db_session, normal_user)
+    add_speaker_row(db_session, media, normal_user, display_name=None, name="Unknown")
 
     roster = build_candidate_roster(db_session, normal_user.id, ["Unknown"])
     assert roster.entries == ()
@@ -578,9 +518,11 @@ def test_candidate_row_cap_declines_an_unsafely_large_candidate_lookup(
     import app.services.chat.speaker_roster as resolver_mod
 
     monkeypatch.setattr(resolver_mod, "_CANDIDATE_ROW_CAP", 2)
-    media = _make_file(db_session, normal_user)
+    media = add_titled_video(db_session, normal_user)
     for i, display in enumerate(("Team Alpha", "Team Beta", "Team Gamma")):
-        _add_speaker(db_session, media, normal_user, display_name=display, name=f"SPEAKER_{i:02d}")
+        add_speaker_row(
+            db_session, media, normal_user, display_name=display, name=f"SPEAKER_{i:02d}"
+        )
 
     roster = build_candidate_roster(db_session, normal_user.id, ["Team"])
     assert roster.declined is True
@@ -602,9 +544,9 @@ def test_too_many_candidates_are_capped_not_declined(db_session, normal_user, mo
     import app.services.chat.speaker_roster as resolver_mod
 
     monkeypatch.setattr(resolver_mod, "MAX_CANDIDATES_PER_QUESTION", 2)
-    media = _make_file(db_session, normal_user)
+    media = add_titled_video(db_session, normal_user)
     for i, name in enumerate(("Alice", "Bob", "Carol")):
-        _add_speaker(db_session, media, normal_user, display_name=name, name=f"SPEAKER_{i:02d}")
+        add_speaker_row(db_session, media, normal_user, display_name=name, name=f"SPEAKER_{i:02d}")
 
     roster = build_candidate_roster(db_session, normal_user.id, ["Alice", "Bob", "Carol"])
     names = {e.name for e in roster.entries}
@@ -617,8 +559,8 @@ def test_candidate_roster_includes_a_short_typo_via_the_sql_prefilter(db_session
     surface a genuine short-typo match — "Alicce" for "Alice" is the same
     case the pure-Python fuzzy rung already tolerates (0.909 ratio, see
     `test_fuzzy_match_tolerates_a_short_typo` above)."""
-    media = _make_file(db_session, normal_user)
-    _add_speaker(db_session, media, normal_user, display_name="Alice", name="SPEAKER_00")
+    media = add_titled_video(db_session, normal_user)
+    add_speaker_row(db_session, media, normal_user, display_name="Alice", name="SPEAKER_00")
 
     roster = build_candidate_roster(db_session, normal_user.id, ["Alicce"])
     assert "Alice" in {e.name for e in roster.entries}

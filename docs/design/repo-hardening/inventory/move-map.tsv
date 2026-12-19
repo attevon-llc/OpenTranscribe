@@ -227,7 +227,7 @@ scripts/download-models.sh	scripts/ops/download-models.sh	move	ROOT-3	-	y	propos
 scripts/download-password-blocklist.sh	scripts/ops/download-password-blocklist.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/e2e/CLAUDE.md	scripts/test/e2e/CLAUDE.md	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/e2e/run-e2e-first-run.sh	scripts/test/e2e/run-e2e-first-run.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-scripts/e2e/run-e2e-release.sh	scripts/test/e2e/run-e2e-release.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/e2e/run-e2e-release.sh	DELETE	DELETE	speed-L3	-	-	proposed	-	confirmed (journeys run once inside the full e2e gate; no caller left)
 scripts/e2e/run-e2e-smoke.sh	scripts/test/e2e/run-e2e-smoke.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/e2e/run-e2e.sh	scripts/test/e2e/run-e2e.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/e2e/styling-ab-deps.sh	scripts/test/e2e/styling-ab-deps.sh	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1193,3 +1193,6 @@ scripts/guards/allowlists/sql_layer.txt	keep	keep	-	-	-	keep	-	wavefix-14: check
 scripts/guards/allowlists/style_literals.txt	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
 scripts/test/mock_http.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
 scripts/dev/frontend-check-selftest.sh	keep	keep	-	-	-	keep	-	g0fix: new file, stays where it is
+scripts/bench/run-in-v070.sh	keep	keep	-	-	-	keep	-	oracle-v070: new file, stays where it is
+scripts/bench/v070-oracle/IMAGE	keep	keep	-	-	-	keep	-	oracle-v070: new file, stays where it is
+scripts/bench/v070-oracle/pytest-wheels.sha256	keep	keep	-	-	-	keep	-	oracle-v070: new file, stays where it is

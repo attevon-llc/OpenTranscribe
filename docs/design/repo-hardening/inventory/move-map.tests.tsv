@@ -1267,6 +1267,7 @@ backend/tests/parity/ledger/wavefix-10.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/wavefix-3a.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/wavefix-3b.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/wavefix-7.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/wavem-fix.tsv	keep	keep	-	-	-	keep	-
 backend/tests/pki_auth/conftest.py	keep	keep	-	-	-	keep	-
 backend/tests/pki_auth/test_pki_endpoints.py	keep	keep	-	-	-	keep	-
 backend/tests/pki_auth/test_pki_parsing.py	keep	keep	-	-	-	keep	-

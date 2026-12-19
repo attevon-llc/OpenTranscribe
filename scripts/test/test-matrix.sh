@@ -691,20 +691,48 @@ run_leg() {
 # Legs that start before the rest of their stage and are collected at its end (H-3).
 BACKGROUND_LEGS=(1.1e)
 
+# The background legs still running, by pid; each is also its process group (see below).
+BG_RUNNING=()
+
 # start_background_leg ID: run the leg in a subshell, its notes kept aside to replay in order.
-# Sets BG_PID. The subshell appends its own REPORT.md and status.tsv lines.
+# Sets BG_PID. The subshell appends its own REPORT.md and status.tsv lines. Job control is on for
+# the launch only, so the subshell leads its own process group: an interrupt can then stop the
+# whole leg (bash -c, the hook script, cargo) with one signal, and the terminal's SIGINT does not
+# reach it unasked.
 start_background_leg() {
     mkdir -p "$LEDGER_DIR"
+    set -m
     (run_leg "$1") 2>"$LEDGER_DIR/$1.notes" &
     BG_PID=$!
+    set +m
+    BG_RUNNING+=("$BG_PID")
     log_note "→ $1 started in the background (pid $BG_PID); its notes follow when it ends"
 }
+
+# On INT or TERM: SIGTERM to every running background leg's process group (the jobs this script
+# started, nothing else), wait for each to end, and exit as an operator abort. Never SIGKILL: a
+# leg that needs time to stop gets it. A foreground leg has already received the terminal's
+# SIGINT itself; bash runs this trap once that leg has returned.
+stop_background_legs() {
+    local pid
+    for pid in "${BG_RUNNING[@]}"; do
+        log_note "${YELLOW}interrupted: sending SIGTERM to background leg process group $pid and waiting for it${NC}"
+        kill -TERM -- "-$pid" 2>/dev/null || true
+    done
+    for pid in "${BG_RUNNING[@]}"; do
+        wait "$pid" 2>/dev/null || true
+    done
+    exit "$EXIT_ABORT"
+}
+trap stop_background_legs INT TERM
 
 # finish_background_leg ID PID: wait for it (GNU Bash `wait <pid>` returns that child's status),
 # replay its notes, and count a SKIP the subshell could not count for this shell.
 finish_background_leg() {
-    local rc=0 verdict
+    local rc=0 verdict pid still=()
     wait "$2" || rc=$?
+    for pid in "${BG_RUNNING[@]}"; do [[ "$pid" == "$2" ]] || still+=("$pid"); done
+    BG_RUNNING=(${still[@]+"${still[@]}"})
     cat "$LEDGER_DIR/$1.notes" >&2
     verdict="$(awk -F'\t' -v id="$1" '$1 == id { v = $2 } END { print v }' "$STATUS_FILE")"
     if [[ "$verdict" == SKIP ]]; then

@@ -143,3 +143,56 @@ def test_the_engine_leg_overlaps_the_other_stage_1_legs(tmp_path: Path) -> None:
     assert len(rows) == len(verdicts), f"a leg is recorded twice: {rows}"
     assert verdicts["1.1e"] == "PASS" and verdicts["1.8"] == "PASS", (rows, done.stderr)
     assert "→ 1.1e" in done.stderr, "the background leg's notes were not replayed"
+
+
+def test_an_interrupt_stops_the_background_leg_with_sigterm_and_waits(tmp_path: Path) -> None:
+    """Ctrl-C (SIGINT to the dispatcher) while 1.1e runs: the dispatcher sends SIGTERM to the
+    background leg's process group, waits for it, and exits as an operator abort (4). The sleeper
+    records the TERM and its pid; afterwards that pid is gone. Never SIGKILL."""
+    import os
+    import signal
+    import time
+
+    source = MATRIX.read_text(encoding="utf-8")
+    old_1_1e = re.search(r'"1\.1e\|1\|[^|]*\|([^|]*)\|standard"', source)
+    assert old_1_1e
+    sleeper = (
+        "echo $$ > bg.pid; trap 'echo term > got-term; exit 143' TERM; touch bg-started; "
+        "sleep 60 & wait"
+    )
+    root = scratch_repo(tmp_path, {old_1_1e.group(1): sleeper})
+    proc = subprocess.Popen(
+        ["bash", "scripts/test/test-matrix.sh", "1"],
+        cwd=root,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
+    foreground = [i for i in _legs() if i.startswith("1.") and i != "1.1e"]
+    try:
+        # Ready when the sleeper runs and every foreground leg has its status line: the
+        # dispatcher is then waiting for the background leg, which is what the interrupt is for.
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            rows = [
+                line.split("\t")[0]
+                for f in (root / ".test-matrix").glob("*/status.tsv")
+                for line in f.read_text().splitlines()
+            ]
+            if (root / "bg-started").exists() and sorted(rows) == sorted(foreground):
+                break
+            time.sleep(0.2)
+        else:
+            pytest.fail("the background leg or the foreground legs never started")
+        os.kill(proc.pid, signal.SIGINT)
+        _, err = proc.communicate(timeout=30)
+    finally:
+        if proc.poll() is None:
+            os.killpg(proc.pid, signal.SIGTERM)
+            proc.wait(timeout=10)
+    assert proc.returncode == 4, err
+    assert (root / "got-term").read_text().strip() == "term", err
+    pid = int((root / "bg.pid").read_text())
+    assert not Path(f"/proc/{pid}").exists(), "the background leg outlived the dispatcher"
+    assert "SIGTERM" in err

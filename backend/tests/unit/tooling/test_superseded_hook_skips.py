@@ -216,3 +216,45 @@ def test_chart_gate_runs_once_in_ci_through_helm_workflow() -> None:
         f"helm.yml no longer runs {hook['entry']!r}, so skipping helm-static in pre-commit.yml "
         "would leave the chart gate unrun in CI"
     )
+
+
+#: commit-stage hook -> the script its entry runs. Each already runs in the commit leg of this
+#: workflow (``--all-files``, never skipped), so a workflow step running the script again is a
+#: second run of the same check on the same tree (pipeline review row N6).
+ONCE_THROUGH_HOOK = {
+    "audit-tests": "scripts/guards/audit-tests.py",
+    "audit-tests-selftest": "scripts/guards/audit-tests.py",
+}
+
+
+def _skip_lists(wf: dict[str, Any]) -> set[str]:
+    return {i for v in wf["env"].values() for i in str(v).split(",")}
+
+
+def _second_runs(cfg: dict[str, Any], wf: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    for hook_id, script in ONCE_THROUGH_HOOK.items():
+        if script not in _find(_hooks(cfg), hook_id, "pre-commit")["entry"]:
+            errors.append(f"{hook_id} no longer runs {script}")
+        if hook_id in _skip_lists(wf):
+            errors.append(f"{hook_id} is skipped in CI, so the hook leg no longer runs it")
+        errors += [
+            f"job {name} step {s.get('name')!r} runs {script} again"
+            for name, job in wf["jobs"].items()
+            for s in job.get("steps", [])
+            if script in str(s.get("run", ""))
+        ]
+    return errors
+
+
+def test_the_test_auditor_runs_once_through_its_hooks() -> None:
+    cfg, wf = _load()
+    assert _second_runs(cfg, wf) == []
+
+
+def test_must_fire_when_a_step_reruns_the_auditor() -> None:
+    cfg, wf = _load()
+    wf["jobs"]["changes"]["steps"].append(
+        {"name": "x", "run": "python3 scripts/guards/audit-tests.py"}
+    )
+    assert _second_runs(cfg, wf)

@@ -554,26 +554,9 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-      # Same order as scripts/dev/frontend-check.sh: self-test the auditor, THEN run it.
-      # Duplicated with the pre-commit hooks on purpose — this is where the verdict
-      # belongs in the log, right next to the suite whose quality it is judging, and
-      # the auditor is stdlib-only so it costs ~10 s and needs no extra install.
-      #
-      # A detector that stops matching reports zero findings, which reads exactly like
-      # a clean suite. Never reorder these two steps.
-      - name: Self-test the test auditor
-        # Once per run, not once per shard: it does not depend on which tests ran.
-        if: matrix.group == 1
-        run: python3 scripts/guards/audit-tests.py --selftest
-
-      # Fails on any un-allowlisted test that passes whether the code works or not.
-      # Also prints the DEFERRED-WORK (BACKLOG) count from
-      # backend/tests/parity/audit-allowlist.txt, so a green gate is never mistaken for a
-      # clean tree, and fails on a stale allowlist entry so the list can only shrink.
-      - name: Audit backend test quality
-        # Once per run, not once per shard: it does not depend on which tests ran.
-        if: matrix.group == 1
-        run: python3 scripts/guards/audit-tests.py backend/tests
+      # The test auditor and its self-test are not steps here: the commit leg runs them as the
+      # audit-tests and audit-tests-selftest hooks on every PR (pipeline review row N6;
+      # test_superseded_hook_skips.py fails if a step runs the script a second time).
 
   # The proof that sharding is lossless (issue #1099): collects the WHOLE suite once, unsplit,
   # in parallel with the shards, and backend-tests compares its list with the union of the

@@ -41,10 +41,22 @@ def _row(db, user, state: str = "minted"):
 def _claims_for(row, max_s: int = 600) -> LiveTokenClaims:
     now = int(time.time())
     return LiveTokenClaims(
-        sub="u", sid=str(row.uuid), fid="f", eng=ENGINE, jti="j", iat=now, nbf=now, exp=now + 60,
-        lang="en", engs=("parakeet",), max_s=max_s, vp=False, idp="suggestion_only", txt="live",
+        sub="u",
+        sid=str(row.uuid),
+        fid="f",
+        eng=ENGINE,
+        jti="j",
+        iat=now,
+        nbf=now,
+        exp=now + 60,
+        lang="en",
+        engs=("parakeet",),
+        max_s=max_s,
+        vp=False,
+        idp="suggestion_only",
+        txt="live",
         fk="ab" * 16,
-    )  # fmt: skip
+    )
 
 
 def _reload(db, row):

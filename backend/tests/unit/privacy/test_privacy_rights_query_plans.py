@@ -72,8 +72,14 @@ def world(db_session) -> dict[str, Any]:
         due_at=_NOW + timedelta(days=30),
     )
     job, _ = export.insert_or_get_active(db_session, user_id=user.id, scope="account")
-    return {"user": user, "file": media, "profile": profile, "record": record, "dsr": request,
-            "export": job}  # fmt: skip
+    return {
+        "user": user,
+        "file": media,
+        "profile": profile,
+        "record": record,
+        "dsr": request,
+        "export": job,
+    }
 
 
 def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
@@ -98,7 +104,7 @@ def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
             state=None,
             after_id=None,
             limit=50,
-        ),  # fmt: skip
+        ),
         "consent_counts_for_owner": lambda: consent.consent_counts_for_owner(db, uid, None),
         "expired_records_batch": lambda: consent.expired_records_batch(db, _NOW, 200),
         "get_request": lambda: dsr.get_request(db, w["dsr"].uuid, subject_user_id=uid),
@@ -131,16 +137,31 @@ def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
 
 #: Every repository function with a query of its own (``delete_*`` is pinned separately).
 _NAMES = [
-    "set_profile_consent", "set_profile_restricted", "latest_for_profile",
-    "records_for_profile_page", "profiles_by_state_page",
-    "profiles_by_state_page_org", "profiles_by_state_page_own_tenant",
-    "consent_counts_for_owner", "expired_records_batch",
-    "get_request", "requests_page", "requests_page_org",
-    "requests_for_subject_page", "overdue_page", "transition", "expired_closed_batch",
-    "insert_or_get_active", "get_for_owner", "page_for_owner", "mark_running",
-    "due_expiry_batch", "stale_running_batch", "stale_profiles_batch",
+    "set_profile_consent",
+    "set_profile_restricted",
+    "latest_for_profile",
+    "records_for_profile_page",
+    "profiles_by_state_page",
+    "profiles_by_state_page_org",
+    "profiles_by_state_page_own_tenant",
+    "consent_counts_for_owner",
+    "expired_records_batch",
+    "get_request",
+    "requests_page",
+    "requests_page_org",
+    "requests_for_subject_page",
+    "overdue_page",
+    "transition",
+    "expired_closed_batch",
+    "insert_or_get_active",
+    "get_for_owner",
+    "page_for_owner",
+    "mark_running",
+    "due_expiry_batch",
+    "stale_running_batch",
+    "stale_profiles_batch",
     "profile_ids_linked_speakers",
-]  # fmt: skip
+]
 
 
 @pytest.mark.parametrize("name", _NAMES)

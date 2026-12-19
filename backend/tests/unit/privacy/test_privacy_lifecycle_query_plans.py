@@ -92,10 +92,14 @@ def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
 
 
 _NAMES = [
-    "stale_profiles_batch_skip_erased", "owner_and_org_uuids",
-    "mark_failed_batch", "export_targets_member", "scope_speakers", "scope_files",
+    "stale_profiles_batch_skip_erased",
+    "owner_and_org_uuids",
+    "mark_failed_batch",
+    "export_targets_member",
+    "scope_speakers",
+    "scope_files",
     "scope_matches",
-]  # fmt: skip
+]
 
 
 @pytest.mark.parametrize("name", _NAMES)

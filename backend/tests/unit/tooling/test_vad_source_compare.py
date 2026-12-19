@@ -50,22 +50,31 @@ def _ref(refs: Path) -> schema.Reference:
 
 
 def _run(
-    root: Path, refs: Path, name: str, hyp_words: list[tuple[str, float, float]],
+    root: Path,
+    refs: Path,
+    name: str,
+    hyp_words: list[tuple[str, float, float]],
     windows: list[tuple[float, float]],
-) -> Path:  # fmt: skip
+) -> Path:
     run = root / name
     hyp_doc = {
-        "schema": schema.HYP_SCHEMA, "recording_id": "R1", "system": name, "duration_s": _DURATION,
+        "schema": schema.HYP_SCHEMA,
+        "recording_id": "R1",
+        "system": name,
+        "duration_s": _DURATION,
         "turns": [],
         "words": [{"w": w, "start": a, "end": b, "speaker": None} for w, a, b in hyp_words],
-    }  # fmt: skip
+    }
     (run / "native" / name).mkdir(parents=True)
     (run / "native" / name / "R1.json").write_text(json.dumps(hyp_doc))
     counts = asr_metrics.count_recording(_ref(refs), schema.parse_hypothesis(hyp_doc))
     doc = report.score_document(
-        "asr", name, asr_metrics.summarize([counts]),
-        {"R1": asr_metrics.summarize([counts])}, {"R1": (0.0, _DURATION)},
-    )  # fmt: skip
+        "asr",
+        name,
+        asr_metrics.summarize([counts]),
+        {"R1": asr_metrics.summarize([counts])},
+        {"R1": (0.0, _DURATION)},
+    )
     (run / "scores.native.json").write_text(report.dumps(doc))
     ranges = [[[int(a * SR), int(b * SR)]] for a, b in windows]
     wdoc = {"windows": [{"offset": 0.0, "duration": 1.0, "ranges": r} for r in ranges]}

@@ -56,11 +56,18 @@ def _minio_init_compose(network: str) -> tuple[dict[str, Any], str]:
 def _mc(network: str, image: str, host: str, *args: str) -> str:
     return run_container(
         [
-            "run", "--rm", "--network", network,
-            "-e", f"MC_HOST_ot=http://minioadmin:minioadmin@{host}:9000",
-            "--entrypoint", "mc", image, *args,
+            "run",
+            "--rm",
+            "--network",
+            network,
+            "-e",
+            f"MC_HOST_ot=http://minioadmin:minioadmin@{host}:9000",
+            "--entrypoint",
+            "mc",
+            image,
+            *args,
         ]
-    ).stdout  # fmt: skip
+    ).stdout
 
 
 def _wait_ready(network: str, image: str, host: str) -> None:
@@ -87,25 +94,49 @@ def test_minio_init_starts_read_only_and_creates_the_scoped_archive_user(tmp_pat
     try:
         subprocess.run(
             ["docker", "network", "create", "--label", TEST_ARTIFACT_LABEL, network],
-            check=True, capture_output=True, timeout=DOCKER_OP_TIMEOUT,
-        )  # fmt: skip
+            check=True,
+            capture_output=True,
+            timeout=DOCKER_OP_TIMEOUT,
+        )
         run_container(
             [
-                "run", "-d", "--name", minio, "--network", network, "--tmpfs", "/data",
-                "-e", "MINIO_ROOT_USER=minioadmin", "-e", "MINIO_ROOT_PASSWORD=minioadmin",
-                image, "server", "/data",
+                "run",
+                "-d",
+                "--name",
+                minio,
+                "--network",
+                network,
+                "--tmpfs",
+                "/data",
+                "-e",
+                "MINIO_ROOT_USER=minioadmin",
+                "-e",
+                "MINIO_ROOT_PASSWORD=minioadmin",
+                image,
+                "server",
+                "/data",
             ]
-        )  # fmt: skip
+        )
         _wait_ready(network, image, minio)
 
         init = subprocess.run(
             [
-                *base, "run", "--rm", "--label", TEST_ARTIFACT_LABEL,
-                "-e", f"OT_MINIO_URL=http://{minio}:9000",
-                "-e", "OT_MEDIA_BUCKET=ot-test-bucket", "minio-init",
+                *base,
+                "run",
+                "--rm",
+                "--label",
+                TEST_ARTIFACT_LABEL,
+                "-e",
+                f"OT_MINIO_URL=http://{minio}:9000",
+                "-e",
+                "OT_MEDIA_BUCKET=ot-test-bucket",
+                "minio-init",
             ],
-            capture_output=True, text=True, timeout=DOCKER_OP_TIMEOUT, check=False,
-        )  # fmt: skip
+            capture_output=True,
+            text=True,
+            timeout=DOCKER_OP_TIMEOUT,
+            check=False,
+        )
         assert init.returncode == 0, init.stderr[-2000:]
         assert "holds ot-engine-live-archive" in init.stdout
 

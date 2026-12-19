@@ -528,9 +528,29 @@ def bash_sanitize(name: str) -> str:
 
 @pytest.mark.parametrize(
     "name",
-    ["demo", "Demo", "perf 1337", "a_b", "--x--", "", "ÅB", "p3gate", "rel-0.7.0", "A.B.C", "x  y",
-     "UP", "9", "a-b-c", "a--b", "   ", "q/r", "t:1", "mut-session", "x!"],
-)  # fmt: skip
+    [
+        "demo",
+        "Demo",
+        "perf 1337",
+        "a_b",
+        "--x--",
+        "",
+        "ÅB",
+        "p3gate",
+        "rel-0.7.0",
+        "A.B.C",
+        "x  y",
+        "UP",
+        "9",
+        "a-b-c",
+        "a--b",
+        "   ",
+        "q/r",
+        "t:1",
+        "mut-session",
+        "x!",
+    ],
+)
 def test_sanitize_is_byte_equal_to_the_bash_function(name: str) -> None:
     assert st.sanitize(name) == bash_sanitize(name)
 

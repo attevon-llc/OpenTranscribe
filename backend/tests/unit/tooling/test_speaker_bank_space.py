@@ -388,9 +388,15 @@ def _command_inputs(bank, tmp_path, rng):
         )
     )
     prefix = [
-        "--root", str(bank.layout.root), "--manifest", str(manifest), "--keys", str(keys_json),
-        "--sets", str(sets),
-    ]  # fmt: skip
+        "--root",
+        str(bank.layout.root),
+        "--manifest",
+        str(manifest),
+        "--keys",
+        str(keys_json),
+        "--sets",
+        str(sets),
+    ]
     return key, prefix, tmp_path / "out"
 
 
@@ -398,8 +404,18 @@ def test_main_refuses_when_a_pinned_file_changed_and_scores_when_it_did_not(bank
     key, prefix, out = _command_inputs(bank, tmp_path, np.random.default_rng(8))
     argv = [
         *prefix,
-        "compare", "--set", "two", "--a", key, "--b", key, "--row", "S-3", "--out", str(out),
-    ]  # fmt: skip
+        "compare",
+        "--set",
+        "two",
+        "--a",
+        key,
+        "--b",
+        key,
+        "--row",
+        "S-3",
+        "--out",
+        str(out),
+    ]
     catalog = {f"ami:{r}": _recording(r) for r in ("R1", "R2")}
     assert space.main(argv, catalog=catalog) == 0
     doc = json.loads(next(out.glob("*.score.json")).read_text())
@@ -454,8 +470,16 @@ def test_main_cluster_writes_a_sweep_score_document(bank, tmp_path):
     key, prefix, out = _command_inputs(bank, tmp_path, np.random.default_rng(10))
     argv = [
         *prefix,
-        "cluster", "--set", "two", "--path", key, "--thresholds", "0.7,0.75", "--out", str(out),
-    ]  # fmt: skip
+        "cluster",
+        "--set",
+        "two",
+        "--path",
+        key,
+        "--thresholds",
+        "0.7,0.75",
+        "--out",
+        str(out),
+    ]
     catalog = {f"ami:{r}": _recording(r) for r in ("R1", "R2")}
     assert space.main(argv, catalog=catalog) == 0
     doc = json.loads(next(out.glob("*.score.json")).read_text())

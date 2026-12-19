@@ -35,7 +35,7 @@ def _fn(path: Path, name: str) -> str:
 
 
 def _bash(script: str) -> subprocess.CompletedProcess:
-    return subprocess.run(  # fixed argv  # nosec B603 B607
+    return subprocess.run(  # fixed argv
         ["bash", "-c", script],
         capture_output=True,
         text=True,

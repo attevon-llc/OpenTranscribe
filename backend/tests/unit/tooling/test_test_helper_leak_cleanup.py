@@ -25,7 +25,7 @@ def _free_port() -> int:
 
 
 def _spawn(extra: list[str]) -> subprocess.Popen[bytes]:
-    return subprocess.Popen([sys.executable, str(SERVER), "--port", str(_free_port()), *extra])  # nosec B603
+    return subprocess.Popen([sys.executable, str(SERVER), "--port", str(_free_port()), *extra])
 
 
 def _wait_gone(proc: subprocess.Popen[bytes], timeout: float) -> bool:
@@ -37,7 +37,7 @@ def _wait_gone(proc: subprocess.Popen[bytes], timeout: float) -> bool:
 
 
 def _doomed_parent() -> subprocess.Popen[bytes]:
-    return subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])  # nosec B603
+    return subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
 
 
 def test_mock_llm_exits_when_its_parent_is_sigkilled() -> None:
@@ -77,7 +77,7 @@ def _reap(tmp_path: Path, listing: str, created: str = "") -> list[str]:
     )
     stub.chmod(0o755)
     (tmp_path / "list").write_text(listing)
-    subprocess.run(  # nosec B603 B607
+    subprocess.run(
         ["bash", "-c", f'source "{LIB}"; tpg_reap_stale'],
         env={
             **os.environ,

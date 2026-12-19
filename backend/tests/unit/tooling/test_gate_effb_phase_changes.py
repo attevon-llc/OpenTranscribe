@@ -64,11 +64,31 @@ def test_g1b_gpu_phase_excludes_integration_marked_tests() -> None:
 def _collect(expr: str) -> set[str]:
     env = {**os.environ, "CUDA_VISIBLE_DEVICES": os.environ.get("CUDA_VISIBLE_DEVICES", "-1")}
     p = subprocess.run(
-        [sys.executable, "-m", "pytest", "--collect-only", "-q", "-o", "addopts=", "-p", "no:cacheprovider",
-         "-p", "no:testmon", "-m", expr, "--strict-markers", "tests/integration/",
-         "tests/unit/tooling/test_cuda_device_guard.py"],
-        cwd=_BACKEND, capture_output=True, text=True, check=False, env=env, timeout=600,
-    )  # fmt: skip
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "--collect-only",
+            "-q",
+            "-o",
+            "addopts=",
+            "-p",
+            "no:cacheprovider",
+            "-p",
+            "no:testmon",
+            "-m",
+            expr,
+            "--strict-markers",
+            "tests/integration/",
+            "tests/unit/tooling/test_cuda_device_guard.py",
+        ],
+        cwd=_BACKEND,
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+        timeout=600,
+    )
     ids = {ln for ln in p.stdout.splitlines() if "::" in ln}
     assert ids, (p.returncode, p.stdout[-500:], p.stderr[-500:])
     return ids
@@ -118,13 +138,21 @@ def test_d4_junit_failed_ids_and_replay_refusal(tmp_path: Path) -> None:
     )
     out = subprocess.run(
         [sys.executable, str(_REPO / "scripts/lib/junit_failed.py"), str(xml), str(_BACKEND)],
-        capture_output=True, text=True, check=True, timeout=30,
-    ).stdout.split()  # fmt: skip
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
+    ).stdout.split()
     p = "tests/unit/tooling/test_gate_effb_phase_changes.py"
     assert out == [f"{p}::test_a", f"{p}::test_c[x]"]
     # no .argv beside it: refuses
-    r = subprocess.run(["bash", str(_REPO / "scripts/test/rerun-failed.sh"), str(tmp_path)],
-                       capture_output=True, text=True, timeout=60, check=False)  # fmt: skip
+    r = subprocess.run(
+        ["bash", str(_REPO / "scripts/test/rerun-failed.sh"), str(tmp_path)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     assert r.returncode == 2 and "REFUSED" in r.stderr and "NOT EVIDENCE" in r.stdout
 
 
@@ -140,8 +168,14 @@ def test_d4_replay_substitutes_ids_and_env(tmp_path: Path) -> None:
     )
     rec = tmp_path / "rec"
     env = {**os.environ, "MY_TOKEN": "s3", "OUT": str(rec)}
-    r = subprocess.run(["bash", str(_REPO / "scripts/test/rerun-failed.sh"), str(tmp_path)],
-                       capture_output=True, text=True, env=env, timeout=60, check=False)  # fmt: skip
+    r = subprocess.run(
+        ["bash", str(_REPO / "scripts/test/rerun-failed.sh"), str(tmp_path)],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=60,
+        check=False,
+    )
     assert r.returncode == 0, r.stderr
     got = rec.read_text()
     assert "tests::unit::test_x::test_a" in got  # no such file on disk: unresolved fallback id
@@ -182,8 +216,13 @@ def test_d2_hook(args, env, want, monkeypatch) -> None:
 
 
 def test_affected_refuses_coverage_and_never_publishes() -> None:
-    r = subprocess.run(["bash", str(_REPO / "scripts/test/run-backend-tests.sh"), "--affected", "--cov=app"],
-                       capture_output=True, text=True, timeout=60, check=False)  # fmt: skip
+    r = subprocess.run(
+        ["bash", str(_REPO / "scripts/test/run-backend-tests.sh"), "--affected", "--cov=app"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     assert r.returncode == 2
     src = (_REPO / "scripts/test/run-backend-tests.sh").read_text()
     assert src.index('if $AFFECTED; then\n    echo -e "${YELLOW}$AFFECTED_BANNER') < src.index(

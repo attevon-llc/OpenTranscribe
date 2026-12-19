@@ -83,13 +83,27 @@ def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
 
 
 _NAMES = [
-    "file_page", "file_page_org", "unavailable_file_page", "tags_by_file", "collections_by_file",
-    "profile_page", "occurrences_by_profile", "consent_record_page",
-    "profile_consent_record_page", "conversation_page", "messages_by_conversation",
-    "organization_uuid", "export_owner", "ledger_subject", "consent_record_owner",
-    "requests_for_subject_page", "user_by_uuid", "member_by_uuid", "owned_profile",
+    "file_page",
+    "file_page_org",
+    "unavailable_file_page",
+    "tags_by_file",
+    "collections_by_file",
+    "profile_page",
+    "occurrences_by_profile",
+    "consent_record_page",
+    "profile_consent_record_page",
+    "conversation_page",
+    "messages_by_conversation",
+    "organization_uuid",
+    "export_owner",
+    "ledger_subject",
+    "consent_record_owner",
+    "requests_for_subject_page",
+    "user_by_uuid",
+    "member_by_uuid",
+    "owned_profile",
     "profile_uuids",
-]  # fmt: skip
+]
 
 
 @pytest.mark.parametrize("name", _NAMES)

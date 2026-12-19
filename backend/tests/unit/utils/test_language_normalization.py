@@ -175,12 +175,38 @@ def _old_redaction_normalize(language: str | None) -> str:
     return language.lower().split("-")[0].split("_")[0]
 
 
-# `fmt: skip` below keeps this flat word list in rows; formatted, it becomes one value per line.
 _CORPUS: tuple[str | None, ...] = (
-    "en", "EN", "en-US", "en_GB", "en ", " en", "eng", "English", "es", "  es  ",
-    "zh-Hans", "fr", "fra", "de", "deu", "ger", "zz", "xyzzy", "e1", "123",
-    "auto", "und", "unknown", "none", "null", "nan", "undefined", "", "   ", None,
-)  # fmt: skip
+    "en",
+    "EN",
+    "en-US",
+    "en_GB",
+    "en ",
+    " en",
+    "eng",
+    "English",
+    "es",
+    "  es  ",
+    "zh-Hans",
+    "fr",
+    "fra",
+    "de",
+    "deu",
+    "ger",
+    "zz",
+    "xyzzy",
+    "e1",
+    "123",
+    "auto",
+    "und",
+    "unknown",
+    "none",
+    "null",
+    "nan",
+    "undefined",
+    "",
+    "   ",
+    None,
+)
 
 #: The inputs the two old implementations agreed on where the agreed value was **not a
 #: language**, and which therefore change deliberately. Every other agreeing input is
@@ -209,11 +235,23 @@ def test_every_input_the_two_old_implementations_agreed_on_is_preserved_or_liste
         for raw in _CORPUS
         if _old_chat_normalize(raw) == _old_redaction_normalize(raw)
     }
-    # `fmt: skip` below keeps this flat word list in rows; formatted, it becomes one value per line.
     assert set(agreed) == {
-        "en", "EN", "en-US", "en_GB", "eng", "English", "es",
-        "zh-Hans", "fr", "fra", "de", "deu", "ger", "zz", "xyzzy",
-    }, sorted(map(str, agreed))  # fmt: skip
+        "en",
+        "EN",
+        "en-US",
+        "en_GB",
+        "eng",
+        "English",
+        "es",
+        "zh-Hans",
+        "fr",
+        "fra",
+        "de",
+        "deu",
+        "ger",
+        "zz",
+        "xyzzy",
+    }, sorted(map(str, agreed))
     assert set(_DELIBERATE_CHANGES) <= set(agreed), (
         "an entry here that the old pair never agreed on is a stale exemption"
     )

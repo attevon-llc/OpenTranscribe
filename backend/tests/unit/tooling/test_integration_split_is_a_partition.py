@@ -38,10 +38,26 @@ def self_contained_modules(source: str | None = None) -> list[str]:
 
 def _collect(args: list[str]) -> list[str]:
     proc = subprocess.run(
-        [sys.executable, "-m", "pytest", "--collect-only", "-q", "-o", "addopts=", "-p",
-         "no:cacheprovider", "-m", "integration", "--strict-markers", *args],
-        cwd=_BACKEND, capture_output=True, text=True, check=False,
-    )  # fmt: skip
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "--collect-only",
+            "-q",
+            "-o",
+            "addopts=",
+            "-p",
+            "no:cacheprovider",
+            "-m",
+            "integration",
+            "--strict-markers",
+            *args,
+        ],
+        cwd=_BACKEND,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     ids = [ln for ln in proc.stdout.splitlines() if "::" in ln]
     assert proc.returncode == 0 and ids, (proc.returncode, proc.stdout[-800:], proc.stderr[-800:])
     return ids

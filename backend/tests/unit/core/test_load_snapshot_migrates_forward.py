@@ -68,9 +68,11 @@ def _tree(tmp_path: Path) -> tuple[Path, Path, dict[str, str]]:
     )
     log = tmp_path / "log"
     env = {
-        **os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "STUB_LOG": str(log),
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "STUB_LOG": str(log),
         "STUB_RESTORED": str(tmp_path / "restored"),
-    }  # fmt: skip
+    }
     return tools / "build_snapshot.sh", log, env
 
 
@@ -78,9 +80,19 @@ def _run(tmp_path: Path, schema_rc: str = "") -> tuple[subprocess.CompletedProce
     script, log, env = _tree(tmp_path)
     env["STUB_SCHEMA_RC"] = schema_rc
     done = subprocess.run(
-        [str(script), "t1", str(tmp_path / "out.dump"), "--from-snapshot", str(tmp_path / "old.dump")],
-        env=env, capture_output=True, text=True, cwd=tmp_path, check=False,
-    )  # fmt: skip
+        [
+            str(script),
+            "t1",
+            str(tmp_path / "out.dump"),
+            "--from-snapshot",
+            str(tmp_path / "old.dump"),
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        check=False,
+    )
     return done, log.read_text().splitlines()
 
 

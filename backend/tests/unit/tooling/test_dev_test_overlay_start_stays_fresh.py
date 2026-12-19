@@ -19,7 +19,7 @@ LIB = Path(__file__).resolve().parents[4] / "scripts" / "lib" / "dev-test-overla
 
 
 def _bash(script: str, env: dict[str, str]) -> str:
-    result = subprocess.run(  # fixed argv, stub opentr.sh  # nosec B603 B607
+    result = subprocess.run(  # fixed argv, stub opentr.sh
         ["bash", "-c", script],
         env={"PATH": "/usr/bin:/bin", **env},
         capture_output=True,

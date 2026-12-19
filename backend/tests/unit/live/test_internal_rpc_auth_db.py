@@ -72,7 +72,7 @@ def _token(row) -> str:
             idp="suggestion_only",
             txt="live",
             fk="ab" * 16,
-        )  # fmt: skip
+        )
     )
 
 

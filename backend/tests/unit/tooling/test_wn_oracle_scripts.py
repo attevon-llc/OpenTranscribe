@@ -339,8 +339,20 @@ def _key_prefix(step: str) -> str:
 
 
 def test_the_pipeline_leg_scores_both_sides_then_gates_each_set_and_mode() -> None:
-    done = _leg(_PIPELINE_LEG, "--dry-run", "--gpu", "1", "--out", "P-9", "--models", "turbo",
-                "--beam", "1,5", "--sets", "ami-test16,karpathy-10m,ladder")  # fmt: skip
+    done = _leg(
+        _PIPELINE_LEG,
+        "--dry-run",
+        "--gpu",
+        "1",
+        "--out",
+        "P-9",
+        "--models",
+        "turbo",
+        "--beam",
+        "1,5",
+        "--sets",
+        "ami-test16,karpathy-10m,ladder",
+    )
     assert done.returncode == 0, done.stderr
     steps = [line for line in done.stdout.splitlines() if line.startswith("+ ")]
     gates = [s for s in steps if "parity_gate.py" in s]
@@ -387,10 +399,23 @@ def _gate(
     scores: Path, prefix: str, thresholds: Path = _THRESHOLDS
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, str(_GATE), "--scores", str(scores), "--thresholds", str(thresholds),
-         "--family", "whisper", "--key-prefix", prefix],
-        capture_output=True, text=True, timeout=60, check=False,
-    )  # fmt: skip
+        [
+            sys.executable,
+            str(_GATE),
+            "--scores",
+            str(scores),
+            "--thresholds",
+            str(thresholds),
+            "--family",
+            "whisper",
+            "--key-prefix",
+            prefix,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
 
 
 def test_the_gate_reads_the_wn_rows_on_the_report_the_rust_writer_produces() -> None:
@@ -421,9 +446,21 @@ def test_the_whisper_family_without_a_prefix_still_means_the_baseline_rows(tmp_p
     scores = tmp_path / "s.json"
     scores.write_text(json.dumps({"schema": "ot-parity-score/v1", "aggregate": {}}))
     done = subprocess.run(
-        [sys.executable, str(_GATE), "--scores", str(scores), "--thresholds", str(_THRESHOLDS), "--family", "whisper"],
-        capture_output=True, text=True, timeout=60, check=False,
-    )  # fmt: skip
+        [
+            sys.executable,
+            str(_GATE),
+            "--scores",
+            str(scores),
+            "--thresholds",
+            str(_THRESHOLDS),
+            "--family",
+            "whisper",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     assert done.returncode == 2 and "wn." not in done.stderr.split("no aggregate metric")[0]
 
 

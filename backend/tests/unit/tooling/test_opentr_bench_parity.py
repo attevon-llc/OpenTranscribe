@@ -72,13 +72,23 @@ def test_bench_help_and_top_level_help_list_it():
         (["--set", "ami_test16", "--family", "nope"], "--family must be one of"),
         (["--set", "ami_test16", "--family", "diar"], "are required"),
         (
-            ["--set", "ami_test16", "--family", "diar", "--system", "s", "--run", "/nonexistent",
-             "--db-container", "c"],
+            [
+                "--set",
+                "ami_test16",
+                "--family",
+                "diar",
+                "--system",
+                "s",
+                "--run",
+                "/nonexistent",
+                "--db-container",
+                "c",
+            ],
             "metrics.json not found",
         ),
         (["--unknown"], "Unknown argument"),
     ],
-)  # fmt: skip
+)
 def test_bad_arguments_exit_2_before_any_script_runs(args, message):
     result = subprocess.run(
         ["bash", "-c", f'source "{_LIB}"; bench_parity "$@"', "bench_parity", *args],
@@ -96,11 +106,28 @@ def test_bad_arguments_exit_2_before_any_script_runs(args, message):
 def test_the_ladder_needs_explicit_references(tmp_path):
     (tmp_path / "metrics.json").write_text("{}")
     result = subprocess.run(
-        ["bash", "-c", f'source "{_LIB}"; bench_parity "$@"', "bench_parity",
-         "--set", "ladder", "--family", "diar", "--system", "s", "--run", str(tmp_path),
-         "--db-container", "c"],
-        capture_output=True, text=True, timeout=60, cwd=_REPO, check=False,
-    )  # fmt: skip
+        [
+            "bash",
+            "-c",
+            f'source "{_LIB}"; bench_parity "$@"',
+            "bench_parity",
+            "--set",
+            "ladder",
+            "--family",
+            "diar",
+            "--system",
+            "s",
+            "--run",
+            str(tmp_path),
+            "--db-container",
+            "c",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        cwd=_REPO,
+        check=False,
+    )
 
     assert result.returncode == 2
     assert "speed only" in result.stderr
@@ -109,11 +136,31 @@ def test_the_ladder_needs_explicit_references(tmp_path):
 def test_engine_metrics_without_a_url_is_refused(tmp_path):
     (tmp_path / "metrics.json").write_text("{}")
     result = subprocess.run(
-        ["bash", "-c", f'source "{_LIB}"; bench_parity "$@"', "bench_parity",
-         "--set", "ami_test16", "--family", "diar", "--system", "s", "--run", str(tmp_path),
-         "--db-container", "c", "--engine-metrics", "--engine-gpu", "1"],
-        capture_output=True, text=True, timeout=60, cwd=_REPO, check=False,
-    )  # fmt: skip
+        [
+            "bash",
+            "-c",
+            f'source "{_LIB}"; bench_parity "$@"',
+            "bench_parity",
+            "--set",
+            "ami_test16",
+            "--family",
+            "diar",
+            "--system",
+            "s",
+            "--run",
+            str(tmp_path),
+            "--db-container",
+            "c",
+            "--engine-metrics",
+            "--engine-gpu",
+            "1",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        cwd=_REPO,
+        check=False,
+    )
 
     assert result.returncode == 2
     assert "--engine-url" in result.stderr
@@ -123,11 +170,32 @@ def test_engine_metrics_without_a_url_is_refused(tmp_path):
 def test_engine_metrics_without_a_card_is_refused(tmp_path, gpu):
     (tmp_path / "metrics.json").write_text("{}")
     result = subprocess.run(
-        ["bash", "-c", f'source "{_LIB}"; bench_parity "$@"', "bench_parity",
-         "--set", "ami_test16", "--family", "diar", "--system", "s", "--run", str(tmp_path),
-         "--db-container", "c", "--engine-metrics", "--engine-url", "http://e/metrics", *gpu],
-        capture_output=True, text=True, timeout=60, cwd=_REPO, check=False,
-    )  # fmt: skip
+        [
+            "bash",
+            "-c",
+            f'source "{_LIB}"; bench_parity "$@"',
+            "bench_parity",
+            "--set",
+            "ami_test16",
+            "--family",
+            "diar",
+            "--system",
+            "s",
+            "--run",
+            str(tmp_path),
+            "--db-container",
+            "c",
+            "--engine-metrics",
+            "--engine-url",
+            "http://e/metrics",
+            *gpu,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        cwd=_REPO,
+        check=False,
+    )
 
     assert result.returncode == 2
     assert "--engine-gpu" in result.stderr

@@ -62,13 +62,17 @@ def env(tmp_path):
         (tmp_path / "madge.out").write_text(madge)
         code: int = guard.main(
             [
-                "--knip-json", str(tmp_path / "knip.json"),
-                "--madge-output", str(tmp_path / "madge.out"),
-                "--baseline", str(knip_base),
-                "--madge-baseline", str(madge_base),
+                "--knip-json",
+                str(tmp_path / "knip.json"),
+                "--madge-output",
+                str(tmp_path / "madge.out"),
+                "--baseline",
+                str(knip_base),
+                "--madge-baseline",
+                str(madge_base),
                 *extra,
             ]
-        )  # fmt: skip
+        )
         return code
 
     return run, knip_base, madge_base
@@ -153,11 +157,15 @@ def test_write_baseline_records_both_tools_with_reasons(tmp_path):
     (tmp_path / "k.json").write_text(BASE_KNIP)
     (tmp_path / "m.out").write_text(BASE_MADGE)
     argv = [
-        "--knip-json", str(tmp_path / "k.json"),
-        "--madge-output", str(tmp_path / "m.out"),
-        "--baseline", str(tmp_path / "kb.txt"),
-        "--madge-baseline", str(tmp_path / "mb.txt"),
-    ]  # fmt: skip
+        "--knip-json",
+        str(tmp_path / "k.json"),
+        "--madge-output",
+        str(tmp_path / "m.out"),
+        "--baseline",
+        str(tmp_path / "kb.txt"),
+        "--madge-baseline",
+        str(tmp_path / "mb.txt"),
+    ]
     assert (
         guard.main([*argv, "--write-baseline", "--reason", REASON, "--cycle-reason", "kept: cycle"])
         == 0
@@ -209,9 +217,11 @@ def test_real_repo_with_planted_export_fails(same_fs_tmp, capsys):
     """A copy of the frontend tree with a new unused export is caught by the real tools."""
     frontend = tmp_path / "frontend"
     shutil.copytree(
-        _REPO / "frontend", frontend, symlinks=True,
+        _REPO / "frontend",
+        frontend,
+        symlinks=True,
         ignore=shutil.ignore_patterns("node_modules", ".svelte-kit", "dist", "coverage"),
-    )  # fmt: skip
+    )
     _hardlink_node_modules(frontend)
     (frontend / "src" / "lib" / "_probe.ts").write_text("export const plantedUnused = 1;\n")
     assert guard.main(["--root", str(tmp_path)]) == 1

@@ -164,8 +164,11 @@ def _shim_argv(tmp_path: Path, secret: Path | None) -> list[str]:
         env["OT_ENGINE_URL"] = "http://10.200.0.9:8710"
     proc = subprocess.run(
         [str(SHIM), "--dry-run", "-m", "pytest", "tests/integration", "-q"],
-        env=env, capture_output=True, text=True, timeout=30,
-    )  # fmt: skip
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
     assert proc.returncode == 4, proc.stderr
     return shlex.split(proc.stdout.strip())
 

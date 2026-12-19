@@ -41,10 +41,17 @@ class _Resolver:
 
 def _file(**over) -> MediaFile:
     base = {
-        "id": 5, "uuid": "0192f3a1-0000-7000-8000-0000000000cc", "user_id": 1, "filename": "a.mp3",
-        "status": FileStatus.COMPLETED, "redaction_status": "done", "summary_data": None, "duration": 3.0,
-        "language": "en", "organization_id": None,
-    }  # fmt: skip
+        "id": 5,
+        "uuid": "0192f3a1-0000-7000-8000-0000000000cc",
+        "user_id": 1,
+        "filename": "a.mp3",
+        "status": FileStatus.COMPLETED,
+        "redaction_status": "done",
+        "summary_data": None,
+        "duration": 3.0,
+        "language": "en",
+        "organization_id": None,
+    }
     return MediaFile(**{**base, **over})
 
 
@@ -106,12 +113,21 @@ def test_the_export_masks_under_the_persons_policy_and_never_reveals(monkeypatch
     )
     media = _file()
     segment = TranscriptSegment(
-        start_time=0.0, end_time=1.0, text="damn it all", speaker_id=None,
-        redactions=[{
-            "char_start": 0, "char_end": 4, "category": "profanity", "entity_type": "PROFANITY",
-            "detector": "wordlist", "confidence": 1.0,
-        }],
-    )  # fmt: skip
+        start_time=0.0,
+        end_time=1.0,
+        text="damn it all",
+        speaker_id=None,
+        redactions=[
+            {
+                "char_start": 0,
+                "char_end": 4,
+                "category": "profanity",
+                "entity_type": "PROFANITY",
+                "detector": "wordlist",
+                "confidence": 1.0,
+            }
+        ],
+    )
     monkeypatch.setattr(collect, "list_ordered_segments", lambda db, fid: [segment])
 
     content, exclusion, masked = _run(media, _Resolver(cfg))

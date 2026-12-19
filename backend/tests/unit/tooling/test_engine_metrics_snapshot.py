@@ -37,13 +37,24 @@ snapshot = _load()
 
 def _score(*extra: str, out: Path) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, str(_SCRIPT), "score", "--after", str(_FIXTURES / "after.prom"), "--cpu-only", *extra,
-         "--system", "v080-test", "--out", str(out)],
+        [
+            sys.executable,
+            str(_SCRIPT),
+            "score",
+            "--after",
+            str(_FIXTURES / "after.prom"),
+            "--cpu-only",
+            *extra,
+            "--system",
+            "v080-test",
+            "--out",
+            str(out),
+        ],
         capture_output=True,
         text=True,
         timeout=60,
         check=False,
-    )  # fmt: skip
+    )
 
 
 def _agg(path: Path) -> dict:
@@ -97,10 +108,25 @@ def test_no_audio_between_scrapes_has_null_values_the_gate_refuses(tmp_path):
     same.write_text((_FIXTURES / "after.prom").read_text())
     out = tmp_path / "eff.json"
     result = subprocess.run(
-        [sys.executable, str(_SCRIPT), "score", "--before", str(same), "--after", str(same), "--cpu-only",
-         "--system", "idle", "--out", str(out)],
-        capture_output=True, text=True, timeout=60, check=False,
-    )  # fmt: skip
+        [
+            sys.executable,
+            str(_SCRIPT),
+            "score",
+            "--before",
+            str(same),
+            "--after",
+            str(same),
+            "--cpu-only",
+            "--system",
+            "idle",
+            "--out",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     assert result.returncode == 0, result.stderr
     assert _agg(out)["eff.h2d_bytes_per_audio_hour"] == {"value": None, "n": 0}
 
@@ -121,19 +147,43 @@ def test_no_audio_between_scrapes_has_null_values_the_gate_refuses(tmp_path):
         )
     )
     gate = subprocess.run(
-        [sys.executable, str(_GATE), "--scores", str(out), "--thresholds", str(thresholds),
-         "--family", "eff"],
-        capture_output=True, text=True, timeout=60, check=False,
-    )  # fmt: skip
+        [
+            sys.executable,
+            str(_GATE),
+            "--scores",
+            str(out),
+            "--thresholds",
+            str(thresholds),
+            "--family",
+            "eff",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     assert gate.returncode == 2, gate.stdout + gate.stderr
 
 
 def test_a_missing_input_is_exit_2(tmp_path):
     result = subprocess.run(
-        [sys.executable, str(_SCRIPT), "score", "--after", str(tmp_path / "nope.prom"),
-         "--cpu-only", "--system", "x", "--out", str(tmp_path / "o.json")],
-        capture_output=True, text=True, timeout=60, check=False,
-    )  # fmt: skip
+        [
+            sys.executable,
+            str(_SCRIPT),
+            "score",
+            "--after",
+            str(tmp_path / "nope.prom"),
+            "--cpu-only",
+            "--system",
+            "x",
+            "--out",
+            str(tmp_path / "o.json"),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     assert result.returncode == 2
     assert "cannot read" in result.stderr
 
@@ -171,11 +221,26 @@ def test_scrape_refuses_a_non_http_url():
 def _models(tmp_path: Path, *extra: str) -> dict:
     out = tmp_path / "eff.json"
     result = subprocess.run(
-        [sys.executable, str(_SCRIPT), "score", "--before", str(_FIXTURES / "models_before.prom"),
-         "--after", str(_FIXTURES / "models_after.prom"), "--cpu-only", *extra,
-         "--system", "models", "--out", str(out)],
-        capture_output=True, text=True, timeout=60, check=False,
-    )  # fmt: skip
+        [
+            sys.executable,
+            str(_SCRIPT),
+            "score",
+            "--before",
+            str(_FIXTURES / "models_before.prom"),
+            "--after",
+            str(_FIXTURES / "models_after.prom"),
+            "--cpu-only",
+            *extra,
+            "--system",
+            "models",
+            "--out",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     assert result.returncode == 0, result.stderr
     doc: dict = json.loads(out.read_text())
     return doc
@@ -237,10 +302,22 @@ def test_the_run_block_names_the_card_or_says_cpu_only(tmp_path):
 
 def test_a_card_or_cpu_only_is_required(tmp_path):
     result = subprocess.run(
-        [sys.executable, str(_SCRIPT), "score", "--after", str(_FIXTURES / "after.prom"),
-         "--system", "x", "--out", str(tmp_path / "o.json")],
-        capture_output=True, text=True, timeout=60, check=False,
-    )  # fmt: skip
+        [
+            sys.executable,
+            str(_SCRIPT),
+            "score",
+            "--after",
+            str(_FIXTURES / "after.prom"),
+            "--system",
+            "x",
+            "--out",
+            str(tmp_path / "o.json"),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     assert result.returncode == 2  # argparse: one of --gpu / --cpu-only
 
 

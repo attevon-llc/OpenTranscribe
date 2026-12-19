@@ -99,9 +99,17 @@ def test_unknown_set_and_argument_are_refused(tmp_path):
 def test_dry_run_pins_the_card_image_and_mounts(tmp_path):
     nemo = tmp_path / "in" / "m.nemo"
     result = _run(
-        "run", "--gpu", "1", "--set", "p110m", "--nemo-110m", str(nemo),
-        "--work", str(tmp_path / "w"), "--dry-run",
-    )  # fmt: skip
+        "run",
+        "--gpu",
+        "1",
+        "--set",
+        "p110m",
+        "--nemo-110m",
+        str(nemo),
+        "--work",
+        str(tmp_path / "w"),
+        "--dry-run",
+    )
     assert result.returncode == 0, result.stderr
     (line,) = _docker_lines(result.stdout)
     assert "--gpus device=1 " in line

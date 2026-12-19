@@ -72,9 +72,18 @@ def test_the_spooled_document_is_the_one_the_old_path_indexed(writer, seen):
     assert event["user_id"] == 7 and event["source_ip"] == "10.0.0.5"
     assert event["details"] == {"all_sessions": False}
     assert set(event) == {
-        "timestamp", "request_id", "event_type", "outcome", "user_id", "organization_id",
-        "username", "source_ip", "user_agent", "error_code", "details",
-    }  # fmt: skip
+        "timestamp",
+        "request_id",
+        "event_type",
+        "outcome",
+        "user_id",
+        "organization_id",
+        "username",
+        "source_ip",
+        "user_agent",
+        "error_code",
+        "details",
+    }
 
 
 def test_the_audit_line_is_written_when_the_event_is_spooled(writer, seen, caplog):

@@ -165,8 +165,8 @@ def test_a_failed_bulk_export_returns_no_exception_text(monkeypatch):
 
 @contextlib.contextmanager
 def _boom_scope():
+    yield from ()
     raise RuntimeError(SECRET)
-    yield  # pragma: no cover
 
 
 # -- speaker_clustering --------------------------------------------------------------------

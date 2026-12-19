@@ -756,10 +756,23 @@ def test_the_gate_accepts_the_model_family_and_selects_by_target_prefix(tmp_path
 
     def run(prefix: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            [sys.executable, str(gate), "--scores", str(scores), "--thresholds", str(_THRESHOLDS),
-             "--family", "model", "--key-prefix", prefix],
-            capture_output=True, text=True, check=False, timeout=60,
-        )  # fmt: skip
+            [
+                sys.executable,
+                str(gate),
+                "--scores",
+                str(scores),
+                "--thresholds",
+                str(_THRESHOLDS),
+                "--family",
+                "model",
+                "--key-prefix",
+                prefix,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
 
     assert run("mp.toxicity-en.").returncode == 0
     metrics["flag_disagreements"] = 1.0
@@ -790,8 +803,11 @@ def _runner_env(tmp_path: Path, rust_shift: float | None) -> dict[str, str]:
     )
     stub.chmod(0o755)
     env = {k: v for k, v in os.environ.items() if k not in ("CARGO_TARGET_DIR", "OT_ENCODER_BENCH")}
-    env |= {"PARITY_PYTHON": str(stub), "MODEL_PARITY_WORK": str(tmp_path / "work"),
-            "MODEL_PARITY_REPORTS": str(tmp_path / "reports")}  # fmt: skip
+    env |= {
+        "PARITY_PYTHON": str(stub),
+        "MODEL_PARITY_WORK": str(tmp_path / "work"),
+        "MODEL_PARITY_REPORTS": str(tmp_path / "reports"),
+    }
     if rust_shift is not None:
         tool = tmp_path / "fake-tool"
         shifted = json.loads(json.dumps(_FAKE_ORACLE))
@@ -807,9 +823,22 @@ def _runner_env(tmp_path: Path, rust_shift: float | None) -> dict[str, str]:
 
 def _run_parity(env: dict[str, str], *argv: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["bash", str(_RUN), "--model", "toxicity-multi", "--no-lock", "--date", "2026-12-05", *argv],
-        env=env, capture_output=True, text=True, check=False, timeout=120,
-    )  # fmt: skip
+        [
+            "bash",
+            str(_RUN),
+            "--model",
+            "toxicity-multi",
+            "--no-lock",
+            "--date",
+            "2026-12-05",
+            *argv,
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
 
 
 def test_runner_end_to_end_passes_identical_output_and_keeps_tier_b_out_of_docs(
@@ -871,11 +900,15 @@ def _fake_snapshot(root: Path, *, pickle: bool = True, tokenizer_json: bool = Fa
 
 def _entry(hosting: str = "hf-mirror") -> dict:
     return {
-        "id": "toy", "repo": "org/toy", "revision": "0" * 40, "licence": "Apache-2.0",
-        "licence_source": "https://example.test/card", "notice": "state the changes",
+        "id": "toy",
+        "repo": "org/toy",
+        "revision": "0" * 40,
+        "licence": "Apache-2.0",
+        "licence_source": "https://example.test/card",
+        "notice": "state the changes",
         "redistribution": "permitted" if hosting == "hf-mirror" else "not-clearly-permitted",
         "hosting": hosting,
-    }  # fmt: skip
+    }
 
 
 def test_the_models_without_safetensors_or_tokenizer_json_are_the_ones_the_report_names() -> None:

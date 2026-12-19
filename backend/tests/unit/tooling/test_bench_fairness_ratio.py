@@ -27,8 +27,13 @@ _ID = {"commit": "abc", "gpu": {"index": 1, "name": "RTX A6000", "pci_bus_id": "
 
 
 def _rec(name: str, duration: float, wall: float, batch: int, status: str = "completed") -> dict:
-    return {"filename": name, "duration_s": duration, "wall_elapsed_s": wall,
-            "batch_size": batch, "status": status}  # fmt: skip
+    return {
+        "filename": name,
+        "duration_s": duration,
+        "wall_elapsed_s": wall,
+        "batch_size": batch,
+        "status": status,
+    }
 
 
 def _run(files: list[dict], **extra) -> dict:
@@ -60,31 +65,82 @@ def test_a_starved_short_file_fails_the_committed_gate(tmp_path):
     solo.write_text(json.dumps(_solo(3.0)))
     mix.write_text(json.dumps(_mix(23.0)))  # 300 / 23 = 13x: v0.7.0's measured collapse
     done = subprocess.run(
-        [sys.executable, str(_SCRIPT), "--solo", str(solo), "--mix", str(mix),
-         "--system", "t", "--out", str(out)],
-        capture_output=True, text=True, timeout=60, check=False,
-    )  # fmt: skip
+        [
+            sys.executable,
+            str(_SCRIPT),
+            "--solo",
+            str(solo),
+            "--mix",
+            str(mix),
+            "--system",
+            "t",
+            "--out",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     assert done.returncode == 0, done.stderr
 
     gate = subprocess.run(
-        [sys.executable, str(_GATE), "--scores", str(out), "--thresholds", str(_THRESHOLDS),
-         "--family", "fairness"],
-        capture_output=True, text=True, timeout=60, check=False,
-    )  # fmt: skip
+        [
+            sys.executable,
+            str(_GATE),
+            "--scores",
+            str(out),
+            "--thresholds",
+            str(_THRESHOLDS),
+            "--family",
+            "fairness",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     assert gate.returncode == 1, gate.stdout + gate.stderr
     assert "FAIL" in gate.stdout
 
     mix.write_text(json.dumps(_mix(7.0)))  # 300 / 7 = 43x of 100x: 43%
-    assert subprocess.run(
-        [sys.executable, str(_SCRIPT), "--solo", str(solo), "--mix", str(mix),
-         "--system", "t", "--out", str(out)],
-        capture_output=True, text=True, timeout=60, check=False,
-    ).returncode == 0  # fmt: skip
+    assert (
+        subprocess.run(
+            [
+                sys.executable,
+                str(_SCRIPT),
+                "--solo",
+                str(solo),
+                "--mix",
+                str(mix),
+                "--system",
+                "t",
+                "--out",
+                str(out),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        ).returncode
+        == 0
+    )
     ok = subprocess.run(
-        [sys.executable, str(_GATE), "--scores", str(out), "--thresholds", str(_THRESHOLDS),
-         "--family", "fairness"],
-        capture_output=True, text=True, timeout=60, check=False,
-    )  # fmt: skip
+        [
+            sys.executable,
+            str(_GATE),
+            "--scores",
+            str(out),
+            "--thresholds",
+            str(_THRESHOLDS),
+            "--family",
+            "fairness",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     assert ok.returncode == 0, ok.stdout + ok.stderr
 
 

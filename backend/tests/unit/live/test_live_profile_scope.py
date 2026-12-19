@@ -121,10 +121,22 @@ def _session(db, user: User, *, consent: str | None = None) -> LiveTokenClaims:
 
 def _claims(row, user: User, **override) -> LiveTokenClaims:
     values = {
-        "sub": str(user.uuid), "sid": str(row.uuid), "fid": "f", "eng": ENGINE, "jti": "j",
-        "iat": 1, "nbf": 1, "exp": 61, "lang": "en", "engs": ("parakeet",), "max_s": 600,
-        "vp": True, "idp": "suggestion_only", "txt": "live", "fk": f"fk-{user.id}",
-    }  # fmt: skip
+        "sub": str(user.uuid),
+        "sid": str(row.uuid),
+        "fid": "f",
+        "eng": ENGINE,
+        "jti": "j",
+        "iat": 1,
+        "nbf": 1,
+        "exp": 61,
+        "lang": "en",
+        "engs": ("parakeet",),
+        "max_s": 600,
+        "vp": True,
+        "idp": "suggestion_only",
+        "txt": "live",
+        "fk": f"fk-{user.id}",
+    }
     return LiveTokenClaims(**{**values, **override})
 
 

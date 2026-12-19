@@ -72,10 +72,14 @@ def _ready(db, user, **over):
     export, _ = export_queries.insert_or_get_active(db, user_id=user.id, scope="account")
     export_queries.mark_running(db, export.id)
     export_queries.mark_ready(
-        db, export.id, object_key=f"exports/{user.uuid}/{export.uuid}.zip", size_bytes=10,
-        sha256="d" * 64, counts={"files": 1},
+        db,
+        export.id,
+        object_key=f"exports/{user.uuid}/{export.uuid}.zip",
+        size_bytes=10,
+        sha256="d" * 64,
+        counts={"files": 1},
         expires_at=over.get("expires_at", datetime.now(UTC) + timedelta(hours=5)),
-    )  # fmt: skip
+    )
     db.commit()
     db.refresh(export)
     return export
@@ -233,9 +237,10 @@ def test_an_administrator_exports_a_persons_data_and_the_person_sees_it(
     client, super_admin_token_headers, user_token_headers, normal_user, queued, events
 ):
     response = client.post(
-        ADMIN, json={"user_uuid": str(normal_user.uuid), "scope": "account"},
+        ADMIN,
+        json={"user_uuid": str(normal_user.uuid), "scope": "account"},
         headers=super_admin_token_headers,
-    )  # fmt: skip
+    )
 
     assert response.status_code == status.HTTP_202_ACCEPTED, response.text
     mine = client.get(ME, headers=user_token_headers).json()["items"]

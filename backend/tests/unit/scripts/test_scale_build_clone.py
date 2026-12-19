@@ -94,14 +94,21 @@ def test_foreign_keys_resolve_inside_the_built_set(tmp_path: Path) -> None:
     ids = {t: {r[0] for r in _rows(batches, t)} for t in COPY_COLUMNS}
     cols = COPY_COLUMNS
     refs = {
-        ("media_file", "user_id"): "user", ("media_file", "organization_id"): "organization",
-        ("speaker", "media_file_id"): "media_file", ("transcript_segment", "media_file_id"): "media_file",
-        ("transcript_segment", "speaker_id"): "speaker", ("file_tag", "media_file_id"): "media_file",
-        ("file_tag", "tag_id"): "tag", ("collection_member", "collection_id"): "collection",
-        ("collection_member", "media_file_id"): "media_file", ("collection_share", "collection_id"): "collection",
-        ("collection_share", "target_user_id"): "user", ("comment", "media_file_id"): "media_file",
-        ("tag", "user_id"): "user", ("collection", "user_id"): "user",
-    }  # fmt: skip
+        ("media_file", "user_id"): "user",
+        ("media_file", "organization_id"): "organization",
+        ("speaker", "media_file_id"): "media_file",
+        ("transcript_segment", "media_file_id"): "media_file",
+        ("transcript_segment", "speaker_id"): "speaker",
+        ("file_tag", "media_file_id"): "media_file",
+        ("file_tag", "tag_id"): "tag",
+        ("collection_member", "collection_id"): "collection",
+        ("collection_member", "media_file_id"): "media_file",
+        ("collection_share", "collection_id"): "collection",
+        ("collection_share", "target_user_id"): "user",
+        ("comment", "media_file_id"): "media_file",
+        ("tag", "user_id"): "user",
+        ("collection", "user_id"): "user",
+    }
     dangling = [
         (table, col)
         for (table, col), parent in refs.items()

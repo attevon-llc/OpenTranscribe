@@ -228,12 +228,17 @@ def test_profiles_leave_the_held_out_recording_out() -> None:
 
 def _timeline() -> Timeline:
     return Timeline(
-        "R", "ami", 40.0, "room:A+B", 1, "0" * 64,
+        "R",
+        "ami",
+        40.0,
+        "room:A+B",
+        1,
+        "0" * 64,
         (
             Participant("ami:A", ("ami:A", "ami:B"), ((0.0, 10.0), (20.0, 30.0))),
             Participant("ami:C", ("ami:C",), ((10.0, 20.0),)),
         ),
-    )  # fmt: skip
+    )
 
 
 def test_the_fallback_keeps_vendor_turns_outside_the_flagged_region() -> None:
@@ -386,10 +391,18 @@ def _publish(
     store.publish(layout, layout.key_json(doc["key_id"]), store.dump_json(doc))
     meta = store.rows_schema_header(doc["key_id"])
     full = [
-        {"kind": kind, "key_id": doc["key_id"], "dataset": "ami", "split": "test", "recording_id": rid,
-         "recording_sha256": "f" * 64, "row": i, **row}
+        {
+            "kind": kind,
+            "key_id": doc["key_id"],
+            "dataset": "ami",
+            "split": "test",
+            "recording_id": rid,
+            "recording_sha256": "f" * 64,
+            "row": i,
+            **row,
+        }
         for i, row in enumerate(rows)
-    ]  # fmt: skip
+    ]
     tensors = {"vectors": vectors.astype(np.float32), "quality": quality.astype(np.float32)}
     store.publish(
         layout,
@@ -404,13 +417,18 @@ def _publish(
 
 
 def _vendor_key(
-    layout: store.Layout, recipe: str, recordings: list[str], rng: np.random.Generator, room: bool,
+    layout: store.Layout,
+    recipe: str,
+    recordings: list[str],
+    rng: np.random.Generator,
+    room: bool,
     people: list[np.ndarray] | None = None,
-) -> str:  # fmt: skip
+) -> str:
     doc = keys.key_document(
         _identity("rust-embed", "speaker_embed", {"kind": "vendor-sim", "recipe": recipe}),
-        stages_available=["vectors"], provenance={},
-    )  # fmt: skip
+        stages_available=["vectors"],
+        provenance={},
+    )
     for rid in recordings:
         vectors, quality, rows = [], [], []
         for who in range(3):
@@ -569,21 +587,32 @@ def _write_documents(tmp_path: Path) -> tuple[Path, Path]:
     (ref_dir / "R.json").write_text(
         json.dumps(
             {
-                "schema": "ot-parity-ref/v1", "corpus": "ami", "recording_id": "R",
-                "scored_region": list(ref.scored_region), "turns_rttm": "r.rttm",
-                "words": [{"w": w.w, "start": w.start, "end": w.end, "speaker": w.speaker} for w in ref.words],
+                "schema": "ot-parity-ref/v1",
+                "corpus": "ami",
+                "recording_id": "R",
+                "scored_region": list(ref.scored_region),
+                "turns_rttm": "r.rttm",
+                "words": [
+                    {"w": w.w, "start": w.start, "end": w.end, "speaker": w.speaker}
+                    for w in ref.words
+                ],
             }
         )
-    )  # fmt: skip
+    )
     (hyp_dir / "R.json").write_text(
         json.dumps(
             {
-                "schema": "ot-parity-hyp/v1", "recording_id": "R", "system": "v070", "words": [],
-                "turns": [{"start": t.start, "end": t.end, "speaker": t.speaker} for t in hyp.turns],
+                "schema": "ot-parity-hyp/v1",
+                "recording_id": "R",
+                "system": "v070",
+                "words": [],
+                "turns": [
+                    {"start": t.start, "end": t.end, "speaker": t.speaker} for t in hyp.turns
+                ],
                 "duration_s": 20.0,
             }
         )
-    )  # fmt: skip
+    )
     return hyp_dir, ref_dir
 
 
@@ -595,12 +624,23 @@ def test_the_transcript_command_writes_a_gateable_score(tmp_path: Path) -> None:
     (pipe / "R.json").write_text(
         json.dumps(
             {
-                "schema": "ot-parity-hyp/v1", "recording_id": "R", "system": "v070-app", "turns": [],
-                "words": [{"w": w["word"], "start": w["start"], "end": w["end"], "speaker": "P0" if i < 2 else "P1"} for i, w in enumerate(_words())],
+                "schema": "ot-parity-hyp/v1",
+                "recording_id": "R",
+                "system": "v070-app",
+                "turns": [],
+                "words": [
+                    {
+                        "w": w["word"],
+                        "start": w["start"],
+                        "end": w["end"],
+                        "speaker": "P0" if i < 2 else "P1",
+                    }
+                    for i, w in enumerate(_words())
+                ],
                 "duration_s": 20.0,
             }
         )
-    )  # fmt: skip
+    )
     argv = [
         "transcript",
         "--hyp",

@@ -39,38 +39,70 @@ EXEMPT = "exempt"
 #: ``module path relative to app/ : function`` -> (kind, reason).
 REVIEWED: dict[str, tuple[str, str]] = {
     "services/opensearch_service/profiles.py:store_profile_embedding": (
-        PUBLISHES, "the choke point of every profile vector write (upsert)"),
+        PUBLISHES,
+        "the choke point of every profile vector write (upsert)",
+    ),
     "services/opensearch_service/profiles.py:store_profile_embedding_v4": (
-        PUBLISHES, "writes the live index too (the v4 name is legacy); upsert"),
+        PUBLISHES,
+        "writes the live index too (the v4 name is legacy); upsert",
+    ),
     "services/opensearch_service/profiles.py:remove_profile_embedding": (
-        PUBLISHES, "the choke point of every single profile delete"),
+        PUBLISHES,
+        "the choke point of every single profile delete",
+    ),
     "services/privacy/gdpr_voiceprint_erasure.py:delete_speaker_docs_by_query": (
-        PUBLISHES, "every purge and erasure delete-by-query runs here: scope_changed for all"),
+        PUBLISHES,
+        "every purge and erasure delete-by-query runs here: scope_changed for all",
+    ),
     "services/privacy/purge.py:run_purge_pass": (
-        EXEMPT, "deletes only through purge_voiceprint_docs, which ends in delete_speaker_docs_by_*"),
+        EXEMPT,
+        "deletes only through purge_voiceprint_docs, which ends in delete_speaker_docs_by_*",
+    ),
     "services/opensearch_service/speaker_collections.py:update_speaker_collections": (
-        EXEMPT, "speaker documents' collection ids; no vector or scope change"),
+        EXEMPT,
+        "speaker documents' collection ids; no vector or scope change",
+    ),
     "services/opensearch_service/speaker_collections.py:move_speaker_to_profile_collection": (
-        EXEMPT, "speaker documents' collection ids; no vector or scope change"),
+        EXEMPT,
+        "speaker documents' collection ids; no vector or scope change",
+    ),
     "services/opensearch_service/speaker_collections.py:bulk_update_collection_assignments": (
-        EXEMPT, "speaker documents' collection ids; no vector or scope change"),
+        EXEMPT,
+        "speaker documents' collection ids; no vector or scope change",
+    ),
     "services/opensearch_service/speaker_maintenance.py:cleanup_orphaned_speaker_embeddings": (
-        EXEMPT, "deletes speaker documents with no row; a speaker is never in a live index"),
+        EXEMPT,
+        "deletes speaker documents with no row; a speaker is never in a live index",
+    ),
     "services/opensearch_service/speaker_metadata.py:update_speaker_profile": (
-        EXEMPT, "the profile link and name of SPEAKER documents; the profile vector is untouched"),
+        EXEMPT,
+        "the profile link and name of SPEAKER documents; the profile vector is untouched",
+    ),
     "services/opensearch_service/speaker_write.py:add_speaker_embedding": (
-        EXEMPT, "speaker documents (a profile id is a field of the speaker)"),
+        EXEMPT,
+        "speaker documents (a profile id is a field of the speaker)",
+    ),
     "services/opensearch_service/speaker_write.py:add_speaker_embedding_v4": (
-        EXEMPT, "speaker documents (a profile id is a field of the speaker)"),
+        EXEMPT,
+        "speaker documents (a profile id is a field of the speaker)",
+    ),
     "services/opensearch_service/speaker_write.py:bulk_add_speaker_embeddings_v4": (
-        EXEMPT, "speaker documents (a profile id is a field of the speaker)"),
+        EXEMPT,
+        "speaker documents (a profile id is a field of the speaker)",
+    ),
     "services/organizations/tenant_stamp_backfill.py:sync_profile_voiceprint_tenants": (
-        EXEMPT, "rewrites the tenant stamp of a document, never its vector; scope comes from Postgres"),
+        EXEMPT,
+        "rewrites the tenant stamp of a document, never its vector; scope comes from Postgres",
+    ),
     "services/speakers/voiceprint_orphan_sweep.py:sweep_orphan_voiceprints": (
-        EXEMPT, "deletes documents with no Postgres row; such a profile is in no scope"),
+        EXEMPT,
+        "deletes documents with no Postgres row; such a profile is in no scope",
+    ),
     "tasks/search/opensearch_integrity_task.py:_cleanup_index_by_field": (
-        EXEMPT, "deletes dangling documents of an index by a field; no Postgres row, no scope"),
-}  # fmt: skip
+        EXEMPT,
+        "deletes dangling documents of an index by a field; no Postgres row, no scope",
+    ),
+}
 
 
 #: Functions that must publish ``scope_changed``.

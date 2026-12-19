@@ -68,9 +68,13 @@ def _aggregate(head_p: float) -> dict[str, Any]:
     g6, _ = evaluate.bucket_comparison(head, turns, audio, FP)
     agg |= g6
     lab = train.Labelled(
-        x[:2], ["a", "b"], np.array(["M", "M"]), ["cross"] * 2, np.full(2, 30.0),
+        x[:2],
+        ["a", "b"],
+        np.array(["M", "M"]),
+        ["cross"] * 2,
+        np.full(2, 30.0),
         [{"recording_id": "R", "sys_speaker": "S0"}, {"recording_id": "R", "sys_speaker": "S1"}],
-    )  # fmt: skip
+    )
     g5, _ = evaluate.baseline3(head, lab, {("R", "S0"): "M", ("R", "S1"): "M"}, FP)
     agg.update(g5)
     return agg

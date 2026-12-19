@@ -88,9 +88,25 @@ def test_the_header_and_every_claim_of_section_3_3_are_present(signing):
     decoded = jwt.decode(token, signing.key, algorithms=["EdDSA"])
     assert decoded.header == {"alg": "EdDSA", "kid": signing.kid, "typ": "ot-live+jwt"}
     assert set(decoded.claims) == {
-        "iss", "aud", "sub", "sid", "fid", "eng", "org", "jti", "iat", "nbf", "exp",
-        "lang", "engs", "max_s", "vp", "idp", "txt", "fk",
-    }  # fmt: skip
+        "iss",
+        "aud",
+        "sub",
+        "sid",
+        "fid",
+        "eng",
+        "org",
+        "jti",
+        "iat",
+        "nbf",
+        "exp",
+        "lang",
+        "engs",
+        "max_s",
+        "vp",
+        "idp",
+        "txt",
+        "fk",
+    }
     assert decoded.claims["iss"] == "opentranscribe-api"
     assert decoded.claims["aud"] == "ot-engine-live"
     assert decoded.claims["exp"] - decoded.claims["iat"] <= 60

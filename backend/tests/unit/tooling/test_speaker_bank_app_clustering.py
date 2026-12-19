@@ -103,12 +103,18 @@ def speaker_bank(tmp_path: Path) -> tuple[list[str], Path, str]:
         vectors = (vectors / np.linalg.norm(vectors, axis=1, keepdims=True)).astype(np.float32)
         rows = [
             {
-                "row": i, "kind": "speaker", "key_id": doc["key_id"], "dataset": "ami",
-                "split": "test", "recording_id": rid, "recording_sha256": "f" * 64,
-                "participant_id": f"ami:{p}", "speech_s": 10.0 + i,
+                "row": i,
+                "kind": "speaker",
+                "key_id": doc["key_id"],
+                "dataset": "ami",
+                "split": "test",
+                "recording_id": rid,
+                "recording_sha256": "f" * 64,
+                "participant_id": f"ami:{p}",
+                "speech_s": 10.0 + i,
             }
             for i, p in enumerate(people)
-        ]  # fmt: skip
+        ]
         header = store.rows_schema_header(doc["key_id"])
         store.publish(
             layout,

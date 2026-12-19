@@ -777,6 +777,7 @@ repos:
       # Type-aware ESLint (frontend/eslint.typed.config.js: unhandled promises, async callbacks
       # where a void one is expected, non-exhaustive switches). Building the TypeScript program
       # takes minutes, so it is push stage; `npm run lint` at commit stage stays untyped.
+      # `lint:types` lints on 4 threads (ESLint --concurrency): 442 s serial, 153 s threaded.
       # `svelte-kit sync` writes the tsconfig the program extends (node_modules/$app).
       - id: eslint-typed
         name: frontend type-aware lint (typescript-eslint projectService)

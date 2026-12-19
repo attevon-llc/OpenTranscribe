@@ -93,7 +93,14 @@ pub struct RunnerConfig {
     /// while live sessions are being diarized (`live.diar.tick_ms`: a tick is due within it);
     /// zero never holds (module docs, "Live before batch").
     pub live_reserve: Duration,
+    /// How long after a tick's segmentation the runner waits for the same tick's embedding call
+    /// before taking batch work ([`DEFAULT_LIVE_FOLLOW_UP`]: the caller's wake-up).
+    pub live_follow_up: Duration,
 }
+
+/// The default [`RunnerConfig::live_follow_up`]: the embedding call is made the moment the
+/// segmentation is answered, so this only covers the caller's wake-up.
+pub const DEFAULT_LIVE_FOLLOW_UP: Duration = Duration::from_millis(25);
 
 /// What `diarize` needs besides the job's context.
 pub struct DiarRequest {
@@ -578,7 +585,7 @@ struct Loop<B: DiarBackend> {
 impl<B: DiarBackend> Loop<B> {
     fn run(mut self) {
         self.inner.metrics.model_residency(MODEL.as_str(), true);
-        let mut hold = LiveHold::new(self.inner.cfg.live_reserve);
+        let mut hold = LiveHold::new(self.inner.cfg.live_reserve, self.inner.cfg.live_follow_up);
         loop {
             let inner = Arc::clone(&self.inner);
             let wait = hold.wait(Instant::now());

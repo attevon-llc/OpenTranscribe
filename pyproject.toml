@@ -428,8 +428,6 @@ ignore_errors = true
 # is the baseline they measure. The imports cannot resolve here, so errors in these two files only.
 [[tool.mypy.overrides]]
 module = [
-    "scripts.bench.speaker_bank.producers.v070_native",
-    "scripts.bench.speaker_bank.producers.v070_pyannote",
     # The scripts mypy guard resolves them from MYPYPATH (scripts/bench), under this name.
     "speaker_bank.producers.v070_native",
     "speaker_bank.producers.v070_pyannote",

@@ -33,6 +33,10 @@ import sys
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.services.transcription.pipeline_plan import PipelinePlan
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BACKEND_DIR = REPO_ROOT / 'backend'
@@ -199,7 +203,7 @@ _WARNING_TEXT = {
 }
 
 
-def _cell(plan) -> str:
+def _cell(plan: PipelinePlan) -> str:
     blocking = plan.blocking()
     if blocking:
         return 'Refused: ' + ', '.join(f'`{i.code}`' for i in blocking)

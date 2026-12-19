@@ -147,3 +147,23 @@ def test_a_removed_pre_release_leg_names_where_it_runs_now(leg: str):
     )
     assert proc.returncode == 2, proc.stderr
     assert f"leg {leg} was removed" in proc.stderr and "release.sh test" in proc.stderr
+
+
+def test_the_overlay_only_mode_is_gone():
+    """Its one caller was leg 2a-overlays. The mode, its marker and its e2e skip ceiling went with
+    it; a run that asks for it is a misuse, not a silent full run."""
+    proc = subprocess.run(
+        [
+            str(REPO / "scripts" / "test" / "run-dev-tests.sh"),
+            "--overlay-only",
+            "--print-overlay-flags",
+        ],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert "unknown option: --overlay-only" in proc.stderr
+    for path in ("pyproject.toml", "backend/pyproject.toml", "backend/tests/e2e/pytest.ini"):
+        assert "overlay_gated" not in (REPO / path).read_text(encoding="utf-8"), path

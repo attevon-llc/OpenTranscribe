@@ -121,7 +121,6 @@ RUN_FRONTEND=false
 E2E_SMOKE=false
 E2E_ONLY_EXPLICIT=false
 ALL_OVERLAYS=false
-OVERLAY_ONLY=false
 WITH_GPU_SCALE=false
 NO_OVERLAYS=false
 LIST_OVERLAYS=false
@@ -186,12 +185,6 @@ Stack and evidence:
 
   A wave on a throwaway stack, every gated test reachable:
     scripts/test/run-dev-tests.sh --full --fresh NAME --all-overlays --search-quality --artifacts DIR
-
-  scripts/test/run-dev-tests.sh --overlay-only   ONLY the tests marked `overlay_gated` (backend
-                      integration + e2e), with their overlays up. Standalone: it replaces the
-                      mode flags rather than adding to them. For callers that already ran the
-                      rest of the gate (the pre-release matrix after `release.sh test`).
-                      --search-quality may be added; it is a corpus harness, not overlay-gated.
 
 Overlay flags:
   --all-overlays     also bring up --with-watch / --with-mock-asr (needed for full
@@ -278,7 +271,6 @@ while [[ $# -gt 0 ]]; do
             ;;
         --frontend-only) RUN_FRONTEND=true ;;
         --all-overlays) ALL_OVERLAYS=true ;;
-        --overlay-only) OVERLAY_ONLY=true ;;
         --with-gpu-scale) WITH_GPU_SCALE=true ;;
         --search-quality) SEARCH_QUALITY=true ;;
         --e2e-smoke) GATE_E2E_SMOKE=true ;;
@@ -317,18 +309,6 @@ while [[ $# -gt 0 ]]; do
     esac
     shift
 done
-
-if $OVERLAY_ONLY; then
-    if $RUN_BACKEND || $RUN_E2E || $RUN_FRONTEND; then
-        echo -e "${RED}error:${NC} --overlay-only is standalone; it cannot be combined with" \
-            "--full/--fast/--backend-only/--e2e-only/--frontend-only" >&2
-        exit "$EXIT_MISUSE"
-    fi
-    RUN_BACKEND=true
-    RUN_E2E=true
-    ALL_OVERLAYS=true
-    NO_COVERAGE=true
-fi
 
 # --e2e-only always wants the full suite, even under --fast's smoke default.
 if $E2E_ONLY_EXPLICIT; then
@@ -667,7 +647,6 @@ ENGINE_SMOKE_FAILED=false
 engine_smoke_phase || ENGINE_SMOKE_FAILED=true # first; a failure keeps the two phases below from starting
 if [[ "$RUN_BACKEND" == "true" ]] && ! $ENGINE_SMOKE_FAILED; then
     backend_flags=(--cleanup)
-    $OVERLAY_ONLY && backend_flags=(--overlay-only "${backend_flags[@]}")
     if [[ "$E2E_SMOKE" == "true" ]]; then
         backend_flags=(--e2e-smoke "${backend_flags[@]}")
     elif [[ "$NO_COVERAGE" != "true" ]]; then
@@ -697,13 +676,8 @@ if [[ "$RUN_E2E" == "true" ]] && ! $ENGINE_SMOKE_FAILED; then
     # test_settings_pipeline.py opts in on this: the stack is the one st_require checked above
     # (code=bind), so it serves this checkout's admin pipeline view.
     export E2E_PIPELINE_VIEW="${E2E_PIPELINE_VIEW:-1}"
-    if $OVERLAY_ONLY; then
-        run_phase "e2e (run-e2e.sh -m overlay_gated)" \
-            env E2E_CUSTOM_SKIP_CEILING=0 "$REPO_ROOT/scripts/test/e2e/run-e2e.sh" -m overlay_gated
-    else
-        run_phase "e2e (run-e2e.sh, full suite)" \
-            "$REPO_ROOT/scripts/test/e2e/run-e2e.sh"
-    fi
+    run_phase "e2e (run-e2e.sh, full suite)" \
+        "$REPO_ROOT/scripts/test/e2e/run-e2e.sh"
 fi
 
 if [[ "$RUN_FRONTEND" == "true" ]]; then

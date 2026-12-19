@@ -348,14 +348,6 @@ print(sum(int(s.get("skipped", 0)) for s in suites))
 PYEOF
 }
 
-# Succeeds (status 0) when the report is unreadable or holds more skips than the ceiling: both
-# mean the selection did not measure what it was asked to.
-skips_exceed_ceiling() {
-    local skipped
-    skipped=$(phase_skipped "$1" 2>/dev/null) || return 0
-    [[ "$skipped" -gt "$2" ]]
-}
-
 # Parallelize across files by default (loadfile keeps each file's tests
 # serial on one worker, preserving module-scoped fixtures and intra-file
 # ordering). Visual-regression tests are screenshot comparisons and need a
@@ -388,15 +380,6 @@ if $HAS_CUSTOM || [[ "$WORKERS" == "0" ]]; then
         --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
         --output "$E2E_ARTIFACT_DIR/playwright-custom" \
         --junitxml="$E2E_ARTIFACT_DIR/e2e-custom.xml" "${ARGS[@]}" || custom_rc=$?
-    # E2E_CUSTOM_SKIP_CEILING (set by run-dev-tests.sh --overlay-only) turns a skip into NOT
-    # MEASURED, the same verdict the whole-tree phases give via enforce_skip_ceiling: those tests
-    # run only to execute overlay-gated tests, so a skip proves nothing.
-    if [[ $custom_rc -eq 0 && -n "${E2E_CUSTOM_SKIP_CEILING:-}" ]]; then
-        if skips_exceed_ceiling "$E2E_ARTIFACT_DIR/e2e-custom.xml" "$E2E_CUSTOM_SKIP_CEILING"; then
-            echo -e "${YELLOW}⊘ custom selection NOT MEASURED: skipped past ceiling ${E2E_CUSTOM_SKIP_CEILING}, or report unreadable (see -rs output above)${NC}" >&2
-            exit "$EXIT_NOT_MEASURED"
-        fi
-    fi
     if [[ $custom_rc -eq $EXIT_NOT_MEASURED ]]; then
         echo -e "${RED}pytest exited ${custom_rc} — a USAGE ERROR, not a measurement." \
             "Reporting it as a failure so it cannot be read as NOT MEASURED.${NC}" >&2

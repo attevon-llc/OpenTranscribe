@@ -60,7 +60,7 @@ needs = ["database", "redis", "opensearch", "minio", "stack"]
 # backend/scripts/test_cloud_asr.py is a one-off live probe run by hand against a configured key;
 # it is a script, not a suite, and belongs here until it is renamed.
 paths = ["backend/tests/integration/**", "backend/scripts/test_*.py"]
-markers = ["integration", "overlay_gated"]
+markers = ["integration"]
 
 [tier.e2e]
 description = "Browser and API-driven end-to-end suites against the live stack; own pytest.ini."

@@ -1249,6 +1249,7 @@ backend/tests/parity/ledger/fx-1i.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fx-1j.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/job-3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/job-4-2.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/overlay-only-removed.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/r-4.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/release-journeys-once.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/rs-4.tsv	keep	keep	-	-	-	keep	-
@@ -2896,7 +2897,6 @@ backend/tests/unit/test_orm_relationships_respect_db_cascade.py	backend/tests/un
 backend/tests/unit/test_orphan_check.py	backend/tests/unit/tooling/test_orphan_check.py	move	TST-8	-	yes:parents	applied	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_orphan_upload_sweeper.py	backend/tests/unit/files/test_orphan_upload_sweeper.py	move	TST-8	-	no	applied	rule: imports tie files=storage x1, first by name
 backend/tests/unit/test_orphan_upload_sweeper_storage_refusal.py	backend/tests/unit/storage/test_orphan_upload_sweeper_storage_refusal.py	move	TST-8	-	no	applied	rule: imports tie files=storage x1, named in the file name
-backend/tests/unit/test_overlay_gated_selection.py	backend/tests/unit/tooling/test_overlay_gated_selection.py	move	TST-8	-	yes:parents	applied	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_overlay_lib_tests_are_docker_sealed.py	backend/tests/unit/tooling/test_overlay_lib_tests_are_docker_sealed.py	move	TST-8	-	yes:parent-chain	applied	rule: imports nothing from app; self-paths: parent-chain x1
 backend/tests/unit/test_overload_classes_not_swallowed.py	backend/tests/unit/tooling/test_overload_classes_not_swallowed.py	move	TST-8	-	yes:parents	applied	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_overload_read_paths_raise.py	backend/tests/unit/search/test_overload_read_paths_raise.py	move	TST-8	-	no	applied	rule: imports search x3

@@ -188,7 +188,7 @@ engine gates; `30-verify.sh` runs none), `1.2` (backend summary), `1.8` (route c
 `2b`, `2c`, `2d` and `3-pki`. `backend/tests/unit/tooling/test_test_matrix_pre_release.py` proves
 the union is every leg, and that the command of each covered leg is written in the stage script
 that claims it. The old `2a-overlays` and `2a-auth` legs are gone: `release.sh test` runs the whole
-gate with every overlay up (so every `overlay_gated` test) and the auth e2e. `--only 2a-overlays`
+gate with every overlay up (so every overlay-dependent test) and the auth e2e. `--only 2a-overlays`
 and `--only 2a-auth` exit 2 and say so.
 
 ## Anti-staleness

@@ -91,7 +91,6 @@ alone.
 
 ```bash
 ./scripts/test/run-dev-tests.sh --all-overlays    # also --with-watch and --with-mock-asr
-./scripts/test/run-dev-tests.sh --overlay-only    # only the overlay_gated tests, with their overlays up
 ./scripts/test/run-dev-tests.sh --with-gpu-scale  # multi-GPU topology; skips on a single-GPU host
 ./scripts/test/run-dev-tests.sh --no-overlays     # the stack is already configured; skip detection
 ./scripts/test/run-dev-tests.sh --list-overlays   # print the resolved set, start nothing

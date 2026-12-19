@@ -193,7 +193,7 @@ REMOVED_LEGS=(
     "1.4|leg 1.1b (hook frontend-build: i18n, svelte-check, vitest with floors, the frontend audits and the vite build; hook guard-eslint-ratchet: eslint). Leg 1.1 skips the commit-stage frontend-check that 1.1b supersedes"
     "1.5|leg 1.1b (hook docs-build)"
     "1.7|leg 1.1 (hook version-consistency, the same --mode ci)"
-    "2a-overlays|leg 2a (release.sh test runs run-dev-tests.sh --full --all-overlays --search-quality, so every overlay_gated test runs with its overlay up)"
+    "2a-overlays|leg 2a (release.sh test runs run-dev-tests.sh --full --all-overlays --search-quality, so every overlay-dependent test runs with its overlay up)"
     "2a-auth|leg 2a (release.sh test runs run-auth-e2e.sh --cleanup --skip-pki on its fresh stack)"
 )
 

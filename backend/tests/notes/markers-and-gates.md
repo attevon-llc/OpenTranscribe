@@ -69,7 +69,7 @@ in this phase therefore means a precondition broke (missing overlay), and the ph
 MEASURED; never raise the ceiling to make room.
 
 - Registered (pyproject): `slow`, `unit`, `pki`, `e2e`, `integration`, `gpu`, `models`,
-  `ddl_exclusive`, `multi_gpu`, `overlay_gated`, `host_venv_only`, `opt_in_gate`. `addopts` =
+  `ddl_exclusive`, `multi_gpu`, `host_venv_only`, `opt_in_gate`. `addopts` =
   `-n auto --dist loadgroup --tb=short -q --strict-markers --durations=25 --timeout=300 -m 'not integration and not gpu'`;
   `norecursedirs=["tests/e2e"]`. **`--strict-markers` makes an unregistered marker a collection
   error** — register any new marker in `[tool.pytest.ini_options] markers` or collection fails.

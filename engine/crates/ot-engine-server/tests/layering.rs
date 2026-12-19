@@ -190,6 +190,9 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         // Diart's online diarization, CPU only and pure: no engine crate, no model, no
         // audio. ot-engine-live is its only consumer.
         ("ot-diart", Some(&[][..])),
+        // Test helpers shared across crates; a dev-dependency only (dev edges are not counted
+        // here), and a leaf: it names no engine or model crate, so it can never form a cycle.
+        ("ot-test-support", Some(&[][..])),
         ("xtask", Some(&[][..])),
     ])
 }

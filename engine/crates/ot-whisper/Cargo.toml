@@ -94,6 +94,8 @@ name = "cross_bw_gpu"
 required-features = ["kernels"]
 
 [dev-dependencies]
+# Shared test helpers: kernel parity report, manifest reader and checkpoint writer (tests/kernels_gpu.rs, kernel_entries.rs, export_variants.rs).
+ot-test-support.workspace = true
 # The engine's admission types, to prove the pipeline runs on them (tests/pipeline.rs); a
 # dev-dependency only, so the crate's layering (no engine crate) holds for the library.
 ot-engine-core.workspace = true

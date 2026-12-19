@@ -26,25 +26,9 @@
 
 use cudakit::cudarc::driver::CudaSlice;
 use cudakit::{Epilogue, Matmul, Operands, Output, Scale};
-use half::f16;
+use ot_whisper::cuda::bias_form::seeded_f16 as values;
 
 use super::{EncoderDevice, addmm_f16};
-
-/// `n` FP16 values in `[-scale, scale)`, the same for the same `seed` (SplitMix64).
-fn values(n: usize, seed: u64, scale: f32) -> Vec<u16> {
-    let mut state = seed;
-    (0..n)
-        .map(|_| {
-            state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-            let mut z = state;
-            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-            z ^= z >> 31;
-            let unit = (z >> 40) as f32 / (1u64 << 24) as f32;
-            f16::from_f32((unit * 2.0 - 1.0) * scale).to_bits()
-        })
-        .collect()
-}
 
 fn device() -> Option<std::sync::Arc<EncoderDevice>> {
     if std::env::var("OT_ENCODER_REQUIRE_GPU").as_deref() != Ok("1") {

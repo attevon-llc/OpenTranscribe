@@ -211,7 +211,6 @@ pip,backend-python,minio,7.2.20,Apache-2.0,license,OK,no
 pip,backend-python,mmh3,5.3.1,MIT,classifier,OK,no
 pip,backend-python,msal,1.39.0,MIT,license,OK,no
 pip,backend-python,multidict,6.9.1,Apache License 2.0,license,OK,no
-pip,backend-python,mutagen,1.48.1,GPL-2.0-or-later,license_expression,BLOCKER,yes
 pip,backend-python,numpy,2.4.6,BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0,license_expression,OK,no
 pip,backend-python,openai,3.55.1,Apache-2.0,license_expression,OK,no
 pip,backend-python,opensearch-protobufs,1.2.0,Apache-2.0,license,OK,no

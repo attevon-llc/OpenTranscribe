@@ -130,7 +130,6 @@
 | msal |  | MIT | OK |
 | multidict |  | Apache-2.0 | OK |
 | murmurhash |  | MIT | OK |
-| mutagen |  | GPL-2.0-or-later | BLOCKER |
 | narwhals |  | MIT | OK |
 | networkx |  | BSD-3-Clause | OK |
 | nltk |  | Apache-2.0 | OK |

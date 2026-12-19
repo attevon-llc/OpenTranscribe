@@ -9,32 +9,7 @@ from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from tests.fixtures.user_owned_rows import seed_owned_rows
 
-
-@pytest.fixture(autouse=True)
-def _spy_storage_reclaim_phase(monkeypatch):
-    """Neutralize the object-storage/OpenSearch reclaim phase (issue #695).
-
-    This module's user-deletion tests seed rows through ``db_session`` (rolled back
-    at the end of the test) but never upload real objects, so letting the real
-    ``purge_account_external_copies`` run would hit a live/unreachable MinIO for
-    every plan entry. It is a SPY, not a silent stub: it asserts the plan it
-    received is shaped like an ``AccountPurgePlan`` (every file entry carries the
-    keys the real destroy depends on) before reporting a clean sweep.
-    """
-    import app.services.accounts.account_purge as ap
-
-    calls: list[ap.AccountPurgePlan] = []
-
-    def _spy(plan: ap.AccountPurgePlan) -> list[dict]:
-        assert isinstance(plan, ap.AccountPurgePlan)
-        for file_plan in plan.files:
-            assert "file_uuid" in file_plan
-            assert "storage_path" in file_plan
-        calls.append(plan)
-        return []
-
-    monkeypatch.setattr(ap, "purge_account_external_copies", _spy)
-    yield calls
+pytestmark = pytest.mark.usefixtures("spy_storage_reclaim_phase")
 
 
 def test_admin_users_list(client, admin_token_headers, admin_user, normal_user):

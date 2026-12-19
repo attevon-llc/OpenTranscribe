@@ -43,7 +43,7 @@ def test_the_image_is_pinned_by_sha256() -> None:
     assert re.fullmatch(r"sha256:[0-9a-f]{64}", PIN)
     argv = _argv("-I", "x.py")
     assert PIN in argv
-    assert argv[argv.index(PIN) + 1 :] == ["-I", "x.py"]
+    assert argv[argv.index(PIN) + 1 :] == ["-P", "x.py"]
 
 
 def test_the_default_run_is_cpu_only_offline_non_root_and_read_only_on_the_checkout() -> None:
@@ -51,8 +51,8 @@ def test_the_default_run_is_cpu_only_offline_non_root_and_read_only_on_the_check
     assert argv[argv.index("--network") + 1] == "none"
     assert "--gpus" not in argv
     assert "CUDA_VISIBLE_DEVICES=" in argv
-    assert argv[argv.index("--user") + 1] != "0:0"
-    assert not argv[argv.index("--user") + 1].startswith("0:")
+    assert argv[argv.index("--user") + 1] == "1000:999"
+    assert "HOME=/home/appuser" in argv
     assert argv[argv.index("--cap-drop") + 1] == "ALL"
     assert f"{REPO_ROOT}:{REPO_ROOT}:ro" in argv
 
@@ -96,3 +96,12 @@ def test_an_unpinned_image_override_is_refused() -> None:
     result = _run("x.py", env={"OT_V070_IMAGE": "davidamacey/opentranscribe-backend:v0.7.0"})
     assert result.returncode == 2
     assert "pinned by sha256" in result.stderr
+
+
+def test_the_container_python_keeps_the_user_site_where_the_packages_live() -> None:
+    """-I implies -s, and the image's packages are all in appuser's user site."""
+    argv = _argv("-I", "-c", "x", "-I")
+    python_args = argv[argv.index(PIN) + 1 :]
+    assert python_args == ["-P", "-c", "x", "-I"]  # only the leading -I is an interpreter flag
+    assert "-s" not in python_args
+    assert "PYTHONNOUSERSITE=1" not in argv

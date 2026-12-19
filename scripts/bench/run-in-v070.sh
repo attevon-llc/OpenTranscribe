@@ -16,7 +16,7 @@
 #
 # The container: image pinned in scripts/bench/v070-oracle/IMAGE (override OT_V070_IMAGE), the checkout
 # read-only at its own path and the working directory, MODEL_CACHE_DIR read-only, the host uid:gid (never
-# root), all capabilities dropped, no network, CUDA hidden unless --gpu. Every path an oracle reads or
+# root: the image's own appuser 1000:999, whose home holds the packages), all capabilities dropped, no network, CUDA hidden unless --gpu. Every path an oracle reads or
 # writes must be the same inside and out, so give outputs with --rw and inputs outside the checkout with
 # --ro, or list them in OT_V070_RW / OT_V070_RO (colon-separated). Environment passed through when set:
 # HF_HOME HF_HUB_OFFLINE TRANSFORMERS_OFFLINE MODEL_PARITY_WORK OT_SPEAKER_BANK_ROOT OT_BANK_CODE_COMMIT
@@ -103,8 +103,8 @@ for d in "${ro[@]}"; do mounts+=("$(realpath -m -- "$d"):ro"); done
 for d in "${rw[@]}"; do mounts+=("$(realpath -m -- "$d"):rw"); done
 
 cmd=(docker run --rm -i --network "$([[ $net == 1 ]] && echo bridge || echo none)"
-    --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges
-    -w "$LEG_REPO" -e HOME=/tmp --tmpfs /tmp --entrypoint python)
+    --user 1000:999 --cap-drop ALL --security-opt no-new-privileges
+    -w "$LEG_REPO" -e HOME=/home/appuser --tmpfs /tmp --entrypoint python)
 for m in "${mounts[@]}"; do
     dir="${m%:*}"
     [[ -d "$dir" || "$LEG_DRY_RUN" == 1 ]] || leg_die "'$dir' does not exist (a bind mount would create it as root)"
@@ -120,7 +120,17 @@ for name in HF_HOME HF_HUB_OFFLINE TRANSFORMERS_OFFLINE MODEL_PARITY_WORK OT_SPE
     OT_BANK_CODE_COMMIT OT_BANK_NATIVE_MODELS_DIR ${OT_V070_ENV:-}; do
     [[ -z "${!name:-}" ]] || cmd+=(-e "$name=${!name}")
 done
-cmd+=("$image" "$@")
+# The image installs every package in appuser's USER site (/home/appuser/.local), and python's -I implies
+# -E -P -s: -s drops that site, so nothing would import. Rewrite a leading -I to -P (safe path: the script
+# directory and the cwd stay off sys.path, as -I intended) and keep the user site.
+pyargs=()
+leading=1
+for a in "$@"; do
+    if ((leading)) && [[ "$a" == -I ]]; then a=-P; fi
+    [[ "$a" == -* ]] || leading=0
+    pyargs+=("$a")
+done
+cmd+=("$image" "${pyargs[@]}")
 
 if ((LEG_DRY_RUN)); then
     printf '%q ' "${cmd[@]}"

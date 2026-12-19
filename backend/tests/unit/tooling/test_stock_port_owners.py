@@ -150,6 +150,7 @@ REPO_ROOT="{REPO_ROOT}"
 RED=''; GREEN=''; YELLOW=''; BLUE=''; NC=''
 JSON_OUT=false
 live_stack_names=""
+MODE=full
 VERSION=v9.9.9
 record() {{ printf '%s\\t%s\\t%s\\t%s\\n' "$1" "$2" "${{3:-}}" "${{4:-}}" >> "{record_log}"; }}
 criteria_json() {{ :; }}

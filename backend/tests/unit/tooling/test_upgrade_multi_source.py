@@ -540,8 +540,8 @@ def test_dispatcher_tears_down_between_hops_and_waits() -> None:
 def test_stock_container_label_filter_is_the_same_question_in_both_pollers() -> None:
     """Both pollers filter on the compose-project label; the rehearse one takes the project.
 
-    The guardrails poller is the multi-hop upgrade's (always the stock project). The rehearse
-    one is parametrised so Scenario C waits on `ot-reltest-lite`, not on a stack it never ran.
+    The guardrails poller takes the scenario's project (the stock one, or a namespaced hop's). The
+    rehearse one is parametrised so each scenario waits on its own project, not on a stack it never ran.
     """
     guardrails_fn = _extract_function_body(
         _read(GUARDRAILS_SH), "gr_wait_for_stock_containers_gone"
@@ -550,13 +550,13 @@ def test_stock_container_label_filter_is_the_same_question_in_both_pollers() -> 
 
     assert _STOCK_FILTER_RE.search(guardrails_fn), "guardrails poller lost the stock label filter"
     assert "label=com.docker.compose.project=${1:?" in rehearse_fn
-    rehearse_text = _read(REHEARSE_SH)
-    for scenario, project in (
-        ("A", "opentranscribe"),
-        ("B", "opentranscribe"),
-        ("C", "ot-reltest-lite"),
-    ):
-        assert f'teardown_scenario "Scenario {scenario}" {project} ./' in rehearse_text, scenario
+    # Each scenario waits on its own project: the stock one for the stock chain, its namespace
+    # otherwise (rehearse-scenarios.sh, plan 7.2).
+    scenarios_text = _read(REHEARSE_SH.with_name("rehearse-scenarios.sh"))
+    assert (
+        scenarios_text.count('teardown_scenario "Scenario ${id}" "${ns:-$SC_STOCK_PROJECT}"') == 2
+    )
+    assert 'teardown_scenario "Scenario C" "$ns"' in scenarios_text
 
 
 @pytest.mark.unit

@@ -3991,6 +3991,7 @@ backend/tests/unit/tooling/test_rehearsal_builds_through_build_entry.py	keep	kee
 backend/tests/unit/tooling/test_rehearsal_namespace_guards.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_rehearsal_scenario_names.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_rehearse_scenario_h_background.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_rehearse_scenario_modes.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_rehearse_stage_preflight.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_from_tree_version_probe.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_raw_mirror.py	keep	keep	-	-	-	keep	-

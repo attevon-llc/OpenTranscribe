@@ -27,6 +27,8 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 REHEARSE = REPO_ROOT / "scripts" / "release" / "65-rehearse.sh"
+#: The scenario units 65-rehearse.sh sources and runs before it records the verdict.
+SCENARIOS = REPO_ROOT / "scripts" / "release" / "rehearse-scenarios.sh"
 
 SCENARIO_SCRIPTS = {
     "A": "test-fresh-install.sh",
@@ -36,13 +38,17 @@ SCENARIO_SCRIPTS = {
 
 
 def _text() -> str:
-    return REHEARSE.read_text(encoding="utf-8")
+    # In run order: the scenario units (each run and torn down), then the stage that records them.
+    return SCENARIOS.read_text(encoding="utf-8") + "\n" + REHEARSE.read_text(encoding="utf-8")
 
 
 def _teardown_targets() -> set[str]:
     """Scenario scripts handed to ``teardown_scenario``."""
     return {
-        Path(m).name for m in re.findall(r"teardown_scenario\s+\"[^\"]*\"\s+\S+\s+(\S+)", _text())
+        Path(m).name
+        for m in re.findall(
+            r"teardown_scenario\s+\"[^\"]*\"[^\n]*?(\S*release-tests/test-[\w-]+\.sh)", _text()
+        )
     }
 
 

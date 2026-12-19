@@ -41,6 +41,14 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 REHEARSE = REPO_ROOT / "scripts" / "release" / "65-rehearse.sh"
+
+
+def _stage_text() -> str:
+    """65-rehearse.sh with the scenario units it sources (rehearse_prepare_source lives there)."""
+    scenarios = REHEARSE.with_name("rehearse-scenarios.sh")
+    return scenarios.read_text(encoding="utf-8") + "\n" + REHEARSE.read_text(encoding="utf-8")
+
+
 SCENARIOS = {
     "fresh-install": REPO_ROOT / "scripts" / "release-tests" / "test-fresh-install.sh",
     "lite-mode": REPO_ROOT / "scripts" / "release-tests" / "test-lite-mode.sh",
@@ -54,7 +62,7 @@ pytestmark = pytest.mark.skipif(
 
 def test_the_orchestrator_pins_the_branch_under_test():
     """65-rehearse.sh must decide the branch; leaving it to the default is the defect."""
-    text = REHEARSE.read_text(encoding="utf-8")
+    text = _stage_text()
     assert "TO_BRANCH" in text, (
         "65-rehearse.sh does not set TO_BRANCH, so both install-based scenarios fall back "
         "to master and the rehearsal validates the PREVIOUS release's deployment files "
@@ -63,7 +71,7 @@ def test_the_orchestrator_pins_the_branch_under_test():
 
 
 def test_the_branch_is_derived_from_the_checkout_not_hardcoded():
-    text = REHEARSE.read_text(encoding="utf-8")
+    text = _stage_text()
     assert re.search(r"rev-parse\s+--abbrev-ref\s+HEAD", text), (
         "the branch is not derived from the checkout. Hardcoding any name (including "
         "'master') reintroduces the defect for every release cut from somewhere else."
@@ -77,7 +85,7 @@ def test_an_unpushed_branch_fails_loudly_rather_than_falling_back():
     installed. Quietly using master instead would produce a green rehearsal for code that
     was never exercised — which is precisely the failure this module documents.
     """
-    text = REHEARSE.read_text(encoding="utf-8")
+    text = _stage_text()
     # The stage's own check, not the helper that also mentions ls-remote: the refusal that
     # stops the stage is the ``exit`` in the branch that follows it.
     existence = 'ls-remote --exit-code --heads origin "$TO_BRANCH"'

@@ -89,25 +89,33 @@ fi
 
 image="${OT_V070_IMAGE:-$(tr -d '[:space:]' <"$here/v070-oracle/IMAGE")}"
 [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]] || leg_die "the image must be pinned by sha256 (got '$image')"
-ml_tag="opentranscribe-v070-ml:${image:7:12}"
+wheel_sums="$here/v070-oracle/pytest-wheels.sha256"
+main="$(leg_main_checkout)"
+wheelhouse="$main/.claude/tmp/v070-wheelhouse"
+# The wheels are pure Python and python imports a wheel (a zip) straight off sys.path, so the pinned image
+# needs no derived layer, no pip and no write access: the trust anchor is the sha256 list in the repo,
+# checked after the download and again on every --pytest run.
+wheels_ok() { (cd "$wheelhouse" 2>/dev/null && sha256sum --check --strict --quiet "$wheel_sums" 2>/dev/null); }
 if ((prepare)); then
-    # A bare image id is not a valid FROM reference (BuildKit would pull docker.io/library/sha256:...), so the
-    # pinned image gets a local tag first, after its id is checked: a tag that moved never becomes the base.
-    # The default builder (docker driver) sees local images; a docker-container builder does not
-    # (https://docs.docker.com/build/builders/drivers/ and https://docs.docker.com/reference/dockerfile/#from).
-    [[ "$(docker image inspect --format '{{.Id}}' "$image" 2>/dev/null)" == "$image" ]] ||
-        leg_die "the pinned image $image is not present locally"
-    docker tag "$image" "$ml_tag"
-    [[ "$(docker image inspect --format '{{.Id}}' "$ml_tag")" == "$image" ]] || leg_die "$ml_tag does not point at the pin"
-    exec docker buildx build --builder default --load --build-arg "BASE=$ml_tag" \
-        -t "opentranscribe-v070-oracle:${image:7:12}" -f "$here/v070-oracle/Dockerfile" "$here/v070-oracle"
+    mkdir -p "$wheelhouse"
+    pins=()
+    while read -r _ file; do
+        [[ "$file" =~ ^([A-Za-z0-9_]+)-([0-9][^-]*)- ]] || leg_die "unreadable wheel name '$file'"
+        pins+=("${BASH_REMATCH[1]}==${BASH_REMATCH[2]}")
+    done <"$wheel_sums"
+    "$main/backend/venv/bin/python" -m pip download --no-deps --only-binary :all: -d "$wheelhouse" "${pins[@]}"
+    wheels_ok || leg_die "a downloaded wheel does not match $wheel_sums"
+    exit 0
 fi
+pypath=""
 if ((with_pytest)); then
-    image="opentranscribe-v070-oracle:${image:7:12}"
-    build="$0 --prepare"
-else
-    build="the pinned image is the local image id in scripts/bench/v070-oracle/IMAGE"
+    if ((LEG_DRY_RUN == 0)) && ! wheels_ok; then
+        echo "run-in-v070: the pytest wheelhouse is missing or does not match its hashes. $0 --prepare" >&2
+        exit 3
+    fi
+    while read -r _ file; do pypath+="${pypath:+:}$wheelhouse/$file"; done <"$wheel_sums"
 fi
+build="the pinned image is the local image id in scripts/bench/v070-oracle/IMAGE"
 if ((LEG_DRY_RUN == 0)) && ! docker image inspect "$image" >/dev/null 2>&1; then
     echo "run-in-v070: image $image is not present. $build" >&2
     exit 3
@@ -117,13 +125,13 @@ mounts=("$LEG_REPO:ro")
 cache="$(resolve_model_cache_dir "$LEG_REPO")"
 [[ -d "$cache" || "$LEG_DRY_RUN" == 1 ]] && mounts+=("$cache:ro")
 # The git-ignored data (benchmark/, the boundary corpus audio) lives in the main checkout, not in a worktree.
-main="$(leg_main_checkout)"
 export OT_MAIN_CHECKOUT="$main"
 if [[ "$main" != "$LEG_REPO" ]]; then
     for d in "$main/benchmark" "$main/backend/tests/eval/diarization_boundary_corpus"; do
         [[ -d "$d" || "$LEG_DRY_RUN" == 1 ]] && mounts+=("$d:ro")
     done
 fi
+((with_pytest)) && mounts+=("$wheelhouse:ro")
 # The licensed speech corpora the oracles score, when this host has them.
 [[ -d /mnt/nas/datasets/speech ]] && mounts+=("/mnt/nas/datasets/speech:ro")
 for d in "${ro[@]}"; do mounts+=("$(realpath -m -- "$d"):ro"); done
@@ -157,6 +165,7 @@ for a in "$@"; do
     [[ "$a" == -* ]] || leading=0
     pyargs+=("$a")
 done
+((with_pytest)) && cmd+=(-e "PYTHONPATH=$pypath")
 cmd+=("$image" "${pyargs[@]}")
 
 if ((LEG_DRY_RUN)); then

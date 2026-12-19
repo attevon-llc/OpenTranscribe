@@ -1,0 +1,2 @@
+# WAVEM-FIX: the oracle pytest layer is no longer a derived image.
+backend/tests/unit/tooling/test_run_in_v070_wrapper.py::test_the_pytest_layer_builds_from_a_local_tag_never_a_bare_image_id	replaced by test_pytest_comes_from_a_hash_pinned_read_only_wheelhouse_not_a_derived_image: the v070-oracle Dockerfile was deleted (it broke the Dockerfile location, pin and dockerignore rules) and --pytest now imports hash-pinned wheels from a read-only wheelhouse

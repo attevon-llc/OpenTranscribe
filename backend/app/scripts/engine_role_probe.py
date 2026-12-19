@@ -44,6 +44,7 @@ from typing import Final
 from app.engine_client.client import get_client
 from app.engine_client.errors import EngineError
 from app.scripts import engine_role_calls as calls
+from app.scripts.cli_db import release_cli_statement_timeout
 
 #: Wall clock one role may take, whatever its own deadlines add up to.
 ROLE_BUDGET_S: Final = 60.0
@@ -212,6 +213,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--audio", type=Path, help="short WAV for the transcribe+diarize job")
     parser.add_argument("--json", action="store_true", help="print one JSON document")
     args = parser.parse_args(argv)
+    release_cli_statement_timeout()
     results = run_probe(resolve_config(strict=args.strict), audio=args.audio)
     ok = passed(results)
     if args.json:

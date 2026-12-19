@@ -64,8 +64,10 @@ env:
   SEAM_GUARD_HOOKS: guard-naming-leaks
   # The engine Rust gates run in engine.yml (one runner, with cargo-deny installed), so both legs
   # skip them here instead of running each twice. backend/tests/unit/tooling/test_engine_gates_wired.py
-  # fails if this list and the engine hooks or engine.yml disagree.
-  ENGINE_GATE_HOOKS: engine-fmt,engine-clippy,engine-test,engine-doc,engine-deny,engine-shear,engine-kernels
+  # fails if this list and the engine hooks or engine.yml disagree. engine-check and engine-patched
+  # were missing, so the push leg compiled the whole engine on EVERY PR (engine.yml is path-gated
+  # and runs both arms on the PRs that touch engine/).
+  ENGINE_GATE_HOOKS: engine-fmt,engine-clippy,engine-test,engine-doc,engine-deny,engine-shear,engine-kernels,engine-check,engine-patched
   # helm-static (pre-push) runs deploy/helm/tests/static.sh, which helm.yml already runs in CI as its
   # own required check, so the pre-push leg here skips it instead of running the chart gate twice.
   # backend/tests/unit/tooling/test_superseded_hook_skips.py pins the entry equal to helm.yml's run.

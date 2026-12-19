@@ -96,11 +96,12 @@ fresh_verify_baked_git_sha() {
     local files="$1"
     local expected="$GIT_SHA"
     local attempt svc cid got stale
+    local -a compose_files
+    read -r -a compose_files <<<"$files"
     for attempt in 1 2; do
         stale=()
         for svc in "${FRESH_BAKED_SERVICES[@]}"; do
-            # shellcheck disable=SC2086
-            cid="$(docker compose $files ps -q "$svc" 2>/dev/null)"
+            cid="$(docker compose "${compose_files[@]}" ps -q "$svc" 2>/dev/null)"
             [ -z "$cid" ] && continue # not part of this deployment (profile off)
             got="$(docker exec "$cid" printenv GIT_SHA 2>/dev/null || echo '<unset>')"
             if [ "$got" != "$expected" ]; then
@@ -114,8 +115,7 @@ fresh_verify_baked_git_sha() {
         fi
         if [ "$attempt" -eq 1 ]; then
             echo "⚠️  ${#stale[@]} baked service(s) are running STALE code — recreating surgically (issue #528)..."
-            # shellcheck disable=SC2086
-            docker compose $files up -d --no-deps --force-recreate "${stale[@]}"
+            docker compose "${compose_files[@]}" up -d --no-deps --force-recreate "${stale[@]}"
         fi
     done
     echo ""

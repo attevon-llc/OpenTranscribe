@@ -3917,6 +3917,7 @@ backend/tests/unit/tooling/test_e2e_chat_lanes.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_deny_gate.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_hook_shared_target.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_shear_every_workspace.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_engine_test_gate_nextest.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_env_reference.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_first_party_imports_resolve.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_footprint_cli.py	keep	keep	-	-	-	keep	-

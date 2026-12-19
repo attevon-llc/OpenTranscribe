@@ -3984,6 +3984,10 @@ backend/tests/unit/tooling/test_opentr_help_snapshot.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_opentr_overlay_chain_from_table.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_overlay_table.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_phased_restart_poll_interval.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_cache.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_cache_matrix.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_cache_release.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_cache_tidy.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_dry_run.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_hooks.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_legs_sync.py	keep	keep	-	-	-	keep	-

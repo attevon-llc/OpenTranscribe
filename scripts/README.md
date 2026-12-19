@@ -243,6 +243,7 @@ fails when it is stale.
 
 | Script | What it does |
 |---|---|
+| `scripts/pipeline/cache.py` | Content keys and the PASS-only result store of the test pipeline. |
 | `scripts/pipeline/cli.py` | The command line of ``scripts/pipeline/ot-pipeline`` (its usage text is in that file). |
 | `scripts/pipeline/hooks.py` | Shard the two pre-commit legs of test-matrix.sh into one pipeline leg per hook id. |
 | `scripts/pipeline/model.py` | The leg table of the pipeline: dataclasses, the ``legs.toml`` loader and its validator. |

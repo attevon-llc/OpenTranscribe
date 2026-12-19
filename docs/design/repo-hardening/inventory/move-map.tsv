@@ -720,6 +720,7 @@ scripts/pii_oracle/gliner_fake.py	scripts/bench/pii_oracle/gliner_fake.py	move	R
 scripts/pii_oracle/gliner_real.py	scripts/bench/pii_oracle/gliner_real.py	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/pii_oracle/v070_analyzer.py	scripts/bench/pii_oracle/v070_analyzer.py	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/pipeline/__init__.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/pipeline/cache.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/cli.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/hooks.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/legs.toml	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-

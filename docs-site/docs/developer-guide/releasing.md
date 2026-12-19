@@ -36,11 +36,13 @@ Useful flags on `run`:
 | `--yes` | Required for `tag`, `publish`, `promote` and `finish`; also approves `rehearse` and `smoke` stopping and restarting the live stack |
 | `--serial` | `run` only: keep the strictly ordered schedule (also `RELEASE_SERIAL=1`). Default: `build` first, then `test` beside `scan` when both are selected |
 | `--host-arch-only` | Build, scan and rehearse only the host-architecture (linux/amd64) legs (also `RELEASE_HOST_ARCH_ONLY=1`). See [Release run details](./release-run-details.md#host-arch-only-builds) |
+| `--no-reuse` | Run `test`, `scan` and `rehearse` even when their ledger entry passed on the same content key (also `RELEASE_NO_REUSE=1`). See [Release run details](./release-run-details.md#reusing-a-stage-that-passed-on-the-same-content) |
 | `--patch` | Verify the version delta is a patch and, if the diff allows, waive the rehearsal scenarios — see [Cutting a patch release](./release-run-details.md#cutting-a-patch-release) |
 
 State lives in `.release/<version>/steps/` (gitignored) and records status,
 operator, git SHA, when the stage started, how long it took (`started=`, `duration_s=`),
-and any override — so a release that dies at hour three
+the content key a passing `test`, `scan` or `rehearse` ran on (`key=`), `reused_from=` for a stage
+that was not run again because it passed on that key, and any override — so a release that dies at hour three
 resumes rather than restarting.
 
 **Start a real run from a clean ledger.** After rehearsals the table accumulates
@@ -111,7 +113,7 @@ gates are in `scripts/release/release-criteria.yaml` and the knobs in each `NN-<
 | `preflight` | Version agreement, clean worktree, remote ARM64 builder reachable, scanners, `HUGGINGFACE_TOKEN`, model fixtures, disk, deployment matrix, CHANGELOG section | no |
 | `bump` | Writes the version sources, promotes `[Unreleased]`, refreshes the roadmap snapshot, commits `chore(release): bump version to X.Y.Z` | no |
 | `verify` | Fast gate: consistency, deployment matrix, manifest, structural tests, docs build, visual-baseline freshness, dependency audit | no |
-| `build` | Local images only (pushes nothing). `BUILD_TIME` and `SOURCE_DATE_EPOCH` come from the commit, so one commit builds to one set of image IDs. Writes `legs.tsv` (leg tag to image ID) and reuses it on a re-run at the same clean HEAD (`RELEASE_BUILD_FORCE=1` rebuilds) | no |
+| `build` | Local images only (pushes nothing). `BUILD_TIME` and `SOURCE_DATE_EPOCH` come from the commit, so one commit builds to one set of image IDs. Writes `legs.tsv` (leg tag to image ID) and reuses it on a re-run when the clean tree's content (`HEAD^{tree}`) is the one it was built from, at that commit or a descendant of it, untracked files counting as changes (`RELEASE_BUILD_FORCE=1` rebuilds) | no |
 | `test` | Leg 2a of the test matrix, on its own `--fresh` stack (`rel-<version>`, port offset 400, never the dev stack) running the legs `build` made: the first-run wizard e2e, then `run-dev-tests.sh --backend-only --e2e-only --frontend-only --all-overlays --search-quality` (that is `--full`: the integration gate with every overlay and the search harness, the full e2e suite, release journeys included, and the frontend check), then `run-auth-e2e.sh --cleanup --skip-pki`; exit 3 when `legs.tsv` is missing. Records every running image ID (`tested-images.tsv`) and requires the backend and `ot-engine` IDs to equal the host-arch legs, before the gate and again after the auth run | no |
 | `scan` | Trivy and Grype on the locally built images plus `check-image-hygiene.sh` on every leg. Reports stay in `.release/<version>/scan-reports/`; only `finish` copies them into `security/reports/` | no |
 | `rehearse` | Cold-cache model download, then the fresh-install, upgrade and lite scenarios ([details](./release-rehearsals.md)); needs the live stack stopped (it can stop and restore it, with approval) | no |

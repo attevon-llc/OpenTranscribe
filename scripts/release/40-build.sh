@@ -120,21 +120,26 @@ if [[ "$HOST_ONLY" == "true" ]]; then
     echo -e "${BLUE}host-arch-only: ${skipped_remote} non-host leg(s) will NOT be built; this release cannot be published${NC}" >&2
 fi
 
-# ── Skip a build that already happened at HEAD ─────────────────────────────────
+# ── Skip a build that already happened on this content ─────────────────────────
 #
 # A re-run used to rebuild every leg, and with a wall-clock BUILD_TIME every leg got a new image
 # ID, so legs.tsv was rewritten and the scan, rehearse and test evidence recorded against the
 # first build silently stopped describing what would ship. The legs are now reused when
-# legs.meta says they were built from a CLEAN tree at HEAD with the same host-arch-only choice
-# and every recorded leg tag still names the recorded image ID (the same ID check as 70-tag.sh's
-# reuse_evidence_ok). Anything else builds. RELEASE_BUILD_FORCE=1 always builds.
+# legs.meta says they were built from a CLEAN tree whose content (`HEAD^{tree}`,
+# https://git-scm.com/docs/gitrevisions) is HEAD's, at a commit that is HEAD or an ancestor of it,
+# with the same host-arch-only choice, and every recorded leg tag still names the recorded image ID
+# (the same ID check as 70-tag.sh's reuse_evidence_ok). An empty commit on top of the build reuses
+# it; a rebased or amended commit (same content, not a descendant) builds, because the images'
+# revision label would then name a commit outside HEAD's history and the rehearsal's provenance
+# guard (gr_assert_image_is_the_code_under_test) refuses that. "Clean" counts untracked files: they
+# reach the build context but not the tree. Anything else builds. RELEASE_BUILD_FORCE=1 always builds.
 #
 # --- BEGIN build-reuse ---
 # (extracted verbatim and driven against a fake docker by
 #  backend/tests/unit/tooling/test_build_reuses_legs_at_head.py — keep the markers)
 build_reuse_why=""
 build_reuse_ok() {
-    local legs="$1" meta="$2" head rec_sha rec_clean rec_host_only tag want have
+    local legs="$1" meta="$2" head head_tree rec_sha rec_tree rec_clean rec_host_only tag want have
     build_reuse_why=""
     if [[ "${RELEASE_BUILD_FORCE:-0}" == "1" ]]; then
         build_reuse_why="RELEASE_BUILD_FORCE=1"; return 1
@@ -143,17 +148,24 @@ build_reuse_ok() {
         build_reuse_why="no previous build record ($legs, $meta)"; return 1
     fi
     head="$(git rev-parse HEAD 2>/dev/null || true)"
+    head_tree="$(git rev-parse 'HEAD^{tree}' 2>/dev/null || true)"
     rec_sha="$(sed -n 's/^sha=//p' "$meta")"
+    rec_tree="$(sed -n 's/^tree=//p' "$meta")"
     rec_clean="$(sed -n 's/^clean=//p' "$meta")"
     rec_host_only="$(sed -n 's/^host_only=//p' "$meta")"
-    if [[ -z "$head" || "$rec_sha" != "$head" ]]; then
-        build_reuse_why="built at ${rec_sha:-unknown}, HEAD is ${head:-unknown}"; return 1
-    fi
     if [[ "$rec_clean" != "yes" ]]; then
         build_reuse_why="the recorded build was made from a tree with uncommitted changes"; return 1
     fi
-    if [[ -n "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]]; then
-        build_reuse_why="the tree has uncommitted tracked changes"; return 1
+    if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
+        build_reuse_why="the tree has uncommitted changes (untracked files included)"; return 1
+    fi
+    # A legs.meta written before the tree was recorded: the clean commit's own tree is what it built.
+    [[ -n "$rec_tree" ]] || rec_tree="$(git rev-parse --verify --quiet "${rec_sha}^{tree}" 2>/dev/null || true)"
+    if [[ -z "$head_tree" || "$rec_tree" != "$head_tree" ]]; then
+        build_reuse_why="built at ${rec_sha:-unknown} (tree ${rec_tree:-unknown}), HEAD is ${head:-unknown} (tree ${head_tree:-unknown})"; return 1
+    fi
+    if [[ "$rec_sha" != "$head" ]] && ! git merge-base --is-ancestor "$rec_sha" "$head" 2>/dev/null; then
+        build_reuse_why="built at ${rec_sha}, which is not an ancestor of HEAD ${head} (same content, rewritten history)"; return 1
     fi
     if [[ "$rec_host_only" != "${HOST_ONLY:-false}" ]]; then
         build_reuse_why="recorded host_only=${rec_host_only:-unset}, this run host_only=${HOST_ONLY:-false}"; return 1
@@ -169,13 +181,18 @@ build_reuse_ok() {
 # --- END build-reuse ---
 LEGS_FILE="${OT_LEGS_FILE:-.release/${VERSION}/legs.tsv}"
 LEGS_META="${LEGS_FILE%.tsv}.meta"
+# What this build is built from, taken before any leg starts: legs.meta records it as clean only
+# if the tree was clean here and is the same clean tree when the last leg is done.
+BUILD_START_TREE="$(git rev-parse 'HEAD^{tree}')"
+BUILD_START_CLEAN=yes
+[[ -z "$(git status --porcelain 2>/dev/null)" ]] || BUILD_START_CLEAN=no
 BUILD_REUSED=false
 if build_reuse_ok "$LEGS_FILE" "$LEGS_META"; then
     BUILD_REUSED=true
     legs_built=$((${#host_legs[@]} + ${#remote_legs[@]}))
     host_legs=()
     remote_legs=()
-    echo -e "${GREEN}build: reusing the ${legs_built} leg(s) built at HEAD (${LEGS_META}); RELEASE_BUILD_FORCE=1 rebuilds${NC}" >&2
+    echo -e "${GREEN}build: reusing the ${legs_built} leg(s) built from this content (${LEGS_META}); RELEASE_BUILD_FORCE=1 rebuilds${NC}" >&2
 else
     echo -e "${BLUE}build: building (${build_reuse_why})${NC}" >&2
 fi
@@ -429,11 +446,12 @@ else
 fi
 # --- END leg-image-ids ---
 
-# What build_reuse_ok compares on the next run: the commit, whether the tree was clean (a dirty
-# tree's images do not belong to any commit) and the host-arch-only choice.
-build_tree_clean=yes
-[[ -z "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]] || build_tree_clean=no
-printf 'sha=%s\nclean=%s\nhost_only=%s\n' "$(git rev-parse HEAD)" "$build_tree_clean" "$HOST_ONLY" >"${LEGS_META}.tmp" &&
+# What build_reuse_ok compares on the next run: the commit, its tree, whether the tree was clean
+# from the first leg to the last (a dirty tree's images do not belong to any commit) and the
+# host-arch-only choice.
+build_tree_clean="$BUILD_START_CLEAN"
+[[ -z "$(git status --porcelain 2>/dev/null)" && "$(git rev-parse 'HEAD^{tree}')" == "$BUILD_START_TREE" ]] || build_tree_clean=no
+printf 'sha=%s\ntree=%s\nclean=%s\nhost_only=%s\n' "$(git rev-parse HEAD)" "$BUILD_START_TREE" "$build_tree_clean" "$HOST_ONLY" >"${LEGS_META}.tmp" &&
     mv "${LEGS_META}.tmp" "$LEGS_META"
 
 # Every failure above exited, so legs.tsv was just written. The marker is the ledger evidence

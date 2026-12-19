@@ -76,8 +76,16 @@ class World:
         self.ids.write_text("".join(f"{r[3]}\t{r[4]}\n" for r in rows), encoding="utf-8")
         self.write_meta(sha=self.head)
 
-    def write_meta(self, *, sha: str, clean: str = "yes", host_only: str = "false") -> None:
-        self.meta.write_text(f"sha={sha}\nclean={clean}\nhost_only={host_only}\n", encoding="utf-8")
+    def write_meta(
+        self, *, sha: str, clean: str = "yes", host_only: str = "false", tree: str | None = None
+    ) -> None:
+        tree_line = "" if tree is None else f"tree={tree}\n"
+        self.meta.write_text(
+            f"sha={sha}\n{tree_line}clean={clean}\nhost_only={host_only}\n", encoding="utf-8"
+        )
+
+    def commit(self, *args: str) -> None:
+        _git(self.repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", *args)
 
     def run(self, **env: str) -> tuple[int, str]:
         script = (
@@ -111,6 +119,53 @@ def test_rebuilds_after_a_new_commit(tmp_path: Path) -> None:
     w.write_meta(sha="0" * 40)
     rc, out = w.run()
     assert rc == 1 and "HEAD is" in out
+
+
+def test_reuses_after_an_empty_commit_on_top_of_the_build(tmp_path: Path) -> None:
+    """Same content, a descendant commit: the images are this tree's, and their revision label
+    names an ancestor, which the rehearsal's provenance guard accepts."""
+    w = World(tmp_path)
+    w.write_meta(sha=w.head, tree=_git(w.repo, "rev-parse", "HEAD^{tree}"))
+    w.commit("--allow-empty", "-m", "c2 (no content change)")
+    rc, out = w.run()
+    assert rc == 0, out
+
+
+def test_rebuilds_after_a_commit_that_changes_content(tmp_path: Path) -> None:
+    w = World(tmp_path)
+    w.write_meta(sha=w.head, tree=_git(w.repo, "rev-parse", "HEAD^{tree}"))
+    (w.repo / "f.txt").write_text("b\n", encoding="utf-8")
+    _git(w.repo, "add", "f.txt")
+    w.commit("-m", "c2")
+    rc, out = w.run()
+    assert rc == 1 and "HEAD is" in out and "tree" in out
+
+
+def test_rebuilds_a_rewritten_commit_with_the_same_content(tmp_path: Path) -> None:
+    """Same tree, not a descendant: the images' revision label would name a commit outside
+    HEAD's history, which gr_assert_image_is_the_code_under_test refuses."""
+    w = World(tmp_path)
+    w.write_meta(sha=w.head, tree=_git(w.repo, "rev-parse", "HEAD^{tree}"))
+    w.commit("--amend", "-m", "c1 reworded")
+    rc, out = w.run()
+    assert rc == 1 and "not an ancestor" in out
+
+
+def test_a_recorded_tree_that_differs_from_head_rebuilds_even_at_the_same_sha(
+    tmp_path: Path,
+) -> None:
+    """The tree line, when present, is what is compared: a build recorded from other content."""
+    w = World(tmp_path)
+    w.write_meta(sha=w.head, tree="0" * 40)
+    rc, out = w.run()
+    assert rc == 1 and "tree" in out
+
+
+def test_rebuilds_when_an_untracked_file_would_enter_the_build_context(tmp_path: Path) -> None:
+    w = World(tmp_path)
+    (w.repo / "stray.py").write_text("x = 1\n", encoding="utf-8")
+    rc, out = w.run()
+    assert rc == 1 and "untracked" in out
 
 
 def test_rebuilds_when_a_leg_tag_names_another_image(tmp_path: Path) -> None:

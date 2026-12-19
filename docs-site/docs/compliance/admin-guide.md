@@ -19,7 +19,7 @@ recordings or chats automatically unless you switch retention on yourself.
 ## Policy
 
 ![/settings > Privacy & data rights > Policy: Preset cards and switches](/img/screenshots/settings/privacy-policy-tab.png)
-{/*shot: privacy-presets-preview*/}
+![/settings > Privacy & data rights > Policy: Preview of what the US biometric preset changes](/img/screenshots/settings/privacy-presets-preview.png)
 ![Privacy & data rights > Consent: Notice outdated badge](/img/screenshots/settings/privacy-consent-tab.png)
 ![Privacy & data rights > Retention: Controls with where-to-edit links](/img/screenshots/settings/privacy-retention-tab.png)
 ![Privacy & data rights > Requests: Overdue first, Record a request](/img/screenshots/settings/privacy-requests-tab.png)

@@ -277,7 +277,6 @@ ot-whisper::lane::device::GroupWrite	1	public-signature: named by the signature 
 ot-whisper::lane::device::LaneMirror	1	public-signature: named by the signature of `<CudaLane<'_, '_> as LaneDevice>::read_state` and `LaneDevice::read_state` (+1 more); rustc private_interfaces rejects pub(crate)
 ot-whisper::lane::device::Launch	1	public-signature: named by the signature of `<CudaLane<'_, '_> as LaneDevice>::estimate_ms` and `LaneDevice::estimate_ms` (+1 more); rustc private_interfaces rejects pub(crate)
 ot-whisper::lane::driver::Advance	1	public-signature: named by the signature of `WhisperLane::<D, T>::advance`; rustc private_interfaces rejects pub(crate)
-ot-whisper::lane::driver::Done	1	public-signature: named by the signature of `Advance::finished`; rustc private_interfaces rejects pub(crate)
 ot-whisper::lane::driver::Rejected	1	public-signature: named by the signature of `WhisperLane::<D, T>::admit`; rustc private_interfaces rejects pub(crate)
 ot-whisper::lane::gate::Gate	1	public-signature: named by the signature of `WhisperLane::<D, T>::advance` and `Transcriber::<D, S, T>::step` (+1 more); rustc private_interfaces rejects pub(crate)
 ot-whisper::lane::host::stepper::RowOut	1	public-signature: named by the signature of `<CpuStepper<'_> as RowStepper>::step_rows` and `RowStepper::step_rows`; rustc private_interfaces rejects pub(crate)

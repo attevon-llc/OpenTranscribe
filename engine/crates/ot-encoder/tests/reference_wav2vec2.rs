@@ -209,6 +209,16 @@ fn read_wav(path: &Path, start: u32, samples: usize) -> TestResult<Vec<f32>> {
     Ok(clip)
 }
 
+/// The clips of `inputs`, cut from the shared test recording.
+fn tiny_clips(inputs: &TinyInputs) -> TestResult<Vec<Vec<f32>>> {
+    let wav = crate_dir().join("../../..").join(&inputs.wav);
+    inputs
+        .clips
+        .iter()
+        .map(|c| read_wav(&wav, c.start, c.samples))
+        .collect()
+}
+
 fn tiny_options() -> ExportOptions {
     ExportOptions {
         dtype: WeightDtype::F32,
@@ -236,12 +246,7 @@ fn tiny_matches_transformers(run: Run<'_>) -> TestResult {
     let host = build(&exported, run)?;
     let inputs: TinyInputs =
         serde_json::from_str(&std::fs::read_to_string(dir.join("oracle/inputs.json"))?)?;
-    let wav = crate_dir().join("../../..").join(&inputs.wav);
-    let clips = inputs
-        .clips
-        .iter()
-        .map(|c| read_wav(&wav, c.start, c.samples))
-        .collect::<TestResult<Vec<_>>>()?;
+    let clips = tiny_clips(&inputs)?;
     let refs: Vec<&[f32]> = clips.iter().map(Vec::as_slice).collect();
     let oracle = MappedSafetensors::open(&dir.join("oracle/activations.safetensors"))?;
     let mut stages = Stages::new();
@@ -271,12 +276,7 @@ fn tiny_ctc_matches_transformers(run: Run<'_>) -> TestResult {
     let host = build(&exported, run)?;
     let inputs: TinyInputs =
         serde_json::from_str(&std::fs::read_to_string(model.join("oracle/inputs.json"))?)?;
-    let wav = crate_dir().join("../../..").join(&inputs.wav);
-    let clips = inputs
-        .clips
-        .iter()
-        .map(|c| read_wav(&wav, c.start, c.samples))
-        .collect::<TestResult<Vec<_>>>()?;
+    let clips = tiny_clips(&inputs)?;
     let refs: Vec<&[f32]> = clips.iter().map(Vec::as_slice).collect();
     let oracle = MappedSafetensors::open(&model.join("oracle/activations.safetensors"))?;
     let mut stages = Stages::new();

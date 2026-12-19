@@ -209,30 +209,8 @@ pub(crate) fn pack(audio: &AudioDims, key: PassKey, clips: &[&[f32]]) -> Packed 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::audio::ConvLayer;
 
-    fn base() -> AudioDims {
-        let layer = |channels, kernel, stride| ConvLayer {
-            channels,
-            kernel,
-            stride,
-        };
-        AudioDims {
-            conv: vec![
-                layer(512, 10, 5),
-                layer(512, 3, 2),
-                layer(512, 3, 2),
-                layer(512, 3, 2),
-                layer(512, 3, 2),
-                layer(512, 2, 2),
-                layer(512, 2, 2),
-            ],
-            pos_conv_kernel: 128,
-            pos_conv_groups: 16,
-            sampling_rate: 16_000,
-            normalize: true,
-        }
-    }
+    use crate::audio::wav2vec2_base_dims as base;
 
     fn rate_buckets() -> Vec<usize> {
         buckets(16_000, 320_000)

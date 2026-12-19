@@ -83,7 +83,7 @@ The bootstrap `super_admin` also sees a one-time guided setup wizard (change pas
 
 ### 2. Upload a Media File
 
-{/*shot: gallery-empty-first-login*/}
+![Gallery for a new user: Empty library message](/img/screenshots/gallery/gallery-empty-first-login.png)
 
 Click **Add Media** in the gallery, drop a file (up to 15 GB by default, `MAX_UPLOAD_BYTES`) and finish the wizard. Progress shows in the floating upload manager and a notification appears when the transcript is ready; click the file to open it. The full walkthrough is in [Your First Transcription](./first-transcription.md).
 

@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use futures_util::{SinkExt, StreamExt};
+use futures_util::SinkExt;
 use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_live::clock::SessionTime;
 use ot_engine_live::parts::{
@@ -15,12 +15,11 @@ use ot_engine_live::ring::PcmRing;
 use ot_engine_live::voiceprint::VoiceprintMatcher;
 use ot_engine_live::voiceprint::store::IndexStore;
 use ot_engine_live::voiceprint::sync::IndexSync;
-use serde_json::Value;
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::common::{claims, serve, settings};
 use crate::voiceprint_common::{FakeControl, rows, unit, uuid};
-use crate::ws::{audio, started};
+use crate::ws::{audio, started, until_suggestion};
 
 /// A diarizer that hears profile 2's voice as speaker 1 on every tick (one tick per frame).
 struct OneVoice;
@@ -69,23 +68,7 @@ async fn a_diarization_tick_reaches_the_matcher_and_comes_back_as_a_suggestion_o
     };
     let h = serve(1, parts, settings(), false).await;
     let mut ws = started(&h, &c).await;
-    let mut seen: Vec<Value> = Vec::new();
-    let mut suggestion = None;
-    for frame in 0..100_u64 {
-        ws.send(audio(frame * 320, 640)).await.unwrap();
-        while let Ok(Some(Ok(Message::Text(t)))) =
-            tokio::time::timeout(Duration::from_millis(40), ws.next()).await
-        {
-            let v: Value = serde_json::from_str(t.as_str()).unwrap();
-            if v["type"] == "speaker_suggestion" {
-                suggestion = Some(v.clone());
-            }
-            seen.push(v);
-        }
-        if suggestion.is_some() {
-            break;
-        }
-    }
+    let (seen, suggestion) = until_suggestion(&mut ws, 100, |frame| audio(frame * 320, 640)).await;
     let suggestion = suggestion.unwrap_or_else(|| panic!("no suggestion; saw {seen:?}"));
     assert_eq!(suggestion["speaker"], 1);
     assert_eq!(suggestion["profile_uuid"], uuid(2).to_string());

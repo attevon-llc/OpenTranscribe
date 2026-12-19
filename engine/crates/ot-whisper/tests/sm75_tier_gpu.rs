@@ -27,16 +27,20 @@ mod common;
     reason = "the card guard of every GPU test binary; this one opens only tier-limited runtimes"
 )]
 mod gpu;
+mod lane_drive;
+mod lane_inputs;
 
 use std::sync::Arc;
 
-use common::{TestResult, features, greedy_oracle, loaded, logit_rules};
+use common::{TestResult, loaded, logit_rules};
 use cudakit::{Options, PtxTier};
+use lane_drive::drive;
+use lane_inputs::{inputs, window};
 use ot_whisper::cuda::encoder::{CrossSlots, DeviceEncoder};
 use ot_whisper::cuda::{CudaLane, DeviceModel, StepLaunch};
 use ot_whisper::input::WindowSource;
 use ot_whisper::kernels::WhisperRuntime;
-use ot_whisper::lane::{LaneConfig, LaneRules, LaneShape, LaneWindow, OpenGate, WhisperLane};
+use ot_whisper::lane::{LaneConfig, LaneRules, LaneShape, WhisperLane};
 use ot_whisper::parity::compare_f32;
 use ot_whisper::reference::dec::Rounding;
 use ot_whisper::reference::dec_step::LaneState;
@@ -52,17 +56,6 @@ fn turing() -> Option<WhisperRuntime> {
         tier: Some(PtxTier::Sm75),
         ..Options::default()
     })
-}
-
-/// One oracle input: its features and prompt.
-type Input = (Arc<[f32]>, Vec<u32>);
-
-fn inputs() -> TestResult<Vec<Input>> {
-    greedy_oracle()?
-        .sequences
-        .into_iter()
-        .map(|s| Ok((Arc::from(features(s.input)?), s.prompt)))
-        .collect()
 }
 
 #[test]
@@ -131,31 +124,20 @@ fn a_lane_decodes_every_window_on_the_sm75_tier() -> TestResult {
         rules,
     };
     let mut lane = WhisperLane::new(device, config)?;
-    let mut finished = vec![false; inputs.len()];
-    let mut queue = (0..inputs.len()).peekable();
-    while queue.peek().is_some() || !lane.is_idle() {
-        while lane.free_groups() > 0 {
-            let Some(i) = queue.next() else { break };
-            let window = LaneWindow {
-                input: Arc::clone(&inputs[i].0).into(),
-                prompt: inputs[i].1.clone(),
-                search: search.clone(),
-                align: None,
-                capture: false,
-                tag: i,
-            };
-            lane.admit(window).map_err(|r| r.error)?;
-        }
-        for done in lane.advance(&mut OpenGate)?.finished {
+    drive(
+        &mut lane,
+        inputs.len(),
+        0..inputs.len(),
+        |i| Ok(window(&inputs, i, &search, false)),
+        |done| {
             let result = done.result?;
             assert!(
                 !result.hypotheses.is_empty(),
                 "window {} has no hypothesis",
                 done.tag
             );
-            finished[done.tag] = true;
-        }
-    }
-    assert!(finished.iter().all(|f| *f), "{finished:?}");
+            Ok(())
+        },
+    )?;
     Ok(())
 }

@@ -600,6 +600,26 @@ async fn serve_fixture(
     (addr, hits)
 }
 
+/// A temporary models root and a manifest file pinning `pinned`.
+struct Staged {
+    root: tempfile::TempDir,
+    manifest: PathBuf,
+    /// Keeps the manifest's directory for the test's length.
+    _dir: tempfile::TempDir,
+}
+
+fn staged(pinned: &BTreeMap<&str, &[u8]>, lock: bool) -> Staged {
+    let root = tempfile::tempdir().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let manifest = dir.path().join("m.toml");
+    std::fs::write(&manifest, fixture_manifest(pinned, lock)).unwrap();
+    Staged {
+        root,
+        manifest,
+        _dir: dir,
+    }
+}
+
 async fn pull_cli(manifest: &Path, root: &Path, addr: std::net::SocketAddr) -> Output {
     let (manifest, root, endpoint) = (
         manifest.to_str().unwrap().to_owned(),
@@ -628,10 +648,11 @@ async fn pull_cli(manifest: &Path, root: &Path, addr: std::net::SocketAddr) -> O
 #[tokio::test]
 async fn pull_downloads_hashes_verifies_and_skips_what_is_already_there() {
     let (addr, hits) = serve_fixture(files()).await;
-    let root = tempfile::tempdir().unwrap();
-    let mdir = tempfile::tempdir().unwrap();
-    let manifest = mdir.path().join("m.toml");
-    std::fs::write(&manifest, fixture_manifest(&files(), true)).unwrap();
+    let Staged {
+        root,
+        manifest,
+        _dir,
+    } = staged(&files(), true);
 
     let out = pull_cli(&manifest, root.path(), addr).await;
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
@@ -677,10 +698,11 @@ async fn pull_creates_the_folders_of_a_file_in_a_subdirectory() {
         ("1_Pooling/config.json", &b"{}"[..]),
     ]);
     let (addr, _) = serve_fixture(nested.clone()).await;
-    let root = tempfile::tempdir().unwrap();
-    let mdir = tempfile::tempdir().unwrap();
-    let manifest = mdir.path().join("m.toml");
-    std::fs::write(&manifest, fixture_manifest(&nested, true)).unwrap();
+    let Staged {
+        root,
+        manifest,
+        _dir,
+    } = staged(&nested, true);
 
     let out = pull_cli(&manifest, root.path(), addr).await;
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
@@ -693,10 +715,11 @@ async fn pull_refuses_a_file_that_is_not_what_the_manifest_pins() {
     let mut served = files();
     served.insert("b.bin", b"tampered-on-the-server");
     let (addr, _) = serve_fixture(served).await;
-    let root = tempfile::tempdir().unwrap();
-    let mdir = tempfile::tempdir().unwrap();
-    let manifest = mdir.path().join("m.toml");
-    std::fs::write(&manifest, fixture_manifest(&files(), true)).unwrap();
+    let Staged {
+        root,
+        manifest,
+        _dir,
+    } = staged(&files(), true);
 
     let out = pull_cli(&manifest, root.path(), addr).await;
     assert_eq!(out.status.code(), Some(1));
@@ -713,10 +736,11 @@ async fn pull_refuses_a_file_that_is_not_what_the_manifest_pins() {
 #[tokio::test]
 async fn pull_of_an_unlocked_set_downloads_and_says_it_checked_nothing() {
     let (addr, _) = serve_fixture(files()).await;
-    let root = tempfile::tempdir().unwrap();
-    let mdir = tempfile::tempdir().unwrap();
-    let manifest = mdir.path().join("m.toml");
-    std::fs::write(&manifest, fixture_manifest(&files(), false)).unwrap();
+    let Staged {
+        root,
+        manifest,
+        _dir,
+    } = staged(&files(), false);
 
     let out = pull_cli(&manifest, root.path(), addr).await;
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
@@ -730,10 +754,11 @@ async fn pull_of_an_unlocked_set_downloads_and_says_it_checked_nothing() {
 #[tokio::test]
 async fn a_server_error_is_a_failed_pull_not_an_empty_file() {
     let (addr, _) = serve_fixture(BTreeMap::new()).await;
-    let root = tempfile::tempdir().unwrap();
-    let mdir = tempfile::tempdir().unwrap();
-    let manifest = mdir.path().join("m.toml");
-    std::fs::write(&manifest, fixture_manifest(&files(), true)).unwrap();
+    let Staged {
+        root,
+        manifest,
+        _dir,
+    } = staged(&files(), true);
     let out = pull_cli(&manifest, root.path(), addr).await;
     assert_eq!(out.status.code(), Some(1));
     assert!(text(&out.stderr).contains("404"), "{}", text(&out.stderr));
@@ -745,10 +770,11 @@ async fn a_server_error_is_a_failed_pull_not_an_empty_file() {
 #[tokio::test]
 async fn a_pull_without_a_ca_store_names_the_missing_certificates() {
     let (addr, hits) = serve_fixture(files()).await;
-    let root = tempfile::tempdir().unwrap();
-    let mdir = tempfile::tempdir().unwrap();
-    let manifest = mdir.path().join("m.toml");
-    std::fs::write(&manifest, fixture_manifest(&files(), true)).unwrap();
+    let Staged {
+        root,
+        manifest,
+        _dir,
+    } = staged(&files(), true);
     let certs = tempfile::tempdir().unwrap();
     let bundle = certs.path().join("empty.pem");
     std::fs::write(&bundle, b"").unwrap();

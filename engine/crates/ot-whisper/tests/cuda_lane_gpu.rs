@@ -34,11 +34,15 @@
 
 mod common;
 mod gpu;
+mod lane_drive;
+mod lane_inputs;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use common::{Loaded, TestResult, features, greedy_oracle, loaded, logit_rules};
+use common::{Loaded, TestResult, greedy_oracle, loaded, logit_rules};
+use lane_drive::drive;
+use lane_inputs::{Input, inputs, window};
 use ot_whisper::cuda::encoder::{CrossSlots, DeviceEncoder};
 use ot_whisper::cuda::footprint::LaneFootprint;
 use ot_whisper::cuda::model::ModelOptions;
@@ -46,9 +50,7 @@ use ot_whisper::cuda::{CudaLane, DeviceModel, StepLaunch};
 use ot_whisper::input::WindowSource;
 use ot_whisper::lane::host::{HostLane, ModelStepper};
 use ot_whisper::lane::state::flag;
-use ot_whisper::lane::{
-    LaneConfig, LaneDevice, LaneRules, LaneShape, LaneWindow, OpenGate, WhisperLane,
-};
+use ot_whisper::lane::{LaneConfig, LaneDevice, LaneRules, LaneShape, WhisperLane};
 use ot_whisper::observe::{
     Direction, Memory, ModelObserver, ModelOp, TransferCounts, TransferKind,
 };
@@ -78,17 +80,6 @@ const GREEDY_DIFFERING: f64 = 0.05;
 /// on the same K/V: the accumulation order again, averaged over the hypothesis; measured worst
 /// 0.0095.
 const BEAM_SCORE: f32 = 0.02;
-
-/// One oracle input: its features and prompt.
-type Input = (Arc<[f32]>, Vec<u32>);
-
-fn inputs() -> TestResult<Vec<Input>> {
-    greedy_oracle()?
-        .sequences
-        .into_iter()
-        .map(|s| Ok((Arc::from(features(s.input)?), s.prompt)))
-        .collect()
-}
 
 fn search(Loaded { weights, .. }: &Loaded, width: usize, max_new: u32) -> TestResult<WindowSearch> {
     Ok(WindowSearch {
@@ -132,29 +123,13 @@ fn run<D: LaneDevice>(
         rules: LaneRules::of(&search.rules),
     };
     let mut lane = WhisperLane::new(device, config)?;
-    let mut results: Vec<Option<WindowResult>> = vec![None; inputs.len()];
-    let mut queue = order.iter().copied().peekable();
-    while queue.peek().is_some() || !lane.is_idle() {
-        while lane.free_groups() > 0 {
-            let Some(i) = queue.next() else { break };
-            let window = LaneWindow {
-                input: Arc::clone(&inputs[i].0).into(),
-                prompt: inputs[i].1.clone(),
-                search: search.clone(),
-                align: None,
-                capture: false,
-                tag: i,
-            };
-            lane.admit(window).map_err(|r| r.error)?;
-        }
-        for done in lane.advance(&mut OpenGate)?.finished {
-            results[done.tag] = Some(done.result?);
-        }
-    }
-    results
-        .into_iter()
-        .map(|r| r.ok_or_else(|| "a window never finished".into()))
-        .collect()
+    drive(
+        &mut lane,
+        inputs.len(),
+        order.iter().copied(),
+        |i| Ok(window(inputs, i, search, false)),
+        |done| Ok(done.result?),
+    )
 }
 
 /// The CUDA lane's results for `order` in a lane of `groups × width`.
@@ -450,26 +425,13 @@ fn every_lane_copy_is_pinned_one_per_check_and_one_per_finished_window() -> Test
     };
     let mut lane = WhisperLane::new(lane, config)?
         .with_observer(Arc::clone(&checks) as Arc<dyn ModelObserver>);
-    let mut got: Vec<Option<WindowResult>> = vec![None; inputs.len()];
-    let mut queue = order.iter().copied().peekable();
-    while queue.peek().is_some() || !lane.is_idle() {
-        while lane.free_groups() > 0 {
-            let Some(i) = queue.next() else { break };
-            let window = LaneWindow {
-                input: Arc::clone(&inputs[i].0).into(),
-                prompt: inputs[i].1.clone(),
-                search: search.clone(),
-                align: None,
-                capture: false,
-                tag: i,
-            };
-            lane.admit(window).map_err(|r| r.error)?;
-        }
-        for done in lane.advance(&mut OpenGate)?.finished {
-            got[done.tag] = Some(done.result?);
-        }
-    }
-    let got: Vec<WindowResult> = got.into_iter().flatten().collect();
+    let got = drive(
+        &mut lane,
+        inputs.len(),
+        order.iter().copied(),
+        |i| Ok(window(&inputs, i, &search, false)),
+        |done| Ok(done.result?),
+    )?;
     assert_eq!(got, want, "staged copies changed a result");
     for kind in TransferKind::ALL {
         if kind == TransferKind::Weights {

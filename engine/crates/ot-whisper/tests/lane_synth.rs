@@ -11,10 +11,14 @@
 //!   CTranslate2's `detect_language`.
 
 mod common;
+mod lane_drive;
+mod lane_inputs;
 
 use std::sync::{Arc, OnceLock};
 
 use common::{Loaded, TestResult, features, greedy_oracle, loaded, logit_rules};
+use lane_drive::drive;
+use lane_inputs::{Input, inputs, window};
 use ot_whisper::lane::host::{EncodeMemo, HostLane, ModelStepper};
 use ot_whisper::lane::{LaneConfig, LaneRules, LaneShape, LaneWindow, OpenGate, WhisperLane};
 use ot_whisper::lid::{
@@ -24,18 +28,6 @@ use ot_whisper::reference::search::{
     Arithmetic, Strategy, WindowResult, WindowSearch, plan_window,
 };
 use ot_whisper::step::{WindowDecoder, WindowInput};
-
-/// One oracle input: its features and prompt.
-type Input = (Arc<[f32]>, Vec<u32>);
-
-/// The eight oracle inputs.
-fn inputs() -> TestResult<Vec<Input>> {
-    greedy_oracle()?
-        .sequences
-        .into_iter()
-        .map(|s| Ok((Arc::from(features(s.input)?), s.prompt)))
-        .collect()
-}
 
 fn memo() -> Arc<EncodeMemo> {
     static MEMO: OnceLock<Arc<EncodeMemo>> = OnceLock::new();
@@ -85,29 +77,13 @@ fn run_lane(
         rules: rules.clone(),
     };
     let mut lane = WhisperLane::new(HostLane::new(stepper, shape, rules), config)?;
-    let mut results: Vec<Option<WindowResult>> = vec![None; inputs.len()];
-    let mut queue = order.iter().copied().peekable();
-    while queue.peek().is_some() || !lane.is_idle() {
-        while lane.free_groups() > 0 {
-            let Some(i) = queue.next() else { break };
-            let window = LaneWindow {
-                input: Arc::clone(&inputs[i].0).into(),
-                prompt: inputs[i].1.clone(),
-                search: search.clone(),
-                align: None,
-                capture: false,
-                tag: i,
-            };
-            lane.admit(window).map_err(|r| r.error)?;
-        }
-        for done in lane.advance(&mut OpenGate)?.finished {
-            results[done.tag] = Some(done.result?);
-        }
-    }
-    results
-        .into_iter()
-        .map(|r| r.ok_or_else(|| "a window never finished".into()))
-        .collect()
+    drive(
+        &mut lane,
+        inputs.len(),
+        order.iter().copied(),
+        |i| Ok(window(inputs, i, search, false)),
+        |done| Ok(done.result?),
+    )
 }
 
 /// The host reference's solo decode of every input.

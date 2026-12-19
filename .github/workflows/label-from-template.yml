@@ -16,6 +16,8 @@ permissions: {}
 jobs:
   apply-area-labels:
     runs-on: ubuntu-latest
+    # About three times the measured run (measured 3 s); the default is 360 min.
+    timeout-minutes: 5
     # addLabels/removeLabel on the triggering issue are the only API calls; no checkout.
     permissions:
       issues: write

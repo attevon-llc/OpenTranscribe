@@ -16,7 +16,7 @@ open-source core.
 
 ## What a preset does and does not do
 
-{/*shot: privacy-presets-preview*/}
+![/settings > Privacy & data rights > Policy: Preview of what the US biometric preset changes](/img/screenshots/settings/privacy-presets-preview.png)
 
 - **Self-hosted default** is today's behaviour: every feature on, every compliance control off.
   A fresh installation is already in this state; applying it again resets to it.

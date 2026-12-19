@@ -48,6 +48,8 @@ jobs:
   gates:
     name: Engine gates (fmt, clippy, test, doc, deny)
     runs-on: ubuntu-latest
+    # About three times the measured run (not yet measured on a hosted runner (the workflow is not on the default branch); a cold engine build bound, lower it from the first run); the default is 360 min.
+    timeout-minutes: 90
     permissions:
       contents: read
     steps:

@@ -307,3 +307,73 @@ def test_ratchet_fails_when_a_fenced_file_is_compliant(tmp_path: Path) -> None:
     assert check_directory(tmp_path, {"w.yml": "reason"}) == [
         "w.yml: already compliant, remove it from FENCED"
     ]
+
+
+def timeout_violations(path: Path) -> list[str]:
+    """Jobs with no ``timeout-minutes``; a reusable-workflow call (``uses``) cannot take one.
+
+    The default is 360 minutes, so a hung step holds a runner for six hours
+    (https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idtimeout-minutes;
+    the keywords a ``jobs.<job_id>.uses`` call accepts do not include it).
+    """
+    doc = yaml.safe_load(path.read_text())
+    jobs = doc.get("jobs") if isinstance(doc, dict) else None
+    return [
+        f"{path.name}: job {job_id} has no timeout-minutes"
+        for job_id, job in (jobs.items() if isinstance(jobs, dict) else [])
+        if isinstance(job, dict) and "uses" not in job and "timeout-minutes" not in job
+    ]
+
+
+def test_every_workflow_job_has_a_timeout() -> None:
+    assert [v for f in workflow_files(WORKFLOWS_DIR) for v in timeout_violations(f)] == []
+
+
+def test_timeout_detector_flags_a_job_without_one(tmp_path: Path) -> None:
+    assert timeout_violations(_write(tmp_path, _GOOD)) == ["w.yml: job j has no timeout-minutes"]
+    bounded = _GOOD.replace("    runs-on:", "    timeout-minutes: 5\n    runs-on:")
+    assert timeout_violations(_write(tmp_path, bounded)) == []
+    call = "name: x\non: push\npermissions: {}\njobs:\n  c:\n    uses: ./.github/workflows/o.yml\n"
+    assert timeout_violations(_write(tmp_path, call)) == []
+
+
+_PR_EXPRESSION_RE = re.compile(
+    r"github\.event_name\s*[!=]=\s*'pull_request'|github\.event\.pull_request\b"
+)
+
+
+def dead_event_branches(path: Path) -> list[str]:
+    """Expressions that test for ``pull_request`` in a workflow that does not listen to it.
+
+    Such a branch can never be taken (the event that would make it true never starts the
+    workflow), so it only misleads the reader about when the workflow runs.
+    """
+    text = path.read_text()
+    doc = yaml.safe_load(text)
+    triggers = doc.get("on", doc.get(True)) if isinstance(doc, dict) else None
+    listens = (
+        "pull_request" in triggers
+        if isinstance(triggers, dict | list)
+        else triggers == "pull_request"
+    )
+    if listens:
+        return []
+    return [
+        f"{path.name}:{n}: tests for pull_request, which this workflow does not listen to"
+        for n, line in enumerate(text.splitlines(), start=1)
+        if not line.lstrip().startswith("#") and _PR_EXPRESSION_RE.search(line)
+    ]
+
+
+def test_no_workflow_tests_for_an_event_it_does_not_listen_to() -> None:
+    assert [v for f in workflow_files(WORKFLOWS_DIR) for v in dead_event_branches(f)] == []
+
+
+def test_dead_event_detector_flags_a_pull_request_branch(tmp_path: Path) -> None:
+    dead = _GOOD.replace(
+        "    runs-on:", "    if: github.event_name != 'pull_request'\n    runs-on:"
+    )
+    assert dead_event_branches(_write(tmp_path, dead)) == [
+        "w.yml:7: tests for pull_request, which this workflow does not listen to"
+    ]
+    assert dead_event_branches(_write(tmp_path, dead.replace("  push:", "  pull_request:"))) == []

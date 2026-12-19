@@ -26,8 +26,8 @@ not recommended for anything exposed to the internet.
 
 ## Which level do I get?
 
-{/*shot: auth-password-policy-picker*/}
-{/*shot: auth-password-custom*/}
+![/settings > Authentication > Local Auth: Password security level cards and the rules that will apply](/img/screenshots/auth/auth-password-policy-picker.png)
+![/settings > Authentication > Local Auth: Custom level selected](/img/screenshots/auth/auth-password-custom.png)
 
 * **Fresh installs** (`.env` created from `.env.example` by `setup-opentranscribe.sh`) get
   `PASSWORD_POLICY_PROFILE=standard`.

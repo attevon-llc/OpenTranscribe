@@ -85,15 +85,9 @@ backend/tests/unit/db/test_v431_migration_consistency.py	1	pre-existing duplicat
 backend/tests/unit/db/test_v438_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/db/test_v460_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/privacy/test_voiceprint_file_purge.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-engine/crates/ot-encoder/src/audio.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-encoder/src/device/addmm_tests.rs	3	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
+engine/crates/ot-encoder/src/device/addmm_tests.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-encoder/src/device/exec.rs	3	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-encoder/src/device/exec32.rs	3	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-encoder/src/families/wav2vec2.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-encoder/src/families/wav2vec2/plan.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-encoder/tests/device_wav2vec2.rs	5	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-encoder/tests/reference_wav2vec2.rs	3	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-encoder/tests/span_gpu.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-align/examples/align_bench.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-align/tests/aligner_tiny.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-asr/tests/native_alignatt_gpu.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
@@ -116,17 +110,12 @@ engine/crates/ot-engine-diar/tests/runner_fake.rs	3	Rust clone present when the 
 engine/crates/ot-engine-diar/tests/runner_live.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-gpu/tests/pcm_fake.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-gpu/tests/registry_room.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-engine-live/tests/live/redecode.rs	17	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-engine-live/tests/live/streaming.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-live/tests/live/ws.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-engine-live/tests/live/ws_diar.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-engine-live/tests/live/ws_identity.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-engine-playback/tests/copy.rs	3	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
+engine/crates/ot-engine-playback/tests/copy.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-playback/tests/copy_invariant.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-engine-playback/tests/gpu_session.rs	5	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
+engine/crates/ot-engine-playback/tests/gpu_session.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-playback/tests/invariant.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-engine-playback/tests/render.rs	3	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-engine-playback/tests/service.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
+engine/crates/ot-engine-playback/tests/render.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-server/src/asr/recognise/on_demand/tests.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-server/src/asr/recognise/tests.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-server/src/client/diar.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
@@ -135,10 +124,7 @@ engine/crates/ot-engine-server/src/models/nemo.rs	2	Rust clone present when the 
 engine/crates/ot-engine-server/tests/assigned_goldens.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-server/tests/degraded.rs	4	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-server/tests/live_session.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-engine-server/tests/models_cli.rs	6	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-engine-server/tests/models_install.rs	6	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-server/tests/openai_transcriptions.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-engine-server/tests/playback_routes.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-text/src/fake/tiny.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-text/src/native/encoder.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-text/src/native/span.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
@@ -158,13 +144,6 @@ engine/crates/ot-whisper/src/align/dtw.rs	2	Rust clone present when the guard st
 engine/crates/ot-whisper/src/cuda/bias_form.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-whisper/src/lane/observe_tests.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-whisper/src/lane/tests.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-whisper/tests/cpu_lane.rs	5	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-whisper/tests/cuda_lane_gpu.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-whisper/tests/export_variants.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-whisper/tests/kernel_entries.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-whisper/tests/kernels_gpu.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-whisper/tests/lane_align.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-whisper/tests/lane_capture.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-whisper/tests/lane_capture_gpu.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-whisper/tests/lane_synth.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-whisper/tests/sm75_tier_gpu.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4

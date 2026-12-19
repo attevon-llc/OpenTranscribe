@@ -62,6 +62,8 @@ jobs:
   refuse:
     name: This workflow is retired — use scripts/release/release.sh
     runs-on: ubuntu-latest
+    # About three times the measured run (one echo); the default is 360 min.
+    timeout-minutes: 5
     steps:
       - name: Explain and fail
         run: |

@@ -10,7 +10,7 @@ more [legal documents](../legal/legal-documents.md) before anything processes th
 
 ## Settings
 
-{/*shot: legal-processing-gate*/}
+![/settings > Legal: Require acceptance before processing](/img/screenshots/settings/legal-processing-gate.png)
 
 Two database-backed settings, changed in the admin UI with no restart and audited as
 `admin.settings.change`:

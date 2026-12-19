@@ -22,6 +22,8 @@ from app.models.speaker import Speaker
 from app.models.user import User
 from app.schemas.speaker import Speaker as SpeakerSchema
 from app.schemas.speaker import SpeakerUpdate
+from app.schemas.speaker_list import SpeakerFilterOption
+from app.schemas.speaker_list import SpeakerListItem
 from app.services.access.request_context import RequestContext
 from app.services.access.uuid_helpers import require_speaker_access
 from app.services.privacy.redact_view import canonical_speaker_label_for_row
@@ -111,7 +113,7 @@ def create_speaker(
 # empty prefix.
 router.get(
     "",
-    response_model=None,
+    response_model=list[SpeakerListItem] | list[SpeakerFilterOption],
     responses={
         200: {
             "headers": {

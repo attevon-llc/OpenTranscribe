@@ -27,6 +27,8 @@ from app.api.endpoints.files.media_less_guard import require_media
 from app.api.masked_media_delivery import MaskedDownload
 from app.api.masked_media_delivery import burn_in_audio_fingerprint
 from app.api.masked_media_delivery import masked_download_for
+from app.api.response_docs import body_response
+from app.api.response_docs import event_stream_response
 from app.auth.audit_events import AuditEventType
 from app.core.exceptions import DomainError
 from app.db.base import get_db
@@ -417,7 +419,12 @@ async def _relay_download_events(
             return
 
 
-@router.get("/{file_uuid}/download-stream", dependencies=[Depends(refuse_under_support_grant)])
+@router.get(
+    "/{file_uuid}/download-stream",
+    dependencies=[Depends(refuse_under_support_grant)],
+    response_class=StreamingResponse,
+    responses=event_stream_response("Progress of the download as Server-Sent Events."),
+)
 def download_stream(
     file_uuid: str,
     request: Request,
@@ -552,7 +559,11 @@ def download_stream(
     )
 
 
-@router.get("/{file_uuid}/thumbnail")
+@router.get(
+    "/{file_uuid}/thumbnail",
+    response_class=StreamingResponse,
+    responses=body_response("The thumbnail image.", "image/*"),
+)
 def get_thumbnail(
     file_uuid: str,
     request: Request,

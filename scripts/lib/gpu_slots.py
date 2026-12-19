@@ -13,8 +13,9 @@ runs another project's work and is refused even when listed, unless ``OT_GPU0_RE
 the relay message id of the booking. GPU 2 is usable only when listed.
 
 Environment:
-    OT_ENGINE_SLOT_MIB   VRAM per engine slot. PROVISIONAL default 12288 until the coordinator's
-                         measurement M-1 (peak engine VRAM plus 20 %) sets the real one.
+    OT_ENGINE_SLOT_MIB   VRAM per engine slot. Default 12720: measured peak engine VRAM 10,602 MiB
+                         (M-1, 2026-12-19, one stack: idle 6.8 GiB, after first transcription ~10.4 GiB)
+                         plus 20 % headroom.
     OT_GPU_RESERVE_MIB   headroom kept free per card (default 1024).
     OT_GPU_BOOKED        comma list of booked cards (default 1).
     OT_GPU0_RELAY_REF    relay booking reference that unlocks GPU 0.
@@ -38,7 +39,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-DEFAULT_SLOT_MIB = 12288
+DEFAULT_SLOT_MIB = 12720
 DEFAULT_RESERVE_MIB = 1024
 DEFAULT_BOOKED = '1'
 _CONTAINER_ID = re.compile(r'[0-9a-f]{64}')

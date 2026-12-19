@@ -15,3 +15,25 @@ class RedisDownExceptFor:
             raise RedisConnectionError(f"fake redis: {name} unavailable")
 
         return _down
+
+
+class DictRedis:
+    """``exists``, ``get``, ``setex`` and ``delete`` over a dict, and a ``zrem`` that removes nothing."""
+
+    def __init__(self) -> None:
+        self.store: dict[str, str] = {}
+
+    def exists(self, key: str) -> int:
+        return 1 if key in self.store else 0
+
+    def get(self, key: str) -> str | None:
+        return self.store.get(key)
+
+    def setex(self, key: str, _ttl: int, value: str) -> None:
+        self.store[key] = value
+
+    def delete(self, *keys: str) -> int:
+        return sum(1 for key in keys if self.store.pop(key, None) is not None)
+
+    def zrem(self, *_args: object) -> int:
+        return 0

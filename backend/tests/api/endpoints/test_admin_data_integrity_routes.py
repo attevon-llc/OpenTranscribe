@@ -26,30 +26,13 @@ from unittest.mock import patch
 import pytest
 from fastapi import status
 
+from tests.fixtures.redis_fakes import DictRedis
+
 STATUS = "/api/admin/data-integrity/status"
 
 #: Keys ``get_integrity_status`` reads (``app/tasks/search/opensearch_integrity_task.py``).
 LOCK = "data_integrity_running"
 LAST_RUN = "data_integrity_last_run"
-
-
-class _InMemoryRedis:
-    """The three Redis operations ``get_integrity_status`` uses, backed by a dict.
-
-    Deliberately tiny: a broader double would start asserting its own behaviour.
-    """
-
-    def __init__(self) -> None:
-        self.store: dict[str, str] = {}
-
-    def exists(self, key: str) -> int:
-        return 1 if key in self.store else 0
-
-    def get(self, key: str) -> str | None:
-        return self.store.get(key)
-
-    def delete(self, *keys: str) -> int:
-        return sum(1 for key in keys if self.store.pop(key, None) is not None)
 
 
 @pytest.fixture
@@ -59,7 +42,7 @@ def fake_redis():
     The module binds ``get_redis`` at import (``from app.core.redis import
     get_redis``), so the patch target is the *module attribute*.
     """
-    fake = _InMemoryRedis()
+    fake = DictRedis()
     with patch("app.tasks.search.opensearch_integrity_task.get_redis", return_value=fake):
         yield fake
 

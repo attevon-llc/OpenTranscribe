@@ -47,3 +47,28 @@ def collapsed_response(score: float) -> dict:
             ]
         }
     }
+
+
+def bucket_and_phase2(score: float) -> tuple[dict, dict]:
+    """A Phase-1 bucket plus the Phase-2 lookup entry for the same file, semantic-only."""
+    bucket = {
+        "key": "file-under-test",
+        "title_kw": {"buckets": [{"key": "Quarterly planning"}]},
+        "language_kw": {"buckets": [{"key": "en"}]},
+        "content_type_kw": {"buckets": [{"key": "audio/wav"}]},
+        "speakers_kw": {"buckets": []},
+        "tags_kw": {"buckets": []},
+        "max_duration": {"value": 60.0},
+        "max_file_size": {"value": 1024},
+        "max_upload_time": {"value_as_string": "2026-01-01T00:00:00Z"},
+        "min_file_id": {"value": 1},
+    }
+    phase2 = {
+        "occurrences": [object()],
+        "title_highlighted": "",
+        "match_sources": [],
+        "keyword_count": 0,
+        "semantic_count": 1,
+        "best_score": score,
+    }
+    return bucket, phase2

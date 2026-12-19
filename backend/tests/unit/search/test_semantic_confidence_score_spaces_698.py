@@ -23,6 +23,7 @@ import pytest
 import app.services.search.hybrid_search_service as hss
 from app.core.config import settings
 from app.services.search.hybrid_search_service import HybridSearchService
+from tests.fixtures.collapsed_search_response import bucket_and_phase2
 from tests.fixtures.collapsed_search_response import collapsed_response
 from tests.fixtures.space_handles import ServerSideProvider
 from tests.fixtures.space_handles import original_space
@@ -153,26 +154,7 @@ def test_phase2_bm25_path_never_labels_confidence_even_at_a_typical_bm25_score()
     almost every semantic-only Phase-2 result. The fix is that this path never reads the
     threshold at all.
     """
-    bucket = {
-        "key": "file-under-test",
-        "title_kw": {"buckets": [{"key": "Quarterly planning"}]},
-        "language_kw": {"buckets": [{"key": "en"}]},
-        "content_type_kw": {"buckets": [{"key": "audio/wav"}]},
-        "speakers_kw": {"buckets": []},
-        "tags_kw": {"buckets": []},
-        "max_duration": {"value": 60.0},
-        "max_file_size": {"value": 1024},
-        "max_upload_time": {"value_as_string": "2026-01-01T00:00:00Z"},
-        "min_file_id": {"value": 1},
-    }
-    phase2 = {
-        "occurrences": [object()],
-        "title_highlighted": "",
-        "match_sources": [],
-        "keyword_count": 0,
-        "semantic_count": 1,
-        "best_score": 12.0,
-    }
+    bucket, phase2 = bucket_and_phase2(12.0)
     hit = HybridSearchService()._build_search_hit_from_bucket(bucket, phase2, "")
     assert hit is not None
     assert hit.semantic_confidence == ""

@@ -34,6 +34,7 @@ from app.models.prompt import UserSetting
 from app.schemas.scim import SCHEMA_GROUP
 from app.schemas.scim import SCHEMA_USER
 from app.services.scim import scim_token_service
+from tests.fixtures.redis_fakes import DictRedis
 
 DATA_INTEGRITY = "/api/admin/data-integrity"
 CLEAR_ACTIVE_ASR = "/api/asr-settings/clear-active"
@@ -53,22 +54,6 @@ class _RecordingSweep:
         return SimpleNamespace(id="stand-in-integrity-id")
 
 
-class _StandInRedis:
-    """The two reads ``get_integrity_status`` performs, over a dict."""
-
-    def __init__(self) -> None:
-        self.store: dict[str, str] = {}
-
-    def exists(self, key: str) -> int:
-        return 1 if key in self.store else 0
-
-    def get(self, key: str) -> str | None:
-        return self.store.get(key)
-
-    def delete(self, *keys: str) -> int:
-        return sum(1 for key in keys if self.store.pop(key, None) is not None)
-
-
 @pytest.fixture
 def integrity_seams():
     """Substitute the sweep task and the lock store together.
@@ -77,7 +62,7 @@ def integrity_seams():
     ``get_redis`` at import, so the patch target is the module attribute.
     """
     sweep = _RecordingSweep()
-    fake_redis = _StandInRedis()
+    fake_redis = DictRedis()
     with (
         patch("app.tasks.search.opensearch_integrity_task.opensearch_orphan_cleanup_task", sweep),
         patch("app.tasks.search.opensearch_integrity_task.get_redis", return_value=fake_redis),

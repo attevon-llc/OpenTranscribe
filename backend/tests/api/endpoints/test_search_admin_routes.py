@@ -33,6 +33,7 @@ from app.core.config import settings
 from app.core.embedding_models import OPENSEARCH_EMBEDDING_MODELS
 from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v4
+from tests.fixtures.redis_fakes import DictRedis
 
 REINDEX = "/api/search/reindex"
 REINDEX_STOP = "/api/search/reindex/stop"
@@ -63,28 +64,6 @@ class _RecordingTask:
     def delay(self, **kwargs) -> SimpleNamespace:
         self.dispatches.append(kwargs)
         return SimpleNamespace(id=self.task_id)
-
-
-class _StandInRedis:
-    """The four operations the reindex lock/cancel/fan-out keys use, backed by a dict."""
-
-    def __init__(self) -> None:
-        self.store: dict[str, str] = {}
-
-    def exists(self, key: str) -> int:
-        return 1 if key in self.store else 0
-
-    def get(self, key: str) -> str | None:
-        return self.store.get(key)
-
-    def setex(self, key: str, _ttl: int, value: str) -> None:
-        self.store[key] = value
-
-    def delete(self, *keys: str) -> int:
-        return sum(1 for key in keys if self.store.pop(key, None) is not None)
-
-    def zrem(self, *_args: object) -> int:
-        return 0
 
 
 class _StandInCat:
@@ -278,7 +257,7 @@ def standin_redis():
     (``search.py`` no longer binds the name at module scope; it used to, and the
     fixture needed two targets.)
     """
-    fake = _StandInRedis()
+    fake = DictRedis()
     with patch("app.core.redis.get_request_redis", return_value=fake):
         yield fake
 

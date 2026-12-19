@@ -10,6 +10,11 @@ inputs:
   install:
     description: Run `npm ci` in the directory after setup ('true' or 'false').
     default: "false"
+  cache-dependency-path:
+    description: >-
+      Lock file(s) that key the npm cache, if not <directory>/package-lock.json (setup-node takes a
+      glob or a list, https://github.com/actions/setup-node#caching-global-packages-data).
+    default: ""
 runs:
   using: composite
   steps:
@@ -18,7 +23,7 @@ runs:
       with:
         node-version-file: ${{ inputs.directory }}/.nvmrc
         cache: "npm"
-        cache-dependency-path: ${{ inputs.directory }}/package-lock.json
+        cache-dependency-path: ${{ inputs.cache-dependency-path || format('{0}/package-lock.json', inputs.directory) }}
 
     - name: Install npm dependencies
       if: inputs.install == 'true'

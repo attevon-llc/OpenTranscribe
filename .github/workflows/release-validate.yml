@@ -80,6 +80,8 @@ jobs:
   validate:
     name: Metadata and deployment config
     runs-on: ubuntu-latest
+    # About three times the measured run (measured 46 s); the default is 360 min.
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -160,6 +162,8 @@ jobs:
   install-paths:
     name: Install paths work against published releases
     runs-on: ubuntu-latest
+    # About three times the measured run (measured 8.2 min); the default is 360 min.
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -192,6 +196,8 @@ jobs:
   schema:
     name: Schema integrity
     runs-on: ubuntu-latest
+    # About three times the measured run (measured 4.3 min); the default is 360 min.
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 # same reference as docker-compose.yml; test_workflows_pinned.py enforces it
@@ -270,6 +276,8 @@ jobs:
     name: Docs build
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    # About three times the measured run (measured 1.3 min); the default is 360 min.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

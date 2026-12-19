@@ -1580,6 +1580,7 @@ backend/tests/unit/schemas/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/scim/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/scripts/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/scripts/_plans.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/scripts/test_cli_import_side_effects.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/scripts/test_operator_script_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/scripts/test_scale_dataset_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/__init__.py	keep	keep	-	-	-	keep	-

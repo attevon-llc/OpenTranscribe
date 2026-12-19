@@ -44,9 +44,11 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
     from app.db.base import SessionLocal
+    from app.scripts.cli_db import release_cli_statement_timeout
     from app.services.privacy.identity_reverify import ReverifyScope
     from app.services.privacy.identity_reverify import reverify_identity_sources
 
+    release_cli_statement_timeout()
     db = SessionLocal()
     try:
         report = reverify_identity_sources(

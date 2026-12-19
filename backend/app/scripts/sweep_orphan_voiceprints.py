@@ -34,7 +34,10 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     logging.getLogger("opensearch").setLevel(logging.WARNING)
 
+    from app.scripts.cli_db import release_cli_statement_timeout
     from app.services.speakers.voiceprint_orphan_sweep import sweep_orphan_voiceprints
+
+    release_cli_statement_timeout()
 
     report = sweep_orphan_voiceprints(dry_run=not args.apply, force=args.force)
     print(json.dumps(report, indent=2, sort_keys=True))

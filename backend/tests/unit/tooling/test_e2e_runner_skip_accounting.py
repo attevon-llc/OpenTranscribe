@@ -216,6 +216,8 @@ def test_the_runner_exits_4_when_a_phase_was_not_measured():
                 set -uo pipefail
                 GREEN='' RED='' YELLOW='' NC=''
                 EXIT_NOT_MEASURED={not_measured_code}
+                EXIT_HARNESS={_declared_int(E2E_RUNNER, "EXIT_HARNESS")}
+                {_extract(E2E_RUNNER, "e2e_failure_code")}
                 E2E_ARTIFACT_DIR=/tmp
                 status={failures[0]}; chat_status={failures[1]}; visual_status={failures[2]}
                 NOT_MEASURED_PHASES=({" ".join(f'"{p}"' for p in not_measured)})
@@ -313,6 +315,7 @@ def _run_phase_verdict(exit_code: int, tmp_path: Path) -> str:
         GREEN='' RED='' YELLOW='' NC=''
         REPORT_DIR={shlex.quote(str(report_dir))}
         PHASE_NOT_MEASURED_EXIT={_declared_int(DEV_TESTS, "PHASE_NOT_MEASURED_EXIT")}
+        EXIT_HARNESS={_declared_int(DEV_TESTS, "EXIT_HARNESS")}
         PHASE_NAMES=(); PHASE_STATUS=(); PHASE_LOGS=(); PHASE_SECONDS=()
         {_extract(DEV_TESTS, "run_phase")}
         stand_in() {{ echo "stand-in phase"; return {exit_code}; }}

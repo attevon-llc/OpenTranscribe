@@ -283,6 +283,7 @@ FIPS_MODE_SUITES=(tests/pki_auth tests/api/test_mfa_security.py
 
 FAILED_PHASES=()
 SKIPPED_PHASES=() # phases that exited 4 = NOT MEASURED (verified nothing, but did not fail)
+HARNESS_PHASES=() # phases that exited 70 = the harness failed, which is not a verdict on the code
 # Every phase is timed (LOOP_SPEED_PLAN M1): a UTC start stamp under the banner and a
 # `duration_s=` line at the end, so where a gate's minutes went is read from the log instead of
 # reconstructed from junit timestamps and file mtimes. Banner/title text is unchanged.
@@ -318,16 +319,17 @@ run_phase() {
     phase_clock_start "$@"
     "$@" || rc=$?
     phase_clock_end
-    # Exit 4 is "NOT MEASURED", distinct from both pass and fail. Only the mutation ratchet
-    # emits it today: it skips modules with no run log on purpose (a measurement is 30-90
-    # minutes and stays opt-in), but with no logs at all it was exiting 0 and this function
-    # printed "passed" for a check that examined nothing. A phase that verified nothing must
-    # not read as a phase that verified everything.
+    # Exit 4 is "NOT MEASURED", distinct from pass and fail: a phase that verified nothing (the
+    # mutation ratchet with no run logs printed "passed" before) must not read as one that verified
+    # everything. Exit 70 is the harness failing, not a verdict on the code.
     if ((rc == 0)); then
         echo -e "${GREEN}✓ $title passed${NC}\n"
     elif ((rc == 4)); then
         echo -e "${YELLOW}⊘ $title NOT MEASURED — proves nothing, not counted as a pass${NC}\n"
         SKIPPED_PHASES+=("$title")
+    elif ((rc == 70)); then
+        echo -e "${RED}✗ $title HARNESS FAILED (exit 70) — not a verdict on the code${NC}\n"
+        HARNESS_PHASES+=("$title")
     else
         echo -e "${RED}✗ $title FAILED${NC}\n"
         FAILED_PHASES+=("$title")
@@ -624,9 +626,8 @@ if ! $OVERLAY_ONLY; then
     # it had NO skip ceiling at all, so a stack outage that made thousands of suites skip still
     # printed `✓ Unit/API suite passed` and exited 0. It is also the phase whose `-rs` output is the
     # only attribution any of those skips has.
-    # OT_TEST_PREBUILD_SEEDS=1: the stack's database is migrated, so the xdist controller builds the
-    # shared plan world while the workers collect (tests/fixtures/seed_cache.py pytest_sessionstart;
-    # plan setup went 80.7 s to 25.2 s in the host wave). Only this phase: FIPS builds no plan world.
+    # OT_TEST_PREBUILD_SEEDS=1: the controller builds the shared plan world while workers collect
+    # (seed_cache.py pytest_sessionstart; 80.7 s to 25.2 s). Only here: FIPS builds no plan world.
     run_phase_watching_skips "Unit/API suite" "$UNIT_SKIP_CEILING" \
         "${UNIT_ENV[@]}" OT_TEST_PREBUILD_SEEDS=1 "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/ "${UNIT_SELECTION[@]}" "${COV_ARGS[@]}" "${SKIP_REASONS[@]}" \
         --junitxml="$GATE_ARTIFACT_DIR/unit.xml"
@@ -736,16 +737,13 @@ else
         INTEGRATION_ENV+=("$_syn_env")
     }
     # --- END integration-env ---
-    # Split in two (I1): the throwaway-container modules run concurrently with the live-stack
-    # ones. The first lane is `-n 4 --dist loadfile` (a module stays on one worker, which its
-    # module-scoped container fixtures and module-level xdist_group marks need), at nice 10 so it
-    # cannot starve the timing-sensitive live lane. The live lane is the previous command plus one
-    # `--ignore` per self-contained module, DERIVED from the same array, so a module is in exactly
-    # one lane and a new integration module is live (serial) by default. The list is
-    # backend/tests/integration/self_contained.txt. Both guards are unit
-    # tests: test_integration_split_is_a_partition (ids: serial + parallel == unsplit, disjoint)
-    # and test_self_contained_integration_modules_touch_no_live_stack (AST). Never add the
-    # interfering modules named in the long comment above.
+    # Split in two (I1): throwaway-container modules (backend/tests/integration/self_contained.txt)
+    # run beside the live-stack ones, `-n 4 --dist loadfile` (a module stays on one worker, which its
+    # module-scoped fixtures and xdist_group marks need) at nice 10. The live lane is the same command
+    # plus one `--ignore` per listed module, so a module is in exactly one lane and a new one is live
+    # (serial) by default. Guards: test_integration_split_is_a_partition (ids) and
+    # test_self_contained_integration_modules_touch_no_live_stack (AST). Never add the interfering
+    # modules named in the long comment above.
     mapfile -t INTEGRATION_SELF_CONTAINED < <(grep -Ev '^[[:space:]]*(#|$)' "$PROJECT_ROOT/backend/tests/integration/self_contained.txt")
     # An empty array would hand pytest no path, and pytest would then run all of `testpaths`.
     ((${#INTEGRATION_SELF_CONTAINED[@]})) || {
@@ -755,8 +753,7 @@ else
     for _sc in "${INTEGRATION_SELF_CONTAINED[@]}"; do
         INTEGRATION_LIVE_IGNORES+=("--ignore=$_sc")
     done
-    # A subshell loses array appends, so the lane reports through files and its output is
-    # printed after `wait` rather than interleaved with the live lane's stream.
+    # The lane's output is printed after `wait`, not interleaved with the live lane's stream.
     SC_DIR="$RUN_SCRATCH/self-contained"
     mkdir -p "$SC_DIR"
     SC_PID=""
@@ -766,13 +763,13 @@ else
         (
             FAILED_PHASES=()
             SKIPPED_PHASES=()
+            HARNESS_PHASES=()
             run_phase_watching_skips "Integration-marked tests (self-contained)" "$INTEGRATION_SKIP_CEILING" \
                 nice -n 10 "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" "${INTEGRATION_SELF_CONTAINED[@]}" \
                 -o addopts="" -n 4 --dist loadfile -m "$INTEGRATION_SELECTION" -q --tb=short --strict-markers \
                 --timeout="${INTEGRATION_TEST_TIMEOUT:-900}" \
                 "${SKIP_REASONS[@]}" "${DURATIONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/integration-self-contained.xml"
-            printf '%s\n' "${FAILED_PHASES[@]}" >"$SC_DIR/failed"
-            printf '%s\n' "${SKIPPED_PHASES[@]}" >"$SC_DIR/skipped"
+            lane_save "$SC_DIR"
         ) >"$SC_DIR/out" 2>&1 &
         SC_PID=$!
     fi
@@ -784,9 +781,9 @@ else
             renice -n 10 -p "$BASHPID" >/dev/null 2>&1 || true
             FAILED_PHASES=()
             SKIPPED_PHASES=()
+            HARNESS_PHASES=()
             t4_stack_independent_phases
-            printf '%s\n' "${FAILED_PHASES[@]}" >"$T4_DIR/failed"
-            printf '%s\n' "${SKIPPED_PHASES[@]}" >"$T4_DIR/skipped"
+            lane_save "$T4_DIR"
         ) >"$T4_DIR/out" 2>&1 &
         T4_PID=$!
     fi
@@ -802,8 +799,7 @@ else
         if [ ! -f "$T4_DIR/failed" ]; then
             FAILED_PHASES+=("Stack-independent tail (no result)")
         else
-            while IFS= read -r _l; do [ -n "$_l" ] && FAILED_PHASES+=("$_l"); done <"$T4_DIR/failed" || true
-            while IFS= read -r _l; do [ -n "$_l" ] && SKIPPED_PHASES+=("$_l"); done <"$T4_DIR/skipped" || true
+            lane_load "$T4_DIR"
         fi
     fi
     [ -n "$SC_PID" ] && wait "$SC_PID" || true
@@ -814,8 +810,7 @@ else
     elif [ ! -f "$SC_DIR/failed" ]; then
         FAILED_PHASES+=("Integration-marked tests (self-contained) (no result)")
     else
-        while IFS= read -r _l; do [ -n "$_l" ] && FAILED_PHASES+=("$_l"); done <"$SC_DIR/failed" || true
-        while IFS= read -r _l; do [ -n "$_l" ] && SKIPPED_PHASES+=("$_l"); done <"$SC_DIR/skipped" || true
+        lane_load "$SC_DIR"
     fi
 fi
 
@@ -964,34 +959,34 @@ fi
 
 # --- Summary -----------------------------------------------------------------
 echo -e "${BLUE}========================================${NC}"
-if [ ${#FAILED_PHASES[@]} -eq 0 ]; then
-    # "All selected phases passed" must not absorb a phase that verified nothing. Naming the
-    # NOT MEASURED phases here is the difference between a gate and a green light.
+if ((${#HARNESS_PHASES[@]} > 0)); then
+    echo -e "${RED}HARNESS FAILED: the gate's own machinery failed, which is not a verdict on the code:${NC}"
+    for phase in "${HARNESS_PHASES[@]}"; do echo -e "  ${RED}✗ $phase${NC}"; done
+fi
+if [ ${#FAILED_PHASES[@]} -eq 0 ] && ((${#HARNESS_PHASES[@]} == 0)); then
+    # "All selected phases passed" must not absorb a phase that verified nothing.
     if ((${#SKIPPED_PHASES[@]} > 0)); then
         echo -e "${YELLOW}Phases that PASSED NOTHING (not measured — no evidence available):${NC}"
         for phase in "${SKIPPED_PHASES[@]}"; do echo -e "  ${YELLOW}⊘ $phase${NC}"; done
         echo -e "${GREEN}All other selected phases passed.${NC}"
-        # ⚠️ EXIT 4, not 0. A NOT MEASURED phase is not a pass, and for three months this
-        # script said so in its own output and then exited 0 anyway — so run-dev-tests.sh
-        # recorded the backend phase PASS and scripts/release/60-test.sh recorded
-        # `integration-gate pass` for a release, on a run where the largest phase (733 s,
-        # 21 skips) had explicitly declined to be counted. Printing a warning nobody's exit
-        # code reads is the same as not printing it.
-        #
-        # 4 is this script's existing NOT-MEASURED code (run_phase, above), so callers that
-        # already distinguish it need no change; those that do not now see non-zero, which is
-        # the conservative direction.
+        # ⚠️ EXIT 4, not 0: for three months this said so in its output and exited 0, so
+        # run-dev-tests.sh recorded PASS and scripts/release/60-test.sh `integration-gate pass`
+        # for a run whose largest phase (733 s, 21 skips) had declined to be counted. 4 is this
+        # script's NOT-MEASURED code (run_phase): callers that know it need no change, others
+        # now see non-zero, the conservative direction.
         echo -e "${YELLOW}Exiting 4 (NOT MEASURED) — not a failure, and not a pass.${NC}"
         exit 4
     fi
     echo -e "${GREEN}All selected phases passed.${NC}"
     exit 0
 else
-    echo -e "${RED}Failed phases:${NC}"
-    for phase in "${FAILED_PHASES[@]}"; do echo -e "  ${RED}✗ $phase${NC}"; done
+    if ((${#FAILED_PHASES[@]} > 0)); then
+        echo -e "${RED}Failed phases:${NC}"
+        for phase in "${FAILED_PHASES[@]}"; do echo -e "  ${RED}✗ $phase${NC}"; done
+    fi
     if ((${#SKIPPED_PHASES[@]} > 0)); then
         echo -e "${YELLOW}Not measured:${NC}"
         for phase in "${SKIPPED_PHASES[@]}"; do echo -e "  ${YELLOW}⊘ $phase${NC}"; done
     fi
-    exit 1
+    exit "$(gate_exit_code)"
 fi

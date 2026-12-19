@@ -3924,6 +3924,7 @@ backend/tests/unit/tooling/test_footprint_rows.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_footprints.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_frontend_fonts_checksummed.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_gate_container_bytecode.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_gate_scripts_harness_exit.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_generate_acknowledgements.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_generate_scripts_index.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_gitignore_build_dirs.py	keep	keep	-	-	-	keep	-

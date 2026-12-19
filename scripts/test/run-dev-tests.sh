@@ -60,7 +60,9 @@
 # Requires: ./opentr.sh start dev (live stack up) for any phase but --frontend-only.
 #
 # Exit codes (matches scripts/release/release.sh / scripts/test/test-matrix.sh):
-#   0 pass · 1 gate failed · 2 misuse · 3 precondition unmet · 5 NOT MEASURED
+#   0 pass · 1 gate failed · 2 misuse · 3 precondition unmet · 5 NOT MEASURED · 70 harness failed
+# 70 is sysexits EX_SOFTWARE, the code run-backend-tests.sh uses: a phase's own machinery failed and
+# no test is recorded as failed. A failed test (1) outranks it; it outranks NOT MEASURED (5).
 # 5, not 4: under the standard contract 4 already means operator abort — see EXIT_NOT_MEASURED.
 
 # shellcheck disable=SC2034 # VENV_PY, AUTH_CONFIG_CLI and ALL_OVERLAYS are read by the sourced lib/dev-test-overlays.sh
@@ -89,6 +91,7 @@ EXIT_PRECONDITION=3
 # has no prompt and no abort path; this script is invoked under the standard contract and
 # cannot. The translation happens at the boundary, in run_phase below.
 EXIT_NOT_MEASURED=5
+EXIT_HARNESS=70
 # The code this script RECEIVES for the same verdict, which is a different number from the one
 # it EMITS above. Both wrapped test scripts use 4: scripts/test/e2e/run-e2e.sh's own
 # EXIT_NOT_MEASURED, and scripts/test/run-integration-tests.sh's summary block. Named rather than
@@ -639,10 +642,28 @@ run_phase() {
         # Recorded here, re-emitted as EXIT_NOT_MEASURED (5) at the bottom — see that constant.
         PHASE_STATUS+=("NOT MEASURED (phase exit $rc)")
         echo -e "${YELLOW}<==${NC} $name — NOT MEASURED, exit $rc (${elapsed}s)"
+    elif [[ "$rc" -eq "$EXIT_HARNESS" ]]; then
+        PHASE_STATUS+=("HARNESS FAILED (phase exit $rc)")
+        echo -e "${RED}<==${NC} $name — HARNESS FAILED, exit $rc (${elapsed}s): not a verdict on the code"
     else
         PHASE_STATUS+=("FAIL (exit $rc)")
         echo -e "${RED}<==${NC} $name — FAIL exit $rc (${elapsed}s)"
     fi
+}
+
+# The run's exit code from PHASE_STATUS: a failed phase outranks a harness failure, which outranks
+# NOT MEASURED, which outranks a pass.
+overall_exit_code() {
+    local rc=0 status
+    for status in "${PHASE_STATUS[@]}"; do
+        case "$status" in
+            PASS) ;;
+            "NOT MEASURED"*) [[ "$rc" -eq 0 ]] && rc=$EXIT_NOT_MEASURED ;;
+            "HARNESS FAILED"*) [[ "$rc" -ne "$EXIT_GATE" ]] && rc=$EXIT_HARNESS ;;
+            *) rc=$EXIT_GATE ;;
+        esac
+    done
+    echo "$rc"
 }
 
 # shellcheck source=scripts/lib/dev-test-quiesce.sh
@@ -748,19 +769,10 @@ echo ""
 echo "=============================================================="
 echo " run-dev-tests report — $REPORT_DIR"
 echo "=============================================================="
-overall_rc=0
 for i in "${!PHASE_NAMES[@]}"; do
-    status="${PHASE_STATUS[$i]}"
-    printf "  %-55s %s (%ss)\n" "${PHASE_NAMES[$i]}" "$status" "${PHASE_SECONDS[$i]}"
-    case "$status" in
-        PASS) ;;
-        "NOT MEASURED"*)
-            # A real failure anywhere still wins: NOT MEASURED must never downgrade a FAIL.
-            [[ "$overall_rc" -eq 0 ]] && overall_rc=$EXIT_NOT_MEASURED
-            ;;
-        *) overall_rc=$EXIT_GATE ;;
-    esac
+    printf "  %-55s %s (%ss)\n" "${PHASE_NAMES[$i]}" "${PHASE_STATUS[$i]}" "${PHASE_SECONDS[$i]}"
 done
+overall_rc=$(overall_exit_code)
 echo "=============================================================="
 # Overlay audit trail (B7): so a green run is auditable — was Keycloak actually up for real, or
 # did the tests just skip clean because the DB flag was off and nobody noticed?
@@ -790,6 +802,8 @@ elif [[ "$overall_rc" -eq "$EXIT_NOT_MEASURED" ]]; then
     echo -e "${YELLOW}gate's skip-watched phases and all three e2e phases — runs with -rs, so${NC}"
     echo -e "${YELLOW}grep that phase's log for SKIPPED. Both scripts also write junit XML${NC}"
     echo -e "${YELLOW}(backend: $GATE_ARTIFACT_DIR, e2e: $E2E_DEFAULT_ARTIFACT_DIR).${NC}"
+elif [[ "$overall_rc" -eq "$EXIT_HARNESS" ]]; then
+    echo -e "${RED}A PHASE'S HARNESS FAILED${NC} — exit $EXIT_HARNESS, not a verdict on the code; see the phase log"
 else
     echo -e "${RED}ONE OR MORE PHASES FAILED${NC} — see logs above for the failing phase(s)"
 fi

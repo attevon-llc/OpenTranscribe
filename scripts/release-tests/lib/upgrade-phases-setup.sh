@@ -131,9 +131,15 @@ phase_03_prepare_v033_compose() {
     # before tests run, so there is no collision.
     cp_inject_labels_all "$stage" "$TEST_LABEL"
 
-    # Prod file: pin image tag to FROM_VERSION + pull always (exercises the
-    # real Docker Hub pull path) + label injection.
-    cp_force_pull_policy "$stage/$prod" always
+    # Prod file: pin image tag to FROM_VERSION + label injection. The FROM release's images come
+    # from this host when it already holds them (pull_policy: missing; plan 7.5, owner rule
+    # 2026-12-19: a pre-publish rehearsal never re-downloads what the host has) and are pulled
+    # otherwise. OT_UPGRADE_FROM_PULL=always forces the Docker Hub pull of a new user's upgrade.
+    local from_policy="${OT_UPGRADE_FROM_PULL:-missing}"
+    [[ "$from_policy" == missing || "$from_policy" == always ]] ||
+        gr_die "OT_UPGRADE_FROM_PULL must be missing or always, not '$from_policy'"
+    cp_force_pull_policy "$stage/$prod" "$from_policy"
+    _record_from_image_source "$from_policy"
     cp_pin_image_tag "$stage/$prod" backend "$FROM_VERSION"
     cp_pin_image_tag "$stage/$prod" frontend "$FROM_VERSION"
     for svc in celery-worker celery-cpu-worker celery-nlp-worker celery-embedding-worker celery-download-worker celery-redaction celery-cloud-asr-worker celery-beat flower internal-rpc; do
@@ -254,6 +260,26 @@ EOF
     gr_ok "$FROM_VERSION compose staged at $stage"
 }
 
+# _record_from_image_source POLICY -- write which FROM release images this host already held, and
+#   so where phase 04's `start` takes them from, to $TEST_ROOT/from-images.txt (the run's evidence).
+_record_from_image_source() {
+    local policy="$1" repo image where
+    {
+        echo "pull_policy=${policy}"
+        for repo in backend frontend; do
+            image="${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-${repo}:${FROM_VERSION}"
+            if docker image inspect "$image" >/dev/null 2>&1; then
+                where=local
+                [[ "$policy" == always ]] && where="docker-hub (forced; a local copy exists)"
+            else
+                where=docker-hub
+            fi
+            printf '%s\t%s\n' "$image" "$where"
+        done
+    } >"$TEST_ROOT/from-images.txt"
+    gr_log "FROM images: $(tail -n +2 "$TEST_ROOT/from-images.txt" | tr '\t\n' ': ')"
+}
+
 phase_04_start_from_stack() {
     local stage="$TEST_ROOT/before"
 
@@ -267,16 +293,16 @@ phase_04_start_from_stack() {
     #     deploy/compose/docker-compose.gpu.yml]` chain keyed on the harness's own TEST_USE_GPU, which
     #     left FROM's get_compose_files() — GPU vs CPU-only, nginx — never
     #     executed by a release gate; and
-    #   * an explicit `compose pull`. Phase 03 sets pull_policy: always on the FROM prod
-    #     overlay, so `up` performs the real Docker Hub pull on its own. That is also
-    #     what a real user's `start` does.
+    #   * an explicit `compose pull`. Phase 03 sets pull_policy (missing: the host's copy when it
+    #     has one, else Docker Hub) on the FROM prod overlay, so `up` pulls on its own, as a real
+    #     user's `start` does.
     #
     # `./opentr.sh` is deliberately not used anywhere in this scenario: it is the
     # DEVELOPMENT script, absent from release-manifest.txt on purpose, and no curl
     # install has it (see _stage_manager_at's comment for the measured reason).
     # Full write-up: REHEARSAL_ALIGNMENT_PLAN.md finding A/C.
     pushd "$stage" >/dev/null
-    gr_log "running '${FROM_VERSION}'s own ./opentranscribe.sh start (real user path, pulls from Docker Hub)"
+    gr_log "running '${FROM_VERSION}'s own ./opentranscribe.sh start (real user path; images per $TEST_ROOT/from-images.txt)"
     ./opentranscribe.sh start || {
         popd >/dev/null
         gr_die "'${FROM_VERSION} opentranscribe.sh start' failed"

@@ -361,7 +361,19 @@ phase_03_pin_local_image() {
             gr_die "model cache at $model_cache_dir/huggingface/hub already exists — " \
                 "this would skip model downloads. Delete it or use a fresh TEST_ROOT."
         fi
-        gr_log "hub mode: model cache is empty — models will download from HuggingFace on first start (fresh-user path)"
+        # The new user's next step: an unattended install provisions no models and says to run the
+        # installed downloader (setup-opentranscribe.sh download_ai_models). Run THAT copy, from the
+        # internet (no HF_ENDPOINT mirror), against the empty cache. This is the one rehearsal path
+        # that downloads models from the internet; every pre-publish scenario uses this host's
+        # copies (test-cold-model-download.sh's local mirror). 85-smoke.sh runs it after publishing.
+        gr_log "hub mode: model cache is empty — provisioning it with the installed scripts/ops/download-models.sh from the internet (fresh-user path)"
+        [[ -x "$target/scripts/ops/download-models.sh" ]] ||
+            gr_die "the install has no scripts/ops/download-models.sh to provision its models with"
+        (cd "$target" && env -u HF_ENDPOINT OPENTRANSCRIBE_UNATTENDED=1 OT_IMAGE_TAG="$LOCAL_IMAGE_TAG" \
+            ./scripts/ops/download-models.sh "$model_cache_dir") >"$TEST_ROOT/download-models.log" 2>&1 ||
+            gr_die "the installed download-models.sh failed from an empty cache (see $TEST_ROOT/download-models.log)"
+        echo "internet:download-models.sh" >"$TEST_ROOT/model-cache-source.txt"
+        gr_ok "model cache provisioned from the internet by the installed downloader"
     elif [[ -n "${OT_COLD_CACHE_SEED:-}" ]] && mc_cold_seed_usable "$OT_COLD_CACHE_SEED"; then
         # Set by 65-rehearse.sh when Scenario D's cold run of scripts/ops/download-models.sh passed
         # every criterion. Seeding from it means this install transcribes on weights the

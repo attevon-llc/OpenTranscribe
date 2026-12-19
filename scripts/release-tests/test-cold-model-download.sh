@@ -108,6 +108,8 @@ source "$LIB_DIR/guardrails.sh"
 source "$LIB_DIR/versions.sh"
 # shellcheck source=../lib/compose-labels.sh
 source "$REPO_ROOT/scripts/lib/compose-labels.sh"
+# shellcheck source=lib/model-cache.sh
+source "$LIB_DIR/model-cache.sh"
 
 assert_own_root() {
     case "$(gr_realpath "$1")" in
@@ -213,6 +215,76 @@ else
     exit 3
 fi
 
+# ─── Where the bytes come from (owner rule 2026-12-19) ───────────────────────
+# A pre-publish rehearsal never downloads from the internet what this host already has. By
+# default (OT_COLD_CACHE_SOURCE=local) the shipped downloader still runs from the empty cache, but
+# `models pull` fetches the Hub sets from a loopback mirror of this host's verified engine cache
+# (lib/model-mirror.py; HF_ENDPOINT, which download-models.sh forwards) and checks each file against
+# its pinned size and sha256 exactly as against the Hub. The URL-sourced sets and the punkt_tab
+# data have no mirror setting in the shipped code, so they are copied in first and the downloader's
+# own pinned-hash check skips them. OT_COLD_CACHE_SOURCE=internet downloads everything, as a new
+# user does; the post-publish smoke stage is where that path runs for a release.
+COLD_SOURCE="${OT_COLD_CACHE_SOURCE:-local}"
+MIRROR="$LIB_DIR/model-mirror.py"
+MIRROR_PID=""
+SHIM_NET=()
+PROVISION_ENV=()
+case "$COLD_SOURCE" in
+    internet) echo "internet" >"$TEST_ROOT/source.txt" ;;
+    local)
+        local_src="${OT_COLD_CACHE_LOCAL_SOURCE:-}"
+        if [[ -z "$local_src" ]]; then
+            for candidate in "$(mc_live_cache_dir)" "$OT_SHARED_MODEL_CACHE"; do
+                if mc_cold_seed_usable "$candidate"; then
+                    local_src="$candidate"
+                    break
+                fi
+            done
+        fi
+        if [[ -z "$local_src" ]] || ! mc_cold_seed_usable "$local_src"; then
+            gr_warn "no verified local model cache to download from (OT_COLD_CACHE_LOCAL_SOURCE, $(mc_live_cache_dir), $OT_SHARED_MODEL_CACHE); provision one, or OT_COLD_CACHE_SOURCE=internet (NOT MEASURED)"
+            exit 3
+        fi
+        if ! python3 "$MIRROR" place-url-sets --manifest "$MANIFEST" --source "$local_src/engine" \
+            --dest "$CACHE/engine" --optional-sets "${OT_ENGINE_OPTIONAL_SETS:-}" >"$TEST_ROOT/preplaced.tsv"; then
+            gr_warn "the local model source $local_src is incomplete (above) (NOT MEASURED)"
+            exit 3
+        fi
+        if [[ ! -d "$local_src/nltk_data/tokenizers/punkt_tab" ]]; then
+            gr_warn "the local model source $local_src has no nltk_data/tokenizers/punkt_tab (NOT MEASURED)"
+            exit 3
+        fi
+        mkdir -p "$CACHE/nltk_data/tokenizers"
+        cp -R "$local_src/nltk_data/tokenizers/punkt_tab" "$CACHE/nltk_data/tokenizers/"
+        printf 'nltk\tpunkt_tab\tpre-placed from %s\n' "$local_src/nltk_data" >>"$TEST_ROOT/preplaced.tsv"
+        : >"$TEST_ROOT/mirror.log"
+        python3 "$MIRROR" serve --manifest "$MANIFEST" --source "$local_src/engine" \
+            --optional-sets "${OT_ENGINE_OPTIONAL_SETS:-}" \
+            --port-file "$TEST_ROOT/mirror.port" --log "$TEST_ROOT/mirror.log" &
+        MIRROR_PID=$!
+        # Until stop_own_containers takes over (below), an early exit still ends the mirror.
+        trap 'kill -TERM "$MIRROR_PID" 2>/dev/null || true' EXIT
+        for _ in $(seq 1 100); do
+            [[ -s "$TEST_ROOT/mirror.port" ]] && break
+            kill -0 "$MIRROR_PID" 2>/dev/null || break
+            sleep 0.1
+        done
+        if [[ ! -s "$TEST_ROOT/mirror.port" ]]; then
+            gr_warn "the local model mirror did not start (NOT MEASURED)"
+            exit 3
+        fi
+        # The containers reach the loopback mirror through the host's network namespace.
+        SHIM_NET=(--network host)
+        PROVISION_ENV=(HF_ENDPOINT="http://127.0.0.1:$(<"$TEST_ROOT/mirror.port")")
+        printf 'local %s %s\n' "$local_src" "${PROVISION_ENV[0]}" >"$TEST_ROOT/source.txt"
+        gr_ok "Scenario D downloads from the local mirror of $local_src (${PROVISION_ENV[0]})"
+        ;;
+    *)
+        echo "OT_COLD_CACHE_SOURCE must be local or internet, not '$COLD_SOURCE'" >&2
+        exit 2
+        ;;
+esac
+
 # Every `docker run` the provisioning script makes goes through this shim: it adds the test label
 # (so the EXIT trap can find and stop exactly these containers), skips the image's HEALTHCHECK
 # (a one-shot container never serves the API it probes) and blanks the compose labels a locally
@@ -232,6 +304,7 @@ REAL_DOCKER="$(command -v docker)"
     echo 'if [[ "${1:-}" == run ]]; then'
     echo '    shift'
     printf '    exec %q run --no-healthcheck --label %q' "$REAL_DOCKER" "$TEST_LABEL"
+    ((${#SHIM_NET[@]} == 0)) || printf ' %q' "${SHIM_NET[@]}"
     # printf with no arguments still applies its format once and writes `''`: an image with no
     # compose labels would hand docker an empty argument as the image ("invalid reference format").
     ((${#shim_blank[@]} == 0)) || printf ' %q' "${shim_blank[@]}"
@@ -247,6 +320,11 @@ stop_own_containers() {
     ids="$(docker ps -q --filter "label=$TEST_LABEL" 2>/dev/null || true)"
     [[ -n "$ids" ]] && printf '%s\n' "$ids" | xargs -r docker stop -t 10 >/dev/null 2>&1
     rm -rf "$TEST_ROOT/shim" 2>/dev/null || true
+    # The mirror is this script's own child: SIGTERM to its PID, never a broader signal.
+    [[ -z "$MIRROR_PID" ]] || {
+        kill -TERM "$MIRROR_PID" 2>/dev/null
+        wait "$MIRROR_PID" 2>/dev/null
+    } || true
 }
 trap stop_own_containers EXIT
 
@@ -260,7 +338,7 @@ provision() {
         gr_warn "provisioning not started: the ${DEADLINE_S}s run deadline has passed (NOT MEASURED)"
         return 0
     fi
-    PATH="$SHIM_DIR:$PATH" OT_ENGINE_IMAGE="$ENGINE_IMAGE" DOWNLOADER_IMAGE="$DOWNLOADER_IMAGE" \
+    env ${PROVISION_ENV[@]+"${PROVISION_ENV[@]}"} PATH="$SHIM_DIR:$PATH" OT_ENGINE_IMAGE="$ENGINE_IMAGE" DOWNLOADER_IMAGE="$DOWNLOADER_IMAGE" \
         OT_ENGINE_MODELS=true OT_ENGINE_OPTIONAL_SETS="${OT_ENGINE_OPTIONAL_SETS:-}" \
         CONTAINER_UID_GID="$(id -u):$(id -g)" OPENTRANSCRIBE_UNATTENDED=1 \
         timeout --kill-after=30 "$PROVISION_TIMEOUT_S" \
@@ -307,6 +385,13 @@ weights_v="$(python3 "$ORACLE" outcome --root "$TEST_ROOT" --criterion weights)"
     echo "- images: \`$DOWNLOADER_IMAGE\`, \`$ENGINE_IMAGE\` ($(head -1 "$TEST_ROOT/provenance.txt"))"
     echo "- provisioner: \`scripts/ops/download-models.sh\` at $(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo '?')"
     echo "- CPU-only (nothing here requests a GPU)"
+    echo "- model source: $(<"$TEST_ROOT/source.txt")"
+    if [[ -s "$TEST_ROOT/mirror.log" ]]; then
+        echo "- served by the local mirror: $(grep -c $'^200\t' "$TEST_ROOT/mirror.log" || true) file(s), refused: $(grep -vc $'^200\t' "$TEST_ROOT/mirror.log" || true) (mirror.log)"
+    fi
+    if [[ -s "$TEST_ROOT/preplaced.tsv" ]]; then
+        echo "- copied in before the run (no mirror setting in the shipped code): $(cut -f1,2 "$TEST_ROOT/preplaced.tsv" | tr '\t\n' '/ ')(preplaced.tsv)"
+    fi
     echo
     echo "| criterion | outcome | detail |"
     echo "|---|---|---|"

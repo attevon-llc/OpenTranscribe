@@ -73,6 +73,12 @@ env:
   # backend/tests/unit/tooling/test_superseded_hook_skips.py pins the entry equal to helm.yml's run.
   CHART_GATE_HOOKS: helm-static
   FRONTEND_ONLY_HOOKS: frontend-check,i18n-parity,frontend-build,guard-style-literals,guard-eslint-ratchet,guard-svelte-unused,guard-nuia,guard-unused-css,guard-knip,guard-knip-production,eslint-typed,guard-stylelint-staged,guard-stylelint
+  # Hooks that need the Rust toolchain here: the spike workspace gates and guard-rust-unused-pub
+  # (the engine gates run in engine.yml). Skipped in both legs unless the PR touches the `rust`
+  # paths of the `changes` job, and the toolchain, cargo tools and cargo cache steps are skipped
+  # with them, so a PR that touches no Rust pays for none of it (pipeline review row N7).
+  # test_superseded_hook_skips.py fails if the list or the filter stops covering a hook's files.
+  RUST_HOOKS: engine-spikes-fmt,engine-spikes-clippy,engine-spikes-test,engine-spikes-doc,engine-spikes-deny,engine-spikes-shear,whisper-native-fmt,whisper-native-clippy,whisper-native-shear,whisper-native-test,whisper-native-doc-deny,guard-rust-unused-pub
 
 jobs:
   # The two hook tiers run in PARALLEL legs of one matrix (issue #1099): measured on master PR
@@ -124,13 +130,32 @@ jobs:
       # need them: the shear hooks run at the commit stage, the deny hooks at both. (The engine/
       # gates run in engine.yml, not here.)
       - name: Install the spike workspace's Rust toolchain
+        if: needs.changes.outputs.rust == 'true' || github.event_name == 'workflow_dispatch'
         working-directory: tools/engine-spikes
         run: rustup toolchain install && rustc --version
 
       - name: Install cargo-deny and cargo-shear
+        if: needs.changes.outputs.rust == 'true' || github.event_name == 'workflow_dispatch'
         uses: ./.github/actions/setup-cargo-tools
         with:
           shear: "true"
+
+      # The registry and the hooks' build output (.claude/tmp/cargo-target: the spike workspace,
+      # whisper-native and unused-pub targets), as engine.yml caches its own. Keyed per stage
+      # (the legs build different targets) on the lock and toolchain files that decide the build
+      # (actions/cache docs: https://github.com/actions/cache#creating-a-cache-key).
+      - name: Cache cargo registry and the hook build output
+        if: needs.changes.outputs.rust == 'true' || github.event_name == 'workflow_dispatch'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            .claude/tmp/cargo-target
+          key: cargo-hooks-${{ matrix.stage }}-${{ runner.os }}-${{ hashFiles('tools/engine-spikes/**/Cargo.lock', 'tools/engine-spikes/rust-toolchain.toml', 'engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+          restore-keys: |
+            cargo-hooks-${{ matrix.stage }}-${{ runner.os }}-
 
       # Hook environments (ruff, mypy, node, ...) are rebuilt from scratch on a miss; keyed on
       # the config hash, per the actions/cache docs. The key carries the stage so the two
@@ -176,7 +201,7 @@ jobs:
           # scripts/guards/) cannot find anything on a PR that touches neither; `--all-files`
           # would still run them, which is what made a backend-only PR pay for npm and vite.
           # The `changes` job's frontend filter includes the same roots, plus the hook config.
-          SKIP: ${{ format('{0},{1},{2},{3},{4}', env.SUPERSEDED_COMMIT_HOOKS, env.VACUOUS_COMMIT_HOOKS, env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && env.FRONTEND_ONLY_HOOKS || '') }}
+          SKIP: ${{ format('{0},{1},{2},{3},{4},{5}', env.SUPERSEDED_COMMIT_HOOKS, env.VACUOUS_COMMIT_HOOKS, env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && env.FRONTEND_ONLY_HOOKS || '', needs.changes.outputs.rust != 'true' && github.event_name != 'workflow_dispatch' && env.RUST_HOOKS || '') }}
 
       # The check-parity-ledger hook compares the staged change with HEAD; in CI the index IS HEAD,
       # so the `--all-files` run above passes it vacuously. This step is the real check: the
@@ -215,7 +240,7 @@ jobs:
           # Needs the backend venv's torch; the backend-tests job runs the same
           # `generate-openapi.py --check` as a required step. The frontend-only hooks are also
           # skipped when the PR does not touch the frontend (see the pre-commit stage above).
-          SKIP: ${{ needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && format('openapi-snapshot,{0},{1},{2},{3}', env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, env.CHART_GATE_HOOKS, env.FRONTEND_ONLY_HOOKS) || format('openapi-snapshot,{0},{1},{2}', env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, env.CHART_GATE_HOOKS) }}
+          SKIP: ${{ format('openapi-snapshot,{0},{1},{2},{3},{4}', env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, env.CHART_GATE_HOOKS, needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && env.FRONTEND_ONLY_HOOKS || '', needs.changes.outputs.rust != 'true' && github.event_name != 'workflow_dispatch' && env.RUST_HOOKS || '') }}
 
       # Loads the FFmpeg.wasm core cached above in Chromium through @ffmpeg/ffmpeg's own worker
       # and extracts audio from a committed MP4. It proves what no other step does: the core
@@ -292,6 +317,7 @@ jobs:
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
+      rust: ${{ steps.filter.outputs.rust }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -339,6 +365,15 @@ jobs:
               - '.pre-commit-config.yaml'
               - 'scripts/guards/**'
               - 'scripts/dev/frontend-check.sh'
+            # Everything the RUST_HOOKS check or are defined in (test_superseded_hook_skips.py).
+            rust:
+              - 'tools/engine-spikes/**'
+              - 'engine/**'
+              - 'scripts/engine/engine-spikes-gate.sh'
+              - 'scripts/guards/check_unused_pub.py'
+              - '.pre-commit-config.yaml'
+              - '.github/workflows/pre-commit.yml'
+              - '.github/actions/setup-cargo-tools/**'
 
   # Resolves every backend requirements file with `pip install --dry-run` (nothing is
   # installed, no torch download beyond metadata) and fails on ResolutionImpossible. No

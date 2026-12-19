@@ -258,3 +258,88 @@ def test_must_fire_when_a_step_reruns_the_auditor() -> None:
         {"name": "x", "run": "python3 scripts/guards/audit-tests.py"}
     )
     assert _second_runs(cfg, wf)
+
+
+#: env list of path-gated hooks -> the ``changes`` job output that un-skips them. Both legs skip
+#: the list unless the PR touches one of the output's paths (or the run is manual), the way
+#: FRONTEND_ONLY_HOOKS always was (pipeline review rows N7 and N8).
+PATH_GATED: dict[str, str] = {
+    "FRONTEND_ONLY_HOOKS": "frontend",
+    "RUST_HOOKS": "rust",
+}
+#: hooks that need the Rust toolchain in this workflow (the engine gates run in engine.yml).
+RUST_ENTRY_MARKERS = ("engine-spikes", "check_unused_pub.py")
+LEGS = ("Run pre-commit (pre-commit stage)", "Run pre-commit (pre-push stage)")
+
+
+def _glob_re(glob: str) -> re.Pattern[str]:
+    out = re.escape(glob).replace(r"\*\*", "\0").replace(r"\*", "[^/]*").replace("\0", ".*")
+    return re.compile(f"^{out}$")
+
+
+def _filters(wf: dict[str, Any]) -> dict[str, list[str]]:
+    step = next(s for s in wf["jobs"]["changes"]["steps"] if s.get("id") == "filter")
+    loaded: dict[str, list[str]] = yaml.safe_load(step["with"]["filters"])
+    return loaded
+
+
+def _gate_errors(cfg: dict[str, Any], wf: dict[str, Any], files: list[str]) -> list[str]:
+    errors: list[str] = []
+    hooks = _hooks(cfg)
+    skipped_engine = set(wf["env"]["ENGINE_GATE_HOOKS"].split(","))
+    rust = {
+        h["id"]
+        for h in hooks
+        if any(m in str(h.get("entry", "")) for m in RUST_ENTRY_MARKERS)
+        and h["id"] not in skipped_engine
+    }
+    if set(wf["env"].get("RUST_HOOKS", "").split(",")) != rust:
+        errors.append(f"RUST_HOOKS must list exactly the toolchain hooks {sorted(rust)}")
+    filters = _filters(wf)
+    outputs = wf["jobs"]["changes"]["outputs"]
+    steps = {s["name"]: s for s in wf["jobs"]["pre-commit-stage"]["steps"] if "name" in s}
+    for env_name, output in PATH_GATED.items():
+        if output not in outputs or output not in filters:
+            errors.append(f"changes job has no {output} filter and output")
+            continue
+        globs = [_glob_re(g) for g in filters[output]]
+        for leg in LEGS:
+            skip = steps[leg]["env"]["SKIP"]
+            if f"needs.changes.outputs.{output} != 'true'" not in skip or env_name not in skip:
+                errors.append(f"{leg} does not skip {env_name} on needs.changes.outputs.{output}")
+        for hook_id in wf["env"].get(env_name, "").split(","):
+            for h in [h for h in hooks if h["id"] == hook_id]:
+                hook_re = re.compile(h.get("files", ""))
+                lost = [
+                    f for f in files if hook_re.search(f) and not any(g.match(f) for g in globs)
+                ]
+                if lost:
+                    errors.append(f"{hook_id} checks {lost[:2]}, which the {output} filter misses")
+    return errors
+
+
+def test_path_gated_hooks_run_on_every_file_they_check() -> None:
+    cfg, wf = _load()
+    assert _gate_errors(cfg, wf, _tracked()) == []
+
+
+def test_must_fire_when_a_gate_filter_misses_a_hooks_files() -> None:
+    cfg, wf = _load()
+    step = next(s for s in wf["jobs"]["changes"]["steps"] if s.get("id") == "filter")
+    narrowed = _filters(wf)
+    narrowed["rust"] = ["engine/**"]
+    step["with"]["filters"] = yaml.safe_dump(narrowed)
+    assert any("rust filter misses" in e for e in _gate_errors(cfg, wf, _tracked()))
+
+
+def test_toolchain_and_cargo_cache_steps_run_only_for_rust_changes() -> None:
+    _, wf = _load()
+    steps = {s["name"]: s for s in wf["jobs"]["pre-commit-stage"]["steps"] if "name" in s}
+    for name in (
+        "Install the spike workspace's Rust toolchain",
+        "Install cargo-deny and cargo-shear",
+        "Cache cargo registry and the hook build output",
+    ):
+        assert "needs.changes.outputs.rust == 'true'" in steps[name].get("if", ""), name
+    paths = steps["Cache cargo registry and the hook build output"]["with"]["path"]
+    assert "~/.cargo/registry/cache" in paths and ".claude/tmp/cargo-target" in paths

@@ -38,6 +38,7 @@
 #   CONTAINER_UID_GID    - the account the containers run as (default 1000:999)
 #   HF_ENDPOINT, HF_TOKEN - forwarded to `models pull` (a Hub mirror, or a private repository)
 #   OT_ENGINE_INT8_MODELS - Whisper models whose INT8 copy is also written (see --int8; default none)
+#   OT_MODEL_PULL_JOBS   - how many engine sets download at once (default 3; 1 downloads one at a time)
 #
 # Examples:
 #   ./scripts/ops/download-models.sh
@@ -285,6 +286,49 @@ export_int8_whisper() {
     done
 }
 
+# Pulls every ungated set of "$2" (one word per set) with the docker run prefix "${@:3}", at most
+# OT_MODEL_PULL_JOBS at once (default 3; 1 is the old one-at-a-time loop). `models pull` of one set
+# writes only that set's folder, and each progress line names its set, so concurrent pulls neither
+# collide nor lose attribution. The first failure stops new pulls, the running ones finish, and every
+# set that failed is named. The licensed and optional sets (a licence prompt needs the terminal) and
+# `verify` stay serial. Bounded with `wait <pid>` on the oldest job, not `wait -n`: bash 3.2 (macOS) has none.
+pull_engine_sets() {
+    local image="$1" sets="$2" jobs="${OT_MODEL_PULL_JOBS:-3}" set i
+    shift 2
+    case "$jobs" in
+        '' | *[!0-9]* | 0)
+            print_warning "OT_MODEL_PULL_JOBS='$jobs' is not a positive number; using 3"
+            jobs=3
+            ;;
+    esac
+    local -a pids=() names=() failed=()
+    for set in $sets; do
+        [ "${#failed[@]}" -eq 0 ] || break
+        print_info "Downloading $set (progress below; files already verified are kept)"
+        if [ "$jobs" -le 1 ]; then
+            "$@" -e HF_ENDPOINT -e HF_TOKEN "$image" models pull --set "$set" || failed+=("$set")
+            continue
+        fi
+        if [ "${#pids[@]}" -ge "$jobs" ]; then
+            wait "${pids[0]}" || failed+=("${names[0]}")
+            pids=("${pids[@]:1}")
+            names=("${names[@]:1}")
+        fi
+        "$@" -e HF_ENDPOINT -e HF_TOKEN "$image" models pull --set "$set" &
+        pids+=("$!")
+        names+=("$set")
+    done
+    i=0
+    while [ "$i" -lt "${#pids[@]}" ]; do
+        wait "${pids[$i]}" || failed+=("${names[$i]}")
+        i=$((i + 1))
+    done
+    if [ "${#failed[@]}" -gt 0 ]; then
+        print_error "engine set(s) failed to download: ${failed[*]} (re-run this script; sets already on disk are kept)"
+        return 1
+    fi
+}
+
 # The engine's pinned model sets, pulled and verified by one-shot containers of the engine image:
 # the only code of the engine that touches the network, never run in the serving container. The
 # order is pull (every set `models list` names, then the licensed and optional ones asked for),
@@ -312,10 +356,7 @@ download_engine_models() {
     models_dir="$(realpath "$MODEL_CACHE_DIR/engine")"
     local run=(docker run --rm -u "${CONTAINER_UID_GID:-1000:999}" -v "$models_dir:/models/engine")
     sets="$("${run[@]}" "$image" models list)" || return 1
-    for set in $sets; do
-        print_info "Downloading $set (progress below; files already verified are kept)"
-        "${run[@]}" -e HF_ENDPOINT -e HF_TOKEN "$image" models pull --set "$set" || return 1
-    done
+    pull_engine_sets "$image" "$sets" "${run[@]}" || return 1
     sets="$sets $(pull_licensed_engine_sets "$image" "$models_dir")" || return 1
     sets="$sets $(pull_optional_engine_sets "$image" "$models_dir")" || return 1
     print_info "Converting the sets that need it"

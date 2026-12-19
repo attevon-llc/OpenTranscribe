@@ -163,6 +163,7 @@ backend/tests/api/test_cross_tenant_sharing.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_custom_vocabulary.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_db_overload_503.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_db_pool_metrics.py	keep	keep	-	-	-	keep	-
+backend/tests/api/test_declared_response_contracts.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_dedup_sharing_tenancy.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_degraded_embeddings_scope.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_delete_permissions.py	keep	keep	-	-	-	keep	-
@@ -1203,6 +1204,7 @@ backend/tests/parity/ledger/README.md	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-10a.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-10b.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-2.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/be-2c.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-7.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-7a.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-7d.tsv	keep	keep	-	-	-	keep	-
@@ -1431,6 +1433,7 @@ backend/tests/unit/contracts/test_notification_types_reach_the_frontend.py	keep	
 backend/tests/unit/contracts/test_validation_error_scrub.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/contracts/test_websocket_frame_shapes.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/core/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/core/test_empty_embedding_mode_env.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/core/test_task_policy.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/core/test_task_policy_table.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/core/test_tracing.py	keep	keep	-	-	-	keep	-
@@ -1482,6 +1485,7 @@ backend/tests/unit/jobs/test_job_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_job_survives_worker_restart.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_queue_map.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_recover_user_files_requeue.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/jobs/test_recovery_sweep_bounds.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_recovery_task_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_session_utils_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/legal/__init__.py	keep	keep	-	-	-	keep	-
@@ -1575,6 +1579,7 @@ backend/tests/unit/speakers/test_speaker_matching_row_query_plans.py	keep	keep	-
 backend/tests/unit/speakers/test_speaker_support_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/speakers/test_speaker_task_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/startup/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/startup/test_openapi_response_schemas.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/storage/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/storage/test_recovery_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/storage/test_storage_keys.py	keep	keep	-	-	-	keep	-

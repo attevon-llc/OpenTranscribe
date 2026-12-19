@@ -1,1 +1,0 @@
-backend/app/services/search/indexing/chunk_plane.py::D417	1	docstrings written before the pydocstyle rules were enforced: missing docstrings and summary-line style; new code must pass the full Google convention, existing files are fixed as they are touched

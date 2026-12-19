@@ -80,7 +80,7 @@ MEASURED; never raise the ceiling to make room.
   guard; `tests/integration` and `tests/onnx` are exempt (real GPU/model modules).
 - **CI shards the suite (issue #1099).** `.github/workflows/pre-commit.yml` runs `tests/` as
   `--splits 8 --group N` (pytest-split, `duration_based_chunks`, balanced by the committed
-  `backend/.test_durations`); a stale file unbalances legs but never drops a test.
+  `backend/tests/.test_durations`); a stale file unbalances legs but never drops a test.
   `shard_manifest.py` (`-p tests.shard_manifest`, needs `python -m pytest` so `backend/` is on
   `sys.path`) records each leg's selected ids and `scripts/guards/check_shard_coverage.py`
   proves legs are disjoint and complete against one unsplit collection. `test_ci_sharding.py`

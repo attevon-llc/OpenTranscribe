@@ -37,7 +37,7 @@ Samba test share. Seed data: `bash scripts/test/setup-watch-source-test-data.sh 
 - **Dedup is 3-layer on the imohash fingerprint**: within-source `remote_path` tracking row →
   cross-source `WatchSourceFile.imohash` → cross-pipeline `check_duplicate_by_imohash` against
   `media_file.imohash`. Fingerprints come from `services/files/imohash_service.py` (the real `imohash`
-  package; the one-time `tasks/imohash_recompute.py` backfill, gated by
+  package; the one-time `tasks/files/imohash_recompute.py` backfill, gated by
   `imohash_package_recompute_complete`, regenerated all rows — **breaking** vs the old blake2b).
   Layers 2-3 match **only inside the source's tenant** (`utils/file_hash.import_tenant_predicate`):
   an org source matches that org's rows; a personal source matches org-less rows of owners with

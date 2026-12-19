@@ -15,7 +15,7 @@ def _os_down() -> OpenSearchConnectionError:
 
 
 def test_index_existence_outage_is_recorded_in_the_normalization_summary(caplog):
-    from app.tasks import speaker_embedding_migration as mod
+    from app.tasks.embeddings import speaker_embedding_migration as mod
 
     client = MagicMock()
     client.indices.exists.side_effect = _os_down()
@@ -30,7 +30,7 @@ def test_index_existence_outage_is_recorded_in_the_normalization_summary(caplog)
 
 
 def test_active_speaker_index_lookup_outage_is_recorded_in_the_summary(caplog):
-    from app.tasks import speaker_embedding_migration as mod
+    from app.tasks.embeddings import speaker_embedding_migration as mod
 
     with (
         patch.object(mod, "get_opensearch_client", return_value=MagicMock()),

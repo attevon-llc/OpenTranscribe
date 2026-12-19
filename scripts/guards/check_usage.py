@@ -57,7 +57,7 @@ _FRONTEND_SUFFIXES = ('.ts', '.js', '.svelte')
 _CALLER_TREES = ('scripts', 'backend/scripts', 'frontend/scripts', '.github', 'monitoring', 'nginx')
 _CALLER_SUFFIXES = ('.sh', '.py', '.js', '.mjs', '.yml', '.yaml', '.conf', '.json', '.toml')
 _DOC_SUFFIXES = ('.md', '.mdx')
-_API_TOKEN = r'/(?:{roots})(?:/[\w\-./{{}}$<>:]*[\w}}>]|(?![\w\-/]))'
+_API_PATH_PATTERN = r'/(?:{roots})(?:/[\w\-./{{}}$<>:]*[\w}}>]|(?![\w\-/]))'
 _DOC_CALL = re.compile(r'\b(GET|POST|PUT|PATCH|DELETE)\s+`?(/[\w\-./{}:<>$]*[\w}>])')
 _VERB_CALL = re.compile(r'\.(get|post|put|patch|delete)\s*(?:<[^()]*>)?\(\s*$')
 _VERB_OPTION = re.compile(r"""method\s*:\s*['"`](get|post|put|patch|delete)['"`]""", re.IGNORECASE)
@@ -319,7 +319,7 @@ def called_paths(root: Path, roots: tuple[str, ...]) -> _Named:
     ]
     for path in frontend:
         _frontend_literals(_read(path), named)
-    token = re.compile(_API_TOKEN.format(roots='|'.join(roots)))
+    token = re.compile(_API_PATH_PATTERN.format(roots='|'.join(roots)))
     others = [
         p
         for tree in _CALLER_TREES

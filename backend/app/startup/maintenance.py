@@ -494,7 +494,7 @@ async def _run_imohash_recompute() -> None:
 
         from app.db.base import SessionLocal
         from app.services.system.system_setting_queries import find_system_setting
-        from app.tasks.imohash_recompute import RECOMPUTE_FLAG_KEY
+        from app.tasks.files.imohash_recompute import RECOMPUTE_FLAG_KEY
 
         db = SessionLocal()
         try:
@@ -505,7 +505,7 @@ async def _run_imohash_recompute() -> None:
         finally:
             db.close()
 
-        from app.tasks.imohash_recompute import recompute_all
+        from app.tasks.files.imohash_recompute import recompute_all
         from app.utils.boot_once import run_once_per_boot
 
         # The flag is set only when the whole library is done, so every replica booting
@@ -539,8 +539,8 @@ def _dispatch_embedding_normalization() -> None:
     """Blocking half of the startup step (DB read, Redis election, broker publish)."""
     from app.db.base import SessionLocal
     from app.services.system.system_setting_queries import find_system_setting
-    from app.tasks.speaker_embedding_migration import NORMALIZATION_DONE_KEY
-    from app.tasks.speaker_embedding_migration import normalize_speaker_embeddings_task
+    from app.tasks.embeddings.speaker_embedding_migration import NORMALIZATION_DONE_KEY
+    from app.tasks.embeddings.speaker_embedding_migration import normalize_speaker_embeddings_task
     from app.utils.boot_once import run_once_per_boot
 
     db = SessionLocal()

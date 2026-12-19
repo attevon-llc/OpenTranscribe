@@ -8,7 +8,7 @@ Two columns hold a fingerprint, for two different reasons:
 * ``MediaFile.imohash`` — **server-computed** from the stored object
   (``services/imohash_service.py``). Authoritative, present on every ingest path
   (manual upload, presigned completion, URL import, watch source) and backfilled
-  across the whole library by ``tasks/imohash_recompute.py``.
+  across the whole library by ``tasks/files/imohash_recompute.py``.
 * ``MediaFile.file_hash`` — **client-declared** fingerprint of the source the user
   selected. For a plain upload that is the file itself; for client-extracted audio
   it is the *source video*, which is the only way a re-extraction can be detected

@@ -302,11 +302,8 @@ def test_flag_off_citation_is_byte_identical_to_before_526():
     assert citation["snippet"] == "Y"
 
 
-def test_expanded_pii_in_the_neighbouring_material_is_masked_in_the_citation_too():
-    """The masking assertion the brief calls for: a PII span living OUTSIDE
-    the original short fragment, pulled in only by expansion, must be masked
-    in whatever the citation's snippet carries — not just in the raw
-    ``masked[0].content`` this module already pins."""
+def _mask_a_short_chunk_whose_neighbour_holds_a_phone_number():
+    """Expand a one-word chunk over a neighbour carrying a phone number, then mask it."""
     expansion_segments = [
         _seg("Call me back at 555-1234 after the sync.", 90.0, 96.0),
         _seg("Y", 100.0, 101.0),
@@ -339,7 +336,15 @@ def test_expanded_pii_in_the_neighbouring_material_is_masked_in_the_citation_too
             side_effect=_mask_with_phone_redaction,
         ),
     ):
-        masked = mask_chunks(_factory(db), [_chunk("Y")], user_id=1, expand_short_chunks=True)
+        return mask_chunks(_factory(db), [_chunk("Y")], user_id=1, expand_short_chunks=True)
+
+
+def test_expanded_pii_in_the_neighbouring_material_is_masked_in_the_citation_too():
+    """The masking assertion the brief calls for: a PII span living OUTSIDE
+    the original short fragment, pulled in only by expansion, must be masked
+    in whatever the citation's snippet carries — not just in the raw
+    ``masked[0].content`` this module already pins."""
+    masked = _mask_a_short_chunk_whose_neighbour_holds_a_phone_number()
 
     from app.services.chat.citations import build_citation
 
@@ -354,39 +359,7 @@ def test_expanded_pii_is_masked_not_just_the_original_fragment():
     """Security assertion, not a nicety: a PII span living in the
     NEIGHBOURING material — not in the original short chunk itself — must
     still be masked once expansion pulls it into the prompt."""
-    expansion_segments = [
-        _seg("Call me back at 555-1234 after the sync.", 90.0, 96.0),
-        _seg("Y", 100.0, 101.0),
-    ]
-    rebuild_segments = [
-        _seg(
-            "Call me back at 555-1234 after the sync.",
-            90.0,
-            96.0,
-            redactions=[
-                {"char_start": 16, "char_end": 24, "category": "pii", "entity_type": "PHONE"}
-            ],
-        ),
-        _seg("Y", 100.0, 101.0, redactions=[]),
-    ]
-    db = _ExpandThenMaskDB(expansion_segments, _scan_row(), rebuild_segments)
-
-    def _mask_with_phone_redaction(text, spans, words, cfg, allowlist):
-        if spans:
-            return "Call me back at [PHONE] after the sync.", spans
-        return text, []
-
-    with (
-        patch(
-            "app.services.redaction.config.resolve_effective_config",
-            return_value=_cfg(enabled=True, redact_before_llm=True),
-        ),
-        patch(
-            "app.services.redaction.read_mask.mask_segment",
-            side_effect=_mask_with_phone_redaction,
-        ),
-    ):
-        masked = mask_chunks(_factory(db), [_chunk("Y")], user_id=1, expand_short_chunks=True)
+    masked = _mask_a_short_chunk_whose_neighbour_holds_a_phone_number()
 
     assert "555-1234" not in masked[0].content
     assert "[PHONE]" in masked[0].content

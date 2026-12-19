@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from app.api.endpoints.auth.dependencies import get_current_active_user
 from app.api.endpoints.auth.dependencies import get_current_admin_user
 from app.api.endpoints.auth.dependencies import get_current_user
+from app.api.response_docs import empty_body_response
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User
@@ -34,6 +35,8 @@ router = APIRouter()
     "/flower-authz",
     status_code=status.HTTP_200_OK,
     summary="nginx auth_request gate for the Flower dashboard (admin only)",
+    response_class=Response,
+    responses=empty_body_response("The caller is an admitted admin; the body is empty."),
 )
 def flower_authz(
     request: Request,

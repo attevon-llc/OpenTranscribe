@@ -37,6 +37,7 @@ from app.api.endpoints.auth.login_completion import _check_mfa_requirement
 from app.api.endpoints.auth.login_completion import record_successful_login
 from app.api.rate_limit import get_auth_rate_limit
 from app.api.rate_limit import limiter
+from app.api.response_docs import body_response
 from app.api.saml_request import saml_request_data
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
@@ -131,7 +132,11 @@ def _build_auth(request_data: dict, cfg: SAMLConfig) -> OneLogin_Saml2_Auth:
         ) from None
 
 
-@router.get("/saml/metadata")
+@router.get(
+    "/saml/metadata",
+    response_class=Response,
+    responses=body_response("The service-provider metadata document.", "application/xml"),
+)
 async def saml_metadata(request: Request, db: Session = Depends(get_db)) -> Response:
     """Serve this SP's metadata XML, for the IdP administrator to import.
 
@@ -164,7 +169,7 @@ def _saml_metadata(request_data: dict, db: Session) -> Response:
     return Response(content=metadata, media_type="application/xml")
 
 
-@router.get("/saml/login")
+@router.get("/saml/login", status_code=status.HTTP_302_FOUND, response_class=RedirectResponse)
 @limiter.limit(get_auth_rate_limit())
 async def saml_login(
     request: Request, response: Response, db: Session = Depends(get_db)
@@ -181,7 +186,7 @@ def _saml_login_redirect(request_data: dict, cfg: SAMLConfig) -> RedirectRespons
     return RedirectResponse(url=redirect_url, status_code=status.HTTP_302_FOUND)
 
 
-@router.post("/saml/acs")
+@router.post("/saml/acs", status_code=status.HTTP_302_FOUND, response_class=RedirectResponse)
 @limiter.limit(get_auth_rate_limit())
 async def saml_acs(request: Request, response: Response, db: Session = Depends(get_db)) -> Response:
     """Assertion Consumer Service: the IdP POSTs the SAMLResponse here.
@@ -327,8 +332,8 @@ def _complete_saml_acs(
     return response
 
 
-@router.get("/saml/sls")
-@router.post("/saml/sls")
+@router.get("/saml/sls", status_code=status.HTTP_302_FOUND, response_class=RedirectResponse)
+@router.post("/saml/sls", status_code=status.HTTP_302_FOUND, response_class=RedirectResponse)
 @limiter.limit(get_auth_rate_limit())
 async def saml_sls(request: Request, response: Response, db: Session = Depends(get_db)) -> Response:
     """Single Logout Service.

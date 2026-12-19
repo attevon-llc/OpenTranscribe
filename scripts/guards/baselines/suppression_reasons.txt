@@ -67,7 +67,6 @@ fmt::backend/tests/unit/tooling/test_wn_baseline3.py	7	suppression-reasons: site
 fmt::backend/tests/unit/tooling/test_wn_hyp_files.py	4	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::backend/tests/unit/tooling/test_wn_oracle_scripts.py	3	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::backend/tests/unit/tooling/test_wn_synth_fixtures.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-hadolint-ignore::backend/Dockerfile.test	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/tests/fixtures/compose_project.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/tests/integration/test_orphaned_delivery_recovery_live.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/tests/unit/tooling/test_backend_named_volume_ownership.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
@@ -87,5 +86,3 @@ nosec::backend/tests/unit/media_sources/test_youtube_rate_limiter.py	1	suppressi
 pragma-no-cover::backend/tests/unit/engine_client/test_engine_client.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 pragma-no-cover::backend/tests/unit/live/test_internal_rpc_profiles.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 pragma-no-cover::backend/tests/unit/clustering/test_task_failure_text_not_leaked.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-shellcheck-disable::scripts/cli/opentr-info.sh	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-shellcheck-disable::scripts/test/run-backend-tests.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3

@@ -64,7 +64,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends build-essential
 COPY requirements-test.txt /tmp/requirements-test.txt
 RUN pip wheel --no-cache-dir --wheel-dir /wheels -r /tmp/requirements-test.txt
 
-# hadolint ignore=DL3006
+# hadolint ignore=DL3006 -- the ARG default is tagged but hadolint cannot resolve it (hadolint#497); see the DL3006 note above
 FROM ${BASE_IMAGE} AS test-base
 
 # Inherited from the base image, but stated explicitly: the install below MUST run as

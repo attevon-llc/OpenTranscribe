@@ -120,7 +120,7 @@ def set_units(name: str) -> list[dict[str, str]]:
     import adversarial
 
     if name == 'adv':
-        return cast(list[dict[str, str]], adversarial.texts())
+        return adversarial.texts()
     if name == 'b3v070':
         return _v070_turns()
     import oracle_pii_units as units
@@ -128,7 +128,7 @@ def set_units(name: str) -> list[dict[str, str]]:
     if name == 'gliner':
         import gliner_fake
 
-        return cast(list[dict[str, str]], gliner_fake.texts(units.set_units('pii300')[1]))
+        return gliner_fake.texts(units.set_units('pii300')[1])
 
     return cast(list[dict[str, str]], units.set_units(name)[1])
 

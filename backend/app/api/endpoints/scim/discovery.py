@@ -19,6 +19,7 @@ from fastapi import Depends
 from fastapi.responses import JSONResponse
 
 from app.api.endpoints.scim.auth import require_scim_token
+from app.api.endpoints.scim.errors import SCIMJSONResponse
 from app.api.endpoints.scim.errors import not_found
 from app.api.endpoints.scim.users import _scim_json
 from app.models.scim_token import SCIMToken
@@ -27,6 +28,11 @@ from app.schemas.scim import SCHEMA_GROUP
 from app.schemas.scim import SCHEMA_LIST_RESPONSE
 from app.schemas.scim import SCHEMA_SERVICE_PROVIDER_CONFIG
 from app.schemas.scim import SCHEMA_USER
+from app.schemas.scim_responses import SCIMResourceType
+from app.schemas.scim_responses import SCIMResourceTypeList
+from app.schemas.scim_responses import SCIMSchemaDocument
+from app.schemas.scim_responses import SCIMSchemaList
+from app.schemas.scim_responses import SCIMServiceProviderConfig
 
 router = APIRouter()
 
@@ -141,13 +147,17 @@ _SCHEMAS = [
 ]
 
 
-@router.get("/ServiceProviderConfig")
+@router.get(
+    "/ServiceProviderConfig",
+    response_model=SCIMServiceProviderConfig,
+    response_class=SCIMJSONResponse,
+)
 def service_provider_config(_token: SCIMToken = Depends(require_scim_token)) -> JSONResponse:
     """Report what this server supports — see the module docstring on honesty."""
     return _scim_json(_SERVICE_PROVIDER_CONFIG)
 
 
-@router.get("/ResourceTypes")
+@router.get("/ResourceTypes", response_model=SCIMResourceTypeList, response_class=SCIMJSONResponse)
 def resource_types(_token: SCIMToken = Depends(require_scim_token)) -> JSONResponse:
     """The two resource types this server exposes."""
     return _scim_json(
@@ -161,7 +171,9 @@ def resource_types(_token: SCIMToken = Depends(require_scim_token)) -> JSONRespo
     )
 
 
-@router.get("/ResourceTypes/{resource_id}")
+@router.get(
+    "/ResourceTypes/{resource_id}", response_model=SCIMResourceType, response_class=SCIMJSONResponse
+)
 def resource_type(
     resource_id: str, _token: SCIMToken = Depends(require_scim_token)
 ) -> JSONResponse:
@@ -172,7 +184,7 @@ def resource_type(
     return _scim_json(match)
 
 
-@router.get("/Schemas")
+@router.get("/Schemas", response_model=SCIMSchemaList, response_class=SCIMJSONResponse)
 def schemas(_token: SCIMToken = Depends(require_scim_token)) -> JSONResponse:
     """The core User and Group schemas, as this server implements them."""
     return _scim_json(
@@ -186,7 +198,9 @@ def schemas(_token: SCIMToken = Depends(require_scim_token)) -> JSONResponse:
     )
 
 
-@router.get("/Schemas/{schema_id}")
+@router.get(
+    "/Schemas/{schema_id}", response_model=SCIMSchemaDocument, response_class=SCIMJSONResponse
+)
 def schema_by_id(schema_id: str, _token: SCIMToken = Depends(require_scim_token)) -> JSONResponse:
     """One schema by its URN (RFC 7644 §4).
 

@@ -36,7 +36,7 @@ def main() -> int:
     paths = oc.read_inputs('embed_inputs.json')
     data = oc.load_json(paths[0])
 
-    def compute():
+    def compute() -> oc.OracleResult:
         from sentence_transformers import SentenceTransformer
 
         oc.set_threads(args.threads)

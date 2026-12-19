@@ -200,6 +200,7 @@ TESTS_LOOSE_ALLOWED = frozenset(
         'app_plan.py',
         'library_plan.py',
         'plan_worlds.py',
+        '.test_durations',  # 00-layout-standards.md: the pytest-split timings sit under tests/
         '.env.test.example',  # move-map: keep (a file name)
         *GUIDES,
     }

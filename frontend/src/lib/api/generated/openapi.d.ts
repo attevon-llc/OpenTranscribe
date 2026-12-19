@@ -17479,6 +17479,16 @@ export interface components {
             key: string;
         };
         /**
+         * FileForceDeleteResponse
+         * @description ``DELETE /files/{file_uuid}/force``.
+         */
+        FileForceDeleteResponse: {
+            /** File Uuid */
+            file_uuid: string;
+            /** Message */
+            message: string;
+        };
+        /**
          * FileMatch
          * @description One match of a query in a file, for the "show all matches" list (#1076 SQ-P).
          */
@@ -17517,6 +17527,23 @@ export interface components {
              * @description Matches in the file; the same on every page
              */
             total: number;
+        };
+        /**
+         * FileRecoveryResponse
+         * @description ``POST /files/{file_uuid}/recover``.
+         */
+        FileRecoveryResponse: {
+            /**
+             * File Id
+             * @description The file's public UUID
+             */
+            file_id: string;
+            /** Message */
+            message: string;
+            /** New Status */
+            new_status: string;
+            /** Recovery Attempts */
+            recovery_attempts?: number | null;
         };
         /**
          * FileStatus
@@ -19182,6 +19209,16 @@ export interface components {
             text: string;
         };
         /**
+         * LogoutAllResponse
+         * @description ``POST /auth/logout/all``: how many refresh tokens the call revoked.
+         */
+        LogoutAllResponse: {
+            /** Message */
+            message: string;
+            /** Sessions Revoked */
+            sessions_revoked: number;
+        };
+        /**
          * MFADisableRequest
          * @description Request to disable MFA for current user.
          */
@@ -19931,6 +19968,14 @@ export interface components {
             next_cursor: string | null;
         };
         /**
+         * MessageResponse
+         * @description A one-line human-readable outcome.
+         */
+        MessageResponse: {
+            /** Message */
+            message: string;
+        };
+        /**
          * MirrorDestinationStatus
          * @description Status of one media-mirror destination.
          */
@@ -20206,6 +20251,14 @@ export interface components {
             sent: number;
             /** Skipped No Transport */
             skipped_no_transport: number;
+        };
+        /**
+         * OIDCAuthorizationUrl
+         * @description ``GET /auth/oidc/login``: where the browser is sent to sign in at the identity provider.
+         */
+        OIDCAuthorizationUrl: {
+            /** Authorization Url */
+            authorization_url: string;
         };
         /**
          * OpenSearchSnapshotResult
@@ -22432,6 +22485,25 @@ export interface components {
             total: number;
         };
         /**
+         * ReadinessResponse
+         * @description Readiness: ``ready`` (200) or ``not_ready`` (503) with each probe's outcome.
+         *
+         *     Attributes:
+         *         status: ``ready`` when every critical dependency answered.
+         *         checks: Probe name to its short outcome text (for example ``ok`` or an error class).
+         */
+        ReadinessResponse: {
+            /** Checks */
+            checks: {
+                [key: string]: string;
+            };
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "not_ready";
+        };
+        /**
          * ReasoningCapability
          * @description A model's MEASURED reasoning off-switch capability (issue #64).
          *
@@ -23145,6 +23217,48 @@ export interface components {
             reachable: boolean;
         };
         /**
+         * SCIMAttributeDefinition
+         * @description One attribute definition of a schema (RFC 7643 §7).
+         */
+        SCIMAttributeDefinition: {
+            /** Caseexact */
+            caseExact: boolean;
+            /** Multivalued */
+            multiValued: boolean;
+            /** Mutability */
+            mutability: string;
+            /** Name */
+            name: string;
+            /** Required */
+            required: boolean;
+            /** Returned */
+            returned: string;
+            /** Subattributes */
+            subAttributes?: {
+                [key: string]: string;
+            }[] | null;
+            /** Type */
+            type: string;
+            /** Uniqueness */
+            uniqueness: string;
+        };
+        /**
+         * SCIMAuthenticationScheme
+         * @description How a client authenticates to this SCIM server.
+         */
+        SCIMAuthenticationScheme: {
+            /** Description */
+            description: string;
+            /** Name */
+            name: string;
+            /** Primary */
+            primary: boolean;
+            /** Specuri */
+            specUri: string;
+            /** Type */
+            type: string;
+        };
+        /**
          * SCIMEmail
          * @description RFC 7643 §4.1.2 ``emails`` entry.
          */
@@ -23158,6 +23272,58 @@ export interface components {
             type?: string | null;
             /** Value */
             value?: string | null;
+        };
+        /**
+         * SCIMEmailOut
+         * @description One ``emails`` entry.
+         */
+        SCIMEmailOut: {
+            /** Primary */
+            primary: boolean;
+            /** Type */
+            type: string;
+            /** Value */
+            value: string;
+        };
+        /**
+         * SCIMFeatureFlag
+         * @description A ``{"supported": bool}`` capability entry, with the limits some entries add.
+         */
+        SCIMFeatureFlag: {
+            /** Maxoperations */
+            maxOperations?: number | null;
+            /** Maxpayloadsize */
+            maxPayloadSize?: number | null;
+            /** Maxresults */
+            maxResults?: number | null;
+            /** Supported */
+            supported: boolean;
+        };
+        /**
+         * SCIMGroupList
+         * @description A ``ListResponse`` of groups.
+         */
+        SCIMGroupList: {
+            /** Resources */
+            Resources: components["schemas"]["SCIMGroupResource"][];
+            /** Itemsperpage */
+            itemsPerPage: number;
+            /** Schemas */
+            schemas: string[];
+            /** Startindex */
+            startIndex: number;
+            /** Totalresults */
+            totalResults: number;
+        };
+        /**
+         * SCIMGroupRefOut
+         * @description A reference to a group of a user, or to a member of a group.
+         */
+        SCIMGroupRefOut: {
+            /** Display */
+            display?: string | null;
+            /** Value */
+            value: string;
         };
         /**
          * SCIMGroupRequest
@@ -23174,6 +23340,21 @@ export interface components {
             schemas?: string[];
         };
         /**
+         * SCIMGroupResource
+         * @description A SCIM Group resource.
+         */
+        SCIMGroupResource: {
+            /** Displayname */
+            displayName: string;
+            /** Id */
+            id: string;
+            /** Members */
+            members: components["schemas"]["SCIMGroupRefOut"][];
+            meta: components["schemas"]["SCIMMetaOut"];
+            /** Schemas */
+            schemas: string[];
+        };
+        /**
          * SCIMMember
          * @description A group member reference. ``value`` is the member resource's ``id``.
          */
@@ -23184,10 +23365,36 @@ export interface components {
             value?: string | null;
         };
         /**
+         * SCIMMetaOut
+         * @description The ``meta`` sub-attribute of a resource.
+         */
+        SCIMMetaOut: {
+            /** Created */
+            created?: string | null;
+            /** Lastmodified */
+            lastModified?: string | null;
+            /** Location */
+            location: string;
+            /** Resourcetype */
+            resourceType: string;
+        };
+        /**
          * SCIMName
          * @description RFC 7643 §4.1.1 ``name`` sub-attribute.
          */
         SCIMName: {
+            /** Familyname */
+            familyName?: string | null;
+            /** Formatted */
+            formatted?: string | null;
+            /** Givenname */
+            givenName?: string | null;
+        };
+        /**
+         * SCIMNameOut
+         * @description A user's ``name`` sub-attribute.
+         */
+        SCIMNameOut: {
             /** Familyname */
             familyName?: string | null;
             /** Formatted */
@@ -23216,6 +23423,95 @@ export interface components {
             Operations?: components["schemas"]["SCIMPatchOperation"][];
             /** Schemas */
             schemas?: string[];
+        };
+        /**
+         * SCIMResourceType
+         * @description One resource type this server exposes (RFC 7643 §6).
+         */
+        SCIMResourceType: {
+            /** Description */
+            description: string;
+            /** Endpoint */
+            endpoint: string;
+            /** Id */
+            id: string;
+            meta: components["schemas"]["SCIMMetaOut"];
+            /** Name */
+            name: string;
+            /** Schema */
+            schema: string;
+            /** Schemaextensions */
+            schemaExtensions: {
+                [key: string]: string | boolean;
+            }[];
+            /** Schemas */
+            schemas: string[];
+        };
+        /**
+         * SCIMResourceTypeList
+         * @description A ``ListResponse`` of resource types.
+         */
+        SCIMResourceTypeList: {
+            /** Resources */
+            Resources: components["schemas"]["SCIMResourceType"][];
+            /** Itemsperpage */
+            itemsPerPage: number;
+            /** Schemas */
+            schemas: string[];
+            /** Startindex */
+            startIndex: number;
+            /** Totalresults */
+            totalResults: number;
+        };
+        /**
+         * SCIMSchemaDocument
+         * @description A core schema as this server implements it.
+         */
+        SCIMSchemaDocument: {
+            /** Attributes */
+            attributes: components["schemas"]["SCIMAttributeDefinition"][];
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            meta: components["schemas"]["SCIMMetaOut"];
+            /** Name */
+            name: string;
+        };
+        /**
+         * SCIMSchemaList
+         * @description A ``ListResponse`` of schemas.
+         */
+        SCIMSchemaList: {
+            /** Resources */
+            Resources: components["schemas"]["SCIMSchemaDocument"][];
+            /** Itemsperpage */
+            itemsPerPage: number;
+            /** Schemas */
+            schemas: string[];
+            /** Startindex */
+            startIndex: number;
+            /** Totalresults */
+            totalResults: number;
+        };
+        /**
+         * SCIMServiceProviderConfig
+         * @description What this SCIM server supports (RFC 7643 §5).
+         */
+        SCIMServiceProviderConfig: {
+            /** Authenticationschemes */
+            authenticationSchemes: components["schemas"]["SCIMAuthenticationScheme"][];
+            bulk: components["schemas"]["SCIMFeatureFlag"];
+            changePassword: components["schemas"]["SCIMFeatureFlag"];
+            /** Documentationuri */
+            documentationUri: string;
+            etag: components["schemas"]["SCIMFeatureFlag"];
+            filter: components["schemas"]["SCIMFeatureFlag"];
+            meta: components["schemas"]["SCIMMetaOut"];
+            patch: components["schemas"]["SCIMFeatureFlag"];
+            /** Schemas */
+            schemas: string[];
+            sort: components["schemas"]["SCIMFeatureFlag"];
         };
         /**
          * SCIMTokenCreate
@@ -23276,6 +23572,22 @@ export interface components {
             uuid: string;
         };
         /**
+         * SCIMUserList
+         * @description A ``ListResponse`` of users.
+         */
+        SCIMUserList: {
+            /** Resources */
+            Resources: components["schemas"]["SCIMUserResource"][];
+            /** Itemsperpage */
+            itemsPerPage: number;
+            /** Schemas */
+            schemas: string[];
+            /** Startindex */
+            startIndex: number;
+            /** Totalresults */
+            totalResults: number;
+        };
+        /**
          * SCIMUserRequest
          * @description Inbound ``POST``/``PUT`` body for ``/Users``.
          */
@@ -23293,6 +23605,30 @@ export interface components {
             schemas?: string[];
             /** Username */
             userName?: string | null;
+        };
+        /**
+         * SCIMUserResource
+         * @description A SCIM User resource.
+         */
+        SCIMUserResource: {
+            /** Active */
+            active: boolean;
+            /** Displayname */
+            displayName: string;
+            /** Emails */
+            emails: components["schemas"]["SCIMEmailOut"][];
+            /** Externalid */
+            externalId?: string | null;
+            /** Groups */
+            groups: components["schemas"]["SCIMGroupRefOut"][];
+            /** Id */
+            id: string;
+            meta: components["schemas"]["SCIMMetaOut"];
+            name: components["schemas"]["SCIMNameOut"];
+            /** Schemas */
+            schemas: string[];
+            /** Username */
+            userName: string;
         };
         /**
          * ScanResponse
@@ -24334,6 +24670,24 @@ export interface components {
             label?: string | null;
         };
         /**
+         * SpeakerFilterOption
+         * @description One entry of the ``for_filter`` listing: a speaker name grouped across files.
+         */
+        SpeakerFilterOption: {
+            /** Display Name */
+            display_name?: string | null;
+            /** Is Unnamed */
+            is_unnamed: boolean;
+            /** Media Count */
+            media_count: number;
+            /** Name */
+            name: string;
+            /** Profile Id */
+            profile_id?: string | null;
+            /** Uuid */
+            uuid: string;
+        };
+        /**
          * SpeakerIdentity
          * @description How the speaker's CURRENT identity came to be (read-only; issue #1280).
          *
@@ -24418,6 +24772,93 @@ export interface components {
             /** Kind */
             kind: string;
             user?: components["schemas"]["SpeakerIdentityActor"] | null;
+        };
+        /**
+         * SpeakerListItem
+         * @description One speaker of the full or per-file listing, with the display flags the SPA reads.
+         */
+        SpeakerListItem: {
+            /** Attribute Confidence */
+            attribute_confidence?: {
+                [key: string]: number;
+            } | null;
+            /** Attributes Predicted At */
+            attributes_predicted_at?: string | null;
+            /** Confidence */
+            confidence?: number | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Cross Video Matches */
+            cross_video_matches: {
+                [key: string]: unknown;
+            }[];
+            /** Display Name */
+            display_name: string;
+            /** Gender Alignment */
+            gender_alignment?: string | null;
+            /** Gender Alignment Hint */
+            gender_alignment_hint?: string | null;
+            /** Has Llm Suggestion */
+            has_llm_suggestion: boolean;
+            identity?: components["schemas"]["SpeakerIdentity"] | null;
+            /** Input Placeholder */
+            input_placeholder: string;
+            /** Is High Confidence */
+            is_high_confidence: boolean;
+            /** Is Medium Confidence */
+            is_medium_confidence: boolean;
+            /** Media File Id */
+            media_file_id?: string | null;
+            /** Metadata Hints */
+            metadata_hints: components["schemas"]["SpeakerMetadataHint"][];
+            /** Name */
+            name: string;
+            /** Needscrossmediacall */
+            needsCrossMediaCall: boolean;
+            /** Predicted Age Range */
+            predicted_age_range?: string | null;
+            /** Predicted Gender */
+            predicted_gender?: string | null;
+            profile?: components["schemas"]["SpeakerListProfile"] | null;
+            /** Profile Suggestions */
+            profile_suggestions: {
+                [key: string]: unknown;
+            }[];
+            /** Segment Count */
+            segment_count: number;
+            /** Segment Timestamps */
+            segment_timestamps: {
+                [key: string]: unknown;
+            }[];
+            /** Show Profile Badge */
+            show_profile_badge: boolean;
+            /** Show Suggestions Section */
+            show_suggestions_section: boolean;
+            /** Suggested Name */
+            suggested_name?: string | null;
+            suggestion?: components["schemas"]["SpeakerSuggestion"] | null;
+            /** Suggestion Source */
+            suggestion_source?: string | null;
+            /** Total Suggestions */
+            total_suggestions: number;
+            /** User Id */
+            user_id: string;
+            /** Uuid */
+            uuid: string;
+            /** Verified */
+            verified: boolean;
+        };
+        /**
+         * SpeakerListProfile
+         * @description The speaker profile a listed speaker is assigned to.
+         */
+        SpeakerListProfile: {
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name: string;
+            /** Uuid */
+            uuid?: string | null;
         };
         /**
          * SpeakerMetadataHint
@@ -24734,6 +25175,55 @@ export interface components {
             running: boolean;
         };
         /**
+         * StreamUrlPreparing
+         * @description The ``202`` answer while an audio-masked copy renders (``Retry-After`` is also sent).
+         */
+        StreamUrlPreparing: {
+            /**
+             * Forced
+             * @description True when the mask is mandatory, false for an opt-in
+             */
+            forced: boolean;
+            /**
+             * Playback
+             * @constant
+             */
+            playback: "redacted";
+            /** Retry After */
+            retry_after: number;
+            /**
+             * Status
+             * @constant
+             */
+            status: "preparing";
+        };
+        /**
+         * StreamUrlResponse
+         * @description ``GET /files/{file_uuid}/stream-url``: a short-lived URL for a media file or thumbnail.
+         *
+         *     ``playback``, ``delivery`` and ``mime`` describe media only; a thumbnail carries ``null``
+         *     or omits them.
+         */
+        StreamUrlResponse: {
+            /** Content Type */
+            content_type: string;
+            /** Delivery */
+            delivery?: ("progressive" | "hls") | null;
+            /** Expires In */
+            expires_in: number;
+            /**
+             * Is Public
+             * @default false
+             */
+            is_public: boolean;
+            /** Mime */
+            mime?: string | null;
+            /** Playback */
+            playback?: string | null;
+            /** Url */
+            url: string;
+        };
+        /**
          * StreamingModelEntry
          * @description One NVIDIA streaming model the live engine can run, and its licence.
          *
@@ -24785,6 +25275,52 @@ export interface components {
              * @description The engine runs live sessions on this model now; null when it cannot be asked.
              */
             serving: boolean | null;
+        };
+        /**
+         * StuckFile
+         * @description One file that has sat in processing past the threshold.
+         */
+        StuckFile: {
+            /** Active Task Id */
+            active_task_id?: string | null;
+            /** Filename */
+            filename?: string | null;
+            /** Recovery Attempts */
+            recovery_attempts?: number | null;
+            /** Status */
+            status: string;
+            /** Task Last Update */
+            task_last_update?: string | null;
+            /** Task Started At */
+            task_started_at?: string | null;
+            /** Uuid */
+            uuid: string;
+        };
+        /**
+         * StuckFilesRecoveryResponse
+         * @description ``POST /files/management/cleanup-orphaned``: a bulk stuck-file recovery.
+         */
+        StuckFilesRecoveryResponse: {
+            /** Dry Run */
+            dry_run: boolean;
+            /** Errors */
+            errors: string[];
+            /** Recovered */
+            recovered: number;
+            /** Stuck Files Found */
+            stuck_files_found: number;
+        };
+        /**
+         * StuckFilesResponse
+         * @description ``GET /files/management/stuck``.
+         */
+        StuckFilesResponse: {
+            /** Stuck Files */
+            stuck_files: components["schemas"]["StuckFile"][];
+            /** Threshold Hours */
+            threshold_hours: number;
+            /** Total Count */
+            total_count: number;
         };
         /**
          * SuggestedCollection
@@ -28388,13 +28924,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The audit events as a download. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                    "text/csv": string;
                 };
             };
             /** @description Validation Error */
@@ -32209,13 +32748,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description One row per covered file, as a download. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                    "text/csv": string;
                 };
             };
             /** @description Validation Error */
@@ -33133,13 +33675,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The run's skipped items or reviews as CSV. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/csv": unknown;
+                    "text/csv": string;
                 };
             };
             /** @description Validation Error */
@@ -33808,13 +34350,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The caller is an admitted admin; the body is empty. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "text/plain": string;
                 };
             };
         };
@@ -34026,7 +34568,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MessageResponse"];
                 };
             };
             /** @description Cookies were cleared but a revocation was not recorded. */
@@ -34053,7 +34595,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["LogoutAllResponse"];
                 };
             };
             /** @description The sessions could not be revoked; retry. */
@@ -34146,7 +34688,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MessageResponse"];
                 };
             };
             /** @description Validation Error */
@@ -34286,7 +34828,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Token"];
                 };
             };
             /** @description Validation Error */
@@ -34315,7 +34857,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OIDCAuthorizationUrl"];
                 };
             };
         };
@@ -34495,13 +35037,11 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            302: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
         };
     };
@@ -34515,13 +35055,11 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            302: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
         };
     };
@@ -34534,13 +35072,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The service-provider metadata document. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/xml": string;
                 };
             };
         };
@@ -34555,13 +35093,11 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            302: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
         };
     };
@@ -34575,13 +35111,11 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            302: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
         };
     };
@@ -35021,13 +35555,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The conversation as a download. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": string;
+                    "text/markdown": string;
                 };
             };
             /** @description Validation Error */
@@ -35091,13 +35626,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description The answer as a Server-Sent Events stream. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "text/event-stream": string;
                 };
             };
             /** @description Validation Error */
@@ -35127,13 +35662,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description The answer as a Server-Sent Events stream. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "text/event-stream": string;
                 };
             };
             /** @description Validation Error */
@@ -35158,13 +35693,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The answer as a Server-Sent Events stream. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "text/event-stream": string;
                 };
             };
             /** @description Validation Error */
@@ -36505,13 +37040,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description Progress of the bulk export as Server-Sent Events. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "text/event-stream": string;
                 };
             };
             /** @description Validation Error */
@@ -36646,7 +37181,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["StuckFilesRecoveryResponse"];
                 };
             };
             /** @description Validation Error */
@@ -36678,7 +37213,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["StuckFilesResponse"];
                 };
             };
             /** @description Validation Error */
@@ -37171,12 +37706,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The caption track. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "text/vtt": string;
+                };
             };
             /** @description Validation Error */
             422: {
@@ -37205,13 +37742,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description Progress of the download as Server-Sent Events. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "text/event-stream": string;
                 };
             };
             /** @description Validation Error */
@@ -37253,12 +37790,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The transcript in the requested format. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": string;
+                    "application/x-subrip": string;
+                    "text/csv": string;
+                    "text/markdown": string;
+                    "text/plain": string;
+                    "text/vtt": string;
+                };
             };
             /** @description Validation Error */
             422: {
@@ -37323,7 +37867,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["FileForceDeleteResponse"];
                 };
             };
             /** @description Validation Error */
@@ -37430,13 +37974,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The fMP4 initialisation segment. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "video/mp4": string;
                 };
             };
             /** @description Validation Error */
@@ -37464,13 +38008,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The VOD playlist. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/vnd.apple.mpegurl": string;
                 };
             };
             /** @description Validation Error */
@@ -37529,13 +38073,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description One media segment. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "video/iso.segment": string;
                 };
             };
             /** @description Validation Error */
@@ -37715,7 +38259,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["FileRecoveryResponse"];
                 };
             };
             /** @description Validation Error */
@@ -37965,7 +38509,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["StreamUrlResponse"];
+                };
+            };
+            /** @description The audio-masked copy is still rendering; retry after Retry-After. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreamUrlPreparing"];
                 };
             };
             /** @description Validation Error */
@@ -38183,12 +38736,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The summary as a Markdown download. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "text/markdown": string;
+                };
             };
             /** @description Validation Error */
             422: {
@@ -38212,13 +38767,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The thumbnail image. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "image/*": string;
                 };
             };
             /** @description Validation Error */
@@ -39818,13 +40373,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The organization's audit events as a download. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                    "text/csv": string;
                 };
             };
             /** @description Validation Error */
@@ -43785,7 +44343,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SpeakerListItem"][] | components["schemas"]["SpeakerFilterOption"][];
                 };
             };
             /** @description Validation Error */
@@ -47661,7 +48219,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ReadinessResponse"];
                 };
             };
         };
@@ -47685,7 +48243,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/scim+json": components["schemas"]["SCIMGroupList"];
                 };
             };
             /** @description Validation Error */
@@ -47718,7 +48276,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/scim+json": components["schemas"]["SCIMGroupResource"];
                 };
             };
             /** @description Validation Error */
@@ -47749,7 +48307,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/scim+json": components["schemas"]["SCIMGroupResource"];
                 };
             };
             /** @description Validation Error */
@@ -47784,7 +48342,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/scim+json": components["schemas"]["SCIMGroupResource"];
                 };
             };
             /** @description Validation Error */
@@ -47848,7 +48406,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/scim+json": components["schemas"]["SCIMGroupResource"];
                 };
             };
             /** @description Validation Error */
@@ -47877,7 +48435,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/scim+json": components["schemas"]["SCIMResourceTypeList"];
                 };
             };
         };
@@ -47899,7 +48457,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/scim+json": components["schemas"]["SCIMResourceType"];
                 };
             };
             /** @description Validation Error */
@@ -47928,7 +48486,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/scim+json": components["schemas"]["SCIMSchemaList"];
                 };
             };
         };
@@ -47950,7 +48508,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/scim+json": components["schemas"]["SCIMSchemaDocument"];
                 };
             };
             /** @description Validation Error */
@@ -47979,7 +48537,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/scim+json": components["schemas"]["SCIMServiceProviderConfig"];
                 };
             };
         };
@@ -48003,7 +48561,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/scim+json": components["schemas"]["SCIMUserList"];
                 };
             };
             /** @description Validation Error */
@@ -48036,7 +48594,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/scim+json": components["schemas"]["SCIMUserResource"];
                 };
             };
             /** @description Validation Error */
@@ -48067,7 +48625,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/scim+json": components["schemas"]["SCIMUserResource"];
                 };
             };
             /** @description Validation Error */
@@ -48102,7 +48660,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/scim+json": components["schemas"]["SCIMUserResource"];
                 };
             };
             /** @description Validation Error */
@@ -48166,7 +48724,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/scim+json": components["schemas"]["SCIMUserResource"];
                 };
             };
             /** @description Validation Error */

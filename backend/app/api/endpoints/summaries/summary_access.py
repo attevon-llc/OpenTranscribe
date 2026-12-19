@@ -21,6 +21,7 @@ from app.api.deps_context import get_current_context
 from app.api.deps_context import refuse_under_support_grant
 from app.api.endpoints.auth import get_current_active_user
 from app.api.hold_refusal import refuse_reprocess_if_held
+from app.api.response_docs import body_response
 from app.auth.audit_events import AuditEventType
 from app.core.exceptions import DomainError
 from app.db.base import get_db
@@ -96,6 +97,7 @@ def get_file_summary(
 @router.get(
     "/{file_uuid}/summary/export",
     response_class=Response,
+    responses=body_response("The summary as a Markdown download.", "text/markdown"),
     dependencies=[Depends(refuse_under_support_grant)],
 )
 def export_summary(

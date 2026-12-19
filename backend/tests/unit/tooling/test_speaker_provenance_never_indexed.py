@@ -58,8 +58,8 @@ _GUARDED_FILES = (
     "tasks/search/reindex_task.py",
     "tasks/search/rename_digest_task.py",
     "tasks/search/rename_propagation_task.py",
-    "tasks/embedding_migration_v4_scope.py",
-    "tasks/speaker_embedding_migration.py",
+    "tasks/embeddings/embedding_migration_v4_scope.py",
+    "tasks/embeddings/speaker_embedding_migration.py",
     "services/speakers/speaker_rename_tracker.py",
 )
 
@@ -99,8 +99,8 @@ def test_the_guard_covers_real_files():
     covered = {p.relative_to(APP).as_posix() for p in paths}
     for known in (
         "services/clustering/verification.py",
-        "tasks/embedding_migration_v4_scope.py",
-        "tasks/speaker_embedding_migration.py",
+        "tasks/embeddings/embedding_migration_v4_scope.py",
+        "tasks/embeddings/speaker_embedding_migration.py",
         "services/speakers/speaker_rename_tracker.py",
         "services/summaries/prompt_manager.py",
         "api/endpoints/chat/messages.py",

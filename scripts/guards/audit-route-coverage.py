@@ -68,6 +68,7 @@ import re
 import sys
 import tempfile
 from collections.abc import Callable
+from typing import Any
 
 _REPO = pathlib.Path(__file__).resolve().parent.parent.parent
 _BACKEND = _REPO / 'backend'
@@ -96,7 +97,7 @@ _EXPAND_CAP = 32
 _HELPER_DEPTH = 3  # helper calls followed before a URL counts as unknown
 
 
-def _load_app():
+def _load_app() -> Any:
     """Import the FastAPI app with the env it needs, without touching a real deployment."""
     scratch = pathlib.Path(os.environ.get('TMPDIR') or tempfile.gettempdir()) / 'ot-route-audit'
     for sub in ('uploads', 'models', 'temp'):
@@ -887,7 +888,7 @@ def _selftest() -> int:
 # --------------------------------------------------------------------------------------
 
 
-def _collect_routes(app) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+def _collect_routes(app: Any) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
     """``(http_routes, websocket_routes)`` as ``(method, path)`` pairs."""
     http: list[tuple[str, str]] = []
     websockets: list[tuple[str, str]] = []

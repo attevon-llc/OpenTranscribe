@@ -94,6 +94,27 @@ pub(crate) fn settings() -> Settings {
     s
 }
 
+/// Serves `settings` with the real registration, runs `probe` against its HTTP address and stops
+/// the engine again.
+pub(crate) async fn serving_registered<T, Fut: Future<Output = T>>(
+    settings: Settings,
+    probe: impl FnOnce(SocketAddr) -> Fut,
+) -> T {
+    let secret = Secret::from_bytes(SECRET.as_bytes()).unwrap();
+    let bound = serve::bind(settings, secret, ot_engine_server::routes::register)
+        .await
+        .unwrap();
+    let http = bound.http_addr().unwrap();
+    let (stop, stopped) = oneshot::channel::<()>();
+    let done = tokio::spawn(bound.run(async move {
+        let _ = stopped.await;
+    }));
+    let out = probe(http).await;
+    let _ = stop.send(());
+    done.await.unwrap();
+    out
+}
+
 pub(crate) async fn start(settings: Settings) -> Engine {
     start_with(settings, |_| {}).await
 }

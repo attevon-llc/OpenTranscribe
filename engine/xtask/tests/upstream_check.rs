@@ -552,11 +552,8 @@ fn vendor_into_a_git_ignored_directory_inside_a_repository_still_applies_the_pat
     }
 }
 
-#[test]
-fn vendor_applies_only_the_crate_part_of_a_workspace_patch() {
-    let world = World::in_workspace("vendor-workspace", "crates/demo");
-    // The patch is made in the repository, so it replays there as it is.
-    world.passes(&["--offline", "--local", "--online"]);
+/// Vendors the demo package, requires success and the patched `lib.txt`, and returns the vendored dir.
+fn vendor_and_expect_patched_lib(world: &World) -> PathBuf {
     let registry = world.registry();
     let out = world.vendor(&registry);
     assert!(
@@ -569,6 +566,15 @@ fn vendor_applies_only_the_crate_part_of_a_workspace_patch() {
         std::fs::read_to_string(vendored.join("lib.txt")).expect("read"),
         "one\ntwo\nthree\n"
     );
+    vendored
+}
+
+#[test]
+fn vendor_applies_only_the_crate_part_of_a_workspace_patch() {
+    let world = World::in_workspace("vendor-workspace", "crates/demo");
+    // The patch is made in the repository, so it replays there as it is.
+    world.passes(&["--offline", "--local", "--online"]);
+    let vendored = vendor_and_expect_patched_lib(&world);
     assert!(vendored.join("Cargo.toml").is_file());
     // The changelog is upstream's, not the package's, and the scratch tree is gone.
     assert!(!vendored.join("CHANGELOG.md").exists());
@@ -579,18 +585,7 @@ fn vendor_applies_only_the_crate_part_of_a_workspace_patch() {
 fn vendor_skips_the_changes_under_outside_package_and_still_proves_the_rest_landed() {
     let world = World::with_outside_package("vendor-outside");
     world.passes(&["--offline", "--local", "--online"]);
-    let registry = world.registry();
-    let out = world.vendor(&registry);
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let vendored = world.root.join("vendored/demo");
-    assert_eq!(
-        std::fs::read_to_string(vendored.join("lib.txt")).expect("read"),
-        "one\ntwo\nthree\n"
-    );
+    let vendored = vendor_and_expect_patched_lib(&world);
     assert!(!vendored.join("tools").exists());
 }
 

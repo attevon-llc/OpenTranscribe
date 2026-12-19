@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sourced by scripts/test/e2e/update-visual-baselines.sh: the gate that proves the capture stack's
-# library is exactly the seed corpus. Needs the caller's log(), colours, DRY_RUN, BACKEND_PORT,
+# library is exactly the seed corpus. Needs the caller's log_note (scripts/lib/log.sh), colours, DRY_RUN, BACKEND_PORT,
 # SEED_MANIFEST, FRESH_NAME and VENV_PY.
 
 # The capture must photograph EXACTLY the seed corpus and nothing else.
@@ -18,7 +18,7 @@
 # failure, never a vacuous pass. ONE heredoc on purpose: the unit test extracts it by index.
 assert_corpus_is_the_seed() {
     $DRY_RUN && return 0
-    log "${BLUE}⏳ Waiting for seeded media to finish, then checking the library is exactly the seed…${NC}"
+    log_note "${BLUE}⏳ Waiting for seeded media to finish, then checking the library is exactly the seed…${NC}"
     OT_BACKEND_URL="http://localhost:${BACKEND_PORT}" OT_SEED_MANIFEST="$SEED_MANIFEST" \
         OT_FRESH_NAME="$FRESH_NAME" "$VENV_PY" - <<'PYEOF' || return 1
 import collections

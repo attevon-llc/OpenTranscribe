@@ -14,10 +14,14 @@
 )]
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+
+#[path = "common/punkt.rs"]
+mod punkt;
 
 use ot_engine_text::Lexical;
 use ot_engine_text::native::lexical::{NltkLexical, Treebank};
+use punkt::punkt_tab;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -41,25 +45,6 @@ fn goldens() -> Golden {
     let text = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
     serde_json::from_str(&text).unwrap()
-}
-
-fn punkt_tab() -> PathBuf {
-    let tab = |root: PathBuf| root.join("tokenizers/punkt_tab");
-    let mut candidates: Vec<PathBuf> = std::env::var_os("OT_PUNKT_TAB_DIR")
-        .map(PathBuf::from)
-        .into_iter()
-        .collect();
-    if let Some(paths) = std::env::var_os("NLTK_DATA") {
-        candidates.extend(std::env::split_paths(&paths).map(tab));
-    }
-    if let Some(home) = std::env::var_os("HOME") {
-        candidates.push(tab(Path::new(&home).join("nltk_data")));
-    }
-    candidates
-        .iter()
-        .find(|dir| dir.join("english/ortho_context.tab").is_file())
-        .cloned()
-        .unwrap_or_else(|| panic!("NLTK punkt_tab is not installed; looked in {candidates:?}"))
 }
 
 #[test]

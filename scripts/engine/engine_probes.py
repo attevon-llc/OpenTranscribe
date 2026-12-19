@@ -46,6 +46,7 @@ import time
 import uuid
 from collections.abc import Callable
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 SCORE_SCHEMA = 'ot-parity-score/v1'
@@ -285,7 +286,9 @@ def build_request(pb: Any, args: argparse.Namespace, assigned: bool) -> Any:
     )
 
 
-def _grpc_session(args: argparse.Namespace, assigned: bool):
+def _grpc_session(
+    args: argparse.Namespace, assigned: bool
+) -> tuple[ModuleType, Any, Any, list[tuple[str, str]], type[Any]]:
     """Stubs, request (stamped with the features it needs) and auth metadata; needs ``app``."""
     try:
         import grpc

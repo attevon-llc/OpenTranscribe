@@ -113,7 +113,7 @@ def structured_summary_text(summary_data: dict[str, Any], budget_chars: int) -> 
     return text
 
 
-def _load_app_functions():
+def _load_app_functions() -> dict[str, Any]:
     """Import the real production functions the candidates are built from."""
     from app.services.chat.citations import DIGEST_SNIPPET_CHARS
     from app.services.chat.mapreduce.file_summaries import _summary_highlight_text

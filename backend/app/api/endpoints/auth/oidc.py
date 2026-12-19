@@ -44,6 +44,8 @@ from app.auth.token_service import token_service
 from app.core.config import settings
 from app.db.base import get_db
 from app.models.refresh_token import RefreshToken
+from app.schemas.session_responses import OIDCAuthorizationUrl
+from app.schemas.user import Token
 from app.services.auth.idp_login_sync import sync_oidc_user_to_db
 
 router = APIRouter()
@@ -61,7 +63,7 @@ _oidc_state_store = OIDCStateStore()
 _OIDC_STATE_EXPIRY_SECONDS = 600
 
 
-@router.get("/oidc/login")
+@router.get("/oidc/login", response_model=OIDCAuthorizationUrl)
 @limiter.limit(get_auth_rate_limit())
 async def oidc_login(
     request: Request, response: Response, db: Session = Depends(get_db)
@@ -175,7 +177,7 @@ def _store_session_id_token(db: Session, session_row: RefreshToken, id_token: st
         logger.warning(f"Failed to store the OIDC id_token on the session row: {e}", exc_info=True)
 
 
-@router.get("/oidc/callback")
+@router.get("/oidc/callback", response_model=Token)
 @limiter.limit(get_auth_rate_limit())
 async def oidc_callback(
     request: Request,

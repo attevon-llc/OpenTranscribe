@@ -76,18 +76,22 @@ def words_annotation(
     from pyannote.core import Annotation, Segment
 
     timed = sorted(
-        (w for w in ref.words if w.start is not None and w.end is not None and w.speaker),
-        key=lambda w: (w.start, w.end),
+        (
+            (w.start, w.end, w.speaker)
+            for w in ref.words
+            if w.start is not None and w.end is not None and w.speaker
+        ),
+        key=lambda t: (t[0], t[1]),
     )
     if not timed:
         raise ValueError(f'{uri}: no timed, speaker-labelled reference words for --ref-turns words')
     runs: dict[str, list[list[float]]] = {}
-    for w in timed:
-        spans = runs.setdefault(w.speaker, [])
-        if spans and w.start - spans[-1][1] <= merge_gap_s:
-            spans[-1][1] = max(spans[-1][1], w.end)
+    for start, end, speaker in timed:
+        spans = runs.setdefault(speaker, [])
+        if spans and start - spans[-1][1] <= merge_gap_s:
+            spans[-1][1] = max(spans[-1][1], end)
         else:
-            spans.append([w.start, w.end])
+            spans.append([start, end])
     ann = Annotation(uri=uri)
     for speaker, spans in runs.items():
         for i, (start, end) in enumerate(spans):

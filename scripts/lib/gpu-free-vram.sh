@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sourced by scripts/test/e2e/update-visual-baselines.sh: refuse a GPU stack start when the card is full.
-# Needs the caller's log(), colour vars, DRY_RUN and EXIT_PRECONDITION.
+# Needs the caller's log_note (scripts/lib/log.sh), colour vars, DRY_RUN and EXIT_PRECONDITION.
 
 # The capture stack transcribes the seed corpus on a real GPU. 2026-11-14: another idle
 # compose stack held 7.3 GB of the 12 GB card, every seed file died with CUDA OOM, and the
@@ -27,21 +27,21 @@ _gpu_holder_projects() {
 assert_gpu_has_free_vram() {
     local idx="$1" free holders
     if ! command -v nvidia-smi >/dev/null 2>&1; then
-        log "${YELLOW}(GPU free-memory check skipped: nvidia-smi not on PATH)${NC}"
+        log_note "${YELLOW}(GPU free-memory check skipped: nvidia-smi not on PATH)${NC}"
         return 0
     fi
     free="$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits -i "$idx" 2>/dev/null | tr -d ' \n' || true)"
     if ! [[ "$free" =~ ^[0-9]+$ ]]; then
-        log "${YELLOW}(GPU ${idx} free memory unreadable; check skipped)${NC}"
+        log_note "${YELLOW}(GPU ${idx} free memory unreadable; check skipped)${NC}"
         return 0
     fi
-    log "GPU ${idx}: ${free} MiB free, capture stack needs ${MIN_FREE_VRAM_MB} MiB"
+    log_note "GPU ${idx}: ${free} MiB free, capture stack needs ${MIN_FREE_VRAM_MB} MiB"
     ((free >= MIN_FREE_VRAM_MB)) && return 0
     holders="$(_gpu_holder_projects "$idx")"
-    log "${RED}❌ GPU ${idx} has only ${free} MiB free (need ${MIN_FREE_VRAM_MB}). Held by: ${holders:-unknown}${NC}"
-    log "   Stop that stack yourself (this script never stops anything) or pass --gpu-device N."
+    log_note "${RED}❌ GPU ${idx} has only ${free} MiB free (need ${MIN_FREE_VRAM_MB}). Held by: ${holders:-unknown}${NC}"
+    log_note "   Stop that stack yourself (this script never stops anything) or pass --gpu-device N."
     if $DRY_RUN; then
-        log "${YELLOW}(dry run — would refuse with exit ${EXIT_PRECONDITION})${NC}"
+        log_note "${YELLOW}(dry run — would refuse with exit ${EXIT_PRECONDITION})${NC}"
         return 0
     fi
     return "$EXIT_PRECONDITION"

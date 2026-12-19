@@ -229,6 +229,8 @@ def row_e2(
     queries = vendor_ok = base_ok = band_changes = 0
     rows = []
     for s in vendor.speakers:
+        if not s.participant:
+            continue
         theirs = base.get((s.recording, s.participant))
         enrolled = matching.profiles(enrol, s.recording)
         if theirs is None or s.participant not in enrolled or theirs.speech_s < min_speech_s:

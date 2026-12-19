@@ -1,12 +1,12 @@
 """Alembic environment: runs migrations online or offline."""
 
 import importlib
-import os
 import sys
 from logging.config import fileConfig
+from pathlib import Path
 
 # Add the parent directory to Python path BEFORE app imports
-sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 from dotenv import load_dotenv
 from sqlalchemy import engine_from_config
@@ -69,13 +69,11 @@ importlib.import_module("app.models")  # registers every table on Base
 
 target_metadata = Base.metadata
 
-# other values from the config, defined by the needs of env.py,
-# can be acquired:
-# my_important_option = config.get_main_option("my_important_option")
-# ... etc.
+# Other values from the config, defined by the needs of env.py, are read with
+# config.get_main_option(<name>).
 
 
-def run_migrations_offline():
+def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
 
     This configures the context with just a URL
@@ -99,7 +97,7 @@ def run_migrations_offline():
         context.run_migrations()
 
 
-def run_migrations_online():
+def run_migrations_online() -> None:
     """Run migrations in 'online' mode.
 
     In this scenario we need to create an Engine

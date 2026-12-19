@@ -36,6 +36,7 @@ from app.auth.mfa import MFAService
 from app.db.base import get_db
 from app.models.user import User
 from app.models.user_mfa import UserMFA
+from app.schemas.session_responses import MessageResponse
 from app.schemas.user import MFADisableRequest
 from app.schemas.user import MFASetupResponse
 from app.schemas.user import MFAStatusResponse
@@ -390,7 +391,7 @@ def verify_mfa(
     )
 
 
-@router.post("/mfa/disable")
+@router.post("/mfa/disable", response_model=MessageResponse)
 @limiter.limit(get_auth_rate_limit(), key_func=user_or_ip_key)
 def disable_mfa(
     request: Request,

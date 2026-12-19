@@ -103,7 +103,7 @@ phase_16_rollback_and_assert() {
     # any FROM predating v0.5.0. The endpoint itself (commit 5d4f9164) and the
     # ARG APP_VERSION build-arg contract it depends on (commit c8a332e8) were
     # both added IN v0.5.0. Measured directly: v0.4.1's worktree has no
-    # backend/app/api/endpoints/version.py and no ARG line in Dockerfile.prod, (move-map: keep)
+    # backend/app/api/endpoints/system/version.py and no ARG line in Dockerfile.prod, (move-map: keep)
     # and the phase-06 `before` snapshot (captured from the live FROM stack,
     # before any upgrade ran) already recorded {"version":"unavailable"} --
     # so this was never about the rollback, the route is simply a 404 on that

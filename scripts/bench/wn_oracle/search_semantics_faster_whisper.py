@@ -24,7 +24,7 @@ replays. Sections:
 
 CPU only, no network, about a second. Seeded, so the output is byte-identical run to run.
 
-    backend/venv/bin/python -I scripts/bench/wn_oracle/search_semantics_faster_whisper.py \
+    scripts/bench/run-in-v070.sh -I scripts/bench/wn_oracle/search_semantics_faster_whisper.py \
         --out engine/crates/ot-whisper/tests/fixtures/faster_whisper_search.json
 
 Exit 0 on success, 2 on bad arguments.

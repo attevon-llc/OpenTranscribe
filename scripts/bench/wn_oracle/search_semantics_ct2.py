@@ -25,7 +25,7 @@ hotword prompts, sampling) and every result is recorded.
 
 CPU only (``CUDA_VISIBLE_DEVICES`` is cleared before torch loads); no network; about 10 s.
 
-    backend/venv/bin/python -I scripts/bench/wn_oracle/search_semantics_ct2.py \
+    scripts/bench/run-in-v070.sh -I scripts/bench/wn_oracle/search_semantics_ct2.py \
         --out engine/crates/ot-whisper/tests/fixtures/ct2_search.json
 
 Exit 0 on success, 2 on bad arguments.

@@ -9,12 +9,12 @@ wrote, never recomputed) and runs each requested *cell* over every recording of 
     pyannote:scipy:f32            same, centroid linkage in float32                (W-5)
     rust                          speakrs, through `diar_bank cluster`             (W-3)
 
-Run with ``backend/venv/bin/python``; CPU only (CUDA is hidden before torch loads). Reports, per
+Run with ``scripts/bench/run-in-v070.sh``; CPU only (CUDA is hidden before torch loads). Reports, per
 recording and pooled: each cell's cluster count; the agreement of every pair of cells' hard
 clusters on active (chunk, speaker) slots after optimal label mapping; the count of AHC training
 rows whose label differs between pyannote cells; and, with ``--refs``, each cell's DER and JER.
 
-    backend/venv/bin/python scripts/bench/speaker_bank/swap.py --emb a0851d95e15795e9 \\
+    scripts/bench/run-in-v070.sh scripts/bench/speaker_bank/swap.py --emb a0851d95e15795e9 \\
         --cell pyannote --cell pyannote:root-height --cell pyannote:scipy:f32 --out swap_w4.json
 
 The bank's own ``hard_clusters`` (what the producer stored) join as the ``stored`` column. Exit 0

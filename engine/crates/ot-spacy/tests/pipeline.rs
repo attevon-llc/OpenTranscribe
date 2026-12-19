@@ -1,6 +1,6 @@
 //! Parity of the whole `en_core_web_sm` pipeline with Python spaCy.
 //!
-//! Goldens come from `scripts/bench/spacy_oracle/dump_pipeline.py` (CPU, the backend venv's spaCy
+//! Goldens come from `scripts/bench/spacy_oracle/dump_pipeline.py` (CPU, the pinned v0.7.0 image's spaCy
 //! 3.8.18). `pipeline_inhouse.golden.jsonl` holds only in-house strings and is committed. Each
 //! document carries what the attribute ruler received from the model components, so the rule
 //! half (attribute ruler + lemmatizer) is tested on every run without the model weights, against

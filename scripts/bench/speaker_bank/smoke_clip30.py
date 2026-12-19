@@ -4,9 +4,9 @@
 Cuts the Karpathy hand-labelled reference RTTM to the clip's first 30 s, exports labels and the
 ``turn`` and ``speaker`` vectors into a throw-away bank under ``.claude/tmp/``, verifies it and
 prints what came out. Loads the community-1 embedding weights from the local Hugging Face cache
-(no network) and runs on the CPU, so it needs ``backend/venv`` and a few minutes. No synthetic audio.
+(no network) and runs on the CPU, so it needs the v0.7.0 image (``run-in-v070.sh``) and a few minutes. No synthetic audio.
 
-    backend/venv/bin/python scripts/bench/speaker_bank/smoke_clip30.py [--keep]
+    scripts/bench/run-in-v070.sh scripts/bench/speaker_bank/smoke_clip30.py [--keep]
 """
 
 from __future__ import annotations

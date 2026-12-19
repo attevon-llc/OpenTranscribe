@@ -31,7 +31,7 @@
 #   -h, --help
 #
 # Environment: OT_FORBIDDEN_GPUS (default 0); WN_PYTHON, the interpreter for the scorers (default
-# the main checkout's backend venv); UV_CACHE_DIR (default <main checkout>/.claude/tmp/uv-cache);
+# scripts/bench/run-in-v070.sh, the pinned v0.7.0 image); UV_CACHE_DIR (default <main checkout>/.claude/tmp/uv-cache);
 # CARGO_TARGET_DIR (default <repo>/.claude/tmp/cargo-target/wn-legs). Audio and references are
 # read in place, never copied; the run directory gets symlinks to the three references.
 set -euo pipefail
@@ -118,7 +118,7 @@ fi
 models_dir="${models_dir:-$main_checkout/.claude/tmp/wn-models}"
 fw_dir="${fw_dir:-$main_checkout/.claude/tmp/wn-fw-models}"
 refs="${refs:-$main_checkout/benchmark/parity_refs}"
-py="${WN_PYTHON:-$main_checkout/backend/venv/bin/python}"
+py="${WN_PYTHON:-$here/../run-in-v070.sh}"
 export UV_CACHE_DIR="${UV_CACHE_DIR:-$main_checkout/.claude/tmp/uv-cache}"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$LEG_REPO/.claude/tmp/cargo-target/wn-legs}"
 if ((LEG_DRY_RUN == 0)); then
@@ -167,6 +167,7 @@ while IFS=$'\t' read -r kind rid sub; do
     [[ "$kind" == refs ]] || continue
     leg_step 1 ln -sfn "$refs/$sub/$rid.json" "$out/refs/$rid.json"
 done <<<"$plan"
+leg_v070_mounts "$out" -- "$refs" /mnt/nas/datasets/speech "$main_checkout/benchmark"
 for side in fw native; do
     hyp_dir="$(leg_system_dir "$out/$side")"
     leg_step "$step_timeout" "$py" "$LEG_REPO/scripts/bench/score_asr_parity.py" --hyp "$hyp_dir" \

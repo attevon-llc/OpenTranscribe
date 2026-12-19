@@ -13,7 +13,7 @@ r"""O-gliner: GLiNER-PII's whole forward pass on the texts Presidio hands it, FP
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 \\
     HF_HOME=<main checkout>/models/huggingface \\
-        backend/venv/bin/python -I scripts/bench/encoder_oracle/gliner_refs.py \\
+        scripts/bench/run-in-v070.sh -I scripts/bench/encoder_oracle/gliner_refs.py \\
         --out <main checkout>/.claude/work/model-parity/gliner-refs \\
         --manifest engine/crates/ot-engine-text/tests/fixtures/gliner_refs.sha256
 

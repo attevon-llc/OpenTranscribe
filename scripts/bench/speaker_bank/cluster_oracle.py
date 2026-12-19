@@ -12,9 +12,9 @@ clipped to [0, 2], scipy complete linkage, ``fcluster(t = 1 - threshold, "distan
             or under the cut. The vectors stay in the bank; the ignored ``tests/bank_parity.rs``
             reads them by path (leg C-2) and fails when they are absent.
 
-    backend/venv/bin/python scripts/bench/speaker_bank/cluster_oracle.py golden --key 5d5e9edd98fa7e30 \\
+    scripts/bench/run-in-v070.sh scripts/bench/speaker_bank/cluster_oracle.py golden --key 5d5e9edd98fa7e30 \\
         --recordings ES2004a,ES2004b --thresholds 0.5,0.75 --out golden.json
-    backend/venv/bin/python scripts/bench/speaker_bank/cluster_oracle.py oracle --key 7af9b7dc8fba0d96 \\
+    scripts/bench/run-in-v070.sh scripts/bench/speaker_bank/cluster_oracle.py oracle --key 7af9b7dc8fba0d96 \\
         --set b3 --threshold 0.75 --out oracle.json
 
 Exit 0 on success, 1 on a bank refusal.

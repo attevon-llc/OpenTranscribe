@@ -1,6 +1,6 @@
 r"""Generate the data ot-pii reads, from the Python Presidio is run under (plan section 11.6).
 
-    CUDA_VISIBLE_DEVICES= backend/venv/bin/python -I scripts/bench/pii_oracle/gen_data.py \\
+    CUDA_VISIBLE_DEVICES= scripts/bench/run-in-v070.sh -I scripts/bench/pii_oracle/gen_data.py \\
         --out engine/crates/ot-pii/data
 
 ot-pii ports v0.7.0's Presidio pattern recognizers. Their behaviour depends on data that lives

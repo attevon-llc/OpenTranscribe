@@ -30,7 +30,8 @@
 #
 # The engine is started here under `timeout` and stopped with SIGTERM (its documented drain) when
 # the jobs are done; it is this script's own child, nothing else is signalled. Environment:
-# OT_FORBIDDEN_GPUS (default 0); WN_PYTHON (default the main checkout's backend venv).
+# OT_FORBIDDEN_GPUS (default 0); WN_PYTHON (the engine client: default the main checkout's backend venv,
+# which carries the app.engine_client package), WN_SCORER_PYTHON (the scorers, default scripts/bench/run-in-v070.sh).
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -101,6 +102,7 @@ main_checkout="$(leg_main_checkout)" || leg_die "cannot resolve the main checkou
 refs="${refs:-$main_checkout/benchmark/parity_refs}"
 v070="${v070:-$main_checkout/benchmark/results/v080/baseline3/v070-app}"
 py="${WN_PYTHON:-$main_checkout/backend/venv/bin/python}"
+scorer_py="${WN_SCORER_PYTHON:-$here/../run-in-v070.sh}"
 for need in "$bin" "$opfile" "$secret" "$refs" "$v070" "$py"; do
     [[ -n "$need" && -e "$need" ]] || leg_die "missing '$need' (see --help)"
 done
@@ -175,13 +177,14 @@ while IFS=$'\t' read -r rid sub; do
 done < <(python3 -c 'import json,sys; [print(f["recording_id"], f["refs"], sep="\t") for f in json.load(open(sys.argv[1]))["files"]]' \
     "$files")
 karpathy_dir="$(audio_root karpathy)"
-leg_step "$step_timeout" "$py" "$LEG_REPO/scripts/bench/score_asr_parity.py" --hyp "$out/hyp/engine" \
+leg_v070_mounts "$out" -- "$refs" "$v070" /mnt/nas/datasets/speech "$karpathy_dir"
+leg_step "$step_timeout" "$scorer_py" "$LEG_REPO/scripts/bench/score_asr_parity.py" --hyp "$out/hyp/engine" \
     --ref "$out/refs" --recordings "$recording_ids" --out "$out/scores/asr_engine.json"
 for system in engine engine-rawdiar; do
     for rid in ${recording_ids//,/ }; do
         root=/mnt/nas/datasets/speech
         [[ "$rid" == karpathy_full ]] && root="$karpathy_dir"
-        leg_step "$step_timeout" "$py" "$LEG_REPO/scripts/bench/score_diar_parity.py" --hyp "$out/hyp/$system" \
+        leg_step "$step_timeout" "$scorer_py" "$LEG_REPO/scripts/bench/score_diar_parity.py" --hyp "$out/hyp/$system" \
             --ref "$out/refs" --recordings "$rid" --rttm-root "$root" \
             --out "$out/scores/diar_${system}_$rid.json"
     done

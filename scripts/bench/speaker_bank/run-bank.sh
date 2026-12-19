@@ -6,7 +6,8 @@
 #   --gpu N              card to use: idle, never GPU 0 (required)
 #   --set NAME           recording set of docs/results/benchmark-corpus/speaker_bank_sets.json (default small)
 #   --producers LIST     reference, v070-pyannote, v070-native, rust-speakrs (default: reference)
-#   --v070-image IMAGE   the v0.7.0 backend image; required for v070-pyannote and v070-native
+#   --v070-image IMAGE   the v0.7.0 backend image for v070-pyannote and v070-native (default: the pin of
+#                        scripts/bench/v070-oracle/IMAGE; `reference` always runs in that pinned image)
 #   --baseline-commit C  recorded as code_commit of the v0.7.0 producers (default a213e319d)
 #   --sidecar-url URL    running v0.7.0 diar-native sidecar (v070-native)
 #   --native-models-dir D  that sidecar's /models export; its *.onnx are hashed into the key
@@ -89,13 +90,14 @@ IFS=, read -r -a plist <<<"$producers"
 for p in "${plist[@]}"; do
     case "$p" in
         reference | rust-speakrs) ;;
-        v070-pyannote) [[ -n "$image" ]] || leg_die "$p needs --v070-image" ;;
-        v070-native) [[ -n "$image" && -n "$shared_dir" ]] || leg_die "$p needs --v070-image and --shared-dir" ;;
+        v070-pyannote) ;;
+        v070-native) [[ -n "$shared_dir" ]] || leg_die "$p needs --shared-dir" ;;
         *) leg_die "unknown producer '$p'" ;;
     esac
 done
 
 main="$(leg_main_checkout)"
+image="${image:-$(tr -d '[:space:]' <"$here/../v070-oracle/IMAGE")}"
 export OT_SPEAKER_BANK_ROOT="${OT_SPEAKER_BANK_ROOT:-$main/benchmark/speaker_bank}"
 py="$main/backend/venv/bin/python"
 bank=("$py" "$here/bank.py")
@@ -119,7 +121,12 @@ tsv="$LEG_REPO/.claude/tmp/bank-$set_name.tsv"
 for p in "${plist[@]}"; do
     case "$p" in
         reference)
-            leg_step "$step_timeout" "${bank[@]}" export --set "$set_name" --producers reference --device cuda
+            # pyannote is not in the host venv: the pinned v0.7.0 image runs it (the bank root is rw).
+            export HF_HOME="${HF_HOME:-$HOME/.cache/huggingface}" HF_HUB_OFFLINE=1
+            leg_step "$step_timeout" "$here/../run-in-v070.sh" --gpu "$gpu" --rw "$OT_SPEAKER_BANK_ROOT" \
+                --ro "$HF_HOME" --ro /mnt/nas/datasets/speech \
+                --ro "$main/backend/tests/eval/diarization_boundary_corpus" "$here/bank.py" \
+                export --set "$set_name" --producers reference --device cuda
             ;;
         v070-pyannote | v070-native)
             # In the v0.7.0 image: the environment that shipped (Python 3.13, the fork, torch).

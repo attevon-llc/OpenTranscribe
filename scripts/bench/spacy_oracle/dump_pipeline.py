@@ -1,6 +1,6 @@
 """Python spaCy oracle for the whole en_core_web_sm pipeline in ot-spacy (RF-S3, plan §4.2-4.3).
 
-    PY="env CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I"
+    PY="env CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 scripts/bench/run-in-v070.sh -I"
     $PY scripts/bench/spacy_oracle/dump_pipeline.py --in-house --out FILE        (committed goldens)
     $PY scripts/bench/spacy_oracle/dump_pipeline.py --inputs DOCS.jsonl --out FILE  (E21 / B3, not committed)
 

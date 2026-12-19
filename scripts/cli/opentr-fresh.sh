@@ -145,8 +145,8 @@ fresh_generate_overlay() {
                 # A --port-offset stack is served from an OFFSET Vite origin
                 # (http://localhost:<5173+offset>), but backend/app/core/config.py's
                 # CORS_ORIGINS default is the two UNOFFSET dev URLs. The WebSocket
-                # handshake's origin check (_origin_is_allowed,
-                # backend/app/api/websockets.py — #903's anti-hijacking fix, kept
+                # handshake's origin check (origin_is_allowed,
+                # backend/app/api/websockets/handshake.py — #903's anti-hijacking fix, kept
                 # exact-match on purpose) then rejects every connection from this
                 # stack with 403 (issue #968). Fix is the allowlist, not the check:
                 # append this stack's own offset origins to the two defaults.

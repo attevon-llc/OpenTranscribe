@@ -183,3 +183,19 @@ def test_docker_scan_reads_dockerfile_variants_but_not_dockerignore(tmp_path: Pa
         "Dockerfile.prod",
         "x/Dockerfile.lite",
     ]
+
+
+def test_allowlisted_clone_passes_and_is_not_also_baselined(tmp_path: Path) -> None:
+    (tmp_path / "allowlists").mkdir()
+    (tmp_path / "baselines").mkdir()
+    (tmp_path / "allowlists" / "duplicates.txt").write_text(
+        "a.py\t1\tsingle-file-installer: standalone copy that must run with no siblings\n"
+    )
+    rep = tmp_path / "report.json"
+    rep.write_text(report(clone("a.py", "b.py")), encoding="utf-8")
+    base = tmp_path / "baselines" / "duplicates.txt"
+    base.write_text(f"b.py\t1\t{REASON}\n", encoding="utf-8")
+    argv = ["--root", "/r", "--jscpd-json", str(rep), "--baseline", str(base)]
+    assert guard.main(argv) == 0
+    base.write_text(f"a.py\t1\t{REASON}\nb.py\t1\t{REASON}\n", encoding="utf-8")
+    assert guard.main(argv) == 1

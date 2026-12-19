@@ -14,7 +14,7 @@ The **Service tokens** tab of Settings → Authentication drives the admin API b
 
 ## Service accounts
 
-{/*shot: auth-service-tokens*/}
+![/settings > Authentication > Service tokens: Token list with status chips](/img/screenshots/auth/auth-service-tokens.png)
 
 Tokens belong to a **service account**, not to a person. A service account:
 

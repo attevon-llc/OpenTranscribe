@@ -1,0 +1,2 @@
+# FIX-DOCS: the upstream-patches folder moved under docs/research, so docs/ holds seven folders.
+backend/tests/unit/tooling/test_docs_folder_layout.py::test_no_folder_outside_the_eight	renamed: backend/tests/unit/tooling/test_docs_folder_layout.py::test_no_folder_outside_the_seven (same assertion over the seven-folder set)

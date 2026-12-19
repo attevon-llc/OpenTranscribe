@@ -1,0 +1,7 @@
+# <key> <TAB> count <TAB> reason. Infrastructure SQL sites (catalog and DDL, no request query) that no plan test can name.
+# The reason starts with a class (scripts/guards/_baseline.py ALLOWLIST_CLASSES).
+backend/app/db/concurrent_indexes.py	1	reasoned-exemption: infrastructure, K10 (BE-9c.2): pg_extension/pg_index probes and CREATE INDEX CONCURRENTLY of the post-upgrade index builder; catalog and DDL, no request query to plan
+backend/app/db/object_key_indexes.py	5	reasoned-exemption: infrastructure, K10 (BE-9c.2): post-upgrade build of the unique object-key indexes (pg_indexes probes, the one-off duplicate scan and cleanup that must read every row before CREATE UNIQUE INDEX); not a request query
+backend/app/db/probe_engine.py	1	reasoned-exemption: infrastructure, K10 (BE-9c.2): the readiness probe on its own engine (SELECT 1 and to_regclass/information_schema schema checks); catalog only
+backend/app/db/role_check.py	1	reasoned-exemption: infrastructure, K10 (BE-9c.2): the startup runtime-role audit (pg_roles, pg_class, has_table_privilege); catalog only
+backend/app/db/roles.py	1	reasoned-exemption: infrastructure, K10 (BE-9c.2): ALTER ROLE/GRANT reconciliation of the runtime role; catalog and DDL only

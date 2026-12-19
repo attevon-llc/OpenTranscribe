@@ -275,6 +275,7 @@ def main(argv: list[str] | None = None) -> int:
         here=Path(__file__).resolve(),
         marker=APP_DIR,
         baseline_name='sql_layer.txt',
+        allowlist_name='sql_layer.txt',
         scan=scan,
         unit='site(s)',
         heading=(

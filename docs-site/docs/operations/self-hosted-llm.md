@@ -2,7 +2,9 @@
 title: "Run a self-hosted LLM server"
 description: "Run a self-hosted LLM server"
 ---
-{/*shot: llm-connections-connect*/}
+
+![Add connection > Provider: Cloud and self-hosted groups](/img/screenshots/settings/llm-connections-provider-picker.png)
+![Add connection > Connect: API-key form](/img/screenshots/settings/llm-connections-connect.png)
 
 Part of [Performance Tuning](./performance-tuning.md).
 

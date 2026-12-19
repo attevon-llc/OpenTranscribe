@@ -3,7 +3,7 @@
 
 Three checks over ``docs-site/docs/`` on one shared baseline (``baselines/docs_pages.txt``):
 
-* ``route::<route>``: a route of ``baselines/docs_routes.txt`` (the snapshot of every route the
+* ``route::<route>``: a route of ``contracts/docs_routes.txt`` (the snapshot of every route the
   site published before the section regroup) is answered by neither a page nor a ``movedPages``
   redirect in ``docs-site/docusaurus.config.ts``. A redirect whose target page is missing is
   reported as ``redirect::<from>``. Never baseline a route: add the page or the redirect.
@@ -47,7 +47,7 @@ SECTIONS = frozenset(
 DOCS = Path('docs-site') / 'docs'
 CONFIG = Path('docs-site') / 'docusaurus.config.ts'
 SIDEBARS = Path('docs-site') / 'sidebars.ts'
-SNAPSHOT = Path('scripts') / 'guards' / 'baselines' / 'docs_routes.txt'
+SNAPSHOT = Path('scripts') / 'guards' / 'contracts' / 'docs_routes.txt'
 _GENERATED_HEAD = 4
 _FENCE = re.compile(r'^(```|~~~).*?^\1', re.DOTALL | re.MULTILINE)
 _IMAGE = re.compile(

@@ -16,7 +16,6 @@ import uuid as uuid_pkg
 from typing import Any
 from unittest.mock import patch
 
-import numpy as np
 import pytest
 
 import app.core.constants.privacy as privacy_constants
@@ -27,16 +26,18 @@ from app.models.speaker import Speaker
 from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.privacy.redact_view import redact_speaker_rows
-from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
+from tests.fixtures.speaker_cleanup_seams import RENAME_DELAY
 from tests.fixtures.speaker_cleanup_seams import VOICE_A
+from tests.fixtures.speaker_cleanup_seams import auto_accept_match
+from tests.fixtures.speaker_cleanup_seams import labelled_and_unlabelled
 from tests.fixtures.speaker_cleanup_seams import make_cluster
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
 from tests.fixtures.speaker_cleanup_seams import make_speaker
+from tests.fixtures.speaker_cleanup_seams import propagate_onto_typed_name
 
 pytestmark = pytest.mark.usefixtures("speaker_os_seams", "speaker_assignment_seams")
 
-_RENAME_DELAY = "app.tasks.search.rename_propagation_task.propagate_speaker_rename.delay"
 _UPDATE_TASK = "app.tasks.speakers.speaker_update_task.process_speaker_update_background.delay"
 
 
@@ -83,26 +84,13 @@ def _shown_while_off(db, user, speaker_id: int) -> str | None:
 
 def _auto_accept(db, user, speaker, match_name: str, *, profile_id: int | None = None) -> None:
     """Run the real upload-time matcher with one auto-accepted match."""
-    service = SpeakerMatchingService(db)
     match = {
         "confidence": 0.93,
         "suggested_name": match_name,
         "auto_accept": True,
         "profile_id": profile_id,
     }
-    with (
-        patch("app.services.speaker_matching.match_handling.add_speaker_embedding"),
-        patch("app.services.speaker_matching.match_handling.update_speaker_profile", create=True),
-        patch.object(SpeakerMatchingService, "find_and_store_speaker_matches"),
-        patch.object(SpeakerMatchingService, "_propagate_profile_assignment"),
-        patch.object(SpeakerMatchingService, "match_speaker_to_known_speakers", return_value=match),
-        patch(_RENAME_DELAY),
-    ):
-        service.process_speaker_embeddings_native(
-            media_file_id=int(speaker.media_file_id),
-            user_id=int(user.id),
-            native_embeddings={int(speaker.id): np.ones(256, dtype=np.float32) / 16.0},
-        )
+    auto_accept_match(db, user, speaker, match)
 
 
 def test_an_auto_accepted_name_is_recorded_as_a_voiceprint(db_session, normal_user):
@@ -151,25 +139,7 @@ def test_auto_accept_onto_a_typed_name_records_only_the_link(db_session, normal_
 def test_propagation_records_a_link_and_never_downgrades_a_voiceprint(
     db_session, normal_user, speaker_assignment_seams
 ):
-    profile = make_profile(db_session, normal_user, "Alice")
-    seen = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
-    named = make_speaker(
-        db_session,
-        normal_user,
-        make_file(db_session, normal_user),
-        display_name="Alice",
-        identity_source="human",
-    )
-    db_session.commit()
-    speaker_assignment_seams["voiceprints"].update(
-        {str(seen.uuid): VOICE_A, str(named.uuid): VOICE_A}
-    )
-    service = SpeakerMatchingService(db_session)
-
-    with patch.object(
-        service, "_get_speaker_embedding_for_propagation", return_value=(VOICE_A, "x")
-    ):
-        service._propagate_profile_assignment(int(seen.id), int(profile.id), int(normal_user.id))
+    profile, _, named = propagate_onto_typed_name(db_session, normal_user, speaker_assignment_seams)
 
     row = _fresh(db_session, named.id)
     assert row.profile_id == profile.id, "control: the look-alike voice was linked"
@@ -185,25 +155,11 @@ def test_propagation_records_a_link_and_never_downgrades_a_voiceprint(
 def test_retroactive_auto_apply_is_a_voiceprint(db_session, normal_user, speaker_assignment_seams):
     from app.services.speakers.speaker_update import trigger_retroactive_matching
 
-    profile = make_profile(db_session, normal_user, "Alice")
-    labelled = make_speaker(
-        db_session,
-        normal_user,
-        make_file(db_session, normal_user),
-        display_name="Alice",
-        profile_id=profile.id,
-        verified=True,
-        identity_source="human",
-    )
-    other = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
-    speaker_assignment_seams["voiceprints"].update(
-        {str(labelled.uuid): VOICE_A, str(other.uuid): VOICE_A}
-    )
-    db_session.commit()
+    _, labelled, other = labelled_and_unlabelled(db_session, normal_user, speaker_assignment_seams)
 
     with (
         patch("app.services.speakers.speaker_update._send_bulk_update_notification"),
-        patch(_RENAME_DELAY),
+        patch(RENAME_DELAY),
     ):
         result = trigger_retroactive_matching(labelled, db_session)
 
@@ -228,7 +184,7 @@ def test_an_upload_cluster_join_is_a_voiceprint_and_a_merge_join_is_human(
     speaker_assignment_seams["clusters"][str(promoted.uuid)] = VOICE_A
     service = SpeakerClusteringService(db_session)
 
-    with patch(_RENAME_DELAY):
+    with patch(RENAME_DELAY):
         service._join(joiner, promoted, 0.9, None)
         db_session.commit()
         assert service.merge_clusters(str(source.uuid), str(promoted.uuid), normal_user.id)
@@ -263,12 +219,12 @@ def _machine_named(db, user, *, name: str = "Alice", linked: bool = True):
 
 
 def _put_display_name(actor, speaker, profile):
-    with patch(_UPDATE_TASK), patch(_RENAME_DELAY):
+    with patch(_UPDATE_TASK), patch(RENAME_DELAY):
         return actor.put(f"/api/speakers/{speaker.uuid}", json={"display_name": "Zed"})
 
 
 def _put_profile_action(actor, speaker, profile):
-    with patch(_UPDATE_TASK), patch(_RENAME_DELAY):
+    with patch(_UPDATE_TASK), patch(RENAME_DELAY):
         return actor.put(
             f"/api/speakers/{speaker.uuid}",
             json={"display_name": "Zed", "profile_action": "create_new_profile"},
@@ -276,7 +232,7 @@ def _put_profile_action(actor, speaker, profile):
 
 
 def _put_verified(actor, speaker, profile):
-    with patch(_UPDATE_TASK), patch(_RENAME_DELAY):
+    with patch(_UPDATE_TASK), patch(RENAME_DELAY):
         return actor.put(f"/api/speakers/{speaker.uuid}", json={"verified": True})
 
 
@@ -287,7 +243,7 @@ def _batch(action: str, **extra: Any):
             other = make_profile(actor.db, actor.user, "Zed")
             actor.db.commit()
             body["profile_uuid"] = str(other.uuid)
-        with patch(_RENAME_DELAY):
+        with patch(RENAME_DELAY):
             return actor.post("/api/speaker-clusters/batch-verify", json=body)
 
     return call
@@ -321,7 +277,7 @@ def test_promoting_a_cluster_makes_its_members_human(db_session, normal_user):
     cluster = make_cluster(db_session, normal_user, speaker)
 
     with (
-        patch(_RENAME_DELAY),
+        patch(RENAME_DELAY),
         patch(
             "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.update_profile_embedding"
         ),
@@ -399,7 +355,7 @@ def test_a_name_typed_for_a_speaker_with_no_profile_yet_is_human(
 
 
 def _clear_name(actor, speaker):
-    with patch(_UPDATE_TASK), patch(_RENAME_DELAY):
+    with patch(_UPDATE_TASK), patch(RENAME_DELAY):
         return actor.put(f"/api/speakers/{speaker.uuid}", json={"display_name": ""})
 
 
@@ -490,7 +446,7 @@ def test_unassigning_from_a_promoted_cluster_unlinks_with_the_same_rule(db_sessi
     keeper = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
     cluster = make_cluster(db_session, normal_user, machine, keeper, promoted_to=profile.id)
 
-    with patch(_RENAME_DELAY):
+    with patch(RENAME_DELAY):
         SpeakerClusteringService(db_session).unassign_speakers(
             str(cluster.uuid), [str(machine.uuid)], normal_user.id, blacklist=True
         )

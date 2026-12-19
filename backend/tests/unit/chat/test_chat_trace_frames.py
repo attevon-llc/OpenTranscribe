@@ -23,7 +23,6 @@ import json
 import threading
 import time
 from contextlib import contextmanager
-from types import SimpleNamespace
 
 import pytest
 
@@ -31,37 +30,12 @@ from app.services.chat import service as chat_service
 from app.services.chat.settings import ChatSettings
 from app.services.chat.trace import QueryStage
 from app.services.chat.trace import emit
-from app.services.llm.llm_stream import LLMStreamEvent
+from tests.fixtures.chat_stream_fakes import FakeLLM
+from tests.fixtures.chat_stream_fakes import stub_policy_and_cancel
 
 pytestmark = pytest.mark.unit
 
 PREP_SECONDS = 0.4
-
-
-class _FakeProvider:
-    value = "custom"
-
-
-class _FakeConfig:
-    provider = _FakeProvider()
-    model = "test-model"
-
-
-class _FakeLLM:
-    def __init__(self) -> None:
-        self.config = _FakeConfig()
-        self.user_context_window = 32000
-        self.response_tokens = 1000
-
-    def chat_completion(self, messages, **_kwargs):
-        raise NotImplementedError("the turn under test makes no non-streaming call")
-
-    async def chat_completion_stream(self, messages, cancel_event=None, **_kwargs):
-        yield LLMStreamEvent(type="delta", text="An answer.")
-        yield LLMStreamEvent(type="done", finish_reason="stop")
-
-    def estimate_tokens(self, text: str) -> int:
-        return len(text) // 4
 
 
 class _FakeSession:
@@ -90,14 +64,7 @@ async def _run_turn(monkeypatch, *, trace_enabled: bool) -> dict:
         return [], {}, None, None, "", ""
 
     monkeypatch.setattr(chat_service, "_prepare_context", _slow_prepare)
-    monkeypatch.setattr(
-        chat_service,
-        "_resolve_output_policy",
-        lambda _user_id, _organization_id=None: SimpleNamespace(
-            enabled=False, enabled_categories=set()
-        ),
-    )
-    monkeypatch.setattr(chat_service.limits, "is_cancelled", lambda _uuid: False)
+    stub_policy_and_cancel(monkeypatch)
 
     async def _fake_finalize(**_kwargs):
         return None
@@ -121,7 +88,7 @@ async def _run_turn(monkeypatch, *, trace_enabled: bool) -> dict:
         temperature=None,
         max_tokens=None,
         top_p=None,
-        llm=_FakeLLM(),
+        llm=FakeLLM(),
         assistant_message_uuid="00000000-0000-0000-0000-0000000000aa",
         user_message_uuid="00000000-0000-0000-0000-0000000000bb",
         is_first_exchange=True,

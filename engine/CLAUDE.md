@@ -20,7 +20,7 @@ dependencies are the table in `engine/README.md`; this file holds what the table
 
 ## Where a change goes
 
-Three families, plus `xtask` (repository chores, run as `cargo xtask <task>`):
+Three families, plus `xtask` (chores, `cargo xtask <task>`) and `ot-test-support` (leaf, dev-only; shared test helpers):
 
 - **Engine service** (`ot-engine-*`, AGPL): jobs, queues, audio, GPU governance, the wire
   contract, live sessions, playback. A change to how the service schedules, admits, streams or

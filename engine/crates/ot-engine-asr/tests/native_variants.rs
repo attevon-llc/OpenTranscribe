@@ -27,7 +27,6 @@ use ot_whisper::align::AlignMatrix;
 use ot_whisper::export::{ExportOptions, export_whisper};
 use ot_whisper::manifest::{Manifest, WeightDtype};
 use ot_whisper::st::MappedSafetensors;
-use safetensors::{Dtype, View};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
@@ -38,30 +37,6 @@ use native_support::{Res, audio, batcher, collect, windows};
 
 fn synth() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../ot-whisper/tests/fixtures/synth/model")
-}
-
-/// One stored tensor of a rewritten checkpoint.
-struct Owned {
-    shape: Vec<usize>,
-    bytes: Vec<u8>,
-}
-
-impl View for &Owned {
-    fn dtype(&self) -> Dtype {
-        Dtype::F32
-    }
-
-    fn shape(&self) -> &[usize] {
-        &self.shape
-    }
-
-    fn data(&self) -> std::borrow::Cow<'_, [u8]> {
-        std::borrow::Cow::Borrowed(&self.bytes)
-    }
-
-    fn data_len(&self) -> usize {
-        self.bytes.len()
-    }
 }
 
 /// A copy of the fixture checkpoint: `config` and `generation` edit its two JSON files, `tensor`
@@ -88,16 +63,14 @@ fn variant(
         std::fs::write(dir.path().join(name), serde_json::to_vec_pretty(&json)?)?;
     }
     let source = MappedSafetensors::open(&synth().join("model.safetensors"))?;
-    let mut owned = Vec::new();
+    let mut kept = Vec::new();
     for name in source.tensors()?.names() {
         let (shape, values) = source.f32(name)?;
         if let Some((shape, values)) = tensor(name, shape, values) {
-            let bytes = values.iter().flat_map(|v| v.to_le_bytes()).collect();
-            owned.push((name.to_owned(), Owned { shape, bytes }));
+            kept.push((name.to_owned(), shape, values));
         }
     }
-    let views: Vec<(String, &Owned)> = owned.iter().map(|(n, t)| (n.clone(), t)).collect();
-    safetensors::serialize_to_file(views, None, &dir.path().join("model.safetensors"))?;
+    ot_test_support::checkpoint::write(kept, &dir.path().join("model.safetensors"))?;
     Ok(dir)
 }
 
@@ -107,24 +80,9 @@ fn keep(_: &str, shape: Vec<usize>, values: Vec<f32>) -> Option<(Vec<usize>, Vec
 
 /// conv1 widened to 128 input channels: the fixture's 80, then a fixed pattern.
 fn wide_conv1(name: &str, shape: Vec<usize>, values: Vec<f32>) -> Option<(Vec<usize>, Vec<f32>)> {
-    if !name.ends_with("encoder.conv1.weight") {
-        return Some((shape, values));
-    }
-    let (out, inp, k) = (shape[0], shape[1], shape[2]);
-    let mut wide = vec![0.0_f32; out * 128 * k];
-    for o in 0..out {
-        for c in 0..128 {
-            for t in 0..k {
-                wide[(o * 128 + c) * k + t] = if c < inp {
-                    values[(o * inp + c) * k + t]
-                } else {
-                    let i = u16::try_from((o * 131 + c * 7 + t) % 97).unwrap_or(0);
-                    (f32::from(i) - 48.0) / 480.0
-                };
-            }
-        }
-    }
-    Some((vec![out, 128, k], wide))
+    Some(ot_test_support::checkpoint::widen_conv1(
+        name, shape, values,
+    ))
 }
 
 /// The second decoder layer dropped: a distilled decoder of one layer.

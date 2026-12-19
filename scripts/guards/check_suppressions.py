@@ -312,7 +312,8 @@ def type_ignore_codes(source: str, rel: str) -> dict[str, int]:
 
 # --- every other language ----------------------------------------------------------------------
 
-_TEST_PARTS = ('tests', 'benches')
+# `ot-test-support` is a dev-dependency-only crate: all of it is test code.
+_TEST_PARTS = ('tests', 'benches', 'ot-test-support')
 
 
 def _rust_is_test_path(rel: str) -> bool:

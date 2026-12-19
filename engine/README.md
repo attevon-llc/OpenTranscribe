@@ -52,6 +52,7 @@ and there in the same commit, with the reason as a comment in the test.
 | `ot-ptx-sm80` | kernel artefact | Generated PTX kernel artifacts for sm80. | nothing |
 | `ot-whisper-ptx-sm75` | kernel artefact | Generated PTX and cubin artifacts of the native Whisper kernels for the sm75 tier. | nothing |
 | `ot-whisper-ptx-sm80` | kernel artefact | Generated PTX and cubin artifacts of the native Whisper kernels for the sm80 tier. | nothing |
+| `ot-test-support` | tooling | Test helpers shared by the crates' tests (checkpoint rewriting, kernel-parity report, kernel manifest reader, live WebSocket client); a dev-dependency only. | nothing |
 | `xtask` | tooling | Repository chores for the engine workspace, run as `cargo xtask <task>`. | nothing |
 <!-- END CRATE MAP -->
 

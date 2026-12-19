@@ -3,34 +3,13 @@
 //! is listed there. `cargo xtask kernels check` proves the other half: each listed entry is a
 //! `#[kernel] pub fn` of the area's source and an `.entry` of every built PTX variant.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "helpers outside #[test] fns: a malformed manifest must fail the test"
-)]
-
 use cudakit::KernelArea;
 use ot_whisper::kernels::WhisperKernels;
 
 /// `(area, entry points)` of every `whisper` area in the manifest.
 fn manifest_areas() -> Vec<(String, Vec<String>)> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../kernels/manifest.toml");
-    let text = std::fs::read_to_string(path).unwrap();
-    let doc: toml::Table = toml::from_str(&text).unwrap();
-    doc["area"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|area| area["project"].as_str() == Some("whisper"))
-        .map(|area| {
-            let entries = area["entry_points"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|entry| entry.as_str().unwrap().to_owned())
-                .collect();
-            (area["name"].as_str().unwrap().to_owned(), entries)
-        })
-        .collect()
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kernels/manifest.toml");
+    ot_test_support::manifest::areas(&path, "whisper")
 }
 
 #[test]

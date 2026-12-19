@@ -14,7 +14,6 @@ use ot_whisper::reference::mel::log_mel;
 use ot_whisper::reference::model::HostModel;
 use ot_whisper::st::MappedSafetensors;
 use ot_whisper::weights::ModelWeights;
-use safetensors::{Dtype, View};
 use serde_json::Value;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
@@ -113,61 +112,19 @@ fn an_english_only_build_exports_with_no_languages() -> TestResult {
     Ok(())
 }
 
-/// One stored tensor of a rewritten checkpoint.
-struct Owned {
-    shape: Vec<usize>,
-    bytes: Vec<u8>,
-}
-
-impl View for &Owned {
-    fn dtype(&self) -> Dtype {
-        Dtype::F32
-    }
-
-    fn shape(&self) -> &[usize] {
-        &self.shape
-    }
-
-    fn data(&self) -> std::borrow::Cow<'_, [u8]> {
-        std::borrow::Cow::Borrowed(&self.bytes)
-    }
-
-    fn data_len(&self) -> usize {
-        self.bytes.len()
-    }
-}
-
 /// The fixture with `num_mel_bins` 128: conv1 takes 128 input channels (the first 80 are the
 /// fixture's, the rest a deterministic pattern), as large-v3's and its distillations' does.
 fn mel_128() -> TestResult<tempfile::TempDir> {
     let dir = variant("config.json", |c| c["num_mel_bins"] = Value::from(128))?;
     let source = MappedSafetensors::open(&synth().join("model.safetensors"))?;
     let tensors = source.tensors()?;
-    let mut owned = Vec::new();
+    let mut widened = Vec::new();
     for name in tensors.names() {
-        let (mut shape, mut values) = source.f32(name)?;
-        if name.ends_with("encoder.conv1.weight") {
-            let (out, inp, k) = (shape[0], shape[1], shape[2]);
-            let mut wide = vec![0.0_f32; out * 128 * k];
-            for o in 0..out {
-                for c in 0..128 {
-                    for t in 0..k {
-                        wide[(o * 128 + c) * k + t] = if c < inp {
-                            values[(o * inp + c) * k + t]
-                        } else {
-                            let i = u16::try_from((o * 131 + c * 7 + t) % 97)?;
-                            (f32::from(i) - 48.0) / 480.0
-                        };
-                    }
-                }
-            }
-            (shape, values) = (vec![out, 128, k], wide);
-        }
-        let bytes = values.iter().flat_map(|v| v.to_le_bytes()).collect();
-        owned.push((name.to_owned(), Owned { shape, bytes }));
+        let (shape, values) = source.f32(name)?;
+        let (shape, values) = ot_test_support::checkpoint::widen_conv1(name, shape, values);
+        widened.push((name.to_owned(), shape, values));
     }
-    let views: Vec<(String, &Owned)> = owned.iter().map(|(n, t)| (n.clone(), t)).collect();
-    safetensors::serialize_to_file(views, None, &dir.path().join("model.safetensors"))?;
+    ot_test_support::checkpoint::write(widened, &dir.path().join("model.safetensors"))?;
     Ok(dir)
 }
 

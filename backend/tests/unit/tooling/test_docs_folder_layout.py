@@ -1,8 +1,8 @@
-"""``docs/`` holds eight folders and two loose files, and none of its Markdown is baselined (DOC-2).
+"""``docs/`` holds seven folders and two loose files, and none of its Markdown is baselined (DOC-2).
 
 ``docs/`` grew 57 loose guides and 21 folders. Most guides repeated a docs-site page or described
 code that no longer exists, and a reader could not tell which. The layout is now fixed: a file under
-``docs/`` sits in one of eight folders named for what it is, and the only loose files are the two
+``docs/`` sits in one of seven folders named for what it is, and the only loose files are the two
 GitHub looks for there. User documentation lives in ``docs-site/docs/``.
 
 The Markdown ratchet (``scripts/guards/baselines/markdown_lint.txt``) froze 95 entries for files
@@ -27,7 +27,6 @@ FOLDERS = frozenset(
         "research",
         "results",
         "security",
-        "upstream-patches",
         "whitepaper",
     }
 )
@@ -59,7 +58,7 @@ def test_only_two_loose_files() -> None:
     )
 
 
-def test_no_folder_outside_the_eight() -> None:
+def test_no_folder_outside_the_seven() -> None:
     folders = {p.split("/")[1] for p in _tracked_docs() if p.count("/") > 1}
     extra = sorted(folders - FOLDERS)
     assert not extra, f"docs/ folders outside {sorted(FOLDERS)}: {extra}"

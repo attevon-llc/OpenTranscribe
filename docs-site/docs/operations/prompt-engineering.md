@@ -3,7 +3,7 @@ title: Prompt Engineering
 description: Writing effective AI prompts for summarization, speaker identification, and topic extraction
 ---
 
-{/*shot: settings-ai-summarization-prompts*/}
+![/settings > AI Summarization Prompts: Prompt list and editor with sharing](/img/screenshots/settings/settings-ai-summarization-prompts.png)
 
 OpenTranscribe uses Large Language Models for summarization, speaker identification, topic extraction, and auto-labeling. The quality of these AI outputs depends heavily on the prompts that guide the model. This guide covers how prompts work in OpenTranscribe and how to customize them for your use case.
 

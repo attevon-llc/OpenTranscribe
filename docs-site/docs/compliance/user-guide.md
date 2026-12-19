@@ -3,6 +3,8 @@ title: Privacy and data rights, user guide
 description: How a person sees and controls their own data - consent, exports, requests, speaker profile consent and deletion
 ---
 
+![/settings > Privacy & data rights > My data: Consent summary, export, request, erasure](/img/screenshots/settings/privacy-my-data.png)
+
 Settings, System, **Privacy & data rights**, tab **My data**. This is for everyone with an
 account.
 
@@ -12,7 +14,7 @@ decides which parts you see. The hosted EU offer (EU region, EU representative, 
 mechanisms) is out of scope of the open-source core.
 :::
 
-{/*shot: privacy-my-data*/}
+![/settings > Privacy & data rights > My data: Consent summary, export, request, erasure](/img/screenshots/settings/privacy-my-data.png)
 
 ## My consent
 

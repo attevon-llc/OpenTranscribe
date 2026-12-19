@@ -1,7 +1,7 @@
 //! The envelope reproduces the v0.7.0 generator's stored waveforms.
 //!
 //! Golden files come from `generate_from_16khz_wav` on the committed fixtures
-//! (`tests/golden/make_waveform_golden.py`).
+//! (a v0.7.0 build, since removed; the JSON here is the oracle).
 
 #![expect(clippy::unwrap_used, reason = "tests assert by panicking")]
 

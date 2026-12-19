@@ -8,8 +8,8 @@ actually said, with citations that jump to the exact moment in the player.
 
 **AI Chat** is a page in the main navigation, alongside Transcript Search and Speakers.
 
-{/*shot: chat-empty-state*/}
-![Chat empty state with suggested questions and conversation history](/img/screenshots/chat/01-chat-empty-state-suggestions.png)
+![/chat: Empty state with suggested questions](/img/screenshots/chat/chat-empty-state.png)
+![Chat empty state with suggested questions and conversation history](/img/screenshots/chat/chat-empty-state.png)
 
 ## Your first conversation
 
@@ -35,7 +35,7 @@ Use **Add context** above the composer. Four ways to narrow:
 | **Tags** | You organise by topic or status |
 | **Speakers** | You care about what specific people said |
 
-{/*shot: chat-scope-picker*/}
+![/chat > Add context: Scope picker with its four tabs](/img/screenshots/chat/chat-scope-picker.png)
 ![Chat scope picker with recordings, collections, tags, and speakers tabs](/img/screenshots/chat/03-chat-scope-picker.png)
 
 Collections and tags are resolved **when you ask**, not when you select them — so

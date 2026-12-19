@@ -3,6 +3,8 @@ title: "SCIM provisioning"
 description: "Let your identity provider create, update and deactivate OpenTranscribe accounts over SCIM 2.0."
 ---
 
+![/settings > Authentication > SCIM: Token panel](/img/screenshots/auth/auth-scim.png)
+
 Part of [Authentication Overview](./overview.md).
 
 SCIM 2.0 (RFC 7643 and RFC 7644) lets your identity provider create, update and deactivate

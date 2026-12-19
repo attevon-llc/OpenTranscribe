@@ -63,8 +63,8 @@ required by nothing. `pyannote.audio` probes for it with `try: import speechbrai
 ImportError`, and speechbrain 1.0.3 calls `torchaudio.list_audio_backends()` at *module import
 time* — an API torchaudio 2.11 removed — so the probe raised `AttributeError`, which that
 `except ImportError` does not catch. Result: `import pyannote.audio.pipelines` failed in the
-venv and worked in the image, from an identical requirements file. That is the whole of issue
-#577's "venv torchaudio drift" theory: not a pin problem, an orphan-package problem, and the
+venv and worked in the image, from an identical requirements file. That is the whole of
+issue #577's "venv torchaudio drift" theory: not a pin problem, an orphan-package problem, and the
 parity check reported `shared=255 mismatched=0 image-only=0 PASS` throughout.
 `backend/venv/bin/pip list --not-required` lists the leaves to eyeball; 33 of them are currently
 undeclared, so this is not yet something the gate can fail on.

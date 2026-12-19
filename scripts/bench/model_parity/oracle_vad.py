@@ -4,7 +4,7 @@
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/bench/model_parity/oracle_vad.py [--limit N]
 
 Production policy (``transcription/transcriber.py``): ``VadOptions(threshold, min_silence_duration_ms,
-min_speech_duration_ms, speech_pad_ms)`` with the app's defaults (``core/constants.py``
+min_speech_duration_ms, speech_pad_ms)`` with the app's defaults (``core/constants/transcription.py``
 ``DEFAULT_VAD_*``) over the whole 16 kHz recording; the model is the one inside the faster-whisper
 wheel (ONNX Runtime on the CPU, one thread). Inputs: the three baseline-3 recordings named by
 ``b3/*.json`` (Karpathy full, AMI ES2004a, IS1009a). Output ``outputs.json``:
@@ -25,7 +25,7 @@ import oracle_common as oc
 
 NAMES = ('karpathy', 'ES2004a', 'IS1009a')
 FRAME = 512
-# Mirrors the VAD defaults in backend/app/core/constants.py (threshold, min speech/silence, pad).
+# Mirrors the VAD defaults in backend/app/core/constants/transcription.py (threshold, min speech/silence, pad).
 OPTIONS = {
     'threshold': 0.5,
     'min_speech_duration_ms': 250,

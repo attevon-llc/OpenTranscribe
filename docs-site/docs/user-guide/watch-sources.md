@@ -1,7 +1,7 @@
----
----
 
 # Watch Sources
+
+![/settings > Watch Sources: Source cards with status badges](/img/screenshots/settings/watch-sources-list.png)
 
 This guide walks through setting up automatic media import from a local folder, an S3 bucket,
 or an SMB share. For a conceptual overview see [Watch Sources (feature)](#watch-sources-auto-import).
@@ -27,11 +27,11 @@ S3 and SMB need no special startup. They may point at private or LAN addresses b
 addresses are always refused, and the server name must resolve in DNS (an SMB server known only by
 NetBIOS name needs a DNS entry or its IP).
 
-{/*shot: watch-sources-list*/}
+![/settings > Watch Sources: Source cards with status badges](/img/screenshots/settings/watch-sources-list.png)
 
 ## Adding a watch source
 
-{/*shot: watch-sources-add*/}
+![Watch Sources > Add source: Connection step](/img/screenshots/settings/watch-sources-add.png)
 Open **Settings → Watch Sources** and click **Add Watch Source**. The editor is a short wizard;
 use **Next** / **Back** to move through the steps so nothing gets missed.
 
@@ -130,7 +130,7 @@ send nothing.
 
 Super admins see a **Global Settings** panel (stored in the database, effective on the next scan):
 
-{/*shot: watch-sources-global-settings*/}
+![Watch Sources > Global settings: Controls](/img/screenshots/settings/watch-sources-global-settings.png)
 
 - **Watch Sources enabled**: master switch.
 - **File stability wait (seconds)**: files modified more recently are skipped until the next scan (default 30).

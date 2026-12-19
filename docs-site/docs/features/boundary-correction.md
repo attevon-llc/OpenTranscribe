@@ -1,10 +1,12 @@
 # Diarization Boundary Correction
 
+![/settings > Speaker Identification > Speaker Engine: Boundary smoothing on, re-check off](/img/screenshots/settings/settings-speaker-engine-boundary.png)
+
 Even with good diarization, speaker labels can drift by a word or two right at the moment one person stops talking and another begins. OpenTranscribe ships two post-processing stages that clean up these turn-boundary mistakes, so the transcript reads the way the conversation actually happened.
 
 Both stages are controlled from **Settings → Speaker Identification → Speaker Engine** (super admin). Changes are saved to the database and take effect on the next transcription — no restart required.
 
-{/*shot: settings-speaker-engine-boundary*/}
+![/settings > Speaker Identification > Speaker Engine: Boundary smoothing on, re-check off](/img/screenshots/settings/settings-speaker-engine-boundary.png)
 
 ## The two problems it solves
 

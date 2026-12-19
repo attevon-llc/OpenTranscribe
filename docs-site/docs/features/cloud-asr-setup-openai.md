@@ -2,7 +2,7 @@
 title: "Cloud ASR setup: OpenAI and compatible servers"
 description: "Set up OpenAI (gpt-4o-transcribe, whisper-1) or your own OpenAI-compatible transcription endpoint: keys, models, the 25 MB limit, speakers and common errors."
 ---
-{/*shot: settings-cloud-asr-providers*/}
+![Settings > Transcription > Cloud providers: Cloud ASR provider list (none configured)](/img/screenshots/settings/settings-cloud-asr-providers.png)
 
 Part of [Cloud transcription providers](./cloud-asr-providers.md). The other providers are on [Cloud ASR setup: API-key providers](./cloud-asr-setup-api-key.md) and [Cloud ASR setup: Google, Azure and AWS](./cloud-asr-setup-platforms.md).
 

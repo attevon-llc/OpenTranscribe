@@ -3,6 +3,8 @@ title: "Neural search troubleshooting"
 description: "Fix neural search problems in OpenTranscribe: models not discovered, embedding errors, slow search, memory pressure, stuck reindexing and files left text-only after an outage."
 ---
 
+![/settings > Data & Storage > Search & Indexing: Health, model chips, re-index and repair](/img/screenshots/settings/admin-search-indexing.png)
+
 Part of [OpenSearch neural search setup](./neural-search-setup.md).
 
 

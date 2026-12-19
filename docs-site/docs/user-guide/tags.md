@@ -24,7 +24,7 @@ What opens depends on what you have selected:
 With files selected, **Add or Edit Tags** also appears in the **Organize** menu beside
 **Add to Collection** — both attach metadata to a file.
 
-![Manage Tags dialog listing tags with usage and source, and the details of the selected tag with Rename, Share and Delete](/img/screenshots/settings/23-tag-manager.png)
+![Manage Tags dialog listing tags with usage and source, and the details of the selected tag with Rename, Share and Delete](/img/screenshots/gallery/tags-manager.png)
 
 ### Why several files is add-only
 
@@ -33,7 +33,7 @@ several, the chips are read-only and show their coverage instead — `on 3 of 5`
 Removing a tag that sits on three of five files has no single obvious meaning, while
 adding one does. Long lists are capped, with `and N more tags` carrying the rest.
 
-{/*shot: transcript-tag-editor*/}
+![/files/file > Tags: Near-match suggestion](/img/screenshots/transcript/transcript-tag-editor.png)
 
 ## Creating and applying tags
 

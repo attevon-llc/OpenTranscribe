@@ -33,7 +33,7 @@ use ot_engine_vad::{RegionParams, VadFrames, VadModel, VadScan, regions};
 
 const FRAME: usize = 512;
 
-/// The app's VAD options (`DEFAULT_VAD_*` of `backend/app/core/constants.py`).
+/// The app's VAD options (`DEFAULT_VAD_*` of `backend/app/core/constants/transcription.py`).
 const APP: RegionParams = RegionParams {
     threshold: 0.5,
     neg_threshold: None,

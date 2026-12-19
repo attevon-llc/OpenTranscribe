@@ -27,6 +27,7 @@ from pathlib import Path
 
 import pytest
 import requests
+from form_login import authenticated_app_page
 from form_login import logged_in_storage_state
 from page_state import console_errors
 from playwright.sync_api import Page
@@ -109,20 +110,7 @@ def api_token(backend_url: str) -> str:
 @pytest.fixture
 def app_page(browser, auth_storage_state: str, base_url: str):
     """A pre-authenticated page on the app home, with console-error capture."""
-    context = browser.new_context(
-        storage_state=auth_storage_state,
-        viewport={"width": 1920, "height": 1080},
-        ignore_https_errors=True,
-    )
-    page = context.new_page()
-    errors: list[str] = []
-    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-    console_errors.attach(page, errors)
-    page.goto(base_url)
-    page.wait_for_selector(".user-button", timeout=30000)
-    yield page
-    page.close()
-    context.close()
+    yield from authenticated_app_page(browser, auth_storage_state, base_url)
 
 
 def _open_settings_modal(page: Page) -> None:

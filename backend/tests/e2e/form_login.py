@@ -69,3 +69,26 @@ def logged_in_storage_state(browser, base_url: str) -> Iterator[str]:
     finally:
         if os.path.exists(state_file):
             os.unlink(state_file)
+
+
+def authenticated_app_page(browser, auth_storage_state: str, base_url: str):
+    """Yield a logged-in page on the app home with console errors attached, closed after.
+
+    Use as ``yield from authenticated_app_page(browser, auth_storage_state, base_url)``.
+    """
+    from page_state import console_errors
+
+    context = browser.new_context(
+        storage_state=auth_storage_state,
+        viewport={"width": 1920, "height": 1080},
+        ignore_https_errors=True,
+    )
+    page = context.new_page()
+    errors: list[str] = []
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    console_errors.attach(page, errors)
+    page.goto(base_url)
+    page.wait_for_selector(".user-button", timeout=30000)
+    yield page
+    page.close()
+    context.close()

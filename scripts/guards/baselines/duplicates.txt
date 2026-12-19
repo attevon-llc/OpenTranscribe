@@ -121,8 +121,8 @@ backend/tests/unit/db/test_v438_migration_consistency.py	1	pre-existing duplicat
 backend/tests/unit/db/test_v460_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/privacy/test_voiceprint_file_purge.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/watch_sources/test_watch_import_dispatch_failure.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-deploy/compose/dev/docker-compose.pki-dev.yml	1	YAML clone present when the guard started reading YAML, merged by CMP-1
-deploy/compose/docker-compose.pki.yml	1	YAML clone present when the guard started reading YAML, merged by CMP-1
+deploy/compose/dev/docker-compose.pki-dev.yml	1	alternative overlays (dev vs prod chain) that each mount the same three PKI certificate files; a YAML anchor cannot span two files and a third shared overlay would add a mechanism
+deploy/compose/docker-compose.pki.yml	1	alternative overlays (dev vs prod chain) that each mount the same three PKI certificate files; a YAML anchor cannot span two files and a third shared overlay would add a mechanism
 engine/crates/ot-encoder/src/audio.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-encoder/src/device/addmm_tests.rs	3	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-encoder/src/device/exec.rs	3	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
@@ -214,9 +214,8 @@ engine/crates/ot-whisper/tests/lane_capture.rs	1	Rust clone present when the gua
 engine/crates/ot-whisper/tests/lane_capture_gpu.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-whisper/tests/lane_synth.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-whisper/tests/sm75_tier_gpu.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/xtask/tests/upstream_check.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 opentranscribe.sh	5	standalone-launcher fallback copies (read_env_value, ot_is_valid_hostname/ot_detect_lan_ip, Compose>=2.24 check, embedded release-verify): the curl|bash installer and the manager cannot source scripts/lib; each copy is pinned identical by test_env_value_reader / test_lan_install_scripts / test_release_signing_verify
 scripts/lib/common.sh	2	standalone-launcher fallback copies (read_env_value, ot_is_valid_hostname/ot_detect_lan_ip, Compose>=2.24 check, embedded release-verify): the curl|bash installer and the manager cannot source scripts/lib; each copy is pinned identical by test_env_value_reader / test_lan_install_scripts / test_release_signing_verify
-scripts/lib/release-verify.sh	1	shell clone present when the guard started reading shell, merged into scripts/lib by SH-1
+scripts/lib/release-verify.sh	1	standalone-launcher fallback copies: opentranscribe.sh and setup-opentranscribe.sh embed this verifier because the curl|bash installer cannot source scripts/lib; test_release_signing_verify pins them identical
 setup-opentranscribe.sh	4	standalone-launcher fallback copies (read_env_value, ot_is_valid_hostname/ot_detect_lan_ip, Compose>=2.24 check, embedded release-verify): the curl|bash installer and the manager cannot source scripts/lib; each copy is pinned identical by test_env_value_reader / test_lan_install_scripts / test_release_signing_verify
 backend/tests/api/endpoints/test_admin_route_access.py	1	the audit-log routes file (owned by the audit-log lane) still holds the same two access tests; they fold into this table when that lane merges

@@ -2372,22 +2372,20 @@ pull_downloader_images() {
 # Pulls each image of "$@" with at most OT_PULL_JOBS at once (default 6); appends the name of every
 # image that failed to $PULL_FAILED_FILE. Returns 1 when any failed. No `wait -n`: macOS ships bash 3.2.
 pull_images_bounded() {
-    local limit="${OT_PULL_JOBS:-6}" image i
+    local limit="${OT_PULL_JOBS:-6}" image next=0
     local -a pids=() names=()
     for image in "$@"; do
-        if [ "${#pids[@]}" -ge "$limit" ]; then
-            wait "${pids[0]}" || echo "${names[0]}" >>"$PULL_FAILED_FILE"
-            pids=("${pids[@]:1}")
-            names=("${names[@]:1}")
+        if [ $((${#pids[@]} - next)) -ge "$limit" ]; then
+            wait "${pids[$next]}" || echo "${names[$next]}" >>"$PULL_FAILED_FILE"
+            next=$((next + 1))
         fi
         docker pull "$image" &
         pids+=("$!")
         names+=("$image")
     done
-    i=0
-    while [ "$i" -lt "${#pids[@]}" ]; do
-        wait "${pids[$i]}" || echo "${names[$i]}" >>"$PULL_FAILED_FILE"
-        i=$((i + 1))
+    while [ "$next" -lt "${#pids[@]}" ]; do
+        wait "${pids[$next]}" || echo "${names[$next]}" >>"$PULL_FAILED_FILE"
+        next=$((next + 1))
     done
     [ ! -s "$PULL_FAILED_FILE" ]
 }

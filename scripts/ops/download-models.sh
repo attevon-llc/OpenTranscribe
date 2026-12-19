@@ -293,7 +293,7 @@ export_int8_whisper() {
 # set that failed is named. The licensed and optional sets (a licence prompt needs the terminal) and
 # `verify` stay serial. Bounded with `wait <pid>` on the oldest job, not `wait -n`: bash 3.2 (macOS) has none.
 pull_engine_sets() {
-    local image="$1" sets="$2" jobs="${OT_MODEL_PULL_JOBS:-3}" set i
+    local image="$1" sets="$2" jobs="${OT_MODEL_PULL_JOBS:-3}" set next=0
     shift 2
     case "$jobs" in
         '' | *[!0-9]* | 0)
@@ -309,19 +309,17 @@ pull_engine_sets() {
             "$@" -e HF_ENDPOINT -e HF_TOKEN "$image" models pull --set "$set" || failed+=("$set")
             continue
         fi
-        if [ "${#pids[@]}" -ge "$jobs" ]; then
-            wait "${pids[0]}" || failed+=("${names[0]}")
-            pids=("${pids[@]:1}")
-            names=("${names[@]:1}")
+        if [ $((${#pids[@]} - next)) -ge "$jobs" ]; then
+            wait "${pids[$next]}" || failed+=("${names[$next]}")
+            next=$((next + 1))
         fi
         "$@" -e HF_ENDPOINT -e HF_TOKEN "$image" models pull --set "$set" &
         pids+=("$!")
         names+=("$set")
     done
-    i=0
-    while [ "$i" -lt "${#pids[@]}" ]; do
-        wait "${pids[$i]}" || failed+=("${names[$i]}")
-        i=$((i + 1))
+    while [ "$next" -lt "${#pids[@]}" ]; do
+        wait "${pids[$next]}" || failed+=("${names[$next]}")
+        next=$((next + 1))
     done
     if [ "${#failed[@]}" -gt 0 ]; then
         print_error "engine set(s) failed to download: ${failed[*]} (re-run this script; sets already on disk are kept)"

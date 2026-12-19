@@ -295,7 +295,7 @@ phase_03_pin_and_layer_overlays() {
     cp "$REPO_ROOT/deploy/compose/docker-compose.lite.yml" "$target/deploy/compose/docker-compose.lite.yml"
     cp "$REPO_ROOT/deploy/compose/dev/docker-compose.mock-asr.yml" "$target/deploy/compose/dev/docker-compose.mock-asr.yml"
     cp "$REPO_ROOT/deploy/compose/dev/docker-compose.mock-llm.yml" "$target/deploy/compose/dev/docker-compose.mock-llm.yml"
-    mkdir -p "$target/scripts" "$target/backend/tests/fixtures/media"
+    mkdir -p "$target/scripts/test" "$target/backend/tests/fixtures/media"
     cp "$REPO_ROOT/scripts/test/mock-asr-server.py" "$target/scripts/test/mock-asr-server.py"
     cp "$REPO_ROOT/scripts/test/mock-llm-server.py" "$target/scripts/test/mock-llm-server.py"
     cp "$REPO_ROOT/scripts/test/mock_http.py" "$target/scripts/test/mock_http.py"

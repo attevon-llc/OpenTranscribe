@@ -1369,6 +1369,8 @@ perform_phased_restart() {
     # 15 minutes covers any realistic cold-boot migration path.
     echo -e "${BLUE}⏳ Waiting for backend to become healthy (up to 15 minutes)...${NC}"
     waited=0
+    polls=0
+    started=$SECONDS
     max_wait=$STACK_HEALTH_TIMEOUT
     failure="failed to become healthy within ${max_wait}s"
     while [ $waited -lt $max_wait ]; do
@@ -1380,18 +1382,26 @@ perform_phased_restart() {
         fi
         # Hard-fail detection: don't burn the full 15 minutes on a dead container. Asked through the
         # chain (this project's backend), never by container name: a --fresh overlay renames it.
-        state=$(docker compose "${compose_chain[@]}" ps -a --format '{{.State}}:{{.ExitCode}}' backend 2>/dev/null || true)
-        case "$state" in
-            exited:0 | restarting:*)
-                # Clean exit or restart-policy cycling; keep polling.
-                ;;
-            exited:*)
-                failure="exited with non-zero code: $state"
-                break
-                ;;
-        esac
-        sleep 5
-        waited=$((waited + 5))
+        # Every fifth poll: `docker compose ps` costs more than the 1 s poll it rides on.
+        if [ $((polls % 5)) -eq 0 ]; then
+            state=$(docker compose "${compose_chain[@]}" ps -a --format '{{.State}}:{{.ExitCode}}' backend 2>/dev/null || true)
+            case "$state" in
+                exited:0 | restarting:*)
+                    # Clean exit or restart-policy cycling; keep polling.
+                    ;;
+                exited:*)
+                    failure="exited with non-zero code: $state"
+                    break
+                    ;;
+            esac
+        fi
+        # 1 s, not 5 s: a backend that turned healthy just after a poll cost up to 5 s per upgrade.
+        # The deadline is still max_wait seconds: the counter is raised to the real elapsed time
+        # when the probes above made a poll slower than its sleep.
+        sleep 1
+        polls=$((polls + 1))
+        waited=$((waited + 1))
+        [ $((SECONDS - started)) -gt $waited ] && waited=$((SECONDS - started))
     done
 
     if [ -n "$failure" ]; then

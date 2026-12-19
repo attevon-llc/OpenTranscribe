@@ -38,8 +38,11 @@ def test_lite_scenario_builds_attributes_and_expects_the_lite_overlays_engine() 
     text = LITE.read_text(encoding="utf-8")
     suffix = repo.removeprefix("opentranscribe-")
 
-    assert f'davidamacey/{repo}:${{LOCAL_IMAGE_TAG}}" >/dev/null' in text, "image presence check"
-    assert f"--component {suffix}" in text, "the build must produce the lite overlay's image"
+    builds = re.findall(r"gr_build_missing_release_images .*", text)
+    assert builds and all(suffix in b.split() for b in builds), (
+        "the build must produce the lite overlay's image",
+        builds,
+    )
     assert f'*"{repo}:${{LOCAL_IMAGE_TAG}}" ]]' in text, "phase 06b's running-image assertion"
     attributions = re.findall(r"gr_assert_release_images_are_the_code_under_test .*", text)
     assert attributions and all(a.split()[-1] == suffix for a in attributions), attributions

@@ -36,6 +36,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session_utils import session_scope
 from app.models.user import User
+from app.scripts.cli_db import release_cli_statement_timeout
 from app.services.storage import storage_recovery_service as recovery
 
 logger = logging.getLogger("reingest_minio")
@@ -87,6 +88,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from app.services.storage.client import minio_client
 
+    release_cli_statement_timeout()
     with session_scope() as db:
         try:
             user = recovery.resolve_user(db, args.user_email)

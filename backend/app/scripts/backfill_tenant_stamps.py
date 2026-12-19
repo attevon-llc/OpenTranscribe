@@ -51,8 +51,10 @@ def main(argv: list[str] | None = None) -> int:
     logging.getLogger("opensearch").setLevel(logging.WARNING)
 
     from app.db.base import engine
+    from app.scripts.cli_db import release_cli_statement_timeout
     from app.services.organizations import tenant_stamp_backfill as backfill
 
+    release_cli_statement_timeout()
     with engine.begin() as conn:
         report = backfill.backfill_tenant_stamps(
             conn, apply=args.apply, created_before=args.created_before

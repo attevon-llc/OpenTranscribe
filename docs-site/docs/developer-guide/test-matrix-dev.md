@@ -69,6 +69,9 @@ That stage (`scripts/release/60-test.sh`) brings up its own `--fresh` stack with
 --skip-pki`, plus the first-run wizard e2e and the release journeys. Run `release.sh build <v>`
 first (the stage exits 3 without `legs.tsv`). The leg runs last in stage 2 and needs the dev stack
 stopped, because its fresh stack takes the same GPU; `--auto-stop-stack` lets the matrix stop it.
+When this round's `status.tsv` already has leg `1.1b` PASS on the same clean commit, the matrix
+passes it to the stage as `OT_FRONTEND_PROVEN_BY` and the gate runs without `--frontend-only`
+(the `frontend-build` hook of leg `1.1b` ran that check); otherwise the full gate runs.
 
 `run-dev-tests.sh` is what supplies the overlay orchestration (it starts mock-llm / lldap /
 keycloak itself, reconciles the `auth_config` rows they need, and restores them on exit), which is

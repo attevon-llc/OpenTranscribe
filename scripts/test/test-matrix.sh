@@ -530,8 +530,23 @@ run_leg_inner() {
     fi
     contract="${contract:-standard}"
 
+    # T-13: leg 2a's frontend phase is the check leg 1.1b's frontend-build hook runs. When this
+    # round already has 1.1b PASS on this clean commit, 60-test.sh is told where (it re-checks the
+    # row) and runs the gate without it; otherwise the full gate runs.
+    local leg_env=()
+    if [[ "$id" == "2a" ]]; then
+        local proof
+        proof="$(frontend_proof_file)"
+        if [[ -n "$proof" ]]; then
+            leg_env=("OT_FRONTEND_PROVEN_BY=$proof")
+            log_note "  2a: leg 1.1b PASS on $PINNED_COMMIT ($proof): the frontend phase is not repeated"
+        else
+            log_note "  2a: no leg 1.1b PASS on $PINNED_COMMIT under .test-matrix/ (a dirty tree never matches): the frontend phase runs"
+        fi
+    fi
+
     if [[ "$MODE_DRY_RUN" == "true" ]]; then
-        log_note "[dry-run] $id ($desc) [$contract]: $cmd"
+        log_note "[dry-run] $id ($desc) [$contract]: ${leg_env[*]:+${leg_env[*]} }$cmd"
         return 0
     fi
 
@@ -562,7 +577,7 @@ run_leg_inner() {
 
     log_note "→ $id: $desc"
     started=$(date +%s)
-    bash -c "$cmd" >"$log_file" 2>&1 || leg_rc=$?
+    env ${leg_env[@]+"${leg_env[@]}"} bash -c "$cmd" >"$log_file" 2>&1 || leg_rc=$?
     elapsed=$(($(date +%s) - started))
     LEG_SECONDS=$elapsed
 
@@ -619,6 +634,20 @@ run_leg_inner() {
     echo "FAIL  $id  $desc ${harness} (exit $leg_rc, ${elapsed}s — see $log_file)" >>"$REPORT_FILE"
     log_note "  ${RED}FAIL${NC}${harness} exit $leg_rc (${elapsed}s) — see $log_file"
     return $EXIT_GATE
+}
+
+# frontend_proof_file: the newest status.tsv of this checkout's runs with leg 1.1b PASS on the pinned
+# commit, or nothing. A run on a dirty tree records "<sha>-dirty", so it never matches; neither does
+# this run when its own tree is dirty.
+frontend_proof_file() {
+    [[ "$PINNED_COMMIT" != *-dirty && "$PINNED_COMMIT" != unknown ]] || return 0
+    local f
+    while IFS= read -r f; do
+        if awk -F'\t' -v c="$PINNED_COMMIT" '$1 == "1.1b" && $2 == "PASS" && $3 == c { found = 1 } END { exit !found }' "$f" 2>/dev/null; then
+            echo "$f"
+            return 0
+        fi
+    done < <(printf '%s\n' "$REPO_ROOT"/.test-matrix/*/status.tsv | sort -r)
 }
 
 # Writes the machine-readable verdict line for a leg, whatever way run_leg_inner ended: a
@@ -686,11 +715,12 @@ fi
 # One pinned commit: with --expect-head, nothing runs unless the tree is clean and HEAD is the
 # commit the round was planned against. Resolved through git so an abbreviated id works; a name
 # that is not a commit refuses too.
-PINNED_COMMIT="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+HEAD_COMMIT="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+PINNED_COMMIT="$HEAD_COMMIT"
 if [[ -n "$EXPECT_HEAD" ]]; then
     expected_full="$(git rev-parse --verify --quiet "${EXPECT_HEAD}^{commit}" 2>/dev/null || true)"
-    if [[ -z "$expected_full" || "$expected_full" != "$PINNED_COMMIT" ]]; then
-        log_error "--expect-head $EXPECT_HEAD does not match HEAD ($PINNED_COMMIT); no leg was run"
+    if [[ -z "$expected_full" || "$expected_full" != "$HEAD_COMMIT" ]]; then
+        log_error "--expect-head $EXPECT_HEAD does not match HEAD ($HEAD_COMMIT); no leg was run"
         exit $EXIT_PRECONDITION
     fi
     if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
@@ -698,6 +728,10 @@ if [[ -n "$EXPECT_HEAD" ]]; then
         exit $EXIT_PRECONDITION
     fi
 fi
+
+# A dirty tree's legs do not test the commit, and status.tsv must not say they did (T-13 trusts a
+# 1.1b PASS row only for its exact, clean commit).
+[[ -z "$(git status --porcelain 2>/dev/null)" ]] || PINNED_COMMIT="${HEAD_COMMIT}-dirty"
 
 TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 LEDGER_DIR="$REPO_ROOT/.test-matrix/$TIMESTAMP"

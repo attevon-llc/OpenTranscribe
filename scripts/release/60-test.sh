@@ -72,6 +72,16 @@ rc_reason() {
     fi
 }
 
+# frontend_proven_by <status.tsv>: true when the tree is clean and the file has a
+# `1.1b<TAB>PASS<TAB><HEAD>` row (test-matrix.sh's status.tsv; a dirty run's commit ends in -dirty).
+frontend_proven_by() {
+    local head
+    [[ -f "$1" ]] || return 1
+    head="$(git rev-parse HEAD 2>/dev/null)" || return 1
+    [[ -z "$(git status --porcelain 2>/dev/null)" ]] || return 1
+    awk -F'\t' -v c="$head" '$1 == "1.1b" && $2 == "PASS" && $3 == c { found = 1 } END { exit !found }' "$1"
+}
+
 teardown_fresh() {
     if [[ "${RELEASE_TEST_KEEP:-0}" == "1" ]]; then
         echo "RELEASE_TEST_KEEP=1: leaving fresh deployment '$FRESH_NAME' up" >&2
@@ -100,6 +110,20 @@ export FRESH_STACK_DEFER_FIRST_RUN=1
 # as the composable modes (--backend-only --e2e-only --frontend-only is --full). No --e2e-smoke:
 # the full e2e suite runs, and its smoke files are part of it.
 GATE_ARGS=(--e2e-only --frontend-only --all-overlays --search-quality)
+FRONTEND_NOTE=""
+# T-13: the frontend phase is frontend-check.sh on the checkout, the same check matrix leg 1.1b's
+# `frontend-build` hook runs. test-matrix.sh passes OT_FRONTEND_PROVEN_BY=<status.tsv> when this
+# round's leg 1.1b passed on this commit; the row is checked again here (clean tree, HEAD, PASS),
+# so a stale or hand-set value only costs the skip, never the check.
+if [[ -n "${OT_FRONTEND_PROVEN_BY:-}" ]]; then
+    if frontend_proven_by "$OT_FRONTEND_PROVEN_BY"; then
+        GATE_ARGS=(--e2e-only --all-overlays --search-quality)
+        FRONTEND_NOTE="frontend phase not repeated: leg 1.1b PASS on $(git rev-parse HEAD) in ${OT_FRONTEND_PROVEN_BY}"
+    else
+        echo -e "${BLUE}OT_FRONTEND_PROVEN_BY=${OT_FRONTEND_PROVEN_BY} holds no leg 1.1b PASS for this clean commit: the frontend phase runs here${NC}" >&2
+    fi
+fi
+[[ -z "$FRONTEND_NOTE" ]] || echo -e "${BLUE}${FRONTEND_NOTE}${NC}" >&2
 
 echo -e "${BLUE}Starting isolated fresh stack '${FRESH_NAME}' (port offset +${PORT_OFFSET})${NC}" >&2
 # One stack configuration for the whole stage (LOOP_SPEED_PLAN T2). The overlay set is owned by
@@ -197,7 +221,7 @@ if ((rc == 5)); then
 fi
 
 if ((rc == 0)); then
-    record integration-gate pass
+    record integration-gate pass "$FRONTEND_NOTE"
 elif ((rc == 4)); then
     # Exit 4 = at least one phase declined to be counted (a mass-skipped phase, or a check
     # with no evidence). It is neither a pass nor a failure, and recording it as either has

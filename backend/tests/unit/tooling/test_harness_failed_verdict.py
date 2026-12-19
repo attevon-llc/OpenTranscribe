@@ -9,60 +9,25 @@ not-measured SKIP, and not silently the same line as a product failure.
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._matrix_scratch import REPO
+from tests.unit.tooling._matrix_scratch import run_matrix
+from tests.unit.tooling._matrix_scratch import scratch_repo
+
 pytestmark = pytest.mark.unit
 
-REPO = Path(__file__).resolve().parents[4]
-MATRIX = REPO / "scripts" / "test" / "test-matrix.sh"
 TEST_STAGE = REPO / "scripts" / "release" / "60-test.sh"
-DOCS = REPO / "docs-site" / "docs" / "developer-guide"
 _LEG_CMD = "backend/venv/bin/python3 scripts/guards/audit-route-coverage.py --json"
-
-
-def _git(root: Path, *args: str) -> None:
-    subprocess.run(
-        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
-        cwd=root,
-        check=True,
-        capture_output=True,
-        timeout=60,
-    )
 
 
 def _run_leg_exiting(tmp_path: Path, code: int) -> tuple[subprocess.CompletedProcess[str], Path]:
     """Run the real dispatcher in a scratch repo where leg 1.8's command exits ``code``."""
-    root = tmp_path / "repo"
-    (root / "scripts" / "lib").mkdir(parents=True)
-    (root / "scripts" / "test").mkdir()
-    script = MATRIX.read_text(encoding="utf-8")
-    assert _LEG_CMD in script, "fixture is stale: leg 1.8's command changed"
-    (root / "scripts" / "test" / "test-matrix.sh").write_text(
-        script.replace(_LEG_CMD, f"exit {code}"), encoding="utf-8"
-    )
-    for lib in ("stack-target.sh", "log.sh"):
-        shutil.copy(REPO / "scripts" / "lib" / lib, root / "scripts" / "lib")
-    (root / ".github" / "workflows").mkdir(parents=True)
-    shutil.copy(REPO / ".github" / "workflows" / "pre-commit.yml", root / ".github" / "workflows")
-    docs = root / "docs-site" / "docs" / "developer-guide"
-    docs.mkdir(parents=True)
-    for page in ("full-test-matrix.md", "test-matrix-prod.md"):
-        shutil.copy(DOCS / page, docs)
-    (root / ".gitignore").write_text(".test-matrix/\n", encoding="utf-8")
-    _git(root, "init", "-q")
-    _git(root, "add", "-A")
-    _git(root, "commit", "-q", "-m", "scratch")
-    proc = subprocess.run(
-        ["bash", "scripts/test/test-matrix.sh", "--only", "1.8"],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        timeout=120,
-    )
+    root = scratch_repo(tmp_path, {_LEG_CMD: f"exit {code}"})
+    proc = run_matrix(root, "--only", "1.8")
     [run_dir] = (root / ".test-matrix").iterdir()
     return proc, run_dir
 

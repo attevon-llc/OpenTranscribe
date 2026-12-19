@@ -3878,6 +3878,7 @@ backend/tests/unit/tooling/_backend_targets.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_catalog_text.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_drift.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_guard_harness.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/_matrix_scratch.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_move_map_tree.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_opentr_source.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_public_headers.py	keep	keep	-	-	-	keep	-

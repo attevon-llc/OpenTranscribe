@@ -96,8 +96,9 @@ line per leg, tab-separated `leg`, `verdict`, `commit`, `seconds`. The verdict i
 words `REPORT.md` uses: `PASS`, `FAIL`, `SKIP` (not measured), `BLOCKED` (a precondition was not
 met) or `ABORT` (the operator declined). A red leg is never retried into green. A fix round reruns
 only the legs the fix touched, `scripts/test/test-matrix.sh --only <leg> --expect-head <new sha>`, and
-writes its own `status.tsv` for the new commit. Nothing reads the file yet; the release round
-reads it by hand.
+writes its own `status.tsv` for the new commit. A run on a dirty tree records `<sha>-dirty`. Leg
+`2a` reads the files: with a `1.1b PASS` row for its own clean commit it runs the gate without the
+frontend phase, which that hook already ran (`60-test.sh` re-checks the row).
 
 This overlaps with, but is not identical to, what `./scripts/release/release.sh preflight <v>` and
 `verify <v>` run (version consistency, the deployment matrix and the docs build are in both).

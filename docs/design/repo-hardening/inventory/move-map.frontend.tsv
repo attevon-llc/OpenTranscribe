@@ -2235,3 +2235,4 @@ frontend/src/components/chat/notes/rendering-and-trace.md	keep	keep	-	-	-	keep	a
 frontend/src/components/settings/notes/panels-reference.md	keep	keep	-	-	-	keep	added by DOC-3C (9e8a46452d)	tst-8 s2: checked against git log on hardening/phase-2
 frontend/src/components/ui/notes/floating-panels.md	keep	keep	-	-	-	keep	added by DOC-3C (9e8a46452)	tst-8 s2: checked against git log on hardening/phase-2
 frontend/src/lib/i18n/CLAUDE.md	keep	keep	-	-	-	keep	added by DOC-3C (9e8a46452)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/routes/skipLink.source.test.ts	keep	keep	-	-	-	keep	-	g0fix: new file, stays where it is

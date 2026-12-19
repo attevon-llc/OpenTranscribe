@@ -6,7 +6,7 @@ description: Follow a file through processing in the notifications panel, and ch
 Two small pieces of the top navigation bar answer "what is happening to my file?" and "which
 version is this?".
 
-{/*shot: notifications-panel*/}
+![Header bell > notifications panel: One file card processing, one done](/img/screenshots/info/notifications-panel.png)
 
 ## The notifications panel
 

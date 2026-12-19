@@ -1,6 +1,6 @@
 ---
 ---
-{/*shot: settings-model-library*/}
+![/settings > Transcription > Model library: Install, Set active, Recommended, progress](/img/screenshots/settings/settings-model-library.png)
 
 import ModelLicences from '../installation/_generated/model-licences.md';
 

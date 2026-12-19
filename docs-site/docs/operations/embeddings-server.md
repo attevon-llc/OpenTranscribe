@@ -3,7 +3,7 @@ title: "TEI embedding server"
 description: Optional text-embeddings-inference sidecar for the remote search embedding provider
 sidebar_label: "TEI Embedding Server"
 ---
-{/*shot: settings-search-spaces*/}
+![/settings > Data & Storage > Search & Indexing: Served models and Spaces panels](/img/screenshots/settings/settings-search-spaces.png)
 
 By default (`SEARCH_EMBEDDING_PROVIDER=remote`) search embeddings are computed by the engine's own
 `/v1/embeddings`; the legacy `opensearch` provider computes them inside OpenSearch (ML Commons). With

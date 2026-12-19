@@ -17,7 +17,7 @@ search and the optional language-model features.
 > **Note**: This application is 99.9% written by AI using frontier models from commercial providers, demonstrating the power of AI-assisted development.
 
 <p align="center">
-  <img src="docs-site/static/img/opentranscribe-workflow.gif" alt="OpenTranscribe workflow: upload, transcribe, identify speakers, tag and collect" width="800">
+  <img src="docs-site/static/img/screenshots/gallery/gallery-overview.png" alt="OpenTranscribe gallery with the demo library: filters, speakers and transcripts" width="800">
 </p>
 
 ## Why OpenTranscribe

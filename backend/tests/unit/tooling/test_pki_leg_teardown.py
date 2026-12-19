@@ -22,6 +22,8 @@ from fixtures.sigint import with_default_sigint
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 LEG = REPO_ROOT / "scripts" / "ops" / "pki" / "run-pki-e2e-leg.sh"
+#: The leg runs the isolated `otfresh-pki` deployment (plan 7.6) and removes it on every exit.
+STOP = "opentr fresh-destroy pki --yes"
 
 
 def _write(path: Path, body: str) -> None:
@@ -67,6 +69,17 @@ st_target() {{ echo "target $*" >> "{log}"; ST_PROJECT=stub; }}
 st_require() {{ echo "require $*" >> "{log}"; [[ -z "${{STUB_REQUIRE_FAIL:-}}" ]]; }}
 """,
     )
+    # The port-block registry (scripts/lib/port_blocks.py, tested in test_port_blocks.py) only
+    # has to answer: the `pki` block and its mTLS port, and a refusal on demand.
+    _write(
+        root / "scripts" / "lib" / "port-blocks.sh",
+        'port_block_offset() { [[ "$1" == pki ]] && echo 1600; }\n'
+        'port_block_probe() { [[ -z "${STUB_BLOCK_BUSY:-}" ]]; }\n',
+    )
+    _write(
+        root / "scripts" / "lib" / "port_blocks.py",
+        "import sys\nif sys.argv[1:] == ['ports', 'pki']:\n    print('PKI_HTTPS_PORT=6782')\n",
+    )
     stubs = root / "stubs"
     _write(stubs / "docker", "#!/bin/bash\nexit 0\n")
     _write(stubs / "curl", "#!/bin/bash\nexit 0\n")
@@ -95,21 +108,21 @@ def test_passing_run_stops_the_stack_once(fake_repo: Path) -> None:
     proc = _run(fake_repo)
     out, _ = proc.communicate(timeout=60)
     assert proc.returncode == 0, out
-    assert _calls(fake_repo).count("opentr stop") == 1, _calls(fake_repo)
+    assert _calls(fake_repo).count(STOP) == 1, _calls(fake_repo)
 
 
 def test_failing_pytest_still_stops_the_stack_and_keeps_the_gate_code(fake_repo: Path) -> None:
     proc = _run(fake_repo, STUB_PYTEST_FAIL="1")
     out, _ = proc.communicate(timeout=60)
     assert proc.returncode == 1, out
-    assert "opentr stop" in _calls(fake_repo)
+    assert STOP in _calls(fake_repo)
 
 
 def test_failed_start_stops_the_half_started_stack(fake_repo: Path) -> None:
     proc = _run(fake_repo, STUB_START_FAIL="1")
     out, _ = proc.communicate(timeout=60)
     assert proc.returncode == 1, out
-    assert "opentr stop" in _calls(fake_repo)
+    assert STOP in _calls(fake_repo)
     assert "pytest" not in _calls(fake_repo)
 
 
@@ -143,14 +156,14 @@ def test_interrupt_during_pytest_stops_the_stack(fake_repo: Path, sig: int, code
             proc.terminate()
             proc.wait(timeout=30)
     assert proc.returncode == code, out
-    assert _calls(fake_repo).count("opentr stop") == 1, _calls(fake_repo)
+    assert _calls(fake_repo).count(STOP) == 1, _calls(fake_repo)
 
 
 def test_keep_stack_leaves_it_up(fake_repo: Path) -> None:
     proc = _run(fake_repo, "--keep-stack")
     out, _ = proc.communicate(timeout=60)
     assert proc.returncode == 0, out
-    assert "opentr stop" not in _calls(fake_repo)
+    assert STOP not in _calls(fake_repo)
 
 
 def test_setup_failure_never_touches_the_stack(fake_repo: Path) -> None:
@@ -176,7 +189,7 @@ def test_an_unhealthy_or_stale_stack_is_a_precondition_failure_and_is_stopped(
     out, _ = proc.communicate(timeout=60)
     assert proc.returncode == 3, out
     calls = _calls(fake_repo)
-    assert "require code=image healthy" in calls and "opentr stop" in calls, calls
+    assert "require code=image healthy" in calls and STOP in calls, calls
     assert "pytest" not in calls, calls
 
 
@@ -186,19 +199,26 @@ def test_with_a_tag_the_leg_runs_the_built_legs_and_builds_nothing(fake_repo: Pa
     out, _ = proc.communicate(timeout=60)
     assert proc.returncode == 0, out
     starts = [c for c in _calls(fake_repo) if c.startswith("opentr start")]
-    assert starts == ["opentr start prod --with-pki --local-images v9.9.9"], starts
+    assert starts == [
+        "opentr start prod --fresh pki --port-offset 1600 --with-pki --local-images v9.9.9"
+    ], starts
 
 
 def test_the_tag_can_come_from_the_environment(fake_repo: Path) -> None:
     proc = _run(fake_repo, OT_LOCAL_IMAGES_TAG="v9.9.9")
     proc.communicate(timeout=60)
-    assert "opentr start prod --with-pki --local-images v9.9.9" in _calls(fake_repo)
+    assert (
+        "opentr start prod --fresh pki --port-offset 1600 --with-pki --local-images v9.9.9"
+        in _calls(fake_repo)
+    )
 
 
 def test_without_a_tag_a_standalone_run_still_builds(fake_repo: Path) -> None:
     proc = _run(fake_repo)
     proc.communicate(timeout=60)
-    assert "opentr start prod --with-pki --build" in _calls(fake_repo)
+    assert "opentr start prod --fresh pki --port-offset 1600 --with-pki --build" in _calls(
+        fake_repo
+    )
 
 
 def test_an_mtls_listener_that_does_not_answer_fails_without_polling(fake_repo: Path) -> None:
@@ -208,4 +228,17 @@ def test_an_mtls_listener_that_does_not_answer_fails_without_polling(fake_repo: 
     out, _ = proc.communicate(timeout=60)
     assert proc.returncode == 1, out
     assert "does not answer" in out
-    assert _calls(fake_repo).count("opentr stop") == 1
+    assert _calls(fake_repo).count(STOP) == 1
+
+
+def test_a_busy_pki_block_is_a_precondition_and_starts_nothing(fake_repo: Path) -> None:
+    proc = _run(fake_repo, STUB_BLOCK_BUSY="1")
+    out, _ = proc.communicate(timeout=60)
+    assert proc.returncode == 3, out
+    assert not any(c.startswith("opentr start") for c in _calls(fake_repo)), _calls(fake_repo)
+
+
+def test_the_mtls_suite_targets_the_blocks_port(fake_repo: Path) -> None:
+    text = LEG.read_text()
+    assert 'PKI_E2E_URL="https://localhost:${PKI_PORT}"' in text
+    assert "./opentr.sh stop" not in text, "the leg never stops the stock stack any more"

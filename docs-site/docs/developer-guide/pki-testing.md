@@ -81,4 +81,15 @@ automatically — `.env` is never opened, read, or written by any of it. This is
 ./opentr.sh start dev --with-pki             # (or start prod --build --with-pki)
 ```
 
+## The release test leg (`3-pki`)
+
+`scripts/ops/pki/run-pki-e2e-leg.sh` runs the PKI e2e suite against an isolated prod stack: the
+`otfresh-pki` fresh deployment on the `pki` port block of `scripts/lib/port_blocks.py`
+(`./opentr.sh start prod --fresh pki --port-offset <block> --with-pki --local-images <tag>`). The
+fresh machinery moves every port it publishes, the mTLS listener (`PKI_HTTPS_PORT`) and the nginx
+ports included, and renames every container, so the leg needs neither the stock names nor ports
+5173-5183 and runs beside the live stack and the rehearsal. The suite is pointed at the block's
+mTLS port through `PKI_E2E_URL`; a busy block is exit 3 before anything starts; every exit removes
+the deployment with `./opentr.sh fresh-destroy pki` (the release images are kept).
+
 The operator documentation is in [PKI authentication](../authentication/pki.md).

@@ -10,8 +10,14 @@
 # section, around a stack that is neither the dev stack nor a release-test stack.
 #
 #   ./scripts/ops/pki/setup-test-pki.sh
-#   ./opentr.sh start prod --with-pki --local-images <tag>    (or --build without a tag)
-#   RUN_PKI_E2E=true pytest backend/tests/e2e/test_pki.py -v
+#   ./opentr.sh start prod --fresh pki --port-offset <pki block> --with-pki --local-images <tag>
+#   RUN_PKI_E2E=true PKI_E2E_URL=https://localhost:<5182 + offset> pytest backend/tests/e2e/test_pki.py -v
+#
+# ISOLATED (plan 7.6): the stack is the `otfresh-pki` fresh deployment on the `pki` port block of
+# scripts/lib/port-blocks.sh, so it never needs the stock names or ports 5173-5183 and runs beside
+# the live stack, the rehearsal's stock chain and the other blocks. The fresh machinery moves every
+# port it publishes, PKI_HTTPS_PORT and the nginx NGINX_HTTP_PORT / NGINX_HTTPS_PORT included
+# (scripts/lib/fresh-prod.sh), and renames every container. `fresh-destroy pki` removes it after.
 #
 # IMAGES: with `--local-images <tag>` (or OT_LOCAL_IMAGES_TAG) the leg runs the legs
 # `release.sh build <tag>` already made and builds nothing (owner rule: build once, every check
@@ -36,18 +42,17 @@ cd "$REPO_ROOT" || exit 2
 EXIT_GATE=1
 EXIT_MISUSE=2
 EXIT_PRECONDITION=3
-EXIT_ABORT=4
 
 # shellcheck source=scripts/lib/log.sh
 source "$SCRIPT_DIR/../../lib/log.sh"
 
-ASSUME_YES=false
 KEEP_STACK=false
 LOCAL_IMAGES_TAG="${OT_LOCAL_IMAGES_TAG:-}"
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --yes)
-            ASSUME_YES=true; shift
+            # Accepted for the callers: the leg touches only its own fresh deployment now.
+            shift
             ;;
         --keep-stack)
             KEEP_STACK=true; shift
@@ -76,42 +81,16 @@ VENV_PY="$REPO_ROOT/backend/venv/bin/python"
     exit $EXIT_PRECONDITION
 }
 
-# This leg starts a PROD stack under the stock opentranscribe-* names, so it needs the field
-# clear. Any release-test scenario run earlier in the same stage leaves ITS stack up on purpose
-# (run standalone, you want to poke at what you just installed), so tear those down first — the
-# same reasoning scripts/release/65-rehearse.sh uses to justify tearing Scenario A down before
-# Scenario B: these are containers this stage created minutes ago, not an operator's deployment.
-#
-# `--cleanup` only removes resources carrying the com.opentranscribe.release-test label and
-# re-checks lib/guardrails.sh's path allowlist before removing anything, so it cannot reach the
-# production volumes.
-# `grep -c ... -gt 0`, never `| grep -q`. This script runs under `set -uo pipefail`, so a
-# `grep -q` that exits at its first match can leave `docker ps` with SIGPIPE (141) and
-# `pipefail` reports that as the pipeline's status — a MATCH read as a non-match. All three
-# checks in this block would then answer wrong in the same direction: the cleanup is skipped,
-# the wait loop breaks early, and the "containers remain" guard passes, so the PKI prod stack
-# is started into ports that are still bound. `grep -c` consumes the whole stream.
-if [ "$(docker ps -a --format '{{.Names}}' | grep -c '^opentranscribe-')" -gt 0 ]; then
-    if [[ "$ASSUME_YES" != "true" ]]; then
-        log_error "opentranscribe-* containers exist and --yes was not given; refusing to tear them down"
-        log_note "  Inspect them, then re-run with --yes, or clear them yourself:"
-        log_note "    ./scripts/release-tests/test-fresh-install.sh --cleanup --yes"
-        log_note "    ./scripts/release-tests/test-upgrade.sh --cleanup --yes"
-        exit $EXIT_ABORT
-    fi
-    log_note "${YELLOW}==>${NC} clearing release-test stacks so the PKI prod stack can bind the stock names/ports"
-    ./scripts/release-tests/test-fresh-install.sh --cleanup --yes >/dev/null 2>&1 || true
-    ./scripts/release-tests/test-upgrade.sh --cleanup --yes >/dev/null 2>&1 || true
-    ./scripts/release-tests/test-lite-mode.sh --cleanup --yes >/dev/null 2>&1 || true
-    for _ in $(seq 1 30); do
-        [ "$(docker ps -a --format '{{.Names}}' | grep -c '^opentranscribe-')" -gt 0 ] || break
-        sleep 2
-    done
-    if [ "$(docker ps -a --format '{{.Names}}' | grep -c '^opentranscribe-')" -gt 0 ]; then
-        log_error "opentranscribe-* containers remain after cleanup; the PKI stack cannot start"
-        docker ps -a --format '  {{.Names}}\t{{.Status}}' | grep '^  opentranscribe-' >&2
-        exit $EXIT_PRECONDITION
-    fi
+# The fresh deployment's name and port block (scripts/lib/port-blocks.sh, the one registry).
+# shellcheck source=scripts/lib/port-blocks.sh
+source "$REPO_ROOT/scripts/lib/port-blocks.sh"
+PKI_FRESH=pki
+PKI_OFFSET="$(port_block_offset pki)" || {
+    log_error "no 'pki' port block in scripts/lib/port_blocks.py"; exit $EXIT_MISUSE
+}
+if ! port_block_probe pki; then
+    log_error "the pki port block (+${PKI_OFFSET}) is in use (above); stop what holds it, or ./opentr.sh fresh-destroy ${PKI_FRESH}"
+    exit $EXIT_PRECONDITION
 fi
 
 rc=0
@@ -127,10 +106,10 @@ teardown_stack() {
     trap - EXIT INT TERM
     if [[ "$STACK_TOUCHED" == "true" ]]; then
         if [[ "$KEEP_STACK" != "true" ]]; then
-            log_note "${YELLOW}==>${NC} stopping the PKI prod stack"
-            ./opentr.sh stop >/dev/null 2>&1 || true
+            log_note "${YELLOW}==>${NC} removing the otfresh-${PKI_FRESH} deployment (release legs are kept)"
+            ./opentr.sh fresh-destroy "$PKI_FRESH" --yes >/dev/null 2>&1 || true
         else
-            log_note "${YELLOW}==>${NC} --keep-stack: leaving the PKI prod stack up (stop it with ./opentr.sh stop)"
+            log_note "${YELLOW}==>${NC} --keep-stack: leaving otfresh-${PKI_FRESH} up (remove it with ./opentr.sh fresh-destroy ${PKI_FRESH})"
         fi
     fi
     exit "$rc_in"
@@ -153,7 +132,7 @@ st_require_prestart env:FLOWER_PASSWORD asset:nginx-ssl || {
     exit $EXIT_PRECONDITION
 }
 
-START=(./opentr.sh start prod --with-pki)
+START=(./opentr.sh start prod --fresh "$PKI_FRESH" --port-offset "$PKI_OFFSET" --with-pki)
 if [[ -n "$LOCAL_IMAGES_TAG" ]]; then
     START+=(--local-images "$LOCAL_IMAGES_TAG")
     log_note "${BLUE}==>${NC} starting the prod+nginx+PKI stack on the built legs :${LOCAL_IMAGES_TAG} (nothing built)"
@@ -169,8 +148,8 @@ fi
 
 if [[ $rc -eq 0 ]]; then
     # The stack just started must be the one under test: running this checkout's built images and
-    # healthy. `--stock` resolves the one live project (the field was cleared above).
-    if ! st_target --stock || ! st_require code=image healthy; then
+    # healthy: the fresh deployment's own project, never whichever stack owns the stock ports.
+    if ! st_target --fresh "$PKI_FRESH" || ! st_require code=image healthy; then
         log_error "the prod+PKI stack is not this checkout's healthy build (see the FAIL line above)"
         rc=$EXIT_PRECONDITION
     fi
@@ -181,7 +160,8 @@ if [[ $rc -eq 0 ]]; then
     # `opentr.sh start` returned from `up --wait`, which waits for that container's HEALTHCHECK
     # (frontend/Dockerfile.prod), and the same nginx process serves the mTLS listener, so it is
     # answering now: one probe, no poll. A refusal here is a real failure.
-    PKI_PORT="${PKI_HTTPS_PORT:-5182}"
+    # The block's PKI_HTTPS_PORT, from the registry that applied the offset (never recomputed here).
+    PKI_PORT="$(python3 "$REPO_ROOT/scripts/lib/port_blocks.py" ports pki | sed -n 's/^PKI_HTTPS_PORT=//p')"
     if ! curl -sk --max-time 10 "https://localhost:${PKI_PORT}/" >/dev/null 2>&1; then
         log_error "https://localhost:${PKI_PORT} does not answer although the stack reported healthy"
         rc=$EXIT_GATE
@@ -192,7 +172,7 @@ if [[ $rc -eq 0 ]]; then
     log_note "${BLUE}==>${NC} running the PKI e2e suite"
     # RUN_PKI_E2E is the module-level gate on backend/tests/e2e/test_pki.py. Without it the
     # file skips wholesale and the leg would report a pass having run nothing.
-    if RUN_PKI_E2E=true "$VENV_PY" -m pytest backend/tests/e2e/test_pki.py -v; then
+    if RUN_PKI_E2E=true PKI_E2E_URL="https://localhost:${PKI_PORT}" "$VENV_PY" -m pytest backend/tests/e2e/test_pki.py -v; then
         log_note "${GREEN}==>${NC} PKI e2e passed"
     else
         log_error "PKI e2e failed"

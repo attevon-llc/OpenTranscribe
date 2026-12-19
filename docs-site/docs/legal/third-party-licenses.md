@@ -107,7 +107,7 @@ cp frontend/package.json frontend/package-lock.json /tmp/frontend-sbom-install/
 
 # 4. (optional, adds author/homepage columns to the backend Python table) pip-licenses
 #    against the local backend venv (pip-licenses is pinned in backend/requirements-dev.txt) - author metadata only, not the license source of truth.
-backend/venv/bin/pip-licenses --format=json --with-authors --with-urls \
+backend/venv/bin/python -m piplicenses --format=json --with-authors --with-urls \
   --with-license-file --no-license-path > /tmp/pip-licenses-all.json
 
 # 5. Classify everything and write the reports

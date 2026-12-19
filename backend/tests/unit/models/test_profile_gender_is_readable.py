@@ -29,32 +29,14 @@ reports the derived value, byte-identical to before.
 
 from __future__ import annotations
 
-import datetime as dt
 import uuid as uuid_pkg
 from typing import Any
 
 import pytest
 
+from tests.fixtures.media_rows import add_titled_video
+
 pytestmark = pytest.mark.unit
-
-
-def _make_file(db, user, *, title="Recording"):
-    from app.models.media import MediaFile
-
-    media = MediaFile(
-        uuid=uuid_pkg.uuid4(),
-        user_id=user.id,
-        filename=f"{title}.mp4",
-        title=title,
-        storage_path=f"media/test/{uuid_pkg.uuid4()}.mp4",
-        content_type="video/mp4",
-        file_size=1000,
-        status="completed",
-        upload_time=dt.datetime.now(dt.UTC),
-    )
-    db.add(media)
-    db.flush()
-    return media
 
 
 def _make_profile(db, user, *, predicted_gender=None):
@@ -121,7 +103,7 @@ def test_an_unconfirmed_profile_still_reports_the_derived_majority(
     exactly what it was before this change: the majority over its members.
     """
     profile = _make_profile(db_session, normal_user, predicted_gender=None)
-    media = _make_file(db_session, normal_user)
+    media = add_titled_video(db_session, normal_user)
     _make_speaker(db_session, normal_user, media, profile, gender="male", name="SPEAKER_00")
     _make_speaker(db_session, normal_user, media, profile, gender="male", name="SPEAKER_01")
     _make_speaker(db_session, normal_user, media, profile, gender="female", name="SPEAKER_02")
@@ -140,7 +122,7 @@ def test_a_confirmed_gender_overrides_a_disagreeing_member_majority(
     voice-inferred gender disagrees. The value a human asserted wins.
     """
     profile = _make_profile(db_session, normal_user, predicted_gender="female")
-    media = _make_file(db_session, normal_user)
+    media = add_titled_video(db_session, normal_user)
     _make_speaker(db_session, normal_user, media, profile, gender="male", name="SPEAKER_00")
     _make_speaker(db_session, normal_user, media, profile, gender="male", name="SPEAKER_01")
     db_session.flush()
@@ -157,7 +139,7 @@ def test_a_profile_with_neither_reports_nothing(
     Without this, "always fall back to something" could pass the tests above.
     """
     profile = _make_profile(db_session, normal_user, predicted_gender=None)
-    media = _make_file(db_session, normal_user)
+    media = add_titled_video(db_session, normal_user)
     _make_speaker(db_session, normal_user, media, profile, gender=None)
     db_session.flush()
 

@@ -21,25 +21,13 @@ from app.services.privacy import purge
 from app.services.privacy.policy import clear_write_backstop_cache
 from app.tasks.privacy import privacy_purge_task as task_module
 from app.tasks.privacy.privacy_purge_task import privacy_purge_task
+from tests.fixtures.db_session_support import KeepOpen
 from tests.fixtures.fake_speaker_index import FakeOpenSearch
 from tests.fixtures.privacy_purge import REVERIFY_LEASE_KEY
 
 # --------------------------------------------------------------------------- #
 # Stand-ins
 # --------------------------------------------------------------------------- #
-
-
-class _KeepOpen:
-    """A session the purge may 'close': the test's savepoint-isolated one must stay open."""
-
-    def __init__(self, session):
-        self._session = session
-
-    def __getattr__(self, name):
-        return getattr(self._session, name)
-
-    def close(self) -> None:
-        pass
 
 
 class _LiveClusterGuard:
@@ -104,7 +92,7 @@ def in_process_task(monkeypatch, db_session):
         yield db_session
 
     monkeypatch.setattr(task_module, "session_scope", scope)
-    monkeypatch.setattr(task_module, "SessionLocal", lambda: _KeepOpen(db_session))
+    monkeypatch.setattr(task_module, "SessionLocal", lambda: KeepOpen(db_session))
 
     def run(sent: dict[str, Any]) -> dict[str, Any]:
         result = privacy_purge_task.apply(kwargs=sent["kwargs"], task_id=sent["task_id"])

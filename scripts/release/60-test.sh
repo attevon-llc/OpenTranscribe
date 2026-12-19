@@ -15,6 +15,11 @@
 # image IDs are compared with legs.tsv here and again at `tag`. The nginx prod frontend is
 # exercised by `rehearse`, which installs the built images the way a user does.
 #
+# The gate is leg 2a of scripts/test/test-matrix.sh, and that leg is this stage (R-4): the full
+# integration gate with every overlay and the search harness, the full e2e suite, the frontend
+# check, then the auth e2e (LDAP, Keycloak; PKI is leg 3-pki). One gate run per round, on the
+# images that ship, instead of one on dev images and a second one here.
+#
 # Exit: 0 pass · 1 failures · 3 precondition unmet
 
 set -uo pipefail
@@ -80,12 +85,19 @@ export OT_GATE_START_FLAGS="--local-images ${VERSION}"
 # the wizard still pending and it is completed right after that test (issue #1366).
 export FRESH_STACK_DEFER_FIRST_RUN=1
 
+# The gate's flags after --backend-only: leg 2a's `--full --all-overlays --search-quality`, spelled
+# as the composable modes (--backend-only --e2e-only --frontend-only is --full). No --e2e-smoke:
+# the full e2e suite runs, and its smoke files are part of it.
+GATE_ARGS=(--e2e-only --frontend-only --all-overlays --search-quality)
+
 echo -e "${BLUE}Starting isolated fresh stack '${FRESH_NAME}' (port offset +${PORT_OFFSET})${NC}" >&2
 # One stack configuration for the whole stage (LOOP_SPEED_PLAN T2). The overlay set is owned by
 # run-dev-tests.sh / dev-test-overlays.sh and only ASKED here, for both calls below, so the stack
-# comes up with every overlay once instead of being recreated by each run-dev-tests.sh call.
+# comes up with every overlay once instead of being recreated by each run-dev-tests.sh call. The
+# union includes the Keycloak and LDAP overlays, so run-auth-e2e.sh finds its identity providers
+# up and starts nothing.
 OVERLAY_FLAGS=()
-for _phases in "--backend-only --e2e-smoke" "--e2e-release"; do
+for _phases in "--backend-only ${GATE_ARGS[*]}" "--e2e-release"; do
     # shellcheck disable=SC2086  # the phase list is a fixed, space-separated flag set
     _flags="$(./scripts/test/run-dev-tests.sh $_phases --print-overlay-flags)" ||
         fail_precondition "could not resolve the overlay set for: $_phases" \
@@ -164,7 +176,7 @@ rc=0
 # set; this stage must not keep a second copy of that knowledge.
 #
 # Same delegation argument as this file's header, applied one level out.
-./scripts/test/run-dev-tests.sh --backend-only --e2e-smoke || rc=$?
+./scripts/test/run-dev-tests.sh --backend-only "${GATE_ARGS[@]}" || rc=$?
 
 # ⚠️ run-dev-tests.sh reports NOT MEASURED as **5**, not 4 — deliberately, because 4 already
 # means "operator abort" in the repo-wide release contract this stage runs under. Translate
@@ -188,13 +200,35 @@ else
         "read the per-phase output above; re-run ./scripts/test/run-integration-tests.sh"
 fi
 
+# The browser sign-in through LDAP and Keycloak, on the same fresh stack (leg 2a's second half).
+# Its identity providers came up with the stack (the overlay union above); a run-auth-e2e.sh
+# that had to start one would call `opentr.sh start dev` without --local-images and swap the
+# built legs for dev builds, so the running images are recorded again and compared with legs.tsv.
+auth_rc=0
+./scripts/test/run-auth-e2e.sh --fresh "$FRESH_NAME" --cleanup --skip-pki || auth_rc=$?
+AFTER_AUTH_FILE=".release/${VERSION}/tested-images.after-auth.tsv"
+if ((auth_rc != 0)); then
+    record auth-e2e fail "run-auth-e2e.sh exited $auth_rc" \
+        "read the per-method summary above; re-run ./scripts/test/run-auth-e2e.sh --fresh ${FRESH_NAME} --cleanup --skip-pki"
+elif ! python3 scripts/test/stack-images.py record --project "$ST_PROJECT" --out "$AFTER_AUTH_FILE" >&2; then
+    record auth-e2e not-measured "could not list the running images of ${ST_PROJECT} after the auth run" \
+        "python3 scripts/test/stack-images.py show --project ${ST_PROJECT}"
+    auth_rc=1
+elif ! legs_why="$(tested_images_are_built_legs "$LEGS_FILE" "$AFTER_AUTH_FILE" "$HOST_ARCH")"; then
+    record auth-e2e fail "the auth run left the stack off the built legs: ${legs_why}" \
+        "start the identity providers with the stack (the overlay union), never from run-auth-e2e.sh"
+    auth_rc=1
+else
+    record auth-e2e pass
+fi
+((auth_rc != 0 && rc == 0)) && rc=1
+
 # The v0.6.0 browser journeys (#1282 item A), on the SAME fresh stack. Through run-dev-tests.sh
 # for the same reason as the gate above: the chat journey needs the mock-llm overlay, which the
 # gate's own run stopped when it finished (a direct run-e2e-release.sh call got 400 on the
 # private mock URL, 3 setup errors). run-e2e.sh reads the
 # E2E_* / *_PORT variables fresh-stack-lib.sh exported, so this cannot reach the dev stack.
-# Its own criterion, because it is a separate runner with its own exit code; the integration
-# gate above only runs the 5-file smoke set.
+# Its own criterion, because it is a separate runner with its own exit code.
 journeys_rc=0
 # Same stack, so the engine smoke the first call ran (engine-smoke-phase.sh) is not repeated.
 export OT_ENGINE_SMOKE_AT_ENTRY=parent

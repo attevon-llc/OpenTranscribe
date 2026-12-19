@@ -1,9 +1,9 @@
 """``run-dev-tests.sh --overlay-only`` selects tests by the ``overlay_gated`` marker.
 
-The pre-release matrix leg ``2a-overlays`` used to re-run the whole backend gate only so the tests
-that need an overlay container (watch sources, mock ASR) would execute. It now runs just the
-marked tests, which is only correct while the marker is complete: an overlay-dependent test
-without it would silently never run before a release. Marker selection is pytest's documented
+``--overlay-only`` runs just the tests that need an overlay container (watch sources, mock ASR),
+which is only correct while the marker is complete: an overlay-dependent test without it would
+silently never run in that mode. (The matrix leg ``2a-overlays`` that called it is gone: leg 2a,
+``release.sh test``, runs the whole gate with every overlay up.) Marker selection is pytest's documented
 mechanism (https://docs.pytest.org/en/stable/how-to/mark.html); this module is the completeness
 check, derived from the tests themselves rather than a hand list.
 """
@@ -90,10 +90,6 @@ def test_the_selection_is_not_empty_in_both_pytest_roots() -> None:
             'INTEGRATION_SELECTION="integration and overlay_gated"',
         ),
         ("scripts/test/run-dev-tests.sh", "-m overlay_gated"),
-        (
-            "scripts/test/test-matrix.sh",
-            "scripts/test/run-dev-tests.sh --overlay-only --search-quality",
-        ),
     ],
 )
 def test_the_scripts_select_by_the_marker(path: str, needle: str) -> None:

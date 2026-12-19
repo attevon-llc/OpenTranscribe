@@ -53,9 +53,15 @@ release. Opt out with `RELEASE_DEFER_STACK_RESTORE=0`. The shared logic is
 both. Then `./scripts/release/release.sh run <version> --from build`; `tag` accepts a `test` entry at HEAD or
 at an ancestor with only evidence-neutral changes since.
 
-**What `test` does and does not cover.** `test` exercises the dev images (bind-mounted source), not the
-release images. Only `rehearse` runs the release images, with a feature subset, and only `smoke` runs what
-was pulled from Docker Hub (amd64 install; the lite arm64 probe runs over the remote context).
+**What `test` does and does not cover.** `test` starts its fresh stack with `--local-images <version>`
+(every start it causes, `run-dev-tests.sh`'s overlay start included, gets the same flags through
+`OT_GATE_START_FLAGS`, read by `start_stack_or_die` in `scripts/lib/dev-test-overlays.sh`), so the
+backend, Celery and engine containers run the shipped host-arch backend and engine legs: their OS
+packages, Python packages and FFmpeg. It is still the dev chain: the checkout's backend source is
+bind-mounted over the image and the frontend is the Vite dev server. Only `rehearse` runs the release
+images the way a user installs them (the nginx frontend included), with a feature subset, and only
+`smoke` runs what was pulled from Docker Hub (amd64 install; the lite arm64 probe runs over the remote
+context).
 `rehearse` also runs `nginx -t` in the frontend and docs arm64 legs on the arm64 host before anything is
 pushed (criterion `arm64-web-legs-run`, blocking: with no reachable `remote-arm64` context it fails with a clear message and the recorded way past it is `--force-rehearse "reason"`).
 

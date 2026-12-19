@@ -195,6 +195,9 @@ def test_remote_hook_detector_ignores_local_and_meta() -> None:
 #: hook id -> the measurement.
 OVER_TWO_MINUTES: dict[str, str] = {
     "engine-clippy": "172.67 s, cold target, commit stage --verbose on c2cd32e4c (2026-12-18)",
+    # Already at the push stage; pinned so it is never moved back. always_run, so every commit
+    # would pay it in full.
+    "guard-usage": "about 2.5 min (lane report, 2026-12-18); 115.17 s, push stage --verbose on c2cd32e4c",
 }
 
 

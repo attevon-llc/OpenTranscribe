@@ -185,3 +185,17 @@ def test_a_table_cell_naming_a_reader_is_not_a_service_beside_the_address(tmp_pa
 def test_a_docs_service_in_backticks_is_checked(tmp_path: Path) -> None:
     root = _repo(tmp_path, "the `docs` site: localhost:5174\n", PORT_FILES)
     assert set(_found(root)) == {"docs/page.md::port::5174@docs"}
+
+
+def test_a_vendored_document_is_skipped_but_the_same_text_elsewhere_fires(tmp_path: Path) -> None:
+    text = "`APP_FAKE`\n"
+    manifest = json.dumps({"tag": "t", "files": {"annex.md": {"sha256": "x"}}})
+    root = _repo(
+        tmp_path,
+        text,
+        {"vendored/annex.md": text, "vendored/MANIFEST.json": manifest, "vendored/loose.md": text},
+    )
+    assert set(_found(root)) == {
+        "docs/page.md::setting::APP_FAKE",
+        "vendored/loose.md::setting::APP_FAKE",
+    }

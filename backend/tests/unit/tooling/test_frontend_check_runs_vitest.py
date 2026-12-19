@@ -49,9 +49,6 @@ _STRIP_MAIN = (
     + f"\"#' {SCRIPT!s}"
 )
 
-pytestmark = pytest.mark.skipif(
-    not SCRIPT.is_file(), reason="scripts/dev/frontend-check.sh not in this checkout"
-)
 
 #: The npm scripts that carry the frontend's actual test evidence, and what each is for.
 _REQUIRED_STEPS = {

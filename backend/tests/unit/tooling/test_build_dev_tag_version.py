@@ -25,10 +25,6 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[4]
 PUSH_SH = REPO_ROOT / "scripts" / "build" / "docker-build-push.sh"
 
-pytestmark = pytest.mark.skipif(
-    not PUSH_SH.exists(), reason="scripts/build/docker-build-push.sh not in this checkout"
-)
-
 
 def _block() -> str:
     text = PUSH_SH.read_text(encoding="utf-8")

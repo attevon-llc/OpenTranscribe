@@ -36,11 +36,6 @@ GUARD = REPO_ROOT / "scripts" / "guards" / "check_shard_coverage.py"
 PRECOMMIT_CONFIG = REPO_ROOT / ".pre-commit-config.yaml"
 DURATIONS = BACKEND / "tests" / ".test_durations"
 
-pytestmark = pytest.mark.skipif(
-    not WORKFLOW.is_file() or not GUARD.is_file(),
-    reason="workflow / guard not present in this checkout",
-)
-
 
 def _duplicate_keys(node: yaml.Node, path: str = "") -> list[str]:
     """Mapping keys that occur twice. PyYAML keeps the LAST silently; GitHub rejects the workflow."""
@@ -179,7 +174,6 @@ def _selected(root: Path, tmp: Path, *extra: str) -> list[str]:
 def test_real_pytest_split_runs_every_test_in_exactly_one_group(
     splits: int, tmp_path: Path
 ) -> None:
-    pytest.importorskip("pytest_split", reason="pytest-split is in requirements-test.txt")
     suite = tmp_path / "suite"
     suite.mkdir()
     _write_suite(suite)

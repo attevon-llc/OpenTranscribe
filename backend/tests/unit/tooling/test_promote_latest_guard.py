@@ -46,7 +46,6 @@ pytestmark = [
         ),
         reason="a scripts/release/* dependency of 90-promote.sh is missing from this checkout",
     ),
-    pytest.mark.skipif(shutil.which("git") is None, reason="needs git"),
 ]
 
 GIT = shutil.which("git") or "git"

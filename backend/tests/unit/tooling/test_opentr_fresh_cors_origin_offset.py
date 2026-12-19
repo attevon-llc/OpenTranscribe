@@ -34,7 +34,6 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-import pytest
 import yaml
 
 from tests.unit.tooling._opentr_source import function_body
@@ -42,10 +41,6 @@ from tests.unit.tooling._opentr_source import opentr_text
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 OPENTR = REPO_ROOT / "opentr.sh"
-
-pytestmark = pytest.mark.skipif(
-    not OPENTR.exists(), reason="opentr.sh not present in this checkout"
-)
 
 
 def _generate(

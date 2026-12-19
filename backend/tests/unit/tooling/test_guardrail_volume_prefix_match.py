@@ -39,10 +39,6 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[4]
 GUARDRAILS = REPO_ROOT / "scripts" / "release-tests" / "lib" / "guardrails.sh"
 
-pytestmark = pytest.mark.skipif(
-    not GUARDRAILS.is_file() or shutil.which("bash") is None,
-    reason="scripts/release-tests/lib/guardrails.sh or bash is not present in this checkout",
-)
 
 needs_docker = pytest.mark.skipif(
     shutil.which("docker") is None, reason="docker is not available on this host"

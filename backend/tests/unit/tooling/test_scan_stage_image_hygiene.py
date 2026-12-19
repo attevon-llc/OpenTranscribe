@@ -15,12 +15,9 @@ import stat
 import subprocess
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[4]
 STAGE = REPO_ROOT / "scripts" / "release" / "50-scan.sh"
 
-pytestmark = pytest.mark.skipif(not STAGE.exists(), reason="release scripts not in this checkout")
 
 VERSION = "v9.9.9"
 LEGS = [

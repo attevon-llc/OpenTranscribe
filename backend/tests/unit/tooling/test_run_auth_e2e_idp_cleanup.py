@@ -31,10 +31,6 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[4]
 SCRIPT = REPO_ROOT / "scripts" / "test" / "run-auth-e2e.sh"
 
-pytestmark = pytest.mark.skipif(
-    not SCRIPT.exists(), reason="scripts/test/run-auth-e2e.sh not present in this checkout"
-)
-
 
 def _extract_between(text: str, begin: str, end: str) -> str:
     match = re.search(rf"# BEGIN {re.escape(begin)}\n(.*?)\n\s*# END {re.escape(end)}", text, re.S)

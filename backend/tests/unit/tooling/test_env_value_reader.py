@@ -41,10 +41,6 @@ OPENTR_SH = REPO_ROOT / "opentr.sh"
 MANAGER = REPO_ROOT / "opentranscribe.sh"
 COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 
-pytestmark = pytest.mark.skipif(
-    not OPENTR_SH.exists() or not COMMON.exists() or not MANAGER.exists(),
-    reason="opentr.sh / scripts/lib/common.sh / opentranscribe.sh not present in this checkout",
-)
 
 # The 12 keys converted to read_env_value() in opentranscribe.sh (issue #590 slice).
 CONVERTED_KEYS = [

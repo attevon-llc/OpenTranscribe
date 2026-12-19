@@ -19,16 +19,11 @@ import re
 import subprocess
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[4]
 MANAGER = REPO_ROOT / "opentranscribe.sh"
 COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 STALE_LIB = REPO_ROOT / "scripts" / "lib" / "stale-env-values.sh"
 
-pytestmark = pytest.mark.skipif(
-    not MANAGER.exists(), reason="opentranscribe.sh not present in this checkout"
-)
 
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 

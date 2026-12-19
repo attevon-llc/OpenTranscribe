@@ -36,10 +36,6 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[4]
 RELEASE_SH = REPO_ROOT / "scripts" / "release" / "release.sh"
 
-pytestmark = pytest.mark.skipif(
-    not RELEASE_SH.exists(), reason="scripts/release/release.sh not present in this checkout"
-)
-
 
 def _extract_function(script: Path, name: str) -> str:
     """Pull one shell function out of a script so it can be run in isolation."""

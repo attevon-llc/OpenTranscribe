@@ -28,8 +28,6 @@ from tests.fixtures.helpers import does_not_raise
 
 pytestmark = pytest.mark.unit
 
-pytest.importorskip("watchdog", reason="watchdog is not installed in this image")
-
 POLL_INTERVAL = 0.2
 DELIVERY_TIMEOUT = 10.0
 

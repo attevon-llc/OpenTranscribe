@@ -19,7 +19,6 @@ MODEL_CACHE_LIB = LIB_DIR / "model-cache.sh"
 
 pytestmark = [
     pytest.mark.unit,
-    pytest.mark.skipif(not MODEL_CACHE_LIB.exists(), reason="model-cache lib missing"),
 ]
 
 _GR_STUBS = (

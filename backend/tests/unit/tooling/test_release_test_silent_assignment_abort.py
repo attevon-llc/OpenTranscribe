@@ -34,20 +34,13 @@ remove without touching this file.
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[4]
 RELEASE_TESTS = REPO_ROOT / "scripts" / "release-tests"
 
-pytestmark = pytest.mark.skipif(
-    not RELEASE_TESTS.is_dir() or shutil.which("bash") is None,
-    reason="scripts/release-tests or bash is not present in this checkout",
-)
 
 # NAME="$( ... 2>/dev/null ... )" on one line, optionally `local`-declared.
 _ASSIGN = re.compile(r'^\s*(?:local\s+)?[A-Za-z_][A-Za-z0-9_]*="\$\(.*2>/dev/null.*\)"\s*$')
@@ -187,8 +180,6 @@ def test_as_assert_ge_reports_an_empty_operand_instead_of_an_arithmetic_error():
     abort without this would merely relocate the confusion.
     """
     assertions = REPO_ROOT / "scripts" / "release-tests" / "lib" / "assertions.sh"
-    if not assertions.is_file():
-        pytest.skip("lib/assertions.sh is not in this checkout")
 
     result = _run(f"""
         source "{assertions}" 2>/dev/null || true

@@ -63,11 +63,6 @@ EXCLUDED_DEVICE_VARS = {
     "LLM_TEST_GPU_DEVICE_ID": "--with-llm-test keeps its own card on purpose",
 }
 
-pytestmark = pytest.mark.skipif(
-    not OPENTR.exists() or not COMMON.exists() or not GPU_DEVICE_LIB.exists(),
-    reason="opentr.sh / scripts/lib/common.sh not present in this checkout",
-)
-
 
 def _script() -> str:
     return opentr_text()

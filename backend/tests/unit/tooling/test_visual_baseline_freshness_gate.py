@@ -18,7 +18,6 @@ visual suite was suffering from.
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -83,13 +82,11 @@ def repo(tmp_path: Path) -> Path:
     return r
 
 
-@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 def test_baselines_newer_than_the_ui_report_no_drift(repo: Path) -> None:
     """The clean state. If this were the only case, a dead gate would pass it."""
     assert _measure_drift(repo) == 0
 
 
-@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 def test_ui_commits_after_the_baselines_are_counted(repo: Path) -> None:
     """The must-fire case — the 28-commit rot, in miniature."""
     _commit(repo, "frontend/src/App.svelte", "a", "ui 1")
@@ -101,7 +98,6 @@ def test_ui_commits_after_the_baselines_are_counted(repo: Path) -> None:
     )
 
 
-@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 def test_re_capturing_the_baselines_clears_the_drift(repo: Path) -> None:
     """The gate must be self-clearing, or the only way past it is an override."""
     _commit(repo, "frontend/src/App.svelte", "a", "ui 1")
@@ -110,7 +106,6 @@ def test_re_capturing_the_baselines_clears_the_drift(repo: Path) -> None:
     assert _measure_drift(repo) == 0
 
 
-@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 def test_changes_outside_the_ui_do_not_count_as_drift(repo: Path) -> None:
     """Scoped to frontend/src. A backend commit is not a reason to re-shoot."""
     _commit(repo, "backend/app/main.py", "x = 1", "backend change")

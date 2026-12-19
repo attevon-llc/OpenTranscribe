@@ -25,20 +25,13 @@ missing images. The must-refuse cases are what distinguish the two.
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[4]
 MANAGER = REPO_ROOT / "opentranscribe.sh"
 
-pytestmark = pytest.mark.skipif(
-    not MANAGER.is_file() or shutil.which("bash") is None,
-    reason="opentranscribe.sh or bash is not present in this checkout",
-)
 
 IMAGES = "davidamacey/opentranscribe-backend:v0.5.0\ndavidamacey/opentranscribe-frontend:v0.5.0"
 

@@ -34,10 +34,6 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[4]
 COMPOSE_CHAIN = REPO_ROOT / "scripts" / "release-tests" / "lib" / "compose-chain.sh"
 
-pytestmark = pytest.mark.skipif(
-    not COMPOSE_CHAIN.exists(), reason="compose-chain.sh not present in this checkout"
-)
-
 
 def _run(fake_repo: Path) -> list[str]:
     snippet = f"""

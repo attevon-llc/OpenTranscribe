@@ -36,10 +36,6 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 REHEARSE_SH = REPO_ROOT / "scripts" / "release" / "65-rehearse.sh"
 CRITERIA_LIB_SH = REPO_ROOT / "scripts" / "release" / "criteria-lib.sh"
 
-pytestmark = pytest.mark.skipif(
-    not REHEARSE_SH.exists() or not CRITERIA_LIB_SH.exists(),
-    reason="scripts/release/{65-rehearse,criteria-lib}.sh missing",
-)
 
 COLD_ORACLE = REPO_ROOT / "scripts" / "release-tests" / "lib" / "cold-model-download.py"
 COLD_CRITERIA = (

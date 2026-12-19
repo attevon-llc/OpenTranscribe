@@ -32,10 +32,6 @@ FIXTURE_MODULE = REPO_ROOT / "backend" / "tests" / "e2e" / "ldap_fixture_users.p
 OVERLAY_LIB = REPO_ROOT / "scripts" / "lib" / "dev-test-overlays.sh"
 E2E_DIR = REPO_ROOT / "backend" / "tests" / "e2e"
 
-pytestmark = pytest.mark.skipif(
-    not FIXTURE_MODULE.exists(), reason="backend/tests/e2e/ldap_fixture_users.py not in checkout"
-)
-
 
 def _fixture_passwords() -> dict[str, str]:
     """uid -> password, read the same way the shell script reads it."""
@@ -59,7 +55,6 @@ def test_the_fixture_module_declares_the_accounts_the_suite_uses():
         assert passwords[uid], f"{uid} has an empty password"
 
 
-@pytest.mark.skipif(not OVERLAY_LIB.exists(), reason="scripts/lib/dev-test-overlays.sh not present")
 def test_the_overlay_seeder_reads_the_module_rather_than_hardcoding():
     text = OVERLAY_LIB.read_text(encoding="utf-8")
     parts = text.split("seed_ldap_fixture_users() {", 1)
@@ -103,8 +98,6 @@ def _ldap_password_literals(source: str) -> dict[str, str]:
 def test_no_e2e_module_declares_its_own_fixture_password(module_name: str):
     """No LDAP password literal anywhere but ldap_fixture_users.py — same value or different."""
     path = E2E_DIR / module_name
-    if not path.exists():
-        pytest.skip(f"{module_name} not in this checkout")
     text = path.read_text(encoding="utf-8")
 
     literals = _ldap_password_literals(text)

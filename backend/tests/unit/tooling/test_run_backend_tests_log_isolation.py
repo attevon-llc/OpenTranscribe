@@ -15,12 +15,9 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[4]
 RUNNER = REPO_ROOT / "scripts" / "test" / "run-backend-tests.sh"
 
-pytestmark = pytest.mark.skipif(not RUNNER.is_file(), reason="runner not present")
 
 _XML = (
     '<?xml version="1.0"?><testsuites><testsuite name="pytest" errors="0" failures="1" '

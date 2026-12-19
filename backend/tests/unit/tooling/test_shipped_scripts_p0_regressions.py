@@ -35,10 +35,6 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 MANAGER = REPO_ROOT / "opentranscribe.sh"
 COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 
-pytestmark = pytest.mark.skipif(
-    not MANAGER.exists(), reason="opentranscribe.sh not present in this checkout"
-)
-
 
 def _run_shell(snippet: str, env: dict[str, str] | None = None, cwd: Path | None = None) -> str:
     proc = subprocess.run(

@@ -42,11 +42,6 @@ RELEASING_MD = REPO_ROOT / "docs-site" / "docs" / "developer-guide" / "releasing
 RELEASE_TESTS_README = RELEASE_TESTS_DIR / "README.md"
 UPGRADING_MD = REPO_ROOT / "docs-site" / "docs" / "operations" / "upgrading.md"
 
-pytestmark = pytest.mark.skipif(
-    not TEST_UPGRADE_SH.exists() or not VERSIONS_SH.exists(),
-    reason="scripts/release-tests/{test-upgrade.sh,lib/versions.sh} missing",
-)
-
 
 def _read(path: Path) -> str:
     return script_text(path)

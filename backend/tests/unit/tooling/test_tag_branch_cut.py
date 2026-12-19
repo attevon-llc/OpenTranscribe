@@ -38,14 +38,6 @@ RELEASE_DIR = REPO_ROOT / "scripts" / "release"
 TAG_SH = RELEASE_DIR / "70-tag.sh"
 CRITERIA_LIB_SH = RELEASE_DIR / "criteria-lib.sh"
 
-pytestmark = [
-    pytest.mark.skipif(
-        not TAG_SH.exists() or not CRITERIA_LIB_SH.exists(),
-        reason="scripts/release/{70-tag,criteria-lib}.sh missing",
-    ),
-    pytest.mark.skipif(shutil.which("git") is None, reason="needs git"),
-]
-
 GIT = shutil.which("git") or "git"
 
 _CRITERIA_YAML = """

@@ -3980,6 +3980,8 @@ backend/tests/unit/tooling/test_opentr_overlay_chain_from_table.py	keep	keep	-	-
 backend/tests/unit/tooling/test_overlay_table.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_port_defaults_agree.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_redis_probes_run_at_setup.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_rehearsal_builds_through_build_entry.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_rehearse_scenario_h_background.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_rehearse_stage_preflight.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_from_tree_version_probe.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_raw_mirror.py	keep	keep	-	-	-	keep	-

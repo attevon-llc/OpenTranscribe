@@ -243,7 +243,11 @@ fails when it is stale.
 
 | Script | What it does |
 |---|---|
+| `scripts/pipeline/cli.py` | The command line of ``scripts/pipeline/ot-pipeline`` (its usage text is in that file). |
 | `scripts/pipeline/hooks.py` | Shard the two pre-commit legs of test-matrix.sh into one pipeline leg per hook id. |
+| `scripts/pipeline/model.py` | The leg table of the pipeline: dataclasses, the ``legs.toml`` loader and its validator. |
+| `scripts/pipeline/runner.py` | Run one leg as a subprocess and record what happened: its log, its verdict, the timeline rows. |
+| `scripts/pipeline/scheduler.py` | Run the legs as a DAG under a resource pool: CPU tracks, GPU slots, singletons, a load gate. |
 
 ### `scripts/release/`
 

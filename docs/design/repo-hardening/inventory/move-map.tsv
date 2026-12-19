@@ -448,6 +448,7 @@ scripts/lib/fresh-prod.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, on
 scripts/lib/fresh-synonyms.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/gate-container.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/gate-engine-env.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/lib/gate-shard.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/lib/gate-synonyms-dir.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/gate-tail-phases.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/gpu-device.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)

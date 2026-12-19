@@ -187,6 +187,10 @@ FedRAMP/NIST Controls Mapping: see [FedRAMP and NIST controls mapping](../compli
 
 Erasure is recorded in a durable ledger, deferred under a legal hold, reconciled after a restore and receipted per store: [GDPR Erasure and Receipts](./gdpr-erasure.md). Secrets: [Rotate credentials and secrets](./credential-rotation.md). FIPS 140-3 approved cryptography: [FIPS mode](./fips-mode.md).
 
+## Repository settings
+
+Secret scanning, push protection, Dependabot alerts, private vulnerability reporting and branch protection are GitHub settings an owner switches on: [Repository settings](./repository-settings.md).
+
 ## Vulnerability Reporting
 
 If you discover a security vulnerability in OpenTranscribe, **do not** open a public GitHub issue. Use GitHub's private vulnerability reporting (the "Report a vulnerability" link in the repository's `SECURITY.md`) and include a description, steps to reproduce, the potential impact, and a suggested fix if you have one.

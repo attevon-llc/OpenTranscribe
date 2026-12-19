@@ -74,11 +74,12 @@ Moved intact from `scripts/CLAUDE.md` ("Which script to reach for"). Read this b
   pulled from the actual transcript, real chat answer from the real model — 3/3 passed (99s),
   llm-test-vllm correctly stopped afterward since this run started it.
 - ⚠️ **`run-backend-tests.sh --summary` runs NO tests** — it re-reports
-  `/tmp/ot-backend-tests/<checkout-hash>/last.xml` (per-checkout since 2026-11-09). `test-matrix.sh` leg 1.2 is that command, so on 2026-09-06
-  the matrix's "backend test summary" leg passed by reading a **986-byte, two-day-old, 5-test**
-  artifact from a different commit. `--require-fresh [<sha>]` (leg 1.2 now passes it) refuses an
-  artifact with no `last.meta`, from a different commit, or older than `OT_SUMMARY_MAX_AGE_S`
-  (default 7200) — missing metadata is a refusal, not a pass. The run path writes `last.meta`
+  `/tmp/ot-backend-tests/<checkout-hash>/last.xml` (per-checkout since 2026-11-09). On 2026-09-06
+  `test-matrix.sh` leg 1.2, then that command, passed by reading a **986-byte, two-day-old, 5-test**
+  artifact from a different commit; the leg now runs the suite itself (`--throwaway-db`).
+  `--require-fresh [<sha>]` refuses an artifact with no `last.meta`, from a different commit, or
+  older than `OT_SUMMARY_MAX_AGE_S` (default 7200), and the refusal exits 5 (NOT MEASURED), as does
+  a missing run. The run path writes `last.meta`
   (`sha=`/`epoch=`) when it publishes.
 
 - **A wave on a throwaway stack goes through `run-dev-tests.sh`, with a durable artifact directory.**

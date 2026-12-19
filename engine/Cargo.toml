@@ -40,6 +40,7 @@ members = [
   "crates/ot-engine-playback",
   "crates/ot-diart",
   "crates/ot-engine-bench",
+  "crates/ot-test-support",
   "xtask",
 ]
 # `kernels/` is its own workspace on the pinned cuda-oxide toolchain; `fuzz/` builds with cargo-fuzz.
@@ -53,7 +54,7 @@ rust-version = "1.96"
 # Licensing: AGPL-3.0-or-later everywhere except kernels/, upstream/ and the ot-ptx-*,
 # ot-whisper-ptx-* and ot-nn-ptx-* crates, which
 # say Apache-2.0 in their own manifest; so do ot-whisper and ot-whisper-bench (DN-2, provisional)
-# and ot-nn, ot-cpu, ot-encoder and ot-encoder-bench.
+# and ot-nn, ot-cpu, ot-encoder, ot-encoder-bench and ot-test-support.
 license = "AGPL-3.0-or-later"
 publish = false
 repository = "https://github.com/attevon-llc/OpenTranscribe"
@@ -315,6 +316,8 @@ ot-cpu = { path = "crates/ot-cpu" }
 ot-engine-playback = { path = "crates/ot-engine-playback" }
 ot-diart = { path = "crates/ot-diart" }
 ot-engine-live = { path = "crates/ot-engine-live" }
+# Test helpers shared across crates: a dev-dependency only.
+ot-test-support = { path = "crates/ot-test-support" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

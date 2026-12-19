@@ -29,7 +29,6 @@
 #   ./scripts/test/run-integration-tests.sh --search-quality  # + corpus relevance harness
 #   ./scripts/test/run-integration-tests.sh --cleanup      # + orphaned test-user dry run
 #   ./scripts/test/run-integration-tests.sh --skip-gpu     # drop the GPU phase
-#   ./scripts/test/run-integration-tests.sh --overlay-only # ONLY the overlay_gated integration tests (needs --with-mock-asr/--with-mock-llm up)
 #   ./scripts/test/run-integration-tests.sh --host-venv    # pytest on backend/venv: quick loop, NOT the shipped env
 # pytest phases run by default INSIDE the stack's own backend image (scripts/lib/gate-container.sh).
 #
@@ -77,7 +76,6 @@ E2E_SMOKE=false
 SEARCH_QUALITY=false
 CLEANUP=false
 RUN_GPU=true
-OVERLAY_ONLY=false
 PYTEST_RUNTIME="${GATE_PYTEST_RUNTIME:-container}"
 TARGET_ARGS=()
 while [ $# -gt 0 ]; do
@@ -95,7 +93,6 @@ while [ $# -gt 0 ]; do
         --search-quality) SEARCH_QUALITY=true ;;
         --cleanup) CLEANUP=true ;;
         --skip-gpu) RUN_GPU=false ;;
-        --overlay-only) OVERLAY_ONLY=true ;;
         --host-venv) PYTEST_RUNTIME=host ;;
         --in-container) PYTEST_RUNTIME=container ;;
         --artifacts)
@@ -283,6 +280,7 @@ FIPS_MODE_SUITES=(tests/pki_auth tests/api/test_mfa_security.py
 
 FAILED_PHASES=()
 SKIPPED_PHASES=() # phases that exited 4 = NOT MEASURED (verified nothing, but did not fail)
+HARNESS_PHASES=() # phases that exited 70 = the harness failed, which is not a verdict on the code
 # Every phase is timed (LOOP_SPEED_PLAN M1): a UTC start stamp under the banner and a
 # `duration_s=` line at the end, so where a gate's minutes went is read from the log instead of
 # reconstructed from junit timestamps and file mtimes. Banner/title text is unchanged.
@@ -318,16 +316,17 @@ run_phase() {
     phase_clock_start "$@"
     "$@" || rc=$?
     phase_clock_end
-    # Exit 4 is "NOT MEASURED", distinct from both pass and fail. Only the mutation ratchet
-    # emits it today: it skips modules with no run log on purpose (a measurement is 30-90
-    # minutes and stays opt-in), but with no logs at all it was exiting 0 and this function
-    # printed "passed" for a check that examined nothing. A phase that verified nothing must
-    # not read as a phase that verified everything.
+    # Exit 4 is "NOT MEASURED", distinct from pass and fail: a phase that verified nothing (the
+    # mutation ratchet with no run logs printed "passed" before) must not read as one that verified
+    # everything. Exit 70 is the harness failing, not a verdict on the code.
     if ((rc == 0)); then
         echo -e "${GREEN}✓ $title passed${NC}\n"
     elif ((rc == 4)); then
         echo -e "${YELLOW}⊘ $title NOT MEASURED — proves nothing, not counted as a pass${NC}\n"
         SKIPPED_PHASES+=("$title")
+    elif ((rc == 70)); then
+        echo -e "${RED}✗ $title HARNESS FAILED (exit 70) — not a verdict on the code${NC}\n"
+        HARNESS_PHASES+=("$title")
     else
         echo -e "${RED}✗ $title FAILED${NC}\n"
         FAILED_PHASES+=("$title")
@@ -461,15 +460,6 @@ if [ "$PYTEST_RUNTIME" = container ]; then
     HOST_VENV_ONLY_FILTER=" and not host_venv_only"
 fi
 INTEGRATION_SELECTION="${INTEGRATION_SELECTION:-integration$MULTI_GPU_FILTER$OPT_IN_FILTER$HOST_VENV_ONLY_FILTER}"
-#: --overlay-only selects by the `overlay_gated` marker (backend/pyproject.toml), never by a file
-#: list, so a new overlay-gated test is picked up the moment it carries the marker and
-#: tests/unit/tooling/test_overlay_gated_selection.py fails when it forgets to. Every other phase of this
-#: gate is already run by the release `test` stage, which is the point of the mode.
-if $OVERLAY_ONLY; then
-    INTEGRATION_SELECTION="integration and overlay_gated"
-    # These tests run only to execute against their overlays: a skip is a vacuous pass.
-    INTEGRATION_SKIP_CEILING=0
-fi
 GPU_SELECTION="${GPU_SELECTION:-gpu and not integration$MULTI_GPU_FILTER$HOST_VENV_ONLY_FILTER}"
 
 # Like run_phase, but a phase that SKIPPED more than the ceiling is NOT MEASURED.
@@ -608,37 +598,37 @@ else
     exit 1
 fi
 
-if ! $OVERLAY_ONLY; then
-    # 1. The main suite (default config: -n auto, -m 'not integration and not gpu')
-    #
-    # `host_venv_only` tests need a package the gate image deliberately lacks (transformers for the paper
-    # scorer's normaliser), so the CONTAINER runtime deselects them, visibly, like `multi_gpu` below, and
-    # keeps pyproject's default expression otherwise. The host venv and CI run them.
-    UNIT_SELECTION=()
-    if [ "$PYTEST_RUNTIME" = container ]; then
-        UNIT_SELECTION=(-m "not integration and not gpu and not host_venv_only")
-        echo -e "${YELLOW}host_venv_only tests DESELECTED in the container runtime (they need a package the gate image does not carry)${NC}"
-    fi
-
-    # ⚠️ `run_phase_watching_skips`, not `run_phase`. This is 13,622 of the gate's ~14,200 tests and
-    # it had NO skip ceiling at all, so a stack outage that made thousands of suites skip still
-    # printed `✓ Unit/API suite passed` and exited 0. It is also the phase whose `-rs` output is the
-    # only attribution any of those skips has.
-    run_phase_watching_skips "Unit/API suite" "$UNIT_SKIP_CEILING" \
-        "${UNIT_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/ "${UNIT_SELECTION[@]}" "${COV_ARGS[@]}" "${SKIP_REASONS[@]}" \
-        --junitxml="$GATE_ARTIFACT_DIR/unit.xml"
-
-    # 2. The security suites again, this time under FIPS_MODE=true.
-    #
-    # ONE pass, not two. `FIPS_MODE` is read at import by app/core/config.py, so "these suites behave
-    # the same in both FIPS modes" is a real claim — but phase 1 above IS the FIPS-off half of it,
-    # since these files carry no gate and are ordinary members of tests/. The separate FIPS-off phase
-    # that used to sit here re-executed 394 tests phase 1 had already run (proved by node-id diff of
-    # the two junit artifacts: 0 of 394 absent from unit.xml) under `env` variables no test reads.
-    run_phase_watching_skips "Security suites (FIPS_MODE=true)" "$FIPS_SKIP_CEILING" \
-        "${UNIT_ENV[@]}" FIPS_MODE=true "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" "${FIPS_MODE_SUITES[@]}" -o addopts="" -n auto --dist loadgroup -q --tb=short \
-        "${SKIP_REASONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/gated-fips-on.xml"
+# 1. The main suite (default config: -n auto, -m 'not integration and not gpu')
+#
+# `host_venv_only` tests need a package the gate image deliberately lacks (transformers for the paper
+# scorer's normaliser), so the CONTAINER runtime deselects them, visibly, like `multi_gpu` below, and
+# keeps pyproject's default expression otherwise. The host venv and CI run them.
+UNIT_SELECTION=()
+if [ "$PYTEST_RUNTIME" = container ]; then
+    UNIT_SELECTION=(-m "not integration and not gpu and not host_venv_only")
+    echo -e "${YELLOW}host_venv_only tests DESELECTED in the container runtime (they need a package the gate image does not carry)${NC}"
 fi
+
+# ⚠️ `run_phase_watching_skips`, not `run_phase`. This is 13,622 of the gate's ~14,200 tests and
+# it had NO skip ceiling at all, so a stack outage that made thousands of suites skip still
+# printed `✓ Unit/API suite passed` and exited 0. It is also the phase whose `-rs` output is the
+# only attribution any of those skips has.
+# OT_TEST_PREBUILD_SEEDS=1: the controller builds the shared plan world while workers collect
+# (seed_cache.py pytest_sessionstart; 80.7 s to 25.2 s). Only here: FIPS builds no plan world.
+run_phase_watching_skips "Unit/API suite" "$UNIT_SKIP_CEILING" \
+    "${UNIT_ENV[@]}" OT_TEST_PREBUILD_SEEDS=1 "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/ "${UNIT_SELECTION[@]}" "${COV_ARGS[@]}" "${SKIP_REASONS[@]}" \
+    --junitxml="$GATE_ARTIFACT_DIR/unit.xml"
+
+# 2. The security suites again, this time under FIPS_MODE=true.
+#
+# ONE pass, not two. `FIPS_MODE` is read at import by app/core/config.py, so "these suites behave
+# the same in both FIPS modes" is a real claim — but phase 1 above IS the FIPS-off half of it,
+# since these files carry no gate and are ordinary members of tests/. The separate FIPS-off phase
+# that used to sit here re-executed 394 tests phase 1 had already run (proved by node-id diff of
+# the two junit artifacts: 0 of 394 absent from unit.xml) under `env` variables no test reads.
+run_phase_watching_skips "Security suites (FIPS_MODE=true)" "$FIPS_SKIP_CEILING" \
+    "${UNIT_ENV[@]}" FIPS_MODE=true "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" "${FIPS_MODE_SUITES[@]}" -o addopts="" -n auto --dist loadgroup -q --tb=short \
+    "${SKIP_REASONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/gated-fips-on.xml"
 
 # 3. Integration-marked tests (need the live stack)
 #
@@ -733,16 +723,13 @@ else
         INTEGRATION_ENV+=("$_syn_env")
     }
     # --- END integration-env ---
-    # Split in two (I1): the throwaway-container modules run concurrently with the live-stack
-    # ones. The first lane is `-n 4 --dist loadfile` (a module stays on one worker, which its
-    # module-scoped container fixtures and module-level xdist_group marks need), at nice 10 so it
-    # cannot starve the timing-sensitive live lane. The live lane is the previous command plus one
-    # `--ignore` per self-contained module, DERIVED from the same array, so a module is in exactly
-    # one lane and a new integration module is live (serial) by default. The list is
-    # backend/tests/integration/self_contained.txt. Both guards are unit
-    # tests: test_integration_split_is_a_partition (ids: serial + parallel == unsplit, disjoint)
-    # and test_self_contained_integration_modules_touch_no_live_stack (AST). Never add the
-    # interfering modules named in the long comment above.
+    # Split in two (I1): throwaway-container modules (backend/tests/integration/self_contained.txt)
+    # run beside the live-stack ones, `-n 4 --dist loadfile` (a module stays on one worker, which its
+    # module-scoped fixtures and xdist_group marks need) at nice 10. The live lane is the same command
+    # plus one `--ignore` per listed module, so a module is in exactly one lane and a new one is live
+    # (serial) by default. Guards: test_integration_split_is_a_partition (ids) and
+    # test_self_contained_integration_modules_touch_no_live_stack (AST). Never add the interfering
+    # modules named in the long comment above.
     mapfile -t INTEGRATION_SELF_CONTAINED < <(grep -Ev '^[[:space:]]*(#|$)' "$PROJECT_ROOT/backend/tests/integration/self_contained.txt")
     # An empty array would hand pytest no path, and pytest would then run all of `testpaths`.
     ((${#INTEGRATION_SELF_CONTAINED[@]})) || {
@@ -752,41 +739,34 @@ else
     for _sc in "${INTEGRATION_SELF_CONTAINED[@]}"; do
         INTEGRATION_LIVE_IGNORES+=("--ignore=$_sc")
     done
-    # A subshell loses array appends, so the lane reports through files and its output is
-    # printed after `wait` rather than interleaved with the live lane's stream.
+    # The lane's output is printed after `wait`, not interleaved with the live lane's stream.
     SC_DIR="$RUN_SCRATCH/self-contained"
     mkdir -p "$SC_DIR"
     SC_PID=""
-    # No self-contained module carries `overlay_gated` (they start no overlay), so the lane would
-    # collect nothing and exit 5 under --overlay-only.
-    if ! $OVERLAY_ONLY; then
-        (
-            FAILED_PHASES=()
-            SKIPPED_PHASES=()
-            run_phase_watching_skips "Integration-marked tests (self-contained)" "$INTEGRATION_SKIP_CEILING" \
-                nice -n 10 "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" "${INTEGRATION_SELF_CONTAINED[@]}" \
-                -o addopts="" -n 4 --dist loadfile -m "$INTEGRATION_SELECTION" -q --tb=short --strict-markers \
-                --timeout="${INTEGRATION_TEST_TIMEOUT:-900}" \
-                "${SKIP_REASONS[@]}" "${DURATIONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/integration-self-contained.xml"
-            printf '%s\n' "${FAILED_PHASES[@]}" >"$SC_DIR/failed"
-            printf '%s\n' "${SKIPPED_PHASES[@]}" >"$SC_DIR/skipped"
-        ) >"$SC_DIR/out" 2>&1 &
-        SC_PID=$!
-    fi
+    (
+        FAILED_PHASES=()
+        SKIPPED_PHASES=()
+        HARNESS_PHASES=()
+        run_phase_watching_skips "Integration-marked tests (self-contained)" "$INTEGRATION_SKIP_CEILING" \
+            nice -n 10 "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" "${INTEGRATION_SELF_CONTAINED[@]}" \
+            -o addopts="" -n 4 --dist loadfile -m "$INTEGRATION_SELECTION" -q --tb=short --strict-markers \
+            --timeout="${INTEGRATION_TEST_TIMEOUT:-900}" \
+            "${SKIP_REASONS[@]}" "${DURATIONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/integration-self-contained.xml"
+        lane_save "$SC_DIR"
+    ) >"$SC_DIR/out" 2>&1 &
+    SC_PID=$!
     # T4: stack-independent tail beside the live lane (bash `wait` joins it below).
     T4_DIR="$RUN_SCRATCH/t4"
     mkdir -p "$T4_DIR"
-    if ! $OVERLAY_ONLY; then
-        (
-            renice -n 10 -p "$BASHPID" >/dev/null 2>&1 || true
-            FAILED_PHASES=()
-            SKIPPED_PHASES=()
-            t4_stack_independent_phases
-            printf '%s\n' "${FAILED_PHASES[@]}" >"$T4_DIR/failed"
-            printf '%s\n' "${SKIPPED_PHASES[@]}" >"$T4_DIR/skipped"
-        ) >"$T4_DIR/out" 2>&1 &
-        T4_PID=$!
-    fi
+    (
+        renice -n 10 -p "$BASHPID" >/dev/null 2>&1 || true
+        FAILED_PHASES=()
+        SKIPPED_PHASES=()
+        HARNESS_PHASES=()
+        t4_stack_independent_phases
+        lane_save "$T4_DIR"
+    ) >"$T4_DIR/out" 2>&1 &
+    T4_PID=$!
     run_phase_watching_skips "Integration-marked tests" "$INTEGRATION_SKIP_CEILING" \
         "${REDIS_ENV[@]}" "${ENGINE_ENV[@]}" "${INTEGRATION_ENV[@]}" "${GPU_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/integration/ tests/api/test_selective_reprocess.py tests/eval/ \
         "${INTEGRATION_LIVE_IGNORES[@]}" \
@@ -799,8 +779,7 @@ else
         if [ ! -f "$T4_DIR/failed" ]; then
             FAILED_PHASES+=("Stack-independent tail (no result)")
         else
-            while IFS= read -r _l; do [ -n "$_l" ] && FAILED_PHASES+=("$_l"); done <"$T4_DIR/failed" || true
-            while IFS= read -r _l; do [ -n "$_l" ] && SKIPPED_PHASES+=("$_l"); done <"$T4_DIR/skipped" || true
+            lane_load "$T4_DIR"
         fi
     fi
     [ -n "$SC_PID" ] && wait "$SC_PID" || true
@@ -811,80 +790,78 @@ else
     elif [ ! -f "$SC_DIR/failed" ]; then
         FAILED_PHASES+=("Integration-marked tests (self-contained) (no result)")
     else
-        while IFS= read -r _l; do [ -n "$_l" ] && FAILED_PHASES+=("$_l"); done <"$SC_DIR/failed" || true
-        while IFS= read -r _l; do [ -n "$_l" ] && SKIPPED_PHASES+=("$_l"); done <"$SC_DIR/skipped" || true
+        lane_load "$SC_DIR"
     fi
 fi
 
-if ! $OVERLAY_ONLY; then
-    # T4 above runs the stack-independent tail beside the live lane; with an incomplete stack or no
-    # live lane it runs here instead, so the phases always run.
-    if [ -z "$T4_PID" ]; then
-        t4_stack_independent_phases
-    fi
+# T4 above runs the stack-independent tail beside the live lane; with an incomplete stack or no
+# live lane it runs here instead, so the phases always run.
+if [ -z "$T4_PID" ]; then
+    t4_stack_independent_phases
+fi
 
-    # 3b. The venv this gate runs in must install what the image ships (#492).
-    #
-    # Every requirements file is exactly pinned, so the venv and the container are two
-    # installs of the same text and should agree. When they did not — 120 packages apart,
-    # 18 at a MAJOR version — this gate spent its whole runtime validating a program that
-    # was not the one shipping, which is how the NLTK `pathsec` breakage reached production
-    # green.
-    #
-    # Checked HERE rather than in CI because it needs the running container to compare
-    # against, which this gate already requires. Read-only; it never modifies either side.
+# 3b. The venv this gate runs in must install what the image ships (#492).
+#
+# Every requirements file is exactly pinned, so the venv and the container are two
+# installs of the same text and should agree. When they did not — 120 packages apart,
+# 18 at a MAJOR version — this gate spent its whole runtime validating a program that
+# was not the one shipping, which is how the NLTK `pathsec` breakage reached production
+# green.
+#
+# Checked HERE rather than in CI because it needs the running container to compare
+# against, which this gate already requires. Read-only; it never modifies either side.
 
-    # 4. GPU-marked tests. Deselected from the fast suite and from CI (both CPU-only), so
-    # this gate is the ONLY place they run — they were silently ungated before #297.
-    # Each module still carries its own runtime skip guard, so this is a no-op on a
-    # machine without CUDA; pass --skip-gpu to drop the phase entirely.
-    #
-    # `-o addopts="" -m gpu` is the other selection (with -m integration above) that the
-    # CUDA device guard (issue #719) leaves un-blinded — CUDA_VISIBLE_DEVICES is left as
-    # inherited rather than forced to -1, because `-m gpu` satisfies
-    # tests/conftest.py's `_selection_may_run_gpu_tests`. Running this phase's pytest
-    # invocation with a DIFFERENT -m expression that happens not to select `gpu` would
-    # make every gpu test in it error with `cuda-device-guard` instead of running.
-    #
-    # The engine's own real-GPU diarization tests (cargo, not pytest) have their own entry point —
-    # see the pointer printed below.
-    if $RUN_GPU; then
-        # Collected from the paths that hold `gpu`-marked tests, not all of tests/ — the same
-        # narrowing (and the same guard) the integration phase above already has. `-m gpu` over
-        # the whole tree paid a full-tree collection to find tests in 12 files, and
-        # tests/unit/tooling/test_gate_phase_coverage.py now fails if a `gpu`-marked test appears outside
-        # these paths, so one added elsewhere cannot go silently unrun the way `gpu` itself did
-        # before #297.
-        run_phase_watching_skips "GPU-marked tests" "$GPU_SKIP_CEILING" \
-            "${REDIS_ENV[@]}" "${ENGINE_ENV[@]}" "${GPU_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/integration/ tests/unit/tooling/test_cuda_device_guard.py \
-            -o addopts="" -m "$GPU_SELECTION" -q --tb=short --strict-markers \
-            --timeout="${GPU_TEST_TIMEOUT:-1800}" \
-            "${SKIP_REASONS[@]}" "${DURATIONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/gpu.xml"
+# 4. GPU-marked tests. Deselected from the fast suite and from CI (both CPU-only), so
+# this gate is the ONLY place they run — they were silently ungated before #297.
+# Each module still carries its own runtime skip guard, so this is a no-op on a
+# machine without CUDA; pass --skip-gpu to drop the phase entirely.
+#
+# `-o addopts="" -m gpu` is the other selection (with -m integration above) that the
+# CUDA device guard (issue #719) leaves un-blinded — CUDA_VISIBLE_DEVICES is left as
+# inherited rather than forced to -1, because `-m gpu` satisfies
+# tests/conftest.py's `_selection_may_run_gpu_tests`. Running this phase's pytest
+# invocation with a DIFFERENT -m expression that happens not to select `gpu` would
+# make every gpu test in it error with `cuda-device-guard` instead of running.
+#
+# The engine's own real-GPU diarization tests (cargo, not pytest) have their own entry point —
+# see the pointer printed below.
+if $RUN_GPU; then
+    # Collected from the paths that hold `gpu`-marked tests, not all of tests/ — the same
+    # narrowing (and the same guard) the integration phase above already has. `-m gpu` over
+    # the whole tree paid a full-tree collection to find tests in 12 files, and
+    # tests/unit/tooling/test_gate_phase_coverage.py now fails if a `gpu`-marked test appears outside
+    # these paths, so one added elsewhere cannot go silently unrun the way `gpu` itself did
+    # before #297.
+    run_phase_watching_skips "GPU-marked tests" "$GPU_SKIP_CEILING" \
+        "${REDIS_ENV[@]}" "${ENGINE_ENV[@]}" "${GPU_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/integration/ tests/unit/tooling/test_cuda_device_guard.py \
+        -o addopts="" -m "$GPU_SELECTION" -q --tb=short --strict-markers \
+        --timeout="${GPU_TEST_TIMEOUT:-1800}" \
+        "${SKIP_REASONS[@]}" "${DURATIONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/gpu.xml"
 
-        echo -e "${YELLOW}NOTE: the engine's real-GPU diarization tests are cargo tests, not part of the${NC}"
-        echo -e "${YELLOW}      phase above. Run them with:${NC}"
-        echo -e "${YELLOW}        ./scripts/test/run-diarization-gpu-tests.sh${NC}"
-    else
-        echo -e "${YELLOW}Skipping GPU-marked tests (--skip-gpu).${NC}"
-    fi
+    echo -e "${YELLOW}NOTE: the engine's real-GPU diarization tests are cargo tests, not part of the${NC}"
+    echo -e "${YELLOW}      phase above. Run them with:${NC}"
+    echo -e "${YELLOW}        ./scripts/test/run-diarization-gpu-tests.sh${NC}"
+else
+    echo -e "${YELLOW}Skipping GPU-marked tests (--skip-gpu).${NC}"
+fi
 
-    # 5. Model-vs-schema drift. Needs the live migrated DB, so it is env-gated like the security
-    # suites — and until now that gate was set in exactly ONE place (the release pipeline's
-    # `schema-drift` criterion, at severity `warn`), meaning the check never ran pre-merge at all.
-    # A model or column that exists on one side only raises at runtime; catching it after the
-    # release candidate is built is too late.
-    #
-    # Its three tests spawn ./scripts/guards/check-schema-drift.py, which resolves the DB from the repo
-    # root, so this phase runs from anywhere the rest of the gate does.
-    #
-    # ⚠️ `-rs` and a ceiling of 0, both missing until now. This phase SETS the very variable that
-    # unblocks its three tests, so a skip here does not mean "not applicable" — it means the gate
-    # this phase exists to close has quietly stopped opening, which is exactly the state it was
-    # already in for months. Without `-rs` the skip would also have had no recorded reason: the
-    # `-o addopts=""` drops pyproject's flags, and this phase never restored them.
-    run_phase_watching_skips "Model-vs-schema drift" "$SCHEMA_DRIFT_SKIP_CEILING" \
-        env RUN_SCHEMA_DRIFT_TESTS=true "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/unit/tooling/test_schema_drift.py \
-        -o addopts="" -q --tb=short "${SKIP_REASONS[@]}"
+# 5. Model-vs-schema drift. Needs the live migrated DB, so it is env-gated like the security
+# suites — and until now that gate was set in exactly ONE place (the release pipeline's
+# `schema-drift` criterion, at severity `warn`), meaning the check never ran pre-merge at all.
+# A model or column that exists on one side only raises at runtime; catching it after the
+# release candidate is built is too late.
+#
+# Its three tests spawn ./scripts/guards/check-schema-drift.py, which resolves the DB from the repo
+# root, so this phase runs from anywhere the rest of the gate does.
+#
+# ⚠️ `-rs` and a ceiling of 0, both missing until now. This phase SETS the very variable that
+# unblocks its three tests, so a skip here does not mean "not applicable" — it means the gate
+# this phase exists to close has quietly stopped opening, which is exactly the state it was
+# already in for months. Without `-rs` the skip would also have had no recorded reason: the
+# `-o addopts=""` drops pyproject's flags, and this phase never restored them.
+run_phase_watching_skips "Model-vs-schema drift" "$SCHEMA_DRIFT_SKIP_CEILING" \
+    env RUN_SCHEMA_DRIFT_TESTS=true "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/unit/tooling/test_schema_drift.py \
+    -o addopts="" -q --tb=short "${SKIP_REASONS[@]}"
 
 # 5b. DB session lifetime. A session held across slow non-DB work keeps a transaction open,
 # and a plain SELECT holds ACCESS SHARE for its life — so it queues ALTER TABLE (an Alembic
@@ -926,7 +903,6 @@ if ! $OVERLAY_ONLY; then
 # The ratchet exists because "kill every mutant" is not finishable: lockout's 149 survivors
 # include 77 log-string edits no caller can observe. Down is progress, up is a regression, and
 # that is a gate you can actually pass.
-fi
 
 # 8. Optional: corpus-dependent search relevance harness
 #
@@ -961,34 +937,34 @@ fi
 
 # --- Summary -----------------------------------------------------------------
 echo -e "${BLUE}========================================${NC}"
-if [ ${#FAILED_PHASES[@]} -eq 0 ]; then
-    # "All selected phases passed" must not absorb a phase that verified nothing. Naming the
-    # NOT MEASURED phases here is the difference between a gate and a green light.
+if ((${#HARNESS_PHASES[@]} > 0)); then
+    echo -e "${RED}HARNESS FAILED: the gate's own machinery failed, which is not a verdict on the code:${NC}"
+    for phase in "${HARNESS_PHASES[@]}"; do echo -e "  ${RED}✗ $phase${NC}"; done
+fi
+if [ ${#FAILED_PHASES[@]} -eq 0 ] && ((${#HARNESS_PHASES[@]} == 0)); then
+    # "All selected phases passed" must not absorb a phase that verified nothing.
     if ((${#SKIPPED_PHASES[@]} > 0)); then
         echo -e "${YELLOW}Phases that PASSED NOTHING (not measured — no evidence available):${NC}"
         for phase in "${SKIPPED_PHASES[@]}"; do echo -e "  ${YELLOW}⊘ $phase${NC}"; done
         echo -e "${GREEN}All other selected phases passed.${NC}"
-        # ⚠️ EXIT 4, not 0. A NOT MEASURED phase is not a pass, and for three months this
-        # script said so in its own output and then exited 0 anyway — so run-dev-tests.sh
-        # recorded the backend phase PASS and scripts/release/60-test.sh recorded
-        # `integration-gate pass` for a release, on a run where the largest phase (733 s,
-        # 21 skips) had explicitly declined to be counted. Printing a warning nobody's exit
-        # code reads is the same as not printing it.
-        #
-        # 4 is this script's existing NOT-MEASURED code (run_phase, above), so callers that
-        # already distinguish it need no change; those that do not now see non-zero, which is
-        # the conservative direction.
+        # ⚠️ EXIT 4, not 0: for three months this said so in its output and exited 0, so
+        # run-dev-tests.sh recorded PASS and scripts/release/60-test.sh `integration-gate pass`
+        # for a run whose largest phase (733 s, 21 skips) had declined to be counted. 4 is this
+        # script's NOT-MEASURED code (run_phase): callers that know it need no change, others
+        # now see non-zero, the conservative direction.
         echo -e "${YELLOW}Exiting 4 (NOT MEASURED) — not a failure, and not a pass.${NC}"
         exit 4
     fi
     echo -e "${GREEN}All selected phases passed.${NC}"
     exit 0
 else
-    echo -e "${RED}Failed phases:${NC}"
-    for phase in "${FAILED_PHASES[@]}"; do echo -e "  ${RED}✗ $phase${NC}"; done
+    if ((${#FAILED_PHASES[@]} > 0)); then
+        echo -e "${RED}Failed phases:${NC}"
+        for phase in "${FAILED_PHASES[@]}"; do echo -e "  ${RED}✗ $phase${NC}"; done
+    fi
     if ((${#SKIPPED_PHASES[@]} > 0)); then
         echo -e "${YELLOW}Not measured:${NC}"
         for phase in "${SKIPPED_PHASES[@]}"; do echo -e "  ${YELLOW}⊘ $phase${NC}"; done
     fi
-    exit 1
+    exit "$(gate_exit_code)"
 fi

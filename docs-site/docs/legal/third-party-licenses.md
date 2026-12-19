@@ -37,7 +37,6 @@ the new package here.
 
 | Package | What | Why we use it | Where | License | Compatibility and compliance |
 |---|---|---|---|---|---|
-| `mutagen` | Audio tag reader/writer | Optional `yt-dlp[default]` dependency that lets yt-dlp read and embed media metadata when importing URLs | Backend URL ingestion only (yt-dlp, `backend/requirements.txt`); never imported by our code | GPL-2.0-or-later | Used under GPL-3.0, which section 13 allows with AGPL-3.0. Unmodified, installed from PyPI, source on PyPI. Recorded as an owner-reviewed exception in `scripts/security/licenses-allowlist.txt` |
 | `fpdf2` | PDF generation | Renders PDF transcript documents with numbered lines | `backend/app/services/transcript_document/pdf_renderer.py` | LGPL-3.0-only | Unmodified, separately installed package, dynamically imported; replaceable by the user |
 | `ldap3` | Pure-Python LDAP client | LDAP and Active Directory sign-in | `backend/app/auth/ldap_*.py`, `direct_auth.py` | LGPL-3.0 | Unmodified and replaceable as above |
 | `psycopg2` | PostgreSQL driver (built from source, not the `-binary` wheel) | Database access for migrations and role setup | `backend/app/db/` | LGPL-2.1-or-later | Unmodified shared library, replaceable; source build keeps it linked against the system libpq |
@@ -107,9 +106,8 @@ cp frontend/package.json frontend/package-lock.json /tmp/frontend-sbom-install/
   --out /tmp/license-checker-frontend-all.json)
 
 # 4. (optional, adds author/homepage columns to the backend Python table) pip-licenses
-#    against the local backend venv - author metadata only, not the license source of truth.
-backend/venv/bin/pip install -q pip-licenses
-backend/venv/bin/pip-licenses --format=json --with-authors --with-urls \
+#    against the local backend venv (pip-licenses is pinned in backend/requirements-dev.txt) - author metadata only, not the license source of truth.
+backend/venv/bin/python -m piplicenses --format=json --with-authors --with-urls \
   --with-license-file --no-license-path > /tmp/pip-licenses-all.json
 
 # 5. Classify everything and write the reports

@@ -16,10 +16,6 @@ use crate::error::DiarError;
 use crate::live::{LocalActivity, MaskedItem};
 use crate::types::Vector;
 
-/// How long after a segmentation unit the runner waits for the same tick's embedding call: it
-/// is made the moment the segmentation is answered, so this only covers the caller's wake-up.
-const FOLLOW_UP: Duration = Duration::from_millis(25);
-
 /// How long after its last live unit the live diarizer counts as active: longer than any batch
 /// unit a tick waits behind, so a tick that waited out a long file still finds its reserve.
 const ACTIVE_FOR: Duration = Duration::from_secs(30);
@@ -29,6 +25,7 @@ const ACTIVE_FOR: Duration = Duration::from_secs(30);
 #[derive(Debug)]
 pub(super) struct LiveHold {
     reserve: Duration,
+    follow_up: Duration,
     last_live: Option<Instant>,
     last: Last,
 }
@@ -41,9 +38,10 @@ enum Last {
 }
 
 impl LiveHold {
-    pub(super) fn new(reserve: Duration) -> Self {
+    pub(super) fn new(reserve: Duration, follow_up: Duration) -> Self {
         Self {
             reserve,
+            follow_up,
             last_live: None,
             last: Last::Batch,
         }
@@ -57,7 +55,7 @@ impl LiveHold {
             .last_live
             .is_some_and(|t| now.saturating_duration_since(t) <= ACTIVE_FOR);
         match self.last {
-            Last::Segment => Some(FOLLOW_UP),
+            Last::Segment => Some(self.follow_up),
             Last::Batch if active && !self.reserve.is_zero() => Some(self.reserve),
             Last::Batch | Last::Embed => None,
         }

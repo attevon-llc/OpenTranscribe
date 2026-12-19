@@ -69,6 +69,7 @@ fails when it is stale.
 | `scripts/bench/rag_corpus_agreement.py` | Do the two evaluation corpora AGREE about which retrieval change is an improvement? |
 | `scripts/bench/reindex_eval_corpus.py` | Re-index an injected eval corpus through the production path, and wait for it. |
 | `scripts/bench/rttm_io.py` | RTTM reading shared by the diarization DER scripts. |
+| `scripts/bench/run-in-v070.sh` | Run Python inside the pinned v0.7.0 backend image: the comparison baseline for every Python-vs-Rust oracle. |
 | `scripts/bench/run-summary-eval.sh` | Measure the multi-slice summary scope and merge rules on a real local model: the quality gate for any change to SECTION_SCOPE_RULES / SECTION_MERGE_RULES. |
 | `scripts/bench/run_benchmark.py` | End-to-end engine-optimization benchmark orchestrator. |
 | `scripts/bench/run_report.py` | A human-readable report of labelled benchmark runs: accuracy beside speed (issue #880 tooling). |
@@ -123,6 +124,7 @@ fails when it is stale.
 | `scripts/dev/feature_inventory.py` | Feature-parity inventory: prove the externally visible surface is unchanged between two refs. |
 | `scripts/dev/feature_inventory_backend.py` | Backend half of the feature-inventory tool (see feature_inventory.py). |
 | `scripts/dev/feature_inventory_diff.py` | Diff and accept-file logic for the feature inventory (see feature_inventory.py). |
+| `scripts/dev/frontend-check-selftest.sh` | Self-test for scripts/dev/frontend-check.sh (speed plan H-5: parallel steps). |
 | `scripts/dev/frontend-check.sh` | Frontend Build Verification Script Runs eslint, i18n parity, svelte-check, vitest, the test-quality auditors, and vite build, with optional Claude Code auto-fix |
 | `scripts/dev/lane-check.sh` | lane-check.sh: the fast whole-tree guards, in one command, before a change is handed in. |
 | `scripts/dev/link-shared-node-modules.sh` | Gives a worktree's frontend (or docs-site) the packages of another checkout's node_modules without `npm ci`. |
@@ -184,6 +186,7 @@ fails when it is stale.
 | `scripts/guards/check_layout.py` | Pre-commit guard: a file belongs in the folder the layout standard names for it. |
 | `scripts/guards/check_markdown_lint.py` | Ratchet guard: markdownlint findings in the tracked Markdown may not grow. |
 | `scripts/guards/check_migration_safety.py` | Ratchet guard: lock-heavy, unnamed or unfrozen operations in new Alembic revisions. |
+| `scripts/guards/check_move_ledgers.py` | Keep the hardening move ledgers true to the tracked tree (layout standard L5 rule 2). |
 | `scripts/guards/check_naming_leaks.py` | Guard: no private identifier and no cloud-vendor name where they must not appear. |
 | `scripts/guards/check_nuia_ratchet.py` | Ratchet for ``noUncheckedIndexedAccess`` errors in the frontend. |
 | `scripts/guards/check_parity_ledger.py` | A deleted or renamed test needs a row in the parity ledger. |

@@ -70,3 +70,29 @@ leg_system_dir() {
     ((${#found[@]} == 1)) || leg_die "'$out' holds ${#found[@]} hypothesis directories (${found[*]:-none}); expected one system"
     echo "${found[0]}"
 }
+
+# leg_v070_mounts RW_DIR... -- RO_DIR...: export OT_V070_RW / OT_V070_RO for scripts/bench/run-in-v070.sh
+# (the scorers run in the pinned v0.7.0 image and see only these paths). A directory that does not exist
+# yet is left out, so a bind mount never creates it as root; a dry run lists them all.
+leg_v070_mounts() {
+    local dir list="" side=rw
+    local -a rws=() ros=()
+    for dir in "$@"; do
+        if [[ "$dir" == -- ]]; then
+            side=ro
+            continue
+        fi
+        [[ -d "$dir" || "$LEG_DRY_RUN" == 1 ]] || continue
+        if [[ "$side" == rw ]]; then rws+=("$dir"); else ros+=("$dir"); fi
+    done
+    list="$(
+        IFS=:
+        echo "${rws[*]}"
+    )"
+    export OT_V070_RW="$list"
+    list="$(
+        IFS=:
+        echo "${ros[*]}"
+    )"
+    export OT_V070_RO="$list"
+}

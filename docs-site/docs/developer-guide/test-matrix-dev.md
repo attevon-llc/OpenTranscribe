@@ -56,11 +56,22 @@ Run these legs serially against that one stack. LLM provider and auth method are
 single-valued DB-backed `SystemSettings`, so concurrent legs would race each other's config —
 each leg restores its own configuration on exit.
 
-`scripts/test/test-matrix.sh --only 2a` runs legs 1, 2, 3 and 5 of this table as one command:
+`scripts/test/test-matrix.sh --only 2a` runs legs 1, 2, 3 and 5 of this table as the release `test`
+stage, on the legs `release.sh build` made (one gate run per round, on the images that ship):
 
 ```text
-scripts/test/run-dev-tests.sh --full --all-overlays --search-quality && scripts/test/run-auth-e2e.sh --cleanup --skip-pki
+scripts/release/release.sh test "$(tr -d '[:space:]' < VERSION)"
 ```
+
+That stage (`scripts/release/60-test.sh`) brings up its own `--fresh` stack with
+`--local-images <version>` and runs `run-dev-tests.sh --backend-only --e2e-only --frontend-only
+--all-overlays --search-quality` (the same phases as `--full`), then `run-auth-e2e.sh --cleanup
+--skip-pki`, plus the first-run wizard e2e (the release journeys run inside the full e2e suite). Run `release.sh build <v>`
+first (the stage exits 3 without `legs.tsv`). The leg runs last in stage 2 and needs the dev stack
+stopped, because its fresh stack takes the same GPU; `--auto-stop-stack` lets the matrix stop it.
+When this round's `status.tsv` already has leg `1.1b` PASS on the same clean commit, the matrix
+passes it to the stage as `OT_FRONTEND_PROVEN_BY` and the gate runs without `--frontend-only`
+(the `frontend-build` hook of leg `1.1b` ran that check); otherwise the full gate runs.
 
 `run-dev-tests.sh` is what supplies the overlay orchestration (it starts mock-llm / lldap /
 keycloak itself, reconciles the `auth_config` rows they need, and restores them on exit), which is

@@ -65,6 +65,10 @@
 #       never passed on, because scripts/test/test-matrix.sh reads 3 as BLOCKED, 4 as an operator
 #       abort and 5 as NOT MEASURED (a skip that returns 0).
 #   A status above 5 is not pytest's (a signal is 128+N) and is passed on, with the same line.
+#
+# Exit codes of --summary: 0 the saved run passed · 1 it recorded a failure (or collected nothing)
+#   · 5 NOT MEASURED: there is no saved run, or (--require-fresh) none from this commit made
+#   within OT_SUMMARY_MAX_AGE_S, so there is no evidence about this tree either way.
 
 set -uo pipefail
 
@@ -74,6 +78,9 @@ cd "$REPO_ROOT/backend" || exit 2
 
 # "The harness failed", as opposed to "the product failed" (1). See the exit codes above.
 EXIT_HARNESS=70
+# No evidence about this tree (--summary): the standard contract's NOT MEASURED, which
+# scripts/test/test-matrix.sh records as SKIP. Never 1, which says a recorded test failed.
+EXIT_NOT_MEASURED=5
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -158,10 +165,11 @@ assert_summary_is_fresh() {
 
 report_summary() {
     [[ -f "$XML" ]] || {
-        echo -e "${YELLOW}no previous run at $XML${NC}" >&2; return 1
+        echo -e "${YELLOW}NOT MEASURED: no previous run at $XML. Run the suite: $0${NC}" >&2
+        return "$EXIT_NOT_MEASURED"
     }
     if [[ -n "${REQUIRE_FRESH_SHA:-}" ]]; then
-        assert_summary_is_fresh "$REQUIRE_FRESH_SHA" || return 1
+        assert_summary_is_fresh "$REQUIRE_FRESH_SHA" || return "$EXIT_NOT_MEASURED"
     fi
     python3 - "$XML" <<'PY'
 import sys, xml.etree.ElementTree as ET

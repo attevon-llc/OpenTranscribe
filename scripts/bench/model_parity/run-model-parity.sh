@@ -17,7 +17,7 @@
 #
 # What it does per target:
 #   1. oracle: scripts/bench/model_parity/oracle_<model>.py on the CPU (CUDA_VISIBLE_DEVICES empty,
-#      HF_HUB_OFFLINE=1, the backend venv, python -I). Outputs are cached by input sha under
+#      HF_HUB_OFFLINE=1, inside the pinned v0.7.0 image, python -I). Outputs are cached by input sha under
 #      <work>/oracle/<model>/<key>/, so a rerun costs nothing.
 #   2. rust: the tool named by the target's variable (OT_ENCODER_BENCH for the encoder models and
 #      gender, OT_SPACY_EXAMPLE for spaCy and the Presidio port, OT_VAD_PARITY for silero-vad: the
@@ -32,7 +32,7 @@
 #
 # Environment: MODEL_PARITY_WORK (default <main checkout>/.claude/work/model-parity),
 # MODEL_PARITY_REPORTS (default docs/results/benchmarks/v080/parity), HOST_COORD_DIR (the shared
-# host lock directory; unset = no lock), PARITY_PYTHON (default the backend venv), OT_FORBIDDEN_GPUS
+# host lock directory; unset = no lock), PARITY_PYTHON (default scripts/bench/run-in-v070.sh: the pinned v0.7.0 image), OT_FORBIDDEN_GPUS
 # (default 0), OT_ENCODER_BENCH,
 # OT_SPACY_EXAMPLE, OT_VAD_PARITY, OT_VAD_DEVICE.
 # silero-vad scans on the CPU port by default. OT_VAD_DEVICE=cuda (passed through to the tool)
@@ -90,7 +90,7 @@ while (($#)); do
 done
 
 main="$(leg_main_checkout)"
-venv_python="${PARITY_PYTHON:-$main/backend/venv/bin/python}"
+venv_python="${PARITY_PYTHON:-$here/../run-in-v070.sh}"
 targets_tsv="$("$here/compare_targets.py" --list)"
 if ((list)); then
     cut -f1,5 <<<"$targets_tsv" | sed 's/\t/\ttier /'
@@ -110,6 +110,8 @@ done
 
 work="${MODEL_PARITY_WORK:-$main/.claude/work/model-parity}"
 export MODEL_PARITY_WORK="$work"
+# The image run writes the work tree; the compare step below adds its report folder.
+export OT_V070_RW="$work"
 coord="${HOST_COORD_DIR:-}"
 lock=()
 if ((use_lock)) && [[ -n "$coord" ]]; then
@@ -120,7 +122,7 @@ cd "$LEG_REPO"
 
 if ((! LEG_DRY_RUN)); then
     [[ -d "$work/inputs" ]] || leg_die "no inputs at $work/inputs: run scripts/bench/model_parity/build_sets.py"
-    [[ -x "$venv_python" ]] || leg_die "no backend venv at $venv_python"
+    [[ -x "$venv_python" ]] || leg_die "no interpreter at $venv_python"
 fi
 
 # run_cpu CMD...: under the shared lock, niced, no GPU visible.
@@ -175,6 +177,7 @@ for target in "${models[@]}"; do
         out="${MODEL_PARITY_REPORTS:-$LEG_REPO/docs/results/benchmarks/v080/parity}/$target"
     fi
     mkdir -p "$out"
+    export OT_V070_RW="$work:$out"
     rc=0
     leg_step "$step_timeout" "$venv_python" -I "$here/compare.py" --target "$target" \
         --oracle "$odir" --rust "$rdir" --score-out "$out/$stamp.json" --report-md "$out/$stamp.md" \

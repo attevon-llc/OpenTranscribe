@@ -37,6 +37,8 @@ tracing = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
+# Shared test helpers: checkpoint writer of tests/native_variants.rs.
+ot-test-support.workspace = true
 # Turns on `test-fakes`, `native` and `parakeet-backend` for this crate's own tests, so `cargo
 # test --workspace` runs them (the native backend's run on the host reference lane,
 # tests/native_host.rs; the Parakeet backend on a fake scheduler).
@@ -47,9 +49,6 @@ ot-whisper.workspace = true
 # its fake probe.
 ot-engine-gpu = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
-# tests/native_variants.rs rewrites the synthetic checkpoint's weights (a 128-bin conv1, a
-# 1-layer decoder).
-safetensors.workspace = true
 tokio = { workspace = true, features = ["rt", "macros", "time", "sync"] }
 # The per-file example (examples/asr_file.rs): its CLI, WAV input, the Silero VAD and the
 # hypothesis's audio hash.

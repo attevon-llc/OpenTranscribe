@@ -26,7 +26,7 @@ Debian/Alpine base image and are invoked as separate OS-level programs — they 
 compiled with, or modified as part of the application source. This is the same base every major
 commercial SaaS product running in a Linux container relies on. It is legally distinct from a GPL
 **library directly imported into the application's own source code**, which is the higher-risk
-pattern and is called out separately per language ecosystem below (see `mutagen` in the Python table).
+pattern and is called out separately per language ecosystem below (see the application-level table).
 Attorneys should confirm this distinction applies as expected, not treat every GPL row as blocking.
 
 **One named exception worth flagging specifically**: `ffmpeg` (GPL, in the OS-package table below) is
@@ -41,7 +41,7 @@ but attorneys should confirm this specific one since it is functionally load-bea
 
 | Area | OK | REVIEW | PROPRIETARY-REVIEW | BLOCKER | UNKNOWN | Total |
 |---|---|---|---|---|---|---|
-| Backend Python packages (production image) | 247 | 6 | 17 | 1 | 1 | 272 |
+| Backend Python packages (production image) | 247 | 6 | 17 | 0 | 1 | 271 |
 | Backend OS packages (Debian, base image) | 29 | 19 | 0 | 203 | 34 | 285 |
 | Frontend npm packages (production, bundled into SPA) | 99 | 3 | 0 | 0 | 0 | 102 |
 | Frontend OS packages (Alpine, base image) | 27 | 4 | 0 | 15 | 19 | 65 |
@@ -51,11 +51,7 @@ but attorneys should confirm this specific one since it is functionally load-bea
 These are the highest-priority items — unlike the OS-package GPL utilities above, these are
 libraries the application code directly imports/links against.
 
-| Area | Package | License | Reason |
-|---|---|---|---|
-| Backend Python packages (production image) | mutagen | GPL-2.0-or-later | no acceptable option in OR expression: GPL-2.0-or-later |
-
-`mutagen` provenance: not a direct dependency — pulled in transitively as the `mutagen (metadata)` extra of `yt-dlp[default]` (`backend/requirements.txt:238`), used for reading audio tag metadata during video/audio ingestion. Confirm whether `yt-dlp` can be installed with that extra disabled, or whether GPL-2.0-or-later is acceptable for this specific usage (metadata *reading*, not modification/redistribution of `mutagen` itself).
+None found.
 
 ## Vendor EULA dependencies (PROPRIETARY-REVIEW)
 
@@ -83,7 +79,6 @@ libraries the application code directly imports/links against.
 
 | Area | Package | License | Status | Reason |
 |---|---|---|---|---|
-| Backend Python packages (production image) | mutagen | GPL-2.0-or-later | BLOCKER | no acceptable option in OR expression: GPL-2.0-or-later |
 | Backend Python packages (production image) | torchcodec | CUSTOM License: BSD 3-Clause License... | UNKNOWN | unrecognized license identifier: CUSTOM License: BSD 3-Clause License... |
 | Backend OS packages (Debian, base image) | adduser | GPL-2.0-only AND GPL-2.0-or-later | BLOCKER | no acceptable option in OR expression: GPL-2.0-only AND GPL-2.0-or-later |
 | Backend OS packages (Debian, base image) | apt | BSD-3-Clause AND GPL-2.0-only AND GPL-2.0-or-later AND MIT AND curl | BLOCKER | no acceptable option in OR expression: BSD-3-Clause AND GPL-2.0-only AND GPL-2.0-or-later AND MIT AND curl |

@@ -3,21 +3,35 @@
 # print_success/print_warning/print_error, OUTPUT_DIR, SEVERITY_THRESHOLD, FAIL_ON_FIXABLE_HIGH and
 # EXIT_COULD_NOT_SCAN from the caller, and scan_report_count (lib/scan-verdict.sh).
 
-# Each scan runs on its own cache dir holding the pinned DB (lib/scan-db.sh), so parallel scans
-# never contend for trivy's exclusive cache lock; the dir is removed whatever the outcome.
+# Each (component, trivy version) scans on its own long-lived cache dir holding the pinned DB
+# (lib/scan-db.sh), so parallel scans never contend for trivy's exclusive cache lock and a rescan
+# of a rebuilt image re-analyses only the changed layers. A dir whose lock is already held (the
+# same key scanned twice at once) falls back to a throwaway dir removed after the scan. The dirs
+# are removed by release-tidy.sh --yes.
 scan_trivy() {
-    local cache rc=0
-    cache="$(trivy_private_cache)" || {
-        print_error "no private trivy cache with the pinned DB for $1 - NOT SCANNED, not a pass (run pin-dbs first)"
-        return "${EXIT_COULD_NOT_SCAN}"
-    }
+    local cache keep=false lockfd rc=0 key
+    key="$(trivy_cache_key "${2:-image}")"
+    if cache="$(trivy_keyed_cache "${key}")" &&
+        exec {lockfd}>"${cache}.lock" && flock -n "${lockfd}"; then
+        keep=true
+    else
+        [ -n "${lockfd:-}" ] && exec {lockfd}>&-
+        cache="$(trivy_private_cache)" || {
+            print_error "no private trivy cache with the pinned DB for $1 - NOT SCANNED, not a pass (run pin-dbs first)"
+            return "${EXIT_COULD_NOT_SCAN}"
+        }
+    fi
     # The Java DB is only linked when the host already holds one; otherwise trivy fetches it into
     # this scan's own cache if (and only if) the image has jars.
     local skip_java=false
     [ -d "${cache}/java-db" ] && skip_java=true
     TRIVY_CACHE_DIR="${cache}" TRIVY_SKIP_DB_UPDATE=true TRIVY_SKIP_JAVA_DB_UPDATE="${skip_java}" \
         scan_trivy_in_cache "$@" || rc=$?
-    rm -rf "${cache}"
+    if ${keep}; then
+        exec {lockfd}>&-
+    else
+        rm -rf "${cache}"
+    fi
     return "${rc}"
 }
 

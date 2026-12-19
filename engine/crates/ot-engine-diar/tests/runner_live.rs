@@ -33,6 +33,7 @@ fn config() -> RunnerConfig {
         finish_capacity: 2,
         backfill_min_share: 0.0,
         live_reserve: Duration::ZERO,
+        live_follow_up: ot_engine_diar::DEFAULT_LIVE_FOLLOW_UP,
     }
 }
 
@@ -182,7 +183,11 @@ async fn live_ticks_run_whole_between_batch_units_and_batch_keeps_its_share() {
     };
     let cfg = RunnerConfig {
         diar_queue_size: 8,
-        live_reserve: Duration::from_millis(300),
+        // Both holds are far longer than the production defaults (a tick's 25 ms wake-up, the
+        // 300 ms tick period) so a loaded host that wakes the test task late cannot let a batch
+        // unit in; a hold ends the moment the awaited call arrives, so the run is not slower.
+        live_reserve: Duration::from_secs(1),
+        live_follow_up: Duration::from_secs(2),
         ..config()
     };
     let (runner, log, admission) = start_with(script, cfg);

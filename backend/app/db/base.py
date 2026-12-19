@@ -51,9 +51,10 @@ register_pool_metrics(engine, settings.DB_POOL_SIZE + settings.DB_MAX_OVERFLOW)
 # (app.db.roles.apply_idle_timeout_to_role) so non-pooled sessions get it too.
 install_idle_in_transaction_timeout(engine, settings.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS)
 
-# Per-statement bound, set for the API process only: the coded default is 0 (off) and only
-# the backend service's compose environment sets it (30 s), so Celery workers, the migrate
-# step and scripts are unaffected. A cancelled statement is answered 503 (core/db_overload).
+# Per-statement bound (30 s by default, DB_STATEMENT_TIMEOUT_MS). Processes with legitimately
+# long statements release it: Celery workers and beat (core/celery_worker_lifecycle.py) and
+# the app.scripts CLIs (app/scripts/__init__.py); the migration engine never installs it.
+# A cancelled statement is answered 503 (core/db_overload).
 install_statement_timeout(engine, settings.DB_STATEMENT_TIMEOUT_MS)
 
 # Per-request bound: a request past REQUEST_DEADLINE_SECONDS gets no more statements. A no-op

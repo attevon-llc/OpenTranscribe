@@ -19,9 +19,12 @@
 #           (`parakeet`, `int8-whisper`, `stream-priority`: PATCHED_LEGS), through
 #           `cargo xtask patched clippy`, with and without --all-targets. These are the feature
 #           sets the CUDA images build; no other arm compiles them.
-#   test    cargo test --workspace --locked, then two crates with `kernels` on, with
+#   test    cargo nextest run --workspace --locked, then cargo test --doc --workspace --locked
+#           (nextest runs the test binaries in parallel, one process per test, and does not run
+#           doctests), then the same pair for two crates with `kernels` on, with
 #           OT_ENGINE_TEST_FFMPEG = the pinned FFmpeg's `test` profile (scripts/engine/engine-test-ffmpeg.sh
-#           builds it through the engine Dockerfile on first use; needs Docker)
+#           builds it through the engine Dockerfile on first use; needs Docker). Needs cargo-nextest
+#           (below); without it the arm exits 4 and runs nothing
 #   doc     cargo doc --workspace --no-deps --locked, rustdoc warnings denied, then the same on
 #           every feature leg below
 #   deny    cargo deny check (licences, bans, sources, advisories)
@@ -58,11 +61,21 @@
 # Only the `kernels` code is also run by `test` (two crates, on a host with no card); the image
 # legs are compiled and linted, since running speakrs needs models.
 #
-# Runs from engine/. CARGO_TARGET_DIR defaults to <main checkout>/.claude/tmp/cargo-target/hooks,
-# one kept dir for the main checkout and every worktree (never into the tree): a wave worktree
-# reuses the built registry crates instead of compiling the engine from cold, and cargo's lock on
-# the build directory serialises two writers. A lane exports its own; `release-tidy.sh --yes` at
-# the wave end cleans the shared one. Incremental builds are off (engine/.cargo/config.toml) so the
+# cargo-nextest pinned: 0.9.152
+# The `test` arm needs it: `cargo install cargo-nextest --locked --version 0.9.152` on a host (a
+# one-time step), and CI installs the same version through taiki-e/install-action
+# (.github/workflows/engine.yml, test_engine_test_gate_nextest.py keeps the two equal). A host
+# without it exits 4, NOT MEASURED (the code engine-smoke.sh uses), and never falls back to the
+# slower serial `cargo test`, so a missing tool cannot read as a pass.
+#
+# Runs from engine/. CARGO_TARGET_DIR defaults to a kept dir under the main checkout's
+# .claude/tmp/cargo-target/ (never into the tree): `hooks` for the main checkout and
+# `hooks-<12 hex of the sha256 of the worktree's root>` for a worktree (ot_cargo_target_dir in
+# scripts/release-tests/lib/main-checkout.sh). One dir per checkout, because cargo's fingerprints
+# include the workspace members' absolute paths (doc.rust-lang.org/cargo/guide/build-cache.html):
+# two checkouts on one dir evict each other and each switch rebuilt all 41 crates (884 s, the same
+# commit). A lane exports its own; `release-tidy.sh --yes` at the wave end removes the dirs of
+# checkouts that no longer exist. Incremental builds are off (engine/.cargo/config.toml) so the
 # target dir stays small. No gate needs a GPU, CUDA or a container.
 set -euo pipefail
 
@@ -83,8 +96,11 @@ esac
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=scripts/release-tests/lib/main-checkout.sh
 source "$REPO_ROOT/scripts/release-tests/lib/main-checkout.sh"
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$(ot_main_checkout_root "$REPO_ROOT")/.claude/tmp/cargo-target/hooks}"
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$(ot_cargo_target_dir hooks "$REPO_ROOT")}"
 cd "$REPO_ROOT/engine"
+
+# The version the header pins (the test file reads the header line, so the two cannot differ).
+NEXTEST_VERSION="$(sed -n 's/^# cargo-nextest pinned: //p' "$REPO_ROOT/scripts/engine/engine-cargo-hook.sh")"
 
 # The feature legs (header): cargo arguments after the subcommand, one string per leg.
 FEATURE_LEGS=(
@@ -156,13 +172,29 @@ run_patched() {
 # The media tests make their fixtures with the pinned FFmpeg's `test` profile (lavfi device and
 # fixture components; backend/docker/ffmpeg.sh), built once through the image's Dockerfile and
 # found by key: an unset OT_ENGINE_TEST_FFMPEG is resolved here, a set one is the caller's choice.
+# nextest is a cargo subcommand: cargo finds it as `cargo-nextest` on PATH.
+require_nextest() {
+    command -v cargo-nextest >/dev/null || {
+        echo "NOT MEASURED: cargo-nextest is not installed, so the engine tests did not run." >&2
+        echo "Install the pinned version (script header): cargo install cargo-nextest --locked --version $NEXTEST_VERSION" >&2
+        exit 4
+    }
+}
+
+# One test leg: nextest for the tests, `cargo test --doc` for the doctests nextest cannot run.
+test_leg() {
+    cargo nextest run "$@" --locked
+    cargo test --doc "$@" --locked
+}
+
 run_test() {
+    require_nextest
     if [[ -z "${OT_ENGINE_TEST_FFMPEG:-}" ]]; then
         OT_ENGINE_TEST_FFMPEG="$("$REPO_ROOT/scripts/engine/engine-test-ffmpeg.sh")"
         export OT_ENGINE_TEST_FFMPEG
     fi
-    cargo test --workspace --locked
-    cargo test "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --locked
+    test_leg --workspace
+    test_leg "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}"
 }
 
 doc_leg() { RUSTDOCFLAGS="-D warnings" cargo doc "$@" --no-deps --locked; }

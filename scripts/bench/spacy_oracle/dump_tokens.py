@@ -1,6 +1,6 @@
 """Python spaCy oracle for ot-spacy's package loader, vocabulary and tokenizer (plan §4.3, §5.2).
 
-    PY="env CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I"
+    PY="env CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 scripts/bench/run-in-v070.sh -I"
     $PY scripts/bench/spacy_oracle/dump_tokens.py hash-vectors  --out FILE
     $PY scripts/bench/spacy_oracle/dump_tokens.py package-facts --out FILE
     $PY scripts/bench/spacy_oracle/dump_tokens.py inputs   --earnings21 DIR --ami DIR --karpathy FILE --out DIR

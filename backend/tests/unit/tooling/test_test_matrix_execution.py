@@ -714,8 +714,9 @@ def test_status_tsv_has_one_line_per_leg_and_a_red_leg_is_not_retried(tmp_path: 
     done = _matrix(root, "1", "--expect-head", head)
     assert done.returncode == 1, done.stderr
     rows = _status_rows(root)
-    stage1 = ["1.1", "1.1b", "1.2", "1.6", "1.8", "1.9", "1.10", "1.11"]
-    assert [r[0] for r in rows] == stage1
+    stage1 = ["1.1", "1.1b", "1.1e", "1.2", "1.6", "1.8", "1.9", "1.10", "1.11"]
+    # 1.1e runs in the background, so its line lands whenever it ends; each leg is still one line.
+    assert sorted(r[0] for r in rows) == sorted(stage1) and len(rows) == len(stage1)
     assert all(len(r) == 4 and r[2] == head and r[3].isdigit() for r in rows), rows
     assert {r[0]: r[1] for r in rows}["1.8"] == "PASS"
     assert {r[1] for r in rows if r[0] != "1.8"} == {"FAIL"}

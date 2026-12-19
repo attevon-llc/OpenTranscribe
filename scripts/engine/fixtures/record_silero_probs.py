@@ -7,11 +7,11 @@ The engine's VAD (``engine/crates/ot-engine-vad``) must give the probabilities f
 oracle: it runs faster-whisper's own ``SileroVADModel`` and ``get_speech_timestamps`` on a short
 16 kHz mono WAV and writes what they return.
 
-CPU only and offline, so recording a fixture never touches a GPU or the network: run it from the
-backend venv with ``CUDA_VISIBLE_DEVICES=`` and ``HF_HUB_OFFLINE=1``; the model is the one inside
+CPU only and offline, so recording a fixture never touches a GPU or the network: run it in the
+pinned v0.7.0 image (scripts/bench/run-in-v070.sh hides CUDA and the network); the model is the one inside
 the faster-whisper wheel, so nothing is downloaded::
 
-    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python \
+    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 scripts/bench/run-in-v070.sh \
         scripts/engine/fixtures/record_silero_probs.py \
         backend/tests/fixtures/media/sample_short.wav \
         engine/crates/ot-engine-vad/tests/fixtures/silero_v6_sample_short.json

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 r"""SX-2 offline region study and the window files of its decode arms (plan section 3.7, steps 1-2).
 
-    backend/venv/bin/python scripts/bench/vad_source/regions.py study --set b3 --key a0851d95e15795e9 \
+    scripts/bench/run-in-v070.sh scripts/bench/vad_source/regions.py study --set b3 --key a0851d95e15795e9 \
         --silero-windows RUN/fw/windows --refs benchmark/parity_refs --out OUT/regions.json
-    backend/venv/bin/python scripts/bench/vad_source/regions.py windows --set b3 --key a0851d95e15795e9 \
+    scripts/bench/run-in-v070.sh scripts/bench/vad_source/regions.py windows --set b3 --key a0851d95e15795e9 \
         --silero-windows RUN/fw/windows --refs benchmark/parity_refs --arms A0,A1/fw --out OUT
 
 ``study`` computes, for every arm, the detection miss and false-alarm seconds against the reference

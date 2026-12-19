@@ -82,7 +82,7 @@ storage is set and reset. `tests/unit/db/test_idle_in_transaction_backstop.py` a
    pool (`checkedout()`), not `Session.in_transaction()`: the re-`add()` autobegins an ORM
    transaction that holds no connection.
 2. **Never hold a transaction across non-DB I/O** (the section above).
-3. **Overload is a 503.** Pool timeout, `DB_STATEMENT_TIMEOUT_MS` (API only, compose sets it) and
+3. **Overload is a 503.** Pool timeout, `DB_STATEMENT_TIMEOUT_MS` (30 s coded default, compose does not restate it; Celery workers and beat (`core/celery_worker_lifecycle.py`) and the `app.scripts` CLIs (`app/scripts/__init__.py`) call `migration_connection.release_statement_timeout(engine)`, the migration engine never installs it, and one long API route uses `SET LOCAL statement_timeout` in its own transaction) and
    `REQUEST_DEADLINE_SECONDS` (`request_deadline.py`) answer 503 + `Retry-After`, one log line
    (`api/overload_response.py`). A broad `except` around session use calls
    `core.db_overload.reraise_db_overload(exc)` first; `test_overload_classes_not_swallowed.py`.

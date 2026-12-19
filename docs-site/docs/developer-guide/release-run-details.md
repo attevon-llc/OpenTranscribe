@@ -53,9 +53,15 @@ release. Opt out with `RELEASE_DEFER_STACK_RESTORE=0`. The shared logic is
 both. Then `./scripts/release/release.sh run <version> --from build`; `tag` accepts a `test` entry at HEAD or
 at an ancestor with only evidence-neutral changes since.
 
-**What `test` does and does not cover.** `test` exercises the dev images (bind-mounted source), not the
-release images. Only `rehearse` runs the release images, with a feature subset, and only `smoke` runs what
-was pulled from Docker Hub (amd64 install; the lite arm64 probe runs over the remote context).
+**What `test` does and does not cover.** `test` starts its fresh stack with `--local-images <version>`
+(every start it causes, `run-dev-tests.sh`'s overlay start included, gets the same flags through
+`OT_GATE_START_FLAGS`, read by `start_stack_or_die` in `scripts/lib/dev-test-overlays.sh`), so the
+backend, Celery and engine containers run the shipped host-arch backend and engine legs: their OS
+packages, Python packages and FFmpeg. It is still the dev chain: the checkout's backend source is
+bind-mounted over the image and the frontend is the Vite dev server. Only `rehearse` runs the release
+images the way a user installs them (the nginx frontend included), with a feature subset, and only
+`smoke` runs what was pulled from Docker Hub (amd64 install; the lite arm64 probe runs over the remote
+context).
 `rehearse` also runs `nginx -t` in the frontend and docs arm64 legs on the arm64 host before anything is
 pushed (criterion `arm64-web-legs-run`, blocking: with no reachable `remote-arm64` context it fails with a clear message and the recorded way past it is `--force-rehearse "reason"`).
 
@@ -132,12 +138,21 @@ commits unreachable from `master` would close it; none exists yet.
 
 ## Before you start
 
-Cutting a release is not the place to discover a regression. Run
-`./scripts/test/test-matrix.sh pre-release` on the branch first. It runs only the
-[matrix](full-test-matrix.md) legs `release.sh` does not repeat (overlay and search-quality backend
-phases, auth e2e, GPU scaling, diarization, lite topology, PKI). Do not run matrix stages 1, 3 or 4 first:
-`preflight`/`verify` are Stage 1, `rehearse` is Stage 3 and `scan` is Stage 4, so running them from the
-matrix runs the release twice.
+Cutting a release is not the place to discover a regression. There are two ways to cover every
+[matrix](full-test-matrix.md) leg once on one pinned commit `<sha>`; pick one, never both:
+
+- **Beside `release.sh run`:** `./scripts/test/test-matrix.sh pre-release` runs only the legs no
+  release stage runs (both hook tiers and the engine gates, the backend summary, route coverage,
+  migrations, the chart static checks, GPU scaling, engine readiness, lite topology, PKI), then
+  `release.sh run <v>` runs the rest (`verify`, `test` = leg 2a, `rehearse` = leg 3, `scan` = leg 4).
+- **The gated round:** G0 is `test-matrix.sh 1 --expect-head <sha>` plus `release.sh build <v>` and
+  `scan <v>`. Step R is then `test-matrix.sh 2 --expect-head <sha>` (2b, 2c and 2d on the dev stack,
+  then leg 2a, which runs `release.sh test <v>` with the dev stack stopped: pass `--auto-stop-stack`)
+  and `test-matrix.sh 3 --expect-head <sha> --yes`. **Not `all`:** it runs stages 1 to 4 in order, so
+  after G0 it repeats both hook tiers (about 1.4 h of the round). Stage 4 is the scan G0 ran; on equal
+  digests `scan` reuses its reports. **Not `pre-release`** either: next to the stage runs it repeats
+  every leg it lists. Leg 2a records the `test` entry `tag` reads; legs 3 and 4 run the stage scripts
+  and record nothing, so `release.sh rehearse` and `scan` still record theirs before `tag`.
 
 `preflight` checks all of this, but knowing it saves a cycle:
 

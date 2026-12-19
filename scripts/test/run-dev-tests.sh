@@ -32,7 +32,7 @@
 #                                                        #   in DIR instead of /tmp (OT_ARTIFACTS_DIR)
 #   scripts/test/run-dev-tests.sh --full --no-overlays       # assume the stack is already configured
 #   scripts/test/run-dev-tests.sh --full --list-overlays     # print the resolved overlay set, start nothing
-#   scripts/test/run-dev-tests.sh --e2e-release --print-overlay-flags  # ONLY the --with-<x> words this run
+#   scripts/test/run-dev-tests.sh --full --print-overlay-flags  # ONLY the --with-<x> words this run
 #                                                        #   needs, one line on stdout; starts nothing
 #   scripts/test/run-dev-tests.sh --full --dry-run           # + the exact opentr.sh command, start nothing
 #   scripts/test/run-dev-tests.sh --with-gpu-diarization     # + the engine's real-GPU diarization
@@ -60,7 +60,9 @@
 # Requires: ./opentr.sh start dev (live stack up) for any phase but --frontend-only.
 #
 # Exit codes (matches scripts/release/release.sh / scripts/test/test-matrix.sh):
-#   0 pass · 1 gate failed · 2 misuse · 3 precondition unmet · 5 NOT MEASURED
+#   0 pass · 1 gate failed · 2 misuse · 3 precondition unmet · 5 NOT MEASURED · 70 harness failed
+# 70 is sysexits EX_SOFTWARE, the code run-backend-tests.sh uses: a phase's own machinery failed and
+# no test is recorded as failed. A failed test (1) outranks it; it outranks NOT MEASURED (5).
 # 5, not 4: under the standard contract 4 already means operator abort — see EXIT_NOT_MEASURED.
 
 # shellcheck disable=SC2034 # VENV_PY, AUTH_CONFIG_CLI and ALL_OVERLAYS are read by the sourced lib/dev-test-overlays.sh
@@ -89,6 +91,7 @@ EXIT_PRECONDITION=3
 # has no prompt and no abort path; this script is invoked under the standard contract and
 # cannot. The translation happens at the boundary, in run_phase below.
 EXIT_NOT_MEASURED=5
+EXIT_HARNESS=70
 # The code this script RECEIVES for the same verdict, which is a different number from the one
 # it EMITS above. Both wrapped test scripts use 4: scripts/test/e2e/run-e2e.sh's own
 # EXIT_NOT_MEASURED, and scripts/test/run-integration-tests.sh's summary block. Named rather than
@@ -114,12 +117,10 @@ AUTH_CONFIG_CLI="$REPO_ROOT/scripts/test/dev-test-auth-config.py"
 TARGET_ARGS=()
 RUN_BACKEND=false
 RUN_E2E=false
-E2E_RELEASE=false
 RUN_FRONTEND=false
 E2E_SMOKE=false
 E2E_ONLY_EXPLICIT=false
 ALL_OVERLAYS=false
-OVERLAY_ONLY=false
 WITH_GPU_SCALE=false
 NO_OVERLAYS=false
 LIST_OVERLAYS=false
@@ -162,8 +163,6 @@ Usage:
   scripts/test/run-dev-tests.sh --fast           backend gate (+e2e-smoke) + frontend check
   scripts/test/run-dev-tests.sh --backend-only   just scripts/test/run-integration-tests.sh
   scripts/test/run-dev-tests.sh --e2e-only       just the full e2e suite
-  scripts/test/run-dev-tests.sh --e2e-release    just the release journeys (run-e2e-release.sh), with the
-                      same overlays (mock-llm) the full e2e suite gets
   scripts/test/run-dev-tests.sh --frontend-only  just the frontend check
 
 Mode flags are composable (pass more than one to union their phases).
@@ -186,12 +185,6 @@ Stack and evidence:
 
   A wave on a throwaway stack, every gated test reachable:
     scripts/test/run-dev-tests.sh --full --fresh NAME --all-overlays --search-quality --artifacts DIR
-
-  scripts/test/run-dev-tests.sh --overlay-only   ONLY the tests marked `overlay_gated` (backend
-                      integration + e2e), with their overlays up. Standalone: it replaces the
-                      mode flags rather than adding to them. For callers that already ran the
-                      rest of the gate (the pre-release matrix after `release.sh test`).
-                      --search-quality may be added; it is a corpus harness, not overlay-gated.
 
 Overlay flags:
   --all-overlays     also bring up --with-watch / --with-mock-asr (needed for full
@@ -276,14 +269,8 @@ while [[ $# -gt 0 ]]; do
             RUN_E2E=true
             E2E_ONLY_EXPLICIT=true
             ;;
-        --e2e-release)
-            RUN_E2E=true
-            E2E_RELEASE=true
-            E2E_ONLY_EXPLICIT=true
-            ;;
         --frontend-only) RUN_FRONTEND=true ;;
         --all-overlays) ALL_OVERLAYS=true ;;
-        --overlay-only) OVERLAY_ONLY=true ;;
         --with-gpu-scale) WITH_GPU_SCALE=true ;;
         --search-quality) SEARCH_QUALITY=true ;;
         --e2e-smoke) GATE_E2E_SMOKE=true ;;
@@ -322,18 +309,6 @@ while [[ $# -gt 0 ]]; do
     esac
     shift
 done
-
-if $OVERLAY_ONLY; then
-    if $RUN_BACKEND || $RUN_E2E || $RUN_FRONTEND; then
-        echo -e "${RED}error:${NC} --overlay-only is standalone; it cannot be combined with" \
-            "--full/--fast/--backend-only/--e2e-only/--frontend-only" >&2
-        exit "$EXIT_MISUSE"
-    fi
-    RUN_BACKEND=true
-    RUN_E2E=true
-    ALL_OVERLAYS=true
-    NO_COVERAGE=true
-fi
 
 # --e2e-only always wants the full suite, even under --fast's smoke default.
 if $E2E_ONLY_EXPLICIT; then
@@ -639,10 +614,28 @@ run_phase() {
         # Recorded here, re-emitted as EXIT_NOT_MEASURED (5) at the bottom — see that constant.
         PHASE_STATUS+=("NOT MEASURED (phase exit $rc)")
         echo -e "${YELLOW}<==${NC} $name — NOT MEASURED, exit $rc (${elapsed}s)"
+    elif [[ "$rc" -eq "$EXIT_HARNESS" ]]; then
+        PHASE_STATUS+=("HARNESS FAILED (phase exit $rc)")
+        echo -e "${RED}<==${NC} $name — HARNESS FAILED, exit $rc (${elapsed}s): not a verdict on the code"
     else
         PHASE_STATUS+=("FAIL (exit $rc)")
         echo -e "${RED}<==${NC} $name — FAIL exit $rc (${elapsed}s)"
     fi
+}
+
+# The run's exit code from PHASE_STATUS: a failed phase outranks a harness failure, which outranks
+# NOT MEASURED, which outranks a pass.
+overall_exit_code() {
+    local rc=0 status
+    for status in "${PHASE_STATUS[@]}"; do
+        case "$status" in
+            PASS) ;;
+            "NOT MEASURED"*) [[ "$rc" -eq 0 ]] && rc=$EXIT_NOT_MEASURED ;;
+            "HARNESS FAILED"*) [[ "$rc" -ne "$EXIT_GATE" ]] && rc=$EXIT_HARNESS ;;
+            *) rc=$EXIT_GATE ;;
+        esac
+    done
+    echo "$rc"
 }
 
 # shellcheck source=scripts/lib/dev-test-quiesce.sh
@@ -654,7 +647,6 @@ ENGINE_SMOKE_FAILED=false
 engine_smoke_phase || ENGINE_SMOKE_FAILED=true # first; a failure keeps the two phases below from starting
 if [[ "$RUN_BACKEND" == "true" ]] && ! $ENGINE_SMOKE_FAILED; then
     backend_flags=(--cleanup)
-    $OVERLAY_ONLY && backend_flags=(--overlay-only "${backend_flags[@]}")
     if [[ "$E2E_SMOKE" == "true" ]]; then
         backend_flags=(--e2e-smoke "${backend_flags[@]}")
     elif [[ "$NO_COVERAGE" != "true" ]]; then
@@ -684,16 +676,8 @@ if [[ "$RUN_E2E" == "true" ]] && ! $ENGINE_SMOKE_FAILED; then
     # test_settings_pipeline.py opts in on this: the stack is the one st_require checked above
     # (code=bind), so it serves this checkout's admin pipeline view.
     export E2E_PIPELINE_VIEW="${E2E_PIPELINE_VIEW:-1}"
-    if $OVERLAY_ONLY; then
-        run_phase "e2e (run-e2e.sh -m overlay_gated)" \
-            env E2E_CUSTOM_SKIP_CEILING=0 "$REPO_ROOT/scripts/test/e2e/run-e2e.sh" -m overlay_gated
-    elif $E2E_RELEASE; then
-        run_phase "e2e (run-e2e-release.sh, release journeys)" \
-            "$REPO_ROOT/scripts/test/e2e/run-e2e-release.sh"
-    else
-        run_phase "e2e (run-e2e.sh, full suite)" \
-            "$REPO_ROOT/scripts/test/e2e/run-e2e.sh"
-    fi
+    run_phase "e2e (run-e2e.sh, full suite)" \
+        "$REPO_ROOT/scripts/test/e2e/run-e2e.sh"
 fi
 
 if [[ "$RUN_FRONTEND" == "true" ]]; then
@@ -748,19 +732,10 @@ echo ""
 echo "=============================================================="
 echo " run-dev-tests report — $REPORT_DIR"
 echo "=============================================================="
-overall_rc=0
 for i in "${!PHASE_NAMES[@]}"; do
-    status="${PHASE_STATUS[$i]}"
-    printf "  %-55s %s (%ss)\n" "${PHASE_NAMES[$i]}" "$status" "${PHASE_SECONDS[$i]}"
-    case "$status" in
-        PASS) ;;
-        "NOT MEASURED"*)
-            # A real failure anywhere still wins: NOT MEASURED must never downgrade a FAIL.
-            [[ "$overall_rc" -eq 0 ]] && overall_rc=$EXIT_NOT_MEASURED
-            ;;
-        *) overall_rc=$EXIT_GATE ;;
-    esac
+    printf "  %-55s %s (%ss)\n" "${PHASE_NAMES[$i]}" "${PHASE_STATUS[$i]}" "${PHASE_SECONDS[$i]}"
 done
+overall_rc=$(overall_exit_code)
 echo "=============================================================="
 # Overlay audit trail (B7): so a green run is auditable — was Keycloak actually up for real, or
 # did the tests just skip clean because the DB flag was off and nobody noticed?
@@ -790,6 +765,8 @@ elif [[ "$overall_rc" -eq "$EXIT_NOT_MEASURED" ]]; then
     echo -e "${YELLOW}gate's skip-watched phases and all three e2e phases — runs with -rs, so${NC}"
     echo -e "${YELLOW}grep that phase's log for SKIPPED. Both scripts also write junit XML${NC}"
     echo -e "${YELLOW}(backend: $GATE_ARTIFACT_DIR, e2e: $E2E_DEFAULT_ARTIFACT_DIR).${NC}"
+elif [[ "$overall_rc" -eq "$EXIT_HARNESS" ]]; then
+    echo -e "${RED}A PHASE'S HARNESS FAILED${NC} — exit $EXIT_HARNESS, not a verdict on the code; see the phase log"
 else
     echo -e "${RED}ONE OR MORE PHASES FAILED${NC} — see logs above for the failing phase(s)"
 fi

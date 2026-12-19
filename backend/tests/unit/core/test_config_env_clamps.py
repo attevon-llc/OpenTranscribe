@@ -70,7 +70,7 @@ def test_db_pool_size_default_is_unclamped_baseline(run_in_clean_process, tmp_pa
         UPLOAD_DIR=str(tmp_path / "up"),
         TEMP_DIR=str(tmp_path / "tmp"),
     )
-    assert out == "20"
+    assert out == "15"
 
 
 # --------------------------------------------------------------------------------------- #
@@ -100,7 +100,7 @@ def test_db_max_overflow_default_is_unclamped_baseline(run_in_clean_process, tmp
         UPLOAD_DIR=str(tmp_path / "up"),
         TEMP_DIR=str(tmp_path / "tmp"),
     )
-    assert out == "40"
+    assert out == "15"
 
 
 # --------------------------------------------------------------------------------------- #

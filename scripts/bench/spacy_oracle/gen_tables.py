@@ -1,6 +1,6 @@
 r"""Generate the data tables ot-spacy reads, from the Python spaCy is run under (plan §4.2 items 2-4).
 
-    CUDA_VISIBLE_DEVICES= backend/venv/bin/python -I scripts/bench/spacy_oracle/gen_tables.py         --out engine/crates/ot-spacy/data
+    scripts/bench/run-in-v070.sh --rw engine/crates/ot-spacy/data -I scripts/bench/spacy_oracle/gen_tables.py         --out engine/crates/ot-spacy/data
 
 spaCy's lexeme attributes call ``str.lower``, ``str.isalpha``, ``str.isupper``, ``str.isdigit``,
 ``str.isspace`` and ``unicodedata.category``, and its tokenizer patterns run on Python's ``re``,

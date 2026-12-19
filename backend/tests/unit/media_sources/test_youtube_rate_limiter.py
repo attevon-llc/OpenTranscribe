@@ -133,18 +133,25 @@ class TestGracefulDegradation:
         assert limiter.check_rate_limit(123) == (True, "", None)
 
 
-@pytest.mark.skipif(
-    not _redis_usable(),
-    reason=(
-        "Real Redis (127.0.0.1:5177, db=1 -- the dev stack's cache db) is not "
-        "reachable/authenticated from this process. These tests exercise the actual "
-        "sliding-window zset arithmetic (zremrangebyscore + zcount) against a real "
-        "Redis rather than a stand-in, matching this repo's 'run against the real "
-        "service, don't silently skip' convention "
-        "(tests/unit/test_document_shard_progress.py is the sibling pattern). "
-        "Start the dev stack: ./opentr.sh start dev"
-    ),
+_REDIS_REQUIRED_REASON = (
+    "Real Redis (127.0.0.1:5177, db=1 -- the dev stack's cache db) is not "
+    "reachable/authenticated from this process. These tests exercise the actual "
+    "sliding-window zset arithmetic (zremrangebyscore + zcount) against a real "
+    "Redis rather than a stand-in, matching this repo's 'run against the real "
+    "service, don't silently skip' convention "
+    "(tests/unit/test_document_shard_progress.py is the sibling pattern). "
+    "Start the dev stack: ./opentr.sh start dev"
 )
+
+
+@pytest.fixture(scope="session")
+def _real_redis_required() -> None:
+    """Skip at setup, not at collection: the probe costs seconds in every worker when Redis is down."""
+    if not _redis_usable():
+        pytest.skip(_REDIS_REQUIRED_REASON)
+
+
+@pytest.mark.usefixtures("_real_redis_required")
 class TestSlidingWindowAgainstRealRedis:
     @pytest.fixture
     def limiter_env(self, monkeypatch):

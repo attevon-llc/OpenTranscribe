@@ -6,4 +6,3 @@
 # when the package is replaced. Reasons are mandatory and are shown in the evidence artifact.
 # A free-text licence BODY is keyed as "<first line> [licence text sha256:<12 hex>]" (see the report).
 # Edits are owner-reviewed (CODEOWNERS).
-pip:mutagen	GPL-2.0-or-later	AGPL-3.0 project; GPL-2.0-or-later is compatible; permissive-only policy exception pending replacement study via yt-dlp[default] extra (transitive dependency of yt-dlp[default]); owner to confirm

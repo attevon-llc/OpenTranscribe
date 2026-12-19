@@ -70,7 +70,8 @@ numpy==2.4.6
 
 # Supporting libraries
 psutil==7.2.2
-yt-dlp[default]==2026.10.26
+yt-dlp==2026.10.26  # no [default] extra: it adds mutagen (GPL-2.0-or-later), see requirements.txt
+yt-dlp-ejs==0.8.0
 
 # huggingface-hub and tokenizers are imported by the app (the local-model downloader, token
 # counting). Pinned to the versions requirements.txt validates, including why hub stops at
@@ -181,7 +182,7 @@ urllib3==2.8.0
 # python-json-logger: LOG_FORMAT=json (app/core/logging_config.py); msal: Microsoft sign-in and
 # the email watch source; smbprotocol (+ pyspnego): SMB watch sources; watchdog: folder watching;
 # prometheus-client: worker and backup metrics; global-gender-predictor: speaker cross-check;
-# brotli and pycryptodomex: the yt-dlp[default] extra; the rest are transitive pins of those.
+# brotli and pycryptodomex: yt-dlp's default extra; the rest are transitive pins of those.
 argon2-cffi-bindings==26.2.0
 brotli==1.2.1
 click==8.5.1

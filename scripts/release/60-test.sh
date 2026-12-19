@@ -15,6 +15,11 @@
 # image IDs are compared with legs.tsv here and again at `tag`. The nginx prod frontend is
 # exercised by `rehearse`, which installs the built images the way a user does.
 #
+# The gate is leg 2a of scripts/test/test-matrix.sh, and that leg is this stage (R-4): the full
+# integration gate with every overlay and the search harness, the full e2e suite, the frontend
+# check, then the auth e2e (LDAP, Keycloak; PKI is leg 3-pki). One gate run per round, on the
+# images that ship, instead of one on dev images and a second one here.
+#
 # Exit: 0 pass · 1 failures · 3 precondition unmet
 
 set -uo pipefail
@@ -56,6 +61,27 @@ fail_precondition() {
     exit 3
 }
 
+# rc_reason <what> <rc>: the failure detail for a runner's exit code. 70 (sysexits.h EX_SOFTWARE)
+# is the runners' "harness failed": no test verdict exists, so it is said, never read as a product
+# failure, a pass or not-measured.
+rc_reason() {
+    if [[ "$2" == 70 ]]; then
+        echo "HARNESS FAILED: $1 exited 70 (the runner broke; no test verdict)"
+    else
+        echo "$1 exited $2"
+    fi
+}
+
+# frontend_proven_by <status.tsv>: true when the tree is clean and the file has a
+# `1.1b<TAB>PASS<TAB><HEAD>` row (test-matrix.sh's status.tsv; a dirty run's commit ends in -dirty).
+frontend_proven_by() {
+    local head
+    [[ -f "$1" ]] || return 1
+    head="$(git rev-parse HEAD 2>/dev/null)" || return 1
+    [[ -z "$(git status --porcelain 2>/dev/null)" ]] || return 1
+    awk -F'\t' -v c="$head" '$1 == "1.1b" && $2 == "PASS" && $3 == c { found = 1 } END { exit !found }' "$1"
+}
+
 teardown_fresh() {
     if [[ "${RELEASE_TEST_KEEP:-0}" == "1" ]]; then
         echo "RELEASE_TEST_KEEP=1: leaving fresh deployment '$FRESH_NAME' up" >&2
@@ -80,20 +106,34 @@ export OT_GATE_START_FLAGS="--local-images ${VERSION}"
 # the wizard still pending and it is completed right after that test (issue #1366).
 export FRESH_STACK_DEFER_FIRST_RUN=1
 
+# The gate's flags after --backend-only: leg 2a's `--full --all-overlays --search-quality`, spelled
+# as the composable modes (--backend-only --e2e-only --frontend-only is --full). No --e2e-smoke:
+# the full e2e suite runs, and its smoke files are part of it.
+GATE_ARGS=(--e2e-only --frontend-only --all-overlays --search-quality)
+FRONTEND_NOTE=""
+# T-13: the frontend phase is frontend-check.sh on the checkout, the same check matrix leg 1.1b's
+# `frontend-build` hook runs. test-matrix.sh passes OT_FRONTEND_PROVEN_BY=<status.tsv> when this
+# round's leg 1.1b passed on this commit; the row is checked again here (clean tree, HEAD, PASS),
+# so a stale or hand-set value only costs the skip, never the check.
+if [[ -n "${OT_FRONTEND_PROVEN_BY:-}" ]]; then
+    if frontend_proven_by "$OT_FRONTEND_PROVEN_BY"; then
+        GATE_ARGS=(--e2e-only --all-overlays --search-quality)
+        FRONTEND_NOTE="frontend phase not repeated: leg 1.1b PASS on $(git rev-parse HEAD) in ${OT_FRONTEND_PROVEN_BY}"
+    else
+        echo -e "${BLUE}OT_FRONTEND_PROVEN_BY=${OT_FRONTEND_PROVEN_BY} holds no leg 1.1b PASS for this clean commit: the frontend phase runs here${NC}" >&2
+    fi
+fi
+[[ -z "$FRONTEND_NOTE" ]] || echo -e "${BLUE}${FRONTEND_NOTE}${NC}" >&2
+
 echo -e "${BLUE}Starting isolated fresh stack '${FRESH_NAME}' (port offset +${PORT_OFFSET})${NC}" >&2
 # One stack configuration for the whole stage (LOOP_SPEED_PLAN T2). The overlay set is owned by
-# run-dev-tests.sh / dev-test-overlays.sh and only ASKED here, for both calls below, so the stack
-# comes up with every overlay once instead of being recreated by each run-dev-tests.sh call.
-OVERLAY_FLAGS=()
-for _phases in "--backend-only --e2e-smoke" "--e2e-release"; do
-    # shellcheck disable=SC2086  # the phase list is a fixed, space-separated flag set
-    _flags="$(./scripts/test/run-dev-tests.sh $_phases --print-overlay-flags)" ||
-        fail_precondition "could not resolve the overlay set for: $_phases" \
-            "./scripts/test/run-dev-tests.sh $_phases --print-overlay-flags"
-    for _f in $_flags; do
-        case " ${OVERLAY_FLAGS[*]:-} " in *" $_f "*) ;; *) OVERLAY_FLAGS+=("$_f") ;; esac
-    done
-done
+# run-dev-tests.sh / dev-test-overlays.sh and only ASKED here, so the stack comes up with every
+# overlay the gate needs and the gate recreates nothing. It includes the Keycloak and LDAP
+# overlays, so run-auth-e2e.sh finds its identity providers up.
+_flags="$(./scripts/test/run-dev-tests.sh --backend-only "${GATE_ARGS[@]}" --print-overlay-flags)" ||
+    fail_precondition "could not resolve the gate's overlay set" \
+        "./scripts/test/run-dev-tests.sh --backend-only ${GATE_ARGS[*]} --print-overlay-flags"
+read -r -a OVERLAY_FLAGS <<<"$_flags"
 echo -e "${BLUE}Overlays for the whole stage: ${OVERLAY_FLAGS[*]:-(none)}${NC}" >&2
 # shellcheck disable=SC2086  # OT_GATE_START_FLAGS is a fixed, space-separated flag set
 if ! fresh_stack_up "$FRESH_NAME" "$PORT_OFFSET" ${OVERLAY_FLAGS[@]+"${OVERLAY_FLAGS[@]}"} $OT_GATE_START_FLAGS; then
@@ -143,7 +183,7 @@ fresh_stack_complete_first_run
 if ((wizard_rc == 0)); then
     record first-run-wizard-e2e pass
 else
-    record first-run-wizard-e2e fail "run-e2e-first-run.sh exited $wizard_rc" \
+    record first-run-wizard-e2e fail "$(rc_reason run-e2e-first-run.sh "$wizard_rc")" \
         "read the failing step above; re-run ./scripts/test/e2e/run-e2e-first-run.sh --fresh ${FRESH_NAME} on a new fresh stack"
 fi
 
@@ -164,7 +204,7 @@ rc=0
 # set; this stage must not keep a second copy of that knowledge.
 #
 # Same delegation argument as this file's header, applied one level out.
-./scripts/test/run-dev-tests.sh --backend-only --e2e-smoke || rc=$?
+./scripts/test/run-dev-tests.sh --backend-only "${GATE_ARGS[@]}" || rc=$?
 
 # ⚠️ run-dev-tests.sh reports NOT MEASURED as **5**, not 4 — deliberately, because 4 already
 # means "operator abort" in the repo-wide release contract this stage runs under. Translate
@@ -174,7 +214,7 @@ if ((rc == 5)); then
 fi
 
 if ((rc == 0)); then
-    record integration-gate pass
+    record integration-gate pass "$FRONTEND_NOTE"
 elif ((rc == 4)); then
     # Exit 4 = at least one phase declined to be counted (a mass-skipped phase, or a check
     # with no evidence). It is neither a pass nor a failure, and recording it as either has
@@ -184,29 +224,32 @@ elif ((rc == 4)); then
     record integration-gate not-measured "run-integration-tests.sh exited 4 (NOT MEASURED)" \
         "read the ⊘ phases above; each names what it declined to count and why"
 else
-    record integration-gate fail "run-integration-tests.sh exited $rc" \
+    record integration-gate fail "$(rc_reason run-dev-tests.sh "$rc")" \
         "read the per-phase output above; re-run ./scripts/test/run-integration-tests.sh"
 fi
 
-# The v0.6.0 browser journeys (#1282 item A), on the SAME fresh stack. Through run-dev-tests.sh
-# for the same reason as the gate above: the chat journey needs the mock-llm overlay, which the
-# gate's own run stopped when it finished (a direct run-e2e-release.sh call got 400 on the
-# private mock URL, 3 setup errors). run-e2e.sh reads the
-# E2E_* / *_PORT variables fresh-stack-lib.sh exported, so this cannot reach the dev stack.
-# Its own criterion, because it is a separate runner with its own exit code; the integration
-# gate above only runs the 5-file smoke set.
-journeys_rc=0
-# Same stack, so the engine smoke the first call ran (engine-smoke-phase.sh) is not repeated.
-export OT_ENGINE_SMOKE_AT_ENTRY=parent
-./scripts/test/run-dev-tests.sh --e2e-release || journeys_rc=$?
-# 5 = NOT MEASURED (see above): the journeys verified nothing, so this blocking criterion fails.
-if ((journeys_rc == 0)); then
-    record release-e2e-journeys pass
+# The browser sign-in through LDAP and Keycloak, on the same fresh stack (leg 2a's second half).
+# Its identity providers came up with the stack (the overlay set above), and a run-auth-e2e.sh
+# that has to start one passes OT_GATE_START_FLAGS. The running images are still recorded again
+# and compared with legs.tsv afterwards: the safety net if any start ever drops those flags.
+auth_rc=0
+./scripts/test/run-auth-e2e.sh --fresh "$FRESH_NAME" --cleanup --skip-pki || auth_rc=$?
+AFTER_AUTH_FILE=".release/${VERSION}/tested-images.after-auth.tsv"
+if ((auth_rc != 0)); then
+    record auth-e2e fail "$(rc_reason run-auth-e2e.sh "$auth_rc")" \
+        "read the per-method summary above; re-run ./scripts/test/run-auth-e2e.sh --fresh ${FRESH_NAME} --cleanup --skip-pki"
+elif ! python3 scripts/test/stack-images.py record --project "$ST_PROJECT" --out "$AFTER_AUTH_FILE" >&2; then
+    record auth-e2e not-measured "could not list the running images of ${ST_PROJECT} after the auth run" \
+        "python3 scripts/test/stack-images.py show --project ${ST_PROJECT}"
+    auth_rc=1
+elif ! legs_why="$(tested_images_are_built_legs "$LEGS_FILE" "$AFTER_AUTH_FILE" "$HOST_ARCH")"; then
+    record auth-e2e fail "the auth run left the stack off the built legs: ${legs_why}" \
+        "start the identity providers with the stack (the overlay union), never from run-auth-e2e.sh"
+    auth_rc=1
 else
-    record release-e2e-journeys fail "run-dev-tests.sh --e2e-release exited $journeys_rc" \
-        "read the failing journey above; re-run ./scripts/test/e2e/run-e2e-release.sh --fresh ${FRESH_NAME}"
-    ((rc == 0)) && rc=1
+    record auth-e2e pass
 fi
+((auth_rc != 0 && rc == 0)) && rc=1
 
 # Both halves of the contract. Reachable on both outcomes — the gate above always records
 # one — so this cannot convert a test failure (1) into a wiring-misuse exit (2).

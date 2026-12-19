@@ -211,8 +211,8 @@ d = json.load(sys.stdin)
 print(d.get("total_results") or len(d.get("results") or d.get("hits") or []))
 ' 2>/dev/null || echo 0)
         [ "$hits" -ge 1 ] && break
-        sleep 10
-        hit_wait=$((hit_wait + 10))
+        sleep 2
+        hit_wait=$((hit_wait + 2))
     done
     as_assert_ge "hybrid search returns hits post-upgrade" "$hits" 1
 }
@@ -380,8 +380,8 @@ d = json.load(sys.stdin)
 print(d.get("total_results") or len(d.get("results") or d.get("hits") or []))
 ' 2>/dev/null || echo 0)
         [ "$new_hits" -ge 1 ] && break
-        sleep 10
-        waited=$((waited + 10))
+        sleep 2
+        waited=$((waited + 2))
     done
     as_assert_ge "NEW content indexed and searchable post-upgrade" "$new_hits" 1
 }

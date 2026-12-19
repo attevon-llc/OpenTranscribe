@@ -63,8 +63,9 @@ DEP002 = [
   "bcrypt",  # passlib bcrypt backend, selected by scheme name at runtime; pinned <5 (see requirements.txt)
   "email-validator",  # pydantic EmailStr backend, imported by pydantic itself
   "flower",  # Celery monitoring UI started as `celery flower` by the compose flower service
-  "brotli",  # yt-dlp[default] extra (content-encoding decode)
-  "pycryptodomex",  # yt-dlp[default] extra (HLS AES decryption)
+  "brotli",  # yt-dlp default-extra member (content-encoding decode), pinned explicitly
+  "yt-dlp-ejs",  # yt-dlp default-extra member (JS challenge solver run by Deno), pinned explicitly
+  "pycryptodomex",  # yt-dlp default-extra member (HLS AES decryption)
   "httptools",  # uvicorn[standard] extra, picked by uvicorn at startup
   "uvloop",  # uvicorn[standard] extra, picked by uvicorn at startup
   "watchfiles",  # uvicorn[standard] extra, used by --reload in dev

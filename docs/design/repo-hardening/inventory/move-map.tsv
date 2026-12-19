@@ -227,7 +227,7 @@ scripts/download-models.sh	scripts/ops/download-models.sh	move	ROOT-3	-	y	propos
 scripts/download-password-blocklist.sh	scripts/ops/download-password-blocklist.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/e2e/CLAUDE.md	scripts/test/e2e/CLAUDE.md	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/e2e/run-e2e-first-run.sh	scripts/test/e2e/run-e2e-first-run.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-scripts/e2e/run-e2e-release.sh	scripts/test/e2e/run-e2e-release.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/e2e/run-e2e-release.sh	DELETE	DELETE	speed-L3	-	-	proposed	-	confirmed (journeys run once inside the full e2e gate; no caller left)
 scripts/e2e/run-e2e-smoke.sh	scripts/test/e2e/run-e2e-smoke.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/e2e/run-e2e.sh	scripts/test/e2e/run-e2e.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/e2e/styling-ab-deps.sh	scripts/test/e2e/styling-ab-deps.sh	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -378,6 +378,7 @@ scripts/guards/check_knip.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked,
 scripts/guards/check_layout.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/check_markdown_lint.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/check_migration_safety.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/guards/check_move_ledgers.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/guards/check_naming_leaks.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/check_nuia_ratchet.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/check_parity_ledger.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -802,6 +803,7 @@ scripts/release-tests/lib/versions.sh	keep	keep	-	-	y	keep	-	confirmed (old path
 scripts/release-tests/lib/voiceprint-upgrade.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/provision-test-media.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/reap-abandoned-stacks.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/release-tests/rehearse-preflight.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/release-tests/selftest-cleanup.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/selftest-feature-checks.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/selftest-rollback-fault-injection.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1192,3 +1194,7 @@ scripts/guards/allowlists/query_bounds.txt	keep	keep	-	-	-	keep	-	wavefix-14: ch
 scripts/guards/allowlists/sql_layer.txt	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
 scripts/guards/allowlists/style_literals.txt	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
 scripts/test/mock_http.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
+scripts/dev/frontend-check-selftest.sh	keep	keep	-	-	-	keep	-	g0fix: new file, stays where it is
+scripts/bench/run-in-v070.sh	keep	keep	-	-	-	keep	-	oracle-v070: new file, stays where it is
+scripts/bench/v070-oracle/IMAGE	keep	keep	-	-	-	keep	-	oracle-v070: new file, stays where it is
+scripts/bench/v070-oracle/pytest-wheels.sha256	keep	keep	-	-	-	keep	-	oracle-v070: new file, stays where it is

@@ -32,6 +32,7 @@ import yaml
 
 from app.core.constants.audit import AUDIT_SPOOL_MAX_OVERFLOW
 from app.core.constants.audit import AUDIT_SPOOL_POOL_SIZE
+from app.core.settings.settings_capacity import CapacitySettings
 from tests.fixtures.env_documented import reference_default
 
 _REPO = Path(__file__).resolve().parents[4]
@@ -40,6 +41,9 @@ _COMPOSE = _REPO / "docker-compose.yml"
 #: Postgres defaults for the slots ordinary roles cannot use (PostgreSQL 17 docs).
 SUPERUSER_RESERVED_CONNECTIONS = 3
 RESERVED_CONNECTIONS = 0
+
+CODED_API_POOL_SIZE = int(CapacitySettings.model_fields["DB_POOL_SIZE"].default)
+CODED_API_MAX_OVERFLOW = int(CapacitySettings.model_fields["DB_MAX_OVERFLOW"].default)
 
 _DEFAULT = re.compile(r"\$\{(\w+)(?::?-([^}]*))?\}")
 
@@ -82,7 +86,10 @@ def _api_rows(service: dict[str, Any]) -> tuple[int, int]:
     those describe a bare process, while the container sets its own pool and process count.
     """
     env = _environment(service)
-    pool = int(env["DB_POOL_SIZE"]) + int(env["DB_MAX_OVERFLOW"])
+    # The API pool is not restated in compose: it is the coded default unless the file sets it.
+    pool = int(env.get("DB_POOL_SIZE", CODED_API_POOL_SIZE)) + int(
+        env.get("DB_MAX_OVERFLOW", CODED_API_MAX_OVERFLOW)
+    )
     return (
         pool + READINESS_CONNECTIONS_PER_PROCESS + SPOOL_CONNECTIONS_PER_PROCESS,
         int(env["UVICORN_WORKERS"]),
@@ -110,7 +117,7 @@ def budget_rows(compose: dict[str, Any]) -> list[tuple[str, int, int]]:
         if "celery" not in command or (" worker" not in command and " beat" not in command):
             continue
         assert "DB_POOL_SIZE" in env and "DB_MAX_OVERFLOW" in env, (
-            f"{name} runs Celery without a sized pool; it would get the API's 20 + 40 per process"
+            f"{name} runs Celery without a sized pool; it would get the API's coded pool per process"
         )
         capacity = int(env["DB_POOL_SIZE"]) + int(env["DB_MAX_OVERFLOW"])
         processes = 1
@@ -274,8 +281,8 @@ def test_env_example_matches_the_compose_defaults(compose) -> None:
     assert documented("WORKER_DB_MAX_OVERFLOW") == "0"
     assert documented("THREADED_WORKER_DB_MAX_OVERFLOW") == "3"
     env = _environment(compose["services"]["backend"])
-    assert documented("DB_POOL_SIZE") == env["DB_POOL_SIZE"]
-    assert documented("DB_MAX_OVERFLOW") == env["DB_MAX_OVERFLOW"]
+    assert documented("DB_POOL_SIZE") == str(CODED_API_POOL_SIZE)
+    assert documented("DB_MAX_OVERFLOW") == str(CODED_API_MAX_OVERFLOW)
     assert documented("UVICORN_WORKERS") == env["UVICORN_WORKERS"]
 
 
@@ -301,8 +308,7 @@ def test_the_default_worker_count_is_two(compose) -> None:
 def test_the_spool_pool_is_counted_for_the_api_and_kept_small(compose) -> None:
     """The spool's engine is a second pool in every API process: it is in the API row, and
     it is no larger than the one INSERT-and-one-drainer-claim it serves."""
-    env = _environment(compose["services"]["backend"])
-    request_pool = int(env["DB_POOL_SIZE"]) + int(env["DB_MAX_OVERFLOW"])
+    request_pool = CODED_API_POOL_SIZE + CODED_API_MAX_OVERFLOW
     per_process, _ = _api_rows(compose["services"]["backend"])
     assert (
         per_process

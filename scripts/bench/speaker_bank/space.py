@@ -9,11 +9,11 @@ command runs ``bank.py verify`` on the keys it reads first, computes nothing new
 ``ot-parity-score/v1`` (aggregate metrics) plus a ``.speakers.json`` of per-speaker rows, which
 belongs in the git-ignored ``benchmark/results``.
 
-    backend/venv/bin/python scripts/bench/speaker_bank/space.py compare --set b3 \\
+    scripts/bench/run-in-v070.sh scripts/bench/speaker_bank/space.py compare --set b3 \\
         --a a0851d95e15795e9:pa --b a0851d95e15795e9:pb --row S-2 --out benchmark/results/v080/sx3/DATE/
-    backend/venv/bin/python scripts/bench/speaker_bank/space.py separation --set b3 --paths K1 K2 K3 --out DIR
-    backend/venv/bin/python scripts/bench/speaker_bank/space.py decisions --set xs8 --paths K1 K2 --out DIR
-    backend/venv/bin/python scripts/bench/speaker_bank/space.py cluster --set all --path KEY[:pooling] \\
+    scripts/bench/run-in-v070.sh scripts/bench/speaker_bank/space.py separation --set b3 --paths K1 K2 K3 --out DIR
+    scripts/bench/run-in-v070.sh scripts/bench/speaker_bank/space.py decisions --set xs8 --paths K1 K2 --out DIR
+    scripts/bench/run-in-v070.sh scripts/bench/speaker_bank/space.py cluster --set all --path KEY[:pooling] \\
         --rule complete --thresholds 0.6,0.65,0.7,0.75,0.8,0.85 --out DIR
 
 Global options (--root, --manifest, --keys, --sets) come before the command. Exit codes: 0 done,

@@ -30,12 +30,11 @@ import textwrap
 from pathlib import Path
 
 import pytest
+import yaml
 
 from tests.fixtures.compose_tree import compose_files
 from tests.unit.tooling._backend_targets import TARGETS
 from tests.unit.tooling._backend_targets import target_text
-
-yaml = pytest.importorskip("yaml")
 
 BACKEND_DIR = Path(__file__).resolve().parents[3]
 REPO_ROOT = BACKEND_DIR.parent

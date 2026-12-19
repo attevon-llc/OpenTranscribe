@@ -32,10 +32,9 @@ import textwrap
 from pathlib import Path
 
 import pytest
+import yaml
 
 from tests.fixtures.compose_tree import compose_files
-
-yaml = pytest.importorskip("yaml")
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 COMPOSE_PATCH = REPO_ROOT / "scripts" / "release-tests" / "lib" / "compose-patch.sh"

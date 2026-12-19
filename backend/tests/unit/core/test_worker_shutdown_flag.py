@@ -48,7 +48,6 @@ class TestCelerySignalWiring:
     `@x.connect` (a decorator no code path reaches would still match a grep)."""
 
     def test_worker_shutting_down_signal_arms_the_flag(self):
-        pytest.importorskip("celery")
         import celery.signals as signals
 
         importlib.import_module("app.core.celery")  # importing connects the worker signals

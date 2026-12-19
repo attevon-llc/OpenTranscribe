@@ -96,7 +96,8 @@ def _resolve(overlays: tuple[str, ...]) -> dict:
     failure, not a skip — a coverage test that silently shrinks its own combo list on a
     stale checkout would stop meaning what it says.
     """
-    yaml = pytest.importorskip("yaml")
+    import yaml
+
     missing = [name for name in overlays if not (REPO_ROOT / name).is_file()]
     assert not missing, f"compose overlay(s) not found in this checkout: {missing}"
 

@@ -330,7 +330,8 @@ def test_timing_percentiles_match_hand_computation() -> None:
     assert m["pct_start_within_200ms"]["value"] == pytest.approx(0.7)
     assert m["word_start_bias_s"]["value"] == pytest.approx(0.135)
     assert m["word_start_bias_corrected_median_abs_s"]["value"] == pytest.approx(0.075)
-    np = pytest.importorskip("numpy")
+    import numpy as np
+
     assert m["word_start_p90_abs_s"]["value"] == pytest.approx(
         float(np.percentile([0.03 * i for i in range(10)], 90))
     )

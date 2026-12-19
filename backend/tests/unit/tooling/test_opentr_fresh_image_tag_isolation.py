@@ -85,7 +85,8 @@ def test_no_dev_override_image_line_hardcodes_latest(override_source):
 
 
 def _services(path: Path) -> dict[str, dict]:
-    yaml = pytest.importorskip("yaml", reason="PyYAML parses the compose file")
+    import yaml
+
     return dict(yaml.safe_load(path.read_text(encoding="utf-8")).get("services") or {})
 
 

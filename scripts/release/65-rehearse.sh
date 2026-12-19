@@ -6,8 +6,12 @@
 # because A seeds its model cache from D's output.
 #
 # This is the stage that proves the release, and the only one that needs the live
-# stack STOPPED — the scenarios run under the installer's stock container names
-# and ports 5173-5180 by design, so they exercise what a real user gets.
+# stack STOPPED — the stock chain (B from the newest source, then A standard) runs under the
+# installer's stock container names and ports 5173-5180 by design, so it exercises what a real
+# user gets. A tiny, A small, the older B hops and C each run in their own namespace and port
+# block (scripts/release-tests/lib/scenario-names.sh), so a scheduler can run them beside it:
+# `--scenario <id>` runs one (ids and order: rehearse-scenarios.sh) and `--verdict-only` records
+# every criterion from what they left. With neither, every scenario runs here in order.
 #
 # Taking someone's deployment down stays a HUMAN call — but it is no longer a manual
 # two-step. Given approval it stops the stack, rehearses, and restarts it to the state it
@@ -47,9 +51,26 @@ cd "$REPO_ROOT" || exit 2
 # beside `scan`, and a later full `rehearse` reuses the evidence when it is still valid. It
 # stops no stack, records no criteria and exits 0 only when D's own run exited 0.
 COLD_ONLY=false
-if [[ "${1:-}" == "--cold-cache-only" ]]; then
-    COLD_ONLY=true; shift
-fi
+# `--scenario <id>` runs ONE scenario (rehearse-scenarios.sh lists the ids) and records no criteria:
+# the pipeline schedules them in parallel (plan 7.3). `--verdict-only` records every criterion from
+# what those runs left in the state directory and runs nothing. Neither stops or starts the live
+# stack: a stock scenario refuses (3) while the stock names or ports are taken.
+SCENARIO_ID=""
+VERDICT_ONLY=false
+case "${1:-}" in
+    --cold-cache-only)
+        COLD_ONLY=true; shift
+        ;;
+    --scenario)
+        SCENARIO_ID="${2:?--scenario needs an id}"; shift 2
+        ;;
+    --verdict-only)
+        VERDICT_ONLY=true; shift
+        ;;
+esac
+MODE=full
+[[ -z "$SCENARIO_ID" ]] || MODE=scenario
+[[ "$VERDICT_ONLY" != "true" ]] || MODE=verdict
 
 VERSION="${1:-${RELEASE_VERSION:-}}"
 JSON_OUT="${JSON_OUT:-false}"
@@ -76,6 +97,8 @@ source "$SCRIPT_DIR/criteria-lib.sh"
 source "$SCRIPT_DIR/live-stack-lib.sh"
 # shellcheck source=scripts/release/rehearse-local-source.sh
 source "$SCRIPT_DIR/rehearse-local-source.sh"
+# shellcheck source=scripts/release/rehearse-scenarios.sh
+source "$SCRIPT_DIR/rehearse-scenarios.sh"
 
 # Filter by compose project label, not a name prefix -- see 10-preflight.sh's
 # live-stack check for why a naive prefix match false-positives on unrelated
@@ -199,19 +222,43 @@ scenario_h_run() {
 }
 
 # Resolve the release's own host legs (aliases created here stay until the end: they ARE the built
-# legs, the same images A, B and C run) and start the job. No legs: H did not run (rc 3).
-start_scenario_h() {
+# legs, the same images A, B and C run). 1 when there are none: H did not run (rc 3).
+resolve_helm_images() {
     helm_aliases="$(mktemp -t ot-helm-aliases.XXXXXX)"
     # shellcheck source=deploy/helm/tests/lib/release-images.sh
     source "$REPO_ROOT/deploy/helm/tests/lib/release-images.sh"
-    if ! mapfile -t helm_images < <(hr_chart_images "$REPO_ROOT/.release/${VERSION}/legs.tsv" "$VERSION" "$helm_aliases") ||
-        ((${#helm_images[@]} != 3)); then
-        helm_cpu_rc=3
-        helm_gpu_rc=3
+    mapfile -t helm_images < <(hr_chart_images "$REPO_ROOT/.release/${VERSION}/legs.tsv" "$VERSION" "$helm_aliases") &&
+        ((${#helm_images[@]} == 3))
+}
+
+# `--scenario H`: the same job in the foreground. Returns the worse of the two installs' rcs.
+run_scenario_h_foreground() {
+    local cpu gpu
+    H_RC_FILE="$RH_STATE_DIR/H.verdicts"
+    rm -f "$H_RC_FILE"
+    if resolve_helm_images; then
+        scenario_h_run || true
+        hr_remove_aliases "$helm_aliases"
+    else
+        printf '3 3\n' >"$H_RC_FILE"
+    fi
+    read -r cpu gpu <"$H_RC_FILE" 2>/dev/null || {
+        cpu=1
+        gpu=1
+    }
+    return $((cpu > gpu ? cpu : gpu))
+}
+
+# Start the job in the background; its verdicts land in the state directory (rehearse-scenarios.sh).
+start_scenario_h() {
+    if ! resolve_helm_images; then
+        printf '3 3\n' >"$RH_STATE_DIR/H.verdicts"
+        rh_write_rc H 3
         return 0
     fi
     H_LOG="$(mktemp -t ot-scenario-h.XXXXXX)"
-    H_RC_FILE="$(mktemp -t ot-scenario-h-rc.XXXXXX)"
+    H_RC_FILE="$RH_STATE_DIR/H.verdicts"
+    rm -f "$H_RC_FILE"
     set -m
     scenario_h_run >"$H_LOG" 2>&1 &
     H_PID=$!
@@ -230,8 +277,10 @@ finish_scenario_h() {
         echo -e "${RED}Scenario H ended without recording its verdicts${NC}" >&2
         helm_cpu_rc=1
         helm_gpu_rc=1
+        printf '1 1\n' >"$H_RC_FILE"
     fi
-    rm -f "$H_LOG" "$H_RC_FILE"
+    rm -f "$H_LOG"
+    rh_write_rc H "$((helm_cpu_rc > helm_gpu_rc ? helm_cpu_rc : helm_gpu_rc))"
     hr_remove_aliases "$helm_aliases"
 }
 
@@ -244,7 +293,7 @@ stop_scenario_h() {
         wait "$H_PID" 2>/dev/null || true
         H_PID=""
         cat "$H_LOG" >&2 || true
-        rm -f "$H_LOG" "$H_RC_FILE"
+        rm -f "$H_LOG"
     fi
     if [[ -n "$helm_aliases" ]] && declare -F hr_remove_aliases >/dev/null; then
         hr_remove_aliases "$helm_aliases"
@@ -262,6 +311,12 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 # A logout is SIGHUP first: it must end the run through the same EXIT path.
 trap 'exit 129' HUP
+# One scenario, or the verdict alone, touches neither the live stack nor D's cache on the way out:
+# a scheduled scenario's stack is torn down by the scenario itself (OT_RELEASE_TEST_TEARDOWN_ON_EXIT),
+# and the cache goes in the verdict, after every Scenario A copied it.
+if [[ "$MODE" != full ]]; then
+    trap 'stop_scenario_h; rls_stop' EXIT
+fi
 # Every scenario tears down the compose project it owns on every exit, pass, fail or signal
 # (lib/stack-ownership.sh); run standalone, a scenario leaves its stack up for inspection.
 export OT_RELEASE_TEST_TEARDOWN_ON_EXIT=1
@@ -308,6 +363,21 @@ scenario_d_run() {
 }
 # --- END cold-cache-scenario ---
 
+# Scenario D run on its own (`--cold-cache-only`, `--scenario D`): its root and the image ID it ran
+# against go under .release/<v>/ for a later run to reuse (cold_evidence_reusable). Returns cold_rc.
+run_and_record_scenario_d() {
+    local image_before
+    mkdir -p "$COLD_STATE_DIR"
+    rm -f "$COLD_ROOT_FILE" "$COLD_IMAGE_FILE" # never leave a stale pair beside a new run
+    image_before="$(backend_image_id)"
+    scenario_d_run
+    if [[ $cold_rc -eq 0 && -n "$image_before" ]]; then
+        printf '%s\n' "$COLD_CACHE_ROOT" >"$COLD_ROOT_FILE"
+        printf '%s\n' "$image_before" >"$COLD_IMAGE_FILE"
+    fi
+    return "$cold_rc"
+}
+
 # R7: a `--cold-cache-only` run (release.sh starts it right after `build`) left its root and the
 # image ID it ran against under .release/<v>/. The full rehearse reuses that evidence ONLY when
 # (1) the recorded image ID equals the current image's, and (2) the oracle passes all three
@@ -333,8 +403,21 @@ cold_evidence_reusable() {
 # volumes, containers on the stock names, other listeners on 5173-5180). Rehearsal run 5 learned it
 # in Scenario A, after D had spent 448 s, and every scenario after A failed on the same residue. The
 # live stack's own containers and ports are not residue: this stage stops that stack before A.
+# Asked for the stock project and then for every namespace this run uses (plan 7.2): a namespace's
+# leftover project, `<ns>-*` names or listeners on its port block refuse its scenario just the same.
 stage_residue_clean() {
-    OT_REHEARSE_LIVE_NAMES="$live_stack_names" ./scripts/release-tests/rehearse-preflight.sh
+    local status=0 id ns
+    OT_REHEARSE_LIVE_NAMES="$live_stack_names" ./scripts/release-tests/rehearse-preflight.sh || status=1
+    while IFS= read -r id; do
+        ns="$(rh_scenario_ns "$id")"
+        [[ -n "$ns" ]] || continue
+        (
+            rh_enter_namespace "$id" >/dev/null || exit 1
+            GR_STAGE_PORTS="$(sc_ports | tr '\n' ' ')" OT_REHEARSE_LIVE_NAMES="" \
+                ./scripts/release-tests/rehearse-preflight.sh
+        ) || status=1
+    done < <(rh_scenario_ids)
+    return "$status"
 }
 # --- END stage-residue-preflight ---
 
@@ -352,18 +435,11 @@ if [[ "$COLD_ONLY" == "true" ]]; then
         echo -e "${RED}Scenario D not started: every scenario would refuse this host (above).${NC}" >&2
         exit 3
     fi
-    mkdir -p "$COLD_STATE_DIR"
-    rm -f "$COLD_ROOT_FILE" "$COLD_IMAGE_FILE" # never leave a stale pair beside a new run
-    cold_image_before="$(backend_image_id)"
-    scenario_d_run
-    if [[ $cold_rc -eq 0 && -n "$cold_image_before" ]]; then
-        printf '%s\n' "$COLD_CACHE_ROOT" >"$COLD_ROOT_FILE"
-        printf '%s\n' "$cold_image_before" >"$COLD_IMAGE_FILE"
-    fi
+    run_and_record_scenario_d
     exit $cold_rc
 fi
 
-if [[ -n "$live_stack_names" ]]; then
+if [[ "$MODE" == full && -n "$live_stack_names" ]]; then
     # Automating the stop/restart dance, but NOT the decision. Taking someone's deployment
     # down stays a human call -- it is just no longer a manual two-step. Approval comes from
     # `--yes` (the pipeline's existing "I mean it" signal), an explicit
@@ -386,7 +462,7 @@ if [[ -n "$live_stack_names" ]]; then
     fi
 fi
 
-if [[ -z "$PATCH_SKIP_REASON" ]] && ! stage_residue_clean; then
+if [[ "$MODE" == full && -z "$PATCH_SKIP_REASON" ]] && ! stage_residue_clean; then
     record live-stack-stopped fail "this host holds release-test residue every scenario refuses" \
         "run the cleanup commands printed above, then re-run rehearse"
     echo -e "${RED}No scenario started: every one would refuse this host (above).${NC}" >&2
@@ -396,16 +472,20 @@ fi
 # Scenario D runs HERE: after the stop was approved, before anything is stopped. It binds no
 # port and uses no stock container name, so its minutes are not downtime for the live
 # stack. Scenario A, later, installs from what it produced. (--cold-cache-only ran it earlier.)
-if [[ -z "$PATCH_SKIP_REASON" ]]; then
+if [[ "$MODE" == full && -z "$PATCH_SKIP_REASON" ]]; then
+    # This run's scenario records start empty (a scheduler passes its own OT_REHEARSE_STATE_DIR).
+    rm -rf "$RH_STATE_DIR"
+    mkdir -p "$RH_STATE_DIR"
     if cold_evidence_reusable; then
         echo -e "${GREEN}Scenario D: reusing the cold-cache run from ${COLD_CACHE_ROOT} (same image, every criterion passed)${NC}" >&2
         export OT_COLD_CACHE_SEED="$COLD_CACHE_ROOT/cache"
     else
         scenario_d_run
     fi
+    rh_write_rc D "$cold_rc"
 fi
 
-if [[ -n "$live_stack_names" ]]; then
+if [[ "$MODE" == full && -n "$live_stack_names" ]]; then
     # ./opentr.sh stop, never docker kill/pkill: see live-stack-lib.sh.
     if ! lsl_stop_stack; then
         record live-stack-stopped fail "$LSL_FAIL_REASON" "$LSL_FAIL_FIX"
@@ -423,7 +503,7 @@ fi
 # shellcheck source=scripts/lib/stock-port-owners.sh
 source "$REPO_ROOT/scripts/lib/stock-port-owners.sh"
 stock_port_state=0
-stock_port_check || stock_port_state=$?
+[[ "$MODE" != full ]] || stock_port_check || stock_port_state=$?
 if [[ "$stock_port_state" -eq 1 ]]; then
     record live-stack-stopped fail "$STOCK_PORT_SUMMARY" "$STOCK_PORT_FIX"
     echo -e "${RED}${STOCK_PORT_SUMMARY}${NC}" >&2
@@ -432,7 +512,13 @@ if [[ "$stock_port_state" -eq 1 ]]; then
     exit 3
 fi
 # --- END stock-port-owners-check ---
-record live-stack-stopped pass
+if [[ "$MODE" == verdict ]]; then
+    # Scheduled scenario by scenario: each stock scenario wrote whether it found the field clear.
+    field_line="$(rh_field_outcome)"
+    record live-stack-stopped "${field_line%%$'\t'*}" "${field_line#*$'\t'}" "./opentr.sh stop, then re-run the stock chain"
+elif [[ "$MODE" == full ]]; then
+    record live-stack-stopped pass
+fi
 
 fresh_rc=0
 upgrade_rc=0
@@ -467,8 +553,9 @@ helm_gpu_rc=0
 # and `grep -q` closes the pipe on its first match, so `docker ps` can die with SIGPIPE and
 # turn a stack that IS still up into a reported "all clear". Capturing the output has no
 # such failure mode.
-# $1 = the compose project the scenario ran under: `opentranscribe` for A and B, `ot-reltest-lite`
-# for C. Asking about the stock project after C proved nothing about C's containers (STK plan R4).
+# $1 = the compose project the scenario ran under: `opentranscribe` for the stock chain, the
+# namespace for the others. Asking about the stock project after C proved nothing about C's
+# containers (STK plan R4).
 # Prints the UTC start and duration_s of whatever it runs (LOOP_SPEED_PLAN M1: the rehearsal had
 # no per-scenario times, so its ~27 min was reconstructed from file mtimes). Returns the command's rc.
 rehearse_timed() {
@@ -500,9 +587,9 @@ stock_containers() {
 }
 
 # Every scenario ends with its stack UP, deliberately: run standalone, you want to poke at
-# the thing you just installed. But all three bind the same stock container names and ports
-# 5173-5180, so the next scenario's guardrails refuse to start while the previous stack
-# exists — meaning this stage could never get past the first one.
+# the thing you just installed. But the stock chain binds the stock container names and ports
+# 5173-5180, and a namespace is reused by the next run of the same scenario, so the next
+# scenario's guardrails refuse to start while the previous stack exists.
 #
 # So the ORCHESTRATOR tears each one down before the next. That is different from stopping
 # the operator's live deployment, which this stage still refuses to do: these are containers
@@ -535,6 +622,44 @@ teardown_scenario() {
     return 0
 }
 
+# The file every Scenario A run appends its footprint row to (the serial run starts it empty).
+prepare_footprints() {
+    mkdir -p "$(dirname "$FOOTPRINT_RECORDS")"
+    export FOOTPRINT_RECORDS_FILE="$FOOTPRINT_RECORDS"
+}
+
+# --- BEGIN one-scenario-mode ---
+# `--scenario <id>`: one scenario, its rc in the state directory, no criteria. A stock one (B-stock,
+# A-std) needs the stock names and ports free and never stops the live stack to get them.
+if [[ "$MODE" == scenario ]]; then
+    if [[ -n "$PATCH_SKIP_REASON" ]]; then
+        echo -e "${YELLOW}--patch: Scenario ${SCENARIO_ID} waived — ${PATCH_SKIP_REASON}${NC}" >&2
+        exit 0
+    fi
+    if rh_is_stock "$SCENARIO_ID"; then
+        stock_port_state=0
+        stock_port_check || stock_port_state=$?
+        if [[ -n "$live_stack_names" || "$stock_port_state" -eq 1 ]]; then
+            mkdir -p "$RH_STATE_DIR"
+            printf 'fail\t%s\n' "${STOCK_PORT_SUMMARY:-the live stack is running}" >"$RH_STATE_DIR/$SCENARIO_ID.field"
+            rh_write_rc "$SCENARIO_ID" 3
+            echo -e "${RED}${SCENARIO_ID} runs on the stock names and ports, which are taken: ./opentr.sh stop first${NC}" >&2
+            exit 3
+        fi
+    fi
+    case "$SCENARIO_ID" in
+        D | H) ;;
+        *)
+            rehearse_prepare_source
+            prepare_footprints
+            ;;
+    esac
+    scenario_status=0
+    rh_run_scenario "$SCENARIO_ID" || scenario_status=$?
+    exit "$scenario_status"
+fi
+# --- END one-scenario-mode ---
+
 if [[ -n "$PATCH_SKIP_REASON" ]]; then
     # --patch waived the rehearsal (scripts/release/patch-lib.sh decided the
     # diff touches none of PATCH_REHEARSAL_TRIGGERS). fresh_rc/upgrade_rc/
@@ -542,174 +667,25 @@ if [[ -n "$PATCH_SKIP_REASON" ]]; then
     # completely unaffected — this is a WAIVER, not three scenarios that
     # happened to pass.
     echo -e "${YELLOW}--patch: rehearsal scenarios WAIVED — ${PATCH_SKIP_REASON}${NC}" >&2
-else
-    # ---------------------------------------------------------------- branch under test
-    #
-    # ⚠️ INSIDE the non-waived branch on purpose. A `--patch` waiver runs no scenario and
-    # therefore installs nothing, so demanding a pushed branch there would refuse a
-    # rehearsal that was never going to download anything — which is exactly what it did
-    # when this block sat above the `if` (3 tests in test_rehearse_patch_waiver.py).
-    #
-    # Scenarios A and C install through `setup-opentranscribe.sh`, which DOWNLOADS every
-    # release-manifest.txt file (docker-compose.yml, deploy/compose/docker-compose.lite.yml,
-    # opentranscribe.sh, ...) from $OPENTRANSCRIBE_BRANCH. Both scenario scripts default
-    # TO_BRANCH to `master`, and this orchestrator used to leave that alone — so rehearsing an
-    # unreleased version from a feature branch installed MASTER's deployment files, and every
-    # compose or installer change in the release went unrehearsed. The stage that exists to
-    # prove the release proved the previous one.
-    #
-    # Measured 2026-09-08: a /ml-models mount added for celery-cpu-worker, committed AND pushed,
-    # was absent from the staged install tree (7 occurrences in the working tree, 4 on
-    # origin/master, 2 staged) and `docker exec ...-celery-cpu-worker ls /ml-models` reported
-    # "No such file or directory" after the fix. Worse, a standalone lite run passed 17/17 and
-    # was credited to that fix; it had never been installed.
-    #
-    # ⚠️ This does NOT change where the INSTALLER script comes from, and must not. Root
-    # CLAUDE.md's install-path section is explicit that setup-opentranscribe.sh legitimately
-    # comes from the default branch while artifacts come from the resolved release ref -- a real
-    # `curl | bash` user has exactly those two sources, which is why verify-install-paths.sh
-    # exists. Only the manifest files were wrong.
-    #
-    # ⚠️ An unpushed branch REFUSES rather than falling back. The installer downloads, so a
-    # branch the remote has never seen cannot be installed; quietly substituting master would
-    # produce a green rehearsal for code that was never exercised -- the same defect wearing a
-    # different hat.
-    if [[ -z "${TO_BRANCH:-}" ]]; then
-        TO_BRANCH="$(git -C "$REPO_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
-        if [[ -z "$TO_BRANCH" || "$TO_BRANCH" == "HEAD" ]]; then
-            echo -e "${RED}✗ cannot determine the branch under test (detached HEAD?).${NC}" >&2
-            echo -e "${RED}  Set TO_BRANCH=<branch> explicitly; rehearsing an unknown tree is${NC}" >&2
-            echo -e "${RED}  worse than not rehearsing.${NC}" >&2
-            exit 3
-        fi
-    fi
-    # ⚠️ Only ask when there is something to ask. A tree with no `origin` (a tarball, or the
-    # synthetic repo test_rehearse_patch_waiver.py builds) cannot be "accidentally rehearsing
-    # master instead of the branch" -- that notion needs a remote to be meaningful -- and the
-    # installer fails loudly by itself if the ref does not resolve. Refusing there would make
-    # the stage unrunnable outside a clone while protecting against nothing. A real release
-    # checkout always has origin, so the refusal below still fires where the hazard exists.
-    #
-    # RELEASE_REHEARSE_SOURCE=local (owner rule: no pushes until the release works): A and C
-    # install the VERSION itself (OPENTRANSCRIBE_VERSION, a real `--version` user's path) from a
-    # loopback https server holding `git archive HEAD`, with a release-artifacts.sums signed for
-    # it, and the installer's signature check ON (no override). rehearse-local-source.sh proves
-    # every served file equals HEAD and passes that check before any scenario runs. The default
-    # `origin` is the real-release mode and keeps every check below.
-    REHEARSE_SOURCE="${RELEASE_REHEARSE_SOURCE:-origin}"
-    if [[ "$REHEARSE_SOURCE" == "local" ]]; then
-        if ! rls_start "$VERSION"; then
-            echo -e "${RED}✗ could not serve HEAD's deployment files locally (see above).${NC}" >&2
-            exit 3
-        fi
-        echo -e "${BLUE}Rehearsing from the LOCAL commit $(git -C "$REPO_ROOT" rev-parse --short HEAD) via ${OPENTRANSCRIBE_RAW_BASE} (nothing pushed)${NC}" >&2
-    elif [[ "$REHEARSE_SOURCE" != "origin" ]]; then
-        echo -e "${RED}✗ RELEASE_REHEARSE_SOURCE must be origin or local, not '${REHEARSE_SOURCE}'.${NC}" >&2
-        exit 2
-    elif ! git -C "$REPO_ROOT" remote get-url origin >/dev/null 2>&1; then
-        echo -e "${YELLOW}⚠ no 'origin' remote: cannot verify that '${TO_BRANCH}' is${NC}" >&2
-        echo -e "${YELLOW}  pushed. The installer will fail loudly if it does not resolve.${NC}" >&2
-    elif ! git -C "$REPO_ROOT" ls-remote --exit-code --heads origin "$TO_BRANCH" >/dev/null 2>&1; then
-        echo -e "${RED}✗ branch '${TO_BRANCH}' is not on origin.${NC}" >&2
-        echo -e "${RED}  Scenarios A and C install by DOWNLOADING the manifest files from it, so${NC}" >&2
-        echo -e "${RED}  an unpushed branch cannot be rehearsed. Push it first:${NC}" >&2
-        echo -e "${RED}      git push -u origin ${TO_BRANCH}${NC}" >&2
-        exit 3
-    elif ! rehearse_remote_matches_local "$TO_BRANCH"; then
-        exit 3
-    fi
-    export TO_BRANCH
-    if [[ "$REHEARSE_SOURCE" == "local" ]]; then
-        echo -e "${BLUE}Rehearsing the install of ${OT_REHEARSE_INSTALL_VERSION} with its signed file list verified${NC}" >&2
-    else
-        # The branch under test has no signed release metadata (signing happens at `finish`), so the
-        # installer's fail-closed signature check cannot pass for it. The override names exactly this
-        # ref (a leftover value cannot cover another release), is used only by these scenarios, and is
-        # not a documented end-user setting. The signed path is covered by
-        # test_release_signing_verify.py, by the local source mode, and, after publishing, by finish's
-        # signed-install-verified criterion.
-        export OPENTRANSCRIBE_ALLOW_UNSIGNED="$TO_BRANCH"
-        echo -e "${BLUE}Rehearsing the deployment files from branch: ${TO_BRANCH}${NC}" >&2
-    fi
-
-    mkdir -p "$(dirname "$FOOTPRINT_RECORDS")"
+elif [[ "$MODE" == full ]]; then
+    # The serial path (`release.sh rehearse` alone): every scenario in rehearse-scenarios.sh's
+    # order, the stock chain (B-stock, then A-std) first, one at a time, each torn down after itself.
+    # H runs beside them (it binds no stock port).
+    rehearse_prepare_source
     rm -f "$FOOTPRINT_RECORDS"
-    export FOOTPRINT_RECORDS_FILE="$FOOTPRINT_RECORDS"
+    prepare_footprints
     start_scenario_h
-    echo -e "${BLUE}Scenario A — fresh install${NC}" >&2
-    rehearse_timed "Scenario A" ./scripts/release-tests/test-fresh-install.sh --yes || fresh_rc=$?
-    # A has copied (hardlinked or real-copied) what it needed; D's evidence stays, its GB go.
-    purge_cold_cache
-
-    teardown_scenario "Scenario A" opentranscribe ./scripts/release-tests/test-fresh-install.sh || upgrade_rc=$?
-
-    # The two smaller footprints reuse the images and the model cache Scenario A already has.
-    for fp_name in tiny small; do
-        echo -e "${BLUE}Scenario A: ${fp_name} footprint${NC}" >&2
-        fp_rc=0
-        rehearse_timed "Scenario A (${fp_name})" \
-            ./scripts/release-tests/test-fresh-install.sh --yes --footprint "$fp_name" || fp_rc=$?
-        printf -v "fp_${fp_name}_rc" '%s' "$fp_rc"
-        teardown_scenario "Scenario A (${fp_name})" opentranscribe ./scripts/release-tests/test-fresh-install.sh || fp_teardown_rc=$?
-    done
-
-    if [[ $upgrade_rc -eq 0 ]]; then
-        echo -e "${BLUE}Scenario B — upgrade from the previous published release${NC}" >&2
-        mapfile -t upgrade_sources < <(./scripts/release-tests/test-upgrade.sh --yes --list-sources 2>/dev/null | sed '/^$/d' || true)
-        UPGRADE_VARIANT_VERDICT_FILE="$(mktemp -t ot-upgrade-variants.XXXXXX)"
-        export UPGRADE_VARIANT_VERDICT_FILE
-        REQUIRE_PREVIOUS=1 rehearse_timed "Scenario B" ./scripts/release-tests/test-upgrade.sh --yes || upgrade_rc=$?
-    fi
-
-    # Scenario C runs regardless of B's assertion verdict but not through a broken teardown:
-    # a failed upgrade is a finding about the upgrade, and lite is an independent deployment
-    # shape whose evidence is worth having either way. A stack that would not release its
-    # ports, though, means C cannot bind and would fail for an unrelated reason.
-    if [[ $upgrade_rc -eq 3 ]]; then
-        lite_rc=3
-    else
-        teardown_scenario "Scenario B" opentranscribe ./scripts/release-tests/test-upgrade.sh || lite_rc=$?
-    fi
-
-    if [[ $lite_rc -eq 0 ]]; then
-        echo -e "${BLUE}Scenario C — lite (CPU-only) deployment, mocked cloud ASR + mocked LLM${NC}" >&2
-        # The demo leg (lib/demo-leg.sh) writes its own verdict here: a distinct criterion,
-        # so a red demo start names itself instead of failing "lite-mode" wholesale.
-        DEMO_LEG_VERDICT_FILE="$(mktemp -t ot-demo-leg.XXXXXX)"
-        : >"$DEMO_LEG_VERDICT_FILE"
-        export DEMO_LEG_VERDICT_FILE
-        rehearse_timed "Scenario C" ./scripts/release-tests/test-lite-mode.sh --yes || lite_rc=$?
-    fi
-
-    # Scenario C must be torn down too, even though it is the last one.
-    #
-    # Each scenario script ends with "Stack left running for inspection", which is right when
-    # a human runs one by hand and wrong here: the scenarios deliberately bind the standard
-    # ports under the stock `opentranscribe-*` names, and `lib/guardrails.sh` REFUSES to start
-    # when any such container exists — running or merely stopped. So C's surviving stack does
-    # not just leak resources, it makes the NEXT `rehearse` fail its preconditions with exit 3,
-    # a "did not run" that reads like an unmet precondition of the release rather than residue
-    # from the previous run. A and B were already torn down; only the tail was missing.
-    #
-    # ⚠️ A teardown problem must NOT rewrite C's verdict. The scenario's own outcome is a fact
-    # about the release; failing to clean up afterwards is a fact about this host, and
-    # collapsing the two would report a passing lite deployment as a failed one (or vice
-    # versa). It is therefore captured separately and warned about, loudly, with the manual
-    # command — the same "cleanup reported a problem; continuing" shape `teardown_scenario`
-    # already uses for A and B.
-    teardown_scenario "Scenario C" ot-reltest-lite ./scripts/release-tests/test-lite-mode.sh || lite_teardown_rc=$?
-    if [[ $lite_teardown_rc -ne 0 ]]; then
-        echo -e "${YELLOW}Scenario C's stack did not tear down cleanly (rc=$lite_teardown_rc).${NC}" >&2
-        echo -e "${YELLOW}The NEXT rehearsal will refuse to start until it is gone. Clean up with:${NC}" >&2
-        echo -e "${YELLOW}    ./scripts/release-tests/test-lite-mode.sh --cleanup --yes${NC}" >&2
-    fi
-
-    # Scenario H (plan 14 "Test leg", steps 2 and 3), started before A: collected here, after C.
-    # Each install loads this release's own host legs (no first-party pull), installs with `helm
-    # install --wait`, runs the smoke and `helm test`, uninstalls and deletes only its cluster. The
-    # GPU is the one UUID in OT_HELM_GPU_UUID, reserved by the operator first (host lock); unset,
-    # the GPU install did not run, which is not-measured and blocks like a failure.
+    while IFS= read -r scenario_id; do
+        [[ "$scenario_id" == D || "$scenario_id" == H ]] && continue
+        echo -e "${BLUE}Scenario ${scenario_id}${NC}" >&2
+        rh_run_scenario "$scenario_id" || true
+    done < <(rh_scenario_ids)
     finish_scenario_h
+fi
+# Every Scenario A has copied (hardlinked or real-copied) what it needed from D: its GB go here,
+# its evidence stays. The verdict reads each scenario's rc back from the state directory.
+if [[ -z "$PATCH_SKIP_REASON" ]]; then
+    [[ "$MODE" == scenario ]] || purge_cold_cache
 fi
 
 # Gap 2 (RELEASE_SPEED_PLAN section 6): the frontend/docs arm64 legs were scanned and
@@ -769,6 +745,35 @@ arm64_web_legs_outcome() {
     fi
 }
 
+# The verdict inputs, read back from RH_STATE_DIR into the variables 65-rehearse.sh records.
+rh_load_verdict() {
+    fresh_rc="$(rh_read_rc A-std)"
+    fp_tiny_rc="$(rh_read_rc A-tiny)"
+    fp_small_rc="$(rh_read_rc A-small)"
+    upgrade_rc="$(rh_upgrade_rc)"
+    lite_rc="$(rh_read_rc C)"
+    fp_teardown_rc="$(rh_teardown_rc)"
+    lite_teardown_rc=0
+    mapfile -t upgrade_sources < <(rh_upgrade_sources)
+    UPGRADE_VARIANT_VERDICT_FILE="$RH_STATE_DIR/upgrade-variants.tsv"
+    DEMO_LEG_VERDICT_FILE="$RH_STATE_DIR/demo-leg.tsv"
+    if [[ "$(rh_read_rc H)" == 3 && ! -s "$RH_STATE_DIR/H.verdicts" ]]; then
+        helm_cpu_rc=3
+        helm_gpu_rc=3
+    else
+        read -r helm_cpu_rc helm_gpu_rc <"$RH_STATE_DIR/H.verdicts" 2>/dev/null || {
+            helm_cpu_rc=3
+            helm_gpu_rc=3
+        }
+    fi
+    cold_rc="$(rh_read_rc D)"
+    if [[ -z "${COLD_CACHE_ROOT:-}" && -s "$COLD_ROOT_FILE" ]]; then
+        COLD_CACHE_ROOT="$(<"$COLD_ROOT_FILE")"
+    fi
+}
+
+[[ -n "$PATCH_SKIP_REASON" ]] || rh_load_verdict
+
 # Record each scenario against its declared criterion.
 #
 # `not-measured` is the right word for a scenario that never ran because an earlier
@@ -815,6 +820,14 @@ record footprint-small "${fp_small_line%%$'\t'*}" "${fp_small_line#*$'\t'}" \
     "read the REPORT.md and footprints.tsv of the --footprint small run" "${PATCH_SKIP_REASON:+waived}"
 record footprint-standard "${fp_standard_line%%$'\t'*}" "${fp_standard_line#*$'\t'}" \
     "read the REPORT.md and footprints.tsv of Scenario A" "${PATCH_SKIP_REASON:+waived}"
+# The stock chain's proof of a stock install on stock names and ports (plan 7.1).
+if [[ -n "$PATCH_SKIP_REASON" ]]; then
+    stock_line="not-measured"$'\t'"$PATCH_SKIP_REASON"
+else
+    stock_line="$(rh_stock_install_outcome)"
+fi
+record stock-install-on-stock-ports "${stock_line%%$'\t'*}" "${stock_line#*$'\t'}" \
+    "read diagnostics/published.tsv under Scenario A-std's run root" "${PATCH_SKIP_REASON:+waived}"
 record upgrade-from-previous "$(scenario_outcome "$upgrade_rc" "$PATCH_SKIP_REASON")" \
     "${PATCH_SKIP_REASON:-test-upgrade.sh rc=$upgrade_rc}" \
     "read the REPORT.md under its TEST_ROOT" "${PATCH_SKIP_REASON:+waived}"
@@ -854,7 +867,6 @@ record upgrade-b-doc "${b_doc_line%%$'\t'*}" "${b_doc_line#*$'\t'}" \
     "read the B-doc rows of Scenario B's REPORT.md" "${PATCH_SKIP_REASON:+waived}"
 record upgrade-b-legacy "${b_legacy_line%%$'\t'*}" "${b_legacy_line#*$'\t'}" \
     "read the B-legacy rows of Scenario B's REPORT.md" "${PATCH_SKIP_REASON:+waived}"
-[[ -z "$UPGRADE_VARIANT_VERDICT_FILE" ]] || rm -f "$UPGRADE_VARIANT_VERDICT_FILE"
 record lite-mode "$(scenario_outcome "$lite_rc" "$PATCH_SKIP_REASON")" \
     "${PATCH_SKIP_REASON:-test-lite-mode.sh rc=$lite_rc}" \
     "read the REPORT.md under its TEST_ROOT" "${PATCH_SKIP_REASON:+waived}"

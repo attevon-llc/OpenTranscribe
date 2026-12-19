@@ -219,3 +219,40 @@ def test_a_clean_host_reaches_scenario_d(tmp_path: Path) -> None:
     proc = _run_stage(repo, host, "--cold-cache-only")
 
     assert (markers / "cold.log").exists(), proc.stderr
+
+
+def test_a_namespace_refuses_its_own_leftover(tmp_path: Path) -> None:
+    """Plan 7.2: the stage asks the same questions for every namespace of the run."""
+    state = stack(
+        "ot-reltest-a-tiny",
+        None,
+        ["ot-reltest-a-tiny-postgres"],
+        ["ot-reltest-a-tiny_postgres_data"],
+    )
+    state["containers"]["ot-reltest-a-tiny-postgres"]["running"] = True
+    host = _host(tmp_path, state)
+
+    proc = _preflight(host, OT_SCENARIO_NS="ot-reltest-a-tiny")
+
+    assert proc.returncode == 3, proc.stderr
+    assert "ot-reltest-a-tiny-postgres" in proc.stderr, proc.stderr
+    assert host.state["volumes"] == state["volumes"], "the preflight must remove nothing it found"
+
+
+def test_a_namespace_is_not_refused_by_the_stock_chain_running_beside_it(tmp_path: Path) -> None:
+    state = stack("opentranscribe", None, ["opentranscribe-backend"], [])
+    state["containers"]["opentranscribe-backend"]["running"] = True
+    host = _host(tmp_path, state, ports=[5173])
+
+    assert (
+        _preflight(host, OT_SCENARIO_NS="ot-reltest-a-tiny", GR_STAGE_PORTS="6473").returncode == 0
+    )
+    # CONTROL: the stock question still refuses the same host.
+    assert _preflight(host).returncode == 3
+
+
+def test_the_stage_asks_for_every_namespace_of_the_run() -> None:
+    stage = (REPO / "scripts" / "release" / "65-rehearse.sh").read_text(encoding="utf-8")
+    body = stage[stage.index("stage_residue_clean() {") :].split("\n}\n", 1)[0]
+    assert "rh_scenario_ids" in body and "rh_enter_namespace" in body
+    assert 'GR_STAGE_PORTS="$(sc_ports' in body

@@ -23,7 +23,7 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   `OT_ENGINE_IMAGE=`, `DOWNLOADER_SH=` or `OT_RELEASE_TEST_ALLOW_STALE_IMAGE=` it can fail but
   never pass. It replaced the old model-download test script (`:latest`, `--gpus all`, wired into
   nothing), which was deleted. Tests: `backend/tests/unit/tooling/test_release_cold_model_download.py`.
-  Do not "speed it up" by seeding the cache: an empty cache is the whole measurement. It
+  Do not "speed it up" by seeding the cache: an empty cache is the whole measurement. The BYTES come from this host by default (owner rule: no internet before publish): `models pull` reads a loopback mirror of the verified engine cache (`lib/model-mirror.py` via `HF_ENDPOINT`, hashes checked as against the Hub; URL sets and `punkt_tab` copied in first); `OT_COLD_CACHE_SOURCE=internet` downloads. It
   refuses a non-empty root, bounds the run (`OT_COLD_CACHE_PROVISION_TIMEOUT_S`,
   `OT_COLD_CACHE_DEADLINE_S`; a deadline is rc 124 or missing, never a pass), and `--purge-cache` removes the cache with the
   image under test by ID. `rehearse` runs it BEFORE stopping the live stack and seeds A only when

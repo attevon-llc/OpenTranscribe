@@ -375,8 +375,9 @@ def test_rehearse_declares_and_records_every_scenario_d_criterion() -> None:
     for cid in COLD_CRITERIA:
         assert declared.get(cid) == "blocking", (cid, declared)
     code = REHEARSE_SH.read_text()
+    # D runs before the serial loop that starts Scenario A (rehearse-scenarios.sh orders D first).
     assert code.index("# --- BEGIN cold-cache-scenario ---") < code.index(
-        "Scenario A — fresh install"
+        'rh_run_scenario "$scenario_id"'
     )
 
 
@@ -392,6 +393,11 @@ def copy_rehearse_support(repo: Path) -> None:
     real = REPO_ROOT
     for rel in (
         "scripts/lib/stock-port-owners.sh",
+        "scripts/lib/port-blocks.sh",
+        "scripts/lib/port_blocks.py",
+        "scripts/lib/gpu_slots.py",
+        "scripts/release/rehearse-scenarios.sh",
+        "scripts/release-tests/lib/scenario-names.sh",
         "scripts/release-tests/lib/footprint-row.sh",
         "scripts/release-tests/lib/main-checkout.sh",
         "deploy/helm/tests/lib/release-images.sh",
@@ -458,8 +464,12 @@ def _scratch(tmp_path: Path, cold_body: str) -> tuple[Path, Path]:
     seed_rehearse_evidence(repo, "v9.9.9")
     markers = tmp_path / "markers"
     markers.mkdir()
-    for name in ("test-upgrade.sh", "test-lite-mode.sh"):
-        (tests_dir / name).write_text("#!/bin/bash\nexit 0\n")
+    (tests_dir / "test-lite-mode.sh").write_text("#!/bin/bash\nexit 0\n")
+    # Like the real one, it names its source releases for --list-sources (65-rehearse.sh runs one
+    # Scenario B per source: no source listed is a B that was not measured).
+    (tests_dir / "test-upgrade.sh").write_text(
+        '#!/bin/bash\ncase " $* " in *" --list-sources "*) echo v9.9.8 ;; esac\nexit 0\n'
+    )
     (tests_dir / "test-fresh-install.sh").write_text(
         f'#!/bin/bash\necho "seed=${{OT_COLD_CACHE_SEED:-}} args=$*" >> {markers}/fresh.log\nexit 0\n'
     )

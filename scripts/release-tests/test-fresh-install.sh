@@ -39,7 +39,9 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 # ─── Tunables (overridable via env) ─────────────────────────────────────────
 TEST_SCENARIO="fresh-install"
-TEST_PROJECT_NAME="${TEST_PROJECT_NAME:-ot-reltest-fresh}"
+# A namespaced run (OT_SCENARIO_NS, lib/scenario-names.sh) is its own label namespace too, so its
+# `.last-<name>` record and its cleanup never reach a sibling run of the same scenario.
+TEST_PROJECT_NAME="${OT_SCENARIO_NS:-${TEST_PROJECT_NAME:-ot-reltest-fresh}}"
 # Defaulted = "this run picks a fresh timestamped root". `--cleanup` then means the LAST
 # run's root, which gr_check_test_root records (issue #1195); see gr_cleanup.
 TEST_ROOT_DEFAULTED=0
@@ -331,6 +333,9 @@ phase_03_pin_local_image() {
     # Also label the base file's services for cleanup symmetry
     cp "$target/docker-compose.yml" "$target/docker-compose.yml.bak"
     cp_inject_labels_all "$target" "$TEST_LABEL"
+    # A namespaced run (A-tiny, A-small) gets its own names, project and port block before anything
+    # starts; a stock run (A-standard) keeps the installer's, which is what it proves.
+    sc_apply_namespace "$target"
 
     # Pre-create the model cache directory. Ownership is DELIBERATELY left alone here —
     # repairing it is `opentranscribe.sh start`'s job (fix_model_cache_permissions),
@@ -356,7 +361,19 @@ phase_03_pin_local_image() {
             gr_die "model cache at $model_cache_dir/huggingface/hub already exists — " \
                 "this would skip model downloads. Delete it or use a fresh TEST_ROOT."
         fi
-        gr_log "hub mode: model cache is empty — models will download from HuggingFace on first start (fresh-user path)"
+        # The new user's next step: an unattended install provisions no models and says to run the
+        # installed downloader (setup-opentranscribe.sh download_ai_models). Run THAT copy, from the
+        # internet (no HF_ENDPOINT mirror), against the empty cache. This is the one rehearsal path
+        # that downloads models from the internet; every pre-publish scenario uses this host's
+        # copies (test-cold-model-download.sh's local mirror). 85-smoke.sh runs it after publishing.
+        gr_log "hub mode: model cache is empty — provisioning it with the installed scripts/ops/download-models.sh from the internet (fresh-user path)"
+        [[ -x "$target/scripts/ops/download-models.sh" ]] ||
+            gr_die "the install has no scripts/ops/download-models.sh to provision its models with"
+        (cd "$target" && env -u HF_ENDPOINT OPENTRANSCRIBE_UNATTENDED=1 OT_IMAGE_TAG="$LOCAL_IMAGE_TAG" \
+            ./scripts/ops/download-models.sh "$model_cache_dir") >"$TEST_ROOT/download-models.log" 2>&1 ||
+            gr_die "the installed download-models.sh failed from an empty cache (see $TEST_ROOT/download-models.log)"
+        echo "internet:download-models.sh" >"$TEST_ROOT/model-cache-source.txt"
+        gr_ok "model cache provisioned from the internet by the installed downloader"
     elif [[ -n "${OT_COLD_CACHE_SEED:-}" ]] && mc_cold_seed_usable "$OT_COLD_CACHE_SEED"; then
         # Set by 65-rehearse.sh when Scenario D's cold run of scripts/ops/download-models.sh passed
         # every criterion. Seeding from it means this install transcribes on weights the
@@ -562,7 +579,7 @@ phase_06_api_smoke() {
     # never pinned (the per-service pin list omitted it, so it ran a stale `:latest`),
     # and never asserted. REHEARSAL_ALIGNMENT_PLAN.md finding D.
     local docs_image docs_code
-    docs_image="$(docker inspect "$(gr_service_container docs)" --format '{{.Config.Image}}' 2>/dev/null || echo "<not running>")"
+    docs_image="$(docker inspect "$(sc_container docs)" --format '{{.Config.Image}}' 2>/dev/null || echo "<not running>")"
     as_assert_eq "docs container runs the version under test" \
         "davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG}" "$docs_image"
     if docs_code=$(curl -o /dev/null -s -w '%{http_code}' --max-time 15 \
@@ -689,7 +706,7 @@ phase_06_api_smoke() {
             # unrelated earlier job, which is exactly the false-pass hole #706 was
             # written to close (issue #707).
             local diar_verdict diar_verdict_source
-            diar_verdict=$(ac_diar_engine_verdict "$fid" "opentranscribe-celery-worker" "30m")
+            diar_verdict=$(ac_diar_engine_verdict "$fid" "$(sc_container celery-worker)" "30m")
             diar_verdict_source="${diar_verdict#*:}"
             case "$diar_verdict" in
                 native:db | engine:db)
@@ -717,7 +734,7 @@ phase_06_api_smoke() {
                     ;;
                 absent:none)
                     as_record FAIL "native diarizer served the completed file ($fid)" \
-                        "file record unreachable and opentranscribe-celery-worker is not running"
+                        "file record unreachable and the celery-worker service is not running"
                     ;;
                 unknown:db | unknown:log)
                     as_record FAIL "native diarizer served the completed file ($fid)" \
@@ -756,9 +773,9 @@ print(d.get("total_results") or len(d.get("results") or d.get("hits") or []))
         fi
     fi
 
-    # Alembic head check (one-liner uses the standard 'opentranscribe-postgres' name)
+    # Alembic head check, in the scenario's own postgres service
     local alembic_head expected_head
-    alembic_head=$(docker exec "$(gr_service_container postgres)" \
+    alembic_head=$(docker exec "$(sc_container postgres)" \
         psql -U postgres -d opentranscribe -tAc \
         "SELECT version_num FROM alembic_version" 2>/dev/null || echo "")
     # Derived from the down_revision graph, not `grep | tail -1`. That old form

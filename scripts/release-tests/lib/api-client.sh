@@ -262,7 +262,7 @@ for k in sorted(interesting):
 # to it. Callers that want both should run both.
 ac_diar_engine_verdict() {
     local file_uuid="${1:?ac_diar_engine_verdict requires a file uuid}"
-    local worker_container="${2:-opentranscribe-celery-worker}"
+    local worker_container="${2:-$(sc_container celery-worker)}"
     local since="${3:-30m}"
 
     local body="" curl_rc=0

@@ -13,42 +13,39 @@ set -euo pipefail
 ensure_clean_test_state() {
     # Refuse if any live opentranscribe-* container is currently running.
     #
-    # `ot-engine` is the only project service with no `container_name`, so compose gives
-    # it its DEFAULT name (`<project>-ot-engine-<n>`) instead — which matches this
-    # `^opentranscribe-` regex only when the compose project is actually named
-    # `opentranscribe` (true for this rehearsal, which pins COMPOSE_PROJECT_NAME=opentranscribe
-    # below, but not for a real install whose directory is named something else). Also catch
-    # it by compose project label so this stays correct if that pin ever changes.
-    local running running_diar
+    # The scenario's own compose project (GR_SCENARIO_PROJECT: the stock `opentranscribe`, or a
+    # namespaced hop's namespace), by label: that also covers `ot-engine`, which has no
+    # `container_name`. A namespaced hop never looks at, stops or removes the stock project, which
+    # the stock chain may be running beside it.
+    local project="${GR_SCENARIO_PROJECT:?}"
+    local running running_project
     running=$(gr_colliding_container_names "" || true)
-    running_diar=$(docker ps --format '{{.Names}}' \
-        --filter 'label=com.docker.compose.project=opentranscribe' \
-        --filter 'label=com.docker.compose.service=ot-engine' || true)
-    if [[ -n "$running" || -n "$running_diar" ]]; then
-        gr_die "live opentranscribe-* containers are running:
+    running_project=$(docker ps --format '{{.Names}}' \
+        --filter "label=com.docker.compose.project=${project}" || true)
+    if [[ -n "$running" || -n "$running_project" ]]; then
+        gr_die "containers of this scenario's names or project ${project} are running:
 $running
-$running_diar
+$running_project
 
-Stop them with: ./opentr.sh stop  (preserves all data)"
+Stop them with: ./opentr.sh stop  (preserves all data), or the scenario's --cleanup"
     fi
-    # Remove stopped opentranscribe-* containers (would collide on container_name)
-    local stopped stopped_diar
+    # Remove stopped containers of this scenario's names or project (would collide on container_name)
+    local stopped stopped_project
     stopped=$(gr_colliding_container_names "-a" || true)
-    stopped_diar=$(docker ps -a --format '{{.Names}}' \
-        --filter 'label=com.docker.compose.project=opentranscribe' \
-        --filter 'label=com.docker.compose.service=ot-engine' || true)
-    stopped="$(printf '%s\n%s' "$stopped" "$stopped_diar" | sed '/^$/d' | sort -u)"
+    stopped_project=$(docker ps -a --format '{{.Names}}' \
+        --filter "label=com.docker.compose.project=${project}" || true)
+    stopped="$(printf '%s\n%s' "$stopped" "$stopped_project" | sed '/^$/d' | sort -u)"
     if [[ -n "$stopped" ]]; then
-        gr_log "removing stopped opentranscribe-* containers from previous runs"
+        gr_log "removing stopped containers of project ${project} from previous runs"
         printf '%s\n' "$stopped" | xargs -r docker rm >/dev/null 2>&1 || true
     fi
-    # Leftover volumes of the stock `opentranscribe` compose project from previous test runs,
-    # by project LABEL, never a `^opentranscribe_` prefix (the homepage project's volumes match it).
+    # Leftover volumes of this scenario's compose project from previous test runs, by project
+    # LABEL, never a name prefix (the homepage project's volumes match `^opentranscribe_`).
     local stale_vols
     stale_vols=$(docker volume ls --format '{{.Name}}' \
-        --filter 'label=com.docker.compose.project=opentranscribe' || true)
+        --filter "label=com.docker.compose.project=${project}" || true)
     if [[ -n "$stale_vols" ]]; then
-        gr_log "removing stale opentranscribe_* volumes from previous runs:"
+        gr_log "removing stale ${project} volumes from previous runs:"
         echo "$stale_vols" | sed 's/^/  /' >&2
         for vol in $stale_vols; do
             docker volume rm "$vol" >/dev/null 2>&1 ||
@@ -134,9 +131,15 @@ phase_03_prepare_v033_compose() {
     # before tests run, so there is no collision.
     cp_inject_labels_all "$stage" "$TEST_LABEL"
 
-    # Prod file: pin image tag to FROM_VERSION + pull always (exercises the
-    # real Docker Hub pull path) + label injection.
-    cp_force_pull_policy "$stage/$prod" always
+    # Prod file: pin image tag to FROM_VERSION + label injection. The FROM release's images come
+    # from this host when it already holds them (pull_policy: missing; plan 7.5, owner rule
+    # 2026-12-19: a pre-publish rehearsal never re-downloads what the host has) and are pulled
+    # otherwise. OT_UPGRADE_FROM_PULL=always forces the Docker Hub pull of a new user's upgrade.
+    local from_policy="${OT_UPGRADE_FROM_PULL:-missing}"
+    [[ "$from_policy" == missing || "$from_policy" == always ]] ||
+        gr_die "OT_UPGRADE_FROM_PULL must be missing or always, not '$from_policy'"
+    cp_force_pull_policy "$stage/$prod" "$from_policy"
+    _record_from_image_source "$from_policy"
     cp_pin_image_tag "$stage/$prod" backend "$FROM_VERSION"
     cp_pin_image_tag "$stage/$prod" frontend "$FROM_VERSION"
     for svc in celery-worker celery-cpu-worker celery-nlp-worker celery-embedding-worker celery-download-worker celery-redaction celery-cloud-asr-worker celery-beat flower internal-rpc; do
@@ -193,7 +196,7 @@ phase_03_prepare_v033_compose() {
     # Generate a .env for the FROM stack with isolated credentials.
     cat >"$stage/.env" <<EOF
 # Auto-generated by test-upgrade.sh phase 3
-COMPOSE_PROJECT_NAME=opentranscribe
+COMPOSE_PROJECT_NAME=${GR_SCENARIO_PROJECT}
 # Pin model cache to an absolute path so the chown above takes effect
 # (default is ./models relative to the compose file location).
 MODEL_CACHE_DIR=$model_cache
@@ -250,8 +253,31 @@ $(et_service_credentials)
 # phase 07 rewrites it to the target version when the stack is swapped.
 OT_IMAGE_TAG=${OT_TEST_IMAGE_TAG:-latest}
 EOF
+    # A namespaced hop renames the FROM release's containers and moves its ports (no-op for the
+    # stock hop). Again after the swap (phase 07) and on the rollback tree (phase 13).
+    sc_apply_namespace "$stage"
     chmod 600 "$stage/.env"
     gr_ok "$FROM_VERSION compose staged at $stage"
+}
+
+# _record_from_image_source POLICY -- write which FROM release images this host already held, and
+#   so where phase 04's `start` takes them from, to $TEST_ROOT/from-images.txt (the run's evidence).
+_record_from_image_source() {
+    local policy="$1" repo image where
+    {
+        echo "pull_policy=${policy}"
+        for repo in backend frontend; do
+            image="${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-${repo}:${FROM_VERSION}"
+            if docker image inspect "$image" >/dev/null 2>&1; then
+                where=local
+                [[ "$policy" == always ]] && where="docker-hub (forced; a local copy exists)"
+            else
+                where=docker-hub
+            fi
+            printf '%s\t%s\n' "$image" "$where"
+        done
+    } >"$TEST_ROOT/from-images.txt"
+    gr_log "FROM images: $(tail -n +2 "$TEST_ROOT/from-images.txt" | tr '\t\n' ': ')"
 }
 
 phase_04_start_from_stack() {
@@ -267,16 +293,16 @@ phase_04_start_from_stack() {
     #     deploy/compose/docker-compose.gpu.yml]` chain keyed on the harness's own TEST_USE_GPU, which
     #     left FROM's get_compose_files() — GPU vs CPU-only, nginx — never
     #     executed by a release gate; and
-    #   * an explicit `compose pull`. Phase 03 sets pull_policy: always on the FROM prod
-    #     overlay, so `up` performs the real Docker Hub pull on its own. That is also
-    #     what a real user's `start` does.
+    #   * an explicit `compose pull`. Phase 03 sets pull_policy (missing: the host's copy when it
+    #     has one, else Docker Hub) on the FROM prod overlay, so `up` pulls on its own, as a real
+    #     user's `start` does.
     #
     # `./opentr.sh` is deliberately not used anywhere in this scenario: it is the
     # DEVELOPMENT script, absent from release-manifest.txt on purpose, and no curl
     # install has it (see _stage_manager_at's comment for the measured reason).
     # Full write-up: REHEARSAL_ALIGNMENT_PLAN.md finding A/C.
     pushd "$stage" >/dev/null
-    gr_log "running '${FROM_VERSION}'s own ./opentranscribe.sh start (real user path, pulls from Docker Hub)"
+    gr_log "running '${FROM_VERSION}'s own ./opentranscribe.sh start (real user path; images per $TEST_ROOT/from-images.txt)"
     ./opentranscribe.sh start || {
         popd >/dev/null
         gr_die "'${FROM_VERSION} opentranscribe.sh start' failed"
@@ -367,11 +393,12 @@ for path, methods in sorted(spec.get("paths", {}).items()):
         >"$out/version.json" 2>/dev/null ||
         echo '{"version":"unavailable"}' >"$out/version.json"
 
-    # Postgres deterministic queries (the one-liner uses the stock
-    # 'opentranscribe-postgres' container name and 'postgres' superuser).
+    # Postgres deterministic queries (the scenario's postgres service, found by label, and the
+    # 'postgres' superuser).
     # All queries are tolerant of missing tables: an old FROM may predate
     # alembic_version (bootstrapped via init_db.sql) or lack newer tables.
-    local pg="opentranscribe-postgres"
+    local pg
+    pg="$(sc_container postgres)"
     docker exec "$pg" psql -U postgres -d opentranscribe -tAc \
         "SELECT version_num FROM alembic_version" >"$out/alembic_head.txt" 2>/dev/null ||
         echo "(alembic_version table absent — pre-Alembic schema)" >"$out/alembic_head.txt"
@@ -408,7 +435,8 @@ for path, methods in sorted(spec.get("paths", {}).items()):
     fi
 
     # MinIO ETag list (proves no object body mutation)
-    local minio="opentranscribe-minio"
+    local minio
+    minio="$(sc_container minio)"
     docker exec "$minio" sh -c '
         mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1 || true
         mc ls --recursive --json local/opentranscribe 2>/dev/null
@@ -435,7 +463,8 @@ phase_06_snapshot_pre() {
 #   re-running the rest of snapshot_state.
 _capture_minio_etags() {
     local out="$1"
-    local minio="opentranscribe-minio"
+    local minio
+    minio="$(sc_container minio)"
     docker exec "$minio" sh -c '
         mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1 || true
         mc ls --recursive --json local/opentranscribe 2>/dev/null

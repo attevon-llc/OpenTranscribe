@@ -13,14 +13,17 @@ set -euo pipefail
 cp_prefix_container() { echo "$TEST_PROJECT_NAME"; }
 cp_prefix_volume() { echo "${TEST_PROJECT_NAME//-/_}"; }
 
-# cp_apply_name_patch FILE
-#   Rewrites all "container_name: opentranscribe-*" to use the test prefix.
+# cp_apply_name_patch FILE [PREFIX]
+#   Rewrites every literal "container_name: opentranscribe-*" to PREFIX (default the test prefix).
+#   A project-interpolated name (`${COMPOSE_PROJECT_NAME:-opentranscribe}-...`) is left alone: it
+#   already follows the compose project. scenario-names.sh sc_apply_namespace passes the namespace.
 cp_apply_name_patch() {
     local file="$1"
-    local ctn_prefix
-    ctn_prefix="$(cp_prefix_container)"
-    # Match only lines like `    container_name: opentranscribe-<svc>` (preserve indent)
-    sed -i -E "s|^([[:space:]]*container_name:[[:space:]]*)opentranscribe-|\1${ctn_prefix}-|g" "$file"
+    local ctn_prefix="${2:-$(cp_prefix_container)}"
+    # Match only lines like `    container_name: opentranscribe-<svc>` (preserve indent), and the
+    # default of an overridable name, `container_name: ${MOCK_ASR_CONTAINER_NAME:-opentranscribe-mock-asr}`.
+    sed -i -E -e "s|^([[:space:]]*container_name:[[:space:]]*)opentranscribe-|\1${ctn_prefix}-|g" \
+        -e "s|^([[:space:]]*container_name:[[:space:]]*\\$\\{[A-Za-z_][A-Za-z0-9_]*:-)opentranscribe-|\1${ctn_prefix}-|g" "$file"
 }
 
 # cp_apply_volume_patch FILE VOLUME_NAME...

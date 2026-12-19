@@ -74,7 +74,8 @@ def test_a_branch_ahead_of_origin_is_refused(tmp_path: Path):
 
 
 def test_the_stage_runs_the_check_after_the_existence_check():
-    text = STAGE.read_text(encoding="utf-8")
+    # The check sits in rehearse_prepare_source, in the scenario units 65-rehearse.sh sources.
+    text = STAGE.with_name("rehearse-scenarios.sh").read_text(encoding="utf-8")
     exists = text.index('ls-remote --exit-code --heads origin "$TO_BRANCH"')
     matches = text.index('rehearse_remote_matches_local "$TO_BRANCH"')
 

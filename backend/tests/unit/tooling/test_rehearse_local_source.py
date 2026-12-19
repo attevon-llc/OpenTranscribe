@@ -280,7 +280,9 @@ def test_the_manager_builds_its_urls_from_the_base() -> None:
 
 
 def test_rehearse_local_mode_skips_origin_and_always_stops_the_server() -> None:
-    text = REHEARSE.read_text(encoding="utf-8")
+    # rehearse_prepare_source (rehearse-scenarios.sh) and the EXIT trap (65-rehearse.sh).
+    scenarios = REHEARSE.with_name("rehearse-scenarios.sh")
+    text = scenarios.read_text(encoding="utf-8") + "\n" + REHEARSE.read_text(encoding="utf-8")
     assert 'REHEARSE_SOURCE="${RELEASE_REHEARSE_SOURCE:-origin}"' in text, (
         "origin stays the default"
     )
@@ -292,9 +294,11 @@ def test_rehearse_local_mode_skips_origin_and_always_stops_the_server() -> None:
 
 
 def _rehearse_branch_block() -> str:
-    text = REHEARSE.read_text(encoding="utf-8")
+    # rehearse_prepare_source lives in the stage's scenario units (rehearse-scenarios.sh).
+    text = REHEARSE.with_name("rehearse-scenarios.sh").read_text(encoding="utf-8")
     start = text.index('REHEARSE_SOURCE="${RELEASE_REHEARSE_SOURCE:-origin}"')
-    return text[start : text.index('echo -e "${BLUE}Scenario A', start)]
+    # The body of rehearse_prepare_source: the branch-under-test preparation every mode runs.
+    return text[start : text.index("\n}\n", start)]
 
 
 def test_local_mode_never_exports_the_unsigned_override() -> None:

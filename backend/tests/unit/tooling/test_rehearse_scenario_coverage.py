@@ -23,6 +23,14 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 REHEARSE = REPO_ROOT / "scripts" / "release" / "65-rehearse.sh"
+#: The stage's scenario units, sourced by 65-rehearse.sh: the scenario invocations live there.
+SCENARIOS = REPO_ROOT / "scripts" / "release" / "rehearse-scenarios.sh"
+
+
+def _stage_text() -> str:
+    return SCENARIOS.read_text() + "\n" + REHEARSE.read_text()
+
+
 RELEASE_TESTS = REPO_ROOT / "scripts" / "release-tests"
 
 # `selftest-*.sh` exercise the harness's own guardrails against throwaway containers and are
@@ -48,7 +56,7 @@ def test_the_scenario_glob_actually_finds_the_known_scenarios():
 
 @pytest.mark.parametrize("scenario", scenario_scripts())
 def test_every_release_scenario_script_is_invoked_by_the_rehearse_stage(scenario):
-    text = REHEARSE.read_text()
+    text = _stage_text()
     # Strip comments: the stage explains WHY Scenario C exists by naming the script, and a
     # mention in prose is not an invocation.
     code = "\n".join(line.split("#", 1)[0] for line in text.splitlines())
@@ -66,7 +74,7 @@ def test_every_scenario_runs_non_interactively(scenario):
     Without it the scenario dies with `No such device or address`, which reads as a scenario
     failure rather than a harness misconfiguration.
     """
-    code = "\n".join(line.split("#", 1)[0] for line in REHEARSE.read_text().splitlines())
+    code = "\n".join(line.split("#", 1)[0] for line in _stage_text().splitlines())
     invocations = [ln for ln in code.splitlines() if f"release-tests/{scenario}" in ln]
     assert invocations, f"no invocation of {scenario} to check"
 

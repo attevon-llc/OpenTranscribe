@@ -77,7 +77,9 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 # ─── Tunables (overridable via env) ─────────────────────────────────────────
 TEST_SCENARIO="lite-mode"
-TEST_PROJECT_NAME="${TEST_PROJECT_NAME:-ot-reltest-lite}"
+# A namespaced run (OT_SCENARIO_NS, lib/scenario-names.sh) is its own label namespace too, so its
+# `.last-<name>` record and its cleanup never reach a sibling run of the same scenario.
+TEST_PROJECT_NAME="${OT_SCENARIO_NS:-${TEST_PROJECT_NAME:-ot-reltest-lite}}"
 # Also the compose project (the scenario .env carries it as COMPOSE_PROJECT_NAME into the
 # generated .env) — export it here too so compose-project.sh's compose_project_name()
 # scopes every `docker ps` lookup below to THIS rehearsal's stack, never whatever
@@ -340,6 +342,8 @@ phase_03_pin_and_layer_overlays() {
         fi
     done
     gr_ok "bootstrap admin credential + mock ports set in .env"
+    # Last, so it sees every overlay the installer and this phase placed (no-op for a stock run).
+    sc_apply_namespace "$target"
 }
 
 phase_04_start_stack() {
@@ -392,7 +396,7 @@ phase_06_topology_check() {
     fi
 
     local backend_image
-    backend_image=$(docker inspect "$(gr_service_container backend)" --format '{{.Config.Image}}' 2>/dev/null || echo "")
+    backend_image=$(docker inspect "$(sc_container backend)" --format '{{.Config.Image}}' 2>/dev/null || echo "")
     [[ "$backend_image" == *-lite* ]] || gr_die "backend image '$backend_image' does not contain '-lite' — lite overlay did not take effect"
     echo "backend image: $backend_image" | tee -a "$report"
 
@@ -487,7 +491,7 @@ LM_MOCK_ASR_POLL_S="${LM_MOCK_ASR_POLL_S:-1}"
 # when the rehearsal IS the load. The container already declares a healthcheck; poll that
 # rather than guessing, and say so out loud if it never arrives.
 _lm_wait_for_mock_asr_healthy() {
-    local name="${MOCK_ASR_CONTAINER_NAME:-opentranscribe-mock-asr}"
+    local name="${MOCK_ASR_CONTAINER_NAME:-$(sc_container mock-asr)}"
     local deadline=$(($(date +%s) + LM_MOCK_ASR_HEALTHY_TIMEOUT_S))
     local state=""
     while (($(date +%s) < deadline)); do
@@ -617,7 +621,7 @@ print(len(labels))
             # before it.
             local embedding_dim=0
             for _emb_attempt in $(seq 1 20); do
-                embedding_dim=$(docker exec "$(gr_service_container opensearch)" curl -s \
+                embedding_dim=$(docker exec "$(sc_container opensearch)" curl -s \
                     'http://localhost:9200/speakers/_search' \
                     -H 'Content-Type: application/json' \
                     -d '{"size":1,"sort":[{"created_at":{"order":"desc"}}],"_source":["embedding"]}' \
@@ -709,7 +713,7 @@ print(",".join(r.get("file_uuid", "") for r in d.get("results") or []))
 
     ac_upload_test_video 600 "lite" # the WAV above yields no thumbnail; fc_check_thumbnail needs a video
     local alembic_head expected_head
-    alembic_head=$(docker exec "$(gr_service_container postgres)" \
+    alembic_head=$(docker exec "$(sc_container postgres)" \
         psql -U postgres -d opentranscribe -tAc \
         "SELECT version_num FROM alembic_version" 2>/dev/null || echo "")
     expected_head=$(ver_alembic_head "$REPO_ROOT/backend")

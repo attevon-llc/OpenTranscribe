@@ -23,17 +23,19 @@ VU_FIRST_VERSION="0.8.0"
 #: Upper bound on the wait for the run (the short corpus finishes in minutes at 100% throttle).
 : "${VU_WAIT_S:=1800}"
 : "${VU_POLL_S:=15}"
-: "${VU_OPENSEARCH_CONTAINER:=${TEST_OPENSEARCH_CONTAINER:-opentranscribe-opensearch}}"
+# The scenario's opensearch service by label (sc_container) unless VU_OPENSEARCH_CONTAINER names one.
+vu_opensearch_container() { printf '%s' "${VU_OPENSEARCH_CONTAINER:-$(sc_container opensearch)}"; }
 
 vu_applies() { ! ver_lt "$TO_VERSION" "$VU_FIRST_VERSION"; }
 
 # vu_os PATH -- GET an OpenSearch path from inside its container (the port is not published).
-vu_os() { docker exec "$VU_OPENSEARCH_CONTAINER" curl -s --max-time 20 "http://localhost:9200/$1" 2>/dev/null || true; }
+vu_os() { docker exec "$(vu_opensearch_container)" curl -s --max-time 20 "http://localhost:9200/$1" 2>/dev/null || true; }
 
 # vu_wait_complete -- 0 once the newest run is `complete`; non-zero on a terminal or paused
 # state, or when `timeout` ends the wait. The final state is echoed.
 vu_wait_complete() {
-    local pg="${FC_PG_CONTAINER:-opentranscribe-postgres}"
+    local pg
+    pg="$(fc_pg_container)"
     local sql="SELECT state || coalesce(':' || pause_reason, '') FROM voiceprint_upgrade_run ORDER BY id DESC LIMIT 1"
     timeout "$VU_WAIT_S" bash -c '
         while :; do

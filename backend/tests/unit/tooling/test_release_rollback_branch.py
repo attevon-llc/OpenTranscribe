@@ -145,7 +145,8 @@ TEST_ROOT="{tmp_path / "root"}"; TEST_REPORT_FILE="{report}"
 TEST_BACKEND_PORT=5174; TEST_FRONTEND_PORT=5173; TEST_ADMIN_EMAIL=a; TEST_ADMIN_PASSWORD=b
 gr_log() {{ :; }}; gr_die() {{ echo "DIE $*"; exit 1; }}
 ac_login() {{ :; }}; ac_list_files() {{ echo '{{"files": [1, 2]}}'; }}
-gr_service_container() {{ echo "pg-of-$1"; }}
+GR_SCENARIO_PROJECT=opentranscribe
+sc_container() {{ case "$1" in backend | frontend) echo "opentranscribe-$1" ;; *) echo "pg-of-$1" ;; esac; }}
 source "{ASSERTIONS}"
 source "{LIB}"
 rb_repos_the_to_adds() {{ echo davidamacey/opentranscribe-engine; }}

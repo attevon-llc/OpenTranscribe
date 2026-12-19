@@ -34,6 +34,11 @@ resource only when all three hold:
    silently reports "no marker" for every volume), and
 3. no container is using it.
 
+A [namespaced scenario](./release-rehearsal-parallel.md) cleans up only its own project's
+containers and volumes (its ownership stamp is per namespace); a stock scenario's cleanup skips
+every other `ot-reltest-*` project. Scenarios of one kind share a release-test label, so a label
+alone never decides what goes: `OT_SCENARIO_NS=<ns> ./scripts/release-tests/test-<x>.sh --cleanup --yes`.
+
 No ownership record means no authority to delete, which is what protects a
 machine whose live deployment happens to use named volumes. Bind-mounted data —
 including the NAS MinIO dataset — is not addressable by `docker volume rm` at
@@ -48,7 +53,8 @@ execution it caught the marker check deleting a volume it should have refused.
 `rehearse` asks the host questions every scenario's preflight asks **once, before Scenario D**
 (and in `--cold-cache-only`), through `scripts/release-tests/rehearse-preflight.sh`. It looks
 for stock data volumes left by an unrecorded run, containers running on the stock names, and
-other listeners on 5173-5180. The live stack's own containers and ports do not count, because
+other listeners on 5173-5180, then asks the same of every namespace of the run (its project,
+`<ns>-*` names and port block). The live stack's own containers and ports do not count, because
 `rehearse` stops that stack itself. When it finds any of these it exits 3 before any
 scenario starts and prints each finding with its cleanup command (for example
 `docker compose -p opentranscribe down --remove-orphans`, then a re-run with

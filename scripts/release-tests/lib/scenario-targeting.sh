@@ -2,15 +2,26 @@
 # Sourced by guardrails.sh. How a release-test scenario finds ITS OWN stack and proves the images it
 # runs are this checkout's (STACK_TARGETING_PLAN P4, R6-R8). Needs REPO_ROOT and TEST_SCENARIO.
 
-# The compose project the scenario's stack runs under: lite pins its own `ot-reltest-lite`; fresh
-# install and upgrade use the installer's stock `opentranscribe` (TEST_PROJECT_NAME is only a label
-# namespace there, not a compose project).
-if [[ "${TEST_SCENARIO:-}" == "lite-mode" ]]; then
+# shellcheck source=scripts/release-tests/lib/scenario-names.sh
+source "$(dirname "${BASH_SOURCE[0]}")/scenario-names.sh"
+sc_check_namespace || exit 2
+
+# The compose project the scenario's stack runs under: a namespaced scenario's namespace; else lite
+# pins its own `ot-reltest-lite`, and fresh install and upgrade use the installer's stock
+# `opentranscribe` (TEST_PROJECT_NAME is only a label namespace there, not a compose project).
+if sc_namespaced; then
+    GR_SCENARIO_PROJECT="$OT_SCENARIO_NS"
+elif [[ "${TEST_SCENARIO:-}" == "lite-mode" ]]; then
     GR_SCENARIO_PROJECT="${GR_SCENARIO_PROJECT:-${TEST_PROJECT_NAME:?}}"
 else
-    GR_SCENARIO_PROJECT="${GR_SCENARIO_PROJECT:-opentranscribe}"
+    GR_SCENARIO_PROJECT="${GR_SCENARIO_PROJECT:-$SC_STOCK_PROJECT}"
 fi
 export GR_SCENARIO_PROJECT
+# The stock-volume and ownership guards (guardrails-stock-volumes.sh, stack-ownership.sh) read the
+# project the scenario installs under from GR_STOCK_PROJECT: under a namespace, that is the namespace.
+if sc_namespaced; then
+    export GR_STOCK_PROJECT="$OT_SCENARIO_NS"
+fi
 # shellcheck source=scripts/release-tests/lib/stack-evidence.sh
 source "$(dirname "${BASH_SOURCE[0]}")/stack-evidence.sh"
 
@@ -98,16 +109,4 @@ gr_assert_release_images_are_the_build_legs() {
            Re-run the build stage (./scripts/release/release.sh build ${tag}) instead of rehearsing another image."
         gr_ok "${repo}:${tag} is the built ${platform} leg (${want:7:12})"
     done
-}
-
-# gr_service_container SERVICE
-#   The running container of SERVICE in the scenario's own compose project (label match, never a
-#   `opentranscribe-<svc>` name: that name is the stock stack's whichever project owns it).
-#   Prints "" when none runs.
-gr_service_container() {
-    local out rc=0
-    out="$(python3 "${REPO_ROOT:?}/scripts/lib/stack_target.py" container "${1:?service}" \
-        --project "${GR_SCENARIO_PROJECT:?GR_SCENARIO_PROJECT unset}" --no-banner 2>/dev/null)" || rc=$?
-    ((rc == 0)) && printf '%s\n' "$out"
-    return 0
 }

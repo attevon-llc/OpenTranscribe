@@ -758,7 +758,7 @@ def test_a_resumed_scenario_never_truncates_the_report_unguarded(script: Path) -
 def test_every_probe_command_the_shell_sends_exists_in_the_probe_script() -> None:
     # An unknown command would come back as {"error": ...} and FAIL at run time, hours into a
     # rehearsal; this finds the typo in the fast suite.
-    sent = set(re.findall(r'fc_probe\s+"\$\w+"\s+([a-z][a-z-]+)', LIB_TEXT))
+    sent = set(re.findall(r'fc_probe\s+"\$(?:\w+|\(\w+\))"\s+([a-z][a-z-]+)', LIB_TEXT))
     probe = (RT / "lib" / "os-probe.py").read_text(encoding="utf-8")
     known = set(re.findall(r'^\s+"([a-z][a-z-]+)": lambda', probe, re.MULTILINE)) | set(
         re.findall(r"^\s+'([a-z][a-z-]+)': lambda", probe, re.MULTILINE)

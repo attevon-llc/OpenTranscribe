@@ -330,7 +330,7 @@ phase_11_new_data_post_upgrade() {
     # an unscoped 30-minute log grep can report PASS from an unrelated earlier
     # job/phase, which is exactly the false-pass hole #706 closed (issue #707).
     local diar_verdict diar_verdict_source
-    diar_verdict=$(ac_diar_engine_verdict "$fid" "opentranscribe-celery-worker" "30m")
+    diar_verdict=$(ac_diar_engine_verdict "$fid" "$(sc_container celery-worker)" "30m")
     diar_verdict_source="${diar_verdict#*:}"
     case "$diar_verdict" in
         native:db | engine:db)
@@ -358,7 +358,7 @@ phase_11_new_data_post_upgrade() {
             ;;
         absent:none)
             as_record FAIL "native diarizer served the post-upgrade file ($fid)" \
-                "file record unreachable and opentranscribe-celery-worker is not running on the upgraded stack"
+                "file record unreachable and the celery-worker service is not running on the upgraded stack"
             ;;
         unknown:db | unknown:log)
             as_record FAIL "native diarizer served the post-upgrade file ($fid)" \

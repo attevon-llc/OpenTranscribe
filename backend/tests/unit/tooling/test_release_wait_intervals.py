@@ -79,7 +79,7 @@ def test_stock_container_wait_is_one_second_and_keeps_its_deadline(tmp_path: Pat
     rc, slept = _run(
         tmp_path,
         "docker() { echo opentranscribe-backend-1; }\ngr_ok() { :; }\ngr_warn() { :; }\n"
-        f"{fn.group(0)}\ngr_wait_for_stock_containers_gone 12",
+        f"{fn.group(0)}\ngr_wait_for_stock_containers_gone 12 opentranscribe",
     )
     assert rc == 3
     assert max(slept) == 1 and sum(slept) == 12, slept

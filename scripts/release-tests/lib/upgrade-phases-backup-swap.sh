@@ -15,7 +15,8 @@ set -euo pipefail
 # backup` — the shipped wrapper around that same recipe, and (since #613) the
 # only backup command a real production install actually has.
 phase_06b_pre_upgrade_backup() {
-    local pg="opentranscribe-postgres"
+    local pg
+    pg="$(sc_container postgres)"
     local db_user="postgres"
     local db_name="opentranscribe"
     local backups_dir="$TEST_ROOT/backups"
@@ -210,6 +211,7 @@ phase_07_swap_to_new() {
     cp_stage_docs_context "$REPO_ROOT/docs-site" "$stage_after/docs-site"
 
     cp_inject_labels_all "$stage_after" "$TEST_LABEL"
+    sc_apply_namespace "$stage_after"
     cp_force_pull_policy "$stage_after/deploy/compose/docker-compose.prod.yml" never
 
     # NO per-service cp_pin_image_tag here, deliberately.

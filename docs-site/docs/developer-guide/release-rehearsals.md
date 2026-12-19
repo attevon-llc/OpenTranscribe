@@ -8,19 +8,20 @@ Part of [Releasing](./releasing.md).
 ## The rehearsal scenarios
 
 Five scenarios run under `rehearse`: **D** the model downloader from a cold cache
-(`test-cold-model-download.sh`), then in order **A** fresh install, **B** upgrade from the previous
-published release(s), and **C** the lite (CPU-only, mocked cloud ASR and LLM) deployment
-(`test-lite-mode.sh`). **H**, the Helm chart on throwaway k3d clusters (`deploy/helm/tests/install-cpu.sh`,
-then `install-gpu.sh` on the GPU named by `OT_HELM_GPU_UUID`), runs beside A, B and C as one
-background job: it binds no stock port and names its own cluster. Its log is printed in one block
-after C, and an interrupt stops it with SIGTERM to its process group, so its own trap deletes the
-cluster. A and B rehearse the same `./opentranscribe.sh` path a real operator
-runs; see [Upgrading](../operations/upgrading.md) for the operator-facing failure-recovery
-guidance this rehearsal is meant to keep accurate.
+(`test-cold-model-download.sh`), **A** fresh install (once per footprint), **B** upgrade from each
+published source release (`test-upgrade.sh --list-sources`), **C** the lite (CPU-only, mocked cloud
+ASR and LLM) deployment (`test-lite-mode.sh`) and **H**, the Helm chart on throwaway k3d clusters
+(`deploy/helm/tests/install-cpu.sh`, then `install-gpu.sh` on the GPU named by `OT_HELM_GPU_UUID`).
+A and B rehearse the same `./opentranscribe.sh` path a real operator runs; see
+[Upgrading](../operations/upgrading.md) for the operator-facing failure-recovery guidance this
+rehearsal is meant to keep accurate.
+
+How the scenarios run side by side, and why every pre-publish rehearsal installs only from this
+host's images and models: [Parallel rehearsal and local assets](./release-rehearsal-parallel.md).
 
 ```bash
 ./scripts/release-tests/test-cold-model-download.sh   # D: no stack needed, binds nothing
-./opentr.sh stop            # required for A-C — see below
+./opentr.sh stop            # required for the stock chain; see below
 ./scripts/release-tests/test-fresh-install.sh
 ./scripts/release-tests/test-upgrade.sh
 ./scripts/release-tests/test-lite-mode.sh

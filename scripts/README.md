@@ -276,6 +276,7 @@ fails when it is stale.
 | `scripts/release/patch-lib.sh` | Patch/hotfix release predicates — the ONE place "is this a patch, and is its rehearsal waivable" gets decided (issue #784). |
 | `scripts/release/published-repos.sh` | The set of Docker Hub repos a release MUST have published — derived, never transcribed. |
 | `scripts/release/rehearse-local-source.sh` | Sourced by scripts/release/65-rehearse.sh: rehearse from the LOCAL commit, nothing pushed. |
+| `scripts/release/rehearse-scenarios.sh` | Sourced by 65-rehearse.sh: the rehearsal's scenarios as named units, so a scheduler can run each on its own (`65-rehearse.sh --scenario <id>`) and one call records the verdict (`65-rehearse.sh --verdict-only`); a plain `65-rehearse.sh` runs them all in order. |
 | `scripts/release/release-assets.sh` | The release-asset set `finish` must attach — SBOMs per published leg, each checksummed — derived, never transcribed. |
 | `scripts/release/release-tidy.sh` | OpenTranscribe — the release closing checklist's mechanical half (issue #1370). |
 | `scripts/release/release.sh` | OpenTranscribe release orchestrator. |

@@ -403,8 +403,21 @@ cold_evidence_reusable() {
 # volumes, containers on the stock names, other listeners on 5173-5180). Rehearsal run 5 learned it
 # in Scenario A, after D had spent 448 s, and every scenario after A failed on the same residue. The
 # live stack's own containers and ports are not residue: this stage stops that stack before A.
+# Asked for the stock project and then for every namespace this run uses (plan 7.2): a namespace's
+# leftover project, `<ns>-*` names or listeners on its port block refuse its scenario just the same.
 stage_residue_clean() {
-    OT_REHEARSE_LIVE_NAMES="$live_stack_names" ./scripts/release-tests/rehearse-preflight.sh
+    local status=0 id ns
+    OT_REHEARSE_LIVE_NAMES="$live_stack_names" ./scripts/release-tests/rehearse-preflight.sh || status=1
+    while IFS= read -r id; do
+        ns="$(rh_scenario_ns "$id")"
+        [[ -n "$ns" ]] || continue
+        (
+            rh_enter_namespace "$id" >/dev/null || exit 1
+            GR_STAGE_PORTS="$(sc_ports | tr '\n' ' ')" OT_REHEARSE_LIVE_NAMES="" \
+                ./scripts/release-tests/rehearse-preflight.sh
+        ) || status=1
+    done < <(rh_scenario_ids)
+    return "$status"
 }
 # --- END stage-residue-preflight ---
 

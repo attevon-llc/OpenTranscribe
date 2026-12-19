@@ -752,8 +752,13 @@ gr_preflight_stage_residue() {
     local running
     running="$({
         gr_colliding_container_names "" || true
-        docker ps --filter "label=com.docker.compose.project=${OPENTR_STOP_PROJECT_LABEL:-opentranscribe}" --format '{{.Names}}' 2>/dev/null || true
-        docker ps --filter "label=com.docker.compose.project=${OPENTR_STOP_PROJECT_LABEL_ALT:-transcribe-app}" --format '{{.Names}}' 2>/dev/null || true
+        # A namespace asks about its own project only; the stock projects are the stock call's.
+        if [[ -n "${OT_SCENARIO_NS:-}" ]]; then
+            docker ps --filter "label=com.docker.compose.project=${OT_SCENARIO_NS}" --format '{{.Names}}' 2>/dev/null || true
+        else
+            docker ps --filter "label=com.docker.compose.project=${OPENTR_STOP_PROJECT_LABEL:-opentranscribe}" --format '{{.Names}}' 2>/dev/null || true
+            docker ps --filter "label=com.docker.compose.project=${OPENTR_STOP_PROJECT_LABEL_ALT:-transcribe-app}" --format '{{.Names}}' 2>/dev/null || true
+        fi
     } | sed '/^$/d' | sort -u)"
     while IFS= read -r name; do
         [[ -n "$name" ]] || continue

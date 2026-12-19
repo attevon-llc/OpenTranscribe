@@ -932,8 +932,6 @@ def owned_media_factory(backend_url: str):
     created: list[tuple[str, str]] = []
 
     def _upload(token: str, *, timeout_secs: int = 300) -> dict:
-        if not COMMITTED_SAMPLE_MEDIA.exists():  # the fixture is tracked
-            pytest.skip(f"missing media fixture {COMMITTED_SAMPLE_MEDIA}")
 
         headers = {"Authorization": f"Bearer {token}"}
         # uuid-suffixed: never a fixed identity for a persisted object, and it makes

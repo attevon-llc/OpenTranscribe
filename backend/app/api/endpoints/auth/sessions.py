@@ -46,6 +46,8 @@ from app.core.config import settings
 from app.core.security import accepted_algorithms
 from app.db.base import get_db
 from app.models.user import User
+from app.schemas.session_responses import LogoutAllResponse
+from app.schemas.session_responses import MessageResponse
 from app.schemas.user import Token
 from app.schemas.user import TokenRefreshRequest
 from app.services.accounts.user_queries import get_user_by_id
@@ -378,6 +380,7 @@ def _revoke_all_and_commit(db: Session, user_id: int) -> Any:
 
 @router.post(
     "/logout",
+    response_model=MessageResponse,
     responses={503: {"description": "Cookies were cleared but a revocation was not recorded."}},
 )
 async def logout(
@@ -468,6 +471,7 @@ async def logout(
 
 @router.post(
     "/logout/all",
+    response_model=LogoutAllResponse,
     responses={503: {"description": "The sessions could not be revoked; retry."}},
 )
 async def logout_all_sessions(

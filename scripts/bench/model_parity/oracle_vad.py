@@ -21,7 +21,12 @@ import wave
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from typing import TYPE_CHECKING
+
 import oracle_common as oc
+
+if TYPE_CHECKING:
+    import numpy as np
 
 NAMES = ('karpathy', 'ES2004a', 'IS1009a')
 FRAME = 512
@@ -34,7 +39,7 @@ OPTIONS = {
 }
 
 
-def read_wav(path: Path):
+def read_wav(path: Path) -> np.ndarray:
     """A 16 kHz mono 16-bit WAV as float32 in [-1, 1), the samples faster-whisper decodes it to."""
     import numpy as np
 
@@ -54,7 +59,7 @@ def main() -> int:
     audio_paths = {n: Path(oc.load_json(listings[n])['audio']) for n in names}
     inputs = [listings[n] for n in names] + list(audio_paths.values())
 
-    def compute():
+    def compute() -> oc.OracleResult:
         import numpy as np
         from faster_whisper.vad import VadOptions, get_speech_timestamps, get_vad_model
 

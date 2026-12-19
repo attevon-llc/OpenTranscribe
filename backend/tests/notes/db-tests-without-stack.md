@@ -73,7 +73,7 @@ Why it exports what it does:
 - **Full tier:** the gate (`scripts/test/run-integration-tests.sh`); no second runner.
 - **Order:** `tests/fixtures/heaviest_first.py` (a `pytest_plugins` entry in `tests/conftest.py`)
   stable-sorts the collection by file, heaviest first, from the per-file sums of
-  `backend/.test_durations` (the pytest-split file CI shards from; a file with no timing gets the
+  `backend/tests/.test_durations` (the pytest-split file CI shards from; a file with no timing gets the
   median; order inside a file and `xdist_group` members stay together; no file, no change). It works
   because `--dist loadgroup` (`LoadGroupScheduling` over `LoadScopeScheduling.schedule`, xdist
   3.8.0) fills its work queue in collection order and pops from the front, with no reorder unless

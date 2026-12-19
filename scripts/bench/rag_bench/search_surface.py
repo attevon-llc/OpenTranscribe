@@ -19,12 +19,13 @@ Outputs, next to the chat benchmark's:
 
 from __future__ import annotations
 
+import argparse
 import json
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from rag_bench.config import DEFAULT_BASELINE_ROOT, logger
 from rag_bench.fusion import build_fusion
@@ -57,14 +58,14 @@ def render_tier_a_table(rows: list[dict[str, Any]], names: list[str]) -> str:
     return '\n'.join(lines) + '\n'
 
 
-def _timed(search, query: str, page: int, mode: str) -> float:
+def _timed(search: Any, query: str, page: int, mode: str) -> float:
     started = time.perf_counter()
     search(query, page=page, page_size=LATENCY_PAGE_SIZE, search_mode=mode)
     return (time.perf_counter() - started) * 1000.0
 
 
 def measure_latency(
-    search,
+    search: Any,
     queries: list[str],
     samples: int,
     workers: int,
@@ -116,7 +117,7 @@ def _time_calls(call: Callable[[int], Any], samples: int, workers: int) -> list[
 
 
 def _extra_shapes(
-    service, user_id: int, organization_id: int | None, queries: list, qrels: dict
+    service: Any, user_id: int, organization_id: int | None, queries: list, qrels: dict
 ) -> dict[str, Callable[[int], Any]]:
     """The mode-less latency shapes, each timed through the service function its endpoint calls.
 
@@ -173,7 +174,9 @@ def tenant_record(value: str) -> dict[str, Any]:
     return {'tenant': value, 'organization_id': parse_tenant(value)}
 
 
-def make_search(service, user_id: int, organization_id: int | None, fusion):
+def make_search(
+    service: Any, user_id: int, organization_id: int | None, fusion: Any
+) -> Callable[..., Any]:
     """The one call the surface scores and times: ``HybridSearchService.search`` for this run.
 
     ``fusion`` is the run's ``--fusion`` arm (None = the deployment's default). It is passed on
@@ -181,7 +184,7 @@ def make_search(service, user_id: int, organization_id: int | None, fusion):
     the arm's name.
     """
 
-    def search(query: str, *, page: int, page_size: int, search_mode: str):
+    def search(query: str, *, page: int, page_size: int, search_mode: str) -> Any:
         return service.search(
             query,
             user_id,
@@ -195,7 +198,7 @@ def make_search(service, user_id: int, organization_id: int | None, fusion):
     return search
 
 
-def arm_record(knobs: dict[str, Any], fusion) -> dict[str, Any]:
+def arm_record(knobs: dict[str, Any], fusion: Any) -> dict[str, Any]:
     """Every relevance knob in force and the fusion pipeline's slug, for ``metrics.json``.
 
     Recorded for the control too, so a baseline and an arm differ by a visible value.
@@ -206,7 +209,13 @@ def arm_record(knobs: dict[str, Any], fusion) -> dict[str, Any]:
 
 
 def run_search_surface(  # a CLI stage, read top to bottom
-    args, loaded, user_id: int, client, settings, index_state: dict[str, Any], target
+    args: argparse.Namespace,
+    loaded: Any,
+    user_id: int,
+    client: Any,
+    settings: Any,
+    index_state: dict[str, Any],
+    target: Any,
 ) -> int:
     """Score the search surface against the gold file relevance judgements and return an exit code."""
     from tests.eval.harness import index_reader
@@ -241,7 +250,7 @@ def run_search_surface(  # a CLI stage, read top to bottom
     if not queries:
         raise SystemExit('No scoreable queries — nothing to measure.')
 
-    def ranked_files(query, mode: str) -> tuple[str, list]:
+    def ranked_files(query: Any, mode: str) -> tuple[str, list]:
         response = search(query.text, page=1, page_size=FILES_PER_QUERY, search_mode=mode)
         returned_files[mode][query.query_id] = {hit.file_uuid for hit in response.results}
         return query.query_id, file_run(hit.file_uuid for hit in response.results)
@@ -322,7 +331,9 @@ def _operator_problems(
     ]
 
 
-def _gate_problems(args, results: dict[str, Any], latency: dict[str, Any] | None) -> list[str]:
+def _gate_problems(
+    args: argparse.Namespace, results: dict[str, Any], latency: dict[str, Any] | None
+) -> list[str]:
     base_dir = Path(args.gate_against)
     problems = quality_violations(json.loads((base_dir / 'metrics.json').read_text()), results)
     base_latency = base_dir / 'latency.json'
@@ -330,4 +341,4 @@ def _gate_problems(args, results: dict[str, Any], latency: dict[str, Any] | None
         problems += latency_violations(json.loads(base_latency.read_text()), latency)
     elif latency is None:
         logger.warning('Latency gate skipped: pass --latency N to measure it.')
-    return cast(list[str], problems)
+    return problems

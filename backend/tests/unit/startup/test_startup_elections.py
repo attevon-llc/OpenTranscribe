@@ -116,7 +116,7 @@ class _NoFlagSession:
 def test_imohash_recompute_dispatch_is_elected(election, monkeypatch, win):
     sent: list[str] = []
     monkeypatch.setattr("app.db.base.SessionLocal", _NoFlagSession)
-    monkeypatch.setattr("app.tasks.imohash_recompute.recompute_all", _Task(sent, "imohash"))
+    monkeypatch.setattr("app.tasks.files.imohash_recompute.recompute_all", _Task(sent, "imohash"))
     election.state["win"] = win
 
     asyncio.run(maintenance._run_imohash_recompute())

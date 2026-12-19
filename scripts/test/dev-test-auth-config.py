@@ -43,7 +43,7 @@ from pathlib import Path
 from types import ModuleType
 
 from dotenv import dotenv_values
-from sqlalchemy import create_engine, text
+from sqlalchemy import Engine, create_engine, text
 
 _env = dotenv_values(Path(__file__).resolve().parent.parent.parent / '.env')
 
@@ -78,7 +78,7 @@ def _host_setting() -> str:
     return os.environ.get('POSTGRES_HOST', 'localhost')
 
 
-def _engine():
+def _engine() -> Engine:
     db_user = _setting('POSTGRES_USER', 'postgres')
     db_password = _setting('POSTGRES_PASSWORD', 'postgres')
     db_host = _host_setting()
@@ -96,7 +96,7 @@ def _validate_key(key: str) -> str:
     return key
 
 
-def cmd_get(engine, key: str) -> int:
+def cmd_get(engine: Engine, key: str) -> int:
     """Print a stored auth-config value, or ``UNSET`` when no row exists."""
     with engine.connect() as conn:
         row = conn.execute(
@@ -107,7 +107,7 @@ def cmd_get(engine, key: str) -> int:
     return 0
 
 
-def cmd_set(engine, key: str, value: str) -> int:
+def cmd_set(engine: Engine, key: str, value: str) -> int:
     """Upsert a boolean auth-config value.
 
     Args:
@@ -143,7 +143,7 @@ def cmd_set(engine, key: str, value: str) -> int:
     return 0
 
 
-def cmd_restore(engine, key: str, prior_value: str) -> int:
+def cmd_restore(engine: Engine, key: str, prior_value: str) -> int:
     """Put a setting back to its earlier value, deleting the row when it was unset."""
     if prior_value == UNSET:
         with engine.begin() as conn:

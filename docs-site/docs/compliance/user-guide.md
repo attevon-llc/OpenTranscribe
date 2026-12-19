@@ -23,7 +23,7 @@ are granted, declined, withdrawn or not yet decided, with the profiles listed an
 Voice identification can also be switched off for your account in your privacy settings; that
 stops new voiceprints without deleting the old ones.
 
-{/*shot: privacy-my-exports*/}
+![/settings > Privacy & data rights > My data: Consent summary and a ready export](/img/screenshots/settings/privacy-my-exports.png)
 
 ## My exports
 
@@ -51,7 +51,7 @@ rectification, restriction or objection, with a message of up to 2000 characters
 - Every request shows its status, its deadline and, when closed, how it was answered.
 - **Cancel** withdraws a request that is still open.
 
-{/*shot: privacy-speaker-profile-consent*/}
+![Speakers > Profiles > Voice identification consent: Record consent form](/img/screenshots/speakers/privacy-speaker-profile-consent.png)
 
 ## Speaker profiles
 

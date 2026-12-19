@@ -74,12 +74,12 @@ def compute_diff(a: dict, b: dict) -> list[Difference]:
     return out
 
 
-def _short(v, limit=160) -> str:
+def _short(v: object, limit: int = 160) -> str:
     s = json.dumps(v, sort_keys=True, default=repr)
     return s if len(s) <= limit else s[: limit - 3] + '...'
 
 
-def _change(old, new, limit=110) -> str:
+def _change(old: object, new: object, limit: int = 110) -> str:
     """Describe WHERE two values differ, not just that they do (truncated heads look identical)."""
     if isinstance(old, dict) and isinstance(new, dict):
         keys = [k for k in sorted(set(old) | set(new)) if old.get(k) != new.get(k)]

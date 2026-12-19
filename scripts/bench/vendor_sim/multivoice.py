@@ -23,6 +23,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import TypedDict
 
 import numpy as np
 from sklearn.cluster import KMeans
@@ -95,7 +96,16 @@ def _decidable(samples: Sequence[Sample], stat: str) -> list[Sample]:
     return [s for s in samples if s.value(stat) is not None]
 
 
-def roc(samples: Sequence[Sample], stat: str) -> dict[str, float | list[float]] | None:
+class RocCurve(TypedDict):
+    """The ROC points of one statistic and its area."""
+
+    auc: float
+    fpr: list[float]
+    tpr: list[float]
+    score_thresholds: list[float]
+
+
+def roc(samples: Sequence[Sample], stat: str) -> RocCurve | None:
     """The ROC of ``stat`` over the decidable samples, or ``None`` without both classes."""
     rows = _decidable(samples, stat)
     truth = np.array([s.multi for s in rows], dtype=int)

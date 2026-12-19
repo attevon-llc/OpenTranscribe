@@ -13,23 +13,8 @@ from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 
-import pytest
-
 from app.auth import lockout
-from app.auth import lockout_store
 from app.auth.lockout import LockoutRecord
-from app.auth.process_auth_settings import publish_process_auth_setting
-
-
-@pytest.fixture
-def memory_store(monkeypatch) -> lockout_store.InMemoryLockoutStore:
-    store = lockout_store.InMemoryLockoutStore()
-    monkeypatch.setattr(lockout_store, "_redis_client", None)
-    monkeypatch.setattr(lockout_store, "_get_redis_client", lambda: None)
-    monkeypatch.setattr(lockout_store, "_in_memory_store", store)
-    monkeypatch.setattr(lockout_store, "_store_initialized", True)
-    publish_process_auth_setting("account_lockout_enabled", True)
-    return store
 
 
 def test_a_malformed_record_beside_a_locked_one_lists_the_locked_one(

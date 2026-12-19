@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 from app.api.endpoints.auth import get_current_admin_user
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
+from app.api.response_docs import json_download_response
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
@@ -210,7 +211,11 @@ def list_takedown_notices(
     return TakedownNoticeList(notices=notices_out(db, rows), limit=limit, next_cursor=next_cursor)
 
 
-@router.get("/takedown-notices/export")
+@router.get(
+    "/takedown-notices/export",
+    response_class=Response,
+    responses=json_download_response("One row per covered file, as a download.", "text/csv"),
+)
 @limiter.limit(TAKEDOWN_EXPORT_RATE_LIMIT, key_func=user_or_ip_key)
 def export_takedown_notices(
     request: Request,

@@ -64,13 +64,27 @@ env:
   SEAM_GUARD_HOOKS: guard-naming-leaks
   # The engine Rust gates run in engine.yml (one runner, with cargo-deny installed), so both legs
   # skip them here instead of running each twice. backend/tests/unit/tooling/test_engine_gates_wired.py
-  # fails if this list and the engine hooks or engine.yml disagree.
-  ENGINE_GATE_HOOKS: engine-fmt,engine-clippy,engine-test,engine-doc,engine-deny,engine-shear,engine-kernels
+  # fails if this list and the engine hooks or engine.yml disagree. engine-check and engine-patched
+  # were missing, so the push leg compiled the whole engine on EVERY PR (engine.yml is path-gated
+  # and runs both arms on the PRs that touch engine/).
+  ENGINE_GATE_HOOKS: engine-fmt,engine-clippy,engine-test,engine-doc,engine-deny,engine-shear,engine-kernels,engine-check,engine-patched
   # helm-static (pre-push) runs deploy/helm/tests/static.sh, which helm.yml already runs in CI as its
-  # own required check, so the pre-push leg here skips it instead of running the chart gate twice.
+  # own required check on every deploy/helm/ change, and that script's first check is the same
+  # `helm lint --strict`, same image and values file, that the helm-lint commit hook runs. Both legs
+  # skip both hooks instead of linting the chart twice per PR (helm-lint added in pass 2).
   # backend/tests/unit/tooling/test_superseded_hook_skips.py pins the entry equal to helm.yml's run.
-  CHART_GATE_HOOKS: helm-static
+  CHART_GATE_HOOKS: helm-static,helm-lint
   FRONTEND_ONLY_HOOKS: frontend-check,i18n-parity,frontend-build,guard-style-literals,guard-eslint-ratchet,guard-svelte-unused,guard-nuia,guard-unused-css,guard-knip,guard-knip-production,eslint-typed,guard-stylelint-staged,guard-stylelint
+  # Hooks that need the Rust toolchain here: the spike workspace gates and guard-rust-unused-pub
+  # (the engine gates run in engine.yml). Skipped in both legs unless the PR touches the `rust`
+  # paths of the `changes` job, and the toolchain, cargo tools and cargo cache steps are skipped
+  # with them, so a PR that touches no Rust pays for none of it (pipeline review row N7).
+  # test_superseded_hook_skips.py fails if the list or the filter stops covering a hook's files.
+  RUST_HOOKS: engine-spikes-fmt,engine-spikes-clippy,engine-spikes-test,engine-spikes-doc,engine-spikes-deny,engine-spikes-shear,whisper-native-fmt,whisper-native-clippy,whisper-native-shear,whisper-native-test,whisper-native-doc-deny,guard-rust-unused-pub
+  # The two hooks that install docs-site (docs-build at the push stage, docs-typecheck at the commit
+  # stage) are skipped unless the PR touches the `docs` paths: a backend-only PR no longer pays an
+  # uncached `npm ci` of docs-site and a Docusaurus build (pipeline review row N8).
+  DOCS_HOOKS: docs-build,docs-typecheck
 
 jobs:
   # The two hook tiers run in PARALLEL legs of one matrix (issue #1099): measured on master PR
@@ -82,6 +96,8 @@ jobs:
     name: Pre-commit hooks (${{ matrix.stage }})
     needs: changes
     runs-on: ubuntu-latest
+    # About three times the measured run (each leg measured 8 to 9 min (issue #1099)); the default is 360 min.
+    timeout-minutes: 30
     permissions:
       contents: read
     strategy:
@@ -100,8 +116,13 @@ jobs:
         with:
           cache: "pip"
 
+      # When the docs hooks run (they `npm ci` docs-site), its lock keys the npm cache too, so the
+      # cache entry they save holds the docs-site packages; otherwise the frontend lock alone, as
+      # before (pipeline review row N8).
       - name: Set up Node.js
         uses: ./.github/actions/setup-frontend-node
+        with:
+          cache-dependency-path: ${{ (needs.changes.outputs.docs == 'true' || github.event_name == 'workflow_dispatch') && '*/package-lock.json' || 'frontend/package-lock.json' }}
 
       - name: Install system dependencies
         run: |
@@ -120,13 +141,32 @@ jobs:
       # need them: the shear hooks run at the commit stage, the deny hooks at both. (The engine/
       # gates run in engine.yml, not here.)
       - name: Install the spike workspace's Rust toolchain
+        if: needs.changes.outputs.rust == 'true' || github.event_name == 'workflow_dispatch'
         working-directory: tools/engine-spikes
         run: rustup toolchain install && rustc --version
 
       - name: Install cargo-deny and cargo-shear
+        if: needs.changes.outputs.rust == 'true' || github.event_name == 'workflow_dispatch'
         uses: ./.github/actions/setup-cargo-tools
         with:
           shear: "true"
+
+      # The registry and the hooks' build output (.claude/tmp/cargo-target: the spike workspace,
+      # whisper-native and unused-pub targets), as engine.yml caches its own. Keyed per stage
+      # (the legs build different targets) on the lock and toolchain files that decide the build
+      # (actions/cache docs: https://github.com/actions/cache#creating-a-cache-key).
+      - name: Cache cargo registry and the hook build output
+        if: needs.changes.outputs.rust == 'true' || github.event_name == 'workflow_dispatch'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            .claude/tmp/cargo-target
+          key: cargo-hooks-${{ matrix.stage }}-${{ runner.os }}-${{ hashFiles('tools/engine-spikes/**/Cargo.lock', 'tools/engine-spikes/rust-toolchain.toml', 'engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+          restore-keys: |
+            cargo-hooks-${{ matrix.stage }}-${{ runner.os }}-
 
       # Hook environments (ruff, mypy, node, ...) are rebuilt from scratch on a miss; keyed on
       # the config hash, per the actions/cache docs. The key carries the stage so the two
@@ -172,7 +212,7 @@ jobs:
           # scripts/guards/) cannot find anything on a PR that touches neither; `--all-files`
           # would still run them, which is what made a backend-only PR pay for npm and vite.
           # The `changes` job's frontend filter includes the same roots, plus the hook config.
-          SKIP: ${{ format('{0},{1},{2},{3},{4}', env.SUPERSEDED_COMMIT_HOOKS, env.VACUOUS_COMMIT_HOOKS, env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && env.FRONTEND_ONLY_HOOKS || '') }}
+          SKIP: ${{ format('{0},{1},{2},{3},{4},{5},{6},{7}', env.SUPERSEDED_COMMIT_HOOKS, env.VACUOUS_COMMIT_HOOKS, env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, env.CHART_GATE_HOOKS, needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && env.FRONTEND_ONLY_HOOKS || '', needs.changes.outputs.rust != 'true' && github.event_name != 'workflow_dispatch' && env.RUST_HOOKS || '', needs.changes.outputs.docs != 'true' && github.event_name != 'workflow_dispatch' && env.DOCS_HOOKS || '') }}
 
       # The check-parity-ledger hook compares the staged change with HEAD; in CI the index IS HEAD,
       # so the `--all-files` run above passes it vacuously. This step is the real check: the
@@ -194,9 +234,10 @@ jobs:
       # for a PR — docker-publish.yml is workflow_dispatch-only) and the recursive
       # `bandit -r backend/` scan.
       #
-      # `--show-diff-on-failure` is kept: shared pre-commit-hooks entries such as
-      # trailing-whitespace/end-of-file-fixer declare pre-push in their own stages and can
-      # rewrite files here too.
+      # `--show-diff-on-failure` is kept because a push-stage hook can still rewrite a file. The
+      # upstream fixers (trailing-whitespace, end-of-file-fixer, shfmt) no longer run here: their
+      # manifests name pre-push too, so the config pins each remote hook to `stages:
+      # [pre-commit]` (test_precommit_stage_ci_parity.py, pipeline review row N4).
       #
       # backend/tests/unit/tooling/test_precommit_stage_ci_parity.py fails the build if any stage a
       # hook is assigned to has no CI invocation. That includes guard-hidden-mypy (the errors a
@@ -210,7 +251,7 @@ jobs:
           # Needs the backend venv's torch; the backend-tests job runs the same
           # `generate-openapi.py --check` as a required step. The frontend-only hooks are also
           # skipped when the PR does not touch the frontend (see the pre-commit stage above).
-          SKIP: ${{ needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && format('openapi-snapshot,{0},{1},{2},{3}', env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, env.CHART_GATE_HOOKS, env.FRONTEND_ONLY_HOOKS) || format('openapi-snapshot,{0},{1},{2}', env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, env.CHART_GATE_HOOKS) }}
+          SKIP: ${{ format('openapi-snapshot,{0},{1},{2},{3},{4},{5}', env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, env.CHART_GATE_HOOKS, needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && env.FRONTEND_ONLY_HOOKS || '', needs.changes.outputs.rust != 'true' && github.event_name != 'workflow_dispatch' && env.RUST_HOOKS || '', needs.changes.outputs.docs != 'true' && github.event_name != 'workflow_dispatch' && env.DOCS_HOOKS || '') }}
 
       # Loads the FFmpeg.wasm core cached above in Chromium through @ffmpeg/ffmpeg's own worker
       # and extracts audio from a committed MP4. It proves what no other step does: the core
@@ -259,6 +300,8 @@ jobs:
     needs: pre-commit-stage
     if: always()
     runs-on: ubuntu-latest
+    # About three times the measured run (reads one result); the default is 360 min.
+    timeout-minutes: 5
     permissions: {}
     steps:
       - name: Every pre-commit stage must have succeeded
@@ -276,6 +319,8 @@ jobs:
   changes:
     name: Detect changed areas
     runs-on: ubuntu-latest
+    # About three times the measured run (measured 7 s); the default is 360 min.
+    timeout-minutes: 5
     permissions:
       contents: read
       # dorny/paths-filter lists the changed files through the pulls API on pull_request.
@@ -283,6 +328,8 @@ jobs:
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
+      rust: ${{ steps.filter.outputs.rust }}
+      docs: ${{ steps.filter.outputs.docs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -330,6 +377,24 @@ jobs:
               - '.pre-commit-config.yaml'
               - 'scripts/guards/**'
               - 'scripts/dev/frontend-check.sh'
+            # Everything the RUST_HOOKS check or are defined in (test_superseded_hook_skips.py).
+            rust:
+              - 'tools/engine-spikes/**'
+              - 'engine/**'
+              - 'scripts/engine/engine-spikes-gate.sh'
+              - 'scripts/guards/check_unused_pub.py'
+              - '.pre-commit-config.yaml'
+              - '.github/workflows/pre-commit.yml'
+              - '.github/actions/setup-cargo-tools/**'
+            # Everything the DOCS_HOOKS build or are defined in; the site reads ../VERSION.
+            docs:
+              - 'docs-site/**'
+              - 'VERSION'
+              - 'scripts/build/docs-build.sh'
+              - 'scripts/dev/link-shared-node-modules.sh'
+              - '.pre-commit-config.yaml'
+              - '.github/workflows/pre-commit.yml'
+              - '.github/actions/setup-frontend-node/**'
 
   # Resolves every backend requirements file with `pip install --dry-run` (nothing is
   # installed, no torch download beyond metadata) and fails on ResolutionImpossible. No
@@ -375,7 +440,7 @@ jobs:
     # pytest-xdist inside it (`-n auto` from pyproject). backend-shard-proof shows the groups
     # are disjoint and together equal the full collection, and backend-tests (the REQUIRED
     # check) merges the per-leg coverage and applies the pyproject fail_under floor.
-    # backend/.test_durations only balances the groups; a stale file never drops a test.
+    # backend/tests/.test_durations only balances the groups; a stale file never drops a test.
     name: Backend test shard ${{ matrix.group }}/8
     needs: changes
     permissions:
@@ -528,7 +593,7 @@ jobs:
           # merged report in backend-tests.
           python -m pytest tests/ -p tests.shard_manifest \
             --splits 8 --group ${{ matrix.group }} \
-            --splitting-algorithm duration_based_chunks --durations-path .test_durations \
+            --splitting-algorithm duration_based_chunks --durations-path tests/.test_durations \
             --cov=app --cov-report= --cov-fail-under=0 | tee pytest-output.txt
           {
             echo "## Backend test shard ${{ matrix.group }}/8"
@@ -548,26 +613,9 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-      # Same order as scripts/dev/frontend-check.sh: self-test the auditor, THEN run it.
-      # Duplicated with the pre-commit hooks on purpose — this is where the verdict
-      # belongs in the log, right next to the suite whose quality it is judging, and
-      # the auditor is stdlib-only so it costs ~10 s and needs no extra install.
-      #
-      # A detector that stops matching reports zero findings, which reads exactly like
-      # a clean suite. Never reorder these two steps.
-      - name: Self-test the test auditor
-        # Once per run, not once per shard: it does not depend on which tests ran.
-        if: matrix.group == 1
-        run: python3 scripts/guards/audit-tests.py --selftest
-
-      # Fails on any un-allowlisted test that passes whether the code works or not.
-      # Also prints the DEFERRED-WORK (BACKLOG) count from
-      # backend/tests/parity/audit-allowlist.txt, so a green gate is never mistaken for a
-      # clean tree, and fails on a stale allowlist entry so the list can only shrink.
-      - name: Audit backend test quality
-        # Once per run, not once per shard: it does not depend on which tests ran.
-        if: matrix.group == 1
-        run: python3 scripts/guards/audit-tests.py backend/tests
+      # The test auditor and its self-test are not steps here: the commit leg runs them as the
+      # audit-tests and audit-tests-selftest hooks on every PR (pipeline review row N6;
+      # test_superseded_hook_skips.py fails if a step runs the script a second time).
 
   # The proof that sharding is lossless (issue #1099): collects the WHOLE suite once, unsplit,
   # in parallel with the shards, and backend-tests compares its list with the union of the
@@ -849,6 +897,8 @@ jobs:
     needs: [changes, pre-commit-stage]
     if: always() && (needs.changes.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    # About three times the measured run (reads one result); the default is 360 min.
+    timeout-minutes: 5
     permissions: {}
     steps:
       - name: The push-stage leg ran the frontend suite and it passed

@@ -47,6 +47,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 from http_only import HttpRequest, http_opener
@@ -113,12 +114,15 @@ logger = logging.getLogger(__name__)
 _HTTP_OPENER = http_opener()
 
 
-def _request(url: str, method: str = 'GET', body: dict | None = None, timeout: int = 60):
+def _request(
+    url: str, method: str = 'GET', body: dict | None = None, timeout: int = 60
+) -> dict[str, Any]:
     data = json.dumps(body).encode() if body is not None else None
     req = HttpRequest(url, data=data, method=method, headers={'Content-Type': 'application/json'})
     try:
         with _HTTP_OPENER.open(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode())
+            parsed: dict[str, Any] = json.loads(resp.read().decode())
+            return parsed
     except urllib.error.HTTPError as exc:
         return {'__http_error__': exc.code, 'body': exc.read().decode()[:400]}
     except (OSError, ValueError) as exc:  # URLError, timeout, undecodable body: returned as data

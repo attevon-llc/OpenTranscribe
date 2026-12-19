@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sourced by scripts/test/e2e/update-visual-baselines.sh: git provenance, the per-baseline JSON sidecar
-# writer and its JSON helpers. Needs the caller's log(), colours, REPO_ROOT, SELECTED_SURFACES,
+# writer and its JSON helpers. Needs the caller's log_note (scripts/lib/log.sh), colours, REPO_ROOT, SELECTED_SURFACES,
 # SCREENSHOT_DIR, PROVENANCE_DIR, WORKDIR, REASON, FRESH_NAME, PORT_OFFSET, GPU_DEVICE, SEED_MANIFEST.
 
 # ---------------------------------------------------------------------------
@@ -32,13 +32,13 @@ resolve_git_provenance() {
 # `git_dirty: true` in every sidecar the run writes.
 warn_if_dirty() {
     $GIT_DIRTY || return 0
-    log ""
-    log "${YELLOW}⚠ The working tree is DIRTY (${GIT_DIRTY_COUNT} changed path(s)).${NC}"
-    log "${YELLOW}  Baselines captured now cannot be reproduced from ${GIT_SHA:0:12} by anyone"
-    log "  else, because the pixels come partly from uncommitted work. This will be"
-    log "  recorded as \"git_dirty\": true in each sidecar. Commit first if you want a"
-    log "  baseline someone else can regenerate.${NC}"
-    log ""
+    log_note ""
+    log_note "${YELLOW}⚠ The working tree is DIRTY (${GIT_DIRTY_COUNT} changed path(s)).${NC}"
+    log_note "${YELLOW}  Baselines captured now cannot be reproduced from ${GIT_SHA:0:12} by anyone"
+    log_note "  else, because the pixels come partly from uncommitted work. This will be"
+    log_note "  recorded as \"git_dirty\": true in each sidecar. Commit first if you want a"
+    log_note "  baseline someone else can regenerate.${NC}"
+    log_note ""
 }
 
 # One JSON sidecar per captured baseline. See the header for why per-surface and
@@ -88,8 +88,8 @@ record_provenance() {
 EOF
         done
     done
-    log "${GREEN}✔ Provenance written to ${PROVENANCE_DIR#"$REPO_ROOT"/}/${NC}"
-    $GIT_DIRTY && log "${YELLOW}  …recorded as captured from a DIRTY tree.${NC}"
+    log_note "${GREEN}✔ Provenance written to ${PROVENANCE_DIR#"$REPO_ROOT"/}/${NC}"
+    $GIT_DIRTY && log_note "${YELLOW}  …recorded as captured from a DIRTY tree.${NC}"
     return 0
 }
 

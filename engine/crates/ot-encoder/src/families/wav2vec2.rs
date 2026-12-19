@@ -500,7 +500,7 @@ impl AudioBackend for DeviceWav2vec2 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::audio::ConvLayer;
+    use crate::audio::wav2vec2_base_dims;
     use ot_nn::reference::conv::{Conv1d, im2col1d};
 
     #[test]
@@ -569,26 +569,7 @@ mod tests {
 
     #[test]
     fn twenty_seconds_of_scratch_is_about_a_fifth_of_a_gigabyte() {
-        let layer = |channels, kernel, stride| ConvLayer {
-            channels,
-            kernel,
-            stride,
-        };
-        let audio = AudioDims {
-            conv: vec![
-                layer(512, 10, 5),
-                layer(512, 3, 2),
-                layer(512, 3, 2),
-                layer(512, 3, 2),
-                layer(512, 3, 2),
-                layer(512, 2, 2),
-                layer(512, 2, 2),
-            ],
-            pos_conv_kernel: 128,
-            pos_conv_groups: 16,
-            sampling_rate: 16_000,
-            normalize: true,
-        };
+        let audio = wav2vec2_base_dims();
         let manifest = base_manifest(audio.clone());
         let [wave, wide, mid, x] = scratch_lens(&manifest, &audio, 320_000);
         assert_eq!(x, 999 * 768);
@@ -601,26 +582,7 @@ mod tests {
 
     #[test]
     fn the_largest_pass_holds_two_clips_of_the_longest_bucket() {
-        let layer = |channels, kernel, stride| ConvLayer {
-            channels,
-            kernel,
-            stride,
-        };
-        let audio = AudioDims {
-            conv: vec![
-                layer(512, 10, 5),
-                layer(512, 3, 2),
-                layer(512, 3, 2),
-                layer(512, 3, 2),
-                layer(512, 3, 2),
-                layer(512, 2, 2),
-                layer(512, 2, 2),
-            ],
-            pos_conv_kernel: 128,
-            pos_conv_groups: 16,
-            sampling_rate: 16_000,
-            normalize: true,
-        };
+        let audio = wav2vec2_base_dims();
         let manifest = base_manifest(audio.clone());
         let buckets = buckets_of(&manifest, &audio);
         let [wave, wide, mid, x] = pass_scratch(&manifest, &audio, &buckets);

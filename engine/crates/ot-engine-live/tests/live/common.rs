@@ -2,16 +2,17 @@
 //! route. The key pairs and the in-memory `jti` store are the crate's `testing` module.
 
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_live::auth::{KeySet, LiveClaims};
 use ot_engine_live::control::{Checkpoint, ControlError, LiveControl, SessionEnd};
 use ot_engine_live::parts::LiveParts;
-use ot_engine_live::protocol::{Captions, IdentityDisplay, LiveEngineKind};
+use ot_engine_live::protocol::{Captions, IdentityDisplay, LiveEngineKind, ServerEvent};
 use ot_engine_live::revoke::Revocations;
 use ot_engine_live::service::{LiveService, LiveSettings, SessionAdmission};
+use ot_engine_live::sink::EventSink;
 use ot_engine_live::slots::SlotTable;
 pub(crate) use ot_engine_live::testing::{MemJti, TestKey};
 use tokio_util::sync::CancellationToken;
@@ -167,4 +168,19 @@ pub(crate) async fn serve_with(
         control,
         _dir: dir,
     }
+}
+
+/// Drains `sink` until `done` accepts what has arrived; fails after five seconds.
+pub(crate) fn collect_until(
+    sink: &EventSink,
+    done: impl Fn(&[ServerEvent]) -> bool,
+) -> Vec<ServerEvent> {
+    let mut got = Vec::new();
+    let give_up = Instant::now() + Duration::from_secs(5);
+    while !done(&got) {
+        assert!(Instant::now() < give_up, "timed out; got {got:?}");
+        got.extend(sink.drain().into_iter().map(|f| f.event));
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    got
 }

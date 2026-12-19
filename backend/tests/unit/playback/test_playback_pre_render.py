@@ -353,17 +353,18 @@ class _Retrying:
         raise Retry()
 
 
-def _run_task(file_uuid: str) -> _Retrying:
+def _run_task(file_uuid: str, monkeypatch: pytest.MonkeyPatch) -> _Retrying:
     bound = _Retrying()
+    monkeypatch.setattr(tasks.pre_render_playback, "retry", bound.retry)
     with pytest.raises(Retry):
-        tasks.pre_render_playback._orig_run.__func__(bound, file_uuid)
+        tasks.pre_render_playback.run(file_uuid)
     return bound
 
 
 def test_the_task_retries_instead_of_waiting_while_the_engine_renders(
-    row, engine, bucket, own_session
+    row, engine, bucket, own_session, monkeypatch
 ):
-    bound = _run_task(str(row.uuid))
+    bound = _run_task(str(row.uuid), monkeypatch)
 
     assert [r["countdown"] for r in bound.retries] == [
         playback_constants.PLAYBACK_PRE_RENDER_POLL_SECONDS
@@ -379,15 +380,16 @@ def test_the_task_retries_when_the_engine_is_unreachable(
 
     monkeypatch.setattr(engine_playback, "render_progress", _down)
 
-    bound = _run_task(str(row.uuid))
+    bound = _run_task(str(row.uuid), monkeypatch)
 
     assert isinstance(bound.retries[0]["exc"], engine_playback.PlaybackUnavailableError)
 
 
-def test_the_task_reports_a_stored_render(row, engine, bucket, own_session):
+def test_the_task_reports_a_stored_render(row, engine, bucket, own_session, monkeypatch):
     engine.progress = engine_playback.RenderProgress("done", 3, 3)
+    monkeypatch.setattr(tasks.pre_render_playback, "retry", _Retrying().retry)
 
-    assert tasks.pre_render_playback._orig_run.__func__(_Retrying(), str(row.uuid)) == {
+    assert tasks.pre_render_playback.run(str(row.uuid)) == {
         "status": "stored",
         "segments": 3,
     }

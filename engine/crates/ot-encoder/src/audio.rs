@@ -209,32 +209,36 @@ pub(crate) fn normalize(clip: &[f32]) -> Vec<f32> {
         .collect()
 }
 
+/// The wav2vec2-base front end, for the tests of this crate.
+#[cfg(test)]
+pub(crate) fn wav2vec2_base_dims() -> AudioDims {
+    let layer = |channels, kernel, stride| ConvLayer {
+        channels,
+        kernel,
+        stride,
+    };
+    AudioDims {
+        conv: vec![
+            layer(512, 10, 5),
+            layer(512, 3, 2),
+            layer(512, 3, 2),
+            layer(512, 3, 2),
+            layer(512, 3, 2),
+            layer(512, 2, 2),
+            layer(512, 2, 2),
+        ],
+        pos_conv_kernel: 128,
+        pos_conv_groups: 16,
+        sampling_rate: 16_000,
+        normalize: true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn base() -> AudioDims {
-        let layer = |channels, kernel, stride| ConvLayer {
-            channels,
-            kernel,
-            stride,
-        };
-        AudioDims {
-            conv: vec![
-                layer(512, 10, 5),
-                layer(512, 3, 2),
-                layer(512, 3, 2),
-                layer(512, 3, 2),
-                layer(512, 3, 2),
-                layer(512, 2, 2),
-                layer(512, 2, 2),
-            ],
-            pos_conv_kernel: 128,
-            pos_conv_groups: 16,
-            sampling_rate: 16_000,
-            normalize: true,
-        }
-    }
+    use super::wav2vec2_base_dims as base;
 
     #[test]
     fn wav2vec2_base_gives_a_frame_per_20_ms() {

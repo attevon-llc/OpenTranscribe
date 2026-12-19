@@ -34,9 +34,11 @@ import os
 import re
 import struct
 import uuid
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, cast, override
+
+from mock_http import JsonHandler
 
 # Scenario models, selected per-job via the `custom_vocabulary`-sibling field
 # `?scenario=` query param on POST /v2/transcription (not a server-start env
@@ -196,22 +198,8 @@ def _parse_multipart(body: bytes, content_type: str) -> dict[str, bytes]:
     return parts
 
 
-class Handler(BaseHTTPRequestHandler):
+class Handler(JsonHandler):
     """HTTP handler serving canned ASR responses and recording the last request."""
-
-    protocol_version = 'HTTP/1.1'
-
-    def log_message(self, fmt, *args):  # quieter console
-        """Print request log lines to stdout instead of stderr."""
-        print(f'  {self.address_string()} {fmt % args}')
-
-    def _json(self, payload: dict, status: int = 200) -> None:
-        body = json.dumps(payload).encode()
-        self.send_response(status)
-        self.send_header('Content-Type', 'application/json')
-        self.send_header('Content-Length', str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
 
     def _self_base(self) -> str:
         host = (
@@ -220,6 +208,7 @@ class Handler(BaseHTTPRequestHandler):
         )
         return f'http://{host}'
 
+    @override
     def do_GET(self) -> None:
         """Serve the liveness probe and the recorded-request endpoint."""
         if self.path.rstrip('/') == '/v2/live':
@@ -305,6 +294,7 @@ class Handler(BaseHTTPRequestHandler):
             }
         )
 
+    @override
     def do_POST(self) -> None:
         """Serve the mock transcription endpoints."""
         length = int(self.headers.get('Content-Length') or 0)

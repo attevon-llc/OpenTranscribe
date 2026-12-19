@@ -28,6 +28,7 @@ from fastapi import Query
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+from app.api.response_docs import body_response
 from app.api.service_scopes import MediaReadContext
 from app.api.service_scopes import MediaReadUser
 from app.db.base import get_db
@@ -43,7 +44,11 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-@router.get("/{file_uuid}/captions", response_class=Response)
+@router.get(
+    "/{file_uuid}/captions",
+    response_class=Response,
+    responses=body_response("The caption track.", "text/vtt"),
+)
 def get_caption_track(
     file_uuid: UUID,
     current_user: MediaReadUser,

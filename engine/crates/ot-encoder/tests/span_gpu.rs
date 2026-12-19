@@ -26,13 +26,13 @@
 mod gliner_refs;
 
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use gliner_refs::{Case, Row, batch, case, compare, model};
 use ot_encoder::device::{CudaSpan, EncoderDevice, Launch};
 use ot_encoder::manifest::WeightDtype;
 use ot_encoder::program::Precision;
-use ot_encoder::span::{SpanBackend, SpanScores};
+use ot_encoder::span::{SpanBackend, SpanBatch, SpanScores};
 
 /// The plan's bound on a span probability (section 3.1 row 11).
 const SCORE_ABS: f32 = 2e-3;
@@ -52,6 +52,30 @@ fn device() -> Option<Arc<EncoderDevice>> {
     Some(EncoderDevice::open(0).unwrap())
 }
 
+/// The graph launcher's scores of `batch` on its replay, and how long the replay took; asserts
+/// that the replay equals the first run and the eager launcher's.
+fn replayed(
+    graphs: &CudaSpan,
+    eager: &CudaSpan,
+    name: &str,
+    batch: &SpanBatch,
+) -> (Vec<SpanScores>, Duration) {
+    let first = graphs.scores(batch).unwrap();
+    let started = Instant::now();
+    let replay = graphs.scores(batch).unwrap();
+    let took = started.elapsed();
+    assert_eq!(
+        first, replay,
+        "{name}: the replay differs from the first run"
+    );
+    assert_eq!(
+        eager.scores(batch).unwrap(),
+        replay,
+        "{name}: graphs differ from eager"
+    );
+    (replay, took)
+}
+
 #[test]
 fn span_probabilities_track_gliner_within_the_plan_bound() {
     let Some(device) = device() else {
@@ -63,19 +87,7 @@ fn span_probabilities_track_gliner_within_the_plan_bound() {
     for name in ["pii", "e21", "edge"] {
         let (case, logits) = case(name);
         let batch = batch(&case);
-        let first = graphs.scores(&batch).unwrap();
-        let started = Instant::now();
-        let replay = graphs.scores(&batch).unwrap();
-        let took = started.elapsed();
-        assert_eq!(
-            first, replay,
-            "{name}: the replay differs from the first run"
-        );
-        assert_eq!(
-            eager.scores(&batch).unwrap(),
-            replay,
-            "{name}: graphs differ from eager"
-        );
+        let (replay, took) = replayed(&graphs, &eager, name, &batch);
         let (worst, mean) = compare(name, &case, &replay, &logits);
         eprintln!(
             "{name}: {} rows, max |Δ| {worst:.3e}, mean |Δ| {mean:.3e}, {:.2} ms a batch",
@@ -116,19 +128,7 @@ fn the_fp32_backbone_tracks_gliner_far_inside_the_plan_bound() {
     for name in ["pii", "e21", "edge"] {
         let (case, logits) = case(name);
         let batch = batch(&case);
-        let first = graphs.scores(&batch).unwrap();
-        let started = Instant::now();
-        let replay = graphs.scores(&batch).unwrap();
-        let took = started.elapsed();
-        assert_eq!(
-            first, replay,
-            "{name}: the replay differs from the first run"
-        );
-        assert_eq!(
-            eager.scores(&batch).unwrap(),
-            replay,
-            "{name}: graphs differ from eager"
-        );
+        let (replay, took) = replayed(&graphs, &eager, name, &batch);
         fp16.scores(&batch).unwrap();
         let started = Instant::now();
         fp16.scores(&batch).unwrap();

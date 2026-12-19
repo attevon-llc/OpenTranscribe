@@ -28,6 +28,10 @@ import json
 import logging
 import sys
 import uuid
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from opensearchpy import OpenSearch
 
 logger = logging.getLogger(__name__)
 
@@ -118,7 +122,7 @@ def _embeddings(file_uuid: str) -> dict:
     }
 
 
-def _client():
+def _client() -> OpenSearch:
     from app.services.opensearch_service.client import get_opensearch_client
 
     client = get_opensearch_client()
@@ -127,7 +131,7 @@ def _client():
     return client
 
 
-def _concrete_speaker_indices(client) -> list[str]:
+def _concrete_speaker_indices(client: OpenSearch) -> list[str]:
     """Every existing speaker index the purge covers, minus the alias (the same documents again).
 
     The app's own list (``speaker_embedding_indices``), so it follows the index the release

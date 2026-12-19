@@ -19,7 +19,7 @@ def write_reports(
     corpus_name: str | None = None,
     run_label: str = '',
     run_meta: dict | None = None,
-):
+) -> None:
     """Write CSV reports, machine-readable metrics.json, and final summary."""
     output_dir.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now().astimezone().strftime('%Y%m%d_%H%M%S')

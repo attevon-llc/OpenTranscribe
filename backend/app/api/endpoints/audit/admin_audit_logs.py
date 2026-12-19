@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.api.audit_paging import audit_cursor_param
 from app.api.endpoints.auth import get_current_active_superuser
 from app.api.endpoints.auth import get_current_admin_user
+from app.api.response_docs import json_download_response
 from app.auth.password_aging import password_expiry_cutoff
 from app.core.config import settings
 from app.db.base import get_db
@@ -123,7 +124,11 @@ def get_audit_logs(
     return result
 
 
-@router.get("/audit-logs/export")
+@router.get(
+    "/audit-logs/export",
+    response_class=Response,
+    responses=json_download_response("The audit events as a download.", "text/csv"),
+)
 def export_audit_logs(
     request: Request,
     export_format: str = Query("csv", description="Export format (csv or json)"),

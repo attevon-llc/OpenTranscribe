@@ -25,12 +25,12 @@ test and every hook still runs; only the wall clock changes.
 - **Backend tests are sharded** into 8 matrix legs ("Backend test shard N/8") with
   [pytest-split](https://jerry-git.github.io/pytest-split/) (`--splits 8 --group N`,
   `duration_based_chunks`), each leg still running pytest-xdist inside. The groups are
-  balanced from `backend/.test_durations` (per-test seconds). **A stale file only unbalances
+  balanced from `backend/tests/.test_durations` (per-test seconds). **A stale file only unbalances
   the legs; it can never drop a test.** Refresh it after large test additions, from a quiet
   checkout with a database (use `-n auto`, not a fixed count):
 
   ```bash
-  cd backend && python -m pytest tests --store-durations --durations-path .test_durations -n auto
+  cd backend && python -m pytest tests --store-durations --durations-path tests/.test_durations -n auto
   ```
 
   The command writes one compact JSON object; re-sorting the keys and putting one entry per

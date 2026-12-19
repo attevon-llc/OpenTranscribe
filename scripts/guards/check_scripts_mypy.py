@@ -29,6 +29,23 @@ import check_hidden_mypy as hidden
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PACKAGES = ('.',)
+# Script directories whose modules sibling scripts import by bare name (the script's own directory
+# is on sys.path at run time). Two directories that both hold a module of one name must not both
+# be listed: mypy would resolve the import to the first.
+IMPORT_ROOTS = (
+    'scripts/guards',
+    'scripts/lib',
+    'scripts/ops',
+    'scripts/dev',
+    'scripts/test',
+    'scripts/bench',
+    'scripts/bench/live_goldens',
+    'scripts/bench/perf/load',
+    'scripts/bench/pii_oracle',
+    'scripts/bench/encoder_oracle',
+    'scripts/engine',
+    'scripts/engine/fixtures',
+)
 
 
 def _mypy_env(root: Path) -> dict[str, str]:
@@ -41,7 +58,7 @@ def _mypy_env(root: Path) -> dict[str, str]:
     ``MYPYPATH`` names those roots; see mypy docs, "Running mypy and managing imports" >
     "How imports are found" (https://mypy.readthedocs.io/en/stable/running_mypy.html).
     """
-    roots = [root / 'scripts' / name for name in ('guards', 'lib', 'ops', 'dev')]
+    roots = [root / name for name in IMPORT_ROOTS]
     existing = os.environ.get('MYPYPATH')
     parts = [str(p) for p in roots] + ([existing] if existing else [])
     return {**os.environ, 'MYPYPATH': os.pathsep.join(parts)}
@@ -67,11 +84,6 @@ def scripts_errors(root: Path) -> dict[str, int]:
                 # One cache per package layout: mypy reports a module under the path its
                 # cache entry was written for, so a moved package kept its old path.
                 str(state / f'mypy-{zlib.crc32(" ".join(targets).encode()):08x}'),
-                # This ratchet predates the typed-defs rule and the per-module import list of
-                # [tool.mypy]; both are for backend/app, so the scripts run keeps its old terms.
-                '--allow-untyped-defs',
-                '--allow-incomplete-defs',
-                '--ignore-missing-imports',
                 '--no-color-output',
                 '--no-error-summary',
                 '--show-error-codes',

@@ -17,6 +17,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.auth import lockout_store
+from app.auth.process_auth_settings import publish_process_auth_setting
+
 
 @pytest.fixture
 def org_context(monkeypatch) -> Callable[..., None]:
@@ -263,3 +266,15 @@ def dispatch_calls(monkeypatch):
         "app.api.endpoints.files.bulk_rework_actions.dispatch_transcription_pipeline", _spy
     )
     return calls
+
+
+@pytest.fixture
+def memory_store(monkeypatch) -> lockout_store.InMemoryLockoutStore:
+    """An in-memory lockout store with account lockout switched on, for one test."""
+    store = lockout_store.InMemoryLockoutStore()
+    monkeypatch.setattr(lockout_store, "_redis_client", None)
+    monkeypatch.setattr(lockout_store, "_get_redis_client", lambda: None)
+    monkeypatch.setattr(lockout_store, "_in_memory_store", store)
+    monkeypatch.setattr(lockout_store, "_store_initialized", True)
+    publish_process_auth_setting("account_lockout_enabled", True)
+    return store

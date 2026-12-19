@@ -31,6 +31,12 @@ SCIM_TYPE_TOO_MANY = "tooMany"
 SCIM_CONTENT_TYPE = "application/scim+json"
 
 
+class SCIMJSONResponse(JSONResponse):
+    """A JSON response carrying the SCIM media type, so the OpenAPI contract names it too."""
+
+    media_type = SCIM_CONTENT_TYPE
+
+
 class SCIMError(Exception):
     """An error to render as a SCIM Error resource."""
 

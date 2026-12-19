@@ -349,7 +349,6 @@ backend/tests/unit/tooling/test_xdist_group_is_honoured.py	2	conditional skips, 
 backend/tests/unit/media_sources/test_youtube_rate_limiter.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 engine/crates/ot-cluster/tests/cluster/bank_parity.rs	3	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 engine/crates/ot-cpu/tests/packed.rs	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
-engine/crates/ot-diart/tests/parity.rs	3	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 engine/crates/ot-encoder/tests/device_wav2vec2.rs	4	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 engine/crates/ot-encoder/tests/reference_real.rs	3	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 engine/crates/ot-encoder/tests/reference_wav2vec2.rs	2	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall

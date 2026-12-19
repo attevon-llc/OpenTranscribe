@@ -11,7 +11,7 @@ enforced mode.
 
 ## What is protected
 
-{/*shot: audit-log-record-protection*/}
+![/settings > Audit Logs: Audit record protection card with enforcement state](/img/screenshots/settings/audit-log-record-protection.png)
 
 | Table | The application may | Never pruned |
 |---|---|---|

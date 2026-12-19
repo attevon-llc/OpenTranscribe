@@ -54,7 +54,7 @@ import sys
 import time
 from contextlib import nullcontext
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, Any, cast
 
 import wn_regions
 from wn_common import (
@@ -73,6 +73,9 @@ from wn_hyp_files import (
     tokens_by_window,
 )
 from wn_windows import SR, decode_and_window, source_audio_path, window_audio
+
+if TYPE_CHECKING:
+    from faster_whisper.transcribe import TranscriptionOptions
 
 BATCH = 8
 HYP_SCHEMA = 'ot-parity-hyp/v1'
@@ -107,7 +110,7 @@ def cmd_dump(a: argparse.Namespace) -> None:
         print(f'{source}: {len(doc["windows"])} windows')
 
 
-def build_options(beam: int, hotwords: str | None):
+def build_options(beam: int, hotwords: str | None) -> TranscriptionOptions:
     """The pipeline's `TranscriptionOptions` for the product's decode (greedy temperature, no fallback)."""
     from faster_whisper.transcribe import TranscriptionOptions
 
@@ -186,7 +189,7 @@ def cmd_windows(a: argparse.Namespace) -> None:
     write_manifest(a.out)
 
 
-def words_from_segments(segments) -> list[dict]:
+def words_from_segments(segments: Any) -> list[dict]:
     """Flatten faster-whisper segments into a list of word dicts, skipping empty words."""
     words = []
     for segment in segments:
@@ -206,7 +209,7 @@ def words_from_segments(segments) -> list[dict]:
 
 
 def dump_file_windows(
-    model,
+    model: Any,
     entry: dict,
     path: Path,
     vad: dict | None,

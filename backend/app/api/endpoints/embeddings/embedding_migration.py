@@ -41,8 +41,10 @@ def _compute_ground_truth_status(db: Session) -> dict | None:
     Returns dict with stalled info or None if not stalled. Raises when the database or
     OpenSearch cannot be read: "not stalled" is a verdict, an outage is not one.
     """
-    from app.tasks.embedding_migration_v4_scope import _count_embeddable_speakers_per_file
-    from app.tasks.embedding_migration_v4_scope import _get_already_migrated_file_ids
+    from app.tasks.embeddings.embedding_migration_v4_scope import (
+        _count_embeddable_speakers_per_file,
+    )
+    from app.tasks.embeddings.embedding_migration_v4_scope import _get_already_migrated_file_ids
 
     completed_ids = completed_file_ids(db)
 
@@ -94,7 +96,9 @@ def get_migration_status(
     the index fields; ``mode_info``/``progress``/``stalled`` are always present
     (mode defaults to v4, progress to the not-running envelope).
     """
-    from app.tasks.embedding_migration_v4_scope import get_migration_status as read_status
+    from app.tasks.embeddings.embedding_migration_v4_scope import (
+        get_migration_status as read_status,
+    )
 
     try:
         status = read_status()

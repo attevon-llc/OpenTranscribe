@@ -176,8 +176,10 @@ def cmd_sherpa(args: argparse.Namespace) -> None:
 def _clips(clips_dir: Path) -> list[tuple[str, str, Path]]:
     out = []
     for lang_dir in sorted(p for p in clips_dir.iterdir() if p.is_dir()):
-        for wav in sorted(lang_dir.glob('*.wav')):
-            out.append((f'{lang_dir.name}/{wav.name}', lang_dir.name, wav))
+        out.extend(
+            (f'{lang_dir.name}/{wav.name}', lang_dir.name, wav)
+            for wav in sorted(lang_dir.glob('*.wav'))
+        )
     return out
 
 

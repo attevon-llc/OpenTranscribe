@@ -34,7 +34,7 @@ BACKEND = REPO_ROOT / "backend"
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "pre-commit.yml"
 GUARD = REPO_ROOT / "scripts" / "guards" / "check_shard_coverage.py"
 PRECOMMIT_CONFIG = REPO_ROOT / ".pre-commit-config.yaml"
-DURATIONS = BACKEND / ".test_durations"
+DURATIONS = BACKEND / "tests" / ".test_durations"
 
 pytestmark = pytest.mark.skipif(
     not WORKFLOW.is_file() or not GUARD.is_file(),
@@ -252,8 +252,6 @@ def test_single_run_backend_steps_still_run_once() -> None:
     for name in (
         "OpenAPI snapshot is current",
         "Pipeline docs tables are current",
-        "Self-test the test auditor",
-        "Audit backend test quality",
     ):
         assert steps[name].get("if") == "matrix.group == 1", (
             f"{name} would run N times or not at all"

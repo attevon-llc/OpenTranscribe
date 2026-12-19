@@ -27,12 +27,14 @@ SPIKES_TOOLCHAIN = REPO_ROOT / "tools" / "engine-spikes" / "rust-toolchain.toml"
 #: hook id -> (gate arm of the script, stage it runs at)
 GATES: dict[str, tuple[str, str]] = {
     "engine-fmt": ("fmt", "pre-commit"),
-    "engine-clippy": ("clippy", "pre-commit"),
+    "engine-clippy": ("clippy", "pre-push"),
     "engine-test": ("test", "pre-push"),
     "engine-doc": ("doc", "pre-push"),
     "engine-deny": ("deny", "pre-push"),
     "engine-shear": ("shear", "pre-commit"),
     "engine-kernels": ("kernels", "pre-commit"),
+    "engine-check": ("check", "pre-push"),
+    "engine-patched": ("patched", "pre-push"),
 }
 
 

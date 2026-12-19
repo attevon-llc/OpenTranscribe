@@ -244,7 +244,7 @@ def _alias_target(client: _Client, index_base: str) -> dict:
     return {'name': index_base, 'target': targets[0]}
 
 
-def do_export(client: _Client, index_base: str, out) -> int:
+def do_export(client: _Client, index_base: str, out: TextIO) -> int:
     """Write the manifest line plus ``_bulk``-ready pairs for every speaker index.
 
     Returns:
@@ -361,7 +361,7 @@ def do_import(client: _Client, stream: TextIO) -> dict[str, Any]:
     return manifest
 
 
-def do_verify(client: _Client, stream) -> list:
+def do_verify(client: _Client, stream: TextIO) -> list[str]:
     """Re-read the live cluster and compare it to the artifact.
 
     Returns:

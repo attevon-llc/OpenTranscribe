@@ -24,7 +24,7 @@ You can also assign files to collections during upload -- see [Organizing During
 
 Held files appear under a locked **Legal hold** entry that cannot be edited, shared or deleted, and held files cannot be added to or removed from collections. See [Legal holds](./legal-holds.md).
 
-{/*shot: collections-add-files*/}
+![Gallery > Organize > Add to Collection: Collection list with Add buttons for the selected files](/img/screenshots/gallery/collections-add-files.png)
 
 ![Gallery > Collections: Collection list, create and edit](/img/screenshots/gallery/collections-manage.png)
 
@@ -87,7 +87,7 @@ Create groups to organize team members for easier sharing:
 3. Name the group and add members
 4. Assign roles (member or admin)
 
-{/*shot: collections-share-dialog*/}
+![Gallery > Collections > Share Collection: A user chosen with the Viewer permission](/img/screenshots/gallery/collections-share-dialog.png)
 
 ### Sharing a Collection
 

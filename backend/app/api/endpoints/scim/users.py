@@ -20,8 +20,8 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.api.endpoints.scim.auth import require_scim_token
-from app.api.endpoints.scim.errors import SCIM_CONTENT_TYPE
 from app.api.endpoints.scim.errors import SCIMError
+from app.api.endpoints.scim.errors import SCIMJSONResponse
 from app.api.endpoints.scim.errors import bad_request
 from app.api.endpoints.scim.errors import conflict
 from app.api.endpoints.scim.errors import not_found
@@ -36,6 +36,8 @@ from app.schemas.scim import SCIMPatchRequest
 from app.schemas.scim import SCIMUserRequest
 from app.schemas.scim import list_response
 from app.schemas.scim import user_resource
+from app.schemas.scim_responses import SCIMUserList
+from app.schemas.scim_responses import SCIMUserResource
 from app.services.accounts.user_queries import get_user_by_uuid
 from app.services.scim import scim_service
 from app.services.scim.scim_queries import get_groups_of_user
@@ -53,7 +55,7 @@ USER_FILTER_ATTRS = ("userName", "externalId")
 
 def _scim_json(body: dict[str, Any], status_code: int = status.HTTP_200_OK) -> JSONResponse:
     """Render a SCIM body with the media type RFC 7644 §3.1 requires."""
-    return JSONResponse(status_code=status_code, content=body, media_type=SCIM_CONTENT_TYPE)
+    return SCIMJSONResponse(status_code=status_code, content=body)
 
 
 def _group_refs(db: Session, user: User) -> list[dict[str, str]]:
@@ -87,7 +89,7 @@ def _translate(exc: Exception) -> SCIMError:
     return SCIMError(status.HTTP_403_FORBIDDEN, str(exc), scim_type="mutability")
 
 
-@router.get("/Users")
+@router.get("/Users", response_model=SCIMUserList, response_class=SCIMJSONResponse)
 def list_users(
     request: Request,
     startIndex: int = Query(1),  # noqa: N803 - SCIM wire name
@@ -122,7 +124,7 @@ def list_users(
     )
 
 
-@router.get("/Users/{user_id}")
+@router.get("/Users/{user_id}", response_model=SCIMUserResource, response_class=SCIMJSONResponse)
 def get_user(
     user_id: str,
     db: Session = Depends(get_db),
@@ -133,7 +135,12 @@ def get_user(
     return _scim_json(user_resource(user, groups=_group_refs(db, user)))
 
 
-@router.post("/Users", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/Users",
+    status_code=status.HTTP_201_CREATED,
+    response_model=SCIMUserResource,
+    response_class=SCIMJSONResponse,
+)
 def create_user(
     payload: SCIMUserRequest,
     db: Session = Depends(get_db),
@@ -163,7 +170,7 @@ def create_user(
     return _scim_json(user_resource(user, groups=[]), status.HTTP_201_CREATED)
 
 
-@router.put("/Users/{user_id}")
+@router.put("/Users/{user_id}", response_model=SCIMUserResource, response_class=SCIMJSONResponse)
 def replace_user(
     user_id: str,
     payload: SCIMUserRequest,
@@ -198,7 +205,7 @@ def replace_user(
     return _scim_json(user_resource(updated, groups=_group_refs(db, updated)))
 
 
-@router.patch("/Users/{user_id}")
+@router.patch("/Users/{user_id}", response_model=SCIMUserResource, response_class=SCIMJSONResponse)
 def patch_user(
     user_id: str,
     payload: SCIMPatchRequest,

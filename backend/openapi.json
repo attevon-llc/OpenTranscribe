@@ -9279,6 +9279,25 @@
         "title": "FacetBucket",
         "type": "object"
       },
+      "FileForceDeleteResponse": {
+        "description": "``DELETE /files/{file_uuid}/force``.",
+        "properties": {
+          "file_uuid": {
+            "title": "File Uuid",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "file_uuid"
+        ],
+        "title": "FileForceDeleteResponse",
+        "type": "object"
+      },
       "FileMatch": {
         "description": "One match of a query in a file, for the \"show all matches\" list (#1076 SQ-P).",
         "properties": {
@@ -9348,6 +9367,42 @@
           "total"
         ],
         "title": "FileMatchPage",
+        "type": "object"
+      },
+      "FileRecoveryResponse": {
+        "description": "``POST /files/{file_uuid}/recover``.",
+        "properties": {
+          "file_id": {
+            "description": "The file's public UUID",
+            "title": "File Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "new_status": {
+            "title": "New Status",
+            "type": "string"
+          },
+          "recovery_attempts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Attempts"
+          }
+        },
+        "required": [
+          "message",
+          "file_id",
+          "new_status"
+        ],
+        "title": "FileRecoveryResponse",
         "type": "object"
       },
       "FileStatus": {
@@ -12783,6 +12838,26 @@
         "title": "LoginBannerResponse",
         "type": "object"
       },
+      "LogoutAllResponse": {
+        "description": "``POST /auth/logout/all``: how many refresh tokens the call revoked.",
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "sessions_revoked": {
+            "minimum": 0.0,
+            "title": "Sessions Revoked",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "message",
+          "sessions_revoked"
+        ],
+        "title": "LogoutAllResponse",
+        "type": "object"
+      },
       "MFADisableRequest": {
         "description": "Request to disable MFA for current user.",
         "properties": {
@@ -15393,6 +15468,20 @@
         "title": "MessageList",
         "type": "object"
       },
+      "MessageResponse": {
+        "description": "A one-line human-readable outcome.",
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "MessageResponse",
+        "type": "object"
+      },
       "MirrorDestinationStatus": {
         "description": "Status of one media-mirror destination.",
         "properties": {
@@ -16047,6 +16136,20 @@
           "already_notified"
         ],
         "title": "NotifyResponse",
+        "type": "object"
+      },
+      "OIDCAuthorizationUrl": {
+        "description": "``GET /auth/oidc/login``: where the browser is sent to sign in at the identity provider.",
+        "properties": {
+          "authorization_url": {
+            "title": "Authorization Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorization_url"
+        ],
+        "title": "OIDCAuthorizationUrl",
         "type": "object"
       },
       "OpenSearchSnapshotResult": {
@@ -20926,6 +21029,32 @@
         "title": "QuestionStats",
         "type": "object"
       },
+      "ReadinessResponse": {
+        "description": "Readiness: ``ready`` (200) or ``not_ready`` (503) with each probe's outcome.\n\nAttributes:\n    status: ``ready`` when every critical dependency answered.\n    checks: Probe name to its short outcome text (for example ``ok`` or an error class).",
+        "properties": {
+          "checks": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Checks",
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "not_ready"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "checks"
+        ],
+        "title": "ReadinessResponse",
+        "type": "object"
+      },
       "ReasoningCapability": {
         "description": "A model's MEASURED reasoning off-switch capability (issue #64).\n\n``off_switch`` is the only field a client should branch on, and only\n``\"works\"`` may render a control. The character counts are the evidence and\nexist so an operator can see *why* a toggle is absent; they are diagnostics,\nnot a contract.\n\n``probed_at`` is None when this model has never been probed — which is the\ndefault for every deployment, and renders no control.",
         "properties": {
@@ -22548,6 +22677,106 @@
         "title": "S3Status",
         "type": "object"
       },
+      "SCIMAttributeDefinition": {
+        "description": "One attribute definition of a schema (RFC 7643 §7).",
+        "properties": {
+          "caseExact": {
+            "title": "Caseexact",
+            "type": "boolean"
+          },
+          "multiValued": {
+            "title": "Multivalued",
+            "type": "boolean"
+          },
+          "mutability": {
+            "title": "Mutability",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "returned": {
+            "title": "Returned",
+            "type": "string"
+          },
+          "subAttributes": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subattributes"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "uniqueness": {
+            "title": "Uniqueness",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "multiValued",
+          "required",
+          "caseExact",
+          "mutability",
+          "returned",
+          "uniqueness"
+        ],
+        "title": "SCIMAttributeDefinition",
+        "type": "object"
+      },
+      "SCIMAuthenticationScheme": {
+        "description": "How a client authenticates to this SCIM server.",
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "primary": {
+            "title": "Primary",
+            "type": "boolean"
+          },
+          "specUri": {
+            "title": "Specuri",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "description",
+          "specUri",
+          "primary"
+        ],
+        "title": "SCIMAuthenticationScheme",
+        "type": "object"
+      },
       "SCIMEmail": {
         "description": "RFC 7643 §4.1.2 ``emails`` entry.",
         "properties": {
@@ -22580,6 +22809,142 @@
           }
         },
         "title": "SCIMEmail",
+        "type": "object"
+      },
+      "SCIMEmailOut": {
+        "description": "One ``emails`` entry.",
+        "properties": {
+          "primary": {
+            "title": "Primary",
+            "type": "boolean"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "primary",
+          "type"
+        ],
+        "title": "SCIMEmailOut",
+        "type": "object"
+      },
+      "SCIMFeatureFlag": {
+        "description": "A ``{\"supported\": bool}`` capability entry, with the limits some entries add.",
+        "properties": {
+          "maxOperations": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxoperations"
+          },
+          "maxPayloadSize": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxpayloadsize"
+          },
+          "maxResults": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxresults"
+          },
+          "supported": {
+            "title": "Supported",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "supported"
+        ],
+        "title": "SCIMFeatureFlag",
+        "type": "object"
+      },
+      "SCIMGroupList": {
+        "description": "A ``ListResponse`` of groups.",
+        "properties": {
+          "Resources": {
+            "items": {
+              "$ref": "#/components/schemas/SCIMGroupResource"
+            },
+            "title": "Resources",
+            "type": "array"
+          },
+          "itemsPerPage": {
+            "title": "Itemsperpage",
+            "type": "integer"
+          },
+          "schemas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Schemas",
+            "type": "array"
+          },
+          "startIndex": {
+            "title": "Startindex",
+            "type": "integer"
+          },
+          "totalResults": {
+            "title": "Totalresults",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schemas",
+          "totalResults",
+          "startIndex",
+          "itemsPerPage",
+          "Resources"
+        ],
+        "title": "SCIMGroupList",
+        "type": "object"
+      },
+      "SCIMGroupRefOut": {
+        "description": "A reference to a group of a user, or to a member of a group.",
+        "properties": {
+          "display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "SCIMGroupRefOut",
         "type": "object"
       },
       "SCIMGroupRequest": {
@@ -22625,6 +22990,45 @@
         "title": "SCIMGroupRequest",
         "type": "object"
       },
+      "SCIMGroupResource": {
+        "description": "A SCIM Group resource.",
+        "properties": {
+          "displayName": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/SCIMGroupRefOut"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/SCIMMetaOut"
+          },
+          "schemas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Schemas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "schemas",
+          "id",
+          "displayName",
+          "members",
+          "meta"
+        ],
+        "title": "SCIMGroupResource",
+        "type": "object"
+      },
       "SCIMMember": {
         "description": "A group member reference. ``value`` is the member resource's ``id``.",
         "properties": {
@@ -22652,6 +23056,47 @@
           }
         },
         "title": "SCIMMember",
+        "type": "object"
+      },
+      "SCIMMetaOut": {
+        "description": "The ``meta`` sub-attribute of a resource.",
+        "properties": {
+          "created": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "lastModified": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastmodified"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "resourceType": {
+            "title": "Resourcetype",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resourceType",
+          "location"
+        ],
+        "title": "SCIMMetaOut",
         "type": "object"
       },
       "SCIMName": {
@@ -22692,6 +23137,46 @@
           }
         },
         "title": "SCIMName",
+        "type": "object"
+      },
+      "SCIMNameOut": {
+        "description": "A user's ``name`` sub-attribute.",
+        "properties": {
+          "familyName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Familyname"
+          },
+          "formatted": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formatted"
+          },
+          "givenName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Givenname"
+          }
+        },
+        "title": "SCIMNameOut",
         "type": "object"
       },
       "SCIMPatchOperation": {
@@ -22741,6 +23226,244 @@
           }
         },
         "title": "SCIMPatchRequest",
+        "type": "object"
+      },
+      "SCIMResourceType": {
+        "description": "One resource type this server exposes (RFC 7643 §6).",
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "endpoint": {
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/SCIMMetaOut"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "schema": {
+            "title": "Schema",
+            "type": "string"
+          },
+          "schemaExtensions": {
+            "items": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "title": "Schemaextensions",
+            "type": "array"
+          },
+          "schemas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Schemas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "schemas",
+          "id",
+          "name",
+          "endpoint",
+          "description",
+          "schema",
+          "schemaExtensions",
+          "meta"
+        ],
+        "title": "SCIMResourceType",
+        "type": "object"
+      },
+      "SCIMResourceTypeList": {
+        "description": "A ``ListResponse`` of resource types.",
+        "properties": {
+          "Resources": {
+            "items": {
+              "$ref": "#/components/schemas/SCIMResourceType"
+            },
+            "title": "Resources",
+            "type": "array"
+          },
+          "itemsPerPage": {
+            "title": "Itemsperpage",
+            "type": "integer"
+          },
+          "schemas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Schemas",
+            "type": "array"
+          },
+          "startIndex": {
+            "title": "Startindex",
+            "type": "integer"
+          },
+          "totalResults": {
+            "title": "Totalresults",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schemas",
+          "totalResults",
+          "startIndex",
+          "itemsPerPage",
+          "Resources"
+        ],
+        "title": "SCIMResourceTypeList",
+        "type": "object"
+      },
+      "SCIMSchemaDocument": {
+        "description": "A core schema as this server implements it.",
+        "properties": {
+          "attributes": {
+            "items": {
+              "$ref": "#/components/schemas/SCIMAttributeDefinition"
+            },
+            "title": "Attributes",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/SCIMMetaOut"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "attributes",
+          "meta"
+        ],
+        "title": "SCIMSchemaDocument",
+        "type": "object"
+      },
+      "SCIMSchemaList": {
+        "description": "A ``ListResponse`` of schemas.",
+        "properties": {
+          "Resources": {
+            "items": {
+              "$ref": "#/components/schemas/SCIMSchemaDocument"
+            },
+            "title": "Resources",
+            "type": "array"
+          },
+          "itemsPerPage": {
+            "title": "Itemsperpage",
+            "type": "integer"
+          },
+          "schemas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Schemas",
+            "type": "array"
+          },
+          "startIndex": {
+            "title": "Startindex",
+            "type": "integer"
+          },
+          "totalResults": {
+            "title": "Totalresults",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schemas",
+          "totalResults",
+          "startIndex",
+          "itemsPerPage",
+          "Resources"
+        ],
+        "title": "SCIMSchemaList",
+        "type": "object"
+      },
+      "SCIMServiceProviderConfig": {
+        "description": "What this SCIM server supports (RFC 7643 §5).",
+        "properties": {
+          "authenticationSchemes": {
+            "items": {
+              "$ref": "#/components/schemas/SCIMAuthenticationScheme"
+            },
+            "title": "Authenticationschemes",
+            "type": "array"
+          },
+          "bulk": {
+            "$ref": "#/components/schemas/SCIMFeatureFlag"
+          },
+          "changePassword": {
+            "$ref": "#/components/schemas/SCIMFeatureFlag"
+          },
+          "documentationUri": {
+            "title": "Documentationuri",
+            "type": "string"
+          },
+          "etag": {
+            "$ref": "#/components/schemas/SCIMFeatureFlag"
+          },
+          "filter": {
+            "$ref": "#/components/schemas/SCIMFeatureFlag"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/SCIMMetaOut"
+          },
+          "patch": {
+            "$ref": "#/components/schemas/SCIMFeatureFlag"
+          },
+          "schemas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Schemas",
+            "type": "array"
+          },
+          "sort": {
+            "$ref": "#/components/schemas/SCIMFeatureFlag"
+          }
+        },
+        "required": [
+          "schemas",
+          "documentationUri",
+          "patch",
+          "bulk",
+          "filter",
+          "changePassword",
+          "sort",
+          "etag",
+          "authenticationSchemes",
+          "meta"
+        ],
+        "title": "SCIMServiceProviderConfig",
         "type": "object"
       },
       "SCIMTokenCreate": {
@@ -22938,6 +23661,46 @@
         "title": "SCIMTokenResponse",
         "type": "object"
       },
+      "SCIMUserList": {
+        "description": "A ``ListResponse`` of users.",
+        "properties": {
+          "Resources": {
+            "items": {
+              "$ref": "#/components/schemas/SCIMUserResource"
+            },
+            "title": "Resources",
+            "type": "array"
+          },
+          "itemsPerPage": {
+            "title": "Itemsperpage",
+            "type": "integer"
+          },
+          "schemas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Schemas",
+            "type": "array"
+          },
+          "startIndex": {
+            "title": "Startindex",
+            "type": "integer"
+          },
+          "totalResults": {
+            "title": "Totalresults",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schemas",
+          "totalResults",
+          "startIndex",
+          "itemsPerPage",
+          "Resources"
+        ],
+        "title": "SCIMUserList",
+        "type": "object"
+      },
       "SCIMUserRequest": {
         "description": "Inbound ``POST``/``PUT`` body for ``/Users``.",
         "properties": {
@@ -23011,6 +23774,78 @@
           }
         },
         "title": "SCIMUserRequest",
+        "type": "object"
+      },
+      "SCIMUserResource": {
+        "description": "A SCIM User resource.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "displayName": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "emails": {
+            "items": {
+              "$ref": "#/components/schemas/SCIMEmailOut"
+            },
+            "title": "Emails",
+            "type": "array"
+          },
+          "externalId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Externalid"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/SCIMGroupRefOut"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/SCIMMetaOut"
+          },
+          "name": {
+            "$ref": "#/components/schemas/SCIMNameOut"
+          },
+          "schemas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Schemas",
+            "type": "array"
+          },
+          "userName": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schemas",
+          "id",
+          "userName",
+          "name",
+          "displayName",
+          "emails",
+          "active",
+          "groups",
+          "meta"
+        ],
+        "title": "SCIMUserResource",
         "type": "object"
       },
       "ScanResponse": {
@@ -25449,6 +26284,57 @@
         "title": "SpeakerClusterUpdate",
         "type": "object"
       },
+      "SpeakerFilterOption": {
+        "description": "One entry of the ``for_filter`` listing: a speaker name grouped across files.",
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "is_unnamed": {
+            "title": "Is Unnamed",
+            "type": "boolean"
+          },
+          "media_count": {
+            "title": "Media Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "uuid": {
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "name",
+          "media_count",
+          "is_unnamed"
+        ],
+        "title": "SpeakerFilterOption",
+        "type": "object"
+      },
       "SpeakerIdentity": {
         "description": "How the speaker's CURRENT identity came to be (read-only; issue #1280).\n\n``by`` is present only for the file's owner, an administrator of the file's organization\nand a platform administrator whose reach covers the file (any administrator in\nsingle-tenant mode; in multi-tenant mode only under a support-access grant); every other\nviewer gets ``source`` and ``at``. ``null`` for\nthe whole object means unknown (written before the record existed, or never named) or\nwithheld because a voiceprint made it and the file's voiceprints are off. Only the current\nstate is here; every change is in the speaker's identity history (``SpeakerIdentityEvent``).",
         "properties": {
@@ -25641,6 +26527,310 @@
           "kind"
         ],
         "title": "SpeakerIdentityEventActor",
+        "type": "object"
+      },
+      "SpeakerListItem": {
+        "description": "One speaker of the full or per-file listing, with the display flags the SPA reads.",
+        "properties": {
+          "attribute_confidence": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribute Confidence"
+          },
+          "attributes_predicted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attributes Predicted At"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "cross_video_matches": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Cross Video Matches",
+            "type": "array"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "gender_alignment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender Alignment"
+          },
+          "gender_alignment_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender Alignment Hint"
+          },
+          "has_llm_suggestion": {
+            "title": "Has Llm Suggestion",
+            "type": "boolean"
+          },
+          "identity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpeakerIdentity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "input_placeholder": {
+            "title": "Input Placeholder",
+            "type": "string"
+          },
+          "is_high_confidence": {
+            "title": "Is High Confidence",
+            "type": "boolean"
+          },
+          "is_medium_confidence": {
+            "title": "Is Medium Confidence",
+            "type": "boolean"
+          },
+          "media_file_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media File Id"
+          },
+          "metadata_hints": {
+            "items": {
+              "$ref": "#/components/schemas/SpeakerMetadataHint"
+            },
+            "title": "Metadata Hints",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "needsCrossMediaCall": {
+            "title": "Needscrossmediacall",
+            "type": "boolean"
+          },
+          "predicted_age_range": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Age Range"
+          },
+          "predicted_gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Gender"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpeakerListProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile_suggestions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Profile Suggestions",
+            "type": "array"
+          },
+          "segment_count": {
+            "title": "Segment Count",
+            "type": "integer"
+          },
+          "segment_timestamps": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Segment Timestamps",
+            "type": "array"
+          },
+          "show_profile_badge": {
+            "title": "Show Profile Badge",
+            "type": "boolean"
+          },
+          "show_suggestions_section": {
+            "title": "Show Suggestions Section",
+            "type": "boolean"
+          },
+          "suggested_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Name"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpeakerSuggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggestion_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion Source"
+          },
+          "total_suggestions": {
+            "title": "Total Suggestions",
+            "type": "integer"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          },
+          "uuid": {
+            "title": "Uuid",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "uuid",
+          "name",
+          "display_name",
+          "verified",
+          "user_id",
+          "profile_suggestions",
+          "cross_video_matches",
+          "needsCrossMediaCall",
+          "segment_count",
+          "segment_timestamps",
+          "metadata_hints",
+          "has_llm_suggestion",
+          "total_suggestions",
+          "show_suggestions_section",
+          "is_high_confidence",
+          "is_medium_confidence",
+          "input_placeholder",
+          "show_profile_badge"
+        ],
+        "title": "SpeakerListItem",
+        "type": "object"
+      },
+      "SpeakerListProfile": {
+        "description": "The speaker profile a listed speaker is assigned to.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "uuid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uuid"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SpeakerListProfile",
         "type": "object"
       },
       "SpeakerMetadataHint": {
@@ -26456,6 +27646,104 @@
         "title": "StorageSweepStatus",
         "type": "object"
       },
+      "StreamUrlPreparing": {
+        "description": "The ``202`` answer while an audio-masked copy renders (``Retry-After`` is also sent).",
+        "properties": {
+          "forced": {
+            "description": "True when the mask is mandatory, false for an opt-in",
+            "title": "Forced",
+            "type": "boolean"
+          },
+          "playback": {
+            "const": "redacted",
+            "title": "Playback",
+            "type": "string"
+          },
+          "retry_after": {
+            "title": "Retry After",
+            "type": "integer"
+          },
+          "status": {
+            "const": "preparing",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "playback",
+          "forced",
+          "retry_after"
+        ],
+        "title": "StreamUrlPreparing",
+        "type": "object"
+      },
+      "StreamUrlResponse": {
+        "description": "``GET /files/{file_uuid}/stream-url``: a short-lived URL for a media file or thumbnail.\n\n``playback``, ``delivery`` and ``mime`` describe media only; a thumbnail carries ``null``\nor omits them.",
+        "properties": {
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "enum": [
+                  "progressive",
+                  "hls"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "is_public": {
+            "default": false,
+            "title": "Is Public",
+            "type": "boolean"
+          },
+          "mime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mime"
+          },
+          "playback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playback"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_in",
+          "content_type"
+        ],
+        "title": "StreamUrlResponse",
+        "type": "object"
+      },
       "StreamingModelEntry": {
         "description": "One NVIDIA streaming model the live engine can run, and its licence.\n\nThe page shows the licence, records its acceptance, installs the model through the engine and\nsays which one the engine serves.",
         "properties": {
@@ -26555,6 +27843,139 @@
           "installed"
         ],
         "title": "StreamingModelEntry",
+        "type": "object"
+      },
+      "StuckFile": {
+        "description": "One file that has sat in processing past the threshold.",
+        "properties": {
+          "active_task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Task Id"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "recovery_attempts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Attempts"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "task_last_update": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Last Update"
+          },
+          "task_started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Started At"
+          },
+          "uuid": {
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "status"
+        ],
+        "title": "StuckFile",
+        "type": "object"
+      },
+      "StuckFilesRecoveryResponse": {
+        "description": "``POST /files/management/cleanup-orphaned``: a bulk stuck-file recovery.",
+        "properties": {
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "recovered": {
+            "title": "Recovered",
+            "type": "integer"
+          },
+          "stuck_files_found": {
+            "title": "Stuck Files Found",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stuck_files_found",
+          "recovered",
+          "errors",
+          "dry_run"
+        ],
+        "title": "StuckFilesRecoveryResponse",
+        "type": "object"
+      },
+      "StuckFilesResponse": {
+        "description": "``GET /files/management/stuck``.",
+        "properties": {
+          "stuck_files": {
+            "items": {
+              "$ref": "#/components/schemas/StuckFile"
+            },
+            "title": "Stuck Files",
+            "type": "array"
+          },
+          "threshold_hours": {
+            "title": "Threshold Hours",
+            "type": "number"
+          },
+          "total_count": {
+            "title": "Total Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stuck_files",
+          "total_count",
+          "threshold_hours"
+        ],
+        "title": "StuckFilesResponse",
         "type": "object"
       },
       "SuggestedCollection": {
@@ -34811,10 +36232,21 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "The audit events as a download."
           },
           "422": {
             "content": {
@@ -40843,10 +42275,21 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "One row per covered file, as a download."
           },
           "422": {
             "content": {
@@ -42487,9 +43930,13 @@
         "responses": {
           "200": {
             "content": {
-              "text/csv": {}
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
             },
-            "description": "Successful Response"
+            "description": "The run's skipped items or reviews as CSV."
           },
           "422": {
             "content": {
@@ -43414,11 +44861,14 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/plain": {
+                "schema": {
+                  "maxLength": 0,
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "The caller is an admitted admin; the body is empty."
           }
         },
         "security": [
@@ -43705,7 +45155,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -43733,7 +45185,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutAllResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -43849,7 +45303,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -44051,7 +45507,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
               }
             },
             "description": "Successful Response"
@@ -44081,7 +45539,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/OIDCAuthorizationUrl"
+                }
               }
             },
             "description": "Successful Response"
@@ -44300,12 +45760,7 @@
         "description": "Assertion Consumer Service: the IdP POSTs the SAMLResponse here.\n\nSignature verification, timing/audience/destination checks and (if configured)\nassertion decryption are all python3-saml's — this handler only reads the\nresult. Runs whether the flow was SP- or IdP-initiated, since neither this SP\nnor the browser can distinguish the two on the wire.",
         "operationId": "saml_acs_api_auth_saml_acs_post",
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
+          "302": {
             "description": "Successful Response"
           }
         },
@@ -44320,12 +45775,7 @@
         "description": "Initiate SP-initiated SSO: redirect the browser to the IdP's SSO endpoint.",
         "operationId": "saml_login_api_auth_saml_login_get",
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
+          "302": {
             "description": "Successful Response"
           }
         },
@@ -44342,11 +45792,13 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "The service-provider metadata document."
           }
         },
         "summary": "Saml Metadata",
@@ -44360,12 +45812,7 @@
         "description": "Single Logout Service.\n\nHandles an IdP-initiated LogoutRequest (front-channel redirect binding — the\nbrowser is present, so the current session's own cookies are what gets\nrevoked) and a LogoutResponse returned from an IdP after this SP itself\nrequested logout.\n\n**Scope note:** this SP does not track ``(NameID, SessionIndex)`` per session\n(that needs a schema change beyond this revision — see the module docstring in\n``auth/saml/provisioning.py`` for the same kind of explicitly deferred scope),\nso SP-initiated logout only terminates the local session; it does not send the\nIdP a LogoutRequest of its own. IdP-initiated logout is fully handled: the\nlocal session tied to the browser's own cookies is revoked either way.",
         "operationId": "saml_sls_api_auth_saml_sls_get",
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
+          "302": {
             "description": "Successful Response"
           }
         },
@@ -44378,12 +45825,7 @@
         "description": "Single Logout Service.\n\nHandles an IdP-initiated LogoutRequest (front-channel redirect binding — the\nbrowser is present, so the current session's own cookies are what gets\nrevoked) and a LogoutResponse returned from an IdP after this SP itself\nrequested logout.\n\n**Scope note:** this SP does not track ``(NameID, SessionIndex)`` per session\n(that needs a schema change beyond this revision — see the module docstring in\n``auth/saml/provisioning.py`` for the same kind of explicitly deferred scope),\nso SP-initiated logout only terminates the local session; it does not send the\nIdP a LogoutRequest of its own. IdP-initiated logout is fully handled: the\nlocal session tied to the browser's own cookies is revoked either way.",
         "operationId": "saml_sls_api_auth_saml_sls_post",
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
+          "302": {
             "description": "Successful Response"
           }
         },
@@ -45097,10 +46539,18 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "The conversation as a download."
           },
           "422": {
             "content": {
@@ -45228,11 +46678,13 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "The answer as a Server-Sent Events stream."
           },
           "422": {
             "content": {
@@ -45293,11 +46745,13 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "The answer as a Server-Sent Events stream."
           },
           "422": {
             "content": {
@@ -45339,11 +46793,13 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "The answer as a Server-Sent Events stream."
           },
           "422": {
             "content": {
@@ -48100,11 +49556,13 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "Progress of the bulk export as Server-Sent Events."
           },
           "422": {
             "content": {
@@ -48304,7 +49762,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/StuckFilesRecoveryResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -48353,7 +49813,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/StuckFilesResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -49202,7 +50664,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response"
+            "content": {
+              "text/vtt": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The caption track."
           },
           "422": {
             "content": {
@@ -49270,11 +50739,13 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "Progress of the download as Server-Sent Events."
           },
           "422": {
             "content": {
@@ -49434,7 +50905,40 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "application/x-subrip": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/vtt": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The transcript in the requested format."
           },
           "422": {
             "content": {
@@ -49537,7 +51041,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/FileForceDeleteResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -49700,11 +51206,14 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "video/mp4": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "The fMP4 initialisation segment."
           },
           "422": {
             "content": {
@@ -49767,11 +51276,13 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/vnd.apple.mpegurl": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "The VOD playlist."
           },
           "422": {
             "content": {
@@ -49889,11 +51400,14 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "video/iso.segment": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "One media segment."
           },
           "422": {
             "content": {
@@ -50170,7 +51684,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/FileRecoveryResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -50668,10 +52184,22 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/StreamUrlResponse"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamUrlPreparing"
+                }
+              }
+            },
+            "description": "The audio-masked copy is still rendering; retry after Retry-After."
           },
           "422": {
             "content": {
@@ -51140,7 +52668,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response"
+            "content": {
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The summary as a Markdown download."
           },
           "422": {
             "content": {
@@ -51182,11 +52717,14 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "image/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "The thumbnail image."
           },
           "422": {
             "content": {
@@ -53941,10 +55479,21 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "The organization's audit events as a download."
           },
           "422": {
             "content": {
@@ -61186,7 +62735,23 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "$ref": "#/components/schemas/SpeakerListItem"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "items": {
+                        "$ref": "#/components/schemas/SpeakerFilterOption"
+                      },
+                      "type": "array"
+                    }
+                  ],
+                  "title": "Response List Speakers Api Speakers Get"
+                }
               }
             },
             "description": "Successful Response",
@@ -67423,7 +68988,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -67483,8 +69050,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCIMGroupList"
+                }
               }
             },
             "description": "Successful Response"
@@ -67521,8 +69090,10 @@
         "responses": {
           "201": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCIMGroupResource"
+                }
               }
             },
             "description": "Successful Response"
@@ -67596,8 +69167,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCIMGroupResource"
+                }
               }
             },
             "description": "Successful Response"
@@ -67645,8 +69218,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCIMGroupResource"
+                }
               }
             },
             "description": "Successful Response"
@@ -67694,8 +69269,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCIMGroupResource"
+                }
               }
             },
             "description": "Successful Response"
@@ -67724,8 +69301,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCIMResourceTypeList"
+                }
               }
             },
             "description": "Successful Response"
@@ -67755,8 +69334,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCIMResourceType"
+                }
               }
             },
             "description": "Successful Response"
@@ -67785,8 +69366,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCIMSchemaList"
+                }
               }
             },
             "description": "Successful Response"
@@ -67816,8 +69399,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCIMSchemaDocument"
+                }
               }
             },
             "description": "Successful Response"
@@ -67846,8 +69431,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCIMServiceProviderConfig"
+                }
               }
             },
             "description": "Successful Response"
@@ -67910,8 +69497,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCIMUserList"
+                }
               }
             },
             "description": "Successful Response"
@@ -67948,8 +69537,10 @@
         "responses": {
           "201": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCIMUserResource"
+                }
               }
             },
             "description": "Successful Response"
@@ -68023,8 +69614,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCIMUserResource"
+                }
               }
             },
             "description": "Successful Response"
@@ -68072,8 +69665,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCIMUserResource"
+                }
               }
             },
             "description": "Successful Response"
@@ -68121,8 +69716,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCIMUserResource"
+                }
               }
             },
             "description": "Successful Response"

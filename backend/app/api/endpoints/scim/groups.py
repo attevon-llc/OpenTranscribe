@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 
 from app.api.endpoints.scim.auth import require_scim_token
 from app.api.endpoints.scim.errors import SCIMError
+from app.api.endpoints.scim.errors import SCIMJSONResponse
 from app.api.endpoints.scim.errors import bad_request
 from app.api.endpoints.scim.errors import conflict
 from app.api.endpoints.scim.errors import not_found
@@ -45,6 +46,8 @@ from app.schemas.scim import SCIMGroupRequest
 from app.schemas.scim import SCIMPatchRequest
 from app.schemas.scim import group_resource
 from app.schemas.scim import list_response
+from app.schemas.scim_responses import SCIMGroupList
+from app.schemas.scim_responses import SCIMGroupResource
 from app.services.accounts.user_queries import get_first_super_admin
 from app.services.accounts.user_queries import get_users_by_uuids
 from app.services.scim import scim_group_service
@@ -105,7 +108,7 @@ def _resolve_member_ids(db: Session, scim_ids: set[str]) -> set[int]:
     return {int(u.id) for u in rows}
 
 
-@router.get("/Groups")
+@router.get("/Groups", response_model=SCIMGroupList, response_class=SCIMJSONResponse)
 def list_groups(
     startIndex: int = Query(1),  # noqa: N803 - SCIM wire name
     count: int | None = Query(None),
@@ -127,7 +130,7 @@ def list_groups(
     )
 
 
-@router.get("/Groups/{group_id}")
+@router.get("/Groups/{group_id}", response_model=SCIMGroupResource, response_class=SCIMJSONResponse)
 def get_group(
     group_id: str,
     db: Session = Depends(get_db),
@@ -138,7 +141,12 @@ def get_group(
     return _scim_json(group_resource(group, members=_members(db, group)))
 
 
-@router.post("/Groups", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/Groups",
+    status_code=status.HTTP_201_CREATED,
+    response_model=SCIMGroupResource,
+    response_class=SCIMJSONResponse,
+)
 def create_group(
     payload: SCIMGroupRequest,
     db: Session = Depends(get_db),
@@ -163,7 +171,7 @@ def create_group(
     return _scim_json(group_resource(group, members=_members(db, group)), status.HTTP_201_CREATED)
 
 
-@router.put("/Groups/{group_id}")
+@router.put("/Groups/{group_id}", response_model=SCIMGroupResource, response_class=SCIMJSONResponse)
 def replace_group(
     group_id: str,
     payload: SCIMGroupRequest,
@@ -206,7 +214,9 @@ def replace_group(
     return _scim_json(group_resource(group, members=_members(db, group)))
 
 
-@router.patch("/Groups/{group_id}")
+@router.patch(
+    "/Groups/{group_id}", response_model=SCIMGroupResource, response_class=SCIMJSONResponse
+)
 def patch_group(
     group_id: str,
     payload: SCIMPatchRequest,

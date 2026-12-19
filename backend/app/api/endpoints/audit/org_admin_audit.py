@@ -32,6 +32,7 @@ from app.api.endpoints.organizations.org_admin import org_audit_query
 from app.api.endpoints.organizations.org_admin import org_id_of
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
+from app.api.response_docs import json_download_response
 from app.auth.audit import audit_logger
 from app.auth.audit_events import TENANT_SCOPE_ORG
 from app.auth.audit_events import AuditEventType
@@ -50,7 +51,11 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-@router.get("/export")
+@router.get(
+    "/export",
+    response_class=Response,
+    responses=json_download_response("The organization's audit events as a download.", "text/csv"),
+)
 @limiter.limit(ORG_AUDIT_EXPORT_RATE_LIMIT, key_func=user_or_ip_key)
 def export_org_audit_logs(
     request: Request,

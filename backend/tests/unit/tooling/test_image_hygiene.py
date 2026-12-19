@@ -29,8 +29,6 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 SCRIPT = REPO_ROOT / "scripts" / "guards" / "check-image-hygiene.sh"
 BACKEND_IGNORE = REPO_ROOT / "backend" / ".dockerignore"
 
-pytestmark = pytest.mark.skipif(not SCRIPT.exists(), reason="hygiene script not in this checkout")
-
 
 def _compile(pat: str) -> re.Pattern[str]:
     out = ""

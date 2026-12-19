@@ -28,8 +28,6 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[4]
 INDEXING_TASK = REPO_ROOT / "backend" / "app" / "tasks" / "search" / "search_indexing_task.py"
 #: The repository function the indexing task reads its segments through.
@@ -37,10 +35,6 @@ INDEXING_READ_MODULE = (
     REPO_ROOT / "backend" / "app" / "services" / "speakers" / "speaker_task_queries.py"
 )
 INDEXING_READ = "segments_with_speakers"
-
-pytestmark = pytest.mark.skipif(
-    not INDEXING_TASK.exists(), reason="search_indexing_task.py not present in this checkout"
-)
 
 
 def _order_by_args(source: str) -> list[list[str]]:

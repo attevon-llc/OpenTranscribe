@@ -39,7 +39,6 @@ import ast
 import json
 import os
 import re
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
@@ -149,7 +148,6 @@ def test_the_script_exists_and_is_executable() -> None:
     assert os.access(SCRIPT, os.X_OK), f"{SCRIPT_REL} is not executable"
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
 def test_the_script_parses() -> None:
     proc = subprocess.run(["bash", "-n", str(SCRIPT)], capture_output=True, text=True, timeout=60)
     assert proc.returncode == 0, f"bash -n failed:\n{proc.stderr}"
@@ -390,16 +388,16 @@ def test_the_change_report_measures_a_known_difference(tmp_path: Path) -> None:
     for d in (before, after, work):
         d.mkdir()
 
-    np = pytest.importorskip("numpy")
-    image_mod = pytest.importorskip("PIL.Image")
+    import numpy as np
+    from PIL import Image
 
     grey = np.full((100, 80, 3), 200, dtype=np.uint8)
     changed = grey.copy()
     changed[10:30, 10:40] = 10
-    image_mod.fromarray(grey).save(before / "gallery-light.png")
-    image_mod.fromarray(changed).save(after / "gallery-light.png")
-    image_mod.fromarray(grey).save(before / "gallery-dark.png")
-    image_mod.fromarray(grey).save(after / "gallery-dark.png")
+    Image.fromarray(grey).save(before / "gallery-light.png")
+    Image.fromarray(changed).save(after / "gallery-light.png")
+    Image.fromarray(grey).save(before / "gallery-dark.png")
+    Image.fromarray(grey).save(after / "gallery-dark.png")
 
     proc = run_check(
         f'DRY_RUN=false; BEFORE_DIR="{before}"; SCREENSHOT_DIR="{after}"; '
@@ -427,14 +425,15 @@ def _check_run(tmp_path: Path, after_pixels: int) -> subprocess.CompletedProcess
     before, after, work = tmp_path / "before", tmp_path / "after", tmp_path / "work"
     for d in (before, after, work):
         d.mkdir()
-    np = pytest.importorskip("numpy")
-    image_mod = pytest.importorskip("PIL.Image")
+    import numpy as np
+    from PIL import Image
+
     grey = np.full((100, 80, 3), 200, dtype=np.uint8)
     repainted = grey.copy()
     repainted[:after_pixels, :] = 10
     for theme in ("light", "dark"):
-        image_mod.fromarray(grey).save(before / f"gallery-{theme}.png")
-        image_mod.fromarray(repainted).save(after / f"gallery-{theme}.png")
+        Image.fromarray(grey).save(before / f"gallery-{theme}.png")
+        Image.fromarray(repainted).save(after / f"gallery-{theme}.png")
     return run_check(
         f'DRY_RUN=false; BEFORE_DIR="{before}"; SCREENSHOT_DIR="{after}"; '
         f'WORKDIR="{work}"; SELECTED_SURFACES=(gallery); report_changes >/dev/null; check_verdict'

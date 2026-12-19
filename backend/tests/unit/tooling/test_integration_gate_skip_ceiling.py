@@ -22,23 +22,16 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 import textwrap
 from pathlib import Path
-
-import pytest
 
 GATE = Path(__file__).resolve().parents[4] / "scripts" / "test" / "run-integration-tests.sh"
 #: ``record_phase_argv`` (called by ``run_phase_watching_skips``) moved into the sourced tail-phase
 #: library in 025397df8, so the harness has to lift it from there.
 TAIL_LIB = GATE.parents[1] / "lib" / "gate-tail-phases.sh"
 
-pytestmark = pytest.mark.skipif(
-    not GATE.is_file() or shutil.which("bash") is None,
-    reason="the gate script or bash is not present in this checkout",
-)
 
 #: ⚠️ This harness is HERMETIC — it constructs the child's whole environment rather than
 #: inheriting pytest's.

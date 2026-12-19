@@ -75,7 +75,8 @@ def test_the_api_engine_applies_the_setting():
 
 
 def test_the_compose_backend_service_sets_it_and_no_worker_does():
-    yaml = pytest.importorskip("yaml")
+    import yaml
+
     services = yaml.safe_load((BACKEND.parent / "docker-compose.yml").read_text())["services"]
 
     def env_keys(service: dict) -> set[str]:

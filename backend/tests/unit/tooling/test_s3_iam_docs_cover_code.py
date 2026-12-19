@@ -14,14 +14,11 @@ import json
 import re
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[4]
 APP = REPO_ROOT / "backend" / "app"
 DOC = REPO_ROOT / "docs-site" / "docs" / "operations" / "s3-permissions.md"
 SECTION = "### Complete IAM policy reference"
 
-pytestmark = pytest.mark.skipif(not DOC.exists(), reason="docs-site not present in this checkout")
 
 # client method name -> IAM actions its request is authorised by
 _PUT = {"s3:PutObject", "s3:AbortMultipartUpload"}  # uploads can be multipart and abort on error

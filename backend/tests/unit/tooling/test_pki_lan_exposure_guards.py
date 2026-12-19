@@ -185,8 +185,6 @@ def _unprotected_backend_locations(config_text: str) -> list[str]:
 
 @pytest.mark.parametrize("config_path", PKI_NGINX_CONFS, ids=lambda path: path.name)
 def test_only_the_mtls_block_may_send_a_certificate_header(config_path):
-    if not config_path.exists():
-        pytest.skip(f"{config_path} not present")
 
     offenders = _unprotected_backend_locations(config_path.read_text(encoding="utf-8"))
     assert not offenders, (
@@ -201,8 +199,6 @@ def test_only_the_mtls_block_may_send_a_certificate_header(config_path):
 def test_the_mtls_block_exists_and_is_reachable(config_path):
     """Clearing the headers everywhere is only correct while one block still SETS them —
     otherwise PKI sign-in is broken rather than hardened."""
-    if not config_path.exists():
-        pytest.skip(f"{config_path} not present")
 
     text = config_path.read_text(encoding="utf-8")
     pki_blocks = [

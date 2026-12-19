@@ -69,7 +69,8 @@ def test_the_model_has_the_designed_shape() -> None:
 
 
 def test_inputs_are_the_fp16_exact_features_the_scripts_regenerate() -> None:
-    np = pytest.importorskip("numpy")
+    import numpy as np
+
     path = _FIXTURES / "transformers" / "inputs.safetensors"
     header = _safetensors_header(path)
     assert header["features"]["dtype"] == "F16" and header["features"]["shape"] == [8, 80, 3000]

@@ -557,7 +557,8 @@ def test_an_order_with_equal_rust_scores_does_not_hide_a_large_oracle_gap() -> N
 
 
 def test_cosine_requires_the_minimum_and_identical_neighbours() -> None:
-    np = pytest.importorskip("numpy")
+    import numpy as np
+
     rng = np.random.default_rng(1)
     corpus = rng.standard_normal((30, 16)).astype("float32")
     queries = rng.standard_normal((4, 16)).astype("float32")
@@ -659,7 +660,7 @@ def test_the_runner_refuses_gpu_zero_and_unknown_targets() -> None:
 
 
 def test_neighbours_can_differ_while_every_row_still_meets_the_cosine_bar() -> None:
-    np = pytest.importorskip("numpy")
+    import numpy as np
 
     def unit(angle: float) -> list[float]:
         return [float(np.cos(angle)), float(np.sin(angle))]

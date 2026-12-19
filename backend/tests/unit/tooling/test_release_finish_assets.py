@@ -49,10 +49,6 @@ RELEASE_DIR = REPO_ROOT / "scripts" / "release"
 FINISH_SH = RELEASE_DIR / "95-finish.sh"
 RELEASE_ASSETS_SH = RELEASE_DIR / "release-assets.sh"
 
-pytestmark = pytest.mark.skipif(
-    not FINISH_SH.exists() or not RELEASE_ASSETS_SH.exists(),
-    reason="scripts/release/95-finish.sh or release-assets.sh not present in this checkout",
-)
 
 VERSION = "v0.5.0"
 

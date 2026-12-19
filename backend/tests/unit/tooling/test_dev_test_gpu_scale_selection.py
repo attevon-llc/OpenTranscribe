@@ -28,7 +28,6 @@ from __future__ import annotations
 import ast
 import os
 import re
-import shutil
 import subprocess
 import sys
 import textwrap
@@ -40,11 +39,6 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 DEV_TESTS = REPO_ROOT / "scripts" / "test" / "run-dev-tests.sh"
 INTEGRATION_GATE = REPO_ROOT / "scripts" / "test" / "run-integration-tests.sh"
 SMOKE_TEST = REPO_ROOT / "backend" / "tests" / "integration" / "test_gpu_scale_smoke_live.py"
-
-pytestmark = pytest.mark.skipif(
-    not DEV_TESTS.is_file() or shutil.which("bash") is None,
-    reason="scripts/test/run-dev-tests.sh or bash is not present in this checkout",
-)
 
 
 def _extract(script: Path, function_name: str) -> str:
@@ -174,8 +168,6 @@ def test_the_file_really_does_hold_a_deliberately_unmarked_test():
     If every test in that file ever carries ``multi_gpu``, the file-level deselect stops being
     wrong and this whole section should be deleted rather than left passing for free.
     """
-    if not SMOKE_TEST.is_file():
-        pytest.skip("tests/integration/test_gpu_scale_smoke_live.py is not in this checkout")
 
     tree = ast.parse(SMOKE_TEST.read_text(encoding="utf-8"))
     unmarked: list[str] = []
@@ -211,8 +203,6 @@ def test_the_marker_based_deselection_is_what_covers_the_multi_gpu_tests():
     Deleting the file-level deselect is only safe because the gate deselects by MARKER when
     the worker topology is absent — and detects that topology rather than assuming it.
     """
-    if not INTEGRATION_GATE.is_file():
-        pytest.skip("scripts/test/run-integration-tests.sh not in this checkout")
     gate = INTEGRATION_GATE.read_text(encoding="utf-8")
     assert 'MULTI_GPU_FILTER=" and not multi_gpu"' in gate, (
         "the gate no longer deselects multi_gpu by marker, so removing run-dev-tests.sh's "

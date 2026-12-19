@@ -26,16 +26,10 @@ from __future__ import annotations
 import shlex
 from pathlib import Path
 
-import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 OVERRIDE = REPO_ROOT / "deploy/compose/dev/docker-compose.dev.yml"
-
-pytestmark = pytest.mark.skipif(
-    not OVERRIDE.is_file(),
-    reason="deploy/compose/dev/docker-compose.dev.yml is not present in this checkout",
-)
 
 
 def _reloading_services() -> dict[str, list[str]]:

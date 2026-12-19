@@ -34,9 +34,6 @@ MANAGER = REPO_ROOT / "opentranscribe.sh"
 MANIFEST = REPO_ROOT / "release-manifest.txt"
 RELEASE_TESTS = REPO_ROOT / "scripts" / "release-tests"
 
-pytestmark = pytest.mark.skipif(
-    not MANAGER.exists(), reason="opentranscribe.sh not present in this checkout"
-)
 
 # Every overlay get_compose_files() can put in front of `docker compose`.
 #
@@ -495,7 +492,7 @@ def test_the_lite_overlay_covers_every_service_that_would_pull_the_full_image():
     prod.yml later cannot be forgotten. A service is covered if lite.yml overrides its
     `image`, scales it to 0, or the base file puts it behind a `profiles:` gate.
     """
-    yaml = pytest.importorskip("yaml")
+    import yaml
 
     base = yaml.safe_load((REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
     prod = yaml.safe_load(

@@ -36,10 +36,6 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[4]
 FINISH_SH = REPO_ROOT / "scripts" / "release" / "95-finish.sh"
 
-pytestmark = pytest.mark.skipif(
-    not FINISH_SH.exists(), reason="scripts/release/95-finish.sh not present in this checkout"
-)
-
 
 def _extract_marked_block(script: Path, name: str) -> str:
     text = script.read_text(encoding="utf-8")

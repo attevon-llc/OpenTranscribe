@@ -18,7 +18,6 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -43,7 +42,6 @@ MATRIX_COVERAGE = MATRIX.with_name("test-matrix-coverage.md")
 
 pytestmark = [
     pytest.mark.unit,
-    pytest.mark.skipif(not LIB_SH.exists(), reason="release-tests not present in this checkout"),
 ]
 
 
@@ -667,7 +665,6 @@ def test_cli_maps_verdicts_to_exit_codes_and_survives_malformed_input() -> None:
 # --------------------------------------------------------------------------- the shell self-test
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="bash required")
 def test_selftest_reports_every_control_behaved() -> None:
     result = subprocess.run(
         ["bash", str(RT / "selftest-feature-checks.sh")],
@@ -707,7 +704,6 @@ def _bash(script: str, *, cwd: Path | None = None) -> subprocess.CompletedProces
     )
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="bash required")
 def test_an_unknown_predicate_is_recorded_as_a_fail_not_a_skip() -> None:
     result = _bash(
         f"source {RT}/lib/assertions.sh; source {LIB_SH}; "
@@ -725,7 +721,6 @@ def test_audit_search_skips_only_when_audit_to_opensearch_is_off() -> None:
     assert fc.audit_search(_j(broken))[0] == fc.FAIL
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="bash required")
 def test_the_summary_counts_failures_recorded_by_an_earlier_process(tmp_path: Path) -> None:
     """A resumed run's summary phase runs in a NEW process; it must still see the earlier FAIL."""
     ledger = tmp_path / "assertions.ledger"

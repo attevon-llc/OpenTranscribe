@@ -35,10 +35,6 @@ BUILD_ARGS_SH = REPO_ROOT / "scripts" / "lib" / "docker-build-push" / "build-arg
 COMPONENT_BUILDS_SH = REPO_ROOT / "scripts" / "lib" / "component-builds.sh"
 BUILD_STAGE_SH = REPO_ROOT / "scripts" / "release" / "40-build.sh"
 
-pytestmark = pytest.mark.skipif(
-    not PUSH_SH.exists(), reason="scripts/build/docker-build-push.sh not present in this checkout"
-)
-
 
 def _extract_function(name: str) -> str:
     out = subprocess.run(

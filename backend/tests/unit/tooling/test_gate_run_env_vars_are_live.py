@@ -34,16 +34,11 @@ import re
 from functools import cache
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[4]
 SCRIPTS = REPO_ROOT / "scripts"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 BACKEND_TESTS = REPO_ROOT / "backend" / "tests"
 
-pytestmark = pytest.mark.skipif(
-    not SCRIPTS.is_dir(), reason="scripts/ not present in this checkout"
-)
 
 #: A `RUN_*` variable set to a boolean-ish literal. `RUN_LOG="$OUT_DIR/..."` is a shell local
 #: with an unrelated name and must not be mistaken for a test gate, which is why the VALUE is

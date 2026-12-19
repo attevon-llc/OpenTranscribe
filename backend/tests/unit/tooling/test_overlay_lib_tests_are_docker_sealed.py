@@ -26,10 +26,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
-from tests.fixtures.overlay_lib_harness import OVERLAY_LIB
-
 UNIT_DIR = Path(__file__).resolve().parents[1]
 HARNESS_IMPORT = "tests.fixtures.overlay_lib_harness"
 SEALED_BUILDER = "sealed_script"
@@ -73,9 +69,6 @@ def _candidate_files() -> list[Path]:
     )
 
 
-@pytest.mark.skipif(
-    not OVERLAY_LIB.exists(), reason="scripts/lib/dev-test-overlays.sh not in this checkout"
-)
 def test_every_module_that_sources_the_overlay_lib_uses_the_sealed_harness():
     offenders = {
         p.name: reason

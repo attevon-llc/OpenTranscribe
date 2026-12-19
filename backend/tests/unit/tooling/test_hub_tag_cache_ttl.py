@@ -22,7 +22,6 @@ Driven by SOURCING the real function against a fake ``docker`` on ``PATH``, beca
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
@@ -31,11 +30,6 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 VERSIONS_SH = REPO_ROOT / "scripts" / "release-tests" / "lib" / "versions.sh"
-
-pytestmark = pytest.mark.skipif(
-    not VERSIONS_SH.is_file() or shutil.which("bash") is None,
-    reason="versions.sh or bash is not present in this checkout",
-)
 
 
 def _probe(tmp_path: Path, body: str) -> tuple[str, int]:

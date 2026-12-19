@@ -51,7 +51,6 @@ from collections.abc import Callable
 
 import pytest
 import requests
-from pipeline_upload import SAMPLE_WAV
 from pipeline_upload import distinctive_word
 from pipeline_upload import transcribed_upload
 from playwright.sync_api import Page
@@ -92,8 +91,6 @@ def _require_opt_in():
             "Full-pipeline smoke requires RUN_PIPELINE_SMOKE=1 (strict opt-in — see this "
             "file's module docstring, or run-dev-tests.sh --with-pipeline-smoke)"
         )
-    if not SAMPLE_WAV.is_file():
-        pytest.skip(f"missing fixture: {SAMPLE_WAV}")
     if not _llm_test_running():
         pytest.skip(
             f"no LLM reachable on localhost:{LLM_TEST_PORT} — start it with "

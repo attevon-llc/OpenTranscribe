@@ -32,8 +32,6 @@ from tests.unit.tooling.test_evidence_neutral_paths import _commit
 from tests.unit.tooling.test_evidence_neutral_paths import _git
 from tests.unit.tooling.test_evidence_neutral_paths import make_repo
 
-pytestmark = [pytest.mark.unit, pytest.mark.skipif(shutil.which("git") is None, reason="needs git")]
-
 
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:

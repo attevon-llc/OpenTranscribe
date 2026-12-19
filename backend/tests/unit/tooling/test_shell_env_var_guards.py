@@ -43,10 +43,6 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 OPENTR = REPO_ROOT / "opentr.sh"
 COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 
-pytestmark = pytest.mark.skipif(
-    not OPENTR.exists() or not COMMON.exists(),
-    reason="opentr.sh / scripts/lib/common.sh not present in this checkout",
-)
 
 # Names the shell itself always provides, so `set -u` can never trip on them.
 # Deliberately short: anything an operator could reasonably fail to export does

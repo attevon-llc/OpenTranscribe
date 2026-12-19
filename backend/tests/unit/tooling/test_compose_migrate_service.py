@@ -29,7 +29,7 @@ import pytest
 from tests.fixtures.compose_tree import compose_files
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-yaml = pytest.importorskip("yaml")
+import yaml
 
 #: Keys that decide WHICH code migrates and against WHAT. ``migrate`` must agree with
 #: ``backend`` on each, in every file and every chain. The owner credentials

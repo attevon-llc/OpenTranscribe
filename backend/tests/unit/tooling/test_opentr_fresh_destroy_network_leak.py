@@ -23,7 +23,6 @@ removal is **attempted**, and that a failure is **reported** rather than swallow
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -77,7 +76,6 @@ def test_the_network_removal_is_attempted_explicitly() -> None:
     )
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
 @pytest.mark.parametrize(
     ("rm_rc", "must_say", "why"),
     [
@@ -122,7 +120,6 @@ def test_it_reports_the_outcome_of_the_network_removal(tmp_path, rm_rc, must_say
     assert must_say in combined, f"{why}. Output was:\n{combined}"
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
 def test_the_failure_message_names_the_host_wide_consequence(tmp_path) -> None:
     """A warning nobody can act on gets ignored; this one has to say what it costs.
 

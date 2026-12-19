@@ -35,7 +35,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 import textwrap
 from dataclasses import dataclass
@@ -48,11 +47,6 @@ from tests.unit.support._shell_extract import script_text
 REPO_ROOT = Path(__file__).resolve().parents[4]
 GUARDRAILS = REPO_ROOT / "scripts" / "release-tests" / "lib" / "guardrails.sh"
 COMPOSE = REPO_ROOT / "docker-compose.yml"
-
-pytestmark = pytest.mark.skipif(
-    not GUARDRAILS.is_file() or not COMPOSE.is_file(),
-    reason="guardrails.sh or docker-compose.yml is not present in this checkout",
-)
 
 
 def _helper_proc(
@@ -281,7 +275,6 @@ def test_an_empty_compose_file_returns_instead_of_aborting(tmp_path: Path):
     )
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="bash is required")
 def test_the_helper_does_not_pipe_docker_into_a_short_circuiting_reader():
     """Repo-wide hazard: `docker ps | grep -q` under pipefail turns a match into a non-match.
 

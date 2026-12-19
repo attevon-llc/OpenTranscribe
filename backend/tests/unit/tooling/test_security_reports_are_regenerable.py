@@ -84,11 +84,6 @@ PROSE = {"README.md", "SECURITY-ADVISORY.md"}
 #: for security transparency, but not something this scanner writes" reason `PROSE` is.
 EXEMPT_SUBDIRS = ("license-compliance/",)
 
-pytestmark = pytest.mark.skipif(
-    not SCANNER.is_file(),
-    reason="scripts/security/security-scan.sh is not present in this checkout",
-)
-
 
 def _scanner_components() -> set[str]:
     """Components read out of the scanner's own map, not transcribed here.

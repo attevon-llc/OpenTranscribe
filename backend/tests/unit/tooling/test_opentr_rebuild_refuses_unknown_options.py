@@ -14,10 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit.tooling._opentr_stubbed import OPENTR
 from tests.unit.tooling._opentr_stubbed import run_opentr_stubbed
-
-pytestmark = pytest.mark.skipif(not OPENTR.exists(), reason="opentr.sh not present")
 
 
 def _run(tmp_path: Path, *args: str) -> tuple[subprocess.CompletedProcess[str], str]:

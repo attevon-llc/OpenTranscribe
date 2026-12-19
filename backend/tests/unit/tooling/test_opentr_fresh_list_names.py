@@ -17,8 +17,6 @@ from tests.unit.tooling._opentr_source import opentr_text
 
 OPENTR = Path(__file__).resolve().parents[4] / "opentr.sh"
 
-pytestmark = pytest.mark.skipif(not OPENTR.exists(), reason="opentr.sh not present")
-
 
 def _fresh_list(tmp_path: Path, *args: str) -> subprocess.CompletedProcess[str]:
     text = opentr_text()

@@ -21,11 +21,8 @@ Consolidating only helps if the manifest itself stays correct, so:
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 from pathlib import Path
-
-import pytest
 
 from tests.fixtures.env_documented import reference_rows
 from tests.unit.support._shell_extract import extract_release_verify_block
@@ -36,10 +33,6 @@ MANIFEST = REPO_ROOT / "release-manifest.txt"
 MANAGER = REPO_ROOT / "opentranscribe.sh"
 INSTALLER = REPO_ROOT / "setup-opentranscribe.sh"
 ENV_EXAMPLE = REPO_ROOT / ".env.example"
-
-pytestmark = pytest.mark.skipif(
-    not MANIFEST.exists(), reason="release-manifest.txt not present in this checkout"
-)
 
 
 def test_manifest_is_not_empty():
@@ -162,7 +155,6 @@ def _extract_function(script: Path, name: str) -> str:
     return out
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="bash not available")
 def test_a_fresh_install_downloads_every_compose_overlay_the_manifest_lists(tmp_path):
     """Run the installer's REAL download loop against a stub curl and check what it asks for.
 
@@ -248,7 +240,6 @@ def test_a_fresh_install_downloads_every_compose_overlay_the_manifest_lists(tmp_
         assert (workdir / overlay).is_file(), f"{overlay} was not written to the install dir"
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="bash not available")
 def test_a_pinned_install_survives_a_required_entry_the_tag_predates(tmp_path):
     """issue #723 — a REQUIRED manifest entry added TODAY must not retroactively break the
     install of an ALREADY PUBLISHED release.

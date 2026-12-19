@@ -19,9 +19,6 @@ import pytest
 ROOT = Path(__file__).resolve().parents[4]
 RELEASE = ROOT / "scripts" / "release"
 
-pytestmark = pytest.mark.skipif(
-    not (RELEASE / "40-build.sh").exists(), reason="scripts/release/40-build.sh missing"
-)
 
 _CRITERIA = """
 version: 2

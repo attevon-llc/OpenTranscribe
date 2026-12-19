@@ -27,7 +27,11 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
-use mp4_atom::{Buf as _, DecodeMaybe as _, FourCC, Header, Moof, Moov};
+#[path = "common/mp4.rs"]
+mod mp4;
+
+use mp4::{Track, ffmpeg, init_of, segments, tracks};
+use mp4_atom::{DecodeMaybe as _, Moof};
 use ot_engine_audio::ffmpeg::args::PLAYBACK_TIMELINE_ORIGIN_S as TIMELINE_ORIGIN_S;
 use ot_engine_audio::ffmpeg::args::PlaybackPipeline;
 use ot_engine_audio::ffmpeg::runner::{Runner, RunnerSettings};
@@ -38,7 +42,7 @@ use ot_engine_playback::child::ChildBackend;
 use ot_engine_playback::keyframes::KeyframeScan;
 use ot_engine_playback::playlist::SegmentPlan;
 use ot_engine_playback::rendition::{Rendition, Route};
-use ot_engine_playback::splitter::{Init, Piece, SplitLimits, Splitter};
+use ot_engine_playback::splitter::{Piece, SplitLimits, Splitter};
 use tokio::io::AsyncReadExt as _;
 
 const DURATION: f64 = 40.0;
@@ -49,19 +53,6 @@ const LIMITS: SplitLimits = SplitLimits {
     max_box_bytes: 64 << 20,
     max_segment_bytes: 64 << 20,
 };
-
-fn ffmpeg() -> PathBuf {
-    let path = PathBuf::from(
-        std::env::var("OT_ENGINE_TEST_FFMPEG").unwrap_or_else(|_| "/opt/ffmpeg/bin/ffmpeg".into()),
-    );
-    assert!(
-        path.is_file(),
-        "the pinned test ffmpeg is required at {}: set OT_ENGINE_TEST_FFMPEG to `scripts/engine/engine-test-ffmpeg.sh`'s output",
-        path.display()
-    );
-    path
-}
-
 fn command() -> Command {
     let program = ffmpeg();
     let mut c = Command::new(&program);
@@ -197,36 +188,6 @@ async fn job(source: &Path, plan: &SegmentPlan, start: u32) -> Vec<Piece> {
     pieces.extend(s.finish().unwrap());
     pieces
 }
-
-struct Track {
-    id: u32,
-    timescale: u32,
-    video: bool,
-}
-
-fn tracks(init: &[u8]) -> Vec<Track> {
-    let mut view = init;
-    while view.has_remaining() {
-        let mut peek = view;
-        let h = Header::decode_maybe(&mut peek).unwrap().unwrap();
-        let len = (view.remaining() - peek.remaining()) + h.size.unwrap();
-        if h.kind == FourCC::new(b"moov") {
-            let moov = Moov::decode_maybe(&mut &view[..len]).unwrap().unwrap();
-            return moov
-                .trak
-                .iter()
-                .map(|t| Track {
-                    id: t.tkhd.track_id,
-                    timescale: t.mdia.mdhd.timescale,
-                    video: t.mdia.hdlr.handler == FourCC::new(b"vide"),
-                })
-                .collect();
-        }
-        view = &view[len..];
-    }
-    panic!("no moov")
-}
-
 /// The first video fragment of a segment: its start (seconds, origin removed) and sample flags.
 fn first_video(segment: &[u8], tracks: &[Track]) -> (f64, u32) {
     let moof = Moof::decode_maybe(&mut &segment[..]).unwrap().unwrap();
@@ -247,24 +208,6 @@ fn first_video(segment: &[u8], tracks: &[Track]) -> (f64, u32) {
         .unwrap();
     (start, flags)
 }
-
-fn init_of(pieces: &[Piece]) -> &Init {
-    match pieces.first() {
-        Some(Piece::Init(i)) => i,
-        other => panic!("no init first: {other:?}"),
-    }
-}
-
-fn segments(pieces: &[Piece]) -> Vec<(u32, &[u8])> {
-    pieces
-        .iter()
-        .filter_map(|p| match p {
-            Piece::Segment { n, bytes } => Some((*n, bytes.as_slice())),
-            Piece::Init(_) => None,
-        })
-        .collect()
-}
-
 fn decodes_cleanly(dir: &Path, bytes: &[u8]) {
     let path = dir.join("spliced.mp4");
     std::fs::write(&path, bytes).unwrap();

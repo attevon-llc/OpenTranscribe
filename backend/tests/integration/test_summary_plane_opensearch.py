@@ -496,7 +496,7 @@ def test_semantic_retrieval_finds_a_summary_leaf_with_no_lexical_overlap(monkeyp
         pipelines.reset_neural_pipeline_state()
         index_admin.ensure_chunks_index_exists()
         service = HybridSearchService()
-        assert service._neural_available_for(resolve(None)), (
+        assert service.semantic_available_for(resolve(None)), (
             "the semantic leg cannot answer against this cluster (no usable embedding provider, "
             "or no verified ML Commons pipeline for an opensearch-embedded space) — "
             "this test must FAIL, not skip, because a skip here is indistinguishable "

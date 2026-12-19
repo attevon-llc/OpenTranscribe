@@ -133,6 +133,39 @@ def test_admin_only_routes_reject_a_plain_user(client, user_token_headers, metho
     assert response.status_code == status.HTTP_403_FORBIDDEN
 
 
+def test_neural_models_reports_semantic_available_from_the_search_path_check(
+    client, user_token_headers
+):
+    """The badge must follow ``HybridSearchService.semantic_available_for`` (the decision
+    ``GET /search`` makes), not ML Commons: with an app-side provider there is no ML
+    Commons model (``active_model_id`` null) yet semantic search works."""
+    with (
+        _standin_ml_service(),
+        patch(
+            "app.services.search.hybrid_search_service.HybridSearchService.semantic_available_for",
+            return_value=True,
+        ) as check,
+    ):
+        body = client.get(f"{_BASE}/models/neural", headers=user_token_headers).json()
+    assert body["active_model_id"] is None
+    assert body["semantic_available"] is True
+    check.assert_called_once()
+
+
+def test_neural_models_semantic_unavailable_when_the_space_has_no_provider(
+    client, user_token_headers
+):
+    with (
+        _standin_ml_service(),
+        patch(
+            "app.services.search.hybrid_search_service.HybridSearchService.semantic_available_for",
+            return_value=False,
+        ),
+    ):
+        body = client.get(f"{_BASE}/models/neural", headers=user_token_headers).json()
+    assert body["semantic_available"] is False
+
+
 def test_neural_status_and_list_allow_a_plain_user(client, user_token_headers):
     """``GET /models/neural`` and ``GET /models/neural/status`` are read
     surfaces gated only by ``get_current_active_user`` — confirmed in

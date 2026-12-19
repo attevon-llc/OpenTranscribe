@@ -478,6 +478,8 @@ scripts/lib/mutation_counter_scope.py	keep	keep	-	-	-	keep	-	confirmed (old path
 scripts/lib/mutation_isolation.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/mutation_survivor_lines.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/no-selection.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/lib/port-blocks.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/lib/port_blocks.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/lib/precommit_entry.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/prod-images.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/rag-eval-beir-meta.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)

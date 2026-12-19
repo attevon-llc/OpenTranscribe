@@ -68,17 +68,10 @@ phase_16_rollback_and_assert() {
                 ;;
             *) ;; # third-party infra image, not app-versioned — see comment above
         esac
-    done < <(printf '%s\n%s\n' \
-        "$(docker ps --format '{{.Names}}' --filter 'name=^opentranscribe-')" \
-        "$(docker ps --format '{{.Names}}' \
-            --filter 'label=com.docker.compose.project=opentranscribe' \
-            --filter 'label=com.docker.compose.service=ot-engine')" |
-        sed '/^$/d' | sort -u)
-    # `ot-engine` has no `container_name`, so its default compose name
-    # (`opentranscribe-ot-engine-<n>`, since this rehearsal pins
-    # COMPOSE_PROJECT_NAME=opentranscribe) already matches the name filter above in THIS
-    # rehearsal — the extra project-label filter is defense-in-depth against that pin ever
-    # changing, since the engine runs `davidamacey/opentranscribe-engine` and is exactly the kind of app-versioned container this loop must not miss.
+    done < <(docker ps --format '{{.Names}}' \
+        --filter "label=com.docker.compose.project=${GR_SCENARIO_PROJECT:?}" | sed '/^$/d' | sort -u)
+    # Every running container of the scenario's compose project, by label: that covers the services
+    # with a fixed `container_name` and `ot-engine`, which has none, in a stock or a namespaced run.
 
     # #619's own root cause, guarded against here: with ZERO app containers running,
     # `mismatched` is trivially empty and the assertion below PASSES having checked
@@ -89,8 +82,12 @@ phase_16_rollback_and_assert() {
     fi
     as_assert "B-4a: app-owned opentranscribe-* containers are running at all" \
         '(( ${#app_containers[@]} > 0 ))'
-    as_assert "B-4a: backend and frontend containers are present" \
-        '[[ " ${app_containers[*]} " == *" opentranscribe-backend "* && " ${app_containers[*]} " == *" opentranscribe-frontend "* ]]'
+    local b4_backend b4_frontend b4_present=no
+    b4_backend="$(sc_container backend)"
+    b4_frontend="$(sc_container frontend)"
+    [[ -n "$b4_backend" && -n "$b4_frontend" && " ${app_containers[*]} " == *" $b4_backend "* &&
+        " ${app_containers[*]} " == *" $b4_frontend "* ]] && b4_present=yes
+    as_assert_eq "B-4a: backend and frontend containers are present" yes "$b4_present"
     as_assert "B-4: every app-owned opentranscribe-* image resolves :${FROM_VERSION}" \
         '(( ${#mismatched[@]} == 0 ))'
     [[ ${#mismatched[@]} -gt 0 ]] && gr_warn "app images not on ${FROM_VERSION}: ${mismatched[*]}"
@@ -294,7 +291,8 @@ phase_17_roll_forward_again() {
     ac_wait_for_health 900
     as_record PASS "F-1: health reached within the 900s budget after the recovery re-upgrade"
 
-    local pg="opentranscribe-postgres"
+    local pg
+    pg="$(sc_container postgres)"
     local post_head expected_head
     # Same guard as restored_head: an unreadable alembic_version must become an empty
     # value this phase can report, not a silent abort.

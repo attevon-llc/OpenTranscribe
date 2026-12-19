@@ -109,13 +109,13 @@ rb_cross_topology_tail_not_applicable() {
 
 # The stack's containers as `id name image state` lines (every state, so a stopped one counts).
 rb_stack_snapshot() {
-    docker ps -a --filter 'label=com.docker.compose.project=opentranscribe' \
+    docker ps -a --filter "label=com.docker.compose.project=${GR_SCENARIO_PROJECT:?}" \
         --format '{{.ID}} {{.Names}} {{.Image}} {{.State}}' 2>/dev/null | sort
 }
 
 # The media_file rows the API serves from, as `id|filename|status`.
 rb_media_rows() {
-    docker exec "$(gr_service_container postgres)" psql -tA -F'|' -U postgres opentranscribe \
+    docker exec "$(sc_container postgres)" psql -tA -F'|' -U postgres opentranscribe \
         -c "SELECT id, filename, status FROM media_file ORDER BY id;" 2>/dev/null || true
 }
 
@@ -184,8 +184,10 @@ rb_phase_14b_cross_topology_rollback() {
     fi
     rb_verdict "B-3: the forced attempt names the missing ${FROM_VERSION} image or the data-service downgrade" \
         "$named" "see $TEST_ROOT/rollback-output.txt"
-    local present=0
-    [[ "$stack_before" == *" opentranscribe-backend "* && "$stack_before" == *" opentranscribe-frontend "* ]] && present=1
+    local present=0 rb_backend rb_frontend
+    rb_backend="$(sc_container backend)"
+    rb_frontend="$(sc_container frontend)"
+    [[ -n "$rb_backend" && -n "$rb_frontend" && "$stack_before" == *" $rb_backend "* && "$stack_before" == *" $rb_frontend "* ]] && present=1
     rb_verdict "B-4: the stack has backend and frontend containers before the attempt" "$present" "$stack_before"
     as_assert_eq "B-4: every container of the stack is unchanged (id, name, image, state)" "$stack_before" "$stack_after"
     as_assert_eq "B-5: /api/version and the file list are unchanged" "$api_before" "$api_after"

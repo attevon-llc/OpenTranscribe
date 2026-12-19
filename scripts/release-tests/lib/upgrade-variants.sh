@@ -95,7 +95,7 @@ uv_reset_to_from() {
     local name="$1" dir="$TEST_ROOT/variant-$1" pg dump="$TEST_ROOT/backups/pre-upgrade-${FROM_VERSION}.sql"
     local manager_stage
     [[ -s "$dump" ]] || gr_die "pre-upgrade backup missing: $dump (phase 06b did not complete)"
-    pg="$(gr_service_container postgres)"
+    pg="$(sc_container postgres)"
     [[ -n "$pg" ]] || gr_die "no postgres container of project ${UV_PROJECT} to restore into"
     gr_assert_target_is_test_database "$pg" opentranscribe "$TEST_ROOT/after/.env"
     manager_stage="$(_stage_manager_at "$TEST_ROOT/after")"
@@ -208,7 +208,7 @@ uv_chain() {
 uv_assert_upgraded() {
     local label="$1" dir="$2" vols_before="$3" media_before="$4" env_expected="$5" source_dir="$6"
     local project manifest="$REPO_ROOT/release-manifest.txt"
-    project="$(docker inspect "$(gr_service_container backend)" \
+    project="$(docker inspect "$(sc_container backend)" \
         --format '{{index .Config.Labels "com.docker.compose.project"}}' 2>/dev/null || true)"
     as_assert_eq "${label}: project name unchanged" "$UV_PROJECT" "$project"
     as_assert_eq "${label}: every named volume is still there" "" \
@@ -247,7 +247,7 @@ uv_run_legacy_failure() {
     as_assert_eq "${label}: volumes survive the failed update-full" "" \
         "$(comm -23 <(printf '%s\n' "$vols") <(uv_volumes))"
     # The failed run may have left the database stopped; the rows are read once it is back.
-    docker start "$(gr_service_container postgres)" >/dev/null 2>&1 || true
+    docker start "$(sc_container postgres)" >/dev/null 2>&1 || true
     as_assert_eq "${label}: rows survive the failed update-full" "$media" "$(uv_media_rows)"
     if grep -q migrate_install_layout "$dir/opentranscribe.sh"; then
         as_record PASS "${label}: the failed run left the 0.7.0 manager on disk"

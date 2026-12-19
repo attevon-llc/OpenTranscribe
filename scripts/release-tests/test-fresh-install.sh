@@ -562,7 +562,7 @@ phase_06_api_smoke() {
     # never pinned (the per-service pin list omitted it, so it ran a stale `:latest`),
     # and never asserted. REHEARSAL_ALIGNMENT_PLAN.md finding D.
     local docs_image docs_code
-    docs_image="$(docker inspect "$(gr_service_container docs)" --format '{{.Config.Image}}' 2>/dev/null || echo "<not running>")"
+    docs_image="$(docker inspect "$(sc_container docs)" --format '{{.Config.Image}}' 2>/dev/null || echo "<not running>")"
     as_assert_eq "docs container runs the version under test" \
         "davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG}" "$docs_image"
     if docs_code=$(curl -o /dev/null -s -w '%{http_code}' --max-time 15 \
@@ -689,7 +689,7 @@ phase_06_api_smoke() {
             # unrelated earlier job, which is exactly the false-pass hole #706 was
             # written to close (issue #707).
             local diar_verdict diar_verdict_source
-            diar_verdict=$(ac_diar_engine_verdict "$fid" "opentranscribe-celery-worker" "30m")
+            diar_verdict=$(ac_diar_engine_verdict "$fid" "$(sc_container celery-worker)" "30m")
             diar_verdict_source="${diar_verdict#*:}"
             case "$diar_verdict" in
                 native:db | engine:db)
@@ -717,7 +717,7 @@ phase_06_api_smoke() {
                     ;;
                 absent:none)
                     as_record FAIL "native diarizer served the completed file ($fid)" \
-                        "file record unreachable and opentranscribe-celery-worker is not running"
+                        "file record unreachable and the celery-worker service is not running"
                     ;;
                 unknown:db | unknown:log)
                     as_record FAIL "native diarizer served the completed file ($fid)" \
@@ -756,9 +756,9 @@ print(d.get("total_results") or len(d.get("results") or d.get("hits") or []))
         fi
     fi
 
-    # Alembic head check (one-liner uses the standard 'opentranscribe-postgres' name)
+    # Alembic head check, in the scenario's own postgres service
     local alembic_head expected_head
-    alembic_head=$(docker exec "$(gr_service_container postgres)" \
+    alembic_head=$(docker exec "$(sc_container postgres)" \
         psql -U postgres -d opentranscribe -tAc \
         "SELECT version_num FROM alembic_version" 2>/dev/null || echo "")
     # Derived from the down_revision graph, not `grep | tail -1`. That old form

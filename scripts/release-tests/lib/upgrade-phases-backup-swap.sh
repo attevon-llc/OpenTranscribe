@@ -15,7 +15,8 @@ set -euo pipefail
 # backup` — the shipped wrapper around that same recipe, and (since #613) the
 # only backup command a real production install actually has.
 phase_06b_pre_upgrade_backup() {
-    local pg="opentranscribe-postgres"
+    local pg
+    pg="$(sc_container postgres)"
     local db_user="postgres"
     local db_name="opentranscribe"
     local backups_dir="$TEST_ROOT/backups"

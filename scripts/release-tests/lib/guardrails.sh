@@ -351,8 +351,9 @@ gr_check_ports_free() {
     gr_ok "ports free: ${TEST_PORTS:-<none>}"
 }
 
-# gr_wait_for_stock_containers_gone [TIMEOUT_S]
-#   Poll until no container carries the stock 'opentranscribe' compose project label.
+# gr_wait_for_stock_containers_gone [TIMEOUT_S] [PROJECT]
+#   Poll until no container carries PROJECT's compose project label (default: the scenario's own,
+#   GR_SCENARIO_PROJECT: the stock 'opentranscribe' or, for a namespaced hop, its namespace).
 #   Used by test-upgrade.sh's multi-hop dispatcher (issue #783) between hops: every
 #   scenario deliberately ends with its stack UP on the installer's stock container
 #   names and ports 5173-5180, so the NEXT hop's preflight would refuse to start while
@@ -370,17 +371,17 @@ gr_check_ports_free() {
 #   ps` can die with SIGPIPE mid-write and turn "the stack IS still up" into a
 #   reported all-clear.
 gr_wait_for_stock_containers_gone() {
-    local timeout_s="${1:-60}"
+    local timeout_s="${1:-60}" project="${2:-${GR_SCENARIO_PROJECT:-$SC_STOCK_PROJECT}}"
     local waited=0
     local names
     while true; do
-        names="$(docker ps -a --filter 'label=com.docker.compose.project=opentranscribe' --format '{{.Names}}')"
+        names="$(docker ps -a --filter "label=com.docker.compose.project=${project}" --format '{{.Names}}')"
         if [[ -z "$names" ]]; then
-            gr_ok "stock opentranscribe-* containers gone"
+            gr_ok "project ${project}'s containers gone"
             return 0
         fi
         if ((waited >= timeout_s)); then
-            gr_warn "stock opentranscribe-* containers did not go away within ${timeout_s}s:"
+            gr_warn "project ${project}'s containers did not go away within ${timeout_s}s:"
             echo "$names" >&2
             return 3
         fi

@@ -14,7 +14,7 @@
 # so a failure is a recorded FAIL, never a bare non-zero that truncates the phases after it; no
 # `| grep -q` / `| head` in a pipeline (SIGPIPE inversion).
 #
-# Needs: API_BASE, API_TOKEN (ac_login), REPO_ROOT, the stock `opentranscribe-postgres` container.
+# Needs: API_BASE, API_TOKEN (ac_login), REPO_ROOT, the scenario's postgres service (fc_pg_container).
 # Prints no secret: the bearer token is only ever an argument to curl, never echoed.
 
 set -euo pipefail
@@ -24,7 +24,6 @@ FC_PY="$FC_DIR/feature-checks.py"
 # Phase 11c of test-upgrade.sh (the v0.8.0 voiceprint upgrade) builds on these helpers.
 # shellcheck source=lib/voiceprint-upgrade.sh
 source "$FC_DIR/voiceprint-upgrade.sh"
-: "${FC_PG_CONTAINER:=opentranscribe-postgres}"
 : "${FC_PP_TIMEOUT_S:=300}"
 #: Per-request cap inside a polling loop. A poll is bounded by its OWN deadline (the *_TIMEOUT_S
 #: values), so one hung request must not stretch it: 60 iterations x a 60 s request was ~65 min.
@@ -34,8 +33,12 @@ source "$FC_DIR/voiceprint-upgrade.sh"
 #: The revision that introduced the v0.6.0 speaker columns. A FLOOR for the derived head, never the
 #: expected head itself (that is always derived from the migration graph).
 FC_MIN_ALEMBIC_REV=449
-: "${FC_BACKEND_CONTAINER:=opentranscribe-backend}"
-: "${FC_WORKER_CONTAINER:=opentranscribe-celery-worker}"
+# The scenario's own containers, found by compose label when used (sc_container): the stack does
+# not exist yet when this file is sourced. FC_PG_CONTAINER, FC_BACKEND_CONTAINER and
+# FC_WORKER_CONTAINER override them (the self-test's stand-ins).
+fc_pg_container() { printf '%s' "${FC_PG_CONTAINER:-$(sc_container postgres)}"; }
+fc_backend_container() { printf '%s' "${FC_BACKEND_CONTAINER:-$(sc_container backend)}"; }
+fc_worker_container() { printf '%s' "${FC_WORKER_CONTAINER:-$(sc_container celery-worker)}"; }
 #: How long a label resync may take to reach the chunk index: the debounce (15 s) plus a queued
 #: re-index behind whatever else the worker is doing.
 : "${FC_RESYNC_TIMEOUT_S:=300}"
@@ -110,7 +113,7 @@ fc_fetch_url() {
 
 # fc_sql_strict QUERY -- rows as `a|b`; non-zero when the query fails.
 fc_sql_strict() {
-    docker exec "$FC_PG_CONTAINER" psql -U postgres -d opentranscribe -tA -F'|' \
+    docker exec "$(fc_pg_container)" psql -U postgres -d opentranscribe -tA -F'|' \
         -v ON_ERROR_STOP=1 -c "$1" 2>/dev/null
 }
 # fc_sql QUERY -- the same, but an unreadable database reads as no rows (the caller's predicate
@@ -131,7 +134,7 @@ fc_probe() {
 fc_container_logs() { docker logs --tail 50000 "$1" 2>&1 || true; }
 # fc_sql_err QUERY -- the statement's output INCLUDING its error text (the caller judges it).
 fc_sql_err() {
-    docker exec "$FC_PG_CONTAINER" psql -U postgres -d opentranscribe -tA -c "$1" 2>&1 || true
+    docker exec "$(fc_pg_container)" psql -U postgres -d opentranscribe -tA -c "$1" 2>&1 || true
 }
 
 # ─── recording ──────────────────────────────────────────────────────────────────────────────
@@ -418,7 +421,7 @@ fc_wait_labels() {
     local label="$1" f="$2" mode="$3" rc=1 deadline _try
     deadline=$((SECONDS + FC_RESYNC_TIMEOUT_S))
     for _try in $(seq 1 $((FC_RESYNC_TIMEOUT_S / 2 + 1))); do
-        FC_BODY="$(fc_probe "$FC_BACKEND_CONTAINER" labels "$f")"
+        FC_BODY="$(fc_probe "$(fc_backend_container)" labels "$f")"
         rc=0
         fc_eval os-labels "$FC_VOICE_NAME" "$mode" || rc=$?
         [[ "$rc" == "0" ]] && break
@@ -446,7 +449,7 @@ fc_check_label_index_resync() {
     # with it: a name no earlier step could have indexed makes that independent of the index state
     # the previous check left behind.
     fc_sql_exec "UPDATE speaker SET display_name='$FC_DRIFT_NAME' WHERE uuid='$FC_SPK_UUID'"
-    FC_BODY="$(fc_probe "$FC_BACKEND_CONTAINER" drift "$f")"
+    FC_BODY="$(fc_probe "$(fc_backend_container)" drift "$f")"
     fc_judge "label resync: the drift scan sees an index that disagrees with the database (seed control)" \
         drift-scan "$FC_DRIFT_NAME" drift
     fc_sql_exec "UPDATE speaker SET display_name='$FC_VOICE_NAME' WHERE uuid='$FC_SPK_UUID'"
@@ -459,7 +462,7 @@ fc_check_label_index_resync() {
     fi
     if fc_set_voiceprints true; then
         fc_wait_labels "label resync: voiceprints back on, the real chunk index gets the voice-made label" "$f" present
-        FC_BODY="$(fc_probe "$FC_BACKEND_CONTAINER" drift "$f")"
+        FC_BODY="$(fc_probe "$(fc_backend_container)" drift "$f")"
         fc_judge "label resync: once relabelled the drift scan is clean" \
             drift-scan "$FC_VOICE_NAME" clean
     else
@@ -467,7 +470,7 @@ fc_check_label_index_resync() {
     fi
     if fc_set_voiceprints false; then
         fc_wait_labels "label resync: voiceprints off again, the voice-made label leaves the real chunk index" "$f" absent
-        FC_BODY="$(fc_probe "$FC_BACKEND_CONTAINER" drift "$f")"
+        FC_BODY="$(fc_probe "$(fc_backend_container)" drift "$f")"
         fc_judge "label resync: after hiding, the drift scan is clean" \
             drift-scan "$FC_VOICE_NAME" clean
     else
@@ -494,10 +497,10 @@ fc_check_audited_purge() {
     fc_set_voiceprints true || true
     # Real OpenSearch: an UNSTAMPED speaker document for the seeded speaker, and a decoy no purge
     # scope contains. The purge selects by Postgres ids, so the first must go and the second stay.
-    FC_BODY="$(fc_probe "$FC_BACKEND_CONTAINER" seed-docs "$FC_SPK_UUID")"
+    FC_BODY="$(fc_probe "$(fc_backend_container)" seed-docs "$FC_SPK_UUID")"
     decoy="$(fc_field decoy)"
     fc_judge "purge: unstamped speaker documents and an out-of-scope decoy written to OpenSearch" os-seed
-    FC_BODY="$(fc_probe "$FC_BACKEND_CONTAINER" count-docs "$FC_SPK_UUID" "$decoy")"
+    FC_BODY="$(fc_probe "$(fc_backend_container)" count-docs "$FC_SPK_UUID" "$decoy")"
     fc_judge "purge: seed control, the documents are there before the purge" \
         os-docs "$FC_SPK_UUID" "$decoy" before
     fc_call POST /admin/privacy-policy/purge "$body_purge"
@@ -526,10 +529,10 @@ fc_check_audited_purge() {
                 purge-status 1
             fc_judge "purge: residual names every measure, speaker/profile/cluster documents included, all 0" \
                 purge-residual-complete
-            FC_BODY="$(fc_probe "$FC_BACKEND_CONTAINER" count-docs "$FC_SPK_UUID" "$decoy")"
+            FC_BODY="$(fc_probe "$(fc_backend_container)" count-docs "$FC_SPK_UUID" "$decoy")"
             fc_judge "purge: the seeded documents are gone from every index and the decoy outside the scope stays" \
                 os-docs "$FC_SPK_UUID" "$decoy" after
-            fc_probe "$FC_BACKEND_CONTAINER" delete-doc "$decoy" >/dev/null
+            fc_probe "$(fc_backend_container)" delete-doc "$decoy" >/dev/null
         fi
         # Only PASS or the documented "audit off" SKIP end the poll; a FAIL (no event yet, or the
         # store answering with an internal error) is retried until the deadline.
@@ -652,7 +655,7 @@ fc_poll_probe() {
     local label="$1" timeout="$2" f="$3" cmd="$4" pred="$5" rc=1 deadline _try
     deadline=$((SECONDS + timeout))
     for _try in $(seq 1 $((timeout / 2 + 1))); do
-        FC_BODY="$(fc_probe "$FC_BACKEND_CONTAINER" "$cmd" "$f")"
+        FC_BODY="$(fc_probe "$(fc_backend_container)" "$cmd" "$f")"
         rc=0
         fc_eval "$pred" || rc=$?
         [[ "$rc" != "1" ]] && break
@@ -789,7 +792,7 @@ fc_check_gpu_pipeline() {
     fi
     FC_BODY="$(fc_sql "SELECT lower(f.status::text) || '|' || (SELECT count(*) FROM transcript_segment t WHERE t.media_file_id = f.id) || '|' || (SELECT count(*) FROM speaker s WHERE s.media_file_id = f.id) || '|' || coalesce(f.diarization_provider, '') FROM media_file f WHERE lower(f.status::text) = 'completed' ORDER BY f.id DESC LIMIT 1")"
     fc_judge "gpu: the newest completed file has segments, diarized speakers and a diarization engine" pipeline-evidence
-    FC_BODY="$(fc_container_logs "$FC_WORKER_CONTAINER")"
+    FC_BODY="$(fc_container_logs "$(fc_worker_container)")"
     fc_judge "gpu: the worker log reports no torchcodec failure over the whole run" worker-log-clean
 }
 

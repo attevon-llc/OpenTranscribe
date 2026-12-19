@@ -93,7 +93,8 @@ phase_13_stage_rollback_tree() {
     # did this migration ADD relative to FROM? Captured here (the after-stack
     # is fully migrated and running) rather than in phase 09, so it lives
     # beside the backup/restore artifacts it exists to support.
-    local pg="opentranscribe-postgres"
+    local pg
+    pg="$(sc_container postgres)"
     dbs_table_list "$pg" postgres opentranscribe >"$TEST_ROOT/snapshots/after/tables.txt"
     # ROLLBACK_INJECT_FAULT=stale-oracle (phase 15) compares the restore
     # against THIS directory on purpose, to prove the harness's own oracle
@@ -189,7 +190,8 @@ print(items[0].get("name", "") if items else "")
         # restoring to the pre-upgrade backup.
     fi
 
-    local pg="opentranscribe-postgres"
+    local pg
+    pg="$(sc_container postgres)"
     dbs_fingerprint "$pg" postgres opentranscribe "$TEST_ROOT/snapshots/damaged/db-fingerprint"
 
     # The damage must be real before the restore assertion means anything —
@@ -219,7 +221,8 @@ print(items[0].get("name", "") if items else "")
 phase_15_restore_and_assert() {
     TEST_REPORT_FILE="${TEST_REPORT_FILE:-$TEST_ROOT/REPORT.md}"
     export TEST_REPORT_FILE
-    local pg="opentranscribe-postgres"
+    local pg
+    pg="$(sc_container postgres)"
     local shipped_dump="$TEST_ROOT/backups/pre-upgrade-${FROM_VERSION}.sql"
     [[ -s "$shipped_dump" ]] || gr_die "pre-upgrade backup missing: $shipped_dump (phase 06b did not complete)"
 
@@ -290,18 +293,16 @@ phase_15_restore_and_assert() {
     restore_from_head="$(ver_alembic_head "$restore_from_worktree/backend" 2>/dev/null)" || restore_from_head=""
     restore_to_head="$(ver_alembic_head 2>/dev/null)" || restore_to_head=""
     if [[ -n "$restore_from_head" && -n "$restore_to_head" && "$restore_from_head" == "$restore_to_head" ]]; then
-        restore_expect_running="opentranscribe-backend"
+        restore_expect_running="backend running"
     else
-        restore_expect_running=""
+        restore_expect_running="backend stopped"
     fi
-    # Captured whole, then trimmed to the first line. The filter is anchored, so `head -1`
-    # was already a no-op — but under `set -euo pipefail` it is a no-op that can abort the
-    # script on SIGPIPE, and R-13 is the direct regression assertion for #610.
-    local backend_running
-    backend_running="$(docker ps --format '{{.Names}}' --filter 'name=^opentranscribe-backend$')"
-    backend_running="${backend_running%%$'\n'*}"
+    # The scenario's backend service, found by its compose labels (sc_container), never by a
+    # stock name. R-13 is the direct regression assertion for #610.
+    local backend_running="backend stopped"
+    [[ -z "$(sc_container backend)" ]] || backend_running="backend running"
     as_assert_eq "R-13: restore left the application in the state pg_restore_restart_decision should have chosen" \
-        "$restore_expect_running" "${backend_running:-}"
+        "$restore_expect_running" "$backend_running"
 
     as_record SKIP "R-12: no live writer at the moment of the drop" \
         "enforced inside scripts/lib/common.sh's restore_database via DROP DATABASE ... WITH (FORCE) and its own client-stop sequence (#599) — not independently observable from outside that function without instrumenting it"

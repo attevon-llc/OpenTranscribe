@@ -13,42 +13,39 @@ set -euo pipefail
 ensure_clean_test_state() {
     # Refuse if any live opentranscribe-* container is currently running.
     #
-    # `ot-engine` is the only project service with no `container_name`, so compose gives
-    # it its DEFAULT name (`<project>-ot-engine-<n>`) instead — which matches this
-    # `^opentranscribe-` regex only when the compose project is actually named
-    # `opentranscribe` (true for this rehearsal, which pins COMPOSE_PROJECT_NAME=opentranscribe
-    # below, but not for a real install whose directory is named something else). Also catch
-    # it by compose project label so this stays correct if that pin ever changes.
-    local running running_diar
+    # The scenario's own compose project (GR_SCENARIO_PROJECT: the stock `opentranscribe`, or a
+    # namespaced hop's namespace), by label: that also covers `ot-engine`, which has no
+    # `container_name`. A namespaced hop never looks at, stops or removes the stock project, which
+    # the stock chain may be running beside it.
+    local project="${GR_SCENARIO_PROJECT:?}"
+    local running running_project
     running=$(gr_colliding_container_names "" || true)
-    running_diar=$(docker ps --format '{{.Names}}' \
-        --filter 'label=com.docker.compose.project=opentranscribe' \
-        --filter 'label=com.docker.compose.service=ot-engine' || true)
-    if [[ -n "$running" || -n "$running_diar" ]]; then
-        gr_die "live opentranscribe-* containers are running:
+    running_project=$(docker ps --format '{{.Names}}' \
+        --filter "label=com.docker.compose.project=${project}" || true)
+    if [[ -n "$running" || -n "$running_project" ]]; then
+        gr_die "containers of this scenario's names or project ${project} are running:
 $running
-$running_diar
+$running_project
 
-Stop them with: ./opentr.sh stop  (preserves all data)"
+Stop them with: ./opentr.sh stop  (preserves all data), or the scenario's --cleanup"
     fi
-    # Remove stopped opentranscribe-* containers (would collide on container_name)
-    local stopped stopped_diar
+    # Remove stopped containers of this scenario's names or project (would collide on container_name)
+    local stopped stopped_project
     stopped=$(gr_colliding_container_names "-a" || true)
-    stopped_diar=$(docker ps -a --format '{{.Names}}' \
-        --filter 'label=com.docker.compose.project=opentranscribe' \
-        --filter 'label=com.docker.compose.service=ot-engine' || true)
-    stopped="$(printf '%s\n%s' "$stopped" "$stopped_diar" | sed '/^$/d' | sort -u)"
+    stopped_project=$(docker ps -a --format '{{.Names}}' \
+        --filter "label=com.docker.compose.project=${project}" || true)
+    stopped="$(printf '%s\n%s' "$stopped" "$stopped_project" | sed '/^$/d' | sort -u)"
     if [[ -n "$stopped" ]]; then
-        gr_log "removing stopped opentranscribe-* containers from previous runs"
+        gr_log "removing stopped containers of project ${project} from previous runs"
         printf '%s\n' "$stopped" | xargs -r docker rm >/dev/null 2>&1 || true
     fi
-    # Leftover volumes of the stock `opentranscribe` compose project from previous test runs,
-    # by project LABEL, never a `^opentranscribe_` prefix (the homepage project's volumes match it).
+    # Leftover volumes of this scenario's compose project from previous test runs, by project
+    # LABEL, never a name prefix (the homepage project's volumes match `^opentranscribe_`).
     local stale_vols
     stale_vols=$(docker volume ls --format '{{.Name}}' \
-        --filter 'label=com.docker.compose.project=opentranscribe' || true)
+        --filter "label=com.docker.compose.project=${project}" || true)
     if [[ -n "$stale_vols" ]]; then
-        gr_log "removing stale opentranscribe_* volumes from previous runs:"
+        gr_log "removing stale ${project} volumes from previous runs:"
         echo "$stale_vols" | sed 's/^/  /' >&2
         for vol in $stale_vols; do
             docker volume rm "$vol" >/dev/null 2>&1 ||
@@ -367,11 +364,12 @@ for path, methods in sorted(spec.get("paths", {}).items()):
         >"$out/version.json" 2>/dev/null ||
         echo '{"version":"unavailable"}' >"$out/version.json"
 
-    # Postgres deterministic queries (the one-liner uses the stock
-    # 'opentranscribe-postgres' container name and 'postgres' superuser).
+    # Postgres deterministic queries (the scenario's postgres service, found by label, and the
+    # 'postgres' superuser).
     # All queries are tolerant of missing tables: an old FROM may predate
     # alembic_version (bootstrapped via init_db.sql) or lack newer tables.
-    local pg="opentranscribe-postgres"
+    local pg
+    pg="$(sc_container postgres)"
     docker exec "$pg" psql -U postgres -d opentranscribe -tAc \
         "SELECT version_num FROM alembic_version" >"$out/alembic_head.txt" 2>/dev/null ||
         echo "(alembic_version table absent — pre-Alembic schema)" >"$out/alembic_head.txt"
@@ -408,7 +406,8 @@ for path, methods in sorted(spec.get("paths", {}).items()):
     fi
 
     # MinIO ETag list (proves no object body mutation)
-    local minio="opentranscribe-minio"
+    local minio
+    minio="$(sc_container minio)"
     docker exec "$minio" sh -c '
         mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1 || true
         mc ls --recursive --json local/opentranscribe 2>/dev/null
@@ -435,7 +434,8 @@ phase_06_snapshot_pre() {
 #   re-running the rest of snapshot_state.
 _capture_minio_etags() {
     local out="$1"
-    local minio="opentranscribe-minio"
+    local minio
+    minio="$(sc_container minio)"
     docker exec "$minio" sh -c '
         mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1 || true
         mc ls --recursive --json local/opentranscribe 2>/dev/null

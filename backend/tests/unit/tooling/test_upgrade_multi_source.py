@@ -516,7 +516,9 @@ def _extract_function_body(text: str, func_name: str) -> str:
     return text[start : i - 1]
 
 
-_STOCK_FILTER_RE = re.compile(r"label=com\.docker\.compose\.project=opentranscribe")
+_STOCK_FILTER_RE = re.compile(
+    r"label=com\.docker\.compose\.project=(?:opentranscribe|\$\{project\})"
+)
 
 
 @pytest.mark.unit

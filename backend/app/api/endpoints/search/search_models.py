@@ -13,6 +13,7 @@ from app.api.endpoints.auth import get_current_admin_user
 from app.core.config import settings
 from app.core.embedding_models import OPENSEARCH_EMBEDDING_MODELS
 from app.models.user import User
+from app.schemas.search_neural_models import NeuralModelsResponse
 from app.services.access.request_context import RequestContext
 
 logger = logging.getLogger(__name__)
@@ -65,16 +66,21 @@ def switch_model(model_name: str, triggered_by: int) -> dict[str, Any]:
 
 @router.get("/models/neural")
 def get_neural_models(
-    current_user: User = Depends(get_current_active_user),
-) -> dict[str, Any]:
+    ctx: RequestContext = Depends(get_current_context),
+) -> NeuralModelsResponse:
     """Get available OpenSearch neural search models with deployment status.
 
-    Returns both the model registry and current deployment state.
+    Returns both the model registry and current deployment state. ``semantic_available``
+    is the search path's own decision for the caller's embedding space, so the search page
+    badge agrees with what ``GET /search`` does; ``active_model_id`` only describes the
+    ML Commons model, which an app-side embedding provider never registers.
 
     Returns:
-        Dict with models list, neural_enabled flag, and active model info.
+        The models list, neural_enabled flag, active model info and semantic_available.
     """
+    from app.services.search.hybrid_search_service import HybridSearchService
     from app.services.search.ml_model_service import get_ml_model_service
+    from app.services.search.space_routing import resolve
 
     ml_service = get_ml_model_service()
 
@@ -111,12 +117,13 @@ def get_neural_models(
                 active_model_name = m.get("name")
                 break
 
-    return {
-        "neural_enabled": settings.OPENSEARCH_NEURAL_SEARCH_ENABLED,
-        "models": models,
-        "active_model_id": active_model_id,
-        "active_model_name": active_model_name,
-    }
+    return NeuralModelsResponse(
+        neural_enabled=settings.OPENSEARCH_NEURAL_SEARCH_ENABLED,
+        models=models,
+        active_model_id=active_model_id,
+        active_model_name=active_model_name,
+        semantic_available=HybridSearchService().semantic_available_for(resolve(ctx.org_id)),
+    )
 
 
 @router.post("/models/neural/{model_name:path}/register")

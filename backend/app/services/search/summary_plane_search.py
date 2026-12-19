@@ -100,7 +100,7 @@ def search_summary_plane(
     # neural search disabled must get a plain BM25 query, not a hybrid one built from
     # whichever model id the cluster happens to still hold.
     space = resolve(organization_id)
-    use_neural = bool(clean_query) and service._neural_available_for(space)
+    use_neural = bool(clean_query) and service.semantic_available_for(space)
     model_id = service._model_id_for(space) if use_neural else None
 
     collapse_config: dict[str, Any] = {

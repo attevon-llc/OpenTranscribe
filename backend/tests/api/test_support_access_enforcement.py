@@ -127,6 +127,29 @@ def test_a_personal_grant_reaches_only_that_persons_workspace(support_world):
     assert w.client.get(f"/api/files/{w.file.uuid}/stream-url", headers=headers).status_code == 404
 
 
+def test_the_owner_lists_the_uses_of_a_grant_on_their_own_workspace(support_world):
+    w = support_world
+    grant = w.request(subject_user_uuid=str(w.owner.uuid))
+    w.client.post(
+        f"/api/users/me/support-access/{grant['uuid']}/approve", headers=w.owner_headers, json={}
+    )
+    w.client.get(f"/api/files/{w.personal_file.uuid}", headers=w.with_grant(grant["uuid"]))
+
+    listing = w.client.get(
+        f"/api/users/me/support-access/{grant['uuid']}/uses", headers=w.owner_headers
+    )
+
+    assert listing.status_code == 200, listing.text
+    items = listing.json()["items"]
+    assert items, "the read the support admin just made is in the owner's log"
+    assert w.personal_file.filename not in listing.text, "the log holds ids, never a filename"
+    # Control: the support admin who holds the grant is not the workspace's owner.
+    refused = w.client.get(
+        f"/api/users/me/support-access/{grant['uuid']}/uses", headers=w.admin_headers
+    )
+    assert refused.status_code == 404
+
+
 def test_the_grant_uuid_of_another_admin_is_refused(support_world):
     from tests.fixtures.support_world import login_headers
     from tests.fixtures.support_world import make_user

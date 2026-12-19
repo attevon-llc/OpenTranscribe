@@ -13,8 +13,6 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from tests.unit.support._migration_scratch import load_revision
-
 REVISION = "v460_add_llm_token_budget"
 TABLE = "llm_token_budget"
 
@@ -88,18 +86,11 @@ def test_one_counter_per_scope_subject_and_period(db_session):
 
 
 def test_downgrade_and_upgrade_are_idempotent(ddl_session):
-    module = load_revision(REVISION)
-    conn = ddl_session.connection()
-    try:
-        conn.execute(text(module.DOWNGRADE_SQL))
-        conn.execute(text(module.DOWNGRADE_SQL))
-        assert TABLE not in inspect(conn).get_table_names()
+    from tests.unit.support._migration_detection import (
+        assert_table_downgrade_and_upgrade_are_idempotent,
+    )
 
-        conn.execute(text(module.UPGRADE_SQL))
-        conn.execute(text(module.UPGRADE_SQL))
-        assert TABLE in inspect(conn).get_table_names()
-    finally:
-        ddl_session.rollback()
+    assert_table_downgrade_and_upgrade_are_idempotent(ddl_session, REVISION, TABLE)
 
 
 #: v458's index is built by the app runner after the upgrade, not by alembic, so a database

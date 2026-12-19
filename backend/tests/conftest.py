@@ -715,7 +715,7 @@ def _no_host_default_gateway(monkeypatch):
 def _release_burst_connections():
     """Close the idle connections a concurrent test left in the shared app engine's pool.
 
-    ``QueuePool`` keeps up to ``DB_POOL_SIZE`` (20) returned connections open, so a test that
+    ``QueuePool`` keeps up to ``DB_POOL_SIZE`` returned connections open, so a test that
     fans out N threads through ``SessionLocal`` (a multi-slice summary, a reservation race)
     leaves N server connections pinned to its xdist worker for the rest of the session. The
     floor is already two per worker (this module's engine and the app's), 96 of the throwaway

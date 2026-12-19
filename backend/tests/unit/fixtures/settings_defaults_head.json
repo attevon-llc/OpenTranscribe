@@ -218,7 +218,7 @@
   },
   "DB_MAX_OVERFLOW": {
    "annotation": "<class 'int'>",
-   "default": "40"
+   "default": "15"
   },
   "DB_OVERLOAD_RETRY_AFTER_SECONDS": {
    "annotation": "<class 'int'>",
@@ -226,7 +226,7 @@
   },
   "DB_POOL_SIZE": {
    "annotation": "<class 'int'>",
-   "default": "20"
+   "default": "15"
   },
   "DB_POOL_TIMEOUT_SECONDS": {
    "annotation": "<class 'float'>",
@@ -234,7 +234,7 @@
   },
   "DB_STATEMENT_TIMEOUT_MS": {
    "annotation": "<class 'int'>",
-   "default": "0"
+   "default": "30000"
   },
   "DEBUG": {
    "annotation": "bool | None",

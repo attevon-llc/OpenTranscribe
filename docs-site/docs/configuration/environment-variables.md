@@ -373,9 +373,10 @@ it; there is no separate setting.
 
 `DB_STATEMENT_TIMEOUT_MS` is a Postgres `statement_timeout` for the API process's own
 connections, set per session when each connection opens (PostgreSQL advises against setting it
-server-wide). `docker-compose.yml` sets it to 30000 on the backend service only; its coded default
-is 0, so Celery workers, which run long statements by design, have none. A statement that runs
-past it is cancelled and the request is answered 503.
+server-wide). The coded default is 30000 and `docker-compose.yml` does not restate it. Celery
+workers and beat, the `python -m app.scripts.*` tools and the migration step run long statements
+by design and release it, so only the API process is bounded. A statement that runs past it is
+cancelled and the request is answered 503.
 
 `REQUEST_DEADLINE_SECONDS` bounds a whole request rather than one statement: once a request has
 run that long, its next database query is refused and the request is answered 503, so work a
@@ -1529,12 +1530,12 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `DATA_DIR` |  | backend, scripts |
 | `DB_APPLICATION_NAME` |  | backend |
 | `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` | `300000` | backend |
-| `DB_MAX_OVERFLOW` | `15` | backend, compose |
+| `DB_MAX_OVERFLOW` | `15` | backend |
 | `DB_OVERLOAD_RETRY_AFTER_SECONDS` | `2` | backend |
-| `DB_POOL_SIZE` | `15` | backend, compose |
+| `DB_POOL_SIZE` | `15` | backend |
 | `DB_POOL_TIMEOUT_SECONDS` | `5.0` | backend |
 | `DB_STARTUP_WAIT_S` | `120` | backend |
-| `DB_STATEMENT_TIMEOUT_MS` | `30000` | backend, compose |
+| `DB_STATEMENT_TIMEOUT_MS` | `30000` | backend |
 | `DEBUG` |  | backend |
 | `DEMO_MODE` | `False` | backend, scripts |
 | `DEMO_RATE_LIMIT_PER_MINUTE` | `120` | backend, compose |

@@ -229,9 +229,9 @@ else
 fi
 
 # The browser sign-in through LDAP and Keycloak, on the same fresh stack (leg 2a's second half).
-# Its identity providers came up with the stack (the overlay union above); a run-auth-e2e.sh
-# that had to start one would call `opentr.sh start dev` without --local-images and swap the
-# built legs for dev builds, so the running images are recorded again and compared with legs.tsv.
+# Its identity providers came up with the stack (the overlay set above), and a run-auth-e2e.sh
+# that has to start one passes OT_GATE_START_FLAGS. The running images are still recorded again
+# and compared with legs.tsv afterwards: the safety net if any start ever drops those flags.
 auth_rc=0
 ./scripts/test/run-auth-e2e.sh --fresh "$FRESH_NAME" --cleanup --skip-pki || auth_rc=$?
 AFTER_AUTH_FILE=".release/${VERSION}/tested-images.after-auth.tsv"

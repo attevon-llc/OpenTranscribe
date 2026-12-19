@@ -569,10 +569,19 @@ phase_2_ldap_keycloak() {
 
     if [ ${#idp_flags[@]} -gt 0 ]; then
         log_step "Starting IdP overlays via ./opentr.sh: ${idp_flags[*]}"
-        if ! (cd "$PROJECT_ROOT" && ./opentr.sh start dev ${FRESH_ARGS[@]+"${FRESH_ARGS[@]}"} "${idp_flags[@]}" >/dev/null 2>&1); then
-            log_err "failed to start IdP overlays — run './opentr.sh start dev ${FRESH_ARGS[*]} ${idp_flags[*]}' to see why"
+        # BEGIN idp-start-call
+        # OT_GATE_START_FLAGS: how the caller started this stack's images (the release `test`
+        # stage exports `--local-images <version>`), honoured as start_stack_or_die in
+        # scripts/lib/dev-test-overlays.sh honours it. Without it this start passes `--build` and
+        # swaps the built legs for dev builds while the auth tests run.
+        local gate_start_flags=()
+        read -r -a gate_start_flags <<<"${OT_GATE_START_FLAGS:-}"
+        if ! (cd "$PROJECT_ROOT" && ./opentr.sh start dev ${FRESH_ARGS[@]+"${FRESH_ARGS[@]}"} \
+            ${gate_start_flags[@]+"${gate_start_flags[@]}"} "${idp_flags[@]}" >/dev/null 2>&1); then
+            log_err "failed to start IdP overlays — run './opentr.sh start dev ${FRESH_ARGS[*]} ${gate_start_flags[*]} ${idp_flags[*]}' to see why"
             return 1
         fi
+        # END idp-start-call
         # BEGIN idp-mark-started
         # Marked per service that THIS invocation actually started — not "any overlay flag was
         # passed" — so a run that only started Keycloak (because LLDAP was already up) does not

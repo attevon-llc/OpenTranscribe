@@ -3979,6 +3979,7 @@ backend/tests/unit/tooling/test_release_from_tree_version_probe.py	keep	keep	-	-
 backend/tests/unit/tooling/test_release_raw_mirror.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_wait_intervals.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_requirements_consumers.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_run_auth_e2e_start_flags.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_run_backend_tests_harness_verdict.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_run_in_v070_wrapper.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_runner_artifacts_dir.py	keep	keep	-	-	-	keep	-

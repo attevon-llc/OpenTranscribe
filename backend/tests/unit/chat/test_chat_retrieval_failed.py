@@ -19,7 +19,6 @@ Three layers, each pinned here:
 
 from __future__ import annotations
 
-import json
 from contextlib import contextmanager
 from unittest.mock import MagicMock
 from unittest.mock import patch
@@ -31,6 +30,7 @@ from app.services.chat import service as chat_service
 from app.services.chat.settings import ChatSettings
 from app.services.llm.llm_stream import LLMStreamEvent
 from app.services.search.chunk_retrieval import retrieve_chunks
+from tests.fixtures.chat_stream_fakes import collect_reply_frames
 
 # --------------------------------------------------------------------------- #
 # Layer 1 — retrieve_chunks's diagnostics out-param
@@ -188,34 +188,7 @@ async def _collect(monkeypatch, *, meta: dict):
     monkeypatch.setattr(chat_service, "_finalize_turn", _fake_finalize)
 
     llm = _FakeLLM()
-    frames: list[tuple[str, dict]] = []
-    generator = chat_service.ChatService.stream_reply(
-        conversation_id=1,
-        conversation_uuid="conv-uuid",
-        user_id=1,
-        organization_id=None,
-        question="What happened?",
-        history=[],
-        file_uuids=None,
-        speakers=[],
-        settings=ChatSettings(),
-        use_context=True,
-        system_prompt="SYS",
-        search_mode="hybrid",
-        temperature=None,
-        max_tokens=None,
-        top_p=None,
-        llm=llm,
-        assistant_message_uuid="00000000-0000-0000-0000-0000000000aa",
-        user_message_uuid="00000000-0000-0000-0000-0000000000bb",
-        is_first_exchange=True,
-    )
-    async for raw in generator:
-        if raw.startswith(":"):
-            continue
-        name = raw.split("event: ", 1)[1].split("\n", 1)[0]
-        payload = json.loads(raw.split("data: ", 1)[1].strip())
-        frames.append((name, payload))
+    frames = await collect_reply_frames(llm, "What happened?")
 
     return frames, captured["turn"]
 

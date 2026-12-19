@@ -16,7 +16,6 @@ The controlling properties:
 
 from __future__ import annotations
 
-import json
 from contextlib import contextmanager
 from typing import Any
 
@@ -28,9 +27,9 @@ from app.core.redaction_config import EffectiveRedactionConfig
 from app.services.chat import service as chat_service
 from app.services.chat.output_redactor import OutputRedactor
 from app.services.chat.redactor import MaskedChunk
-from app.services.chat.settings import ChatSettings
 from app.services.llm.llm_stream import LLMStreamEvent
 from app.services.search.chunk_retrieval import ChunkHit
+from tests.fixtures.chat_stream_fakes import collect_reply_frames
 
 # ---------------------------------------------------------------- fixtures
 
@@ -330,33 +329,7 @@ async def _run_turn(monkeypatch, *, deltas, cfg, chunks=None):
     monkeypatch.setattr(chat_service, "_finalize_turn", _fake_finalize)
 
     llm = _FakeLLM(deltas)
-    frames: list[tuple[str, dict]] = []
-    generator = chat_service.ChatService.stream_reply(
-        conversation_id=1,
-        conversation_uuid="conv-uuid",
-        user_id=1,
-        organization_id=None,
-        question="What number did he give?",
-        history=[],
-        file_uuids=None,
-        speakers=[],
-        settings=ChatSettings(),
-        use_context=True,
-        system_prompt="SYS",
-        search_mode="hybrid",
-        temperature=None,
-        max_tokens=None,
-        top_p=None,
-        llm=llm,
-        assistant_message_uuid="00000000-0000-0000-0000-0000000000aa",
-        user_message_uuid="00000000-0000-0000-0000-0000000000bb",
-        is_first_exchange=True,
-    )
-    async for raw in generator:
-        if raw.startswith(":"):
-            continue
-        name = raw.split("event: ", 1)[1].split("\n", 1)[0]
-        frames.append((name, json.loads(raw.split("data: ", 1)[1].strip())))
+    frames = await collect_reply_frames(llm, "What number did he give?")
     return frames, captured["turn"], llm
 
 

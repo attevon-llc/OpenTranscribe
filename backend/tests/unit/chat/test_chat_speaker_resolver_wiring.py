@@ -18,7 +18,6 @@ off-limits to it, so nothing ever called any of it. These tests pin the wiring:
 
 from __future__ import annotations
 
-import json
 from contextlib import contextmanager
 
 import pytest
@@ -32,6 +31,7 @@ from app.services.chat.settings import ChatSettings
 from app.services.chat.speaker_resolver import SpeakerMentionResolution
 from app.services.llm.llm_stream import LLMStreamEvent
 from app.services.search.chunk_retrieval import ChunkHit
+from tests.fixtures.chat_stream_fakes import collect_reply_frames
 
 pytestmark = pytest.mark.unit
 
@@ -348,35 +348,7 @@ async def _stream_with_meta(monkeypatch, *, meta_extra: dict):
     monkeypatch.setattr(chat_service, "_finalize_turn", _fake_finalize)
 
     llm = _FakeLLM()
-    frames: list[tuple[str, dict]] = []
-    generator = chat_service.ChatService.stream_reply(
-        conversation_id=1,
-        conversation_uuid="conv-uuid",
-        user_id=1,
-        organization_id=None,
-        question="what did Dana say?",
-        history=[],
-        file_uuids=None,
-        speakers=[],
-        settings=ChatSettings(),
-        use_context=True,
-        system_prompt="SYS",
-        search_mode="hybrid",
-        temperature=None,
-        max_tokens=None,
-        top_p=None,
-        llm=llm,
-        assistant_message_uuid="00000000-0000-0000-0000-0000000000aa",
-        user_message_uuid="00000000-0000-0000-0000-0000000000bb",
-        is_first_exchange=True,
-    )
-    async for raw in generator:
-        if raw.startswith(":"):
-            continue
-        name = raw.split("event: ", 1)[1].split("\n", 1)[0]
-        payload = json.loads(raw.split("data: ", 1)[1].strip())
-        frames.append((name, payload))
-    return frames
+    return await collect_reply_frames(llm, "what did Dana say?")
 
 
 def _frame(frames, name, code=None):

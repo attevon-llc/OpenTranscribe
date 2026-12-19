@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -48,3 +49,41 @@ def stub_policy_and_cancel(monkeypatch: pytest.MonkeyPatch) -> None:
         ),
     )
     monkeypatch.setattr(chat_service.limits, "is_cancelled", lambda _uuid: False)
+
+
+async def collect_reply_frames(llm, question: str) -> list[tuple[str, dict]]:
+    """Run one ``stream_reply`` turn on ``llm`` and return its ``(event, payload)`` frames.
+
+    Keep-alive comment lines (``:``) are skipped. The caller stubs ``_prepare_context`` and
+    ``_finalize_turn`` first; this only fixes the arguments every such turn is started with.
+    """
+    from app.services.chat.settings import ChatSettings
+
+    frames: list[tuple[str, dict]] = []
+    generator = chat_service.ChatService.stream_reply(
+        conversation_id=1,
+        conversation_uuid="conv-uuid",
+        user_id=1,
+        organization_id=None,
+        question=question,
+        history=[],
+        file_uuids=None,
+        speakers=[],
+        settings=ChatSettings(),
+        use_context=True,
+        system_prompt="SYS",
+        search_mode="hybrid",
+        temperature=None,
+        max_tokens=None,
+        top_p=None,
+        llm=llm,
+        assistant_message_uuid="00000000-0000-0000-0000-0000000000aa",
+        user_message_uuid="00000000-0000-0000-0000-0000000000bb",
+        is_first_exchange=True,
+    )
+    async for raw in generator:
+        if raw.startswith(":"):
+            continue
+        name = raw.split("event: ", 1)[1].split("\n", 1)[0]
+        frames.append((name, json.loads(raw.split("data: ", 1)[1].strip())))
+    return frames

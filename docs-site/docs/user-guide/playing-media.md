@@ -49,7 +49,7 @@ audio you play and download. A redacted copy is prepared the first time you open
 playback waits until it is ready, and the original is never served to a person whose audio is
 masked.
 
-{/*shot: settings-media-playback*/}
+![/settings > Data & Storage > Media Cache: Media playback settings](/img/screenshots/settings/settings-media-playback.png)
 
 ## For administrators
 

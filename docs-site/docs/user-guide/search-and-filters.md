@@ -51,6 +51,8 @@ Semantic search finds conceptually similar content even when the exact words dif
 ## Filters
 
 The filter sidebar (on the Search page and in the gallery, where it can be collapsed and reopened with **Show filters panel**) narrows results by:
+![Gallery filter sidebar: File Type, Speakers, Duration, Date Range, Tags, Collections and Ownership](/img/screenshots/gallery/gallery-filter-sidebar.png)
+
 - **File Type**: audio vs video
 - **Speakers**: files with a specific speaker (named speakers are listed individually; speakers nobody has named yet are grouped under **Unlabeled speakers**)
 - **Duration**: file length

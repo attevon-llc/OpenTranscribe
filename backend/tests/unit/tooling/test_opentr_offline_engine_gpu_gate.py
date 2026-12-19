@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import function_body
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 SCRIPT = REPO_ROOT / "scripts" / "ops" / "opentr-offline.sh"
 
@@ -21,17 +23,11 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _function_body(text: str, name: str) -> str:
-    start = text.index(f"\n{name}() {{")
-    end = text.index("\n}\n", start)
-    return text[start : end + len("\n}\n")]
-
-
 def _build(
     tmp_path: Path, *, deployment_mode: str | None, nvidia_smi: bool, overlay_present: bool = True
 ) -> str:
     """Run the real `build_compose_files` body against a throwaway install dir."""
-    body = _function_body(SCRIPT.read_text(encoding="utf-8"), "build_compose_files")
+    body = function_body(SCRIPT.read_text(encoding="utf-8"), "build_compose_files")
 
     install_dir = tmp_path / "install"
     install_dir.mkdir()
@@ -101,5 +97,5 @@ def test_a_package_without_the_overlay_file_does_not_name_a_missing_file(tmp_pat
 def test_the_offline_compose_file_always_loads_last(tmp_path: Path):
     result = _build(tmp_path, deployment_mode="full", nvidia_smi=True)
     assert result.endswith("deploy/compose/docker-compose.offline.yml")
-    body = _function_body(SCRIPT.read_text(encoding="utf-8"), "build_compose_files")
+    body = function_body(SCRIPT.read_text(encoding="utf-8"), "build_compose_files")
     assert body.rstrip().endswith('COMPOSE_FILES="$COMPOSE_FILES -f $OFFLINE_COMPOSE_FILE"\n}')

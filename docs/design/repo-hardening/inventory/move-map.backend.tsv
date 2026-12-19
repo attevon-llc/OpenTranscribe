@@ -447,7 +447,7 @@ backend/app/core/search_model_baselines.py	backend/app/services/search/search_mo
 backend/app/core/security.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/service_scopes.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/settings/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/core/settings_cache.py	backend/app/core/settings/settings_cache.py	move	BE-6	-	-	planned	L1: the 11 settings modules form core/settings/	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/core/settings_cache.py	backend/app/services/system/settings_cache.py	move	BE-6	-	-	applied	BE-6 to core/settings/, then moved into services (6b35951091)	wavefix-14: checked against git log on hardening/phase-2
 backend/app/core/settings_capacity.py	backend/app/core/settings/settings_capacity.py	move	BE-6	-	-	planned	L1: the 11 settings modules form core/settings/	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/settings_concurrency.py	backend/app/core/settings/settings_concurrency.py	move	BE-6	-	-	planned	L1: the 11 settings modules form core/settings/	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/settings_deployment.py	backend/app/core/settings/settings_deployment.py	move	BE-6	-	-	planned	L1: the 11 settings modules form core/settings/	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1821,7 +1821,7 @@ backend/app/utils/language.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked
 backend/app/utils/lite_mode.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/utils/llm_log_safety.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/utils/media_origin.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/utils/media_private_hosts.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/utils/media_private_hosts.py	DELETE	DELETE	BE-2	-	-	applied	the policy moved into the media_sources service (06ba02b6fd)	wavefix-14: checked against git log on hardening/phase-2
 backend/app/utils/media_types.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/utils/module_probe.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/utils/prompt_manager.py	backend/app/services/summaries/prompt_manager.py	move	BE-6	-	-	planned	layering (a) and L1: imported only by the summaries domain	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1998,3 +1998,12 @@ backend/app/utils/notes/secrets-and-dedup.md	keep	keep	-	-	-	keep	added by DOC-3
 backend/app/services/auth/idp_login_sync.py	keep	keep	-	-	-	keep	added by wavefix-13 (BE-2b and later lanes)	wavefix-13: tracked file with no row
 backend/app/services/files/file_status.py	keep	keep	-	-	-	keep	added by wavefix-13 (BE-2b and later lanes)	wavefix-13: tracked file with no row
 backend/app/services/transcription/orphan_reaper.py	keep	keep	-	-	-	keep	added by wavefix-13 (BE-2b and later lanes)	wavefix-13: tracked file with no row
+backend/app/api/response_docs.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
+backend/app/schemas/file_management.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
+backend/app/schemas/health.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
+backend/app/schemas/scim_responses.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
+backend/app/schemas/session_responses.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
+backend/app/schemas/speaker_list.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
+backend/app/tasks/embeddings/embedding_migration_v4_scope.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
+backend/app/tasks/embeddings/speaker_embedding_migration.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
+backend/app/tasks/files/imohash_recompute.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2

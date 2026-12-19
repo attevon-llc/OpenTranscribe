@@ -96,8 +96,6 @@ def test_a_seed_without_comments_or_waveforms_starves_the_viewer(db_session, loa
 
 
 def test_the_runbook_seeds_with_the_flags_the_needs_assume(load):
-    readme = (
-        stub.REPO / "docs-site" / "docs" / "developer-guide" / "performance-testing.md"
-    ).read_text()
+    readme = (stub.REPO / "docs-site" / "docs" / "developer-guide" / "load-testing.md").read_text()
 
     assert "--waveform-pm 1000" in readme

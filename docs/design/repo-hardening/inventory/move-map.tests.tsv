@@ -4,6 +4,7 @@ backend/tests/AUTH_TEST_SETUP.md	backend/tests/notes/AUTH_TEST_SETUP.md	move	TST
 backend/tests/CLAUDE.md	keep	keep	-	-	-	keep	-
 backend/tests/README.md	keep	keep	-	-	-	keep	-
 backend/tests/api/conftest.py	keep	keep	-	-	-	keep	-
+backend/tests/api/endpoints/conftest.py	keep	keep	-	-	-	keep	-
 backend/tests/api/endpoints/test_admin.py	keep	keep	-	-	-	keep	-
 backend/tests/api/endpoints/test_admin_ai_summary_routes.py	keep	keep	-	-	-	keep	-
 backend/tests/api/endpoints/test_admin_audit_records.py	keep	keep	-	-	-	keep	-
@@ -497,12 +498,14 @@ backend/tests/e2e/a11y-allowlist.txt	keep	keep	-	-	-	keep	-
 backend/tests/e2e/a11y_lib.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/conftest.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/first_run_gate.py	keep	keep	-	-	-	keep	-
+backend/tests/e2e/form_login.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/frontend_warm.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/gallery_listing.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/idp_overlay.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/ldap_fixture_users.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/lldap_accounts.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/login_wait.py	keep	keep	-	-	-	keep	-
+backend/tests/e2e/manager_checks.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/media_matrix.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/media_player.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/notes/cleanup-after-tests.md	keep	keep	-	-	-	keep	-
@@ -771,6 +774,7 @@ backend/tests/eval/harness/summary_scoring.py	keep	keep	-	-	-	keep	-
 backend/tests/eval/harness/summary_verdict.py	keep	keep	-	-	-	keep	-
 backend/tests/eval/harness/traceability.py	keep	keep	-	-	-	keep	-
 backend/tests/eval/harness/typo_perturb.py	keep	keep	-	-	-	keep	-
+backend/tests/eval/rag_bench_modules.py	keep	keep	-	-	-	keep	-
 backend/tests/eval/slo/search.json	keep	keep	-	-	-	keep	-
 backend/tests/eval/summary_bench_support.py	keep	keep	-	-	-	keep	-
 backend/tests/eval/synthetic/__init__.py	keep	keep	-	-	-	keep	-
@@ -845,6 +849,7 @@ backend/tests/eval/test_tier_b_never_published.py	keep	keep	-	-	-	keep	-
 backend/tests/eval/test_typo_perturb.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/CLAUDE.md	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/fixtures/alembic_ops.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/api_actor.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/api_responses.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/asr/openai_verbose_json_words.json	keep	keep	-	-	-	keep	-
@@ -859,6 +864,7 @@ backend/tests/fixtures/boundary/karpathy_10m.ref.words.json	keep	keep	-	-	-	keep
 backend/tests/fixtures/boundary/karpathy_10m_native.baseline.json	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/boundary/karpathy_10m_native.rawinfer.json	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/boundary/karpathy_10m_native.ref.words.json	keep	keep	-	-	-	keep	-
+backend/tests/fixtures/chat_prepare_stubs.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/chat_stream_fakes.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/chunks_plane.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/collapsed_search_response.py	keep	keep	-	-	-	keep	-
@@ -1074,6 +1080,7 @@ backend/tests/fixtures/transcript_import/meeting.sbv	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/transcript_import/meeting.srt	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/transcript_import/meeting.vtt	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/trash_world.py	keep	keep	-	-	-	keep	-
+backend/tests/fixtures/two_speaker_file.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/unserved_model.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/value_set_checks.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/ws_handshake.py	keep	keep	-	-	-	keep	-
@@ -1411,6 +1418,7 @@ backend/tests/unit/audit/test_audit_cursor_paging.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/audit/test_audit_retention_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/audit_bulk_fakes.py	backend/tests/unit/support/audit_bulk_fakes.py	move	TST-8	-	no	applied	rule: helper of 2 folders (2 users)
 backend/tests/unit/auth/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/auth/conftest.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/auth/test_auth_account_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/auth/test_oidc_test_connection_off_loop.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/auth_dependencies/__init__.py	keep	keep	-	-	-	keep	-
@@ -3861,12 +3869,15 @@ backend/tests/unit/test_xdist_group_is_honoured.py	backend/tests/unit/tooling/te
 backend/tests/unit/test_youtube_processing.py	backend/tests/unit/media_sources/test_youtube_processing.py	move	TST-8	-	no	applied	rule: imports media_sources x5
 backend/tests/unit/test_youtube_rate_limiter.py	backend/tests/unit/media_sources/test_youtube_rate_limiter.py	move	TST-8	-	yes:parents	applied	rule: imports media_sources x1; self-paths: parents x1
 backend/tests/unit/test_ytdlp_find_downloaded_file.py	backend/tests/unit/media_sources/test_ytdlp_find_downloaded_file.py	move	TST-8	-	no	applied	rule: imports media_sources x1
+backend/tests/unit/tooling/_app_scan.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_backend_targets.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_catalog_text.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_drift.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_guard_harness.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_move_map_tree.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_opentr_source.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/_public_headers.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/_release_manifest.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_tests_move_rule.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/compose_config_golden.json	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/contract_snapshots/beat.txt	keep	keep	-	-	-	keep	-

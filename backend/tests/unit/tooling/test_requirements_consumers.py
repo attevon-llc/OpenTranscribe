@@ -30,9 +30,10 @@ CONSUMERS: dict[str, tuple[tuple[str, str], ...]] = {
     ),
     "backend/requirements-lite.txt": (
         ("backend/Dockerfile.prod", "-r ${REQUIREMENTS}"),
+        # The lite leg builds the Bake target "lite", whose args carry the file (next entry).
         (
             "scripts/lib/component-builds.sh",
-            "--target lite --build-arg REQUIREMENTS=requirements-lite.txt",
+            'build_one_leg "${component}" "${REPO_BACKEND_LITE}" "lite"',
         ),
         ("scripts/build/docker-bake.hcl", 'REQUIREMENTS = "requirements-lite.txt"'),
     ),

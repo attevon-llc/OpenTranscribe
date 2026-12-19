@@ -6,10 +6,10 @@
  "goldens": [
   {
    "path": "engine/crates/ot-engine-live/tests/fixtures/la2/la2.json",
-   "sha256": "e7b37d6df561855cc4b6148a7c35f1699cb6f49fa2fbd99d013b64e90ef61916",
+   "sha256": "b3086d92244e4ee31f0d0e142c8744e33692e2b5a4f669c9f663ce56741e22e9",
    "generator": "scripts/bench/live_goldens/gen_la2.py",
-   "generator_sha256": "b81076cb762c82778bda0995988627db362d613b16d66a75ce2b5a615ef20bae",
-   "header_generator_sha256": "b81076cb762c82778bda0995988627db362d613b16d66a75ce2b5a615ef20bae",
+   "generator_sha256": "e25a0ae496a15c0b448c466f2a299554fb22ed9ec92eff458bd96a7d3f5dc646",
+   "header_generator_sha256": "e25a0ae496a15c0b448c466f2a299554fb22ed9ec92eff458bd96a7d3f5dc646",
    "references": {
     "whisper_streaming": "6da90b44b7e50d79695e68166d2a2c7609c75abb"
    },
@@ -26,10 +26,10 @@
   },
   {
    "path": "engine/crates/ot-engine-vad/tests/fixtures/live/vad_iter.json",
-   "sha256": "57203deab149ccd85f822d3e92ba54f2cbb8659d23e0142083f2e52fd0adf63b",
+   "sha256": "cc03c698fcee8f8da987e0ad9b31042c082134aa68a484c35d65a1674eff99ec",
    "generator": "scripts/bench/live_goldens/gen_vad_iter.py",
-   "generator_sha256": "3701f3cc95ae254c9bf1cd425d692be65e6d03ce37432ac357415980784e7744",
-   "header_generator_sha256": "3701f3cc95ae254c9bf1cd425d692be65e6d03ce37432ac357415980784e7744",
+   "generator_sha256": "7d0b0ea7939a8713c1ecb53c5c4264aad1c94e6af74c7e243520372ae097d6b1",
+   "header_generator_sha256": "7d0b0ea7939a8713c1ecb53c5c4264aad1c94e6af74c7e243520372ae097d6b1",
    "references": {
     "silero_vad": "446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4"
    },
@@ -47,10 +47,10 @@
   },
   {
    "path": "engine/crates/ot-engine-vad/tests/fixtures/live/endpoint_rules.json",
-   "sha256": "4a7c7b144516394abf05ada68e67f8cd4b2416cf56306f600cd6bbec17b7fbe3",
+   "sha256": "18484be92cf868ae2f80d0483c09e2eb80642ae40abbf065fa3eeac6394f2f65",
    "generator": "scripts/bench/live_goldens/gen_endpoint_rules.py",
-   "generator_sha256": "0cdc8c9029dd0b42fd255b1b235770b51c4510e48fbdf1d30c3db4bbd1fcc3da",
-   "header_generator_sha256": "0cdc8c9029dd0b42fd255b1b235770b51c4510e48fbdf1d30c3db4bbd1fcc3da",
+   "generator_sha256": "2905d77f511e0390c7af45f7177b9298ff222179b95f3eb46582e6f38eb6516c",
+   "header_generator_sha256": "2905d77f511e0390c7af45f7177b9298ff222179b95f3eb46582e6f38eb6516c",
    "references": {
     "sherpa_onnx": "f9313978dfe31778941f8b14d64903dfb03b8cd0"
    },
@@ -64,10 +64,10 @@
   },
   {
    "path": "engine/crates/ot-engine-live/tests/fixtures/diart/clustering.json",
-   "sha256": "b9e2e8411628891fbb331be2d1883c2de591a2609aa48cfdb0086cb89b960347",
+   "sha256": "2e707decae96700f47045c609f4e74ec1d50a3cbfd79d0b86455dbeaac61b7bd",
    "generator": "scripts/bench/live_goldens/gen_diart.py",
-   "generator_sha256": "c2fc82086c22416de9c2d3b7a080885b45185e8cda62deedd7682885daa75fcb",
-   "header_generator_sha256": "c2fc82086c22416de9c2d3b7a080885b45185e8cda62deedd7682885daa75fcb",
+   "generator_sha256": "349014f66568840fd295405d37c9f6eda3526ce157c3249f05c0857228a66038",
+   "header_generator_sha256": "349014f66568840fd295405d37c9f6eda3526ce157c3249f05c0857228a66038",
    "references": {
     "diart": "392d53a1b0cd67701ecc20b683bb10614df2f7fc"
    },
@@ -88,10 +88,10 @@
   },
   {
    "path": "engine/crates/ot-engine-live/tests/fixtures/diart/aggregation.json",
-   "sha256": "94ac75d761bfb83b1e179608cc3e9eb15f7c85f4e06dcf02c7747d7d31054be4",
+   "sha256": "912fff72e6e0ff0fbeab577dea636ae3a8d0f1e8e5c37eebdba02219e47cd13e",
    "generator": "scripts/bench/live_goldens/gen_diart.py",
-   "generator_sha256": "c2fc82086c22416de9c2d3b7a080885b45185e8cda62deedd7682885daa75fcb",
-   "header_generator_sha256": "c2fc82086c22416de9c2d3b7a080885b45185e8cda62deedd7682885daa75fcb",
+   "generator_sha256": "349014f66568840fd295405d37c9f6eda3526ce157c3249f05c0857228a66038",
+   "header_generator_sha256": "349014f66568840fd295405d37c9f6eda3526ce157c3249f05c0857228a66038",
    "references": {
     "diart": "392d53a1b0cd67701ecc20b683bb10614df2f7fc"
    },
@@ -137,10 +137,10 @@
   },
   {
    "path": "engine/crates/ot-engine-live/tests/fixtures/diart/clustering_many.json",
-   "sha256": "ea23a8cc879f9d8b979be5f8c36ba6888ba9fde1584efccf9fb2b1771f6ac977",
+   "sha256": "363b59e85c5f914be04865602b29fa862faac8b257ce9fab38e6c2ad311bb86d",
    "generator": "scripts/bench/live_goldens/gen_diart_many.py",
-   "generator_sha256": "384772e698c9736cb3e37a27973e9a42a67e1c1231d888db775c15cb437f680e",
-   "header_generator_sha256": "384772e698c9736cb3e37a27973e9a42a67e1c1231d888db775c15cb437f680e",
+   "generator_sha256": "96deb97d4f8b11acc7df40d9516e6e7525098831cdd79b94c090e7776f3edb75",
+   "header_generator_sha256": "96deb97d4f8b11acc7df40d9516e6e7525098831cdd79b94c090e7776f3edb75",
    "references": {
     "diart": "392d53a1b0cd67701ecc20b683bb10614df2f7fc"
    },
@@ -157,17 +157,17 @@
    "inputs": [
     {
      "path": "scripts/bench/live_goldens/gen_diart.py",
-     "sha256": "c2fc82086c22416de9c2d3b7a080885b45185e8cda62deedd7682885daa75fcb"
+     "sha256": "349014f66568840fd295405d37c9f6eda3526ce157c3249f05c0857228a66038"
     }
    ],
    "command": "CUDA_VISIBLE_DEVICES= backend/venv/bin/python scripts/bench/live_goldens/gen_diart_many.py"
   },
   {
    "path": "engine/crates/ot-engine-live/tests/fixtures/voiceprint/voiceprint.json",
-   "sha256": "2a8d37d5347b429f229d19e97833a1f2aedc7a25a861a94b18d6c95a517f38e3",
+   "sha256": "20a72cc276223b8299c32c3aaa025e934210b60dd5609a942292570d7b2b7caa",
    "generator": "scripts/bench/live_goldens/gen_voiceprint.py",
-   "generator_sha256": "c103172514ac8d4aed8f36117aabda4f2df143866fee701374ea2bbc626e2fb5",
-   "header_generator_sha256": "c103172514ac8d4aed8f36117aabda4f2df143866fee701374ea2bbc626e2fb5",
+   "generator_sha256": "51ed4563e06536f39eb5f43e0284484234140a5b053d8d09147ff53d1ecb32b9",
+   "header_generator_sha256": "51ed4563e06536f39eb5f43e0284484234140a5b053d8d09147ff53d1ecb32b9",
    "references": {},
    "versions": {
     "python": "3.12",
@@ -186,10 +186,10 @@
   },
   {
    "path": "engine/crates/ot-engine-live/tests/fixtures/archive_keys_golden.json",
-   "sha256": "e367f16c02377a333b3f0049234b58e975ba6980ca74f0a7c0841d9f5ed3944c",
+   "sha256": "74fc8bd6092b2e1087d1f3903f3c945db417b5ed2754e4a73107afc340bde2c9",
    "generator": "scripts/bench/live_goldens/gen_archive_keys.py",
-   "generator_sha256": "004fcde400dd7c0a2c91bbb223a79f46a64ef07d4b2e377d4e3454d48378c842",
-   "header_generator_sha256": "004fcde400dd7c0a2c91bbb223a79f46a64ef07d4b2e377d4e3454d48378c842",
+   "generator_sha256": "8c94ca226874aba4c26eac71ef5ddb97de65a84c4cee4492263d44a880e2be5a",
+   "header_generator_sha256": "8c94ca226874aba4c26eac71ef5ddb97de65a84c4cee4492263d44a880e2be5a",
    "references": {},
    "versions": {
     "python": "3.12"

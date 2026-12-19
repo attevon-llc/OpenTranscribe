@@ -168,12 +168,15 @@ def test_the_migration_engine_never_installs_a_timeout():
     assert not any("statement_timeout" in repr(f) for f in eng.pool.dispatch.connect)
 
 
-def test_the_scripts_package_releases_the_bound_on_import():
-    """``python -m app.scripts.<tool>`` runs long statements; the package import opts out."""
+def test_the_scripts_cli_helper_releases_the_bound():
+    """``python -m app.scripts.<tool>`` runs long statements; each DB CLI opts out explicitly."""
     probe = (
         "from app.db.base import engine\n"
         "before = len(engine.pool.dispatch.connect)\n"
         "import app.scripts\n"
+        "assert len(engine.pool.dispatch.connect) == before, 'import must not release'\n"
+        "from app.scripts.cli_db import release_cli_statement_timeout\n"
+        "release_cli_statement_timeout()\n"
         "print(before - len(engine.pool.dispatch.connect))\n"
     )
     result = subprocess.run(

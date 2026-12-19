@@ -389,15 +389,19 @@ def test_gpu_check_refuses_another_opentranscribe_stack_on_the_same_card(
         "otfresh-rel-x|opentranscribe-backend:otfresh-rel-x|all",
         other,
     )
-    rc, err = _run("fresh_stack_check_gpu_exclusive rel-x", tmp_path, {"docker": docker})
+    # One 12 GB card with no foreign use: one slot (scripts/lib/gpu_slots.py).
+    smi = 'case "$*" in *query-gpu*) echo "1, GPU-3080ti, 12288" ;; esac'
+    rc, err = _run(
+        "fresh_stack_check_gpu_capacity rel-x", tmp_path, {"docker": docker, "nvidia-smi": smi}
+    )
     assert rc == (1 if refused else 0), err
     if refused:
-        assert "transcribe-app (GPU " in err
+        assert "GPU 1 holds 2 OpenTranscribe stacks" in err and "transcribe-app" in err
 
 
 def test_after_preflight_runs_the_gpu_check() -> None:
     body = LIB.read_text(encoding="utf-8").split("fresh_stack_preflight_after() {", 1)[1]
-    assert "fresh_stack_check_gpu_exclusive" in body.split("\n}", 1)[0]
+    assert "fresh_stack_check_gpu_capacity" in body.split("\n}", 1)[0]
 
 
 def test_stage_runs_preflight_before_the_build_and_after_the_stack_is_up() -> None:

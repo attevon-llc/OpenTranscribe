@@ -134,3 +134,65 @@ def test_without_a_run_id_nothing_is_claimed(tmp_path: Path) -> None:
     """k=1 outside a pipeline run behaves exactly as before: no claim file is written."""
     assert _run(tmp_path, "fresh_stack_claim rel-x", {}, {})[0] == 0
     assert not (tmp_path / "claims").exists()
+
+
+# ── GPU capacity: stacks per card against its slots (scripts/lib/gpu_slots.py) ──────────────────
+
+_A6000 = "2, GPU-a6000, 49140"
+_3080TI = "1, GPU-3080ti, 12288"
+
+
+def _capacity(tmp_path: Path, gpus: str, holders: list[str], env: dict[str, str] | None = None):
+    """Our stack ``otfresh-rel-x-s1`` plus ``holders`` (``project|image|cards``) on the host."""
+    rows = "\\n".join(holders)
+    docker = f'[ "$1" = ps ] && {{ echo c1; exit 0; }}; printf "{rows}\\n"'
+    smi = f'case "$*" in *query-gpu*) printf "{gpus}\\n" ;; esac'
+    return _run(
+        tmp_path,
+        "fresh_stack_check_gpu_capacity rel-x-s1",
+        {"docker": docker, "nvidia-smi": smi},
+        {"OT_GPU_BOOKED": "1,2", **(env or {})},
+    )
+
+
+def _stack(project: str, card: str) -> str:
+    return f"{project}|opentranscribe-backend:{project}|{card}"
+
+
+def test_the_capacity_check_refuses_a_second_stack_on_a_one_slot_card(tmp_path: Path) -> None:
+    """The 12 GB card has one slot: the 2026-12-02 two-engine OOM stays impossible."""
+    alone = _capacity(tmp_path, _3080TI, [_stack("otfresh-rel-x-s1", "1")])
+    assert alone[0] == 0, alone[1]
+    rc, err = _capacity(
+        tmp_path, _3080TI, [_stack("otfresh-rel-x-s1", "1"), _stack("transcribe-app", "1")]
+    )
+    assert rc == 1 and "GPU 1 holds 2" in err and "1 slot" in err, err
+
+
+def test_a_48_gb_card_takes_three_stacks_and_refuses_a_fourth(tmp_path: Path) -> None:
+    three = [_stack(f"otfresh-rel-x-s{i}", "2") for i in (1, 2, 3)]
+    assert _capacity(tmp_path, _A6000, three)[0] == 0
+    rc, err = _capacity(tmp_path, _A6000, [*three, _stack("otfresh-rel-x-s4", "2")])
+    assert rc == 1 and "GPU 2 holds 4" in err
+
+
+def test_an_unbooked_card_and_gpu_0_without_a_relay_booking_refuse(tmp_path: Path) -> None:
+    rc, err = _capacity(tmp_path, _A6000, [_stack("otfresh-rel-x-s1", "2")], {"OT_GPU_BOOKED": "1"})
+    assert rc == 1 and "not usable" in err
+    gpu0 = "0, GPU-zero, 49140"
+    rc, err = _capacity(tmp_path, gpu0, [_stack("otfresh-rel-x-s1", "0")], {"OT_GPU_BOOKED": "0"})
+    assert rc == 1 and "GPU 0" in err
+    booked = {"OT_GPU_BOOKED": "0", "OT_GPU0_RELAY_REF": "relay-123"}
+    assert _capacity(tmp_path, gpu0, [_stack("otfresh-rel-x-s1", "0")], booked)[0] == 0
+
+
+def test_unreadable_gpus_refuse_rather_than_read_as_free(tmp_path: Path) -> None:
+    rows = _stack("otfresh-rel-x-s1", "1")
+    docker = f'[ "$1" = ps ] && {{ echo c1; exit 0; }}; printf "{rows}\\n"'
+    rc, err = _run(
+        tmp_path,
+        "fresh_stack_check_gpu_capacity rel-x-s1",
+        {"docker": docker, "nvidia-smi": "exit 9"},
+        {},
+    )
+    assert rc == 1 and "could not be read" in err

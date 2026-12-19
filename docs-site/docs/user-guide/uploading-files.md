@@ -37,8 +37,8 @@ next recording will be processed: the four steps (transcription, speaker detecti
 identification with voiceprints, AI features), where each runs (this server or a named cloud
 provider), and any problem with your choices with a link to the setting that fixes it.
 
-{/*shot: settings-processing-pipeline*/}
-![Processing pipeline summary listing transcription, speaker detection, speaker identification and AI features, each with where it runs](/img/screenshots/settings/21-processing-pipeline.png)
+![/settings > Transcription & Speakers > Processing pipeline: Rows showing where each step runs](/img/screenshots/settings/settings-processing-pipeline.png)
+![Processing pipeline summary listing transcription, speaker detection, speaker identification and AI features, each with where it runs](/img/screenshots/settings/settings-processing-pipeline.png)
 
 ### What happened to a particular file
 
@@ -46,8 +46,8 @@ Each file records how it was actually processed. Open the file and expand the **
 section (next to **File Details**), or open **My Files Status** and click **Details** on a file.
 One row per step:
 
-{/*shot: file-processing-details*/}
-![Processing section of a file page listing the engine that ran each step](/img/screenshots/transcript/11-processing-details.png)
+![/files/<id> > Processing: Steps with where each ran, a forced-alignment note](/img/screenshots/processing/file-processing-details.png)
+![Processing section of a file page listing the engine that ran each step](/img/screenshots/processing/file-processing-details.png)
 
 | Row | Shows |
 |---|---|
@@ -69,8 +69,8 @@ off or the Fast model is chosen) and **Review**. A large video adds an **Extract
 with defaults** to skip ahead with your saved settings. The first step has three tabs, **Upload File**,
 **Media URL** and **Record Audio**.
 
-{/*shot: upload-add-media-file*/}
-![Add Media dialog on the Review step listing source, tags, collections, speakers, model and AI summary choices](/img/screenshots/upload/04-add-media-review-step.png)
+![Gallery > Add Media dialog, Upload File tab: Drop zone, no file chosen](/img/screenshots/upload/upload-add-media-file.png)
+![Add Media dialog on the Review step listing source, tags, collections, speakers, model and AI summary choices](/img/screenshots/upload/upload-add-media-review.png)
 
 ### Drag and drop, or browse
 
@@ -107,8 +107,8 @@ In **Add Media**, open the **Media URL** tab and paste the link. Anything yt-dlp
 Facebook and TikTok often need a sign-in and may fail. A failed download shows a platform-specific
 reason, such as authentication required, geo/age restriction or premium content.
 
-{/*shot: upload-add-media-url*/}
-![URL import with YouTube and platform support](/img/screenshots/upload/upload-url.png)
+![Add Media dialog, Media URL tab: A public-domain video URL filled in](/img/screenshots/upload/upload-add-media-url.png)
+![URL import with YouTube and platform support](/img/screenshots/upload/upload-add-media-url.png)
 
 Defaults for resolution, audio-only and audio bitrate are under **Settings > URL Import Quality**.
 Override them per download with **Download Options** on the **Media URL** tab.
@@ -151,7 +151,7 @@ and you can pause and resume. Click **Stop** to upload the recording (WebM/Opus)
 processing. Quality (**Standard**, **High**, **Maximum**), the maximum duration and auto-stop are under
 **Settings > Microphone Recording**.
 
-{/*shot: upload-add-media-record*/}
+![Add Media dialog, Record Audio tab: Microphone list and Start Recording](/img/screenshots/upload/upload-add-media-record.png)
 
 ## YouTube cookie sign-in and ban recovery
 

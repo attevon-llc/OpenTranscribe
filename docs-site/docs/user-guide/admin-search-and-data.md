@@ -9,7 +9,7 @@ These sections of the [Admin Panel](./admin-panel.md) live under **Settings > Da
 
 The **Search & Indexing** tab of **Settings → Data & Storage** manages OpenSearch neural search and the document index.
 
-{/*shot: admin-search-indexing*/}
+![/settings > Data & Storage > Search & Indexing: Health, model chips, re-index and repair](/img/screenshots/settings/admin-search-indexing.png)
 
 ### Status Dashboard
 
@@ -49,7 +49,7 @@ Displays a card grid showing each OpenSearch index with:
 - Total document count
 - PostgreSQL reference counts (active files, completed files, speakers)
 
-![Data integrity panel showing OpenSearch index health](/img/screenshots/settings/settings-data-integrity.png)
+![Data integrity panel showing OpenSearch index health](/img/screenshots/settings/admin-data-integrity.png)
 
 ### Integrity Check
 
@@ -149,7 +149,7 @@ Finalization performs an atomic alias swap. Once finalized, the system uses v4 e
 
 The **File Retention** tab of **Settings → Data & Storage** configures automatic deletion of old transcription files. It is off by default.
 
-![File Retention tab with automatic deletion switched off and the Trash setting below it](/img/screenshots/settings/18-file-retention.png)
+![File Retention tab with automatic deletion switched off and the Trash setting below it](/img/screenshots/settings/admin-file-retention.png)
 
 | Setting | Description | Default |
 |---------|-------------|---------|
@@ -188,7 +188,7 @@ When retry limits are disabled, failed tasks will continue retrying indefinitely
 
 ## Task Health
 
-{/*shot: admin-task-health*/}
+![/settings > File status > Recovery: Engine roles card and Recover Stuck Tasks](/img/screenshots/settings/admin-task-health.png)
 
 **Settings → System → File status → Recovery** (admins) is the **Task Health Monitor**: it finds stuck work and restarts it. After **Refresh Health Data** it lists stuck tasks and inconsistent files and offers system-wide recovery actions, each behind a confirmation: **Recover Stuck Tasks**, **Fix Inconsistent Files**, **Startup Recovery** and **Recover All User Files**. These affect every user's files and tasks, not only yours.
 

@@ -3,6 +3,8 @@
 
 # Collections
 
+![Collections: Collection list, create and edit](/img/screenshots/gallery/collections-manage.png)
+
 Organize related media files into collections for better project management.
 
 ## Creating Collections
@@ -16,7 +18,7 @@ Organize related media files into collections for better project management.
 
 You can also assign files to collections during upload -- see [Organizing During Upload](./uploading-files.md#organizing-during-upload).
 
-{/*shot: transcript-collections-panel*/}
+![/files/<id> > Collections: File in two collections](/img/screenshots/transcript/transcript-collections-panel.png)
 
 ## Files under a legal hold
 
@@ -24,7 +26,7 @@ Held files appear under a locked **Legal hold** entry that cannot be edited, sha
 
 {/*shot: collections-add-files*/}
 
-{/*shot: collections-manage*/}
+![Gallery > Collections: Collection list, create and edit](/img/screenshots/gallery/collections-manage.png)
 
 ## Managing Collections
 

@@ -4,6 +4,8 @@ description: How a recording plays in the browser, what happens to video a brows
 
 # Playing media
 
+![/files/<id>: Player, waveform and transcript with named speakers](/img/screenshots/transcript/transcript-file-page.png)
+
 ## What plays, and how
 
 OpenTranscribe plays the original file when your browser can. When it cannot (for example an
@@ -23,7 +25,7 @@ purged when the file's media is deleted.
 Which upload formats are accepted, and which play directly, is listed in
 [Uploading files](./uploading-files.md#supported-formats).
 
-{/*shot: transcript-file-page*/}
+![/files/<id>: Player, waveform and transcript with named speakers](/img/screenshots/transcript/transcript-file-page.png)
 
 ## In the player and transcript
 

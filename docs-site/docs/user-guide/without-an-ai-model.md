@@ -3,6 +3,8 @@ title: Working Without an AI Model
 description: What OpenTranscribe does when no LLM provider is configured — and what needs one
 ---
 
+![/settings > AI connections: Saved connection with badges and health](/img/screenshots/settings/llm-connections-list.png)
+
 OpenTranscribe runs perfectly well with **no language model configured at all**. That is a
 supported deployment, not a degraded one: transcription, speaker detection, speaker matching and
 the full search stack — including semantic search — work without one.

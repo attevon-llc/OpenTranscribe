@@ -23,7 +23,6 @@ from app.core.tenancy import UNSCOPED
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
 from app.models.media import MediaFile
-from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
 from app.models.sharing import CollectionShare
 from app.models.speaker import Speaker
@@ -31,6 +30,9 @@ from app.models.user import User
 from app.services.access.permission_service import PermissionService
 from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 from tests.fixtures.helpers import caller_access_gate
+from tests.fixtures.media_rows import add_media_file
+from tests.fixtures.tag_world import make_org as _mk_org
+from tests.fixtures.user_owned_rows import make_user as _mk_user
 
 
 # --------------------------------------------------------------------------- #
@@ -43,50 +45,16 @@ class TwoOrgWorld:
         self.__dict__.update(kw)
 
 
-def _mk_user(db, label: str) -> User:
-    from app.core.security import get_password_hash
-
-    uid = str(uuid_pkg.uuid4())[:8]
-    user = User(
-        email=f"{label}_{uid}@example.com",
-        full_name=f"{label} user",
-        hashed_password=get_password_hash("password123"),
-        is_active=True,
-        is_superuser=False,
-        role="user",
-    )
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-    return user
-
-
-def _mk_org(db, label: str) -> Organization:
-    uid = str(uuid_pkg.uuid4())[:8]
-    org = Organization(external_org_id=f"org_{label}_{uid}", name=f"{label} Org", is_active=True)
-    db.add(org)
-    db.commit()
-    db.refresh(org)
-    return org
-
-
 def _mk_file(db, *, user: User, org_id: int | None, public: bool = False) -> MediaFile:
-    fuuid = uuid_pkg.uuid4()
-    f = MediaFile(
-        uuid=fuuid,
-        filename=f"f_{str(fuuid)[:8]}.mp4",
-        storage_path=f"media/test/{fuuid}.mp4",
+    return add_media_file(
+        db,
+        user.id,
+        organization_id=org_id,
+        suffix="mp4",
         content_type="video/mp4",
         file_size=1000,
-        user_id=user.id,
-        organization_id=org_id,
-        status="completed",
         is_public=public,
     )
-    db.add(f)
-    db.commit()
-    db.refresh(f)
-    return f
 
 
 @pytest.fixture

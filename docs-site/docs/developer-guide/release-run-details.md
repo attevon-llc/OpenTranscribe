@@ -81,7 +81,7 @@ and does not run it. The key (`scripts/pipeline/cache.py`) covers:
 
 The stage runs when the tree is dirty (untracked files included), `legs.tsv` is missing, the earlier
 entry failed or was overridden, the rehearsal was waived by `--patch` (no key is recorded then), or
-`--no-reuse` (`RELEASE_NO_REUSE=1`) is passed. `preflight` and `verify` are never reused: they read
+`--no-reuse` (`RELEASE_NO_REUSE=1`) is passed. When `rehearse` will be reused, `run` does not start the early Scenario D. `preflight` and `verify` are never reused: they read
 state outside the tree (the signing keyring, the registry, test media). The rehearsal's key does not
 cover the published images it upgrades from or the test media outside the tree; run
 `release.sh rehearse <v> --no-reuse` when either changed.

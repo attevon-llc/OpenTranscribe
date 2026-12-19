@@ -1,0 +1,145 @@
+"""The engine Rust gates leave leg 1.1b for their own stage-1 leg 1.1e, run in the background (H-3).
+
+CI already splits them: the pre-commit workflow SKIPs ``ENGINE_GATE_HOOKS`` and engine.yml runs
+each arm through ``scripts/engine/engine-cargo-hook.sh``. Leg 1.1b does the same (``SKIP``, read
+from the workflow, https://pre-commit.com/#temporarily-disabling-hooks) and leg 1.1e runs the
+push-stage arms, started first and collected with bash ``wait <pid>`` (GNU Bash manual, "Job
+Control Builtins"), so the engine compile overlaps the other stage-1 legs.
+
+The partition test is the deciding check: every push-stage hook id runs exactly once across 1.1b
+and 1.1e, whatever is added to the config or the workflow later.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from tests.unit.tooling._matrix_scratch import MATRIX
+from tests.unit.tooling._matrix_scratch import REPO
+from tests.unit.tooling._matrix_scratch import run_matrix
+from tests.unit.tooling._matrix_scratch import scratch_repo
+
+pytestmark = pytest.mark.unit
+
+CONFIG = REPO / ".pre-commit-config.yaml"
+WORKFLOW = REPO / ".github" / "workflows" / "pre-commit.yml"
+ENGINE_HOOK = "scripts/engine/engine-cargo-hook.sh"
+
+
+def _yaml(path: Path) -> dict[str, Any]:
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert isinstance(data, dict), path
+    return data
+
+
+def _hooks() -> list[dict[str, Any]]:
+    config = _yaml(CONFIG)
+    default = config.get("default_stages", ["pre-commit"])
+    hooks = [hook for repo in config["repos"] for hook in repo["hooks"]]
+    for hook in hooks:
+        hook.setdefault("stages", default)
+    return hooks
+
+
+def _legs() -> dict[str, str]:
+    block = re.search(r"^LEGS=\(\n(.*?)^\)", MATRIX.read_text(), re.DOTALL | re.MULTILINE)
+    assert block
+    legs = {}
+    for line in block.group(1).splitlines():
+        entry = re.match(r'^\s*"(.*)"\s*$', line)
+        if entry:
+            fields = entry.group(1).split("|")
+            legs[fields[0]] = fields[3].replace("\\$", "$").replace('\\"', '"')
+    return legs
+
+
+def _arms_of_1_1e() -> list[str]:
+    loop = re.search(r"\bfor arm in ([a-z ]+); do " + re.escape(ENGINE_HOOK), _legs()["1.1e"])
+    assert loop, "leg 1.1e no longer loops over engine-cargo-hook.sh arms"
+    return loop.group(1).split()
+
+
+def test_every_push_stage_hook_runs_exactly_once_across_1_1b_and_1_1e() -> None:
+    push = {h["id"] for h in _hooks() if "pre-push" in h["stages"]}
+    legs = _legs()
+    assert "SKIP=$OT_ENGINE_GATE_HOOKS " in legs["1.1b"] and "--hook-stage pre-push" in legs["1.1b"]
+    skipped = set(_yaml(WORKFLOW)["env"]["ENGINE_GATE_HOOKS"].split(","))
+    in_1_1b = push - skipped
+    by_arm = {
+        h["entry"].split()[1]: h["id"]
+        for h in _hooks()
+        if h.get("entry", "").startswith(ENGINE_HOOK) and "pre-push" in h["stages"]
+    }
+    arms = _arms_of_1_1e()
+    assert len(arms) == len(set(arms)), f"an arm runs twice in leg 1.1e: {arms}"
+    unknown = set(arms) - set(by_arm)
+    assert not unknown, f"leg 1.1e runs arms that are no push-stage hook: {unknown}"
+    in_1_1e = {by_arm[arm] for arm in arms}
+    assert not in_1_1b & in_1_1e, f"hooks run in both legs: {in_1_1b & in_1_1e}"
+    assert in_1_1b | in_1_1e == push, (
+        f"push-stage hooks neither leg runs: {push - in_1_1b - in_1_1e}"
+    )
+
+
+def test_the_skip_list_is_read_from_the_workflow_not_spelled() -> None:
+    source = MATRIX.read_text(encoding="utf-8")
+    assert "sed -n 's/^  ENGINE_GATE_HOOKS: //p' .github/workflows/pre-commit.yml" in source
+    assert "export OT_ENGINE_GATE_HOOKS" in source
+
+
+def test_the_commit_stage_engine_hooks_stay_in_leg_1_1() -> None:
+    """CONTROL: fmt, shear and kernels run at the commit stage; leg 1.1 must not skip them."""
+    commit = {
+        h["id"]
+        for h in _hooks()
+        if h.get("entry", "").startswith(ENGINE_HOOK) and "pre-commit" in h["stages"]
+    }
+    assert commit, "no commit-stage engine hook found"
+    superseded = set(_yaml(WORKFLOW)["env"]["SUPERSEDED_COMMIT_HOOKS"].split(","))
+    assert not commit & superseded
+    assert "SKIP=$OT_SUPERSEDED_COMMIT_HOOKS " in _legs()["1.1"]
+
+
+def test_stage_1_starts_the_engine_leg_first_and_runs_it_once() -> None:
+    proc = subprocess.run(
+        [str(MATRIX), "--dry-run", "1"], cwd=REPO, capture_output=True, text=True, timeout=60
+    )
+    assert proc.returncode == 0, proc.stderr
+    ids = re.findall(r"^\[dry-run\] (\S+) ", proc.stderr, re.MULTILINE)
+    assert ids[0] == "1.1e" and ids.count("1.1e") == 1, ids
+
+
+def test_the_engine_leg_overlaps_the_other_stage_1_legs(tmp_path: Path) -> None:
+    """Each of the two legs waits for a file only the other one writes, so both pass only when they
+    run at the same time; serially, the first would time out and fail."""
+    legs = _legs()
+    bg = (
+        "touch bg-started; for i in {1..40}; do test -f fg-done && exit 0; sleep 0.25; done; exit 1"
+    )
+    fg = "for i in {1..40}; do test -f bg-started && touch fg-done && exit 0; sleep 0.25; done; exit 1"
+    source = MATRIX.read_text(encoding="utf-8")
+    old_1_1e = re.search(r'"1\.1e\|1\|[^|]*\|([^|]*)\|standard"', source)
+    assert old_1_1e
+    root = scratch_repo(
+        tmp_path,
+        {
+            old_1_1e.group(1): bg,
+            "backend/venv/bin/python3 scripts/guards/audit-route-coverage.py --json": fg,
+        },
+    )
+    done = run_matrix(root, "1")
+    rows = [
+        line.split("\t")
+        for line in next((root / ".test-matrix").glob("*/status.tsv")).read_text().splitlines()
+    ]
+    verdicts = {r[0]: r[1] for r in rows}
+    assert sorted(verdicts) == sorted(i for i in legs if i.startswith("1.")), rows
+    assert len(rows) == len(verdicts), f"a leg is recorded twice: {rows}"
+    assert verdicts["1.1e"] == "PASS" and verdicts["1.8"] == "PASS", (rows, done.stderr)
+    assert "→ 1.1e" in done.stderr, "the background leg's notes were not replayed"

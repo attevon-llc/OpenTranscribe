@@ -78,6 +78,7 @@ That is the honest cost of the coverage, not a reason to defer it.
 |---|---|---|
 | 1 | `scripts/dev/safe-precommit.sh run --all-files` | Exit 0, no `files were modified by this hook`. Runs with `SKIP` set to the workflow's `SUPERSEDED_COMMIT_HOOKS` (the commit-stage hooks leg 1b supersedes, such as `frontend-check`), as CI does. Includes the backend test auditor and its self-test (`audit-tests`, `audit-tests-selftest`; the DEFERRED count must not rise) and the version-consistency check (`--mode ci`, all version sources agree, single Alembic head) |
 | 1b | `scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push` | Exit 0. `--all-files` alone runs the commit-stage hooks only; this is the push tier CI runs as its second pre-commit step (frontend production build, whole-tree bandit, the whole-tree guards). The frontend build hook runs i18n parity, svelte-check, vitest with the coverage floors, the frontend test auditor and its self-test and the vite build (`guard-eslint-ratchet` lints the same tree in this stage); the `docs-build` hook runs the docs-site build |
+| 1e | `scripts/engine/engine-cargo-hook.sh <arm>` for `clippy check patched test doc deny` | Exit 0 from every arm. The engine gate hooks, which leg 1b skips (`SKIP` = the workflow's `ENGINE_GATE_HOOKS`, as CI does) and engine.yml runs. Starts first, in the background, and is collected at the end of stage 1 (bash `wait`), so the engine compile overlaps the other legs. The commit-stage arms (fmt, shear, kernels) stay in leg 1. `test_test_matrix_engine_leg.py` proves 1b and 1e together run every push-stage hook once |
 | 2 | `./scripts/test/run-backend-tests.sh --require-fresh --summary` | Exit 0, 0 failures. ⚠️ `--summary` runs **no tests** — it re-reports `/tmp/ot-backend-tests/<checkout-hash>/last.xml`. `--require-fresh` refuses an artifact from a different commit or older than `OT_SUMMARY_MAX_AGE_S` (default 7200s); without it this leg passed on a two-day-old, 5-test artifact from another commit. Run the suite first: `./scripts/test/run-backend-tests.sh` |
 | 6 | `./scripts/guards/validate-deployments.sh` | Every permutation `ok`, no "documented flag with no matrix entry" |
 | 8 | `backend/venv/bin/python3 scripts/guards/audit-route-coverage.py --json` | Uncovered-route count not increased vs the prior run |
@@ -85,7 +86,7 @@ That is the honest cost of the coverage, not a reason to defer it.
 | 10 | `scripts/test/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration` | Exit 0, 0 failures, 0 skipped. Runs on a throwaway Postgres migrated with this tree's own alembic, so it needs no dev stack: fresh upgrade to head, round trip down to the last release and back, upgrade of each released schema dump. Does not prove the live dev database |
 | 11 | `deploy/helm/tests/static.sh` | Exit 0. Step 1 of the chart test leg, from the pinned images of `deploy/helm/tests/tool-versions.env`, no cluster: `helm lint --strict` (Helm 3) for four values sets, `helm template` into `kubeconform -strict` at the cluster version, the schema refuses an unknown key in each `ci/` file, `ct lint`, `trivy config` with no high or critical finding, and the compose parity check. Exit 3: Docker, or Python with PyYAML, is missing. The k3d installs (`install-cpu.sh`, `install-gpu.sh`) are Scenario H of leg 3, not this leg |
 
-Leg ids are `1.<row>`: row `1b` is leg `1.1b`. Rows 3, 4, 5 and 7 are gone: each was a check a hook leg above already runs (audit-tests and version-consistency in leg 1, the frontend check and the docs build in leg 1b), so a stage-1 run executed it two or three times. `--only 1.3`, `1.4`, `1.5` or `1.7` now exits 2 and names the hook that runs the check. The G0 command of a gated round is
+Leg ids are `1.<row>`: row `1b` is leg `1.1b`, row `1e` is leg `1.1e`. Rows 3, 4, 5 and 7 are gone: each was a check a hook leg above already runs (audit-tests and version-consistency in leg 1, the frontend check and the docs build in leg 1b), so a stage-1 run executed it two or three times. `--only 1.3`, `1.4`, `1.5` or `1.7` now exits 2 and names the hook that runs the check. The G0 command of a gated round is
 `scripts/test/test-matrix.sh 1 --expect-head <sha>`, which runs both hook stages and the dependency audit.
 
 ### The gated round: one pinned commit, one verdict file
@@ -182,8 +183,8 @@ Stage 4 happens naturally as part of an actual `release.sh run` — don't schedu
 `pre-release` goes **beside `release.sh run`**, never beside `test-matrix.sh all` or a stage run.
 A leg is left out of it only when a release stage runs that leg's exact command: `verify` runs
 legs `1.6` and `1.9`, `test` *is* leg `2a`, `rehearse` *is* leg `3` and `scan` *is* leg `4`.
-`scripts/test/test-matrix.sh pre-release` runs everything else: `1.1`, `1.1b` (the two hook tiers;
-`30-verify.sh` runs neither), `1.2` (the backend summary), `1.8` (route coverage), `1.10`, `1.11`,
+`scripts/test/test-matrix.sh pre-release` runs everything else: `1.1`, `1.1b`, `1.1e` (hooks and
+engine gates; `30-verify.sh` runs none), `1.2` (backend summary), `1.8` (route coverage), `1.10`, `1.11`,
 `2b`, `2c`, `2d` and `3-pki`. `backend/tests/unit/tooling/test_test_matrix_pre_release.py` proves
 the union is every leg, and that the command of each covered leg is written in the stage script
 that claims it. The old `2a-overlays` and `2a-auth` legs are gone: `release.sh test` runs the whole

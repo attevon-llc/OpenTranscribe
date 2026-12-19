@@ -70,6 +70,13 @@ OT_SUPERSEDED_COMMIT_HOOKS="$(sed -n 's/^  SUPERSEDED_COMMIT_HOOKS: //p' .github
     echo "test-matrix: SUPERSEDED_COMMIT_HOOKS not found in .github/workflows/pre-commit.yml" >&2; exit 1
 }
 export OT_SUPERSEDED_COMMIT_HOOKS
+# The engine Rust gate hooks, which CI SKIPs in both pre-commit legs because engine.yml runs them:
+# leg 1.1b skips them the same way and leg 1.1e runs their push-stage arms (H-3).
+OT_ENGINE_GATE_HOOKS="$(sed -n 's/^  ENGINE_GATE_HOOKS: //p' .github/workflows/pre-commit.yml)"
+[[ -n "$OT_ENGINE_GATE_HOOKS" ]] || {
+    echo "test-matrix: ENGINE_GATE_HOOKS not found in .github/workflows/pre-commit.yml" >&2; exit 1
+}
+export OT_ENGINE_GATE_HOOKS
 
 # shellcheck source=scripts/lib/log.sh
 source "$SCRIPT_DIR/../lib/log.sh"
@@ -136,7 +143,14 @@ LEGS=(
     "1.1|1|safe-precommit full run|SKIP=\$OT_SUPERSEDED_COMMIT_HOOKS scripts/dev/safe-precommit.sh run --all-files|standard"
     # The push-stage tier (frontend production build, whole-tree bandit): `--all-files` alone runs
     # default-stage hooks only, so leg 1.1 does not prove what CI's second pre-commit step proves.
-    "1.1b|1|safe-precommit push-stage run|scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push|standard"
+    # The engine gate hooks are skipped, as CI's push leg skips them: leg 1.1e runs them.
+    "1.1b|1|safe-precommit push-stage run|SKIP=\$OT_ENGINE_GATE_HOOKS scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push|standard"
+    # The push-stage engine arms, through the entry engine.yml and the hooks call. Started first
+    # and in the background (BACKGROUND_LEGS): the engine compile is the longest part of stage 1
+    # and shares nothing with the other legs but the cargo target dir, whose lock serialises
+    # writers. Every arm runs, and any failure fails the leg. The commit-stage arms (fmt, shear,
+    # kernels) stay in leg 1.1. test_test_matrix_engine_leg.py proves 1.1b + 1.1e = the push stage.
+    "1.1e|1|engine Rust gates, push-stage arms (background)|rc=0; for arm in clippy check patched test doc deny; do scripts/engine/engine-cargo-hook.sh \"\$arm\" && continue; rc=1; echo \"engine arm \$arm failed\" >&2; done; exit \$rc|standard"
     # Legs 1.3, 1.4, 1.5 and 1.7 are not here: each ran a check one of the two hook legs above
     # already runs, so a stage-1 run executed it twice or three times (REMOVED_LEGS names the
     # covering hook). A check lives in exactly one leg of a stage-1 run.
@@ -189,8 +203,8 @@ Usage: scripts/test/test-matrix.sh <1|2|3|4|all|pre-release> [options]
        scripts/test/test-matrix.sh --list
 
   1|2|3|4|all   Run the named stage (or all four) from full-test-matrix.md
-  pre-release   Beside `release.sh run` only: the legs no release stage runs (1.1, 1.1b, 1.2, 1.8,
-                1.10, 1.11, 2b, 2c, 2d, 3-pki)
+  pre-release   Beside `release.sh run` only: the legs no release stage runs (1.1, 1.1b, 1.1e,
+                1.2, 1.8, 1.10, 1.11, 2b, 2c, 2d, 3-pki)
   --only <leg>  Run a single leg id (e.g. 1.2, 2b, 3-pki)
   --expect-head <sha>
                 Refuse (exit 3, no leg runs) unless the tree is clean and HEAD is <sha>
@@ -276,11 +290,11 @@ check_doc_sync() {
 
     # Stage 1: doc has a "| N | \`cmd\`" row for each numbered leg (1b is leg 1.1b).
     local stage1_rows
-    stage1_rows="$(grep -cE '^\| [0-9]+b? \| ' "$DOC" || true)"
-    for n in 1 1b 2 6 8 9 10 11; do
+    stage1_rows="$(grep -cE '^\| [0-9]+[be]? \| ' "$DOC" || true)"
+    for n in 1 1b 1e 2 6 8 9 10 11; do
         grep -qE "^\| $n \| " "$DOC" || missing_in_doc+=("1.$n")
     done
-    [[ "$stage1_rows" -ge 8 ]] || missing_in_doc+=("stage1-table-incomplete(${stage1_rows}/8)")
+    [[ "$stage1_rows" -ge 9 ]] || missing_in_doc+=("stage1-table-incomplete(${stage1_rows}/9)")
 
     # Stage 2/3/4: doc has the matching header/anchor text.
     grep -q "Cycle 2A" "$DOC" || missing_in_doc+=("2a")
@@ -293,7 +307,7 @@ check_doc_sync() {
     grep -q "test-matrix.sh pre-release" "$DOC" || missing_in_doc+=("pre-release")
 
     # Reverse direction: every doc leg id has a LEGS entry.
-    local doc_leg_ids=(1.1 1.1b 1.2 1.6 1.8 1.9 1.10 1.11 2a 2b 2c 2d 3 3-pki 4)
+    local doc_leg_ids=(1.1 1.1b 1.1e 1.2 1.6 1.8 1.9 1.10 1.11 2a 2b 2c 2d 3 3-pki 4)
     for id in "${doc_leg_ids[@]}"; do
         local found=false
         for entry in "${LEGS[@]}"; do
@@ -672,12 +686,58 @@ run_leg() {
     return $rc
 }
 
+# Legs that start before the rest of their stage and are collected at its end (H-3).
+BACKGROUND_LEGS=(1.1e)
+
+# start_background_leg ID: run the leg in a subshell, its notes kept aside to replay in order.
+# Sets BG_PID. The subshell appends its own REPORT.md and status.tsv lines.
+start_background_leg() {
+    mkdir -p "$LEDGER_DIR"
+    (run_leg "$1") 2>"$LEDGER_DIR/$1.notes" &
+    BG_PID=$!
+    log_note "→ $1 started in the background (pid $BG_PID); its notes follow when it ends"
+}
+
+# finish_background_leg ID PID: wait for it (GNU Bash `wait <pid>` returns that child's status),
+# replay its notes, and count a SKIP the subshell could not count for this shell.
+finish_background_leg() {
+    local rc=0 verdict
+    wait "$2" || rc=$?
+    cat "$LEDGER_DIR/$1.notes" >&2
+    verdict="$(awk -F'\t' -v id="$1" '$1 == id { v = $2 } END { print v }' "$STATUS_FILE")"
+    if [[ "$verdict" == SKIP ]]; then
+        SKIP_COUNT=$((SKIP_COUNT + 1))
+        SKIPPED_LEGS+=("$1: $(not_measured_reason "$LEDGER_DIR/$1.log")")
+    fi
+    return $rc
+}
+
+# run_stage STAGE [ID...]: the stage's legs in LEGS order, or only the listed ones. Background legs
+# start first and are waited for before the stage returns, so they never overlap the next stage.
 run_stage() {
-    local stage="$1" rc=0
+    local stage="$1" rc=0 id s i
+    shift
+    local only=" $* " bg_ids=() bg_pids=()
     for entry in "${LEGS[@]}"; do
         IFS='|' read -r id s _ _ <<<"$entry"
-        [[ "$s" == "$stage" ]] || continue
+        [[ "$s" == "$stage" && ("$only" == "  " || "$only" == *" $id "*) ]] || continue
+        case " ${BACKGROUND_LEGS[*]:-} " in *" $id "*) ;; *) continue ;; esac
+        if [[ "$MODE_DRY_RUN" == "true" ]]; then
+            run_leg "$id" || rc=$?
+            continue
+        fi
+        start_background_leg "$id"
+        bg_ids+=("$id")
+        bg_pids+=("$BG_PID")
+    done
+    for entry in "${LEGS[@]}"; do
+        IFS='|' read -r id s _ _ <<<"$entry"
+        [[ "$s" == "$stage" && ("$only" == "  " || "$only" == *" $id "*) ]] || continue
+        case " ${BACKGROUND_LEGS[*]:-} " in *" $id "*) continue ;; esac
         run_leg "$id" || rc=$?
+    done
+    for i in "${!bg_ids[@]}"; do
+        finish_background_leg "${bg_ids[$i]}" "${bg_pids[$i]}" || rc=$?
     done
     return $rc
 }
@@ -688,10 +748,10 @@ run_stage() {
 # them: 30-verify.sh runs neither hook tier, no backend summary and no route-coverage audit.
 # Union check: tests/unit/tooling/test_test_matrix_pre_release.py proves PRE_RELEASE_LEGS plus the
 # release stages cover every LEGS id, and that each covered leg's command text is in its stage.
-PRE_RELEASE_LEGS=(1.1 1.1b 1.2 1.8 1.10 1.11 2b 2c 2d 3-pki)
+PRE_RELEASE_LEGS=(1.1 1.1b 1.1e 1.2 1.8 1.10 1.11 2b 2c 2d 3-pki)
 run_pre_release() {
-    local id rc=0
-    for id in "${PRE_RELEASE_LEGS[@]}"; do run_leg "$id" || rc=$?; done
+    local s rc=0
+    for s in 1 2 3 4; do run_stage "$s" "${PRE_RELEASE_LEGS[@]}" || rc=$?; done
     return $rc
 }
 

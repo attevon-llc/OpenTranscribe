@@ -116,6 +116,7 @@ def test_the_test_stage_runs_what_leg_2a_used_to_run():
 
 def test_pre_release_runs_the_legs_no_release_stage_runs():
     assert _pre_release_ids() == [
+        "1.1e",
         "1.1",
         "1.1b",
         "1.2",

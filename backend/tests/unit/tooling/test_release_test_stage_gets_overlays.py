@@ -116,8 +116,9 @@ def test_the_stage_asks_run_dev_tests_for_its_overlay_flags_and_never_spells_the
     assert "--print-overlay-flags" in code
     assert "--with-" not in code, "the stage spells an overlay flag itself"
     assert re.search(r'fresh_stack_up "\$FRESH_NAME" "\$PORT_OFFSET" \$\{OVERLAY_FLAGS', code)
-    for phases in ('"--backend-only ${GATE_ARGS[*]}"', '"--e2e-release"'):
-        assert phases in code, f"the overlay union omits the {phases!r} run"
+    assert 'run-dev-tests.sh --backend-only "${GATE_ARGS[@]}" --print-overlay-flags' in code, (
+        "the overlay set must be asked for the gate's own flags"
+    )
 
 
 def test_print_overlay_flags_prints_what_list_overlays_would_start():

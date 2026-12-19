@@ -127,20 +127,13 @@ fi
 
 echo -e "${BLUE}Starting isolated fresh stack '${FRESH_NAME}' (port offset +${PORT_OFFSET})${NC}" >&2
 # One stack configuration for the whole stage (LOOP_SPEED_PLAN T2). The overlay set is owned by
-# run-dev-tests.sh / dev-test-overlays.sh and only ASKED here, for both calls below, so the stack
-# comes up with every overlay once instead of being recreated by each run-dev-tests.sh call. The
-# union includes the Keycloak and LDAP overlays, so run-auth-e2e.sh finds its identity providers
-# up and starts nothing.
-OVERLAY_FLAGS=()
-for _phases in "--backend-only ${GATE_ARGS[*]}" "--e2e-release"; do
-    # shellcheck disable=SC2086  # the phase list is a fixed, space-separated flag set
-    _flags="$(./scripts/test/run-dev-tests.sh $_phases --print-overlay-flags)" ||
-        fail_precondition "could not resolve the overlay set for: $_phases" \
-            "./scripts/test/run-dev-tests.sh $_phases --print-overlay-flags"
-    for _f in $_flags; do
-        case " ${OVERLAY_FLAGS[*]:-} " in *" $_f "*) ;; *) OVERLAY_FLAGS+=("$_f") ;; esac
-    done
-done
+# run-dev-tests.sh / dev-test-overlays.sh and only ASKED here, so the stack comes up with every
+# overlay the gate needs and the gate recreates nothing. It includes the Keycloak and LDAP
+# overlays, so run-auth-e2e.sh finds its identity providers up.
+_flags="$(./scripts/test/run-dev-tests.sh --backend-only "${GATE_ARGS[@]}" --print-overlay-flags)" ||
+    fail_precondition "could not resolve the gate's overlay set" \
+        "./scripts/test/run-dev-tests.sh --backend-only ${GATE_ARGS[*]} --print-overlay-flags"
+read -r -a OVERLAY_FLAGS <<<"$_flags"
 echo -e "${BLUE}Overlays for the whole stage: ${OVERLAY_FLAGS[*]:-(none)}${NC}" >&2
 # shellcheck disable=SC2086  # OT_GATE_START_FLAGS is a fixed, space-separated flag set
 if ! fresh_stack_up "$FRESH_NAME" "$PORT_OFFSET" ${OVERLAY_FLAGS[@]+"${OVERLAY_FLAGS[@]}"} $OT_GATE_START_FLAGS; then
@@ -257,25 +250,6 @@ else
     record auth-e2e pass
 fi
 ((auth_rc != 0 && rc == 0)) && rc=1
-
-# The v0.6.0 browser journeys (#1282 item A), on the SAME fresh stack. Through run-dev-tests.sh
-# for the same reason as the gate above: the chat journey needs the mock-llm overlay, which the
-# gate's own run stopped when it finished (a direct run-e2e-release.sh call got 400 on the
-# private mock URL, 3 setup errors). run-e2e.sh reads the
-# E2E_* / *_PORT variables fresh-stack-lib.sh exported, so this cannot reach the dev stack.
-# Its own criterion, because it is a separate runner with its own exit code.
-journeys_rc=0
-# Same stack, so the engine smoke the first call ran (engine-smoke-phase.sh) is not repeated.
-export OT_ENGINE_SMOKE_AT_ENTRY=parent
-./scripts/test/run-dev-tests.sh --e2e-release || journeys_rc=$?
-# 5 = NOT MEASURED (see above): the journeys verified nothing, so this blocking criterion fails.
-if ((journeys_rc == 0)); then
-    record release-e2e-journeys pass
-else
-    record release-e2e-journeys fail "$(rc_reason "run-dev-tests.sh --e2e-release" "$journeys_rc")" \
-        "read the failing journey above; re-run ./scripts/test/e2e/run-e2e-release.sh --fresh ${FRESH_NAME}"
-    ((rc == 0)) && rc=1
-fi
 
 # Both halves of the contract. Reachable on both outcomes — the gate above always records
 # one — so this cannot convert a test failure (1) into a wiring-misuse exit (2).

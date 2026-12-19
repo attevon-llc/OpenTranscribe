@@ -32,7 +32,7 @@
 #                                                        #   in DIR instead of /tmp (OT_ARTIFACTS_DIR)
 #   scripts/test/run-dev-tests.sh --full --no-overlays       # assume the stack is already configured
 #   scripts/test/run-dev-tests.sh --full --list-overlays     # print the resolved overlay set, start nothing
-#   scripts/test/run-dev-tests.sh --e2e-release --print-overlay-flags  # ONLY the --with-<x> words this run
+#   scripts/test/run-dev-tests.sh --full --print-overlay-flags  # ONLY the --with-<x> words this run
 #                                                        #   needs, one line on stdout; starts nothing
 #   scripts/test/run-dev-tests.sh --full --dry-run           # + the exact opentr.sh command, start nothing
 #   scripts/test/run-dev-tests.sh --with-gpu-diarization     # + the engine's real-GPU diarization
@@ -114,7 +114,6 @@ AUTH_CONFIG_CLI="$REPO_ROOT/scripts/test/dev-test-auth-config.py"
 TARGET_ARGS=()
 RUN_BACKEND=false
 RUN_E2E=false
-E2E_RELEASE=false
 RUN_FRONTEND=false
 E2E_SMOKE=false
 E2E_ONLY_EXPLICIT=false
@@ -162,8 +161,6 @@ Usage:
   scripts/test/run-dev-tests.sh --fast           backend gate (+e2e-smoke) + frontend check
   scripts/test/run-dev-tests.sh --backend-only   just scripts/test/run-integration-tests.sh
   scripts/test/run-dev-tests.sh --e2e-only       just the full e2e suite
-  scripts/test/run-dev-tests.sh --e2e-release    just the release journeys (run-e2e-release.sh), with the
-                      same overlays (mock-llm) the full e2e suite gets
   scripts/test/run-dev-tests.sh --frontend-only  just the frontend check
 
 Mode flags are composable (pass more than one to union their phases).
@@ -274,11 +271,6 @@ while [[ $# -gt 0 ]]; do
         --backend-only) RUN_BACKEND=true ;;
         --e2e-only)
             RUN_E2E=true
-            E2E_ONLY_EXPLICIT=true
-            ;;
-        --e2e-release)
-            RUN_E2E=true
-            E2E_RELEASE=true
             E2E_ONLY_EXPLICIT=true
             ;;
         --frontend-only) RUN_FRONTEND=true ;;
@@ -687,9 +679,6 @@ if [[ "$RUN_E2E" == "true" ]] && ! $ENGINE_SMOKE_FAILED; then
     if $OVERLAY_ONLY; then
         run_phase "e2e (run-e2e.sh -m overlay_gated)" \
             env E2E_CUSTOM_SKIP_CEILING=0 "$REPO_ROOT/scripts/test/e2e/run-e2e.sh" -m overlay_gated
-    elif $E2E_RELEASE; then
-        run_phase "e2e (run-e2e-release.sh, release journeys)" \
-            "$REPO_ROOT/scripts/test/e2e/run-e2e-release.sh"
     else
         run_phase "e2e (run-e2e.sh, full suite)" \
             "$REPO_ROOT/scripts/test/e2e/run-e2e.sh"

@@ -168,11 +168,11 @@ LEGS=(
     "2d|2|Cycle 2D — lite/cpu-only topology|scripts/test/lite-smoke.sh|smoke"
     # Leg 2a IS the release `test` stage (R-4): on the legs `build` made, its own fresh stack runs
     # run-dev-tests.sh --full --all-overlays --search-quality, then run-auth-e2e.sh --cleanup
-    # --skip-pki, the first-run wizard and the journeys (60-test.sh). One gate run per round: the
+    # --skip-pki and the first-run wizard (60-test.sh). One gate run per round: the
     # `test` entry it records in .release/<v>/ is the one `tag` reads, so `release.sh run` does
     # not run the gate again. Last in stage 2 because it needs the dev stack STOPPED (its fresh
     # stack takes the same GPU), while 2b-2d need it up; see check_release_test_precondition.
-    "2a|2|Cycle 2A — release.sh test on the built legs: integration gate + full e2e + frontend + auth e2e + first-run + journeys (real vLLM leg excluded, see doc)|scripts/release/release.sh test \"\$(tr -d '[:space:]' < VERSION)\"|standard"
+    "2a|2|Cycle 2A — release.sh test on the built legs: integration gate + full e2e + frontend + auth e2e + first-run (real vLLM leg excluded, see doc)|scripts/release/release.sh test \"\$(tr -d '[:space:]' < VERSION)\"|standard"
     # Leg 3 runs Scenario A (fresh install), B (upgrade) AND C (lite) — 65-rehearse.sh:141-163.
     # There used to be a separate "3-lite" leg invoking test-lite-mode.sh --yes as well, so
     # `test-matrix.sh 3` ran the ~30-45 minute lite rehearsal TWICE. It was not always

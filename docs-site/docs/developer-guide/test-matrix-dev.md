@@ -66,7 +66,7 @@ scripts/release/release.sh test "$(tr -d '[:space:]' < VERSION)"
 That stage (`scripts/release/60-test.sh`) brings up its own `--fresh` stack with
 `--local-images <version>` and runs `run-dev-tests.sh --backend-only --e2e-only --frontend-only
 --all-overlays --search-quality` (the same phases as `--full`), then `run-auth-e2e.sh --cleanup
---skip-pki`, plus the first-run wizard e2e and the release journeys. Run `release.sh build <v>`
+--skip-pki`, plus the first-run wizard e2e (the release journeys run inside the full e2e suite). Run `release.sh build <v>`
 first (the stage exits 3 without `legs.tsv`). The leg runs last in stage 2 and needs the dev stack
 stopped, because its fresh stack takes the same GPU; `--auto-stop-stack` lets the matrix stop it.
 When this round's `status.tsv` already has leg `1.1b` PASS on the same clean commit, the matrix

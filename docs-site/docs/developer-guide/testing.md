@@ -53,7 +53,7 @@ backend/venv/bin/pytest backend/tests/api/test_auth_config_service.py -v     # o
 DISPLAY=:11 backend/venv/bin/pytest backend/tests/e2e/test_login.py::TestLoginSuccess -v --headed
 ```
 
-E2E needs the dev stack (`./opentr.sh start dev`). `run-e2e-first-run.sh`, `run-e2e-release.sh` and
+E2E needs the dev stack (`./opentr.sh start dev`). `run-e2e-first-run.sh` and
 `update-visual-baselines.sh` are described in `scripts/test/e2e/CLAUDE.md`. Visual baselines:
 [Visual regression baselines](./visual-baselines.md).
 

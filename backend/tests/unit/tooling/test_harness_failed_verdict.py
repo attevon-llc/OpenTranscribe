@@ -78,7 +78,6 @@ def test_every_runner_failure_in_the_test_stage_goes_through_rc_reason() -> None
     )
     for criterion in ("first-run-wizard-e2e", "integration-gate", "auth-e2e"):
         assert f'record {criterion} fail "$(rc_reason ' in code, criterion
-    assert 'record release-e2e-journeys fail "$(rc_reason ' in code
     assert "exited $" not in code.replace("exited 70", "").replace("exited $2", ""), (
         "a fail detail spells the exit code itself instead of rc_reason"
     )

@@ -32,6 +32,8 @@ from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.engine_client.playback import PlaybackBusyError
 from app.models.user import User
+from app.schemas.file_management import StreamUrlPreparing
+from app.schemas.file_management import StreamUrlResponse
 from app.schemas.media import MediaFile as MediaFileSchema
 from app.schemas.media import MediaFileDetail
 from app.schemas.media import MediaFileUpdate
@@ -139,7 +141,16 @@ def update_media_file_endpoint(
 # here would be unreachable.
 
 
-@router.get("/{file_uuid}/stream-url", response_model=None)
+@router.get(
+    "/{file_uuid}/stream-url",
+    response_model=StreamUrlResponse,
+    responses={
+        202: {
+            "model": StreamUrlPreparing,
+            "description": "The audio-masked copy is still rendering; retry after Retry-After.",
+        }
+    },
+)
 def get_media_file_stream_url(
     file_uuid: str,
     request: Request,

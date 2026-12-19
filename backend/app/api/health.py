@@ -25,6 +25,7 @@ from sqlalchemy.pool import QueuePool
 from app.core.config import settings
 from app.core.constants.system import DEPENDENCY_PROBE_TIMEOUT_SECONDS
 from app.core.version import APP_VERSION
+from app.schemas.health import ReadinessResponse
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -169,7 +170,7 @@ async def live_check() -> dict[str, str]:
     return await health_check()
 
 
-@router.get("/health/ready", response_model=None)
+@router.get("/health/ready", response_model=ReadinessResponse)
 async def readiness_check() -> JSONResponse | dict[str, Any]:
     """Readiness: 503 only when a critical dependency (PostgreSQL, Redis, schema) is down.
 

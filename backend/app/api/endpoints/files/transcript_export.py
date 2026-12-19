@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.api.deps_context import get_current_context
 from app.api.deps_context import refuse_under_support_grant
 from app.api.endpoints.auth import get_current_active_user
+from app.api.response_docs import body_response
 from app.auth.audit_events import AuditEventType
 from app.core.exceptions import DomainError
 from app.core.redaction_config import EffectiveRedactionConfig
@@ -171,6 +172,15 @@ def _export_audit_details(fmt: str, summary: object | None) -> dict[str, Any]:
 @router.get(
     "/{file_uuid}/export",
     response_class=Response,
+    responses=body_response(
+        "The transcript in the requested format.",
+        "text/plain",
+        "application/json",
+        "text/csv",
+        "application/x-subrip",
+        "text/vtt",
+        "text/markdown",
+    ),
     dependencies=[Depends(refuse_under_support_grant)],
 )
 def export_transcript(

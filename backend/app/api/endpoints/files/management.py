@@ -22,6 +22,10 @@ from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.legal.processing_gate import require_processing_allowed_for_file
 from app.models.user import User
+from app.schemas.file_management import FileForceDeleteResponse
+from app.schemas.file_management import FileRecoveryResponse
+from app.schemas.file_management import StuckFilesRecoveryResponse
+from app.schemas.file_management import StuckFilesResponse
 from app.schemas.media import CancelFileResponse
 from app.services.access.request_context import RequestContext
 from app.services.jobs.stuck_file_recovery import check_for_stuck_files
@@ -85,7 +89,7 @@ def cancel_file_processing(
         ) from e
 
 
-@router.post("/{file_uuid}/recover", response_model=None)
+@router.post("/{file_uuid}/recover", response_model=FileRecoveryResponse)
 def recover_file(
     file_uuid: str,
     db: Session = Depends(get_db),
@@ -133,7 +137,7 @@ def recover_file(
         ) from e
 
 
-@router.delete("/{file_uuid}/force", response_model=None)
+@router.delete("/{file_uuid}/force", response_model=FileForceDeleteResponse)
 def force_delete_file(
     file_uuid: str,
     request: Request,
@@ -174,7 +178,7 @@ def force_delete_file(
         ) from e
 
 
-@router.get("/management/stuck", response_model=None)
+@router.get("/management/stuck", response_model=StuckFilesResponse)
 def get_stuck_files(
     threshold_hours: float = Query(2.0, description="Hours threshold for stuck detection"),
     db: Session = Depends(get_db),
@@ -244,7 +248,7 @@ router.include_router(bulk_actions.router)
 @router.post(
     "/management/cleanup-orphaned",
     summary="Recover stuck files in bulk (admin only)",
-    response_model=None,
+    response_model=StuckFilesRecoveryResponse,
 )
 def recover_stuck_files_bulk(
     dry_run: bool = Query(False, description="Preview changes without applying them"),

@@ -43,7 +43,7 @@ impl Extractor for MetadataExtractor<'_> {
 /// The job registry takes the span that is current when a job is admitted (`JobCtx::span`), so
 /// call this and run `submit` inside it.
 #[must_use]
-pub fn job_span(
+pub(crate) fn job_span(
     metadata: &MetadataMap,
     job_id: impl std::fmt::Display,
     class: impl std::fmt::Display,

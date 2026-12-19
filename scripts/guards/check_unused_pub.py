@@ -246,11 +246,20 @@ def parse(index: Any, engine: Path) -> dict[str, int]:
     return counts
 
 
-def check_tool() -> None:
-    """Exit-2 conditions: ``rust-analyzer`` missing or not the pinned version."""
+def check_tool(engine: Path) -> None:
+    """Exit-2 conditions: ``rust-analyzer`` missing or not the pinned version.
+
+    Runs in ``engine/`` so the rustup shim resolves the toolchain ``engine/rust-toolchain.toml``
+    pins, as the scan does, rather than the host default.
+    """
     try:
         proc = subprocess.run(
-            ['rust-analyzer', '--version'], capture_output=True, text=True, check=False, timeout=60
+            ['rust-analyzer', '--version'],
+            cwd=engine,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         msg = f'rust-analyzer is not usable ({exc}); rustup component add rust-analyzer --toolchain {PIN}'
@@ -267,7 +276,7 @@ def scan(root: Path) -> dict[str, int]:
     if not (engine / 'Cargo.toml').is_file():
         msg = f'{engine}/Cargo.toml is missing; pass --root explicitly'
         raise bl.ScanError(msg)
-    check_tool()
+    check_tool(engine)
     scip = load_scip()
     target = os.environ.get('CARGO_TARGET_DIR') or str(
         root / '.claude' / 'tmp' / 'cargo-target' / 'unused-pub'

@@ -15,8 +15,9 @@
 #[expect(dead_code, reason = "helpers of the registry tests")]
 mod common;
 
+use std::cell::RefCell;
 use std::io::Write;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Once;
 
 use common::{SECOND, World};
 use ot_engine_core::Class;
@@ -98,15 +99,16 @@ fn a_live_load_evicts_idle_models_at_once_but_never_busy_ones() {
     );
 }
 
-#[derive(Clone, Default)]
-struct Captured(Arc<Mutex<Vec<u8>>>);
+thread_local! {
+    /// What this thread's events wrote; each test reads only its own thread's lines.
+    static CAPTURED: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+}
 
-impl Write for Captured {
+struct ThreadSink;
+
+impl Write for ThreadSink {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .extend_from_slice(buf);
+        CAPTURED.with(|c| c.borrow_mut().extend_from_slice(buf));
         Ok(buf.len())
     }
     fn flush(&mut self) -> std::io::Result<()> {
@@ -114,17 +116,29 @@ impl Write for Captured {
     }
 }
 
+/// Installs the one process-wide subscriber, once. A per-test `with_default` is not enough:
+/// tracing caches each callsite's interest, and a callsite first hit by a parallel test with no
+/// subscriber can be cached as "never", so this test's scoped subscriber missed events at random
+/// (https://docs.rs/tracing/0.1.44/tracing/callsite/index.html). A global subscriber keeps every
+/// callsite enabled; the thread-local sink keeps each test's output its own.
+fn capture_logs() {
+    static INSTALL: Once = Once::new();
+    INSTALL.call_once(|| {
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(|| ThreadSink)
+            .with_ansi(false)
+            .finish();
+        tracing::subscriber::set_global_default(subscriber).unwrap_or_else(|e| unreachable!("{e}"));
+    });
+    CAPTURED.with(|c| c.borrow_mut().clear());
+}
+
 /// REALAPP 23:34:48-23:35:17: a request asked again on every piece of audio logged 1442 waits
 /// in 30 s. The registry logs a model's wait once, then one summary when the wait ends.
 #[test]
 fn a_waiting_load_is_logged_once_then_summarised() {
-    let captured = Captured::default();
-    let sink = captured.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(move || sink.clone())
-        .with_ansi(false)
-        .finish();
-    tracing::subscriber::with_default(subscriber, || {
+    capture_logs();
+    {
         let w = World::new(&[]).unwrap_or_else(|e| unreachable!("{e}"));
         w.model("a", Residency::Lazy, 6_000, 1);
         w.model("b", Residency::Lazy, 6_000, 1);
@@ -146,9 +160,8 @@ fn a_waiting_load_is_logged_once_then_summarised() {
             .acquire(&ModelId::new("b"), since)
             .map(drop)
             .unwrap_or_else(|e| unreachable!("{e}"));
-    });
-    let text = String::from_utf8(captured.0.lock().map(|b| b.clone()).unwrap_or_default())
-        .unwrap_or_default();
+    }
+    let text = CAPTURED.with(|c| String::from_utf8_lossy(&c.borrow()).into_owned());
     let count = |needle: &str| text.lines().filter(|l| l.contains(needle)).count();
     assert_eq!(count("a model is waiting for device memory"), 1, "{text}");
     assert_eq!(count("a model waited for device memory"), 1, "{text}");

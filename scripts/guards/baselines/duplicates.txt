@@ -9,9 +9,7 @@ backend/tests/api/test_org_redaction_floor_threading.py	2	pre-existing duplicate
 backend/tests/api/test_per_file_options.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/api/test_retry_replays_request.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/api/test_speaker_clusters_quarantine.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/api/test_speaker_correction_routes.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/api/test_speaker_rename_service_sites.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/api/test_speaker_unassign_blacklist_routes.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/api/test_speaker_update.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/api/test_summary_export_endpoint.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/api/test_transcript_segments_quarantine.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced

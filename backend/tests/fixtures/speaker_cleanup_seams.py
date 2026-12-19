@@ -259,3 +259,39 @@ def labelled_and_unlabelled(db, user, seams) -> tuple[Any, Any, Any]:
     seams["voiceprints"].update({str(labelled.uuid): VOICE_A, str(other.uuid): VOICE_A})
     db.commit()
     return profile, labelled, other
+
+
+def plain_headers(user_token_headers: dict) -> dict:
+    """The auth headers without the ``_``-prefixed notes the shared fixtures carry for tests."""
+    return {k: v for k, v in user_token_headers.items() if not k.startswith("_")}
+
+
+def promoted_trio(db, user, seams, name: str = "Dana") -> tuple[Any, Any, list[Any]]:
+    """Three speakers linked to a profile called ``name`` and grouped in its promoted cluster.
+
+    Returns ``(profile, cluster, speakers)``; the speakers carry voices A, B and C.
+    """
+    profile = make_profile(db, user, name)
+    speakers = []
+    for voice in (VOICE_A, VOICE_B, VOICE_C):
+        sp = make_speaker(db, user, make_file(db, user))
+        sp.profile_id, sp.display_name, sp.verified = profile.id, name, True
+        seams["voiceprints"][str(sp.uuid)] = voice
+        speakers.append(sp)
+    cluster = make_cluster(db, user, *speakers, promoted_to=profile.id, label=name)
+    return profile, cluster, speakers
+
+
+def is_blacklisted(db, speaker_id: int, profile_id: int) -> bool:
+    """Whether exactly one blacklist row bars ``speaker_id`` from ``profile_id``."""
+    from app.models.speaker import SpeakerProfileBlacklist
+
+    count: int = (
+        db.query(SpeakerProfileBlacklist)
+        .filter(
+            SpeakerProfileBlacklist.speaker_id == speaker_id,
+            SpeakerProfileBlacklist.profile_id == profile_id,
+        )
+        .count()
+    )
+    return count == 1

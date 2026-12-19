@@ -560,8 +560,9 @@ def test_duplicate_allowlist_lines_are_unusable(tmp_path: Path) -> None:
 
 def test_the_committed_allowlist_parses_and_every_line_has_a_reason() -> None:
     entries = gate.load_allowlist(ROOT / "scripts" / "security" / "licenses-allowlist.txt")
-    assert ("pip", "mutagen", "GPL-2.0-or-later") in entries
-    assert "permissive-only policy exception" in entries[("pip", "mutagen", "GPL-2.0-or-later")]
+    assert all(reason.strip() for reason in entries.values())
+    # mutagen left with yt-dlp's [default] extra; a line for it would be stale and fail the gate.
+    assert not [key for key in entries if key[1] == "mutagen"]
 
 
 # --- report version ------------------------------------------------------------------------

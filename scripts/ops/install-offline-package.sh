@@ -260,6 +260,36 @@ verify_package() {
 # DOCKER IMAGES
 #######################
 
+# Image loads (see load_docker_images): pid, tar path and stderr file of each, in start order.
+# LOAD_NEXT is the oldest one not yet reaped, so no array is ever sliced or emptied (bash 3.2, set -u).
+LOAD_PIDS=()
+LOAD_FILES=()
+LOAD_ERRS=()
+LOAD_FAILED=()
+LOAD_DONE=0
+LOAD_TOTAL=0
+LOAD_NEXT=0
+
+# Waits for the oldest load in flight and reports it. A failure is recorded in LOAD_FAILED.
+reap_oldest_image_load() {
+    local file="${LOAD_FILES[$LOAD_NEXT]}" err="${LOAD_ERRS[$LOAD_NEXT]}" name
+    name=$(basename "$file" .tar | tr '__' ':')
+    LOAD_DONE=$((LOAD_DONE + 1))
+    if wait "${LOAD_PIDS[$LOAD_NEXT]}"; then
+        echo -e "${GREEN}[SUCCESS]${NC} [$LOAD_DONE/$LOAD_TOTAL] Loaded: $name"
+    else
+        echo -e "${RED}[ERROR]${NC} [$LOAD_DONE/$LOAD_TOTAL] Failed: $name"
+        print_error "Failed to load $file"
+        sed 's/^/    /' "$err" >&2 || true
+        LOAD_FAILED+=("$file")
+    fi
+    LOAD_NEXT=$((LOAD_NEXT + 1))
+}
+
+# Loads every image tar with at most OT_OFFLINE_LOAD_JOBS `docker load` at once (default 3; 1 is one
+# at a time). The first failure stops new loads, the running ones finish, and the install exits 1
+# naming every tar that failed. Bounded with `wait <pid>` on the oldest job, not `wait -n` (bash 3.2).
+# Docs: https://docs.docker.com/reference/cli/docker/image/load/
 load_docker_images() {
     print_header "Loading Docker Images"
 
@@ -271,28 +301,46 @@ load_docker_images() {
     fi
 
     local images=("$image_dir"/*.tar)
-    local total=${#images[@]}
-    local current=0
+    LOAD_TOTAL=${#images[@]}
+    LOAD_DONE=0
+    LOAD_NEXT=0
+    LOAD_PIDS=()
+    LOAD_FILES=()
+    LOAD_ERRS=()
+    LOAD_FAILED=()
+    local jobs="${OT_OFFLINE_LOAD_JOBS:-3}" errdir image_file n=0
+    case "$jobs" in
+        '' | *[!0-9]* | 0)
+            print_warning "OT_OFFLINE_LOAD_JOBS='$jobs' is not a positive number; using 3"
+            jobs=3
+            ;;
+    esac
+    errdir="$(mktemp -d "${TMPDIR:-/tmp}/ot-offline-load.XXXXXX")"
 
-    print_info "Found $total Docker images to load"
+    print_info "Found $LOAD_TOTAL Docker images to load ($jobs at a time)"
     print_warning "This may take 15-30 minutes..."
     echo
 
     for image_file in "${images[@]}"; do
-        current=$((current + 1))
-        local image_name
-        image_name=$(basename "$image_file" .tar | tr '__' ':')
-
-        echo -ne "${BLUE}[INFO]${NC} [$current/$total] Loading: $image_name"
-
-        if docker load -i "$image_file" >/dev/null 2>&1; then
-            echo -e "\r${GREEN}[SUCCESS]${NC} [$current/$total] Loaded: $image_name        "
-        else
-            echo -e "\r${RED}[ERROR]${NC} [$current/$total] Failed: $image_name        "
-            print_error "Failed to load $image_file"
-            exit 1
+        [ "${#LOAD_FAILED[@]}" -eq 0 ] || break
+        if [ $((${#LOAD_PIDS[@]} - LOAD_NEXT)) -ge "$jobs" ]; then
+            reap_oldest_image_load
+            [ "${#LOAD_FAILED[@]}" -eq 0 ] || break
         fi
+        n=$((n + 1))
+        docker load -i "$image_file" >/dev/null 2>"$errdir/$n.err" &
+        LOAD_PIDS+=("$!")
+        LOAD_FILES+=("$image_file")
+        LOAD_ERRS+=("$errdir/$n.err")
     done
+    while [ "$LOAD_NEXT" -lt "${#LOAD_PIDS[@]}" ]; do
+        reap_oldest_image_load
+    done
+    rm -rf "$errdir"
+    if [ "${#LOAD_FAILED[@]}" -gt 0 ]; then
+        print_error "Docker image load failed: ${LOAD_FAILED[*]}"
+        exit 1
+    fi
 
     echo
     print_success "All Docker images loaded successfully"

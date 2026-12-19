@@ -1280,6 +1280,7 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+      start_interval: 2s # fast probes during start_period only (W8)
 
   frontend:
     container_name: opentranscribe-frontend
@@ -1380,6 +1381,7 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
+      start_interval: 2s # fast probes during start_period only (W8)
     volumes:
       # Flower only needs somewhere writable for its event DB, not AI models.
       # MUST NOT be mounted at /app: that is the image's application code
@@ -1404,6 +1406,7 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+      start_interval: 2s # fast probes during start_period only (W8)
 
 volumes:
   postgres_data:

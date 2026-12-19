@@ -51,20 +51,7 @@ class TestResegmentBySpeaker:
         assert result[0] is seg
 
     def test_mixed_speakers_split(self):
-        seg = {
-            "start": 0.0,
-            "end": 3.0,
-            "text": "I agree let's move on",
-            "speaker": "SPEAKER_00",
-            "confidence": 0.9,
-            "words": [
-                {"word": "I", "start": 0.0, "end": 0.3, "speaker": "SPEAKER_00"},
-                {"word": " agree", "start": 0.3, "end": 0.8, "speaker": "SPEAKER_00"},
-                {"word": " let's", "start": 1.0, "end": 1.5, "speaker": "SPEAKER_01"},
-                {"word": " move", "start": 1.5, "end": 2.0, "speaker": "SPEAKER_01"},
-                {"word": " on", "start": 2.0, "end": 2.5, "speaker": "SPEAKER_01"},
-            ],
-        }
+        seg = _mixed_segment()
         result = resegment_by_speaker([seg])
         assert len(result) == 2
         assert result[0]["speaker"] == "SPEAKER_00"

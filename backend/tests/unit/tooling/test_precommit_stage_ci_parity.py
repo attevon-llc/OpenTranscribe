@@ -14,11 +14,14 @@ disagree:
 * ``.pre-commit-config.yaml`` — which stage each hook is assigned to
 * ``.github/workflows/pre-commit.yml`` — which stages the workflow actually invokes
 
-⚠️ **Scope, stated honestly:** this checks stages declared *in this repo's config*.
-A hook can also carry ``stages`` in its upstream ``.pre-commit-hooks.yaml`` (several
-``pre-commit-hooks`` entries such as ``trailing-whitespace`` declare ``pre-push``
-there), which no static read of this repo can see. Those are not what a demotion
-touches, and they only ever ADD coverage, never remove it.
+A hook from a remote repository can also carry ``stages`` in that repository's
+``.pre-commit-hooks.yaml``, and that manifest value wins over ``default_stages``
+(https://pre-commit.com/#confining-hooks-to-run-at-certain-stages): six upstream hooks
+(``trailing-whitespace``, ``end-of-file-fixer``, ``check-added-large-files``, the two
+shebang checks, ``shfmt``) ran in BOTH stages that way, two of them rewriting files during a
+push run (pipeline review row N4). No static read of this repo can see a manifest, so
+``test_every_remote_hook_states_its_stages`` makes the config state every remote hook's
+stages itself.
 """
 
 from __future__ import annotations
@@ -151,3 +154,35 @@ def test_install_hook_types_cover_every_declared_stage() -> None:
         f"default_install_hook_types is {sorted(installed)}, so `pre-commit install` "
         "never wires those git hooks and the tier is dead locally."
     )
+
+
+def _remote_hooks_without_stages(config: dict[str, Any]) -> list[str]:
+    """Hooks from a remote repository (not ``local``/``meta``) whose config names no stages."""
+    return [
+        str(hook.get("alias") or hook.get("id"))
+        for repo in config.get("repos") or []
+        if repo.get("repo") not in {"local", "meta"}
+        for hook in repo.get("hooks") or []
+        if not hook.get("stages")
+    ]
+
+
+def test_every_remote_hook_states_its_stages() -> None:
+    """A remote hook without ``stages`` takes its manifest's, which ``default_stages`` cannot override."""
+    offenders = _remote_hooks_without_stages(_load_yaml(PRECOMMIT_CONFIG))
+    assert not offenders, (
+        f"These remote hooks name no stages in {PRECOMMIT_CONFIG.name}, so their upstream "
+        f"manifest decides where they run (often pre-push as well): {offenders}. Add "
+        "`stages: [pre-commit]` (or the stage meant)."
+    )
+
+
+def test_remote_hook_detector_ignores_local_and_meta() -> None:
+    config = {
+        "repos": [
+            {"repo": "local", "hooks": [{"id": "a"}]},
+            {"repo": "meta", "hooks": [{"id": "b"}]},
+            {"repo": "https://x", "hooks": [{"id": "c"}, {"id": "d", "stages": ["pre-push"]}]},
+        ]
+    }
+    assert _remote_hooks_without_stages(config) == ["c"]

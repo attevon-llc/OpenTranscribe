@@ -196,9 +196,10 @@ jobs:
       # for a PR — docker-publish.yml is workflow_dispatch-only) and the recursive
       # `bandit -r backend/` scan.
       #
-      # `--show-diff-on-failure` is kept: shared pre-commit-hooks entries such as
-      # trailing-whitespace/end-of-file-fixer declare pre-push in their own stages and can
-      # rewrite files here too.
+      # `--show-diff-on-failure` is kept because a push-stage hook can still rewrite a file. The
+      # upstream fixers (trailing-whitespace, end-of-file-fixer, shfmt) no longer run here: their
+      # manifests name pre-push too, so the config pins each remote hook to `stages:
+      # [pre-commit]` (test_precommit_stage_ci_parity.py, pipeline review row N4).
       #
       # backend/tests/unit/tooling/test_precommit_stage_ci_parity.py fails the build if any stage a
       # hook is assigned to has no CI invocation. That includes guard-hidden-mypy (the errors a

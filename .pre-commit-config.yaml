@@ -24,28 +24,40 @@ repos:
       # package ships them, so any rewrite breaks them.
       # scripts/bench/parity/data/whisper_normalizer/ holds upstream bytes whose sha256 a test pins.
       - id: trailing-whitespace
+        stages: [pre-commit]
         exclude: ^(security/reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/|scripts/bench/parity/data/whisper_normalizer/)
       - id: end-of-file-fixer
+        stages: [pre-commit]
         exclude: ^(security/reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/|scripts/bench/parity/data/whisper_normalizer/)
       - id: check-yaml
+        stages: [pre-commit]
         args: [--unsafe]  # Allow custom YAML tags in docker-compose
         # Helm templates are Go templates, not YAML; the helm-lint hook below checks the chart.
         exclude: ^deploy/helm/[^/]+/templates/
       - id: check-json
+        stages: [pre-commit]
         exclude: ^security/reports/
       - id: check-added-large-files
+        stages: [pre-commit]
         args: [--maxkb=10240]  # 10MB max file size
       - id: check-merge-conflict
+        stages: [pre-commit]
       - id: check-case-conflict
+        stages: [pre-commit]
       - id: check-toml
+        stages: [pre-commit]
       - id: mixed-line-ending
+        stages: [pre-commit]
         args: [--fix=lf]
         exclude: ^(security/reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/)
       - id: check-executables-have-shebangs
+        stages: [pre-commit]
       - id: check-shebang-scripts-are-executable
+        stages: [pre-commit]
       # test_saml_sp.py hands the SP config builder a placeholder PEM whose body is the word
       # `fake`: the header is real, the key is not.
       - id: detect-private-key
+        stages: [pre-commit]
         exclude: ^backend/tests/unit/auth/test_saml_sp\.py$
 
   # Python formatting and linting with Ruff (replaces Black, isort, flake8). One lint base, the root
@@ -58,9 +70,11 @@ repos:
     rev: v0.17.6
     hooks:
       - id: ruff-check
+        stages: [pre-commit]
         args: [--fix, --show-fixes]
         files: ^(backend|scripts|\.claude/skills|tools/engine-spikes|deploy/helm/tests)/|^engine/crates/.*\.py$
       - id: ruff-format
+        stages: [pre-commit]
         files: ^(backend|scripts|\.claude/skills|tools/engine-spikes|deploy/helm/tests)/|^engine/crates/.*\.py$
 
   # A `# type:` comment is invisible to mypy's strict settings and to readers; use an annotation.
@@ -68,6 +82,7 @@ repos:
     rev: v1.10.0
     hooks:
       - id: python-use-type-annotations
+        stages: [pre-commit]
 
   # Python type checking
   #
@@ -88,6 +103,7 @@ repos:
     rev: v2.4.1
     hooks:
       - id: mypy
+        stages: [pre-commit]
         files: ^(backend|\.claude/skills)/|^engine/crates/.*\.py$
         # Generated engine stubs (scripts/build/gen-engine-proto.sh): handed both engine_pb2.py and its
         # .pyi, mypy reports a duplicate module; callers still read the .pyi through imports.
@@ -343,6 +359,7 @@ repos:
     rev: v8.30.1
     hooks:
       - id: gitleaks
+        stages: [pre-commit]
         args: [--verbose, --no-banner]
         exclude: ^security/reports/
       # The hook above scans the staged diff only, so a finding on a line nobody edits stays
@@ -1155,6 +1172,7 @@ repos:
     rev: v0.12.0.1
     hooks:
       - id: shellcheck
+        stages: [pre-commit]
         args: [--severity=warning, -x, --source-path=SCRIPTDIR]
 
   # buf (https://buf.build/docs/): lint and breaking-change detection for engine/proto, the
@@ -1203,6 +1221,7 @@ repos:
     rev: v3.15.0-1
     hooks:
       - id: shfmt
+        stages: [pre-commit]
         args: [--write, --indent, '4', --case-indent]
         # Keys of an associative-array literal that contain `-` or `.` must be quoted
         # (`["mock-llm"]=x`): shfmt parses an unquoted `[mock-llm]` subscript as arithmetic and
@@ -1216,7 +1235,9 @@ repos:
     rev: 0.39.0
     hooks:
       - id: check-dependabot
+        stages: [pre-commit]
       - id: check-github-workflows
+        stages: [pre-commit]
 
   # actionlint: workflow semantics the schema cannot see (expression types, `needs:` typos, shell
   # steps via shellcheck). Hook ids per https://github.com/rhysd/actionlint/blob/main/docs/usage.md#pre-commit;
@@ -1225,6 +1246,7 @@ repos:
     rev: v1.7.12
     hooks:
       - id: actionlint
+        stages: [pre-commit]
 
   # Every `uses:` pinned to a full commit SHA with a `# vX.Y.Z` comment (the shared kit's guard; no
   # baseline). actionlint and zizmor judge semantics and permissions, not the pin.

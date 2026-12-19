@@ -125,34 +125,6 @@ class TestPasswordResetSecurity:
 class TestSuperAdminAccess:
     """Test super admin access to privileged endpoints."""
 
-    @pytest.fixture
-    def super_admin_user(self, db_session):
-        """Create a super admin user."""
-        user = User(
-            email="superadmin@example.com",
-            full_name="Super Admin",
-            hashed_password=get_password_hash("superadminpass"),
-            is_active=True,
-            is_superuser=True,
-            role="super_admin",
-        )
-        db_session.add(user)
-        db_session.commit()
-        db_session.refresh(user)
-        return user
-
-    @pytest.fixture
-    def super_admin_token_headers(self, client, super_admin_user):
-        """Get auth headers for super admin user."""
-        response = client.post(
-            "/api/auth/token",
-            data={"username": super_admin_user.email, "password": "superadminpass"},
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
-        )
-        tokens = response.json()
-        access_token = tokens["access_token"]
-        return {"Authorization": f"Bearer {access_token}"}
-
     def test_super_admin_can_reset_password(self, client, db_session, super_admin_token_headers):
         """Test that super_admin can reset user passwords."""
         target_user = User(
@@ -485,34 +457,6 @@ class TestAccountStatusReport:
 class TestUserSearchEndpoint:
     """Test admin user search functionality."""
 
-    @pytest.fixture
-    def super_admin_user(self, db_session):
-        """Create a super admin user."""
-        user = User(
-            email="search_superadmin@example.com",
-            full_name="Search Super Admin",
-            hashed_password=get_password_hash("superadminpass"),
-            is_active=True,
-            is_superuser=True,
-            role="super_admin",
-        )
-        db_session.add(user)
-        db_session.commit()
-        db_session.refresh(user)
-        return user
-
-    @pytest.fixture
-    def super_admin_token_headers(self, client, super_admin_user):
-        """Get auth headers for super admin user."""
-        response = client.post(
-            "/api/auth/token",
-            data={"username": super_admin_user.email, "password": "superadminpass"},
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
-        )
-        tokens = response.json()
-        access_token = tokens["access_token"]
-        return {"Authorization": f"Bearer {access_token}"}
-
     def test_admin_can_search_users(self, client, db_session, admin_token_headers):
         """Test that admin can search users."""
         # Create some test users
@@ -597,34 +541,6 @@ class TestLockoutIntegration:
 
 class TestAuditLogging:
     """Test that admin actions are properly audit logged."""
-
-    @pytest.fixture
-    def super_admin_user(self, db_session):
-        """Create a super admin user."""
-        user = User(
-            email="audit_superadmin@example.com",
-            full_name="Audit Super Admin",
-            hashed_password=get_password_hash("superadminpass"),
-            is_active=True,
-            is_superuser=True,
-            role="super_admin",
-        )
-        db_session.add(user)
-        db_session.commit()
-        db_session.refresh(user)
-        return user
-
-    @pytest.fixture
-    def super_admin_token_headers(self, client, super_admin_user):
-        """Get auth headers for super admin user."""
-        response = client.post(
-            "/api/auth/token",
-            data={"username": super_admin_user.email, "password": "superadminpass"},
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
-        )
-        tokens = response.json()
-        access_token = tokens["access_token"]
-        return {"Authorization": f"Bearer {access_token}"}
 
     @patch("app.services.accounts.account_security_service.audit_logger")
     def test_password_reset_is_audited(

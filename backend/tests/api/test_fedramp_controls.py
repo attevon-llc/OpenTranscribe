@@ -14,6 +14,7 @@ NOTE: Currently skipped until all FedRAMP controls are fully implemented.
 Set RUN_FEDRAMP_TESTS=true to run these tests.
 """
 
+import contextlib
 import json
 import os
 import tempfile
@@ -37,6 +38,20 @@ from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 #
 # The pre-merge gate still runs these; the difference is they now also run by default,
 # so a regression surfaces on the commit that causes it rather than at merge time.
+
+
+@contextlib.contextmanager
+def _audit_fallback_enabled(path: str):
+    """Audit logging on, OpenSearch preferred, the JSONL fallback file at ``path``."""
+    from app.core.config import settings
+
+    with (
+        patch.object(settings, "AUDIT_LOG_FALLBACK_ENABLED", True),
+        patch.object(settings, "AUDIT_LOG_FALLBACK_PATH", path),
+        patch.object(settings, "AUDIT_LOG_TO_OPENSEARCH", True),
+        patch.object(settings, "AUDIT_LOG_ENABLED", True),
+    ):
+        yield
 
 
 class TestConcurrentSessionEnforcementAC10:
@@ -435,18 +450,12 @@ class TestAuditFallbackOnOpenSearchFailureAU9:
         from app.auth.audit import AuditLogger
         from app.auth.audit_events import AuditEventType
         from app.auth.audit_events import AuditOutcome
-        from app.core.config import settings
 
         # Create temp file for fallback
         temp_path = str(tmp_path / "audit-fallback.jsonl")
         Path(temp_path).touch()
 
-        with (
-            patch.object(settings, "AUDIT_LOG_FALLBACK_ENABLED", True),
-            patch.object(settings, "AUDIT_LOG_FALLBACK_PATH", temp_path),
-            patch.object(settings, "AUDIT_LOG_TO_OPENSEARCH", True),
-            patch.object(settings, "AUDIT_LOG_ENABLED", True),
-        ):
+        with _audit_fallback_enabled(temp_path):
             logger = AuditLogger()
 
             # Mock OpenSearch client to fail
@@ -481,19 +490,13 @@ class TestAuditFallbackOnOpenSearchFailureAU9:
         from app.auth.audit import AuditLogger
         from app.auth.audit_events import AuditEventType
         from app.auth.audit_events import AuditOutcome
-        from app.core.config import settings
 
         temp_path = str(tmp_path / "audit-fallback.jsonl")
         Path(temp_path).touch()
 
         logger = AuditLogger()
 
-        with (
-            patch.object(settings, "AUDIT_LOG_FALLBACK_ENABLED", True),
-            patch.object(settings, "AUDIT_LOG_FALLBACK_PATH", temp_path),
-            patch.object(settings, "AUDIT_LOG_TO_OPENSEARCH", True),
-            patch.object(settings, "AUDIT_LOG_ENABLED", True),
-        ):
+        with _audit_fallback_enabled(temp_path):
             # Mock OpenSearch to fail
             mock_client = MagicMock()
             mock_client.index.side_effect = OpenSearchConnectionError(
@@ -555,19 +558,13 @@ class TestAuditFallbackOnOpenSearchFailureAU9:
         from app.auth.audit import AuditLogger
         from app.auth.audit_events import AuditEventType
         from app.auth.audit_events import AuditOutcome
-        from app.core.config import settings
 
         temp_path = str(tmp_path / "audit-fallback.jsonl")
         Path(temp_path).touch()
 
         logger = AuditLogger()
 
-        with (
-            patch.object(settings, "AUDIT_LOG_FALLBACK_ENABLED", True),
-            patch.object(settings, "AUDIT_LOG_FALLBACK_PATH", temp_path),
-            patch.object(settings, "AUDIT_LOG_TO_OPENSEARCH", True),
-            patch.object(settings, "AUDIT_LOG_ENABLED", True),
-        ):
+        with _audit_fallback_enabled(temp_path):
             # Return None client (simulates OpenSearch completely unavailable)
             with patch.object(logger.sink, "_get_opensearch_client", return_value=None):
                 logger.log(
@@ -814,19 +811,13 @@ class TestAuditLoggerFallbackBehavior:
         from app.auth.audit import AuditLogger
         from app.auth.audit_events import AuditEventType
         from app.auth.audit_events import AuditOutcome
-        from app.core.config import settings
 
         temp_path = str(tmp_path / "audit-fallback.jsonl")
         Path(temp_path).touch()
 
         logger = AuditLogger()
 
-        with (
-            patch.object(settings, "AUDIT_LOG_FALLBACK_ENABLED", True),
-            patch.object(settings, "AUDIT_LOG_FALLBACK_PATH", temp_path),
-            patch.object(settings, "AUDIT_LOG_TO_OPENSEARCH", True),
-            patch.object(settings, "AUDIT_LOG_ENABLED", True),
-        ):
+        with _audit_fallback_enabled(temp_path):
             with patch.object(logger.sink, "_get_opensearch_client", return_value=None):
                 logger.log(
                     event_type=AuditEventType.AUTH_LOGIN_SUCCESS,

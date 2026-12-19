@@ -91,7 +91,7 @@ Once processing completes, click on the file to view the transcript.
 
 ### Transcript Features
 
-![/files/<id>: Player, waveform and transcript with named speakers](/img/screenshots/transcript/transcript-file-page.png)
+![/files/file: Player, waveform and transcript with named speakers](/img/screenshots/transcript/transcript-file-page.png)
 ![File detail page with video player and synchronized transcript](/img/screenshots/transcript/transcript-file-page.png)
 
 Click any word to jump to that moment; the waveform, speed control and shortcuts are described in
@@ -109,10 +109,10 @@ OpenTranscribe automatically detects speakers but labels them generically. You c
 4. **Press Enter** or click outside to save
 5. The name **updates throughout the transcript** instantly
 
-![/files/<id> > Edit Speakers: One name being typed](/img/screenshots/speakers/speakers-editor-panel.png)
+![/files/file > Edit Speakers: One name being typed](/img/screenshots/speakers/speakers-editor-panel.png)
 ![Edit Speaker Names panel with the name Narrator being typed for one speaker](/img/screenshots/speakers/speakers-editor-panel.png)
 
-![/files/<id> > Edit Speakers: One name being typed](/img/screenshots/speakers/speakers-editor-panel.png)
+![/files/file > Edit Speakers: One name being typed](/img/screenshots/speakers/speakers-editor-panel.png)
 {/*shot: speakers-voice-match-suggestions*/}
 ![Speaker editor with identified speakers and voice match suggestions](/img/screenshots/speakers/speakers-editor-panel.png)
 
@@ -147,7 +147,7 @@ analysis; see [AI Summarization](../user-guide/ai-summarization.md).
 - [Collections](../user-guide/collections.md): group related files
 - Comments: type in the Comments box under the transcript and press Enter (untick **Timestamp** for a comment on the whole file)
 
-![/files/<id> > Export: Format list open](/img/screenshots/transcript/transcript-export-menu.png)
+![/files/file > Export: Format list open](/img/screenshots/transcript/transcript-export-menu.png)
 ![Export format options dropdown](/img/screenshots/transcript/transcript-export-menu.png)
 
 ## Troubleshooting

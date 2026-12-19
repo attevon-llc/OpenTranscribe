@@ -33,7 +33,7 @@ several, the chips are read-only and show their coverage instead — `on 3 of 5`
 Removing a tag that sits on three of five files has no single obvious meaning, while
 adding one does. Long lists are capped, with `and N more tags` carrying the rest.
 
-![/files/<id> > Tags: Near-match suggestion](/img/screenshots/transcript/transcript-tag-editor.png)
+![/files/file > Tags: Near-match suggestion](/img/screenshots/transcript/transcript-tag-editor.png)
 
 ## Creating and applying tags
 

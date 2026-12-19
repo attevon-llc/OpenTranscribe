@@ -46,7 +46,7 @@ Each file records how it was actually processed. Open the file and expand the **
 section (next to **File Details**), or open **My Files Status** and click **Details** on a file.
 One row per step:
 
-![/files/<id> > Processing: Steps with where each ran, a forced-alignment note](/img/screenshots/processing/file-processing-details.png)
+![/files/file > Processing: Steps with where each ran, a forced-alignment note](/img/screenshots/processing/file-processing-details.png)
 ![Processing section of a file page listing the engine that ran each step](/img/screenshots/processing/file-processing-details.png)
 
 | Row | Shows |

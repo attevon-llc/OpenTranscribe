@@ -18,7 +18,7 @@ Organize related media files into collections for better project management.
 
 You can also assign files to collections during upload -- see [Organizing During Upload](./uploading-files.md#organizing-during-upload).
 
-![/files/<id> > Collections: File in two collections](/img/screenshots/transcript/transcript-collections-panel.png)
+![/files/file > Collections: File in two collections](/img/screenshots/transcript/transcript-collections-panel.png)
 
 ## Files under a legal hold
 

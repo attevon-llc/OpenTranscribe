@@ -139,7 +139,7 @@ As you type, matching [speaker profiles](#speaker-profiles) are listed under the
 
 The menu's **New speaker for this segment…** option is a different action: it creates an additional speaker and assigns only the segment you clicked to it. Use it when a segment was attributed to the wrong person, not to name the speaker you already have.
 
-![/files/<id> > Edit Speakers: One name being typed](/img/screenshots/speakers/speakers-editor-panel.png)
+![/files/file > Edit Speakers: One name being typed](/img/screenshots/speakers/speakers-editor-panel.png)
 {/*shot: speakers-voice-match-suggestions*/}
 ![Speaker editor showing identified speakers with voice match confidence](/img/screenshots/speakers/speakers-editor-panel.png)
 

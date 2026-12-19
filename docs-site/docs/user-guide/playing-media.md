@@ -4,7 +4,7 @@ description: How a recording plays in the browser, what happens to video a brows
 
 # Playing media
 
-![/files/<id>: Player, waveform and transcript with named speakers](/img/screenshots/transcript/transcript-file-page.png)
+![/files/file: Player, waveform and transcript with named speakers](/img/screenshots/transcript/transcript-file-page.png)
 
 ## What plays, and how
 
@@ -25,7 +25,7 @@ purged when the file's media is deleted.
 Which upload formats are accepted, and which play directly, is listed in
 [Uploading files](./uploading-files.md#supported-formats).
 
-![/files/<id>: Player, waveform and transcript with named speakers](/img/screenshots/transcript/transcript-file-page.png)
+![/files/file: Player, waveform and transcript with named speakers](/img/screenshots/transcript/transcript-file-page.png)
 
 ## In the player and transcript
 

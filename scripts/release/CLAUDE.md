@@ -11,7 +11,7 @@ Entry point: `scripts/release/release.sh`. Operator guide: `docs-site/docs/devel
   a gate with a MANDATORY reason, recorded as `overridden` (not a pass).
   `reset <version>` clears rehearsal history — do it before a real run, or the
   status table reports stale state as current.
-  Full guide: `docs-site/docs/developer-guide/releasing.md`.
+  Full guide: `docs-site/docs/developer-guide/releasing.md`. All stages up to `tag` as one DAG: `scripts/pipeline/ot-pipeline round <version> --expect-head <sha>` (`developer-guide/test-pipeline.md`).
 
 ## Rules a change must keep
 

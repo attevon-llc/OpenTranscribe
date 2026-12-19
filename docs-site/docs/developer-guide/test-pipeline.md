@@ -1,0 +1,135 @@
+---
+title: Test and Release Pipeline
+description: "ot-pipeline: one entry point that runs the existing test and release scripts as one DAG, with resources, host sharing and a per-leg timeline."
+---
+
+See also: [Full Application Test Matrix](full-test-matrix.md), [Releasing](releasing.md).
+
+`scripts/pipeline/ot-pipeline` runs the test matrix legs and the release stages as one
+dependency graph instead of one after another. It owns no test logic: every leg is an existing
+script, listed in `scripts/pipeline/legs.toml`. `test-matrix.sh` and `release.sh` stay runnable
+on their own and keep their contracts.
+
+## Modes
+
+| Command | Tree | Runs | Evidence |
+|---|---|---|---|
+| `ot-pipeline check` | dirty allowed | the legs marked `check` | advisory, never evidence |
+| `ot-pipeline prep --expect-head <sha>` | clean, HEAD pinned | stage-1 legs, hook shards, `verify`, `build`, `scan`, `test`, the smokes | yes |
+| `ot-pipeline round <version> --expect-head <sha>` | clean, HEAD pinned, `VERSION` bumped | everything in `prep`, plus `preflight`, `rehearse` and `3-pki`; stops before `tag` | yes |
+| `ot-pipeline plan <mode>` | any | nothing: prints the predicted timeline from each leg's `expected_s` | no |
+| `ot-pipeline explain <leg>` | any | nothing: prints the leg, its dependencies and dependents | no |
+
+Options of the three run modes: `--only <leg,...>` (the legs' dependencies are added),
+`--dry-run` (print the expanded commands, run nothing), `--no-reuse`, `--out <dir>` (default
+`.test-matrix/pipeline/<utc>-<mode>/`).
+
+Exit codes follow `test-matrix.sh`: 0 pass, 1 a leg failed, 2 misuse, 3 precondition unmet,
+4 operator abort, 5 a leg was not measured or not run. A red is never retried into green.
+
+## The leg table
+
+Each `[[leg]]` in `legs.toml` names its command, modes, dependencies, the resources it holds,
+its exit-code contract and its bounds. The header of the file documents every key.
+
+- `contract = "standard"`: 0 pass, 3 BLOCKED, 4 ABORT, 5 NOT MEASURED (SKIP), 70 FAIL
+  "HARNESS FAILED" (the runner itself broke). `contract = "smoke"`: 0 pass, 4 NOT MEASURED.
+  These are the readings `test-matrix.sh` applies.
+- `pending = "<reason>"`: the leg cannot run yet. It is reported NOT-RUN with the reason and
+  the run exits 5, so a missing step never reads as a pass.
+- `matrix = "<id>"`: the test-matrix leg this leg is. A stage-1 leg runs test-matrix's command
+  character for character; `test_pipeline_legs_sync.py` fails when the two drift, when a matrix
+  leg has no pipeline leg, or when a command names a script that does not exist.
+
+`ot-pipeline --dry-run` refuses (exit 2) a plan in which two legs would run the same command
+line.
+
+## Hook shards
+
+Legs 1.1 (commit stage) and 1.1b (push stage) are groups. The loader replaces each with one leg
+per pre-commit hook, `hooks-commit:<id>` and `hooks-push:<id>`, taken from
+`scripts/pipeline/hooks.py`, which reads the same skip lists from
+`.github/workflows/pre-commit.yml` as `test-matrix.sh`. A shard runs:
+
+```bash
+env OT_PRECOMMIT_LOCK=.test-matrix/pipeline/locks/<leg>.lock \
+  scripts/dev/safe-precommit.sh run <hook-id> --all-files [--hook-stage pre-push]
+```
+
+- **Per-leg lock.** Each shard takes its own `safe-precommit.sh` lock file; with the shared
+  default lock the shards would refuse each other. `--all-files` runs never stash the tree.
+- **Partition proof.** `test_pipeline_hooks.py` checks, with pre-commit's own loader, that the
+  shards plus the skipped hook ids are exactly the hooks of the stage, none twice and none
+  missing. The engine gate hooks are not shards: leg 1.1e runs them.
+- **The group verdict.** A group passes only when every shard passed. Its `status.tsv` row
+  (`1.1b PASS <commit>`) is the frontend proof that `release.sh test` re-checks through
+  `OT_FRONTEND_PROVEN_BY`.
+
+## The checkout belongs to the run
+
+`prep` and `round` read the pinned commit from the working tree, so nothing else may write it
+while they run:
+
+- they refuse to start while `.git/index.lock` exists or another `safe-precommit.sh` run holds
+  the checkout's lock, and they hold that lock for the whole run;
+- after every leg they compare HEAD and `git status`; if either changed (a plain `git commit`
+  stashes and moves HEAD), that leg FAILs as "not evidence" and no further leg starts.
+
+Commit in another worktree while a run is in progress.
+
+## Resources and scheduling
+
+The scheduler starts each ready leg as soon as its resources are free, longest expected first:
+
+| Resource | Meaning |
+|---|---|
+| `cpu` + `track` | cores taken from a CPU track (`[tracks]`: A 0-15, B 16-25, C 26-37, D 38-47); pinned tracks run the leg under `taskset -c` |
+| `gpu`, `gpu2` | one GPU slot, or one slot on each of two cards. Cards and slots come from `OT_PIPELINE_GPU_SLOTS` (`card:slots,...`, default `1:1`) |
+| `stock` | the stock container names and ports; one leg at a time |
+| `docker-build` | one image build at a time |
+| `browser` | a Playwright phase (see below) |
+| `release-gate` | a `release.sh` stage that the fresh-stack competitor check refuses to run beside another |
+| `ports:<block>` | a port block; one leg at a time |
+
+A leg whose resources can never be met (for example `gpu2` with one booked card) is NOT-RUN
+with the reason, never left waiting.
+
+## Sharing the host
+
+`prep` and `round` follow the host-coordination protocol (directory `OT_HOST_COORD_DIR`,
+default `host-coord` in the home directory):
+
+- the whole run holds `heavy.lock` shared, waiting at most `OT_PIPELINE_LOCK_WAIT_S` (3600 s)
+  for it, runs at `nice 19`, and appends one line to `overlap.owner` that it removes at the end;
+- a `browser` leg starts only when the 1-minute load is below `RELEASE_TEST_MAX_LOAD` (40) and
+  writes `NO-OVERLAP OT <leg> until <utc>` (at most 90 minutes) while it runs;
+- legs above 8 cores do not start while a browser leg runs;
+- legs above 4 cores, GPU legs and browser legs wait while another project's `NO-OVERLAP`
+  line is present.
+
+Each of these waits is bounded (30 minutes); a leg still held after it is BLOCKED with the
+reason. Each leg also runs under its `timeout_s`: on expiry its process group gets SIGTERM and a
+grace period, and the leg FAILs. Nothing in the pipeline sends SIGKILL: a CUDA process killed
+that way can wedge its GPU.
+
+## What a run leaves
+
+| File | Contents |
+|---|---|
+| `timeline.tsv` | leg, start_utc, end_utc, wall_s, verdict (PASS FAIL SKIP BLOCKED ABORT REUSED NOT-RUN), resources, key, reused_from |
+| `status.tsv` | test-matrix's 4 columns (leg, verdict, commit, seconds); a reused leg is `PASS` plus `reused_from=<run>` |
+| `load.tsv` | every 30 s (`OT_PIPELINE_LOAD_INTERVAL_S`): 1-minute load, used RAM, GPU memory per card and per process |
+| `<leg>.log` | the leg's own output |
+| `verdict.txt` | the overall verdict, the count per verdict, and the reason of every leg that did not pass |
+
+Rows are appended as each leg ends, so an interrupted run still shows what finished. On an
+interrupt, running legs are recorded ABORT and legs that never started NOT-RUN.
+
+## Not yet wired
+
+- Result reuse: the scheduler calls a `ResultStore` (key, lookup, record); until the content
+  keyed store is wired every leg runs, which is also what `--no-reuse` asks for.
+- Legs `2b`, `2c` and `2d` are `pending` until a step starts their fresh stacks on the built
+  images, so `prep` exits 5 until then.
+- `check` runs the cheap static legs marked `check`; selecting legs by changed paths is not
+  wired yet.

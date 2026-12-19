@@ -193,8 +193,13 @@ def test_a_failed_drop_raises_rather_than_leaving_the_cluster_dirty(
         throwaway_pg.drop_databases_outside("ot-unit-probe", frozenset({"postgres"}))
 
 
+# The shared helper that starts a private, loopback-published Postgres. A suite that calls it
+# starts its own container just as surely as one holding a literal ``docker run`` argv.
+_PRIVATE_STARTER = "loopback_postgres"
+
+
 def _starts_its_own_container(path: Path) -> bool:
-    """True if the module contains a literal ``docker run`` argv.
+    """True if the module contains a literal ``docker run`` argv or calls the private starter.
 
     Matched structurally (adjacent string elements of a list literal) rather than by
     substring, so prose in a docstring describing ``docker run`` cannot satisfy or trip it --
@@ -202,6 +207,10 @@ def _starts_its_own_container(path: Path) -> bool:
     """
     tree = ast.parse(path.read_text(encoding="utf-8"))
     for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            func = node.func
+            if (getattr(func, "id", None) or getattr(func, "attr", None)) == _PRIVATE_STARTER:
+                return True
         if not isinstance(node, ast.List):
             continue
         literals = [
@@ -220,6 +229,11 @@ def test_the_scanner_fires_on_a_suite_that_really_does_start_its_own_container()
     """
     control = _INTEGRATION_DIR / _SUITE_THAT_MUST_START_ITS_OWN
     assert control.exists(), f"the must-fire control module is gone: {control}"
+    helper = _INTEGRATION_DIR / "throwaway_pg.py"
+    assert _starts_its_own_container(helper), (
+        f"{_PRIVATE_STARTER} in throwaway_pg.py no longer contains a literal `docker run`: "
+        "the scanner's follow-the-helper rule would point at nothing"
+    )
     assert _starts_its_own_container(control), (
         f"{_SUITE_THAT_MUST_START_ITS_OWN} connects over TCP and legitimately starts its own "
         "container -- if this no longer detects it, the scanner below proves nothing"

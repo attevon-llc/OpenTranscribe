@@ -104,14 +104,22 @@ def test_the_scanner_can_fire(tmp_path: Path):
 
 
 def test_the_two_redis_fixtures_go_through_the_shared_helper():
-    """Named explicitly, because these are the two that regressed."""
+    """Named explicitly, because these are the two that regressed.
+
+    Both suites take ``local_model_redis``; the module that owns that fixture is the one place
+    the container is started, so it must use the shared starter and teardown, and the suites
+    must not start a container on their own.
+    """
+    owner = (TESTS_ROOT / "fixtures" / "throwaway_redis.py").read_text(encoding="utf-8")
+    assert "run_container(" in owner, "throwaway_redis no longer uses the shared container starter"
+    assert "remove_container(" in owner, "throwaway_redis no longer uses the shared teardown"
     for rel in (
         "backend/tests/unit/embeddings/test_migration_progress_service.py",
         "backend/tests/unit/backup/test_backup_tasks.py",
     ):
         text = (REPO_ROOT / rel).read_text(encoding="utf-8")
-        assert "run_container(" in text, f"{rel} no longer uses the shared container starter"
-        assert "remove_container(" in text, f"{rel} no longer uses the shared teardown"
+        assert "local_model_redis" in text, f"{rel} no longer takes the shared Redis fixture"
+        assert '"docker",' not in text, f"{rel} starts a container on its own"
 
 
 # --------------------------------------------------------- the retry must actually retry

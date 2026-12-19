@@ -647,7 +647,7 @@ def _registered(plane: str, sample: str) -> bool:
 #: Minted names deliberately NOT registered, with the reason. Each one must still exist.
 _NOT_SWEPT: dict[str, str] = {
     # Created inside a pytest-managed tmp_path or a throwaway container, never on a live store.
-    "backend/tests/unit/tooling/test_guard_knip.py:187": (
+    "backend/tests/unit/tooling/test_guard_knip.py:195": (
         "the `knip-test-` tree is made under the repo's own .claude/tmp (it must share the "
         "checkout's filesystem to hardlink-copy node_modules), never the system temp directory "
         "TmpPlane reads, so a TEST_TMP_SPECS shape could never match where it lives; a "

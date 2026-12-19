@@ -344,7 +344,7 @@ def test_the_api_connection_query_names_the_container_and_the_app_name(sampler):
 
 @pytest.mark.parametrize(
     ("env", "want"),
-    [("20 40", 61.0), ("5 0", 6.0), (" ", 61.0), ("15 15 2", 62.0), ("20 40 2", 122.0)],
+    [("20 40", 61.0), ("5 0", 6.0), (" ", 31.0), ("15 15 2", 62.0), ("20 40 2", 122.0)],
 )
 def test_the_pool_capacity_comes_from_the_containers_env(sampler, env, want):
     assert sampler.parse_pool_capacity(env) == want

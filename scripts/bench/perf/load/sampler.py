@@ -81,7 +81,9 @@ API_CONN_SQL = (
     "AND state IS DISTINCT FROM 'idle' "
     "AND (application_name = '{app}' OR client_addr = ANY (string_to_array('{ips}', ',')::inet[]))"
 )
-DEFAULT_POOL_CAPACITY = 20 + 40  # DB_POOL_SIZE + DB_MAX_OVERFLOW (core/settings_capacity.py)
+DEFAULT_POOL_CAPACITY = (
+    15 + 15
+)  # DB_POOL_SIZE + DB_MAX_OVERFLOW (core/settings/settings_capacity.py)
 DEFAULT_WORKERS = 1
 HOLDER_FIELDS = (
     'pid',
@@ -373,9 +375,10 @@ class Sampler:
                     'docker',
                     'exec',
                     backend,
-                    'sh',
+                    'python',
                     '-c',
-                    'echo "$DB_POOL_SIZE $DB_MAX_OVERFLOW $UVICORN_WORKERS"',
+                    'import os; from app.core.config import settings as s; '
+                    'print(s.DB_POOL_SIZE, s.DB_MAX_OVERFLOW, os.environ.get("UVICORN_WORKERS", ""))',
                 ]
             )
             self._api_ips = ','.join(parse_ips(ips))

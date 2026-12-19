@@ -27,6 +27,8 @@ def connect_signals() -> None:
     from celery import signals
 
     signals.worker_process_init.connect(init_worker_process)
+    signals.worker_init.connect(release_worker_statement_timeout)
+    signals.beat_init.connect(release_worker_statement_timeout)
     signals.worker_init.connect(verify_database_role)
     signals.worker_init.connect(init_pool_tracing)
     signals.worker_process_shutdown.connect(flush_tracing)
@@ -60,6 +62,10 @@ def init_worker_process(**kwargs: object) -> None:
     logger.info("Celery fork init started (pid=%s)", pid)
 
     from app.db.base import engine
+    from app.db.migration_connection import release_statement_timeout
+
+    # A forked child builds its connections after this, so none carries the API's 30 s bound.
+    release_statement_timeout(engine)
 
     # close=False: the inherited connections share their sockets with the parent, and
     # closing one here sends the server a Terminate that ends the PARENT's session.
@@ -72,6 +78,20 @@ def init_worker_process(**kwargs: object) -> None:
     logger.info(
         "Celery fork init finished (pid=%s, elapsed=%.3fs)", pid, time.monotonic() - started
     )
+
+
+def release_worker_statement_timeout(**kwargs: object) -> None:
+    """Drop the API's ``statement_timeout`` from this worker or beat process.
+
+    ``DB_STATEMENT_TIMEOUT_MS`` defaults to 30 s, which suits request handlers. Tasks (reindex,
+    erasure, bulk backfills, retention sweeps) legitimately run statements longer than that, so
+    no Celery process applies it. Runs in the main process (``worker_init``/``beat_init``) for
+    threads and solo pools, and in each prefork child through ``init_worker_process``.
+    """
+    from app.db.base import engine
+    from app.db.migration_connection import release_statement_timeout
+
+    release_statement_timeout(engine)
 
 
 def init_pool_tracing(sender: object = None, **kwargs: object) -> None:

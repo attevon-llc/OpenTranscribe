@@ -85,7 +85,7 @@ def test_compose_passes_the_same_limit_to_the_backend_and_the_dev_command():
 
 
 def test_the_relation_holds_for_the_pool_the_container_actually_gets(monkeypatch):
-    """``L < C + T`` is per process, and the container's pool is 15 + 15, not the coded 20 + 40."""
+    """``L < C + T`` is per process; the container takes its pool from the coded defaults."""
     env = dict(
         item.split("=", 1)
         for item in yaml.safe_load((REPO / "docker-compose.yml").read_text())["services"][
@@ -98,8 +98,10 @@ def test_the_relation_holds_for_the_pool_the_container_actually_gets(monkeypatch
         assert match, env[name]
         return int(match.group(1))
 
-    monkeypatch.setattr(settings, "DB_POOL_SIZE", resolved("DB_POOL_SIZE"))
-    monkeypatch.setattr(settings, "DB_MAX_OVERFLOW", resolved("DB_MAX_OVERFLOW"))
+    assert "DB_POOL_SIZE" not in env, "compose restates a pool default the code already owns"
+    assert "DB_MAX_OVERFLOW" not in env, "compose restates a pool default the code already owns"
+    monkeypatch.setattr(settings, "DB_POOL_SIZE", _default("DB_POOL_SIZE"))
+    monkeypatch.setattr(settings, "DB_MAX_OVERFLOW", _default("DB_MAX_OVERFLOW"))
     monkeypatch.setattr(settings, "API_THREADPOOL_SIZE", 0)
     limit = resolved("UVICORN_LIMIT_CONCURRENCY")
     monkeypatch.setattr(settings, "UVICORN_LIMIT_CONCURRENCY", limit)

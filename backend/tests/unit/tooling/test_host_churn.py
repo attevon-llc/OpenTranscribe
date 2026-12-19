@@ -183,17 +183,17 @@ def test_the_cause_check_falls_through_to_the_churn_check(tmp_path: Path, monkey
         monkeypatch.setattr(host_churn, "NET_DIR", dirs["net_dir"])
         monkeypatch.setattr(host_churn, "IPV6_CONF_DIR", dirs["conf_dir"])
         assert host_churn.main(argv) == expected, name
-    assert host_churn.main(argv[:2]) == 1, "the cause check is opt-in"
+    assert host_churn.main(argv[:2]) == 1, "without the flag only the symptom is checked"
 
 
 def test_the_guard_asks_for_the_cause_check_only_when_enabled(tmp_path: Path) -> None:
-    """Default is today's behaviour; OT_HOST_CHURN_CAUSE_CHECK=1 passes --cause-check through."""
+    """The cause check is on by default (M-2 measured zero ERR_NETWORK_CHANGED); =0 turns it off."""
     stub = tmp_path / "python3"
     stub.write_text('#!/bin/sh\necho "args: $*" >&2\nexit 0\n')
     stub.chmod(0o755)
     base = {"PATH": f"{tmp_path}:/usr/bin:/bin", "PROJECT_ROOT": str(REPO_ROOT)}
     script = f'source "{_GUARD}"; refuse_on_host_churn otfresh-x'
-    for extra, expected in (({}, False), ({"OT_HOST_CHURN_CAUSE_CHECK": "1"}, True)):
+    for extra, expected in (({}, True), ({"OT_HOST_CHURN_CAUSE_CHECK": "0"}, False)):
         out = subprocess.run(
             ["bash", "-c", script],
             capture_output=True,

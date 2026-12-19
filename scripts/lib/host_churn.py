@@ -20,8 +20,9 @@ host-side veth removes the address change Chromium reacts to, so churn no longer
 browser. The check passes (exit 0, reason on stderr) only when such a rule is installed AND the
 newest host veth (highest ifindex: the stack under test just created its own) shows
 ``disable_ipv6=1``. Anything else falls through to the churn check exactly as without the flag.
-The flag is opt-in (``OT_HOST_CHURN_CAUSE_CHECK=1`` in host-churn-guard.sh) until a measured run
-with churn shows zero ``ERR_NETWORK_CHANGED``.
+host-churn-guard.sh passes the flag by default (``OT_HOST_CHURN_CAUSE_CHECK=0`` turns it off): two
+smoke runs under a container start/stop every 10 s showed zero ``ERR_NETWORK_CHANGED`` with the
+rule active (measurement M-2, 2026-12-19).
 """
 
 from __future__ import annotations

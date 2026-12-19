@@ -7,9 +7,11 @@
 # 23 containers mid-run broke the wave-5 auth e2e LDAP/Keycloak phase (2026-12-05). Every browser
 # runner calls this before its first browser phase. E2E_ALLOW_HOST_CHURN=<reason> overrides.
 # Needs PROJECT_ROOT. Docker that cannot be asked (host_churn.py exit 2) refuses too.
-# OT_HOST_CHURN_CAUSE_CHECK=1 first checks the cause (host_churn.py --cause-check: the udev rule that
-# keeps IPv6 off new host veths is active) and passes when it is. Off by default until a run with
-# deliberate churn shows zero ERR_NETWORK_CHANGED; without the rule it refuses exactly as before.
+# The cause is checked first (host_churn.py --cause-check): when the udev rule that keeps IPv6 off new
+# host veths is active, churn cannot reach the browser and the guard passes, saying why. Measured
+# 2026-12-19 (M-2): two smoke runs under a container start/stop every 10 s, zero
+# ERR_NETWORK_CHANGED with the rule active. Without the rule it refuses exactly as before.
+# OT_HOST_CHURN_CAUSE_CHECK=0 restores the symptom-only check.
 
 refuse_on_host_churn() {
     local project="$1" churn churn_rc=0 cause=()
@@ -17,7 +19,7 @@ refuse_on_host_churn() {
         echo "E2E_ALLOW_HOST_CHURN set (${E2E_ALLOW_HOST_CHURN}): host churn check skipped" >&2
         return 0
     fi
-    [[ "${OT_HOST_CHURN_CAUSE_CHECK:-0}" == "1" ]] && cause=(--cause-check)
+    [[ "${OT_HOST_CHURN_CAUSE_CHECK:-1}" == "1" ]] && cause=(--cause-check)
     churn="$(python3 "$PROJECT_ROOT/scripts/lib/host_churn.py" --exclude-project "$project" ${cause[@]+"${cause[@]}"})" ||
         churn_rc=$?
     if [[ "$churn_rc" -ne 0 ]]; then

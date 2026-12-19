@@ -87,7 +87,7 @@ That is the honest cost of the coverage, not a reason to defer it.
 | 11 | `deploy/helm/tests/static.sh` | Exit 0. Step 1 of the chart test leg, from the pinned images of `deploy/helm/tests/tool-versions.env`, no cluster: `helm lint --strict` (Helm 3) for four values sets, `helm template` into `kubeconform -strict` at the cluster version, the schema refuses an unknown key in each `ci/` file, `ct lint`, `trivy config` with no high or critical finding, and the compose parity check. Exit 3: Docker, or Python with PyYAML, is missing. The k3d installs (`install-cpu.sh`, `install-gpu.sh`) are Scenario H of leg 3, not this leg |
 
 Leg ids are `1.<row>`: row `1b` is leg `1.1b`, row `1e` is leg `1.1e`. Rows 3, 4, 5 and 7 are gone: each was a check a hook leg above already runs (audit-tests and version-consistency in leg 1, the frontend check and the docs build in leg 1b), so a stage-1 run executed it two or three times. `--only 1.3`, `1.4`, `1.5` or `1.7` now exits 2 and names the hook that runs the check. The G0 command of a gated round is
-`scripts/test/test-matrix.sh 1 --expect-head <sha>`, which runs both hook stages and the dependency audit.
+`scripts/test/test-matrix.sh 1 --expect-head <sha>`; step R then runs stages `2` and `3`, never `all`, which starts at stage 1 again ([the round](release-run-details.md#before-you-start)).
 
 ### The gated round: one pinned commit, one verdict file
 

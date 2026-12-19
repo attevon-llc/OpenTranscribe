@@ -202,7 +202,9 @@ usage() {
 Usage: scripts/test/test-matrix.sh <1|2|3|4|all|pre-release> [options]
        scripts/test/test-matrix.sh --list
 
-  1|2|3|4|all   Run the named stage (or all four) from full-test-matrix.md
+  1|2|3|4|all   Run the named stage (or all four, in order) from full-test-matrix.md. A gated
+                round whose G0 already ran stage 1 runs `2` then `3`, never `all`, which
+                starts at stage 1 again (release-run-details.md, "Before you start")
   pre-release   Beside `release.sh run` only: the legs no release stage runs (1.1, 1.1b, 1.1e,
                 1.2, 1.8, 1.10, 1.11, 2b, 2c, 2d, 3-pki)
   --only <leg>  Run a single leg id (e.g. 1.2, 2b, 3-pki)

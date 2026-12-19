@@ -101,7 +101,7 @@ def test_attempt_counts_and_counters_follow_the_sleep_interval(name: str) -> Non
     found = 0
     for i, line in enumerate(lines):
         m = re.search(r"seq 1 \$\(\(\w+ / (\d+)", line) or re.search(
-            r"(?:waited|hit_wait)=\$\((?:waited|hit_wait) \+ (\d+)\)\)", line
+            r"(?:waited|hit_wait)=\$\(\((?:waited|hit_wait) \+ (\d+)\)\)", line
         )
         if not m:
             continue

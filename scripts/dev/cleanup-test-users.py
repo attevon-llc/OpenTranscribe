@@ -33,9 +33,10 @@ import argparse
 import logging
 import os
 import sys
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 from types import ModuleType
-from typing import NamedTuple
+from typing import NamedTuple, Protocol
 
 from dotenv import dotenv_values
 from sqlalchemy import (
@@ -46,6 +47,7 @@ from sqlalchemy import (
     table,
     text,
 )
+from sqlalchemy.engine import Connection
 from sqlalchemy.exc import SQLAlchemyError
 
 logger = logging.getLogger(__name__)
@@ -183,6 +185,17 @@ class UserRow(NamedTuple):
     files: int
 
 
+class _UserLike(Protocol):
+    """What ``classify`` reads from a row: a ``UserRow`` or a SQLAlchemy ``Row``."""
+
+    @property
+    def id(self) -> int: ...
+    @property
+    def email(self) -> str: ...
+    @property
+    def files(self) -> int: ...
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser for the test-user cleanup tool."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -203,7 +216,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def classify(
-    rows,
+    rows: Iterable[_UserLike],
 ) -> tuple[list[str], list[tuple[str, int]], list[tuple[int, str]]]:
     """Partition matched rows into keep / owner / candidate buckets. No DB access, no I/O.
 
@@ -256,13 +269,13 @@ _BLOCKING_FK_SQL = """
 """
 
 
-def _blocking_fk_children(conn) -> list[tuple[str, str]]:
+def _blocking_fk_children(conn: Connection) -> list[tuple[str, str]]:
     """``[(child_table, column), ...]`` for every non-CASCADE FK into ``"user"``."""
     rows = conn.execute(text(_BLOCKING_FK_SQL), {'parent': '"user"'}).all()
     return [(row.child.strip('"'), row.col) for row in rows]
 
 
-def blocked_by_foreign_keys(conn, ids_by_email: dict[int, str]) -> dict[str, str]:
+def blocked_by_foreign_keys(conn: Connection, ids_by_email: dict[int, str]) -> dict[str, str]:
     """``{email: "table.column"}`` for every candidate a leftover child row blocks.
 
     Called in BOTH dry-run and --execute so the dry-run report never promises a
@@ -277,7 +290,7 @@ def blocked_by_foreign_keys(conn, ids_by_email: dict[int, str]) -> dict[str, str
     ids = list(ids_by_email)
     blocked: dict[str, str] = {}
     for child, col in _blocking_fk_children(conn):
-        matches = (
+        matches: Sequence[int] = (
             conn.execute(
                 select(column(col)).select_from(table(child)).where(column(col).in_(ids)).distinct()
             )
@@ -292,7 +305,7 @@ def blocked_by_foreign_keys(conn, ids_by_email: dict[int, str]) -> dict[str, str
 
 
 def _delete_users(
-    conn, deletable: list[tuple[int, str]], *, execute: bool
+    conn: Connection, deletable: list[tuple[int, str]], *, execute: bool
 ) -> tuple[list[str], list[str]]:
     """Delete each already-cleared candidate inside its own savepoint.
 
@@ -421,7 +434,7 @@ def main() -> int:
     return exit_code
 
 
-def _sweep_leaked_llm_configs(conn, *, execute: bool) -> None:
+def _sweep_leaked_llm_configs(conn: Connection, *, execute: bool) -> None:
     """Report (and with --execute, delete) LLM configs pointing at test infrastructure.
 
     Same contract as the user sweep: dry-run by default, and the match is printed row

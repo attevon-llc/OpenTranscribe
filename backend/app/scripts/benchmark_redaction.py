@@ -54,7 +54,9 @@ def _db_segments() -> tuple[list[dict], float]:
     from app.db.session_utils import session_scope
     from app.scripts.benchmark_redaction_queries import longest_completed_file
     from app.scripts.benchmark_redaction_queries import ordered_segments
+    from app.scripts.cli_db import release_cli_statement_timeout
 
+    release_cli_statement_timeout()
     with session_scope() as db:
         mf = longest_completed_file(db)
         if not mf:

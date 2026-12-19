@@ -45,6 +45,7 @@ from pathlib import Path
 from typing import Any
 
 from app.db.session_utils import session_scope
+from app.scripts.cli_db import release_cli_statement_timeout
 from app.services.backup import backup_config
 from app.services.backup import backup_retention
 from app.services.backup import backup_s3
@@ -198,6 +199,7 @@ def main(argv: list[str] | None = None) -> int:
         logger.error("filename is required unless --list is given")
         return 2
 
+    release_cli_statement_timeout()
     # Short read session: plain settings dict, session closed before any S3 network work.
     with session_scope() as db:
         cfg = backup_config.get_settings(db)

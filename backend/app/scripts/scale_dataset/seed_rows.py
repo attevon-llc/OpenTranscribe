@@ -46,9 +46,11 @@ def main(argv: list[str] | None = None) -> int:
 
     from app.core.security import get_password_hash
     from app.db.base import engine
+    from app.scripts.cli_db import release_cli_statement_timeout
     from app.scripts.scale_dataset.writers_pg_queries import analyze_tables
 
     print(f"Target: {inj_env.describe_target()['postgres']}  seed={args.seed}  shape={shape}")
+    release_cli_statement_timeout()
     started = time.monotonic()
     with engine.begin() as conn:
         if args.activity_only:
